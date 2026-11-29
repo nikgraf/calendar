@@ -40,8 +40,17 @@ import {
   languagesFor,
   type Speech,
 } from './listening.ts';
+import { buildIndex, loadPlaceList } from './placeIndex.ts';
+import {
+  askListed,
+  CASES_LIST,
+  type Listed,
+  type ListedAnswer,
+  listedOptionsOf,
+} from './placeIndexLookup.ts';
+import { casesList } from './placeIndexScore.ts';
 import { type PlaceLookup, placeLookup } from './placeLookup.ts';
-import { outcomeOf, type PlaceOutcome } from './places.ts';
+import { CITIES, outcomeOf, type PlaceOutcome } from './places.ts';
 import { plainTurn } from './plain.ts';
 import {
   benchProviders,
@@ -106,6 +115,15 @@ import { tunedTurn } from './tuned.ts';
  * MODEL_BENCH_PLACES=mapkit asks the app's place lookup for each place a
  * case says is meant (`expect.place`), with the hearing's other readings
  * of it, as a dictated turn does; without it the location's text decides.
+ * MODEL_BENCH_PLACE_INDEX names a list of the area's names
+ * (`placeIndex.ts`; `cases`: the cases' own names, the most a list can
+ * do) that is asked too where the lookup took nothing, each name it
+ * gives looked up in MapKit as written;
+ * MODEL_BENCH_PLACE_INDEX_VARIANT how the words are held against it
+ * (`letters`, `sound`, `both`: the default), MODEL_BENCH_PLACE_INDEX_TAKE
+ * the score from which its first name is taken unasked (never, without it)
+ * and MODEL_BENCH_PLACE_INDEX_ASK=always asks it where the lookup took a
+ * place too, its names offered after that one.
  */
 
 const TIME_ZONE = 'Europe/Vienna';
@@ -220,10 +238,12 @@ const lookups = new Map<string, Promise<PlaceOutcome>>();
 const withPlace = async (
   outcome: Outcome,
   {
+    listed,
     names,
     places,
     reading,
   }: {
+    readonly listed: Listed | undefined;
     readonly names: ReadonlyArray<string> | undefined;
     readonly places: PlaceLookup | undefined;
     readonly reading: Reading | undefined;
@@ -243,8 +263,32 @@ const withPlace = async (
   if (waiting === undefined) {
     waiting = places
       .ask(NEAR, { ...(alternatives.length > 0 ? { alternatives } : {}), location })
-      .then(({ candidates, failures }) => {
-        const found = outcomeOf(candidates, names, failures);
+      .then(async (lookup) => {
+        const answer: ListedAnswer =
+          listed === undefined
+            ? lookup
+            : await askListed(lookup, {
+                ...listed,
+                names,
+                near: NEAR,
+                places,
+                texts: [location, ...alternatives],
+              });
+        const before = outcomeOf(lookup.candidates, names);
+        const found: PlaceOutcome = {
+          ...outcomeOf(answer.candidates, names, answer.failures),
+          asked: { alternatives, location },
+          ...(answer.listed === undefined
+            ? {}
+            : {
+                listed: answer.listed,
+                withoutList: {
+                  ...(before.offered === undefined ? {} : { offered: before.offered }),
+                  taken: before.taken,
+                  ...(before.took === undefined ? {} : { took: before.took }),
+                },
+              }),
+        };
         if (found.errors.length > 0) {
           // A lookup MapKit let down is asked again the next time, not kept as a miss.
           lookups.delete(key);
@@ -285,6 +329,7 @@ const runCase = async (
   {
     book,
     device,
+    listed,
     model,
     pipeline,
     placeNames,
@@ -294,6 +339,7 @@ const runCase = async (
   }: {
     readonly book: ReadonlyArray<Contact>;
     readonly device: Device;
+    readonly listed: Listed | undefined;
     readonly model: ReturnType<typeof recording>;
     readonly pipeline: Pipeline;
     readonly placeNames: ReadonlyArray<string>;
@@ -343,6 +389,7 @@ const runCase = async (
     // The model's time: the place lookup may wait a minute for MapKit's limit.
     const ms = Date.now() - started;
     const outcome: Outcome = await withPlace(applied, {
+      listed,
       names: turn.expect.place,
       places,
       reading: heard.reading,
@@ -372,7 +419,7 @@ const runCase = async (
           ),
           book,
         ),
-        { names: turn.expect.place, places, reading: undefined },
+        { listed, names: turn.expect.place, places, reading: undefined },
       );
       const transcriptCheck = check(turn.expect, transcriptOutcome, draft, today);
       said = {
@@ -485,12 +532,31 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
             ),
           ]
         : [];
+    // A list of the area's names, asked where the lookup took nothing: only beside MapKit.
+    const listOptions = listedOptionsOf(process.env);
+    const list =
+      listOptions === undefined
+        ? undefined
+        : listOptions.path === CASES_LIST
+          ? casesList(loadCases(join(BENCH_DIR, 'cases')), CITIES[NEAR]!)
+          : loadPlaceList(listOptions.path);
+    const listed: Listed | undefined =
+      places === undefined || listOptions === undefined || list === undefined
+        ? undefined
+        : { cache: new Map(), index: buildIndex(list, CITIES[NEAR]!), options: listOptions };
     const around = [
       recorded && speech !== undefined ? `heard with: ${deviceText(device)}` : undefined,
       recorded && speech !== undefined && placeNames.length > 0
         ? `${String(Math.min(placeNames.length, VOCABULARY_LIMIT))} places listed`
         : undefined,
       places === undefined ? undefined : 'places asked of MapKit',
+      listed === undefined || listOptions === undefined
+        ? undefined
+        : `and of a list of ${String(listed.index.entries.length)} names (${listOptions.variant}${
+            listOptions.take === undefined
+              ? ', offered'
+              : `, taken from ${String(listOptions.take)}`
+          }${listOptions.always ? ', asked always' : ''})`,
     ].filter((part) => part !== undefined);
     if (around.length > 0) {
       log(`   ${around.join('; ')}\n`);
@@ -550,6 +616,7 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
             await runCase(benchCase, {
               book,
               device,
+              listed,
               model,
               pipeline: provider.pipeline,
               placeNames,

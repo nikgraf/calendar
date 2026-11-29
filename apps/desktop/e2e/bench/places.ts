@@ -122,8 +122,34 @@ export const isPlaceMeant = (candidate: PlaceCandidate, names: ReadonlyArray<str
   return names.some((each) => name.startsWith(nameKey(each)));
 };
 
+/** A name a list gave for a location's words, and what MapKit made of it. */
+export interface ListedName {
+  /** MapKit's name for the place it has under the name; none when it has no such place nearby. */
+  readonly found?: string | undefined;
+  /** Whether that place of MapKit's is the place meant. */
+  readonly meant: boolean;
+  readonly name: string;
+  /** What MapKit was asked: the name, with a street's house number. */
+  readonly query: string;
+  readonly score: number;
+  /** Taken unasked when first: its score is the run's `take` or more. */
+  readonly taken: boolean;
+  /** The text, of the ones asked, the name resembles. */
+  readonly text: string;
+}
+
 /** How one lookup did: the place meant taken, offered at a place in the list, by which reading. */
 export interface PlaceOutcome {
+  /**
+   * What the model bench asked the lookup: the location as the draft held
+   * it and the hearing's other readings of it. Kept so a list of names
+   * can be held against the same words later (`placeIndexBench.e2e.ts`).
+   * Absent in the place bench's outcomes and in reports from before it
+   * was kept.
+   */
+  readonly asked?:
+    | { readonly alternatives: ReadonlyArray<string>; readonly location: string }
+    | undefined;
   /** What came back, as a choice lists it. */
   readonly candidates: ReadonlyArray<{
     readonly address?: string | undefined;
@@ -136,10 +162,34 @@ export interface PlaceOutcome {
   readonly errors: ReadonlyArray<string>;
   /** The reading the place meant was found for, when it was another reading's. */
   readonly foundAs?: string | undefined;
+  /**
+   * The names a list gave for the words (`MODEL_BENCH_PLACE_INDEX`), the
+   * most alike first, each with what MapKit has under it: its candidates
+   * are among `candidates`. Absent where no list was asked.
+   */
+  readonly listed?: ReadonlyArray<ListedName> | undefined;
   /** Its place among the candidates, from 1; none when it is not among them. */
   readonly offered?: number | undefined;
   /** It was taken unasked, as the draft would hold it. */
   readonly taken: boolean;
+  /**
+   * The place that was taken unasked, by its name, whichever place it
+   * is: with `taken` false, a place that is not the one meant stands in
+   * the draft. Absent where nothing was taken, and in reports from
+   * before it was kept (the first candidate says it there).
+   */
+  readonly took?: string | undefined;
+  /**
+   * Where a list was asked: what the lookup had made of the place before
+   * it, so a report says what the list added and what it pushed out.
+   */
+  readonly withoutList?:
+    | {
+        readonly offered?: number | undefined;
+        readonly taken: boolean;
+        readonly took?: string | undefined;
+      }
+    | undefined;
 }
 
 export const outcomeOf = (
@@ -162,6 +212,7 @@ export const outcomeOf = (
     ...(meant?.alternative ? { foundAs: meant.alternative } : {}),
     ...(meant === undefined ? {} : { offered: at + 1 }),
     taken: taken !== undefined && isPlaceMeant(taken, names),
+    ...(taken === undefined ? {} : { took: taken.geo.name ?? taken.geo.source }),
   };
 };
 

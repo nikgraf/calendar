@@ -1,0 +1,370 @@
+import { readFileSync } from 'node:fs';
+import { distanceMeters, foldSearchText, type GeoPoint, koelnerKey } from '@calendar/core';
+
+/**
+ * A spike, measured on the bench and in no app: whether a place the user
+ * has never been to can be found by how its heard text resembles a name
+ * in a local list of the area's names (cafés, stations, streets, parks:
+ * tens of thousands for a city, from OpenStreetMap). MapKit's search does
+ * not read "Kaffeebrückel" as Café Prückel; a list that holds the name
+ * can be asked which of its names the letters or the sound come closest
+ * to, and the name found is then looked up as written.
+ *
+ * A list is data that is looked up, never a list that says what a phrase
+ * means: the words asked are the location a model already read.
+ */
+
+/** One name of the list: what it is called, where it is and what kind of thing it is. */
+export interface ListedPlace {
+  /** What the list's source calls its kind ("amenity=cafe", "street"); empty when it says none. */
+  readonly kind: string;
+  readonly lat: number;
+  readonly lng: number;
+  readonly name: string;
+}
+
+/** How a text is held against a name. */
+export const INDEX_VARIANTS = ['letters', 'sound', 'both'] as const;
+export type IndexVariant = (typeof INDEX_VARIANTS)[number];
+
+/** A part of a name a text may be: its letters and its sound, and the share of the name it is. */
+interface Run {
+  readonly cover: number;
+  readonly letters: string;
+  readonly sound: string;
+}
+
+interface Entry {
+  /** Meters from where the index's user is. */
+  readonly away: number;
+  /** The whole name as compared: one name is one entry. */
+  readonly key: string;
+  readonly place: ListedPlace;
+  readonly runs: ReadonlyArray<Run>;
+}
+
+export interface PlaceIndex {
+  readonly entries: ReadonlyArray<Entry>;
+  readonly near: GeoPoint;
+}
+
+/** A name of the list a text resembles. */
+export interface IndexHit {
+  /** Meters from the index's user. */
+  readonly away: number;
+  readonly place: ListedPlace;
+  /**
+   * What is asked of the map: the name, with the house number the text
+   * said after a street's ("Wollzeile" and "5").
+   */
+  readonly query: string;
+  /** 0 to 1: how alike, less what of the name the text leaves out. */
+  readonly score: number;
+  /** The text, of the ones asked, that came closest. */
+  readonly text: string;
+}
+
+/** A text's words as compared: folded, ß as ss, letters and digits only. */
+const wordsOf = (text: string): ReadonlyArray<string> =>
+  foldSearchText(text)
+    .replaceAll('ß', 'ss')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== '');
+
+const NUMBERED = /\p{N}/u;
+
+/** A name as one key: its words run together. */
+export const nameKey = (name: string): string => wordsOf(name).join('');
+
+/**
+ * What a name leaves out counts this much against it: "Hauptbahnhof" is
+ * Wien Hauptbahnhof, but a name that is the text whole comes first.
+ */
+const PART_COST = 0.2;
+/** A part of a name shorter than this, in letters, is no name of its own ("am", "zum", "Café"). */
+const PART_LETTERS = 5;
+/** A first or last word holding at most this share of the text's letters may be beside the name. */
+const BESIDE = 0.25;
+
+/**
+ * The parts of a name a text may be: the whole, its leading words
+ * ("Figlmüller" of Figlmüller Bäckerstraße) and its last ones
+ * ("Hauptbahnhof" of Wien Hauptbahnhof, "Prückel" of Café Prückel).
+ */
+const runsOf = (words: ReadonlyArray<string>): ReadonlyArray<Run> => {
+  const whole = words.join('');
+  const parts = new Set<string>([whole]);
+  for (let count = 1; count < words.length; count += 1) {
+    parts.add(words.slice(0, count).join(''));
+    parts.add(words.slice(-count).join(''));
+  }
+  return [...parts]
+    .filter((letters) => letters === whole || letters.length >= PART_LETTERS)
+    .map((letters) => ({
+      cover: letters.length / whole.length,
+      letters,
+      sound: koelnerKey(letters),
+    }));
+};
+
+/**
+ * The list as it is asked: one entry per name (a chain's branches and a
+ * street's segments are one name; the nearest to the user stands for
+ * it), each with the parts a text may be.
+ */
+export const buildIndex = (places: ReadonlyArray<ListedPlace>, near: GeoPoint): PlaceIndex => {
+  const byName = new Map<string, Entry>();
+  for (const place of places) {
+    const words = wordsOf(place.name);
+    const key = words.join('');
+    if (key === '') {
+      continue;
+    }
+    const away = distanceMeters(near, place);
+    const known = byName.get(key);
+    if (known === undefined || away < known.away) {
+      byName.set(key, { away, key, place, runs: known?.runs ?? runsOf(words) });
+    }
+  }
+  return { entries: [...byName.values()], near };
+};
+
+/**
+ * Letters to change, add, drop or swap with a neighbour to turn one text
+ * into the other, or more than `most` when it takes more than that.
+ */
+export const editDistance = (a: string, b: string, most: number = Infinity): number => {
+  if (Math.abs(a.length - b.length) > most) {
+    return most + 1;
+  }
+  let before: Array<number> = [];
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    let least = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const same = a[i - 1] === b[j - 1];
+      let cost = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (same ? 0 : 1));
+      // Two letters swapped ("Brückle", "Brückel") are one slip, not two.
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        cost = Math.min(cost, before[j - 2]! + 1);
+      }
+      next[j] = cost;
+      least = Math.min(least, cost);
+    }
+    if (least > most) {
+      return most + 1;
+    }
+    before = row;
+    row = next;
+  }
+  return row[b.length]!;
+};
+
+/** 0 to 1: the share of the longer text's letters that are in place; 0 below `floor`. */
+const alike = (a: string, b: string, floor: number): number => {
+  const longer = Math.max(a.length, b.length);
+  if (longer === 0) {
+    return 0;
+  }
+  const most = Math.floor((1 - floor) * longer);
+  const distance = editDistance(a, b, most);
+  return distance > most ? 0 : 1 - distance / longer;
+};
+
+/** A text as it is held against the names: its letters and its sound, and the numbers it says. */
+interface Asked {
+  readonly letters: string;
+  readonly numbers: ReadonlyArray<string>;
+  readonly sound: string;
+  readonly text: string;
+}
+
+/**
+ * The forms of a text that may be a name: its words without the numbers
+ * it says (a house number is no part of a street's name), and without a
+ * short first or last word (what stood next to the name: "the
+ * Burggarten", "Schwedenplatz heute").
+ */
+const askedOf = (text: string): ReadonlyArray<Asked> => {
+  const all = wordsOf(text);
+  const numbers = all.filter((word) => NUMBERED.test(word));
+  const words = all.filter((word) => !NUMBERED.test(word));
+  const letters = words.join('').length;
+  const beside = (word: string | undefined) =>
+    words.length > 1 && word !== undefined && word.length <= BESIDE * letters;
+  const runs = [
+    words,
+    ...(beside(words[0]) ? [words.slice(1)] : []),
+    ...(beside(words.at(-1)) ? [words.slice(0, -1)] : []),
+  ];
+  return runs
+    .map((run) => run.join(''))
+    .filter((run) => run !== '')
+    .map((run) => ({ letters: run, numbers, sound: koelnerKey(run), text }));
+};
+
+/** Below this no name is the text's: nothing so unlike is offered. */
+export const INDEX_FLOOR = 0.5;
+
+/** How alike a text and a part of a name are, by the variant asked. */
+const likeness = (asked: Asked, run: Run, variant: IndexVariant): number => {
+  if (variant === 'letters') {
+    return alike(asked.letters, run.letters, INDEX_FLOOR);
+  }
+  if (variant === 'sound') {
+    return asked.sound === '' ? 0 : alike(asked.sound, run.sound, INDEX_FLOOR);
+  }
+  // Both: the mean, so a name is neither taken on a sound alone that many
+  // names share ("43": Kaffee, Café, Kuh) nor lost for the one letter
+  // that changes its sound. The letters are only counted as far as the
+  // mean can still reach the floor.
+  const sound = asked.sound === '' ? 0 : alike(asked.sound, run.sound, 0);
+  const needed = Math.max(0, 2 * INDEX_FLOOR - sound);
+  const letters = alike(asked.letters, run.letters, needed);
+  return letters < needed ? 0 : (letters + sound) / 2;
+};
+
+/** Scores are one score to the hundredth: among those the nearer place comes first. */
+const tierOf = (score: number): number => Math.round(score * 100);
+
+/** The kinds whose names take a house number: a street's. */
+const isStreet = (place: ListedPlace): boolean => place.kind.startsWith('highway=');
+
+/**
+ * The names of the list the texts resemble, the most alike first and the
+ * nearer first among equals: `texts` is the location as a draft holds it
+ * and the hearing's other readings of it. At most `limit`, none below
+ * `INDEX_FLOOR`.
+ */
+export const rankIndex = (
+  index: PlaceIndex,
+  texts: ReadonlyArray<string>,
+  { limit = 3, variant }: { readonly limit?: number; readonly variant: IndexVariant },
+): ReadonlyArray<IndexHit> => {
+  const asked = texts.flatMap(askedOf);
+  const hits: Array<IndexHit> = [];
+  for (const entry of index.entries) {
+    let best: { readonly asked: Asked; readonly score: number } | undefined;
+    for (const run of entry.runs) {
+      const part = 1 - PART_COST * (1 - run.cover);
+      for (const each of asked) {
+        const score = likeness(each, run, variant) * part;
+        if (score >= INDEX_FLOOR && (best === undefined || score > best.score)) {
+          best = { asked: each, score };
+        }
+      }
+    }
+    if (best !== undefined) {
+      const numbers = isStreet(entry.place) ? best.asked.numbers : [];
+      hits.push({
+        away: entry.away,
+        place: entry.place,
+        query: [entry.place.name, ...numbers].join(' '),
+        score: best.score,
+        text: best.asked.text,
+      });
+    }
+  }
+  return hits
+    .sort(
+      (a, b) =>
+        tierOf(b.score) - tierOf(a.score) ||
+        a.away - b.away ||
+        a.place.name.localeCompare(b.place.name),
+    )
+    .slice(0, limit);
+};
+
+/**
+ * Whether a listed name is the place meant: it begins or ends with the
+ * words of one of the names the case gives for it ("Plachutta Wollzeile"
+ * and "Wien Hauptbahnhof" for Plachutta and Hauptbahnhof; not
+ * "Augartenbrücke" for Augarten). A house number the case names is the
+ * street's, and is held against what would be asked of the map.
+ */
+export const isListedPlaceMeant = (hit: IndexHit, names: ReadonlyArray<string>): boolean => {
+  const own = wordsOf(hit.query);
+  return names.some((name) => {
+    const meant = wordsOf(name);
+    return (
+      meant.length > 0 &&
+      meant.length <= own.length &&
+      (meant.every((word, at) => own[at] === word) ||
+        meant.every((word, at) => own[own.length - meant.length + at] === word))
+    );
+  });
+};
+
+/**
+ * A list file: tab-separated `name`, `lat`, `lng`, `kind` under a header
+ * line, as `placeIndexBuild.ts` writes it from OpenStreetMap. A line that
+ * is not that is named, never skipped.
+ */
+export const parsePlaceList = (text: string): ReadonlyArray<ListedPlace> => {
+  const [header, ...lines] = text.split('\n');
+  if (header?.trim() !== 'name\tlat\tlng\tkind') {
+    throw new Error('a place list begins with the line "name<tab>lat<tab>lng<tab>kind"');
+  }
+  return lines
+    .filter((line) => line.trim() !== '')
+    .map((line, at) => {
+      const [name = '', lat = '', lng = '', kind = ''] = line.split('\t');
+      const place = { kind: kind.trim(), lat: Number(lat), lng: Number(lng), name: name.trim() };
+      if (place.name === '' || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) {
+        throw new Error(`place list line ${String(at + 2)}: a name and its coordinates`);
+      }
+      return place;
+    });
+};
+
+export const loadPlaceList = (path: string): ReadonlyArray<ListedPlace> =>
+  parsePlaceList(readFileSync(path, 'utf8'));
+
+/** A list as its file holds it. */
+export const formatPlaceList = (places: ReadonlyArray<ListedPlace>): string =>
+  `${['name\tlat\tlng\tkind', ...places.map((place) => [place.name, String(place.lat), String(place.lng), place.kind].join('\t'))].join('\n')}\n`;
+
+/** A number from 0 to 1 per call, the same run after run for one seed (mulberry32). */
+const seeded = (seed: number): (() => number) => {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d_2b_79_f5) >>> 0;
+    let mixed = state;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296;
+  };
+};
+
+/**
+ * A smaller list out of a whole one, to tell what the other names cost:
+ * the names `keep` says must stay (the places the cases mean, where the
+ * whole list has them) and others drawn by `seed` up to `size` names.
+ */
+export const sampleList = (
+  places: ReadonlyArray<ListedPlace>,
+  {
+    keep,
+    seed,
+    size,
+  }: {
+    readonly keep: (place: ListedPlace) => boolean;
+    readonly seed: number;
+    readonly size: number;
+  },
+): ReadonlyArray<ListedPlace> => {
+  const kept = places.filter(keep);
+  const keptNames = new Set(kept.map((place) => nameKey(place.name)));
+  // One draw per name, so a chain's hundred branches are one chance.
+  const names = [
+    ...new Set(places.map((place) => nameKey(place.name)).filter((key) => !keptNames.has(key))),
+  ];
+  const random = seeded(seed);
+  for (let at = names.length - 1; at > 0; at -= 1) {
+    const other = Math.floor(random() * (at + 1));
+    [names[at], names[other]] = [names[other]!, names[at]!];
+  }
+  const drawn = new Set(names.slice(0, Math.max(0, size - keptNames.size)));
+  return [...kept, ...places.filter((place) => drawn.has(nameKey(place.name)))];
+};

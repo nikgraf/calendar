@@ -6,12 +6,13 @@ import {
   EventRecord,
   GeoLocation,
   type PlaceCandidate,
+  rankFoundPlaces,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, EventRepo, reposLayer, runMigrations } from '@calendar/db';
 import { GeoClient, geoClientFrom } from '@calendar/geo';
 import { appleCalendarServicesLayer } from '@calendar/sync';
 import { writeTimeZoneSettings } from '@calendar/sync/deviceSettings';
-import { locationHandlers } from '@calendar/sync/locationHandlers';
+import { locationHandlers, regionHint } from '@calendar/sync/locationHandlers';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
@@ -36,6 +37,8 @@ import type { HelperClient } from './providers.ts';
 const CALLS_PER_MINUTE = 40;
 /** MapKit calls one lookup makes at most: a search, the completer and its five rows, four readings. */
 const CALLS_PER_LOOKUP = 11;
+/** Places asked of MapKit for a name: the best is the place, the rest say whether it has namesakes. */
+const NAMED_LIMIT = 5;
 const MINUTE_MS = 60_000;
 /** A lookup MapKit let down is asked this often in all, this long apart. */
 const LOOKUP_TRIES = 3;
@@ -67,15 +70,24 @@ export const askAgain = async <Answer extends { readonly failures: ReadonlyArray
   }
 };
 
+interface Answer {
+  readonly candidates: ReadonlyArray<PlaceCandidate>;
+  readonly failures: ReadonlyArray<string>;
+}
+
 export interface PlaceLookup {
   /** The candidates for a place as a draft names it, and the MapKit calls of this lookup that failed or gave no answer in time. */
   readonly ask: (
     near: string,
     payload: Parameters<typeof locationHandlers.placeCandidates>[0],
-  ) => Promise<{
-    readonly candidates: ReadonlyArray<PlaceCandidate>;
-    readonly failures: ReadonlyArray<string>;
-  }>;
+  ) => Promise<Answer>;
+  /**
+   * The places MapKit has under a name as it is written, the ones it
+   * names and that are nearby (`rankFoundPlaces`), best first: how a name
+   * from a list (`placeIndex.ts`) becomes a candidate like any other. One
+   * search, by the words alone as a name the user typed is searched.
+   */
+  readonly named: (near: string, name: string) => Promise<Answer>;
 }
 
 /** The app's stores in memory, the user's two past events in the city, MapKit the helper's. */
@@ -176,28 +188,27 @@ export const placeLookup = (helper: HelperClient): PlaceLookup => {
     },
     subscribe: () => () => {},
   });
-  /** Waits until a whole lookup fits in the last minute's calls. */
-  const room = async () => {
+  /** Waits until a whole lookup of `needed` calls fits in the last minute's. */
+  const room = async (needed: number) => {
     for (;;) {
       const now = Date.now();
       const recent = started.filter((at) => now - at < MINUTE_MS);
-      if (recent.length + CALLS_PER_LOOKUP <= CALLS_PER_MINUTE) {
+      if (recent.length + needed <= CALLS_PER_MINUTE) {
         return;
       }
       const oldest = recent[0] ?? now;
       await new Promise((resolve) => setTimeout(resolve, oldest + MINUTE_MS - now + 50));
     }
   };
+  /** One lookup of at most `needed` calls, with the calls of its own that failed. */
   const once = async (
-    near: string,
-    payload: Parameters<typeof locationHandlers.placeCandidates>[0],
-  ) => {
-    await room();
+    needed: number,
+    lookup: () => Promise<ReadonlyArray<PlaceCandidate>>,
+  ): Promise<Answer> => {
+    await room(needed);
     current += 1;
     const mine = current;
-    const candidates = await Effect.runPromise(
-      locationHandlers.placeCandidates(payload).pipe(Effect.provide(layerFor(near, client))),
-    );
+    const candidates = await lookup();
     return {
       candidates,
       failures: calls
@@ -211,5 +222,38 @@ export const placeLookup = (helper: HelperClient): PlaceLookup => {
         ),
     };
   };
-  return { ask: (near, payload) => askAgain(() => once(near, payload)) };
+  const named = (near: string, name: string) =>
+    Effect.gen(function* () {
+      const region = yield* regionHint;
+      const hits = yield* client
+        .resolve({ limit: NAMED_LIMIT, query: name, region })
+        // The failed call is the lookup's to report (`calls`).
+        .pipe(Effect.catch(() => Effect.succeed([])));
+      return rankFoundPlaces(name, hits, region)
+        .filter(({ match }) => match !== 'search')
+        .map(({ match, place }): PlaceCandidate => ({
+          ...(place.address ? { address: place.address } : {}),
+          geo: new GeoLocation({
+            lat: place.lat,
+            lng: place.lng,
+            name: place.name,
+            source: place.address
+              ? `${place.name ?? name}, ${place.address}`
+              : (place.name ?? name),
+          }),
+          match,
+          source: 'mapkit',
+        }));
+    }).pipe(Effect.provide(layerFor(near, client)));
+  return {
+    ask: (near, payload) =>
+      askAgain(() =>
+        once(CALLS_PER_LOOKUP, () =>
+          Effect.runPromise(
+            locationHandlers.placeCandidates(payload).pipe(Effect.provide(layerFor(near, client))),
+          ),
+        ),
+      ),
+    named: (near, name) => askAgain(() => once(1, () => Effect.runPromise(named(near, name)))),
+  };
 };

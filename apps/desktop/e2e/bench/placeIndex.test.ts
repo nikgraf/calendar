@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vite-plus/test';
+import {
+  buildIndex,
+  editDistance,
+  formatPlaceList,
+  type IndexVariant,
+  isListedPlaceMeant,
+  type ListedPlace,
+  nameKey,
+  parsePlaceList,
+  rankIndex,
+  sampleList,
+} from './placeIndex.ts';
+
+const STEPHANSPLATZ = { lat: 48.2082, lng: 16.3738 };
+
+const place = (name: string, kind = 'amenity=cafe', lat = 48.21, lng = 16.37): ListedPlace => ({
+  kind,
+  lat,
+  lng,
+  name,
+});
+
+const LIST: ReadonlyArray<ListedPlace> = [
+  place('Café Prückel'),
+  place('Café Central'),
+  place('Café Sperl'),
+  place('Plachutta Wollzeile', 'amenity=restaurant'),
+  place('Gasthaus Pöschl', 'amenity=restaurant'),
+  place('Wien Westbahnhof', 'railway=station', 48.1967, 16.3373),
+  place('Wien Hauptbahnhof', 'railway=station', 48.1851, 16.3761),
+  place('Wollzeile', 'highway=residential'),
+  place('Augarten', 'leisure=park', 48.2255, 16.3745),
+  place('Augartenbrücke', 'bridge', 48.2181, 16.3713),
+];
+
+const first = (text: string, variant: IndexVariant, list = LIST) =>
+  rankIndex(buildIndex(list, STEPHANSPLATZ), [text], { variant })[0]?.place.name;
+
+describe('editDistance', () => {
+  it('counts a change, a letter more or less, and two swapped as one each', () => {
+    expect(editDistance('pruckel', 'pruckel')).toBe(0);
+    expect(editDistance('bruckel', 'pruckel')).toBe(1);
+    expect(editDistance('pruckl', 'pruckel')).toBe(1);
+    expect(editDistance('pruckle', 'pruckel')).toBe(1);
+    expect(editDistance('kaffee', 'cafe')).toBe(3);
+  });
+
+  it('stops counting past the most that is asked', () => {
+    expect(editDistance('wollzeile', 'augarten', 2)).toBe(3);
+    expect(editDistance('ab', 'abcdef', 2)).toBe(3);
+    expect(editDistance('pruckle', 'pruckel', 1)).toBe(1);
+  });
+});
+
+describe('rankIndex', () => {
+  it('finds by its sound a name the letters are far from', () => {
+    expect(first('Kaffeebrückle', 'sound')).toBe('Café Prückel');
+    expect(first('Blachuta', 'sound')).toBe('Plachutta Wollzeile');
+    expect(first('Gasthouse Perschel', 'sound')).toBe('Gasthaus Pöschl');
+  });
+
+  it('finds by its letters a name a slip away', () => {
+    expect(first('Plachuta', 'letters')).toBe('Plachutta Wollzeile');
+    expect(first('Cafe Sperl', 'letters')).toBe('Café Sperl');
+    expect(first('Westbanhof', 'letters')).toBe('Wien Westbahnhof');
+  });
+
+  it('reads a text as the last or the leading words of a name', () => {
+    expect(first('Hauptbahnhof', 'both')).toBe('Wien Hauptbahnhof');
+    expect(first('Prückel', 'both')).toBe('Café Prückel');
+    expect(first('Plachutta', 'both')).toBe('Plachutta Wollzeile');
+  });
+
+  it('puts the name that is the text whole before one that holds it', () => {
+    const hits = rankIndex(buildIndex(LIST, STEPHANSPLATZ), ['Augarten'], { variant: 'both' });
+    expect(hits.map((hit) => hit.place.name)).toEqual(['Augarten', 'Augartenbrücke']);
+    expect(hits[0]?.score).toBe(1);
+  });
+
+  it('sets a short word beside the name aside', () => {
+    expect(first('the Augarten', 'both')).toBe('Augarten');
+  });
+
+  it('offers nothing for a text no name is like, and nothing for one of a few letters of a name', () => {
+    expect(first('Besprechungsraum 4', 'both')).toBeUndefined();
+    // "Café" is a part of three names and the whole of none.
+    expect(first('Kaffee', 'both')).toBeUndefined();
+    expect(first('', 'both')).toBeUndefined();
+  });
+
+  it('takes the nearer of two names that are as alike', () => {
+    const near = place('Zum Hirschen', 'amenity=restaurant', 48.209, 16.374);
+    const far = place('Zum Hirschn', 'amenity=restaurant', 48.3, 16.5);
+    const ranked = (list: ReadonlyArray<ListedPlace>) =>
+      rankIndex(buildIndex(list, STEPHANSPLATZ), ['Zum Hirsche'], { variant: 'letters' }).map(
+        (hit) => hit.place.name,
+      );
+    expect(ranked([far, near])).toEqual(['Zum Hirschen', 'Zum Hirschn']);
+    expect(ranked([near, far])).toEqual(['Zum Hirschen', 'Zum Hirschn']);
+  });
+
+  it('keeps one entry per name: the branch nearest to the user', () => {
+    const index = buildIndex(
+      [
+        place('Anker', 'shop=bakery', 48.3, 16.5),
+        place('Anker', 'shop=bakery', 48.2083, 16.3739),
+        place('ANKER', 'shop=bakery', 48.25, 16.4),
+      ],
+      STEPHANSPLATZ,
+    );
+    expect(index.entries).toHaveLength(1);
+    expect(index.entries[0]?.place.lat).toBe(48.2083);
+  });
+
+  it('asks the map for a street with the house number the text said', () => {
+    const [hit] = rankIndex(buildIndex(LIST, STEPHANSPLATZ), ['Wohlzeile 5'], { variant: 'both' });
+    expect(hit?.place.name).toBe('Wollzeile');
+    expect(hit?.query).toBe('Wollzeile 5');
+    // A number beside a name that is no street's is not its house number.
+    const [cafe] = rankIndex(buildIndex(LIST, STEPHANSPLATZ), ['Café Sperl 7'], {
+      variant: 'both',
+    });
+    expect(cafe?.query).toBe('Café Sperl');
+  });
+
+  it('says which of the texts asked came closest', () => {
+    const [hit] = rankIndex(
+      buildIndex(LIST, STEPHANSPLATZ),
+      ['Wespernhof', 'Westbahnhof', 'vest barn hof'],
+      { variant: 'both' },
+    );
+    expect(hit?.place.name).toBe('Wien Westbahnhof');
+    expect(hit?.text).toBe('Westbahnhof');
+  });
+
+  it('returns at most the hits asked for, the most alike first', () => {
+    const hits = rankIndex(buildIndex(LIST, STEPHANSPLATZ), ['Cafe Sperl'], {
+      limit: 2,
+      variant: 'letters',
+    });
+    expect(hits).toHaveLength(2);
+    expect(hits[0]!.score).toBeGreaterThan(hits[1]!.score);
+  });
+});
+
+describe('isListedPlaceMeant', () => {
+  const hit = (name: string, query = name) => ({
+    away: 0,
+    place: place(name),
+    query,
+    score: 1,
+    text: name,
+  });
+
+  it('is the name, or one that begins or ends with its words', () => {
+    expect(isListedPlaceMeant(hit('Plachutta Wollzeile'), ['Plachutta'])).toBe(true);
+    expect(isListedPlaceMeant(hit('Wien Hauptbahnhof'), ['Hauptbahnhof'])).toBe(true);
+    expect(isListedPlaceMeant(hit('Café Prückel'), ['Cafe Pruckel'])).toBe(true);
+  });
+
+  it('is not a longer word that begins with it, nor a shorter name', () => {
+    expect(isListedPlaceMeant(hit('Augartenbrücke'), ['Augarten'])).toBe(false);
+    expect(isListedPlaceMeant(hit('Schwarzen'), ['Zum Schwarzen Kameel'])).toBe(false);
+  });
+
+  it('holds an address to the house number asked of the map', () => {
+    expect(isListedPlaceMeant(hit('Wollzeile', 'Wollzeile 5'), ['Wollzeile 5'])).toBe(true);
+    expect(isListedPlaceMeant(hit('Wollzeile'), ['Wollzeile 5'])).toBe(false);
+  });
+});
+
+describe('a list file', () => {
+  it('reads what it writes', () => {
+    expect(parsePlaceList(formatPlaceList(LIST))).toEqual(LIST);
+  });
+
+  it('names a line that is no place, and a file without the header', () => {
+    expect(() => parsePlaceList('name\tlat\tlng\tkind\nCafé\tnorth\t16.3\t\n')).toThrow(/line 2/);
+    expect(() => parsePlaceList('Café\t48.2\t16.3\t\n')).toThrow(/begins with the line/);
+  });
+});
+
+describe('sampleList', () => {
+  const many = Array.from({ length: 200 }, (_, at) => place(`Lokal ${String(at)}`));
+  const keep = (each: ListedPlace) => each.name === 'Lokal 7' || each.name === 'Lokal 150';
+
+  it('keeps the names it must and draws the rest, the same for one seed', () => {
+    const drawn = sampleList(many, { keep, seed: 1, size: 20 });
+    expect(drawn).toHaveLength(20);
+    expect(drawn.filter(keep)).toHaveLength(2);
+    expect(sampleList(many, { keep, seed: 1, size: 20 })).toEqual(drawn);
+    expect(sampleList(many, { keep, seed: 2, size: 20 })).not.toEqual(drawn);
+  });
+
+  it('draws names, with every place of a name drawn', () => {
+    const chain = [...many, place('Lokal 3', 'amenity=cafe', 48.3, 16.5)];
+    const drawn = sampleList(chain, { keep: () => false, seed: 1, size: 200 });
+    expect(new Set(drawn.map((each) => nameKey(each.name))).size).toBe(200);
+    expect(drawn).toHaveLength(201);
+  });
+});
