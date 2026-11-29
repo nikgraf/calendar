@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readLiveCredentials } from './liveCredentials.ts';
 
 const VALUES = {
@@ -71,11 +71,23 @@ describe('readLiveCredentials', () => {
     ]);
   });
 
-  it('takes the environment over 1Password, value by value', () => {
+  it('takes the environment over 1Password, value by value, and names only what the item gave', () => {
     const { cli, root } = fixture(VALUES);
-    expect(
-      readLiveCredentials({ GOOGLE_LIVE_EMAIL: 'env@example.com', GOOGLE_LIVE_OP_CLI: cli }, root),
-    ).toMatchObject({ email: 'env@example.com', refreshToken: 'op-refresh' });
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      expect(
+        readLiveCredentials(
+          { GOOGLE_LIVE_EMAIL: 'env@example.com', GOOGLE_LIVE_OP_CLI: cli },
+          root,
+        ),
+      ).toMatchObject({ email: 'env@example.com', refreshToken: 'op-refresh' });
+      expect(stderr.mock.calls.map(([text]) => String(text))).toEqual([
+        'live Google: GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, ' +
+          'GOOGLE_LIVE_REFRESH_TOKEN from 1Password item "Solunivo Google live" (vault "Only vault")\n',
+      ]);
+    } finally {
+      stderr.mockRestore();
+    }
   });
 
   it('asks 1Password nothing when the environment holds every value', () => {

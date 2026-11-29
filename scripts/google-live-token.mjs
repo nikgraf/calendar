@@ -169,5 +169,5 @@ Set the repository secrets (GOOGLE_DESKTOP_CLIENT_ID/SECRET already exist):
 Update the 1Password item, which local runs read before google-live.local.json
 (signed in as a member who can write its vault):
 
-  op item edit 'Solunivo Google live' --vault '<vault>' 'GOOGLE_LIVE_EMAIL[text]=${email}' 'GOOGLE_LIVE_REFRESH_TOKEN[password]=${tokens.refresh_token}'
+  op item edit '${process.env['GOOGLE_LIVE_OP_ITEM'] || 'Solunivo Google live'}' --vault '${process.env['GOOGLE_LIVE_OP_VAULT'] || '<vault>'}' 'GOOGLE_LIVE_EMAIL[text]=${email}' 'GOOGLE_LIVE_REFRESH_TOKEN[password]=${tokens.refresh_token}'
 `);

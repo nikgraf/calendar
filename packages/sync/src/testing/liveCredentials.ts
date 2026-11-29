@@ -60,8 +60,12 @@ interface OpItem {
   readonly fields?: ReadonlyArray<{ readonly label?: string; readonly value?: string }>;
 }
 
-/** The item's values by key; empty when no service account is configured or the lookup failed. */
-const onePasswordValues = (env: Env): LiveCredentials => {
+/**
+ * The item's values for the keys the environment left out (so its line
+ * names exactly what this run takes from it); empty when no service
+ * account is configured or the lookup failed.
+ */
+const onePasswordValues = (env: Env, wanted: ReadonlyArray<Key>): LiveCredentials => {
   if (!env['OP_SERVICE_ACCOUNT_TOKEN'] && !env['GOOGLE_LIVE_OP_CLI']) {
     return {};
   }
@@ -73,7 +77,9 @@ const onePasswordValues = (env: Env): LiveCredentials => {
       op(['item', 'get', item, '--vault', vault, '--format', 'json', '--reveal']),
     ) as OpItem;
     const byLabel = new Map((parsed.fields ?? []).map((field) => [field.label, field.value]));
-    const found = Object.entries(FIELDS).filter(([, label]) => byLabel.get(label));
+    const found = wanted
+      .map((key) => [key, FIELDS[key]] as const)
+      .filter(([, label]) => byLabel.get(label));
     // Named, since the item wins over a token freshly written to the files.
     process.stderr.write(
       `live Google: ${found.map(([, label]) => label).join(', ') || 'nothing'} from 1Password item "${item}" (vault "${vault}")\n`,
@@ -106,8 +112,8 @@ export const readLiveCredentials = (env: Env, root: string): LiveCredentials => 
   const fromEnv = Object.fromEntries(
     Object.entries(FIELDS).map(([key, name]) => [key, env[name] || undefined]),
   ) as LiveCredentials;
-  const complete = (Object.keys(FIELDS) as Array<Key>).every((key) => fromEnv[key]);
-  const fromOp = complete ? {} : onePasswordValues(env);
+  const wanted = (Object.keys(FIELDS) as Array<Key>).filter((key) => !fromEnv[key]);
+  const fromOp = wanted.length === 0 ? {} : onePasswordValues(env, wanted);
   const live = readJson(join(root, 'google-live.local.json'));
   const oauth = readJson(join(root, 'apps/desktop/google-oauth.local.json'));
   const fromFiles: LiveCredentials = {
