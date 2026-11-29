@@ -225,6 +225,14 @@ was cut (pruned 2026-11-17).
   pinned in the repo (it may be public), naming either address in the
   error (CI logs). Open: a token and address minted together in the wrong
   account agree; the iOS app's own token is the bundle's, unchecked.
+- **Local live runs read the test account from 1Password** (#388) —
+  each value comes from the environment, then a 1Password item read
+  through a service account (a token, or a wrapper that signs `op` in),
+  then the local files. A read names what it took from the item, since
+  the item outranks a token freshly written to the file. Rejected: a
+  signed-in desktop `op` (a biometric prompt mid-run), a reader per
+  suite. Open: the item is updated by hand from the line the token
+  script prints; CI keeps its secrets and never runs `op`.
 - **The Assistant spec on a Sunday** (2026-11-15, `todo/assistant-e2e-today`)
   — the desktop e2e went red on the first Sunday since #308 added the
   spec: its tests draft on `+1`, the grid keeps a draft's day on show once
