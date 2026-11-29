@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { distanceMeters, foldSearchText, type GeoPoint, koelnerKey } from '@calendar/core';
+// By subpath: `placeIndexBuild.ts` runs under plain node, which cannot load core's whole index.
+import { koelnerKey } from '@calendar/core/geo/phonetic';
+import { distanceMeters, type GeoPoint } from '@calendar/core/geo/regions';
+import { foldSearchText } from '@calendar/core/search/match';
 
 /**
  * A spike, measured on the bench and in no app: whether a place the user
@@ -41,6 +44,12 @@ interface Entry {
   readonly key: string;
   readonly place: ListedPlace;
   readonly runs: ReadonlyArray<Run>;
+  /**
+   * The nearest street of the name, where one of its places is a street:
+   * a café called like its street must not cost the street its house
+   * numbers.
+   */
+  readonly street?: ListedPlace | undefined;
 }
 
 export interface PlaceIndex {
@@ -107,6 +116,9 @@ const runsOf = (words: ReadonlyArray<string>): ReadonlyArray<Run> => {
     }));
 };
 
+/** The kinds whose names take a house number: a street's. */
+const isStreet = (place: ListedPlace): boolean => place.kind.startsWith('highway=');
+
 /**
  * The list as it is asked: one entry per name (a chain's branches and a
  * street's segments are one name; the nearest to the user stands for
@@ -122,9 +134,18 @@ export const buildIndex = (places: ReadonlyArray<ListedPlace>, near: GeoPoint): 
     }
     const away = distanceMeters(near, place);
     const known = byName.get(key);
-    if (known === undefined || away < known.away) {
-      byName.set(key, { away, key, place, runs: known?.runs ?? runsOf(words) });
-    }
+    const nearer = known === undefined || away < known.away;
+    const street =
+      isStreet(place) && (known?.street === undefined || away < distanceMeters(near, known.street))
+        ? place
+        : known?.street;
+    byName.set(key, {
+      away: nearer ? away : known.away,
+      key,
+      place: nearer ? place : known.place,
+      runs: known?.runs ?? runsOf(words),
+      street,
+    });
   }
   return { entries: [...byName.values()], near };
 };
@@ -181,6 +202,13 @@ interface Asked {
 }
 
 /**
+ * A text of fewer letters than this is no name's: so short, it is like
+ * too many names by chance, and a list has places called "Cafe" and
+ * "Bar" for a reading that is only that word.
+ */
+const ASKED_LETTERS = 5;
+
+/**
  * The forms of a text that may be a name: its words without the numbers
  * it says (a house number is no part of a street's name), and without a
  * short first or last word (what stood next to the name: "the
@@ -200,7 +228,7 @@ const askedOf = (text: string): ReadonlyArray<Asked> => {
   ];
   return runs
     .map((run) => run.join(''))
-    .filter((run) => run !== '')
+    .filter((run) => run.length >= ASKED_LETTERS)
     .map((run) => ({ letters: run, numbers, sound: koelnerKey(run), text }));
 };
 
@@ -228,9 +256,6 @@ const likeness = (asked: Asked, run: Run, variant: IndexVariant): number => {
 /** Scores are one score to the hundredth: among those the nearer place comes first. */
 const tierOf = (score: number): number => Math.round(score * 100);
 
-/** The kinds whose names take a house number: a street's. */
-const isStreet = (place: ListedPlace): boolean => place.kind.startsWith('highway=');
-
 /**
  * The names of the list the texts resemble, the most alike first and the
  * nearer first among equals: `texts` is the location as a draft holds it
@@ -256,11 +281,13 @@ export const rankIndex = (
       }
     }
     if (best !== undefined) {
-      const numbers = isStreet(entry.place) ? best.asked.numbers : [];
+      // A number said beside a street's name is its house number: the street is the place then.
+      const street = best.asked.numbers.length > 0 ? entry.street : undefined;
+      const place = street ?? entry.place;
       hits.push({
-        away: entry.away,
-        place: entry.place,
-        query: [entry.place.name, ...numbers].join(' '),
+        away: street === undefined ? entry.away : distanceMeters(index.near, street),
+        place,
+        query: [place.name, ...(street === undefined ? [] : best.asked.numbers)].join(' '),
         score: best.score,
         text: best.asked.text,
       });

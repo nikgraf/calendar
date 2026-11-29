@@ -1,10 +1,12 @@
 import type { BenchCase, Expectation } from './cases.ts';
 import { fold } from './check.ts';
+import { distanceMeters } from '@calendar/core/geo/regions';
 import {
   type IndexHit,
   type IndexVariant,
   isListedPlaceMeant,
   type ListedPlace,
+  nameKey,
   type PlaceIndex,
   rankIndex,
 } from './placeIndex.ts';
@@ -163,6 +165,42 @@ export const otherLocations = (cases: ReadonlyArray<BenchCase>): ReadonlyArray<s
   ),
 ];
 
+/**
+ * The names of a whole list that are the turns' places: per turn the
+ * list's names that are one of the case's names to the letter, else the
+ * nearest that begins or ends with one. What a smaller list drawn from
+ * the whole one keeps, so the draws differ only in the other names.
+ */
+export const meantNames = (
+  places: ReadonlyArray<ListedPlace>,
+  turns: ReadonlyArray<AskedTurn>,
+  near: { readonly lat: number; readonly lng: number },
+): ReadonlySet<string> => {
+  const keyed = places.map((place) => ({ key: nameKey(place.name), place }));
+  const kept = new Set<string>();
+  for (const turn of turns) {
+    // An address is its street here: the list holds no house numbers.
+    const names = turn.names.map((name) => name.replaceAll(/\s*\p{N}+\S*/gu, '').trim());
+    const wanted = new Set(names.map(nameKey));
+    const exact = keyed.filter(({ key }) => wanted.has(key));
+    if (exact.length > 0) {
+      for (const { key } of exact) {
+        kept.add(key);
+      }
+      continue;
+    }
+    const alike = keyed
+      .filter(({ place }) =>
+        isListedPlaceMeant({ away: 0, place, query: place.name, score: 1, text: '' }, names),
+      )
+      .sort((a, b) => distanceMeters(near, a.place) - distanceMeters(near, b.place));
+    if (alike[0] !== undefined) {
+      kept.add(alike[0].key);
+    }
+  }
+  return kept;
+};
+
 /** Names looked at per turn: past these the place meant is as good as absent. */
 export const RANK_DEPTH = 10;
 
@@ -175,8 +213,13 @@ export interface TurnRank {
   readonly turn: AskedTurn;
 }
 
-export const rankTurn = (index: PlaceIndex, turn: AskedTurn, variant: IndexVariant): TurnRank => {
-  const hits = rankIndex(index, turn.texts, { limit: RANK_DEPTH, variant });
+export const rankTurn = (
+  index: PlaceIndex,
+  turn: AskedTurn,
+  variant: IndexVariant,
+  depth: number = RANK_DEPTH,
+): TurnRank => {
+  const hits = rankIndex(index, turn.texts, { limit: depth, variant });
   const at = hits.findIndex((hit) => isListedPlaceMeant(hit, turn.names));
   return { ...(at === -1 ? {} : { at: at + 1 }), first: hits[0], turn };
 };
@@ -184,14 +227,12 @@ export const rankTurn = (index: PlaceIndex, turn: AskedTurn, variant: IndexVaria
 /** Whether a list holds a turn's place at all, under whichever of its names. */
 export const listHolds = (index: PlaceIndex, turn: AskedTurn): boolean => {
   const numbers = turn.names.flatMap((name) => name.match(/\p{N}+\S*/gu) ?? []);
-  return index.entries.some(({ place }) =>
+  return index.entries.some(({ place, street }) =>
     isListedPlaceMeant(
       {
         away: 0,
         place,
-        query: [place.name, ...(place.kind.startsWith('highway=') ? numbers.slice(0, 1) : [])].join(
-          ' ',
-        ),
+        query: [place.name, ...(street === undefined ? [] : numbers.slice(0, 1))].join(' '),
         score: 1,
         text: '',
       },
@@ -224,6 +265,22 @@ export const tallyRanks = (index: PlaceIndex, ranks: ReadonlyArray<TurnRank>): R
     unlisted: absent.filter((rank) => !listHolds(index, rank.turn)).length,
   };
 };
+
+const pad = (value: number | string, width: number): string => String(value).padStart(width);
+
+/** How far down a list is looked for the place meant, when the question is what a second look could reach. */
+export const REACH_DEPTHS = [1, 3, 10, 30, 100] as const;
+
+/**
+ * Per depth, the turns whose place meant is among that many first names
+ * (`ranks` looked the deepest of them down): what asking only three
+ * names leaves in the list.
+ */
+export const reachLine = (label: string, ranks: ReadonlyArray<TurnRank>): string =>
+  `   ${label.padEnd(34)} among the first ${REACH_DEPTHS.map(
+    (depth) =>
+      `${String(depth)}: ${pad(ranks.filter((rank) => rank.at !== undefined && rank.at <= depth).length, 2)}`,
+  ).join(' · ')} of ${String(ranks.length)}`;
 
 /** The scores a first name is taken from, as the cost table lists them. */
 export const TAKE_SCORES = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.6, 0.5] as const;
@@ -263,8 +320,6 @@ export const takeCostsOfRun = (turns: ReadonlyArray<AskedTurn>): ReadonlyArray<T
     const right = taken.filter((first) => first.meant).length;
     return { right, score, wrong: taken.length - right };
   });
-
-const pad = (value: number | string, width: number): string => String(value).padStart(width);
 
 /** One line of the grid: a list and a variant, over some turns. */
 export const tallyLine = (label: string, tally: RankTally): string =>

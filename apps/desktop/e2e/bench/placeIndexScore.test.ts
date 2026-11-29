@@ -6,9 +6,11 @@ import {
   askedTurns,
   casesList,
   listHolds,
+  meantNames,
   otherLocations,
   rankLine,
   rankTurn,
+  reachLine,
   takeCosts,
   takeCostsOfRun,
   tallyRanks,
@@ -232,6 +234,33 @@ describe('casesList', () => {
   });
 });
 
+describe('meantNames', () => {
+  const list: ReadonlyArray<ListedPlace> = [
+    ...LIST,
+    { kind: 'amenity=cafe', lat: 48.3, lng: 16.5, name: 'Café Prückel' },
+    { kind: 'amenity=restaurant', lat: 48.19, lng: 16.3, name: 'Plachutta Hietzing' },
+    { kind: 'tourism=hotel', lat: 47.8, lng: 13.04, name: 'Hotel Wollzeile' },
+  ];
+
+  it("keeps the names that are a turn's place to the letter, an address as its street", () => {
+    const kept = meantNames(
+      list,
+      [asked({ names: ['Cafe Pruckel'], texts: [] }), asked({ names: ['Wollzeile 5'], texts: [] })],
+      NEAR,
+    );
+    expect([...kept].sort()).toEqual(['cafepruckel', 'wollzeile']);
+  });
+
+  it('keeps the nearest name that begins or ends with a place the list has under no name of its own', () => {
+    const kept = meantNames(
+      list,
+      [asked({ names: ['Plachutta'], texts: [] }), asked({ names: ['Kaffemik'], texts: [] })],
+      NEAR,
+    );
+    expect([...kept]).toEqual(['plachuttawollzeile']);
+  });
+});
+
 describe('otherLocations', () => {
   it('lists each location text that has no place meant, of the open cases only', () => {
     expect(
@@ -299,6 +328,39 @@ describe('rankTurn and tallyRanks', () => {
       turns: 4,
       unlisted: 1,
     });
+  });
+});
+
+describe('reachLine', () => {
+  it('looks as deep as it is asked for the place meant', () => {
+    // Twelve names, each a letter further from the words than the one before.
+    const many: ReadonlyArray<ListedPlace> = Array.from({ length: 12 }, (_, at) => ({
+      kind: 'amenity=cafe',
+      lat: 48.2082,
+      lng: 16.3738,
+      name: `Gasthaus Pöschl${'x'.repeat(at)}`,
+    }));
+    const index = buildIndex(many, NEAR);
+    const twelfth = asked({
+      names: [`Gasthaus Pöschl${'x'.repeat(11)}`],
+      texts: ['Gasthaus Pöschl'],
+    });
+    expect(rankTurn(index, twelfth, 'letters').at).toBeUndefined();
+    expect(rankTurn(index, twelfth, 'letters', 100).at).toBe(12);
+  });
+
+  it('counts per depth the turns whose place is among that many first names', () => {
+    const turnAsked = asked({ names: [], texts: [] });
+    expect(
+      reachLine('missed', [
+        { at: 1, turn: turnAsked },
+        { at: 3, turn: turnAsked },
+        { at: 25, turn: turnAsked },
+        { turn: turnAsked },
+      ]),
+    ).toBe(
+      '   missed                             among the first 1:  1 · 3:  2 · 10:  2 · 30:  3 · 100:  3 of 4',
+    );
   });
 });
 

@@ -7,9 +7,9 @@ import {
   buildIndex,
   INDEX_VARIANTS,
   type IndexVariant,
-  isListedPlaceMeant,
   type ListedPlace,
   loadPlaceList,
+  nameKey,
   type PlaceIndex,
   rankIndex,
   sampleList,
@@ -20,9 +20,12 @@ import {
   askedTurns,
   casesList,
   costLines,
+  meantNames,
   otherLocations,
   rankLine,
   rankTurn,
+  REACH_DEPTHS,
+  reachLine,
   type RankTally,
   STANDINGS,
   type TakeCost,
@@ -67,7 +70,10 @@ const stampOf = (when: string): string =>
   when.replaceAll(/[-:]/gu, '').replace('T', '-').slice(0, 15);
 
 interface ListScore {
+  /** Every turn by its location's words alone, without the hearing's other readings. */
+  readonly alone: RankTally;
   readonly costs: ReadonlyArray<TakeCost>;
+  readonly costsUntaken: ReadonlyArray<TakeCost>;
   readonly list: string;
   /** Milliseconds the whole list takes per turn, on this machine. */
   readonly msPerTurn: number;
@@ -92,10 +98,19 @@ const scoreList = (
   const started = performance.now();
   const ranks = turns.map((turn) => rankTurn(index, turn, variant));
   const msPerTurn = (performance.now() - started) / Math.max(1, turns.length);
+  // The readings set aside: what the location's own words find.
+  const alone = turns.map((turn) =>
+    rankTurn(index, { ...turn, texts: turn.texts.slice(0, 1) }, variant),
+  );
   return {
     ranks,
     score: {
+      alone: tallyRanks(index, alone),
       costs: takeCosts(ranks),
+      // Where the lookup took nothing: the turns a list's first name could be taken in.
+      costsUntaken: takeCosts(
+        ranks.filter((rank) => rank.turn.standing !== 'taken' && rank.turn.took === undefined),
+      ),
       list,
       msPerTurn,
       names: index.entries.length,
@@ -199,13 +214,8 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('place index bench', () => {
     ];
     if (whole !== undefined) {
       // The names a smaller list must keep: the places the turns mean, where the whole list has them.
-      const meant = (place: ListedPlace): boolean =>
-        turns.some((turn) =>
-          isListedPlaceMeant(
-            { away: 0, place, query: place.name, score: 1, text: '' },
-            turn.names.map((name) => name.replaceAll(/\s*\p{N}+\S*/gu, '').trim()),
-          ),
-        );
+      const kept = meantNames(whole, turns, NEAR);
+      const meant = (place: ListedPlace): boolean => kept.has(nameKey(place.name));
       for (const seed of SAMPLE_SEEDS) {
         lists.push({
           index: buildIndex(sampleList(whole, { keep: meant, seed, size: SAMPLE_SIZE }), NEAR),
@@ -228,11 +238,25 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('place index bench', () => {
           }
         }
         lines.push(
-          `      the first name taken unasked (${score.msPerTurn.toFixed(0)} ms a turn):`,
+          tallyLine(`   every turn, the words alone`, score.alone),
+          `      the first name taken unasked, every turn (${score.msPerTurn.toFixed(0)} ms a turn):`,
           ...costLines(score.costs),
+          '      the first name taken unasked, where the lookup took nothing:',
+          ...costLines(score.costsUntaken),
         );
         if (variant === printed && !/draw [23]$/u.test(name)) {
           lines.push(...ranks.filter((rank) => !rank.turn.blind).map(rankLine));
+        }
+        if (variant === printed && index === lists.at(-1)?.index && whole !== undefined) {
+          // How deep the whole list holds the places: what more than three names could reach.
+          const deep = turns.map((turn) => rankTurn(index, turn, variant, REACH_DEPTHS.at(-1)));
+          lines.push(
+            reachLine('every turn', deep),
+            reachLine(
+              '   missed without a list',
+              deep.filter((rank) => rank.turn.standing === 'missed'),
+            ),
+          );
         }
       }
       lines.push('');

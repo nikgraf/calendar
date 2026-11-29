@@ -124,6 +124,32 @@ describe('rankIndex', () => {
     expect(cafe?.query).toBe('Café Sperl');
   });
 
+  it('keeps a street its house numbers when a nearer place has its name', () => {
+    const list = [
+      place('Praterstrasse', 'public_transport=stop_position', 48.2083, 16.3739),
+      place('Praterstraße', 'highway=secondary', 48.2148, 16.3832),
+    ];
+    const index = buildIndex(list, STEPHANSPLATZ);
+    expect(index.entries).toHaveLength(1);
+    const [numbered] = rankIndex(index, ['Braterstraße 1'], { variant: 'both' });
+    expect(numbered?.query).toBe('Praterstraße 1');
+    expect(numbered?.place.kind).toBe('highway=secondary');
+    // Without a number said, the nearest place of the name stands for it.
+    const [plain] = rankIndex(index, ['Braterstraße'], { variant: 'both' });
+    expect(plain?.query).toBe('Praterstrasse');
+    expect(plain!.away).toBeLessThan(numbered!.away);
+  });
+
+  it('has no name for a text of a few letters, a place called just that included', () => {
+    const list = [...LIST, place('Cafe'), place('Bar', 'amenity=bar')];
+    const hits = rankIndex(buildIndex(list, STEPHANSPLATZ), ['cafe', 'Bar', 'Kaffeebrückle'], {
+      variant: 'both',
+    });
+    expect(hits[0]?.place.name).toBe('Café Prückel');
+    expect(hits.map((hit) => hit.place.name)).not.toContain('Cafe');
+    expect(hits.map((hit) => hit.place.name)).not.toContain('Bar');
+  });
+
   it('says which of the texts asked came closest', () => {
     const [hit] = rankIndex(
       buildIndex(LIST, STEPHANSPLATZ),
