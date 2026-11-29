@@ -73,9 +73,12 @@ const onePasswordValues = (env: Env): LiveCredentials => {
       op(['item', 'get', item, '--vault', vault, '--format', 'json', '--reveal']),
     ) as OpItem;
     const byLabel = new Map((parsed.fields ?? []).map((field) => [field.label, field.value]));
-    return Object.fromEntries(
-      Object.entries(FIELDS).map(([key, label]) => [key, byLabel.get(label) || undefined]),
+    const found = Object.entries(FIELDS).filter(([, label]) => byLabel.get(label));
+    // Named, since the item wins over a token freshly written to the files.
+    process.stderr.write(
+      `live Google: ${found.map(([, label]) => label).join(', ') || 'nothing'} from 1Password item "${item}" (vault "${vault}")\n`,
     );
+    return Object.fromEntries(found.map(([key, label]) => [key, byLabel.get(label)]));
   } catch (error) {
     const detail =
       error instanceof Error

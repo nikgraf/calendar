@@ -1,4 +1,11 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -87,13 +94,29 @@ describe('readLiveCredentials', () => {
   });
 
   it('asks 1Password nothing without a service account, and reads the files', () => {
-    const { root } = fixture(VALUES);
-    expect(readLiveCredentials({}, root)).toEqual({
+    const { calls, cli, root } = fixture(VALUES);
+    // `op` itself on PATH: only the missing token keeps it from being run.
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    symlinkSync(cli, join(bin, 'op'));
+    expect(readLiveCredentials({ PATH: bin }, root)).toEqual({
       clientId: 'file-client',
       clientSecret: 'file-secret',
       email: 'file@example.com',
       refreshToken: 'file-refresh',
     });
+    expect(calls()).toEqual([]);
+  });
+
+  it('runs `op` from PATH under a service account token', () => {
+    const { calls, cli, root } = fixture(VALUES);
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    symlinkSync(cli, join(bin, 'op'));
+    expect(
+      readLiveCredentials({ OP_SERVICE_ACCOUNT_TOKEN: 'ops_fake', PATH: bin }, root),
+    ).toMatchObject({ email: 'op@example.com', refreshToken: 'op-refresh' });
+    expect(calls()).toHaveLength(2);
   });
 
   it('falls through to the files when the item is missing', () => {
