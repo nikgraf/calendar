@@ -866,7 +866,29 @@ guest-side RSVP (needs a second account).
   neither gitignored file: export `GOOGLE_LIVE_EMAIL`,
   `GOOGLE_LIVE_REFRESH_TOKEN`, `GOOGLE_DESKTOP_CLIENT_ID` and
   `GOOGLE_DESKTOP_CLIENT_SECRET` for the command instead, as the workflow
-  does. A failure in `live/globalSetup.ts` prints `live setup failed:
+  does, or let a 1Password service account supply them. Each value is
+  taken from the environment first, then 1Password, then the local
+  files (`testing/liveCredentials.ts`, shared by the Node suite, the
+  desktop spec and the iOS sidecar). 1Password is asked only when
+  `OP_SERVICE_ACCOUNT_TOKEN` is set and the `op` CLI is on PATH, or when
+  `GOOGLE_LIVE_OP_CLI` names a wrapper that signs `op` in by itself (one
+  that reads the token from the Keychain). It reads
+  the item `Solunivo Google live` (`GOOGLE_LIVE_OP_ITEM`) in
+  `GOOGLE_LIVE_OP_VAULT`, or in the only vault the account sees. The
+  item's four fields are labelled with the four variable names above. A
+  failed lookup prints `live Google: 1Password item … not read` and falls
+  through to the files. To fill the item from a machine that has the
+  files, run this from the repo root with `op` signed in as a member who
+  can write the vault (the JSON travels over stdin, never argv):
+  `jq -n --slurpfile live google-live.local.json --slurpfile oauth
+  apps/desktop/google-oauth.local.json '{title: "Solunivo Google live",
+  category: "SECURE_NOTE", fields: [{label: "GOOGLE_LIVE_EMAIL", type:
+  "STRING", value: $live[0].email}, {label: "GOOGLE_LIVE_REFRESH_TOKEN",
+  type: "CONCEALED", value: $live[0].refreshToken}, {label:
+  "GOOGLE_DESKTOP_CLIENT_ID", type: "STRING", value: $oauth[0].clientId},
+  {label: "GOOGLE_DESKTOP_CLIENT_SECRET", type: "CONCEALED", value:
+  ($oauth[0].clientSecret // "")}]}' | op item create --vault "<vault>" -`.
+  A failure in `live/globalSetup.ts` prints `live setup failed:
   <reason>` first; vitest then crashes printing it (`Startup Error …
   TypeError: code.charCodeAt is not a function`, "No test files found"),
   so look for that line.

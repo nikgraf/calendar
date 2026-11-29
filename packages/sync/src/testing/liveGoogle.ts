@@ -1,6 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { reposLayer, runMigrations } from '@calendar/db';
 import {
@@ -17,6 +14,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { Context, Data, Effect, Layer, ManagedRuntime } from 'effect';
+import { liveCredentials } from './liveCredentials.ts';
 import { LIVE_ACCOUNT_ID, liveWireLayer } from './liveWire.ts';
 import type { HttpClient } from 'effect/http';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
@@ -67,9 +65,10 @@ export { type LiveCalendarListEntry, type LiveEvent, type LiveTask } from './liv
  * first request goes through the TokenManager's refresh like a real
  * sign-in that aged.
  *
- * Config comes from the environment (CI secrets) or, locally, the
- * gitignored `google-live.local.json` written by
- * `scripts/google-live-token.mjs`. See docs/google-sync-and-testing.md.
+ * Config comes from the environment (CI secrets), then the 1Password
+ * item, then the gitignored `google-live.local.json` written by
+ * `scripts/google-live-token.mjs` (`liveCredentials.ts`). See
+ * docs/google-sync-and-testing.md.
  */
 
 export interface LiveGoogleConfig {
@@ -83,28 +82,19 @@ export interface LiveGoogleConfig {
   readonly runTag: string;
 }
 
-const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-
-const readJson = (path: string): Record<string, string> | undefined =>
-  existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>) : undefined;
-
 const SETUP_HINT =
   'the live Google suite needs GOOGLE_LIVE_REFRESH_TOKEN, GOOGLE_LIVE_EMAIL and ' +
-  'GOOGLE_DESKTOP_CLIENT_ID (or google-live.local.json + apps/desktop/google-oauth.local.json): ' +
+  'GOOGLE_DESKTOP_CLIENT_ID (or the 1Password item, or google-live.local.json + ' +
+  'apps/desktop/google-oauth.local.json): ' +
   'run `node scripts/google-live-token.mjs --write` once — see docs/google-sync-and-testing.md';
 
 /**
- * Environment first, then the two gitignored local files. Throws with the
+ * Environment first, then 1Password, then the two gitignored local files. Throws with the
  * setup hint when anything is missing: a live file that silently skipped
  * would report green while testing nothing.
  */
 export const liveGoogleConfigFromEnv = (): LiveGoogleConfig => {
-  const live = readJson(join(REPO_ROOT, 'google-live.local.json'));
-  const oauth = readJson(join(REPO_ROOT, 'apps/desktop/google-oauth.local.json'));
-  const refreshToken = process.env['GOOGLE_LIVE_REFRESH_TOKEN'] || live?.['refreshToken'];
-  const email = process.env['GOOGLE_LIVE_EMAIL'] || live?.['email'];
-  const clientId = process.env['GOOGLE_DESKTOP_CLIENT_ID'] || oauth?.['clientId'];
-  const clientSecret = process.env['GOOGLE_DESKTOP_CLIENT_SECRET'] || oauth?.['clientSecret'];
+  const { clientId, clientSecret, email, refreshToken } = liveCredentials();
   if (!refreshToken || !email || !clientId) {
     throw new Error(SETUP_HINT);
   }

@@ -1,0 +1,122 @@
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { readLiveCredentials } from './liveCredentials.ts';
+
+const VALUES = {
+  GOOGLE_DESKTOP_CLIENT_ID: 'op-client',
+  GOOGLE_DESKTOP_CLIENT_SECRET: 'op-secret',
+  GOOGLE_LIVE_EMAIL: 'op@example.com',
+  GOOGLE_LIVE_REFRESH_TOKEN: 'op-refresh',
+};
+
+/** A checkout holding the two local files, and a fake `op` that logs its calls. */
+const fixture = (opItem: Record<string, string> | 'missing', vaults = ['Only vault']) => {
+  const root = mkdtempSync(join(tmpdir(), 'live-credentials-'));
+  mkdirSync(join(root, 'apps/desktop'), { recursive: true });
+  writeFileSync(
+    join(root, 'google-live.local.json'),
+    JSON.stringify({ email: 'file@example.com', refreshToken: 'file-refresh' }),
+  );
+  writeFileSync(
+    join(root, 'apps/desktop/google-oauth.local.json'),
+    JSON.stringify({ clientId: 'file-client', clientSecret: 'file-secret' }),
+  );
+  const log = join(root, 'op.log');
+  const item =
+    opItem === 'missing'
+      ? `echo '[ERROR] "x" isn'"'"'t an item' >&2; exit 1`
+      : `echo '${JSON.stringify({ fields: Object.entries(opItem).map(([label, value]) => ({ label, value })) })}'`;
+  const cli = join(root, 'fake-op');
+  writeFileSync(
+    cli,
+    [
+      '#!/bin/sh',
+      `echo "$*" >> '${log}'`,
+      `if [ "$1" = vault ]; then echo '${JSON.stringify(vaults.map((name) => ({ name })))}'; exit 0; fi`,
+      item,
+    ].join('\n'),
+  );
+  chmodSync(cli, 0o755);
+  const calls = (): Array<string> => {
+    try {
+      return readFileSync(log, 'utf8').trim().split('\n');
+    } catch {
+      return [];
+    }
+  };
+  return { calls, cli, root };
+};
+
+describe('readLiveCredentials', () => {
+  it('takes 1Password over the local files', () => {
+    const { calls, cli, root } = fixture(VALUES);
+    expect(readLiveCredentials({ GOOGLE_LIVE_OP_CLI: cli }, root)).toEqual({
+      clientId: 'op-client',
+      clientSecret: 'op-secret',
+      email: 'op@example.com',
+      refreshToken: 'op-refresh',
+    });
+    expect(calls()).toEqual([
+      'vault list --format json',
+      'item get Solunivo Google live --vault Only vault --format json --reveal',
+    ]);
+  });
+
+  it('takes the environment over 1Password, value by value', () => {
+    const { cli, root } = fixture(VALUES);
+    expect(
+      readLiveCredentials({ GOOGLE_LIVE_EMAIL: 'env@example.com', GOOGLE_LIVE_OP_CLI: cli }, root),
+    ).toMatchObject({ email: 'env@example.com', refreshToken: 'op-refresh' });
+  });
+
+  it('asks 1Password nothing when the environment holds every value', () => {
+    const { calls, cli, root } = fixture(VALUES);
+    readLiveCredentials(
+      {
+        GOOGLE_DESKTOP_CLIENT_ID: 'env-client',
+        GOOGLE_DESKTOP_CLIENT_SECRET: 'env-secret',
+        GOOGLE_LIVE_EMAIL: 'env@example.com',
+        GOOGLE_LIVE_OP_CLI: cli,
+        GOOGLE_LIVE_REFRESH_TOKEN: 'env-refresh',
+      },
+      root,
+    );
+    expect(calls()).toEqual([]);
+  });
+
+  it('asks 1Password nothing without a service account, and reads the files', () => {
+    const { root } = fixture(VALUES);
+    expect(readLiveCredentials({}, root)).toEqual({
+      clientId: 'file-client',
+      clientSecret: 'file-secret',
+      email: 'file@example.com',
+      refreshToken: 'file-refresh',
+    });
+  });
+
+  it('falls through to the files when the item is missing', () => {
+    const { cli, root } = fixture('missing');
+    expect(readLiveCredentials({ GOOGLE_LIVE_OP_CLI: cli }, root)).toMatchObject({
+      email: 'file@example.com',
+    });
+  });
+
+  it('needs GOOGLE_LIVE_OP_VAULT when the account sees several vaults', () => {
+    const several = fixture(VALUES, ['One', 'Two']);
+    expect(readLiveCredentials({ GOOGLE_LIVE_OP_CLI: several.cli }, several.root)).toMatchObject({
+      email: 'file@example.com',
+    });
+    const named = fixture(VALUES, ['One', 'Two']);
+    expect(
+      readLiveCredentials(
+        { GOOGLE_LIVE_OP_CLI: named.cli, GOOGLE_LIVE_OP_VAULT: 'Two' },
+        named.root,
+      ),
+    ).toMatchObject({ email: 'op@example.com' });
+    expect(named.calls()).toEqual([
+      'item get Solunivo Google live --vault Two --format json --reveal',
+    ]);
+  });
+});
