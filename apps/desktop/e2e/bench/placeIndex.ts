@@ -19,7 +19,7 @@ import { foldSearchText } from '@calendar/core/search/match';
 
 /** One name of the list: what it is called, where it is and what kind of thing it is. */
 export interface ListedPlace {
-  /** What the list's source calls its kind ("amenity=cafe", "street"); empty when it says none. */
+  /** What the list's source calls its kind ("amenity=cafe", "highway=residential"); empty when it says none. */
   readonly kind: string;
   readonly lat: number;
   readonly lng: number;
@@ -116,7 +116,7 @@ const runsOf = (words: ReadonlyArray<string>): ReadonlyArray<Run> => {
     }));
 };
 
-/** The kinds whose names take a house number: a street's. */
+/** The kinds whose names take a house number: OpenStreetMap's `highway`, a street. */
 const isStreet = (place: ListedPlace): boolean => place.kind.startsWith('highway=');
 
 /**
@@ -188,7 +188,8 @@ const alike = (a: string, b: string, floor: number): number => {
   if (longer === 0) {
     return 0;
   }
-  const most = Math.floor((1 - floor) * longer);
+  // A hair more than the product: 0.6 × 10 must not round down to five slips.
+  const most = Math.floor((1 - floor) * longer + 1e-9);
   const distance = editDistance(a, b, most);
   return distance > most ? 0 : 1 - distance / longer;
 };
@@ -333,16 +334,23 @@ export const parsePlaceList = (text: string): ReadonlyArray<ListedPlace> => {
   if (header?.trim() !== 'name\tlat\tlng\tkind') {
     throw new Error('a place list begins with the line "name<tab>lat<tab>lng<tab>kind"');
   }
-  return lines
-    .filter((line) => line.trim() !== '')
-    .map((line, at) => {
-      const [name = '', lat = '', lng = '', kind = ''] = line.split('\t');
-      const place = { kind: kind.trim(), lat: Number(lat), lng: Number(lng), name: name.trim() };
-      if (place.name === '' || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) {
-        throw new Error(`place list line ${String(at + 2)}: a name and its coordinates`);
-      }
-      return place;
-    });
+  return lines.flatMap((line, at) => {
+    if (line.trim() === '') {
+      return [];
+    }
+    const [name = '', lat = '', lng = '', kind = ''] = line.split('\t');
+    const place = { kind: kind.trim(), lat: Number(lat), lng: Number(lng), name: name.trim() };
+    // An empty cell is no coordinate: Number('') is 0.
+    const placed =
+      lat.trim() !== '' &&
+      lng.trim() !== '' &&
+      Number.isFinite(place.lat) &&
+      Number.isFinite(place.lng);
+    if (place.name === '' || !placed) {
+      throw new Error(`place list line ${String(at + 2)}: a name and its coordinates`);
+    }
+    return [place];
+  });
 };
 
 export const loadPlaceList = (path: string): ReadonlyArray<ListedPlace> =>

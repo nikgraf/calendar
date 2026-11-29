@@ -455,6 +455,34 @@ const runCase = async (
   };
 };
 
+/**
+ * The list a run names (MODEL_BENCH_PLACE_INDEX: a file, or the cases'
+ * own names) as it is asked beside MapKit, and how the report's settings
+ * name it. None without a list or without MapKit to look its names up.
+ */
+const listOf = (
+  options: ReturnType<typeof listedOptionsOf>,
+  places: PlaceLookup | undefined,
+): { readonly listed: Listed; readonly settings: string } | undefined => {
+  if (options === undefined || places === undefined) {
+    return undefined;
+  }
+  const list =
+    options.path === CASES_LIST
+      ? casesList(loadCases(join(BENCH_DIR, 'cases')), CITIES[NEAR]!)
+      : loadPlaceList(options.path);
+  const index = buildIndex(list, CITIES[NEAR]!);
+  const how = [
+    options.variant,
+    options.take === undefined ? 'offered' : `taken from ${String(options.take)}`,
+    ...(options.always ? ['asked always'] : []),
+  ].join(', ');
+  return {
+    listed: { cache: new Map(), index, options },
+    settings: `and of a list of ${String(index.entries.length)} names (${how})`,
+  };
+};
+
 /** What runs around the model, per MODEL_BENCH_PIPELINE: the tuned path unless it names others. */
 const pipelines = (): ReadonlyArray<Pipeline> => {
   const asked = (process.env['MODEL_BENCH_PIPELINE'] ?? '')
@@ -534,29 +562,14 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
         : [];
     // A list of the area's names, asked where the lookup took nothing: only beside MapKit.
     const listOptions = listedOptionsOf(process.env);
-    const list =
-      listOptions === undefined
-        ? undefined
-        : listOptions.path === CASES_LIST
-          ? casesList(loadCases(join(BENCH_DIR, 'cases')), CITIES[NEAR]!)
-          : loadPlaceList(listOptions.path);
-    const listed: Listed | undefined =
-      places === undefined || listOptions === undefined || list === undefined
-        ? undefined
-        : { cache: new Map(), index: buildIndex(list, CITIES[NEAR]!), options: listOptions };
+    const list = listOf(listOptions, places);
     const around = [
       recorded && speech !== undefined ? `heard with: ${deviceText(device)}` : undefined,
       recorded && speech !== undefined && placeNames.length > 0
         ? `${String(Math.min(placeNames.length, VOCABULARY_LIMIT))} places listed`
         : undefined,
       places === undefined ? undefined : 'places asked of MapKit',
-      listed === undefined || listOptions === undefined
-        ? undefined
-        : `and of a list of ${String(listed.index.entries.length)} names (${listOptions.variant}${
-            listOptions.take === undefined
-              ? ', offered'
-              : `, taken from ${String(listOptions.take)}`
-          }${listOptions.always ? ', asked always' : ''})`,
+      list?.settings,
     ].filter((part) => part !== undefined);
     if (around.length > 0) {
       log(`   ${around.join('; ')}\n`);
@@ -580,6 +593,12 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
           log(`   report: ${writeReport(outDir, after)}\n`);
         }
         return;
+      }
+      if (listOptions !== undefined && list === undefined) {
+        // A list is asked beside MapKit, which looks its names up: without it the run would be one without a list.
+        throw new Error(
+          'MODEL_BENCH_PLACE_INDEX needs MODEL_BENCH_PLACES=mapkit and the helper (pnpm --filter @calendar/desktop build:helper)',
+        );
       }
       // A folder without Parakeet's files stops the run: its phrases would be Apple's words under Parakeet's name.
       await speech?.ready();
@@ -616,7 +635,7 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
             await runCase(benchCase, {
               book,
               device,
-              listed,
+              listed: list?.listed,
               model,
               pipeline: provider.pipeline,
               placeNames,

@@ -46,6 +46,25 @@ describe('editDistance', () => {
     expect(editDistance('kaffee', 'cafe')).toBe(3);
   });
 
+  it('counts the same with a most as without, up to it', () => {
+    // A generator with a fixed start: the same words run after run.
+    let state = 7;
+    const next = (below: number): number => {
+      state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return state % below;
+    };
+    const word = (): string => Array.from({ length: next(9) }, () => 'abcd'[next(4)]!).join('');
+    for (let run = 0; run < 400; run += 1) {
+      const [a, b] = [word(), word()];
+      const whole = editDistance(a, b);
+      for (const most of [0, 1, 2, 4, 8]) {
+        expect(editDistance(a, b, most), `${a}|${b}|${String(most)}`).toBe(
+          whole <= most ? whole : most + 1,
+        );
+      }
+    }
+  });
+
   it('stops counting past the most that is asked', () => {
     expect(editDistance('wollzeile', 'augarten', 2)).toBe(3);
     expect(editDistance('ab', 'abcdef', 2)).toBe(3);
@@ -203,6 +222,10 @@ describe('a list file', () => {
 
   it('names a line that is no place, and a file without the header', () => {
     expect(() => parsePlaceList('name\tlat\tlng\tkind\nCafé\tnorth\t16.3\t\n')).toThrow(/line 2/);
+    // Counted in the file, blank lines too; and an empty cell is no coordinate.
+    expect(() =>
+      parsePlaceList('name\tlat\tlng\tkind\nCafé\t48.2\t16.3\t\n\nBar\t\t16.3\t\n'),
+    ).toThrow(/line 4/);
     expect(() => parsePlaceList('Café\t48.2\t16.3\t\n')).toThrow(/begins with the line/);
   });
 });
