@@ -144,7 +144,12 @@ export const withListed = (
   listed: ReadonlyArray<PlaceCandidate>,
 ): ReadonlyArray<PlaceCandidate> => {
   const took = preselectedPlace(candidates);
-  return mergePlaceCandidates(took === undefined ? listed : [took, ...listed], candidates);
+  // Merged from nothing, so each is held against all before it: the place taken and a listed
+  // name that is it, or two listed names MapKit answers with one place, are one place.
+  return mergePlaceCandidates(
+    [],
+    [...(took === undefined ? [] : [took]), ...listed, ...candidates],
+  );
 };
 
 /** A lookup's answer, with the names a list gave where one was asked. */

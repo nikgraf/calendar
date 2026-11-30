@@ -38,8 +38,11 @@ const KIND_COLUMNS = [
 
 /**
  * Things of one name in one square of this many degrees (about a
- * kilometre) are one line: a street's segments, a stop's platforms. The
- * index keeps one per name anyway; this keeps the file small.
+ * kilometre) are one line: a street's segments, a stop's platforms. A
+ * street and what is not one are kept apart, so a stop called like its
+ * street does not cost the street its line: the index keeps the nearest
+ * place and the nearest street of a name (`buildIndex`), and this keeps
+ * the file small.
  */
 const SAME_NAME_DEGREES = 0.01;
 
@@ -52,7 +55,7 @@ export interface SourceResult {
 /**
  * The list one or more Overpass answers hold: a line per name of each
  * thing that has coordinates and a kind, one per name and square of the
- * map (the first met stays).
+ * map for its streets and one for everything else (the first met stays).
  */
 export const listFromOverpass = (answers: ReadonlyArray<string>): SourceResult => {
   const places: Array<ListedPlace> = [];
@@ -97,6 +100,7 @@ export const listFromOverpass = (answers: ReadonlyArray<string>): SourceResult =
       for (const name of names) {
         const key = [
           nameKey(name),
+          kindKey === 'highway' ? 'street' : 'place',
           Math.round(where.lat / SAME_NAME_DEGREES),
           Math.round(where.lng / SAME_NAME_DEGREES),
         ].join('|');

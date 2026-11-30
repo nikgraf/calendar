@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
@@ -45,13 +45,20 @@ describe('placeIndexBuild.ts', () => {
   });
 
   it('says how it is used when it is given no answers, and writes nothing', () => {
-    let failure: { status?: number | null; stderr?: string } | undefined;
+    const dir = mkdtempSync(join(tmpdir(), 'place-index-build-'));
     try {
-      run(['list.tsv']);
-    } catch (error) {
-      failure = error as { status?: number | null; stderr?: string };
+      const out = join(dir, 'list.tsv');
+      let failure: { status?: number | null; stderr?: string } | undefined;
+      try {
+        run([out]);
+      } catch (error) {
+        failure = error as { status?: number | null; stderr?: string };
+      }
+      expect(failure?.status).toBe(2);
+      expect(failure?.stderr).toContain('usage: node apps/desktop/e2e/bench/placeIndexBuild.ts');
+      expect(existsSync(out)).toBe(false);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
     }
-    expect(failure?.status).toBe(2);
-    expect(failure?.stderr).toContain('usage: node apps/desktop/e2e/bench/placeIndexBuild.ts');
   });
 });

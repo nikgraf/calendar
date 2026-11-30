@@ -14,6 +14,7 @@ import {
   takeCosts,
   takeCostsOfRun,
   tallyRanks,
+  tookNothing,
 } from './placeIndexScore.ts';
 import type { ListedName, PlaceOutcome } from './places.ts';
 import type { BenchReport, TurnReport } from './report.ts';
@@ -195,6 +196,37 @@ describe('askedTurns', () => {
       ]),
       cases,
     );
+    // A listed name taken from a score is the run's take, not the lookup's: it had taken nothing.
+    const [byList, beside] = askedTurns(
+      report([
+        [
+          'missed',
+          turn(
+            outcome('Kaffeebrückel', {
+              candidates: [{ match: 'exact', name: 'Café Brückl', source: 'mapkit' }],
+              took: 'Café Brückl',
+              withoutList: { taken: false },
+            }),
+          ),
+        ],
+        // And beside a place the lookup took wrongly, what stands in the outcome is still that place.
+        [
+          'offered',
+          turn(
+            outcome('Kaffeebrückel', {
+              candidates: [wrong],
+              offered: 2,
+              took: 'Café Brückl',
+              withoutList: { offered: 3, taken: false, took: 'Brückenwirt' },
+            }),
+          ),
+        ],
+      ]),
+      cases,
+    );
+    expect(byList?.took).toBeUndefined();
+    expect(beside?.took).toBe('Brückenwirt');
+    expect([byList, beside].map((each) => tookNothing(each!))).toEqual([true, false]);
     expect(turns.map((each) => each.took)).toEqual([
       'Brückenwirt',
       'Brückenwirt',
@@ -212,13 +244,15 @@ describe('askedTurns', () => {
 });
 
 describe('casesList', () => {
-  it('lists every name the cases give once, an address as its street', () => {
+  it('lists every name the open cases give once, an address as its street', () => {
     const list = casesList(
       [
         benchCase('a', { place: ['Café Prückel'] }),
         benchCase('b', { place: ['Café Prückel', 'Prückel'] }),
         benchCase('c', { place: ['Wollzeile 5'] }),
         benchCase('d', { location: 'office' }),
+        // A blind case's place is no name of a list that is printed.
+        benchCase('e', { place: ['Kaffemik'] }, true),
       ],
       NEAR,
     );
@@ -381,6 +415,30 @@ describe('takeCosts', () => {
     const costs = takeCosts(ranks);
     expect(costs.find((cost) => cost.score === 1)).toEqual({ right: 1, score: 1, wrong: 1 });
     expect(costs.find((cost) => cost.score === 0.5)).toEqual({ right: 2, score: 0.5, wrong: 1 });
+  });
+
+  it('counts a run only where the lookup had taken nothing', () => {
+    const name: ListedName = {
+      found: 'Café Prückel',
+      meant: true,
+      name: 'Café Prückel',
+      query: 'Café Prückel',
+      score: 1,
+      taken: false,
+      text: 'words',
+    };
+    const turns = [
+      asked({ listed: [name], names: [], texts: [] }),
+      // Asked always: beside a place taken rightly, and beside one taken wrongly, nothing is taken.
+      asked({ listed: [name], names: [], standing: 'taken', texts: [] }),
+      asked({ listed: [{ ...name, meant: false }], names: [], texts: [], took: 'Brückenwirt' }),
+    ];
+    expect(turns.map(tookNothing)).toEqual([true, false, false]);
+    expect(takeCostsOfRun(turns).find((cost) => cost.score === 1)).toEqual({
+      right: 1,
+      score: 1,
+      wrong: 0,
+    });
   });
 
   it('counts a run by the first name MapKit had a place under', () => {

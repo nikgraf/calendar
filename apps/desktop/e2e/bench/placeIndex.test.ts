@@ -97,8 +97,16 @@ describe('rankIndex', () => {
     expect(hits[0]?.score).toBe(1);
   });
 
-  it('sets a short word beside the name aside', () => {
-    expect(first('the Augarten', 'both')).toBe('Augarten');
+  it('sets a first or last word of at most a quarter of the letters aside', () => {
+    const list = [...LIST, place('Burggarten', 'leisure=park', 48.2044, 16.3657)];
+    const hit = (text: string) =>
+      rankIndex(buildIndex(list, STEPHANSPLATZ), [text], { variant: 'both' })[0];
+    // "the" is three of thirteen letters: the rest is the name whole.
+    expect(hit('the Burggarten')).toMatchObject({ place: { name: 'Burggarten' }, score: 1 });
+    expect(hit('Burggarten bis')).toMatchObject({ place: { name: 'Burggarten' }, score: 1 });
+    // Three of eleven is more than a quarter: the words stay as they are, and are only like the name.
+    expect(hit('the Augarten')?.place.name).toBe('Augarten');
+    expect(hit('the Augarten')!.score).toBeLessThan(0.8);
   });
 
   it('offers nothing for a text no name is like, and nothing for one of a few letters of a name', () => {
@@ -109,14 +117,20 @@ describe('rankIndex', () => {
   });
 
   it('takes the nearer of two names that are as alike', () => {
-    const near = place('Zum Hirschen', 'amenity=restaurant', 48.209, 16.374);
-    const far = place('Zum Hirschn', 'amenity=restaurant', 48.3, 16.5);
-    const ranked = (list: ReadonlyArray<ListedPlace>) =>
-      rankIndex(buildIndex(list, STEPHANSPLATZ), ['Zum Hirsche'], { variant: 'letters' }).map(
-        (hit) => hit.place.name,
-      );
-    expect(ranked([far, near])).toEqual(['Zum Hirschen', 'Zum Hirschn']);
-    expect(ranked([near, far])).toEqual(['Zum Hirschen', 'Zum Hirschn']);
+    // Each one letter from the words, at the same length: one score. The far one is first by its letters.
+    const near = place('Zum Hirschin', 'amenity=restaurant', 48.209, 16.374);
+    const far = place('Zum Hirschan', 'amenity=restaurant', 48.3, 16.5);
+    for (const variant of ['letters', 'both'] as const) {
+      const ranked = (list: ReadonlyArray<ListedPlace>) =>
+        rankIndex(buildIndex(list, STEPHANSPLATZ), ['Zum Hirschen'], { variant });
+      const [first, second] = ranked([far, near]);
+      expect(first?.score).toBe(second?.score);
+      expect([first?.place.name, second?.place.name]).toEqual(['Zum Hirschin', 'Zum Hirschan']);
+      expect(ranked([near, far]).map((hit) => hit.place.name)).toEqual([
+        'Zum Hirschin',
+        'Zum Hirschan',
+      ]);
+    }
   });
 
   it('keeps one entry per name: the branch nearest to the user', () => {

@@ -126,14 +126,20 @@ export const askedTurns = (
   );
 };
 
-/** The cases' own names as a list: every place meant, at the user's point (no place is nearer). */
+/**
+ * The cases' own names as a list: every place meant, at the user's point
+ * (no place is nearer). The open cases' only: a list's names are printed
+ * and kept in reports, and a blind case's words are in neither.
+ */
 export const casesList = (
   cases: ReadonlyArray<BenchCase>,
   near: { readonly lat: number; readonly lng: number },
 ): ReadonlyArray<ListedPlace> =>
   [
     ...new Set(
-      cases.flatMap((benchCase) => benchCase.turns.flatMap((turn) => turn.expect.place ?? [])),
+      cases
+        .filter((benchCase) => !benchCase.blind)
+        .flatMap((benchCase) => benchCase.turns.flatMap((turn) => turn.expect.place ?? [])),
     ),
   ].map((name) => ({
     // An address is its street's name and a number: listed as a street, it takes the number said.
@@ -305,13 +311,21 @@ export const takeCosts = (ranks: ReadonlyArray<TurnRank>): ReadonlyArray<TakeCos
   });
 
 /**
- * The same from a run that asked MapKit for each name (`ListedName`):
- * taken is the first name MapKit has a place under, right when that
- * place is the place meant.
+ * Whether the lookup took no place for a turn, right or wrong: the only
+ * turns a list's first name can be taken in (beside a place the lookup
+ * took, a listed name is only offered).
+ */
+export const tookNothing = (turn: AskedTurn): boolean =>
+  turn.standing !== 'taken' && turn.took === undefined;
+
+/**
+ * The same from a run that asked MapKit for each name (`ListedName`),
+ * over the turns where the lookup took nothing: taken is the first name
+ * MapKit has a place under, right when that place is the place meant.
  */
 export const takeCostsOfRun = (turns: ReadonlyArray<AskedTurn>): ReadonlyArray<TakeCost> =>
   TAKE_SCORES.map((score) => {
-    const taken = turns.flatMap((turn) => {
+    const taken = turns.filter(tookNothing).flatMap((turn) => {
       const [first] = turn.listed ?? [];
       return first !== undefined && first.found !== undefined && first.score >= score
         ? [first]

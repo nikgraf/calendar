@@ -152,6 +152,110 @@ describe('askListed', () => {
     expect(answer.listed?.map((each) => each.name)).toEqual(['Café Prückel']);
   });
 
+  it('lists a place once when the lookup took it and a listed name finds it again', async () => {
+    const asked: Array<string> = [];
+    // The lookup took Café Prückel; asked always, the list's first name is that place too.
+    const answer = await askListed(
+      { candidates: [candidate('Café Prückel'), candidate('Café Brücke', {}, 3)], failures: [] },
+      {
+        cache: new Map(),
+        index,
+        names: ['Café Prückel'],
+        near: 'vienna',
+        options: { always: true, take: undefined, variant: 'both' },
+        places: lookup(asked),
+        texts: ['Kaffeebrückel'],
+      },
+    );
+    expect(answer.candidates.map((each) => each.geo.name)).toEqual(['Café Prückel', 'Café Brücke']);
+    expect(preselectedPlace(answer.candidates)?.geo.name).toBe('Café Prückel');
+  });
+
+  it("lists a place once when two of the list's names are it", async () => {
+    // "Stephansplatz" and "Stephansplatz U": MapKit answers both with the square.
+    const square: ReadonlyArray<ListedPlace> = [
+      { kind: 'place=square', lat: 48.2085, lng: 16.3731, name: 'Stephansplatz' },
+      { kind: 'railway=station', lat: 48.2083, lng: 16.3722, name: 'Stephansplatz U' },
+    ];
+    const answer = await askListed(
+      { candidates: [candidate('Kaffeehaus', { match: 'search' }, 5)], failures: [] },
+      {
+        cache: new Map(),
+        index: buildIndex(square, { lat: 48.2082, lng: 16.3738 }),
+        names: ['Stephansplatz'],
+        near: 'vienna',
+        options: { always: false, take: undefined, variant: 'both' },
+        places: {
+          ask: () => Promise.reject(new Error('not asked here')),
+          named: () => Promise.resolve({ candidates: [candidate('Stephansplatz')], failures: [] }),
+        },
+        texts: ['Stefanplatz'],
+      },
+    );
+    expect(answer.candidates.map((each) => each.geo.name)).toEqual(['Stephansplatz', 'Kaffeehaus']);
+    // Both names are still said to have found it.
+    expect(answer.listed?.map((each) => each.found)).toEqual(['Stephansplatz', 'Stephansplatz']);
+  });
+
+  it('asks MapKit again for a name whose search it let down', async () => {
+    const asked: Array<string> = [];
+    const cache = new Map();
+    let fails = true;
+    const places: PlaceLookup = {
+      ask: () => Promise.reject(new Error('not asked here')),
+      named: (_near, name) => {
+        asked.push(name);
+        const failed = fails;
+        fails = false;
+        return Promise.resolve(
+          failed
+            ? { candidates: [], failures: ['geo.resolve: throttled'] }
+            : { candidates: [candidate(name)], failures: [] },
+        );
+      },
+    };
+    const once = () =>
+      askListed(
+        { candidates: [], failures: [] },
+        {
+          cache,
+          index,
+          names: ['Café Prückel'],
+          near: 'vienna',
+          options: { always: false, take: undefined, variant: 'both' },
+          places,
+          texts: ['Kaffeebrückel'],
+        },
+      );
+    const let_down = await once();
+    expect(let_down.failures).toEqual(['geo.resolve: throttled']);
+    expect(let_down.candidates).toEqual([]);
+    const again = await once();
+    expect(asked).toEqual(['Café Prückel', 'Café Prückel']);
+    expect(again.candidates.map((each) => each.geo.name)).toEqual(['Café Prückel']);
+    // And a search that threw is asked again too.
+    const thrown: PlaceLookup = {
+      ask: places.ask,
+      named: () => Promise.reject(new Error('helper gone')),
+    };
+    const fresh = new Map();
+    const run = () =>
+      askListed(
+        { candidates: [], failures: [] },
+        {
+          cache: fresh,
+          index,
+          names: ['Café Prückel'],
+          near: 'vienna',
+          options: { always: false, take: undefined, variant: 'both' },
+          places: thrown,
+          texts: ['Kaffeebrückel'],
+        },
+      );
+    await expect(run()).rejects.toThrow('helper gone');
+    expect(fresh.size).toBe(0);
+  });
+
   it('leaves a lookup that took a place as it is, and asks nothing', async () => {
     const asked: Array<string> = [];
     const taken = { candidates: [candidate('Café Central')], failures: [] };

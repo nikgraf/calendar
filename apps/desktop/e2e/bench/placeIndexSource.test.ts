@@ -60,6 +60,19 @@ describe('listFromOverpass', () => {
     expect(places.map((place) => place.name)).toEqual(['Wollzeile', 'Anker', 'Anker']);
   });
 
+  it('keeps a street beside a stop of its name in the same square', () => {
+    // Overpass lists nodes before ways: the stop is met first.
+    const { places } = listFromOverpass([
+      answer(
+        row({ '@lat': '48.2082', '@lon': '16.3738', name: 'Rettichgasse', railway: 'tram_stop' }),
+        row({ '@lat': '48.2083', '@lon': '16.3739', name: 'Rettichgasse', railway: 'tram_stop' }),
+        row({ '@lat': '48.2084', '@lon': '16.3740', highway: 'residential', name: 'Rettichgasse' }),
+        row({ '@lat': '48.2085', '@lon': '16.3741', highway: 'residential', name: 'Rettichgasse' }),
+      ),
+    ]);
+    expect(places.map((place) => place.kind)).toEqual(['railway=tram_stop', 'highway=residential']);
+  });
+
   it('skips what has no kind, no coordinates or the wrong number of cells, and counts it', () => {
     const { places, skipped } = listFromOverpass([
       answer(

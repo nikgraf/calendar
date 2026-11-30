@@ -524,8 +524,13 @@ English phone with German as its second language, read by Assistant v2
 2026-11-25. The first three rows and "Apple alone" asked MapKit on
 2026-11-25 at `ac5539c8`; the four after them, on 2026-11-27 at
 `ff4e5abc` (people's names at 0.65, #385), against that day's FluidAudio
-floor; the last five, on 2026-11-29 (the first at `f3b35e12`, the others
-at `8da42ee7` with a list of names asked too: Place index, below):
+floor; the last five, on 2026-11-29: the first at `f3b35e12`, the others
+with a list of names asked too (Place index, below), between `1a9ac0fc`
+and `d9b8c25f` as their reports say, each with changes not yet
+committed (the ranking has not changed since: at the pull request's
+head every one of their turns gets the same three names, and one,
+"Braterstein 1", now asks MapKit for "Praterstern 1" with its number,
+since the list keeps a street beside a stop of its name):
 
 | Heard with                               | Pass   | Lost to the hearing | Lost after it | Words wrong | Places taken · offered · text alone · missed |
 | ---------------------------------------- | ------ | ------------------- | ------------- | ----------- | -------------------------------------------- |
@@ -644,7 +649,7 @@ Two specs read a list:
   (`asked`), the names the list gave with what MapKit made of each
   (`listed`), and where the lookup stood before the list (`withoutList`).
 - `placeIndexBench.e2e.ts` scores a list against such a report without a
-  model or MapKit, in a second or two:
+  model or MapKit, in about three minutes for a city's names:
 
   ```bash
   MODEL_BENCH=1 E2E=1 MODEL_BENCH_PLACE_INDEX_REPORT=<report.json> MODEL_BENCH_PLACE_INDEX=<list.tsv> \
@@ -670,8 +675,9 @@ words run together. `letters` is the share of the letters in place (two
 swapped count as one slip); `sound` the same over core's phonetic key
 (`koelnerKey`); `both` their mean. A text may be a name's leading or
 last words ("Hauptbahnhof" for Wien Hauptbahnhof), which costs a little,
-so a name that is the text whole comes first; a short word beside the
-name is set aside ("the Burggarten"); a number is a street's house
+so a name that is the text whole comes first; a first or last word
+holding at most a quarter of the text's letters is set aside ("the
+Burggarten", not "the Augarten"); a number is a street's house
 number and goes to MapKit with the street's name ("Wollzeile 5").
 Nothing below 0.5 is a hit. Among names as alike to the hundredth, the
 one nearer to the user comes first, and a name several places share is
@@ -686,8 +692,8 @@ The recordings as above (Parakeet, an English phone, Assistant v2, as of
 Salzburg and Kitzbühel, and the names of the cities, towns and villages
 between 45.8° and 49.1° north, 5.9° and 17.2° east (München and Zürich
 as towns, no venue of theirs): 171,068 things in 13.8 MB of answers,
-116,596 lines and 95,452 names once written, 6.3 MB (2.2 MB gzipped).
-Vienna's box alone is 52,789 names, 3.7 MB (1.3 MB gzipped). The list
+118,683 lines and 95,452 names once written, 6.4 MB (2.2 MB gzipped).
+Vienna's box alone is 52,789 names, 3.8 MB (1.3 MB gzipped). The list
 holds every place the 83 turns mean.
 
 Where the place meant stands among the list's names for the words asked
@@ -699,7 +705,7 @@ Where the place meant stands among the list's names for the words asked
 | A thousand names, 3 draws | 75–76        | 77–78     | 19–20                   | 21–22     |
 | The whole list, 95,452    | 66           | 70        | 11                      | 14        |
 | … by letters alone        | 66           | 69        | 12                      | 13        |
-| … by sound alone          | 54           | 61        | 12                      | 13        |
+| … by sound alone          | 55           | 62        | 12                      | 13        |
 
 - What the earlier look on 49 names promised (22 of 28) does not hold on
   a city: of the 27 missed, a list of real size has the place first for
@@ -718,7 +724,7 @@ Where the place meant stands among the list's names for the words asked
   by the location's words alone, 66 with them).
 - Neither the region nor the kinds change it: Vienna's box and the
   towns' names alone (83,789 names), or the whole list without offices,
-  crafts, buildings, structures, memorials and land use (81,417 names),
+  crafts, buildings, structures, memorials and land use (81,439 names),
   have the same 11 and 14.
 - Deeper in the list there is more: of the 27 missed, 17 are among the
   first ten names, 20 among the first thirty, 21 among the first
@@ -742,8 +748,10 @@ turns; `MODEL_BENCH_PLACE_INDEX`, `both`, offered):
 - Asked always, its names offered after a place the lookup took
   (`MODEL_BENCH_PLACE_INDEX_ASK=always`): 63 of 104 on the whole list
   (68 on the cases' names), for 249 names asked of MapKit where 111
-  were. Of the twelve places the lookup took wrongly, the whole list
-  gets the place meant offered for two.
+  were. Three of that run's fourteen misses had a MapKit call that
+  failed, so one phrase more is within what a day's answers move. Of
+  the twelve places the lookup took wrongly, the whole list gets the
+  place meant offered for two.
 
 What taking the list's first name unasked would do, on the whole list
 (`both`), over the 37 turns where the lookup took nothing:

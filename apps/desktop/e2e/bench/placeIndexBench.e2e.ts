@@ -33,6 +33,7 @@ import {
   takeCostsOfRun,
   tallyLine,
   tallyRanks,
+  tookNothing,
   type TurnRank,
 } from './placeIndexScore.ts';
 import { CITIES } from './places.ts';
@@ -108,9 +109,7 @@ const scoreList = (
       alone: tallyRanks(index, alone),
       costs: takeCosts(ranks),
       // Where the lookup took nothing: the turns a list's first name could be taken in.
-      costsUntaken: takeCosts(
-        ranks.filter((rank) => rank.turn.standing !== 'taken' && rank.turn.took === undefined),
-      ),
+      costsUntaken: takeCosts(ranks.filter((rank) => tookNothing(rank.turn))),
       list,
       msPerTurn,
       names: index.entries.length,
@@ -148,10 +147,16 @@ const runLines = (turns: ReadonlyArray<AskedTurn>): ReadonlyArray<string> => {
   const firstMeant = asked.filter((turn) => turn.listed?.[0]?.meant === true).length;
   const anyMeant = asked.filter((turn) => turn.listed?.some((name) => name.meant)).length;
   const names = asked.flatMap((turn) => turn.listed ?? []);
+  // A run that asks always asks beside a place the lookup took too: nothing is taken there.
+  const untaken = asked.filter(tookNothing).length;
+  const where =
+    untaken === asked.length
+      ? 'the lookup had taken nothing'
+      : `in ${String(untaken)} the lookup had taken nothing, in ${String(asked.length - untaken)} it had taken a place`;
   return [
-    `\n   The run asked its list for ${String(asked.length)} turns (the lookup had taken nothing) and MapKit for ${String(names.length)} names:`,
+    `\n   The run asked its list for ${String(asked.length)} turns (${where}) and MapKit for ${String(names.length)} names:`,
     `   MapKit has a place nearby under ${String(names.filter((name) => name.found !== undefined).length)} of them; the place meant is under the first name in ${String(firstMeant)} turns, under one of the three in ${String(anyMeant)}.`,
-    '   The first name MapKit has a place under, taken unasked:',
+    `   The first name MapKit has a place under, taken unasked, over the ${String(untaken)} turns where the lookup had taken nothing:`,
     ...costLines(takeCostsOfRun(asked)),
   ];
 };
