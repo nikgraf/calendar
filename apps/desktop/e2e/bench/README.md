@@ -748,10 +748,13 @@ turns; `MODEL_BENCH_PLACE_INDEX`, `both`, offered):
 - Asked always, its names offered after a place the lookup took
   (`MODEL_BENCH_PLACE_INDEX_ASK=always`): 63 of 104 on the whole list
   (68 on the cases' names), for 249 names asked of MapKit where 111
-  were. Three of that run's fourteen misses had a MapKit call that
-  failed, so one phrase more is within what a day's answers move. Of
-  the twelve places the lookup took wrongly, the whole list gets the
-  place meant offered for two.
+  were. Of the twelve places the lookup took wrongly, the whole list
+  gets the place meant offered for two ("Bölton" and "Türkenschanz
+  Park"), and the second is the one phrase more. In that run three
+  places had MapKit searches that gave no answer in time ("Stefanplatz",
+  "Bratestern", "Marilver Straße"): the lookup's own offer of them is
+  missing there, the list's names offered all three, and none of the
+  fourteen misses is one of them.
 
 What taking the list's first name unasked would do, on the whole list
 (`both`), over the 37 turns where the lookup took nothing:
