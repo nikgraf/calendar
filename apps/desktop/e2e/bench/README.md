@@ -26,6 +26,7 @@ and tooling, on zsh).
 | `MODEL_BENCH_PARAKEET`        | The folder Parakeet's files are in: each recording is then read with Parakeet too, listening for the address book's names, and its reading is the phrase, as in the app once it is downloaded. Without it Apple's recogniser alone writes the phrase.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `MODEL_BENCH_PLACE_NAMES`     | `cases`: the places the run's cases mean (each `expect.place`'s first name) are Parakeet's names beside the address book's people, as the calendar of someone who has been to each hands them on. Without it Parakeet listens for the people alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `MODEL_BENCH_PLACES`          | `mapkit`: each place a case says is meant (`expect.place`) is asked of the app's place lookup against MapKit (the helper's), with the hearing's other readings of it, as a dictated turn asks. Without it the location's text decides. MapKit lets through about forty calls a minute, so a run of the recordings takes a quarter of an hour longer; a lookup that the network or the limit let down is asked again, three times in all, and what still failed is counted with the places (its miss may be that).                                                                                                                                                                                                                                                                  |
+| `MODEL_BENCH_PLACE_INDEX`     | A list of the area's names (a file `placeIndexBuild.ts` wrote, or `cases`: the cases' own names), asked beside MapKit (`MODEL_BENCH_PLACES=mapkit`) where the lookup took no place: the names the location's words and their other readings resemble, the three most alike, are each looked up in MapKit as written and offered first. `MODEL_BENCH_PLACE_INDEX_VARIANT` says how the words are held against a name (`letters`, `sound`, `both`: the default), `MODEL_BENCH_PLACE_INDEX_TAKE` the score from which the first name is taken unasked (never, without it), `MODEL_BENCH_PLACE_INDEX_ASK=always` asks the list where the lookup took a place too and offers its names after that one. See Place index.                                                                 |
 | `MODEL_BENCH_COMPARE`         | An earlier report (JSON) to print the difference to: the cases that flipped, the fields that moved, and how often chance alone would flip as many cases one way. A run of several models or arms compares each with its own earlier report; a run of one model on one arm (`MODEL_BENCH_APPLE=0`, one pipeline) compares it with whatever report is named, another model's too (v2 beside v3).                                                                                                                                                                                                                                                                                                                                                                                     |
 | `MODEL_BENCH_BLIND`           | `show`: the blind cases are printed like the open ones. For fixing an expectation, never while briefs or prompts are written (see Blind cases).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `MODEL_BENCH_TODAY`           | The day the run reads its phrases on (`YYYY-MM-DD`); default the clock's. What "this week" and "Friday" mean moves with the day, so two runs are compared on one day: name the earlier run's (its report's `today`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -520,19 +521,26 @@ to compare two models leaves `MODEL_BENCH_PLACES` out.
 One voice reading aloud in a quiet room (2026-11-23), heard by an
 English phone with German as its second language, read by Assistant v2
 (the published file on the bundled `llama-server`) as of Wednesday
-2026-11-25. The first three rows and the last asked MapKit on 2026-11-25
-at `ac5539c8`; the four between, on 2026-11-27 at `ff4e5abc` (people's
-names at 0.65, #385), against that day's FluidAudio floor:
+2026-11-25. The first three rows and "Apple alone" asked MapKit on
+2026-11-25 at `ac5539c8`; the four after them, on 2026-11-27 at
+`ff4e5abc` (people's names at 0.65, #385), against that day's FluidAudio
+floor; the last five, on 2026-11-29 (the first at `f3b35e12`, the others
+at `8da42ee7` with a list of names asked too: Place index, below):
 
-| Heard with                      | Pass   | Lost to the hearing | Lost after it | Words wrong | Places taken · offered · text alone · missed |
-| ------------------------------- | ------ | ------------------- | ------------- | ----------- | -------------------------------------------- |
-| The transcripts                 | 97/104 |                     | 7             |             | not asked                                    |
-| Parakeet and Apple              | 50/104 | 48                  | 6             | 22%         | 33 · 18 · 2 · 26 of 79                       |
-| … 2026-11-27                    | 51/104 | 47                  | 6             | 22%         | 33 · 19 · 2 · 25 of 79                       |
-| … people at 0.65                | 55/104 | 43                  | 6             | 21%         | 34 · 20 · 3 · 27 of 83                       |
-| … places listed, at the floor   | 57/104 | 41                  | 6             | 16%         | 64 · 3 · 2 · 10 of 79                        |
-| … places listed, people at 0.65 | 61/104 | 37                  | 6             | 16%         | 64 · 4 · 3 · 11 of 82                        |
-| Apple alone                     | 13/104 | 84                  | 7             | 62%         | 4 · 13 · 0 · 39 of 56                        |
+| Heard with                               | Pass   | Lost to the hearing | Lost after it | Words wrong | Places taken · offered · text alone · missed |
+| ---------------------------------------- | ------ | ------------------- | ------------- | ----------- | -------------------------------------------- |
+| The transcripts                          | 97/104 |                     | 7             |             | not asked                                    |
+| Parakeet and Apple                       | 50/104 | 48                  | 6             | 22%         | 33 · 18 · 2 · 26 of 79                       |
+| … 2026-11-27                             | 51/104 | 47                  | 6             | 22%         | 33 · 19 · 2 · 25 of 79                       |
+| … people at 0.65                         | 55/104 | 43                  | 6             | 21%         | 34 · 20 · 3 · 27 of 83                       |
+| … places listed, at the floor            | 57/104 | 41                  | 6             | 16%         | 64 · 3 · 2 · 10 of 79                        |
+| … places listed, people at 0.65          | 61/104 | 37                  | 6             | 16%         | 64 · 4 · 3 · 11 of 82                        |
+| Apple alone                              | 13/104 | 84                  | 7             | 62%         | 4 · 13 · 0 · 39 of 56                        |
+| Parakeet and Apple, 2026-11-29           | 54/104 | 44                  | 6             | 21%         | 34 · 19 · 3 · 27 of 83                       |
+| … a list of the cases' 47 names, offered | 65/104 | 33                  | 6             | 21%         | 34 · 38 · 0 · 11 of 83                       |
+| … that list asked always                 | 68/104 | 30                  | 6             | 21%         | 34 · 44 · 0 · 5 of 83                        |
+| … a list of 95,452 names, offered        | 62/104 | 36                  | 6             | 21%         | 34 · 33 · 0 · 16 of 83                       |
+| … that list asked always                 | 63/104 | 35                  | 6             | 21%         | 34 · 35 · 0 · 14 of 83                       |
 
 - The hearing loses nearly every phrase that is lost: v2 reads 97 of
   the 104 as they are written.
@@ -570,6 +578,16 @@ names at 0.65, #385), against that day's FluidAudio floor:
   hold no place), the two weekends "from Friday to Sunday" (no draft of
   several days), "it's in Vienna" (the venue replaced by the city) and
   a hike that keeps its hill in the title.
+- Two days on (2026-11-29, `origin/main` at `f3b35e12`) the same run
+  passes 54 and offers 19: one place fewer than on 2026-11-27, MapKit's
+  answer of the day (the earlier report is gone, so the place is not
+  named). The row of 2026-11-27 counts 84 places for its 83.
+- The place counts do not say what was taken wrongly. Of the 46 places
+  the lookup took unasked on 2026-11-29, 12 are not the place meant: ten
+  of the 27 missed ("Bölton" took Bolton, "Blahuta" Blahuta-Vadkerti,
+  "Waldseile 5" Waldzeile 5, "Türkenschanz Park" the dog zone in it,
+  "Vienna" the city where Kaffemik was meant) and two of the offered.
+  `placeIndexBench.e2e.ts` prints them (Place index).
 - Apple's recogniser alone passes 13: none of the 48 German phrases (it
   listens in English, and the second language's reading reaches only
   the place lookup) and 13 of the 56 English ones, where Parakeet
@@ -579,3 +597,215 @@ names at 0.65, #385), against that day's FluidAudio floor:
 What the numbers are not: a phone's microphone, a room with noise or
 other voices, speech that is not read aloud, or a phrase cut where the
 speaker paused. Every clip is one whole phrase.
+
+## Place index
+
+A spike (2026-11-29), measured here and in no app: whether a place the
+user has never been to can be found by how its heard text resembles a
+name in a local list of the area's names. MapKit's search does not read
+"Kaffeebrückel" as Café Prückel, but a list that holds the name can be
+asked which of its names the words come closest to, and the name it
+gives can then be looked up as written.
+
+The list is a tab-separated file (`name`, `lat`, `lng`, `kind` under a
+header line) that `placeIndexBuild.ts` writes from OpenStreetMap, as the
+Overpass API answers in its CSV form:
+
+```bash
+node apps/desktop/e2e/bench/placeIndexBuild.ts <list.tsv> <overpass-answer.tsv>...
+```
+
+Every node and way with a name in a box, with the tags that say what it
+is, and the named areas among the relations:
+
+```
+[out:csv(::type,::id,::lat,::lon,name,"name:de","name:en",alt_name,short_name,official_name,amenity,shop,tourism,leisure,historic,railway,public_transport,highway,place,natural,office,craft,building,man_made,landuse,aeroway;true;"\t")]
+[timeout:300][bbox:48.10,16.18,48.35,16.60];
+(node["name"];way["name"];relation["name"]["type"~"^(multipolygon|boundary|site)$"];);
+out center;
+```
+
+That box is Vienna with Klosterneuburg. The data is OpenStreetMap's
+(© OpenStreetMap contributors, ODbL 1.0): the answers and the list stay
+outside the repo, and nothing is fetched without Nik's yes (the source,
+the query and the size first). Overpass's public server allows 10,000
+queries and 1 GB a day and asks for a User-Agent that names the client.
+
+Two specs read a list:
+
+- The model bench with `MODEL_BENCH_PLACE_INDEX=<list.tsv>` beside
+  `MODEL_BENCH_PLACES=mapkit` (Recordings, above): where the app's lookup
+  took no place, the three names the location's words and the hearing's
+  other readings of them resemble most (`rankIndex`) are each asked of
+  MapKit as written (`PlaceLookup.named`: one search, the hits it names
+  nearby), and what MapKit has under them is offered first, marked as
+  another reading, never taken. The run's own lines then say what the
+  list did to the whole way. Each place's outcome keeps the words asked
+  (`asked`), the names the list gave with what MapKit made of each
+  (`listed`), and where the lookup stood before the list (`withoutList`).
+- `placeIndexBench.e2e.ts` scores a list against such a report without a
+  model or MapKit, in a second or two:
+
+  ```bash
+  MODEL_BENCH=1 E2E=1 MODEL_BENCH_PLACE_INDEX_REPORT=<report.json> MODEL_BENCH_PLACE_INDEX=<list.tsv> \
+    pnpm exec vp test run apps/desktop/e2e/bench/placeIndexBench.e2e.ts
+  ```
+
+  For the cases' own names, three draws of a thousand names from the
+  list (the places the turns mean kept in, where the list has them) and
+  the whole list, and for each way of comparing: the turns where the
+  place meant is the first name, among the first three, lower, or not
+  among the first ten (and whether the list holds it at all), apart for
+  the places the lookup had taken, offered, had right as text and
+  missed; and per score from which the first name would be taken
+  unasked, how often that name is the place meant and how often another
+  (a wrong preselect). It ends with what the list gives for the open
+  cases' location texts that have no place meant (rooms, offices,
+  made-up venues), and, for a report of a run that asked a list, with
+  what MapKit made of the list's names. Its own report goes to
+  `output/bench/place-index/`.
+
+How a text is held against a name (`placeIndex.ts`): both folded, their
+words run together. `letters` is the share of the letters in place (two
+swapped count as one slip); `sound` the same over core's phonetic key
+(`koelnerKey`); `both` their mean. A text may be a name's leading or
+last words ("Hauptbahnhof" for Wien Hauptbahnhof), which costs a little,
+so a name that is the text whole comes first; a short word beside the
+name is set aside ("the Burggarten"); a number is a street's house
+number and goes to MapKit with the street's name ("Wollzeile 5").
+Nothing below 0.5 is a hit. Among names as alike to the hundredth, the
+one nearer to the user comes first, and a name several places share is
+the nearest of them.
+
+### Where the place index stands
+
+The recordings as above (Parakeet, an English phone, Assistant v2, as of
+2026-11-25; 83 places asked on 2026-11-29: the lookup takes 34, offers
+19, has 3 right as text and misses 27). The list is OpenStreetMap's of
+2026-11-29: the query above for Vienna with Klosterneuburg, St. Pölten,
+Salzburg and Kitzbühel, and the names of the cities, towns and villages
+between 45.8° and 49.1° north, 5.9° and 17.2° east (München and Zürich
+as towns, no venue of theirs): 171,068 things in 13.8 MB of answers,
+116,596 lines and 95,452 names once written, 6.3 MB (2.2 MB gzipped).
+Vienna's box alone is 52,789 names, 3.7 MB (1.3 MB gzipped). The list
+holds every place the 83 turns mean.
+
+Where the place meant stands among the list's names for the words asked
+(`both`), without MapKit:
+
+| List                      | First, of 83 | Top three | First, of the 27 missed | Top three |
+| ------------------------- | ------------ | --------- | ----------------------- | --------- |
+| The cases' own 47 names   | 77           | 78        | 21                      | 22        |
+| A thousand names, 3 draws | 75–76        | 77–78     | 19–20                   | 21–22     |
+| The whole list, 95,452    | 66           | 70        | 11                      | 14        |
+| … by letters alone        | 66           | 69        | 12                      | 13        |
+| … by sound alone          | 54           | 61        | 12                      | 13        |
+
+- What the earlier look on 49 names promised (22 of 28) does not hold on
+  a city: of the 27 missed, a list of real size has the place first for
+  11 and among its first three for 14. "Gasthouse Perschel", "Blachuta",
+  "Ourgarten", "Maier am Fahrplatz", "Cafe Havelka" and
+  "Edson-Mareihilfer Straße" find their place first; "Kaffeebrückel"
+  finds Brückl before Café Prückel, "CafeMick" two other cafés before
+  kaffemik, "Wespernhof" has Westbahnhof ninth, and "Milverstraße",
+  "Steyreich" and "Kittsburgh" find other names that are spelt nearer
+  (Olivierstraße, Cafe Stark, Kasberg).
+- The places the lookup already takes or offers stay first: all 34
+  taken by letters and by both, and all 19 offered by both (18 by
+  letters). Sound alone is no way to ask a city: the phonetic key is the
+  same for too many names, and six of the 34 taken are no longer first.
+- The hearing's other readings add three firsts on the whole list (63
+  by the location's words alone, 66 with them).
+- Neither the region nor the kinds change it: Vienna's box and the
+  towns' names alone (83,789 names), or the whole list without offices,
+  crafts, buildings, structures, memorials and land use (81,417 names),
+  have the same 11 and 14.
+- Deeper in the list there is more: of the 27 missed, 17 are among the
+  first ten names, 20 among the first thirty, 21 among the first
+  hundred. Five no list reaches: the words name another place ("Vienna"
+  where Kaffemik was meant, "Café Hawelka" kept where Café Sperl was
+  said, "Neuburg", "Braterstein 1" for Praterstraße 1) or lost the house
+  number ("Wollseile").
+
+Asked through MapKit, where the lookup took nothing (37 of the 83
+turns; `MODEL_BENCH_PLACE_INDEX`, `both`, offered):
+
+- 54 → 62 of 104 phrases pass: eight fixed, none broke. Places: taken
+  34, offered 19 → 33, right as text 3 → 0, missed 27 → 16. No place the
+  lookup had offered was pushed out or moved down.
+- Of the 111 names the list gave, MapKit has a place nearby under 82: 38
+  times the place meant (in 31 of the 37 turns, under the first name in
+  27), 44 times another place, which is then one more to pick from
+  ("Don Juan" for "Toninsel", "Cafe Helga" for "Café Havelker").
+- With the cases' own 47 names as the list (the most a list can do):
+  65 of 104, places 34 · 38 · 0 · 11.
+- Asked always, its names offered after a place the lookup took
+  (`MODEL_BENCH_PLACE_INDEX_ASK=always`): 63 of 104 on the whole list
+  (68 on the cases' names), for 249 names asked of MapKit where 111
+  were. Of the twelve places the lookup took wrongly, the whole list
+  gets the place meant offered for two.
+
+What taking the list's first name unasked would do, on the whole list
+(`both`), over the 37 turns where the lookup took nothing:
+
+| Taken from | Right | Wrong |
+| ---------- | ----- | ----- |
+| 1.00       | 10    | 0     |
+| 0.95       | 15    | 0     |
+| 0.90       | 21    | 1     |
+| 0.85       | 24    | 2     |
+| 0.80       | 26    | 7     |
+
+- Fourteen of the fifteen from 0.95 are places another reading of the
+  words spelt right or nearly ("Schönbrunn" beside "shampooon"), and
+  thirteen of the fifteen the lookup offers today and never takes: the
+  list says the reading is a place.
+- Below 0.95 a wrong name scores as high as a right one. For the open
+  cases' location texts that have no place meant the whole list gives
+  "office" Caffe Office (0.91), "library" Library Café (0.93), "schule"
+  Freie Schule (0.91), "berlin" Club Berlin (0.92), "restaurant sole"
+  Restaurant Suli (0.93); "büro" and "room 3" nothing.
+- Two things were changed after the first look at the whole list and
+  are in every number here: a text of fewer than five letters is no
+  name's (the reading "cafe" was a place called "Cafe" at 1.00), and an
+  entry keeps the nearest street of its name for a house number. The
+  numbers are read off the same 83 turns the method was looked at on.
+
+What it costs to ask (this Mac, Node, Vienna's 52,789 names): 230 ms to
+build the index from the file, about 50 MB as plain objects, and 110 ms
+to hold one text against every name, 330 ms for three, 650 ms for a
+location and its four readings.
+
+What it would mean in the apps (nothing here is built):
+
+- **Where it would sit.** A third source in `placeCandidates`
+  (`packages/sync/src/locationHandlers.ts`), after the user's past
+  places and MapKit's search and readings, asked only when those took
+  nothing: the three names most alike, each one more MapKit search by
+  its name, offered first, never taken. Taking from 0.95 is the one
+  step past that the numbers allow, on 37 turns.
+- **The list.** MapKit cannot be its source: Apple's licence forbids
+  keeping its places (`docs/platform-notes.md` → MapKit), and a request
+  for points of interest returns the nearest 50. OpenStreetMap's data
+  can be shipped under the ODbL: the list file itself must then be
+  offered under the ODbL and credited ("© OpenStreetMap contributors"),
+  the apps' code is not touched by it. A region of Vienna's size is
+  about 1.3 MB to download. There is no server: the file would be built
+  by a script and published like the models (a release of
+  `nikgraf/calendar-models`), per region, refreshed when rebuilt.
+- **What a download says.** The request for a region's file tells its
+  host (GitHub) the device's address and which region it asked for,
+  which is where the user's events are. It would be asked for like the
+  models, and `PRIVACY.md` would say so.
+- **On the phone.** Holding five texts against 53,000 names takes 650 ms
+  on this Mac with a JIT; Hermes has none, and the lookup's budget is
+  four seconds with MapKit in it. It needs an index that narrows the
+  names first, or native code. Three more searches per place also come
+  out of MapKit's fifty a minute.
+- **Not measured.** The list as Parakeet's names for a second reading
+  of the phrase: with the right names listed Parakeet takes 64 places
+  where the lookup with a list offers them (the "places listed" rows
+  above), a hundred names is what it listens for, and the list has 21
+  of the 27 missed among its first hundred. And a list that knows which
+  places are well known (Westbahnhof before Sternhof), which the tags
+  asked for here do not say.

@@ -190,7 +190,10 @@ commits by staging deliberately.
   be asked of MapKit, so the `voice` cases (Nik's recordings) measure the
   way from the voice to the draft and say which step lost a phrase.
   `finderBench.e2e.ts` beside it scores find a time's sentences
-  (`finder.json`) on the same models, with the word rules and without.
+  (`finder.json`) on the same models, with the word rules and without;
+  `placeIndexBench.e2e.ts` holds a list of an area's names
+  (OpenStreetMap's, kept outside the repo) against a run's places: a
+  spike, in no app.
   A case marked `"blind": true` is counted and never named: do not read
   the blind cases or a report's answers to them while writing briefs,
   prompts or checks. Format and variables:

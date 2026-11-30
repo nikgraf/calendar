@@ -184,8 +184,24 @@ was written; re-verify before starting one.
       MapKit's structured city/region/country fields in a native build.
       The voice cases say what a change does to the whole way
       (`apps/desktop/e2e/bench/README.md` → Recordings): on an English
-      phone with Parakeet, 26 of the 79 places asked are missed and 18
-      are only offered (2026-11-25, #385).
+      phone with Parakeet, 27 of the 83 places asked are missed and 19
+      are only offered (2026-11-29), and 12 of the 46 places the lookup
+      takes unasked are not the place meant ("Bölton" took Bolton,
+      "Waldseile 5" Waldzeile 5).
+      A list of the area's names was measured, not built (README →
+      Place index): OpenStreetMap's 95,452 names for Vienna and
+      the cases' towns have the place meant first for 11 of the 27
+      missed and among the first three for 14 (21 and 22 on the cases'
+      own 47 names); asked where the lookup took nothing, each name
+      looked up in MapKit and offered, 54 → 62 of the 104 phrases pass
+      and none breaks. Taking its first name unasked holds only from
+      0.95 (15 right, none wrong, of 37). Nik's call: whether the apps
+      get such a list (a file per region under the ODbL, 1.3 MB for
+      Vienna, fetched like the models, MapKit may not be its source; an
+      index or native code on the phone). Not measured: the list as
+      Parakeet's names for a second reading of the phrase (21 of the 27
+      missed are among its first hundred names), well-known places
+      first, and the lookup's wrong takes.
 - [ ] Dictation follow-ups (`docs/decisions.md` → AI, "Dictation ends
       on its words, and shows them"; measured on synthetic phrases
       only) — the pauses (900 / 1,200 ms), Reduce Background Noise and
