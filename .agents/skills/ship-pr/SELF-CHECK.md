@@ -216,6 +216,18 @@ The class found in the most PRs (54), almost all by Opus.
   `jq -e`?
 - A bench scorer check: which wrong answer still passes? Does any output
   name a blind case? Can two runs in one minute overwrite a report?
+  Is a case's blindness read from the case as it is now, not from an
+  older report's flag (#389)?
+- A bench spec that runs longer than the e2e suite's minute: does it set
+  its own timeout? Without one it fails at 60 s and runs a second time,
+  with its numbers right and its run red (#389).
+- A script run by hand with plain node: does its import chain stay on
+  subpaths (`@calendar/core/geo/phonetic`)? Node cannot load core's
+  whole index, and vitest hides that (#389).
+- A key that folds things into one (a dedupe, "one entry per name"):
+  which two things that must stay apart does it fold (a street and a
+  stop of its name)? And is everything merged held against everything
+  before it, the head of the merge too (#389)?
 
 ## The Assistant
 

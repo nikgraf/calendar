@@ -189,7 +189,7 @@ was written; re-verify before starting one.
       takes unasked are not the place meant ("Bölton" took Bolton,
       "Waldseile 5" Waldzeile 5).
       A list of the area's names was measured, not built (README →
-      Place index): OpenStreetMap's 95,452 names for Vienna and
+      Place index, #389): OpenStreetMap's 95,452 names for Vienna and
       the cases' towns have the place meant first for 11 of the 27
       missed and among the first three for 14 (21 and 22 on the cases'
       own 47 names); asked where the lookup took nothing, each name
