@@ -677,8 +677,9 @@ swapped count as one slip); `sound` the same over core's phonetic key
 last words ("Hauptbahnhof" for Wien Hauptbahnhof), which costs a little,
 so a name that is the text whole comes first; a first or last word
 holding at most a quarter of the text's letters is set aside ("the
-Burggarten", not "the Augarten"); a number is a street's house
-number and goes to MapKit with the street's name ("Wollzeile 5").
+Burggarten", not "the Augarten"); a house number at a text's end
+goes to MapKit with the street's name ("Wollzeile 5"), and a number the
+name has itself is the name's ("Linie 43", "Straße des 17. Juni").
 Nothing below 0.5 is a hit. Among names as alike to the hundredth, the
 one nearer to the user comes first, and a name several places share is
 the nearest of them.
@@ -775,7 +776,8 @@ What taking the list's first name unasked would do, on the whole list
   cases' location texts that have no place meant the whole list gives
   "office" Caffe Office (0.91), "library" Library Café (0.93), "schule"
   Freie Schule (0.91), "berlin" Club Berlin (0.92), "restaurant sole"
-  Restaurant Suli (0.93); "büro" and "room 3" nothing.
+  Restaurant Suli (0.93), "room 5" a place called room 55 (0.92);
+  "büro" nothing.
 - Two things were changed after the first look at the whole list and
   are in every number here: a text of fewer than five letters is no
   name's (the reading "cafe" was a place called "Cafe" at 1.00), and an

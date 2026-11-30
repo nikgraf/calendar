@@ -194,10 +194,51 @@ const alike = (a: string, b: string, floor: number): number => {
   return distance > most ? 0 : 1 - distance / longer;
 };
 
-/** A text as it is held against the names: its letters and its sound, and the numbers it says. */
+/** A house number as it is compared: digits, and a letter at most ("5", "12a"); "7stern" is a word. */
+const HOUSE_NUMBER = /^\p{N}+\p{L}?$/u;
+
+/**
+ * Some words cut at the house numbers at their ends: one stands before
+ * or after a street's name ("Wollzeile 5", "5 Wollzeile"), and a number
+ * between words is the name's own ("Straße des 17. Juni").
+ */
+const cutEnds = (
+  words: ReadonlyArray<string>,
+  isHouseNumber: (word: string) => boolean = (word) => HOUSE_NUMBER.test(word),
+): { readonly ends: ReadonlyArray<string>; readonly inner: ReadonlyArray<string> } => {
+  let from = 0;
+  while (from < words.length && isHouseNumber(words[from]!)) {
+    from += 1;
+  }
+  let to = words.length;
+  while (to > from && isHouseNumber(words[to - 1]!)) {
+    to -= 1;
+  }
+  return { ends: [...words.slice(0, from), ...words.slice(to)], inner: words.slice(from, to) };
+};
+
+/**
+ * A name without the house number at its end ("Wollzeile" of "Wollzeile
+ * 5"), as it is written: a written word is a house number when every
+ * part of it that is compared is one ("3-5", "46/2").
+ */
+export const withoutHouseNumber = (name: string): string =>
+  cutEnds(name.trim().split(/\s+/u), (word) => {
+    const parts = wordsOf(word);
+    return parts.length > 0 && parts.every((part) => HOUSE_NUMBER.test(part));
+  }).inner.join(' ');
+
+/** The house numbers at a name's ends, as compared ("5" of "Wollzeile 5"). */
+export const houseNumbersOf = (name: string): ReadonlyArray<string> => cutEnds(wordsOf(name)).ends;
+
+/** A text as it is held against the names: its letters and its sound, and the numbers it leaves out. */
 interface Asked {
+  /**
+   * The numbers of the text this form leaves out: a house number, unless
+   * the name it is held against has that number itself.
+   */
+  readonly left: ReadonlyArray<string>;
   readonly letters: string;
-  readonly numbers: ReadonlyArray<string>;
   readonly sound: string;
   readonly text: string;
 }
@@ -210,27 +251,52 @@ interface Asked {
 const ASKED_LETTERS = 5;
 
 /**
- * The forms of a text that may be a name: its words without the numbers
- * it says (a house number is no part of a street's name), and without a
- * short first or last word (what stood next to the name: "the
- * Burggarten", "Schwedenplatz heute").
+ * The forms of a text that may be a name: without the house numbers at
+ * its ends ("Wollzeile 5"), without any house number, and its words
+ * whole, numbers and all, since a name can hold one ("Linie 43",
+ * "Straße des 17. Juni"). Each also without a short first or last word,
+ * which stood next to the name ("the Burggarten", "Schwedenplatz
+ * heute").
  */
 const askedOf = (text: string): ReadonlyArray<Asked> => {
   const all = wordsOf(text);
-  const numbers = all.filter((word) => NUMBERED.test(word));
-  const words = all.filter((word) => !NUMBERED.test(word));
-  const letters = words.join('').length;
-  const beside = (word: string | undefined) =>
-    words.length > 1 && word !== undefined && word.length <= BESIDE * letters;
-  const runs = [
-    words,
-    ...(beside(words[0]) ? [words.slice(1)] : []),
-    ...(beside(words.at(-1)) ? [words.slice(0, -1)] : []),
+  const { ends, inner } = cutEnds(all);
+  // The forms that read a number as a house number first: where two are as alike (by sound a
+  // number counts for nothing), the house number is kept, and dropped again if the name has it.
+  const forms: ReadonlyArray<{
+    readonly left: ReadonlyArray<string>;
+    readonly words: ReadonlyArray<string>;
+  }> = [
+    { left: ends, words: inner },
+    {
+      left: all.filter((word) => HOUSE_NUMBER.test(word)),
+      words: all.filter((word) => !HOUSE_NUMBER.test(word)),
+    },
+    { left: [], words: all },
   ];
-  return runs
-    .map((run) => run.join(''))
-    .filter((run) => run.length >= ASKED_LETTERS)
-    .map((run) => ({ letters: run, numbers, sound: koelnerKey(run), text }));
+  const asked = new Map<string, Asked>();
+  for (const { left, words } of forms) {
+    const letters = words.join('').length;
+    const beside = (word: string | undefined) =>
+      words.length > 1 &&
+      word !== undefined &&
+      !NUMBERED.test(word) &&
+      word.length <= BESIDE * letters;
+    const runs = [
+      words,
+      ...(beside(words[0]) ? [words.slice(1)] : []),
+      ...(beside(words.at(-1)) ? [words.slice(0, -1)] : []),
+    ];
+    for (const run of runs) {
+      const joined = run.join('');
+      // One form once: a text without numbers is the same three times.
+      const key = `${joined}|${left.join(' ')}`;
+      if (joined.length >= ASKED_LETTERS && !asked.has(key)) {
+        asked.set(key, { left, letters: joined, sound: koelnerKey(joined), text });
+      }
+    }
+  }
+  return [...asked.values()];
 };
 
 /** Below this no name is the text's: nothing so unlike is offered. */
@@ -282,13 +348,16 @@ export const rankIndex = (
       }
     }
     if (best !== undefined) {
-      // A number said beside a street's name is its house number: the street is the place then.
-      const street = best.asked.numbers.length > 0 ? entry.street : undefined;
+      // A number said beside a street's name is its house number, and the street is the place
+      // then; a number the name has itself is the name's ("Linie 43").
+      const own = new Set(wordsOf(entry.place.name));
+      const numbers = best.asked.left.filter((number) => !own.has(number));
+      const street = numbers.length > 0 ? entry.street : undefined;
       const place = street ?? entry.place;
       hits.push({
         away: street === undefined ? entry.away : distanceMeters(index.near, street),
         place,
-        query: [place.name, ...(street === undefined ? [] : best.asked.numbers)].join(' '),
+        query: [place.name, ...(street === undefined ? [] : numbers)].join(' '),
         score: best.score,
         text: best.asked.text,
       });

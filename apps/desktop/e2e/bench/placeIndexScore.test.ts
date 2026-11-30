@@ -236,6 +236,18 @@ describe('askedTurns', () => {
     ]);
   });
 
+  it('counts a case as blind when it is blind now, whatever its report says', () => {
+    // A report from before the case was made blind has no flag for it.
+    const [turnNow] = askedTurns(report([['hidden', turn(outcome('Kaffeebrückel'))]]), cases);
+    expect(turnNow?.blind).toBe(true);
+    // And a case the report calls blind stays so when its flag has gone.
+    const [turnThen] = askedTurns(
+      report([['missed', turn(outcome('Kaffeebrückel')), true]]),
+      cases,
+    );
+    expect(turnThen?.blind).toBe(true);
+  });
+
   it('has nothing to read in a report that kept no words', () => {
     const { asked: _asked, ...before } = outcome('Kaffeebrückel');
     expect(askedTurns(report([['missed', turn(before, ['location'])]]), cases)).toEqual([]);
@@ -260,6 +272,15 @@ describe('casesList', () => {
       ['Café Prückel', ''],
       ['Prückel', ''],
       ['Wollzeile', 'highway=cases'],
+    ]);
+    // A number inside a name is the name's: only one at its end is a house number.
+    expect(
+      casesList([benchCase('f', { place: ['Café 7stern', 'Straße des 17. Juni 135'] })], NEAR).map(
+        (place) => [place.name, place.kind],
+      ),
+    ).toEqual([
+      ['Café 7stern', ''],
+      ['Straße des 17. Juni', 'highway=cases'],
     ]);
     const index = buildIndex(list, NEAR);
     const address = asked({ names: ['Wollzeile 5'], texts: ['Waldseile 5'] });

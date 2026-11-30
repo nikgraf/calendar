@@ -3,6 +3,7 @@ import {
   buildIndex,
   editDistance,
   formatPlaceList,
+  houseNumbersOf,
   type IndexVariant,
   isListedPlaceMeant,
   type ListedPlace,
@@ -10,6 +11,7 @@ import {
   parsePlaceList,
   rankIndex,
   sampleList,
+  withoutHouseNumber,
 } from './placeIndex.ts';
 
 const STEPHANSPLATZ = { lat: 48.2082, lng: 16.3738 };
@@ -183,6 +185,36 @@ describe('rankIndex', () => {
     expect(hits.map((hit) => hit.place.name)).not.toContain('Bar');
   });
 
+  it('reads a number that is part of a name as the name, not as a house number', () => {
+    const list = [
+      ...LIST,
+      place('Café 7stern', 'amenity=cafe', 48.2022, 16.3525),
+      place('Straße des 17. Juni', 'highway=primary', 48.21, 16.37),
+      place('Linie 43', 'highway=bus_stop', 48.215, 16.35),
+    ];
+    const hit = (text: string) =>
+      rankIndex(buildIndex(list, STEPHANSPLATZ), [text], { variant: 'both' })[0];
+    expect(hit('Café 7stern')).toMatchObject({ query: 'Café 7stern', score: 1 });
+    // The 17 is the street's name: no house number is made of it.
+    expect(hit('Straße des 17. Juni')).toMatchObject({ query: 'Straße des 17. Juni', score: 1 });
+    // A number after the name is the house: the name's own stays in the name.
+    expect(hit('Straße des 17. Juni 135')).toMatchObject({
+      query: 'Straße des 17. Juni 135',
+      score: 1,
+    });
+    expect(hit('Strasse des 17 Juni 135')?.query).toBe('Straße des 17. Juni 135');
+    // A number in front is a house number too ("5 Wollzeile").
+    expect(hit('5 Wollzeile')).toMatchObject({ query: 'Wollzeile 5', score: 1 });
+    // The house number said is not taken for another the name holds.
+    expect(hit('Linie 43')).toMatchObject({ query: 'Linie 43', score: 1 });
+    expect(hit('Wollzeile 5')).toMatchObject({ query: 'Wollzeile 5', score: 1 });
+    // By sound a number counts for nothing: the house number is kept all the same.
+    const bySound = (text: string) =>
+      rankIndex(buildIndex(list, STEPHANSPLATZ), [text], { variant: 'sound' })[0];
+    expect(bySound('Wohlzeile 5')).toMatchObject({ query: 'Wollzeile 5', score: 1 });
+    expect(bySound('Linie 43')).toMatchObject({ query: 'Linie 43', score: 1 });
+  });
+
   it('says which of the texts asked came closest', () => {
     const [hit] = rankIndex(
       buildIndex(LIST, STEPHANSPLATZ),
@@ -200,6 +232,22 @@ describe('rankIndex', () => {
     });
     expect(hits).toHaveLength(2);
     expect(hits[0]!.score).toBeGreaterThan(hits[1]!.score);
+  });
+});
+
+describe('withoutHouseNumber and houseNumbersOf', () => {
+  it('cut a name at the house numbers at its ends, and leave a number inside it', () => {
+    expect(withoutHouseNumber('Wollzeile 5')).toBe('Wollzeile');
+    expect(houseNumbersOf('Wollzeile 5')).toEqual(['5']);
+    expect(withoutHouseNumber('Währinger Straße 46/2')).toBe('Währinger Straße');
+    expect(houseNumbersOf('Währinger Straße 46/2')).toEqual(['46', '2']);
+    expect(withoutHouseNumber('12a Neubaugasse')).toBe('Neubaugasse');
+    expect(withoutHouseNumber('Straße des 17. Juni 135')).toBe('Straße des 17. Juni');
+    expect(houseNumbersOf('Straße des 17. Juni 135')).toEqual(['135']);
+    // A word that only holds a digit is a word of the name.
+    expect(withoutHouseNumber('Café 7stern')).toBe('Café 7stern');
+    expect(houseNumbersOf('Café 7stern')).toEqual([]);
+    expect(withoutHouseNumber('Café Prückel')).toBe('Café Prückel');
   });
 });
 

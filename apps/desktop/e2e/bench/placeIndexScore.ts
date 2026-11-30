@@ -2,6 +2,7 @@ import type { BenchCase, Expectation } from './cases.ts';
 import { fold } from './check.ts';
 import { distanceMeters } from '@calendar/core/geo/regions';
 import {
+  houseNumbersOf,
   type IndexHit,
   type IndexVariant,
   isListedPlaceMeant,
@@ -9,6 +10,7 @@ import {
   nameKey,
   type PlaceIndex,
   rankIndex,
+  withoutHouseNumber,
 } from './placeIndex.ts';
 import type { ListedName, PlaceOutcome } from './places.ts';
 import type { BenchReport, TurnReport } from './report.ts';
@@ -106,14 +108,22 @@ export const askedTurns = (
   return report.cases.flatMap((caseReport) =>
     caseReport.turns.flatMap((turn, at): ReadonlyArray<AskedTurn> => {
       const place = placeOf(turn);
-      const expectation = byId.get(caseReport.id)?.turns[at]?.expect;
+      const benchCase = byId.get(caseReport.id);
+      const expectation = benchCase?.turns[at]?.expect;
       const names = expectation?.place;
-      if (place?.asked === undefined || expectation === undefined || names === undefined) {
+      if (
+        place?.asked === undefined ||
+        benchCase === undefined ||
+        expectation === undefined ||
+        names === undefined
+      ) {
         return [];
       }
       return [
         {
-          blind: caseReport.blind === true,
+          // Blind as the case is now, as a rescore reads it: a report from before the flag
+          // must not have its words printed. And blind still when only the report says so.
+          blind: benchCase.blind || caseReport.blind === true,
           id: `${caseReport.id}#${String(at + 1)}`,
           ...(place.listed === undefined ? {} : { listed: place.listed }),
           names,
@@ -143,10 +153,10 @@ export const casesList = (
     ),
   ].map((name) => ({
     // An address is its street's name and a number: listed as a street, it takes the number said.
-    kind: /\p{N}/u.test(name) ? 'highway=cases' : '',
+    kind: houseNumbersOf(name).length > 0 ? 'highway=cases' : '',
     lat: near.lat,
     lng: near.lng,
-    name: name.replaceAll(/\s*\p{N}+\S*/gu, '').trim(),
+    name: withoutHouseNumber(name),
   }));
 
 /**
@@ -186,7 +196,7 @@ export const meantNames = (
   const kept = new Set<string>();
   for (const turn of turns) {
     // An address is its street here: the list holds no house numbers.
-    const names = turn.names.map((name) => name.replaceAll(/\s*\p{N}+\S*/gu, '').trim());
+    const names = turn.names.map(withoutHouseNumber);
     const wanted = new Set(names.map(nameKey));
     const exact = keyed.filter(({ key }) => wanted.has(key));
     if (exact.length > 0) {
@@ -232,7 +242,7 @@ export const rankTurn = (
 
 /** Whether a list holds a turn's place at all, under whichever of its names. */
 export const listHolds = (index: PlaceIndex, turn: AskedTurn): boolean => {
-  const numbers = turn.names.flatMap((name) => name.match(/\p{N}+\S*/gu) ?? []);
+  const numbers = turn.names.flatMap(houseNumbersOf);
   return index.entries.some(({ place, street }) =>
     isListedPlaceMeant(
       {
