@@ -205,6 +205,16 @@ describe('rankIndex', () => {
     expect(hit('Strasse des 17 Juni 135')?.query).toBe('Straße des 17. Juni 135');
     // A number in front is a house number too ("5 Wollzeile").
     expect(hit('5 Wollzeile')).toMatchObject({ query: 'Wollzeile 5', score: 1 });
+    // A house number that is the same as the name's own is still the house.
+    expect(hit('Straße des 17. Juni 17')).toMatchObject({
+      query: 'Straße des 17. Juni 17',
+      score: 1,
+    });
+    expect(
+      rankIndex(buildIndex(list, STEPHANSPLATZ), ['Straße des 17. Juni 17'], {
+        variant: 'sound',
+      })[0]?.query,
+    ).toBe('Straße des 17. Juni 17');
     // The house number said is not taken for another the name holds.
     expect(hit('Linie 43')).toMatchObject({ query: 'Linie 43', score: 1 });
     expect(hit('Wollzeile 5')).toMatchObject({ query: 'Wollzeile 5', score: 1 });

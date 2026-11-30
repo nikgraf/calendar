@@ -190,11 +190,9 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('place index bench', () => {
         options === undefined || options.path === CASES_LIST
           ? undefined
           : loadPlaceList(options.path);
-      // The cases' own names: every place said, whichever cases the run chose.
-      const own = casesList(
-        cases.filter((benchCase) => report.cases.some((each) => each.id === benchCase.id)),
-        NEAR,
-      );
+      // The cases' own names, as a run with MODEL_BENCH_PLACE_INDEX=cases lists them: every
+      // open case's, whichever cases the run chose, so a rank here is a rank in that run.
+      const own = casesList(cases, NEAR);
       const lines: Array<string> = [
         `\nPLACE INDEX BENCH — ${sha}, ${report.provider} of ${report.when} (${report.sha})`,
         `   ${String(turns.length)} turns with a place asked: ${STANDINGS.map(

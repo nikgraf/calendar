@@ -233,9 +233,12 @@ export const houseNumbersOf = (name: string): ReadonlyArray<string> => cutEnds(w
 
 /** A text as it is held against the names: its letters and its sound, and the numbers it leaves out. */
 interface Asked {
+  /** The house-number words this form holds among its own ("17" in "Straße des 17. Juni"). */
+  readonly held: ReadonlyArray<string>;
   /**
    * The numbers of the text this form leaves out: a house number, unless
-   * the name it is held against has that number itself.
+   * the name it is held against has that number itself and the form does
+   * not hold it (`houseNumbers`).
    */
   readonly left: ReadonlyArray<string>;
   readonly letters: string;
@@ -292,11 +295,42 @@ const askedOf = (text: string): ReadonlyArray<Asked> => {
       // One form once: a text without numbers is the same three times.
       const key = `${joined}|${left.join(' ')}`;
       if (joined.length >= ASKED_LETTERS && !asked.has(key)) {
-        asked.set(key, { left, letters: joined, sound: koelnerKey(joined), text });
+        asked.set(key, {
+          held: run.filter((word) => HOUSE_NUMBER.test(word)),
+          left,
+          letters: joined,
+          sound: koelnerKey(joined),
+          text,
+        });
       }
     }
   }
   return [...asked.values()];
+};
+
+/**
+ * The house numbers a text says beside a name: the numbers its form left
+ * out, less the ones that are the name's own. The name's own are counted
+ * off once each, and only those the form does not hold already: "Straße
+ * des 17. Juni 17" is number 17 of that street, whichever form it was
+ * found by, and "Linie 43" has no house number.
+ */
+const houseNumbers = (asked: Asked, name: string): ReadonlyArray<string> => {
+  const owed = wordsOf(name).filter((word) => HOUSE_NUMBER.test(word));
+  for (const held of asked.held) {
+    const at = owed.indexOf(held);
+    if (at !== -1) {
+      owed.splice(at, 1);
+    }
+  }
+  return asked.left.filter((number) => {
+    const at = owed.indexOf(number);
+    if (at === -1) {
+      return true;
+    }
+    owed.splice(at, 1);
+    return false;
+  });
 };
 
 /** Below this no name is the text's: nothing so unlike is offered. */
@@ -350,8 +384,7 @@ export const rankIndex = (
     if (best !== undefined) {
       // A number said beside a street's name is its house number, and the street is the place
       // then; a number the name has itself is the name's ("Linie 43").
-      const own = new Set(wordsOf(entry.place.name));
-      const numbers = best.asked.left.filter((number) => !own.has(number));
+      const numbers = houseNumbers(best.asked, entry.place.name);
       const street = numbers.length > 0 ? entry.street : undefined;
       const place = street ?? entry.place;
       hits.push({

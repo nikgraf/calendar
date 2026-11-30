@@ -286,6 +286,15 @@ describe('casesList', () => {
     const address = asked({ names: ['Wollzeile 5'], texts: ['Waldseile 5'] });
     expect(rankTurn(index, address, 'both').at).toBe(1);
     expect(listHolds(index, address)).toBe(true);
+    // A house number of two parts is held whole, and each of a place's names by its own number.
+    const compound = asked({
+      names: ['Wollzeile 46/2', 'Wollzeile 46'],
+      texts: ['Wollzeile 46/2'],
+    });
+    expect(rankTurn(index, compound, 'both').at).toBe(1);
+    expect(listHolds(index, compound)).toBe(true);
+    expect(listHolds(index, asked({ names: ['Wollzeile 46/2'], texts: [] }))).toBe(true);
+    expect(listHolds(index, asked({ names: ['Neubaugasse 46/2'], texts: [] }))).toBe(false);
   });
 });
 

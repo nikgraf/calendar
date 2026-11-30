@@ -241,21 +241,23 @@ export const rankTurn = (
 };
 
 /** Whether a list holds a turn's place at all, under whichever of its names. */
-export const listHolds = (index: PlaceIndex, turn: AskedTurn): boolean => {
-  const numbers = turn.names.flatMap(houseNumbersOf);
-  return index.entries.some(({ place, street }) =>
-    isListedPlaceMeant(
-      {
-        away: 0,
-        place,
-        query: [place.name, ...(street === undefined ? [] : numbers.slice(0, 1))].join(' '),
-        score: 1,
-        text: '',
-      },
-      turn.names,
-    ),
-  );
-};
+export const listHolds = (index: PlaceIndex, turn: AskedTurn): boolean =>
+  // Each of the place's names by itself: an address with its own house number, whole ("46/2").
+  turn.names.some((name) => {
+    const numbers = houseNumbersOf(name);
+    return index.entries.some(({ place, street }) =>
+      isListedPlaceMeant(
+        {
+          away: 0,
+          place,
+          query: [place.name, ...(street === undefined ? [] : numbers)].join(' '),
+          score: 1,
+          text: '',
+        },
+        [name],
+      ),
+    );
+  });
 
 export interface RankTally {
   /** Not among the first `RANK_DEPTH` names. */
