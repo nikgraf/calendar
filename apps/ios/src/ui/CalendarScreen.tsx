@@ -294,17 +294,22 @@ function CalendarBody({
     <SafeAreaView style={styles.safeArea} testID="calendar-screen">
       <StatusBar style="auto" />
       <View style={styles.header}>
-        <Text
+        {/* A View, not the Text, carries the actions: VoiceOver reads a
+            Text through a stand-in element that takes its label and role
+            but none of its actions. */}
+        <View
           accessibilityActions={titleActions}
+          accessibilityLabel={title}
           accessibilityRole="header"
-          maxFontSizeMultiplier={BOX_FONT_SCALE}
-          numberOfLines={1}
+          accessible
           onAccessibilityAction={titleActions ? onTitleAction : undefined}
-          style={styles.title}
+          style={styles.titleBox}
           testID="day-title"
         >
-          {title}
-        </Text>
+          <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.title}>
+            {title}
+          </Text>
+        </View>
         <View style={styles.headerActions}>
           {/* The view menu: Day · 2 Days · Week · Month · Agenda, the current one checked. */}
           <MenuView
@@ -517,9 +522,11 @@ const makeStyles = (colors: ThemeColors) =>
     },
     title: {
       color: colors.text,
-      flex: 1,
       fontSize: 20,
       fontWeight: '700',
+    },
+    titleBox: {
+      flex: 1,
     },
     todayLabel: {
       color: colors['text-secondary'],
