@@ -228,14 +228,29 @@ was written; re-verify before starting one.
       tomorrow at 4, invite Max" as a to-do; a title that keeps "event
       for". Find a time (109 of 124) titles a sentence that names no
       purpose with its own words ("Find 30 minutes") and reads "the next
-      two weeks" as starting next Monday. Three conventions need a
-      decision before the next labels are made, since the teacher and
-      the bench differ and a model trained on the teacher fails the
-      bench's case: a destination ("Trip to Vienna": the title, or the
-      place), a to-do's place ("pick up the keys at reception": the
-      teacher drops it, and a to-do has no place to hold it), and
-      "Vacation until Friday" (the title keeps it, because no phrase
-      can make a draft of several days: the answer has no end day). In
+      two weeks" as starting next Monday. The three conventions the
+      teacher and the bench read differently are decided (#390): a
+      destination stays in the title and is no place, a to-do's place
+      stays in its title, and days said as a span make a draft of
+      several days. The teacher's prompt states them (`plain.ts`) and
+      an answer can write its last day (`endDate`), which v2 was never
+      trained to: the next version's labels are made with that prompt.
+      Left for that run: the tuned prompt does not show a draft's
+      last day (`buildTunedRefinePrompt` keeps v2's bytes; the teacher's
+      prompt shows it, and a label leaves out one the turn only
+      repeated), so a turn that counts from it ("a day longer") has
+      nothing to count from: a model trained on drafts that show the
+      day is shown it. Asked with the day shown, v2 answered nine probe
+      turns as well or better (#390). A last day beyond the days
+      listed is not yet written as said in the training rows
+      (`train/asSaid.ts` rewrites `date` only, `said.ts` reads both);
+      v2 fails the four recorded "to München / Zürich" sentences as
+      written until then. Two readings the teacher takes that the cases
+      do not, for Nik before the labels are made: "Pick up David at
+      Praterstern tomorrow at half past five" is a to-do to it (the
+      place then in its title; the four such recordings expect an event
+      at the place), and a hike "up the Kahlenberg" is a destination
+      (title only; the two recordings expect the hill as the place). In
       the thread, a full name does not close an open choice of guests
       ("invite Anna", then "invite Anna Lee" leaves Anna to pick from:
       `flow-lunch-guests` fails on it for every model). For the next
