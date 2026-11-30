@@ -1,6 +1,7 @@
 import { validateEventDraft } from '@calendar/core';
 import { type LanguageModel, ModelUnavailableError } from './model.ts';
 import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
+import { saidDate } from './said.ts';
 import { type TunedExchange, tunedTurn } from './tuned.ts';
 import type { TurnDraft } from './tunedResult.ts';
 
@@ -91,10 +92,10 @@ const writesLastDay = (answer: unknown, referenceDate: string): boolean => {
     typeof answer === 'object' && answer !== null
       ? (answer as { endDate?: unknown }).endDate
       : undefined;
-  // Worked out by now where it could be read: a real day after today is a span from today.
-  return (
-    typeof endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(endDate) && endDate > referenceDate
-  );
+  // Worked out by now where it could be read: only a real day after today is a span from
+  // today. One no calendar has ("2026-11-31") is dropped by the code after this, like none.
+  const day = saidDate(endDate, { from: referenceDate });
+  return day !== undefined && day === endDate && day > referenceDate;
 };
 
 /**

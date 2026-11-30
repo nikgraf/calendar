@@ -430,6 +430,21 @@ export const timesOf = (
   return { endTime: end !== undefined && end > startTime ? end : addHour(startTime) };
 };
 
+/**
+ * The last day an answer wrote, moved with its first: a repeat starts on
+ * a day of its rule (`repeatOf`), which may be later than the day the
+ * answer wrote, and the days it runs over come along.
+ */
+const lastDayFrom = (
+  endDay: string | undefined,
+  { said, starts }: { readonly said: string; readonly starts: string },
+): string | undefined =>
+  endDay === undefined || starts === said
+    ? endDay
+    : Temporal.PlainDate.from(endDay)
+        .add({ days: Temporal.PlainDate.from(said).until(starts).days })
+        .toString();
+
 const REFUSED = "That couldn't be read — try rephrasing.";
 
 /**
@@ -472,7 +487,7 @@ export const answerResult = (
   const { endDate, endTime } = timesOf(before, {
     date,
     end,
-    endDay: dateOf(answer['endDate']),
+    endDay: lastDayFrom(dateOf(answer['endDate']), { said, starts: date }),
     length: typeof length === 'number' ? length : undefined,
     start,
   });

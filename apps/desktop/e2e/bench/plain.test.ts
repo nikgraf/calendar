@@ -330,6 +330,25 @@ describe('plainResult, a change to a draft of several days', () => {
     ).toMatchObject({ prefill: { endDate: '2026-11-12', endTime: '17:00', startTime: '10:00' } });
   });
 
+  it('moves the last day with a first day its repeat moves', () => {
+    // Tuesday to Friday, "every week on Thursdays": the rule starts it on Thursday, four days still.
+    const weekly = change({ ...shown, repeat: { byDay: ['TH'], freq: 'weekly' } });
+    expect(weekly).toMatchObject({
+      prefill: { date: '2026-11-12', endDate: '2026-11-15', recurrence: { freq: 'weekly' } },
+    });
+    // A first phrase too: "Fair from Tuesday to Thursday, every first Friday of the month".
+    expect(
+      first({
+        date: TODAY,
+        endDate: '2026-11-12',
+        kind: 'event',
+        nothingToSchedule: false,
+        repeat: { byDay: ['1FR'], freq: 'monthly' },
+        title: 'Fair',
+      }),
+    ).toMatchObject({ prefill: { date: '2026-12-04', endDate: '2026-12-06' } });
+  });
+
   it('is one day again where the answer writes the first day as the last', () => {
     const one = change({ ...shown, endDate: TODAY });
     expect(one).toMatchObject({ prefill: { date: TODAY, isAllDay: true } });

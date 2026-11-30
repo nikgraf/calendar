@@ -101,9 +101,10 @@ describe('tunedReader, a first phrase', () => {
         timeZone: ZONE,
       }),
     ).resolves.toMatchObject({ prefill: { date: TODAY, isAllDay: true } });
-    // A last day the code will not take (none it can read, one that has passed, today itself)
+    // A last day the code will not take (none it can read, no day of any calendar, one that has
+    // passed, today itself)
     // says nothing of when it starts: the day on show, as for any phrase without a day.
-    for (const endDate of ['Friday', '2026-11-05', TODAY]) {
+    for (const endDate of ['Friday', '2026-11-31', '2026-11-05', TODAY]) {
       const none = modelOf({ endDate, kind: 'event', title: 'Vacation' });
       const lost = await tunedReader(none.model).first({
         fallbackDate: '2026-12-10',
