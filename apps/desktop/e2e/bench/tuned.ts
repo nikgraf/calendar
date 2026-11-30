@@ -7,7 +7,7 @@ import {
   tunedTurn as turnOf,
 } from '@calendar/ai';
 import type { BenchDraft } from './check.ts';
-import { turnDraftOf } from './plain.ts';
+import { plainState, turnDraftOf } from './plain.ts';
 
 export {
   buildTunedPrompt,
@@ -57,13 +57,33 @@ export interface TunedExample {
 }
 
 /**
+ * The teacher is shown a draft's last day (the plain prompt) and writes
+ * it back; the tuned prompt does not show it (`buildTunedRefinePrompt`),
+ * so a label that repeated it would teach a model to write a day it was
+ * never given. A later turn's label keeps a last day only where the turn
+ * changed it: to another day, or to the first (one day again).
+ */
+const withoutShownLastDay = (
+  answer: Readonly<Record<string, unknown>>,
+  draft: BenchDraft | undefined,
+): Record<string, unknown> => {
+  const shown = draft === undefined ? undefined : plainState(draft)?.endDate;
+  if (shown === undefined || answer['endDate'] !== shown) {
+    return { ...answer };
+  }
+  const { endDate: _repeated, ...rest } = answer;
+  return rest;
+};
+
+/**
  * A turn and the answer a teacher gave it through the plain arm, as a
  * training example. Undefined where there is nothing to learn from: no
  * prompt, or an answer that is no draft.
  */
 export const tunedExample = (turn: TunedTurn, teacherAnswer: unknown): TunedExample | undefined => {
   const prompt = tunedPrompt(turn);
-  const answer = tunedAnswer(teacherAnswer, { first: turn.draft === undefined });
+  const written = tunedAnswer(teacherAnswer, { first: turn.draft === undefined });
+  const answer = written === undefined ? undefined : withoutShownLastDay(written, turn.draft);
   return prompt === undefined || answer === undefined
     ? undefined
     : {

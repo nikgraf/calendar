@@ -82,6 +82,16 @@ const writesDay = (answer: unknown): boolean =>
   (answer as { date?: unknown }).date !== undefined;
 
 /**
+ * Whether an answer wrote a last day without a first ("until Friday",
+ * "for three days"): such words count from today, and the last day was
+ * worked out from there, so the draft starts today too.
+ */
+const writesLastDay = (answer: unknown): boolean =>
+  typeof answer === 'object' &&
+  answer !== null &&
+  (answer as { endDate?: unknown }).endDate !== undefined;
+
+/**
  * The tuned path as a reader. What it adds to the bench's turn is what
  * the app's path gives the thread: the model's readiness checked first;
  * the day on show for words that name no day (the model then writes
@@ -123,7 +133,8 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
       fallbackDate === undefined ||
       typeof answer !== 'object' ||
       answer === null ||
-      writesDay(answer)
+      writesDay(answer) ||
+      writesLastDay(answer)
         ? answer
         : { ...answer, date: fallbackDate };
     const result = await tunedTurn(

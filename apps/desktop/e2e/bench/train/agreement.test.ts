@@ -49,9 +49,21 @@ describe('rowAgreement', () => {
     expect(rowAgreement(first, { ...said, endDate: undefined }, whole)?.parts).toMatchObject({
       endDate: false,
     });
-    const timed = { ...whole, endTime: '16:00', startTime: '18:00' };
-    expect(rowAgreement(first, timed, timed)).toMatchObject({
-      parts: { endDate: true, endTime: true },
+    // With times the last day written is the end's, as the app takes it: a night that ends at
+    // two is the next day, the same clock times with a later last day are not that night.
+    const night = {
+      date: '2026-11-23',
+      endTime: '02:00',
+      kind: 'event',
+      startTime: '22:00',
+      title: 'Fair',
+    };
+    expect(rowAgreement(first, night, { ...night, endDate: '2026-11-25' })).toMatchObject({
+      parts: { endDate: false, endTime: true },
+      sameWorked: false,
+    });
+    expect(rowAgreement(first, night, { ...night, endDate: '2026-11-24' })).toMatchObject({
+      parts: { endDate: true },
       sameWorked: true,
     });
   });

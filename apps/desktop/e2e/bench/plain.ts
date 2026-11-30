@@ -165,6 +165,7 @@ export const buildPlainRefinePrompt = ({
     '- Words that only say where the place is (a city, a district, a street) narrow it: keep the place and add the where after a comma ("Blue Door" and "it\'s in Lisbon" make "Blue Door, Lisbon"). Words that name another place replace it.',
     '- Company said on its own ("with Maria") joins the title ("Lunch" becomes "Lunch with Maria"). Nobody is invited by it.',
     '- A new start keeps the length. "Later" or "earlier" by an amount moves start and end. A new length moves only the end.',
+    '- endDate is the one part that stays when left out. A new first day keeps the number of days: move endDate with it. A new last day changes only endDate. To make it one day again, write endDate the same as date.',
     '- An hour said without am or pm takes the reading nearest the start the draft has.',
     '- invite and uninvite hold only the names said now. guests lists who is invited already; do not return it.',
     '- kind stays as it is.',

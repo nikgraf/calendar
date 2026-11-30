@@ -597,7 +597,9 @@ const EMPTY_VIEW: Readonly<Partial<Record<ViewKey, string>>> = {
 
 /**
  * The unsaid rule: a first phrase makes a place, a repeat, guests, a note
- * or a notification only where the expectation names one. The app's
+ * or a notification only where the expectation names one, and runs over
+ * several days only where it names how many (`spanDays`, `endWeekday`)
+ * or an end before its start, which is a night. The app's
  * pipeline cannot invent these (the grounding holds them against the
  * words); a model taken at its word can, and a draft at "nichts", every
  * year, with an hour's notice is not the event that was said.
@@ -610,6 +612,20 @@ const checkUnsaid = (expectation: Expectation, draft: BenchDraft, fail: Fail): v
     if (empty !== undefined && view[key] !== empty && !covered.has(key)) {
       fail('unsaid', `unsaid ${key}: ${view[key]}`);
     }
+  }
+  const days = spanDaysOf(draft.item);
+  const night =
+    days === 1 &&
+    expectation.startTime !== undefined &&
+    expectation.endTime !== undefined &&
+    expectation.endTime < expectation.startTime;
+  if (
+    days > 0 &&
+    expectation.spanDays === undefined &&
+    expectation.endWeekday === undefined &&
+    !night
+  ) {
+    fail('unsaid', `unsaid days: +${String(days)}d`);
   }
 };
 

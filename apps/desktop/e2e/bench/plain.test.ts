@@ -297,6 +297,67 @@ describe('plainResult, a change to a draft of several days', () => {
     });
   });
 
+  it('keeps the draft’s length when the answer repeats its last day beside a first day that moved', () => {
+    // "Move it to Wednesday", every part not spoken about written back as it was: four days still.
+    expect(change({ ...shown, date: '2026-11-11' })).toMatchObject({
+      prefill: { date: '2026-11-11', endDate: '2026-11-14' },
+    });
+    expect(change({ ...shown, date: '2026-11-09' })).toMatchObject({
+      prefill: { date: '2026-11-09', endDate: '2026-11-12' },
+    });
+    // With times too: Tuesday 09:00 to Thursday 17:00, moved a day, and started an hour later.
+    const long = draftOf({ endDate: '2026-11-12', endTime: '17:00', startTime: '09:00' });
+    const kept = {
+      date: TODAY,
+      endDate: '2026-11-12',
+      endTime: '17:00',
+      kind: 'event',
+      startTime: '09:00',
+      title: 'Dinner',
+    };
+    expect(change({ ...kept, date: '2026-11-11' }, long)).toMatchObject({
+      prefill: { date: '2026-11-11', endDate: '2026-11-13', endTime: '17:00', startTime: '09:00' },
+    });
+    expect(change({ ...kept, startTime: '10:00' }, long)).toMatchObject({
+      prefill: { date: TODAY, endDate: '2026-11-12', endTime: '18:00', startTime: '10:00' },
+    });
+  });
+
+  it('is one day again where the answer writes the first day as the last', () => {
+    const one = change({ ...shown, endDate: TODAY });
+    expect(one).toMatchObject({ prefill: { date: TODAY, isAllDay: true } });
+    expect(one).not.toHaveProperty('prefill.endDate');
+    const long = draftOf({ endDate: '2026-11-12', endTime: '17:00', startTime: '09:00' });
+    const timed = change(
+      {
+        date: TODAY,
+        endDate: TODAY,
+        endTime: '17:00',
+        kind: 'event',
+        startTime: '09:00',
+        title: 'Dinner',
+      },
+      long,
+    );
+    expect(timed).toMatchObject({ prefill: { endTime: '17:00', startTime: '09:00' } });
+    expect(timed).not.toHaveProperty('prefill.endDate');
+    // A draft of one day has none to take: its night past midnight stays one.
+    const night = draftOf({ endDate: '2026-11-11', endTime: '01:00', startTime: '23:00' });
+    expect(
+      change(
+        {
+          date: TODAY,
+          endDate: TODAY,
+          endTime: '01:00',
+          kind: 'event',
+          startTime: '23:00',
+          title: 'Dinner',
+        },
+        night,
+      ),
+    ).toMatchObject({ prefill: { endDate: '2026-11-11', endTime: '01:00' } });
+  });
+
   it('keeps the days under an answer that writes no last day: a model never shown one writes none', () => {
     const { endDate: _endDate, ...without } = shown;
     expect(change({ ...without, title: 'Vacation' })).toMatchObject({

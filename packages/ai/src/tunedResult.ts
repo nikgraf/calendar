@@ -81,7 +81,9 @@ const minutesOf = (time: string): number => {
  * day, or timed for a day and longer), none where it ends on the day it
  * starts or only runs past midnight.
  */
-const shownEndDate = (prefill: QuickAddPrefill): string | undefined => {
+const shownEndDate = (
+  prefill: Pick<QuickAddPrefill, 'date' | 'endDate' | 'endTime' | 'isAllDay' | 'startTime'>,
+): string | undefined => {
   if (prefill.endDate === undefined) {
     return undefined;
   }
@@ -274,12 +276,25 @@ const clockOf = (minutes: number): string =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /**
- * The end of a draft whose answer wrote its last day: that day, where it
- * is after the first. All day the end time is not shown (the draft's, or
- * a form's); with times it is the end written, or an hour after the start.
+ * The end of a draft whose answer wrote its last day anew.
+ *
+ * - A day after the first is the draft's last: all day the end time is
+ *   not shown (the draft's, or a form's); with times it is the end
+ *   written, or an hour after the start.
+ * - The first day itself says one day ("just Tuesday" to a week): the
+ *   only way an answer takes a draft's days away, since one without a
+ *   last day keeps them.
+ * - The last day the draft already had is no news: an answer repeats what
+ *   the turn did not speak about, and a first day or a start that moved
+ *   beside it keeps the draft's length (`timesOf`), as a start that moved
+ *   beside an end time left as it was does.
+ *
+ * Undefined where the answer wrote none of these.
  */
 const throughDay = (
-  before: Pick<QuickAddPrefill, 'endTime'> | undefined,
+  before:
+    | Pick<QuickAddPrefill, 'date' | 'endDate' | 'endTime' | 'isAllDay' | 'startTime'>
+    | undefined,
   {
     date,
     end,
@@ -291,14 +306,23 @@ const throughDay = (
     readonly endDay: string | undefined;
     readonly start: string | undefined;
   },
-): { readonly endDate: string; readonly endTime: string } | undefined => {
-  if (endDay === undefined || endDay <= date) {
+): { readonly endDate?: string; readonly endTime: string } | undefined => {
+  if (endDay === undefined || endDay < date || endDay === before?.endDate) {
+    return undefined;
+  }
+  if (endDay > date) {
+    return start === undefined
+      ? { endDate: endDay, endTime: before?.endTime ?? addHour('00:00') }
+      : { endDate: endDay, endTime: end ?? addHour(start) };
+  }
+  // One day: nothing to take from a draft that is one already, a night past midnight too.
+  if (before === undefined || shownEndDate(before) === undefined) {
     return undefined;
   }
   if (start === undefined) {
-    return { endDate: endDay, endTime: before?.endTime ?? addHour('00:00') };
+    return { endTime: before.endTime };
   }
-  return { endDate: endDay, endTime: end ?? addHour(start) };
+  return { endTime: end !== undefined && end > start ? end : addHour(start) };
 };
 
 /**
@@ -320,13 +344,14 @@ const throughDay = (
  * - Without an end, or one that reads as no night, an hour.
  * - A length said (`LENGTH_KEY`, from `workedTimes`) is kept over all of
  *   these: the end is that long after the start, on whatever day.
- * - An end day the answer wrote (`endDay`, a day after the start) is the
- *   draft's last day, whatever the draft had: "until Friday", "from the
- *   3rd to the 5th". All day it runs through that day; with times it ends
- *   at the end written, on that day. An answer without one says nothing
- *   of the span, and the rules above keep or drop it: a model that was
- *   never shown an end day writes none, and its turns must not cut a
- *   draft of several days down to one.
+ * - A last day the answer wrote anew (`endDay`, another than the draft's)
+ *   is the draft's last day: "until Friday", "from the 3rd to the 5th".
+ *   All day it runs through that day; with times it ends at the end
+ *   written, on that day; written as the first day, the draft is one day
+ *   again (`throughDay`). An answer without one, or with the draft's own,
+ *   says nothing of the span, and the rules above keep or drop it: a
+ *   model that was never shown a last day writes none, and its turns
+ *   must not cut a draft of several days down to one.
  *
  * Exported for the held-back agreement, which compares ends as the app
  * makes them.
