@@ -608,6 +608,14 @@ was cut (pruned 2026-11-17).
 
 ## Calendar: editing, gestures, views
 
+- **iOS ‹ Today › only where nothing else pages** (2026-11-30, #391) —
+  Day, 2 Days and Week page by swiping, so their header drops the
+  chevrons and Today for the title; Month and Agenda keep them. VoiceOver,
+  which keeps swipes for focus, gets Previous / Next / Today as actions
+  on the title. The week strip says Mo–Su. Rejected: the buttons in
+  every view (they clipped the title), increment/decrement (no Today),
+  `narrow` weekdays (T/T, S/S). Open: a sighted user far from today in a
+  timeline view swipes back or goes through Month's Today.
 - **The editor asks before a save for all events drops occurrences**
   (2026-11-23, #374) — a new start or rule makes Google cancel the
   occurrences changed on their own; the editor names how many lose their
