@@ -270,13 +270,12 @@ function CalendarBody({
             : 'day';
   const hasChevrons = view === 'month' || view === 'agenda';
   // The timeline views page by a swipe, which VoiceOver keeps for moving
-  // focus: their title offers the steps and Today as actions instead.
+  // focus: their title offers the chevrons' steps as actions instead.
   const titleActions = hasChevrons
     ? undefined
     : [
         { label: `Previous ${unit}`, name: 'previous' },
         { label: `Next ${unit}`, name: 'next' },
-        { label: 'Today', name: 'today' },
       ];
   const onTitleAction = (event: AccessibilityActionEvent) => {
     const { actionName } = event.nativeEvent;
@@ -284,8 +283,6 @@ function CalendarBody({
       step(-1);
     } else if (actionName === 'next') {
       step(1);
-    } else if (actionName === 'today') {
-      goToday();
     }
   };
   const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? 'Day';
@@ -336,53 +333,53 @@ function CalendarBody({
               </Text>
             </Pressable>
           </MenuView>
-          {/* ‹ Today › only where nothing else pages: the timeline views
-              swipe, and the header stays room for the title. */}
+          {/* Icon-only buttons: VoiceOver read the glyphs ("‹") without labels.
+              The header is a bar: its text stops at BOX_FONT_SCALE, and at
+              the accessibility sizes a long press shows a button enlarged
+              in the Large Content Viewer, as on the system's bars. The
+              chevrons show only where nothing else pages: the timeline
+              views swipe. Today shows in every view. */}
           {hasChevrons ? (
-            <>
-              {/* Icon-only buttons: VoiceOver read the glyphs ("‹") without labels.
-                The header is a bar: its text stops at BOX_FONT_SCALE, and at
-                the accessibility sizes a long press shows a button enlarged
-                in the Large Content Viewer, as on the system's bars. */}
-              <Pressable
-                accessibilityLabel={`Previous ${unit}`}
-                accessibilityLargeContentTitle={`Previous ${unit}`}
-                accessibilityRole="button"
-                accessibilityShowsLargeContentViewer
-                onPress={() => step(-1)}
-                style={styles.navButton}
-                testID="nav-prev"
-              >
-                <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
-                  ‹
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityLargeContentTitle="Today"
-                accessibilityRole="button"
-                accessibilityShowsLargeContentViewer
-                onPress={goToday}
-                style={styles.navButton}
-                testID="today"
-              >
-                <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.todayLabel}>
-                  Today
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel={`Next ${unit}`}
-                accessibilityLargeContentTitle={`Next ${unit}`}
-                accessibilityRole="button"
-                accessibilityShowsLargeContentViewer
-                onPress={() => step(1)}
-                style={styles.navButton}
-                testID="nav-next"
-              >
-                <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
-                  ›
-                </Text>
-              </Pressable>
-            </>
+            <Pressable
+              accessibilityLabel={`Previous ${unit}`}
+              accessibilityLargeContentTitle={`Previous ${unit}`}
+              accessibilityRole="button"
+              accessibilityShowsLargeContentViewer
+              onPress={() => step(-1)}
+              style={styles.navButton}
+              testID="nav-prev"
+            >
+              <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
+                ‹
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityLargeContentTitle="Today"
+            accessibilityRole="button"
+            accessibilityShowsLargeContentViewer
+            onPress={goToday}
+            style={styles.navButton}
+            testID="today"
+          >
+            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.todayLabel}>
+              Today
+            </Text>
+          </Pressable>
+          {hasChevrons ? (
+            <Pressable
+              accessibilityLabel={`Next ${unit}`}
+              accessibilityLargeContentTitle={`Next ${unit}`}
+              accessibilityRole="button"
+              accessibilityShowsLargeContentViewer
+              onPress={() => step(1)}
+              style={styles.navButton}
+              testID="nav-next"
+            >
+              <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
+                ›
+              </Text>
+            </Pressable>
           ) : null}
           {/* Settings, with the unsynced count as its badge (the ambient
               counterpart of the desktop sidebar's SyncStatus). */}

@@ -2010,8 +2010,9 @@ gateway carries all of it. Details, limits and the threat model:
   switches through `@expo/ui`; small titles only — a large one on a root
   that scrolls froze iOS 26 on Back). `src/ui/CalendarScreen.tsx` is the
   calendar tab: a header (title, the view menu Day · 2 Days · Week ·
-  Month · Agenda, ‹ Today › in Month and Agenda only (the timeline
-  views page by swiping), the account avatar into Settings carrying the
+  Month · Agenda, Today, ‹ › in Month and Agenda only (the timeline
+  views page by swiping; there VoiceOver gets the steps as the title's
+  actions), the account avatar into Settings carrying the
   unsynced badge), the week strip, the timeline / month grid / agenda,
   and the "+" (`AddButton`, shared with the Tasks tab: the calendar's
   opens a new event, the Tasks tab's an undated to-do in the filtered

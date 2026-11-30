@@ -482,8 +482,8 @@ export function DayTimeline({
     });
   };
 
-  // A change from outside (a tapped day, a view switch, a revealed draft,
-  // the title's VoiceOver steps and Today)
+  // A change from outside (Today, a tapped day, a view switch, a revealed
+  // draft, the title's VoiceOver steps)
   // needs nothing from the strips, which React places with the new days;
   // it only stops a swipe still settling, whose commit would otherwise
   // move on from the new page. A swipe's own page change moved the first

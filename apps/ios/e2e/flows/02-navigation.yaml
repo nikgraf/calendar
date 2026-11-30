@@ -1,5 +1,5 @@
 appId: com.solunivo.app.dev
-name: View switching, and each timeline view pages by swipe, Month and Agenda by arrow
+name: View switching, each timeline view pages by swipe, Month and Agenda by arrow, Today in all
 tags:
   - ci
 ---
@@ -60,7 +60,7 @@ tags:
     text: '.* – .*, 20\d\d'
 - copyTextFrom:
     id: 'day-title'
-# The timeline views have no chevrons or Today: a swipe pages them.
+# The timeline views have no chevrons: a swipe pages them, Today returns.
 - assertNotVisible:
     id: 'nav-next'
 # A quarter of the screen is half a column: the strip follows the finger
@@ -72,10 +72,9 @@ tags:
 - assertNotVisible: '${maestro.copiedText}'
 - assertVisible:
     text: '.* – .*, 20\d\d'
-# The same swipe back returns to the window it started on.
-- swipe:
-    start: 60%, 60%
-    end: 85%, 60%
+# Today brings it back.
+- tapOn:
+    id: 'today'
 - assertVisible: '${maestro.copiedText}'
 
 # The week. Titles are "September 7 – 13, 2026" or "Aug 31 – Sep 6, 2026".
