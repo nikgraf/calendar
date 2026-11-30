@@ -21,6 +21,16 @@ tags:
       VIEW: 'Month'
 - assertVisible:
     text: '.* 20\d\d'
+# Month and Agenda page by their chevrons: one moves the title on, Today
+# brings it back.
+- copyTextFrom:
+    id: 'day-title'
+- tapOn:
+    id: 'nav-next'
+- assertNotVisible: '${maestro.copiedText}'
+- tapOn:
+    id: 'today'
+- assertVisible: '${maestro.copiedText}'
 # The agenda lists two weeks from the focused day.
 - runFlow:
     file: ../common/switch-view.yaml
@@ -28,6 +38,14 @@ tags:
       VIEW: 'Agenda'
 - assertVisible:
     id: 'agenda-list'
+- copyTextFrom:
+    id: 'day-title'
+- tapOn:
+    id: 'nav-prev'
+- assertNotVisible: '${maestro.copiedText}'
+- tapOn:
+    id: 'today'
+- assertVisible: '${maestro.copiedText}'
 
 # Two days. Titles are "Sep 28 – 29, 2026" or "Sep 30 – Oct 1, 2026" — the
 # agenda's range title has the same shape, so the timeline is what proves

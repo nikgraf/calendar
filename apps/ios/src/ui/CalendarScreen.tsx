@@ -33,7 +33,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import { MenuView } from '@expo/ui/community/menu';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppState, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import {
+  type AccessibilityActionEvent,
+  AppState,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { startAssistantModel } from '../assistantRuntime.ts';
 import { startParakeet } from '../parakeetRuntime.ts';
 import { kickSync, runLocalNotifications, startSync, subscribeInvalidations } from '../backend.ts';
@@ -248,8 +256,38 @@ function CalendarBody({
     const start = weekStart(focused);
     return Array.from({ length: 7 }, (_, index) => start.add({ days: index }));
   }, [focused]);
-  // What a chevron steps by: they show in Month and Agenda only.
-  const unit = view === 'month' ? 'month' : '2 weeks';
+  // What a step moves by: the chevrons' in Month and Agenda, the title's
+  // VoiceOver actions in the timeline views.
+  const unit =
+    view === 'month'
+      ? 'month'
+      : view === 'week'
+        ? 'week'
+        : view === 'twoDay'
+          ? '2 days'
+          : view === 'agenda'
+            ? '2 weeks'
+            : 'day';
+  const hasChevrons = view === 'month' || view === 'agenda';
+  // The timeline views page by a swipe, which VoiceOver keeps for moving
+  // focus: their title offers the steps and Today as actions instead.
+  const titleActions = hasChevrons
+    ? undefined
+    : [
+        { label: `Previous ${unit}`, name: 'previous' },
+        { label: `Next ${unit}`, name: 'next' },
+        { label: 'Today', name: 'today' },
+      ];
+  const onTitleAction = (event: AccessibilityActionEvent) => {
+    const { actionName } = event.nativeEvent;
+    if (actionName === 'previous') {
+      step(-1);
+    } else if (actionName === 'next') {
+      step(1);
+    } else if (actionName === 'today') {
+      goToday();
+    }
+  };
   const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? 'Day';
 
   return (
@@ -257,8 +295,11 @@ function CalendarBody({
       <StatusBar style="auto" />
       <View style={styles.header}>
         <Text
+          accessibilityActions={titleActions}
+          accessibilityRole="header"
           maxFontSizeMultiplier={BOX_FONT_SCALE}
           numberOfLines={1}
+          onAccessibilityAction={titleActions ? onTitleAction : undefined}
           style={styles.title}
           testID="day-title"
         >
@@ -292,7 +333,7 @@ function CalendarBody({
           </MenuView>
           {/* ‹ Today › only where nothing else pages: the timeline views
               swipe, and the header stays room for the title. */}
-          {view === 'month' || view === 'agenda' ? (
+          {hasChevrons ? (
             <>
               {/* Icon-only buttons: VoiceOver read the glyphs ("‹") without labels.
                 The header is a bar: its text stops at BOX_FONT_SCALE, and at
