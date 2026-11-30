@@ -161,8 +161,8 @@ From lightest to heaviest:
    Reach for it when date-relative fixture items are gone (flow 24's
    weekly "Kolkata series" days later: the database keeps the fixture's
    rows from its first sync, and a fresh fake's sync tokens return
-   nothing newer); when the Calendar tab draws its tab bar but no "Today"
-   after another branch's JS ran (a migration this JS lacks: `sqlite3
+   nothing newer); when the Calendar tab draws its tab bar but no header
+   (no view menu, "View: Day") after another branch's JS ran (a migration this JS lacks: `sqlite3
    -readonly "$LIB/calendar.db" 'select * from effect_sql_migrations'`);
    when a failed `04a` left the Apple account connected (the next `04a`
    then fails partway); when an earlier run left Reminders connected.
