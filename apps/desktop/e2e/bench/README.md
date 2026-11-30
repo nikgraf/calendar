@@ -404,14 +404,38 @@ Assistant, 69 cases blind; 124 sentences for find a time, 26 blind):
   published files on the bundled `llama-server`. The teacher (DeepSeek
   V4 Flash) read the Assistant's cases on the day itself, a Sunday, over
   several runs as cases were reworded.
-- Of the five cases the teacher misses, four are conventions it does not
-  share: a to-do's title keeps its place (two cases), a destination
-  stays in the title ("Trip to Vienna"), and "until Friday" stays in the
-  title. The fifth no reading passes: in `flow-lunch-guests` a full name
-  has to close an open choice of guests, which the thread's code does
-  not do (todo.md).
+- Of the five cases the teacher missed then, four were conventions it
+  did not share (a to-do's place, a destination, "until Friday"): they
+  were decided on 2026-11-30 (Conventions) and its prompt states them.
+  The fifth no reading passes: in `flow-lunch-guests` a full name has to
+  close an open choice of guests, which the thread's code does not do
+  (todo.md).
 - Find a time is scored without the word rules: the teacher on the app's
   prompt, v2 on its own (`MODEL_BENCH_PIPELINE=tuned`).
+
+The bench since the recordings and the conventions (427 cases and 654
+turns, 72 cases blind), both read as of Wednesday 2026-11-25 on the
+cases' written words:
+
+| Model                  | At         | Cases   | Turns   | Open    | Blind |
+| ---------------------- | ---------- | ------- | ------- | ------- | ----- |
+| The teacher, plain arm | `1b24e0f2` | 410/427 | 635/654 | 340/355 | 70/72 |
+| Assistant v2           | `b3f824e0` | 357/427 | 578/654 | 294/355 | 63/72 |
+
+- v2 against the commit before the conventions (359 of 409 there): its
+  answers are the same; the four recorded "to München / Zürich"
+  sentences fail now, since their destination is the title's. Of the
+  eighteen new convention cases it passes two: it was never trained to
+  write a last day.
+- The teacher against its run on the wording before (389 of 409): 12
+  fixed, 9 broke, which chance alone gives (p = 0.66). It thinks before
+  it answers and is not the same run to run: asked ten cases three
+  times on one wording, it missed none, one and none. Four of its 15
+  open misses here are requests that failed. Among the rest, by reading: the four
+  recorded "pick up … at …" sentences are to-dos to it (their place then
+  in the title, where the cases expect an event at the place), and a
+  hike "up the Kahlenberg" is a journey's destination to it since the
+  conventions (the cases expect the hill as the place).
 
 A later version stands beside these when it reads on the same day. Run
 v2's published file again, then the new one against its report:
