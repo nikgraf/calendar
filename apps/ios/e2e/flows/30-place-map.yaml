@@ -59,4 +59,5 @@ name: The Assistant shows the places it asks about on one map, and the one taken
 - tapOn: 'Cancel'
 # The phrase made a draft: Cancel asks before it goes.
 - tapOn: 'Discard Changes'
-- assertVisible: 'Today'
+- assertVisible:
+    id: 'view-menu'

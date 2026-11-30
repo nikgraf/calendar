@@ -52,4 +52,5 @@ tags:
 - extendedWaitUntil:
     notVisible: 'New Event'
     timeout: 10000
-- assertVisible: 'Today'
+- assertVisible:
+    id: 'view-menu'

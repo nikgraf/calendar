@@ -10,10 +10,10 @@ name: Recover the running dev client and wait for a settled shell
 #
 # Every flow starts here, so the common path asks Maestro nothing it has
 # to wait on: a `while`/`when` condition waits up to 7 s (from the last
-# tap or script) for its true outcome, and `notVisible: 'Today'` once the
+# tap or script) for its true outcome, and `notVisible: 'View: .*'` once the
 # shell is up, or `visible:` on a recovery screen that is not there, cost
 # ~5 s per launch. The loop runs on a script flag instead, set by a
-# `visible: 'Today'` that comes true at once when the shell is what
+# `visible: view-menu` that comes true at once when the shell is what
 # showed; the recovery guards run only when it is not.
 - evalScript: ${output.shellUp = false}
 - repeat:
@@ -22,11 +22,12 @@ name: Recover the running dev client and wait for a settled shell
       true: ${output.shellUp !== true}
     commands:
       - extendedWaitUntil:
-          visible: "Today|There was a problem loading the project|http://(127\\.0\\.0\\.1|localhost):8081|Continue|Toggle performance monitor|Error loading app"
+          visible: "View: .*|There was a problem loading the project|http://(127\\.0\\.0\\.1|localhost):8081|Continue|Toggle performance monitor|Error loading app"
           timeout: 60000
       - runFlow:
           when:
-            visible: 'Today'
+            visible:
+              id: 'view-menu'
           commands:
             - evalScript: ${output.shellUp = true}
       # Guards key on text unique to each screen: "Reload"/"Go home" exist
@@ -55,7 +56,7 @@ name: Recover the running dev client and wait for a settled shell
                       text: 'Reload'
                       optional: true
             # The launcher home shows while the dev client is still
-            # reopening the server by itself (left alone, "Today" came ~9 s
+            # reopening the server by itself (left alone, the shell came ~9 s
             # after launch). A tap then starts a second load, which tears
             # down the shell just after it showed ("Downloading 60%…"
             # under the flow's first tap). Let the request's 10 s budget
@@ -87,7 +88,7 @@ name: Recover the running dev client and wait for a settled shell
                       optional: true
                       point: '50%,15%'
 # React Native's SafeAreaView applies the top inset a beat after the
-# first paint: "Today" is already visible while the header still sits
+# first paint: the header is already visible while it still sits
 # under the status bar, so an id tap taken right away lands ~60 pt too
 # high (it hit the status bar on every flow). Wait for the layout to stop
 # moving before anything taps.
@@ -95,14 +96,14 @@ name: Recover the running dev client and wait for a settled shell
 # The guards' 7 s waits used to cover that beat; without them, flows
 # tapped the header at y=10 after a bundle load although the screen had
 # gone still. So wait for the header itself to sit below the status
-# bar's clock, which is in the tree: its `today` button, since an agenda
-# row can read "Today" too. The clock follows the simulator's locale:
+# bar's clock, which is in the tree: its `view-menu` button ("View: Day"),
+# there in every view. The clock follows the simulator's locale:
 # "22:49" on a 24-hour host, "10:26 PM" (a narrow space before PM) on
 # the CI runner, where a pattern without the suffix matched nothing and
 # every flow failed here (run 38472860057).
 - extendedWaitUntil:
     visible:
-      id: 'today'
+      id: 'view-menu'
       below: '[0-9]{1,2}:[0-9]{2}(.?[AP]M)?'
     timeout: 60000
 - waitForAnimationToEnd:

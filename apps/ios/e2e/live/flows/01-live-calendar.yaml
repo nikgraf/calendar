@@ -28,4 +28,5 @@ tags:
       text: '${MAESTRO_LIVE_LIST_NAME}'
     direction: DOWN
 - tapOn: 'Cancel'
-- assertVisible: 'Today'
+- assertVisible:
+    id: 'view-menu'

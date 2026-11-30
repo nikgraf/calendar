@@ -63,7 +63,8 @@ tags:
     selected: false
 - tapOn: 'Cancel'
 - extendedWaitUntil:
-    visible: 'Today'
+    visible:
+      id: 'view-menu'
     timeout: 10000
 
 # Back to Last Used, so the flows after this one open where they always do.

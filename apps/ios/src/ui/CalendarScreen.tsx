@@ -248,16 +248,8 @@ function CalendarBody({
     const start = weekStart(focused);
     return Array.from({ length: 7 }, (_, index) => start.add({ days: index }));
   }, [focused]);
-  const unit =
-    view === 'month'
-      ? 'month'
-      : view === 'week'
-        ? 'week'
-        : view === 'twoDay'
-          ? '2 days'
-          : view === 'agenda'
-            ? '2 weeks'
-            : 'day';
+  // What a chevron steps by: they show in Month and Agenda only.
+  const unit = view === 'month' ? 'month' : '2 weeks';
   const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? 'Day';
 
   return (
@@ -298,48 +290,54 @@ function CalendarBody({
               </Text>
             </Pressable>
           </MenuView>
-          {/* Icon-only buttons: VoiceOver read the glyphs ("‹") without labels.
-              The header is a bar: its text stops at BOX_FONT_SCALE, and at
-              the accessibility sizes a long press shows a button enlarged
-              in the Large Content Viewer, as on the system's bars. */}
-          <Pressable
-            accessibilityLabel={`Previous ${unit}`}
-            accessibilityLargeContentTitle={`Previous ${unit}`}
-            accessibilityRole="button"
-            accessibilityShowsLargeContentViewer
-            onPress={() => step(-1)}
-            style={styles.navButton}
-            testID="nav-prev"
-          >
-            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
-              ‹
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityLargeContentTitle="Today"
-            accessibilityRole="button"
-            accessibilityShowsLargeContentViewer
-            onPress={goToday}
-            style={styles.navButton}
-            testID="today"
-          >
-            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.todayLabel}>
-              Today
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityLabel={`Next ${unit}`}
-            accessibilityLargeContentTitle={`Next ${unit}`}
-            accessibilityRole="button"
-            accessibilityShowsLargeContentViewer
-            onPress={() => step(1)}
-            style={styles.navButton}
-            testID="nav-next"
-          >
-            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
-              ›
-            </Text>
-          </Pressable>
+          {/* ‹ Today › only where nothing else pages: the timeline views
+              swipe, and the header stays room for the title. */}
+          {view === 'month' || view === 'agenda' ? (
+            <>
+              {/* Icon-only buttons: VoiceOver read the glyphs ("‹") without labels.
+                The header is a bar: its text stops at BOX_FONT_SCALE, and at
+                the accessibility sizes a long press shows a button enlarged
+                in the Large Content Viewer, as on the system's bars. */}
+              <Pressable
+                accessibilityLabel={`Previous ${unit}`}
+                accessibilityLargeContentTitle={`Previous ${unit}`}
+                accessibilityRole="button"
+                accessibilityShowsLargeContentViewer
+                onPress={() => step(-1)}
+                style={styles.navButton}
+                testID="nav-prev"
+              >
+                <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
+                  ‹
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityLargeContentTitle="Today"
+                accessibilityRole="button"
+                accessibilityShowsLargeContentViewer
+                onPress={goToday}
+                style={styles.navButton}
+                testID="today"
+              >
+                <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.todayLabel}>
+                  Today
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityLabel={`Next ${unit}`}
+                accessibilityLargeContentTitle={`Next ${unit}`}
+                accessibilityRole="button"
+                accessibilityShowsLargeContentViewer
+                onPress={() => step(1)}
+                style={styles.navButton}
+                testID="nav-next"
+              >
+                <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
+                  ›
+                </Text>
+              </Pressable>
+            </>
+          ) : null}
           {/* Settings, with the unsynced count as its badge (the ambient
               counterpart of the desktop sidebar's SyncStatus). */}
           <AccountButton />
