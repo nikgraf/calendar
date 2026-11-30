@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "tags": ["task", "title"],
+  "turns": [
+    {
+      "input": {
+        "text": "don't forget to buy stamps at the kiosk tomorrow"
+      },
+      "expect": {
+        "kind": "task",
+        "title": "buy stamps at the kiosk",
+        "dayOffset": 1
+      }
+    }
+  ]
+}

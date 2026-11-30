@@ -70,6 +70,41 @@ describe('plainResult, a first phrase', () => {
     expect(first({ ...answer, endTime: '25:00' })).toMatchObject({ prefill: { endTime: '15:00' } });
   });
 
+  it('runs over several days where the answer writes its last day', () => {
+    const answer = { kind: 'event', nothingToSchedule: false, title: 'Holiday' };
+    // All day, from today through the last day.
+    expect(first({ ...answer, endDate: '2026-11-13' })).toMatchObject({
+      prefill: { date: TODAY, endDate: '2026-11-13', isAllDay: true, title: 'Holiday' },
+    });
+    // With times it ends at its end on that day, an hour after its start without one.
+    expect(
+      first({
+        ...answer,
+        date: '2026-11-13',
+        endDate: '2026-11-15',
+        endTime: '12:00',
+        startTime: '15:00',
+      }),
+    ).toMatchObject({
+      prefill: { date: '2026-11-13', endDate: '2026-11-15', endTime: '12:00', startTime: '15:00' },
+    });
+    expect(first({ ...answer, endDate: '2026-11-12', startTime: '09:00' })).toMatchObject({
+      prefill: { endDate: '2026-11-12', endTime: '10:00' },
+    });
+    // A last day that is the first, before it, or no day at all is one day.
+    for (const endDate of [TODAY, '2026-11-09', '2026-02-30', 'Friday', 5]) {
+      expect(first({ ...answer, endDate })).not.toHaveProperty('prefill.endDate');
+    }
+    // A length said is kept over it; a to-do is due on one day.
+    expect(
+      first({ ...answer, endDate: '2026-11-13', lengthMinutes: 90, startTime: '09:00' }),
+    ).toMatchObject({ prefill: { endTime: '10:30' } });
+    expect(first({ ...answer, endDate: '2026-11-13', kind: 'task' })).toEqual({
+      kind: 'task',
+      prefill: { date: TODAY, title: 'Holiday' },
+    });
+  });
+
   it('takes a date that is none as today', () => {
     const answer = { kind: 'event', nothingToSchedule: false, title: 'Review' };
     expect(first({ ...answer, date: '2026-02-30' })).toMatchObject({ prefill: { date: TODAY } });
@@ -219,6 +254,53 @@ describe('plainResult, a change to the draft', () => {
     expect(change({ ...kept, notes: 'by the door', reminders: [30, 60] })).toMatchObject({
       notes: { kind: 'replace', text: 'by the door' },
       reminders: { add: [60], clear: false, remove: [] },
+    });
+  });
+});
+
+describe('plainResult, a change to a draft of several days', () => {
+  const week = draftOf({
+    endDate: '2026-11-13',
+    endTime: '01:00',
+    isAllDay: true,
+    startTime: '00:00',
+    title: 'Holiday',
+  });
+  const shown = { date: TODAY, endDate: '2026-11-13', kind: 'event', title: 'Holiday' };
+  const change = (answer: unknown, draft: BenchDraft = week) =>
+    plainResult(
+      { nothingToSchedule: false, ...(answer as object) },
+      { draft, referenceDate: '2026-11-01' },
+    );
+
+  it('shows the model the last day, and none where a draft only runs past midnight', () => {
+    expect(plainState(week)).toEqual(shown);
+    // Friday 09:00 to Sunday 17:00 is several days; 23:00 to 01:00 is one night.
+    const long = draftOf({ endDate: '2026-11-12', endTime: '17:00', startTime: '09:00' });
+    expect(plainState(long)).toMatchObject({ endDate: '2026-11-12', endTime: '17:00' });
+    const night = draftOf({ endDate: '2026-11-11', endTime: '01:00', startTime: '23:00' });
+    expect(plainState(night)).not.toHaveProperty('endDate');
+    expect(plainState(draftOf({}))).not.toHaveProperty('endDate');
+  });
+
+  it('keeps the days when the answer is the draft, and moves the last day it writes anew', () => {
+    expect(change(shown)).toMatchObject({ prefill: { date: TODAY, endDate: '2026-11-13' } });
+    expect(change({ ...shown, title: 'Vacation' })).toMatchObject({
+      prefill: { endDate: '2026-11-13', title: 'Vacation' },
+    });
+    expect(change({ ...shown, endDate: '2026-11-15' })).toMatchObject({
+      prefill: { date: TODAY, endDate: '2026-11-15', isAllDay: true },
+    });
+    // The first day moved past the last one written: the draft's length moves with it.
+    expect(change({ ...shown, date: '2026-11-20' })).toMatchObject({
+      prefill: { date: '2026-11-20', endDate: '2026-11-23' },
+    });
+  });
+
+  it('keeps the days under an answer that writes no last day: a model never shown one writes none', () => {
+    const { endDate: _endDate, ...without } = shown;
+    expect(change({ ...without, title: 'Vacation' })).toMatchObject({
+      prefill: { date: TODAY, endDate: '2026-11-13', title: 'Vacation' },
     });
   });
 });

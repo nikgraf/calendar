@@ -1,0 +1,17 @@
+{
+  "lang": "en",
+  "tags": ["allday", "span"],
+  "turns": [
+    {
+      "input": {
+        "text": "Team offsite for three days starting Monday"
+      },
+      "expect": {
+        "title": "team offsite",
+        "weekday": 1,
+        "isAllDay": true,
+        "spanDays": 2
+      }
+    }
+  ]
+}

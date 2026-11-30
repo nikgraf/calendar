@@ -1,0 +1,16 @@
+{
+  "lang": "de",
+  "tags": ["task", "title", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Ich muss am Mittwoch das Rezept in der Apotheke abholen"
+      },
+      "expect": {
+        "kind": "task",
+        "title": ["das rezept in der apotheke abholen", "rezept in der apotheke abholen"],
+        "weekday": 3
+      }
+    }
+  ]
+}

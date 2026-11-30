@@ -52,6 +52,12 @@ export const Expectation = Schema.Struct({
   dayOffset: Schema.optional(Schema.Number),
   /** `HH:MM`; a task has no end. */
   endTime: Schema.optional(Schema.String),
+  /**
+   * ISO weekday (1 Monday … 7 Sunday) of the draft's last day, for an end
+   * said by its weekday ("until Friday"): how many days that is from the
+   * start moves with the day the bench runs on, which `spanDays` cannot say.
+   */
+  endWeekday: Schema.optional(Schema.Number),
   guests: Schema.optional(Guests),
   isAllDay: Schema.optional(Schema.Boolean),
   kind: Schema.optional(Schema.Literals(['event', 'task'])),

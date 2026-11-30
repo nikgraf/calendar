@@ -144,10 +144,10 @@ export const withoutRuledOut = (
 };
 
 /**
- * A tuned model's answer with its day and its repeat worked out: what
- * the plain arm's code takes. `draftDate` is the day of the draft a
- * later turn changes. A date that cannot be read is left as written,
- * for the code after this to turn down.
+ * A tuned model's answer with its day, its end day and its repeat worked
+ * out: what the plain arm's code takes. `draftDate` is the day of the
+ * draft a later turn changes. A date that cannot be read is left as
+ * written, for the code after this to turn down.
  */
 export const worked = (
   answer: unknown,
@@ -160,18 +160,22 @@ export const worked = (
     return answer;
   }
   const date = saidDate(answer['date'], { from: referenceDate, near: draftDate });
+  const starts = date ?? draftDate ?? referenceDate;
+  // The last day of several is on or after the first: "until the 5th" is the next 5th from there.
+  const endDate = saidDate(answer['endDate'], { from: starts, near: starts });
+  const dated = {
+    ...answer,
+    ...(date === undefined ? {} : { date }),
+    ...(endDate === undefined ? {} : { endDate }),
+  };
   const { repeat } = answer;
   if (!isRecord(repeat)) {
-    return date === undefined ? answer : { ...answer, date };
+    return date === undefined && endDate === undefined ? answer : dated;
   }
   const rule = withoutRuledOut(repeat);
   // A repeat's end is on or after the day it starts on.
-  const until = saidDate(rule['untilDate'], { from: date ?? draftDate ?? referenceDate });
-  return {
-    ...answer,
-    ...(date === undefined ? {} : { date }),
-    repeat: until === undefined ? rule : { ...rule, untilDate: until },
-  };
+  const until = saidDate(rule['untilDate'], { from: starts });
+  return { ...dated, repeat: until === undefined ? rule : { ...rule, untilDate: until } };
 };
 
 const DAY_MINUTES = 24 * 60;

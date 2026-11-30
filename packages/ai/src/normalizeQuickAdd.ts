@@ -21,8 +21,11 @@ export interface QuickAddPrefill {
   readonly assumedTime?: boolean | undefined;
   readonly date: string;
   /**
-   * The day it ends on, when not `date`: only the editor's form sets one
-   * (a multi-day or overnight draft); a refinement keeps the span.
+   * The day it ends on, when not `date`: an all-day draft's last day, a
+   * timed one's end day. The editor's form sets one (a multi-day or
+   * overnight draft), and so do words that say several days ("until
+   * Friday": the answer's `endDate`); a refinement that says nothing of
+   * it keeps the span.
    */
   readonly endDate?: string | undefined;
   readonly endTime: string;

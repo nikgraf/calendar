@@ -1,0 +1,17 @@
+{
+  "lang": "de",
+  "tags": ["allday", "span", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Urlaub bis Sonntag"
+      },
+      "expect": {
+        "title": "urlaub",
+        "dayOffset": 0,
+        "isAllDay": true,
+        "endWeekday": 7
+      }
+    }
+  ]
+}

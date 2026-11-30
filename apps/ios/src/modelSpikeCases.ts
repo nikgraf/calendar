@@ -41,6 +41,11 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   },
   { id: 'aufgabe-muell-rausbringen', lang: 'de', text: 'Ich muss am Freitag den Müll rausbringen' },
   { id: 'aufgabe-oma-anrufen', lang: 'de', text: 'Erinnere mich daran, morgen Oma anzurufen' },
+  {
+    id: 'aufgabe-ort-rezept-apotheke',
+    lang: 'de',
+    text: 'Ich muss am Mittwoch das Rezept in der Apotheke abholen',
+  },
   { id: 'aufgabe-paket-zur-post', lang: 'de', text: 'To-do: Paket zur Post bringen' },
   { id: 'book-club-monthly', lang: 'en', text: 'Book club every month on Wednesday at 7pm' },
   { id: 'breakfast-meeting-monday', lang: 'en', text: 'Breakfast meeting Monday' },
@@ -68,6 +73,8 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   { id: 'datum-konzert-5-dezember', lang: 'de', text: 'Konzert am 5. Dezember' },
   { id: 'datum-zahnarzt-am-17', lang: 'de', text: 'Zahnarzt am 17. um 9' },
   { id: 'dentist-thursday', lang: 'en', text: 'Dentist Thursday' },
+  { id: 'destination-conference-in-berlin', lang: 'en', text: 'Conference in Berlin on Thursday' },
+  { id: 'destination-flight-to-lisbon', lang: 'en', text: 'Flight to Lisbon on Tuesday at 6:40am' },
   { id: 'dictated-as-heard-sara', lang: 'en', text: 'Lunch with Sara tomorrow at 1.' },
   { id: 'dictated-half-past-two', lang: 'en', text: 'call with tom baker half past two tomorrow' },
   {
@@ -208,6 +215,7 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   { id: 'flow-shift-picnic-until', lang: 'en', text: 'Picnic Friday at 12' },
   { id: 'flow-shift-standup-short', lang: 'en', text: 'Standup tomorrow at 9:30' },
   { id: 'flow-shift', lang: 'en', text: 'Yoga today at 5:30pm' },
+  { id: 'flow-span-workshop', lang: 'en', text: 'Workshop from Tuesday to Thursday' },
   { id: 'flow-standup-repeat', lang: 'en', text: 'Standup Monday at 9' },
   { id: 'flow-task-alert', lang: 'en', text: 'remind me to call the bank tomorrow at 9' },
   { id: 'flow-task-electrician', lang: 'en', text: 'remind me to call the electrician tomorrow' },
@@ -412,6 +420,27 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'en',
     text: 'Schedule a call with Sarah for Thursday at 3',
   },
+  {
+    id: 'span-conference-wednesday-to-friday',
+    lang: 'en',
+    text: 'Conference from Wednesday to Friday',
+  },
+  {
+    id: 'span-hackathon-friday-to-sunday',
+    lang: 'en',
+    text: 'Hackathon from Friday 6pm to Sunday 4pm',
+  },
+  {
+    id: 'span-messe-dienstag-bis-donnerstag',
+    lang: 'de',
+    text: 'Messe von Dienstag bis Donnerstag',
+  },
+  {
+    id: 'span-offsite-three-days',
+    lang: 'en',
+    text: 'Team offsite for three days starting Monday',
+  },
+  { id: 'span-urlaub-bis-sonntag', lang: 'de', text: 'Urlaub bis Sonntag' },
   { id: 'standup-every-weekday-930', lang: 'en', text: 'Standup every weekday at 9:30' },
   {
     id: 'standup-werktags-ausser-freitag',
@@ -430,6 +459,16 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     text: 'I have to submit the expense report tomorrow',
   },
   { id: 'task-i-need-to-call-landlord', lang: 'en', text: 'I need to call the landlord on Friday' },
+  {
+    id: 'task-place-stamps-kiosk',
+    lang: 'en',
+    text: "don't forget to buy stamps at the kiosk tomorrow",
+  },
+  {
+    id: 'task-place-suit-dry-cleaner',
+    lang: 'en',
+    text: "remind me to drop off the suit at the dry cleaner's on Thursday",
+  },
   { id: 'task-todo-flowers-saturday', lang: 'en', text: 'todo buy flowers for Anna on Saturday' },
   { id: 'task-todo-invoice-to-sarah', lang: 'en', text: 'to-do: send the invoice to Sarah' },
   { id: 'team-offsite-oct-20', lang: 'en', text: 'Team offsite Oct 20' },
@@ -883,4 +922,10 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'de',
     text: 'Training Dienstag um halb sieben abends',
   },
+  {
+    id: 'ziel-ausflug-nach-salzburg-samstag',
+    lang: 'de',
+    text: 'Ausflug nach Salzburg am Samstag',
+  },
+  { id: 'ziel-zug-nach-graz-donnerstag', lang: 'de', text: 'Zug nach Graz am Donnerstag um 7:30' },
 ];

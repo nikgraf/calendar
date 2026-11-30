@@ -9,10 +9,9 @@
         "transcript": "Zug nach München am Montag um sieben"
       },
       "expect": {
-        "title": ["zug", "zug nach münchen"],
+        "title": "zug nach münchen",
         "weekday": 1,
-        "location": "münchen",
-        "place": ["Munich", "München"]
+        "location": null
       }
     }
   ]

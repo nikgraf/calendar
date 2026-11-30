@@ -1,0 +1,18 @@
+{
+  "blind": true,
+  "lang": "en",
+  "tags": ["allday", "span"],
+  "turns": [
+    {
+      "input": {
+        "text": "Sick leave until Wednesday"
+      },
+      "expect": {
+        "title": "sick leave",
+        "dayOffset": 0,
+        "isAllDay": true,
+        "endWeekday": 3
+      }
+    }
+  ]
+}

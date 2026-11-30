@@ -1,0 +1,18 @@
+{
+  "lang": "en",
+  "tags": ["title", "location", "destination"],
+  "turns": [
+    {
+      "input": {
+        "text": "Flight to Lisbon on Tuesday at 6:40am"
+      },
+      "expect": {
+        "title": "flight to lisbon",
+        "weekday": 2,
+        "startTime": "06:40",
+        "endTime": "07:40",
+        "location": null
+      }
+    }
+  ]
+}

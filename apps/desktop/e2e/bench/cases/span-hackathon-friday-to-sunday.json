@@ -1,0 +1,18 @@
+{
+  "lang": "en",
+  "tags": ["time", "span"],
+  "turns": [
+    {
+      "input": {
+        "text": "Hackathon from Friday 6pm to Sunday 4pm"
+      },
+      "expect": {
+        "title": "hackathon",
+        "weekday": 5,
+        "startTime": "18:00",
+        "endTime": "16:00",
+        "spanDays": 2
+      }
+    }
+  ]
+}

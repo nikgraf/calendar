@@ -47,8 +47,10 @@ A model is one half of a result; what runs around it is the other.
   every field. A day it cannot look up in the days it is shown, and a
   repeat with a weekday ruled out, it writes as they were said ("14",
   "03-14", "+2w"; `except` beside the rule), and code that reads no
-  phrase works them out (`said.ts`). A model that was not trained for it
-  has nothing to go by. Data, training and serving: `train/README.md`.
+  phrase works them out (`said.ts`). An answer may also write the last
+  day of several (`endDate`, a whole date or as it was said, counted
+  from the first day); v2 was never trained to, the next version is. A
+  model that was not trained for it has nothing to go by. Data, training and serving: `train/README.md`.
 - `plain`: one prompt per turn that states the product's conventions in
   prose and asks for the whole draft, the same code after it
   (`plain.ts`). It is what a capable general model does on its own, and
@@ -134,7 +136,9 @@ thread does. The report keeps the raw model answers per turn.
   on (a later turn may keep the month of the draft it changes instead,
   as the app does); `startTime`/`endTime` as `HH:MM` (a task has only a start);
   `spanDays` (the days it runs past its first: 1 for an end after
-  midnight); `isAllDay`; `assumedTime` (the times came from a meal or part of the
+  midnight) or `endWeekday` (the ISO weekday of its last day, for an end
+  said by its weekday: "until Friday" is a span that moves with the day
+  the bench runs on); `isAllDay`; `assumedTime` (the times came from a meal or part of the
   day); `kind` (`event`/`task`; the first turn is an event unless it
   says `task`); `title` (whole, compared folded: case,
   accents, ß; a list names several a person would accept) or
@@ -195,7 +199,9 @@ day, `allday` a draft without times or one that runs past midnight.
 `dictated` as a recogniser writes speech (no punctuation, numbers as
 words, a correction inside the phrase). `phone` marks a phrase from real
 use, as it was heard: those are scored apart by their tag, since the
-other cases were written at a desk. `voice` marks a case whose phrase is
+other cases were written at a desk. `destination` marks a
+journey's "to" and `span` days said as several (Conventions, below).
+`voice` marks a case whose phrase is
 one of Nik's recordings: `voice-place` a sentence that names a place,
 `voice-turn` a few words said to a draft a typed turn made.
 
@@ -265,6 +271,28 @@ contacts. Before a draft is committed a person replaces every real name
 and place with made-up ones (contacts from `contacts.json`), writes the
 earlier turns' expectations, and checks the guests, repeat and
 notifications, which the record does not hold in full.
+
+## Conventions
+
+Where a person would put it is not always one answer, and three readings
+were decided on 2026-11-30 (Nik), so that the teacher, the cases and the
+next model's labels agree:
+
+- **A destination stays in the title and is no place.** "Train to
+  München at seven" is titled so and has no location: at seven the train
+  is at the station. "Conference in Berlin" still has Berlin as its
+  place.
+- **A to-do's place stays in its title.** A to-do holds no place, so
+  "pick up the keys at reception" keeps its words.
+- **Days said as a span are a draft of several days.** "Vacation until
+  Friday" is "Vacation", all day from today through Friday; "from Friday
+  6pm to Sunday 4pm" ends on Sunday. The answer writes the last day
+  (`endDate`); a repeat's end stays `repeat.untilDate`.
+
+The plain arm's prompt states them (`plain.ts`), since it is the prompt
+the training data's teacher answers. A convention that changes later
+changes there, in the cases that hold the other reading and in this
+list, in one PR.
 
 ## Report
 

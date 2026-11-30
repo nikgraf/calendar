@@ -1,0 +1,21 @@
+{
+  "blind": true,
+  "lang": "de",
+  "tags": ["task", "title", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Erinnere mich daran, am Freitag die Schlüssel beim Hausmeister abzugeben"
+      },
+      "expect": {
+        "kind": "task",
+        "title": [
+          "die schlüssel beim hausmeister abgeben",
+          "schlüssel beim hausmeister abgeben",
+          "die schlüssel beim hausmeister abzugeben"
+        ],
+        "weekday": 5
+      }
+    }
+  ]
+}

@@ -27,6 +27,7 @@ const ORDER = [
   'kind',
   'title',
   'date',
+  'endDate',
   'startTime',
   'endTime',
   'timeAssumed',
@@ -129,14 +130,19 @@ export const buildTunedRefinePrompt = ({
   readonly referenceDate: string;
   readonly state: DraftState;
   readonly utterance: string;
-}): string =>
-  [
+}): string => {
+  // The model in the apps was trained on drafts written without a last day: the draft it is
+  // shown keeps those bytes, and its turns keep a draft's days by the code's own rules
+  // (`timesOf`). The version trained on drafts of several days is shown the day (todo.md).
+  const { endDate: _unshown, ...shown } = state;
+  return [
     'Calendar entry as JSON, after the change.',
     `Days: ${upcomingDays(referenceDate)}`,
-    `${TUNED_DRAFT_MARKER}${JSON.stringify(shortDraft({ ...state }))}`,
+    `${TUNED_DRAFT_MARKER}${JSON.stringify(shortDraft(shown))}`,
     `Said before: ${JSON.stringify(earlier)}`,
     `${TUNED_CHANGE_MARKER}${utterance}`,
   ].join('\n');
+};
 
 /** A turn of the tuned path: the draft it changes (none for a first phrase), what was said before, the words. */
 export interface TunedTurn {

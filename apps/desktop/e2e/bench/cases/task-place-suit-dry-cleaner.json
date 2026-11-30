@@ -1,0 +1,19 @@
+{
+  "lang": "en",
+  "tags": ["task", "title"],
+  "turns": [
+    {
+      "input": {
+        "text": "remind me to drop off the suit at the dry cleaner's on Thursday"
+      },
+      "expect": {
+        "kind": "task",
+        "title": [
+          "drop off the suit at the dry cleaner's",
+          "drop off the suit at the dry cleaners"
+        ],
+        "weekday": 4
+      }
+    }
+  ]
+}
