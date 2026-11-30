@@ -11,8 +11,10 @@
  *
  * Client id/secret: GOOGLE_DESKTOP_CLIENT_ID / GOOGLE_DESKTOP_CLIENT_SECRET,
  * else apps/desktop/google-oauth.local.json. Prints the email and the
- * refresh token with the `gh secret set` lines; `--write` also stores them
- * in google-live.local.json (gitignored) for local runs.
+ * refresh token with the `gh secret set` lines and the `op item edit` line
+ * for the 1Password item (which local runs read before the files, see
+ * packages/sync/src/testing/liveCredentials.ts); `--write` also stores
+ * them in google-live.local.json (gitignored).
  *
  * The OAuth consent screen must be "In production": in "Testing" status
  * Google expires refresh tokens after seven days and the nightly would go
@@ -163,4 +165,9 @@ Set the repository secrets (GOOGLE_DESKTOP_CLIENT_ID/SECRET already exist):
 
   gh secret set GOOGLE_LIVE_EMAIL --body '${email}'
   gh secret set GOOGLE_LIVE_REFRESH_TOKEN --body '${tokens.refresh_token}'
+
+Update the 1Password item, which local runs read before google-live.local.json
+(signed in as a member who can write its vault):
+
+  op item edit '${process.env['GOOGLE_LIVE_OP_ITEM'] || 'Solunivo Google live'}' --vault '${process.env['GOOGLE_LIVE_OP_VAULT'] || '<vault>'}' 'GOOGLE_LIVE_EMAIL[text]=${email}' 'GOOGLE_LIVE_REFRESH_TOKEN[password]=${tokens.refresh_token}'
 `);

@@ -14,12 +14,13 @@
  *
  * Config: GOOGLE_LIVE_REFRESH_TOKEN, GOOGLE_LIVE_EMAIL,
  * GOOGLE_DESKTOP_CLIENT_ID[/SECRET], optional GOOGLE_LIVE_RUN_TAG — or
- * the gitignored google-live.local.json + apps/desktop/google-oauth.local.json.
+ * the 1Password item, or the gitignored google-live.local.json +
+ * apps/desktop/google-oauth.local.json (liveCredentials.ts).
  * Node 24 runs this file as-is (type stripping); it shares
  * packages/sync/src/testing/liveScratchRest.ts with the Node and desktop
  * suites. See docs/google-sync-and-testing.md.
  */
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,6 +33,7 @@ import {
   scratchName,
   sweep,
 } from '../packages/sync/src/testing/liveScratchRest.ts';
+import { liveCredentials } from '../packages/sync/src/testing/liveCredentials.ts';
 import {
   allocateScratch,
   readScratchState,
@@ -42,9 +44,6 @@ const api = { createCalendar, createTaskList, deleteCalendar, deleteTaskList };
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SWEEP_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-
-const readJson = (path: string): Record<string, string> =>
-  existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>) : {};
 
 const flags = new Map<string, string>();
 const positional: Array<string> = [];
@@ -66,16 +65,11 @@ for (let index = 2; index < process.argv.length; index++) {
 const statePath = flags.get('state') ?? join(ROOT, 'apps/ios/build/google-live-state.json');
 
 const config = () => {
-  const live = readJson(join(ROOT, 'google-live.local.json'));
-  const oauth = readJson(join(ROOT, 'apps/desktop/google-oauth.local.json'));
-  const refreshToken = process.env['GOOGLE_LIVE_REFRESH_TOKEN'] || live['refreshToken'];
-  const email = process.env['GOOGLE_LIVE_EMAIL'] || live['email'];
-  const clientId = process.env['GOOGLE_DESKTOP_CLIENT_ID'] || oauth['clientId'];
-  const clientSecret = process.env['GOOGLE_DESKTOP_CLIENT_SECRET'] || oauth['clientSecret'];
+  const { clientId, clientSecret, email, refreshToken } = liveCredentials();
   if (!refreshToken || !email || !clientId) {
     console.error(
       'missing GOOGLE_LIVE_REFRESH_TOKEN / GOOGLE_LIVE_EMAIL / GOOGLE_DESKTOP_CLIENT_ID ' +
-        '(or google-live.local.json + apps/desktop/google-oauth.local.json); ' +
+        '(or the 1Password item, or google-live.local.json + apps/desktop/google-oauth.local.json); ' +
         'run `node scripts/google-live-token.mjs --write` once',
     );
     process.exit(2);
