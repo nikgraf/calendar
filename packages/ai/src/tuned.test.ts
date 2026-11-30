@@ -116,6 +116,49 @@ describe('a later turn on a draft of several days', () => {
 });
 
 describe('tunedTurn', () => {
+  it('ends an end moved by an amount on the last day the answer writes', async () => {
+    // Tuesday 09:00 to Thursday 17:00; "until Friday, and half an hour longer".
+    const long: TurnDraft = {
+      guests: [],
+      kind: 'event',
+      prefill: {
+        date: '2026-12-01',
+        endDate: '2026-12-03',
+        endTime: '17:00',
+        isAllDay: false,
+        startTime: '09:00',
+        title: 'Fair',
+      },
+    };
+    const turn = { draft: long, earlier: ['Fair'], referenceDate: '2026-11-25', text: 'x' };
+    const friday = answering({
+      endDate: '2026-12-04',
+      endTime: '+30m',
+      kind: 'event',
+      startTime: '09:00',
+      title: 'Fair',
+    });
+    await expect(tunedTurn(friday.model, turn)).resolves.toMatchObject({
+      prefill: { date: '2026-12-01', endDate: '2026-12-04', endTime: '17:30', startTime: '09:00' },
+    });
+    // Without a last day of its own the draft's days are counted, as before.
+    const longer = answering({ endTime: '+30m', kind: 'event', startTime: '09:00', title: 'Fair' });
+    await expect(tunedTurn(longer.model, turn)).resolves.toMatchObject({
+      prefill: { endDate: '2026-12-03', endTime: '17:30' },
+    });
+    // One day again, and half an hour longer: the first day's own evening.
+    const one = answering({
+      endDate: '2026-12-01',
+      endTime: '+30m',
+      kind: 'event',
+      startTime: '09:00',
+      title: 'Fair',
+    });
+    const day = await tunedTurn(one.model, turn);
+    expect(day).toMatchObject({ prefill: { date: '2026-12-01', endTime: '17:30' } });
+    expect(day).not.toHaveProperty('prefill.endDate');
+  });
+
   it('works out a day said by its number before it reads the answer', async () => {
     const { model, prompts } = answering({ date: '03-14', kind: 'event', title: 'Party' });
     const result = await tunedTurn(model, {

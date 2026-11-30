@@ -246,7 +246,8 @@ export interface DraftTimes {
  * How long an event runs once its end is shifted ("+1h"): from its start,
  * as the answer moves it, to the draft's end moved, the draft's days
  * counted, since a clock time alone cannot say on which day the end falls
- * (a 23-hour draft an hour longer ends on the next day). Undefined where
+ * (a 23-hour draft an hour longer ends on the next day); where the answer
+ * wrote a last day of its own, the days to that one. Undefined where
  * the answer gives a start or a day of its own, or the end would not come
  * after the start.
  */
@@ -265,10 +266,13 @@ const shiftedLength = (
   if (from === undefined || to === undefined || ownStart || ownDay) {
     return undefined;
   }
+  // The last day the answer wrote (worked out by now) is the day its end falls on; else the draft's.
+  const written = typeof answer['endDate'] === 'string' ? fullDate(answer['endDate']) : undefined;
+  const lastDay = written !== undefined && written >= draft.date ? written : draft.endDate;
   const days =
-    draft.endDate === undefined
+    lastDay === undefined
       ? 0
-      : Temporal.PlainDate.from(draft.date).until(Temporal.PlainDate.from(draft.endDate)).days;
+      : Temporal.PlainDate.from(draft.date).until(Temporal.PlainDate.from(lastDay)).days;
   const length = days * DAY_MINUTES + to + end - (from + start);
   return length > 0 ? length : undefined;
 };
