@@ -215,6 +215,8 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   { id: 'flow-shift-picnic-until', lang: 'en', text: 'Picnic Friday at 12' },
   { id: 'flow-shift-standup-short', lang: 'en', text: 'Standup tomorrow at 9:30' },
   { id: 'flow-shift', lang: 'en', text: 'Yoga today at 5:30pm' },
+  { id: 'flow-span-ein-tag', lang: 'de', text: 'Schulung von Montag bis Mittwoch' },
+  { id: 'flow-span-move-first-day', lang: 'en', text: 'Conference from Tuesday to Thursday' },
   { id: 'flow-span-workshop', lang: 'en', text: 'Workshop from Tuesday to Thursday' },
   { id: 'flow-standup-repeat', lang: 'en', text: 'Standup Monday at 9' },
   { id: 'flow-task-alert', lang: 'en', text: 'remind me to call the bank tomorrow at 9' },

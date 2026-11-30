@@ -1,0 +1,27 @@
+{
+  "lang": "en",
+  "tags": ["flow", "allday", "span", "day"],
+  "turns": [
+    {
+      "input": {
+        "text": "Conference from Tuesday to Thursday"
+      },
+      "expect": {
+        "title": "conference",
+        "weekday": 2,
+        "isAllDay": true,
+        "spanDays": 2
+      }
+    },
+    {
+      "input": {
+        "text": "it starts on Wednesday, still three days"
+      },
+      "expect": {
+        "weekday": 3,
+        "isAllDay": true,
+        "spanDays": 2
+      }
+    }
+  ]
+}

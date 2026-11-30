@@ -25,7 +25,8 @@ export interface QuickAddPrefill {
    * timed one's end day. The editor's form sets one (a multi-day or
    * overnight draft), and so do words that say several days ("until
    * Friday": the answer's `endDate`); a refinement that says nothing of
-   * it keeps the span.
+   * it keeps the span while the draft's times stay as they were
+   * (`timesOf`).
    */
   readonly endDate?: string | undefined;
   readonly endTime: string;

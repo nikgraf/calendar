@@ -210,25 +210,32 @@ describe('tunedExample', () => {
       expect(example?.messages[0].content).not.toContain('endDate');
       return JSON.parse(example?.messages[1].content ?? '{}') as Record<string, unknown>;
     };
+    const holiday = { date: '2026-11-10', endDate: '2026-11-13', title: 'Holiday' };
     // The teacher was shown the last day and wrote it back: the model is not shown it, and learns none.
-    expect(
-      label('call it vacation', { date: '2026-11-10', endDate: '2026-11-13', title: 'Vacation' }),
-    ).toEqual({
+    expect(label('call it vacation', { ...holiday, title: 'Vacation' })).toEqual({
       date: '2026-11-10',
       kind: 'event',
       title: 'Vacation',
     });
-    // Another last day, and the first day for one day again, are what the turn said.
+    // The days moved with the first day, as the code moves them by itself: nothing to learn either.
     expect(
-      label('until Sunday', { date: '2026-11-10', endDate: '2026-11-15', title: 'Holiday' }),
-    ).toMatchObject({
+      label('move it to Wednesday', { ...holiday, date: '2026-11-11', endDate: '2026-11-14' }),
+    ).not.toHaveProperty('endDate');
+    // What the turn said makes another draft, and stays: another last day, a first day that
+    // leaves the last where it was, and one day again (today, or the draft's own last day).
+    expect(label('until Sunday', { ...holiday, endDate: '2026-11-15' })).toMatchObject({
       endDate: '2026-11-15',
     });
-    expect(
-      label('just today', { date: '2026-11-10', endDate: '2026-11-10', title: 'Holiday' }),
-    ).toMatchObject({
+    expect(label('Monday to Friday', { ...holiday, date: '2026-11-09' })).toMatchObject({
+      date: '2026-11-09',
+      endDate: '2026-11-13',
+    });
+    expect(label('just today', { ...holiday, endDate: '2026-11-10' })).toMatchObject({
       endDate: '2026-11-10',
     });
+    expect(
+      label('just Friday', { ...holiday, date: '2026-11-13', endDate: '2026-11-13' }),
+    ).toMatchObject({ date: '2026-11-13', endDate: '2026-11-13' });
   });
 
   it('shows a later turn the draft the bench holds', () => {

@@ -86,10 +86,16 @@ const writesDay = (answer: unknown): boolean =>
  * "for three days"): such words count from today, and the last day was
  * worked out from there, so the draft starts today too.
  */
-const writesLastDay = (answer: unknown): boolean =>
-  typeof answer === 'object' &&
-  answer !== null &&
-  (answer as { endDate?: unknown }).endDate !== undefined;
+const writesLastDay = (answer: unknown, referenceDate: string): boolean => {
+  const endDate =
+    typeof answer === 'object' && answer !== null
+      ? (answer as { endDate?: unknown }).endDate
+      : undefined;
+  // Worked out by now where it could be read: a real day after today is a span from today.
+  return (
+    typeof endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(endDate) && endDate > referenceDate
+  );
+};
 
 /**
  * The tuned path as a reader. What it adds to the bench's turn is what
@@ -134,7 +140,7 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
       typeof answer !== 'object' ||
       answer === null ||
       writesDay(answer) ||
-      writesLastDay(answer)
+      writesLastDay(answer, referenceDate)
         ? answer
         : { ...answer, date: fallbackDate };
     const result = await tunedTurn(

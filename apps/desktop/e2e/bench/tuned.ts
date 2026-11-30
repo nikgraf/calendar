@@ -3,11 +3,12 @@ import {
   type QuickAddResult,
   type RefineResult,
   tunedAnswer,
+  tunedAnswerResult,
   tunedPrompt as turnPrompt,
   tunedTurn as turnOf,
 } from '@calendar/ai';
 import type { BenchDraft } from './check.ts';
-import { plainState, turnDraftOf } from './plain.ts';
+import { turnDraftOf } from './plain.ts';
 
 export {
   buildTunedPrompt,
@@ -58,21 +59,27 @@ export interface TunedExample {
 
 /**
  * The teacher is shown a draft's last day (the plain prompt) and writes
- * it back; the tuned prompt does not show it (`buildTunedRefinePrompt`),
- * so a label that repeated it would teach a model to write a day it was
- * never given. A later turn's label keeps a last day only where the turn
- * changed it: to another day, or to the first (one day again).
+ * it in every answer; the tuned prompt does not show it
+ * (`buildTunedRefinePrompt`), so a label that held one the turn did not
+ * say would teach a model to write a day it was never given. A later
+ * turn's label keeps a last day only where it makes another draft than
+ * the same answer without it: the code keeps a draft's days and moves
+ * them with its first day by itself, and a new last day, a first day
+ * that does not take the days along, or one day again are what the turn
+ * said.
  */
-const withoutShownLastDay = (
+const withoutUnsaidLastDay = (
   answer: Readonly<Record<string, unknown>>,
-  draft: BenchDraft | undefined,
+  turn: TunedTurn,
 ): Record<string, unknown> => {
-  const shown = draft === undefined ? undefined : plainState(draft)?.endDate;
-  if (shown === undefined || answer['endDate'] !== shown) {
+  const draft = turn.draft === undefined ? undefined : turnDraftOf(turn.draft);
+  if (draft === undefined || answer['endDate'] === undefined) {
     return { ...answer };
   }
-  const { endDate: _repeated, ...rest } = answer;
-  return rest;
+  const { endDate: _unsaid, ...without } = answer;
+  const comesTo = (written: unknown) =>
+    JSON.stringify(tunedAnswerResult(written, { draft, referenceDate: turn.referenceDate }));
+  return comesTo(answer) === comesTo(without) ? without : { ...answer };
 };
 
 /**
@@ -83,7 +90,7 @@ const withoutShownLastDay = (
 export const tunedExample = (turn: TunedTurn, teacherAnswer: unknown): TunedExample | undefined => {
   const prompt = tunedPrompt(turn);
   const written = tunedAnswer(teacherAnswer, { first: turn.draft === undefined });
-  const answer = written === undefined ? undefined : withoutShownLastDay(written, turn.draft);
+  const answer = written === undefined ? undefined : withoutUnsaidLastDay(written, turn);
   return prompt === undefined || answer === undefined
     ? undefined
     : {

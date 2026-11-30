@@ -158,6 +158,26 @@ export const tunedPrompt = ({ draft, earlier, referenceDate, text }: TunedTurn):
     ? buildTunedPrompt({ phrase: text, referenceDate })
     : buildTunedRefinePrompt({ earlier, referenceDate, state: draftState(draft), utterance: text });
 
+/**
+ * What a tuned answer comes to for a turn: its day, its last day and its
+ * times worked out from how they were said, then read as the draft after
+ * the turn. `adjust` changes the worked-out answer first (the day on show).
+ */
+export const tunedAnswerResult = (
+  answer: unknown,
+  turn: Pick<TunedTurn, 'draft' | 'referenceDate'>,
+  adjust?: (answer: unknown) => unknown,
+): QuickAddResult | RefineResult => {
+  const day = workedTimes(
+    worked(answer, { draftDate: turn.draft?.prefill.date, referenceDate: turn.referenceDate }),
+    { draft: turn.draft?.prefill },
+  );
+  return answerResult(adjust === undefined ? day : adjust(day), {
+    draft: turn.draft,
+    referenceDate: turn.referenceDate,
+  });
+};
+
 const REFUSED = "That couldn't be read — try rephrasing.";
 
 /**
@@ -199,12 +219,5 @@ export const tunedTurn = async (
     return { kind: 'rejected', reason: REFUSED };
   }
   onExchange?.({ answer, prompt });
-  const day = workedTimes(
-    worked(answer, { draftDate: turn.draft?.prefill.date, referenceDate: turn.referenceDate }),
-    { draft: turn.draft?.prefill },
-  );
-  return answerResult(adjust === undefined ? day : adjust(day), {
-    draft: turn.draft,
-    referenceDate: turn.referenceDate,
-  });
+  return tunedAnswerResult(answer, turn, adjust);
 };
