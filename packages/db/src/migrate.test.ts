@@ -190,6 +190,7 @@ describe('runMigrations', () => {
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
       expect(String(defect)).toContain('1 "baseline-2026-10-15", which this build names');
+      expect(String(defect)).toContain('on an iPhone by deleting the app');
       expect(defect).toBeInstanceOf(DatabaseMismatchError);
       expect(defect).toMatchObject({ madeBy: 'earlier' });
       expect(String(defect)).toContain('pnpm reset:local');

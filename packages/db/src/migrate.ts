@@ -90,7 +90,8 @@ export const runMigrationsWith = (
               ? `does not know (it knows up to ${String(latest[0])} "${latest[1]}"). `
               : `names "${ours}". `) +
             'Update the app instead of downgrading it; a database from before the ' +
-            'schema baseline is reset with `pnpm reset:local`.',
+            'schema baseline is reset with `pnpm reset:local`, or on an iPhone by deleting ' +
+            'the app.',
         ),
       );
     }
