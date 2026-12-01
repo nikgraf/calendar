@@ -132,6 +132,13 @@ was cut (pruned 2026-11-17).
   `pnpm reset:local` — names, as ids are reused after a collapse, so a
   migration is never renamed. Leaves open: every existing install resets
   once. Schema changes are appended migrations again.
+- **A desktop that cannot start says so** (2026-12-01, #392) — a failed
+  backend bootstrap (above all a refused database) shows an error dialog
+  and quits instead of an empty window. It names the files to delete when
+  row 1 is a replaced baseline, else offers the latest build too. Rejected
+  (Nik): a reset button or an automatic reset, both of which drop unsynced
+  changes unasked. Leaves open: iOS shows a refusal only as a failed
+  connect.
 
 ## CI and dependencies
 
