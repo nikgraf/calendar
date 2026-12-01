@@ -200,7 +200,9 @@ day, `allday` a draft without times or one that runs past midnight.
 words, a correction inside the phrase). `phone` marks a phrase from real
 use, as it was heard: those are scored apart by their tag, since the
 other cases were written at a desk. `destination` marks a
-journey's "to" and `span` days said as several (Conventions, below).
+journey's "to", `span` days said as several, `errand` something to do at
+a place at a clock time and `outing` what is done at the place it names
+(Conventions, below).
 `voice` marks a case whose phrase is
 one of Nik's recordings: `voice-place` a sentence that names a place,
 `voice-turn` a few words said to a draft a typed turn made.
@@ -274,9 +276,9 @@ notifications, which the record does not hold in full.
 
 ## Conventions
 
-Where a person would put it is not always one answer, and three readings
-were decided on 2026-11-30 (Nik), so that the teacher, the cases and the
-next model's labels agree:
+Where a person would put it is not always one answer. Nik decided five
+readings (three on 2026-11-30, the last two on 2026-12-01), so that the
+teacher, the cases and the next model's labels agree:
 
 - **A destination stays in the title and is no place.** "Train to
   München at seven" is titled so and has no location: at seven the train
@@ -288,6 +290,14 @@ next model's labels agree:
   Friday" is "Vacation", all day from today through Friday; "from Friday
   6pm to Sunday 4pm" ends on Sunday. The answer writes the last day
   (`endDate`); a repeat's end stays `repeat.untilDate`.
+- **Something to do at a place at a clock time is an event there.**
+  "Pick up David at Praterstern tomorrow at half past five" is "Pick up
+  David" at Praterstern, a thing dropped off at a garage at 7:30 too.
+  Said as a to-do ("remind me to …") it is one, the place in its title.
+- **What is done at the place named happens there.** A hike "up the
+  Kahlenberg" has the hill as its place, whichever word leads to it.
+  Only travelling somewhere (a train, a flight, a drive, a trip) names
+  a destination.
 
 The plain arm's prompt states them (`plain.ts`), since it is the prompt
 the training data's teacher answers. A convention that changes later
@@ -413,29 +423,33 @@ Assistant, 69 cases blind; 124 sentences for find a time, 26 blind):
 - Find a time is scored without the word rules: the teacher on the app's
   prompt, v2 on its own (`MODEL_BENCH_PIPELINE=tuned`).
 
-The bench since the recordings and the conventions (427 cases and 654
-turns, 72 cases blind), both read as of Wednesday 2026-11-25 on the
+The bench since the recordings and the conventions (436 cases and 663
+turns, 74 cases blind), both read as of Wednesday 2026-11-25 on the
 cases' written words:
 
 | Model                  | At         | Cases   | Turns   | Open    | Blind |
 | ---------------------- | ---------- | ------- | ------- | ------- | ----- |
-| The teacher, plain arm | `1b24e0f2` | 410/427 | 635/654 | 340/355 | 70/72 |
-| Assistant v2           | `b3f824e0` | 357/427 | 578/654 | 294/355 | 63/72 |
+| The teacher, plain arm | `f2536d0a` | 429/436 | 655/663 | 356/362 | 73/74 |
+| Assistant v2           | `f2536d0a` | 360/436 | 581/663 | 296/362 | 64/74 |
 
 - v2 against the commit before the conventions (359 of 409 there): its
   answers are the same; the four recorded "to München / Zürich"
   sentences fail now, since their destination is the title's. Of the
-  eighteen new convention cases it passes two: it was never trained to
-  write a last day.
-- The teacher against its run on the wording before (389 of 409): 12
-  fixed, 9 broke, which chance alone gives (p = 0.66). It thinks before
-  it answers and is not the same run to run: asked ten cases three
-  times on one wording, it missed none, one and none. Four of its 15
-  open misses here are requests that failed. Among the rest, by reading: the four
-  recorded "pick up … at …" sentences are to-dos to it (their place then
-  in the title, where the cases expect an event at the place), and a
-  hike "up the Kahlenberg" is a journey's destination to it since the
-  conventions (the cases expect the hill as the place).
+  eighteen cases for the first three conventions it passes two (it was
+  never trained to write a last day), of the nine for the last two
+  three: a German pick-up ("… abholen") and a thing dropped off are
+  to-dos to it, a run "around" a lake has no place.
+- The teacher against its run before the last two readings (410 of 427
+  at `1b24e0f2`): 13 fixed, 3 broke, more than chance gives (p = 0.021).
+  The fixed ones are the four recorded pick-ups and the German hike,
+  and cases a failed request or a slip had cost the run before.
+- The teacher thinks before it answers and is not the same run to run:
+  asked 174 place, to-do and recorded cases three times on this wording
+  it passed 169, 173 and 169, and no case failed all three. Of its six
+  open misses here one is a request that failed. Two come back now and
+  then: the English hike titled "Hike up with Katharina Gruber" (about
+  one run in three), and "David am Praterstern abholen, morgen um halb
+  sechs" at 05:30 (about every second run, not this one).
 
 A later version stands beside these when it reads on the same day. Run
 v2's published file again, then the new one against its report:

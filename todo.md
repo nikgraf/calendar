@@ -228,11 +228,14 @@ was written; re-verify before starting one.
       tomorrow at 4, invite Max" as a to-do; a title that keeps "event
       for". Find a time (109 of 124) titles a sentence that names no
       purpose with its own words ("Find 30 minutes") and reads "the next
-      two weeks" as starting next Monday. The three conventions the
+      two weeks" as starting next Monday. The five conventions the
       teacher and the bench read differently are decided (#390): a
       destination stays in the title and is no place, a to-do's place
-      stays in its title, and days said as a span make a draft of
-      several days. The teacher's prompt states them (`plain.ts`) and
+      stays in its title, days said as a span make a draft of several
+      days, something to do at a place at a clock time is an event
+      there unless it is said as a to-do, and what is done at the place
+      named (a hike up a hill) happens there. The teacher's prompt
+      states them (`plain.ts`) and
       an answer can write its last day (`endDate`), which v2 was never
       trained to: the next version's labels are made with that prompt.
       Left for that run: the tuned prompt does not show a draft's
@@ -245,12 +248,10 @@ was written; re-verify before starting one.
       listed is not yet written as said in the training rows
       (`train/asSaid.ts` rewrites `date` only, `said.ts` reads both);
       v2 fails the four recorded "to München / Zürich" sentences as
-      written until then. Two readings the teacher takes that the cases
-      do not, for Nik before the labels are made: "Pick up David at
-      Praterstern tomorrow at half past five" is a to-do to it (the
-      place then in its title; the four such recordings expect an event
-      at the place), and a hike "up the Kahlenberg" is a destination
-      (title only; the two recordings expect the hill as the place). In
+      written until then. One reading of the teacher's is still off
+      before the labels are made: "David am Praterstern abholen, morgen
+      um halb sechs" is 05:30 to it in every second run (the English sentence
+      17:30), an hour said without a part of the day. In
       the thread, a full name does not close an open choice of guests
       ("invite Anna", then "invite Anna Lee" leaves Anna to pick from:
       `flow-lunch-guests` fails on it for every model). For the next

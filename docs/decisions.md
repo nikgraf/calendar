@@ -1374,16 +1374,16 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
-- **The three labelling conventions, and a last day in the answer**
-  (2026-11-30, #390) — the teacher and the bench read three things
+- **The labelling conventions, and a last day in the answer**
+  (2026-12-01, #390) — the teacher and the bench read five things
   differently, so a model trained on the one failed the other. Nik
-  decided: a destination stays in the title and is no place, a to-do's
-  place stays in its title, days said as a span are a draft of several
-  days. The teacher's prompt states them; an answer writes its last day
-  (`endDate`, taken at its word, the first day again for one day); a
-  training label keeps one only where it changes the draft; v2's prompt
-  keeps its bytes. Rejected: reading a repeated last day as no news.
-  Open: todo.md (the tuned prompt shows no last day; two more readings).
+  decided: a destination stays in the title and is no place; a to-do's
+  place stays in its title; days said as a span are a draft of several
+  days; something to do at a place at a clock time is an event there
+  unless said as a to-do; what is done at a place (a hike up a hill)
+  happens there. The teacher's prompt states them; an answer writes its
+  last day (`endDate`, at its word); v2's prompt keeps its bytes.
+  Rejected: a repeated last day as no news. Open: todo.md.
 - **The way from a recording to a draft is measured** (2026-11-26, #385) —
   nothing said which step loses a dictated phrase: the model bench read
   written phrases, the place bench stored readings. Nik's 104 recordings
