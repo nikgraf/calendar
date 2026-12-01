@@ -1,0 +1,17 @@
+{
+  "lang": "en",
+  "tags": ["errand", "task", "title"],
+  "turns": [
+    {
+      "input": {
+        "text": "remind me to collect the kids from school tomorrow at 4pm"
+      },
+      "expect": {
+        "kind": "task",
+        "title": "collect the kids from school",
+        "dayOffset": 1,
+        "startTime": "16:00"
+      }
+    }
+  ]
+}

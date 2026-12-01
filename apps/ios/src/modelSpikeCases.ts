@@ -47,6 +47,16 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     text: 'Ich muss am Mittwoch das Rezept in der Apotheke abholen',
   },
   { id: 'aufgabe-paket-zur-post', lang: 'de', text: 'To-do: Paket zur Post bringen' },
+  {
+    id: 'ausflug-wanderung-auf-den-schneeberg',
+    lang: 'de',
+    text: 'Wanderung auf den Schneeberg am Samstag um 7 Uhr',
+  },
+  {
+    id: 'besorgung-oma-vom-bahnhof-abholen',
+    lang: 'de',
+    text: 'Oma vom Bahnhof abholen, Sonntag um 15 Uhr',
+  },
   { id: 'book-club-monthly', lang: 'en', text: 'Book club every month on Wednesday at 7pm' },
   { id: 'breakfast-meeting-monday', lang: 'en', text: 'Breakfast meeting Monday' },
   { id: 'call-anna-tomorrow', lang: 'en', text: 'Call with Anna tomorrow' },
@@ -74,6 +84,11 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   { id: 'datum-zahnarzt-am-17', lang: 'de', text: 'Zahnarzt am 17. um 9' },
   { id: 'dentist-thursday', lang: 'en', text: 'Dentist Thursday' },
   { id: 'destination-conference-in-berlin', lang: 'en', text: 'Conference in Berlin on Thursday' },
+  {
+    id: 'destination-drive-to-semmering',
+    lang: 'en',
+    text: 'Drive to the Semmering on Saturday at 8am',
+  },
   { id: 'destination-flight-to-lisbon', lang: 'en', text: 'Flight to Lisbon on Tuesday at 6:40am' },
   { id: 'dictated-as-heard-sara', lang: 'en', text: 'Lunch with Sara tomorrow at 1.' },
   { id: 'dictated-half-past-two', lang: 'en', text: 'call with tom baker half past two tomorrow' },
@@ -119,6 +134,16 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     id: 'erinnerung-eine-stunde',
     lang: 'de',
     text: 'Zahnarzt Dienstag um 10, erinnere mich eine Stunde vorher',
+  },
+  {
+    id: 'errand-drop-car-off-garage',
+    lang: 'en',
+    text: 'Drop the car off at the garage tomorrow at 7:30',
+  },
+  {
+    id: 'errand-pick-up-lena-airport',
+    lang: 'en',
+    text: 'Pick up Lena at the airport on Friday at 9pm',
   },
   {
     id: 'erstelle-termin-mittagessen',
@@ -376,6 +401,11 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     text: 'Lunch with Tom tomorrow at 1, note: bring the contract',
   },
   {
+    id: 'outing-run-around-alte-donau',
+    lang: 'en',
+    text: 'Run around the Alte Donau with Ben on Sunday morning',
+  },
+  {
     id: 'piano-weekly-until-march',
     lang: 'en',
     text: 'Piano lesson every Tuesday at 5pm until March',
@@ -461,6 +491,11 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     text: 'I have to submit the expense report tomorrow',
   },
   { id: 'task-i-need-to-call-landlord', lang: 'en', text: 'I need to call the landlord on Friday' },
+  {
+    id: 'task-place-collect-kids-school-at-four',
+    lang: 'en',
+    text: 'remind me to collect the kids from school tomorrow at 4pm',
+  },
   {
     id: 'task-place-stamps-kiosk',
     lang: 'en',

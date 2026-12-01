@@ -1,0 +1,18 @@
+{
+  "lang": "de",
+  "tags": ["outing", "location", "title", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Wanderung auf den Schneeberg am Samstag um 7 Uhr"
+      },
+      "expect": {
+        "title": ["wanderung", "wanderung auf den schneeberg"],
+        "weekday": 6,
+        "startTime": "07:00",
+        "endTime": "08:00",
+        "location": "schneeberg"
+      }
+    }
+  ]
+}

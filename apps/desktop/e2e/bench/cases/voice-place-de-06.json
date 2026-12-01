@@ -1,7 +1,7 @@
 {
   "contacts": "voices",
   "lang": "de",
-  "tags": ["voice", "voice-place", "de"],
+  "tags": ["voice", "voice-place", "de", "errand"],
   "turns": [
     {
       "input": {
