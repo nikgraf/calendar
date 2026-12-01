@@ -4,7 +4,7 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
 import type { ResolvedMigration } from 'effect/sql/Migrator';
-import { runMigrations, runMigrationsWith } from './migrate.ts';
+import { DatabaseMismatch, runMigrations, runMigrationsWith } from './migrate.ts';
 import { migrations } from './migrations.ts';
 
 const sqlLayer = () => SqliteClient.layer({ filename: ':memory:' });
@@ -134,6 +134,7 @@ describe('runMigrations', () => {
       );
       expect(String(defect)).toContain('Database does not match this build');
       expect(String(defect)).toContain('99 "from-the-future"');
+      expect(defect).toMatchObject({ madeBy: 'later' });
       expect(String(defect)).toContain('pnpm reset:local');
     }).pipe(Effect.provide(sqlLayer())),
   );
@@ -148,6 +149,7 @@ describe('runMigrations', () => {
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
       expect(String(defect)).toContain(`${String(nextId)} "theirs", which this build names "mine"`);
+      expect(defect).toMatchObject({ madeBy: 'other' });
     }).pipe(Effect.provide(sqlLayer())),
   );
 
@@ -174,6 +176,8 @@ describe('runMigrations', () => {
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
       expect(String(defect)).toContain('1 "baseline-2026-10-15", which this build names');
+      expect(defect).toBeInstanceOf(DatabaseMismatch);
+      expect(defect).toMatchObject({ madeBy: 'earlier' });
       expect(String(defect)).toContain('pnpm reset:local');
       expect(yield* namesOf('table')).toEqual([]);
     }).pipe(Effect.provide(sqlLayer())),

@@ -5,6 +5,29 @@ import type { ResolvedMigration } from 'effect/sql/Migrator';
 import { migrations } from './migrations.ts';
 
 /**
+ * The runner's refusal of a database this build did not make, and who made
+ * it: a build from before the schema baseline (its first row names an older
+ * baseline), a later build (a row this build does not know), or another
+ * build (a known id under another name — a branch's migration). The desktop
+ * says which on its startup failure dialog.
+ */
+export class DatabaseMismatch extends Error {
+  override readonly name = 'DatabaseMismatch';
+  constructor(
+    readonly madeBy: 'earlier' | 'later' | 'other',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** The runner's refusal, also after it crossed a runtime as a defect. */
+export const isDatabaseMismatch = (value: unknown): value is DatabaseMismatch =>
+  typeof value === 'object' &&
+  value !== null &&
+  (value as { readonly name?: unknown }).name === 'DatabaseMismatch';
+
+/**
  * Minimal migration runner. Replaces effect's Migrator because that module
  * carries a dynamic-import glob loader Metro cannot parse; this uses the same
  * table shape (effect_sql_migrations), so databases migrated by either
@@ -56,14 +79,20 @@ export const runMigrationsWith = (
       const ours = known.get(stranger.migration_id);
       const latest = list.at(-1)!;
       return yield* Effect.die(
-        new Error(
+        new DatabaseMismatch(
+          ours === undefined
+            ? 'later'
+            : stranger.migration_id === list[0]?.[0]
+              ? 'earlier'
+              : 'other',
           `Database does not match this build: it has migration ` +
             `${String(stranger.migration_id)} "${stranger.name}", which this build ` +
             (ours === undefined
               ? `does not know (it knows up to ${String(latest[0])} "${latest[1]}"). `
               : `names "${ours}". `) +
             'Update the app instead of downgrading it; a database from before the ' +
-            'schema baseline is reset with `pnpm reset:local` (or by deleting the app).',
+            'schema baseline is reset with `pnpm reset:local` (or by deleting calendar.db ' +
+            "in the app's data folder).",
         ),
       );
     }

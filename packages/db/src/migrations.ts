@@ -7,9 +7,9 @@ import type { ResolvedMigration } from 'effect/sql/Migrator';
 // times (2026-09-15, 2026-10-15, and 2026-11-22 when Google's copy of a
 // held item replaced the snapshots each queued change kept); a database
 // from before a collapse holds migration rows this build does not know, so
-// it refuses to open (see the runner's identity guard) and is reset with
-// `pnpm reset:local`. From here on, schema changes are new migrations
-// appended below.
+// it refuses to open (see the runner's identity guard; the desktop says so
+// in its startup failure dialog) and is reset with `pnpm reset:local`.
+// From here on, schema changes are new migrations appended below.
 const baseline = Effect.gen(function* () {
   const sql = yield* SqlClient;
 
