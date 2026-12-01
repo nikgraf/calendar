@@ -4,7 +4,7 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
 import type { ResolvedMigration } from 'effect/sql/Migrator';
-import { DatabaseMismatch, runMigrations, runMigrationsWith } from './migrate.ts';
+import { DatabaseMismatchError, runMigrations, runMigrationsWith } from './migrate.ts';
 import { migrations } from './migrations.ts';
 
 const sqlLayer = () => SqliteClient.layer({ filename: ':memory:' });
@@ -134,7 +134,7 @@ describe('runMigrations', () => {
       );
       expect(String(defect)).toContain('Database does not match this build');
       expect(String(defect)).toContain('99 "from-the-future"');
-      expect(defect).toMatchObject({ madeBy: 'later' });
+      expect(defect).toMatchObject({ madeBy: 'other' });
       expect(String(defect)).toContain('pnpm reset:local');
     }).pipe(Effect.provide(sqlLayer())),
   );
@@ -149,6 +149,20 @@ describe('runMigrations', () => {
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
       expect(String(defect)).toContain(`${String(nextId)} "theirs", which this build names "mine"`);
+      expect(defect).toMatchObject({ madeBy: 'other' });
+    }).pipe(Effect.provide(sqlLayer())),
+  );
+
+  // A later collapse renames migration 1 again: its first row is not one
+  // this build replaced, so nothing says the data is older.
+  it.effect('calls a first row it never replaced another build, not an earlier one', () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      yield* runMigrations;
+      yield* sql`UPDATE effect_sql_migrations SET name = 'baseline-2027-02-01' WHERE migration_id = 1`;
+      const defect: unknown = yield* runMigrations.pipe(
+        Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
+      );
       expect(defect).toMatchObject({ madeBy: 'other' });
     }).pipe(Effect.provide(sqlLayer())),
   );
@@ -176,7 +190,7 @@ describe('runMigrations', () => {
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
       expect(String(defect)).toContain('1 "baseline-2026-10-15", which this build names');
-      expect(defect).toBeInstanceOf(DatabaseMismatch);
+      expect(defect).toBeInstanceOf(DatabaseMismatchError);
       expect(defect).toMatchObject({ madeBy: 'earlier' });
       expect(String(defect)).toContain('pnpm reset:local');
       expect(yield* namesOf('table')).toEqual([]);

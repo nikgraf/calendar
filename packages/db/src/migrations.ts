@@ -343,6 +343,15 @@ const baseline = Effect.gen(function* () {
     )`;
 });
 
+// The names migration 1 had before each collapse: a database whose first
+// row names one of them was made by an earlier build (DatabaseMismatchError's
+// `earlier`). A collapse adds the name it replaces.
+export const formerFirstMigrations: ReadonlyArray<string> = [
+  'init',
+  'baseline',
+  'baseline-2026-10-15',
+];
+
 // The third tuple element is a *loader* whose result is the migration effect.
 // A migration is never renamed: the runner matches applied rows by id and name.
 export const migrations: ReadonlyArray<ResolvedMigration> = [

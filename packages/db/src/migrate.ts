@@ -2,19 +2,19 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import type { ResolvedMigration } from 'effect/sql/Migrator';
-import { migrations } from './migrations.ts';
+import { formerFirstMigrations, migrations } from './migrations.ts';
 
 /**
- * The runner's refusal of a database this build did not make, and who made
- * it: a build from before the schema baseline (its first row names an older
- * baseline), a later build (a row this build does not know), or another
- * build (a known id under another name — a branch's migration). The desktop
- * says which on its startup failure dialog.
+ * The runner's refusal of a database this build did not make. `earlier`
+ * only when its first row names a baseline this schema replaced, so the
+ * data is known to be older; `other` for the rest, which a later build, a
+ * branch's build or a later re-collapse could have written alike. The
+ * desktop says which on its startup failure dialog.
  */
-export class DatabaseMismatch extends Error {
-  override readonly name = 'DatabaseMismatch';
+export class DatabaseMismatchError extends Error {
+  override readonly name = 'DatabaseMismatchError';
   constructor(
-    readonly madeBy: 'earlier' | 'later' | 'other',
+    readonly madeBy: 'earlier' | 'other',
     message: string,
   ) {
     super(message);
@@ -22,10 +22,10 @@ export class DatabaseMismatch extends Error {
 }
 
 /** The runner's refusal, also after it crossed a runtime as a defect. */
-export const isDatabaseMismatch = (value: unknown): value is DatabaseMismatch =>
+export const isDatabaseMismatchError = (value: unknown): value is DatabaseMismatchError =>
   typeof value === 'object' &&
   value !== null &&
-  (value as { readonly name?: unknown }).name === 'DatabaseMismatch';
+  (value as { readonly name?: unknown }).name === 'DatabaseMismatchError';
 
 /**
  * Minimal migration runner. Replaces effect's Migrator because that module
@@ -43,6 +43,7 @@ export const isDatabaseMismatch = (value: unknown): value is DatabaseMismatch =>
  */
 export const runMigrationsWith = (
   list: ReadonlyArray<ResolvedMigration>,
+  formerFirstNames: ReadonlyArray<string> = [],
 ): Effect.Effect<void, SqlError, SqlClient> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient;
@@ -79,20 +80,17 @@ export const runMigrationsWith = (
       const ours = known.get(stranger.migration_id);
       const latest = list.at(-1)!;
       return yield* Effect.die(
-        new DatabaseMismatch(
-          ours === undefined
-            ? 'later'
-            : stranger.migration_id === list[0]?.[0]
-              ? 'earlier'
-              : 'other',
+        new DatabaseMismatchError(
+          stranger.migration_id === list[0]?.[0] && formerFirstNames.includes(stranger.name)
+            ? 'earlier'
+            : 'other',
           `Database does not match this build: it has migration ` +
             `${String(stranger.migration_id)} "${stranger.name}", which this build ` +
             (ours === undefined
               ? `does not know (it knows up to ${String(latest[0])} "${latest[1]}"). `
               : `names "${ours}". `) +
             'Update the app instead of downgrading it; a database from before the ' +
-            'schema baseline is reset with `pnpm reset:local` (or by deleting calendar.db ' +
-            "in the app's data folder).",
+            'schema baseline is reset with `pnpm reset:local`.',
         ),
       );
     }
@@ -128,5 +126,7 @@ export const runMigrationsWith = (
     }
   });
 
-export const runMigrations: Effect.Effect<void, SqlError, SqlClient> =
-  runMigrationsWith(migrations);
+export const runMigrations: Effect.Effect<void, SqlError, SqlClient> = runMigrationsWith(
+  migrations,
+  formerFirstMigrations,
+);
