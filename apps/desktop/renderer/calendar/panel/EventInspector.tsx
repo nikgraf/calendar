@@ -30,6 +30,7 @@ import {
   XIcon,
 } from '../../ui/icons.tsx';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
+import { InviteeName } from '../InviteeName.tsx';
 import { LocationMap } from '../LocationMap.tsx';
 import { MoveConfirm } from '../MoveConfirm.tsx';
 import { ZoneLines } from '../ZoneLines.tsx';
@@ -231,12 +232,10 @@ export function EventInspector({
                 value={rsvp ?? 'needsAction'}
               />
             ) : null}
-            <ul className="text-sm">
+            <ul className="space-y-1.5 text-sm">
               {attendees.map((attendee) => (
                 <li className="flex items-center justify-between gap-2" key={attendee.email}>
-                  <span className="min-w-0 truncate select-text">
-                    {attendee.displayName ?? attendee.email}
-                  </span>
+                  <InviteeName person={attendee} />
                   <span className="shrink-0 text-xs text-ink-secondary">
                     {STATUS_LABEL[attendee.responseStatus]}
                   </span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { Contact } from '../types.ts';
-import { isValidEmail, nameWithAddress } from './email.ts';
+import { isValidEmail, nameAndAddress, nameWithAddress } from './email.ts';
 import { contactsNamed, nameMatch, rankContacts } from './search.ts';
 
 const contact = (overrides: Partial<Contact> & { readonly email: string }): Contact =>
@@ -78,6 +78,20 @@ describe('nameWithAddress', () => {
     expect(nameWithAddress({ displayName: 'Bob@Example.com', email: 'bob@example.com' })).toBe(
       'bob@example.com',
     );
+  });
+});
+
+describe('nameAndAddress', () => {
+  it('gives a name only when it says more than the address', () => {
+    expect(nameAndAddress({ displayName: ' Anna Lee ', email: ' anna@example.com ' })).toEqual({
+      address: 'anna@example.com',
+      name: 'Anna Lee',
+    });
+    expect(nameAndAddress({ email: 'bob@example.com' }).name).toBeUndefined();
+    expect(nameAndAddress({ displayName: ' ', email: 'bob@example.com' }).name).toBeUndefined();
+    expect(
+      nameAndAddress({ displayName: 'Bob@Example.com', email: 'bob@example.com' }).name,
+    ).toBeUndefined();
   });
 });
 

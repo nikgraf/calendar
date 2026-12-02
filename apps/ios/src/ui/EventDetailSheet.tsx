@@ -13,6 +13,7 @@ import {
   draftZoneRanges,
   type EventRecord,
   formatPlainTime,
+  nameAndAddress,
   type RecurringScope,
   seriesConvertsAt,
   Temporal,
@@ -199,14 +200,29 @@ export function EventDetailSheet({
                 })}
               </View>
             ) : null}
-            {attendees.map((attendee) => (
-              <View key={attendee.email} style={styles.attendeeRow}>
-                <Text numberOfLines={1} selectable style={styles.primaryLine}>
-                  {attendee.displayName ?? attendee.email}
-                </Text>
-                <Text style={styles.secondaryLine}>{STATUS_LABEL[attendee.responseStatus]}</Text>
-              </View>
-            ))}
+            {attendees.map((attendee) => {
+              const { address, name } = nameAndAddress(attendee);
+              return (
+                <View key={attendee.email} style={styles.attendeeRow}>
+                  <View style={styles.attendeeName}>
+                    <Text numberOfLines={1} selectable style={styles.primaryLine}>
+                      {name ?? address}
+                    </Text>
+                    {name ? (
+                      <Text
+                        ellipsizeMode="middle"
+                        numberOfLines={1}
+                        selectable
+                        style={styles.secondaryLine}
+                      >
+                        {address}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={styles.secondaryLine}>{STATUS_LABEL[attendee.responseStatus]}</Text>
+                </View>
+              );
+            })}
           </View>
         ) : null}
         {description ? (
@@ -274,11 +290,15 @@ const makeStyles = (colors: ThemeColors) =>
       gap: 10,
       marginTop: 8,
     },
+    attendeeName: {
+      flexShrink: 1,
+    },
     attendeeRow: {
       alignItems: 'center',
       flexDirection: 'row',
       gap: 8,
       justifyContent: 'space-between',
+      paddingVertical: 2,
     },
     calendarName: {
       color: colors['text-secondary'],

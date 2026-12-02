@@ -7,7 +7,7 @@ import {
   type useEventEditorModel,
   useTimeZones,
 } from '@calendar/app-state';
-import { draftZoneRanges, nameWithAddress } from '@calendar/core';
+import { draftZoneRanges, nameAndAddress, nameWithAddress } from '@calendar/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { calendarGroupLabel } from './calendarGroupLabel.ts';
@@ -298,9 +298,16 @@ export function EventEditForm({
       ) : guests.length > 0 ? (
         // EventKit cannot write guests: shown as they are, never edited.
         <Section header="Guests" testID="event-guests-read-only" tight>
-          {guests.map((attendee) => (
-            <Row key={attendee.email} title={nameWithAddress(attendee)} />
-          ))}
+          {guests.map((attendee) => {
+            const { address, name } = nameAndAddress(attendee);
+            return (
+              <Row
+                key={attendee.email}
+                subtitle={name ? address : undefined}
+                title={name ?? address}
+              />
+            );
+          })}
         </Section>
       ) : null}
 
