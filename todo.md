@@ -237,21 +237,20 @@ was written; re-verify before starting one.
       named (a hike up a hill) happens there. The teacher's prompt
       states them (`plain.ts`) and
       an answer can write its last day (`endDate`), which v2 was never
-      trained to: the next version's labels are made with that prompt.
-      Left for that run: the tuned prompt does not show a draft's
-      last day (`buildTunedRefinePrompt` keeps v2's bytes; the teacher's
-      prompt shows it, and a label leaves out one the turn only
-      repeated), so a turn that counts from it ("a day longer") has
-      nothing to count from: a model trained on drafts that show the
-      day is shown it. Asked with the day shown, v2 answered nine probe
-      turns as well or better (#390). A last day beyond the days
-      listed is not yet written as said in the training rows
-      (`train/asSaid.ts` rewrites `date` only, `said.ts` reads both);
-      v2 fails the four recorded "to München / Zürich" sentences as
-      written until then. One reading of the teacher's is still off
-      before the labels are made: "David am Praterstern abholen, morgen
-      um halb sechs" is 05:30 to it in every second run (the English sentence
-      17:30), an hour said without a part of the day. In
+      trained to. v3's practice rows are made with that prompt (#395:
+      three teacher answers a turn, a last day written as said, the
+      tuned prompt shows a draft's last day; 14,538 rows), and v3 is
+      not trained or measured yet: the base model and MLX are no longer
+      on the Mac. 816 of the earlier rounds' threads are still to label
+      (`TRAIN_DATA=label,said,export` goes on where it stopped). What
+      the teacher's labels leave for Nik to weigh: an hour said without
+      a part of the day wavers where both hours are plausible ("Zug nach
+      Linz am Freitag um sechs" is 18:00 in 18 of 26 answers, "David am
+      Praterstern abholen, morgen um halb sechs" 17:30 in 22 of 26);
+      something to hand in at a place at a clock time is often a to-do,
+      against the fourth reading ("Paket bei der Post abgeben, Montag
+      um fünf" in 20 of 25); a later turn can give a to-do a last day
+      ("bis freitag", nine labels). In
       the thread, a full name does not close an open choice of guests
       ("invite Anna", then "invite Anna Lee" leaves Anna to pick from:
       `flow-lunch-guests` fails on it for every model). For the next
