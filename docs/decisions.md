@@ -1073,6 +1073,16 @@ was cut (pruned 2026-11-17).
   Rejected: an own speech model for now, the second reading for the
   model. Open: names neither language has as a
   word, street addresses, the lookup's time budget, an iPhone check.
+- **No list of an area's place names** (2026-12-02, #394) — a dictated
+  place the user has never been to, misheard, finds nothing. A spike
+  measured a local list (#389, closed unmerged, branch `todo/place-index`):
+  OpenStreetMap's 95,452 names for Vienna and the cases' towns, asked
+  where the lookup took nothing and offered through MapKit, pass 62 of
+  Nik's 104 recordings where main passed 54, none broken. Nik decided against
+  it: a file per region to build, host and license (ODbL), and a
+  matcher that needs an index or native code on the phone, for eight
+  phrases. MapKit may not be the list (`docs/platform-notes.md`). Open:
+  todo.md → "Dictated place names".
 - **Places on a map** (2026-11-16, #334) — "which place?" shows its
   places on one map, numbered like the rows; a pin takes its place. The map
   fits the places within 150 km of each other: pins that would cover
