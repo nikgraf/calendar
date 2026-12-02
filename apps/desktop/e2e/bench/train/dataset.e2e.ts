@@ -412,7 +412,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
         failed += 1;
         return;
       }
-      asked += 1;
+      asked += kept.asked ? 1 : 0;
       apart += pick !== undefined && pick.agreed < answered.length ? 1 : 0;
       turns.push({
         ...(votes > 1 && pick !== undefined ? { agreed: pick.agreed } : {}),
