@@ -997,7 +997,7 @@ guest-side RSVP (needs a second account).
 ### Desktop e2e (`pnpm test:e2e`, apps/desktop/e2e/)
 
 The desktop property test runs with `pnpm test:bombadil` after
-`pnpm --filter @calendar/desktop build`. It attaches Bombadil 0.7.10 to
+`pnpm --filter @calendar/desktop build`. It attaches Bombadil 0.8.0 to
 the existing isolated Electron app over CDP for 45 seconds. It first
 changes an existing event's title and dates, cancels and reopens it to
 check the original fields. It then generates new-editor, date-change,
@@ -1022,7 +1022,7 @@ must leave exactly one task per ledger entry, with the right provider,
 list and fields, and no abandoned intermediate event in SQLite. These
 actions never use the Mac's real Reminders database. Task traces and
 ledgers use `bombadil-tasks-<timestamp>/`; replay one with
-`E2E=1 BOMBADIL=1 BOMBADIL_TASK_REPRODUCE=<directory> pnpm exec vp test run apps/desktop/e2e/bombadilTasks.e2e.ts`.
+`E2E=1 BOMBADIL=1 BOMBADIL_TASK_REPRODUCE=<directory>/trace.bin pnpm exec vp test run apps/desktop/e2e/bombadilTasks.e2e.ts`.
 
 `bombadilRecurring.e2e.ts` runs a third 45-second exploration on a seeded
 daily Google series (UTC, from two weeks before today, never ending):
@@ -1047,7 +1047,7 @@ changes the date, a moved occurrence is edited alone, and a series with
 exceptions is not retimed (a new start drops them, as on Google; the
 spec's model does not replay that drop yet). Ledgers and the drawn and expected lists
 use `bombadil-recurring-<timestamp>/`; replay one with
-`E2E=1 BOMBADIL=1 BOMBADIL_RECURRING_REPRODUCE=<directory> pnpm exec vp test run apps/desktop/e2e/bombadilRecurring.e2e.ts`.
+`E2E=1 BOMBADIL=1 BOMBADIL_RECURRING_REPRODUCE=<directory>/trace.bin pnpm exec vp test run apps/desktop/e2e/bombadilRecurring.e2e.ts`.
 
 For a first local run, prefetch Electron with
 `pnpm --filter @calendar/desktop exec electron --version` before starting
@@ -1055,12 +1055,12 @@ the timed tests; a slow binary download otherwise consumes their timeout.
 `caffeinate -di pnpm test:bombadil` keeps a local Mac and its display awake
 for the run. The fixture-backed task scenario needs no Swift helper.
 
-`apps/desktop/e2e-artifacts/bombadil-<timestamp>/` retains the trace,
-screenshots, driver log and successful editor ledger. On failure the
+`apps/desktop/e2e-artifacts/bombadil-<timestamp>/` retains the trace (`trace.bin`, screenshots embedded),
+driver log and successful editor ledger. On failure the
 ordinary harness dump is retained too. Inspect a trace with
-`pnpm exec bombadil browser inspect <directory>`; replay it against a
+`pnpm exec bombadil browser inspect <directory>/trace.bin`; replay it against a
 fresh isolated app with
-`E2E=1 BOMBADIL=1 BOMBADIL_REPRODUCE=<directory> pnpm exec vp test run apps/desktop/e2e/bombadil.e2e.ts`.
+`E2E=1 BOMBADIL=1 BOMBADIL_REPRODUCE=<directory>/trace.bin pnpm exec vp test run apps/desktop/e2e/bombadil.e2e.ts`.
 These per-file replay commands run only the selected scenario.
 Driver processes are stopped on the test's timeout or cancellation.
 Bombadil's replay and shrinking are best effort; preserve a concrete

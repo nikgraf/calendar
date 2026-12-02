@@ -149,7 +149,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
           '--remote-debugger',
           app.remoteDebugger,
           '--output-path',
-          output,
+          join(output, 'trace.bin'),
           ...(reproduce
             ? ['--reproduce', resolve(reproduce)]
             : ['--time-limit', '45s', '--exit-on-violation']),
