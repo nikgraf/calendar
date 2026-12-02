@@ -186,26 +186,82 @@ const V2_FOCUSES = {
     'times moved or resized by an amount instead of a clock time. In this batch every thread has one or two follow-ups to a first phrase with a start time: the whole thing moved later or earlier by an amount, made longer or shorter by an amount while the start stays, or given a new length; amounts in every form (minutes, a quarter of an hour, an hour and a half, "zwanzig Minuten", "anderthalb Stunden"). Some first phrases give a start and a length',
 } as const;
 
+/**
+ * The way of writing the fourth round (model v3) adds: a phrase as a
+ * speech recogniser writes it down. The recognisers the apps listen with
+ * write a sentence (a capital, commas, a full stop), and v2 read the same
+ * words differently with and without them: "… um acht." with its comma
+ * and full stop was 08:00, the words typed bare 20:00. `dictated` asks
+ * for spoken wording; this one asks for the recogniser's writing. It is
+ * no key of `REGISTERS`, so the earlier rounds' briefs stay where they
+ * were.
+ */
+const V3_REGISTERS = {
+  recognised:
+    'written down by a speech recogniser from what the person said: one sentence with a capital first letter and a full stop at the end (a question mark after a question), a comma where the speaker paused, names capitalised; times and small numbers mostly as words ("at quarter past four", "um halb neun", "on the twenty-third"), now and then as digits ("from 9 to 12", "am 5. März"); once in a while a name or a place spelt as it sounds, or without its umlaut ("Schoenbrunn", "Muller"). Follow-ups are short sentences of their own, written the same way ("Move it to quarter past four.", "Im Stadtpark.")',
+} as const;
+
+/**
+ * What the fourth round (model v3) exercises: the five readings decided
+ * in #390 (where a journey goes, a to-do's place, days said as a span,
+ * something to do at a place at a clock time, an outing's place), each
+ * beside the reading it is told from, and what v2 still missed on the
+ * bench's open cases (a place narrowed in a later turn, guests changed
+ * in one breath, a day or an end counted from the draft, a slip of the
+ * keys in the day). Their briefs come after the third round's.
+ */
+const V3_FOCUSES = {
+  errands:
+    'something to do at a place at a clock time, said plainly and not as a reminder: fetching or dropping off a person or a thing, handing something in, collecting an order ("collect Mia from the ferry at five", "Auto in die Werkstatt bringen, Dienstag um Viertel nach sieben", "return the drill to Hannes at his workshop at noon"); a third of the threads say the same kind of thing as a to-do instead ("remind me to …", "I need to …", "ich muss …"), and a few have no clock time',
+  guestTurns:
+    'the guest list changed in one breath. In this batch every thread has one or two follow-ups to a draft that invites people or names company: one person swapped for another in one sentence ("invite Dana instead of Karl", "statt Karl lieber Dana"), someone taken off in passing ("not Karl after all", "Karl doch nicht"), someone the phrase before only named, invited by a pronoun ("invite her as well", "lad ihn auch ein"), two or three people invited at once, joined by "and" or "und". Some first phrases are a short thing at a time with people to invite in the same sentence ("budget review Thursday at eleven, invite Dana and Karl")',
+  journeys:
+    'travelling somewhere: a train, a flight, a bus, a ferry, a drive, a ride or a trip to a town, a country, a station or an airport, with a day and often a clock time ("bus to Innsbruck Friday at quarter past six", "Flug nach Porto am 12.", "drive up to the lake house Saturday morning"); a third of the threads are instead things that happen in a town or at a venue ("trade show in Hamburg", "Abendessen in Triest"). Among the follow-ups: another destination, another departure time, where it leaves from ("from platform 4", "ab Westbahnhof")',
+  laterTurns:
+    'follow-ups that count from what the draft has. In this batch every thread has one or two follow-ups to a first phrase with a day and a clock time: the day moved by an amount ("two days later", "drei Tage früher", "push it back a day"), an end said on its own ("it ends at four", "bis halb zehn", "it runs until midnight"), or a new start and end together ("from 9pm to 1am", "von 22 bis 2 Uhr")',
+  narrowing:
+    'a place said in steps. In this batch every thread has one or two follow-ups to a first phrase that names a venue (a café, a restaurant, a bar, a practice, an office, a gym): where that venue is (its city, its district, its street: "it\'s the one in Graz", "in der Neubaugasse", "that\'s in the ninth district"), another venue in its place ("at the Italian place instead", "doch im Büro"), or no place after all',
+  outings:
+    'outings named by where they go: a walk, a hike, a run, a bike ride, a ski tour, a swim, a climb, a paddle, led in by any word ("up the Schöckl", "around the reservoir", "along the canal", "auf die Hohe Wand", "durch den Lainzer Tiergarten", "um den Wörthersee"), alone or with company, with a day and sometimes a time; a third of the threads are journeys to a town instead ("a day trip to Bratislava", "Fahrt nach Linz")',
+  spans:
+    'things that run over several days, said by their last day, by both ends or by how long they are ("holiday until the 9th", "Urlaub von Montag bis Mittwoch", "trade fair from the 3rd to the 5th", "four days in Prague from Thursday", "eine Woche Skifahren ab dem 14.", "from Friday 6pm to Sunday noon"), with clock times and without; a third of the threads are one day or one evening instead. In this batch half the threads have one or two follow-ups to something of several days: a day longer or shorter, another last day ("through Sunday after all"), another first day, the whole thing moved ("push it back by a week"), one day after all ("just the Tuesday"), or a change that leaves the days alone (another name, a place, a note)',
+  todoPlaces:
+    'to-dos and reminders to oneself that name where the thing is done ("remind me to hand in the forms at the town hall", "ich muss die Schuhe beim Schuster abholen", "don\'t forget to buy stamps at the post office"), with a day, with a day and a time, and with neither; a third of the threads are ordinary appointments at a place instead',
+  typos:
+    'typed in a hurry, with slips: a misspelt weekday, month or word for a day ("thrusday", "tomorow", "Donerstag", "übermorgn", "nxt friday"), a doubled or a missing letter, a missing space, a wrong case; the meaning still plain to a person',
+} as const;
+
 const FOCUS_TEXT: Readonly<Record<Brief['focus'], string>> = {
   ...FOCUSES,
   ...LATER_FOCUSES,
   ...V2_FOCUSES,
+  ...V3_FOCUSES,
+};
+
+const REGISTER_TEXT: Readonly<Record<Brief['register'], string>> = {
+  ...REGISTERS,
+  ...V3_REGISTERS,
 };
 
 export interface Brief {
-  readonly focus: keyof typeof FOCUSES | keyof typeof LATER_FOCUSES | keyof typeof V2_FOCUSES;
+  readonly focus:
+    | keyof typeof FOCUSES
+    | keyof typeof LATER_FOCUSES
+    | keyof typeof V2_FOCUSES
+    | keyof typeof V3_FOCUSES;
   readonly language: Language;
-  readonly register: keyof typeof REGISTERS;
+  readonly register: keyof typeof REGISTERS | keyof typeof V3_REGISTERS;
 }
 
 const sortedKeys = <Key extends string>(record: Readonly<Record<Key, unknown>>): Array<Key> =>
   (Object.keys(record) as Array<Key>).sort();
 
-const briefsOf = (focuses: ReadonlyArray<Brief['focus']>): ReadonlyArray<Brief> =>
+const briefsOf = (
+  focuses: ReadonlyArray<Brief['focus']>,
+  registers: ReadonlyArray<Brief['register']> = sortedKeys(REGISTERS),
+): ReadonlyArray<Brief> =>
   (['en', 'de'] as const).flatMap((language) =>
-    sortedKeys(REGISTERS).flatMap((register) =>
-      focuses.map((focus) => ({ focus, language, register })),
-    ),
+    registers.flatMap((register) => focuses.map((focus) => ({ focus, language, register }))),
   );
 
 /** How many briefs the first round has: every language, way of writing and first focus once. */
@@ -214,11 +270,33 @@ export const FIRST_ROUND_BRIEFS = 2 * 5 * 14;
 /** How many briefs the first two rounds have: model v1's data. */
 export const V1_BRIEFS = FIRST_ROUND_BRIEFS + 2 * 5 * 2;
 
-/** Every language, way of writing and focus once, each round's briefs after the one before. */
+/** How many briefs the first three rounds have: model v2's data. */
+export const V2_BRIEFS = V1_BRIEFS + 2 * 5 * 6;
+
+const EARLIER_FOCUSES: ReadonlyArray<Brief['focus']> = [
+  ...sortedKeys(FOCUSES),
+  ...sortedKeys(LATER_FOCUSES),
+  ...sortedKeys(V2_FOCUSES),
+];
+
+/** A slip of the keys is typed: nobody dictates one, and no recogniser writes one. */
+const isTyped = ({ focus, register }: Brief): boolean =>
+  focus !== 'typos' || (register !== 'dictated' && register !== 'recognised');
+
+/**
+ * Every language, way of writing and focus once, each round's briefs
+ * after the one before. The fourth round (v3) is every earlier focus as
+ * a recogniser writes it, then its own focuses in every way of writing.
+ */
 export const BRIEFS: ReadonlyArray<Brief> = [
   ...briefsOf(sortedKeys(FOCUSES)),
   ...briefsOf(sortedKeys(LATER_FOCUSES)),
   ...briefsOf(sortedKeys(V2_FOCUSES)),
+  ...briefsOf(EARLIER_FOCUSES, sortedKeys(V3_REGISTERS)),
+  ...briefsOf(sortedKeys(V3_FOCUSES), [
+    ...sortedKeys(REGISTERS),
+    ...sortedKeys(V3_REGISTERS),
+  ]).filter(isTyped),
 ];
 
 /**
@@ -326,7 +404,7 @@ export const buildGeneratorPrompt = (
     'threads, one or two follow-ups (never more than two).',
     '',
     `Language: ${brief.language === 'de' ? 'German, as people in Austria and Germany write and speak it' : 'English'}.`,
-    `How the phrases are written: ${REGISTERS[brief.register]}.`,
+    `How the phrases are written: ${REGISTER_TEXT[brief.register]}.`,
     `What most of these threads should exercise: ${FOCUS_TEXT[brief.focus]}. The rest can be`,
     'anything a person might put in a calendar.',
     '',
@@ -404,7 +482,7 @@ export const sentencesOf = (answer: unknown): ReadonlyArray<string> => {
  * the data is for (model v1's data counted those of two words).
  */
 export const BRIEF_EXAMPLES: ReadonlyArray<string> = [
-  ...Object.values(REGISTERS),
+  ...Object.values(REGISTER_TEXT),
   ...Object.values(FOCUS_TEXT),
   ...Object.values(FINDER_REGISTERS),
   ...Object.values(FINDER_FOCUSES),

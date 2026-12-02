@@ -20,6 +20,7 @@ import {
   sentencesOf,
   threadsOf,
   V1_BRIEFS,
+  V2_BRIEFS,
 } from './phrases.ts';
 
 // Names as the generator would write them; the tests only need a few.
@@ -57,7 +58,9 @@ const benchPhrases = [
 
 describe('the generator briefs', () => {
   it('cover every language, way of writing and focus once', () => {
-    expect(BRIEFS).toHaveLength(2 * 5 * 22);
+    // v3: the 22 earlier focuses as a recogniser writes them, and its own nine in all six ways
+    // of writing, but for a slip of the keys spoken (dictated, recognised).
+    expect(BRIEFS).toHaveLength(2 * 5 * 22 + 2 * 22 + 2 * 6 * 9 - 2 * 2);
     expect(FINDER_BRIEFS).toHaveLength(2 * 5 * 8);
     expect(new Set(FINDER_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(80);
     expect(new Set(BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(BRIEFS.length);
@@ -76,7 +79,7 @@ describe('the generator briefs', () => {
     // v1's 160 briefs stay where they were; v2's come after them.
     expect(V1_BRIEFS).toBe(160);
     expect(BRIEFS[159]).toEqual({ focus: 'ruledOut', language: 'de', register: 'todo' });
-    const v2 = new Set(BRIEFS.slice(V1_BRIEFS).map((brief) => brief.focus));
+    const v2 = new Set(BRIEFS.slice(V1_BRIEFS, V2_BRIEFS).map((brief) => brief.focus));
     expect([...v2].sort()).toEqual([
       'alertEdits',
       'guestEdits',
@@ -86,6 +89,42 @@ describe('the generator briefs', () => {
       'shifts',
     ]);
     expect(BRIEFS.slice(0, V1_BRIEFS).filter((brief) => v2.has(brief.focus))).toEqual([]);
+  });
+
+  it('keep v2’s briefs where they were, v3’s after them', () => {
+    expect(V2_BRIEFS).toBe(220);
+    expect(BRIEFS[219]).toEqual({ focus: 'shifts', language: 'de', register: 'todo' });
+    const v3 = BRIEFS.slice(V2_BRIEFS);
+    // The earlier rounds have no phrase as a recogniser writes it; v3 has every earlier focus so.
+    expect(BRIEFS.slice(0, V2_BRIEFS).filter((brief) => brief.register === 'recognised')).toEqual(
+      [],
+    );
+    expect(v3[0]).toEqual({ focus: 'allDay', language: 'en', register: 'recognised' });
+    expect(v3.slice(0, 44).every((brief) => brief.register === 'recognised')).toBe(true);
+    const own = new Set(v3.slice(44).map((brief) => brief.focus));
+    expect([...own].sort()).toEqual([
+      'errands',
+      'guestTurns',
+      'journeys',
+      'laterTurns',
+      'narrowing',
+      'outings',
+      'spans',
+      'todoPlaces',
+      'typos',
+    ]);
+    expect(BRIEFS.slice(0, V2_BRIEFS).filter((brief) => own.has(brief.focus))).toEqual([]);
+    // Nobody dictates a slip of the keys.
+    expect(
+      v3.filter(
+        (brief) =>
+          brief.focus === 'typos' &&
+          (brief.register === 'dictated' || brief.register === 'recognised'),
+      ),
+    ).toEqual([]);
+    expect(buildGeneratorPrompt(v3[0]!, V2_BRIEFS, 25, NAMES)).toContain(
+      'written down by a speech recogniser',
+    );
   });
 
   it('show the generator no phrase of the bench', () => {
