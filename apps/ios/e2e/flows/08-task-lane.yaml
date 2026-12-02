@@ -104,4 +104,5 @@ tags:
     commands:
       # No tasks-enabled account: leave the sheet as we found it.
       - tapOn: 'Cancel'
-      - assertVisible: 'Today'
+      - assertVisible:
+          id: 'view-menu'

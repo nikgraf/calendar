@@ -12,7 +12,6 @@ tags:
 # its temp id becomes a server id mid-flow — every selector below is a
 # title, never an id.
 - runFlow: ../common/launch.yaml
-- tapOn: 'Today'
 - runFlow:
     file: ../common/switch-view.yaml
     env:
@@ -47,7 +46,8 @@ tags:
                   id: 'apple-reminders-account'
                 timeout: 20000
             - runFlow: ../common/close-settings.yaml
-            - assertVisible: 'Today'
+            - assertVisible:
+                id: 'view-menu'
             - runFlow: ../common/open-new-event.yaml
             - runFlow: ../common/switch-to-task.yaml
       - extendedWaitUntil:
@@ -228,7 +228,8 @@ tags:
                 direction: UP
                 timeout: 10000
             - runFlow: ../common/close-settings.yaml
-            - assertVisible: 'Today'
+            - assertVisible:
+                id: 'view-menu'
       - evalScript: ${output.sheetClosed = true}
 # No fixture account: leave the sheet as we found it (keyed on the sheet,
 # by a flag, see 08).
@@ -237,4 +238,5 @@ tags:
       true: ${output.sheetClosed !== true}
     commands:
       - tapOn: 'Cancel'
-      - assertVisible: 'Today'
+      - assertVisible:
+          id: 'view-menu'

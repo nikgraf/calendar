@@ -69,4 +69,5 @@ name: The location screen suggests places, maps a picked one, and the row's ⓧ 
 # an edit, so Cancel asks first.
 - tapOn: 'Cancel'
 - tapOn: 'Discard Changes'
-- assertVisible: 'Today'
+- assertVisible:
+    id: 'view-menu'

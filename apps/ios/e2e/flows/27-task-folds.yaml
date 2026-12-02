@@ -17,7 +17,6 @@ tags:
           file: ../common/switch-view.yaml
           env:
             VIEW: 'Day'
-- tapOn: 'Today'
 # The tasks sync lands shortly after launch.
 - extendedWaitUntil:
     visible:

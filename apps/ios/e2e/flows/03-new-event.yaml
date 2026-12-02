@@ -116,4 +116,5 @@ tags:
 # Cancel asks first.
 - tapOn: 'Cancel'
 - tapOn: 'Discard Changes'
-- assertVisible: 'Today'
+- assertVisible:
+    id: 'view-menu'

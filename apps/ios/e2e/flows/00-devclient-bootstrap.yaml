@@ -24,12 +24,12 @@ tags:
 # may not appear), so confirm-open.yaml handles it either way.
 - launchApp
 - extendedWaitUntil:
-    visible: 'Today|Enter URL manually|Recently opened'
+    visible: 'View: .*|Enter URL manually|Recently opened'
     timeout: 60000
     optional: true
 - runFlow:
     when:
-      notVisible: 'Today'
+      notVisible: 'View: .*'
     commands:
       - openLink: 'solunivo-dev://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081'
       - runFlow: ../common/confirm-open.yaml
@@ -42,7 +42,7 @@ tags:
     times: 6
     commands:
       - extendedWaitUntil:
-          visible: 'Today|There was a problem loading the project|Toggle performance monitor|Continue|Error loading app|http://127\.0\.0\.1:8081|Enter URL manually|Open'
+          visible: 'View: .*|There was a problem loading the project|Toggle performance monitor|Continue|Error loading app|http://127\.0\.0\.1:8081|Enter URL manually|Open'
           timeout: 60000
           optional: true
       # The "Open in Solunivo Dev?" alert can arrive after confirm-open.yaml's
@@ -105,11 +105,12 @@ tags:
       - runFlow:
           when:
             visible: 'Enter URL manually'
-            notVisible: 'Today|http://127\.0\.0\.1:8081|Open'
+            notVisible: 'View: .*|http://127\.0\.0\.1:8081|Open'
           commands:
             - openLink: 'solunivo-dev://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081'
             - runFlow: ../common/confirm-open.yaml
 - extendedWaitUntil:
-    visible: 'Today'
+    visible:
+      id: 'view-menu'
     timeout: 60000
 - assertNotVisible: 'Toggle performance monitor'

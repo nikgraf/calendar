@@ -149,6 +149,5 @@ tags:
     file: ../common/switch-view.yaml
     env:
       VIEW: 'Day'
-- tapOn: 'Today'
 - assertVisible:
     id: 'day-timeline'

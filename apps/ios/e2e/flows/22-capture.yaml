@@ -15,7 +15,6 @@ tags:
 # block's title text is taller than the block, and XCTest taps the text's
 # centre, below it.
 - runFlow: ../common/launch.yaml
-- tapOn: 'Today'
 - runFlow:
     file: ../common/switch-view.yaml
     env:
@@ -119,7 +118,8 @@ tags:
             - extendedWaitUntil:
                 notVisible: 'New Event'
                 timeout: 20000
-            - assertVisible: 'Today'
+            - assertVisible:
+                id: 'day-timeline'
             # Both on the calendar; then clean up. The sheet is still
             # sliding away when a block first reports visible.
             - extendedWaitUntil:
@@ -142,8 +142,9 @@ tags:
             - extendedWaitUntil:
                 notVisible: 'Standup.*'
                 timeout: 20000
-            - tapOn:
-                id: 'nav-next'
+            - swipe:
+                id: 'day-timeline'
+                direction: LEFT
             - extendedWaitUntil:
                 visible: 'Planning.*'
                 timeout: 10000
@@ -171,4 +172,5 @@ tags:
             # The capture's drafts are unsaved: Cancel asks before they go.
             - tapOn: 'Cancel'
             - tapOn: 'Discard Changes'
-            - assertVisible: 'Today'
+            - assertVisible:
+                id: 'day-timeline'

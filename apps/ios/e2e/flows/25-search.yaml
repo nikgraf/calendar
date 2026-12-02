@@ -206,7 +206,8 @@ tags:
 - tapOn: 'Close'
 - tapOn: 'Calendar'
 - extendedWaitUntil:
-    visible: 'Today'
+    visible:
+      id: 'view-menu'
     timeout: 10000
 - runFlow: ../common/open-new-event.yaml
 - tapOn:

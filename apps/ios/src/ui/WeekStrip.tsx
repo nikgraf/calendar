@@ -31,7 +31,7 @@ export function WeekStripCell({
       style={[styles.cell, width === undefined ? styles.cellFlex : { width }]}
     >
       <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.weekday}>
-        {day.toLocaleString('en-US', { weekday: 'narrow' })}
+        {day.toLocaleString('en-US', { weekday: 'short' }).slice(0, 2)}
       </Text>
       <View
         style={[

@@ -227,4 +227,5 @@ tags:
 - tapOn: 'Cancel'
 # The phrases made a draft: Cancel asks before it goes.
 - tapOn: 'Discard Changes'
-- assertVisible: 'Today'
+- assertVisible:
+    id: 'view-menu'

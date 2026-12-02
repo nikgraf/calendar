@@ -1,11 +1,12 @@
 appId: com.solunivo.app.dev
-name: View switching, and each timeline view pages by arrow, swipe and Today
+name: View switching, each timeline view pages by swipe, Month and Agenda by arrow, Today in all
 tags:
   - ci
 ---
 - runFlow: ../common/launch.yaml
 # The shell is up: the screen, the view menu and "+".
-- assertVisible: 'Today'
+- assertVisible:
+    id: 'view-menu'
 - assertVisible:
     id: 'calendar-screen'
 - assertVisible:
@@ -20,6 +21,16 @@ tags:
       VIEW: 'Month'
 - assertVisible:
     text: '.* 20\d\d'
+# Month and Agenda page by their chevrons: one moves the title on, Today
+# brings it back.
+- copyTextFrom:
+    id: 'day-title'
+- tapOn:
+    id: 'nav-next'
+- assertNotVisible: '${maestro.copiedText}'
+- tapOn:
+    id: 'today'
+- assertVisible: '${maestro.copiedText}'
 # The agenda lists two weeks from the focused day.
 - runFlow:
     file: ../common/switch-view.yaml
@@ -27,6 +38,14 @@ tags:
       VIEW: 'Agenda'
 - assertVisible:
     id: 'agenda-list'
+- copyTextFrom:
+    id: 'day-title'
+- tapOn:
+    id: 'nav-prev'
+- assertNotVisible: '${maestro.copiedText}'
+- tapOn:
+    id: 'today'
+- assertVisible: '${maestro.copiedText}'
 
 # Two days. Titles are "Sep 28 – 29, 2026" or "Sep 30 – Oct 1, 2026" — the
 # agenda's range title has the same shape, so the timeline is what proves
@@ -41,12 +60,9 @@ tags:
     text: '.* – .*, 20\d\d'
 - copyTextFrom:
     id: 'day-title'
-# A chevron moves two days, so the title changes; Today brings it back.
-- tapOn:
+# The timeline views have no chevrons: a swipe pages them, Today returns.
+- assertNotVisible:
     id: 'nav-next'
-- assertNotVisible: '${maestro.copiedText}'
-- tapOn: 'Today'
-- assertVisible: '${maestro.copiedText}'
 # A quarter of the screen is half a column: the strip follows the finger
 # and the release commits the column crossed, so the window starts on a
 # new day and the title changes.
@@ -56,7 +72,9 @@ tags:
 - assertNotVisible: '${maestro.copiedText}'
 - assertVisible:
     text: '.* – .*, 20\d\d'
-- tapOn: 'Today'
+# Today brings it back.
+- tapOn:
+    id: 'today'
 - assertVisible: '${maestro.copiedText}'
 
 # The week. Titles are "September 7 – 13, 2026" or "Aug 31 – Sep 6, 2026".
@@ -72,15 +90,18 @@ tags:
     id: 'day-title'
 # A quarter of the screen is under two day columns: the strip follows the
 # finger and the release commits the columns crossed, so the window starts
-# on a new day and the title changes (whole-week paging would too, but a
-# tap on Today below proves the window is back on the Monday week).
+# on a new day and the title changes (whole-week paging would too, but the
+# swipe back below proves the window is back on the Monday week).
 - swipe:
     start: 85%, 60%
     end: 60%, 60%
 - assertNotVisible: '${maestro.copiedText}'
 - assertVisible:
     text: '.* – .*, 20\d\d'
-- tapOn: 'Today'
+# The same swipe back returns to the window it started on.
+- swipe:
+    start: 60%, 60%
+    end: 85%, 60%
 - assertVisible: '${maestro.copiedText}'
 
 # One day. The header shows the focused day, e.g. "Fri, August 21".
@@ -101,13 +122,6 @@ tags:
 - swipe:
     id: 'day-timeline'
     direction: RIGHT
-- assertVisible: '${maestro.copiedText}'
-# The chevrons step one day each way.
-- tapOn:
-    id: 'nav-prev'
-- assertNotVisible: '${maestro.copiedText}'
-- tapOn:
-    id: 'nav-next'
 - assertVisible: '${maestro.copiedText}'
 # Settings opens from the Tasks tab too: the account button sits at the
 # top right of both tabs. Done brings back the tab it opened from.

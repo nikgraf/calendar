@@ -33,7 +33,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import { MenuView } from '@expo/ui/community/menu';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppState, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import {
+  type AccessibilityActionEvent,
+  AppState,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { startAssistantModel } from '../assistantRuntime.ts';
 import { startParakeet } from '../parakeetRuntime.ts';
 import { kickSync, runLocalNotifications, startSync, subscribeInvalidations } from '../backend.ts';
@@ -248,6 +256,8 @@ function CalendarBody({
     const start = weekStart(focused);
     return Array.from({ length: 7 }, (_, index) => start.add({ days: index }));
   }, [focused]);
+  // What a step moves by: the chevrons' in Month and Agenda, the title's
+  // VoiceOver actions in the timeline views.
   const unit =
     view === 'month'
       ? 'month'
@@ -258,21 +268,95 @@ function CalendarBody({
           : view === 'agenda'
             ? '2 weeks'
             : 'day';
+  const hasChevrons = view === 'month' || view === 'agenda';
+  // The timeline views page by a swipe, which VoiceOver keeps for moving
+  // focus: their title offers the chevrons' steps as actions instead.
+  const titleActions = hasChevrons
+    ? undefined
+    : [
+        { label: `Previous ${unit}`, name: 'previous' },
+        { label: `Next ${unit}`, name: 'next' },
+      ];
+  const onTitleAction = (event: AccessibilityActionEvent) => {
+    const { actionName } = event.nativeEvent;
+    if (actionName === 'previous') {
+      step(-1);
+    } else if (actionName === 'next') {
+      step(1);
+    }
+  };
   const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? 'Day';
 
   return (
     <SafeAreaView style={styles.safeArea} testID="calendar-screen">
       <StatusBar style="auto" />
       <View style={styles.header}>
-        <Text
-          maxFontSizeMultiplier={BOX_FONT_SCALE}
-          numberOfLines={1}
-          style={styles.title}
+        {/* A View, not the Text, carries the actions: VoiceOver reads a
+            Text through a stand-in element that takes its label and role
+            but none of its actions. */}
+        <View
+          accessibilityActions={titleActions}
+          accessibilityLabel={title}
+          accessibilityRole="header"
+          accessible
+          onAccessibilityAction={titleActions ? onTitleAction : undefined}
+          style={styles.titleBox}
           testID="day-title"
         >
-          {title}
-        </Text>
+          <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.title}>
+            {title}
+          </Text>
+        </View>
         <View style={styles.headerActions}>
+          {/* Icon-only buttons: VoiceOver read the glyphs ("‹") without labels.
+              The header is a bar: its text stops at BOX_FONT_SCALE, and at
+              the accessibility sizes a long press shows a button enlarged
+              in the Large Content Viewer, as on the system's bars. The
+              chevrons show only where nothing else pages: the timeline
+              views swipe. Today shows in every view, before the view menu,
+              and all of them take the view menu's filled look. */}
+          {hasChevrons ? (
+            <Pressable
+              accessibilityLabel={`Previous ${unit}`}
+              accessibilityLargeContentTitle={`Previous ${unit}`}
+              accessibilityRole="button"
+              accessibilityShowsLargeContentViewer
+              onPress={() => step(-1)}
+              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+              testID="nav-prev"
+            >
+              <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.headerButtonLabel}>
+                ‹
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityLargeContentTitle="Today"
+            accessibilityRole="button"
+            accessibilityShowsLargeContentViewer
+            onPress={goToday}
+            style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+            testID="today"
+          >
+            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.headerButtonLabel}>
+              Today
+            </Text>
+          </Pressable>
+          {hasChevrons ? (
+            <Pressable
+              accessibilityLabel={`Next ${unit}`}
+              accessibilityLargeContentTitle={`Next ${unit}`}
+              accessibilityRole="button"
+              accessibilityShowsLargeContentViewer
+              onPress={() => step(1)}
+              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+              testID="nav-next"
+            >
+              <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.headerButtonLabel}>
+                ›
+              </Text>
+            </Pressable>
+          ) : null}
           {/* The view menu: Day · 2 Days · Week · Month · Agenda, the current one checked. */}
           <MenuView
             actions={VIEWS.map((entry) => ({
@@ -290,56 +374,14 @@ function CalendarBody({
             <Pressable
               accessibilityLabel={`View: ${viewLabel}`}
               accessibilityRole="button"
-              style={styles.viewButton}
+              style={styles.headerButton}
               testID="view-menu"
             >
-              <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.viewButtonLabel}>
+              <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.headerButtonLabel}>
                 {viewLabel} ▾
               </Text>
             </Pressable>
           </MenuView>
-          {/* Icon-only buttons: VoiceOver read the glyphs ("‹") without labels.
-              The header is a bar: its text stops at BOX_FONT_SCALE, and at
-              the accessibility sizes a long press shows a button enlarged
-              in the Large Content Viewer, as on the system's bars. */}
-          <Pressable
-            accessibilityLabel={`Previous ${unit}`}
-            accessibilityLargeContentTitle={`Previous ${unit}`}
-            accessibilityRole="button"
-            accessibilityShowsLargeContentViewer
-            onPress={() => step(-1)}
-            style={styles.navButton}
-            testID="nav-prev"
-          >
-            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
-              ‹
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityLargeContentTitle="Today"
-            accessibilityRole="button"
-            accessibilityShowsLargeContentViewer
-            onPress={goToday}
-            style={styles.navButton}
-            testID="today"
-          >
-            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.todayLabel}>
-              Today
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityLabel={`Next ${unit}`}
-            accessibilityLargeContentTitle={`Next ${unit}`}
-            accessibilityRole="button"
-            accessibilityShowsLargeContentViewer
-            onPress={() => step(1)}
-            style={styles.navButton}
-            testID="nav-next"
-          >
-            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.navLabel}>
-              ›
-            </Text>
-          </Pressable>
           {/* Settings, with the unsynced count as its badge (the ambient
               counterpart of the desktop sidebar's SyncStatus). */}
           <AccountButton />
@@ -463,14 +505,25 @@ const makeStyles = (colors: ThemeColors) =>
     headerActions: {
       alignItems: 'center',
       flexDirection: 'row',
+      gap: 6,
     },
-    navButton: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
+    // Today, the chevrons and the view menu share one filled look. No
+    // margin: SDK 57's menu sized itself to the trigger and dropped the
+    // trigger's margin, and @expo/ui 58 takes it off the trigger's own
+    // width instead, which cut "▾" short. The row's gap spaces them.
+    headerButton: {
+      backgroundColor: colors.fill,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
     },
-    navLabel: {
-      color: colors['text-secondary'],
-      fontSize: 18,
+    headerButtonLabel: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    pressed: {
+      opacity: 0.6,
     },
     safeArea: {
       backgroundColor: colors.canvas,
@@ -478,26 +531,10 @@ const makeStyles = (colors: ThemeColors) =>
     },
     title: {
       color: colors.text,
-      flex: 1,
       fontSize: 20,
       fontWeight: '700',
     },
-    todayLabel: {
-      color: colors['text-secondary'],
-      fontSize: 14,
-    },
-    // No margin: SDK 57's menu sized itself to the trigger and dropped the
-    // trigger's margin, and @expo/ui 58 takes it off the trigger's own width
-    // instead, which cut "▾" short. The gap to "‹" is that button's padding.
-    viewButton: {
-      backgroundColor: colors.fill,
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-    },
-    viewButtonLabel: {
-      color: colors.text,
-      fontSize: 13,
-      fontWeight: '600',
+    titleBox: {
+      flex: 1,
     },
   });
