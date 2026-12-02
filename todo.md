@@ -190,11 +190,13 @@ was written; re-verify before starting one.
       names"). Two things its spike turned up, each to measure before it
       is built: its ranking by letters and sound over the user's own
       places (counted offline on the spike's 83 heard place texts, the
-      40 places they mean put in as past places: the place meant comes
-      first for 76 to 79, for 51 with `rankPastPlaces`, and none is
-      wrong from a score of 0.90; the bench's lookup knows only home and
-      work as history, so the whole way is unmeasured, and Parakeet
-      already corrects some of these hearings), and the places the
+      40 places they mean put in as past places: on the location text
+      alone the place meant comes first for 76, for 51 with
+      `rankPastPlaces`; with the hearing's other readings for 79, for
+      62 at most in the app, which only offers what a reading finds;
+      none is wrong from a score of 0.90; the bench's lookup knows only
+      home and work as history, so the whole way is unmeasured, and
+      Parakeet already corrects some of these hearings), and the places the
       lookup takes unasked that are not the place meant (12 of 46 in
       the spike's run of 2026-11-29, "Bölton" took Bolton; six of the twelve are
       MapKit matches by words alone, a kind that was right once and
