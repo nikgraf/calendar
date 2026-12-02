@@ -130,6 +130,45 @@ describe('rowAgreement', () => {
     ).toMatchObject({ parts: { endDate: true }, sameWorked: true, writtenAsSaid: true });
   });
 
+  it('counts a day the calendar does not have as an answer apart, and works nothing out from it', () => {
+    const renamed = (state: Record<string, unknown>) =>
+      buildTunedRefinePrompt({
+        earlier: ['fair from the 1st to the 3rd'],
+        referenceDate: TODAY,
+        state: {
+          date: '2026-12-01',
+          endDate: '2026-12-03',
+          kind: 'event',
+          title: 'Fair',
+          ...state,
+        },
+        utterance: 'call it trade fair',
+      });
+    const label = { kind: 'event', title: 'Trade fair' };
+    // Written like a date and none: the days a draft keeps cannot be counted on from it.
+    for (const date of ['2027-02-30', '2027-13-01', '0000-00-00']) {
+      expect(rowAgreement(renamed({}), label, { ...label, date })).toMatchObject({
+        parts: { date: false, title: true },
+        sameWorked: false,
+      });
+    }
+    // A last day that is none is not the draft's own left unwritten.
+    for (const endDate of ['2026-12-32', 'friday', 5]) {
+      expect(rowAgreement(renamed({}), label, { ...label, endDate })).toMatchObject({
+        parts: { endDate: false, title: true },
+        sameWorked: false,
+      });
+    }
+    const timed = { endTime: '17:00', startTime: '09:00' };
+    expect(
+      rowAgreement(
+        renamed(timed),
+        { ...label, ...timed },
+        { ...label, ...timed, date: '2027-02-30' },
+      ),
+    ).toMatchObject({ parts: { date: false }, sameWorked: false });
+  });
+
   it('works a later turn’s day out beside the draft’s, and says which parts differ', () => {
     const row = rowAgreement(
       later,

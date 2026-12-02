@@ -61,9 +61,6 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
     const url = process.env['TRAIN_AGREE_URL'] ?? 'http://127.0.0.1:8089/v1';
     const model = openAiModel(url, 'tuned', undefined);
     const answered: Array<Answered & { readonly want: unknown }> = [];
-    const first: Array<RowAgreement> = [];
-    const later: Array<RowAgreement> = [];
-    const finder: Array<RowAgreement> = [];
     for (const example of examples) {
       const prompt = example.messages[0].content;
       if (
@@ -84,14 +81,20 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
         got = given.get(prompt);
       }
       answered.push({ got, prompt, want });
+    }
+    // Written before anything is counted: the answers took the run, the counting can be done again.
+    const outPath = process.env['TRAIN_AGREE_OUT'];
+    if (outPath !== undefined && given === undefined) {
+      writeFileSync(outPath, `${answered.map((row) => JSON.stringify(row)).join('\n')}\n`);
+    }
+    const first: Array<RowAgreement> = [];
+    const later: Array<RowAgreement> = [];
+    const finder: Array<RowAgreement> = [];
+    for (const { got, prompt, want } of answered) {
       const row = rowAgreement(prompt, want, got);
       if (row !== undefined) {
         (isFinderPrompt(prompt) ? finder : prompt.includes('\nPhrase: ') ? first : later).push(row);
       }
-    }
-    const outPath = process.env['TRAIN_AGREE_OUT'];
-    if (outPath !== undefined && given === undefined) {
-      writeFileSync(outPath, `${answered.map((row) => JSON.stringify(row)).join('\n')}\n`);
     }
     const all = totalsOf([...first, ...later]);
     const found = totalsOf(finder);

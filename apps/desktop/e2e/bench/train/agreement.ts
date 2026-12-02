@@ -86,6 +86,22 @@ export const promptDates = (
 const FULL_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 /**
+ * A date written whole that the calendar has, as the app reads one
+ * (`dateOf`): "2027-02-30" is written like a date and is none, and the
+ * span arithmetic throws on it.
+ */
+const realDate = (value: unknown): string | undefined => {
+  if (typeof value !== 'string' || !FULL_DATE.test(value)) {
+    return undefined;
+  }
+  try {
+    return Temporal.PlainDate.from(value, { overflow: 'reject' }).toString();
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * An answer worked out as the app does: its day and repeat, then its
  * times, the end as the app makes it (`timesOf`: its day too, a length
  * said kept), without the length's note. The last day is the one
@@ -106,14 +122,17 @@ const workedOut = (
   const end = typeof rest['endTime'] === 'string' ? rest['endTime'] : undefined;
   const date =
     typeof rest['date'] === 'string' ? rest['date'] : (dates.draftDate ?? dates.referenceDate);
-  if (!FULL_DATE.test(date)) {
+  const lastDay = realDate(written);
+  // A day or a last day that is none stays as written, and so apart from every answer to learn:
+  // the app would read past it, the model still wrote it.
+  if (realDate(date) === undefined || (written !== undefined && lastDay === undefined)) {
     return written === undefined ? rest : { ...rest, endDate: written };
   }
   const times = timesOf(dates.draftTimes, {
     date,
     end,
     // A last day the answer wrote is the app's end day, as `answerResult` takes it.
-    endDay: typeof written === 'string' && FULL_DATE.test(written) ? written : undefined,
+    endDay: lastDay,
     length: typeof length === 'number' ? length : undefined,
     start,
   });
