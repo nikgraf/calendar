@@ -284,6 +284,152 @@ describe('asSaid, no day and times', () => {
   });
 });
 
+describe('asSaid, the last day of several', () => {
+  // A Wednesday.
+  const TODAY = '2026-10-28';
+
+  it('reads how the last day was said, and nothing from an answer to the older question', () => {
+    expect(saidOf({ except: [], how: 'other', last: 'number', lastDayOfMonth: 9 })?.last).toEqual({
+      dayOfMonth: 9,
+      how: 'number',
+    });
+    expect(
+      saidOf({ except: [], how: 'other', last: 'number', lastDayOfMonth: 3, lastMonth: 1 })?.last,
+    ).toEqual({ dayOfMonth: 3, how: 'number', month: 1 });
+    expect(saidOf({ except: [], how: 'other', last: 'length' })?.last).toEqual({ how: 'length' });
+    // A number that is none reads as said another way.
+    expect(saidOf({ except: [], how: 'other', last: 'number' })?.last).toEqual({ how: 'other' });
+    expect(saidOf({ except: [], how: 'other' })?.last).toBeUndefined();
+  });
+
+  it('writes a last day by its number, counted on from the first day', () => {
+    // "trade fair from the 30th to the 2nd"
+    const { answer, forms } = asSaid(
+      { date: '2026-10-30', endDate: '2026-11-02', kind: 'event', title: 'Trade fair' },
+      {
+        day: { dayOfMonth: 30, how: 'number' },
+        except: [],
+        last: { dayOfMonth: 2, how: 'number' },
+      },
+      { referenceDate: TODAY },
+    );
+    expect(answer).toEqual({ date: '30', endDate: '02', kind: 'event', title: 'Trade fair' });
+    expect(forms).toEqual(['day', 'lastDay']);
+    expect(worked(answer, { referenceDate: TODAY })).toMatchObject({
+      date: '2026-10-30',
+      endDate: '2026-11-02',
+    });
+  });
+
+  it('writes a last day with its month, and follows a first day the code puts ahead', () => {
+    // "skiing from December 20 to January 3"
+    const skiing = asSaid(
+      { date: '2026-12-20', endDate: '2027-01-03', kind: 'event', title: 'Skiing' },
+      {
+        day: { dayOfMonth: 20, how: 'number', month: 12 },
+        except: [],
+        last: { dayOfMonth: 3, how: 'number', month: 1 },
+      },
+      { referenceDate: TODAY },
+    );
+    expect(skiing.answer).toMatchObject({ date: '12-20', endDate: '01-03' });
+    expect(skiing.forms).toEqual(['monthDay', 'lastMonthDay']);
+    // The teacher left both days behind in June: the code's year holds for both.
+    const camp = asSaid(
+      { date: '2026-06-22', endDate: '2026-06-25', kind: 'event', title: 'Camp' },
+      {
+        day: { dayOfMonth: 22, how: 'number', month: 6 },
+        except: [],
+        last: { dayOfMonth: 25, how: 'number', month: 6 },
+      },
+      { referenceDate: TODAY },
+    );
+    expect(worked(camp.answer, { referenceDate: TODAY })).toMatchObject({
+      date: '2027-06-22',
+      endDate: '2027-06-25',
+    });
+  });
+
+  it('writes a last day said as a length as the teacher’s count of days after the first', () => {
+    // "offsite from March 14 for three days": the first day and two more.
+    const { answer, forms } = asSaid(
+      { date: '2027-03-14', endDate: '2027-03-16', kind: 'event', title: 'Offsite' },
+      {
+        day: { dayOfMonth: 14, how: 'number', month: 3 },
+        except: [],
+        last: { how: 'length' },
+      },
+      { referenceDate: TODAY },
+    );
+    expect(answer).toMatchObject({ date: '03-14', endDate: '+2d' });
+    expect(forms).toEqual(['monthDay', 'lastLength']);
+    expect(worked(answer, { referenceDate: TODAY })).toMatchObject({
+      date: '2027-03-14',
+      endDate: '2027-03-16',
+    });
+  });
+
+  it('counts a later turn’s last day from the draft’s first day', () => {
+    // A draft from 1 December; "until the 5th", which names no first day.
+    const until = asSaid(
+      { date: '2026-12-01', endDate: '2026-12-05', kind: 'event', title: 'Fair' },
+      { day: { how: 'none' }, except: [], last: { dayOfMonth: 5, how: 'number' } },
+      { draftDate: '2026-12-01', referenceDate: TODAY },
+    );
+    expect(until.answer).toEqual({ endDate: '05', kind: 'event', title: 'Fair' });
+    expect(until.forms).toEqual(['noDay', 'lastDay']);
+    expect(worked(until.answer, { draftDate: '2026-12-01', referenceDate: TODAY })).toMatchObject({
+      endDate: '2026-12-05',
+    });
+  });
+
+  it('keeps the first day whole beside a last day left whole, where the code would start elsewhere', () => {
+    // "camp from June 22 until the Friday after": the teacher left both days behind in June.
+    const behind = { date: '2026-06-22', endDate: '2026-06-26', kind: 'event', title: 'Camp' };
+    const june = { dayOfMonth: 22, how: 'number', month: 6 } as const;
+    expect(
+      asSaid(behind, { day: june, except: [], last: { how: 'other' } }, { referenceDate: TODAY }),
+    ).toEqual({ answer: behind, forms: [] });
+    // Where the code starts on the teacher's day, the first day is as said and the last whole.
+    const ahead = { ...behind, date: '2027-06-22', endDate: '2027-06-25' };
+    expect(
+      asSaid(ahead, { day: june, except: [], last: { how: 'other' } }, { referenceDate: TODAY }),
+    ).toEqual({ answer: { ...ahead, date: '06-22' }, forms: ['monthDay'] });
+  });
+
+  it('keeps the teacher’s last day where the code would come to another', () => {
+    const fair = { date: '2026-12-01', endDate: '2026-12-05', kind: 'event', title: 'Fair' };
+    // The number said is not the teacher's last day.
+    expect(
+      asSaid(
+        fair,
+        { day: { how: 'other' }, except: [], last: { dayOfMonth: 6, how: 'number' } },
+        { referenceDate: TODAY },
+      ),
+    ).toEqual({ answer: fair, forms: [] });
+    // Said with its year, another way, or not asked: a whole date.
+    for (const last of [
+      { dayOfMonth: 5, how: 'number', month: 12, year: 2026 },
+      { how: 'other' },
+      { how: 'none' },
+      undefined,
+    ] as const) {
+      expect(
+        asSaid(fair, { day: { how: 'other' }, except: [], last }, { referenceDate: TODAY }).answer,
+      ).toEqual(fair);
+    }
+    // One day: nothing to write.
+    const day = { date: '2026-12-01', kind: 'event', title: 'Fair' };
+    expect(
+      asSaid(
+        day,
+        { day: { how: 'other' }, except: [], last: { how: 'length' } },
+        { referenceDate: TODAY },
+      ).answer,
+    ).toEqual(day);
+  });
+});
+
 describe('asSaid, notifications', () => {
   const lunch = { kind: 'event', startTime: '13:00', title: 'Lunch' };
 

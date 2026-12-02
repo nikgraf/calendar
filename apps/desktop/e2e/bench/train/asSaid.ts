@@ -7,10 +7,11 @@ import { saidDate, WEEKDAY_CODES, type WeekdayCode, writtenAmount } from '@calen
  * first answer holds a whole date and clock times; whether the words
  * said "the 14th", "in two weeks" or no day at all, "half an hour later"
  * or "for 45 minutes" cannot be told from it, so a short second question
- * asks only that, and which weekdays a repeat rules out. What it says is
- * used where it agrees with the first answer, and left out where it does
- * not: the teacher decides what was said, the code in `said.ts` which
- * day and which clock time that is.
+ * asks only that, which weekdays a repeat rules out, and how the last
+ * day of several was given. What it says is used where it agrees with
+ * the first answer, and left out where it does not: the teacher decides
+ * what was said, the code in `said.ts` which day and which clock time
+ * that is.
  */
 
 export const SAID_SCHEMA = {
@@ -22,6 +23,10 @@ export const SAID_SCHEMA = {
     endMinutes: { type: 'number' },
     except: { items: { enum: [...WEEKDAY_CODES], type: 'string' }, type: 'array' },
     how: { enum: ['number', 'offset', 'other', 'none'], type: 'string' },
+    last: { enum: ['number', 'length', 'other', 'none'], type: 'string' },
+    lastDayOfMonth: { type: 'number' },
+    lastMonth: { type: 'number' },
+    lastYear: { type: 'number' },
     month: { type: 'number' },
     noAlert: { type: 'boolean' },
     start: { enum: ['clock', 'later', 'earlier', 'other'], type: 'string' },
@@ -29,7 +34,7 @@ export const SAID_SCHEMA = {
     unit: { enum: ['day', 'week', 'month', 'year'], type: 'string' },
     year: { type: 'number' },
   },
-  required: ['except', 'how', 'start', 'end', 'noAlert'],
+  required: ['except', 'how', 'start', 'end', 'noAlert', 'last'],
   type: 'object',
 } as const;
 
@@ -50,6 +55,11 @@ const QUESTIONS: ReadonlyArray<string> = [
   '- "clock": as a time of day ("until 6", "to 11", "bis 17 Uhr").',
   '- "other": no end in the words, also when the whole thing moves later or earlier.',
   '5. noAlert: true only when the words ask for no notification or reminder at all, or to turn them all off ("without an alert", "keine Benachrichtigung"). False otherwise, also when they say nothing about notifications.',
+  '6. last: for something that runs over several days, the way the words give its last day.',
+  '- "number": as a calendar date by its number: a day of the month, with or without the month and the year ("until the 9th", "bis 14. März", "through June 2"; "from the 3rd to the 6th" gives the 6th). Give lastDayOfMonth, and lastMonth and lastYear only when the words say them.',
+  '- "length": as how long it runs in all, in days or weeks ("for three days", "four days in Prague", "two weeks long", "eine Woche lang").',
+  '- "other": any other way: a weekday ("until Friday"), "the weekend", tomorrow, a day counted from another day, or an amount it gets longer or shorter by ("a day longer").',
+  '- "none": the words say nothing about a last day, or it is over within a day. The end of a repeat is no last day.',
 ];
 
 export const SAID_PHRASE_MARKER = 'Phrase: ';
@@ -66,13 +76,13 @@ export const buildSaidPrompt = ({
   earlier.length === 0
     ? [
         'Someone typed or dictated one phrase to add something to their calendar. Do not work',
-        'out any date or time. Answer five things about the wording.',
+        'out any date or time. Answer six things about the wording.',
         ...QUESTIONS,
         `${SAID_PHRASE_MARKER}${text}`,
       ].join('\n')
     : [
         'Someone is adding something to their calendar by talking. Below are what they said',
-        'before and what they say now. Do not work out any date or time. Answer five things about',
+        'before and what they say now. Do not work out any date or time. Answer six things about',
         'the wording of what they say now, and only that: words that say nothing about the day',
         'are "none", a weekday counts as ruled out only when the words said now rule it out, and',
         'a time counts only when the words said now give it.',
@@ -99,10 +109,24 @@ export type SaidTime =
   | { readonly how: 'shift'; readonly minutes: number }
   | { readonly how: 'other' };
 
+/** How the words gave the last day of several: by its number, as how long it runs, another way, or not at all. */
+export type SaidLast =
+  | {
+      readonly dayOfMonth: number;
+      readonly how: 'number';
+      readonly month?: number;
+      readonly year?: number;
+    }
+  | { readonly how: 'length' }
+  | { readonly how: 'none' }
+  | { readonly how: 'other' };
+
 export interface Said {
   readonly day: SaidDay;
   readonly end?: SaidTime | undefined;
   readonly except: ReadonlyArray<WeekdayCode>;
+  /** Absent for an answer to the question as it was before it asked for the last day. */
+  readonly last?: SaidLast | undefined;
   /** The words ask for no notification at all. */
   readonly noAlert?: boolean | undefined;
   readonly start?: SaidTime | undefined;
@@ -118,20 +142,33 @@ const wholeIn = (value: unknown, low: number, high: number): number | undefined 
 
 const UNIT_LETTERS = { day: 'd', month: 'm', week: 'w', year: 'y' } as const;
 
+/** A date said by its number, from the three parts an answer gives it in. */
+const numbered = (parts: {
+  readonly dayOfMonth: unknown;
+  readonly month: unknown;
+  readonly year: unknown;
+}): Extract<SaidDay, { readonly how: 'number' }> | { readonly how: 'other' } => {
+  const dayOfMonth = wholeIn(parts.dayOfMonth, 1, 31);
+  const month = wholeIn(parts.month, 1, 12);
+  const year = wholeIn(parts.year, 1900, 2200);
+  return dayOfMonth === undefined
+    ? { how: 'other' }
+    : {
+        dayOfMonth,
+        how: 'number',
+        ...(month === undefined ? {} : { month }),
+        // A year without its month says nothing a date can be written from.
+        ...(month === undefined || year === undefined ? {} : { year }),
+      };
+};
+
 const dayOf = (answer: Readonly<Record<string, unknown>>): SaidDay => {
   if (answer['how'] === 'number') {
-    const dayOfMonth = wholeIn(answer['dayOfMonth'], 1, 31);
-    const month = wholeIn(answer['month'], 1, 12);
-    const year = wholeIn(answer['year'], 1900, 2200);
-    return dayOfMonth === undefined
-      ? { how: 'other' }
-      : {
-          dayOfMonth,
-          how: 'number',
-          ...(month === undefined ? {} : { month }),
-          // A year without its month says nothing a date can be written from.
-          ...(month === undefined || year === undefined ? {} : { year }),
-        };
+    return numbered({
+      dayOfMonth: answer['dayOfMonth'],
+      month: answer['month'],
+      year: answer['year'],
+    });
   }
   if (answer['how'] === 'offset') {
     const amount = wholeIn(answer['amount'], 0, 999);
@@ -141,6 +178,20 @@ const dayOf = (answer: Readonly<Record<string, unknown>>): SaidDay => {
       : { amount, how: 'offset', unit };
   }
   return answer['how'] === 'none' ? { how: 'none' } : { how: 'other' };
+};
+
+const lastOf = (answer: Readonly<Record<string, unknown>>): SaidLast | undefined => {
+  if (answer['last'] === 'number') {
+    return numbered({
+      dayOfMonth: answer['lastDayOfMonth'],
+      month: answer['lastMonth'],
+      year: answer['lastYear'],
+    });
+  }
+  if (answer['last'] === 'length' || answer['last'] === 'none' || answer['last'] === 'other') {
+    return { how: answer['last'] };
+  }
+  return undefined;
 };
 
 /** Less than a day, more than nothing. */
@@ -170,6 +221,7 @@ export const saidOf = (answer: unknown): Said | undefined => {
     day: dayOf(answer),
     end: timeOf(answer['end'], answer['endMinutes']),
     except: WEEKDAY_CODES.filter((code) => named.includes(code)),
+    last: lastOf(answer),
     noAlert: answer['noAlert'] === true,
     start: timeOf(answer['start'], answer['startMinutes']),
   };
@@ -178,7 +230,7 @@ export const saidOf = (answer: unknown): Said | undefined => {
 const two = (value: number): string => String(value).padStart(2, '0');
 
 /** The day as the tuned model is to write it, or undefined where it is written whole. */
-const writtenDay = (day: SaidDay): string | undefined => {
+const writtenDay = (day: SaidDay | SaidLast): string | undefined => {
   if (day.how === 'number') {
     if (day.month === undefined) {
       return two(day.dayOfMonth);
@@ -207,6 +259,13 @@ interface AsSaidContext {
   /** The times of the draft a later turn changes; none where it is all day. */
   readonly draftTimes?: { readonly endTime: string; readonly startTime: string } | undefined;
   readonly referenceDate: string;
+}
+
+interface LastDayContext extends AsSaidContext {
+  /** The teacher's first day; none where its answer names no day. */
+  readonly teacherDate: string | undefined;
+  /** The teacher's last day. */
+  readonly teacherLast: string;
 }
 
 const realDate = (value: unknown): string | undefined =>
@@ -246,6 +305,9 @@ const repeatAsSaid = (
 export type SaidForm =
   | 'day'
   | 'except'
+  | 'lastDay'
+  | 'lastLength'
+  | 'lastMonthDay'
   | 'length'
   | 'monthDay'
   | 'noAlert'
@@ -335,9 +397,106 @@ const timesAsSaid = (
   return { forms: [...new Set(forms)], times };
 };
 
+const daysBetween = (first: string, last: string): number =>
+  Temporal.PlainDate.from(first).until(Temporal.PlainDate.from(last)).days;
+
+/** The first day the code has for an answer: its day worked out, the draft's or today where it names none. */
+const startsOn = (
+  written: Readonly<Record<string, unknown>>,
+  { draftDate, referenceDate }: AsSaidContext,
+): string =>
+  saidDate(written['date'], { from: referenceDate, near: draftDate }) ?? draftDate ?? referenceDate;
+
 /**
- * The teacher's answer with its day, its times and its repeat written as
- * said, where the second answer fits the first, and what was rewritten.
+ * The last day of several as said, where the code comes to as many days
+ * as the teacher did: a day said by its number is that number ("09",
+ * "03-14": the next such day on or after the first day, as `worked` in
+ * `said.ts` counts it), and one said as a length is the teacher's count
+ * of days after the first ("+2d"), so neither needs a year or a month
+ * worked out by the model. `written` is the answer with its first day
+ * already as it will be learned: the first day here is the one the code
+ * will have, also where it puts a date ahead that the teacher left
+ * behind. Undefined where the teacher's last day stays a whole date:
+ * said another way, with its year, or a day the code would not come to.
+ */
+const lastDayAsSaid = (
+  written: Readonly<Record<string, unknown>>,
+  last: SaidLast | undefined,
+  context: LastDayContext,
+): string | undefined => {
+  if (last === undefined) {
+    return undefined;
+  }
+  const { draftDate, referenceDate, teacherDate, teacherLast } = context;
+  const days = daysBetween(teacherDate ?? draftDate ?? referenceDate, teacherLast);
+  if (days < 1) {
+    return undefined;
+  }
+  const said = last.how === 'length' ? `+${String(days)}d` : writtenDay(last);
+  if (said === undefined) {
+    return undefined;
+  }
+  const starts = startsOn(written, context);
+  const ends = saidDate(said, { from: starts, near: starts });
+  return ends !== undefined && daysBetween(starts, ends) === days ? said : undefined;
+};
+
+/**
+ * The answer's days as said: the first by its number or an amount where
+ * that fits the teacher's date, and none where no day was said and the
+ * teacher's is the one the code takes (today, or the draft's); then the
+ * last day of several. A last day left whole stands where the teacher
+ * put it, so where the code would start on another day than the teacher
+ * did (a date it left behind), the first day stays whole beside it.
+ */
+const daysAsSaid = (
+  answer: Readonly<Record<string, unknown>>,
+  said: Said,
+  context: AsSaidContext,
+): { readonly answer: Record<string, unknown>; readonly forms: ReadonlyArray<SaidForm> } => {
+  const date = realDate(answer['date']);
+  const forms: Array<SaidForm> = [];
+  let first: Record<string, unknown> = { ...answer };
+  const written = writtenDay(said.day);
+  if (
+    date !== undefined &&
+    written !== undefined &&
+    fitsDate(said.day, written, { ...context, date })
+  ) {
+    first = { ...first, date: written };
+    forms.push(said.day.how === 'offset' ? 'offset' : written.includes('-') ? 'monthDay' : 'day');
+  }
+  if (
+    said.day.how === 'none' &&
+    date !== undefined &&
+    date === (context.draftDate ?? context.referenceDate)
+  ) {
+    const { date: _unsaid, ...undated } = first;
+    first = undated;
+    forms.push('noDay');
+  }
+  const teacherLast = realDate(answer['endDate']);
+  if (teacherLast === undefined) {
+    return { answer: first, forms };
+  }
+  const last = lastDayAsSaid(first, said.last, { ...context, teacherDate: date, teacherLast });
+  if (last !== undefined) {
+    const form = last.startsWith('+')
+      ? 'lastLength'
+      : last.includes('-')
+        ? 'lastMonthDay'
+        : 'lastDay';
+    return { answer: { ...first, endDate: last }, forms: [...forms, form] };
+  }
+  return date !== undefined && startsOn(first, context) !== date
+    ? { answer: { ...answer }, forms: [] }
+    : { answer: first, forms };
+};
+
+/**
+ * The teacher's answer with its day, its last day, its times and its
+ * repeat written as said, where the second answer fits the first, and
+ * what was rewritten.
  * An answer the second one does not fit is returned as it is: a whole
  * date or a clock time the teacher worked out stays one.
  */
@@ -350,28 +509,9 @@ export const asSaid = (
   if (said === undefined) {
     return { answer: alerts.answer, forms: [] };
   }
-  const forms: Array<SaidForm> = alerts.noAlert ? ['noAlert'] : [];
-  let rewritten: Record<string, unknown> = alerts.answer;
-  const date = realDate(answer['date']);
-  const written = writtenDay(said.day);
-  if (
-    date !== undefined &&
-    written !== undefined &&
-    fitsDate(said.day, written, { ...context, date })
-  ) {
-    rewritten = { ...rewritten, date: written };
-    forms.push(said.day.how === 'offset' ? 'offset' : written.includes('-') ? 'monthDay' : 'day');
-  }
-  // No day said: none written, where the teacher's is the one the code takes (today, or the draft's).
-  if (
-    said.day.how === 'none' &&
-    date !== undefined &&
-    date === (context.draftDate ?? context.referenceDate)
-  ) {
-    const { date: _unsaid, ...undated } = rewritten;
-    rewritten = undated;
-    forms.push('noDay');
-  }
+  const days = daysAsSaid(alerts.answer, said, context);
+  const forms: Array<SaidForm> = [...(alerts.noAlert ? (['noAlert'] as const) : []), ...days.forms];
+  let rewritten: Record<string, unknown> = days.answer;
   const timed = timesAsSaid(answer, said, context.draftTimes);
   rewritten = { ...rewritten, ...timed.times };
   forms.push(...timed.forms);

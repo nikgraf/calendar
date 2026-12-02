@@ -33,21 +33,25 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
 
 - `names`: DeepSeek V4-Pro writes the people and places the phrases may
   name (60 and 40); anyone the bench's books hold is left out.
-- `generate`: V4-Pro writes practice threads, 30 for each of 220 briefs
-  (two languages, five ways of writing, 22 things to exercise:
-  `phrases.ts`; v1 had the first 160, v2 added six for what v1 missed).
-  It is shown no case of either bench.
+- `generate`: V4-Pro writes practice threads, one batch for each of 368
+  briefs (`phrases.ts`: two languages, a way of writing and a thing to
+  exercise; v1 had the first 160, v2 added 60 for what v1 missed, 30
+  threads a brief; v3 added 148 at 25 a brief, below). It is shown no
+  case of either bench.
 - `label`: V4-Flash answers every turn through the plain arm, the draft
   carried from turn to turn as the bench carries it. Phrases said twice,
   phrases that read like a bench case and phrases that repeat an example
   the briefs quote are left out first (`nearBench`,
-  `repeatsBriefExample`).
+  `repeatsBriefExample`). `TRAIN_VOTES=3` asks it three times for each
+  turn and keeps the answer the others agree with most, part by part
+  (`votes.ts`, below); every answer stays in `labelled.jsonl`.
 - `said`: V4-Flash is asked a second, short question about each turn:
   how the words gave the day (a date by its number, an amount of time
   from today, another way, or none at all), how they gave the start and
   the end (a clock time, an amount later or earlier, a length), which
-  weekdays a repeat rules out, and whether they ask for no notification
-  (`asSaid.ts`).
+  weekdays a repeat rules out, whether they ask for no notification, and
+  how they gave the last day of several (a date by its number, how long
+  it runs, another way, or none) (`asSaid.ts`).
 - `finderGenerate`: V4-Pro writes find a time's sentences, about 20 for
   each of 80 finder briefs (two languages, five ways of writing, eight
   things to exercise).
@@ -58,7 +62,11 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
 - `export`: every labelled turn as a chat (`train.jsonl`, `valid.jsonl`),
   the prompt and the answer built by `tunedExample`, the function the arm
   itself asks with, and every finder sentence on the finder's own prompt
-  (`buildTunedFinderPrompt`, `tunedFinderAnswer`).
+  (`buildTunedFinderPrompt`, `tunedFinderAnswer`). The keep rules of
+  `label` and `finderLabel` run again here against the benches as they
+  are now, so a phrase labelled before a case near it was written is
+  left out (`left` in `stats.json`): labels made for an earlier version
+  can be exported again without holding the test.
 
 Both run with brief thinking (`{"thinking":{"type":"enabled"},
 "reasoning_effort":"low"}` in `TRAIN_*_EXTRA`). On the bench's plain arm
@@ -68,7 +76,8 @@ teacher of the first rounds, scored 65. DeepSeek's API takes no JSON
 schema, so the schema goes into the prompt and the answer comes in JSON
 mode (`TRAIN_OPENAI_JSON=object`). The files land in `TRAIN_DIR`
 (default `output/bench/finetune/data/`, ignored by git; v2's were in
-`data-v2/`), every answer's token counts in `usage.jsonl`. Each step
+`data-v2/`, v3's in `data-v3/`), every answer's token counts in
+`usage.jsonl`. Each step
 picks up where an earlier run stopped. A run costs a few US dollars.
 A published model's files are kept with it in
 [nikgraf/calendar-models](https://github.com/nikgraf/calendar-models):
@@ -83,6 +92,16 @@ version's Q8_0 file was converted from, byte for byte.
 Where the second answer fits the teacher's first, the export writes:
 
 - a day by its number or an amount ("23", "03-14", "+3w"), below;
+- the last day of several the same way (since v3): by its number where
+  the words gave it so ("until the 9th" is "09", "bis 3. Jänner"
+  "01-03": the next such day on or after the first day, `worked` in
+  `said.ts`), and as a count of days after the first where they said how
+  long it runs ("for three days" is "+2d" where the teacher's last day is
+  two after its first: the count is the teacher's, the sum the code's).
+  Either is written only where the code comes to as many days as the
+  teacher did; a last day said another way ("until Friday") stays a
+  whole date, and one a later turn only repeats is left out
+  (`tunedExample`), as the code keeps a draft's days by itself;
 - no date at all where the words gave no day and the teacher's is the
   one the code takes (today for a first phrase, the draft's for a later
   turn), so the app puts it on the day on show; v1 wrote today's date for
@@ -117,6 +136,42 @@ phrase, and its model listed Monday to Friday whatever was ruled out.
 The second round adds two focuses, days far off and ruled-out weekdays,
 as briefs of their own after the first round's, so that no brief changes
 its number and no thread its "today".
+
+### The fourth round (model v3)
+
+v2 was trained before five readings were decided (#390: where a journey
+goes is the title's, a to-do's place stays in its title, days said as a
+span are a draft of several days, something to do at a place at a clock
+time is an event there, an outing happens at the place named), on
+phrases as people type them, and on one answer of the teacher a turn.
+The fourth round changes all three:
+
+- **Every thread is labelled again**, the earlier rounds' too, on the
+  teacher's prompt as it states the five readings and lets an answer
+  write its last day (`../plain.ts`).
+- **148 new briefs** after v2's 220, so no earlier brief changes its
+  number and no thread its "today": the 22 earlier things to exercise in
+  a sixth way of writing, `recognised` (a phrase as a speech recogniser
+  writes it down: a capital, commas, a full stop, small numbers as
+  words, a name spelt as it sounds; v2 read "… um acht." with its comma
+  and full stop as 08:00 and the same words typed bare as 20:00), and
+  nine new things in all six ways: the five readings, each beside the
+  reading it is told from (`journeys`, `todoPlaces`, `spans`, `errands`,
+  `outings`), and what v2 missed on the bench's open cases (`narrowing`
+  a place in a later turn, `guestTurns`, `laterTurns` that count from
+  the draft, `typos` in the day, typed only).
+- **Three answers a turn** (`TRAIN_VOTES=3`). The teacher thinks before
+  it answers and is not the same run to run. The answer kept is the one
+  the others agree with most, part by part, compared as a model learns
+  them (`votes.ts`); the first is asked alone so that the other two read
+  the prompt from the provider's cache.
+- **A last day as said** (above), and the prompt a later turn is asked
+  with shows a draft's last day (`buildTunedRefinePrompt`), so v3's
+  prompt is not v2's: the two change together. The second question
+  gained its sixth part for it. v2's second answers were kept for the
+  turns whose new label holds no last day (the words are the same, and
+  the sixth part has nothing to write there); every other turn was
+  asked again.
 
 ## 2. Training (Apple silicon, MLX)
 
