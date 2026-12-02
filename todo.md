@@ -184,8 +184,8 @@ was written; re-verify before starting one.
       MapKit's structured city/region/country fields in a native build.
       The voice cases say what a change does to the whole way
       (`apps/desktop/e2e/bench/README.md` → Recordings): on an English
-      phone with Parakeet, 26 of the 79 places asked are missed and 18
-      are only offered (2026-11-25, #385). A list of the area's names
+      phone with Parakeet, 27 of the 83 places asked are missed and 20
+      are only offered (2026-11-27, #385). A list of the area's names
       is not the way (`docs/decisions.md` → "No list of an area's place
       names"). Two things its spike turned up, each to measure before it
       is built: its ranking by letters and sound over the user's own
@@ -196,7 +196,7 @@ was written; re-verify before starting one.
       work as history, so the whole way is unmeasured, and Parakeet
       already corrects some of these hearings), and the places the
       lookup takes unasked that are not the place meant (12 of 46 in
-      the spike's run, "Bölton" took Bolton; six of the twelve are
+      the spike's run of 2026-11-29, "Bölton" took Bolton; six of the twelve are
       MapKit matches by words alone, a kind that was right once and
       wrong six times on the heard texts, unchecked on the written
       ones).

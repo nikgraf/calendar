@@ -335,11 +335,13 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   2026-11-29, at Stephansplatz: every kind, 47 places within 63 m for
   100 m and for 5 km; cafés within 1 km, 50 places within 358 m), and
   `maxRadius` is 2,000 m.
-- **MapKit's places may not be kept.** Apple's Developer Program License
-  Agreement (Attachment 6, §2.2 and §2.5) forbids caching, pre-fetching
-  or storing Map Data, bulk downloads and any "secondary or derived
-  database": a list of an area's names cannot come from MapKit, however
-  many requests it would take.
+- **MapKit's places may not be kept as a list.** Apple's Developer
+  Program License Agreement (Attachment 6) forbids bulk downloads of Map
+  Data, extracting or reusing parts of it and any "secondary or derived
+  database" (§2.2): a list of an area's names cannot come from MapKit,
+  however many requests it would take. Caching or storing Map Data is
+  allowed only temporarily and to a limited extent, as far as using the
+  service or its performance needs, and it is deleted afterwards (§2.5).
 - **Addresses differ by source on iOS 26**: `MKAddress.fullAddress` of a
   place resolved from a completer row is postal lines joined by "\n" in
   the device's locale ("Wien, Österreich"), a search result's one line
