@@ -77,9 +77,11 @@ system's own alert.
 3. Unzip once to get `Solunivo.app`, then drag it to `/Applications`. It's
    notarized and stapled — no Gatekeeper hoops, first launch just works.
 
-A database from before the schema baseline refuses to open ("Database does
-not match this build"): delete and reinstall the app once, or run
-`pnpm reset:local` on a developer Mac.
+A database from before the schema baseline refuses to open: the app says so
+in a dialog that names its data folder (`~/Library/Application
+Support/Solunivo`) and quits. Delete `calendar.db` and the `calendar.db-*`
+files beside it there, or run `pnpm reset:local` on a developer Mac.
+Deleting `Solunivo.app` alone keeps the folder, and with it the old data.
 
 ## Manual rebuild
 

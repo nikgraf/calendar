@@ -2,7 +2,30 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import type { ResolvedMigration } from 'effect/sql/Migrator';
-import { migrations } from './migrations.ts';
+import { formerFirstMigrations, migrations } from './migrations.ts';
+
+/**
+ * The runner's refusal of a database this build did not make. `earlier`
+ * only when its first row names a baseline this schema replaced, so the
+ * data is known to be older; `other` for the rest, which a later build, a
+ * branch's build or a later re-collapse could have written alike. The
+ * desktop says which on its startup failure dialog.
+ */
+export class DatabaseMismatchError extends Error {
+  override readonly name = 'DatabaseMismatchError';
+  constructor(
+    readonly madeBy: 'earlier' | 'other',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** The runner's refusal, also after it crossed a runtime as a defect. */
+export const isDatabaseMismatchError = (value: unknown): value is DatabaseMismatchError =>
+  typeof value === 'object' &&
+  value !== null &&
+  (value as { readonly name?: unknown }).name === 'DatabaseMismatchError';
 
 /**
  * Minimal migration runner. Replaces effect's Migrator because that module
@@ -20,6 +43,7 @@ import { migrations } from './migrations.ts';
  */
 export const runMigrationsWith = (
   list: ReadonlyArray<ResolvedMigration>,
+  formerFirstNames: ReadonlyArray<string> = [],
 ): Effect.Effect<void, SqlError, SqlClient> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient;
@@ -56,14 +80,18 @@ export const runMigrationsWith = (
       const ours = known.get(stranger.migration_id);
       const latest = list.at(-1)!;
       return yield* Effect.die(
-        new Error(
+        new DatabaseMismatchError(
+          stranger.migration_id === list[0]?.[0] && formerFirstNames.includes(stranger.name)
+            ? 'earlier'
+            : 'other',
           `Database does not match this build: it has migration ` +
             `${String(stranger.migration_id)} "${stranger.name}", which this build ` +
             (ours === undefined
               ? `does not know (it knows up to ${String(latest[0])} "${latest[1]}"). `
               : `names "${ours}". `) +
             'Update the app instead of downgrading it; a database from before the ' +
-            'schema baseline is reset with `pnpm reset:local` (or by deleting the app).',
+            'schema baseline is reset with `pnpm reset:local`, or on an iPhone by deleting ' +
+            'the app.',
         ),
       );
     }
@@ -99,5 +127,7 @@ export const runMigrationsWith = (
     }
   });
 
-export const runMigrations: Effect.Effect<void, SqlError, SqlClient> =
-  runMigrationsWith(migrations);
+export const runMigrations: Effect.Effect<void, SqlError, SqlClient> = runMigrationsWith(
+  migrations,
+  formerFirstMigrations,
+);

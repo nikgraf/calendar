@@ -7,6 +7,7 @@ import { initFileLogging, logRendererError } from './log.ts';
 import { installApplicationMenu } from './menu.ts';
 import { initPrivacy } from './privacy.ts';
 import { startCaptureHint } from './captureHint.ts';
+import { showStartupFailure } from './startupFailure.ts';
 import { registerAssistantSessions } from './assistantSessions.ts';
 import { registerAssistantModel } from './assistantModel/index.ts';
 import { commonBackendHandlers } from '@calendar/sync';
@@ -152,6 +153,7 @@ void app.whenReady().then(() => {
     });
   }
   const host = startBackendHost();
+  host.ready.catch(showStartupFailure);
   startSettingsFile(host);
   startAgentHost(host);
   registerModelHelper();
