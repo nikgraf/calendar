@@ -1,10 +1,17 @@
 {
   "lang": "en",
-  "tags": ["basic", "title"],
+  "tags": ["basic", "title", "allday", "span"],
   "turns": [
     {
-      "input": { "text": "Vacation until Friday" },
-      "expect": { "title": "vacation until friday", "isAllDay": true }
+      "input": {
+        "text": "Vacation until Friday"
+      },
+      "expect": {
+        "title": "vacation",
+        "dayOffset": 0,
+        "isAllDay": true,
+        "endWeekday": 5
+      }
     }
   ]
 }

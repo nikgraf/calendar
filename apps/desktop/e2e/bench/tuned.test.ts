@@ -186,6 +186,58 @@ describe('tunedExample', () => {
     });
   });
 
+  it('leaves a last day the prompt did not show out of a later turn’s label, and keeps one the turn changed', () => {
+    const week: BenchDraft = {
+      choices: [],
+      guests: [],
+      item: {
+        kind: 'event',
+        prefill: {
+          date: '2026-11-10',
+          endDate: '2026-11-13',
+          endTime: '01:00',
+          isAllDay: true,
+          startTime: '00:00',
+          title: 'Holiday',
+        },
+      },
+    };
+    const label = (text: string, answer: Record<string, unknown>) => {
+      const example = tunedExample(
+        { draft: week, earlier: ['Holiday until Friday'], referenceDate: TODAY, text },
+        { kind: 'event', nothingToSchedule: false, ...answer },
+      );
+      expect(example?.messages[0].content).not.toContain('endDate');
+      return JSON.parse(example?.messages[1].content ?? '{}') as Record<string, unknown>;
+    };
+    const holiday = { date: '2026-11-10', endDate: '2026-11-13', title: 'Holiday' };
+    // The teacher was shown the last day and wrote it back: the model is not shown it, and learns none.
+    expect(label('call it vacation', { ...holiday, title: 'Vacation' })).toEqual({
+      date: '2026-11-10',
+      kind: 'event',
+      title: 'Vacation',
+    });
+    // The days moved with the first day, as the code moves them by itself: nothing to learn either.
+    expect(
+      label('move it to Wednesday', { ...holiday, date: '2026-11-11', endDate: '2026-11-14' }),
+    ).not.toHaveProperty('endDate');
+    // What the turn said makes another draft, and stays: another last day, a first day that
+    // leaves the last where it was, and one day again (today, or the draft's own last day).
+    expect(label('until Sunday', { ...holiday, endDate: '2026-11-15' })).toMatchObject({
+      endDate: '2026-11-15',
+    });
+    expect(label('Monday to Friday', { ...holiday, date: '2026-11-09' })).toMatchObject({
+      date: '2026-11-09',
+      endDate: '2026-11-13',
+    });
+    expect(label('just today', { ...holiday, endDate: '2026-11-10' })).toMatchObject({
+      endDate: '2026-11-10',
+    });
+    expect(
+      label('just Friday', { ...holiday, date: '2026-11-13', endDate: '2026-11-13' }),
+    ).toMatchObject({ date: '2026-11-13', endDate: '2026-11-13' });
+  });
+
   it('shows a later turn the draft the bench holds', () => {
     const example = tunedExample(
       { draft: dinner, earlier: ['Dinner with Teo Friday'], referenceDate: TODAY, text: 'at 8' },

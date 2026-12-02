@@ -1,0 +1,18 @@
+{
+  "lang": "en",
+  "tags": ["errand", "location", "title"],
+  "turns": [
+    {
+      "input": {
+        "text": "Drop the car off at the garage tomorrow at 7:30"
+      },
+      "expect": {
+        "title": ["drop the car off", "drop off the car"],
+        "dayOffset": 1,
+        "startTime": "07:30",
+        "endTime": "08:30",
+        "location": "garage"
+      }
+    }
+  ]
+}

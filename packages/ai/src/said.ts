@@ -144,10 +144,10 @@ export const withoutRuledOut = (
 };
 
 /**
- * A tuned model's answer with its day and its repeat worked out: what
- * the plain arm's code takes. `draftDate` is the day of the draft a
- * later turn changes. A date that cannot be read is left as written,
- * for the code after this to turn down.
+ * A tuned model's answer with its day, its end day and its repeat worked
+ * out: what the plain arm's code takes. `draftDate` is the day of the
+ * draft a later turn changes. A date that cannot be read is left as
+ * written, for the code after this to turn down.
  */
 export const worked = (
   answer: unknown,
@@ -160,18 +160,22 @@ export const worked = (
     return answer;
   }
   const date = saidDate(answer['date'], { from: referenceDate, near: draftDate });
+  const starts = date ?? draftDate ?? referenceDate;
+  // The last day of several is on or after the first: "until the 5th" is the next 5th from there.
+  const endDate = saidDate(answer['endDate'], { from: starts, near: starts });
+  const dated = {
+    ...answer,
+    ...(date === undefined ? {} : { date }),
+    ...(endDate === undefined ? {} : { endDate }),
+  };
   const { repeat } = answer;
   if (!isRecord(repeat)) {
-    return date === undefined ? answer : { ...answer, date };
+    return date === undefined && endDate === undefined ? answer : dated;
   }
   const rule = withoutRuledOut(repeat);
   // A repeat's end is on or after the day it starts on.
-  const until = saidDate(rule['untilDate'], { from: date ?? draftDate ?? referenceDate });
-  return {
-    ...answer,
-    ...(date === undefined ? {} : { date }),
-    repeat: until === undefined ? rule : { ...rule, untilDate: until },
-  };
+  const until = saidDate(rule['untilDate'], { from: starts });
+  return { ...dated, repeat: until === undefined ? rule : { ...rule, untilDate: until } };
 };
 
 const DAY_MINUTES = 24 * 60;
@@ -242,7 +246,8 @@ export interface DraftTimes {
  * How long an event runs once its end is shifted ("+1h"): from its start,
  * as the answer moves it, to the draft's end moved, the draft's days
  * counted, since a clock time alone cannot say on which day the end falls
- * (a 23-hour draft an hour longer ends on the next day). Undefined where
+ * (a 23-hour draft an hour longer ends on the next day); where the answer
+ * wrote a last day of its own, the days to that one. Undefined where
  * the answer gives a start or a day of its own, or the end would not come
  * after the start.
  */
@@ -261,10 +266,13 @@ const shiftedLength = (
   if (from === undefined || to === undefined || ownStart || ownDay) {
     return undefined;
   }
+  // The last day the answer wrote (worked out by now) is the day its end falls on; else the draft's.
+  const written = typeof answer['endDate'] === 'string' ? fullDate(answer['endDate']) : undefined;
+  const lastDay = written !== undefined && written >= draft.date ? written : draft.endDate;
   const days =
-    draft.endDate === undefined
+    lastDay === undefined
       ? 0
-      : Temporal.PlainDate.from(draft.date).until(Temporal.PlainDate.from(draft.endDate)).days;
+      : Temporal.PlainDate.from(draft.date).until(Temporal.PlainDate.from(lastDay)).days;
   const length = days * DAY_MINUTES + to + end - (from + start);
   return length > 0 ? length : undefined;
 };

@@ -1391,6 +1391,16 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **The labelling conventions, and a last day in the answer**
+  (2026-12-01, #390) — the teacher and the bench read five things
+  differently, so a model trained on the one failed the other. Nik
+  decided: a destination stays in the title and is no place; a to-do's
+  place stays in its title; days said as a span are a draft of several
+  days; something to do at a place at a clock time is an event there
+  unless said as a to-do; what is done at a place (a hike up a hill)
+  happens there. The teacher's prompt states them; an answer writes its
+  last day (`endDate`, at its word); v2's prompt keeps its bytes.
+  Rejected: a repeated last day as no news. Open: todo.md.
 - **The way from a recording to a draft is measured** (2026-11-26, #385) —
   nothing said which step loses a dictated phrase: the model bench read
   written phrases, the place bench stored readings. Nik's 104 recordings
@@ -1550,9 +1560,7 @@ was cut (pruned 2026-11-17).
   name its day. v1 to v2 is 237 to 263 with 40 fixed and 14 broke (p =
   0.001). Rejected: phrases from real use only (too slow to steer v3;
   they join as they come, tagged `phone`), a held-out folder outside the
-  repo (not reproducible), cases for an event of several days (no phrase
-  can make one). Open: three conventions the teacher reads differently
-  (todo.md), recordings for the new cases.
+  repo (not reproducible). Open: recordings for the new cases.
 - **Show only the latest query by default** (2026-11-05) — the search
   thread keeps the turn with Undo visible on both apps; earlier queries
   open on demand, leaving more room for the results. The create thread,

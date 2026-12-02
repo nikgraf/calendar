@@ -1,0 +1,27 @@
+{
+  "lang": "de",
+  "tags": ["flow", "allday", "span", "correction", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Schulung von Montag bis Mittwoch"
+      },
+      "expect": {
+        "title": "schulung",
+        "weekday": 1,
+        "isAllDay": true,
+        "spanDays": 2
+      }
+    },
+    {
+      "input": {
+        "text": "doch nur am Montag"
+      },
+      "expect": {
+        "weekday": 1,
+        "isAllDay": true,
+        "spanDays": 0
+      }
+    }
+  ]
+}

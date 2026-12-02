@@ -1,0 +1,17 @@
+{
+  "lang": "de",
+  "tags": ["allday", "span", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Messe von Dienstag bis Donnerstag"
+      },
+      "expect": {
+        "title": "messe",
+        "weekday": 2,
+        "isAllDay": true,
+        "spanDays": 2
+      }
+    }
+  ]
+}

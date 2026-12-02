@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { LanguageModel } from './model.ts';
-import { tunedPrompt, tunedTurn } from './tuned.ts';
+import { shortDraft, tunedAnswer, tunedPrompt, tunedTurn } from './tuned.ts';
 import type { TurnDraft } from './tunedResult.ts';
 
 // A Thursday; every date below is worked out from it.
@@ -72,7 +72,93 @@ describe('the tuned prompts', () => {
   });
 });
 
+describe('a draft written short', () => {
+  it('writes a last day right after the first, and none where the draft has none', () => {
+    const several = shortDraft({
+      date: '2026-11-10',
+      endDate: '2026-11-13',
+      kind: 'event',
+      title: 'Holiday',
+    });
+    expect(Object.keys(several)).toEqual(['kind', 'title', 'date', 'endDate']);
+    expect(tunedAnswer({ ...several, nothingToSchedule: false })).toEqual(several);
+    expect(shortDraft({ date: '2026-11-10', kind: 'event', title: 'Dinner' })).toEqual({
+      date: '2026-11-10',
+      kind: 'event',
+      title: 'Dinner',
+    });
+  });
+});
+
+describe('a later turn on a draft of several days', () => {
+  it('is asked in the bytes the model was trained on: the draft shown has no last day', () => {
+    const several: TurnDraft = {
+      guests: [],
+      kind: 'event',
+      prefill: {
+        date: '2026-12-01',
+        endDate: '2026-12-03',
+        endTime: '01:00',
+        isAllDay: true,
+        startTime: '00:00',
+        title: 'Conference',
+      },
+    };
+    const prompt = tunedPrompt({
+      draft: several,
+      earlier: ['Conference'],
+      referenceDate: '2026-11-25',
+      text: 'call it kickoff',
+    });
+    expect(prompt).toContain('Draft: {"kind":"event","title":"Conference","date":"2026-12-01"}');
+    expect(prompt).not.toContain('endDate');
+  });
+});
+
 describe('tunedTurn', () => {
+  it('ends an end moved by an amount on the last day the answer writes', async () => {
+    // Tuesday 09:00 to Thursday 17:00; "until Friday, and half an hour longer".
+    const long: TurnDraft = {
+      guests: [],
+      kind: 'event',
+      prefill: {
+        date: '2026-12-01',
+        endDate: '2026-12-03',
+        endTime: '17:00',
+        isAllDay: false,
+        startTime: '09:00',
+        title: 'Fair',
+      },
+    };
+    const turn = { draft: long, earlier: ['Fair'], referenceDate: '2026-11-25', text: 'x' };
+    const friday = answering({
+      endDate: '2026-12-04',
+      endTime: '+30m',
+      kind: 'event',
+      startTime: '09:00',
+      title: 'Fair',
+    });
+    await expect(tunedTurn(friday.model, turn)).resolves.toMatchObject({
+      prefill: { date: '2026-12-01', endDate: '2026-12-04', endTime: '17:30', startTime: '09:00' },
+    });
+    // Without a last day of its own the draft's days are counted, as before.
+    const longer = answering({ endTime: '+30m', kind: 'event', startTime: '09:00', title: 'Fair' });
+    await expect(tunedTurn(longer.model, turn)).resolves.toMatchObject({
+      prefill: { endDate: '2026-12-03', endTime: '17:30' },
+    });
+    // One day again, and half an hour longer: the first day's own evening.
+    const one = answering({
+      endDate: '2026-12-01',
+      endTime: '+30m',
+      kind: 'event',
+      startTime: '09:00',
+      title: 'Fair',
+    });
+    const day = await tunedTurn(one.model, turn);
+    expect(day).toMatchObject({ prefill: { date: '2026-12-01', endTime: '17:30' } });
+    expect(day).not.toHaveProperty('prefill.endDate');
+  });
+
   it('works out a day said by its number before it reads the answer', async () => {
     const { model, prompts } = answering({ date: '03-14', kind: 'event', title: 'Party' });
     const result = await tunedTurn(model, {

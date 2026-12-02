@@ -106,6 +106,8 @@ const workedOut = (
   const times = timesOf(dates.draftTimes, {
     date,
     end,
+    // A last day the answer wrote is the app's end day, as `answerResult` takes it.
+    endDay: typeof rest['endDate'] === 'string' ? rest['endDate'] : undefined,
     length: typeof length === 'number' ? length : undefined,
     start,
   });

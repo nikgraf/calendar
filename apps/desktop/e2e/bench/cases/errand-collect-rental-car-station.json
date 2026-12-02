@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "lang": "en",
+  "tags": ["errand", "location", "title"],
+  "turns": [
+    {
+      "input": {
+        "text": "Collect the rental car at the station on Saturday at 9am"
+      },
+      "expect": {
+        "title": "collect the rental car",
+        "weekday": 6,
+        "startTime": "09:00",
+        "endTime": "10:00",
+        "location": "station"
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lang": "en",
+  "tags": ["allday", "span"],
+  "turns": [
+    {
+      "input": {
+        "text": "Conference from Wednesday to Friday"
+      },
+      "expect": {
+        "title": "conference",
+        "weekday": 3,
+        "isAllDay": true,
+        "spanDays": 2
+      }
+    }
+  ]
+}

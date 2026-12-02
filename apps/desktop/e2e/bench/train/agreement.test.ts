@@ -37,6 +37,37 @@ describe('rowAgreement', () => {
     });
   });
 
+  it('holds a last day written as said to agree with the day it comes to', () => {
+    // "From the 23rd to the 2nd": the 2nd after the 23rd, whichever way it is written.
+    const said = { date: '23', endDate: '2', kind: 'event', title: 'Fair' };
+    const whole = { date: '2026-11-23', endDate: '2026-12-02', kind: 'event', title: 'Fair' };
+    expect(rowAgreement(first, said, whole)).toMatchObject({
+      parts: { date: true, endDate: true, title: true },
+      sameWorked: true,
+    });
+    // One day against several is no agreement, and with times the last day written is the end's.
+    expect(rowAgreement(first, { ...said, endDate: undefined }, whole)?.parts).toMatchObject({
+      endDate: false,
+    });
+    // With times the last day written is the end's, as the app takes it: a night that ends at
+    // two is the next day, the same clock times with a later last day are not that night.
+    const night = {
+      date: '2026-11-23',
+      endTime: '02:00',
+      kind: 'event',
+      startTime: '22:00',
+      title: 'Fair',
+    };
+    expect(rowAgreement(first, night, { ...night, endDate: '2026-11-25' })).toMatchObject({
+      parts: { endDate: false, endTime: true },
+      sameWorked: false,
+    });
+    expect(rowAgreement(first, night, { ...night, endDate: '2026-11-24' })).toMatchObject({
+      parts: { endDate: true },
+      sameWorked: true,
+    });
+  });
+
   it('works a later turn’s day out beside the draft’s, and says which parts differ', () => {
     const row = rowAgreement(
       later,

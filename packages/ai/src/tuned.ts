@@ -27,6 +27,7 @@ const ORDER = [
   'kind',
   'title',
   'date',
+  'endDate',
   'startTime',
   'endTime',
   'timeAssumed',
@@ -129,14 +130,19 @@ export const buildTunedRefinePrompt = ({
   readonly referenceDate: string;
   readonly state: DraftState;
   readonly utterance: string;
-}): string =>
-  [
+}): string => {
+  // The model in the apps was trained on drafts written without a last day: the draft it is
+  // shown keeps those bytes, and its turns keep a draft's days by the code's own rules
+  // (`timesOf`). The version trained on drafts of several days is shown the day (todo.md).
+  const { endDate: _unshown, ...shown } = state;
+  return [
     'Calendar entry as JSON, after the change.',
     `Days: ${upcomingDays(referenceDate)}`,
-    `${TUNED_DRAFT_MARKER}${JSON.stringify(shortDraft({ ...state }))}`,
+    `${TUNED_DRAFT_MARKER}${JSON.stringify(shortDraft(shown))}`,
     `Said before: ${JSON.stringify(earlier)}`,
     `${TUNED_CHANGE_MARKER}${utterance}`,
   ].join('\n');
+};
 
 /** A turn of the tuned path: the draft it changes (none for a first phrase), what was said before, the words. */
 export interface TunedTurn {
@@ -151,6 +157,26 @@ export const tunedPrompt = ({ draft, earlier, referenceDate, text }: TunedTurn):
   draft === undefined
     ? buildTunedPrompt({ phrase: text, referenceDate })
     : buildTunedRefinePrompt({ earlier, referenceDate, state: draftState(draft), utterance: text });
+
+/**
+ * What a tuned answer comes to for a turn: its day, its last day and its
+ * times worked out from how they were said, then read as the draft after
+ * the turn. `adjust` changes the worked-out answer first (the day on show).
+ */
+export const tunedAnswerResult = (
+  answer: unknown,
+  turn: Pick<TunedTurn, 'draft' | 'referenceDate'>,
+  adjust?: (answer: unknown) => unknown,
+): QuickAddResult | RefineResult => {
+  const day = workedTimes(
+    worked(answer, { draftDate: turn.draft?.prefill.date, referenceDate: turn.referenceDate }),
+    { draft: turn.draft?.prefill },
+  );
+  return answerResult(adjust === undefined ? day : adjust(day), {
+    draft: turn.draft,
+    referenceDate: turn.referenceDate,
+  });
+};
 
 const REFUSED = "That couldn't be read — try rephrasing.";
 
@@ -193,12 +219,5 @@ export const tunedTurn = async (
     return { kind: 'rejected', reason: REFUSED };
   }
   onExchange?.({ answer, prompt });
-  const day = workedTimes(
-    worked(answer, { draftDate: turn.draft?.prefill.date, referenceDate: turn.referenceDate }),
-    { draft: turn.draft?.prefill },
-  );
-  return answerResult(adjust === undefined ? day : adjust(day), {
-    draft: turn.draft,
-    referenceDate: turn.referenceDate,
-  });
+  return tunedAnswerResult(answer, turn, adjust);
 };

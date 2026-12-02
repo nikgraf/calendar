@@ -1,0 +1,19 @@
+{
+  "lang": "en",
+  "tags": ["outing", "location", "title", "time"],
+  "turns": [
+    {
+      "input": {
+        "text": "Run around the Alte Donau with Ben on Sunday morning"
+      },
+      "expect": {
+        "title": ["run with ben", "run around the alte donau with ben"],
+        "weekday": 7,
+        "startTime": "09:00",
+        "endTime": "10:00",
+        "assumedTime": true,
+        "location": "alte donau"
+      }
+    }
+  ]
+}

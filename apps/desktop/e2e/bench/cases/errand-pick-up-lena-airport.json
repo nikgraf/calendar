@@ -1,0 +1,18 @@
+{
+  "lang": "en",
+  "tags": ["errand", "location", "title"],
+  "turns": [
+    {
+      "input": {
+        "text": "Pick up Lena at the airport on Friday at 9pm"
+      },
+      "expect": {
+        "title": "pick up lena",
+        "weekday": 5,
+        "startTime": "21:00",
+        "endTime": "22:00",
+        "location": "airport"
+      }
+    }
+  ]
+}

@@ -268,7 +268,7 @@ const viewOf = (draft: BenchDraft): Readonly<Record<ViewKey, string>> => {
     time:
       item.kind === 'event'
         ? item.prefill.isAllDay
-          ? 'all day'
+          ? `all day${spanText(item)}`
           : `${item.prefill.startTime}-${item.prefill.endTime}${spanText(item)}`
         : (item.prefill.time ?? 'no time'),
     title: fold(item.prefill.title),
@@ -288,7 +288,11 @@ const ABOUT: ReadonlyArray<{
   { field: 'kind', keys: ['kind'], view: 'kind' },
   { field: 'title', keys: ['title', 'titleIncludes'], view: 'title' },
   { field: 'date', keys: ['weekday', 'dayOffset', 'dayOfMonth', 'month'], view: 'date' },
-  { field: 'time', keys: ['startTime', 'endTime', 'assumedTime', 'spanDays'], view: 'time' },
+  {
+    field: 'time',
+    keys: ['startTime', 'endTime', 'endWeekday', 'assumedTime', 'spanDays'],
+    view: 'time',
+  },
   { field: 'allDay', keys: ['isAllDay'], view: 'time' },
   { field: 'location', keys: ['location', 'locationIs', 'place'], view: 'location' },
   { field: 'repeat', keys: ['repeat'], view: 'repeat' },
@@ -433,6 +437,10 @@ const checkTime = (expectation: Expectation, item: QuickAddItem, fail: Fail): vo
   }
   if (expectation.spanDays !== undefined && spanDaysOf(item) !== expectation.spanDays) {
     fail('time', `span=${String(spanDaysOf(item))}d`);
+  }
+  const lastDay = Temporal.PlainDate.from(item.prefill.date).add({ days: spanDaysOf(item) });
+  if (expectation.endWeekday !== undefined && lastDay.dayOfWeek !== expectation.endWeekday) {
+    fail('time', `ends weekday=${String(lastDay.dayOfWeek)} (${lastDay.toString()})`);
   }
   const assumed = item.kind === 'event' && item.prefill.assumedTime === true;
   if (expectation.assumedTime !== undefined && assumed !== expectation.assumedTime) {
@@ -589,7 +597,9 @@ const EMPTY_VIEW: Readonly<Partial<Record<ViewKey, string>>> = {
 
 /**
  * The unsaid rule: a first phrase makes a place, a repeat, guests, a note
- * or a notification only where the expectation names one. The app's
+ * or a notification only where the expectation names one, and runs over
+ * several days only where it names how many (`spanDays`, `endWeekday`)
+ * or an end before its start, which is a night. The app's
  * pipeline cannot invent these (the grounding holds them against the
  * words); a model taken at its word can, and a draft at "nichts", every
  * year, with an hour's notice is not the event that was said.
@@ -602,6 +612,20 @@ const checkUnsaid = (expectation: Expectation, draft: BenchDraft, fail: Fail): v
     if (empty !== undefined && view[key] !== empty && !covered.has(key)) {
       fail('unsaid', `unsaid ${key}: ${view[key]}`);
     }
+  }
+  const days = spanDaysOf(draft.item);
+  const night =
+    days === 1 &&
+    expectation.startTime !== undefined &&
+    expectation.endTime !== undefined &&
+    expectation.endTime < expectation.startTime;
+  if (
+    days > 0 &&
+    expectation.spanDays === undefined &&
+    expectation.endWeekday === undefined &&
+    !night
+  ) {
+    fail('unsaid', `unsaid days: +${String(days)}d`);
   }
 };
 

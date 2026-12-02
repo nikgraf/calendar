@@ -1,7 +1,7 @@
 {
   "contacts": "voices",
   "lang": "en",
-  "tags": ["voice", "voice-place"],
+  "tags": ["voice", "voice-place", "destination"],
   "turns": [
     {
       "input": {
@@ -9,10 +9,9 @@
         "transcript": "Train to München on Monday at seven"
       },
       "expect": {
-        "title": ["train", "train to münchen", "train to munich"],
+        "title": ["train to münchen", "train to munich"],
         "weekday": 1,
-        "location": "münchen",
-        "place": ["Munich", "München"]
+        "location": null
       }
     }
   ]

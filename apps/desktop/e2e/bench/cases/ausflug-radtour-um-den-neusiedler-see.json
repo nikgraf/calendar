@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "lang": "de",
+  "tags": ["outing", "location", "title", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Radtour um den Neusiedler See am Sonntag um 9 Uhr"
+      },
+      "expect": {
+        "title": ["radtour", "radtour um den neusiedler see"],
+        "weekday": 7,
+        "startTime": "09:00",
+        "endTime": "10:00",
+        "location": "neusiedler see"
+      }
+    }
+  ]
+}

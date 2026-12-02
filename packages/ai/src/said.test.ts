@@ -142,6 +142,37 @@ describe('worked', () => {
     });
   });
 
+  it('works out a last day from the day it starts on', () => {
+    // "From the 28th to the 2nd": the next 2nd on or after the 28th, not the one before it.
+    expect(worked({ date: '28', endDate: '2', title: 'Trip' }, { referenceDate: TODAY })).toEqual({
+      date: '2026-11-28',
+      endDate: '2026-12-02',
+      title: 'Trip',
+    });
+    expect(
+      worked({ date: '2026-12-20', endDate: '01-03', title: 'Skiing' }, { referenceDate: TODAY }),
+    ).toEqual({ date: '2026-12-20', endDate: '2027-01-03', title: 'Skiing' });
+    // No day of its own: counted from the draft's day, then from today.
+    expect(
+      worked({ endDate: '+3d', title: 'Fair' }, { draftDate: '2026-12-01', referenceDate: TODAY }),
+    ).toEqual({ endDate: '2026-12-04', title: 'Fair' });
+    expect(worked({ endDate: '+1w', title: 'Holiday' }, { referenceDate: TODAY })).toEqual({
+      endDate: '2026-11-19',
+      title: 'Holiday',
+    });
+    // Beside a repeat too, and one it cannot read is left for the code after it to turn down.
+    expect(
+      worked(
+        { date: '2026-12-01', endDate: '3', repeat: { freq: 'yearly' }, title: 'Fair' },
+        { referenceDate: TODAY },
+      ),
+    ).toMatchObject({ date: '2026-12-01', endDate: '2026-12-03', repeat: { freq: 'yearly' } });
+    expect(worked({ endDate: 'later', title: 'Fair' }, { referenceDate: TODAY })).toEqual({
+      endDate: 'later',
+      title: 'Fair',
+    });
+  });
+
   it('reads a later turn’s day beside the draft’s', () => {
     expect(
       worked({ date: '15', title: 'Wedding' }, { draftDate: '2027-03-14', referenceDate: TODAY }),

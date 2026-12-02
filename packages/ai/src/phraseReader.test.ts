@@ -78,6 +78,45 @@ describe('tunedReader, a first phrase', () => {
       }),
     ).resolves.toMatchObject({ prefill: { date: '2026-11-13' } });
   });
+  it('starts words that give only a last day today, not on the day on show', async () => {
+    // "Vacation until Friday", the Friday looked up from today: the days counted run from today.
+    const until = modelOf({ endDate: '2026-11-13', kind: 'event', title: 'Vacation' });
+    const result = await tunedReader(until.model).first({
+      fallbackDate: '2026-12-10',
+      phrase: 'Vacation until Friday',
+      referenceDate: TODAY,
+      timeZone: ZONE,
+    });
+    expect(result).toMatchObject({
+      kind: 'parsed',
+      prefill: { date: TODAY, endDate: '2026-11-13', isAllDay: true },
+    });
+    // Written as said, the amount is counted from today too.
+    const days = modelOf({ endDate: '+2d', kind: 'event', title: 'Conference' });
+    await expect(
+      tunedReader(days.model).first({
+        fallbackDate: '2026-12-10',
+        phrase: 'Conference for three days',
+        referenceDate: TODAY,
+        timeZone: ZONE,
+      }),
+    ).resolves.toMatchObject({ prefill: { date: TODAY, isAllDay: true } });
+    // A last day the code will not take (none it can read, no day of any calendar, one that has
+    // passed, today itself)
+    // says nothing of when it starts: the day on show, as for any phrase without a day.
+    for (const endDate of ['Friday', '2026-11-31', '2026-11-05', TODAY]) {
+      const none = modelOf({ endDate, kind: 'event', title: 'Vacation' });
+      const lost = await tunedReader(none.model).first({
+        fallbackDate: '2026-12-10',
+        phrase: 'Vacation',
+        referenceDate: TODAY,
+        timeZone: ZONE,
+      });
+      expect(lost).toMatchObject({ prefill: { date: '2026-12-10', isAllDay: true } });
+      expect(lost).not.toHaveProperty('prefill.endDate');
+    }
+  });
+
   it('starts a repeat and ends a night from the day on show', async () => {
     const gym = modelOf({
       kind: 'event',

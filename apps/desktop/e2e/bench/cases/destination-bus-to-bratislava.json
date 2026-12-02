@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "lang": "en",
+  "tags": ["title", "location", "destination"],
+  "turns": [
+    {
+      "input": {
+        "text": "Bus to Bratislava on Friday at 9am"
+      },
+      "expect": {
+        "title": "bus to bratislava",
+        "weekday": 5,
+        "startTime": "09:00",
+        "endTime": "10:00",
+        "location": null
+      }
+    }
+  ]
+}

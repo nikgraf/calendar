@@ -1,0 +1,18 @@
+{
+  "lang": "de",
+  "tags": ["title", "location", "destination", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Zug nach Graz am Donnerstag um 7:30"
+      },
+      "expect": {
+        "title": "zug nach graz",
+        "weekday": 4,
+        "startTime": "07:30",
+        "endTime": "08:30",
+        "location": null
+      }
+    }
+  ]
+}

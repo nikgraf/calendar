@@ -1,0 +1,17 @@
+{
+  "lang": "de",
+  "tags": ["title", "location", "destination", "allday", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Ausflug nach Salzburg am Samstag"
+      },
+      "expect": {
+        "title": "ausflug nach salzburg",
+        "weekday": 6,
+        "isAllDay": true,
+        "location": null
+      }
+    }
+  ]
+}

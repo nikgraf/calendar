@@ -1,0 +1,18 @@
+{
+  "lang": "de",
+  "tags": ["errand", "location", "title", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Oma vom Bahnhof abholen, Sonntag um 15 Uhr"
+      },
+      "expect": {
+        "title": "oma abholen",
+        "weekday": 7,
+        "startTime": "15:00",
+        "endTime": "16:00",
+        "location": "bahnhof"
+      }
+    }
+  ]
+}

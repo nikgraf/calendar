@@ -1,0 +1,18 @@
+{
+  "lang": "en",
+  "tags": ["destination", "location", "title"],
+  "turns": [
+    {
+      "input": {
+        "text": "Drive to the Semmering on Saturday at 8am"
+      },
+      "expect": {
+        "title": "drive to the semmering",
+        "weekday": 6,
+        "startTime": "08:00",
+        "endTime": "09:00",
+        "location": null
+      }
+    }
+  ]
+}

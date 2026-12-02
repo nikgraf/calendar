@@ -1,0 +1,34 @@
+{
+  "lang": "en",
+  "tags": ["flow", "allday", "span", "correction"],
+  "turns": [
+    {
+      "input": {
+        "text": "Workshop from Tuesday to Thursday"
+      },
+      "expect": {
+        "title": "workshop",
+        "weekday": 2,
+        "isAllDay": true,
+        "spanDays": 2
+      }
+    },
+    {
+      "input": {
+        "text": "call it kickoff"
+      },
+      "expect": {
+        "title": "kickoff"
+      }
+    },
+    {
+      "input": {
+        "text": "until Friday instead"
+      },
+      "expect": {
+        "endWeekday": 5,
+        "isAllDay": true
+      }
+    }
+  ]
+}

@@ -216,6 +216,40 @@ describe('check', () => {
     });
   });
 
+  it('holds a last day to its weekday, and keeps an all-day draft’s days through a later turn', () => {
+    // FRIDAY 2026-08-28 through Sunday the 30th.
+    const weekend = drafted(event({ endDate: '2026-08-30', isAllDay: true }));
+    expect(check({ endWeekday: 7, isAllDay: true }, weekend, undefined, TODAY).failed).toEqual([]);
+    expect(check({ endWeekday: 5 }, weekend, undefined, TODAY).notes).toEqual([
+      'ends weekday=7 (2026-08-30)',
+    ]);
+    // One day ends on the day it starts.
+    expect(check({ endWeekday: 5 }, on(FRIDAY), undefined, TODAY).failed).toEqual([]);
+    expect(fieldsOf({ endWeekday: 5 })).toEqual(['time']);
+    // A later turn about the title must leave the days alone.
+    const renamed = (prefill: Parameters<typeof event>[0]) =>
+      check({ title: 'trip' }, drafted(event({ title: 'Trip', ...prefill })), weekend.draft, TODAY);
+    expect(renamed({ endDate: '2026-08-30', isAllDay: true }).failed).toEqual([]);
+    expect(renamed({ isAllDay: true }).failed).toEqual(['unchanged']);
+  });
+
+  it('a first phrase runs over several days only where the expectation says so', () => {
+    const invented = drafted(event({ endDate: '2026-08-30', isAllDay: true }));
+    expect(check({ isAllDay: true, weekday: 5 }, invented, undefined, TODAY)).toMatchObject({
+      failed: ['unsaid'],
+      notes: ['unsaid days: +2d'],
+    });
+    expect(check({ isAllDay: true, spanDays: 2 }, invented, undefined, TODAY).failed).toEqual([]);
+    expect(check({ endWeekday: 7 }, invented, undefined, TODAY).failed).toEqual([]);
+    // A night past midnight is said by its times; a later turn is the unchanged rule's.
+    const night = drafted(event({ endDate: '2026-08-29', endTime: '02:00', startTime: '22:00' }));
+    expect(check({ endTime: '02:00', startTime: '22:00' }, night, undefined, TODAY).failed).toEqual(
+      [],
+    );
+    expect(check({ title: 'dinner with teo' }, night, undefined, TODAY).failed).toEqual(['unsaid']);
+    expect(check({ title: 'dinner with teo' }, invented, invented.draft, TODAY).failed).toEqual([]);
+  });
+
   it('holds times, all-day and assumed times apart', () => {
     const allDay = drafted(event({ endTime: '01:00', isAllDay: true, startTime: '00:00' }));
     expect(check({ isAllDay: false, startTime: '19:00' }, allDay, undefined, TODAY)).toMatchObject({

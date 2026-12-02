@@ -45,6 +45,12 @@ const remindersOf = (draft: TurnDraft | undefined): ReadonlyArray<number> | unde
  */
 export interface DraftState {
   readonly date: string;
+  /**
+   * The last day of a draft that runs over several days: an all-day one's,
+   * or a timed one's that is longer than a night. One that only runs past
+   * midnight has none: its end before its start says so.
+   */
+  readonly endDate?: string;
   readonly endTime?: string;
   readonly guests?: ReadonlyArray<string>;
   readonly kind: 'event' | 'task';
@@ -63,14 +69,42 @@ export interface DraftState {
   readonly title: string;
 }
 
+const DAY_MINUTES = 24 * 60;
+
+const minutesOf = (time: string): number => {
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  return hour * 60 + minute;
+};
+
+/**
+ * The end day a draft shows: its own where it runs over several days (all
+ * day, or timed for a day and longer), none where it ends on the day it
+ * starts or only runs past midnight.
+ */
+const shownEndDate = (
+  prefill: Pick<QuickAddPrefill, 'date' | 'endDate' | 'endTime' | 'isAllDay' | 'startTime'>,
+): string | undefined => {
+  if (prefill.endDate === undefined) {
+    return undefined;
+  }
+  const days = Temporal.PlainDate.from(prefill.date).until(prefill.endDate).days;
+  if (days <= 0) {
+    return undefined;
+  }
+  const length = minutesOf(prefill.endTime) + days * DAY_MINUTES - minutesOf(prefill.startTime);
+  return prefill.isAllDay || length >= DAY_MINUTES ? prefill.endDate : undefined;
+};
+
 /** A turn's draft in the model's terms. */
 export const draftState = (draft: TurnDraft): DraftState => {
   const { prefill } = draft;
   const reminders = remindersOf(draft) ?? [];
   const repeat = prefill.recurrence;
   const byDay = (repeat?.byDay ?? []).map((day) => `${String(day.ordinal ?? '')}${day.weekday}`);
+  const endDate = shownEndDate(prefill);
   return {
     date: prefill.date,
+    ...(endDate === undefined ? {} : { endDate }),
     ...(prefill.isAllDay ? {} : { endTime: prefill.endTime }),
     ...(draft.guests.length > 0 ? { guests: draft.guests } : {}),
     kind: draft.kind,
@@ -232,13 +266,6 @@ const remindersChange = (
   };
 };
 
-const minutesOf = (time: string): number => {
-  const [hour = 0, minute = 0] = time.split(':').map(Number);
-  return hour * 60 + minute;
-};
-
-const DAY_MINUTES = 24 * 60;
-
 /** At most this long past midnight reads as one night: "2 to 1" is no 23-hour event. */
 const NIGHT_MINUTES = 12 * 60;
 
@@ -247,6 +274,53 @@ const pastMidnight = (start: string, end: string): boolean =>
 
 const clockOf = (minutes: number): string =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/**
+ * The end of a draft whose answer wrote its last day, taken at its word.
+ *
+ * - A day after the first is the draft's last, whatever the draft had:
+ *   all day the end time is not shown (the draft's, or a form's); with
+ *   times it is the end written, or an hour after the start.
+ * - The first day itself says one day ("just Tuesday" to a week), where
+ *   the draft ran over several: the way an answer takes a draft's days
+ *   away, since one without a last day keeps them.
+ *
+ * Undefined where the answer wrote no last day, one before its first, or
+ * one day for a draft that is one already (a night past midnight too):
+ * `timesOf`'s other rules then say what the draft keeps.
+ */
+const throughDay = (
+  before:
+    | Pick<QuickAddPrefill, 'date' | 'endDate' | 'endTime' | 'isAllDay' | 'startTime'>
+    | undefined,
+  {
+    date,
+    end,
+    endDay,
+    start,
+  }: {
+    readonly date: string;
+    readonly end: string | undefined;
+    readonly endDay: string | undefined;
+    readonly start: string | undefined;
+  },
+): { readonly endDate?: string; readonly endTime: string } | undefined => {
+  if (endDay === undefined || endDay < date) {
+    return undefined;
+  }
+  if (endDay > date) {
+    return start === undefined
+      ? { endDate: endDay, endTime: before?.endTime ?? addHour('00:00') }
+      : { endDate: endDay, endTime: end ?? addHour(start) };
+  }
+  if (before === undefined || shownEndDate(before) === undefined) {
+    return undefined;
+  }
+  if (start === undefined) {
+    return { endTime: before.endTime };
+  }
+  return { endTime: end !== undefined && end > start ? end : addHour(start) };
+};
 
 /**
  * The draft's times after the turn, and its end day where it has one of
@@ -267,6 +341,14 @@ const clockOf = (minutes: number): string =>
  * - Without an end, or one that reads as no night, an hour.
  * - A length said (`LENGTH_KEY`, from `workedTimes`) is kept over all of
  *   these: the end is that long after the start, on whatever day.
+ * - A last day the answer wrote (`endDay`) is the draft's last day,
+ *   whatever the draft had: "until Friday", "from the 3rd to the 5th".
+ *   All day it runs through that day; with times it ends at the end
+ *   written, on that day; written as the first day, the draft is one day
+ *   again (`throughDay`). An answer without one says nothing of the
+ *   span, and the rules above keep or drop it: a model that was never
+ *   shown a last day writes none, and its turns must not cut a draft of
+ *   several days down to one.
  *
  * Exported for the held-back agreement, which compares ends as the app
  * makes them.
@@ -278,11 +360,14 @@ export const timesOf = (
   {
     date,
     end,
+    endDay,
     length,
     start,
   }: {
     readonly date: string;
     readonly end: string | undefined;
+    /** The last day the answer wrote; kept only where it is after `date`. */
+    readonly endDay?: string | undefined;
     readonly length?: number | undefined;
     readonly start: string | undefined;
   },
@@ -297,6 +382,10 @@ export const timesOf = (
     const ends = minutesOf(start) + length;
     const days = Math.floor(ends / DAY_MINUTES);
     return { ...(days > 0 ? { endDate: day(days) } : {}), endTime: clockOf(ends % DAY_MINUTES) };
+  }
+  const through = throughDay(before, { date, end, endDay, start });
+  if (through !== undefined) {
+    return through;
   }
   const sameTimes =
     before !== undefined &&
@@ -341,6 +430,21 @@ export const timesOf = (
   return { endTime: end !== undefined && end > startTime ? end : addHour(startTime) };
 };
 
+/**
+ * The last day an answer wrote, moved with its first: a repeat starts on
+ * a day of its rule (`repeatOf`), which may be later than the day the
+ * answer wrote, and the days it runs over come along.
+ */
+const lastDayFrom = (
+  endDay: string | undefined,
+  { said, starts }: { readonly said: string; readonly starts: string },
+): string | undefined =>
+  endDay === undefined || starts === said
+    ? endDay
+    : Temporal.PlainDate.from(endDay)
+        .add({ days: Temporal.PlainDate.from(said).until(starts).days })
+        .toString();
+
 const REFUSED = "That couldn't be read — try rephrasing.";
 
 /**
@@ -383,6 +487,7 @@ export const answerResult = (
   const { endDate, endTime } = timesOf(before, {
     date,
     end,
+    endDay: lastDayFrom(dateOf(answer['endDate']), { said, starts: date }),
     length: typeof length === 'number' ? length : undefined,
     start,
   });
