@@ -1181,14 +1181,16 @@ was cut (pruned 2026-11-17).
   user picks or lets it go; the words' spelling wins ("Järg Möller" was
   returned for "Jörg Müller"). Rejected: a contacts tool for the model,
   taking the top-ranked contact. Open: pronouns ("invite her"), capture.
-- **A guest's address in sight** (2026-11-16, #335) — wherever the
-  editor or the Assistant's card shows a guest it reads "Anna Lee
-  (anna@example.com)" (`nameWithAddress`), so the address a picked or
-  said name stands for can be checked before Save; an address alone, or
-  a name that is only the address, reads once. The one-line summaries (a
-  phrase's "invites Anna Lee", a version row) keep the name alone.
-  Rejected: the address as a subtitle or a tooltip (a chip is one line).
-  Open: the inspector and the iOS detail still show the name alone.
+- **A guest's address in sight** (2026-11-16, #335; rows 2026-12-02, #393)
+  — every list of guests (the inspector, the iOS detail, a read-only
+  guest list) shows the name over its address in the secondary ink
+  (`nameAndAddress`); a line of text (a chip, the Assistant's card, a
+  joined list) reads "Anna Lee (anna@example.com)" (`nameWithAddress`),
+  so the address a picked or said name stands for is in sight. An
+  address alone, or a name that is only the address, reads once. The
+  one-line summaries (a phrase's "invites Anna Lee", a version row) keep
+  the name alone. Rejected: parentheses in rows (hard to scan beside a
+  status), a tooltip only.
 
 ## Google Tasks and Apple Reminders
 
