@@ -85,6 +85,51 @@ describe('rowAgreement', () => {
     });
   });
 
+  it('holds a draft’s last day left unwritten and written back to agree, all day and with times', () => {
+    const renamed = (state: Record<string, unknown>) =>
+      buildTunedRefinePrompt({
+        earlier: ['fair from the 1st to the 3rd'],
+        referenceDate: TODAY,
+        state: {
+          date: '2026-12-01',
+          endDate: '2026-12-03',
+          kind: 'event',
+          title: 'Fair',
+          ...state,
+        },
+        utterance: 'call it trade fair',
+      });
+    const label = { kind: 'event', title: 'Trade fair' };
+    // All day: the app keeps the days either way.
+    expect(rowAgreement(renamed({}), label, { ...label, endDate: '2026-12-03' })).toMatchObject({
+      parts: { endDate: true, title: true },
+      sameWorked: true,
+      // Nothing in the label is written as said: its last day is the code's, not its own.
+      writtenAsSaid: false,
+    });
+    // One day again is another draft, whichever of the two says it.
+    expect(rowAgreement(renamed({}), { ...label, endDate: '2026-12-01' }, label)).toMatchObject({
+      parts: { endDate: false },
+      sameWorked: false,
+    });
+    expect(rowAgreement(renamed({}), label, { ...label, endDate: '2026-12-01' })).toMatchObject({
+      parts: { endDate: false },
+      sameWorked: false,
+    });
+    // With times the same holds, and the label is still not one written as said.
+    const timed = { endTime: '17:00', startTime: '09:00' };
+    const times = { ...label, ...timed };
+    expect(rowAgreement(renamed(timed), times, { ...times, endDate: '2026-12-03' })).toMatchObject({
+      parts: { endDate: true },
+      sameWorked: true,
+      writtenAsSaid: false,
+    });
+    // A day said by its number still is.
+    expect(
+      rowAgreement(renamed({}), { ...label, endDate: '04' }, { ...label, endDate: '2026-12-04' }),
+    ).toMatchObject({ parts: { endDate: true }, sameWorked: true, writtenAsSaid: true });
+  });
+
   it('works a later turn’s day out beside the draft’s, and says which parts differ', () => {
     const row = rowAgreement(
       later,

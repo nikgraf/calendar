@@ -474,16 +474,33 @@ export const sentencesOf = (answer: unknown): ReadonlyArray<string> => {
 };
 
 /**
- * The example phrases a brief's text quotes. Only examples of three
- * words or more without an ellipsis count: a shorter one ("all day",
- * "anderthalb Stunden") is a way of saying something the brief asks for,
- * and a phrase that uses it is what the data is for (model v1's data
- * counted those of two words).
+ * The words of a phrase in order, as two phrases are held against each
+ * other: folded, split at anything that is no letter, digit, "@" or
+ * ".", and without the full stops around a word. "Make it 8." and "make
+ * it 8" are the same words (a speech recogniser ends every phrase with a
+ * full stop, and the fourth round writes phrases its way), while "3.02"
+ * and an address stay one word.
+ */
+const wordList = (text: string): ReadonlyArray<string> =>
+  fold(text)
+    .split(/[^\p{L}\p{N}@.]+/u)
+    .map((word) => word.replaceAll(/^\.+|\.+$/gu, ''))
+    .filter(Boolean);
+
+/** A phrase as its words: what "said twice" is told by, however it is cased, spaced or punctuated. */
+export const wordsKey = (text: string): string => wordList(text).join(' ');
+
+/**
+ * The example phrases a brief's text quotes, as their words. Only
+ * examples of three words or more without an ellipsis count: a shorter
+ * one ("all day", "anderthalb Stunden") is a way of saying something the
+ * brief asks for, and a phrase that uses it is what the data is for
+ * (model v1's data counted those of two words).
  */
 const quotedExamples = (text: string): ReadonlyArray<string> =>
   [...text.matchAll(/"([^"]+)"/gu)].flatMap(([, quoted]) => {
-    const example = fold(quoted ?? '');
-    return example.includes('…') || example.split(' ').length < 3 ? [] : [example];
+    const words = wordList(quoted ?? '');
+    return (quoted ?? '').includes('…') || words.length < 3 ? [] : [words.join(' ')];
   });
 
 /**
@@ -514,10 +531,10 @@ export const finderBriefExamples = (
  * generator's, and is left out.
  */
 export const repeatsExample = (text: string, examples: ReadonlyArray<string>): boolean => {
-  const folded = fold(text);
-  const words = folded.split(' ').filter(Boolean).length;
+  const words = wordList(text);
+  const said = ` ${words.join(' ')} `;
   return examples.some(
-    (example) => ` ${folded} `.includes(` ${example} `) && example.split(' ').length * 2 >= words,
+    (example) => said.includes(` ${example} `) && example.split(' ').length * 2 >= words.length,
   );
 };
 
@@ -543,12 +560,7 @@ export const threadsOf = (answer: unknown): ReadonlyArray<ReadonlyArray<string>>
   });
 };
 
-const wordsOf = (text: string): ReadonlySet<string> =>
-  new Set(
-    fold(text)
-      .split(/[^\p{L}\p{N}@.]+/u)
-      .filter(Boolean),
-  );
+const wordsOf = (text: string): ReadonlySet<string> => new Set(wordList(text));
 
 /** From this many words on, a bench phrase said whole inside a longer one gives it away. */
 const WHOLE_FROM_WORDS = 3;

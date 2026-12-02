@@ -44,13 +44,18 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
   their own brief quotes are left out first (`nearBench`;
   `repeatsExample` against `briefExamples`, never another brief's: the
   fourth round's briefs quote everyday ways of saying a time, "um halb
-  neun", which a thread of any brief says on its own). `TRAIN_VOTES=3`
-  asks it three times for each turn and keeps the answer the others
-  agree with most, part by part (`votes.ts`, below); every answer stays
-  in `labelled.jsonl`. A thread with a turn no answer came back for is
-  not written, so the next run asks it again. `TRAIN_FROM_BRIEF=220`
-  takes a round's own briefs first, where the budget may end before the
-  earlier rounds' threads are done.
+  neun", which a thread of any brief says on its own). All three hold
+  phrases against each other by their words (`wordsKey`): a full stop at
+  the end, which a recogniser writes and the `recognised` briefs ask
+  for, makes no other phrase ("Make it 8." is the bench's "make it 8").
+  `TRAIN_VOTES=3` asks it three times for each turn and keeps the answer
+  the others agree with most, part by part (`votes.ts`, below); every
+  answer stays in `labelled.jsonl`. A thread with a turn no answer came
+  back for is not written, so the next run asks it again; a thread that
+  was written is not asked again, also not for a follow-up a later keep
+  rule admits (delete its line to have it asked whole).
+  `TRAIN_FROM_BRIEF=220` takes a round's own briefs first, where the
+  budget may end before the earlier rounds' threads are done.
 - `said`: V4-Flash is asked a second, short question about each turn:
   how the words gave the day (a date by its number, an amount of time
   from today, another way, or none at all), how they gave the start and
@@ -179,6 +184,29 @@ The fourth round changes all three:
   the sixth part has nothing to write there); every other turn was
   asked again.
 
+In numbers (2026-12-03): 10,308 threads generated (v2's 6,608 and 3,700
+new), 9,268 kept by the rules above, 8,452 of them labelled: every new
+thread, and the earlier rounds' as far as the key's balance went (816 are
+left for a later run). With the 2,041 finder sentences that is 14,538
+rows, 13,812 to train on and 726 held back (v2: 11,103 and 598). Of the
+12,498 turns, 3,060 (24%) had three answers that were not all the same
+once written as a model learns them: a quarter of v2's labels were one
+of several readings the teacher gives. 144 answers write their last day
+as said (56 as "09", 68 as "03-14", 20 as "+2d"); in six the second
+answer named a number or a length the first did not come to, and the
+teacher's date stands. The teacher's labels are its own in three things
+left for Nik to weigh rather than ruled on here: an hour said without a
+part of the day wavers where both hours are plausible ("Zug nach Linz am
+Freitag um sechs": 18:00 in 18 of 26 answers, "David am Praterstern
+abholen, morgen um halb sechs": 17:30 in 22 of 26), something to hand in
+at a place at a clock time is often a to-do ("Paket bei der Post
+abgeben, Montag um fünf": 20 of 25), and a to-do a later turn gives a
+last day keeps it in the label though a to-do has none (nine labelled
+turns).
+The run cost US$10.81 in all: about 1.40 for the 148 batches of threads
+(V4-Pro), the rest for 25,625 label answers and 5,871 second answers
+(V4-Flash, about US$0.0003 an answer with the trials).
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -283,8 +311,8 @@ same llama.cpp, as the phone loads.
 
 ## What a result can and cannot say
 
-The bench's cases are the test (305 for the Assistant and 124 for find a
-time since 2026-11-15, a quarter of them blind: `../README.md`): no
+The bench's cases are the test (436 for the Assistant since 2026-12-01
+and 124 for find a time, 74 and 26 of them blind: `../README.md`): no
 training phrase is one of them or close to one, since the export drops
 those. But the practice phrases were written by a model that writes much
 like the people who wrote the cases, and follow-ups are short and alike
@@ -298,4 +326,8 @@ afterwards (`nearBench` over v2's threads): no first phrase is near a
 training phrase, once 27 that were had been reworded; 30 of the 153
 later turns are ("at 10", "jede Woche"), which no wording avoids. v2's
 score on those turns is the more generous for it; a version trained
-after that day has them dropped from its data.
+after that day has them dropped from its data. v3's export ran against
+the bench of 436 cases: it left out 369 threads whose first phrase reads
+like a case and cut 261 before such a follow-up or one that repeats its
+brief, 100 and 80 of them found only once a full stop stopped hiding a
+phrase.

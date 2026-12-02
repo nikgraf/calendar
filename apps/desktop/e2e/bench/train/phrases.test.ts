@@ -22,6 +22,7 @@ import {
   threadsOf,
   V1_BRIEFS,
   V2_BRIEFS,
+  wordsKey,
 } from './phrases.ts';
 
 // Names as the generator would write them; the tests only need a few.
@@ -225,9 +226,10 @@ describe('the briefs’ examples', () => {
     const recognised = briefExamples({ focus: 'days', register: 'recognised' });
     const spans = briefExamples({ focus: 'spans', register: 'sentence' });
     const laterTurns = briefExamples({ focus: 'laterTurns', register: 'sentence' });
+    // Each as its brief has them written: the recognised way ends a phrase with a full stop.
     const said: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
-      ['Friseur Dienstag um halb neun', recognised],
-      ['just the Tuesday', spans],
+      ['Friseur Dienstag um halb neun.', recognised],
+      ['Just the Tuesday.', spans],
       ['two days later', laterTurns],
     ];
     for (const [phrase, own] of said) {
@@ -292,6 +294,30 @@ describe('nearBench', () => {
 
   it('counts words that are nothing as a phrase to leave out', () => {
     expect(nearBench(' … ', [])).toBe(true);
+  });
+
+  it('reads a phrase with a full stop as the same words: a recogniser ends every phrase with one', () => {
+    expect(nearBench('Make it 8.', ['make it 8'])).toBe(true);
+    expect(nearBench('Dentist Thursday at 10.', ['Dentist Thursday at 10'])).toBe(true);
+    // A recorded case's transcript has the full stop; a typed practice phrase has none.
+    expect(nearBench('konzert am karlsplatz um acht', ['Konzert am Karlsplatz, um acht.'])).toBe(
+      true,
+    );
+    expect(nearBench('Actually, make it 8.', ['make it 8.'])).toBe(true);
+    // A stop inside a word is part of it: a room number and an address stay whole.
+    expect(nearBench('room 3.02 at 4', ['room 3 02 at 4'])).toBe(false);
+    expect(nearBench('invite ada.lindgren@example.com', ['invite ada lindgren example com'])).toBe(
+      false,
+    );
+  });
+});
+
+describe('wordsKey', () => {
+  it('is the same for a phrase however it is cased, spaced or punctuated', () => {
+    expect(wordsKey('Dentist  Thursday at 10.')).toBe(wordsKey('dentist thursday, at 10'));
+    expect(wordsKey('Zahnarzt am 14. um halb neun.')).toBe('zahnarzt am 14 um halb neun');
+    expect(wordsKey('room 3.02')).toBe('room 3.02');
+    expect(wordsKey('Dentist Thursday at 11')).not.toBe(wordsKey('Dentist Thursday at 10'));
   });
 });
 

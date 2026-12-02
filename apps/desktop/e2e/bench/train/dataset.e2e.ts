@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { buildTunedFinderPrompt, tunedFinderAnswer } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import { loadCases, loadContacts } from '../cases.ts';
-import { applyResult, type BenchDraft, fold } from '../check.ts';
+import { applyResult, type BenchDraft } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
 import { plainState, plainTurn } from '../plain.ts';
 import {
@@ -45,6 +45,7 @@ import {
   repeatsExample,
   sentencesOf,
   threadsOf,
+  wordsKey,
 } from './phrases.ts';
 import { agreedAnswer } from './votes.ts';
 
@@ -315,11 +316,13 @@ const threadsToLabel = (
     if (first === undefined) {
       return [];
     }
-    if (seen.has(fold(first))) {
+    // The same words are the same phrase, with a full stop or without.
+    const said = wordsKey(first);
+    if (seen.has(said)) {
       twice += 1;
       return [];
     }
-    seen.add(fold(first));
+    seen.add(said);
     if (nearBench(first, benchPhrases)) {
       near += 1;
       return [];
@@ -614,7 +617,7 @@ const sentencesToLabel = (
   let near = 0;
   let echo = 0;
   const kept = readLines<FinderSentence>(join(dir, 'finder.jsonl')).flatMap((sentence, id) => {
-    const folded = fold(sentence.text);
+    const folded = wordsKey(sentence.text);
     if (seen.has(folded)) {
       twice += 1;
       return [];
