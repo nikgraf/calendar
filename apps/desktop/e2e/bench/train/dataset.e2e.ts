@@ -27,11 +27,13 @@ import { buildFinderLabelPrompt, FINDER_LABEL_SCHEMA } from './finderLabel.ts';
 import {
   bookOf,
   type Brief,
+  briefExamples,
   BRIEFS,
   buildFinderGeneratorPrompt,
   buildGeneratorPrompt,
   buildNamesPrompt,
   type FinderBrief,
+  finderBriefExamples,
   FINDER_BRIEFS,
   FINDER_GENERATOR_SCHEMA,
   GENERATOR_SCHEMA,
@@ -40,7 +42,7 @@ import {
   namesOf,
   nearBench,
   referenceDateOf,
-  repeatsBriefExample,
+  repeatsExample,
   sentencesOf,
   threadsOf,
 } from './phrases.ts';
@@ -295,7 +297,7 @@ const generate = async (dir: string, log: (line: string) => void): Promise<void>
 
 /**
  * The threads worth labelling: no phrase twice, none that reads like a
- * case of the bench, none that repeats an example the briefs quote.
+ * case of the bench, none that repeats an example its own brief quotes.
  */
 const threadsToLabel = (
   generated: ReadonlyArray<GeneratedThread>,
@@ -322,13 +324,15 @@ const threadsToLabel = (
       near += 1;
       return [];
     }
-    if (repeatsBriefExample(first)) {
+    // Held against the examples its own generator was shown, and no other brief's.
+    const examples = briefExamples(thread);
+    if (repeatsExample(first, examples)) {
       echo += 1;
       return [];
     }
-    // A follow-up that reads like one of the bench's, or repeats a brief's example, ends the thread before it.
+    // A follow-up that reads like one of the bench's, or repeats an example of its brief, ends the thread before it.
     const stop = rest.findIndex(
-      (turn) => nearBench(turn, benchPhrases) || repeatsBriefExample(turn),
+      (turn) => nearBench(turn, benchPhrases) || repeatsExample(turn, examples),
     );
     if (stop !== -1) {
       cut += 1;
@@ -336,7 +340,7 @@ const threadsToLabel = (
     return [{ ...thread, id, turns: [first, ...(stop === -1 ? rest : rest.slice(0, stop))] }];
   });
   log(
-    `${step}: ${String(kept.length)} of ${String(generated.length)} threads kept (${String(twice)} said twice, ${String(near)} read like a bench case, ${String(echo)} repeat a brief's example, ${String(cut)} cut before a follow-up that does either)`,
+    `${step}: ${String(kept.length)} of ${String(generated.length)} threads kept (${String(twice)} said twice, ${String(near)} read like a bench case, ${String(echo)} repeat an example of their brief, ${String(cut)} cut before a follow-up that does either)`,
   );
   return kept;
 };
@@ -594,7 +598,7 @@ const finderDateOf = (id: number): string => referenceDateOf(50_000 + id);
 
 /**
  * The finder sentences worth labelling: none twice, none that reads like
- * a case of either bench, none that repeats an example the briefs quote.
+ * a case of either bench, none that repeats an example its own brief quotes.
  */
 const sentencesToLabel = (
   dir: string,
@@ -620,14 +624,14 @@ const sentencesToLabel = (
       near += 1;
       return [];
     }
-    if (repeatsBriefExample(sentence.text)) {
+    if (repeatsExample(sentence.text, finderBriefExamples(sentence))) {
       echo += 1;
       return [];
     }
     return [{ ...sentence, id }];
   });
   log(
-    `${step}: ${String(kept.length)} sentences kept (${String(twice)} said twice, ${String(near)} read like a bench case, ${String(echo)} repeat a brief's example)`,
+    `${step}: ${String(kept.length)} sentences kept (${String(twice)} said twice, ${String(near)} read like a bench case, ${String(echo)} repeat an example of their brief)`,
   );
   return kept;
 };

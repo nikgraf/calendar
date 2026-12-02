@@ -41,10 +41,16 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
 - `label`: V4-Flash answers every turn through the plain arm, the draft
   carried from turn to turn as the bench carries it. Phrases said twice,
   phrases that read like a bench case and phrases that repeat an example
-  the briefs quote are left out first (`nearBench`,
-  `repeatsBriefExample`). `TRAIN_VOTES=3` asks it three times for each
-  turn and keeps the answer the others agree with most, part by part
-  (`votes.ts`, below); every answer stays in `labelled.jsonl`.
+  their own brief quotes are left out first (`nearBench`;
+  `repeatsExample` against `briefExamples`, never another brief's: the
+  fourth round's briefs quote everyday ways of saying a time, "um halb
+  neun", which a thread of any brief says on its own). `TRAIN_VOTES=3`
+  asks it three times for each turn and keeps the answer the others
+  agree with most, part by part (`votes.ts`, below); every answer stays
+  in `labelled.jsonl`. A thread with a turn no answer came back for is
+  not written, so the next run asks it again. `TRAIN_FROM_BRIEF=220`
+  takes a round's own briefs first, where the budget may end before the
+  earlier rounds' threads are done.
 - `said`: V4-Flash is asked a second, short question about each turn:
   how the words gave the day (a date by its number, an amount of time
   from today, another way, or none at all), how they gave the start and
@@ -63,10 +69,10 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
   the prompt and the answer built by `tunedExample`, the function the arm
   itself asks with, and every finder sentence on the finder's own prompt
   (`buildTunedFinderPrompt`, `tunedFinderAnswer`). The keep rules of
-  `label` and `finderLabel` run again here against the benches as they
-  are now, so a phrase labelled before a case near it was written is
-  left out (`left` in `stats.json`): labels made for an earlier version
-  can be exported again without holding the test.
+  `label` and `finderLabel` run again here, against the benches and the
+  briefs as they are now, so a phrase labelled before a case near it was
+  written is left out (`left` in `stats.json`): labels made for an
+  earlier version can be exported again without holding the test.
 
 Both run with brief thinking (`{"thinking":{"type":"enabled"},
 "reasoning_effort":"low"}` in `TRAIN_*_EXTRA`). On the bench's plain arm

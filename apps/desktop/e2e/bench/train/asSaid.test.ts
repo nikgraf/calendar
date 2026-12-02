@@ -348,6 +348,20 @@ describe('asSaid, the last day of several', () => {
       date: '2027-06-22',
       endDate: '2027-06-25',
     });
+    // Counted from the code's first day, not the teacher's: left behind in 2027, "02-27" to
+    // "03-01" is two days; put ahead into 2028 it would be three, so both days stay whole.
+    const fair = { date: '2027-02-27', endDate: '2027-03-01', kind: 'event', title: 'Fair' };
+    const leap = asSaid(
+      fair,
+      {
+        day: { dayOfMonth: 27, how: 'number', month: 2 },
+        except: [],
+        last: { dayOfMonth: 1, how: 'number', month: 3 },
+      },
+      { referenceDate: '2027-10-01' },
+    );
+    expect(leap.answer).toEqual(fair);
+    expect(leap.forms).toEqual([]);
   });
 
   it('writes a last day said as a length as the teacher’s count of days after the first', () => {

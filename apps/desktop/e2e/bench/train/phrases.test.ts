@@ -6,17 +6,18 @@ import { fold } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
 import {
   bookOf,
-  BRIEF_EXAMPLES,
+  briefExamples,
   BRIEFS,
   buildFinderGeneratorPrompt,
   buildGeneratorPrompt,
   FINDER_BRIEFS,
+  finderBriefExamples,
   FIRST_ROUND_BRIEFS,
   type Names,
   namesOf,
   nearBench,
   referenceDateOf,
-  repeatsBriefExample,
+  repeatsExample,
   sentencesOf,
   threadsOf,
   V1_BRIEFS,
@@ -184,22 +185,59 @@ describe('the names', () => {
 });
 
 describe('the briefs’ examples', () => {
-  it('are the quoted phrases of three words or more', () => {
-    expect(BRIEF_EXAMPLES).toContain('haircut wed 4pm');
-    expect(BRIEF_EXAMPLES).not.toContain('all day');
-    expect(BRIEF_EXAMPLES.some((example) => example.includes('…'))).toBe(false);
+  const terse = briefExamples({ focus: 'days', register: 'terse' });
+
+  it('are the quoted phrases of three words or more, of the one brief', () => {
+    expect(terse).toContain('haircut wed 4pm');
+    expect(terse).not.toContain('all day');
+    expect(terse.some((example) => example.includes('…'))).toBe(false);
+    // Another brief's examples are not this one's.
+    expect(terse).not.toContain('holiday until the 9th');
+    expect(briefExamples({ focus: 'spans', register: 'terse' })).toContain('holiday until the 9th');
+    expect(
+      FINDER_BRIEFS.flatMap((brief) => finderBriefExamples(brief)).every(
+        (example) => example.split(' ').length >= 3,
+      ),
+    ).toBe(true);
   });
 
   it('mark a phrase that repeats one word for word, and only such a phrase', () => {
-    expect(repeatsBriefExample('Haircut Wed 4pm')).toBe(true);
-    expect(repeatsBriefExample('haircut wed 4pm at the salon')).toBe(true);
-    expect(repeatsBriefExample('haircut thursday 4pm')).toBe(false);
+    expect(repeatsExample('Haircut Wed 4pm', terse)).toBe(true);
+    expect(repeatsExample('haircut wed 4pm at the salon', terse)).toBe(true);
+    expect(repeatsExample('haircut thursday 4pm', terse)).toBe(false);
     // A short way of saying something is what a brief asks for, and a long phrase only holds one.
-    expect(repeatsBriefExample('make it all day')).toBe(false);
-    expect(repeatsBriefExample('Verschieb es um anderthalb Stunden nach hinten')).toBe(false);
-    expect(repeatsBriefExample('can we find an hour in the morning sometime next week')).toBe(
-      false,
-    );
+    for (const examples of [
+      ...BRIEFS.map((brief) => briefExamples(brief)),
+      ...FINDER_BRIEFS.map((brief) => finderBriefExamples(brief)),
+    ]) {
+      expect(repeatsExample('make it all day', examples)).toBe(false);
+      expect(repeatsExample('Verschieb es um anderthalb Stunden nach hinten', examples)).toBe(
+        false,
+      );
+      expect(
+        repeatsExample('can we find an hour in the morning sometime next week', examples),
+      ).toBe(false);
+    }
+  });
+
+  it('hold a phrase against its own brief only: another brief’s way of saying a time is not its text', () => {
+    // The fourth round's briefs quote everyday ways of saying a time, a span and a later turn.
+    const recognised = briefExamples({ focus: 'days', register: 'recognised' });
+    const spans = briefExamples({ focus: 'spans', register: 'sentence' });
+    const laterTurns = briefExamples({ focus: 'laterTurns', register: 'sentence' });
+    const said: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+      ['Friseur Dienstag um halb neun', recognised],
+      ['just the Tuesday', spans],
+      ['two days later', laterTurns],
+    ];
+    for (const [phrase, own] of said) {
+      expect(repeatsExample(phrase, own)).toBe(true);
+      // A thread of an earlier round's brief says the same words on its own.
+      expect(repeatsExample(phrase, terse)).toBe(false);
+      expect(repeatsExample(phrase, briefExamples({ focus: 'clock', register: 'dictated' }))).toBe(
+        false,
+      );
+    }
   });
 });
 

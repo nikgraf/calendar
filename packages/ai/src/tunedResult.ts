@@ -346,9 +346,10 @@ const throughDay = (
  *   All day it runs through that day; with times it ends at the end
  *   written, on that day; written as the first day, the draft is one day
  *   again (`throughDay`). An answer without one says nothing of the
- *   span, and the rules above keep or drop it: a model that was never
- *   shown a last day writes none, and its turns must not cut a draft of
- *   several days down to one.
+ *   span, and the rules above keep or drop it: a model writes a last
+ *   day only where the turn gives one (v2 was never shown one, v3 is
+ *   shown the draft's and trained to leave it unwritten), and its other
+ *   turns must not cut a draft of several days down to one.
  *
  * Exported for the held-back agreement, which compares ends as the app
  * makes them.

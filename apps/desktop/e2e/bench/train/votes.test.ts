@@ -27,7 +27,7 @@ describe('agreedAnswer', () => {
   });
 
   it('takes the answer nearest the others where no two are the same', () => {
-    // The first shares its times with one and its title and place with the other.
+    // The last shares its times with the second and its title and place with the first.
     const morning = { ...pickUp, endTime: '06:30', startTime: '05:30' };
     const renamed = { ...pickUp, location: 'Praterstern station', title: 'David abholen' };
     expect(agreedAnswer([morning, renamed, pickUp])).toEqual({ agreed: 1, index: 2 });

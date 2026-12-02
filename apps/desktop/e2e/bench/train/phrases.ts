@@ -474,34 +474,49 @@ export const sentencesOf = (answer: unknown): ReadonlyArray<string> => {
 };
 
 /**
- * The example phrases the briefs quote: a phrase that is mostly one of
- * them, word for word, is the brief's text, not the generator's, and is
- * left out. Only examples of three words or more without an ellipsis
- * count: a shorter one ("all day", "anderthalb Stunden") is a way of
- * saying something the brief asks for, and a phrase that uses it is what
- * the data is for (model v1's data counted those of two words).
+ * The example phrases a brief's text quotes. Only examples of three
+ * words or more without an ellipsis count: a shorter one ("all day",
+ * "anderthalb Stunden") is a way of saying something the brief asks for,
+ * and a phrase that uses it is what the data is for (model v1's data
+ * counted those of two words).
  */
-export const BRIEF_EXAMPLES: ReadonlyArray<string> = [
-  ...Object.values(REGISTER_TEXT),
-  ...Object.values(FOCUS_TEXT),
-  ...Object.values(FINDER_REGISTERS),
-  ...Object.values(FINDER_FOCUSES),
-].flatMap((text) =>
+const quotedExamples = (text: string): ReadonlyArray<string> =>
   [...text.matchAll(/"([^"]+)"/gu)].flatMap(([, quoted]) => {
     const example = fold(quoted ?? '');
     return example.includes('…') || example.split(' ').length < 3 ? [] : [example];
-  }),
-);
+  });
 
 /**
- * Whether a phrase is mostly one of the briefs' examples: holds it word
- * for word, and it is at least half of its words ("haircut wed 4pm at
- * the salon", not "can we find time in the morning next week").
+ * The examples the generator of a thread was shown: those of its brief's
+ * way of writing and of its thing to exercise. A phrase is held against
+ * these and no other brief's: the fourth round's briefs quote ways of
+ * saying a time or a day ("um halb neun", "from 9 to 12", "two days
+ * later"), which a thread of another brief says on its own.
  */
-export const repeatsBriefExample = (text: string): boolean => {
+export const briefExamples = (brief: Pick<Brief, 'focus' | 'register'>): ReadonlyArray<string> => [
+  ...quotedExamples(REGISTER_TEXT[brief.register]),
+  ...quotedExamples(FOCUS_TEXT[brief.focus]),
+];
+
+/** The same for a finder sentence's brief. */
+export const finderBriefExamples = (
+  brief: Pick<FinderBrief, 'focus' | 'register'>,
+): ReadonlyArray<string> => [
+  ...quotedExamples(FINDER_REGISTERS[brief.register]),
+  ...quotedExamples(FINDER_FOCUSES[brief.focus]),
+];
+
+/**
+ * Whether a phrase is mostly one of the examples its generator was
+ * shown: it holds one word for word, and the example is at least half of
+ * its words ("haircut wed 4pm at the salon", not "can we find time in
+ * the morning next week"). Such a phrase is the brief's text, not the
+ * generator's, and is left out.
+ */
+export const repeatsExample = (text: string, examples: ReadonlyArray<string>): boolean => {
   const folded = fold(text);
   const words = folded.split(' ').filter(Boolean).length;
-  return BRIEF_EXAMPLES.some(
+  return examples.some(
     (example) => ` ${folded} `.includes(` ${example} `) && example.split(' ').length * 2 >= words,
   );
 };
