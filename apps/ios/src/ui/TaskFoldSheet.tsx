@@ -77,7 +77,7 @@ export function TaskFoldSheet({
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
       <View style={styles.container} testID={`task-fold-sheet-${fold}`}>
         <View style={styles.header}>
-          <SheetButton label="Close" onPress={onClose} testID="task-fold-close" />
+          <SheetButton ground="plain" label="Close" onPress={onClose} testID="task-fold-close" />
           <Text
             accessibilityRole="header"
             maxFontSizeMultiplier={BOX_FONT_SCALE}

@@ -190,7 +190,7 @@ export function MirrorEditSheet({
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
       <SafeAreaView style={styles.sheet}>
         <View style={styles.sheetHeader}>
-          <SheetButton label="Cancel" onPress={onClose} testID="mirror-cancel" />
+          <SheetButton ground="plain" label="Cancel" onPress={onClose} testID="mirror-cancel" />
           <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.sheetTitle}>
             {initial.name === '' ? 'New mirror' : 'Edit mirror'}
           </Text>

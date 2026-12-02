@@ -221,6 +221,7 @@ function EditorHeader({
     <View style={styles.editorHeader}>
       <View style={styles.capsuleSide}>
         <SheetButton
+          ground="grouped"
           label={birthday ? 'Done' : 'Cancel'}
           onPress={onClose}
           testID="editor-cancel"

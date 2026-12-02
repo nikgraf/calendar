@@ -45,7 +45,12 @@ export function TimeZonePickerSheet({
       <View style={styles.sheet}>
         <SafeAreaView>
           <View style={styles.header}>
-            <SheetButton label="Cancel" onPress={close} testID="time-zone-cancel" />
+            <SheetButton
+              ground="grouped"
+              label="Cancel"
+              onPress={close}
+              testID="time-zone-cancel"
+            />
             <Text
               accessibilityRole="header"
               maxFontSizeMultiplier={BOX_FONT_SCALE}

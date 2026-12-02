@@ -83,7 +83,7 @@ export function LocationSheet({
     <Modal animationType="slide" onRequestClose={cancel} presentationStyle="pageSheet" visible>
       <SafeAreaView style={styles.sheet}>
         <View style={styles.header}>
-          <SheetButton label="Cancel" onPress={cancel} testID="location-cancel" />
+          <SheetButton ground="grouped" label="Cancel" onPress={cancel} testID="location-cancel" />
           <Text
             accessibilityRole="header"
             maxFontSizeMultiplier={BOX_FONT_SCALE}

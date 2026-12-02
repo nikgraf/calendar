@@ -51,16 +51,13 @@ const makeSheetStyles = (colors: ThemeColors) =>
       opacity: 0.4,
     },
     /**
-     * The editor's Cancel and Save: capsules a thumb finds, 44 pt high,
-     * not words in a bar. Cancel is a surface with a hairline, so it reads
-     * on the grouped ground and on a plain one alike.
+     * A sheet's Cancel and Save: capsules a thumb finds, 44 pt high, not
+     * words in a bar. Its fill is one of the three below; none has a
+     * border (a hairline in `border` vanished on the plain white sheet).
      */
     capsule: {
       alignItems: 'center',
-      backgroundColor: colors.surface,
-      borderColor: colors.border,
       borderRadius: 22,
-      borderWidth: StyleSheet.hairlineWidth,
       justifyContent: 'center',
       minHeight: 44,
       minWidth: 86,
@@ -71,9 +68,16 @@ const makeSheetStyles = (colors: ThemeColors) =>
       fontSize: 16,
       fontWeight: '500',
     },
+    /** A secondary capsule on the grouped ground: white on its grey. */
+    capsuleOnGrouped: {
+      backgroundColor: colors.surface,
+    },
+    /** A secondary capsule on a plain sheet: grey on its white. */
+    capsuleOnPlain: {
+      backgroundColor: colors.fill,
+    },
     capsulePrimary: {
       backgroundColor: colors.primary,
-      borderColor: colors.primary,
     },
     capsulePrimaryLabel: {
       color: colors['on-primary'],
