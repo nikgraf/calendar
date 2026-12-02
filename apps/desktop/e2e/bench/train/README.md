@@ -203,7 +203,7 @@ at a place at a clock time is often a to-do ("Paket bei der Post
 abgeben, Montag um fünf": 20 of 25), and a to-do a later turn gives a
 last day keeps it in the label though a to-do has none (nine labelled
 turns).
-The run cost US$10.81 in all: about 1.40 for the 148 batches of threads
+The run cost US$10.88 in all: about 1.40 for the 148 batches of threads
 (V4-Pro), the rest for 25,625 label answers and 5,871 second answers
 (V4-Flash, about US$0.0003 an answer with the trials).
 
