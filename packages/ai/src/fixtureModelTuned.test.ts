@@ -98,6 +98,28 @@ describe('the fixture model on the tuned prompt', () => {
     expect(unchanged).not.toHaveProperty('saidDay');
   });
 
+  it('leaves the days of a draft of several unwritten: they stay, and move with the first', async () => {
+    const fair: TurnDraft = {
+      guests: [],
+      kind: 'event',
+      prefill: {
+        date: '2026-09-22',
+        endDate: '2026-09-24',
+        endTime: '01:00',
+        isAllDay: true,
+        startTime: '00:00',
+        title: 'Fair',
+      },
+    };
+    await expect(change('Trade fair |', fair)).resolves.toMatchObject({
+      prefill: { date: '2026-09-22', endDate: '2026-09-24', title: 'Trade fair' },
+    });
+    // A first day inside the days it had: a last day written back would cut it to two days.
+    await expect(change('due +3', fair)).resolves.toMatchObject({
+      prefill: { date: '2026-09-23', endDate: '2026-09-25' },
+    });
+  });
+
   it('adds a notification and a note, and takes people on and off', async () => {
     await expect(change('remind 60')).resolves.toMatchObject({
       reminders: { add: [60], clear: false, remove: [] },

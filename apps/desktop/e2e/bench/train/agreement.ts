@@ -66,12 +66,16 @@ export const promptDates = (
     isRecord(draft) && typeof draft['date'] === 'string' ? draft['date'] : undefined;
   const startTime = isRecord(draft) ? draft['startTime'] : undefined;
   const endTime = isRecord(draft) ? draft['endTime'] : undefined;
+  // The last day of several, which the prompt shows since model v3: the days an answer keeps.
+  const last =
+    isRecord(draft) && typeof draft['endDate'] === 'string' ? draft['endDate'] : undefined;
+  const lastDay = last === undefined ? {} : { endDate: last };
   const draftTimes: DraftTimes | undefined =
     draftDate === undefined
       ? undefined
       : typeof startTime === 'string' && typeof endTime === 'string'
-        ? { date: draftDate, endTime, isAllDay: false, startTime }
-        : { date: draftDate, endTime: '00:00', isAllDay: true, startTime: '00:00' };
+        ? { date: draftDate, ...lastDay, endTime, isAllDay: false, startTime }
+        : { date: draftDate, ...lastDay, endTime: '00:00', isAllDay: true, startTime: '00:00' };
   return {
     ...(draftDate === undefined ? {} : { draftDate }),
     ...(draftTimes === undefined ? {} : { draftTimes }),

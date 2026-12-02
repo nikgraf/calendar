@@ -19,6 +19,23 @@ describe('promptDates', () => {
     expect(promptDates(later)).toMatchObject({ draftDate: '2027-03-14', referenceDate: TODAY });
     expect(promptDates('Phrase: haircut')).toBeUndefined();
   });
+
+  it('reads the last day of a draft of several, which the days an answer keeps count from', () => {
+    const fair = buildTunedRefinePrompt({
+      earlier: ['fair from the 1st to the 3rd'],
+      referenceDate: TODAY,
+      state: { date: '2026-12-01', endDate: '2026-12-03', kind: 'event', title: 'Fair' },
+      utterance: 'call it trade fair',
+    });
+    expect(promptDates(fair)?.draftTimes).toEqual({
+      date: '2026-12-01',
+      endDate: '2026-12-03',
+      endTime: '00:00',
+      isAllDay: true,
+      startTime: '00:00',
+    });
+    expect(promptDates(later)?.draftTimes).not.toHaveProperty('endDate');
+  });
 });
 
 describe('rowAgreement', () => {

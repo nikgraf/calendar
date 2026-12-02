@@ -186,7 +186,7 @@ describe('tunedExample', () => {
     });
   });
 
-  it('leaves a last day the prompt did not show out of a later turn’s label, and keeps one the turn changed', () => {
+  it('leaves a last day the turn did not say out of a later turn’s label, and keeps one the turn changed', () => {
     const week: BenchDraft = {
       choices: [],
       guests: [],
@@ -207,11 +207,12 @@ describe('tunedExample', () => {
         { draft: week, earlier: ['Holiday until Friday'], referenceDate: TODAY, text },
         { kind: 'event', nothingToSchedule: false, ...answer },
       );
-      expect(example?.messages[0].content).not.toContain('endDate');
+      // The draft is shown whole, its last day with it.
+      expect(example?.messages[0].content).toContain('"date":"2026-11-10","endDate":"2026-11-13"');
       return JSON.parse(example?.messages[1].content ?? '{}') as Record<string, unknown>;
     };
     const holiday = { date: '2026-11-10', endDate: '2026-11-13', title: 'Holiday' };
-    // The teacher was shown the last day and wrote it back: the model is not shown it, and learns none.
+    // The teacher wrote the last day back unchanged: the code keeps it, and the model learns none.
     expect(label('call it vacation', { ...holiday, title: 'Vacation' })).toEqual({
       date: '2026-11-10',
       kind: 'event',
@@ -236,6 +237,32 @@ describe('tunedExample', () => {
     expect(
       label('just Friday', { ...holiday, date: '2026-11-13', endDate: '2026-11-13' }),
     ).toMatchObject({ date: '2026-11-13', endDate: '2026-11-13' });
+  });
+
+  it('keeps a first phrase’s last day where it says something, and leaves one out that does not', () => {
+    const label = (answer: Record<string, unknown>) => {
+      const example = tunedExample(
+        { draft: undefined, earlier: [], referenceDate: TODAY, text: 'x' },
+        { nothingToSchedule: false, ...answer },
+      );
+      return JSON.parse(example?.messages[1].content ?? '{}') as Record<string, unknown>;
+    };
+    const days = { date: '2026-11-13', endDate: '2026-11-15' };
+    expect(label({ ...days, kind: 'event', title: 'Trip' })).toMatchObject(days);
+    // A to-do has no last day to hold.
+    expect(label({ ...days, kind: 'task', title: 'Water the plants' })).toEqual({
+      date: '2026-11-13',
+      kind: 'task',
+      title: 'Water the plants',
+    });
+    // A night that ends after midnight ends the next day by its times alone; two nights do not.
+    const night = { date: '2026-11-13', endTime: '02:00', kind: 'event', startTime: '22:00' };
+    expect(label({ ...night, endDate: '2026-11-14', title: 'Party' })).not.toHaveProperty(
+      'endDate',
+    );
+    expect(label({ ...night, endDate: '2026-11-15', title: 'Festival' })).toMatchObject({
+      endDate: '2026-11-15',
+    });
   });
 
   it('shows a later turn the draft the bench holds', () => {

@@ -58,22 +58,24 @@ export interface TunedExample {
 }
 
 /**
- * The teacher is shown a draft's last day (the plain prompt) and writes
- * it in every answer; the tuned prompt does not show it
- * (`buildTunedRefinePrompt`), so a label that held one the turn did not
- * say would teach a model to write a day it was never given. A later
- * turn's label keeps a last day only where it makes another draft than
- * the same answer without it: the code keeps a draft's days and moves
- * them with its first day by itself, and a new last day, a first day
- * that does not take the days along, or one day again are what the turn
- * said.
+ * A label keeps a last day only where it makes another draft than the
+ * same answer without it. The teacher writes a draft's last day in every
+ * later answer (the plain prompt asks it to), and the code keeps a
+ * draft's days and moves them with its first day by itself, as it keeps
+ * a first day the turn did not say: so a model writes a last day only
+ * where the turn gives one. A new last day, a first day that does not
+ * take the days along, or one day again are what the turn said. The
+ * tuned prompt shows the draft's last day (`buildTunedRefinePrompt`) for
+ * the turns that count from it ("a day longer"). A first phrase's last
+ * day goes the same way where it says nothing: on a to-do, which has
+ * none, and on a night that ends after midnight, which its times say.
  */
-const withoutUnsaidLastDay = (
+const withoutIdleLastDay = (
   answer: Readonly<Record<string, unknown>>,
   turn: TunedTurn,
 ): Record<string, unknown> => {
   const draft = turn.draft === undefined ? undefined : turnDraftOf(turn.draft);
-  if (draft === undefined || answer['endDate'] === undefined) {
+  if (answer['endDate'] === undefined || (turn.draft !== undefined && draft === undefined)) {
     return { ...answer };
   }
   const { endDate: _unsaid, ...without } = answer;
@@ -90,7 +92,7 @@ const withoutUnsaidLastDay = (
 export const tunedExample = (turn: TunedTurn, teacherAnswer: unknown): TunedExample | undefined => {
   const prompt = tunedPrompt(turn);
   const written = tunedAnswer(teacherAnswer, { first: turn.draft === undefined });
-  const answer = written === undefined ? undefined : withoutUnsaidLastDay(written, turn);
+  const answer = written === undefined ? undefined : withoutIdleLastDay(written, turn);
   return prompt === undefined || answer === undefined
     ? undefined
     : {
