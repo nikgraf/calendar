@@ -9,6 +9,7 @@ import {
 } from '@calendar/app-state';
 import { draftZoneRanges, nameWithAddress, type RsvpResponse } from '@calendar/core';
 import { InviteeCombobox } from './InviteeCombobox.tsx';
+import { InviteeName } from './InviteeName.tsx';
 import { FIELD_CLASS as field } from '../ui/fieldStyles.ts';
 import { useFieldFlash } from '../ui/useFlash.ts';
 import { FindTimeFields } from './FindTimeFields.tsx';
@@ -255,12 +256,11 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
         // missing field reads as a bug.
         <FormSection label="Invitees" testId="event-invitees-apple">
           {hasGuests ? (
-            <ul
-              className="text-sm text-ink-secondary [overflow-wrap:anywhere]"
-              data-testid="event-guests-read-only"
-            >
+            <ul className="space-y-1.5 text-sm" data-testid="event-guests-read-only">
               {existing?.attendees?.map((attendee) => (
-                <li key={attendee.email}>{nameWithAddress(attendee)}</li>
+                <li className="flex" key={attendee.email}>
+                  <InviteeName person={attendee} />
+                </li>
               ))}
             </ul>
           ) : null}
