@@ -87,6 +87,11 @@ const atTop = (entries: string, text: string) =>
 const entry = (number: number) =>
   `${String(number)}. **An edit is dropped.** (Codex ${String(number)})\n   - **Needs:** two devices.\n   - **Then:** the edit is lost.\n   - **Fix:** a new op state.`;
 
+/** What the check says of a review section's list item that has no outcome. */
+const bare = (line: string) => [
+  `A list item of a review section is a finding that starts with its outcome (**Fixed**, **Not fixed** or **Not a bug**), or a round's own line: "${line}"`,
+];
+
 describe('missingParts', () => {
   it('passes a complete PR', () => {
     expect(missingParts(complete)).toEqual([]);
@@ -259,6 +264,23 @@ describe('missingParts', () => {
         body: tests('- **Gate:** green.\n\n<details>\n<summary>Log</summary>\n\nok\n\n</details>'),
       }),
     ).toEqual(owed);
+    expect(
+      missingParts({
+        ...complete,
+        body: tests(
+          '<details>\n<summary>Unit</summary>\n\nok\n\n</details>\n\n- **Gate:** green.\n\n<details>\n<summary>Log</summary>\n\nok\n\n</details>',
+        ),
+      }),
+    ).toEqual(owed);
+    // A folded log inside the block stays inside it.
+    expect(
+      missingParts({
+        ...complete,
+        body: tests(
+          '<details>\n<summary>Green.</summary>\n\n- **Gate:** green.\n\n<details>\n<summary>Log</summary>\n\nok\n\n</details>\n\n</details>',
+        ),
+      }),
+    ).toEqual([]);
     for (const summary of [
       '4 unit tests; the gate is green.',
       '4 unit tests; <code>pnpm test</code> is green.',
@@ -289,24 +311,34 @@ describe('missingParts', () => {
       expect(missingParts({ ...complete, body: atTop(entry(2), codex(round)) })).toEqual([]);
     });
 
-    it('wants an outcome at the start of every numbered finding', () => {
+    it('wants an outcome at the start of every list item that is not a round’s own line', () => {
+      for (const [lines, line] of [
+        [
+          '**Round 1** found one.\n\n1. **A guest was sent twice.** Fixed in `c41f09aa`.',
+          '1. **A guest was sent twice.** Fixed in `c41f09aa`.',
+        ],
+        // Under a round's bullet, numbered or not, bold or not.
+        [
+          '- **Round 1** found one.\n  1. **Left as is**: an edit is dropped.',
+          '1. **Left as is**: an edit is dropped.',
+        ],
+        [
+          '- **Round 1** found one, fixed in `c41f09aa`:\n  - A guest was sent twice.',
+          '- A guest was sent twice.',
+        ],
+        // The line older bodies ended a section with.
+        [
+          '- **Round 1** found nothing.\n- Left as is: an edit is dropped, rare.',
+          '- Left as is: an edit is dropped, rare.',
+        ],
+      ] as const) {
+        expect(missingParts({ ...complete, body: codex(lines) })).toEqual(bare(line));
+      }
+      // A round's own line is none, however it names the round.
       expect(
         missingParts({
           ...complete,
-          body: codex(
-            '**Round 1** found one.\n\n1. **A guest was sent twice.** Fixed in `c41f09aa`.',
-          ),
-        }),
-      ).toEqual([
-        'A review finding does not start with its outcome (**Fixed**, **Not fixed** or **Not a bug**): "1. **A guest was sent twice.** Fixed in `c41f09aa`."',
-      ]);
-      // A list under a finding is not a finding.
-      expect(
-        missingParts({
-          ...complete,
-          body: codex(
-            '**Round 1** found one.\n\n1. **Fixed** in `c41f09aa`: a guest was sent twice:\n   1. offline,\n   2. after a restart.',
-          ),
+          body: codex('- **Round 1** found one.\n  1. **Fixed** in `c41f09aa`: sent twice.'),
         }),
       ).toEqual([]);
     });
@@ -332,6 +364,8 @@ describe('missingParts', () => {
       for (const lines of [
         '**Round 1** found one.\n\n- **Not fixed**: an edit is dropped.',
         '- **Round 1** found one.\n  1. **Not fixed**: an edit is dropped.',
+        // The colon inside the bold, as the template's other labels have it.
+        '**Round 1** found one.\n\n1. **Not fixed:** an edit is dropped.',
       ]) {
         expect(missingParts({ ...complete, body: codex(lines) })).toEqual([
           'No "## Not fixed, your call" section, the first of the body, though the reviews mark 1 **Not fixed**.',
@@ -345,6 +379,26 @@ describe('missingParts', () => {
       expect(missingParts({ ...complete, body: atTop('', complete.body) })).toEqual([
         '"## Not fixed, your call" lists no finding: it goes when every real finding was fixed.',
       ]);
+    });
+
+    it('reads no section or finding out of a fenced example', () => {
+      const example = [
+        '```md',
+        '## Not fixed, your call',
+        '',
+        entry(2),
+        '',
+        '## After review (Codex, gpt-6-astra, xhigh)',
+        '',
+        '- A guest was sent twice.',
+        '```',
+      ].join('\n');
+      expect(
+        missingParts({
+          ...complete,
+          body: complete.body.replace('## Try it', `${example}\n\n## Try it`),
+        }),
+      ).toEqual([]);
     });
 
     it('wants that section first, where Nik reads it', () => {

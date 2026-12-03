@@ -96,6 +96,10 @@ const REVIEW_HEADING = /^(?:After review|Reviews?)\b/i;
 
 const withoutComments = (text: string): string => text.replaceAll(/<!--[\s\S]*?-->/g, '');
 
+/** A fenced block shows an example (a body's form, a command): no heading or finding is read out of it. */
+const withoutFences = (text: string): string =>
+  text.replaceAll(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, '');
+
 interface Section {
   readonly heading: string;
   readonly text: string;
@@ -279,13 +283,28 @@ const tryItGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
         'No "## Try it" section with the steps to try the change by hand; a change with none says "Nothing to try: <why>."',
       ];
 
-/** A Tests section that is one folded block and nothing else: `<details>`, a `<summary>`, the list, `</details>`. */
+/** A Tests section that starts folded under a `<summary>` and ends folded. */
 const COLLAPSED = /^<details>\s*<summary>([\s\S]*?)<\/summary>[\s\S]*<\/details>$/i;
 
-/** Folded, under a summary that says something (inline tags aside). */
+/** Whether the `<details>` that opens the text closes only at its end: two blocks would leave what is between them open. */
+const oneBlock = (text: string): boolean => {
+  const tags = Array.from(text.matchAll(/<(\/?)details\b[^>]*>/gi));
+  let depth = 0;
+  for (const [index, tag] of tags.entries()) {
+    depth += tag[1] === '/' ? -1 : 1;
+    if (depth <= 0 && index < tags.length - 1) {
+      return false;
+    }
+  }
+  return depth === 0;
+};
+
+/** One folded block and nothing else, under a summary that says something (inline tags aside). */
 const collapsed = (text: string): boolean => {
   const summary = COLLAPSED.exec(text.trim())?.[1];
-  return summary !== undefined && summary.replaceAll(/<[^>]*>/g, '').trim() !== '';
+  return (
+    summary !== undefined && summary.replaceAll(/<[^>]*>/g, '').trim() !== '' && oneBlock(text)
+  );
 };
 
 const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
@@ -295,25 +314,40 @@ const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
       ]
     : [];
 
-/** A line that starts a numbered entry at the left edge: a finding in a review section, an entry at the top. */
+/** A line that starts a numbered entry at the left edge: an entry of the section at the top. */
 const NUMBERED = /^\d+\.\s/;
-/** A finding's line once it says how it ended. */
-const OUTCOME = /^\d+\.\s+\*\*(?:Fixed|Not fixed|Not a bug)\*\*/i;
-/** A finding left unfixed, under any list marker and at any indent: a bulleted or nested one is owed its entry too. */
-const NOT_FIXED = /^\s*(?:\d+\.|[-*+])\s+\*\*Not fixed\*\*/i;
+/** A list item under any marker, at any indent: its text. */
+const ITEM = /^\s*(?:\d+\.|[-*+])\s+(.*)$/;
+/** How a finding ended, at the start of its line; the colon may sit inside the bold. */
+const OUTCOME = /^\*\*(Fixed|Not fixed|Not a bug):?\*\*/i;
+
+/** A round's own line as a list item: "- **Round 2** found nothing.", or one that names its reviewer first. */
+const isRoundLine = (item: string): boolean => {
+  const head = roundHead(item);
+  return /^Round\b/i.test(head) || leadsRound(head);
+};
 
 /**
- * The findings' outcomes: every numbered line of a review section starts
- * with one, and each finding marked Not fixed has its entry in the first
- * section, where Nik decides on it.
+ * The findings' outcomes. In a review section every list item is a
+ * finding, bar a round's own line, and starts with its outcome: a list
+ * under a finding, a note as a bullet and a "Left as is" line would each
+ * be a finding the check cannot place. Each finding marked Not fixed has
+ * its entry in the first section, where Nik decides on it.
  */
 const findingGaps = (
   parts: ReadonlyArray<Section>,
   reviews: ReadonlyArray<Section>,
 ): ReadonlyArray<string> => {
-  const lines = reviews.flatMap(({ text }) => text.split('\n'));
-  const bare = lines.find((line) => NUMBERED.test(line) && !OUTCOME.test(line));
-  const left = lines.filter((line) => NOT_FIXED.test(line)).length;
+  const findings = reviews
+    .flatMap(({ text }) => text.split('\n'))
+    .flatMap((line) => {
+      const item = ITEM.exec(line)?.[1];
+      return item === undefined || isRoundLine(item)
+        ? []
+        : [{ line: line.trim(), outcome: OUTCOME.exec(item)?.[1]?.toLowerCase() }];
+    });
+  const bare = findings.find(({ outcome }) => outcome === undefined);
+  const left = findings.filter(({ outcome }) => outcome === 'not fixed').length;
   const top = parts.find(({ heading }) => NOT_FIXED_HEADING.test(heading));
   const listed = top?.text.split('\n').filter((line) => NUMBERED.test(line)).length ?? 0;
   const counts = `the reviews mark ${String(left)} **Not fixed**, "## ${NOT_FIXED_SECTION}" lists ${String(listed)}`;
@@ -321,7 +355,7 @@ const findingGaps = (
     ...(bare === undefined
       ? []
       : [
-          `A review finding does not start with its outcome (**Fixed**, **Not fixed** or **Not a bug**): "${bare.trim()}"`,
+          `A list item of a review section is a finding that starts with its outcome (**Fixed**, **Not fixed** or **Not a bug**), or a round's own line: "${bare.line}"`,
         ]),
     ...(top !== undefined && parts[0] !== top
       ? [`"## ${NOT_FIXED_SECTION}" is the first section: Nik decides on it before he reads on.`]
@@ -343,7 +377,7 @@ const findingGaps = (
 /** Everything the PR still lacks, as sentences for the check's output; empty when it is complete. */
 
 export const missingParts = (pr: PullRequest): ReadonlyArray<string> => {
-  const body = withoutComments(pr.body).replaceAll('\r\n', '\n');
+  const body = withoutFences(withoutComments(pr.body).replaceAll('\r\n', '\n'));
   const parts = sections(body);
   const user = parts.find(({ heading }) => heading === USER_SECTION);
   // A reviewer counts when a review section's heading names it ("## After

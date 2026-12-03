@@ -145,8 +145,16 @@ the rule against:
 One section per reviewer, named after what actually ran. Per round one
 line on what it found, then every finding as one numbered line that
 starts with its outcome. The numbers count on through the section's
-rounds, so "Codex 3" names one finding. `PR complete` fails a numbered
-line without an outcome.
+rounds, so "Codex 3" names one finding.
+
+`PR complete` reads every list item of a review section as a finding,
+bar a round's own line, and fails one without an outcome. So a finding
+is one line with no list under it, and anything else a section says (how
+a round was run, a note) is a plain paragraph. A finding that a later
+round or the other reviewer reports again keeps its first number and
+gets no second line: that round's own line says so ("**Round 2** found
+Codex 2 again and nothing new."), and its entry at the top cites every
+report ("Opus 3, Codex 2").
 
 - **Fixed** in `<sha>`: what went wrong and for whom, then what the fix
   does.

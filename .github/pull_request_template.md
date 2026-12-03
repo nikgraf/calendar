@@ -87,6 +87,9 @@ one "**Desktop and iOS:**" line. A change with nothing to try by hand
 Every finding is one numbered line that starts with its outcome: Fixed,
 Not fixed or Not a bug. The numbers count on through a section's rounds.
 A round with nothing to report is one line: "**Round 2** found nothing."
+The check reads every list item here as a finding: a note is a plain
+paragraph, and a finding reported twice keeps its first line only
+(.agents/skills/ship-pr/REVIEW.md → Recording a round).
 
 No decisions entry for this PR? Say so in one line: "No decisions entry: <why>."
 -->

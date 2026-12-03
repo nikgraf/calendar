@@ -1554,8 +1554,8 @@ Electron binary (`electron --version`) and run spec files sequentially.
   `maestroRetry.ts`), and the step summary names the tag.
 - `pr-complete.yml` (PRs, ubuntu): `PR complete` fails a ready PR whose
   body owes something or is not in the shape Nik reads: a review stage,
-  a finding without its outcome or left unfixed without its entry at the
-  top, the steps to try it, a screenshot, its `docs/decisions.md` record,
+  a listed finding without its outcome or left unfixed without its entry
+  at the top, the steps to try it, a screenshot, its `docs/decisions.md` record,
   a long opening, an open Tests list (`scripts/prComplete.ts` has all of
   it); drafts pass unchecked. It is a
   commit status on the PR's head, which the `Post PR complete` job sets
