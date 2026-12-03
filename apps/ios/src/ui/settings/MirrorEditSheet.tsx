@@ -504,7 +504,7 @@ const makeStyles = (colors: ThemeColors) =>
       marginTop: 2,
     },
     sheet: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.canvas,
       flex: 1,
     },
     sheetHeader: {

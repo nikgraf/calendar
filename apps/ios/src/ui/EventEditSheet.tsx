@@ -201,11 +201,14 @@ function EditorHeader({
   birthday,
   editor,
   onClose,
+  presentation,
   title,
 }: {
   readonly birthday: boolean;
   readonly editor: Editor;
   readonly onClose: () => void;
+  /** The route's header sits on the grouped ground, the modal's on the plain sheet. */
+  readonly presentation: 'modal' | 'route';
   readonly title: string;
 }) {
   const styles = useSheetStyles();
@@ -221,7 +224,7 @@ function EditorHeader({
     <View style={styles.editorHeader}>
       <View style={styles.capsuleSide}>
         <SheetButton
-          ground="grouped"
+          ground={presentation === 'route' ? 'grouped' : 'plain'}
           label={birthday ? 'Done' : 'Cancel'}
           onPress={onClose}
           testID="editor-cancel"
@@ -962,6 +965,7 @@ export function EventEditSheet({
       birthday={birthday !== undefined}
       editor={editor}
       onClose={discard.cancel}
+      presentation={presentation}
       title={birthday ? 'Birthday' : `${verb} ${capitalize(noun)}`}
     />
   );
