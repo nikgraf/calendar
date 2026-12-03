@@ -98,12 +98,13 @@ const withoutComments = (text: string): string => text.replaceAll(/<!--[\s\S]*?-
 
 /**
  * A fenced block shows an example (a body's form, a command): no heading
- * or finding is read out of it. The fence may be indented with a list
- * item, and it ends at a fence at least as long as the one that opened
- * it, so an example inside a longer fence stays inside.
+ * or finding is read out of it. As Markdown has it: the fence may be
+ * indented with a list item, and it ends at a bare fence at least as long
+ * as the one that opened it, so an example inside a longer fence stays
+ * inside, and so does a line that opens a fence with a language.
  */
 const withoutFences = (text: string): string =>
-  text.replaceAll(/^[ \t]*(`{3,}(?!`)|~{3,}(?!~))[^\n]*\n[\s\S]*?^[ \t]*\1[^\n]*$/gm, '');
+  text.replaceAll(/^[ \t]*(`{3,}(?!`)|~{3,}(?!~))[^\n]*\n[\s\S]*?^[ \t]*\1(?:`*|~*)[ \t]*$/gm, '');
 
 interface Section {
   readonly heading: string;
@@ -321,9 +322,9 @@ const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
     : [];
 
 /** A line that starts a numbered entry at the left edge: an entry of the section at the top. */
-const NUMBERED = /^\d+\.\s/;
+const NUMBERED = /^\d+[.)]\s/;
 /** A list item under any marker, at any indent: its text. */
-const ITEM = /^\s*(?:\d+\.|[-*+])\s+(.*)$/;
+const ITEM = /^\s*(?:\d+[.)]|[-*+])\s+(.*)$/;
 /** How a finding ended, at the start of its line; the colon may sit inside the bold. */
 const OUTCOME = /^\*\*(Fixed|Not fixed|Not a bug):?\*\*/i;
 

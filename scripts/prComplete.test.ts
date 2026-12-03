@@ -438,6 +438,28 @@ describe('missingParts', () => {
       ).toEqual([]);
     });
 
+    it('reads a list numbered "1)" as it reads "1."', () => {
+      const lines = '**Round 1** found one.\n\n1) **Not fixed**: an edit is dropped.';
+      expect(missingParts({ ...complete, body: codex(lines) })).toEqual([
+        'No "## Not fixed, your call" section, the first of the body, though the reviews mark 1 **Not fixed**.',
+      ]);
+      expect(
+        missingParts({ ...complete, body: atTop(entry(1).replace('1.', '1)'), codex(lines)) }),
+      ).toEqual([]);
+    });
+
+    it('ends a fenced example only at a bare fence', () => {
+      // "```ts" inside the example is a line of it, as Markdown has it.
+      expect(
+        missingParts({
+          ...complete,
+          body: codex(
+            '**Round 1** found one.\n\n1. **Fixed** in `c41f09aa`: the doc showed a broken fence.\n\n```md\n```ts\n- a line of the example\n```',
+          ),
+        }),
+      ).toEqual([]);
+    });
+
     it('wants that section first, where Nik reads it', () => {
       const below = codex(round).replace(
         '## Try it',
