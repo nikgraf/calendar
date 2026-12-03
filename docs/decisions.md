@@ -1391,16 +1391,16 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
-- **Model v3's practice data: three teacher answers a turn, a last day as
-  said** (2026-12-03, #395) — the teacher is not the same run to run (24%
-  of turns had more than one reading), so a turn's label is the answer of
-  three that the others agree with most, part by part. A last day is
-  written as it was said ("09", "03-14", "+2d"), and the tuned prompt
-  shows a draft's last day: prompt and model version move together. The
-  keep rules compare words, a phrase against its own brief's examples.
-  Rejected: one answer a turn; parts merged across answers; a rule for
-  an hour said without a part of the day. Open: v3 is not trained or
-  measured yet (todo.md).
+- **Model v3: three teacher answers a turn, a last day as said, the
+  prompt tied to its release** (2026-12-03, #395) — the teacher is not
+  the same run to run (24% of turns had more than one reading), so a
+  turn's label is the answer of three that the others agree with most,
+  part by part. A last day is written as it was said ("09", "03-14",
+  "+2d"), and the tuned prompt shows a draft's last day: a prompt names
+  the release trained on it, and a test holds the manifest to that
+  name. v3 reads 407 of 436 bench cases (v2 360). Rejected: one answer a
+  turn; parts merged across answers; a rule for an hour said without a
+  part of the day, which v3 still reads both ways (todo.md).
 - **The labelling conventions, and a last day in the answer**
   (2026-12-01, #390) — the teacher and the bench read five things
   differently, so a model trained on the one failed the other. Nik

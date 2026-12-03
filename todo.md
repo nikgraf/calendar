@@ -215,42 +215,36 @@ was written; re-verify before starting one.
       prompt each, in the next version's one training run); they have no
       bench yet (capture's schema leaves the time and place optional,
       and Apple's model filled no optional field on any quick-add phrase
-      in the bench, 2026-11-11, unmeasured for capture). v2 reads 263 of
-      305 bench cases (v1 237; the bench as it grew on 2026-11-15, #327) and
-      misses, heaviest first: a place narrowed to its city or street
-      (eight flows: "it's in Vienna" after a venue writes the city
-      alone; the data has no such turn, only real replacements); guests
-      in a later turn ("invite Sarah instead of Tom", "Jörg doch nicht",
-      "invite him too", two names joined by "and") and in a long phrase;
-      "a week later" counted from today, not from the draft's day; an
-      end said on its own ("it ends at 11", "from 10pm to 2am"); a long
-      phrase's note; a typo in the day ("tomorow", "wendsday"); "Call
-      tomorrow at 4, invite Max" as a to-do; a title that keeps "event
-      for". Find a time (109 of 124) titles a sentence that names no
-      purpose with its own words ("Find 30 minutes") and reads "the next
-      two weeks" as starting next Monday. The five conventions the
-      teacher and the bench read differently are decided (#390): a
-      destination stays in the title and is no place, a to-do's place
-      stays in its title, days said as a span make a draft of several
-      days, something to do at a place at a clock time is an event
-      there unless it is said as a to-do, and what is done at the place
-      named (a hike up a hill) happens there. The teacher's prompt
-      states them (`plain.ts`) and
-      an answer can write its last day (`endDate`), which v2 was never
-      trained to. v3's practice rows are made with that prompt (#395:
-      three teacher answers a turn, a last day written as said, the
-      tuned prompt shows a draft's last day; 14,538 rows), and v3 is
-      not trained or measured yet: the base model and MLX are no longer
-      on the Mac. 816 of the earlier rounds' threads are still to label
-      (`TRAIN_DATA=label,said,export` goes on where it stopped). What
-      the teacher's labels leave for Nik to weigh: an hour said without
-      a part of the day wavers where both hours are plausible ("Zug nach
-      Linz am Freitag um sechs" is 18:00 in 18 of 26 answers, "David am
-      Praterstern abholen, morgen um halb sechs" 17:30 in 22 of 26);
-      something to hand in at a place at a clock time is often a to-do,
-      against the fourth reading ("Paket bei der Post abgeben, Montag
-      um fünf" in 20 of 25); a later turn can give a to-do a last day
-      ("bis freitag", nine labels). In
+      in the bench, 2026-11-11, unmeasured for capture). v3 (#395) reads
+      407 of 436 bench cases (v2 360; the bench since the recordings and
+      the conventions of #390, each model on its own prompt) and misses
+      among the open ones, heaviest first: a long phrase's note,
+      reminders or guest (six cases); an hour said without a part of the
+      day, read both ways wrong ("morgen um halb sechs" at 05:30 and
+      "Drinks … um neun" at 09:00, "Yoga every day at 7" at 19:00, "move
+      it to 1" at 01:00 after a picnic at 12); "a week later" counted
+      from today, not from the draft's day, and "a week from today" on
+      today; a day corrected inside a phrase ("tuesday sorry wednesday");
+      a typo in the day ("wendsday"); "doch nur am Montag" leaving a
+      span its days; "no specific time" leaving a to-do its time; "the
+      Berlin one" as a place of its own; "zu Mittag" at 12:00 where the
+      cases say 12:30. Find a time (106 of 124 without the word rules,
+      116 with) still ends "the next two weeks" on next week's Sunday,
+      and titles three sentences that name no purpose with a word of
+      theirs ("hour", "weekday").
+      The hour without a part of the day is the teacher's: it wavers
+      where both hours are plausible ("Zug nach Linz am Freitag um
+      sechs" is 18:00 in 18 of 26 answers, "David am Praterstern
+      abholen, morgen um halb sechs" 17:30 in 22 of 26), and three
+      answers a turn settle a label, not what the hour should be: a
+      reading for Nik to decide, as the five of #390 were. Two more of
+      its labels to weigh: something to hand in at a place at a clock
+      time is often a to-do, against the fourth reading ("Paket bei der
+      Post abgeben, Montag um fünf" in 20 of 25); a later turn can give
+      a to-do a last day ("bis freitag", nine labels). 816 of the
+      earlier rounds' threads are not labelled on the five readings yet
+      (`TRAIN_DATA=label,said,export` goes on where it stopped; about
+      US$2). In
       the thread, a full name does not close an open choice of guests
       ("invite Anna", then "invite Anna Lee" leaves Anna to pick from:
       `flow-lunch-guests` fails on it for every model). For the next
