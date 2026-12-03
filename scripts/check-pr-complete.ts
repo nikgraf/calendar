@@ -4,8 +4,8 @@
  * body and files from GitHub and fails when something is still owed —
  * the short opening, the user section, the steps to try it, a review
  * stage, a listed finding without its outcome or left unfixed without
- * its entry at the top, a platform's screenshots or the decisions record
- * (scripts/prComplete.ts says what counts).
+ * its entry after the decisions, a platform's screenshots or the
+ * decisions record (scripts/prComplete.ts says what counts).
  *
  *   GITHUB_TOKEN=$(gh auth token) node scripts/check-pr-complete.ts <number> [--ready] [--status]
  *

@@ -76,12 +76,13 @@ const words = (count: number) => Array.from({ length: count }, () => 'word').joi
 const codex = (lines: string) =>
   complete.body.replace(/(## After review \(Codex[^\n]*\n\n)[\s\S]*$/, `$1${lines}\n`);
 
-/** A body with the section of unfixed findings put first. */
-const atTop = (entries: string, text: string) =>
-  text.replace(
-    '## What changes for the user',
-    `## Not fixed, your call\n\nReal review findings, judged not worth fixing in this PR.\n\n${entries}\n\n## What changes for the user`,
-  );
+/** The section of unfixed findings with these entries. */
+const unfixedSection = (entries: string) =>
+  `## Not fixed, your call\n\nReal review findings, judged not worth fixing in this PR.\n\n${entries}`;
+
+/** A body with that section where it belongs, right after the decisions. */
+const withUnfixed = (entries: string, text: string) =>
+  text.replace('## Tests', `${unfixedSection(entries)}\n\n## Tests`);
 
 /** One entry of that section, for the Codex finding of this number. */
 const entry = (number: number) =>
@@ -111,7 +112,7 @@ describe('missingParts', () => {
       '## Decisions\n\n- x\n\n## What changes for the user',
     );
     expect(missingParts({ ...complete, body: decisionsFirst })).toEqual([
-      '"## What changes for the user" is the first section; only "## Not fixed, your call" comes before it.',
+      '"## What changes for the user" is the first section.',
     ]);
     expect(
       missingParts({
@@ -310,14 +311,14 @@ describe('missingParts', () => {
       '**Round 1** found three.',
       '',
       '1. **Fixed** in `c41f09aa`: a guest was sent twice. The op keeps its id.',
-      '2. **Not fixed**: an edit is dropped. It is listed at the top.',
+      '2. **Not fixed**: an edit is dropped. It is listed under "Not fixed, your call".',
       '3. **Not a bug**: "the fake never answers 410". It does.',
       '',
       '**Round 2** found nothing.',
     ].join('\n');
 
-    it('passes every finding with its outcome, the unfixed ones listed first', () => {
-      expect(missingParts({ ...complete, body: atTop(entry(2), codex(round)) })).toEqual([]);
+    it('passes every finding with its outcome, the unfixed ones listed after the decisions', () => {
+      expect(missingParts({ ...complete, body: withUnfixed(entry(2), codex(round)) })).toEqual([]);
     });
 
     it('wants an outcome at the start of every list item that is not a round’s own line', () => {
@@ -352,20 +353,20 @@ describe('missingParts', () => {
       ).toEqual([]);
     });
 
-    it('wants each finding left unfixed listed in the first section', () => {
+    it('wants each finding left unfixed listed in the section after the decisions', () => {
       expect(missingParts({ ...complete, body: codex(round) })).toEqual([
-        'No "## Not fixed, your call" section, the first of the body, though the reviews mark 1 **Not fixed**.',
+        'No "## Not fixed, your call" section after "## Decisions", though the reviews mark 1 **Not fixed**.',
       ]);
       const two = round.replace('3. **Not a bug**', '3. **Not fixed**');
-      expect(missingParts({ ...complete, body: atTop(entry(2), codex(two)) })).toEqual([
-        'Every finding left unfixed has one entry at the top: the reviews mark 2 **Not fixed**, "## Not fixed, your call" lists 1.',
+      expect(missingParts({ ...complete, body: withUnfixed(entry(2), codex(two)) })).toEqual([
+        'Every finding left unfixed has one entry of its own: the reviews mark 2 **Not fixed**, "## Not fixed, your call" lists 1.',
       ]);
       expect(
-        missingParts({ ...complete, body: atTop(`${entry(2)}\n${entry(3)}`, codex(two)) }),
+        missingParts({ ...complete, body: withUnfixed(`${entry(2)}\n${entry(3)}`, codex(two)) }),
       ).toEqual([]);
       // A section left from the template, or a finding fixed since.
-      expect(missingParts({ ...complete, body: atTop(entry(2), complete.body) })).toEqual([
-        'Every finding left unfixed has one entry at the top: the reviews mark 0 **Not fixed**, "## Not fixed, your call" lists 1.',
+      expect(missingParts({ ...complete, body: withUnfixed(entry(2), complete.body) })).toEqual([
+        'Every finding left unfixed has one entry of its own: the reviews mark 0 **Not fixed**, "## Not fixed, your call" lists 1.',
       ]);
     });
 
@@ -377,15 +378,17 @@ describe('missingParts', () => {
         '**Round 1** found one.\n\n1. **Not fixed:** an edit is dropped.',
       ]) {
         expect(missingParts({ ...complete, body: codex(lines) })).toEqual([
-          'No "## Not fixed, your call" section, the first of the body, though the reviews mark 1 **Not fixed**.',
+          'No "## Not fixed, your call" section after "## Decisions", though the reviews mark 1 **Not fixed**.',
         ]);
-        expect(missingParts({ ...complete, body: atTop(entry(1), codex(lines)) })).toEqual([]);
+        expect(missingParts({ ...complete, body: withUnfixed(entry(1), codex(lines)) })).toEqual(
+          [],
+        );
       }
     });
 
     it('fails that section once it lists nothing', () => {
       // Every finding in it was fixed since, and the heading stayed.
-      expect(missingParts({ ...complete, body: atTop('', complete.body) })).toEqual([
+      expect(missingParts({ ...complete, body: withUnfixed('', complete.body) })).toEqual([
         '"## Not fixed, your call" lists no finding: it goes when every real finding was fixed.',
       ]);
     });
@@ -441,10 +444,13 @@ describe('missingParts', () => {
     it('reads a list numbered "1)" as it reads "1."', () => {
       const lines = '**Round 1** found one.\n\n1) **Not fixed**: an edit is dropped.';
       expect(missingParts({ ...complete, body: codex(lines) })).toEqual([
-        'No "## Not fixed, your call" section, the first of the body, though the reviews mark 1 **Not fixed**.',
+        'No "## Not fixed, your call" section after "## Decisions", though the reviews mark 1 **Not fixed**.',
       ]);
       expect(
-        missingParts({ ...complete, body: atTop(entry(1).replace('1.', '1)'), codex(lines)) }),
+        missingParts({
+          ...complete,
+          body: withUnfixed(entry(1).replace('1.', '1)'), codex(lines)),
+        }),
       ).toEqual([]);
     });
 
@@ -460,14 +466,34 @@ describe('missingParts', () => {
       ).toEqual([]);
     });
 
-    it('wants that section first, where Nik reads it', () => {
-      const below = codex(round).replace(
-        '## Try it',
-        `## Not fixed, your call\n\n${entry(2)}\n\n## Try it`,
-      );
-      expect(missingParts({ ...complete, body: below })).toEqual([
-        '"## Not fixed, your call" is the first section: Nik decides on it before he reads on.',
-      ]);
+    it('wants that section right after the decisions', () => {
+      const misplaced = '"## Not fixed, your call" comes right after "## Decisions".';
+      // Above the decisions, or below the tests.
+      for (const heading of ['## Try it', '## After review (Claude']) {
+        expect(
+          missingParts({
+            ...complete,
+            body: codex(round).replace(heading, `${unfixedSection(entry(2))}\n\n${heading}`),
+          }),
+        ).toEqual([misplaced]);
+      }
+      // At the top, it also takes the user section's place.
+      expect(
+        missingParts({
+          ...complete,
+          body: codex(round).replace(
+            '## What changes for the user',
+            `${unfixedSection(entry(2))}\n\n## What changes for the user`,
+          ),
+        }),
+      ).toEqual(['"## What changes for the user" is the first section.', misplaced]);
+      // A body with no decisions has no place for it.
+      expect(
+        missingParts({
+          ...complete,
+          body: withUnfixed(entry(2), codex(round)).replace('## Decisions', '## Notes'),
+        }),
+      ).toEqual([misplaced]);
     });
   });
 

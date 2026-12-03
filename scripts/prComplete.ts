@@ -3,9 +3,9 @@
  * (.agents/skills/ship-pr/SKILL.md): Nik merges a green PR that looks done,
  * so whatever is still owed has to show as a failing check, not as a note
  * in the body. That covers the body's shape too (a short opening, the
- * findings left unfixed at the top, the steps to try it, the tests folded
- * away): it is what Nik reads. `check-pr-complete.ts` runs this on
- * GitHub's copy of a PR.
+ * steps to try it, the findings left unfixed after the decisions, the
+ * tests folded away): it is what Nik reads. `check-pr-complete.ts` runs
+ * this on GitHub's copy of a PR.
  */
 
 export interface PullRequest {
@@ -23,9 +23,10 @@ type Platform = 'Desktop' | 'iOS';
 
 const USER_SECTION = 'What changes for the user';
 
-/** The section of real review findings left unfixed, for Nik to decide on: the only one that comes before the user section. */
+/** The section of real review findings left unfixed, for Nik to decide on: it comes right after the decisions. */
 const NOT_FIXED_SECTION = 'Not fixed, your call';
 const NOT_FIXED_HEADING = /^Not fixed\b/i;
+const DECISIONS_HEADING = /^Decisions\b/i;
 
 /** The section of steps to try the change by hand. */
 const TRY_HEADING = /^Try it\b/i;
@@ -87,7 +88,7 @@ export const PLACEHOLDERS = [
   'flows added or changed; what ran locally',
   '**Round 1** found …',
   'what went wrong and for whom. What the fix does.',
-  'what goes wrong. It is listed at the top.',
+  'what goes wrong. It is listed under "Not fixed, your call".',
   'what the reviewer said, and why it does not hold',
 ] as const;
 
@@ -262,19 +263,14 @@ const openingGaps = (body: string): ReadonlyArray<string> => {
       : [];
 };
 
-/** The user section: there, with something in it, and first but for the unfixed findings. */
+/** The user section: there, first, and with something in it. */
 const userSectionGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> => {
   const user = parts.find(({ heading }) => heading === USER_SECTION);
   if (user === undefined) {
     return [`No "## ${USER_SECTION}" section.`];
   }
-  const first = parts.find(({ heading }) => !NOT_FIXED_HEADING.test(heading));
   return [
-    ...(first === user
-      ? []
-      : [
-          `"## ${USER_SECTION}" is the first section; only "## ${NOT_FIXED_SECTION}" comes before it.`,
-        ]),
+    ...(parts[0] === user ? [] : [`"## ${USER_SECTION}" is the first section.`]),
     ...(user.text.trim() === ''
       ? [`"## ${USER_SECTION}" is empty: a change with nothing visible says so in one line.`]
       : []),
@@ -321,7 +317,7 @@ const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
       ]
     : [];
 
-/** A line that starts a numbered entry at the left edge: an entry of the section at the top. */
+/** A line that starts a numbered entry at the left edge: an entry of the unfixed findings' section. */
 const NUMBERED = /^\d+[.)]\s/;
 /** A list item under any marker, at any indent: its text. */
 const ITEM = /^\s*(?:\d+[.)]|[-*+])\s+(.*)$/;
@@ -339,7 +335,8 @@ const isRoundLine = (item: string): boolean => {
  * finding, bar a round's own line, and starts with its outcome: a list
  * under a finding, a note as a bullet and a "Left as is" line would each
  * be a finding the check cannot place. Each finding marked Not fixed has
- * its entry in the first section, where Nik decides on it.
+ * its entry in the section right after the decisions, where Nik decides
+ * on it: the user section stays the first.
  */
 const findingGaps = (
   parts: ReadonlyArray<Section>,
@@ -355,8 +352,9 @@ const findingGaps = (
     });
   const bare = findings.find(({ outcome }) => outcome === undefined);
   const left = findings.filter(({ outcome }) => outcome === 'not fixed').length;
-  const top = parts.find(({ heading }) => NOT_FIXED_HEADING.test(heading));
-  const listed = top?.text.split('\n').filter((line) => NUMBERED.test(line)).length ?? 0;
+  const unfixed = parts.find(({ heading }) => NOT_FIXED_HEADING.test(heading));
+  const before = unfixed === undefined ? undefined : parts[parts.indexOf(unfixed) - 1];
+  const listed = unfixed?.text.split('\n').filter((line) => NUMBERED.test(line)).length ?? 0;
   const counts = `the reviews mark ${String(left)} **Not fixed**, "## ${NOT_FIXED_SECTION}" lists ${String(listed)}`;
   return [
     ...(bare === undefined
@@ -364,18 +362,18 @@ const findingGaps = (
       : [
           `A list item of a review section is a finding that starts with its outcome (**Fixed**, **Not fixed** or **Not a bug**), or a round's own line: "${bare.line}"`,
         ]),
-    ...(top !== undefined && parts[0] !== top
-      ? [`"## ${NOT_FIXED_SECTION}" is the first section: Nik decides on it before he reads on.`]
+    ...(unfixed !== undefined && !DECISIONS_HEADING.test(before?.heading ?? '')
+      ? [`"## ${NOT_FIXED_SECTION}" comes right after "## Decisions".`]
       : []),
-    ...(top === undefined && left > 0
+    ...(unfixed === undefined && left > 0
       ? [
-          `No "## ${NOT_FIXED_SECTION}" section, the first of the body, though the reviews mark ${String(left)} **Not fixed**.`,
+          `No "## ${NOT_FIXED_SECTION}" section after "## Decisions", though the reviews mark ${String(left)} **Not fixed**.`,
         ]
       : []),
-    ...(top !== undefined && listed !== left
-      ? [`Every finding left unfixed has one entry at the top: ${counts}.`]
+    ...(unfixed !== undefined && listed !== left
+      ? [`Every finding left unfixed has one entry of its own: ${counts}.`]
       : []),
-    ...(top !== undefined && listed === 0 && left === 0
+    ...(unfixed !== undefined && listed === 0 && left === 0
       ? [`"## ${NOT_FIXED_SECTION}" lists no finding: it goes when every real finding was fixed.`]
       : []),
   ];

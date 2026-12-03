@@ -66,7 +66,8 @@ prints the path.
    The next round reviews the fix too.
 4. A confirmed Codex finding is weighed first (next section). Worth
    fixing: as in 3. Left: no test and no fix; it is recorded as
-   **Not fixed** and listed at the top of the body, where Nik decides.
+   **Not fixed** and listed under `## Not fixed, your call`, where Nik
+   decides.
 5. Before the next round, run `SELF-CHECK.md` again on the fix commit
    alone: a fix brings in the next round's bug often enough, and the same
    bug often sits in a sibling path.
@@ -115,8 +116,9 @@ needs and what happens then, you have not understood it yet: read on,
 or fix it.
 
 A finding left unfixed is not dropped. It gets an entry under
-`## Not fixed, your call`, the first section of the body, with the three
-answers and the loss first when there is one, and Nik decides. A
+`## Not fixed, your call`, the section right after the body's decisions,
+with the three answers and the loss first when there is one, and Nik
+decides. A
 confirmed Opus finding left on purpose (an older bug this PR does not
 touch) is listed there the same way. One that Nik wants fixed gets its
 failing test, the fix and the gate, and moves into its review section as
@@ -153,13 +155,13 @@ is one line with no list under it, and anything else a section says (how
 a round was run, a note) is a plain paragraph. A finding that a later
 round or the other reviewer reports again keeps its first number and
 gets no second line: that round's own line says so ("**Round 2** found
-Codex 2 again and nothing new."), and its entry at the top cites every
-report ("Opus 3, Codex 2").
+Codex 2 again and nothing new."), and its entry under "Not fixed, your
+call" cites every report ("Opus 3, Codex 2").
 
 - **Fixed** in `<sha>`: what went wrong and for whom, then what the fix
   does.
-- **Not fixed**: what goes wrong. It has its entry at the top; the check
-  counts both.
+- **Not fixed**: what goes wrong. It has its entry under "Not fixed,
+  your call"; the check counts both.
 - **Not a bug**: what the reviewer said, and why it does not hold.
 
 The findings below are made up, to show the form:
@@ -179,10 +181,10 @@ The findings below are made up, to show the form:
 **Round 1** found two.
 
 1. **Fixed** in `c41f09aa`: a guest added offline was sent twice after a restart. The op keeps its id across the restart.
-2. **Not fixed**: an edit saved while another device removes its calendar is dropped. It is listed at the top.
+2. **Not fixed**: an edit saved while another device removes its calendar is dropped. It is listed under "Not fixed, your call".
 ```
 
-And the entry at the top, in the body's first section:
+And its entry, in the section right after the body's decisions:
 
 ```md
 ## Not fixed, your call

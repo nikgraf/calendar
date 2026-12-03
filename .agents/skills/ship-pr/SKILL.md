@@ -101,8 +101,8 @@ code before acting on it, then:
 - A confirmed Codex finding is weighed first (`REVIEW.md` → Weighing a
   finding): worth fixing, or a corner so rare that the fix costs more
   than it saves. You judge that yourself, on the model the session runs
-  on. Worth fixing: test, fix, gate. Left: it goes to the top of the
-  body, where Nik decides (step 7).
+  on. Worth fixing: test, fix, gate. Left: it gets an entry under
+  `## Not fixed, your call`, where Nik decides (step 7).
 
 Record every finding in the body with its outcome (step 7). If Codex
 cannot run (usage limit), its round is still owed: an extra Opus round
@@ -121,19 +121,15 @@ silently.
 ## 7. The PR body
 
 Start from `.github/pull_request_template.md` (`gh pr create --body-file`
-does not read it for you). Nik reads the body from the top: what he has
-to decide or can try comes first, the proof comes last.
+does not read it for you). Nik reads the body from the top: what changes
+and how to try it come first, then what was decided and what is left for
+him to decide, and the proof comes last.
 
 - **The opening: one short sentence in plain words.** Say what changes as
   you would to someone who has never seen the code: no file, function or
   package name, no PR number, no list of three things. 25 words at most
   (the check counts them). "The Mac app now says why it can't start,
   instead of showing an empty window." The rest belongs in a section.
-- `## Not fixed, your call`, only when a review left a real finding
-  unfixed (step 5), and then the first section: one numbered entry per
-  finding with what goes wrong, what it needs, what happens then and what
-  the fix would take, so Nik can say which he wants fixed. Name the model
-  that judged. No such finding, no section.
 - `## What changes for the user`: bullets, each led by a bold phrase
   naming the change as the user meets it, then what they now see or can
   do, then what happened before. Name each platform when they differ (iOS,
@@ -156,6 +152,13 @@ to decide or can try comes first, the proof comes last.
   docs change.").
 - `## Decisions`: what was decided, what was rejected and why, what is
   left as it is.
+- `## Not fixed, your call`, right after the decisions and only when a
+  review left a real finding unfixed (step 5): one numbered entry per
+  finding with what goes wrong, what it needs, what happens then and what
+  the fix would take, so Nik can say which he wants fixed. Name the model
+  that judged. No such finding, no section. It never goes above
+  `## What changes for the user`, which stays the first section (Nik,
+  2026-12-04).
 - `## Tests`: what proves it and what ran locally, on which build. The
   list is collapsed: it sits in `<details>`, under a one-line `<summary>`
   that says what ran and that it is green ("14 unit tests, the editor
@@ -165,8 +168,8 @@ to decide or can try comes first, the proof comes last.
   `## After review (Codex, gpt-6-astra, xhigh)`: per round one line on
   what it found, then every finding as one numbered line that starts with
   its outcome: **Fixed** (with the commit), **Not fixed** (it also has its
-  entry at the top) or **Not a bug** (with why). `REVIEW.md` → Recording a
-  round has the form. Name the model and effort that actually ran.
+  entry under "Not fixed, your call") or **Not a bug** (with why).
+  `REVIEW.md` → Recording a round has the form. Name the model and effort that actually ran.
 - Nothing "still to come": a PR that owes something stays a draft.
 
 ## 8. Open, number, record
@@ -197,9 +200,9 @@ the next number.
    `GITHUB_TOKEN=$(gh auth token) node scripts/check-pr-complete.ts <n> --ready`.
 5. Tell Nik it is complete and ask him to mark it ready, and name the
    findings under "Not fixed, your call" when there are any. One he wants
-   fixed gets its failing test, the fix and the gate, and moves from the
-   top into its review section as **Fixed**; the top section goes when it
-   is empty. Run `gh pr ready <n>` yourself only when he asked for that.
+   fixed gets its failing test, the fix and the gate: its line in the
+   review section becomes **Fixed** and its entry goes, and the section
+   goes with its last entry. Run `gh pr ready <n>` yourself only when he asked for that.
 
 ## 9. CI and after
 

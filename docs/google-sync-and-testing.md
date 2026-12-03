@@ -1555,9 +1555,9 @@ Electron binary (`electron --version`) and run spec files sequentially.
 - `pr-complete.yml` (PRs, ubuntu): `PR complete` fails a ready PR whose
   body owes something or is not in the shape Nik reads: a review stage,
   a listed finding without its outcome or left unfixed without its entry
-  at the top, the steps to try it, a screenshot, its `docs/decisions.md` record,
-  a long opening, an open Tests list (`scripts/prComplete.ts` has all of
-  it); drafts pass unchecked. It is a
+  after the decisions, the steps to try it, a screenshot, its
+  `docs/decisions.md` record, a long opening, an open Tests list
+  (`scripts/prComplete.ts` has all of it); drafts pass unchecked. It is a
   commit status on the PR's head, which the `Post PR complete` job sets
   and then passes: GitHub counts every check run on a commit, so a job
   that failed before the body was fixed, or one cancelled by the next

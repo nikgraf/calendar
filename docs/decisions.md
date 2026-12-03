@@ -362,15 +362,16 @@ was cut (pruned 2026-11-17).
   stays), a passing run rerunning the stale ones (`actions: write`, more
   runs). Open: a fork's PR (read-only token) keeps the job's verdict,
   stale failures included; a red `Post PR complete` stays until rerun.
-- **PR bodies put Nik's part first** (2026-12-03, #396) — a one-sentence
-  opening (25 words at most), "Try it" steps per platform, the Tests list
-  folded, every review finding a numbered line led by its outcome. A
-  Codex finding that holds is weighed by the session's own model (what it
-  needs, what happens then, what the fix takes); one left unfixed is an
-  entry in "Not fixed, your call", the first section, and Nik decides.
-  `PR complete` checks all of it. Rejected: a separate judging run,
-  weighing Opus's findings too, a table of findings, the template alone.
-  Open: "plain words" is checked only by the count.
+- **PR bodies are short and say how to try it** (2026-12-03, #396) — a
+  one-sentence opening (25 words at most), "Try it" steps per platform,
+  the Tests list folded, every review finding a numbered line led by its
+  outcome. A Codex finding that holds is weighed by the session's own
+  model (what it needs, what happens then, what the fix takes); one left
+  unfixed is an entry in "Not fixed, your call", right after the
+  decisions, and Nik decides. `PR complete` checks all of it. Rejected:
+  that section above the user section (Nik), a separate judging run,
+  weighing Opus's findings too, a table, the template alone. Open: "plain
+  words" is checked only by the count.
 - **The log keeps only what still holds** (2026-11-17, #349) — a record a
   later PR reversed is deleted, its replacement naming the PR it took
   over from, and an open point a later record closed is cut: twelve
