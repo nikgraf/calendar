@@ -106,12 +106,13 @@ Fix it when one of these is true:
   and the fix needs no new mechanism. Rare is not enough to leave a loss
   that a few lines prevent.
 
-Leave it when it needs a rare coincidence and either puts itself right
-or costs the user little, or when it needs a rare coincidence and only
-new state or a new mechanism would fix it. An older bug the PR neither
-caused nor made worse is weighed the same way, and its entry says it is
-older. If you cannot say what it needs and what happens then, you have
-not understood it yet: read on, or fix it.
+Leave it only when none of them is true: it needs a rare coincidence,
+the fix is more than a few lines, and either it puts itself right or
+costs the user little, or only new state or a new mechanism would fix
+it. An older bug the PR neither caused nor made worse is weighed the
+same way, and its entry says it is older. If you cannot say what it
+needs and what happens then, you have not understood it yet: read on,
+or fix it.
 
 A finding left unfixed is not dropped. It gets an entry under
 `## Not fixed, your call`, the first section of the body, with the three

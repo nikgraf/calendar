@@ -68,6 +68,7 @@ const leadsRound = (head: string): boolean =>
 /** Text of `.github/pull_request_template.md` that a finished body has replaced. */
 export const PLACEHOLDERS = [
   'One short sentence in plain words on what this PR does.',
+  'by the model that judged',
   'What goes wrong, as the user meets it',
   'what has to happen first, and how rare that is',
   'what the user sees or loses, and whether it repairs itself',
@@ -278,13 +279,19 @@ const tryItGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
         'No "## Try it" section with the steps to try the change by hand; a change with none says "Nothing to try: <why>."',
       ];
 
-/** A Tests list folded away: `<details>`, a `<summary>` with text, the list, `</details>`. */
-const COLLAPSED = /<details>\s*<summary>[^<]*\S[^<]*<\/summary>[\s\S]*<\/details>/i;
+/** A Tests section that is one folded block and nothing else: `<details>`, a `<summary>`, the list, `</details>`. */
+const COLLAPSED = /^<details>\s*<summary>([\s\S]*?)<\/summary>[\s\S]*<\/details>$/i;
+
+/** Folded, under a summary that says something (inline tags aside). */
+const collapsed = (text: string): boolean => {
+  const summary = COLLAPSED.exec(text.trim())?.[1];
+  return summary !== undefined && summary.replaceAll(/<[^>]*>/g, '').trim() !== '';
+};
 
 const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
-  parts.some(({ heading, text }) => heading === 'Tests' && !COLLAPSED.test(text))
+  parts.some(({ heading, text }) => heading === 'Tests' && !collapsed(text))
     ? [
-        '"## Tests" is collapsed: its list goes in <details>…</details>, under a one-line <summary> on what ran.',
+        '"## Tests" is collapsed: all of it goes in <details>…</details>, under a one-line <summary> on what ran.',
       ]
     : [];
 
@@ -292,7 +299,8 @@ const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
 const NUMBERED = /^\d+\.\s/;
 /** A finding's line once it says how it ended. */
 const OUTCOME = /^\d+\.\s+\*\*(?:Fixed|Not fixed|Not a bug)\*\*/i;
-const NOT_FIXED = /^\d+\.\s+\*\*Not fixed\*\*/i;
+/** A finding left unfixed, under any list marker and at any indent: a bulleted or nested one is owed its entry too. */
+const NOT_FIXED = /^\s*(?:\d+\.|[-*+])\s+\*\*Not fixed\*\*/i;
 
 /**
  * The findings' outcomes: every numbered line of a review section starts
@@ -303,11 +311,9 @@ const findingGaps = (
   parts: ReadonlyArray<Section>,
   reviews: ReadonlyArray<Section>,
 ): ReadonlyArray<string> => {
-  const findings = reviews.flatMap(({ text }) =>
-    text.split('\n').filter((line) => NUMBERED.test(line)),
-  );
-  const bare = findings.find((line) => !OUTCOME.test(line));
-  const left = findings.filter((line) => NOT_FIXED.test(line)).length;
+  const lines = reviews.flatMap(({ text }) => text.split('\n'));
+  const bare = lines.find((line) => NUMBERED.test(line) && !OUTCOME.test(line));
+  const left = lines.filter((line) => NOT_FIXED.test(line)).length;
   const top = parts.find(({ heading }) => NOT_FIXED_HEADING.test(heading));
   const listed = top?.text.split('\n').filter((line) => NUMBERED.test(line)).length ?? 0;
   const counts = `the reviews mark ${String(left)} **Not fixed**, "## ${NOT_FIXED_SECTION}" lists ${String(listed)}`;
@@ -327,6 +333,9 @@ const findingGaps = (
       : []),
     ...(top !== undefined && listed !== left
       ? [`Every finding left unfixed has one entry at the top: ${counts}.`]
+      : []),
+    ...(top !== undefined && listed === 0 && left === 0
+      ? [`"## ${NOT_FIXED_SECTION}" lists no finding: it goes when every real finding was fixed.`]
       : []),
   ];
 };

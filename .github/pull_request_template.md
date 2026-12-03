@@ -2,7 +2,7 @@ One short sentence in plain words on what this PR does.
 
 ## Not fixed, your call
 
-Real review findings, judged not worth fixing in this PR (by Claude Fable 5.2). Say which ones you want fixed.
+Real review findings, judged not worth fixing in this PR (by the model that judged, named like "Claude Fable 5.2"). Say which ones you want fixed.
 
 1. **What goes wrong, as the user meets it.** (Codex 2)
    - **Needs:** what has to happen first, and how rare that is.
@@ -11,10 +11,9 @@ Real review findings, judged not worth fixing in this PR (by Claude Fable 5.2). 
 
 <!--
 Only when a review finding is real and was left unfixed
-(.agents/skills/ship-pr/REVIEW.md → Weighing a finding): one entry per
-finding, citing its reviewer and number, and the model that judged named
-in the line above. Delete the whole section when every real finding was
-fixed.
+(.agents/skills/ship-pr/REVIEW.md → Weighing a finding): one numbered
+entry per finding, citing its reviewer and number. Delete the whole
+section when every real finding was fixed.
 -->
 
 ## What changes for the user

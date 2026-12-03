@@ -154,7 +154,7 @@ describe('missingParts', () => {
     for (const text of PLACEHOLDERS) {
       expect(template).toContain(text);
     }
-    const kept = ['**Gate:**', '<details>', '</details>', 'judged not worth fixing in this PR'];
+    const kept = ['**Gate:**', '<details>', '</details>'];
     const toReplace = template
       .replaceAll(/<!--[\s\S]*?-->/g, '')
       .split('\n')
@@ -236,7 +236,7 @@ describe('missingParts', () => {
     const tests = (text: string) =>
       complete.body.replace(/(## Tests\n)[\s\S]*?(## After review)/, `$1\n${text}\n\n$2`);
     const owed = [
-      '"## Tests" is collapsed: its list goes in <details>…</details>, under a one-line <summary> on what ran.',
+      '"## Tests" is collapsed: all of it goes in <details>…</details>, under a one-line <summary> on what ran.',
     ];
     expect(missingParts({ ...complete, body: tests('- **Gate:** green.') })).toEqual(owed);
     // Left open, it would fold the reviews away with it.
@@ -252,14 +252,26 @@ describe('missingParts', () => {
         body: tests('<details>\n<summary> </summary>\n\n- **Gate:** green.\n\n</details>'),
       }),
     ).toEqual(owed);
+    // An open list beside a folded log is not collapsed.
     expect(
       missingParts({
         ...complete,
-        body: tests(
-          '<details>\n<summary>4 unit tests; the gate is green.</summary>\n\n- **Gate:** green.\n\n</details>',
-        ),
+        body: tests('- **Gate:** green.\n\n<details>\n<summary>Log</summary>\n\nok\n\n</details>'),
       }),
-    ).toEqual([]);
+    ).toEqual(owed);
+    for (const summary of [
+      '4 unit tests; the gate is green.',
+      '4 unit tests; <code>pnpm test</code> is green.',
+    ]) {
+      expect(
+        missingParts({
+          ...complete,
+          body: tests(
+            `<details>\n<summary>${summary}</summary>\n\n- **Gate:** green.\n\n</details>`,
+          ),
+        }),
+      ).toEqual([]);
+    }
   });
 
   describe('findings', () => {
@@ -313,6 +325,25 @@ describe('missingParts', () => {
       // A section left from the template, or a finding fixed since.
       expect(missingParts({ ...complete, body: atTop(entry(2), complete.body) })).toEqual([
         'Every finding left unfixed has one entry at the top: the reviews mark 0 **Not fixed**, "## Not fixed, your call" lists 1.',
+      ]);
+    });
+
+    it('counts a finding left unfixed under any list marker, at any indent', () => {
+      for (const lines of [
+        '**Round 1** found one.\n\n- **Not fixed**: an edit is dropped.',
+        '- **Round 1** found one.\n  1. **Not fixed**: an edit is dropped.',
+      ]) {
+        expect(missingParts({ ...complete, body: codex(lines) })).toEqual([
+          'No "## Not fixed, your call" section, the first of the body, though the reviews mark 1 **Not fixed**.',
+        ]);
+        expect(missingParts({ ...complete, body: atTop(entry(1), codex(lines)) })).toEqual([]);
+      }
+    });
+
+    it('fails that section once it lists nothing', () => {
+      // Every finding in it was fixed since, and the heading stayed.
+      expect(missingParts({ ...complete, body: atTop('', complete.body) })).toEqual([
+        '"## Not fixed, your call" lists no finding: it goes when every real finding was fixed.',
       ]);
     });
 
