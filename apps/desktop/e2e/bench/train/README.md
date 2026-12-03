@@ -221,7 +221,10 @@ python3 -m venv .venv && .venv/bin/pip install mlx-lm
 are `(3 × rows + 3) / 4` iterations, and the learning rate decays over
 half of them (the `arguments` of `lr_schedule` in `lora.yaml`): v1 ran
 4,496 over 5,994 rows, v2 8,328 over 11,103 (about 12 hours on an M5
-Pro, the adapter saved every 200). Things that cost time to find out:
+Pro, the adapter saved every 200), v3 10,360 over 13,812 (about 18
+hours). The run waits while the Mac sleeps, and a closed lid puts it to
+sleep whatever `caffeinate` holds: keep it open and on power. Things
+that cost time to find out:
 
 - **Qwen3.5 trains slowly in MLX.** Three of four layers are recurrent
   (gated delta rule). MLX computes them with a Metal kernel that has no
@@ -244,7 +247,26 @@ Pro, the adapter saved every 200). Things that cost time to find out:
   did. The held-back agreement (section 3) told them apart: 376 of 494
   turns and 82 of 104 finder sentences for the last adapter, 358 and 81
   for 5,600. Pick by that, never by the bench (v2 benched 5,600 first;
-  its lunch misses there are how the probe above was found).
+  its lunch misses there are how the probe above was found). v3's
+  reported loss jumped between 0.014 and 0.043 from iteration 4,000 on;
+  its lowest, at 9,200, is the adapter that agreed least of the late
+  ones. Eight of v3's adapters on its 726 held-back rows:
+
+  | Adapter       | Turns (624) | First phrases (424) | Later turns (200) | Find a time (102) |
+  | ------------- | ----------- | ------------------- | ----------------- | ----------------- |
+  | 5,600         | 477         | 323                 | 154               | 74                |
+  | 6,800         | 493         | 337                 | 156               | 77                |
+  | 7,800         | 492         | 334                 | 158               | 80                |
+  | 8,400         | 490         | 337                 | 153               | 80                |
+  | 9,200         | 482         | 331                 | 151               | 80                |
+  | 9,600         | 489         | 334                 | 155               | 81                |
+  | 10,200        | 493         | 336                 | 157               | 84                |
+  | 10,360 (last) | 491         | 337                 | 154               | 83                |
+
+  v3 is the adapter of 10,200: the most turns, level with 6,800, and the
+  most finder sentences. From 6,800 on the adapters are within a few
+  turns of each other, so the choice among them is a small one.
+
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
   the time and two and a half times the size.
@@ -304,6 +326,17 @@ llama.cpp/build/bin/llama-server -m tuned-Q4_K_M.gguf -c 4096 -np 1 --port 8090 
 Q8_0 is close to lossless against MLX at full precision (62 of 70,
 held-back 193 against 197 folded); Q4_K_M costs a little (61, held-back
 178), and MLX's own 4-bit is not GGUF's Q4_K_M. The app ships Q8_0.
+
+Two things decide the file's bytes beside the weights. The converter
+names the model after the fused folder (v2's and v3's is `fused`,
+"Fused" in the file; a folder named by a number becomes a version too).
+And llama.cpp at the commit `llama.rn` 0.13.0-rc.12 vendors writes each
+recurrent layer's two pairs of input projections as one tensor a pair
+(`attn_qkv_gate`, `ssm_beta_alpha`): v3's file has 299 tensors where
+v2's, converted by an earlier commit, has 335. The loader of that
+commit reads either (`src/models/qwen35.cpp`). Convert with the commit
+the apps run, never a later one: a later converter may write a layout
+their loader does not know.
 
 The bench scores the served file like any OpenAI-compatible model
 (`MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1`): the same file, on the

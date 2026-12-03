@@ -7,6 +7,7 @@ import {
   type QuickAddResult,
   readingsFor,
   type RefineResult,
+  TUNED_PROMPT_RELEASE,
 } from '@calendar/ai';
 import {
   type Contact,
@@ -564,8 +565,14 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
           provider: provider.name,
           score: scoreOf(reports),
           settings:
-            [provider.settings, ...around].filter((part) => part !== undefined).join('; ') ||
-            undefined,
+            [
+              provider.settings,
+              // A tuned prompt goes with one release of the model: a report says which it asked with.
+              provider.pipeline === 'tuned' ? `tuned prompt ${TUNED_PROMPT_RELEASE}` : undefined,
+              ...around,
+            ]
+              .filter((part) => part !== undefined)
+              .join('; ') || undefined,
           sha,
           timeZone: TIME_ZONE,
           today,

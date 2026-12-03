@@ -36,7 +36,8 @@ const answering = (answer: unknown): { model: LanguageModel; prompts: Array<stri
 };
 
 describe('the tuned prompts', () => {
-  // The model was trained on these bytes: a change here needs a model trained again.
+  // The model was trained on these bytes: a change here needs a model trained again,
+  // and TUNED_PROMPT_RELEASE moved to that model's release.
   it('ask a first phrase in the bytes the model was trained on', () => {
     expect(
       tunedPrompt({

@@ -18,6 +18,15 @@ import { answerResult, type DraftState, draftState, type TurnDraft } from './tun
  * functions): a change here needs a model trained again.
  */
 
+/**
+ * The release of the Assistant's model that was trained on these prompts
+ * (find a time's with them, `tunedFinder.ts`). An app asks only the file
+ * its manifest names, so the two are one pair: `assistantModel.test.ts`
+ * fails where the published release is another. A change to a prompt's
+ * bytes moves this, together with a model trained on the new bytes.
+ */
+export const TUNED_PROMPT_RELEASE = 'v3';
+
 export const TUNED_PHRASE_MARKER = 'Phrase: ';
 export const TUNED_DRAFT_MARKER = 'Draft: ';
 export const TUNED_CHANGE_MARKER = 'Now: ';

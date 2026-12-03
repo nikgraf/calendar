@@ -9,6 +9,7 @@ import {
   sizeLabel,
   storedFileName,
 } from './assistantModel.ts';
+import { TUNED_PROMPT_RELEASE } from './tuned.ts';
 
 describe('assistantModelManifest', () => {
   it('fetches the published release when nothing points elsewhere', () => {
@@ -21,8 +22,14 @@ describe('assistantModelManifest', () => {
     expect(sizeLabel(PUBLISHED_MODEL.bytes)).toBe('834 MB');
   });
 
+  // The prompt in `tuned.ts` and the file the apps fetch are one pair: a prompt changed
+  // without its model, or a model published without its prompt, fails here.
+  it('publishes the release the tuned prompt was trained into', () => {
+    expect(PUBLISHED_MODEL.version).toBe(TUNED_PROMPT_RELEASE);
+  });
+
   it('names a version’s file with the version in front, safe as a file name', () => {
-    expect(storedFileName(PUBLISHED_MODEL)).toBe('v2-solunivo-assistant-q8_0.gguf');
+    expect(storedFileName(PUBLISHED_MODEL)).toBe('v3-solunivo-assistant-q8_0.gguf');
     expect(storedFileName({ ...PUBLISHED_MODEL, version: 'v2/beta 1' })).toBe(
       'v2_beta_1-solunivo-assistant-q8_0.gguf',
     );
