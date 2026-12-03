@@ -2,7 +2,10 @@
  * What a pull request must hold before it is ready to merge
  * (.agents/skills/ship-pr/SKILL.md): Nik merges a green PR that looks done,
  * so whatever is still owed has to show as a failing check, not as a note
- * in the body. `check-pr-complete.ts` runs this on GitHub's copy of a PR.
+ * in the body. That covers the body's shape too (a short opening, the
+ * findings left unfixed at the top, the steps to try it, the tests folded
+ * away): it is what Nik reads. `check-pr-complete.ts` runs this on
+ * GitHub's copy of a PR.
  */
 
 export interface PullRequest {
@@ -19,6 +22,16 @@ export interface PullRequest {
 type Platform = 'Desktop' | 'iOS';
 
 const USER_SECTION = 'What changes for the user';
+
+/** The section of real review findings left unfixed, for Nik to decide on: the only one that comes before the user section. */
+const NOT_FIXED_SECTION = 'Not fixed, your call';
+const NOT_FIXED_HEADING = /^Not fixed\b/i;
+
+/** The section of steps to try the change by hand. */
+const TRY_HEADING = /^Try it\b/i;
+
+/** The most words the opening may take: one short sentence. */
+const OPENING_WORDS = 25;
 
 /** Files whose change a user can see, per platform; tests excluded. */
 const UI_FILES: ReadonlyArray<readonly [Platform, RegExp]> = [
@@ -54,14 +67,27 @@ const leadsRound = (head: string): boolean =>
 
 /** Text of `.github/pull_request_template.md` that a finished body has replaced. */
 export const PLACEHOLDERS = [
-  'One or two sentences on what this PR does.',
+  'One short sentence in plain words on what this PR does.',
+  'What goes wrong, as the user meets it',
+  'what has to happen first, and how rare that is',
+  'what the user sees or loses, and whether it repairs itself',
+  'what it would take, and why that is not worth it here',
   'The change as the user meets it',
+  'how to get this branch running',
+  'One step per line, in the words on the screen',
+  'what tells you it works',
+  'how to get it on the iPhone',
+  'The steps on the iPhone, written the same way',
   'The decision.** Why. Rejected: the alternative',
   'what this PR leaves open',
+  'One line on what ran and that it is green',
   'the new and changed tests, and what each proves',
   'specs added or changed; what ran locally',
   'flows added or changed; what ran locally',
-  'found … Fixed in `<sha>`',
+  '**Round 1** found …',
+  'what went wrong and for whom. What the fix does.',
+  'what goes wrong. It is listed at the top.',
+  'what the reviewer said, and why it does not hold',
 ] as const;
 
 /** A review section's heading: one per reviewer ("After review (Codex, …)"), or one for both ("After review", "Reviews"). */
@@ -69,8 +95,13 @@ const REVIEW_HEADING = /^(?:After review|Reviews?)\b/i;
 
 const withoutComments = (text: string): string => text.replaceAll(/<!--[\s\S]*?-->/g, '');
 
+interface Section {
+  readonly heading: string;
+  readonly text: string;
+}
+
 /** The `## ` sections in order: heading, then the text up to the next one. */
-const sections = (body: string): ReadonlyArray<{ heading: string; text: string }> =>
+const sections = (body: string): ReadonlyArray<Section> =>
   body
     .split(/^## /m)
     .slice(1)
@@ -187,10 +218,7 @@ const NOT_RUN = /\bround(?: \d+)?\**:?\s+(?:is\s+)?pending\b/i;
 const RECORDS_ROUND = /\bround\b|^\s*(?:-|\d+\.)\s+\*\*|\b(?:no findings|clean|found)\b/im;
 
 /** Text still to be written: the template's placeholders, an empty or not-run review section, a line saying something is owed. */
-const unfinished = (
-  body: string,
-  parts: ReadonlyArray<{ heading: string; text: string }>,
-): ReadonlyArray<string> => {
+const unfinished = (body: string, parts: ReadonlyArray<Section>): ReadonlyArray<string> => {
   const owed = body.split('\n').find((line) => OWED.test(line.replaceAll(/`[^`]*`/g, '')));
   const reviews = parts.filter(({ heading }) => REVIEW_HEADING.test(heading));
   // The heading too: "## After review (Codex round pending)".
@@ -211,12 +239,103 @@ const unfinished = (
   ];
 };
 
+/** The opening: there, and one short sentence. */
+const openingGaps = (body: string): ReadonlyArray<string> => {
+  const words = (body.split(/^## /m)[0] ?? '').split(/\s+/).filter((word) => word !== '').length;
+  return words === 0
+    ? [`The body opens with a line on what the PR does, before "## ${USER_SECTION}".`]
+    : words > OPENING_WORDS
+      ? [
+          `The opening is one short sentence in plain words, ${String(OPENING_WORDS)} words at most; it has ${String(words)}.`,
+        ]
+      : [];
+};
+
+/** The user section: there, with something in it, and first but for the unfixed findings. */
+const userSectionGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> => {
+  const user = parts.find(({ heading }) => heading === USER_SECTION);
+  if (user === undefined) {
+    return [`No "## ${USER_SECTION}" section.`];
+  }
+  const first = parts.find(({ heading }) => !NOT_FIXED_HEADING.test(heading));
+  return [
+    ...(first === user
+      ? []
+      : [
+          `"## ${USER_SECTION}" is the first section; only "## ${NOT_FIXED_SECTION}" comes before it.`,
+        ]),
+    ...(user.text.trim() === ''
+      ? [`"## ${USER_SECTION}" is empty: a change with nothing visible says so in one line.`]
+      : []),
+  ];
+};
+
+/** The steps to try the change by hand, or a line on why there are none. */
+const tryItGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
+  parts.some(({ heading, text }) => TRY_HEADING.test(heading) && text.trim() !== '')
+    ? []
+    : [
+        'No "## Try it" section with the steps to try the change by hand; a change with none says "Nothing to try: <why>."',
+      ];
+
+/** A Tests list folded away: `<details>`, a `<summary>` with text, the list, `</details>`. */
+const COLLAPSED = /<details>\s*<summary>[^<]*\S[^<]*<\/summary>[\s\S]*<\/details>/i;
+
+const testsGaps = (parts: ReadonlyArray<Section>): ReadonlyArray<string> =>
+  parts.some(({ heading, text }) => heading === 'Tests' && !COLLAPSED.test(text))
+    ? [
+        '"## Tests" is collapsed: its list goes in <details>…</details>, under a one-line <summary> on what ran.',
+      ]
+    : [];
+
+/** A line that starts a numbered entry at the left edge: a finding in a review section, an entry at the top. */
+const NUMBERED = /^\d+\.\s/;
+/** A finding's line once it says how it ended. */
+const OUTCOME = /^\d+\.\s+\*\*(?:Fixed|Not fixed|Not a bug)\*\*/i;
+const NOT_FIXED = /^\d+\.\s+\*\*Not fixed\*\*/i;
+
+/**
+ * The findings' outcomes: every numbered line of a review section starts
+ * with one, and each finding marked Not fixed has its entry in the first
+ * section, where Nik decides on it.
+ */
+const findingGaps = (
+  parts: ReadonlyArray<Section>,
+  reviews: ReadonlyArray<Section>,
+): ReadonlyArray<string> => {
+  const findings = reviews.flatMap(({ text }) =>
+    text.split('\n').filter((line) => NUMBERED.test(line)),
+  );
+  const bare = findings.find((line) => !OUTCOME.test(line));
+  const left = findings.filter((line) => NOT_FIXED.test(line)).length;
+  const top = parts.find(({ heading }) => NOT_FIXED_HEADING.test(heading));
+  const listed = top?.text.split('\n').filter((line) => NUMBERED.test(line)).length ?? 0;
+  const counts = `the reviews mark ${String(left)} **Not fixed**, "## ${NOT_FIXED_SECTION}" lists ${String(listed)}`;
+  return [
+    ...(bare === undefined
+      ? []
+      : [
+          `A review finding does not start with its outcome (**Fixed**, **Not fixed** or **Not a bug**): "${bare.trim()}"`,
+        ]),
+    ...(top !== undefined && parts[0] !== top
+      ? [`"## ${NOT_FIXED_SECTION}" is the first section: Nik decides on it before he reads on.`]
+      : []),
+    ...(top === undefined && left > 0
+      ? [
+          `No "## ${NOT_FIXED_SECTION}" section, the first of the body, though the reviews mark ${String(left)} **Not fixed**.`,
+        ]
+      : []),
+    ...(top !== undefined && listed !== left
+      ? [`Every finding left unfixed has one entry at the top: ${counts}.`]
+      : []),
+  ];
+};
+
 /** Everything the PR still lacks, as sentences for the check's output; empty when it is complete. */
 
 export const missingParts = (pr: PullRequest): ReadonlyArray<string> => {
   const body = withoutComments(pr.body).replaceAll('\r\n', '\n');
   const parts = sections(body);
-  const opening = body.split(/^## /m)[0]?.trim() ?? '';
   const user = parts.find(({ heading }) => heading === USER_SECTION);
   // A reviewer counts when a review section's heading names it ("## After
   // review (Claude Opus 5.5, xhigh)") and its text records a round, or a
@@ -233,17 +352,10 @@ export const missingParts = (pr: PullRequest): ReadonlyArray<string> => {
           .some((head) => leadsRound(head) && REVIEWERS[reviewer].test(head)),
     );
   return [
-    ...(opening === ''
-      ? [`The body opens with a line on what the PR does, before "## ${USER_SECTION}".`]
-      : []),
-    ...(user === undefined
-      ? [`No "## ${USER_SECTION}" section.`]
-      : parts[0]?.heading === USER_SECTION
-        ? []
-        : [`"## ${USER_SECTION}" is the first section.`]),
-    ...(user !== undefined && user.text.trim() === ''
-      ? [`"## ${USER_SECTION}" is empty: a change with nothing visible says so in one line.`]
-      : []),
+    ...openingGaps(body),
+    ...userSectionGaps(parts),
+    ...tryItGaps(parts),
+    ...testsGaps(parts),
     ...(reviewedBy('Claude')
       ? []
       : [
@@ -252,6 +364,7 @@ export const missingParts = (pr: PullRequest): ReadonlyArray<string> => {
     ...(reviewedBy('Codex')
       ? []
       : ['No Codex round recorded: at least one is owed, in "## After review (Codex …)".']),
+    ...findingGaps(parts, reviews),
     ...unfinished(body, parts),
     ...screenshotGaps(pr, user?.text ?? ''),
     ...decisionsGaps(pr, body),

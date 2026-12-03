@@ -21,13 +21,25 @@ const body = (userSection: string, rest = '') => `Closing an edited editor asks 
 
 ${userSection}
 
+## Try it
+
+**Desktop and iOS:** the branch from source.
+
+1. Open an event, change its title, press Cancel.
+2. **You should see:** a question before the draft goes.
+
 ## Decisions
 
 - **One gate.** Every way off the panel goes through it.
 
 ## Tests
 
+<details>
+<summary>The gate is green.</summary>
+
 - **Gate:** green.
+
+</details>
 
 ## After review (Claude Opus 5.5, xhigh)
 
@@ -57,6 +69,24 @@ const record = (lines: number) => [
   ),
 ];
 
+/** A text of this many words. */
+const words = (count: number) => Array.from({ length: count }, () => 'word').join(' ');
+
+/** The complete body with these lines as its Codex review. */
+const codex = (lines: string) =>
+  complete.body.replace(/(## After review \(Codex[^\n]*\n\n)[\s\S]*$/, `$1${lines}\n`);
+
+/** A body with the section of unfixed findings put first. */
+const atTop = (entries: string, text: string) =>
+  text.replace(
+    '## What changes for the user',
+    `## Not fixed, your call\n\nReal review findings, judged not worth fixing in this PR.\n\n${entries}\n\n## What changes for the user`,
+  );
+
+/** One entry of that section, for the Codex finding of this number. */
+const entry = (number: number) =>
+  `${String(number)}. **An edit is dropped.** (Codex ${String(number)})\n   - **Needs:** two devices.\n   - **Then:** the edit is lost.\n   - **Fix:** a new op state.`;
+
 describe('missingParts', () => {
   it('passes a complete PR', () => {
     expect(missingParts(complete)).toEqual([]);
@@ -76,7 +106,7 @@ describe('missingParts', () => {
       '## Decisions\n\n- x\n\n## What changes for the user',
     );
     expect(missingParts({ ...complete, body: decisionsFirst })).toEqual([
-      '"## What changes for the user" is the first section.',
+      '"## What changes for the user" is the first section; only "## Not fixed, your call" comes before it.',
     ]);
     expect(
       missingParts({
@@ -120,14 +150,18 @@ describe('missingParts', () => {
     );
     // Both ways, so a template edit can't leave the check behind: every
     // placeholder is the template's, and every template line to replace
-    // (outside comments, not a heading, not the Gate line one keeps) has one.
+    // (outside comments, not a heading, not a line one keeps) has one.
     for (const text of PLACEHOLDERS) {
       expect(template).toContain(text);
     }
+    const kept = ['**Gate:**', '<details>', '</details>', 'judged not worth fixing in this PR'];
     const toReplace = template
       .replaceAll(/<!--[\s\S]*?-->/g, '')
       .split('\n')
-      .filter((line) => line.trim() !== '' && !line.startsWith('#') && !line.includes('**Gate:**'));
+      .filter(
+        (line) =>
+          line.trim() !== '' && !line.startsWith('#') && !kept.some((text) => line.includes(text)),
+      );
     for (const line of toReplace) {
       expect(
         PLACEHOLDERS.some((text) => line.includes(text)),
@@ -174,12 +208,131 @@ describe('missingParts', () => {
     ]);
   });
 
+  it('wants the opening short', () => {
+    const opens = (opening: string) =>
+      complete.body.replace('Closing an edited editor asks first.', opening);
+    expect(missingParts({ ...complete, body: opens(`${words(25)}.`) })).toEqual([]);
+    expect(missingParts({ ...complete, body: opens(`${words(20)}.\n\n${words(6)}.`) })).toEqual([
+      'The opening is one short sentence in plain words, 25 words at most; it has 26.',
+    ]);
+  });
+
+  it('wants the steps to try it, or a line on why there are none', () => {
+    const tryIt = (text: string) =>
+      complete.body.replace(/(## Try it\n)[\s\S]*?(## Decisions)/, `$1\n${text}\n$2`);
+    const owed = [
+      'No "## Try it" section with the steps to try the change by hand; a change with none says "Nothing to try: <why>."',
+    ];
+    expect(missingParts({ ...complete, body: tryIt('') })).toEqual(owed);
+    expect(
+      missingParts({ ...complete, body: complete.body.replace('## Try it', '## Steps') }),
+    ).toEqual(owed);
+    expect(
+      missingParts({ ...complete, body: tryIt('Nothing to try: only the review docs change.\n') }),
+    ).toEqual([]);
+  });
+
+  it('wants the tests collapsed under a summary', () => {
+    const tests = (text: string) =>
+      complete.body.replace(/(## Tests\n)[\s\S]*?(## After review)/, `$1\n${text}\n\n$2`);
+    const owed = [
+      '"## Tests" is collapsed: its list goes in <details>…</details>, under a one-line <summary> on what ran.',
+    ];
+    expect(missingParts({ ...complete, body: tests('- **Gate:** green.') })).toEqual(owed);
+    // Left open, it would fold the reviews away with it.
+    expect(
+      missingParts({
+        ...complete,
+        body: tests('<details>\n<summary>Green.</summary>\n\n- **Gate:** green.'),
+      }),
+    ).toEqual(owed);
+    expect(
+      missingParts({
+        ...complete,
+        body: tests('<details>\n<summary> </summary>\n\n- **Gate:** green.\n\n</details>'),
+      }),
+    ).toEqual(owed);
+    expect(
+      missingParts({
+        ...complete,
+        body: tests(
+          '<details>\n<summary>4 unit tests; the gate is green.</summary>\n\n- **Gate:** green.\n\n</details>',
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  describe('findings', () => {
+    const round = [
+      '**Round 1** found three.',
+      '',
+      '1. **Fixed** in `c41f09aa`: a guest was sent twice. The op keeps its id.',
+      '2. **Not fixed**: an edit is dropped. It is listed at the top.',
+      '3. **Not a bug**: "the fake never answers 410". It does.',
+      '',
+      '**Round 2** found nothing.',
+    ].join('\n');
+
+    it('passes every finding with its outcome, the unfixed ones listed first', () => {
+      expect(missingParts({ ...complete, body: atTop(entry(2), codex(round)) })).toEqual([]);
+    });
+
+    it('wants an outcome at the start of every numbered finding', () => {
+      expect(
+        missingParts({
+          ...complete,
+          body: codex(
+            '**Round 1** found one.\n\n1. **A guest was sent twice.** Fixed in `c41f09aa`.',
+          ),
+        }),
+      ).toEqual([
+        'A review finding does not start with its outcome (**Fixed**, **Not fixed** or **Not a bug**): "1. **A guest was sent twice.** Fixed in `c41f09aa`."',
+      ]);
+      // A list under a finding is not a finding.
+      expect(
+        missingParts({
+          ...complete,
+          body: codex(
+            '**Round 1** found one.\n\n1. **Fixed** in `c41f09aa`: a guest was sent twice:\n   1. offline,\n   2. after a restart.',
+          ),
+        }),
+      ).toEqual([]);
+    });
+
+    it('wants each finding left unfixed listed in the first section', () => {
+      expect(missingParts({ ...complete, body: codex(round) })).toEqual([
+        'No "## Not fixed, your call" section, the first of the body, though the reviews mark 1 **Not fixed**.',
+      ]);
+      const two = round.replace('3. **Not a bug**', '3. **Not fixed**');
+      expect(missingParts({ ...complete, body: atTop(entry(2), codex(two)) })).toEqual([
+        'Every finding left unfixed has one entry at the top: the reviews mark 2 **Not fixed**, "## Not fixed, your call" lists 1.',
+      ]);
+      expect(
+        missingParts({ ...complete, body: atTop(`${entry(2)}\n${entry(3)}`, codex(two)) }),
+      ).toEqual([]);
+      // A section left from the template, or a finding fixed since.
+      expect(missingParts({ ...complete, body: atTop(entry(2), complete.body) })).toEqual([
+        'Every finding left unfixed has one entry at the top: the reviews mark 0 **Not fixed**, "## Not fixed, your call" lists 1.',
+      ]);
+    });
+
+    it('wants that section first, where Nik reads it', () => {
+      const below = codex(round).replace(
+        '## Try it',
+        `## Not fixed, your call\n\n${entry(2)}\n\n## Try it`,
+      );
+      expect(missingParts({ ...complete, body: below })).toEqual([
+        '"## Not fixed, your call" is the first section: Nik decides on it before he reads on.',
+      ]);
+    });
+  });
+
   it('fails an empty user section and an empty review section under any review heading', () => {
     expect(
       missingParts({
         ...complete,
         body: complete.body.replace(
-          /(## What changes for the user\n)[\s\S]*?(## Decisions)/,
+          /(## What changes for the user\n)[\s\S]*?(## Try it)/,
           '$1\n$2',
         ),
       }),
