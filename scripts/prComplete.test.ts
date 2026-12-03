@@ -281,6 +281,15 @@ describe('missingParts', () => {
         ),
       }),
     ).toEqual([]);
+    // A tag named in inline code is no tag.
+    expect(
+      missingParts({
+        ...complete,
+        body: tests(
+          '<details>\n<summary>Green.</summary>\n\n- **Unit:** an unmatched `<details>` fails.\n\n</details>',
+        ),
+      }),
+    ).toEqual([]);
     for (const summary of [
       '4 unit tests; the gate is green.',
       '4 unit tests; <code>pnpm test</code> is green.',
@@ -397,6 +406,34 @@ describe('missingParts', () => {
         missingParts({
           ...complete,
           body: complete.body.replace('## Try it', `${example}\n\n## Try it`),
+        }),
+      ).toEqual([]);
+    });
+
+    it('reads none out of a fence inside a longer fence, or out of an indented one', () => {
+      const nested = [
+        '````md',
+        'The form:',
+        '```md',
+        '## After review (Codex, gpt-6-astra, xhigh)',
+        '',
+        '1. **Not fixed**: an edit is dropped.',
+        '```',
+        '````',
+      ].join('\n');
+      expect(
+        missingParts({
+          ...complete,
+          body: complete.body.replace('## Try it', `${nested}\n\n## Try it`),
+        }),
+      ).toEqual([]);
+      // A snippet under a finding, indented with it.
+      expect(
+        missingParts({
+          ...complete,
+          body: codex(
+            '**Round 1** found one.\n\n1. **Fixed** in `c41f09aa`: the list was read twice.\n\n   ```md\n   - a line of the list\n   ```',
+          ),
         }),
       ).toEqual([]);
     });

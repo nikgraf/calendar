@@ -96,9 +96,14 @@ const REVIEW_HEADING = /^(?:After review|Reviews?)\b/i;
 
 const withoutComments = (text: string): string => text.replaceAll(/<!--[\s\S]*?-->/g, '');
 
-/** A fenced block shows an example (a body's form, a command): no heading or finding is read out of it. */
+/**
+ * A fenced block shows an example (a body's form, a command): no heading
+ * or finding is read out of it. The fence may be indented with a list
+ * item, and it ends at a fence at least as long as the one that opened
+ * it, so an example inside a longer fence stays inside.
+ */
 const withoutFences = (text: string): string =>
-  text.replaceAll(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, '');
+  text.replaceAll(/^[ \t]*(`{3,}(?!`)|~{3,}(?!~))[^\n]*\n[\s\S]*?^[ \t]*\1[^\n]*$/gm, '');
 
 interface Section {
   readonly heading: string;
@@ -288,7 +293,8 @@ const COLLAPSED = /^<details>\s*<summary>([\s\S]*?)<\/summary>[\s\S]*<\/details>
 
 /** Whether the `<details>` that opens the text closes only at its end: two blocks would leave what is between them open. */
 const oneBlock = (text: string): boolean => {
-  const tags = Array.from(text.matchAll(/<(\/?)details\b[^>]*>/gi));
+  // A tag named in inline code ("an unmatched `<details>`") is no tag.
+  const tags = Array.from(text.replaceAll(/`[^`\n]*`/g, '').matchAll(/<(\/?)details\b[^>]*>/gi));
   let depth = 0;
   for (const [index, tag] of tags.entries()) {
     depth += tag[1] === '/' ? -1 : 1;
