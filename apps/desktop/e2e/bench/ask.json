@@ -1,0 +1,1103 @@
+[
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["lunch sarah"]
+    },
+    "id": "en-latest-lunch-sarah",
+    "lang": "en",
+    "text": "When did I last have lunch with Sarah?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["dentist"]
+    },
+    "id": "en-latest-dentist",
+    "lang": "en",
+    "text": "When was I last at the dentist?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["swimming", "swim"]
+    },
+    "id": "en-latest-swimming",
+    "lang": "en",
+    "text": "When did I last go swimming?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["haircut"]
+    },
+    "id": "en-latest-haircut",
+    "lang": "en",
+    "text": "when was my last haircut"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["mom", "visit mom"]
+    },
+    "id": "en-latest-mom",
+    "lang": "en",
+    "text": "When did I last visit Mom?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["call tom"]
+    },
+    "id": "en-latest-call-tom",
+    "lang": "en",
+    "text": "last time I had a call with Tom?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["rent", "pay rent"]
+    },
+    "id": "en-latest-rent",
+    "lang": "en",
+    "text": "When did I last pay the rent?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["vet bella", "vet", "vet visit bella"]
+    },
+    "id": "en-latest-vet-bella",
+    "lang": "en",
+    "text": "Last vet visit for Bella?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": [null, "event"],
+      "words": ["dentist"]
+    },
+    "id": "en-next-dentist",
+    "lang": "en",
+    "text": "When is my next dentist appointment?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["lunch sam"]
+    },
+    "id": "en-next-lunch-sam",
+    "lang": "en",
+    "text": "When is my next lunch with Sam?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["flight"]
+    },
+    "id": "en-next-flight",
+    "lang": "en",
+    "text": "When's my next flight?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": [null, "event"],
+      "words": ["board meeting", "board"]
+    },
+    "id": "en-next-board",
+    "lang": "en",
+    "text": "next board meeting?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["emma piano", "piano"]
+    },
+    "id": "en-next-piano-emma",
+    "lang": "en",
+    "text": "When does Emma have piano next?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["parents evening", "parents evening school"]
+    },
+    "id": "en-next-parents-evening",
+    "lang": "en",
+    "text": "When is the next parents' evening at school?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["this year"],
+      "kind": null,
+      "words": ["gym"]
+    },
+    "id": "en-count-gym-year",
+    "lang": "en",
+    "text": "How often did I go to the gym this year?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["last month"],
+      "kind": null,
+      "words": ["tennis"]
+    },
+    "id": "en-count-tennis-month",
+    "lang": "en",
+    "text": "How many times did I play tennis last month?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["in October", "October"],
+      "kind": null,
+      "words": ["lunches anna", "lunch anna"]
+    },
+    "id": "en-count-lunch-anna-october",
+    "lang": "en",
+    "text": "How many lunches did I have with Anna in October?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["this week"],
+      "kind": null,
+      "words": ["standups", "standup"]
+    },
+    "id": "en-count-standups-week",
+    "lang": "en",
+    "text": "how many standups this week"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["the past 3 months", "past 3 months"],
+      "kind": null,
+      "words": ["running", "run"]
+    },
+    "id": "en-count-running-3-months",
+    "lang": "en",
+    "text": "How often have I been running in the past 3 months?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["this year"],
+      "kind": [null, "event"],
+      "words": ["meetings jonas", "meeting jonas", "jonas"]
+    },
+    "id": "en-count-meetings-jonas-year",
+    "lang": "en",
+    "text": "How many meetings did I have with Jonas this year?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["last month"],
+      "kind": "task",
+      "words": [""]
+    },
+    "id": "en-count-todos-last-month",
+    "lang": "en",
+    "text": "How many to-dos did I have last month?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["next week"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "en-list-next-week",
+    "lang": "en",
+    "text": "What's on next week?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["tomorrow"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "en-list-tomorrow",
+    "lang": "en",
+    "text": "What do I have tomorrow?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["tomorrow"],
+      "kind": null,
+      "words": ["anna"]
+    },
+    "id": "en-list-anna-tomorrow",
+    "lang": "en",
+    "text": "Am I seeing Anna tomorrow?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["in March", "March"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "en-list-march",
+    "lang": "en",
+    "text": "Show me everything in March"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["last year"],
+      "kind": null,
+      "words": ["vienna", "trips vienna", "trip vienna"]
+    },
+    "id": "en-list-vienna-last-year",
+    "lang": "en",
+    "text": "Which trips to Vienna did I take last year?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["yesterday"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "en-list-yesterday",
+    "lang": "en",
+    "text": "what happened yesterday"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["last Friday"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "en-list-last-friday",
+    "lang": "en",
+    "text": "What did I do last Friday?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": [
+        {
+          "from": "January",
+          "to": "March"
+        }
+      ],
+      "kind": null,
+      "words": ["doctor", "doctor visits"]
+    },
+    "id": "en-list-doctor-span",
+    "lang": "en",
+    "text": "Show me all doctor visits between January and March"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["last year"],
+      "kind": null,
+      "words": ["concerts", "concert"]
+    },
+    "id": "en-list-concerts-last-year",
+    "lang": "en",
+    "text": "Which concerts did I go to last year?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["last week"],
+      "kind": null,
+      "words": ["yoga", "yoga classes"]
+    },
+    "id": "en-list-yoga-last-week",
+    "lang": "en",
+    "text": "Show me my yoga classes from last week"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": "Work",
+      "days": ["tomorrow"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "en-calendar-work-tomorrow",
+    "lang": "en",
+    "text": "What's on my work calendar tomorrow?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": "Family",
+      "days": ["next week"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "en-calendar-family-next-week",
+    "lang": "en",
+    "text": "What's on the family calendar next week?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": "Football club",
+      "days": null,
+      "kind": null,
+      "words": ["game"]
+    },
+    "id": "en-calendar-football-game",
+    "lang": "en",
+    "text": "When is the next game on the football club calendar?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": "Groceries",
+      "days": null,
+      "kind": [null, "task"],
+      "words": [""]
+    },
+    "id": "en-list-groceries",
+    "lang": "en",
+    "text": "What's still on my groceries list?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["this week"],
+      "kind": "task",
+      "words": [""]
+    },
+    "id": "en-kind-todos-this-week",
+    "lang": "en",
+    "text": "Which to-dos are due this week?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["tomorrow"],
+      "kind": "event",
+      "words": [""]
+    },
+    "id": "en-kind-appointments-tomorrow",
+    "lang": "en",
+    "text": "Do I have any appointments tomorrow?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["zahnarzt"]
+    },
+    "id": "de-latest-zahnarzt",
+    "lang": "de",
+    "text": "Wann war ich zuletzt beim Zahnarzt?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["oma", "oma besuch"]
+    },
+    "id": "de-latest-oma",
+    "lang": "de",
+    "text": "Wann habe ich Oma das letzte Mal besucht?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["friseurtermin", "friseur"]
+    },
+    "id": "de-latest-friseur",
+    "lang": "de",
+    "text": "Wann war mein letzter Friseurtermin?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["laufen"]
+    },
+    "id": "de-latest-laufen",
+    "lang": "de",
+    "text": "Wann war ich das letzte Mal laufen?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["lisa essen", "lisa"]
+    },
+    "id": "de-latest-essen-lisa",
+    "lang": "de",
+    "text": "Wann war ich zuletzt mit Lisa essen?"
+  },
+  {
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["steuer"]
+    },
+    "id": "de-latest-steuer",
+    "lang": "de",
+    "text": "Wann habe ich zuletzt die Steuer gemacht?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["elternabend"]
+    },
+    "id": "de-next-elternabend",
+    "lang": "de",
+    "text": "Wann ist der nächste Elternabend?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["training"]
+    },
+    "id": "de-next-training",
+    "lang": "de",
+    "text": "Wann habe ich das nächste Mal Training?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["flug"]
+    },
+    "id": "de-next-flug",
+    "lang": "de",
+    "text": "Wann geht mein nächster Flug?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": [null, "event"],
+      "words": ["physiotermin", "physio"]
+    },
+    "id": "de-next-physio",
+    "lang": "de",
+    "text": "Nächster Physiotermin?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["jour fixe markus", "jour fixe"]
+    },
+    "id": "de-next-jour-fixe",
+    "lang": "de",
+    "text": "Wann ist der nächste Jour fixe mit Markus?"
+  },
+  {
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["fußballspiel max", "fußballspiel"]
+    },
+    "id": "de-next-fussballspiel-max",
+    "lang": "de",
+    "text": "Wann ist das nächste Fußballspiel von Max?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["dieses Jahr"],
+      "kind": null,
+      "words": ["schwimmen"]
+    },
+    "id": "de-count-schwimmen-jahr",
+    "lang": "de",
+    "text": "Wie oft war ich dieses Jahr schwimmen?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["heuer"],
+      "kind": null,
+      "words": ["zahnarzt"]
+    },
+    "id": "de-count-zahnarzt-heuer",
+    "lang": "de",
+    "text": "Wie oft war ich heuer beim Zahnarzt?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["letzte Woche"],
+      "kind": [null, "event"],
+      "words": ["", "meetings", "meeting"]
+    },
+    "id": "de-count-meetings-letzte-woche",
+    "lang": "de",
+    "text": "Wie viele Meetings hatte ich letzte Woche?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["letzten Monat"],
+      "kind": null,
+      "words": ["tennis"]
+    },
+    "id": "de-count-tennis-monat",
+    "lang": "de",
+    "text": "Wie oft habe ich letzten Monat Tennis gespielt?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["den letzten 3 Monaten", "letzten 3 Monaten"],
+      "kind": null,
+      "words": ["yoga"]
+    },
+    "id": "de-count-yoga-3-monate",
+    "lang": "de",
+    "text": "Wie oft war ich in den letzten 3 Monaten beim Yoga?"
+  },
+  {
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["letzten Monat"],
+      "kind": "task",
+      "words": [""]
+    },
+    "id": "de-count-todos-monat",
+    "lang": "de",
+    "text": "Wie viele To-dos hatte ich letzten Monat?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["morgen"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "de-list-morgen",
+    "lang": "de",
+    "text": "Was steht morgen an?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["nächste Woche"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "de-list-naechste-woche",
+    "lang": "de",
+    "text": "Was habe ich nächste Woche vor?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["gestern"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "de-list-gestern",
+    "lang": "de",
+    "text": "Was war gestern los?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["im März", "März"],
+      "kind": [null, "event"],
+      "words": [""]
+    },
+    "id": "de-list-maerz",
+    "lang": "de",
+    "text": "Zeig mir alle Termine im März"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["übermorgen"],
+      "kind": null,
+      "words": ["anna"]
+    },
+    "id": "de-list-anna-uebermorgen",
+    "lang": "de",
+    "text": "Treffe ich übermorgen Anna?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["letzten Freitag"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "de-list-letzten-freitag",
+    "lang": "de",
+    "text": "Was hatte ich letzten Freitag?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["letztes Jahr"],
+      "kind": null,
+      "words": ["konzerten", "konzert"]
+    },
+    "id": "de-list-konzerte-letztes-jahr",
+    "lang": "de",
+    "text": "Bei welchen Konzerten war ich letztes Jahr?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": [
+        {
+          "from": "Jänner",
+          "to": "März"
+        }
+      ],
+      "kind": [null, "event"],
+      "words": ["arzttermine", "arzt"]
+    },
+    "id": "de-list-arzt-span",
+    "lang": "de",
+    "text": "Zeig mir alle Arzttermine zwischen Jänner und März"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": "Arbeit",
+      "days": ["morgen"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "de-calendar-arbeit-morgen",
+    "lang": "de",
+    "text": "Was steht morgen im Arbeitskalender?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": "Familie",
+      "days": ["nächste Woche"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "de-calendar-familie-woche",
+    "lang": "de",
+    "text": "Was ist nächste Woche im Familienkalender?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": "Einkauf",
+      "days": null,
+      "kind": [null, "task"],
+      "words": [""]
+    },
+    "id": "de-list-einkauf",
+    "lang": "de",
+    "text": "Was steht noch auf der Einkaufsliste?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["diese Woche"],
+      "kind": "task",
+      "words": [""]
+    },
+    "id": "de-kind-aufgaben-woche",
+    "lang": "de",
+    "text": "Welche Aufgaben sind diese Woche fällig?"
+  },
+  {
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["morgen"],
+      "kind": "event",
+      "words": [""]
+    },
+    "id": "de-kind-termine-morgen",
+    "lang": "de",
+    "text": "Habe ich morgen Termine?"
+  },
+  {
+    "expect": {
+      "nothing": true
+    },
+    "id": "en-nothing-thanks",
+    "lang": "en",
+    "text": "Thanks, that's all"
+  },
+  {
+    "expect": {
+      "nothing": true
+    },
+    "id": "en-nothing-weather",
+    "lang": "en",
+    "text": "What's the weather like tomorrow?"
+  },
+  {
+    "expect": {
+      "nothing": true
+    },
+    "id": "en-nothing-joke",
+    "lang": "en",
+    "text": "Tell me a joke"
+  },
+  {
+    "expect": {
+      "nothing": true
+    },
+    "id": "de-nothing-danke",
+    "lang": "de",
+    "text": "Danke dir!"
+  },
+  {
+    "expect": {
+      "nothing": true
+    },
+    "id": "de-nothing-uhrzeit",
+    "lang": "de",
+    "text": "Wie spät ist es?"
+  },
+  {
+    "expect": {
+      "nothing": true
+    },
+    "id": "de-nothing-hallo",
+    "lang": "de",
+    "text": "Hallo, wie geht's?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "lunch sarah",
+        "answer": "latest"
+      },
+      "question": "When did I last have lunch with Sarah?"
+    },
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["this year"],
+      "kind": null,
+      "words": ["lunch sarah"]
+    },
+    "id": "en-follow-lunch-sarah-year",
+    "lang": "en",
+    "text": "And how often this year?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "dentist",
+        "answer": "next"
+      },
+      "question": "When is my next dentist appointment?"
+    },
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": [null, "event"],
+      "words": ["dentist"]
+    },
+    "id": "en-follow-dentist-last",
+    "lang": "en",
+    "text": "and the last one?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "anna",
+        "answer": "latest"
+      },
+      "question": "When did I last see Anna?"
+    },
+    "expect": {
+      "answer": "latest",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["anna"]
+    },
+    "id": "en-follow-anna-where",
+    "lang": "en",
+    "text": "Where was that?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "swimming",
+        "when": "last month",
+        "answer": "count"
+      },
+      "question": "How many times did I go swimming last month?"
+    },
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["this month"],
+      "kind": null,
+      "words": ["swimming", "swim"]
+    },
+    "id": "en-follow-swimming-this-month",
+    "lang": "en",
+    "text": "And this month?"
+  },
+  {
+    "before": {
+      "plan": {
+        "when": "next week",
+        "answer": "list"
+      },
+      "question": "What's on next week?"
+    },
+    "expect": {
+      "answer": "list",
+      "calendar": "Work",
+      "days": ["next week"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "en-follow-next-week-work",
+    "lang": "en",
+    "text": "only the work ones"
+  },
+  {
+    "before": {
+      "plan": {
+        "kind": "task",
+        "when": "this week",
+        "answer": "list"
+      },
+      "question": "Show me my to-dos for this week"
+    },
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["next week"],
+      "kind": "task",
+      "words": [""]
+    },
+    "id": "en-follow-todos-next-week",
+    "lang": "en",
+    "text": "what about next week?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "football training",
+        "answer": "next"
+      },
+      "question": "When is the next football training?"
+    },
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["in November", "November"],
+      "kind": null,
+      "words": ["football training"]
+    },
+    "id": "en-follow-football-november",
+    "lang": "en",
+    "text": "how many were there in November?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "zahnarzt",
+        "answer": "latest"
+      },
+      "question": "Wann war ich zuletzt beim Zahnarzt?"
+    },
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": [null, "event"],
+      "words": ["zahnarzt"]
+    },
+    "id": "de-follow-zahnarzt-naechster",
+    "lang": "de",
+    "text": "Und wann ist der nächste Termin?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "training",
+        "answer": "next"
+      },
+      "question": "Wann habe ich das nächste Mal Training?"
+    },
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["letzten Monat"],
+      "kind": null,
+      "words": ["training"]
+    },
+    "id": "de-follow-training-monat",
+    "lang": "de",
+    "text": "Und wie oft war ich letzten Monat?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "meeting jonas",
+        "when": "dieses Jahr",
+        "answer": "count"
+      },
+      "question": "Wie oft hatte ich dieses Jahr ein Meeting mit Jonas?"
+    },
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["dieses Jahr"],
+      "kind": null,
+      "words": ["meeting lena"]
+    },
+    "id": "de-follow-jonas-lena",
+    "lang": "de",
+    "text": "Und mit Lena?"
+  },
+  {
+    "before": {
+      "plan": {
+        "when": "morgen",
+        "answer": "list"
+      },
+      "question": "Was steht morgen an?"
+    },
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["übermorgen"],
+      "kind": null,
+      "words": [""]
+    },
+    "id": "de-follow-morgen-uebermorgen",
+    "lang": "de",
+    "text": "Und übermorgen?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "friseur",
+        "answer": "next"
+      },
+      "question": "Wann ist mein nächster Termin beim Friseur?"
+    },
+    "expect": {
+      "nothing": true
+    },
+    "id": "de-follow-friseur-danke",
+    "lang": "de",
+    "text": "Danke!"
+  }
+]

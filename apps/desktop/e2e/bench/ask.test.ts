@@ -1,0 +1,222 @@
+import { join } from 'node:path';
+import { describe, expect, it } from 'vite-plus/test';
+import {
+  type AskCase,
+  type AskCaseReport,
+  type AskReport,
+  checkAsk,
+  compareAskReports,
+  formatAskReport,
+  loadAskCases,
+  readAskAnswer,
+  rescoreAsk,
+  scoreAsk,
+} from './ask.ts';
+
+// A Friday; the days below are relative to it.
+const TODAY = '2026-12-04';
+
+const single = (expect: AskCase['expect'], text = 'when did I last have lunch with Sarah?') =>
+  ({ expect, id: 'case', lang: 'en', text }) satisfies AskCase;
+
+const plan = (overrides: Partial<Extract<AskCase['expect'], { answer: unknown }>> = {}) => ({
+  answer: 'latest' as const,
+  calendar: null,
+  days: null,
+  kind: null,
+  words: ['lunch sarah'],
+  ...overrides,
+});
+
+describe('ask.json', () => {
+  it('loads: ids unique, every day named in words the app reads', () => {
+    const cases = loadAskCases(join(import.meta.dirname, 'ask.json'));
+    expect(cases.length).toBeGreaterThan(60);
+    expect(new Set(cases.map((each) => each.lang))).toEqual(new Set(['de', 'en']));
+    expect(cases.some((each) => each.before !== undefined)).toBe(true);
+  });
+});
+
+describe('readAskAnswer', () => {
+  it('reads a plan as the app does and scores every part', () => {
+    expect(
+      readAskAnswer({ answer: 'latest', words: 'lunch sarah' }, single(plan()), TODAY),
+    ).toEqual({
+      failed: [],
+      got: { answer: 'latest', calendar: '-', days: '-', kind: '-', words: 'lunch sarah' },
+    });
+  });
+
+  it('compares the words as a set, and drops a word that was not said', () => {
+    const check = readAskAnswer(
+      { answer: 'latest', words: 'sarah lunch dinner' },
+      single(plan()),
+      TODAY,
+    );
+    expect(check.failed).toEqual([]);
+    expect(check.got.words).toBe('lunch sarah');
+  });
+
+  it('works the days out on the day the bench runs, any reading accepted', () => {
+    const askCase = single(
+      plan({ answer: 'count', days: ['this year'], words: ['gym'] }),
+      'how often did I go to the gym this year?',
+    );
+    expect(
+      readAskAnswer({ answer: 'count', when: 'this year', words: 'gym' }, askCase, TODAY),
+    ).toEqual({
+      failed: [],
+      got: {
+        answer: 'count',
+        calendar: '-',
+        days: '2026-01-01..2026-12-31',
+        kind: '-',
+        words: 'gym',
+      },
+    });
+    // Days the words did not say are dropped: none searched, none expected.
+    expect(
+      readAskAnswer({ answer: 'count', when: 'last year', words: 'gym' }, askCase, TODAY).failed,
+    ).toEqual(['days']);
+  });
+
+  it('reads a span by its two ends', () => {
+    const askCase = single(
+      plan({ answer: 'list', days: [{ from: 'January', to: 'March' }], words: ['doctor'] }),
+      'show me all doctor visits between January and March',
+    );
+    expect(
+      readAskAnswer(
+        { answer: 'list', from: 'January', to: 'March', words: 'doctor' },
+        askCase,
+        TODAY,
+      ),
+    ).toMatchObject({ failed: [], got: { days: '2026-01-01..2026-03-31' } });
+  });
+
+  it('looks the calendar up by name, and takes any of the kinds a case accepts', () => {
+    const askCase = single(
+      plan({ answer: 'list', calendar: 'Groceries', kind: [null, 'task'], words: [''] }),
+      "what's still on my groceries list?",
+    );
+    expect(readAskAnswer({ answer: 'list', calendar: 'groceries' }, askCase, TODAY)).toMatchObject({
+      failed: [],
+      got: { calendar: 'Groceries', kind: '-' },
+    });
+    expect(
+      readAskAnswer({ answer: 'list', calendar: 'groceries', kind: 'task' }, askCase, TODAY).failed,
+    ).toEqual([]);
+    expect(
+      readAskAnswer({ answer: 'list', calendar: 'work', kind: 'task' }, askCase, TODAY).failed,
+    ).toEqual(['calendar']);
+  });
+
+  it('keeps a follow-up to its question and the plan before it', () => {
+    const askCase: AskCase = {
+      before: {
+        plan: { answer: 'latest', words: 'lunch sarah' },
+        question: 'when did I last have lunch with Sarah?',
+      },
+      expect: plan({ answer: 'count', days: ['this year'] }),
+      id: 'follow',
+      lang: 'en',
+      text: 'and how often this year?',
+    };
+    expect(
+      readAskAnswer({ answer: 'count', when: 'this year', words: 'lunch sarah' }, askCase, TODAY)
+        .failed,
+    ).toEqual([]);
+  });
+});
+
+describe('checkAsk', () => {
+  it('passes a question that asks nothing only when read as nothing', () => {
+    expect(checkAsk({ nothing: true }, { kind: 'nothing' }, TODAY).failed).toEqual([]);
+    expect(
+      checkAsk({ nothing: true }, { kind: 'failed', reason: 'no' }, TODAY).failed,
+    ).toHaveLength(5);
+  });
+
+  it('fails every part of a question read as nothing', () => {
+    expect(checkAsk(plan(), { kind: 'nothing' }, TODAY)).toEqual({
+      failed: ['answer', 'words', 'days', 'calendar', 'kind'],
+      got: {
+        answer: 'nothing',
+        calendar: 'nothing',
+        days: 'nothing',
+        kind: 'nothing',
+        words: 'nothing',
+      },
+    });
+  });
+});
+
+const caseReport = (id: string, failed: AskCaseReport['failed'], blind = false): AskCaseReport => ({
+  answer: {},
+  blind,
+  failed,
+  got: { answer: 'list', calendar: '-', days: '-', kind: '-', words: 'x' },
+  id,
+  lang: 'en',
+  ms: 1000,
+  prompt: '',
+  text: `text of ${id}`,
+});
+
+const report = (cases: ReadonlyArray<AskCaseReport>, sha = 'abc'): AskReport => ({
+  cases,
+  pipeline: 'tuned',
+  provider: 'openai:calendar',
+  score: scoreAsk(cases),
+  sha,
+  timeZone: 'Europe/Vienna',
+  today: TODAY,
+  when: '2026-12-04T10:00:00.000Z',
+});
+
+describe('the ask report', () => {
+  it('scores whole cases and each part', () => {
+    expect(scoreAsk([caseReport('a', []), caseReport('b', ['days', 'words'])])).toEqual({
+      cases: 1,
+      fields: { answer: 2, calendar: 2, days: 1, kind: 2, words: 1 },
+      total: 2,
+    });
+  });
+
+  it('names an open case it got wrong and only counts a blind one', () => {
+    const table = formatAskReport(
+      report([caseReport('open-one', ['words']), caseReport('hidden-one', ['days'], true)]),
+    );
+    expect(table).toContain('✗ open-one');
+    expect(table).toContain('words=x');
+    expect(table).not.toContain('hidden-one');
+    expect(table).toContain('blind ');
+  });
+
+  it('compares two runs by the cases that flipped', () => {
+    const lines = compareAskReports(
+      report([caseReport('a', ['words']), caseReport('b', [])], 'old'),
+      report([caseReport('a', []), caseReport('b', [])]),
+    );
+    expect(lines).toContain('1/2 → 2/2');
+    expect(lines).toContain('a');
+  });
+
+  it('scores a report again by the cases as they are now', () => {
+    const before = report([
+      {
+        ...caseReport('kept', ['words']),
+        answer: { answer: 'latest', words: 'lunch sarah' },
+        text: 'when did I last have lunch with Sarah?',
+      },
+      caseReport('gone', []),
+    ]);
+    const { left, report: again } = rescoreAsk(before, [{ ...single(plan()), id: 'kept' }], {
+      sha: 'new',
+      when: '2026-12-05T10:00:00.000Z',
+    });
+    expect(left).toEqual(['gone']);
+    expect(again.score).toMatchObject({ cases: 1, total: 1 });
+    expect(again.rescored).toEqual({ left: ['gone'], sha: 'abc', when: before.when });
+  });
+});

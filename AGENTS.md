@@ -190,7 +190,9 @@ commits by staging deliberately.
   be asked of MapKit, so the `voice` cases (Nik's recordings) measure the
   way from the voice to the draft and say which step lost a phrase.
   `finderBench.e2e.ts` beside it scores find a time's sentences
-  (`finder.json`) on the same models, with the word rules and without.
+  (`finder.json`) on the same models, with the word rules and without;
+  `askBench.e2e.ts` scores Ask your calendar's questions (`ask.json`)
+  part by part, as the app reads each plan.
   A case marked `"blind": true` is counted and never named: do not read
   the blind cases or a report's answers to them while writing briefs,
   prompts or checks. Format and variables:

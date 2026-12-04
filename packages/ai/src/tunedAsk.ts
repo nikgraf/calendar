@@ -51,7 +51,13 @@ const ANSWERS: ReadonlyArray<AskAnswer> = ['count', 'latest', 'list', 'next'];
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+/** A value as one line of text; a list of words is joined, as a model now and then writes one. */
+const text = (value: unknown): string =>
+  typeof value === 'string'
+    ? value.trim()
+    : Array.isArray(value) && value.every((item) => typeof item === 'string')
+      ? value.join(' ').trim()
+      : '';
 
 /**
  * A plan as the tuned model is trained to write it: its fields in one
@@ -124,9 +130,17 @@ const containersNamed = (
   name: ReadonlyArray<string>,
   { calendars, taskLists }: AskContext,
 ): Pick<SearchQuery, 'calendars' | 'lists'> => {
+  // A word said starts a word of the name ("work" for "Work"), or a word
+  // of the name of four letters or more starts the word said: a German
+  // compound says the name and what it is ("Arbeitskalender", "Einkaufsliste").
   const holds = (title: string) => {
     const own = searchWords(title);
-    return name.length > 0 && name.every((word) => own.some((mine) => mine.startsWith(word)));
+    return (
+      name.length > 0 &&
+      name.every((word) =>
+        own.some((mine) => mine.startsWith(word) || (mine.length >= 4 && word.startsWith(mine))),
+      )
+    );
   };
   const keys = calendars
     .filter((calendar) => calendar.isVisible && holds(calendar.summary))
@@ -194,6 +208,23 @@ export const askReadingOf = (answer: unknown, said: string, context: AskContext)
   };
 };
 
+/**
+ * What a plan may take its values from: the question, and in a follow-up
+ * the question before it and the values of its plan ("how often this
+ * year?" keeps the words it was asked about).
+ */
+export const askSaid = ({
+  before,
+  question,
+}: {
+  readonly before?: AskTurn | undefined;
+  readonly question: string;
+}): string =>
+  [
+    question,
+    ...(before === undefined ? [] : [before.question, ...Object.values(before.plan).map(String)]),
+  ].join('\n');
+
 /** One question (and the turn before it, for a follow-up) through the Assistant's model. */
 export const tunedAsk = async (
   model: LanguageModel,
@@ -219,9 +250,5 @@ export const tunedAsk = async (
   } catch {
     return { kind: 'failed', reason: "That couldn't be read — try rephrasing." };
   }
-  const said = [
-    question,
-    ...(before === undefined ? [] : [before.question, ...Object.values(before.plan).map(String)]),
-  ].join('\n');
-  return askReadingOf(answer, said, context);
+  return askReadingOf(answer, askSaid({ before, question }), context);
 };

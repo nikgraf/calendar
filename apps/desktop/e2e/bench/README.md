@@ -395,6 +395,38 @@ case takes `"blind": true` as the Assistant's do, and
 `MODEL_BENCH_COMPARE=<earlier finder report>` prints the cases that
 flipped in each arm with the same line about chance.
 
+## Ask bench
+
+Ask your calendar turns a question ("when did I last have lunch with
+Sarah?", "wie oft war ich heuer beim Zahnarzt?") into a plan the code
+runs: the words to look for, a calendar or list, events or to-dos, the
+days as said, and which answer (the latest, the next, how many, a list).
+`askBench.e2e.ts` runs the cases in `ask.json` (single questions and
+follow-ups, English and German) through the Assistant's model's own
+prompt (`buildTunedAskPrompt`, no schema) on the models the
+MODEL_BENCH_* variables name, reads each plan as the app does
+(`askReadingOf`: held to the words, the calendar looked up, the days
+read by the code) and scores each part:
+
+```bash
+MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/askBench.e2e.ts
+```
+
+`MODEL_BENCH_PIPELINE=teacher` asks the teacher's prompt instead
+(`train/askLabel.ts`: the job spelled out), for a model that was not
+trained on it — what the training labels are worth. A case states every
+part (`ask.ts` says how): the answer, the words (any of a few readings,
+each a set of words), the days as said (worked out by the app's date
+reader on the day of the run, so a case holds on any day), the calendar
+or list by name, events or to-dos (`null` for both; a list where several
+search the same), or `{ "nothing": true }`. Days a case names must be
+words the reader knows: the cases fail to load otherwise. The report,
+`output/bench/ask/ask-<yyyymmdd-hhmm>-<sha>-<provider>-<pipeline>.json`,
+keeps each prompt and answer; `MODEL_BENCH_RESCORE`, `MODEL_BENCH_COMPARE`,
+`MODEL_BENCH_CASES` and `"blind": true` work as for the finder bench.
+All 86 cases of 2026-12-04 are open; DeepSeek V4 Flash on the teacher's
+prompt read 84 of them right that day.
+
 ## Where the models stand
 
 The bench as it grew on 2026-11-15 (305 cases and 504 turns for the

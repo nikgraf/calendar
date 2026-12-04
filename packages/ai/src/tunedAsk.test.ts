@@ -213,3 +213,23 @@ describe('tunedAsk', () => {
     });
   });
 });
+
+describe('askReadingOf, as a model may write a plan', () => {
+  it('takes a list of words as the words', () => {
+    const reading = askReadingOf(
+      { answer: 'next', words: ['dentist'] },
+      'when is my next dentist appointment?',
+      CONTEXT,
+    );
+    expect(reading).toMatchObject({ kind: 'plan', query: { terms: ['dentist'] } });
+  });
+
+  it('looks a calendar up by a compound that holds its name', () => {
+    const reading = askReadingOf(
+      { answer: 'list', calendar: 'Workcalendar' },
+      'what is on my workcalendar?',
+      CONTEXT,
+    );
+    expect(reading).toMatchObject({ kind: 'plan', query: { calendars: ['acc:work'] } });
+  });
+});

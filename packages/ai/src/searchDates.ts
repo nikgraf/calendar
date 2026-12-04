@@ -49,7 +49,7 @@ const month = (year: number, monthNumber: number): SearchWindow => {
 
 const MONTH_NAMES: ReadonlyArray<{ readonly month: number; readonly names: string }> = [
   // "jan" is left out: Jan is a name as often as a month.
-  { month: 1, names: 'january|januar' },
+  { month: 1, names: 'january|januar|janner' },
   { month: 2, names: 'february|februar|feb' },
   { month: 3, names: 'march|marz|mar' },
   { month: 4, names: 'april|apr' },
@@ -124,7 +124,9 @@ const READERS: ReadonlyArray<Reader> = [
     at(new RegExp(`\\b${ARTICLE}(?:day before yesterday|vorgestern)\\b`), text, () =>
       day(today.subtract({ days: 2 })),
     ),
-  (text, today) => at(/\b(?<!day after )tomorrow\b/, text, () => day(today.add({ days: 1 }))),
+  // German "morgen" is tomorrow; "am Morgen" is a time of day.
+  (text, today) =>
+    at(/\b(?<!day after )tomorrow\b|(?<!\bam )\bmorgen\b/, text, () => day(today.add({ days: 1 }))),
   (text, today) =>
     at(/\b(?<!day before )yesterday\b|\bgestern\b/, text, () => day(today.subtract({ days: 1 }))),
   (text, today) => at(/\b(?:today|heute|tonight)\b/, text, () => day(today)),
@@ -159,7 +161,7 @@ const READERS: ReadonlyArray<Reader> = [
       },
     ),
   (text, today) =>
-    at(/\b(?:this year|dieses jahr|diesem jahr)\b/, text, () =>
+    at(/\b(?:this year|dieses jahr|diesem jahr|heuer)\b/, text, () =>
       span(new Temporal.PlainDate(today.year, 1, 1), new Temporal.PlainDate(today.year, 12, 31)),
     ),
   (text, today) =>
@@ -247,7 +249,7 @@ const READERS: ReadonlyArray<Reader> = [
 /** Day words, each counted once ("today" and "tonight" are one). */
 const DAY_WORDS: ReadonlyArray<RegExp> = [
   /\b(?:today|heute|tonight)\b/,
-  /\b(?<!day after )tomorrow\b|\bmorgen\b/,
+  /\b(?<!day after )tomorrow\b|(?<!\bam )\bmorgen\b/,
   /\b(?<!day before )yesterday\b|\bgestern\b/,
   /\b(?:day after tomorrow|ubermorgen)\b/,
   /\b(?:day before yesterday|vorgestern)\b/,
