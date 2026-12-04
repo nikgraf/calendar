@@ -1977,6 +1977,15 @@ was cut (pruned 2026-11-17).
   the URL hash and the page never writes its own state over it (review
   found the two ways a request made while the window opened was lost).
   No gear in the main toolbar — the menu is the way in.
+- **The `solunivo` command on PATH** (2026-12-04, #402) — Settings ›
+  Agents links `/usr/local/bin/solunivo` to the bundled wrapper, behind
+  macOS's administrator dialog where the folder is root's: the one folder
+  on every shell's default PATH, so no shell profile is edited (Nik's
+  pick). Rejected: `~/.local/bin` plus a `~/.zprofile` line (zsh login
+  shells only; Remove edits a dotfile back), a copy-only `ln -s` line. A
+  run from source offers nothing (no wrapper, and a link into a worktree
+  breaks with it); another program's `solunivo` is left alone. Open: the
+  shell example and MCP entry still name the full path.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)
 
