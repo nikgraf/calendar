@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vite-plus/test';
 import { openAiModel } from '../providers.ts';
-import { isFinderPrompt, type RowAgreement, rowAgreement, totalsOf } from './agreement.ts';
+import {
+  isAskPrompt,
+  isFinderPrompt,
+  type RowAgreement,
+  rowAgreement,
+  totalsOf,
+} from './agreement.ts';
 
 /**
  * A trained model against the held-back turns (`valid.jsonl`): how often
@@ -18,7 +24,8 @@ import { isFinderPrompt, type RowAgreement, rowAgreement, totalsOf } from './agr
  * can be held against today's data. TRAIN_AGREE_ROWS names such a file
  * too and keeps only the turns it holds: two models on the same turns.
  * TRAIN_DIR is where `valid.jsonl` is. Find a time's held-back sentences
- * are counted apart, field by field. Never part of `pnpm test`.
+ * and Ask your calendar's held-back questions are counted apart, field by
+ * field. Never part of `pnpm test`.
  */
 
 const ROOT = fileURLToPath(new URL('../../../../..', import.meta.url));
@@ -90,30 +97,45 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
     const first: Array<RowAgreement> = [];
     const later: Array<RowAgreement> = [];
     const finder: Array<RowAgreement> = [];
+    const asked: Array<RowAgreement> = [];
     for (const { got, prompt, want } of answered) {
       const row = rowAgreement(prompt, want, got);
       if (row !== undefined) {
-        (isFinderPrompt(prompt) ? finder : prompt.includes('\nPhrase: ') ? first : later).push(row);
+        (isAskPrompt(prompt)
+          ? asked
+          : isFinderPrompt(prompt)
+            ? finder
+            : prompt.includes('\nPhrase: ')
+              ? first
+              : later
+        ).push(row);
       }
     }
     const all = totalsOf([...first, ...later]);
     const found = totalsOf(finder);
+    const questions = totalsOf(asked);
+    const byPart = (totals: ReturnType<typeof totalsOf>): ReadonlyArray<string> =>
+      Object.entries(totals.byPart)
+        .sort(([, a], [, b]) => b.rows - a.rows)
+        .map(([part, tally]) => `  ${part.padEnd(18)} ${share(tally)}`);
     const lines = [
       `\nHELD-BACK TURNS — ${given === undefined ? url : (answersPath ?? '')}`,
       `turns ${String(all.rows)} of ${String(examples.length)} · the same once worked out ${String(all.sameWorked)} · as written ${String(all.same)}`,
       `first phrases ${String(totalsOf(first).sameWorked)}/${String(first.length)} · later turns ${String(totalsOf(later).sameWorked)}/${String(later.length)}`,
       `answers to learn written as said: ${String(all.writtenAsSaid.sameWorked)}/${String(all.writtenAsSaid.rows)} the same`,
       `date, by where the day to learn lies: listed ${share(all.bySpan.listed)} · beyond ${share(all.bySpan.beyond)} · past ${share(all.bySpan.past)} · none ${share(all.bySpan.none)}`,
-      ...Object.entries(all.byPart)
-        .sort(([, a], [, b]) => b.rows - a.rows)
-        .map(([part, tally]) => `  ${part.padEnd(18)} ${share(tally)}`),
+      ...byPart(all),
       ...(finder.length === 0
         ? []
         : [
             `find a time: ${String(found.same)}/${String(found.rows)} sentences the same`,
-            ...Object.entries(found.byPart)
-              .sort(([, a], [, b]) => b.rows - a.rows)
-              .map(([part, tally]) => `  ${part.padEnd(18)} ${share(tally)}`),
+            ...byPart(found),
+          ]),
+      ...(asked.length === 0
+        ? []
+        : [
+            `ask your calendar: ${String(questions.same)}/${String(questions.rows)} questions the same`,
+            ...byPart(questions),
           ]),
     ];
     process.stdout.write(`${lines.join('\n')}\n`);

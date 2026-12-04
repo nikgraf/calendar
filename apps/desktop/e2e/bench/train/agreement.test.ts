@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { buildTunedFinderPrompt } from '@calendar/ai';
+import { buildTunedAskPrompt, buildTunedFinderPrompt } from '@calendar/ai';
 import { buildTunedPrompt, buildTunedRefinePrompt } from '../tuned.ts';
 import { promptDates, rowAgreement, totalsOf } from './agreement.ts';
 
@@ -238,6 +238,22 @@ describe('rowAgreement', () => {
       parts: { durationMinutes: false, windowEndDate: true, windowStartDate: true },
       same: false,
       sameWorked: false,
+      writtenAsSaid: false,
+    });
+  });
+
+  it('holds a question’s plan as written, field by field, though its prompt shows no today', () => {
+    const prompt = buildTunedAskPrompt({ question: 'how often did I see Anna this year?' });
+    const row = rowAgreement(
+      prompt,
+      { answer: 'count', when: 'this year', words: 'anna' },
+      { answer: 'list', when: 'this year', words: 'anna' },
+    );
+    expect(row).toMatchObject({
+      parts: { answer: false, when: true, words: true },
+      same: false,
+      sameWorked: false,
+      span: 'none',
       writtenAsSaid: false,
     });
   });
