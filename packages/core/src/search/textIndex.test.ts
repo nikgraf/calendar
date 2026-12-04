@@ -70,6 +70,20 @@ describe('buildTextIndex', () => {
     expect(starts.scores.get(1)).toBeGreaterThan(starts.scores.get(0)!);
   });
 
+  it('meets a word only at its strongest when asked: whole, else a start, else inside', () => {
+    const index = buildTextIndex([
+      { title: 'Lunch with Ann' },
+      { title: 'Annual review' },
+      { title: 'Sprint planning' },
+      { title: 'Coffee with Johanna' },
+    ]);
+    const strongest = (word: string) => [...index.match([word], { strongest: true }).scores.keys()];
+    expect([...index.match(['ann']).scores.keys()].sort()).toEqual([0, 1, 2, 3]);
+    expect(strongest('ann')).toEqual([0]);
+    expect(strongest('annu')).toEqual([1]);
+    expect(strongest('ohann').sort()).toEqual([3]);
+  });
+
   it('matches every item with no words', () => {
     expect(positions([])).toEqual([0, 1, 2, 3, 4]);
   });

@@ -1478,17 +1478,20 @@ details, or Custom), so a calendar can be shared without the details.
   the typed words as a question — routing is the user's, never the
   words'. The Assistant's model plans it (`tunedAsk`, see AI under Data
   flow), code holds the plan to the words and makes it a `SearchQuery`
-  (`askReadingOf`: a word not said is dropped, but days the date reader
-  does not read, or words or a calendar it keeps none of, make the
-  question one it could not read, never one about everything; a month
-  named bare is the next one for "next" and the last one begun for
-  "latest", and a span read backwards ends in the year after, `askDays`),
-  the `ask` rpc runs it (`askCalendar`, packages/sync/src/ask.ts) over
-  the same corpus, and `askAnswerSentence` (core `search/ask.ts`) writes
-  the answer: "Last: …" or "Next: …" with how far off, "N matches (the
-  days) — x before today, y still to come", or that nothing matched; no
-  number or date in it is the model's. A word read as a near spelling
-  is named first ("No “maria”, so for “marta”: …"). An answer lands only
+  (`askReadingOf`: days the date reader does not read, a word not said or
+  a calendar none is called make the question one it could not read,
+  never one about more than was asked, and what it could hold is the
+  next question's turn before; a month named bare, at either end of a
+  span too, is the next one for "next" and the last one begun for
+  "latest", and a span read backwards is the one today is in or nearest,
+  `askDays`), the `ask` rpc runs it (`askCalendar`,
+  packages/sync/src/ask.ts) over the same corpus, each word meeting only
+  its strongest kind of match (whole words where any item holds it
+  whole: "ann" is never "planning"), and `askAnswerSentence` (core
+  `search/ask.ts`) writes the answer: "Last: …" or "Next: …" with how far
+  off, "N matches (the days) — x before today, y still to come", or that
+  nothing matched; no number or date in it is the model's. A word read as
+  a near spelling is named first ("No “maria”, so for “marta”: …"). An answer lands only
   while its question is the one asked last: a follow-up waits for the
   question on its way, and a dictated phrase that grew drops its answer
   (`dropPhrase`). The runner stands a series as

@@ -48,14 +48,15 @@ describe('readAskAnswer', () => {
     });
   });
 
-  it('compares the words as a set, and drops a word that was not said', () => {
-    const check = readAskAnswer(
-      { answer: 'latest', words: 'sarah lunch dinner' },
-      single(plan()),
-      TODAY,
-    );
+  it('compares the words as a set, and refuses a word that was not said', () => {
+    const check = readAskAnswer({ answer: 'latest', words: 'sarah lunch' }, single(plan()), TODAY);
     expect(check.failed).toEqual([]);
     expect(check.got.words).toBe('lunch sarah');
+    // The app cannot read a plan with a word not said, so every part is wrong.
+    expect(
+      readAskAnswer({ answer: 'latest', words: 'sarah lunch dinner' }, single(plan()), TODAY)
+        .failed,
+    ).toEqual(ASK_FIELDS);
   });
 
   it('works the days out on the day the bench runs, any reading accepted', () => {

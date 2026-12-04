@@ -54,6 +54,21 @@ describe('answerQuestion', () => {
     expect(next.outcome).toMatchObject({ sentence: '3 matches (Jan 1 – Dec 31).' });
   });
 
+  it('asks a follow-up after a refused question about what it could hold', async () => {
+    const asked: Array<{ answer: AskAnswer; query: SearchQuery }> = [];
+    const input = inputWith(asked);
+    const refused = await answerQuestion('gym | since March | count', [], input);
+    expect(refused).toMatchObject({
+      outcome: { kind: 'failed' },
+      plan: { answer: 'count', words: 'gym' },
+    });
+    expect(asked).toEqual([]);
+    await answerQuestion('| this year | count', [refused], input);
+    expect(asked).toEqual([
+      { answer: 'count', query: { from: '2026-01-01', terms: ['gym'], to: '2026-12-31' } },
+    ]);
+  });
+
   it('runs nothing for words that ask nothing', async () => {
     const asked: Array<{ answer: AskAnswer; query: SearchQuery }> = [];
     await expect(answerQuestion('nothing at all', [], inputWith(asked))).resolves.toEqual({

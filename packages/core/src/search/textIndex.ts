@@ -69,10 +69,14 @@ export interface TextIndex {
   /**
    * The items holding every word of `words` (folded query words). No words
    * match every item with a score of 0. `exact` turns near spellings off.
+   * `strongest` lets each word meet only its strongest kind of match the
+   * items hold: whole words if any item holds it whole, else word starts,
+   * else insides — Ask's answers count the word asked about, not every
+   * word that holds it ("ann" and "planning").
    */
   readonly match: (
     words: ReadonlyArray<string>,
-    options?: { readonly exact?: boolean },
+    options?: { readonly exact?: boolean; readonly strongest?: boolean },
   ) => TextMatches;
   readonly size: number;
 }
@@ -192,6 +196,10 @@ export const buildTextIndex = (items: ReadonlyArray<IndexedText>): TextIndex => 
         if (how !== undefined) {
           met.push([word, how]);
         }
+      }
+      if (options?.strongest === true) {
+        const best = Math.max(...met.map(([, how]) => MATCH_SCORE[how]));
+        met = met.filter(([, how]) => MATCH_SCORE[how] === best);
       }
       if (met.length === 0 && options?.exact !== true && typed.length >= NEAR_FROM) {
         met = vocabulary

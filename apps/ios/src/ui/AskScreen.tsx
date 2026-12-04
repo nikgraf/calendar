@@ -171,7 +171,13 @@ export function AskScreen() {
     taskLists,
     timeZone,
   });
-  const quick = useQuickAddModel({ dropPhrase: thread.drop, onPhrase: thread.ask, speech });
+  const quick = useQuickAddModel({
+    dropPhrase: thread.drop,
+    // Hands-free waits for the question on its way, as typing does.
+    hold: thread.pending !== null,
+    onPhrase: thread.ask,
+    speech,
+  });
   // The Ask row's question is on its way without the bar: a follow-up
   // waits for it, as for the bar's own, to read the turn before it.
   const bar = thread.pending === null || quick.busy ? quick : { ...quick, busy: true };

@@ -1459,10 +1459,10 @@ was cut (pruned 2026-11-17).
   and `to`) and the search's date reader reads them, so the prompt shows
   no days and no today. Names and places are `words`; a calendar or list
   is looked up by name, compounds in mind ("Einkaufsliste" finds
-  "Einkauf"). A part code keeps none of (days it cannot read, words or a
-  calendar not said) fails the question rather than widening it, and a
-  near spelling is named in the answer. Rejected: a "Days:" line,
-  `people` and `place` fields, past offsets in `said.ts`.
+  "Einkauf"). Days it cannot read, a word not said or a calendar none
+  is called fail the question rather than widen it; a word meets only
+  its strongest match, and a near spelling is named in the answer.
+  Rejected: a "Days:" line, `people` and `place` fields, past offsets.
 - **Model v3: three teacher answers a turn, a last day as said, the
   prompt tied to its release** (2026-12-03, #395) — the teacher is not
   the same run to run (24% of turns had more than one reading), so a

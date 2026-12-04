@@ -78,8 +78,12 @@ export const answerQuestion = async (
     question,
     today,
   });
-  if (reading.kind !== 'plan') {
+  if (reading.kind === 'nothing') {
     return { outcome: reading, question };
+  }
+  if (reading.kind === 'failed') {
+    // What the code held of a refused plan is the next question's turn before.
+    return { outcome: { kind: 'failed', reason: reading.reason }, plan: reading.plan, question };
   }
   const { answer, plan, query } = reading;
   const result = await Effect.runPromise(backend.ask({ answer, query, timeZone }));

@@ -166,6 +166,8 @@ export function AskPanel({
   const ready = assistantStatusOf(modelState) === 'ready';
   const quick = useQuickAddModel({
     dropPhrase: thread.drop,
+    // Hands-free waits for the question on its way, as typing does.
+    hold: thread.pending !== null,
     onPhrase: thread.ask,
     speech: desktopSpeech,
   });

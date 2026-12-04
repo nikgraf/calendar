@@ -99,6 +99,14 @@ const daysOf = (answer: string, question: string, today = TODAY) =>
     today,
   });
 
+/** Doctor visits between November and February, as `answer`, asked on `today`. */
+const span = (answer: string, today: string) =>
+  askReadingOf(
+    { answer, from: 'November', to: 'February', words: 'doctor' },
+    'show me doctor visits between November and February',
+    { ...CONTEXT, today },
+  );
+
 describe('askReadingOf', () => {
   it('keeps the words said, looks the calendar up and reads the days', () => {
     const reading = askReadingOf(
@@ -140,9 +148,9 @@ describe('askReadingOf', () => {
     ]);
   });
 
-  it('drops a word not said, and an answer it does not know', () => {
+  it('takes an answer it does not know as a list', () => {
     expect(
-      askReadingOf({ answer: 'often', words: 'lunch tom' }, 'when did I last have lunch?', CONTEXT),
+      askReadingOf({ answer: 'often', words: 'lunch' }, 'when did I last have lunch?', CONTEXT),
     ).toEqual({
       answer: 'list',
       kind: 'plan',
@@ -175,6 +183,13 @@ describe('askReadingOf', () => {
     expect(
       failed({ answer: 'latest', words: 'dentist' }, 'Wann war ich zuletzt beim Zahnarzt?'),
     ).toBe('failed');
+    // One of them not said: else an answer about Anna alone.
+    expect(
+      failed(
+        { answer: 'latest', words: 'anna dentist' },
+        'Wann war ich zuletzt mit Anna beim Zahnarzt?',
+      ),
+    ).toBe('failed');
     // A calendar no calendar or list is called: else every calendar.
     expect(
       failed({ answer: 'list', calendar: 'family' }, "what's on my family calendar this week?"),
@@ -185,14 +200,48 @@ describe('askReadingOf', () => {
     });
   });
 
-  it('ends a span that reads backwards in the year after', () => {
+  it('keeps what it could hold of a refused plan, for the follow-up', () => {
     expect(
       askReadingOf(
-        { answer: 'list', from: 'November', to: 'February', words: 'doctor' },
-        'show me doctor visits between November and February',
+        { answer: 'count', calendar: 'work', when: 'since March', words: 'gym' },
+        'how many times did I go to the gym on my work calendar since March?',
         CONTEXT,
       ),
-    ).toMatchObject({ query: { from: '2026-11-01', terms: ['doctor'], to: '2027-02-28' } });
+    ).toEqual({
+      kind: 'failed',
+      plan: { answer: 'count', calendar: 'work', words: 'gym' },
+      reason: expect.stringContaining('which days'),
+    });
+  });
+
+  it('reads a span that reads backwards as the one today is in or nearest', () => {
+    expect(span('list', TODAY)).toMatchObject({
+      query: { from: '2026-11-01', terms: ['doctor'], to: '2027-02-28' },
+    });
+    expect(span('count', '2027-01-15')).toMatchObject({
+      query: { from: '2026-11-01', to: '2027-02-28' },
+    });
+    // The end a year on stays the month's last day: 2028 is a leap year.
+    expect(span('list', '2027-12-04')).toMatchObject({
+      query: { from: '2027-11-01', to: '2028-02-29' },
+    });
+  });
+
+  it('leans the months at the ends of a span as it does a month alone', () => {
+    expect(
+      askReadingOf(
+        { answer: 'next', from: 'January', to: 'March', words: 'dentist' },
+        'when is my next dentist appointment between January and March?',
+        CONTEXT,
+      ),
+    ).toMatchObject({ query: { from: '2027-01-01', to: '2027-03-31' } });
+    expect(
+      askReadingOf(
+        { answer: 'latest', from: 'October', to: 'December', words: 'dentist' },
+        'when was I last at the dentist between October and December?',
+        { ...CONTEXT, today: '2026-02-10' },
+      ),
+    ).toMatchObject({ query: { from: '2025-10-01', to: '2025-12-31' } });
   });
 
   it('reads a month named bare as the next one for next, the last one for latest', () => {

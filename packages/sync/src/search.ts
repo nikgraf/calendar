@@ -98,15 +98,19 @@ export interface CorpusMatches {
  * as the occurrences `occurrencesOf` gives — search's one per series, a
  * question's every one in its range — each held to the filters, its days
  * among them. An override is an item of its own, found by its own text.
+ * `strongest`: each word meets only its strongest kind of match (a
+ * question's words, `TextIndex.match`).
  */
 export const matchCorpus = (
   corpus: SearchCorpus,
   clean: SearchQuery,
   zone: string,
   occurrencesOf: (master: EventRecord) => ReadonlyArray<EventRecord>,
+  { strongest = false }: { readonly strongest?: boolean } = {},
 ): CorpusMatches => {
   const { near, scores } = corpus.text.match(queryTerms(clean), {
     exact: clean.exact === true,
+    strongest,
   });
   const { from: _from, to: _to, ...undated } = clean;
   const events = new Map<EventRecord, number>();

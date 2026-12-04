@@ -23,14 +23,13 @@ import { searchDatesIn } from './searchDates.ts';
  * `count`, `list`) — or `{"nothingToFind":true}` for words that ask the
  * calendar nothing.
  *
- * The code holds the plan to the words: a word to look for that was not
- * said is dropped, a calendar is looked up among the user's own, and the
- * days are read from the words said by the closed vocabulary of dates
- * (`searchDates.ts`), so no date is the model's arithmetic. Days, words
- * or a calendar it can keep none of make the question one it could not
- * read, rather than one about everything. The prompt's
- * bytes are the ones the model was trained on: a change here needs a
- * model trained again.
+ * The code holds the plan to the words: a calendar is looked up among
+ * the user's own, and the days are read from the words said by the closed
+ * vocabulary of dates (`searchDates.ts`), so no date is the model's
+ * arithmetic. Days it cannot read, a word not said or a calendar none is
+ * called make the question one it could not read, rather than one about
+ * more than was asked. The prompt's bytes are the ones the model was
+ * trained on: a change here needs a model trained again.
  */
 
 export const TUNED_ASK_LINE = 'Calendar question as JSON.';
@@ -109,7 +108,16 @@ export type AskReading =
     }
   /** Words that ask the calendar nothing. */
   | { readonly kind: 'nothing' }
-  | { readonly kind: 'failed'; readonly reason: string };
+  | {
+      readonly kind: 'failed';
+      /**
+       * What the code could hold of a plan it cannot answer: the next
+       * question's turn before, so "this year?" after a refused "since
+       * March" still asks about the gym.
+       */
+      readonly plan?: Readonly<Record<string, unknown>> | undefined;
+      readonly reason: string;
+    };
 
 /** The calendars and lists a plan's `calendar` may name, and the day dates are read from. */
 export interface AskContext {
@@ -164,35 +172,45 @@ export interface AskDaysSaid {
   readonly when?: string | undefined;
 }
 
+/** `date` moved by `years`; the last day of a month stays its last ("Feb 28" to "Feb 29"). */
+const yearsOn = (date: string, years: number): string => {
+  const day = Temporal.PlainDate.from(date);
+  const first = day.with({ day: 1 }).add({ years });
+  return (
+    day.day === day.daysInMonth ? first.with({ day: first.daysInMonth }) : day.add({ years })
+  ).toString();
+};
+
 /**
  * The days a plan's words for them name, read by the closed vocabulary of
- * dates. A month named bare leans with the answer: for `next` the one
- * still to come, for `latest` the one already begun. A span whose end
- * reads before its start ("November to February") ends in the year
- * after. Undefined when the reader reads one of them not.
+ * dates. A month named bare leans with the answer, at either end of a
+ * span too: for `next` the one still to come, for `latest` the one
+ * already begun. A span whose end reads before its start ("November to
+ * February") is the one today is in or nearest: its start a year back
+ * while that is still to come, else its end a year on. Undefined when
+ * the reader reads one of them not.
  */
 export const askDays = (
   { from, to, when }: AskDaysSaid,
   answer: AskAnswer,
   today: string,
 ): { readonly from?: string | undefined; readonly to?: string | undefined } | undefined => {
-  const read = (value: string, lean?: 'ahead' | 'back') =>
-    searchDatesIn(value.split(/\s+/u), today, lean);
+  const lean = answer === 'next' ? 'ahead' : answer === 'latest' ? 'back' : undefined;
+  const read = (value: string) => searchDatesIn(value.split(/\s+/u), today, lean);
   if (when !== undefined) {
-    return read(when, answer === 'next' ? 'ahead' : answer === 'latest' ? 'back' : undefined);
+    return read(when);
   }
   const start = from === undefined ? undefined : read(from)?.from;
   const end = to === undefined ? undefined : read(to)?.to;
   if ((from !== undefined && start === undefined) || (to !== undefined && end === undefined)) {
     return undefined;
   }
-  return {
-    from: start,
-    to:
-      start !== undefined && end !== undefined && end < start
-        ? Temporal.PlainDate.from(end).add({ years: 1 }).toString()
-        : end,
-  };
+  if (start === undefined || end === undefined || end >= start) {
+    return { from: start, to: end };
+  }
+  return today < start
+    ? { from: yearsOn(start, -1), to: end }
+    : { from: start, to: yearsOn(end, 1) };
 };
 
 /** The plan's words for its days, each as said; undefined when one was not said. */
@@ -215,9 +233,10 @@ const daysSaidIn = (
 };
 
 /**
- * Why a plan cannot be answered as written: it named days, something to
- * look for, or a calendar or list, and the code kept none of it. Run
- * without it, the question would be answered over everything.
+ * Why a plan cannot be answered as written: it named days the code cannot
+ * read, a word to look for that was not said, or a calendar or list none
+ * is called. Run without it, the answer would be about more than was
+ * asked, stated as fact.
  */
 const unkeptPart = ({
   calendarFound,
@@ -233,7 +252,7 @@ const unkeptPart = ({
   if (days === undefined) {
     return "Couldn't tell which days you mean — try “this year”, “last month” or a month's name.";
   }
-  if (written['words'] !== undefined && terms.length === 0) {
+  if (searchWords(text(written['words'])).length > terms.length) {
     return "Couldn't tell what to look for — try the words of a title, a name or a place.";
   }
   if (written['calendar'] !== undefined && !calendarFound) {
@@ -244,12 +263,13 @@ const unkeptPart = ({
 
 /**
  * The model's plan held to the words said (`said`: the question, and in a
- * follow-up the question and plan before it): a word to look for only
- * where it was said, the calendar looked up, the days read by code. Days,
- * words or a calendar the code keeps none of make the reading fail, since
- * without them the answer would be about everything. A plan that names
- * nothing to look for still runs: "what's next?" asks for the next event
- * of all.
+ * follow-up the question and plan before it): words to look for as
+ * said, the calendar looked up, the days read by code. Days it cannot
+ * read, a word not said or a calendar none is called make the reading
+ * fail, since without them the answer would be about more than was
+ * asked; what it could hold stays the plan a follow-up reads. A plan
+ * that names nothing to look for still runs: "what's next?" asks for the
+ * next event of all.
  */
 export const askReadingOf = (answer: unknown, said: string, context: AskContext): AskReading => {
   const written = tunedAskAnswer(answer);
@@ -267,31 +287,33 @@ export const askReadingOf = (answer: unknown, said: string, context: AskContext)
   const calendarFound = containers.calendars !== undefined || containers.lists !== undefined;
   const daysSaid = daysSaidIn(written, words);
   const days = daysSaid === undefined ? undefined : askDays(daysSaid, chosen, context.today);
-  const unkept = unkeptPart({ calendarFound, days, terms, written });
-  if (unkept !== undefined) {
-    return { kind: 'failed', reason: unkept };
-  }
   const kind =
     written['kind'] === 'event' || written['kind'] === 'task' ? written['kind'] : undefined;
-  const { from, to } = days ?? {};
+  const read = days !== undefined;
   const kept: Readonly<Record<string, unknown>> = {
     answer: chosen,
     calendar: calendarFound ? calendarName.join(' ') : undefined,
-    from: written['when'] === undefined ? written['from'] : undefined,
+    from: read && written['when'] === undefined ? written['from'] : undefined,
     kind,
-    to: written['when'] === undefined ? written['to'] : undefined,
-    when: written['when'],
+    to: read && written['when'] === undefined ? written['to'] : undefined,
+    when: read ? written['when'] : undefined,
     words: terms.join(' '),
   };
+  // In the order the model writes a plan: a follow-up shows it as it was trained to read it.
+  const plan = Object.fromEntries(
+    ASK_ORDER.flatMap((key) =>
+      kept[key] === undefined || kept[key] === '' ? [] : [[key, kept[key]]],
+    ),
+  );
+  const unkept = unkeptPart({ calendarFound, days, terms, written });
+  if (unkept !== undefined) {
+    return { kind: 'failed', plan, reason: unkept };
+  }
+  const { from, to } = days ?? {};
   return {
     answer: chosen,
     kind: 'plan',
-    // In the order the model writes a plan: a follow-up shows it as it was trained to read it.
-    plan: Object.fromEntries(
-      ASK_ORDER.flatMap((key) =>
-        kept[key] === undefined || kept[key] === '' ? [] : [[key, kept[key]]],
-      ),
-    ),
+    plan,
     query: cleanSearchQuery({ ...containers, from, kind, terms: [...terms], to }),
   };
 };

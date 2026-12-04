@@ -244,6 +244,21 @@ describe('ask handler', () => {
     }).pipe(Effect.provide(testLayer())),
   );
 
+  it.effect('answers about the word asked, not every word that holds it', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      yield* (yield* EventRepo).upsertMany([
+        event('Lunch with Ann', at('2026-11-20T12:30')),
+        event('Annual review', at('2026-12-02T10:00')),
+        event('Sprint planning', at('2026-12-03T09:00')),
+      ]);
+      const latest = yield* ask('latest', { terms: ['ann'] });
+      expect(latest.rows.map(titleOf)).toEqual(['Lunch with Ann']);
+      expect((yield* ask('count', { terms: ['ann'] })).past).toBe(1);
+    }).pipe(Effect.provide(testLayer())),
+  );
+
   it.effect('says when nothing matches', () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
