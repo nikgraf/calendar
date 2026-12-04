@@ -89,6 +89,25 @@ describe('agent socket server', () => {
     ]);
   });
 
+  it('passes the name the relay was run as, and only a plain command name', async () => {
+    const path = socketPath();
+    server = await startAgentSocketServer(
+      path,
+      handlers({
+        runCli: async (_token, _argv, name) => ({ exitCode: 0, stderr: '', stdout: name }),
+      }),
+    );
+    const ran = async (name: unknown): Promise<unknown> => {
+      const client = dial(path);
+      client.socket.write(hello({ argv: ['help'], name }));
+      await client.closed;
+      return (JSON.parse(client.lines()[1]!) as { stdout: string }).stdout;
+    };
+    expect(await ran('solunivo')).toBe('solunivo');
+    expect(await ran(undefined)).toBe('solunivo-cli');
+    expect(await ran('$(rm -rf ~) "x"')).toBe('solunivo-cli');
+  });
+
   it('accepts a hello that arrives in pieces', async () => {
     const path = socketPath();
     server = await startAgentSocketServer(path, handlers());

@@ -194,10 +194,10 @@ const newEvent = (
 ];
 
 /** The relay with nothing but a PATH: no token, no socket. */
-const runBare = (args: ReadonlyArray<string>) =>
+const runBare = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
   new Promise<CliResult>((resolve) => {
     const child = spawn(process.execPath, [agentRelayPath, ...args], {
-      env: { PATH: process.env['PATH'] ?? '' },
+      env: { PATH: process.env['PATH'] ?? '', ...env },
     });
     let stdout = '';
     child.stdout.on('data', (chunk: Buffer) => {
@@ -851,6 +851,10 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
   it('the relay answers --version and --help without a token or a running app', async () => {
     expect((await runBare(['--version'])).stdout).toMatch(/^\d+\.\d+\.\d+/u);
     expect((await runBare(['--help'])).stdout).toContain('solunivo-cli mcp');
+    // Through the PATH link the wrapper names it `solunivo`, and so does the usage.
+    const linked = (await runBare(['--help'], { SOLUNIVO_CLI_NAME: 'solunivo' })).stdout;
+    expect(linked).toContain('  solunivo mcp');
+    expect(linked).not.toContain('solunivo-cli');
     // A command without a token is refused before anything is contacted.
     expect((await runBare(['list_calendars'])).code).toBe(2);
   });

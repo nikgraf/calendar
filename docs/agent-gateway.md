@@ -208,7 +208,8 @@ never through MCP elicitation, which the agent's own client could answer.
   the bundled wrapper sets `SOLUNIVO_CLI_BUNDLE` and gets `agent.sock`,
   `node dist-electron/cli.mjs` gets `agent-dev.sock`.
 - It listens only while at least one agent exists.
-- First line: `{v, token, mode: "mcp" | "cli", argv?}` → `{ok}`. Then MCP's
+- First line: `{v, token, mode: "mcp" | "cli", argv?, name?}` → `{ok}`
+  (`name`: what the relay was run as, for the CLI's usage text). Then MCP's
   own ndjson, or one `{exitCode, stdout, stderr}` line.
 - The token comes from `SOLUNIVO_AGENT_TOKEN` only (never argv, never
   logged). The agent is looked up on **every call**, so a changed grant
@@ -234,8 +235,13 @@ never through MCP elicitation, which the agent's own client could answer.
   profile is edited. Where the folder is not writable (root's, or not
   there yet, on most Macs), macOS's administrator dialog asks first
   (`osascript … with administrator privileges`); the privileged script
-  gets every path as an argument and only replaces or removes a symlink.
+  gets every path as an argument, creates the folder when it is missing,
+  and otherwise only replaces or removes a symlink.
   Declining the dialog changes nothing.
+- The wrapper passes the name it was run as (`SOLUNIVO_CLI_NAME`:
+  `solunivo` through the link, `solunivo-cli` by its path), so the
+  relay's usage and errors, and the app's, name the command that was
+  typed; anything but a plain command name reads as `solunivo-cli`.
 - The pane shows where the link stands (`commandLink.ts`): absent,
   installed, another copy's (Install replaces it, Remove removes it),
   another program's (left alone), or nothing offered while the app runs

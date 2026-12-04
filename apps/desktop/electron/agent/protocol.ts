@@ -19,6 +19,16 @@ export const AGENT_TOKEN_ENV = 'SOLUNIVO_AGENT_TOKEN';
 export const AGENT_SOCKET_ENV = 'CALENDAR_AGENT_SOCKET';
 /** Set by the bundled wrapper: the .app the relay ships in (and may launch). */
 export const AGENT_BUNDLE_ENV = 'SOLUNIVO_CLI_BUNDLE';
+/**
+ * Set by the bundled wrapper: the name it was run as — `solunivo` through
+ * the PATH link Settings › Agents installs — for usage text and errors.
+ */
+export const AGENT_CLI_NAME_ENV = 'SOLUNIVO_CLI_NAME';
+const DEFAULT_CLI_NAME = 'solunivo-cli';
+
+/** The name usage text calls the relay: a plain command name, else `solunivo-cli`. */
+export const cliName = (value: unknown): string =>
+  typeof value === 'string' && /^[\w.-]{1,64}$/u.test(value) ? value : DEFAULT_CLI_NAME;
 
 /** sockaddr_un.sun_path is 104 bytes on macOS, NUL included. */
 export const MAX_SOCKET_PATH_BYTES = 103;
@@ -31,6 +41,8 @@ export interface AgentHello {
   /** `cli` only: the command line after the program name. */
   readonly argv?: ReadonlyArray<string>;
   readonly mode: 'cli' | 'mcp';
+  /** `cli` only: the name the relay was run as, for the app's usage text. */
+  readonly name?: string;
   readonly token: string;
   readonly v: typeof AGENT_PROTOCOL_VERSION;
 }

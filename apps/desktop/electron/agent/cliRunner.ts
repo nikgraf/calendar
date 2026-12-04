@@ -9,19 +9,23 @@ import type { AgentCliReply } from './protocol.ts';
  * flags are derived from the tools' own schemas and cannot drift.
  */
 
-const USAGE = `Usage:
-  solunivo-cli mcp                      Serve MCP over stdio (for an agent's MCP config)
-  solunivo-cli tools                    List the tools and their input schemas (JSON)
-  solunivo-cli <tool> [--flag value …]  Call one tool; the result is printed as JSON
-  solunivo-cli <tool> --args '<json>'   Same, with the whole input as one JSON object
+/** The usage, for the relay run as `name` (`solunivo-cli`, or `solunivo` through the PATH link). */
+const usage = (name: string): string => {
+  const command = (rest: string): string => `  ${`${name} ${rest}`.padEnd(37)} `;
+  return `Usage:
+${command('mcp')}Serve MCP over stdio (for an agent's MCP config)
+${command('tools')}List the tools and their input schemas (JSON)
+${command('<tool> [--flag value …]')}Call one tool; the result is printed as JSON
+${command("<tool> --args '<json>'")}Same, with the whole input as one JSON object
 
 Flags are the tool's input fields (--from-date and --fromDate both work). Lists
 repeat the flag or take a JSON array. The agent token is read from the
 SOLUNIVO_AGENT_TOKEN environment variable.
 
 Tools:
-${TOOL_NAMES.map((name) => `  ${name.padEnd(18)} ${TOOLS[name].title}`).join('\n')}
+${TOOL_NAMES.map((tool) => `  ${tool.padEnd(18)} ${TOOLS[tool].title}`).join('\n')}
 `;
+};
 
 const ok = (value: unknown): AgentCliReply => ({
   exitCode: 0,
@@ -29,9 +33,9 @@ const ok = (value: unknown): AgentCliReply => ({
   stdout: `${JSON.stringify(value, null, 2)}\n`,
 });
 
-const usageError = (message: string): AgentCliReply => ({
+const usageError = (message: string, name: string): AgentCliReply => ({
   exitCode: 2,
-  stderr: `${message}\nRun "solunivo-cli --help" for usage.\n`,
+  stderr: `${message}\nRun "${name} --help" for usage.\n`,
   stdout: '',
 });
 
@@ -153,10 +157,11 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
 export const runCli = async (
   argv: ReadonlyArray<string>,
   call: ToolCaller,
+  cliName = 'solunivo-cli',
 ): Promise<AgentCliReply> => {
   const [command, ...rest] = argv;
   if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
-    return { exitCode: 0, stderr: '', stdout: USAGE };
+    return { exitCode: 0, stderr: '', stdout: usage(cliName) };
   }
   if (command === 'tools') {
     return ok(
@@ -170,14 +175,14 @@ export const runCli = async (
   }
   const name = command.replaceAll('-', '_');
   if (!isToolName(name)) {
-    return usageError(`Unknown command "${command}".`);
+    return usageError(`Unknown command "${command}".`, cliName);
   }
   let input: unknown;
   try {
     input = parseToolArgs(name, rest);
   } catch (error) {
     if (error instanceof UsageError) {
-      return usageError(error.message);
+      return usageError(error.message, cliName);
     }
     throw error;
   }

@@ -10,7 +10,8 @@ import { join } from 'node:path';
  * the link again. `/usr/local/bin` is on macOS's default PATH
  * (`/etc/paths`) for every shell, so no shell profile is touched; it is
  * usually root's, so macOS asks for an administrator's password, and the
- * privileged step only ever replaces or removes a symlink.
+ * privileged step creates the folder if it is missing and otherwise only
+ * ever replaces or removes a symlink.
  */
 
 export const COMMAND_NAME = 'solunivo';
@@ -108,7 +109,9 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
 };
 
 /*
- * The privileged scripts. Paths arrive as arguments, never in the text, and
+ * The privileged scripts. Paths arrive as arguments, never in the text.
+ * Install creates the folder when it is missing (`/usr/local/bin`, and
+ * `/usr/local` with it, root's like the rest of /usr); apart from that,
  * each one touches nothing but a symlink at "$link": a file that is not a
  * link (put there after the pane read it) stops it.
  */

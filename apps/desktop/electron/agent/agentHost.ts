@@ -199,7 +199,7 @@ export const startAgentHost = (backend: BackendHost): void => {
         socketPath,
         {
           authenticate: async (token) => (await run(authenticate(token)))?.id,
-          runCli: (token, argv) => runCli(argv, callFor(token)),
+          runCli: (token, argv, name) => runCli(argv, callFor(token), name),
           serveMcp: ({ input, output, socket, token }) => {
             const session = serveMcpSession({
               call: callFor(token),

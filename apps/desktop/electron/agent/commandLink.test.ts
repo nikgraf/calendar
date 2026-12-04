@@ -1,12 +1,14 @@
 import { execFile } from 'node:child_process';
 import {
   chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
   readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
-  existsSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -114,6 +116,31 @@ describe('the solunivo command on PATH', () => {
     };
     expect(await readCommandLink(translocated)).toEqual({ kind: 'translocated', path: link() });
     await expect(installCommandLink(translocated, noAdmin)).rejects.toThrow(/Applications/u);
+  });
+
+  it('the installed link runs the bundled wrapper, which finds its bundle and is named solunivo', async () => {
+    // A stand-in bundle: the real wrapper, and an "app binary" that prints what it was given.
+    const resources = join(root, 'Solunivo.app/Contents/Resources');
+    const macos = join(root, 'Solunivo.app/Contents/MacOS');
+    mkdirSync(resources, { recursive: true });
+    mkdirSync(macos, { recursive: true });
+    copyFileSync(join(import.meta.dirname, '../../resources/solunivo-cli'), wrapper);
+    chmodSync(wrapper, 0o755);
+    writeFileSync(
+      join(macos, 'solunivo'),
+      '#!/bin/sh\nprintf "%s|%s|%s|%s\\n" "$SOLUNIVO_CLI_NAME" "$SOLUNIVO_CLI_BUNDLE" "$1" "$2"\n',
+    );
+    chmodSync(join(macos, 'solunivo'), 0o755);
+    await installCommandLink(place(), noAdmin);
+    const out = await new Promise<string>((resolve, reject) =>
+      execFile(link(), ['--help'], (error, stdout, stderr) =>
+        error ? reject(new Error(stderr)) : resolve(stdout),
+      ),
+    );
+    // The wrapper's own `pwd`: the folder as reached, not its realpath.
+    expect(out.trim()).toBe(
+      `solunivo|${join(root, 'Solunivo.app')}|${resources}/app/dist-electron/cli.mjs|--help`,
+    );
   });
 
   it.runIf(process.platform === 'darwin')(
