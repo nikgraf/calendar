@@ -85,18 +85,28 @@ up before the first round, so the rounds spend their time on new bugs.
 Every PR, without asking: first Claude Opus, then Codex. `REVIEW.md` has
 the commands. In short:
 
-1. `scripts/review.sh claude` — 1 to 2 rounds. Stop after a clean round or
-   after the second.
+1. `scripts/review.sh claude` — 1 to 2 rounds. Stop after a round that led
+   to no fix, or after the second.
 2. `scripts/review.sh codex` — at least 1 round even when Opus came back
-   clean, at most 2. Stop after a clean round or after the second.
+   clean, at most 2. Stop after a round that led to no fix, or after the
+   second.
 
 Each round reviews the committed branch against `origin/main` in a
 throwaway worktree; it needs no push. Verify every finding against the
-code before acting on it. A confirmed one gets a failing test, then the
-fix, then the gate; a rejected one gets a sentence on why. Record each
-round in the body (step 7). If Codex cannot run (usage limit), its round
-is still owed: an extra Opus round does not replace it. Keep the PR a
-draft, say so in the body and tell Nik.
+code before acting on it, then:
+
+- A finding that does not hold gets a sentence on why.
+- A confirmed Opus finding gets a failing test, then the fix, then the
+  gate.
+- A confirmed Codex finding is weighed first (`REVIEW.md` → Weighing a
+  finding): worth fixing, or a corner so rare that the fix costs more
+  than it saves. You judge that yourself, on the model the session runs
+  on. Worth fixing: test, fix, gate. Left: it gets an entry under
+  `## Not fixed, your call`, where Nik decides (step 7).
+
+Record every finding in the body with its outcome (step 7). If Codex
+cannot run (usage limit), its round is still owed: an extra Opus round
+does not replace it. Keep the PR a draft, say so in the body and tell Nik.
 
 ## 6. Screenshots
 
@@ -111,22 +121,55 @@ silently.
 ## 7. The PR body
 
 Start from `.github/pull_request_template.md` (`gh pr create --body-file`
-does not read it for you).
+does not read it for you). Nik reads the body from the top: what changes
+and how to try it come first, then what was decided and what is left for
+him to decide, and the proof comes last.
 
-- An opening line on what the PR does.
-- `## What changes for the user` first: bullets, each led by a bold phrase
+- **The opening: one short sentence in plain words.** Say what changes as
+  you would to someone who has never seen the code: no file, function or
+  package name, no PR number, no list of three things. 25 words at most
+  (the check counts them). "The Mac app now says why it can't start,
+  instead of showing an empty window." The rest belongs in a section.
+- `## What changes for the user`: bullets, each led by a bold phrase
   naming the change as the user meets it, then what they now see or can
   do, then what happened before. Name each platform when they differ (iOS,
   Desktop). The screenshots go here. A change with nothing visible keeps
   the section and says so in one line ("Nothing visible: sync retries move
   to the op queue.").
+- `## Try it`: how Nik sees the change with his own hands, one numbered
+  list per platform it reaches (Desktop, iOS). Above the list, how to get
+  the branch running: the Desktop from source (`pnpm dev:desktop`, with
+  `pnpm --filter @calendar/desktop dev:app` beside it; testing builds come
+  from `main` only), the iPhone through Settings › Advanced › PR Preview
+  with the PR's channel (`pr-<n>`), or the `testflight` label's build when
+  native code changed. Then one action per step, in the words on the
+  screen, and what must exist first (an account, an event with guests) as
+  step 1. The last step is what he should see, and for a fix what `main`
+  shows instead. Write only steps you have seen work: walked on the built
+  app or the simulator, or the path an e2e spec of this PR drives. A
+  change with nothing to try by hand (docs, CI, a test, a refactor) keeps
+  the section and says so in one line ("Nothing to try: only the review
+  docs change.").
 - `## Decisions`: what was decided, what was rejected and why, what is
   left as it is.
-- `## Tests`: what proves it and what ran locally, on which build.
+- `## Not fixed, your call`, right after the decisions and only when a
+  review left a real finding unfixed (step 5): one numbered entry per
+  finding with what goes wrong, what it needs, what happens then and what
+  the fix would take, so Nik can say which he wants fixed. Name the model
+  that judged. No such finding, no section. It never goes above
+  `## What changes for the user`, which stays the first section (Nik,
+  2026-12-04).
+- `## Tests`: what proves it and what ran locally, on which build. The
+  list is collapsed: it sits in `<details>`, under a one-line `<summary>`
+  that says what ran and that it is green ("14 unit tests, the editor
+  spec, flow 07; the gate is green"). Keep the empty line after
+  `</summary>`, or GitHub shows the list as raw text.
 - `## After review (Claude Opus 5.5, xhigh)` and
-  `## After review (Codex, gpt-6-astra, xhigh)`: per round, what was found,
-  what was fixed (with the commit) and what was left as is and why. Name
-  the model and effort that actually ran.
+  `## After review (Codex, gpt-6-astra, xhigh)`: per round one line on
+  what it found, then every finding as one numbered line that starts with
+  its outcome: **Fixed** (with the commit), **Not fixed** (it also has its
+  entry under "Not fixed, your call") or **Not a bug** (with why).
+  `REVIEW.md` → Recording a round has the form. Name the model and effort that actually ran.
 - Nothing "still to come": a PR that owes something stays a draft.
 
 ## 8. Open, number, record
@@ -150,12 +193,16 @@ the next number.
    names the PR it replaced). A shipped `todo.md` item leaves `todo.md` in
    the same commit. A PR with nothing to record (a test fix, a
    dependency bump) says `No decisions entry: <why>.` in its body.
-3. Push again (CI cancels the superseded run) and update the body:
+3. Push again (CI cancels the superseded run) and update the body, where
+   "Try it" now names the PR's channel (`pr-<n>`):
    `gh pr edit <n> --body-file <body.md>`.
 4. Check what the `PR complete` check will say:
    `GITHUB_TOKEN=$(gh auth token) node scripts/check-pr-complete.ts <n> --ready`.
-5. Tell Nik it is complete and ask him to mark it ready. Run
-   `gh pr ready <n>` yourself only when he asked for that.
+5. Tell Nik it is complete and ask him to mark it ready, and name the
+   findings under "Not fixed, your call" when there are any. One he wants
+   fixed gets its failing test, the fix and the gate: its line in the
+   review section becomes **Fixed** and its entry goes, and the section
+   goes with its last entry. Run `gh pr ready <n>` yourself only when he asked for that.
 
 ## 9. CI and after
 

@@ -21,13 +21,25 @@ const body = (userSection: string, rest = '') => `Closing an edited editor asks 
 
 ${userSection}
 
+## Try it
+
+**Desktop and iOS:** the branch from source.
+
+1. Open an event, change its title, press Cancel.
+2. **You should see:** a question before the draft goes.
+
 ## Decisions
 
 - **One gate.** Every way off the panel goes through it.
 
 ## Tests
 
+<details>
+<summary>The gate is green.</summary>
+
 - **Gate:** green.
+
+</details>
 
 ## After review (Claude Opus 5.5, xhigh)
 
@@ -55,6 +67,30 @@ const record = (lines: number) => [
     { length: lines - 1 },
     (_, line) => `  compares its form, line ${String(line + 2)}.`,
   ),
+];
+
+/** A text of this many words. */
+const words = (count: number) => Array.from({ length: count }, () => 'word').join(' ');
+
+/** The complete body with these lines as its Codex review. */
+const codex = (lines: string) =>
+  complete.body.replace(/(## After review \(Codex[^\n]*\n\n)[\s\S]*$/, `$1${lines}\n`);
+
+/** The section of unfixed findings with these entries. */
+const unfixedSection = (entries: string) =>
+  `## Not fixed, your call\n\nReal review findings, judged not worth fixing in this PR.\n\n${entries}`;
+
+/** A body with that section where it belongs, right after the decisions. */
+const withUnfixed = (entries: string, text: string) =>
+  text.replace('## Tests', `${unfixedSection(entries)}\n\n## Tests`);
+
+/** One entry of that section, for the Codex finding of this number. */
+const entry = (number: number) =>
+  `${String(number)}. **An edit is dropped.** (Codex ${String(number)})\n   - **Needs:** two devices.\n   - **Then:** the edit is lost.\n   - **Fix:** a new op state.`;
+
+/** What the check says of a review section's list item that has no outcome. */
+const bare = (line: string) => [
+  `A list item of a review section is a finding that starts with its outcome (**Fixed**, **Not fixed** or **Not a bug**), or a round's own line: "${line}"`,
 ];
 
 describe('missingParts', () => {
@@ -120,14 +156,18 @@ describe('missingParts', () => {
     );
     // Both ways, so a template edit can't leave the check behind: every
     // placeholder is the template's, and every template line to replace
-    // (outside comments, not a heading, not the Gate line one keeps) has one.
+    // (outside comments, not a heading, not a line one keeps) has one.
     for (const text of PLACEHOLDERS) {
       expect(template).toContain(text);
     }
+    const kept = ['**Gate:**', '<details>', '</details>'];
     const toReplace = template
       .replaceAll(/<!--[\s\S]*?-->/g, '')
       .split('\n')
-      .filter((line) => line.trim() !== '' && !line.startsWith('#') && !line.includes('**Gate:**'));
+      .filter(
+        (line) =>
+          line.trim() !== '' && !line.startsWith('#') && !kept.some((text) => line.includes(text)),
+      );
     for (const line of toReplace) {
       expect(
         PLACEHOLDERS.some((text) => line.includes(text)),
@@ -174,12 +214,295 @@ describe('missingParts', () => {
     ]);
   });
 
+  it('wants the opening short', () => {
+    const opens = (opening: string) =>
+      complete.body.replace('Closing an edited editor asks first.', opening);
+    expect(missingParts({ ...complete, body: opens(`${words(25)}.`) })).toEqual([]);
+    expect(missingParts({ ...complete, body: opens(`${words(20)}.\n\n${words(6)}.`) })).toEqual([
+      'The opening is one short sentence in plain words, 25 words at most; it has 26.',
+    ]);
+  });
+
+  it('wants the steps to try it, or a line on why there are none', () => {
+    const tryIt = (text: string) =>
+      complete.body.replace(/(## Try it\n)[\s\S]*?(## Decisions)/, `$1\n${text}\n$2`);
+    const owed = [
+      'No "## Try it" section with the steps to try the change by hand; a change with none says "Nothing to try: <why>."',
+    ];
+    expect(missingParts({ ...complete, body: tryIt('') })).toEqual(owed);
+    expect(
+      missingParts({ ...complete, body: complete.body.replace('## Try it', '## Steps') }),
+    ).toEqual(owed);
+    expect(
+      missingParts({ ...complete, body: tryIt('Nothing to try: only the review docs change.\n') }),
+    ).toEqual([]);
+  });
+
+  it('wants the tests collapsed under a summary', () => {
+    const tests = (text: string) =>
+      complete.body.replace(/(## Tests\n)[\s\S]*?(## After review)/, `$1\n${text}\n\n$2`);
+    const owed = [
+      '"## Tests" is collapsed: all of it goes in <details>…</details>, under a one-line <summary> on what ran.',
+    ];
+    expect(missingParts({ ...complete, body: tests('- **Gate:** green.') })).toEqual(owed);
+    // Left open, it would fold the reviews away with it.
+    expect(
+      missingParts({
+        ...complete,
+        body: tests('<details>\n<summary>Green.</summary>\n\n- **Gate:** green.'),
+      }),
+    ).toEqual(owed);
+    expect(
+      missingParts({
+        ...complete,
+        body: tests('<details>\n<summary> </summary>\n\n- **Gate:** green.\n\n</details>'),
+      }),
+    ).toEqual(owed);
+    // An open list beside a folded log is not collapsed.
+    expect(
+      missingParts({
+        ...complete,
+        body: tests('- **Gate:** green.\n\n<details>\n<summary>Log</summary>\n\nok\n\n</details>'),
+      }),
+    ).toEqual(owed);
+    expect(
+      missingParts({
+        ...complete,
+        body: tests(
+          '<details>\n<summary>Unit</summary>\n\nok\n\n</details>\n\n- **Gate:** green.\n\n<details>\n<summary>Log</summary>\n\nok\n\n</details>',
+        ),
+      }),
+    ).toEqual(owed);
+    // A folded log inside the block stays inside it.
+    expect(
+      missingParts({
+        ...complete,
+        body: tests(
+          '<details>\n<summary>Green.</summary>\n\n- **Gate:** green.\n\n<details>\n<summary>Log</summary>\n\nok\n\n</details>\n\n</details>',
+        ),
+      }),
+    ).toEqual([]);
+    // A tag named in inline code is no tag.
+    expect(
+      missingParts({
+        ...complete,
+        body: tests(
+          '<details>\n<summary>Green.</summary>\n\n- **Unit:** an unmatched `<details>` fails.\n\n</details>',
+        ),
+      }),
+    ).toEqual([]);
+    for (const summary of [
+      '4 unit tests; the gate is green.',
+      '4 unit tests; <code>pnpm test</code> is green.',
+    ]) {
+      expect(
+        missingParts({
+          ...complete,
+          body: tests(
+            `<details>\n<summary>${summary}</summary>\n\n- **Gate:** green.\n\n</details>`,
+          ),
+        }),
+      ).toEqual([]);
+    }
+  });
+
+  describe('findings', () => {
+    const round = [
+      '**Round 1** found three.',
+      '',
+      '1. **Fixed** in `c41f09aa`: a guest was sent twice. The op keeps its id.',
+      '2. **Not fixed**: an edit is dropped. It is listed under "Not fixed, your call".',
+      '3. **Not a bug**: "the fake never answers 410". It does.',
+      '',
+      '**Round 2** found nothing.',
+    ].join('\n');
+
+    it('passes every finding with its outcome, the unfixed ones listed after the decisions', () => {
+      expect(missingParts({ ...complete, body: withUnfixed(entry(2), codex(round)) })).toEqual([]);
+    });
+
+    it('wants an outcome at the start of every list item that is not a round’s own line', () => {
+      for (const [lines, line] of [
+        [
+          '**Round 1** found one.\n\n1. **A guest was sent twice.** Fixed in `c41f09aa`.',
+          '1. **A guest was sent twice.** Fixed in `c41f09aa`.',
+        ],
+        // Under a round's bullet, numbered or not, bold or not.
+        [
+          '- **Round 1** found one.\n  1. **Left as is**: an edit is dropped.',
+          '1. **Left as is**: an edit is dropped.',
+        ],
+        [
+          '- **Round 1** found one, fixed in `c41f09aa`:\n  - A guest was sent twice.',
+          '- A guest was sent twice.',
+        ],
+        // The line older bodies ended a section with.
+        [
+          '- **Round 1** found nothing.\n- Left as is: an edit is dropped, rare.',
+          '- Left as is: an edit is dropped, rare.',
+        ],
+      ] as const) {
+        expect(missingParts({ ...complete, body: codex(lines) })).toEqual(bare(line));
+      }
+      // A round's own line is none, however it names the round.
+      expect(
+        missingParts({
+          ...complete,
+          body: codex('- **Round 1** found one.\n  1. **Fixed** in `c41f09aa`: sent twice.'),
+        }),
+      ).toEqual([]);
+    });
+
+    it('wants each finding left unfixed listed in the section after the decisions', () => {
+      expect(missingParts({ ...complete, body: codex(round) })).toEqual([
+        'No "## Not fixed, your call" section after "## Decisions", though the reviews mark 1 **Not fixed**.',
+      ]);
+      const two = round.replace('3. **Not a bug**', '3. **Not fixed**');
+      expect(missingParts({ ...complete, body: withUnfixed(entry(2), codex(two)) })).toEqual([
+        'Every finding left unfixed has one entry of its own: the reviews mark 2 **Not fixed**, "## Not fixed, your call" lists 1.',
+      ]);
+      expect(
+        missingParts({ ...complete, body: withUnfixed(`${entry(2)}\n${entry(3)}`, codex(two)) }),
+      ).toEqual([]);
+      // A section left from the template, or a finding fixed since.
+      expect(missingParts({ ...complete, body: withUnfixed(entry(2), complete.body) })).toEqual([
+        'Every finding left unfixed has one entry of its own: the reviews mark 0 **Not fixed**, "## Not fixed, your call" lists 1.',
+      ]);
+    });
+
+    it('counts a finding left unfixed under any list marker, at any indent', () => {
+      for (const lines of [
+        '**Round 1** found one.\n\n- **Not fixed**: an edit is dropped.',
+        '- **Round 1** found one.\n  1. **Not fixed**: an edit is dropped.',
+        // The colon inside the bold, as the template's other labels have it.
+        '**Round 1** found one.\n\n1. **Not fixed:** an edit is dropped.',
+      ]) {
+        expect(missingParts({ ...complete, body: codex(lines) })).toEqual([
+          'No "## Not fixed, your call" section after "## Decisions", though the reviews mark 1 **Not fixed**.',
+        ]);
+        expect(missingParts({ ...complete, body: withUnfixed(entry(1), codex(lines)) })).toEqual(
+          [],
+        );
+      }
+    });
+
+    it('fails that section once it lists nothing', () => {
+      // Every finding in it was fixed since, and the heading stayed.
+      expect(missingParts({ ...complete, body: withUnfixed('', complete.body) })).toEqual([
+        '"## Not fixed, your call" lists no finding: it goes when every real finding was fixed.',
+      ]);
+    });
+
+    it('reads no section or finding out of a fenced example', () => {
+      const example = [
+        '```md',
+        '## Not fixed, your call',
+        '',
+        entry(2),
+        '',
+        '## After review (Codex, gpt-6-astra, xhigh)',
+        '',
+        '- A guest was sent twice.',
+        '```',
+      ].join('\n');
+      expect(
+        missingParts({
+          ...complete,
+          body: complete.body.replace('## Try it', `${example}\n\n## Try it`),
+        }),
+      ).toEqual([]);
+    });
+
+    it('reads none out of a fence inside a longer fence, or out of an indented one', () => {
+      const nested = [
+        '````md',
+        'The form:',
+        '```md',
+        '## After review (Codex, gpt-6-astra, xhigh)',
+        '',
+        '1. **Not fixed**: an edit is dropped.',
+        '```',
+        '````',
+      ].join('\n');
+      expect(
+        missingParts({
+          ...complete,
+          body: complete.body.replace('## Try it', `${nested}\n\n## Try it`),
+        }),
+      ).toEqual([]);
+      // A snippet under a finding, indented with it.
+      expect(
+        missingParts({
+          ...complete,
+          body: codex(
+            '**Round 1** found one.\n\n1. **Fixed** in `c41f09aa`: the list was read twice.\n\n   ```md\n   - a line of the list\n   ```',
+          ),
+        }),
+      ).toEqual([]);
+    });
+
+    it('reads a list numbered "1)" as it reads "1."', () => {
+      const lines = '**Round 1** found one.\n\n1) **Not fixed**: an edit is dropped.';
+      expect(missingParts({ ...complete, body: codex(lines) })).toEqual([
+        'No "## Not fixed, your call" section after "## Decisions", though the reviews mark 1 **Not fixed**.',
+      ]);
+      expect(
+        missingParts({
+          ...complete,
+          body: withUnfixed(entry(1).replace('1.', '1)'), codex(lines)),
+        }),
+      ).toEqual([]);
+    });
+
+    it('ends a fenced example only at a bare fence', () => {
+      // "```ts" inside the example is a line of it, as Markdown has it.
+      expect(
+        missingParts({
+          ...complete,
+          body: codex(
+            '**Round 1** found one.\n\n1. **Fixed** in `c41f09aa`: the doc showed a broken fence.\n\n```md\n```ts\n- a line of the example\n```',
+          ),
+        }),
+      ).toEqual([]);
+    });
+
+    it('wants that section right after the decisions', () => {
+      const misplaced = '"## Not fixed, your call" comes right after "## Decisions".';
+      // Above the decisions, or below the tests.
+      for (const heading of ['## Try it', '## After review (Claude']) {
+        expect(
+          missingParts({
+            ...complete,
+            body: codex(round).replace(heading, `${unfixedSection(entry(2))}\n\n${heading}`),
+          }),
+        ).toEqual([misplaced]);
+      }
+      // At the top, it also takes the user section's place.
+      expect(
+        missingParts({
+          ...complete,
+          body: codex(round).replace(
+            '## What changes for the user',
+            `${unfixedSection(entry(2))}\n\n## What changes for the user`,
+          ),
+        }),
+      ).toEqual(['"## What changes for the user" is the first section.', misplaced]);
+      // A body with no decisions has no place for it.
+      expect(
+        missingParts({
+          ...complete,
+          body: withUnfixed(entry(2), codex(round)).replace('## Decisions', '## Notes'),
+        }),
+      ).toEqual([misplaced]);
+    });
+  });
+
   it('fails an empty user section and an empty review section under any review heading', () => {
     expect(
       missingParts({
         ...complete,
         body: complete.body.replace(
-          /(## What changes for the user\n)[\s\S]*?(## Decisions)/,
+          /(## What changes for the user\n)[\s\S]*?(## Try it)/,
           '$1\n$2',
         ),
       }),
