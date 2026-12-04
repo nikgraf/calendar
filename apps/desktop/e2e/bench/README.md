@@ -86,8 +86,13 @@ never stops thinking):
 MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=plain MODEL_BENCH_OPENAI_URL=http://127.0.0.1:11434/v1 MODEL_BENCH_OPENAI_EXTRA='{"reasoning_effort":"none"}' MODEL_BENCH_OPENAI=gemma4:e2b-it-q4_K_M,qwen3.5:2b-q4_K_M pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 
-`MODEL_BENCH_OLLAMA` asks Ollama the way the app's own setting does (the
-schema as `format`, optional fields, thinking as the model defaults).
+`MODEL_BENCH_OLLAMA` asks Ollama the way the app's own setting does: the
+request `electron/servedRequest.ts` builds, the strict schema as
+`format` and `think: false`. Ollama's `/v1` hands the command above the
+same schema and switch; only the context differs (the app asks for
+16,384 tokens, `/v1` takes the model's default). A model that answers
+`think: false` with no text (gpt-oss, on some releases) the app asks
+again without it; the bench counts the empty answer.
 Constrained answers have no length limit on a text field: a model that
 believes it is done can go on inside the last string ("Dinner with Teo…
 Correction: the prompt asks for JSON"), and which field comes last
