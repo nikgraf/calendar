@@ -17,9 +17,10 @@ import {
   Temporal,
 } from '@calendar/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  SafeAreaView,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -113,8 +114,9 @@ function Turn({
               />
             ),
           )}
-          <Text style={styles.note}>
-            Looked for:{' '}
+          {/* Two elements: a Text inside a Text loses its testID on iOS, which the flows tap. */}
+          <View style={styles.lookedFor}>
+            <Text style={styles.note}>Looked for: </Text>
             <Text
               accessibilityHint="Opens it in Search"
               accessibilityRole="button"
@@ -123,12 +125,12 @@ function Turn({
                 handToSearch(outcome.query);
                 router.back();
               }}
-              style={styles.link}
+              style={[styles.note, styles.link]}
               testID="ask-looked-for"
             >
               {searchQuerySentence(outcome.query, names) || 'everything'}
             </Text>
-          </Text>
+          </View>
         </View>
       )}
     </View>
@@ -174,6 +176,13 @@ export function AskScreen() {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const scroller = useRef<ScrollViewInstance>(null);
+  // How far iOS insets the thread under the see-through header: the top
+  // padding of React Native's own SafeAreaView, which reads the view's own
+  // safe area (the navigation bar's included, unlike the safe-area
+  // context's), 0 until iOS has said.
+  const [header, setHeader] = useState(0);
+  const keepInView = useKeepInView(scroller, header);
+  const shownTurn = useRef<AskThreadTurn | undefined>(undefined);
   const lesson = useAskLesson(thread);
 
   // The Ask row's words, asked once per opening, once the model (or the
@@ -192,17 +201,29 @@ export function AskScreen() {
   }, [at, demo, q, ready]);
 
   const asking = thread.pending ?? quick.pending ?? null;
+  // A question being asked shows at the end; its answer from its own start (`Turn`).
+  useEffect(() => {
+    if (asking !== null) {
+      keepInView.follow({ kind: 'end' });
+    }
+  }, [asking, keepInView]);
   const names: SearchNames = { calendars, taskLists, today: thread.today };
   const download = assistantDownload();
   return (
     <View style={styles.screen} testID="ask-screen">
+      <SafeAreaView pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View onLayout={(event) => setHeader(event.nativeEvent.layout.y)} />
+      </SafeAreaView>
       <ScrollView
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
+        onContentSizeChange={(_, height) => keepInView.measured({ content: height })}
+        onLayout={(event) => keepInView.measured({ view: event.nativeEvent.layout.height })}
+        onScrollBeginDrag={keepInView.stop}
         ref={scroller}
+        scrollToOverflowEnabled
         testID="ask-thread"
       >
         {lesson.shown ? <LessonBanner id="search" onSkip={() => lesson.end('skipped')} /> : null}
@@ -215,14 +236,24 @@ export function AskScreen() {
           </View>
         ) : null}
         {thread.turns.map((turn, index) => (
-          <Turn
+          <View
             key={index}
-            names={names}
-            onUsed={() => lesson.end('done')}
-            timeZone={timeZone}
-            today={thread.today}
-            turn={turn}
-          />
+            onLayout={(event) => {
+              // The latest answer in view from its start, the sentence above its rows.
+              if (index === thread.turns.length - 1 && shownTurn.current !== turn) {
+                shownTurn.current = turn;
+                keepInView.follow({ kind: 'turn', y: event.nativeEvent.layout.y });
+              }
+            }}
+          >
+            <Turn
+              names={names}
+              onUsed={() => lesson.end('done')}
+              timeZone={timeZone}
+              today={thread.today}
+              turn={turn}
+            />
+          </View>
         ))}
         {asking === null ? null : (
           <View style={styles.turn} testID="ask-pending">
@@ -258,6 +289,57 @@ export function AskScreen() {
     </View>
   );
 }
+
+type Follow = { readonly kind: 'end' } | { readonly kind: 'turn'; readonly y: number };
+
+/**
+ * What the thread keeps in view until the person scrolls it: the end while
+ * a question is asked, then the answer from its start. Under the Search
+ * stack's see-through header iOS insets the thread by the header's height,
+ * so it rests at minus that height: it scrolls only when it overflows what
+ * shows below the header, and never above its rest (`scrollToEnd`, or an
+ * offset of 0, slides a short thread under the header). Until the header's
+ * height is known it does not scroll at all. React Native clamps
+ * `scrollTo` at 0 without `scrollToOverflowEnabled`; this clamps by itself
+ * instead.
+ */
+const useKeepInView = (scroller: RefObject<ScrollViewInstance | null>, header: number) => {
+  const state = useRef<{ content: number; follow: Follow | null; view: number }>({
+    content: 0,
+    follow: null,
+    view: 0,
+  });
+  const keepInView = useMemo(() => {
+    const apply = () => {
+      const { content, follow, view } = state.current;
+      if (follow === null || view === 0 || header === 0) {
+        return;
+      }
+      const most = Math.max(content - view, -header);
+      const y =
+        follow.kind === 'end' ? most : Math.min(Math.max(follow.y - 8 - header, -header), most);
+      scroller.current?.scrollTo({ animated: true, y });
+    };
+    return {
+      apply,
+      follow: (follow: Follow) => {
+        state.current.follow = follow;
+        apply();
+      },
+      measured: ({ content, view }: { content?: number; view?: number }) => {
+        state.current.content = content ?? state.current.content;
+        state.current.view = view ?? state.current.view;
+        apply();
+      },
+      stop: () => {
+        state.current.follow = null;
+      },
+    };
+  }, [header, scroller]);
+  // The header's height came after what is to be kept in view.
+  useEffect(() => keepInView.apply(), [keepInView]);
+  return keepInView;
+};
 
 /**
  * The Ask lesson's banner: open from the lesson's question on, ended once
@@ -326,6 +408,10 @@ const makeStyles = (colors: ThemeColors) =>
     },
     link: {
       ...actionText(colors),
+    },
+    lookedFor: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
     },
     looking: {
       alignItems: 'center',

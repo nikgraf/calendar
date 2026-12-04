@@ -298,6 +298,10 @@ function SearchResultsList({
       <Text style={styles.noteSmall}>{WINDOW_NOTE}</Text>
     </View>
   );
+  // The Ask row and the offers head the list: the note below them still says what was found.
+  const offersOnly =
+    sections.length > 0 &&
+    sections.every((section) => section.key === 'ask' || section.key === 'suggestions');
   const near =
     results !== null && results.near.length > 0 && !search.stale ? (
       <Text style={styles.near} testID="search-near">
@@ -325,6 +329,7 @@ function SearchResultsList({
                 : row.suggestion.id
         }
         ListEmptyComponent={empty}
+        ListFooterComponent={offersOnly ? empty : undefined}
         ListHeaderComponent={
           <>
             {header}
