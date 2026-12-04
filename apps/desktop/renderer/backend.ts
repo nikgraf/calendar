@@ -64,6 +64,9 @@ export interface SettingsFileStatus {
 declare global {
   interface Window {
     calendarBridge: {
+      /** Links the `solunivo` command; 'cancelled' when the password dialog was. */
+      agentsCommandInstall: () => Promise<'cancelled' | 'done'>;
+      agentsCommandRemove: () => Promise<'cancelled' | 'done'>;
       agentsCreate: (name: string) => Promise<{ agent: AgentView; token: string }>;
       agentsDecide: (
         requestId: string,

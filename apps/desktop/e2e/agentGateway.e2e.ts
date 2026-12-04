@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type AgentPolicy, EMPTY_POLICY } from '@calendar/agent';
 import { Account, Attendee, CalendarInfo, EventRecord } from '@calendar/core';
 import { Client } from '@modelcontextprotocol/client';
@@ -801,6 +802,50 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     const gone = await runAgentCli(app, token, ['list_calendars']);
     expect(gone.code).toBe(3);
     await app.closeSettings();
+  });
+
+  it('Settings → Agents: installs the solunivo command, removes it, and leaves another program alone', async () => {
+    // The harness points the folder under the temp profile; a retried run starts without a link.
+    const link = join(app.commandDir, 'solunivo');
+    rmSync(link, { force: true });
+    const cdp = await app.openSettings('agents');
+    const line = '[data-testid="agents-command"]';
+    const kind = (expected: string) =>
+      cdp.waitUntil(
+        ($, target: string, value: string) => $.el(target)?.dataset.kind === value,
+        line,
+        expected,
+      );
+    await kind('absent');
+
+    // The folder is writable, so no password dialog: the link points at the wrapper.
+    await click(cdp, '[data-testid="agents-command-install"]');
+    await kind('installed');
+    expect(readlinkSync(link)).toMatch(/\/resources\/solunivo-cli$/u);
+    expect(await cdp.evaluate(($) => $.text('[data-testid="agents-command-text"]'))).toBe(
+      `The solunivo command is installed at ${link}.`,
+    );
+
+    await click(cdp, '[data-testid="agents-command-remove"]');
+    await kind('absent');
+    expect(existsSync(link)).toBe(false);
+
+    // Something that is not Solunivo's at that name: nothing is offered.
+    await app.closeSettings();
+    writeFileSync(link, '#!/bin/sh\n');
+    try {
+      const reopened = await app.openSettings('agents');
+      await reopened.waitUntil(($, target: string) => $.el(target)?.dataset.kind === 'taken', line);
+      expect(
+        await reopened.evaluate(($) => [
+          $.has('[data-testid="agents-command-install"]'),
+          $.has('[data-testid="agents-command-remove"]'),
+        ]),
+      ).toEqual([false, false]);
+      await app.closeSettings();
+    } finally {
+      rmSync(link, { force: true });
+    }
   });
 
   it('the relay answers --version and --help without a token or a running app', async () => {

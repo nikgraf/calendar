@@ -1,0 +1,237 @@
+import type { CommandLink } from '@calendar/agent/view';
+import { execFile } from 'node:child_process';
+import { lstat, mkdir, readlink, realpath, symlink, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+
+/**
+ * The `solunivo` command on PATH: Settings › Agents links
+ * `/usr/local/bin/solunivo` to the bundled relay wrapper
+ * (`Contents/Resources/solunivo-cli`, which resolves symlinks), and removes
+ * the link again. `/usr/local/bin` is on macOS's default PATH
+ * (`/etc/paths`) for every shell, so no shell profile is touched; it is
+ * usually root's, so macOS asks for an administrator's password, and the
+ * privileged step only ever replaces or removes a symlink.
+ */
+
+export const COMMAND_NAME = 'solunivo';
+/** Overrides the folder (the e2e harness points it under its temp profile). */
+export const COMMAND_DIR_ENV = 'CALENDAR_COMMAND_DIR';
+export const DEFAULT_COMMAND_DIR = '/usr/local/bin';
+
+export interface CommandPlace {
+  /** The folder on PATH the link goes into. */
+  readonly dir: string;
+  /** The wrapper the link points to: this app's own. */
+  readonly wrapper: string;
+}
+
+/** What the person did with macOS's password dialog. */
+export type AdminOutcome = 'cancelled' | 'done';
+
+/**
+ * Runs `script` with /bin/sh as root, its `args` as "$1", "$2", …, after
+ * macOS asked for an administrator's password with `prompt`.
+ */
+export type AdminRunner = (
+  prompt: string,
+  script: string,
+  args: ReadonlyArray<string>,
+) => Promise<AdminOutcome>;
+
+/** A link the bundled wrapper of some copy of the app would be. */
+const WRAPPER_SUFFIX = '/Contents/Resources/solunivo-cli';
+
+const linkPath = (place: CommandPlace): string => join(place.dir, COMMAND_NAME);
+
+const errorCode = (error: unknown): string | undefined =>
+  error instanceof Error && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined;
+
+const isPermissionError = (error: unknown): boolean => {
+  const code = errorCode(error);
+  return code === 'EACCES' || code === 'EPERM' || code === 'EROFS';
+};
+
+/** Gatekeeper runs a quarantined app from a random read-only mount that is gone once it quits. */
+const isTranslocated = (wrapper: string): boolean => wrapper.includes('/AppTranslocation/');
+
+const sameFile = async (a: string, b: string): Promise<boolean> => {
+  try {
+    return (await realpath(a)) === (await realpath(b));
+  } catch {
+    return false;
+  }
+};
+
+/** Where the command stands. Never throws: a read that fails is `unreadable`. */
+export const readCommandLink = async (place: CommandPlace): Promise<CommandLink> => {
+  const path = linkPath(place);
+  let isLink: boolean;
+  try {
+    isLink = (await lstat(path)).isSymbolicLink();
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      return isTranslocated(place.wrapper)
+        ? { kind: 'translocated', path }
+        : { kind: 'absent', path };
+    }
+    return {
+      kind: 'unreadable',
+      path,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+  if (!isLink) {
+    return { kind: 'taken', path };
+  }
+  let target: string;
+  try {
+    target = await readlink(path);
+  } catch (error) {
+    return {
+      kind: 'unreadable',
+      path,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+  if (target === place.wrapper || (await sameFile(path, place.wrapper))) {
+    return { kind: 'installed', path };
+  }
+  if (!target.endsWith(WRAPPER_SUFFIX)) {
+    return { kind: 'taken', path };
+  }
+  return isTranslocated(place.wrapper)
+    ? { kind: 'translocated', path }
+    : { kind: 'otherCopy', path, target };
+};
+
+/*
+ * The privileged scripts. Paths arrive as arguments, never in the text, and
+ * each one touches nothing but a symlink at "$link": a file that is not a
+ * link (put there after the pane read it) stops it.
+ */
+const INSTALL_SCRIPT = [
+  'dir="$1"; wrapper="$2"; link="$3"',
+  'if [ -e "$link" ] && [ ! -L "$link" ]; then echo "$link is not a link" >&2; exit 3; fi',
+  '/bin/mkdir -p "$dir" && /bin/ln -sfn "$wrapper" "$link"',
+].join('\n');
+const REMOVE_SCRIPT = [
+  'link="$1"',
+  'if [ -e "$link" ] && [ ! -L "$link" ]; then echo "$link is not a link" >&2; exit 3; fi',
+  '/bin/rm -f "$link"',
+].join('\n');
+
+const refusal = (current: CommandLink): Error => {
+  switch (current.kind) {
+    case 'taken':
+      return new Error(`${current.path} is another program; Solunivo leaves it alone.`);
+    case 'translocated':
+      return new Error('Move Solunivo to the Applications folder and open it again first.');
+    case 'unreadable':
+      return new Error(`${current.path} could not be read: ${current.reason}`);
+    default:
+      return new Error('The command is not offered here.');
+  }
+};
+
+/** Links the command to this app's wrapper, replacing another copy's link. */
+export const installCommandLink = async (
+  place: CommandPlace,
+  admin: AdminRunner,
+): Promise<AdminOutcome> => {
+  const current = await readCommandLink(place);
+  if (current.kind === 'installed') {
+    return 'done';
+  }
+  if (current.kind !== 'absent' && current.kind !== 'otherCopy') {
+    throw refusal(current);
+  }
+  const path = linkPath(place);
+  try {
+    await mkdir(place.dir, { recursive: true });
+    if (current.kind === 'otherCopy') {
+      await unlink(path);
+    }
+    await symlink(place.wrapper, path);
+    return 'done';
+  } catch (error) {
+    if (!isPermissionError(error)) {
+      throw error;
+    }
+  }
+  return admin(
+    `Solunivo wants to add the ${COMMAND_NAME} command to ${place.dir}.`,
+    INSTALL_SCRIPT,
+    [place.dir, place.wrapper, path],
+  );
+};
+
+/** Removes the command when it is Solunivo's (this copy's or another's); anything else stays. */
+export const removeCommandLink = async (
+  place: CommandPlace,
+  admin: AdminRunner,
+): Promise<AdminOutcome> => {
+  const current = await readCommandLink(place);
+  if (current.kind === 'absent') {
+    return 'done';
+  }
+  if (current.kind !== 'installed' && current.kind !== 'otherCopy') {
+    throw refusal(current);
+  }
+  const path = linkPath(place);
+  try {
+    await unlink(path);
+    return 'done';
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return 'done';
+    }
+    if (!isPermissionError(error)) {
+      throw error;
+    }
+  }
+  return admin(
+    `Solunivo wants to remove the ${COMMAND_NAME} command from ${place.dir}.`,
+    REMOVE_SCRIPT,
+    [path],
+  );
+};
+
+/**
+ * AppleScript's `do shell script … with administrator privileges`: macOS's
+ * own password dialog, then the script as root. Every value goes in as an
+ * argument and reaches the shell through `quoted form of`.
+ */
+export const ADMIN_APPLESCRIPT: ReadonlyArray<string> = [
+  'on run argv',
+  'set shellCommand to "/bin/sh -c " & quoted form of (item 2 of argv) & " solunivo"',
+  'repeat with i from 3 to count of argv',
+  'set shellCommand to shellCommand & " " & quoted form of (item i of argv)',
+  'end repeat',
+  'do shell script shellCommand with prompt (item 1 of argv) with administrator privileges',
+  'end run',
+];
+
+/** AppleScript's "User canceled." */
+const USER_CANCELED = '(-128)';
+
+export const osascriptAdmin: AdminRunner = (prompt, script, args) =>
+  new Promise((resolve, reject) => {
+    execFile(
+      '/usr/bin/osascript',
+      [...ADMIN_APPLESCRIPT.flatMap((line) => ['-e', line]), prompt, script, ...args],
+      (error, _stdout, stderr) => {
+        if (!error) {
+          resolve('done');
+        } else if (stderr.includes(USER_CANCELED)) {
+          resolve('cancelled');
+        } else {
+          reject(
+            new Error(stderr.trim().replace(/^\d+:\d+: execution error: /u, '') || error.message),
+          );
+        }
+      },
+    );
+  });

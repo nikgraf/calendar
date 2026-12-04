@@ -30,6 +30,15 @@ import { Effect, Layer, ManagedRuntime, Schema } from 'effect';
 import type { BackendHost } from '../backendHost.ts';
 import { isOwnPage, showMainWindow } from '../windows.ts';
 import { runCli } from './cliRunner.ts';
+import {
+  COMMAND_DIR_ENV,
+  type CommandPlace,
+  DEFAULT_COMMAND_DIR,
+  installCommandLink,
+  osascriptAdmin,
+  readCommandLink,
+  removeCommandLink,
+} from './commandLink.ts';
 import { serveMcpSession, socketTransport, type ToolCaller, type ToolOutcome } from './mcp.ts';
 import { agentSocketPath } from './protocol.ts';
 import { makeRateLimiter } from './rateLimit.ts';
@@ -66,6 +75,25 @@ const relayCommand = (): AgentsState['command'] =>
         command: 'node',
         name: 'solunivo-dev',
       };
+
+/**
+ * Where the `solunivo` command goes and what it links to. A run from
+ * source has no bundled wrapper and offers nothing, unless
+ * CALENDAR_COMMAND_DIR points it somewhere (the e2e harness: its temp
+ * profile, linking the checkout's wrapper).
+ */
+const commandPlace = (): CommandPlace | undefined => {
+  const dir = process.env[COMMAND_DIR_ENV];
+  if (app.isPackaged) {
+    return {
+      dir: dir ?? DEFAULT_COMMAND_DIR,
+      wrapper: join(process.resourcesPath, 'solunivo-cli'),
+    };
+  }
+  return dir === undefined
+    ? undefined
+    : { dir, wrapper: fileURLToPath(new URL('../resources/solunivo-cli', import.meta.url)) };
+};
 
 const broadcast = (): void => {
   for (const window of BrowserWindow.getAllWindows()) {
@@ -212,11 +240,14 @@ export const startAgentHost = (backend: BackendHost): void => {
     return syncing;
   };
 
+  const place = commandPlace();
+
   const state = async (): Promise<AgentsState> => {
-    const [agents, pending, recent] = await Promise.all([
+    const [agents, pending, recent, commandLink] = await Promise.all([
       run(listAgents),
       run(listPendingRequests),
       run(listRequests(500)),
+      place ? readCommandLink(place) : ({ kind: 'notOffered' } as const),
     ]);
     // Refusals get their own small share of the list, so a burst of them
     // cannot scroll what an agent actually changed out of sight.
@@ -229,6 +260,7 @@ export const startAgentHost = (backend: BackendHost): void => {
       activity: shown.map(toRequestView),
       agents,
       command: relayCommand(),
+      commandLink,
       ...(socketError === undefined ? {} : { error: socketError }),
       listening: server !== undefined,
       pending: pending.map(toRequestView),
@@ -286,6 +318,29 @@ export const startAgentHost = (backend: BackendHost): void => {
     server?.disconnect(agentId);
     await run(removeAgent(agentId));
     await syncing;
+  });
+  // The `solunivo` command on PATH: 'done' or 'cancelled' (the password dialog).
+  ipcMain.handle('agents:command-install', async (event) => {
+    trusted(event);
+    if (!place) {
+      throw new Error('agents: the command is not offered here');
+    }
+    try {
+      return await installCommandLink(place, osascriptAdmin);
+    } finally {
+      broadcast();
+    }
+  });
+  ipcMain.handle('agents:command-remove', async (event) => {
+    trusted(event);
+    if (!place) {
+      throw new Error('agents: the command is not offered here');
+    }
+    try {
+      return await removeCommandLink(place, osascriptAdmin);
+    } finally {
+      broadcast();
+    }
   });
   ipcMain.handle('agents:decide', async (event, requestId: unknown, decision: unknown) => {
     trusted(event);

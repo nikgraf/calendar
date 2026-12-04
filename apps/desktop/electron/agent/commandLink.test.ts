@@ -1,0 +1,133 @@
+import { execFile } from 'node:child_process';
+import {
+  chmodSync,
+  mkdtempSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+  existsSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
+import {
+  ADMIN_APPLESCRIPT,
+  type AdminRunner,
+  installCommandLink,
+  readCommandLink,
+  removeCommandLink,
+} from './commandLink.ts';
+
+let root: string;
+let dir: string;
+let wrapper: string;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'command-link-'));
+  dir = join(root, 'bin');
+  wrapper = join(root, 'Solunivo.app/Contents/Resources/solunivo-cli');
+});
+afterEach(() => {
+  chmodSync(root, 0o755);
+  if (existsSync(dir)) {
+    chmodSync(dir, 0o755);
+  }
+  rmSync(root, { force: true, recursive: true });
+});
+
+const place = () => ({ dir, wrapper });
+const link = () => join(dir, 'solunivo');
+
+/** Never reached: the folder is writable. */
+const noAdmin: AdminRunner = () => Promise.reject(new Error('admin asked'));
+
+/** Stands in for the password dialog: opens the folder up again, then runs the script unprivileged. */
+const fakeAdmin =
+  (calls: Array<ReadonlyArray<string>>): AdminRunner =>
+  (prompt, script, args) => {
+    calls.push([prompt, ...args]);
+    chmodSync(root, 0o755);
+    if (existsSync(dir)) {
+      chmodSync(dir, 0o755);
+    }
+    return new Promise((resolve, reject) =>
+      execFile('/bin/sh', ['-c', script, 'solunivo', ...args], (error, _out, stderr) =>
+        error ? reject(new Error(stderr)) : resolve('done'),
+      ),
+    );
+  };
+
+describe('the solunivo command on PATH', () => {
+  it('installs into a writable folder without asking, and removes it again', async () => {
+    expect(await readCommandLink(place())).toEqual({ kind: 'absent', path: link() });
+    expect(await installCommandLink(place(), noAdmin)).toBe('done');
+    expect(readlinkSync(link())).toBe(wrapper);
+    expect(await readCommandLink(place())).toEqual({ kind: 'installed', path: link() });
+    expect(await removeCommandLink(place(), noAdmin)).toBe('done');
+    expect(await readCommandLink(place())).toEqual({ kind: 'absent', path: link() });
+  });
+
+  it('asks for a password only when the folder is not writable, and the script does the work', async () => {
+    chmodSync(root, 0o555);
+    const calls: Array<ReadonlyArray<string>> = [];
+    expect(await installCommandLink(place(), fakeAdmin(calls))).toBe('done');
+    expect(calls).toEqual([
+      [expect.stringContaining('add the solunivo command'), dir, wrapper, link()],
+    ]);
+    expect(readlinkSync(link())).toBe(wrapper);
+    chmodSync(dir, 0o555);
+    expect(await removeCommandLink(place(), fakeAdmin(calls))).toBe('done');
+    expect(calls).toHaveLength(2);
+    expect(existsSync(link())).toBe(false);
+  });
+
+  it('replaces another copy’s link, even a dangling one', async () => {
+    const other = '/Applications/Old Solunivo.app/Contents/Resources/solunivo-cli';
+    await installCommandLink({ dir, wrapper: other }, noAdmin);
+    expect(await readCommandLink(place())).toEqual({
+      kind: 'otherCopy',
+      path: link(),
+      target: other,
+    });
+    expect(await installCommandLink(place(), noAdmin)).toBe('done');
+    expect(readlinkSync(link())).toBe(wrapper);
+  });
+
+  it('leaves another program alone', async () => {
+    await installCommandLink(place(), noAdmin);
+    rmSync(link());
+    writeFileSync(link(), '#!/bin/sh\n');
+    expect(await readCommandLink(place())).toEqual({ kind: 'taken', path: link() });
+    await expect(installCommandLink(place(), noAdmin)).rejects.toThrow(/another program/u);
+    await expect(removeCommandLink(place(), noAdmin)).rejects.toThrow(/another program/u);
+    rmSync(link());
+    symlinkSync('/opt/homebrew/bin/something', link());
+    expect(await readCommandLink(place())).toEqual({ kind: 'taken', path: link() });
+  });
+
+  it('offers nothing from a translocated app', async () => {
+    const translocated = {
+      dir,
+      wrapper:
+        '/private/var/folders/x/AppTranslocation/ABC/d/Solunivo.app/Contents/Resources/solunivo-cli',
+    };
+    expect(await readCommandLink(translocated)).toEqual({ kind: 'translocated', path: link() });
+    await expect(installCommandLink(translocated, noAdmin)).rejects.toThrow(/Applications/u);
+  });
+
+  it.runIf(process.platform === 'darwin')(
+    'the password dialog’s AppleScript compiles',
+    async () => {
+      const out = join(root, 'admin.scpt');
+      await new Promise<void>((resolve, reject) =>
+        execFile(
+          '/usr/bin/osacompile',
+          ['-o', out, ...ADMIN_APPLESCRIPT.flatMap((line) => ['-e', line])],
+          (error, _out, stderr) => (error ? reject(new Error(stderr)) : resolve()),
+        ),
+      );
+      expect(existsSync(out)).toBe(true);
+    },
+  );
+});

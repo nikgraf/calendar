@@ -227,7 +227,8 @@ commits by staging deliberately.
 - `SOLUNIVO_AGENT_TOKEN=… node apps/desktop/dist-electron/cli.mjs <tool> [--flag value]`
   — the agent CLI against a running dev app (`mcp` serves MCP over stdio,
   `tools` lists the schemas); the packaged app ships it as
-  `Solunivo.app/Contents/Resources/solunivo-cli`.
+  `Solunivo.app/Contents/Resources/solunivo-cli`, which Settings › Agents
+  can link as `/usr/local/bin/solunivo`.
 - `pnpm brand:build` / `pnpm brand:check` — regenerate / verify the brand
   exports (macOS only: needs `iconutil`).
 - `pnpm reset:local` — wipe every local store on this Mac (both desktop
@@ -399,8 +400,10 @@ commits by staging deliberately.
   whole write and is never shortened (cap input sizes instead). The relay
   runs under `ELECTRON_RUN_AS_NODE`, so the RunAsNode fuse must stay
   enabled. The desktop e2e harness always points `CALENDAR_AGENT_SOCKET`
-  under its temp profile — a run must never listen in a developer's
-  `~/.solunivo`. See docs/agent-gateway.md.
+  and `CALENDAR_COMMAND_DIR` (where Settings › Agents links the
+  `solunivo` command) under its temp profile — a run must never listen
+  in a developer's `~/.solunivo` or write to `/usr/local/bin`. See
+  docs/agent-gateway.md.
 - Two variants per platform, production and dev, that run side by side —
   never a third. Desktop: the packaged app vs. a run from source,
   switched on `app.isPackaged`, which picks the settings file

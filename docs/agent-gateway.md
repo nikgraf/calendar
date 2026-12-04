@@ -226,6 +226,28 @@ never through MCP elicitation, which the agent's own client could answer.
   app with `open -g -a <bundle> --args --background` (never by exec'ing
   the binary — the app must not inherit `ELECTRON_RUN_AS_NODE`) and waits.
 
+## The `solunivo` command
+
+- Settings › Agents installs `/usr/local/bin/solunivo`, a symlink to the
+  bundled wrapper, which resolves symlinks to find its bundle.
+  `/usr/local/bin` is on macOS's default PATH (`/etc/paths`), so no shell
+  profile is edited. Where the folder is not writable (root's, or not
+  there yet, on most Macs), macOS's administrator dialog asks first
+  (`osascript … with administrator privileges`); the privileged script
+  gets every path as an argument and only replaces or removes a symlink.
+  Declining the dialog changes nothing.
+- The pane shows where the link stands (`commandLink.ts`): absent,
+  installed, another copy's (Install replaces it, Remove removes it),
+  another program's (left alone), or nothing offered while the app runs
+  translocated (a link into Gatekeeper's random mount breaks once the app
+  quits).
+- Only the packaged app offers it, as `solunivo`. A run from source has
+  no wrapper, and a link into one worktree would break once the worktree
+  goes, so it offers nothing and keeps `node dist-electron/cli.mjs`.
+  `CALENDAR_COMMAND_DIR` moves the folder (and turns the control on in a
+  run from source, linking the checkout's wrapper); **the e2e harness
+  always points it under its temp profile**.
+
 ## Storage
 
 `userData/agents.db`, desktop-only, with its own migrations
@@ -280,9 +302,12 @@ rather than behind safeStorage.
   grant, removed agent).
 - `apps/desktop/electron/agent/*.test.ts` — socket server on a real
   socket (modes, chunking, limits, stale file), MCP against the official
-  client in both eras, CLI flag parsing.
+  client in both eras, CLI flag parsing, and the `solunivo` command in a
+  temp folder (the password path runs the privileged script for real on
+  a folder made read-only).
 - `apps/desktop/e2e/agentGateway.e2e.ts` — the real relay spawned against
   the launched app: CLI and MCP reads, a permitted write, refusals, the
-  approval dialog, and Settings → Agents.
+  approval dialog, and Settings → Agents (the `solunivo` command in the
+  run's temp folder included).
 - CI runs `solunivo-cli --version` from the packaged and from the signed
   app (the hardened-runtime check).
