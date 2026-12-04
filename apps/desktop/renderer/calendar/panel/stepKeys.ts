@@ -14,7 +14,7 @@
 
 /** What ⌘Z or ⇧⌘Z does in the editor. */
 export type StepKeyAction =
-  /** Not the editor's: on to Edit › Undo or Redo (a field's typing), or a dialog's own keys. */
+  /** Not the editor's: on to Edit › Undo or Redo (a field's typing, an editor with no steps), or a dialog's own keys. */
   | 'pass'
   /**
    * The editor's, with nothing to do — at the first step or the last, or
@@ -186,9 +186,10 @@ export const ownsUndo = (
 
 /**
  * ⌘Z steps back, ⇧⌘Z forward — not in a field whose typing they would
- * undo or redo (`typing`, `ownsUndo`), under a dialog or popover, or once
- * something else took the key; and only where there is a step to go to
- * and the steps are free to move (`steps.locked`, as the arrows are).
+ * undo or redo (`typing`, `ownsUndo`), under a dialog or popover, once
+ * something else took the key, or in an editor with no steps; and only
+ * where there is a step to go to and the steps are free to move
+ * (`steps.locked`, as the arrows are).
  */
 export const stepKeyAction = (
   press: StepKeyPress,
@@ -211,6 +212,11 @@ export const stepKeyAction = (
   }
   if (steps.locked) {
     return 'hold';
+  }
+  if (steps.of === 0) {
+    // No steps in this editor (nothing said, a new item made in the
+    // Form): the keys stay the menu's, as they are without the editor.
+    return 'pass';
   }
   if (press.shiftKey) {
     return steps.at < steps.of ? 'forward' : 'hold';

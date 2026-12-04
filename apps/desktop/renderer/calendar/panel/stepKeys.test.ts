@@ -49,12 +49,17 @@ describe('stepKeyAction', () => {
     expect(stepKeyAction(press('Meta'), free)).toBe('pass');
   });
 
+  it('leaves the keys to the Edit menu in an editor with no steps: nothing said, a new item made in the Form', () => {
+    const none = { at: 0, locked: false, of: 0 };
+    expect(stepKeyAction(undo, { ...free, steps: none })).toBe('pass');
+    expect(stepKeyAction(redo, { ...free, steps: none })).toBe('pass');
+    // The first phrase being read: held, as any phrase is.
+    expect(stepKeyAction(undo, { ...free, steps: { ...none, locked: true } })).toBe('hold');
+  });
+
   it('holds the keys where there is no step to go to, or the steps cannot move', () => {
     expect(stepKeyAction(undo, { ...free, steps: { at: 0, locked: false, of: 2 } })).toBe('hold');
     expect(stepKeyAction(redo, { ...free, steps: { at: 2, locked: false, of: 2 } })).toBe('hold');
-    // Nothing said or edited yet.
-    expect(stepKeyAction(undo, { ...free, steps: { at: 0, locked: false, of: 0 } })).toBe('hold');
-    expect(stepKeyAction(redo, { ...free, steps: { at: 0, locked: false, of: 0 } })).toBe('hold');
     // A phrase being read, a write running.
     expect(stepKeyAction(undo, { ...free, steps: { ...middle, locked: true } })).toBe('hold');
     expect(stepKeyAction(redo, { ...free, steps: { ...middle, locked: true } })).toBe('hold');

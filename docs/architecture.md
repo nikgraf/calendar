@@ -1937,7 +1937,8 @@ gateway carries all of it. Details, limits and the threat model:
   focused field holds what was typed into it since the focus came (the
   keys then undo and redo that typing, through the Edit menu) or a
   dialog is open (`panel/stepKeys.ts`; a phrase read and a step taken or
-  put on show end the typing, since the app wrote the fields); an older
+  put on show end the typing, since the app wrote the fields; an editor
+  with no steps leaves the keys to the menu); an older
   step on show is looked at,
   not edited — the form is locked, Save is off, dictation ends
   (`useQuickAddModel`'s `off`) — until "Use this" keeps

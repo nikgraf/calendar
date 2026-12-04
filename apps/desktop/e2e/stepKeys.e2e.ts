@@ -323,4 +323,24 @@ describe('⌘Z and ⇧⌘Z through the editor’s steps', () => {
     await cdp.waitUntil(previewing);
     expect((await cdp.evaluate(stopped)).at(-1)).toBe(true);
   });
+  it('leaves the keys to the Edit menu in an editor with no steps: a new event made in the Form', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'New event');
+    await cdp.showEditorView('form');
+    await cdp.evaluate(watchKeys);
+    // Nothing said: edits by hand make no steps.
+    await cdp.type(TITLE, 'Standup');
+    await cdp.waitUntil(valueIs, TITLE, 'Standup');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="step-control"]'))).toBe(false);
+    // Away to another field and back: the title's typing is not the
+    // field's own any more, but there are no steps to take the keys.
+    await cdp.evaluate(focus, START);
+    await cdp.evaluate(focus, TITLE);
+    await pressUndo(cdp);
+    await cdp.waitUntil(valueIs, TITLE, '');
+    await pressUndo(cdp, true);
+    await cdp.waitUntil(valueIs, TITLE, 'Standup');
+    expect(await cdp.evaluate(stopped)).toEqual([false, false]);
+  });
 });
