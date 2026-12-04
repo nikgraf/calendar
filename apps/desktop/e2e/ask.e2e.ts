@@ -225,6 +225,22 @@ describe('Ask your calendar', () => {
     expect(next.startsWith('Next: Harbour standup, ')).toBe(true);
     expect(next.endsWith(' (tomorrow).')).toBe(true);
     expect(await cdp.evaluate(rowTitles)).toEqual(['Harbour standup']);
+    // A long answer (a weekly series counted to the end of the search
+    // window) comes into view from its sentence, not from its last row.
+    await cdp.type(ASK_INPUT, '| | count');
+    await cdp.pressEnter();
+    await cdp.waitUntil(answered, 2);
+    expect(
+      await cdp.evaluate(($) => {
+        const list = $.el('[data-testid="ask-thread"]')!.getBoundingClientRect();
+        const said = $.all('[data-testid="ask-sentence"]').at(-1)!.getBoundingClientRect();
+        const rows = $.all('[data-testid="ask-answer"]').at(-1)!.getBoundingClientRect();
+        return {
+          overflows: rows.bottom > list.bottom,
+          sentenceInView: said.top >= list.top && said.bottom <= list.bottom,
+        };
+      }),
+    ).toEqual({ overflows: true, sentenceInView: true });
 
     await cdp.pressEscape();
     await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));

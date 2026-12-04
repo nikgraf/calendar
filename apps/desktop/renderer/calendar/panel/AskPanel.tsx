@@ -219,12 +219,19 @@ export function AskPanel({
       inputRef.current?.focus();
     }
   }, [ready]);
-  // The latest answer in view.
+  // A question being asked shows at the end; its answer comes into view
+  // from its start, the sentence above its rows, however many rows follow.
   useLayoutEffect(() => {
     const list = threadRef.current;
-    if (list) {
-      list.scrollTop = list.scrollHeight;
+    if (!list) {
+      return;
     }
+    const last = [...list.querySelectorAll('[data-testid="ask-turn"]')].at(-1);
+    if (asking !== null || !last) {
+      list.scrollTop = list.scrollHeight;
+      return;
+    }
+    list.scrollTop += last.getBoundingClientRect().top - list.getBoundingClientRect().top;
   }, [thread.turns.length, asking]);
 
   return (
