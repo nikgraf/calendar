@@ -116,8 +116,10 @@ that pairs a granted calendar with another calendar's event does not
 resolve. `moveToListId` is never exposed.
 
 An occurrence ref must name a real occurrence. Google: a stored
-exception at that slot, or a slot the rule produces (`assembleWindow`);
-a cancelled exception is a deleted occurrence. Apple: the occurrence is
+exception at that slot, or a slot the rule produces (`assembleWindow`
+over a window around the slot, then the exact start, so a zero-duration
+series counts too); a cancelled exception is a deleted occurrence.
+Apple: the occurrence is
 looked up in EventKit by its series and slot, so one that was moved or
 renamed on its own is edited — and summarized — as it is now, at any
 distance from its slot. EventKit names such an occurrence by an
