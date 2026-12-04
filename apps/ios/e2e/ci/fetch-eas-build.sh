@@ -18,6 +18,19 @@ PROFILE="${2:?EAS build profile}"
 OUT="${3:?output directory}"
 WAIT_ONLY="${4:-}"
 
+# Credentials first, in one cheap call: without them the first build:list
+# below fails with only "eas build:list (finished) failed". eas reads
+# EXPO_TOKEN (CI's secret) or the session `eas login` stored.
+if ! WHOAMI=$(pnpm exec eas whoami 2>&1); then
+  echo "$WHOAMI" >&2
+  echo "::error::EAS is not signed in: set EXPO_TOKEN in the environment or run \`pnpm exec eas login\`." \
+    "If your credentials come from the macOS login Keychain and \`security show-keychain-info ~/Library/Keychains/login.keychain-db\`" \
+    "says \"User interaction is not allowed\", this shell is outside the desktop login (SSH or a background session):" \
+    "run the command from a Terminal window on the desktop (\`open -a Terminal <script>\`)."
+  exit 1
+fi
+echo "EAS account: $(head -n 1 <<< "$WHOAMI")"
+
 list() {
   pnpm exec eas build:list --platform ios --build-profile "$PROFILE" \
     --fingerprint-hash "$FP" --status "$1" --limit 1 --json --non-interactive

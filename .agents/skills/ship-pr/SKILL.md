@@ -142,6 +142,27 @@ the next number.
    hangs, push over 443: `ssh://git@ssh.github.com:443/nikgraf/calendar.git`
    with GitHub's host keys (`gh api meta --jq '.ssh_keys[]'`, each prefixed
    `[ssh.github.com]:443 `) in a scratch `known_hosts`.
+   If `git push` says "could not read Username" and `gh` fails while
+   they work in a Terminal window, the credentials likely sit in the
+   macOS login Keychain and this shell cannot reach it: it runs outside
+   the desktop login (SSH, or a launchd background session —
+   `launchctl managername` prints `Background` instead of `Aqua`), and
+   `security show-keychain-info ~/Library/Keychains/login.keychain-db`
+   answers "User interaction is not allowed". Every Keychain-backed
+   credential fails there (git, `gh`, an `EXPO_TOKEN` read from the
+   Keychain). Don't hunt for another login: run the commands in the
+   desktop session through Terminal, which also covers `gh`:
+
+   ```sh
+   cat > "$SCRATCH/run.sh" <<EOF
+   #!/bin/zsh -l
+   cd '$PWD' && { <commands>; } > '$SCRATCH/run.log' 2>&1; echo "exit \$?" >> '$SCRATCH/run.log'
+   EOF
+   chmod +x "$SCRATCH/run.sh" && open -a Terminal "$SCRATCH/run.sh"
+   ```
+
+   The commands run in a new Terminal window; the work is done when
+   `run.log` ends in an `exit <n>` line.
 2. Read its number and commit the record in `docs/decisions.md` under its
    area, citing `(#<n>)`: the decision, the alternatives rejected, what it
    leaves open — ten lines at most. The mechanism goes in the current-state

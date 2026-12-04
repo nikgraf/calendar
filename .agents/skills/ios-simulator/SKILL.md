@@ -36,7 +36,14 @@ SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
 - Maestro needs a JDK on PATH (AGENTS.md → Commands). `xcrun simctl io
   "$UDID" screenshot out.png` is the dependable way to look at the screen.
 - Use `pnpm exec eas` (the CLI pinned in `apps/ios`); it needs an EAS login
-  (`EXPO_TOKEN`). A global eas-cli prints its "now available" notice into
+  (`EXPO_TOKEN` in the environment, or `pnpm exec eas login`), and
+  `fetch-eas-build.sh` checks it first with `eas whoami`. A token kept in
+  the macOS login Keychain is out of reach from a shell outside the
+  desktop login (`launchctl managername` prints `Background`;
+  `security show-keychain-info ~/Library/Keychains/login.keychain-db`
+  says "User interaction is not allowed"): run the command from a
+  Terminal window with `open -a Terminal <script>` (ship-pr `SKILL.md`,
+  step 8, has the script). A global eas-cli prints its "now available" notice into
   `--json` output and `jq` fails with "Invalid numeric literal" (filter
   with `sed -n '/^[\[{]/,$p'`).
 
