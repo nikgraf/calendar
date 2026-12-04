@@ -1,7 +1,8 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { CAPTURE_JSON_SCHEMA } from '@calendar/ai';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 // The keychain: "encrypts" by prefixing, and can be held (a prompt is up)
 // or refuse (the prompt was denied).
@@ -75,4 +76,36 @@ describe('model provider settings', () => {
     // The refusal does not hold up the next change.
     expect((await provider.setModelProvider({ model: 'qwen3' })).model).toBe('qwen3');
   });
+});
+
+describe('a served model answering', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['ollama', 'openai'] as const)(
+    'over %s: thinking off, and a field written as null reaches the caller as left out',
+    async (kind) => {
+      const { provider } = await launch();
+      await provider.setModelProvider({ kind, model: 'gemma4' });
+      const sent: Array<Record<string, unknown>> = [];
+      const content =
+        '{"events":[{"date":"2026-12-05","endTime":null,"isAllDay":null,"location":null,"startTime":"19:00","title":"Dinner"}]}';
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        sent.push(JSON.parse(init.body) as Record<string, unknown>);
+        return Response.json(
+          kind === 'ollama' ? { message: { content } } : { choices: [{ message: { content } }] },
+        );
+      });
+      const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nDinner at 7');
+      expect(JSON.parse(answer.json)).toEqual({
+        events: [{ date: '2026-12-05', startTime: '19:00', title: 'Dinner' }],
+      });
+      expect(sent).toEqual([
+        expect.objectContaining(
+          kind === 'ollama' ? { think: false } : { reasoning_effort: 'none' },
+        ),
+      ]);
+    },
+  );
 });

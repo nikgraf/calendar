@@ -1,7 +1,12 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BrowserWindow, safeStorage } from 'electron';
-import { strictSchema, withoutNulls } from './strictSchema.ts';
+import {
+  ollamaChatRequest,
+  openAiChatRequest,
+  SERVED_CONTEXT_TOKENS,
+  servedAnswer,
+} from './servedRequest.ts';
 
 /**
  * Which model answers the renderer's `model:generate`: Apple's on-device
@@ -59,10 +64,6 @@ export const PROVIDER_DEFAULTS: Readonly<Record<ModelProviderKind, ModelProvider
   openai: { baseUrl: 'http://localhost:1234/v1', kind: 'openai', model: '' },
 };
 
-/** The context a served model is asked to keep (Ollama's `num_ctx`); capture sizes its text by it. */
-export const SERVED_CONTEXT_TOKENS = 16_384;
-/** Ollama keeps the model loaded this long after a call, so a thread's turns do not each reload it. */
-const KEEP_ALIVE = '10m';
 const PROBE_TIMEOUT_MS = 4000;
 const GENERATE_TIMEOUT_MS = 120_000;
 const MAX_URL_CHARS = 512;
@@ -411,10 +412,13 @@ const contentOf = (value: unknown): string => {
 };
 
 /**
- * One guided generation over HTTP. Ollama's own API takes the JSON schema
- * as `format` (grammar-constrained, like the helper's guided generation)
- * and the context size per call; an OpenAI-compatible server takes it as
- * `response_format`. Both answer the JSON as the message text.
+ * One guided generation over HTTP, asked as `servedRequest.ts` builds it:
+ * the strict schema and thinking off on both routes. Ollama's own API
+ * takes the schema as `format` (grammar-constrained, like the helper's
+ * guided generation) and the context size per call; an OpenAI-compatible
+ * server takes it as `response_format`. Both answer the JSON as the
+ * message text, which comes back without the nulls the strict schema
+ * asked for.
  */
 export const providerGenerate = async (
   schema: object,
@@ -426,14 +430,7 @@ export const providerGenerate = async (
   const key = await apiKey(current, current.baseUrl);
   if (current.kind === 'ollama') {
     const response = await fetch(`${base}/api/chat`, {
-      body: JSON.stringify({
-        format: schema,
-        keep_alive: KEEP_ALIVE,
-        messages: [{ content: prompt, role: 'user' }],
-        model: current.model,
-        options: { num_ctx: SERVED_CONTEXT_TOKENS, temperature: 0 },
-        stream: false,
-      }),
+      body: JSON.stringify(ollamaChatRequest(current.model, schema, prompt)),
       headers: headers(key),
       method: 'POST',
       signal: withTimeout(GENERATE_TIMEOUT_MS),
@@ -442,21 +439,10 @@ export const providerGenerate = async (
       throw new Error(`Ollama answered HTTP ${String(response.status)}`);
     }
     const body = (await response.json()) as { message?: { content?: unknown } };
-    return { json: contentOf(body.message?.content) };
+    return { json: JSON.stringify(servedAnswer(contentOf(body.message?.content))) };
   }
-  // Strict structured outputs want every property required and the
-  // optional ones nullable; the nulls come back out before the
-  // normalizers see the answer (strictSchema.ts).
   const response = await fetch(`${base}/chat/completions`, {
-    body: JSON.stringify({
-      messages: [{ content: prompt, role: 'user' }],
-      model: current.model,
-      response_format: {
-        json_schema: { name: 'answer', schema: strictSchema(schema), strict: true },
-        type: 'json_schema',
-      },
-      temperature: 0,
-    }),
+    body: JSON.stringify(openAiChatRequest(current.model, schema, prompt)),
     headers: headers(key),
     method: 'POST',
     signal: withTimeout(GENERATE_TIMEOUT_MS),
@@ -467,8 +453,7 @@ export const providerGenerate = async (
   const body = (await response.json()) as {
     choices?: Array<{ message?: { content?: unknown } }>;
   };
-  const content = contentOf(body.choices?.[0]?.message?.content);
-  return { json: JSON.stringify(withoutNulls(JSON.parse(content))) };
+  return { json: JSON.stringify(servedAnswer(contentOf(body.choices?.[0]?.message?.content))) };
 };
 
 /** A probe of settings not yet saved (the window's Test button), with the stored key if any. */
