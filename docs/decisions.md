@@ -974,8 +974,8 @@ was cut (pruned 2026-11-17).
   (LIKE folds neither accents nor non-ASCII case); one hit per series at
   its next occurrence; iOS uses the native `Stack.SearchBar`, so nothing
   native changed. Its two-year window and every-word substrings went
-  with the text index (#PR). Open: an agent search tool.
-- **Search on a text index over the whole history** (2026-12-04, #PR)
+  with the text index (#407). Open: an agent search tool.
+- **Search on a text index over the whole history** (2026-12-04, #407)
   — every stored event whatever its age (Apple's keep two years either
   side: EventKit answers only bounded reads) and every visible task, in
   a pure TypeScript index in memory, built on the first search after a
@@ -986,7 +986,7 @@ was cut (pruned 2026-11-17).
   fingerprint, Apple events are never stored, no typo tolerance), the
   two-year window. Open: a large calendar measured on a phone.
 - **Filters as tokens, suggested from the user's data** (2026-12-04,
-  #PR; replaces #186's sentence turns) — no model reads a search. While
+  #407; replaces #186's sentence turns) — no model reads a search. While
   words are typed, rows offer the guests and places the index holds,
   calendars and lists by name, and the days the closed date vocabulary
   reads; one taken turns its words into a token, edited by hand as the
@@ -1445,7 +1445,7 @@ was cut (pruned 2026-11-17).
 ## AI
 
 - **Ask your calendar on the Assistant's model; code writes the answer**
-  (2026-12-04, #PR) — a question is a job of the app's own model
+  (2026-12-04, #407) — a question is a job of the app's own model
   ("Calendar question as JSON."): a short plan (words, a calendar or
   list, events or to-dos, the days as said; latest, next, count or list)
   that code holds to the words, runs over the search index and answers in
@@ -1455,7 +1455,7 @@ was cut (pruned 2026-11-17).
   (id kept), answered by its demo until the model is here. Rejected:
   Apple's model, an Undo. Open: actions from an answer (todo.md).
 - **A question's plan copies the words; code reads them** (2026-12-04,
-  #PR) — the model copies the words that say when (`when`, or `from`
+  #407) — the model copies the words that say when (`when`, or `from`
   and `to`) and the search's date reader reads them, so the prompt shows
   no days and no today. Names and places are `words`; a calendar or list
   is looked up by name, compounds in mind ("Einkaufsliste" finds

@@ -111,7 +111,7 @@ was written; re-verify before starting one.
       under the notarized build from `/Applications`, relay auto-launch,
       a real guest invitation at "ask".
 
-- [ ] Search follow-ups (the text index and tokens shipped in #PR,
+- [ ] Search follow-ups (the text index and tokens shipped in #407,
       `docs/decisions.md`) — a `search` tool for the agent gateway on the
       index (a read grant; a hidden calendar or list must answer nothing, as
       the range reads do). Measure on a phone with a large calendar: the
@@ -313,7 +313,7 @@ was written; re-verify before starting one.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.
-- [ ] Ask your calendar follow-ups (shipped in #PR, `docs/decisions.md`
+- [ ] Ask your calendar follow-ups (shipped in #407, `docs/decisions.md`
       → AI) — actions from an answer ("plan the one after").
 - [ ] Week planning / rescheduling assistant (desktop) — "make room for 3h
       of deep work" proposes a _diff_ of moves to approve, executed through
