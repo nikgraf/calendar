@@ -841,9 +841,10 @@ sync tokens (`<calendar>:<version>:<run>`) and answers the token of
 another run with every event it holds, like a token from before the
 first write. Not with a 410: the full list after it drops what it
 does not name, which is every event an earlier launch created. What a
-launch changed in a fixture item lasts until the next launch; what it
-created stays in the database, unknown to the next fake (a write to it
-drops it).
+launch changed in a fixture item lasts until the next launch. An event or
+a calendar it created stays in the database, unknown to the next fake (a
+write to such an event drops it); a task it created is gone after the
+next launch, whose listing no longer names it (`removeTasksMovedAway`).
 
 ### Live Google suite (real account)
 
