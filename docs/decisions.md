@@ -1252,6 +1252,15 @@ was cut (pruned 2026-11-17).
   one-line summaries (a phrase's "invites Anna Lee", a version row) keep
   the name alone. Rejected: parentheses in rows (hard to scan beside a
   status), a tooltip only.
+- **People met** (2026-12-04, #401) — both guest lookups add the people on
+  a year of the user's own meetings, a meeting's organizer included, and
+  rank a match by how often and how lately they met (the typeahead's two
+  letters found the right person first 32 times of 78, against 1). Only
+  meetings on calendars the user owns count. Rejected: inviting the most
+  familiar person on its own (35 right, 5 wrong of 77), all history counted
+  once per series. Deferred: remembering a pick, names from Gmail headers
+  (a restricted scope). Open: Apple rooms suggested as people, agents'
+  `search_contacts` stays on the address books.
 
 ## Google Tasks and Apple Reminders
 
