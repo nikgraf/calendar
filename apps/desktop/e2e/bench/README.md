@@ -431,6 +431,30 @@ cases' written words:
 | ---------------------- | ---------- | ------- | ------- | ------- | ----- |
 | The teacher, plain arm | `f2536d0a` | 429/436 | 655/663 | 356/362 | 73/74 |
 | Assistant v2           | `f2536d0a` | 360/436 | 581/663 | 296/362 | 64/74 |
+| Assistant v3           | `370a161e` | 407/436 | 633/663 | 340/362 | 67/74 |
+
+- v2 to v3 (each on its own prompt: v3's shows a draft's last day): 62
+  cases fixed, 15 broke, more than chance (p < 0.001); 53 and 9 of the
+  open cases, 9 and 6 of the blind ones. By tag, v2 then v3: span 0 and
+  10 of 11, destination 1 and 9 of 9, errand 3 and 7 of 8, outing 2 and
+  4 of 4, follow-up 5 and 14 of 15, voice 93 and 100 of 104, German 87
+  and 99 of 108. By part: place 196 and 223 of 225, title 439 and 457
+  of 457, kind 426 and 434 of 434, time 409 and 426 of 435; reminders
+  42 and 39 of 43, notes 25 and 24 of 28. The gain is the model's: v2's
+  file asked with v3's prompt gives v2's answers (360, and 104 and 111
+  for find a time): the prompts differ only where a draft has a last
+  day.
+- The nine open cases v3 broke: an hour said without a part of the day
+  twice ("Yoga every day at 7 except Sunday" at 19:00, "move it to 1"
+  after a picnic at 12 at 01:00), "a week from today" on today,
+  "wendsday" as Thursday, "zu Mittag" at 12:00 where the cases say
+  12:30, "no specific time" leaving a to-do its time, a long phrase's
+  note and a long German phrase's guest left out, and the Schottentor
+  written "Schottor".
+- Find a time, v2 then v3: 104 and 106 of 124 without the word rules, 111
+  and 116 with; neither is told apart from chance (7 fixed and 5 broke,
+  p = 0.77; 6 and 1, p = 0.13). "The next two weeks" still ends on next
+  week's Sunday in eight sentences, short of the fortnight.
 
 - v2 against the commit before the conventions (359 of 409 there): its
   answers are the same; the four recorded "to München / Zürich"

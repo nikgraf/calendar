@@ -6,20 +6,23 @@ import { fold } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
 import {
   bookOf,
-  BRIEF_EXAMPLES,
+  briefExamples,
   BRIEFS,
   buildFinderGeneratorPrompt,
   buildGeneratorPrompt,
   FINDER_BRIEFS,
+  finderBriefExamples,
   FIRST_ROUND_BRIEFS,
   type Names,
   namesOf,
   nearBench,
   referenceDateOf,
-  repeatsBriefExample,
+  repeatsExample,
   sentencesOf,
   threadsOf,
   V1_BRIEFS,
+  V2_BRIEFS,
+  wordsKey,
 } from './phrases.ts';
 
 // Names as the generator would write them; the tests only need a few.
@@ -57,7 +60,9 @@ const benchPhrases = [
 
 describe('the generator briefs', () => {
   it('cover every language, way of writing and focus once', () => {
-    expect(BRIEFS).toHaveLength(2 * 5 * 22);
+    // v3: the 22 earlier focuses as a recogniser writes them, and its own nine in all six ways
+    // of writing, but for a slip of the keys spoken (dictated, recognised).
+    expect(BRIEFS).toHaveLength(2 * 5 * 22 + 2 * 22 + 2 * 6 * 9 - 2 * 2);
     expect(FINDER_BRIEFS).toHaveLength(2 * 5 * 8);
     expect(new Set(FINDER_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(80);
     expect(new Set(BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(BRIEFS.length);
@@ -76,7 +81,7 @@ describe('the generator briefs', () => {
     // v1's 160 briefs stay where they were; v2's come after them.
     expect(V1_BRIEFS).toBe(160);
     expect(BRIEFS[159]).toEqual({ focus: 'ruledOut', language: 'de', register: 'todo' });
-    const v2 = new Set(BRIEFS.slice(V1_BRIEFS).map((brief) => brief.focus));
+    const v2 = new Set(BRIEFS.slice(V1_BRIEFS, V2_BRIEFS).map((brief) => brief.focus));
     expect([...v2].sort()).toEqual([
       'alertEdits',
       'guestEdits',
@@ -86,6 +91,42 @@ describe('the generator briefs', () => {
       'shifts',
     ]);
     expect(BRIEFS.slice(0, V1_BRIEFS).filter((brief) => v2.has(brief.focus))).toEqual([]);
+  });
+
+  it('keep v2’s briefs where they were, v3’s after them', () => {
+    expect(V2_BRIEFS).toBe(220);
+    expect(BRIEFS[219]).toEqual({ focus: 'shifts', language: 'de', register: 'todo' });
+    const v3 = BRIEFS.slice(V2_BRIEFS);
+    // The earlier rounds have no phrase as a recogniser writes it; v3 has every earlier focus so.
+    expect(BRIEFS.slice(0, V2_BRIEFS).filter((brief) => brief.register === 'recognised')).toEqual(
+      [],
+    );
+    expect(v3[0]).toEqual({ focus: 'allDay', language: 'en', register: 'recognised' });
+    expect(v3.slice(0, 44).every((brief) => brief.register === 'recognised')).toBe(true);
+    const own = new Set(v3.slice(44).map((brief) => brief.focus));
+    expect([...own].sort()).toEqual([
+      'errands',
+      'guestTurns',
+      'journeys',
+      'laterTurns',
+      'narrowing',
+      'outings',
+      'spans',
+      'todoPlaces',
+      'typos',
+    ]);
+    expect(BRIEFS.slice(0, V2_BRIEFS).filter((brief) => own.has(brief.focus))).toEqual([]);
+    // Nobody dictates a slip of the keys.
+    expect(
+      v3.filter(
+        (brief) =>
+          brief.focus === 'typos' &&
+          (brief.register === 'dictated' || brief.register === 'recognised'),
+      ),
+    ).toEqual([]);
+    expect(buildGeneratorPrompt(v3[0]!, V2_BRIEFS, 25, NAMES)).toContain(
+      'written down by a speech recogniser',
+    );
   });
 
   it('show the generator no phrase of the bench', () => {
@@ -145,22 +186,60 @@ describe('the names', () => {
 });
 
 describe('the briefs’ examples', () => {
-  it('are the quoted phrases of three words or more', () => {
-    expect(BRIEF_EXAMPLES).toContain('haircut wed 4pm');
-    expect(BRIEF_EXAMPLES).not.toContain('all day');
-    expect(BRIEF_EXAMPLES.some((example) => example.includes('…'))).toBe(false);
+  const terse = briefExamples({ focus: 'days', register: 'terse' });
+
+  it('are the quoted phrases of three words or more, of the one brief', () => {
+    expect(terse).toContain('haircut wed 4pm');
+    expect(terse).not.toContain('all day');
+    expect(terse.some((example) => example.includes('…'))).toBe(false);
+    // Another brief's examples are not this one's.
+    expect(terse).not.toContain('holiday until the 9th');
+    expect(briefExamples({ focus: 'spans', register: 'terse' })).toContain('holiday until the 9th');
+    expect(
+      FINDER_BRIEFS.flatMap((brief) => finderBriefExamples(brief)).every(
+        (example) => example.split(' ').length >= 3,
+      ),
+    ).toBe(true);
   });
 
   it('mark a phrase that repeats one word for word, and only such a phrase', () => {
-    expect(repeatsBriefExample('Haircut Wed 4pm')).toBe(true);
-    expect(repeatsBriefExample('haircut wed 4pm at the salon')).toBe(true);
-    expect(repeatsBriefExample('haircut thursday 4pm')).toBe(false);
+    expect(repeatsExample('Haircut Wed 4pm', terse)).toBe(true);
+    expect(repeatsExample('haircut wed 4pm at the salon', terse)).toBe(true);
+    expect(repeatsExample('haircut thursday 4pm', terse)).toBe(false);
     // A short way of saying something is what a brief asks for, and a long phrase only holds one.
-    expect(repeatsBriefExample('make it all day')).toBe(false);
-    expect(repeatsBriefExample('Verschieb es um anderthalb Stunden nach hinten')).toBe(false);
-    expect(repeatsBriefExample('can we find an hour in the morning sometime next week')).toBe(
-      false,
-    );
+    for (const examples of [
+      ...BRIEFS.map((brief) => briefExamples(brief)),
+      ...FINDER_BRIEFS.map((brief) => finderBriefExamples(brief)),
+    ]) {
+      expect(repeatsExample('make it all day', examples)).toBe(false);
+      expect(repeatsExample('Verschieb es um anderthalb Stunden nach hinten', examples)).toBe(
+        false,
+      );
+      expect(
+        repeatsExample('can we find an hour in the morning sometime next week', examples),
+      ).toBe(false);
+    }
+  });
+
+  it('hold a phrase against its own brief only: another brief’s way of saying a time is not its text', () => {
+    // The fourth round's briefs quote everyday ways of saying a time, a span and a later turn.
+    const recognised = briefExamples({ focus: 'days', register: 'recognised' });
+    const spans = briefExamples({ focus: 'spans', register: 'sentence' });
+    const laterTurns = briefExamples({ focus: 'laterTurns', register: 'sentence' });
+    // Each as its brief has them written: the recognised way ends a phrase with a full stop.
+    const said: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+      ['Friseur Dienstag um halb neun.', recognised],
+      ['Just the Tuesday.', spans],
+      ['two days later', laterTurns],
+    ];
+    for (const [phrase, own] of said) {
+      expect(repeatsExample(phrase, own)).toBe(true);
+      // A thread of an earlier round's brief says the same words on its own.
+      expect(repeatsExample(phrase, terse)).toBe(false);
+      expect(repeatsExample(phrase, briefExamples({ focus: 'clock', register: 'dictated' }))).toBe(
+        false,
+      );
+    }
   });
 });
 
@@ -215,6 +294,30 @@ describe('nearBench', () => {
 
   it('counts words that are nothing as a phrase to leave out', () => {
     expect(nearBench(' … ', [])).toBe(true);
+  });
+
+  it('reads a phrase with a full stop as the same words: a recogniser ends every phrase with one', () => {
+    expect(nearBench('Make it 8.', ['make it 8'])).toBe(true);
+    expect(nearBench('Dentist Thursday at 10.', ['Dentist Thursday at 10'])).toBe(true);
+    // A recorded case's transcript has the full stop; a typed practice phrase has none.
+    expect(nearBench('konzert am karlsplatz um acht', ['Konzert am Karlsplatz, um acht.'])).toBe(
+      true,
+    );
+    expect(nearBench('Actually, make it 8.', ['make it 8.'])).toBe(true);
+    // A stop inside a word is part of it: a room number and an address stay whole.
+    expect(nearBench('room 3.02 at 4', ['room 3 02 at 4'])).toBe(false);
+    expect(nearBench('invite ada.lindgren@example.com', ['invite ada lindgren example com'])).toBe(
+      false,
+    );
+  });
+});
+
+describe('wordsKey', () => {
+  it('is the same for a phrase however it is cased, spaced or punctuated', () => {
+    expect(wordsKey('Dentist  Thursday at 10.')).toBe(wordsKey('dentist thursday, at 10'));
+    expect(wordsKey('Zahnarzt am 14. um halb neun.')).toBe('zahnarzt am 14 um halb neun');
+    expect(wordsKey('room 3.02')).toBe('room 3.02');
+    expect(wordsKey('Dentist Thursday at 11')).not.toBe(wordsKey('Dentist Thursday at 10'));
   });
 });
 

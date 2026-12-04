@@ -9,12 +9,14 @@ import { TUNED_CHANGE_MARKER, TUNED_DRAFT_MARKER, TUNED_PHRASE_MARKER } from './
  * nothing else. Its answers are the ones model v2 gave to them, kept in
  * the app, so the real editor turns them into the real card, the form
  * and Save as it would the model's (recorded 2026-11-14 on three days,
- * through `llama-server` as the Mac asks it). Two things are written so
- * they hold on any day: the day v2 looked up for "tomorrow" in the days
- * it is shown, as a count from today ("+1d", worked out by `said.ts`);
- * and the change as the draft it is shown with the new hours and without
- * its date, which is all v2 changed (the change names no day, so the
- * draft keeps its own; the reminders and the rest it wrote back as shown).
+ * through `llama-server` as the Mac asks it; v3 answers the same, asked
+ * on five days on 2026-12-03: ask a later version again). Two things
+ * are written so they hold on any day: the day v2 looked up for
+ * "tomorrow" in the days it is shown, as a count from today ("+1d",
+ * worked out by `said.ts`); and the change as the draft it is shown
+ * with the new hours and without its date, which is all v2 changed (the
+ * change names no day, so the draft keeps its own; the reminders and
+ * the rest it wrote back as shown).
  */
 
 /** v2's answer to `LESSON_CREATE_PHRASE`: no end, which the form gives an hour. */

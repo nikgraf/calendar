@@ -66,12 +66,16 @@ export const promptDates = (
     isRecord(draft) && typeof draft['date'] === 'string' ? draft['date'] : undefined;
   const startTime = isRecord(draft) ? draft['startTime'] : undefined;
   const endTime = isRecord(draft) ? draft['endTime'] : undefined;
+  // The last day of several, which the prompt shows since model v3: the days an answer keeps.
+  const last =
+    isRecord(draft) && typeof draft['endDate'] === 'string' ? draft['endDate'] : undefined;
+  const lastDay = last === undefined ? {} : { endDate: last };
   const draftTimes: DraftTimes | undefined =
     draftDate === undefined
       ? undefined
       : typeof startTime === 'string' && typeof endTime === 'string'
-        ? { date: draftDate, endTime, isAllDay: false, startTime }
-        : { date: draftDate, endTime: '00:00', isAllDay: true, startTime: '00:00' };
+        ? { date: draftDate, ...lastDay, endTime, isAllDay: false, startTime }
+        : { date: draftDate, ...lastDay, endTime: '00:00', isAllDay: true, startTime: '00:00' };
   return {
     ...(draftDate === undefined ? {} : { draftDate }),
     ...(draftTimes === undefined ? {} : { draftTimes }),
@@ -82,9 +86,28 @@ export const promptDates = (
 const FULL_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 /**
+ * A date written whole that the calendar has, as the app reads one
+ * (`dateOf`): "2027-02-30" is written like a date and is none, and the
+ * span arithmetic throws on it.
+ */
+const realDate = (value: unknown): string | undefined => {
+  if (typeof value !== 'string' || !FULL_DATE.test(value)) {
+    return undefined;
+  }
+  try {
+    return Temporal.PlainDate.from(value, { overflow: 'reject' }).toString();
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * An answer worked out as the app does: its day and repeat, then its
  * times, the end as the app makes it (`timesOf`: its day too, a length
- * said kept), without the length's note.
+ * said kept), without the length's note. The last day is the one
+ * `timesOf` comes to, all day and with times alike, as `answerResult`
+ * takes it from there and nowhere else: an answer that leaves a draft's
+ * last day unwritten and one that writes it back are the same draft.
  */
 const workedOut = (
   answer: unknown,
@@ -94,27 +117,32 @@ const workedOut = (
   if (!isRecord(timed)) {
     return timed;
   }
-  const { [LENGTH_KEY]: length, ...rest } = timed;
+  const { endDate: written, [LENGTH_KEY]: length, ...rest } = timed;
   const start = typeof rest['startTime'] === 'string' ? rest['startTime'] : undefined;
   const end = typeof rest['endTime'] === 'string' ? rest['endTime'] : undefined;
   const date =
     typeof rest['date'] === 'string' ? rest['date'] : (dates.draftDate ?? dates.referenceDate);
-  if (start === undefined || (end === undefined && length === undefined) || !FULL_DATE.test(date)) {
-    return rest;
+  const lastDay = realDate(written);
+  // A day or a last day that is none stays as written, and so apart from every answer to learn:
+  // the app would read past it, the model still wrote it.
+  if (realDate(date) === undefined || (written !== undefined && lastDay === undefined)) {
+    return written === undefined ? rest : { ...rest, endDate: written };
   }
-  // The end as the app makes it: a length said and a clock time that only reads the same differ.
   const times = timesOf(dates.draftTimes, {
     date,
     end,
     // A last day the answer wrote is the app's end day, as `answerResult` takes it.
-    endDay: typeof rest['endDate'] === 'string' ? rest['endDate'] : undefined,
+    endDay: lastDay,
     length: typeof length === 'number' ? length : undefined,
     start,
   });
+  // The end as the app makes it, where the answer gives one: a length said and a clock time that
+  // only reads the same differ. An hour after a start alone, and an all-day's, are the form's.
+  const ends = start !== undefined && (end !== undefined || length !== undefined);
   return {
     ...rest,
     ...(times.endDate === undefined ? {} : { endDate: times.endDate }),
-    endTime: times.endTime,
+    ...(ends ? { endTime: times.endTime } : {}),
   };
 };
 
@@ -148,7 +176,7 @@ export interface RowAgreement {
   readonly sameWorked: boolean;
   /** Where the day to learn lies. */
   readonly span: DateSpan;
-  /** The answer to learn holds a day or a repeat written as said. */
+  /** The answer to learn holds a part written as said: its day, its last day, a time or a repeat. */
   readonly writtenAsSaid: boolean;
 }
 
@@ -177,7 +205,12 @@ export const rowAgreement = (
     same: textOf(want) === textOf(got),
     sameWorked: isRecord(given) && textOf(wanted) === textOf(given),
     span: spanOf(wantedParts['date'], dates.referenceDate),
-    writtenAsSaid: textOf(want) !== textOf(wanted),
+    // A part it wrote that is another value once worked out, not one the working out added.
+    writtenAsSaid:
+      isRecord(want) &&
+      Object.keys(want).some(
+        (key) => key in wantedParts && textOf(want[key]) !== textOf(wantedParts[key]),
+      ),
   };
 };
 

@@ -33,21 +33,36 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
 
 - `names`: DeepSeek V4-Pro writes the people and places the phrases may
   name (60 and 40); anyone the bench's books hold is left out.
-- `generate`: V4-Pro writes practice threads, 30 for each of 220 briefs
-  (two languages, five ways of writing, 22 things to exercise:
-  `phrases.ts`; v1 had the first 160, v2 added six for what v1 missed).
-  It is shown no case of either bench.
+- `generate`: V4-Pro writes practice threads, one batch for each of 368
+  briefs (`phrases.ts`: two languages, a way of writing and a thing to
+  exercise; v1 had the first 160, v2 added 60 for what v1 missed, 30
+  threads a brief; v3 added 148 at 25 a brief, below). It is shown no
+  case of either bench.
 - `label`: V4-Flash answers every turn through the plain arm, the draft
   carried from turn to turn as the bench carries it. Phrases said twice,
   phrases that read like a bench case and phrases that repeat an example
-  the briefs quote are left out first (`nearBench`,
-  `repeatsBriefExample`).
+  their own brief quotes are left out first (`nearBench`;
+  `repeatsExample` against `briefExamples`, never another brief's: the
+  fourth round's briefs quote everyday ways of saying a time, "um halb
+  neun", which a thread of any brief says on its own). All three hold
+  phrases against each other by their words (`wordsKey`): a full stop at
+  the end, which a recogniser writes and the `recognised` briefs ask
+  for, makes no other phrase ("Make it 8." is the bench's "make it 8").
+  `TRAIN_VOTES=3` asks it three times for each turn and keeps the answer
+  the others agree with most, part by part (`votes.ts`, below); every
+  answer stays in `labelled.jsonl`. A thread with a turn no answer came
+  back for is not written, so the next run asks it again; a thread that
+  was written is not asked again, also not for a follow-up a later keep
+  rule admits (delete its line to have it asked whole).
+  `TRAIN_FROM_BRIEF=220` takes a round's own briefs first, where the
+  budget may end before the earlier rounds' threads are done.
 - `said`: V4-Flash is asked a second, short question about each turn:
   how the words gave the day (a date by its number, an amount of time
   from today, another way, or none at all), how they gave the start and
   the end (a clock time, an amount later or earlier, a length), which
-  weekdays a repeat rules out, and whether they ask for no notification
-  (`asSaid.ts`).
+  weekdays a repeat rules out, whether they ask for no notification, and
+  how they gave the last day of several (a date by its number, how long
+  it runs, another way, or none) (`asSaid.ts`).
 - `finderGenerate`: V4-Pro writes find a time's sentences, about 20 for
   each of 80 finder briefs (two languages, five ways of writing, eight
   things to exercise).
@@ -58,7 +73,11 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
 - `export`: every labelled turn as a chat (`train.jsonl`, `valid.jsonl`),
   the prompt and the answer built by `tunedExample`, the function the arm
   itself asks with, and every finder sentence on the finder's own prompt
-  (`buildTunedFinderPrompt`, `tunedFinderAnswer`).
+  (`buildTunedFinderPrompt`, `tunedFinderAnswer`). The keep rules of
+  `label` and `finderLabel` run again here, against the benches and the
+  briefs as they are now, so a phrase labelled before a case near it was
+  written is left out (`left` in `stats.json`): labels made for an
+  earlier version can be exported again without holding the test.
 
 Both run with brief thinking (`{"thinking":{"type":"enabled"},
 "reasoning_effort":"low"}` in `TRAIN_*_EXTRA`). On the bench's plain arm
@@ -68,7 +87,8 @@ teacher of the first rounds, scored 65. DeepSeek's API takes no JSON
 schema, so the schema goes into the prompt and the answer comes in JSON
 mode (`TRAIN_OPENAI_JSON=object`). The files land in `TRAIN_DIR`
 (default `output/bench/finetune/data/`, ignored by git; v2's were in
-`data-v2/`), every answer's token counts in `usage.jsonl`. Each step
+`data-v2/`, v3's in `data-v3/`), every answer's token counts in
+`usage.jsonl`. Each step
 picks up where an earlier run stopped. A run costs a few US dollars.
 A published model's files are kept with it in
 [nikgraf/calendar-models](https://github.com/nikgraf/calendar-models):
@@ -83,6 +103,16 @@ version's Q8_0 file was converted from, byte for byte.
 Where the second answer fits the teacher's first, the export writes:
 
 - a day by its number or an amount ("23", "03-14", "+3w"), below;
+- the last day of several the same way (since v3): by its number where
+  the words gave it so ("until the 9th" is "09", "bis 3. Jänner"
+  "01-03": the next such day on or after the first day, `worked` in
+  `said.ts`), and as a count of days after the first where they said how
+  long it runs ("for three days" is "+2d" where the teacher's last day is
+  two after its first: the count is the teacher's, the sum the code's).
+  Either is written only where the code comes to as many days as the
+  teacher did; a last day said another way ("until Friday") stays a
+  whole date, and one a later turn only repeats is left out
+  (`tunedExample`), as the code keeps a draft's days by itself;
 - no date at all where the words gave no day and the teacher's is the
   one the code takes (today for a first phrase, the draft's for a later
   turn), so the app puts it on the day on show; v1 wrote today's date for
@@ -118,6 +148,74 @@ The second round adds two focuses, days far off and ruled-out weekdays,
 as briefs of their own after the first round's, so that no brief changes
 its number and no thread its "today".
 
+### The fourth round (model v3)
+
+v2 was trained before five readings were decided (#390: where a journey
+goes is the title's, a to-do's place stays in its title, days said as a
+span are a draft of several days, something to do at a place at a clock
+time is an event there, an outing happens at the place named), on
+phrases as people type them, and on one answer of the teacher a turn.
+The fourth round changes all three:
+
+- **Every thread is labelled again**, the earlier rounds' too, on the
+  teacher's prompt as it states the five readings and lets an answer
+  write its last day (`../plain.ts`).
+- **148 new briefs** after v2's 220, so no earlier brief changes its
+  number and no thread its "today": the 22 earlier things to exercise in
+  a sixth way of writing, `recognised` (a phrase as a speech recogniser
+  writes it down: a capital, commas, a full stop, small numbers as
+  words, a name spelt as it sounds; v2 read "… um acht." with its comma
+  and full stop as 08:00 and the same words typed bare as 20:00), and
+  nine new things in all six ways: the five readings, each beside the
+  reading it is told from (`journeys`, `todoPlaces`, `spans`, `errands`,
+  `outings`), and what v2 missed on the bench's open cases (`narrowing`
+  a place in a later turn, `guestTurns`, `laterTurns` that count from
+  the draft, `typos` in the day, typed only).
+- **Three answers a turn** (`TRAIN_VOTES=3`). The teacher thinks before
+  it answers and is not the same run to run. The answer kept is the one
+  the others agree with most, part by part, compared as a model learns
+  them (`votes.ts`); the first is asked alone so that the other two read
+  the prompt from the provider's cache.
+- **A last day as said** (above), and the prompt a later turn is asked
+  with shows a draft's last day (`buildTunedRefinePrompt`), so v3's
+  prompt is not v2's: the two change together. The second question
+  gained its sixth part for it. v2's second answers were kept for the
+  turns whose new label holds no last day (the words are the same, and
+  the sixth part has nothing to write there); every other turn was
+  asked again.
+
+In numbers (2026-12-03): 10,308 threads generated (v2's 6,608 and 3,700
+new), 9,268 kept by the rules above, 8,452 of them labelled: every new
+thread, and the earlier rounds' as far as the key's balance went. The 816
+left were not spread evenly: 780 are German threads of six earlier
+things to exercise (`shifts`, `alertEdits`, `kindSwitch`, `renames`,
+`guestEdits`, `repeatEdits`), whose briefs come last in their round, so
+v3's rows hold 7 of 900 such threads in German and 785 of 900 in
+English, and v3 learned those edits in German from the fourth round's
+143 threads alone. They were labelled on 2026-12-04, after v3, into a
+folder of their own (`data-v4/`: 15,226 rows to train on and 813 held
+back, German 7,799 where v3 has 6,350), for the next version: count a
+round's rows by language and thing to exercise before training. With
+the 2,041 finder sentences v3's data is 14,538
+rows, 13,812 to train on and 726 held back (v2: 11,103 and 598). Of the
+12,498 turns, 3,060 (24%) had three answers that were not all the same
+once written as a model learns them: a quarter of v2's labels were one
+of several readings the teacher gives. 144 answers write their last day
+as said (56 as "09", 68 as "03-14", 20 as "+2d"); in six the second
+answer named a number or a length the first did not come to, and the
+teacher's date stands. The teacher's labels are its own in three things
+left for Nik to weigh rather than ruled on here: an hour said without a
+part of the day wavers where both hours are plausible ("Zug nach Linz am
+Freitag um sechs": 18:00 in 18 of 26 answers, "David am Praterstern
+abholen, morgen um halb sechs": 17:30 in 22 of 26), something to hand in
+at a place at a clock time is often a to-do ("Paket bei der Post
+abgeben, Montag um fünf": 20 of 25), and a to-do a later turn gives a
+last day keeps it in the label though a to-do has none (nine labelled
+turns).
+The run cost US$10.88 in all: about 1.40 for the 148 batches of threads
+(V4-Pro), the rest for 25,625 label answers and 5,871 second answers
+(V4-Flash, about US$0.0003 an answer with the trials).
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -132,7 +230,10 @@ python3 -m venv .venv && .venv/bin/pip install mlx-lm
 are `(3 × rows + 3) / 4` iterations, and the learning rate decays over
 half of them (the `arguments` of `lr_schedule` in `lora.yaml`): v1 ran
 4,496 over 5,994 rows, v2 8,328 over 11,103 (about 12 hours on an M5
-Pro, the adapter saved every 200). Things that cost time to find out:
+Pro, the adapter saved every 200), v3 10,360 over 13,812 (about 18
+hours). The run waits while the Mac sleeps, and a closed lid puts it to
+sleep whatever `caffeinate` holds: keep it open and on power. Things
+that cost time to find out:
 
 - **Qwen3.5 trains slowly in MLX.** Three of four layers are recurrent
   (gated delta rule). MLX computes them with a Metal kernel that has no
@@ -155,7 +256,26 @@ Pro, the adapter saved every 200). Things that cost time to find out:
   did. The held-back agreement (section 3) told them apart: 376 of 494
   turns and 82 of 104 finder sentences for the last adapter, 358 and 81
   for 5,600. Pick by that, never by the bench (v2 benched 5,600 first;
-  its lunch misses there are how the probe above was found).
+  its lunch misses there are how the probe above was found). v3's
+  reported loss jumped between 0.014 and 0.043 from iteration 4,000 on;
+  its lowest, at 9,200, is the adapter that agreed least of the late
+  ones. Eight of v3's adapters on its 726 held-back rows:
+
+  | Adapter       | Turns (624) | First phrases (424) | Later turns (200) | Find a time (102) |
+  | ------------- | ----------- | ------------------- | ----------------- | ----------------- |
+  | 5,600         | 477         | 323                 | 154               | 74                |
+  | 6,800         | 493         | 337                 | 156               | 77                |
+  | 7,800         | 492         | 334                 | 158               | 80                |
+  | 8,400         | 490         | 337                 | 153               | 80                |
+  | 9,200         | 482         | 331                 | 151               | 80                |
+  | 9,600         | 489         | 334                 | 155               | 81                |
+  | 10,200        | 493         | 336                 | 157               | 84                |
+  | 10,360 (last) | 491         | 337                 | 154               | 83                |
+
+  v3 is the adapter of 10,200: the most turns, level with 6,800, and the
+  most finder sentences. From 6,800 on the adapters are within a few
+  turns of each other, so the choice among them is a small one.
+
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
   the time and two and a half times the size.
@@ -216,14 +336,25 @@ Q8_0 is close to lossless against MLX at full precision (62 of 70,
 held-back 193 against 197 folded); Q4_K_M costs a little (61, held-back
 178), and MLX's own 4-bit is not GGUF's Q4_K_M. The app ships Q8_0.
 
+Two things decide the file's bytes beside the weights. The converter
+names the model after the fused folder (v2's and v3's is `fused`,
+"Fused" in the file; a folder named by a number becomes a version too).
+And llama.cpp at the commit `llama.rn` 0.13.0-rc.12 vendors writes each
+recurrent layer's two pairs of input projections as one tensor a pair
+(`attn_qkv_gate`, `ssm_beta_alpha`): v3's file has 299 tensors where
+v2's, converted by an earlier commit, has 335. The loader of that
+commit reads either (`src/models/qwen35.cpp`). Convert with the commit
+the apps run, never a later one: a later converter may write a layout
+their loader does not know.
+
 The bench scores the served file like any OpenAI-compatible model
 (`MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1`): the same file, on the
 same llama.cpp, as the phone loads.
 
 ## What a result can and cannot say
 
-The bench's cases are the test (305 for the Assistant and 124 for find a
-time since 2026-11-15, a quarter of them blind: `../README.md`): no
+The bench's cases are the test (436 for the Assistant since 2026-12-01
+and 124 for find a time, 74 and 26 of them blind: `../README.md`): no
 training phrase is one of them or close to one, since the export drops
 those. But the practice phrases were written by a model that writes much
 like the people who wrote the cases, and follow-ups are short and alike
@@ -237,4 +368,8 @@ afterwards (`nearBench` over v2's threads): no first phrase is near a
 training phrase, once 27 that were had been reworded; 30 of the 153
 later turns are ("at 10", "jede Woche"), which no wording avoids. v2's
 score on those turns is the more generous for it; a version trained
-after that day has them dropped from its data.
+after that day has them dropped from its data. v3's export ran against
+the bench of 436 cases: it left out 369 threads whose first phrase reads
+like a case and cut 261 before such a follow-up or one that repeats its
+brief, 100 and 80 of them found only once a full stop stopped hiding a
+phrase.

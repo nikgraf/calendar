@@ -36,7 +36,8 @@ const answering = (answer: unknown): { model: LanguageModel; prompts: Array<stri
 };
 
 describe('the tuned prompts', () => {
-  // The model was trained on these bytes: a change here needs a model trained again.
+  // The model was trained on these bytes: a change here needs a model trained again,
+  // and TUNED_PROMPT_RELEASE moved to that model's release.
   it('ask a first phrase in the bytes the model was trained on', () => {
     expect(
       tunedPrompt({
@@ -91,7 +92,7 @@ describe('a draft written short', () => {
 });
 
 describe('a later turn on a draft of several days', () => {
-  it('is asked in the bytes the model was trained on: the draft shown has no last day', () => {
+  it('is asked in the bytes the model was trained on: the draft shown has its last day', () => {
     const several: TurnDraft = {
       guests: [],
       kind: 'event',
@@ -110,8 +111,13 @@ describe('a later turn on a draft of several days', () => {
       referenceDate: '2026-11-25',
       text: 'call it kickoff',
     });
-    expect(prompt).toContain('Draft: {"kind":"event","title":"Conference","date":"2026-12-01"}');
-    expect(prompt).not.toContain('endDate');
+    expect(prompt).toContain(
+      'Draft: {"kind":"event","title":"Conference","date":"2026-12-01","endDate":"2026-12-03"}',
+    );
+    // One day has none to show.
+    expect(
+      tunedPrompt({ draft: lunch, earlier: ['Lunch'], referenceDate: TODAY, text: 'at 2' }),
+    ).not.toContain('endDate');
   });
 });
 

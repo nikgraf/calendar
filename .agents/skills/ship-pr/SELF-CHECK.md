@@ -216,6 +216,13 @@ The class found in the most PRs (54), almost all by Opus.
   `jq -e`?
 - A bench scorer check: which wrong answer still passes? Does any output
   name a blind case? Can two runs in one minute overwrite a report?
+- A new way of writing practice phrases (a register, a recogniser's
+  capitals, commas and full stops): do `nearBench`, the said-twice rule
+  and the brief-example rule still see the same words? A full stop kept
+  on a word hid every recognised phrase from the bench guard (#395).
+- A scorer fed a model's raw answers: which value written like a valid
+  one that is none (a date "2027-02-30", a month 13) reaches arithmetic
+  that throws? Are the answers on disk before they are counted (#395)?
 
 ## The Assistant
 

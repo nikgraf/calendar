@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { buildTunedFinderPrompt, tunedFinderAnswer } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import { loadCases, loadContacts } from '../cases.ts';
-import { applyResult, type BenchDraft, fold } from '../check.ts';
+import { applyResult, type BenchDraft } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
 import { plainState, plainTurn } from '../plain.ts';
 import {
@@ -14,17 +14,26 @@ import {
   type OpenAiUsage,
   recording,
 } from '../providers.ts';
-import { tunedExample, type TunedExample } from '../tuned.ts';
-import { asSaid, buildSaidPrompt, SAID_SCHEMA, type SaidForm, saidOf } from './asSaid.ts';
+import { tunedAnswer, tunedExample, type TunedExample } from '../tuned.ts';
+import {
+  asSaid,
+  buildSaidPrompt,
+  SAID_SCHEMA,
+  type Said,
+  type SaidForm,
+  saidOf,
+} from './asSaid.ts';
 import { buildFinderLabelPrompt, FINDER_LABEL_SCHEMA } from './finderLabel.ts';
 import {
   bookOf,
   type Brief,
+  briefExamples,
   BRIEFS,
   buildFinderGeneratorPrompt,
   buildGeneratorPrompt,
   buildNamesPrompt,
   type FinderBrief,
+  finderBriefExamples,
   FINDER_BRIEFS,
   FINDER_GENERATOR_SCHEMA,
   GENERATOR_SCHEMA,
@@ -33,10 +42,12 @@ import {
   namesOf,
   nearBench,
   referenceDateOf,
-  repeatsBriefExample,
+  repeatsExample,
   sentencesOf,
   threadsOf,
+  wordsKey,
 } from './phrases.ts';
+import { agreedAnswer } from './votes.ts';
 
 /**
  * The training data for the tuned arm and the finder, in steps that each
@@ -47,10 +58,11 @@ import {
  *   generate  it writes practice threads, one batch per brief
  *             (`phrases.ts`)                              → threads.jsonl
  *   label     a teacher answers every turn through the plain arm, the
- *             draft carried from turn to turn as the bench carries it
- *                                                         → labelled.jsonl
- *   said      the teacher is asked how each turn gave its day and its
- *             times, and which weekdays a repeat rules out
+ *             draft carried from turn to turn as the bench carries it;
+ *             asked TRAIN_VOTES times, the answer the others agree with
+ *             most is the label (`votes.ts`)              → labelled.jsonl
+ *   said      the teacher is asked how each turn gave its day, its last
+ *             day and its times, and which weekdays a repeat rules out
  *             (`asSaid.ts`)                               → said.jsonl
  *   finderGenerate  the generator writes find a time's sentences, one
  *             batch per finder brief                      → finder.jsonl
@@ -58,10 +70,12 @@ import {
  *             prompt, a length only where one is said
  *                                                   → finderLabelled.jsonl
  *   export    each labelled turn as a chat a model is trained on, its
- *             day, times and repeat written as said where the two
+ *             days, times and repeat written as said where the two
  *             answers agree, and each finder sentence on the finder's own
- *             prompt; the threads and sentences split into training and
- *             validation                      → train.jsonl, valid.jsonl
+ *             prompt; a phrase that reads like a bench case as the bench
+ *             is now is left out again, whenever it was labelled; the
+ *             threads and sentences split into training and validation
+ *                                             → train.jsonl, valid.jsonl
  *
  *   TRAIN_DATA=names,generate,label,said,finderGenerate,finderLabel,export E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
  *
@@ -80,8 +94,10 @@ import {
  * (output/bench/finetune/data), TRAIN_PER_BRIEF how many threads a batch
  * asks for (30), TRAIN_FINDER_PER_BRIEF how many finder sentences (20),
  * TRAIN_LIMIT how many briefs or threads a step takes
- * (all), TRAIN_CONCURRENCY how many requests run at once (8). Never part
- * of `pnpm test`: it skips itself unless TRAIN_DATA is set.
+ * (all), TRAIN_CONCURRENCY how many threads run at once (8), TRAIN_VOTES
+ * how many times the teacher answers each turn (1; model v3's labels: 3),
+ * TRAIN_FROM_BRIEF the first brief whose threads `label` takes (0).
+ * Never part of `pnpm test`: it skips itself unless TRAIN_DATA is set.
  */
 
 const TIME_ZONE = 'Europe/Vienna';
@@ -183,7 +199,9 @@ interface GeneratedThread extends Brief {
 }
 
 interface LabelledTurn {
-  /** What the teacher wrote, as it came. */
+  /** How many of the teacher's answers are the one kept, whole; absent where it was asked once. */
+  readonly agreed?: number | undefined;
+  /** What the teacher wrote, as it came: of several answers, the one the others agree with most. */
   readonly answer?: unknown;
   /** The draft the turn was said to; none for a first phrase. */
   readonly draft?: BenchDraft | undefined;
@@ -192,6 +210,8 @@ interface LabelledTurn {
   /** What the plain arm made of the answer. */
   readonly kind: string;
   readonly text: string;
+  /** Every answer the teacher gave, where it was asked more than once. */
+  readonly votes?: ReadonlyArray<unknown> | undefined;
 }
 
 interface LabelledThread extends Brief {
@@ -278,12 +298,13 @@ const generate = async (dir: string, log: (line: string) => void): Promise<void>
 
 /**
  * The threads worth labelling: no phrase twice, none that reads like a
- * case of the bench, none that repeats an example the briefs quote.
+ * case of the bench, none that repeats an example its own brief quotes.
  */
 const threadsToLabel = (
   generated: ReadonlyArray<GeneratedThread>,
   benchPhrases: ReadonlyArray<string>,
   log: (line: string) => void,
+  step = 'label',
 ): ReadonlyArray<GeneratedThread & { readonly id: number }> => {
   const seen = new Set<string>();
   let twice = 0;
@@ -295,22 +316,26 @@ const threadsToLabel = (
     if (first === undefined) {
       return [];
     }
-    if (seen.has(fold(first))) {
+    // The same words are the same phrase, with a full stop or without.
+    const said = wordsKey(first);
+    if (seen.has(said)) {
       twice += 1;
       return [];
     }
-    seen.add(fold(first));
+    seen.add(said);
     if (nearBench(first, benchPhrases)) {
       near += 1;
       return [];
     }
-    if (repeatsBriefExample(first)) {
+    // Held against the examples its own generator was shown, and no other brief's.
+    const examples = briefExamples(thread);
+    if (repeatsExample(first, examples)) {
       echo += 1;
       return [];
     }
-    // A follow-up that reads like one of the bench's, or repeats a brief's example, ends the thread before it.
+    // A follow-up that reads like one of the bench's, or repeats an example of its brief, ends the thread before it.
     const stop = rest.findIndex(
-      (turn) => nearBench(turn, benchPhrases) || repeatsBriefExample(turn),
+      (turn) => nearBench(turn, benchPhrases) || repeatsExample(turn, examples),
     );
     if (stop !== -1) {
       cut += 1;
@@ -318,16 +343,32 @@ const threadsToLabel = (
     return [{ ...thread, id, turns: [first, ...(stop === -1 ? rest : rest.slice(0, stop))] }];
   });
   log(
-    `label: ${String(kept.length)} of ${String(generated.length)} threads kept (${String(twice)} said twice, ${String(near)} read like a bench case, ${String(echo)} repeat a brief's example, ${String(cut)} cut before a follow-up that does either)`,
+    `${step}: ${String(kept.length)} of ${String(generated.length)} threads kept (${String(twice)} said twice, ${String(near)} read like a bench case, ${String(echo)} repeat an example of their brief, ${String(cut)} cut before a follow-up that does either)`,
   );
   return kept;
 };
 
-const label = async (dir: string, log: (line: string) => void): Promise<void> => {
-  const path = join(dir, 'labelled.jsonl');
-  const benchPhrases = loadCases(CASES_DIR).flatMap((benchCase) =>
+/** Every phrase of the Assistant's bench as it is now, the blind cases' too (read by the code, by nobody else). */
+const benchTurns = (): ReadonlyArray<string> =>
+  loadCases(CASES_DIR).flatMap((benchCase) =>
     benchCase.turns.map((turn) => ('text' in turn.input ? turn.input.text : turn.input.transcript)),
   );
+
+/** One answer of the teacher to a turn. */
+interface Vote {
+  readonly answer?: unknown;
+  /** Whether the teacher was asked: the plain arm turns some turns down by itself. */
+  readonly asked: boolean;
+  readonly error?: string | undefined;
+  readonly result: Awaited<ReturnType<typeof plainTurn>>;
+}
+
+const label = async (dir: string, log: (line: string) => void): Promise<void> => {
+  const path = join(dir, 'labelled.jsonl');
+  const benchPhrases = benchTurns();
+  const votes = numberOf('TRAIN_VOTES', 1);
+  // A round's own briefs first, where a run may stop before the earlier rounds' are done.
+  const fromBrief = numberOf('TRAIN_FROM_BRIEF', 0);
   const done = new Set(readLines<LabelledThread>(path).map((thread) => thread.id));
   const labeller = trainingModel('teacher', dir, 'label');
   const teacher = labeller.model;
@@ -338,38 +379,61 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
     benchPhrases,
     log,
   )
-    .filter((thread) => !done.has(thread.id))
+    .filter((thread) => !done.has(thread.id) && thread.briefIndex >= fromBrief)
     .slice(0, numberOf('TRAIN_LIMIT', Number.MAX_SAFE_INTEGER));
   let failed = 0;
+  let asked = 0;
+  let apart = 0;
   await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (thread) => {
-    // One recorder a thread: threads run side by side.
-    const recorded = recording(teacher);
     const referenceDate = referenceDateOf(thread.id);
     const turns: Array<LabelledTurn> = [];
     const earlier: Array<string> = [];
     let draft: BenchDraft | undefined;
     for (const text of thread.turns) {
-      const calls = recorded.begin();
-      const result = await plainTurn(recorded.model, {
-        draft,
-        earlier: [...earlier],
-        referenceDate,
-        text,
-        timeZone: TIME_ZONE,
-      });
-      const call = calls[0];
-      turns.push({
-        answer: call?.answer,
-        draft,
-        earlier: [...earlier],
-        error: call?.error,
-        kind: result.kind,
-        text,
-      });
-      if (call === undefined || call.error !== undefined) {
+      const turn = { draft, earlier: [...earlier], referenceDate, text, timeZone: TIME_ZONE };
+      // One recorder an answer: answers are asked for side by side, as the threads are.
+      const ask = async (): Promise<Vote> => {
+        const recorded = recording(teacher);
+        const calls = recorded.begin();
+        const result = await plainTurn(recorded.model, turn);
+        const call = calls[0];
+        return { answer: call?.answer, asked: call !== undefined, error: call?.error, result };
+      };
+      // The first alone, so the others read the prompt from the provider's cache. A turn turned
+      // down unasked (no words, a draft no turn can change) is not asked again.
+      const first = await ask();
+      const given = first.asked
+        ? [first, ...(await Promise.all(Array.from({ length: votes - 1 }, ask)))]
+        : [first];
+      const answered = given.filter((vote) => vote.asked && vote.error === undefined);
+      // Compared as a model learns them: a flag that is off and one left out are the same answer.
+      const pick = agreedAnswer(
+        answered.map(
+          (vote) => tunedAnswer(vote.answer, { first: draft === undefined }) ?? vote.answer,
+        ),
+      );
+      // No answer at all: the first says why.
+      const kept = (pick === undefined ? undefined : answered[pick.index]) ?? first;
+      if (kept.asked && kept.error !== undefined) {
+        // Not written: the thread is asked again by the next run, so an outage costs no thread.
         failed += 1;
+        return;
+      }
+      asked += kept.asked ? 1 : 0;
+      apart += pick !== undefined && pick.agreed < answered.length ? 1 : 0;
+      turns.push({
+        ...(votes > 1 && pick !== undefined ? { agreed: pick.agreed } : {}),
+        answer: kept.answer,
+        draft,
+        earlier: [...earlier],
+        kind: kept.result.kind,
+        text,
+        ...(votes > 1 && pick !== undefined ? { votes: answered.map((vote) => vote.answer) } : {}),
+      });
+      if (!kept.asked) {
         break;
       }
+      const { result } = kept;
       const outcome = await applyResult(draft, result, book);
       if (outcome.kind === 'draft') {
         draft = outcome.draft;
@@ -386,7 +450,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
     );
   });
   log(
-    `label: ${String(todo.length)} threads with ${model}, ${String(failed)} ended on a failed call, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
+    `label: ${String(todo.length - failed)} of ${String(todo.length)} threads with ${model}, ${String(votes)} answers a turn, ${String(apart)} of ${String(asked)} turns with answers apart, ${String(failed)} left for the next run after a turn no answer came back for, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
   );
 };
 
@@ -412,10 +476,14 @@ const said = async (dir: string, log: (line: string) => void): Promise<void> => 
   // The newest answers of each thread (a thread asked again has a later line).
   const onFile = new Map(readLines<SaidThread>(path).map((thread) => [thread.id, thread.turns]));
   /**
-   * Answered by this question, every turn it is asked of: an answer to an
-   * older one (model v1's had two parts: none of `start`, `end`,
-   * `noAlert`) is asked again. Any one of them will do, as JSON mode
-   * holds the teacher to no list of required keys.
+   * Answered by this question, every turn it is asked of. An answer to an
+   * older one is asked again where it lacks what the export would read:
+   * model v1's had two parts (none of `start`, `end`, `noAlert`), and
+   * model v2's no `last`, which only a label with a last day needs, so
+   * v2's answers stand for every other turn (the words are the same).
+   * JSON mode holds the teacher to no list of required keys: an answer
+   * that leaves `last` out is asked again by the next run, and read as a
+   * last day said another way until then.
    */
   const answered = (thread: LabelledThread): boolean => {
     const turns = onFile.get(thread.id);
@@ -423,9 +491,14 @@ const said = async (dir: string, log: (line: string) => void): Promise<void> => 
       turns !== undefined &&
       thread.turns.every((turn, index) => {
         const answer = turns[index];
+        if (!mayHaveSaid(turn)) {
+          return true;
+        }
+        const lastDay = isRecord(turn.answer) && turn.answer['endDate'] !== undefined;
         return (
-          !mayHaveSaid(turn) ||
-          (isRecord(answer) && ['start', 'end', 'noAlert'].some((key) => key in answer))
+          isRecord(answer) &&
+          ['start', 'end', 'noAlert'].some((key) => key in answer) &&
+          ('last' in answer || !lastDay)
         );
       })
     );
@@ -526,24 +599,25 @@ const finderGenerate = async (dir: string, log: (line: string) => void): Promise
 /** A finder sentence's "today": apart from the threads', spread over the same two years. */
 const finderDateOf = (id: number): string => referenceDateOf(50_000 + id);
 
-const finderLabel = async (dir: string, log: (line: string) => void): Promise<void> => {
-  const path = join(dir, 'finderLabelled.jsonl');
+/**
+ * The finder sentences worth labelling: none twice, none that reads like
+ * a case of either bench, none that repeats an example its own brief quotes.
+ */
+const sentencesToLabel = (
+  dir: string,
+  log: (line: string) => void,
+  step = 'finderLabel',
+): ReadonlyArray<FinderSentence & { readonly id: number }> => {
   const benchPhrases = [
     ...loadFinderCases(FINDER_CASES).map((finderCase) => finderCase.text),
-    ...loadCases(CASES_DIR).flatMap((benchCase) =>
-      benchCase.turns.map((turn) =>
-        'text' in turn.input ? turn.input.text : turn.input.transcript,
-      ),
-    ),
+    ...benchTurns(),
   ];
-  const done = new Set(readLines<LabelledSentence>(path).map((sentence) => sentence.id));
-  const labeller = trainingModel('teacher', dir, 'finderLabel');
   const seen = new Set<string>();
   let twice = 0;
   let near = 0;
   let echo = 0;
   const kept = readLines<FinderSentence>(join(dir, 'finder.jsonl')).flatMap((sentence, id) => {
-    const folded = fold(sentence.text);
+    const folded = wordsKey(sentence.text);
     if (seen.has(folded)) {
       twice += 1;
       return [];
@@ -553,16 +627,23 @@ const finderLabel = async (dir: string, log: (line: string) => void): Promise<vo
       near += 1;
       return [];
     }
-    if (repeatsBriefExample(sentence.text)) {
+    if (repeatsExample(sentence.text, finderBriefExamples(sentence))) {
       echo += 1;
       return [];
     }
     return [{ ...sentence, id }];
   });
   log(
-    `finderLabel: ${String(kept.length)} sentences kept (${String(twice)} said twice, ${String(near)} read like a bench case, ${String(echo)} repeat a brief's example)`,
+    `${step}: ${String(kept.length)} sentences kept (${String(twice)} said twice, ${String(near)} read like a bench case, ${String(echo)} repeat an example of their brief)`,
   );
-  const todo = kept
+  return kept;
+};
+
+const finderLabel = async (dir: string, log: (line: string) => void): Promise<void> => {
+  const path = join(dir, 'finderLabelled.jsonl');
+  const done = new Set(readLines<LabelledSentence>(path).map((sentence) => sentence.id));
+  const labeller = trainingModel('teacher', dir, 'finderLabel');
+  const todo = sentencesToLabel(dir, log)
     .filter((sentence) => !done.has(sentence.id))
     .slice(0, numberOf('TRAIN_LIMIT', Number.MAX_SAFE_INTEGER));
   let failed = 0;
@@ -622,8 +703,102 @@ const finderExample = (sentence: LabelledSentence): TunedExample | undefined => 
 /** One thread (or finder sentence) in twenty is held back to watch the training by. */
 const isValidation = (id: number): boolean => id % 20 === 7;
 
+/**
+ * The labelled threads as the bench is now: a thread whose first phrase
+ * reads like a case added since it was labelled is left out, and one
+ * with such a follow-up ends before it, as the label step would do today.
+ */
+const threadsToExport = (
+  dir: string,
+  log: (line: string) => void,
+): { readonly left: number; readonly threads: ReadonlyArray<LabelledThread> } => {
+  const kept = new Map(
+    threadsToLabel(
+      readLines<GeneratedThread>(join(dir, 'threads.jsonl')),
+      benchTurns(),
+      log,
+      'export',
+    ).map((thread) => [thread.id, thread.turns.length]),
+  );
+  const labelled = readLines<LabelledThread>(join(dir, 'labelled.jsonl'));
+  const threads = labelled.flatMap((thread) => {
+    const turns = kept.get(thread.id);
+    return turns === undefined ? [] : [{ ...thread, turns: thread.turns.slice(0, turns) }];
+  });
+  return { left: labelled.length - threads.length, threads };
+};
+
+/** How many labels came from answers that were not all the same, of the turns asked more than once. */
+const voteCount = (
+  threads: ReadonlyArray<LabelledThread>,
+): { readonly apart: number; readonly asked: number } => {
+  const voted = threads.flatMap((thread) =>
+    thread.turns.filter((turn) => turn.votes !== undefined && turn.agreed !== undefined),
+  );
+  return {
+    apart: voted.filter((turn) => (turn.agreed ?? 0) < (turn.votes?.length ?? 0)).length,
+    asked: voted.length,
+  };
+};
+
+/** A labelled turn as a training example, its answer written as said, and what was rewritten. */
+const turnExample = (
+  thread: LabelledThread,
+  turn: LabelledTurn,
+  what: Said | undefined,
+): { readonly example: TunedExample | undefined; readonly forms: ReadonlyArray<SaidForm> } => {
+  const state = turn.draft === undefined ? undefined : plainState(turn.draft);
+  const written = isRecord(turn.answer)
+    ? asSaid(turn.answer, what, {
+        draftDate: state?.date,
+        draftTimes:
+          state?.startTime === undefined || state.endTime === undefined
+            ? undefined
+            : { endTime: state.endTime, startTime: state.startTime },
+        referenceDate: thread.referenceDate,
+      })
+    : undefined;
+  const example =
+    turn.error === undefined
+      ? tunedExample(
+          {
+            draft: turn.draft,
+            earlier: turn.earlier,
+            referenceDate: thread.referenceDate,
+            text: turn.text,
+          },
+          written?.answer ?? turn.answer,
+        )
+      : undefined;
+  return { example, forms: written?.forms ?? [] };
+};
+
+type Unfit = 'lastUnfit' | 'timeUnfit' | 'unfit';
+
+/** What the second answer said that the first did not fit: a day, a time or a last day left as the teacher wrote it. */
+const unfitOf = (what: Said | undefined, forms: ReadonlyArray<SaidForm>): ReadonlyArray<Unfit> => {
+  if (what === undefined) {
+    return [];
+  }
+  const wrote = (...names: ReadonlyArray<SaidForm>): boolean =>
+    forms.some((form) => names.includes(form));
+  const timeSaid = what.start?.how === 'shift' || (what.end?.how ?? 'other') !== 'other';
+  const lastSaid = what.last?.how === 'number' || what.last?.how === 'length';
+  const unfit: Array<Unfit> = [];
+  if (what.day.how !== 'other' && !wrote('day', 'monthDay', 'noDay', 'offset')) {
+    unfit.push('unfit');
+  }
+  if (timeSaid && !wrote('shift', 'length')) {
+    unfit.push('timeUnfit');
+  }
+  if (lastSaid && !wrote('lastDay', 'lastLength', 'lastMonthDay')) {
+    unfit.push('lastUnfit');
+  }
+  return unfit;
+};
+
 const exportData = (dir: string, log: (line: string) => void): void => {
-  const threads = readLines<LabelledThread>(join(dir, 'labelled.jsonl'));
+  const { left, threads } = threadsToExport(dir, log);
   const second = new Map(
     readLines<SaidThread>(join(dir, 'said.jsonl')).map((thread) => [thread.id, thread.turns]),
   );
@@ -631,9 +806,13 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   const valid: Array<string> = [];
   const count = { first: 0, later: 0, nothing: 0, skipped: 0 };
   // How many answers are written as said, and how many a second answer did not fit.
-  const asSaidCount: Record<SaidForm | 'timeUnfit' | 'unfit', number> = {
+  const asSaidCount: Record<SaidForm | Unfit, number> = {
     day: 0,
     except: 0,
+    lastDay: 0,
+    lastLength: 0,
+    lastMonthDay: 0,
+    lastUnfit: 0,
     length: 0,
     monthDay: 0,
     noAlert: 0,
@@ -647,54 +826,27 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   for (const thread of threads) {
     for (const [index, turn] of thread.turns.entries()) {
       const what = saidOf(second.get(thread.id)?.[index]);
-      const state = turn.draft === undefined ? undefined : plainState(turn.draft);
-      const written = isRecord(turn.answer)
-        ? asSaid(turn.answer, what, {
-            draftDate: state?.date,
-            draftTimes:
-              state?.startTime === undefined || state.endTime === undefined
-                ? undefined
-                : { endTime: state.endTime, startTime: state.startTime },
-            referenceDate: thread.referenceDate,
-          })
-        : undefined;
-      const example =
-        turn.error === undefined
-          ? tunedExample(
-              {
-                draft: turn.draft,
-                earlier: turn.earlier,
-                referenceDate: thread.referenceDate,
-                text: turn.text,
-              },
-              written?.answer ?? turn.answer,
-            )
-          : undefined;
+      const { example, forms } = turnExample(thread, turn, what);
       if (example === undefined) {
         count.skipped += 1;
         continue;
       }
       (isValidation(thread.id) ? valid : train).push(JSON.stringify(example));
-      for (const form of written?.forms ?? []) {
+      for (const form of [...forms, ...unfitOf(what, forms)]) {
         asSaidCount[form] += 1;
       }
-      const forms = written?.forms ?? [];
-      const dayForms = forms.filter((form) =>
-        ['day', 'monthDay', 'noDay', 'offset'].includes(form),
-      ).length;
-      asSaidCount.unfit += what !== undefined && what.day.how !== 'other' && dayForms === 0 ? 1 : 0;
-      const timeSaid =
-        what !== undefined &&
-        (what.start?.how === 'shift' || (what.end?.how ?? 'other') !== 'other');
-      const timeForms = forms.filter((form) => form === 'shift' || form === 'length').length;
-      asSaidCount.timeUnfit += timeSaid && timeForms === 0 ? 1 : 0;
       count[index === 0 ? 'first' : 'later'] += 1;
       count.nothing += example.messages[1].content === '{"nothingToSchedule":true}' ? 1 : 0;
       byLanguage[thread.language] = (byLanguage[thread.language] ?? 0) + 1;
     }
   }
-  const finder = { lengthLeftOut: 0, sentences: 0, skipped: 0 };
+  const finder = { left: 0, lengthLeftOut: 0, sentences: 0, skipped: 0 };
+  const sentences = new Set(sentencesToLabel(dir, log, 'export').map((sentence) => sentence.id));
   for (const sentence of readLines<LabelledSentence>(join(dir, 'finderLabelled.jsonl'))) {
+    if (!sentences.has(sentence.id)) {
+      finder.left += 1;
+      continue;
+    }
     const example = finderExample(sentence);
     if (example === undefined) {
       finder.skipped += 1;
@@ -712,9 +864,11 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     byLanguage,
     ...count,
     finder,
+    left,
     threads: threads.length,
     train: train.length,
     valid: valid.length,
+    votes: voteCount(threads),
   };
   writeFileSync(join(dir, 'stats.json'), `${JSON.stringify(stats, null, 2)}\n`);
   log(`export: ${JSON.stringify(stats)}`);

@@ -1,7 +1,12 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildFindTimePrompt, buildTunedFinderPrompt, FIND_TIME_JSON_SCHEMA } from '@calendar/ai';
+import {
+  buildFindTimePrompt,
+  buildTunedFinderPrompt,
+  FIND_TIME_JSON_SCHEMA,
+  TUNED_PROMPT_RELEASE,
+} from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   compareFinderReports,
@@ -240,7 +245,12 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
             pipeline,
             provider: provider.name,
             score: scoreOf(reports),
-            settings: provider.settings,
+            settings:
+              pipeline === 'tuned'
+                ? [provider.settings, `tuned prompt ${TUNED_PROMPT_RELEASE}`]
+                    .filter((part) => part !== undefined)
+                    .join('; ')
+                : provider.settings,
             sha,
             timeZone: TIME_ZONE,
             today,

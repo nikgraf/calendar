@@ -19,6 +19,23 @@ describe('promptDates', () => {
     expect(promptDates(later)).toMatchObject({ draftDate: '2027-03-14', referenceDate: TODAY });
     expect(promptDates('Phrase: haircut')).toBeUndefined();
   });
+
+  it('reads the last day of a draft of several, which the days an answer keeps count from', () => {
+    const fair = buildTunedRefinePrompt({
+      earlier: ['fair from the 1st to the 3rd'],
+      referenceDate: TODAY,
+      state: { date: '2026-12-01', endDate: '2026-12-03', kind: 'event', title: 'Fair' },
+      utterance: 'call it trade fair',
+    });
+    expect(promptDates(fair)?.draftTimes).toEqual({
+      date: '2026-12-01',
+      endDate: '2026-12-03',
+      endTime: '00:00',
+      isAllDay: true,
+      startTime: '00:00',
+    });
+    expect(promptDates(later)?.draftTimes).not.toHaveProperty('endDate');
+  });
 });
 
 describe('rowAgreement', () => {
@@ -66,6 +83,90 @@ describe('rowAgreement', () => {
       parts: { endDate: true },
       sameWorked: true,
     });
+  });
+
+  it('holds a draft’s last day left unwritten and written back to agree, all day and with times', () => {
+    const renamed = (state: Record<string, unknown>) =>
+      buildTunedRefinePrompt({
+        earlier: ['fair from the 1st to the 3rd'],
+        referenceDate: TODAY,
+        state: {
+          date: '2026-12-01',
+          endDate: '2026-12-03',
+          kind: 'event',
+          title: 'Fair',
+          ...state,
+        },
+        utterance: 'call it trade fair',
+      });
+    const label = { kind: 'event', title: 'Trade fair' };
+    // All day: the app keeps the days either way.
+    expect(rowAgreement(renamed({}), label, { ...label, endDate: '2026-12-03' })).toMatchObject({
+      parts: { endDate: true, title: true },
+      sameWorked: true,
+      // Nothing in the label is written as said: its last day is the code's, not its own.
+      writtenAsSaid: false,
+    });
+    // One day again is another draft, whichever of the two says it.
+    expect(rowAgreement(renamed({}), { ...label, endDate: '2026-12-01' }, label)).toMatchObject({
+      parts: { endDate: false },
+      sameWorked: false,
+    });
+    expect(rowAgreement(renamed({}), label, { ...label, endDate: '2026-12-01' })).toMatchObject({
+      parts: { endDate: false },
+      sameWorked: false,
+    });
+    // With times the same holds, and the label is still not one written as said.
+    const timed = { endTime: '17:00', startTime: '09:00' };
+    const times = { ...label, ...timed };
+    expect(rowAgreement(renamed(timed), times, { ...times, endDate: '2026-12-03' })).toMatchObject({
+      parts: { endDate: true },
+      sameWorked: true,
+      writtenAsSaid: false,
+    });
+    // A day said by its number still is.
+    expect(
+      rowAgreement(renamed({}), { ...label, endDate: '04' }, { ...label, endDate: '2026-12-04' }),
+    ).toMatchObject({ parts: { endDate: true }, sameWorked: true, writtenAsSaid: true });
+  });
+
+  it('counts a day the calendar does not have as an answer apart, and works nothing out from it', () => {
+    const renamed = (state: Record<string, unknown>) =>
+      buildTunedRefinePrompt({
+        earlier: ['fair from the 1st to the 3rd'],
+        referenceDate: TODAY,
+        state: {
+          date: '2026-12-01',
+          endDate: '2026-12-03',
+          kind: 'event',
+          title: 'Fair',
+          ...state,
+        },
+        utterance: 'call it trade fair',
+      });
+    const label = { kind: 'event', title: 'Trade fair' };
+    // Written like a date and none: the days a draft keeps cannot be counted on from it.
+    for (const date of ['2027-02-30', '2027-13-01', '0000-00-00']) {
+      expect(rowAgreement(renamed({}), label, { ...label, date })).toMatchObject({
+        parts: { date: false, title: true },
+        sameWorked: false,
+      });
+    }
+    // A last day that is none is not the draft's own left unwritten.
+    for (const endDate of ['2026-12-32', 'friday', 5]) {
+      expect(rowAgreement(renamed({}), label, { ...label, endDate })).toMatchObject({
+        parts: { endDate: false, title: true },
+        sameWorked: false,
+      });
+    }
+    const timed = { endTime: '17:00', startTime: '09:00' };
+    expect(
+      rowAgreement(
+        renamed(timed),
+        { ...label, ...timed },
+        { ...label, ...timed, date: '2027-02-30' },
+      ),
+    ).toMatchObject({ parts: { date: false }, sameWorked: false });
   });
 
   it('works a later turn’s day out beside the draft’s, and says which parts differ', () => {

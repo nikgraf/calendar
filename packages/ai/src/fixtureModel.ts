@@ -254,8 +254,13 @@ const tunedFixtureAnswer = (prompt: string): Record<string, unknown> => {
     const base = { kind: task ? 'task' : 'event', title: words };
     return words.includes('|') ? withGrammar(base, words, today) : base;
   }
-  // The draft's day stays unwritten unless the turn gives one.
-  const { date: _shown, ...draft } = JSON.parse(draftLine) as Record<string, unknown>;
+  // The draft's days stay unwritten unless the turn gives one: the code keeps them, and moves a
+  // last day with the first, as it does for the trained model.
+  const {
+    date: _shown,
+    endDate: _last,
+    ...draft
+  } = JSON.parse(draftLine) as Record<string, unknown>;
   const change = textAfter(prompt, 'Now: ').trim();
   return change.includes('|')
     ? withGrammar(draft, change, today)

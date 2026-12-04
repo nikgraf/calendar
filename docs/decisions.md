@@ -1401,6 +1401,16 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **Model v3: three teacher answers a turn, a last day as said, the
+  prompt tied to its release** (2026-12-03, #395) — the teacher is not
+  the same run to run (24% of turns had more than one reading), so a
+  turn's label is the answer of three that the others agree with most,
+  part by part. A last day is written as it was said ("09", "03-14",
+  "+2d"), and the tuned prompt shows a draft's last day: a prompt names
+  the release trained on it, and a test holds the manifest to that
+  name. v3 reads 407 of 436 bench cases (v2 360). Rejected: one answer a
+  turn; parts merged across answers; a rule for an hour said without a
+  part of the day, which v3 still reads both ways (todo.md).
 - **The labelling conventions, and a last day in the answer**
   (2026-12-01, #390) — the teacher and the bench read five things
   differently, so a model trained on the one failed the other. Nik
@@ -1409,7 +1419,7 @@ was cut (pruned 2026-11-17).
   days; something to do at a place at a clock time is an event there
   unless said as a to-do; what is done at a place (a hike up a hill)
   happens there. The teacher's prompt states them; an answer writes its
-  last day (`endDate`, at its word); v2's prompt keeps its bytes.
+  last day (`endDate`, at its word).
   Rejected: a repeated last day as no news. Open: todo.md.
 - **The way from a recording to a draft is measured** (2026-11-26, #385) —
   nothing said which step loses a dictated phrase: the model bench read
