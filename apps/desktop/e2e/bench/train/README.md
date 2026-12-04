@@ -27,7 +27,7 @@ published or shipped, and their data and runs were removed from
 ## 1. The data
 
 ```bash
-TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderLabel,export E2E=1 \
+TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 \
   pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
 ```
 
@@ -70,11 +70,22 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
   with one line changed: a length only where the words give one
   (`finderLabel.ts`), so the model learns to leave it out and the finder
   searches its own.
+- `askGenerate`: V4-Pro writes questions to Ask your calendar, about 20
+  threads for each of 88 ask briefs (two languages, four ways of asking,
+  eleven things to exercise), a quarter of them with one or two
+  follow-ups. It is shown no case of the ask bench either.
+- `askLabel`: V4-Flash writes each question's plan through the teacher's
+  ask prompt (`askLabel.ts`: the job spelled out, which the tuned prompt
+  only names), `TRAIN_VOTES` times like a turn. A follow-up is shown the
+  question before it and its plan as the app keeps it: held to the
+  words, its calendar looked up (`askReadingOf`), on a today of its own
+  (`askDateOf`).
 - `export`: every labelled turn as a chat (`train.jsonl`, `valid.jsonl`),
   the prompt and the answer built by `tunedExample`, the function the arm
-  itself asks with, and every finder sentence on the finder's own prompt
-  (`buildTunedFinderPrompt`, `tunedFinderAnswer`). The keep rules of
-  `label` and `finderLabel` run again here, against the benches and the
+  itself asks with, every finder sentence on the finder's own prompt
+  (`buildTunedFinderPrompt`, `tunedFinderAnswer`) and every question on
+  the ask job's (`buildTunedAskPrompt`, `tunedAskAnswer`). The keep rules
+  of `label`, `finderLabel` and `askLabel` run again here, against the benches and the
   briefs as they are now, so a phrase labelled before a case near it was
   written is left out (`left` in `stats.json`): labels made for an
   earlier version can be exported again without holding the test.
@@ -308,8 +319,9 @@ TRAIN_AGREE=1 E2E=1 TRAIN_AGREE_URL=http://127.0.0.1:8089/v1 TRAIN_AGREE_OUT=<an
   pnpm exec vp test run apps/desktop/e2e/bench/train/agreement.e2e.ts
 ```
 
-Find a time's sentences are counted apart, field by field (`find a
-time:`). Both answers are worked out before they are compared, so a
+Find a time's sentences and Ask your calendar's questions are counted
+apart, field by field (`find a time:`, `ask your calendar:`), as
+written: neither has anything to work out. An Assistant turn's two answers are worked out before they are compared, so a
 model trained on whole dates and one trained on days as said can be held
 against the same turns (`TRAIN_AGREE_ANSWERS`, `TRAIN_AGREE_ROWS`: see
 the file's head).

@@ -105,22 +105,43 @@ the prompt's first line ("Free time as JSON."), asked without a schema,
 its answer the finder's fields the words state, each read only where it
 has its type; what it leaves out is the code's default (the coming week,
 the finder's own length), and no word rule reads the sentence. Until
-then, and for search sentences and capture, Apple's model (or a served
-one on the Mac): the model extracts, the code decides. `grounding.ts`
-reads those finder's and search's words itself — meal and
-part-of-day words, weekdays, windows, bounds and durations — and keeps a
-model value only where the words support it. A phrase said to the
-Assistant that asks for free time ("find 90 min for focus next week,
-mornings", "wann habe ich Zeit für …") is routed by code
-(`slotProposals.ts`, `isFinderPhrase`) to the finder prompt instead, a
-note or notification said with it read by `extras.ts`; the pure
-`findFreeSlots` solver (`packages/core/src/scheduling/`) computes free
-slots from the already-synced local events — busy is what `blocksTime`
-says (timed, not cancelled, not marked free, not declined), the rule the
-agent gateway's free/busy shares — places each gap's slot at the named
-part of the day (`preferredTime`) and `rankSlotsAround` orders them by
-distance from it. Capture normalizes each item the model found
-(`normalizeQuickAdd`, `capture.ts`). Desktop: renderer → preload IPC
+then, and for capture, Apple's model (or a served one on the Mac): the
+model extracts, the code decides. `grounding.ts` reads that finder's
+words itself — meal and part-of-day words, weekdays, windows, bounds and
+durations — and keeps a model value only where the words support it.
+A phrase said to the Assistant that asks for free time ("find 90 min for
+focus next week, mornings", "wann habe ich Zeit für …") is routed by
+code (`slotProposals.ts`, `isFinderPhrase`) to the finder prompt
+instead, a note or notification said with it read by `extras.ts`; the
+pure `findFreeSlots` solver (`packages/core/src/scheduling/`) computes
+free slots from the already-synced local events — busy is what
+`blocksTime` says (timed, not cancelled, not marked free, not declined),
+the rule the agent gateway's free/busy shares — places each gap's slot
+at the named part of the day (`preferredTime`) and `rankSlotsAround`
+orders them by distance from it. Ask your calendar runs on the same
+model and on no other (`tunedAsk.ts`; the Mac's `useAskMode`, iOS's
+`useAsker`): the prompt's first line ("Calendar question as JSON.") and
+the question, or for a follow-up the question asked before, its plan and
+the new one ("Asked before:", "Plan:", "Now:"), asked without a schema.
+The answer is a short plan in one key order — `words`, `calendar`,
+`kind`, `when`, `from`, `to`, `answer` (`list`, `latest`, `next`,
+`count`) — or `{"nothingToFind":true}`. It holds no date and the prompt
+no today: the model copies the words that say when, and code reads them
+with the search's date reader (`searchDatesIn`); names and places are
+words. `askReadingOf` keeps a word only where it starts a word said (the
+question, and in a follow-up the turn before), `when`, `from` and `to`
+only where every word of them was said, and looks a calendar or list up
+by name among the visible ones: a word said starts a word of the name,
+or a word of the name of four letters or more starts the word said
+("Einkaufsliste" finds "Einkauf"). Until the model is on the device,
+`lessonDemoModel` answers the Ask lesson's question with a recorded
+plan; another question gets the model's notice. The ask bench
+(`askBench.e2e.ts`, `ask.json`) scores plans part by part as
+`askReadingOf` reads them, and the training data's `askGenerate` and
+`askLabel` steps (`train/dataset.e2e.ts`, the teacher's prompt in
+`train/askLabel.ts`) write questions and their plans as rows on the
+job's own prompt, beside find a time's. Capture normalizes each item the
+model found (`normalizeQuickAdd`, `capture.ts`). Desktop: renderer → preload IPC
 (the `model:*` channels: status, info, generate, prepare-speech, the
 `speech-*` ones dictation streams over, recognize-text) → main → the
 active provider
@@ -151,7 +172,7 @@ and reason under the same timeout. A stale dev client without that native
 API reports a failed check. Both hosts map the reason through `APPLE_REASON_STATUS`
 (packages/ai); `LanguageModel.availability` carries it with a failed
 check's error beside the status. Every entry point on Apple's model (find
-a time, search, the desktop's capture dialog) checks through `useModelAvailability` (app-state): one check at a time (a request while
+a time, the desktop's capture dialog) checks through `useModelAvailability` (app-state): one check at a time (a request while
 one is out runs once more after it), a re-check on returning to the app,
 a 30 s poll while 'not-ready', and every Check Again answered even when
 nothing changed; Settings › Diagnostics (iOS) words it with
@@ -1349,74 +1370,135 @@ details, or Custom), so a calendar can be shared without the details.
 - **The query is a struct** (`SearchQuery`, core `search/query.ts`): the
   words typed, and filters — a date range (inclusive days), a place,
   people, calendars and lists by key, events or tasks only, all-day or
-  timed. An unset field is "any"; `cleanSearchQuery` drops blanks so
+  timed — and `exact` (the words as typed, none read as a near
+  spelling). An unset field is "any"; `cleanSearchQuery` drops blanks so
   equal searches are equal values, and `searchQueryKey` is the atom's
-  key. Calendars pick events and lists pick tasks; a filter only an
-  event can answer (place, people, all-day, calendars alone) leaves tasks
-  out; a date range needs a task's due day inside it. With no words, only
-  the filters decide.
+  key. The same struct is the rpc's payload, the field's state and a
+  question's plan once code has read it. Calendars pick events and lists
+  pick tasks; a filter only an event can answer (place, people, all-day,
+  calendars alone) leaves tasks out; a date range needs a task's due day
+  inside it (`eventMatchesFilters`, `taskMatchesFilters`). With no words,
+  only the filters decide.
+- **The corpus** (`SearchIndex`, packages/sync/src/searchIndex.ts): every
+  stored event of the visible calendars whatever its age
+  (`EventRepo.getWindow` over open bounds: no mirror copies, no cancelled
+  rows; a series once, as its master), the Apple events EventKit answers
+  for `SEARCH_WINDOW_YEARS` (two) either side of today (it answers only
+  bounded reads), and every task of the visible lists
+  (`TaskRepo.getVisible`), held in memory with their text index and the
+  guests and places they hold, counted (core `search/names.ts`,
+  `countNames`). Built on the first search; Reactivity on EVENTS_KEY,
+  TASKS_KEY, CALENDARS_KEY and TASKLISTS_KEY marks it stale synchronously,
+  inside the invalidation that re-runs the UI's search, so a sync burst
+  costs one build, on the next search; a new UTC day builds it again for
+  Apple's window. A build a change lands during answers its search and is
+  not kept. Why not SQLite FTS5: docs/decisions.md → Search on a text
+  index.
+- **The text index** (core `search/textIndex.ts`, `buildTextIndex`): an
+  item's title, people (guests' names and addresses, the organizer's
+  address), place (its text, the picked place's name, rooms booked as
+  guests) and notes, split into folded words (`foldSearchText`: NFD with
+  the combining marks dropped, lowercased without a locale; anything not
+  a letter or digit breaks), each distinct word posting the items and
+  fields that hold it. A query word meets a word of the vocabulary where
+  they are equal, at its start, or inside it from three letters ("arzt"
+  in "Zahnarzt"); one of five letters or more that meets nothing is read
+  as the words one edit away (a letter changed, added or dropped, two
+  neighbours swapped), and the results name the reading (`near`: the
+  panel's "Showing results for … Search for …", which searches again
+  with `exact`). Every word must be met. Only the vocabulary is scanned
+  per word, never the items. An item's score adds, per word, its best
+  field weight × how it met (title 4, people and place 3, notes 1; equal
+  4, start 3, inside 2, near 1). SQLite's LIKE folds neither accents nor
+  non-ASCII case, so matching was never SQL.
+- **A matching series is not expanded over its life** — an hourly one's
+  thousands of occurrences would pass the expander's iteration cap. Its
+  master is held to the filters that are not days, then
+  `seriesSearchOccurrences` walks it outward from now, forward and then
+  back only when nothing is left ahead, to its next occurrence that is
+  not over, else its latest one, among the occurrences every filter
+  accepts — inside the query's days, else from its first occurrence to
+  the end of the search window (an endless series needs an end). The
+  slots its overrides took over are left out of the walk: an override is
+  a row of its own, matched on its own text (`matchCorpus`, shared with
+  Ask below).
 - **One rpc**, `search({ query, timeZone })`, handled by `searchCalendar`
-  for both apps, "now" from Effect's Clock. It reads what the views can
-  show over `SEARCH_WINDOW_YEARS` (two) either side of today in the
-  primary zone, narrowed to the query's days when it has a range (a past
-  range finds a series by its last occurrence there, through the walk's
-  backward half; a query only for tasks reads no events, one only for
-  events no tasks): the stored rows the range query reads (`EventRepo.getWindow`:
-  visible calendars, no mirror copies, no cancelled rows), the Apple
-  events EventKit answers for the window, and every task of the visible
-  lists (`TaskRepo.getVisible`). Events outside the window are not found;
-  full-text search over the stored rows is the way past it (todo.md).
-- **A matching series is not expanded over the window** — an hourly one's
-  thousands of occurrences would pass the expander's iteration cap.
-  `seriesSearchOccurrences` walks it outward from now instead, forward
-  and then back only when nothing is left ahead, to its next occurrence
-  that is not over, else its latest one. The slots its overrides took
-  over are left out of the walk: an override is a row of its own, matched
-  on its own text.
-- **Matching is TypeScript, not SQL** (`searchTerms`,
-  `eventMatchesSearch`, `taskMatchesSearch`): NFD with the combining marks
-  dropped, lowercased without a locale; every word of the query must occur
-  in one field — an event's title, place, notes, guest names and
-  addresses, a task's title and notes. SQLite's LIKE folds neither accents
-  nor non-ASCII case.
-- **Results** (`buildSearchResults`): one hit per series, keyed by account,
-  calendar and `recurringEventId`, at its next matching occurrence that is
-  not over, else its latest past one. Upcoming soonest first, past most
-  recent first, tasks open by due day, then undated, then completed latest
-  first; 50 per group, each with its total. All-day events are judged by
-  their dates in the zone, not by their UTC midnights.
+  for both apps, "now" from Effect's Clock. **Results**
+  (`buildSearchResults`): one hit per series, keyed by account, calendar
+  and `recurringEventId`, at its next matching occurrence that is not
+  over, else its latest past one. When more than six match, up to three
+  that score above every hit below them come first as `best` (nearest now
+  first) and leave their groups; when all match alike, none do. Then
+  upcoming soonest first, past most recent first, tasks open by due day,
+  then undated, then completed latest first; 50 per group, each with its
+  total. All-day events are judged by their dates in the zone, not by
+  their UTC midnights. Beside them, `near`, and `suggestions`: up to
+  three guests and three places the last words typed start, most used
+  first (`namesStartedBy`: the longest run of up to three trailing words,
+  the last of two letters or more; the user's own address and values
+  already filtered on left out, none for a query only for tasks).
+- **Marks**: each row marks the letters its words met (core
+  `markMatches`, given the query's words and the near readings), by the
+  index's rule (a word's start, inside from three letters), letter by
+  letter so a mark lands on the letters as written ("Café"); no ranges
+  travel over rpc.
+- **The field** (`useSearchField`, app-state `searchField.ts`, pure
+  transitions beside the hook): the words typed and the filters as
+  tokens. Typing sets the words and keeps the tokens. While there are
+  words, "Add a filter" rows offer to turn some of them into a token
+  (`searchFieldSuggestions`): the days a date in them names
+  (`searchDatesIn`, `@calendar/ai` `searchDates.ts`, the closed
+  vocabulary of dates in English and German — a day, this, last or next
+  week, month or year, the past N days, months or weeks, last <weekday>,
+  a month by name; nothing for two dates or a span with an end), the
+  search's guests and places checked again against the words as they
+  stand, then visible calendars and lists by name (three of each).
+  Taking one takes its words out of the field (`takeSearchSuggestion`)
+  and keeps the name its token shows (a guest's name for the address the
+  filter holds, a place's first line). A token is
+  edited in its popover (desktop) or the Filters sheet (iOS, which also
+  holds kind and all-day) and goes with its ×; Clear empties both.
+  Nothing reads what the words mean: names are looked up, dates are a
+  closed vocabulary, no model is asked.
 - **UI**: `useSearch` (app-state) debounces 200 ms and keeps one atom per
   query in the bounded LRU, so a late answer for an earlier query never
   shows; the previous results stay up while the next load (`stale`), and
-  the atoms re-run on EVENTS_KEY and TASKS_KEY. The agent gateway has no
-  search tool yet.
-- **The search thread** (`useSearchThread`, app-state `searchThread.ts`):
-  the field is the words, chips are the filters, a sentence the model
-  reads is a turn. Typing sets the words and a chip edit sets a filter,
-  neither a turn (the user's own edits); a turn sends the field's sentence with the filters as they
-  stand and no words (`parseSearchQuery`, `packages/ai/src/searchQuery.ts`)
-  and leaves what is left of the words in the field; Undo restores the
-  query before the last turn; Clear empties everything. Turns list
-  newest first, only the newest shown until "+N earlier queries" opens
-  the rest (`visibleTurns`); a sentence
-  being read turns the desktop's ✦ and iOS's "Filters" into a spinner in
-  place (no line under the field); on the desktop the turns, and why a
-  sentence was not read, hang under the field as one card with it (iOS's
-  field is the system's, so its turns are a card of their own), and the
-  chips a turn added or relabelled flash (`changedSearchChips`, carried
-  on the turn; an Undo flashes nothing). The normalizer
-  holds the answer to the words: dates are the code's where it reads them
-  (`searchWindowOf`: yesterday, last week, this month, the past N days,
-  last Friday, "October 2025" …), else the model's valid days only when
-  the words say when, held to the search window; kind and all-day come
-  from the words alone; a place, people and calendar or list names count
-  only when they are in the words. The router is code
-  (`isSearchFilterPhrase`): the desktop's Enter opens the top result of
-  plain words and reads words with a filter cue in them, ⌘↩ and ✦ always
-  read; iOS's Search key reads words with a filter cue the same way. Without a model the field
-  is plain search and the chips still edit by hand (desktop: a popover
-  per chip; iOS: a Filters sheet). The fixture model plays a turn in the
-  grammar `terms | from..to | location | people | calendar | kind`.
+  the atoms re-run on EVENTS_KEY and TASKS_KEY. The app holds the field
+  and the search, so going back from a result finds the same words,
+  tokens and results. Desktop (`SearchPanel.tsx`, `SearchTokenField.tsx`):
+  the tokens sit inside the field; ↑↓ walk the Ask row, the suggestions
+  and the results as one list, ↩ acts on the row walked to or opens the
+  top result, ⇥ takes the first suggestion, ⌫ in an empty field removes
+  the last token, ⌘↩ asks. iOS (`SearchScreen.tsx`): the system field
+  (`Stack.SearchBar`) cannot hold tokens, so they are the chip row under
+  it (`SearchFilterChips.tsx`), and the Ask row and the suggestions are
+  the list's first rows. The agent gateway has no search tool yet.
+- **Ask your calendar** (`useAskThread`, app-state `askThread.ts`): the
+  Ask row ("Ask “…”", heading the list while words are typed) or ⌘↩ asks
+  the typed words as a question — routing is the user's, never the
+  words'. The Assistant's model plans it (`tunedAsk`, see AI under Data
+  flow), code holds the plan to the words and makes it a `SearchQuery`,
+  the `ask` rpc runs it (`askCalendar`, packages/sync/src/ask.ts) over
+  the same corpus, and `askAnswerSentence` (core `search/ask.ts`) writes
+  the answer: "Last: …" or "Next: …" with how far off, "N matches (the
+  days) — x before today, y still to come", or that nothing matched; no
+  number or date in it is the model's. The runner stands a series as
+  every occurrence in the plan's days (`seriesOccurrencesIn`, a year a
+  span), from its first occurrence to the end of the search window when
+  the plan names none; latest expands nothing after now, next nothing
+  before. A row without a time (an undated task) counts and is listed
+  but is neither latest nor next; 50 rows at most. Each answer shows its
+  sentence, the rows it stands on (opening as search results do) and
+  "Looked for", the query as words and tokens, which opens it in Search
+  (`searchFieldWith`). A follow-up's prompt shows the latest planned
+  question and its plan (`askTurnBefore`); there is no Undo. Without the
+  Assistant's model its notice stands in the input's place. Desktop: a
+  mode of the search panel (`SearchOrAsk.tsx`, `AskPanel.tsx`: "Type a
+  question" with a mic beside it; Escape and Back return to the search,
+  and the thread stays with it, so an answer's row opened and closed
+  comes back to it). iOS: a screen pushed on the Search stack
+  (`app/(tabs)/search/ask.tsx`, `AskScreen.tsx`, the Assistant's bar, mic
+  first), "Looked for" handed back through `searchHandoff.ts`.
 
 ## Recurring events
 
@@ -1701,8 +1783,12 @@ gateway carries all of it. Details, limits and the threat model:
   (`lessonModelCopy`); the card's Create row says where the download
   stands (`createRowNote`). Once the model is ready the reader is the
   model's and the banner says so; a device that cannot run it gets the
-  demo, then the Form. Search with AI is search with its sentence read (the
-  desktop panel's thread, iOS route params on the Search tab); Alerts,
+  demo, then the Form. Ask your calendar (lesson id `search`, kept so
+  its marks carry over) asks `LESSON_ASK_QUESTION` in a new Ask thread
+  (the desktop panel's Ask mode; iOS's Ask screen, through route params),
+  answered by the lesson's demo until the model is here (above); a
+  question of the person's own, a row opened or "Looked for" taken ticks
+  it done, Skip or leaving with the banner up skipped; Alerts,
   Contacts, Time zones and "Set up your Mac/iPhone" frame the Settings
   sections (iOS `app/lesson/` modal, desktop `PanelState` `lesson`; "Set
   up your Mac/iPhone" shows this device's settings code behind Show Code,
@@ -1829,8 +1915,9 @@ gateway carries all of it. Details, limits and the threat model:
   grid, and a side panel (`panel/`, 360 px whatever it shows) that is
   one `PanelState` in `CalendarApp.tsx`: the Today rail at rest
   (`UpNextCard` + `TaskInbox`),
-  search (⌘F), an event's read-first inspector after a grid click or a
-  search result (`EventInspector.tsx`), or the inline editor
+  search (⌘F; Ask your calendar takes its place as a mode of it,
+  `SearchOrAsk.tsx`), an event's read-first inspector after a grid click
+  or a search result (`EventInspector.tsx`), or the inline editor
   (`EditorPanel.tsx`) from Edit, a slot, New (⌘N; ⌘K goes
   to the Assistant's field, an open editor's too), a task chip or a result. The editor
   is a header that stays (the title, the Assistant | Form tabs, Join
@@ -2003,8 +2090,9 @@ gateway carries all of it. Details, limits and the threat model:
   preferences, read before the first paint.
 - **iOS shell** (`apps/ios/app/`, expo-router): `_layout.tsx` mounts the
   providers, the editor host and a native stack with the tab bar
-  (`(tabs)/`: Calendar · Tasks · Search, the last a stack of one screen
-  whose `Stack.SearchBar` is the system search field) and Settings as a
+  (`(tabs)/`: Calendar · Tasks · Search, the last a stack: the search,
+  whose `Stack.SearchBar` is the system search field, and the Ask screen
+  its Ask row pushes) and Settings as a
   modal route holding its own native stack (`settings/`: the root list, a
   page per pane; rows drawn by `src/ui/GroupedList.tsx`,
   switches through `@expo/ui`; small titles only — a large one on a root

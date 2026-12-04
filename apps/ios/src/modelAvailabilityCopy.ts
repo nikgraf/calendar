@@ -2,16 +2,16 @@ import type { ModelAvailability } from '@calendar/ai';
 
 /** What Apple's model reads: find a time moves to the Assistant's model once it is here. */
 const NEEDS =
-  'Search sentences and capture need Apple Intelligence, and so does find a time until the Assistant’s model is here';
+  'Capture needs Apple Intelligence, and so does find a time until the Assistant’s model is here';
 
 /**
  * What Diagnostics (and, under the fixture model, the Assistant's notice)
- * say about Apple's on-device model, which search sentences and capture
- * use, and find a time until the Assistant's model is downloaded; the
- * Assistant runs on a model of its own (`assistantRuntime.ts`). One wording for both, so a screenshot of
- * either names the same cause. Each answer says what the user can do, or that there is nothing
- * to do, and never more than iOS reported: 'not-ready' may be a download,
- * but iOS does not say so.
+ * say about Apple's on-device model, which capture uses, and find a time
+ * until the Assistant's model is downloaded; the Assistant runs on a
+ * model of its own (`assistantRuntime.ts`). One wording for both, so a
+ * screenshot of either names the same cause. Each answer says what the
+ * user can do, or that there is nothing to do, and never more than iOS
+ * reported: 'not-ready' may be a download, but iOS does not say so.
  */
 export const availabilityGuidance = (availability: ModelAvailability): string => {
   if (availability.checkError !== undefined) {
@@ -19,7 +19,7 @@ export const availabilityGuidance = (availability: ModelAvailability): string =>
   }
   switch (availability.status) {
     case 'ready':
-      return 'Apple Intelligence is ready: search sentences and capture can read text, and find a time until the Assistant’s model is here.';
+      return 'Apple Intelligence is ready: capture can read text, and find a time works until the Assistant’s model is here.';
     case 'disabled':
       return (
         `${NEEDS}. Turn it on in Settings → Apple Intelligence & Siri. ` +
@@ -35,7 +35,7 @@ export const availabilityGuidance = (availability: ModelAvailability): string =>
         ? `${NEEDS}, and this iPhone doesn't support it.`
         : `iOS reports that this iPhone can't run Apple Intelligence. ${NEEDS}.`;
     case 'missing-module':
-      return "This build of Solunivo doesn't include Apple Intelligence support, so search sentences and capture can't read text in it, nor find a time until the Assistant’s model is here.";
+      return "This build of Solunivo doesn't include Apple Intelligence support, so capture can't read text in it, and find a time can't run until the Assistant’s model is here.";
     case 'unavailable':
       return availability.reasonsUnavailable
         ? "iOS reports Apple Intelligence as unavailable, but this build of Solunivo can't read why. A newer build shows the reason."

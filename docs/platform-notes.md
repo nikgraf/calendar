@@ -120,8 +120,7 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 - **A fade that carries state does not run under Reduce Motion**:
   Reanimated layout animations default to `ReduceMotion.System` and are
   skipped. Pass `ReduceMotion.Never` where the motion says something (a
-  new turn arriving, a changed field's flash: `ThreadTurnList.tsx`,
-  `FlashView.tsx`).
+  changed field's flash: `FlashView.tsx`).
 - **The day pager draws a frame a column off.** React places and the UI
   thread only pans: React mirrors the swiped distance the UI thread
   reports and draws the strips there, with the pan as a transform. A UI

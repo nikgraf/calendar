@@ -111,14 +111,12 @@ was written; re-verify before starting one.
       under the notarized build from `/Applications`, relay auto-launch,
       a real guest invitation at "ask".
 
-- [ ] Search follow-ups (shipped 2026-10-09, `docs/decisions.md`) — a
-      `search` tool for the agent gateway (a read grant; a hidden calendar or
-      list must answer nothing, as the range reads do), deliberately left out
-      of the first PR; calendar and list names as search text; the matched
-      words highlighted in the rows. Measure on a phone with a large calendar: on
-      Node, 5,000 events in the window, 30 endless series and 3,000 tasks
-      take 55–115 ms a search, on the JS thread on iOS — FTS (or a folded
-      text column) is the way out if Hermes makes typing stutter. A list left
+- [ ] Search follow-ups (the text index and tokens shipped in #PR,
+      `docs/decisions.md`) — a `search` tool for the agent gateway on the
+      index (a read grant; a hidden calendar or list must answer nothing, as
+      the range reads do). Measure on a phone with a large calendar: the
+      index is built on the JS thread on iOS, on the first search after
+      every change, and each word scans the whole vocabulary. A list left
       open moves an event from Upcoming to Past only when the next change
       re-runs the search.
 
@@ -131,16 +129,15 @@ was written; re-verify before starting one.
       to-do draft draws nothing yet), the "was" outline for an all-day
       draft.
 - [ ] Assistant view follow-ups (the editor's two views shipped,
-      `docs/decisions.md` → AI): the Search thread on steps too (it keeps
-      its turns and Undo); ⌘Z / ⇧⌘Z through the steps on the Mac;
+      `docs/decisions.md` → AI): ⌘Z / ⇧⌘Z through the steps on the Mac;
       haptics on the iPhone's
       bar and on the switch between the views (a native build);
       answering the Assistant's question by voice ("the first one", a
       model task with bench cases, not a word list).
 - [ ] Served-model follow-ups (shipped in #184, `docs/decisions.md` →
-      AI) — a served model now answers only search sentences and capture,
-      and find a time until the Assistant's model is here; search and
-      capture have no bench: measure those first. Then: no thinking and
+      AI) — a served model now answers only capture, and find a time
+      until the Assistant's model is here; capture has no bench: measure
+      it first. Then: no thinking and
       the strict schema on Ollama (the app sends the schema as `format`
       with only the title required and turns thinking off on neither
       route; on Assistant phrases, 2026-11-11, Gemma 4 E2B scored 40 of
@@ -226,10 +223,10 @@ was written; re-verify before starting one.
       where Siri AI is available, not in the EU nor in German as of
       2026-10); keep listening and hold to talk on an iPhone (#377: the live
       reading beside the listening, a sheet's pan taking a hold).
-- [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — search
-      sentences and capture still need Apple's model (data and a tuned
-      prompt each, in the next version's one training run); they have no
-      bench yet (capture's schema leaves the time and place optional,
+- [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — capture
+      still needs Apple's model (data and a tuned prompt, in a later
+      version's one training run); it has no bench yet (its schema
+      leaves the time and place optional,
       and Apple's model filled no optional field on any quick-add phrase
       in the bench, 2026-11-11, unmeasured for capture). v3 (#395) reads
       407 of 436 bench cases (v2 360; the bench since the recordings and
@@ -316,14 +313,8 @@ was written; re-verify before starting one.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.
-- [ ] Ask your calendar — plain search shipped (2026-10-09, see
-      `docs/decisions.md` → Search): every-word matching over what the views
-      show, events two years either side of today. Recall beyond that window
-      is this item: SQLite FTS5 over the stored events and tasks (no virtual
-      table exists yet), which honestly covers most recall; on-device
-      embeddings only if fuzzy recall proves necessary. Apple Calendar events
-      are read through, so they keep a window (EventKit answers only bounded
-      queries).
+- [ ] Ask your calendar follow-ups (shipped in #PR, `docs/decisions.md`
+      → AI) — actions from an answer ("plan the one after").
 - [ ] Week planning / rescheduling assistant (desktop) — "make room for 3h
       of deep work" proposes a _diff_ of moves to approve, executed through
       the op queue so it stays inspectable and undoable. Weakest fit for a
