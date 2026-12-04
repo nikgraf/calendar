@@ -233,7 +233,9 @@ export function AskPanel({
       data-testid="ask-panel"
       onKeyDown={(key) => {
         if (key.key === 'Escape') {
+          // Answered here: the calendar's own Escape would close the search.
           key.preventDefault();
+          key.stopPropagation();
           onBack();
         }
       }}

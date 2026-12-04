@@ -134,6 +134,15 @@ const seed = {
     event('evt-retro', 'Harbour retro', dayAt(-10, 10)),
     event('evt-hidden', 'Harbour hidden', dayAt(3, 10), { calendarId: 'cal-hidden' }),
     event('evt-cancelled', 'Harbour cancelled', dayAt(2, 12), { status: 'cancelled' }),
+    // "Ferry" in one title and in six events' notes: more than a short
+    // list, and one of them matches better than the rest.
+    event('evt-ferry', 'Ferry to the island', dayAt(6, 10)),
+    ...['Island hike', 'Island dinner', 'Boat tickets', 'Beach day', 'Sunset walk', 'Market'].map(
+      (title, index) =>
+        event(`evt-island-${String(index)}`, title, dayAt(-2 - index, 11), {
+          description: 'Take the ferry.',
+        }),
+    ),
   ],
   taskLists: [
     new TaskListInfo({
@@ -185,10 +194,16 @@ const seed = {
 };
 
 const INPUT = '[data-testid="search-input"]';
+const KEY_CODES = { ArrowDown: 40, ArrowUp: 38, Backspace: 8 } as const;
+const WORK_TOKEN = '[data-testid="search-chip-calendar-acc-e2e:cal-work"]';
 const panelKind = ($: PageKit) => $.el('[data-testid="panel"]')?.dataset.panelKind;
 /** The results answer the text in the field (not an earlier query's). */
 const settled = ($: PageKit) =>
   $.el('[data-testid="search-results"]')?.getAttribute('aria-busy') === 'false';
+const fieldIs = ($: PageKit, input: string, text: string) => $.value(input) === text;
+/** The marked letters inside `selector`, in order. */
+const marked = ($: PageKit, selector: string) =>
+  $.all(`${selector} mark`).map((mark) => mark.textContent);
 
 describe('Search', () => {
   let app: App;
@@ -200,7 +215,7 @@ describe('Search', () => {
   });
 
   /** The result titles of one group, in order. */
-  const titles = (group: 'past' | 'tasks' | 'upcoming') =>
+  const titles = (group: 'best' | 'past' | 'tasks' | 'upcoming') =>
     app.cdp.evaluate(
       ($, name: string) =>
         $.all(`[data-testid="search-group-${name}"] [data-testid="search-title"]`).map(
@@ -221,6 +236,15 @@ describe('Search', () => {
     );
     await cdp.waitUntil(settled);
   };
+
+  /** A key as the keyboard sends it, to whatever has the focus. */
+  const press = (key: keyof typeof KEY_CODES) =>
+    app.cdp.send('Input.dispatchKeyEvent', {
+      code: key,
+      key,
+      type: 'rawKeyDown',
+      windowsVirtualKeyCode: KEY_CODES[key],
+    });
 
   /** Clicks the result row with this title. */
   const openResult = async (title: string) => {
@@ -282,36 +306,154 @@ describe('Search', () => {
     expect((JSON.parse(standup) as { when: string }).when.startsWith(tomorrow)).toBe(true);
   });
 
-  it('needs every word, in any field, accents and case aside', async () => {
+  it('needs every word, in any field, accents and case aside, and marks the letters met', async () => {
     const { cdp } = app;
     await search('CAFE harbour');
     expect(await titles('upcoming')).toEqual(['Harbour planning']);
     expect(await cdp.evaluate(($) => $.has('[data-testid="search-group-tasks"]'))).toBe(false);
+    // The title's word and the place's, as written.
+    expect(await cdp.evaluate(marked, '[data-testid="search-event"]')).toEqual(['Harbour', 'Café']);
+    // Inside a word, from three letters.
+    await search('bour');
+    expect(await cdp.evaluate(marked, '[data-testid="search-group-past"]')).toEqual(['bour']);
     await search('harbour nowhere');
     expect(await cdp.evaluate(($) => $.el('[data-testid="search-empty"]')?.textContent)).toContain(
       'Nothing matches “harbour nowhere”.',
     );
   });
 
-  it('acts on Enter and the arrow keys only once the results answer what was typed', async () => {
+  it('reads a word that matches nothing as its near spelling, says so, and searches it as typed on request', async () => {
     const { cdp } = app;
-    const keydown = ($: PageKit, input: string, key: string) =>
-      $.el(input)!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }));
+    await search('harbuor');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-near"]'));
+    expect(await cdp.evaluate(($) => $.text('[data-testid="search-near"]'))).toBe(
+      'Showing results for “harbour”. Search for “harbuor”',
+    );
+    expect(await titles('upcoming')).toEqual([
+      'Harbour standup',
+      'Harbour planning',
+      'Harbour lunch at the pier',
+    ]);
+    // The word it was read as is the one marked.
+    expect(await cdp.evaluate(marked, '[data-testid="search-group-past"]')).toEqual(['Harbour']);
+
+    await cdp.clickButtonWithText('Search for “harbuor”');
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="search-empty"]').includes('Nothing matches “harbuor”.'),
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="search-near"]'))).toBe(false);
+  });
+
+  it('lists the one match that stands out first, and ↩ opens it', async () => {
+    const { cdp } = app;
+    await search('ferry');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-group-best"]'));
+    // The title says it; six events hold it only in their notes.
+    expect(await titles('best')).toEqual(['Ferry to the island']);
+    expect(await cdp.evaluate(marked, '[data-testid="search-group-best"]')).toEqual(['Ferry']);
+    expect(await titles('past')).toHaveLength(6);
+    expect(await titles('past')).not.toContain('Ferry to the island');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="search-group-upcoming"]'))).toBe(false);
+    expect(await cdp.evaluate(marked, '[data-testid="search-group-past"]')).toEqual([]);
+
+    await cdp.pressEnter();
+    await cdp.waitUntil(($) => $.text('[data-testid="inspector-title"]') === 'Ferry to the island');
+    await cdp.clickTestId('inspector-back');
+    await cdp.waitUntil(($) => $.el('[data-testid="panel"]')?.dataset.panelKind === 'search');
+  });
+
+  it('waits with ↩ until the results answer what was typed', async () => {
+    const { cdp } = app;
     await search('harbour');
-    // Typed over and acted on at once, inside the debounce: the list still
+    // Typed over and Return at once, inside the debounce: the list still
     // shows the results for "harbour", Harbour standup on top.
     await cdp.evaluate(($, input: string) => $.el<HTMLInputElement>(input)!.select(), INPUT);
     await cdp.type(INPUT, 'harbour lunch');
-    await cdp.evaluate(keydown, INPUT, 'ArrowDown');
-    expect(
-      await cdp.evaluate(($, input: string) => document.activeElement === $.el(input), INPUT),
-    ).toBe(true);
-    await cdp.evaluate(keydown, INPUT, 'Enter');
+    await cdp.pressEnter();
     await cdp.waitUntil(
       ($) => $.text('[data-testid="inspector-title"]') === 'Harbour lunch at the pier',
     );
     await cdp.clickTestId('inspector-back');
     await cdp.waitUntil(($) => $.el('[data-testid="panel"]')?.dataset.panelKind === 'search');
+  });
+
+  it('offers a calendar the words name: ↑↓ walk Ask, the offer and the results as one list, ↩ takes it as a token', async () => {
+    const { cdp } = app;
+    await search('harbour wor');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-suggestion"]'));
+    expect(
+      await cdp.evaluate(($) => $.all('[role="option"]').map((row) => row.dataset.testid ?? '')),
+    ).toEqual(['search-ask', 'search-suggestion']);
+    expect(await cdp.evaluate(($) => $.text('[data-testid="search-ask"]'))).toContain(
+      'Ask “harbour wor”',
+    );
+    expect(
+      await cdp.evaluate(($) => {
+        const row = $.el('[data-testid="search-suggestion"]')!;
+        return `${row.dataset.kind ?? ''}: ${row.textContent}`;
+      }),
+    ).toBe('calendar: WorkCalendar⇥');
+
+    const highlighted = ($: PageKit) => $.el('[aria-selected="true"]')?.dataset.testid ?? '';
+    await press('ArrowDown');
+    await cdp.waitUntil(($) => $.el('[aria-selected="true"]')?.dataset.testid === 'search-ask');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    // The end of the list holds.
+    await cdp.waitUntil(
+      ($) => $.el('[aria-selected="true"]')?.dataset.testid === 'search-suggestion',
+    );
+    await press('ArrowUp');
+    await press('ArrowDown');
+    expect(await cdp.evaluate(highlighted)).toBe('search-suggestion');
+    await cdp.pressEnter();
+    await cdp.waitUntil(($, token: string) => $.has(token), WORK_TOKEN);
+    await cdp.waitUntil(fieldIs, INPUT, 'harbour ');
+    await cdp.waitUntil(settled);
+    // Work's events only: no Apple event, no task.
+    await cdp.waitUntil(
+      ($) => $.count('[data-testid="search-group-upcoming"] [data-testid="search-title"]') === 2,
+    );
+    expect(await titles('upcoming')).toEqual(['Harbour standup', 'Harbour planning']);
+    expect(await titles('past')).toEqual(['Harbour retro']);
+    expect(await cdp.evaluate(($) => $.has('[data-testid="search-group-tasks"]'))).toBe(false);
+    expect(
+      await cdp.evaluate(($, input: string) => document.activeElement === $.el(input), INPUT),
+    ).toBe(true);
+  });
+
+  it('takes the last token away on ⌫ in an empty field, and the first offer on ⇥', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(($, input: string) => $.setValue(input, ''), INPUT);
+    await cdp.waitUntil(fieldIs, INPUT, '');
+    await press('Backspace');
+    await cdp.waitUntil(($, token: string) => !$.has(token), WORK_TOKEN);
+    await cdp.waitUntil(($) => $.has('[data-testid="search-hint"]'));
+    // Nothing left to take: ⌫ again changes nothing.
+    await press('Backspace');
+    expect(await cdp.evaluate(($) => $.count('[data-testid="search-token"]'))).toBe(0);
+
+    await cdp.type(INPUT, 'harbour wor');
+    await cdp.waitUntil(fieldIs, INPUT, 'harbour wor');
+    await cdp.pressTab();
+    await cdp.waitUntil(($, token: string) => $.has(token), WORK_TOKEN);
+    await cdp.waitUntil(fieldIs, INPUT, 'harbour ');
+    expect(
+      await cdp.evaluate(($, input: string) => document.activeElement === $.el(input), INPUT),
+    ).toBe(true);
+    await cdp.waitUntil(settled);
+    await cdp.waitUntil(
+      ($) => $.count('[data-testid="search-group-upcoming"] [data-testid="search-title"]') === 2,
+    );
+    // Clear takes the words and the tokens.
+    await cdp.clickTestId('search-clear');
+    await cdp.waitUntil(
+      ($, input: string) =>
+        $.has('[data-testid="search-hint"]') &&
+        $.count('[data-testid="search-token"]') === 0 &&
+        $.value(input) === '',
+      INPUT,
+    );
   });
 
   it('opens an event result on its day, outlined in the grid, with a way back to the results', async () => {

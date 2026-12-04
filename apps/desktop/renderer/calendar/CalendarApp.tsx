@@ -529,6 +529,12 @@ function CalendarBody({
           setLeaving(null);
           return;
         }
+        // Ask goes back to its search, wherever the focus is.
+        if (!anyDialog && panel.kind === 'search' && ask.asking) {
+          ask.leave();
+          setSearchFocus((count) => count + 1);
+          return;
+        }
         if (!anyDialog && panel.kind !== 'rail') {
           setPanel(backFrom(panel));
         }
@@ -539,6 +545,7 @@ function CalendarBody({
         // ⌘F opens search, or takes it back to its field — not from under
         // a dialog, and not over an open editor, whose draft it would drop.
         if (!anyDialog && !editing) {
+          ask.leave();
           setPanel({ kind: 'search', selectText: true });
           setSearchFocus((count) => count + 1);
         }
@@ -578,7 +585,7 @@ function CalendarBody({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [asked, dialogOpen, editing, goToday, openNew, panel, setPanel, step]);
+  }, [ask, asked, dialogOpen, editing, goToday, openNew, panel, setPanel, step]);
 
   // ⌘V on the calendar itself: an email or a screenshot becomes events to
   // review; a settings code (the iPhone's, through Universal Clipboard)
