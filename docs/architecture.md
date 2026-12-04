@@ -1073,13 +1073,15 @@ Rules a change to the queue keeps (each broke once):
   guest lookups — the `searchContacts` rpc behind the combobox and
   `contactsNamed` behind a name the Assistant heard — take every cached
   Google row and the device list, add the people on a year of events
-  (`loadRecentEvents`, read at most every 5 minutes and shared with
-  dictation's names; `peopleMet` counts each occurrence, the user's own
-  accounts left out), so a guest no address book holds is offered and an
-  unnamed contact takes the name an event gives (`withPeopleMet`), and
-  rank them whole: the best match, then the person met more often and
+  (`loadRecentEvents`, read at most every 5 minutes unless a store failed
+  to answer, and shared with dictation's names; `peopleMet` counts each
+  occurrence and an Apple meeting's organizer, the user's own accounts
+  left out), so a guest no address book holds is offered and an address
+  no address book names takes the name an event gives (`withPeopleMet`),
+  and rank them whole: the best match, then the person met more often and
   more lately, then saved before "other contacts", then the alphabet
-  (`rankContacts`, `contactsNamed`). Whether a said name invites on its
+  (`rankContacts`, `contactsNamed`). The field asks for a row more per
+  guest already on the list, which it filters out. Whether a said name invites on its
   own is still decided over every match (`pickContact`). An agent's
   `search_contacts` stays on the two address books: the guests come from
   calendars its grant may hide. The UI holds a bounded LRU of query atoms

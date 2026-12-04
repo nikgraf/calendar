@@ -24,9 +24,10 @@ export interface ContactRepoShape {
     readonly syncedAt: number;
   }) => Effect.Effect<void, SqlError>;
   /**
-   * Candidates for the typeahead: email prefix, name substring, or email
-   * substring. Coarse on purpose — ranking happens in core, on the merged
-   * device + Google list.
+   * Candidates for an agent's `search_contacts`: email prefix, name
+   * substring, or email substring. Coarse on purpose — ranking happens in
+   * core, on the merged device + Google list. The app's own typeahead
+   * ranks every row (`listAll`), the people met among them.
    */
   readonly search: (
     query: string,

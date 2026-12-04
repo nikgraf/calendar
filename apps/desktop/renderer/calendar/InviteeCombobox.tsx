@@ -28,13 +28,13 @@ const sourceLabel = (contact: Contact): string =>
       : '';
 
 /**
- * Guest chips + a typeahead over device and Google contacts. Hand-rolled
- * (no UI library in the repo): the listbox is absolutely positioned under
- * the input, ArrowUp/Down move the highlight, Enter takes the highlight
- * or the typed address, comma and blur take a typed address, Backspace on
- * an empty input removes the last chip, Escape closes the list without
- * closing the editor. The state machine is useInviteeField, shared with
- * the iOS field.
+ * Guest chips + a typeahead over device and Google contacts and the
+ * people on a year of events. Hand-rolled (no UI library in the repo):
+ * the listbox is absolutely positioned under the input, ArrowUp/Down move
+ * the highlight, Enter takes the highlight or the typed address, comma
+ * and blur take a typed address, Backspace on an empty input removes the
+ * last chip, Escape closes the list without closing the editor. The
+ * state machine is useInviteeField, shared with the iOS field.
  */
 export function InviteeCombobox({
   attendees,

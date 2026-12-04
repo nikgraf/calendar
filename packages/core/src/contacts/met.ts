@@ -1,5 +1,5 @@
 import { emailKey } from './email.ts';
-import { Contact, type EventRecord } from '../types.ts';
+import { Attendee, Contact, isAppleCalendarAccount, type EventRecord } from '../types.ts';
 
 /** One person on the user's events: how often, how lately, and a name they were listed by. */
 export interface MetPerson {
@@ -18,11 +18,12 @@ export type PeopleMet = ReadonlyMap<string, MetPerson>;
 export const NO_ONE_MET: PeopleMet = new Map();
 
 /**
- * The people on `events` by address: the guests listed on them (the
- * organizer among them), counted once per event (an occurrence of a series is an event),
- * with the start of the latest and the name it lists them by (an earlier
- * one's when it gives none). The user (`isSelf`, and every address in
- * `own`), rooms and cancelled events are left out.
+ * The people on `events` by address: the guests listed on them, and an
+ * Apple meeting's organizer (`eventKitOrganizer`), counted once per event
+ * (an occurrence of a series is an event), with the start of the latest
+ * and the name it lists them by (an earlier one's when it gives none).
+ * The user (`isSelf`, and every address in `own`), rooms and cancelled
+ * events are left out.
  */
 export const peopleMet = (
   events: ReadonlyArray<EventRecord>,
@@ -34,17 +35,35 @@ export const peopleMet = (
       continue;
     }
     const seen = new Set<string>();
-    for (const guest of event.attendees ?? []) {
+    for (const guest of [...(event.attendees ?? []), ...eventKitOrganizer(event)]) {
       const key = emailKey(guest.email);
-      if (guest.isSelf === true || guest.isResource === true || own.has(key) || seen.has(key)) {
+      if (seen.has(key)) {
         continue;
       }
       seen.add(key);
+      if (guest.isSelf === true || guest.isResource === true || own.has(key)) {
+        continue;
+      }
       met.set(key, metAgain(met.get(key), guest, event.startUtc));
     }
   }
   return met;
 };
+
+/**
+ * The organizer of an Apple meeting (one with guests), whom EventKit
+ * usually leaves out of `attendees`; the bridge lists the user's own
+ * organizing as a self guest, which comes first. Google lists its
+ * organizer among the guests, and its `organizerEmail` may be a
+ * calendar's own address, not a person's.
+ */
+const eventKitOrganizer = (event: EventRecord): ReadonlyArray<Attendee> =>
+  isAppleCalendarAccount({ id: event.accountId }) &&
+  (event.attendees ?? []).length > 0 &&
+  event.organizerEmail !== undefined &&
+  event.organizerEmail.trim() !== ''
+    ? [new Attendee({ email: event.organizerEmail, isOrganizer: true, responseStatus: 'accepted' })]
+    : [];
 
 const metAgain = (
   known: MetPerson | undefined,
@@ -67,19 +86,25 @@ const metAgain = (
 
 /**
  * The address books with the people met added: someone met whom no
- * address book holds becomes a `calendar` contact, and a contact listed
- * without a name takes the one the events give: many people one invites
- * are in no address book, or only in Google's "other contacts" without a
- * name.
+ * address book holds becomes a `calendar` contact, and an address no
+ * address book names takes the name the events give: many people one
+ * invites are in no address book, or only in Google's "other contacts"
+ * without a name. A name the user's own address book gives always stays.
  */
 export const withPeopleMet = (
   contacts: ReadonlyArray<Contact>,
   met: PeopleMet,
 ): ReadonlyArray<Contact> => {
   const held = new Set(contacts.map((contact) => emailKey(contact.email)));
+  const titled = new Set(
+    contacts
+      .filter((contact) => contact.displayName !== undefined)
+      .map((contact) => emailKey(contact.email)),
+  );
   const named = contacts.map((contact) => {
-    const name = met.get(emailKey(contact.email))?.displayName;
-    return contact.displayName === undefined && name !== undefined
+    const key = emailKey(contact.email);
+    const name = met.get(key)?.displayName;
+    return contact.displayName === undefined && name !== undefined && !titled.has(key)
       ? new Contact({ ...contact, displayName: name })
       : contact;
   });

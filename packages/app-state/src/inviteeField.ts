@@ -4,6 +4,8 @@ import { useBackendMutations, useContactsSearch } from './hooks.ts';
 
 /** Keystroke → query debounce; one rpc per pause, not per character. */
 const DEBOUNCE_MS = 150;
+/** Suggestions shown at once. */
+const SHOWN = 8;
 
 export interface InviteeFieldOptions {
   readonly attendees: ReadonlyArray<AttendeeInput>;
@@ -44,8 +46,13 @@ export const useInviteeField = ({
   }, [text]);
 
   const taken = new Set(attendees.map((attendee) => emailKey(attendee.email)));
-  const search = useContactsSearch(query);
-  const suggestions = search.contacts.filter((contact) => !taken.has(emailKey(contact.email)));
+  // Asks for a row more per guest on the list: the people met most rank
+  // first, and on a meeting's own editor they are its guests, filtered
+  // out here.
+  const search = useContactsSearch(query, SHOWN + taken.size);
+  const suggestions = search.contacts
+    .filter((contact) => !taken.has(emailKey(contact.email)))
+    .slice(0, SHOWN);
   const stale = search.stale || query.trim() !== text.trim();
   const highlighted = stale
     ? undefined

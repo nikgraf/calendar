@@ -9,8 +9,9 @@ import {
 
 /**
  * The people a phrase invites, as guests: each name looked up in the
- * contacts (`contactsNamed` — Google's cached address books and the
- * device's, every match), taken when it names one person, else left as a
+ * contacts (`contactsNamed` — Google's cached address books, the
+ * device's and the people on a year of events, every match, the person
+ * met most first), taken when it names one person, else left as a
  * choice for the user — the contacts it might be, or none. An address is
  * a guest as it is. Nothing is sent before Save; the form shows every
  * guest a turn added, and a choice is only ever picked by hand.

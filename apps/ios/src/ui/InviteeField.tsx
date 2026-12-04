@@ -28,10 +28,11 @@ const contactsStatus = (): Promise<string> =>
 /**
  * The invitees card's rows: the guest chips with the field under them in
  * one row, then the typeahead's matches over device and Google contacts
- * as rows (no FlatList inside the sheet's ScrollView; the enclosing
- * ScrollView keeps taps alive with keyboardShouldPersistTaps so a
- * suggestion tap is not eaten by the keyboard dismissal), and the way to
- * allow Contacts while it has not been asked. The state machine is
+ * and the people on a year of events as rows (no FlatList inside the
+ * sheet's ScrollView; the enclosing ScrollView keeps taps alive with
+ * keyboardShouldPersistTaps so a suggestion tap is not eaten by the
+ * keyboard dismissal), and the way to allow Contacts while it has not
+ * been asked. The state machine is
  * useInviteeField, shared with the desktop combobox: the query is
  * debounced, rows for an earlier query show dimmed and are never
  * auto-picked, Return/comma/blur turn a typed address into a chip, and

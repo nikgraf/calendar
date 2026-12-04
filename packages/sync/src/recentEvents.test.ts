@@ -1,4 +1,4 @@
-import { AppleCalendarRequestError } from '@calendar/apple-calendar';
+import { AppleCalendarAccessError, AppleCalendarRequestError } from '@calendar/apple-calendar';
 import { Account, Attendee, Contact, EventRecord } from '@calendar/core';
 import { AccountRepo, ContactRepo, EventRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
@@ -45,7 +45,7 @@ const meeting = (id: string, hoursAgo: number, guests: ReadonlyArray<string>) =>
  * contact" Gil, whom a meeting names.
  */
 const setup = () => {
-  const state = { appleFailing: false, windowReads: 0 };
+  const state = { appleDenied: false, appleFailing: false, windowReads: 0 };
   const layer = Layer.mergeAll(
     Layer.succeed(AccountRepo, {
       list: () =>
@@ -82,9 +82,11 @@ const setup = () => {
     } as unknown as EventRepo['Service']),
     Layer.succeed(AppleCalendarEvents, {
       eventsInRangeOrFail: () =>
-        state.appleFailing
-          ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
-          : Effect.succeed([]),
+        state.appleDenied
+          ? Effect.fail(new AppleCalendarAccessError({ authorization: 'denied' }))
+          : state.appleFailing
+            ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+            : Effect.succeed([]),
     } as unknown as AppleCalendarEvents['Service']),
     Layer.succeed(ContactRepo, {
       listAll: () =>
@@ -154,6 +156,16 @@ describe('loadRecentEvents', () => {
       yield* TestClock.adjust(RECENT_TTL_MS);
       yield* loadRecentEvents;
       expect(state.windowReads).toBe(4);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect('keeps a read while Calendar access is off: it stays off until the user acts', () => {
+    const { layer, state } = setup();
+    return Effect.gen(function* () {
+      state.appleDenied = true;
+      expect((yield* loadRecentEvents).met.size).toBe(4);
+      yield* loadRecentEvents;
+      expect(state.windowReads).toBe(1);
     }).pipe(Effect.provide(layer));
   });
 });

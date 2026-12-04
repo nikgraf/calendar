@@ -38,6 +38,34 @@ const metDana = (id: string, daysAgo: number) =>
     updatedAt: 1,
   });
 
+/** Eight guests named Kerry: as many as the typeahead shows at once. */
+const KERRYS = ['Bo', 'Cy', 'Eli', 'Flo', 'Gus', 'Hal', 'Ivo', 'Jo'].map((first) => ({
+  displayName: `Kerry ${first}`,
+  email: `kerry.${first.toLowerCase()}@example.com`,
+}));
+
+/** The team's sync, with all eight Kerrys on it. */
+const teamSync = (id: string, startUtc: number) =>
+  new EventRecord({
+    accountId: 'acc-e2e',
+    attendees: [
+      new Attendee({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+      ...KERRYS.map((kerry) => new Attendee({ ...kerry, responseStatus: 'accepted' })),
+    ],
+    calendarId: 'cal-work',
+    endUtc: startUtc + HOUR_MS,
+    etag: `"${id}"`,
+    id,
+    isAllDay: false,
+    startTimeZone: 'UTC',
+    startUtc,
+    status: 'confirmed',
+    syncedAt: 1,
+    syncStatus: 'synced',
+    title: 'Team sync',
+    updatedAt: 1,
+  });
+
 const seed = {
   accounts: [
     new Account({
@@ -91,6 +119,13 @@ const seed = {
       isOther: false,
       resourceName: 'people/c3',
     }),
+    new GoogleContact({
+      accountId: 'acc-e2e',
+      displayName: 'Kevin Saved',
+      email: 'kevin@example.com',
+      isOther: false,
+      resourceName: 'people/c4',
+    }),
   ],
   events: [
     new EventRecord({
@@ -113,6 +148,8 @@ const seed = {
     }),
     metDana('met-1', 2),
     metDana('met-2', 9),
+    teamSync('sync-past', localDayAt(-3, 9)),
+    teamSync('sync-today', todayAt(15)),
   ],
 };
 
@@ -223,5 +260,24 @@ describe('invitee combobox', () => {
         }),
         expect.objectContaining({ email: 'bob@example.com', responseStatus: 'needsAction' }),
       ]);
+  });
+
+  it('still suggests others when the people met most are guests already', async () => {
+    const { cdp } = app;
+    await cdp.openEditor('[title^="Team sync"]');
+    await cdp.waitUntil(
+      ($, chips: number) => $.count('[data-invitee]') === chips,
+      1 + KERRYS.length,
+    );
+    await cdp.evaluate(($, input: string) => {
+      $.el(input)!.focus();
+    }, INPUT);
+    // The Kerrys, met more often, rank above Kevin and fill a page of
+    // suggestions, but are on the list already.
+    await typeInvitee('ke');
+    await cdp.waitUntil(($) => $.count('[role="option"]') === 1);
+    const options = await cdp.evaluate(($) => $.all('[role="option"]').map((el) => el.textContent));
+    expect(options[0]).toContain('Kevin Saved');
+    await typeInvitee('');
   });
 });

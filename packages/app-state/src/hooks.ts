@@ -170,7 +170,7 @@ const useStaleSearch = <A>(
     : { rows: previous, stale: true };
 };
 
-/** Invitee suggestions for a query (device + Google contacts). */
+/** Invitee suggestions for a query (device + Google contacts, and the people met). */
 export const useContactsSearch = (
   query: string,
   limit = 8,

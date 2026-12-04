@@ -45,13 +45,17 @@ export const loadRecentEvents = Effect.gen(function* () {
     });
   // Google's rows and EventKit's apart: either failing leaves the other's
   // events, and EventKit's failure is told from no events (`OrFail`).
+  // Access turned off is no failure here: it lasts until the user turns
+  // it on again, and asking again on each keystroke would read a year of
+  // Google's rows each time and flag the account again.
   const start = now - RECENT_HISTORY_MS;
   const google = yield* loadEventsInRange(start, now, { apple: false }).pipe(
     orNothing<ReadonlyArray<EventRecord>>([]),
   );
-  const apple = yield* (yield* AppleCalendarEvents)
-    .eventsInRangeOrFail(start, now)
-    .pipe(orNothing<ReadonlyArray<EventRecord>>([]));
+  const apple = yield* (yield* AppleCalendarEvents).eventsInRangeOrFail(start, now).pipe(
+    Effect.catchTag('AppleCalendarAccessError', () => Effect.succeed([])),
+    orNothing<ReadonlyArray<EventRecord>>([]),
+  );
   const accounts = yield* (yield* AccountRepo).list().pipe(orNothing([]));
   const own = new Set(
     accounts.map((account) => emailKey(account.email)).filter((email) => email !== ''),

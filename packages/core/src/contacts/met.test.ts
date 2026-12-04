@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { Attendee, Contact, EventRecord } from '../types.ts';
+import { APPLE_CALENDAR_ACCOUNT_ID, Attendee, Contact, EventRecord } from '../types.ts';
 import { peopleMet, withPeopleMet } from './met.ts';
 
 const event = (
@@ -7,6 +7,7 @@ const event = (
   startUtc: number,
   attendees: ReadonlyArray<Partial<Attendee> & { readonly email: string }>,
   status: EventRecord['status'] = 'confirmed',
+  more: Partial<EventRecord> = {},
 ): EventRecord =>
   new EventRecord({
     accountId: 'acc',
@@ -22,6 +23,7 @@ const event = (
     syncStatus: 'synced',
     title: id,
     updatedAt: 0,
+    ...more,
   });
 
 describe('peopleMet', () => {
@@ -68,6 +70,38 @@ describe('peopleMet', () => {
       new Set(['me@work.example']),
     );
     expect([...met.keys()]).toEqual(['dana@example.com']);
+  });
+
+  it("counts an Apple meeting's organizer, whom EventKit leaves out of the guests", () => {
+    const apple = { accountId: APPLE_CALENDAR_ACCOUNT_ID };
+    const met = peopleMet([
+      event('a', 1000, [{ email: 'me@example.com', isSelf: true }], 'confirmed', {
+        ...apple,
+        organizerEmail: 'olga@example.com',
+      }),
+      // Organized by the user: the bridge lists them as the organizer and self.
+      event(
+        'b',
+        2000,
+        [
+          { email: 'me@icloud.example', isOrganizer: true, isSelf: true },
+          { email: 'pia@example.com' },
+        ],
+        'confirmed',
+        { ...apple, organizerEmail: 'me@icloud.example' },
+      ),
+      // No guests: not a meeting, whoever the organizer is.
+      event('c', 3000, [], 'confirmed', { ...apple, organizerEmail: 'quinn@example.com' }),
+      // Google lists the organizer among the guests; a calendar's own address is no person.
+      event('d', 4000, [{ email: 'rosa@example.com' }], 'confirmed', {
+        organizerEmail: 'team@group.calendar.google.com',
+      }),
+    ]);
+    expect([...met.keys()].toSorted()).toEqual([
+      'olga@example.com',
+      'pia@example.com',
+      'rosa@example.com',
+    ]);
   });
 });
 
@@ -119,6 +153,27 @@ describe('withPeopleMet', () => {
         id: 'calendar:fran@example.com',
         source: 'calendar',
       }),
+    ]);
+  });
+
+  it("never names an address another address book names: the user's own name stays", () => {
+    const merged = withPeopleMet(
+      [
+        new Contact({ email: 'gil@example.com', id: 'google:gil', source: 'google' }),
+        new Contact({
+          displayName: 'Gilbert',
+          email: 'Gil@example.com',
+          id: 'device:gil',
+          source: 'device',
+        }),
+      ],
+      met,
+    );
+    expect(merged.map((contact) => contact.displayName)).toEqual([
+      undefined,
+      'Gilbert',
+      'Fran Guest',
+      'Hana Saved',
     ]);
   });
 });
