@@ -250,6 +250,16 @@ was cut (pruned 2026-11-17).
   and sending the grid back as the editor closes (a saved item is meant
   to stay in view). Open: the spec's `today` is read once, so a run across
   local midnight still fails.
+- **Every launch pulls its fixture's events** (2026-12-04, #399) — iOS
+  flow 24 failed in a CI shard that ran across midnight: each launch's
+  fake Google read the sync token an earlier launch stored as its own, so
+  events kept the first launch's dates while tasks and contacts followed
+  the day. A `live` fake now names itself in its sync tokens and answers
+  another run's token with every event. Rejected: a 410 (its full list
+  drops the events an earlier launch created), changing the flow (the
+  next dated fixture event fails the same way), and a reseed on a new day
+  only (a path no ordinary run takes). Open: an event made in an earlier
+  launch stays, unknown to the next fake.
 - **iOS e2e without MapKit** (2026-10-15, `todo/ios-geo-off`) — CI's bundle
   sets `EXPO_PUBLIC_CALENDAR_GEO=off`, the desktop's `CALENDAR_GEO=off`:
   flow 22's "Room 4" was geocoded live on every run (once to a place named

@@ -832,6 +832,20 @@ first sync, and a pre-filled memory `TokenStore` keeps the real
 the wall clock (`live`) so the device-time `updatedMin` watermark clears
 them.
 
+An app keeps its database from one launch to the next, and each launch
+builds a new fake from the fixture, which the iOS one dates from the day
+it is built on. So every launch pulls the fixture's items again: tasks by
+their new stamps, calendars and contacts because the fake lists them all
+whatever the token, and events because a `live` fake names itself in its
+sync tokens (`<calendar>:<version>:<run>`) and answers the token of
+another run with every event it holds, like a token from before the
+first write. Not with a 410: the full list after it drops what it
+does not name, which is every event an earlier launch created. What a
+launch changed in a fixture item lasts until the next launch. An event or
+a calendar it created stays in the database, unknown to the next fake (a
+write to such an event drops it); a task it created is gone after the
+next launch, whose listing no longer names it (`removeTasksMovedAway`).
+
 ### Live Google suite (real account)
 
 The fake pins what we _believe_ Google does; the live suite checks it
@@ -1694,6 +1708,23 @@ matches one of these):
   same way, and ask Nik before a retry in the flow: it would hide the
   app's miss.
 
+- **A fixture event sits on the day of an earlier launch (iOS)**: flow
+  24 failed with `No visible element found: "Kolkata series.*"` in a
+  shard that ran across 00:00 UTC, the runner's midnight (runs
+  46995414077 and 47230224112, shard 2 both times: its first launches
+  before midnight, flow 24 eight minutes after it; `run-flows.ts` says
+  "no retry"). The series repeats weekly from the day its fixture is
+  built on, and the database kept the events of the shard's first launch,
+  on the weekday before: the next launch's fake read the stored sync
+  token as its own and sent nothing, while tasks and contacts came again
+  at every launch and followed the day. Fixed in #399: every launch pulls
+  its fixture's events too (The fake Google server), so a rerun is no
+  longer the answer. If a dated fixture event is missing again, the shard's
+  `calendar.db` says which launch its row is from (`select
+  datetime(start_utc / 1000, 'unixepoch') from events where id =
+  'fixture-kolkata'`: three weeks before the launch's day, at noon on
+  the device).
+
 - **`appleCalendarReal` › "shows an event created outside the app…"**
   times out in `locate('[title^="Solunivo ci event"]')` (or `waitUntil`), and
   the retry then fails `expected 'Solunivo ci event' to be 'Solunivo ci
@@ -1721,7 +1752,13 @@ steps and `pnpm test:e2e:ios` excludes them; `14-location` and
 `30-place-map` have no tag (real MapKit needs the network) and run only
 locally. Maestro runs a
 directory's flows in a non-deterministic order, so every flow must be
-independent of what ran before. Locally the flows run against the dev
+independent of what ran before, the day it ran on included: the flows
+share one `calendar.db`, a CI shard that starts before midnight ends on
+the next day, and a local database can be weeks old. The fixture dates
+its items from the launch's day (the task due today, the series on
+today's weekday, the birthday a week out) and every launch pulls them
+again (The fake Google server), so a flow finds them on its own today.
+Locally the flows run against the dev
 client and Metro (`pnpm --filter @calendar/ios start`); the Google halves
 are no-ops unless Metro was started with
 `EXPO_PUBLIC_CALENDAR_GOOGLE=fixture`, and Metro needs

@@ -244,9 +244,13 @@ export interface FakeGoogleOptions {
   readonly calendarCreation?: 'allowed' | 'forbidden';
   readonly calendars: ReadonlyArray<GcalCalendarListEntry>;
   /**
-   * Stamp task writes with the wall clock instead of `now`. An app running
-   * against the fake pulls with a device-time `updatedMin` watermark, which
-   * a frozen 2026-08-24 stamp would never clear.
+   * The fake of an app, which keeps its database from one launch to the
+   * next while each launch builds a new fake. Task writes are stamped with
+   * the wall clock instead of `now`: the app pulls with a device-time
+   * `updatedMin` watermark, which a frozen 2026-08-24 stamp would never
+   * clear. And the sync tokens name the fake that handed them out, so the
+   * one an earlier launch stored brings every event this fake holds (see
+   * `run`).
    */
   readonly live?: boolean;
   /**
@@ -284,6 +288,19 @@ export class FakeGoogle {
   private readonly listStamps = new Map<string, number>();
   private readonly createdAt: number;
   private readonly live: boolean;
+  /**
+   * Names a `live` fake in its sync tokens (`<calendar>:<version>:<run>`;
+   * empty otherwise, and the token ends at the version). Versions count
+   * from zero in every fake, so the token an earlier launch stored would
+   * read as this fake's own, up to date: the events of that launch's
+   * fixture stayed in the database while its tasks and contacts, pulled
+   * again at each launch, followed the day. A token from another run
+   * counts nothing held here and is answered like one from before the
+   * first write, with every event. Not with a 410: the full list after it
+   * drops what it does not name, which is every event the app made in an
+   * earlier launch.
+   */
+  private readonly run: string;
   /** The fake's clock for task `updated` stamps; advance it between passes. */
   now = Date.parse('2026-08-24T10:00:00.000Z');
   /** This many `tasks.move` calls answer 503 first (a move held in backoff). */
@@ -338,6 +355,7 @@ export class FakeGoogle {
         ? undefined
         : { email: options.organizerEmail, self: true };
     this.live = options.live ?? false;
+    this.run = this.live ? crypto.randomUUID() : '';
     this.pageSize = options.pageSize ?? 2500;
     this.taskPageSize = options.taskPageSize ?? Number.POSITIVE_INFINITY;
     this.people = [...(options.people ?? [])];
@@ -762,7 +780,8 @@ export class FakeGoogle {
         : (this.versions.get(calendarId) ?? 0);
     let items: Array<GcalEvent>;
     if (syncToken !== null) {
-      const since = Number(syncToken.split(':')[1] ?? Number.NaN);
+      const [, version, run = ''] = syncToken.split(':');
+      const since = run === this.run ? Number(version ?? Number.NaN) : 0;
       if (!Number.isFinite(since) || since <= (this.expiredBelow.get(calendarId) ?? -1)) {
         return reply(410, { error: { message: 'Sync token is no longer valid' } });
       }
@@ -801,7 +820,10 @@ export class FakeGoogle {
       200,
       next < items.length
         ? { items: pageItems, nextPageToken: String(next) }
-        : { items: pageItems, nextSyncToken: `${calendarId}:${current}` },
+        : {
+            items: pageItems,
+            nextSyncToken: [calendarId, current, ...(this.live ? [this.run] : [])].join(':'),
+          },
     );
   }
 
