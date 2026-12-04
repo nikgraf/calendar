@@ -1,6 +1,7 @@
-import { LESSON_CREATE_CHANGE, LESSON_CREATE_PHRASE } from '@calendar/core';
+import { LESSON_ASK_QUESTION, LESSON_CREATE_CHANGE, LESSON_CREATE_PHRASE } from '@calendar/core';
 import type { LanguageModel } from './model.ts';
 import { TUNED_CHANGE_MARKER, TUNED_DRAFT_MARKER, TUNED_PHRASE_MARKER } from './tuned.ts';
+import { buildTunedAskPrompt } from './tunedAsk.ts';
 
 /**
  * The Create lesson's demo, while the Assistant's model is not on the
@@ -31,6 +32,13 @@ export const LESSON_DEMO_FIRST = {
 /** The hours v2 gave the draft for `LESSON_CREATE_CHANGE`. */
 export const LESSON_DEMO_CHANGE = { endTime: '14:00', startTime: '13:00' } as const;
 
+/**
+ * The plan for `LESSON_ASK_QUESTION`, for the Ask lesson's demo: the
+ * words copied from the question and the next one asked for, as the ask
+ * job is trained to write it (ask a new version of the model again).
+ */
+export const LESSON_DEMO_ASK = { answer: 'next', words: 'lunch sam' } as const;
+
 /** Why anything else is refused: only the model reads other words. */
 export const LESSON_DEMO_ONLY = 'The demo answers the lesson’s phrases only.';
 
@@ -58,6 +66,9 @@ const draftOf = (line: string | undefined): Record<string, unknown> | undefined 
 /** The demo as a `LanguageModel` for the tuned reader (`tunedReader(lessonDemoModel)`). */
 export const lessonDemoModel: LanguageModel = {
   generateJson: async ({ prompt }) => {
+    if (prompt === buildTunedAskPrompt({ question: LESSON_ASK_QUESTION })) {
+      return { ...LESSON_DEMO_ASK };
+    }
     if (lineAfter(prompt, TUNED_PHRASE_MARKER) === LESSON_CREATE_PHRASE) {
       return { ...LESSON_DEMO_FIRST };
     }

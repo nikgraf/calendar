@@ -1,0 +1,215 @@
+import { CalendarInfo, TaskListInfo } from '@calendar/core';
+import { describe, expect, it } from 'vite-plus/test';
+import { makeFixtureLanguageModel } from './fixtureModel.ts';
+import type { LanguageModel, ModelStatus } from './model.ts';
+import {
+  type AskContext,
+  askReadingOf,
+  buildTunedAskPrompt,
+  tunedAsk,
+  tunedAskAnswer,
+} from './tunedAsk.ts';
+
+// A Friday; every date below is relative to it.
+const TODAY = '2026-12-04';
+
+const calendar = (id: string, summary: string, isVisible = true) =>
+  new CalendarInfo({
+    accessRole: 'owner',
+    accountId: 'acc',
+    colorHex: '#4285f4',
+    id,
+    isPrimary: false,
+    isVisible,
+    provider: 'google',
+    summary,
+    timeZone: 'Europe/Vienna',
+  });
+
+const CONTEXT: AskContext = {
+  calendars: [calendar('work', 'Work'), calendar('old', 'Old work', false)],
+  taskLists: [
+    new TaskListInfo({
+      accountId: 'acc',
+      id: 'errands',
+      isVisible: true,
+      provider: 'google',
+      title: 'Errands',
+    }),
+  ],
+  today: TODAY,
+};
+
+const modelOf = (answer: unknown, status: ModelStatus = 'ready') => {
+  const asked: Array<string> = [];
+  const model: LanguageModel = {
+    generateJson: async ({ prompt }) => {
+      asked.push(prompt);
+      return answer;
+    },
+    status: async () => status,
+  };
+  return { asked, model };
+};
+
+describe('buildTunedAskPrompt', () => {
+  it('is its first line and the question; a follow-up shows the turn before', () => {
+    expect(buildTunedAskPrompt({ question: 'when did I last see Anna?' })).toBe(
+      'Calendar question as JSON.\nQuestion: when did I last see Anna?',
+    );
+    expect(
+      buildTunedAskPrompt({
+        before: {
+          plan: { answer: 'latest', words: 'anna' },
+          question: 'when did I last see Anna?',
+        },
+        question: 'how often this year?',
+      }),
+    ).toBe(
+      [
+        'Calendar question as JSON.',
+        'Asked before: when did I last see Anna?',
+        'Plan: {"words":"anna","answer":"latest"}',
+        'Now: how often this year?',
+      ].join('\n'),
+    );
+  });
+});
+
+describe('tunedAskAnswer', () => {
+  it('writes the fields in one order, the empty ones left out', () => {
+    expect(
+      JSON.stringify(
+        tunedAskAnswer({ answer: 'count', kind: '', when: 'this year', words: 'gym' }),
+      ),
+    ).toBe('{"words":"gym","when":"this year","answer":"count"}');
+    expect(tunedAskAnswer({ nothingToFind: true, words: 'x' })).toEqual({ nothingToFind: true });
+    expect(tunedAskAnswer('lunch')).toBeUndefined();
+  });
+});
+
+describe('askReadingOf', () => {
+  it('keeps the words said, looks the calendar up and reads the days', () => {
+    const reading = askReadingOf(
+      {
+        answer: 'count',
+        calendar: 'work',
+        kind: 'event',
+        when: 'last month',
+        words: 'lunch sarah',
+      },
+      'how often did I have lunch with Sarah on my work calendar last month?',
+      CONTEXT,
+    );
+    expect(reading).toEqual({
+      answer: 'count',
+      kind: 'plan',
+      plan: {
+        answer: 'count',
+        calendar: 'work',
+        kind: 'event',
+        when: 'last month',
+        words: 'lunch sarah',
+      },
+      query: {
+        calendars: ['acc:work'],
+        from: '2026-11-01',
+        kind: 'event',
+        terms: ['lunch', 'sarah'],
+        to: '2026-11-30',
+      },
+    });
+    // Written in the model's own order, for a follow-up.
+    expect(Object.keys((reading as { plan: object }).plan)).toEqual([
+      'words',
+      'calendar',
+      'kind',
+      'when',
+      'answer',
+    ]);
+  });
+
+  it('drops what was not said, and days the code cannot read', () => {
+    expect(
+      askReadingOf(
+        { answer: 'often', calendar: 'Family', when: 'last summer', words: 'lunch tom' },
+        'when did I last have lunch last summer?',
+        CONTEXT,
+      ),
+    ).toEqual({
+      answer: 'list',
+      kind: 'plan',
+      plan: { answer: 'list', words: 'lunch' },
+      query: { terms: ['lunch'] },
+    });
+  });
+
+  it('reads the ends of a span, and a list by its name', () => {
+    expect(
+      askReadingOf(
+        { answer: 'list', calendar: 'errands', from: 'last week', to: 'next week' },
+        'what is on my errands list from last week to next week?',
+        CONTEXT,
+      ),
+    ).toMatchObject({
+      query: { from: '2026-11-23', lists: ['acc:errands'], terms: [], to: '2026-12-13' },
+    });
+  });
+
+  it('says when the words ask the calendar nothing', () => {
+    expect(askReadingOf({ nothingToFind: true }, 'hello', CONTEXT)).toEqual({ kind: 'nothing' });
+    expect(askReadingOf([], 'hello', CONTEXT)).toMatchObject({ kind: 'failed' });
+  });
+});
+
+describe('tunedAsk', () => {
+  it('lets a follow-up keep what the plan before it said', async () => {
+    const { asked, model } = modelOf({ answer: 'count', when: 'this year', words: 'lunch sarah' });
+    const reading = await tunedAsk(model, {
+      ...CONTEXT,
+      before: {
+        plan: { answer: 'latest', words: 'lunch sarah' },
+        question: 'when did I last have lunch with Sarah?',
+      },
+      question: 'how often this year?',
+    });
+    expect(asked[0]).toContain('Now: how often this year?');
+    expect(reading).toMatchObject({
+      answer: 'count',
+      query: { from: '2026-01-01', terms: ['lunch', 'sarah'], to: '2026-12-31' },
+    });
+  });
+
+  it('throws while the model is not here', async () => {
+    await expect(
+      tunedAsk(modelOf({}, 'not-ready').model, { ...CONTEXT, question: 'when?' }),
+    ).rejects.toMatchObject({ _tag: 'ModelUnavailableError' });
+  });
+
+  it('runs on the fixture grammar', async () => {
+    const model = makeFixtureLanguageModel();
+    const first = await tunedAsk(model, {
+      ...CONTEXT,
+      question: 'lunch sarah | last month | count',
+    });
+    expect(first).toMatchObject({
+      answer: 'count',
+      query: { from: '2026-11-01', terms: ['lunch', 'sarah'], to: '2026-11-30' },
+    });
+    const next = await tunedAsk(model, {
+      ...CONTEXT,
+      before: {
+        plan: (first as { plan: Record<string, unknown> }).plan,
+        question: 'lunch sarah | last month | count',
+      },
+      question: '| this year | latest',
+    });
+    expect(next).toMatchObject({
+      answer: 'latest',
+      query: { from: '2026-01-01', terms: ['lunch', 'sarah'], to: '2026-12-31' },
+    });
+    await expect(tunedAsk(model, { ...CONTEXT, question: 'nothing here' })).resolves.toEqual({
+      kind: 'nothing',
+    });
+  });
+});

@@ -17,6 +17,7 @@ export * from './phraseEnd.ts';
 export * from './strictSchema.ts';
 export * from './said.ts';
 export * from './tuned.ts';
+export * from './tunedAsk.ts';
 export * from './tunedFinder.ts';
 export * from './tunedResult.ts';
 export * from './phraseReader.ts';

@@ -202,8 +202,13 @@ export const lessonDemoNext = (said: ReadonlyArray<string>): string | undefined 
   said.every((words, index) => words === LESSON_DEMO_PHRASES[index])
     ? LESSON_DEMO_PHRASES[said.length]
     : undefined;
-/** The sentence the Search lesson opens the search with. */
-export const LESSON_SEARCH_PHRASE = 'meetings with Sam last month';
+/**
+ * The question the Ask lesson (id `search`, kept so its marks carry over)
+ * opens Ask your calendar with: the Create lesson's lunch with Sam, asked
+ * after. Until the Assistant's model is here, the lesson's demo answers it
+ * (`lessonDemo.ts`).
+ */
+export const LESSON_ASK_QUESTION = 'When is my next lunch with Sam?';
 
 export interface LessonCopy {
   /** One paragraph at the top of the lesson's frame. */
@@ -232,9 +237,9 @@ export const lessonCopy = (id: LessonRowId, device: OnboardingDevice): LessonCop
       };
     case 'search':
       return {
-        intro: `Ask in a sentence. Solunivo turns the words into filters you can see and edit — on ${here}.`,
-        subtitle: `Ask in a sentence — “${LESSON_SEARCH_PHRASE}”`,
-        title: 'Search with AI',
+        intro: `Ask about your events and to-dos the way you would say it. Solunivo reads the question on ${here}, looks it up, and answers with what it found.`,
+        subtitle: `Ask in a sentence — “${LESSON_ASK_QUESTION}”`,
+        title: 'Ask your calendar',
       };
     case 'alerts':
       return {

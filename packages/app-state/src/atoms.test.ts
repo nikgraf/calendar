@@ -48,6 +48,7 @@ const makeStubClient = () => {
   };
   const client: BackendClient = {
     addAccount: () => fail('not stubbed'),
+    ask: () => fail('not stubbed'),
     clearLocationCache: () => Effect.void,
     completeTask: () => Effect.void,
     connectAppleCalendar: () => fail('not stubbed'),

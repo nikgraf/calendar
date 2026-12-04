@@ -1,0 +1,227 @@
+import {
+  type AskAnswer,
+  type CalendarInfo,
+  calendarKey,
+  cleanSearchQuery,
+  type SearchQuery,
+  searchWords,
+  type TaskListInfo,
+} from '@calendar/core';
+import { type LanguageModel, ModelUnavailableError } from './model.ts';
+import { searchDatesIn } from './searchDates.ts';
+
+/**
+ * Ask the calendar on the Assistant's own model: the same model as the
+ * Assistant (`tuned.ts`) and find a time (`tunedFinder.ts`), told the job
+ * by the prompt's first line. The prompt is that line and the question; a
+ * follow-up shows the question asked before and its plan, then the new
+ * one. The answer is a plan written short, each value copied from the
+ * words: what to look for (`words`), a calendar or list by its name
+ * (`calendar`), events or to-dos (`kind`), the days as said (`when`, or
+ * `from` and `to` for a span's ends), and which answer (`latest`, `next`,
+ * `count`, `list`) — or `{"nothingToFind":true}` for words that ask the
+ * calendar nothing.
+ *
+ * The code holds the plan to the words: a value that occurs in none of
+ * them is dropped, a calendar is looked up among the user's own, and the
+ * days are read from the words said by the closed vocabulary of dates
+ * (`searchDates.ts`), so no date is the model's arithmetic. The prompt's
+ * bytes are the ones the model was trained on: a change here needs a
+ * model trained again.
+ */
+
+export const TUNED_ASK_LINE = 'Calendar question as JSON.';
+
+const QUESTION = 'Question: ';
+const ASKED_BEFORE = 'Asked before: ';
+const PLAN = 'Plan: ';
+const NOW = 'Now: ';
+
+/** A question asked before in the same thread, and the plan it was answered by. */
+export interface AskTurn {
+  readonly plan: Readonly<Record<string, unknown>>;
+  readonly question: string;
+}
+
+/** The order a plan is written in. */
+const ASK_ORDER = ['words', 'calendar', 'kind', 'when', 'from', 'to', 'answer'] as const;
+
+const ANSWERS: ReadonlyArray<AskAnswer> = ['count', 'latest', 'list', 'next'];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * A plan as the tuned model is trained to write it: its fields in one
+ * order, empty ones left out; `{"nothingToFind":true}` as it is.
+ * Undefined for an answer that is no object.
+ */
+export const tunedAskAnswer = (answer: unknown): Record<string, unknown> | undefined => {
+  if (!isRecord(answer)) {
+    return undefined;
+  }
+  if (answer['nothingToFind'] === true) {
+    return { nothingToFind: true };
+  }
+  return Object.fromEntries(
+    ASK_ORDER.flatMap((key) => (text(answer[key]) === '' ? [] : [[key, text(answer[key])]])),
+  );
+};
+
+/** The prompt for a question; a follow-up shows the turn before, its plan in the trained order. */
+export const buildTunedAskPrompt = ({
+  before,
+  question,
+}: {
+  readonly before?: AskTurn | undefined;
+  readonly question: string;
+}): string =>
+  [
+    TUNED_ASK_LINE,
+    ...(before === undefined
+      ? [`${QUESTION}${question}`]
+      : [
+          `${ASKED_BEFORE}${before.question}`,
+          `${PLAN}${JSON.stringify(tunedAskAnswer(before.plan) ?? before.plan)}`,
+          `${NOW}${question}`,
+        ]),
+  ].join('\n');
+
+/** What a question asks of the calendar, as the code takes the model's plan. */
+export type AskReading =
+  | {
+      readonly answer: AskAnswer;
+      readonly kind: 'plan';
+      /** The plan as kept: what a follow-up's prompt shows. */
+      readonly plan: Readonly<Record<string, unknown>>;
+      readonly query: SearchQuery;
+    }
+  /** Words that ask the calendar nothing. */
+  | { readonly kind: 'nothing' }
+  | { readonly kind: 'failed'; readonly reason: string };
+
+/** The calendars and lists a plan's `calendar` may name, and the day dates are read from. */
+export interface AskContext {
+  readonly calendars: ReadonlyArray<CalendarInfo>;
+  readonly taskLists: ReadonlyArray<TaskListInfo>;
+  readonly today: string;
+}
+
+/** The words of `value` that start a word said, in order; the rest are dropped. */
+const saidWords = (value: unknown, said: ReadonlyArray<string>): ReadonlyArray<string> =>
+  searchWords(text(value)).filter((word) => said.some((own) => own.startsWith(word)));
+
+/** `value` when every word of it was said, as said. */
+const allSaid = (value: unknown, said: ReadonlyArray<string>): string | undefined => {
+  const words = searchWords(text(value));
+  return words.length > 0 && words.every((word) => said.includes(word)) ? text(value) : undefined;
+};
+
+/** The visible calendars and lists whose names hold every word of `name`. */
+const containersNamed = (
+  name: ReadonlyArray<string>,
+  { calendars, taskLists }: AskContext,
+): Pick<SearchQuery, 'calendars' | 'lists'> => {
+  const holds = (title: string) => {
+    const own = searchWords(title);
+    return name.length > 0 && name.every((word) => own.some((mine) => mine.startsWith(word)));
+  };
+  const keys = calendars
+    .filter((calendar) => calendar.isVisible && holds(calendar.summary))
+    .map(calendarKey);
+  const lists = taskLists
+    .filter((list) => list.isVisible && holds(list.title))
+    .map((list) => `${list.accountId}:${list.id}`);
+  return {
+    ...(keys.length > 0 ? { calendars: keys } : {}),
+    ...(lists.length > 0 ? { lists } : {}),
+  };
+};
+
+/** The days `value` names, read by the closed vocabulary of dates. */
+const daysIn = (value: string | undefined, today: string) =>
+  value === undefined ? undefined : searchDatesIn(value.split(/\s+/u), today);
+
+/**
+ * The model's plan held to the words said (`said`: the question, and in a
+ * follow-up the question and plan before it): words, a calendar's name
+ * and days only where they were said, the calendar looked up, the days
+ * read by code. A plan that keeps nothing to look for still runs: "what's
+ * next?" asks for the next event of all.
+ */
+export const askReadingOf = (answer: unknown, said: string, context: AskContext): AskReading => {
+  const written = tunedAskAnswer(answer);
+  if (written === undefined) {
+    return { kind: 'failed', reason: "That couldn't be read — try rephrasing." };
+  }
+  if (written['nothingToFind'] === true) {
+    return { kind: 'nothing' };
+  }
+  const words = searchWords(said);
+  const terms = saidWords(written['words'], words);
+  const calendarName = saidWords(written['calendar'], words);
+  const containers = containersNamed(calendarName, context);
+  const kind =
+    written['kind'] === 'event' || written['kind'] === 'task' ? written['kind'] : undefined;
+  const when = daysIn(allSaid(written['when'], words), context.today);
+  const from = when?.from ?? daysIn(allSaid(written['from'], words), context.today)?.from;
+  const to = when?.to ?? daysIn(allSaid(written['to'], words), context.today)?.to;
+  const chosen = ANSWERS.find((entry) => entry === written['answer']) ?? 'list';
+  const kept: Readonly<Record<string, unknown>> = {
+    answer: chosen,
+    calendar:
+      containers.calendars === undefined && containers.lists === undefined
+        ? undefined
+        : calendarName.join(' '),
+    from: when === undefined && from !== undefined ? written['from'] : undefined,
+    kind,
+    to: when === undefined && to !== undefined ? written['to'] : undefined,
+    when: when === undefined ? undefined : written['when'],
+    words: terms.join(' '),
+  };
+  return {
+    answer: chosen,
+    kind: 'plan',
+    // In the order the model writes a plan: a follow-up shows it as it was trained to read it.
+    plan: Object.fromEntries(
+      ASK_ORDER.flatMap((key) =>
+        kept[key] === undefined || kept[key] === '' ? [] : [[key, kept[key]]],
+      ),
+    ),
+    query: cleanSearchQuery({ ...containers, from, kind, terms: [...terms], to }),
+  };
+};
+
+/** One question (and the turn before it, for a follow-up) through the Assistant's model. */
+export const tunedAsk = async (
+  model: LanguageModel,
+  {
+    before,
+    question,
+    ...context
+  }: AskContext & { readonly before?: AskTurn | undefined; readonly question: string },
+): Promise<AskReading> => {
+  if (!question.trim()) {
+    return { kind: 'failed', reason: 'Ask a question about your calendar.' };
+  }
+  if ((await model.status()) !== 'ready') {
+    throw new ModelUnavailableError({ message: "The Assistant's model is not ready." });
+  }
+  let answer: unknown;
+  try {
+    // No schema, as for the Assistant: the model learnt the short form.
+    answer = await model.generateJson({
+      jsonSchema: undefined,
+      prompt: buildTunedAskPrompt({ before, question }),
+    });
+  } catch {
+    return { kind: 'failed', reason: "That couldn't be read — try rephrasing." };
+  }
+  const said = [
+    question,
+    ...(before === undefined ? [] : [before.question, ...Object.values(before.plan).map(String)]),
+  ].join('\n');
+  return askReadingOf(answer, said, context);
+};

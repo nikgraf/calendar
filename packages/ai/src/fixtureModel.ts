@@ -30,6 +30,11 @@ import { TextRecognitionError, type ImageInput, type TextRecognizer } from './te
  *   Asked as the Assistant's model is (`Free time as JSON.`, no schema),
  *   it answers what the finder's word rules read in the sentence, its
  *   length only where one is said: the same search either way.
+ * - A question (`Calendar question as JSON.`): `words | when | answer |
+ *   calendar` (`lunch sarah | last month | count`), each part copied into
+ *   the plan; words without a bar are all words, listed. A follow-up
+ *   starts from the plan it was shown, changed by the parts given
+ *   (`| this year | count`). `nothing` asks the calendar nothing.
  */
 
 const TODAY = /Today is (\d{4}-\d{2}-\d{2})/;
@@ -236,6 +241,29 @@ const tunedFinderAnswer = (prompt: string): FindTimeParse => {
   };
 };
 
+/** The Assistant's model's question prompt (`tunedAsk.ts`), answered with the parts the grammar names. */
+const tunedAskFixtureAnswer = (prompt: string): Record<string, unknown> => {
+  const shown = /^Plan: (.*)$/m.exec(prompt)?.[1];
+  const question = (/^Now: (.*)$/m.exec(prompt)?.[1] ?? textAfter(prompt, 'Question: ')).trim();
+  if (/^nothing\b/i.test(question)) {
+    return { nothingToFind: true };
+  }
+  const plan = shown === undefined ? {} : (JSON.parse(shown) as Record<string, unknown>);
+  if (!question.includes('|')) {
+    return { ...plan, answer: plan['answer'] ?? 'list', words: question };
+  }
+  const [words = '', when = '', answer = '', calendar = ''] = question
+    .split('|')
+    .map((part) => part.trim());
+  return {
+    ...plan,
+    ...(answer ? { answer } : {}),
+    ...(calendar ? { calendar } : {}),
+    ...(when ? { when } : {}),
+    ...(words ? { words } : {}),
+  };
+};
+
 export const makeFixtureLanguageModel = (): LanguageModel => ({
   generateJson: async ({ jsonSchema, prompt }) => {
     // The tuned path asks without a schema.
@@ -244,6 +272,9 @@ export const makeFixtureLanguageModel = (): LanguageModel => ({
     }
     if (jsonSchema === undefined && prompt.startsWith('Free time as JSON.')) {
       return tunedFinderAnswer(prompt);
+    }
+    if (jsonSchema === undefined && prompt.startsWith('Calendar question as JSON.')) {
+      return tunedAskFixtureAnswer(prompt);
     }
     const properties = isRecord(jsonSchema) ? jsonSchema.properties : undefined;
     const referenceDate = referenceDateOf(prompt);

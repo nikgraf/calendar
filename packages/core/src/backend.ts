@@ -16,6 +16,7 @@ import { PlaceSuggestion } from './geo/location.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
 import { MirrorPreview, MirrorView } from './mirror/status.ts';
 import { EventNotificationSettings, TaskNotificationSettings } from './notifications/settings.ts';
+import { AskAnswer, AskResult } from './search/ask.ts';
 import { SearchQuery } from './search/query.ts';
 import { SearchResults } from './search/results.ts';
 import { NewEventSettings, SettingsDocument, SettingsImportSummary } from './settingsDocument.ts';
@@ -820,6 +821,17 @@ export class AppBackendRpcs extends RpcGroup.make(
     error: BackendError,
     payload: { query: SearchQuery, timeZone: Schema.String },
     success: SearchResults,
+  }),
+  /**
+   * A question's plan run over the search index (`askCalendar`): the
+   * query's matches with a series as every occurrence in its days, how
+   * many are over and how many still to come, and the rows the answer
+   * stands on — the latest match, the next one, or the list.
+   */
+  Rpc.make('ask', {
+    error: BackendError,
+    payload: { answer: AskAnswer, query: SearchQuery, timeZone: Schema.String },
+    success: AskResult,
   }),
   /**
    * Every contact a name a phrase invited could mean (`contactsNamed`):

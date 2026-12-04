@@ -2,7 +2,6 @@ import {
   type SearchFieldSuggestion,
   searchFieldSuggestions,
   type SearchState,
-  useMarkLesson,
   type useSearchField,
   useToday,
 } from '@calendar/app-state';
@@ -13,13 +12,9 @@ import {
   hasSearchFilters,
   isBlankSearchQuery,
   makeColorLookup,
-  markMatches,
   queryTerms,
   SEARCH_WINDOW_YEARS,
-  searchEventWhen,
-  searchQueryKey,
   searchQuerySentence,
-  searchTaskWhen,
   type TaskListInfo,
   type TaskRecord,
 } from '@calendar/core';
@@ -34,7 +29,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { LessonBanner } from '../../onboarding/LessonBanner.tsx';
 import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
 import { IconButton } from '../../ui/IconButton.tsx';
 import {
@@ -42,45 +36,28 @@ import {
   ClockIcon,
   ListIcon,
   MapPinIcon,
-  RepeatIcon,
+  SparkleIcon,
   UsersIcon,
   XIcon,
 } from '../../ui/icons.tsx';
-import { TaskCheckMark } from '../TaskCheck.tsx';
-import { useTint } from '../tint.ts';
+import {
+  EventResultRow,
+  HIGHLIGHT_CLASS,
+  ROW_CLASS,
+  type RowButtonProps,
+  TaskResultRow,
+} from './SearchRows.tsx';
 import { SearchTokenField } from './SearchTokenField.tsx';
 
 /** What a search cannot find: the window Apple Calendar is read over. */
 const WINDOW_NOTE = `Events of any date; Apple Calendar events from ${SEARCH_WINDOW_YEARS} years back to ${SEARCH_WINDOW_YEARS} years ahead.`;
 
-const ROW_CLASS =
-  'flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left outline-none hover:bg-fill';
-
-/** The highlighted row: the fill paired with the focus ring, as a focused row is drawn. */
-const HIGHLIGHT_CLASS = 'bg-fill ring-2 ring-focus';
-
-/** One row of the list the arrows walk: a suggestion, then the results. */
+/** One row of the list the arrows walk: Ask, a suggestion, then the results. */
 type Row =
+  | { readonly kind: 'ask'; readonly question: string }
   | { readonly hit: EventSearchHit; readonly kind: 'event' }
   | { readonly kind: 'suggestion'; readonly suggestion: SearchFieldSuggestion }
   | { readonly kind: 'task'; readonly task: TaskRecord };
-
-/** The text with the letters a search word met set in bold. */
-function Marked({ text, words }: { text: string; words: ReadonlyArray<string> }) {
-  return (
-    <>
-      {markMatches(text, words).map((piece, index) =>
-        piece.marked ? (
-          <mark className="bg-transparent font-semibold text-inherit" key={index}>
-            {piece.text}
-          </mark>
-        ) : (
-          piece.text
-        ),
-      )}
-    </>
-  );
-}
 
 /** One group of rows under its heading; a cut-short group says so. */
 function RowGroup({
@@ -147,17 +124,20 @@ const suggestionDetail = (suggestion: SearchFieldSuggestion): string => {
  * `useSearch`), so going back from a result finds the same words, tokens
  * and results, and the list where it was scrolled.
  *
+ * Typed words can be asked as a question instead: the Ask row heads the
+ * list, and ⌘↩ asks too (`onAsk`, which turns the panel into Ask your
+ * calendar).
+ *
  * The keys stay in the field: ↑↓ walk the list, ↩ acts on the row walked
- * to, or opens the top result as Spotlight does; ⇥ takes the first
- * suggestion; ⌫ in an empty field takes the last token away.
+ * to, or opens the top result as Spotlight does; ⌘↩ asks; ⇥ takes the
+ * first suggestion; ⌫ in an empty field takes the last token away.
  */
 export function SearchPanel({
   calendars,
   field,
   focusSignal,
-  lesson,
+  onAsk,
   onClose,
-  onLessonEnd,
   onOpenEvent,
   onOpenTask,
   readScrollTop,
@@ -171,14 +151,9 @@ export function SearchPanel({
   field: ReturnType<typeof useSearchField>;
   /** Changes each time ⌘F or the toolbar asks for the field, which then takes focus. */
   focusSignal: number;
-  /**
-   * Opened as the Search lesson, numbered per opening: its banner above
-   * the field, until the first change or Skip.
-   */
-  lesson?: number | undefined;
+  /** The typed words asked as a question. */
+  onAsk: (question: string) => void;
   onClose: () => void;
-  /** The lesson's banner is done with: tried, or skipped. */
-  onLessonEnd?: (() => void) | undefined;
   onOpenEvent: (event: EventRecord) => void;
   onOpenTask: (task: TaskRecord) => void;
   /** Where the list was scrolled, kept by the app across a visit to a result. */
@@ -191,42 +166,8 @@ export function SearchPanel({
   timeZone: string;
 }) {
   const { query, text } = field.state;
-  // The Search lesson: the first change to the field (a word, a token,
-  // Clear) or a result opened ticks it as done and takes the banner away.
-  // Skip, or closing the panel with the banner up, ticks it as skipped.
-  const markLesson = useMarkLesson();
-  const lessonEnded = useRef(false);
-  const lessonBaseline = useRef<{ readonly key: string; readonly opening: number } | null>(null);
-  const fieldKey = `${text}|${searchQueryKey(query)}`;
-  const endLesson = (mark: 'done' | 'skipped') => {
-    if (lesson !== undefined && !lessonEnded.current) {
-      lessonEnded.current = true;
-      void markLesson('search', mark);
-      onLessonEnd?.();
-    }
-  };
-  const settleLesson = useEffectEvent(() => {
-    if (lesson === undefined) {
-      lessonBaseline.current = null;
-      lessonEnded.current = false;
-    } else if (lessonBaseline.current?.opening !== lesson) {
-      // Opened, or opened again while up: the field as the lesson filled
-      // it is the baseline, so starting it over is not a change.
-      lessonBaseline.current = { key: fieldKey, opening: lesson };
-    } else if (lessonBaseline.current.key !== fieldKey) {
-      endLesson('done');
-    }
-  });
-  useEffect(() => settleLesson(), [lesson, fieldKey]);
-  const leaveLesson = useEffectEvent(() => {
-    if (lesson !== undefined && !lessonEnded.current) {
-      void markLesson('search', 'skipped');
-    }
-  });
-  useEffect(() => () => leaveLesson(), []);
 
   const today = useToday(timeZone);
-  const tint = useTint();
   const colorOf = useMemo(() => makeColorLookup(calendars), [calendars]);
   const lists = useMemo(
     () => new Map(taskLists.map((list) => [`${list.accountId}:${list.id}`, list])),
@@ -278,7 +219,10 @@ export function SearchPanel({
     taskLists,
     today,
   });
+  const question = text.trim();
+  const asks: ReadonlyArray<Row> = question === '' ? [] : [{ kind: 'ask', question }];
   const rows: ReadonlyArray<Row> = [
+    ...asks,
     ...suggestions.map((suggestion): Row => ({ kind: 'suggestion', suggestion })),
     ...(results?.best ?? []).map((best): Row =>
       best.kind === 'event' ? { hit: best.hit, kind: 'event' } : best,
@@ -287,7 +231,7 @@ export function SearchPanel({
     ...(results?.past.hits ?? []).map((hit): Row => ({ hit, kind: 'event' })),
     ...(results?.tasks.tasks ?? []).map((task): Row => ({ kind: 'task', task })),
   ];
-  const firstResult = rows.findIndex((row) => row.kind !== 'suggestion');
+  const firstResult = rows.findIndex((row) => row.kind === 'event' || row.kind === 'task');
 
   // The row the arrows walked to, for the text and results it was walked
   // over: a new word or a new answer starts again from the field.
@@ -315,16 +259,12 @@ export function SearchPanel({
     }
   };
 
-  const openEvent = (event: EventRecord) => {
-    endLesson('done');
-    onOpenEvent(event);
-  };
-  const openTask = (task: TaskRecord) => {
-    endLesson('done');
-    onOpenTask(task);
-  };
+  const openEvent = onOpenEvent;
+  const openTask = onOpenTask;
   const act = (row: Row) => {
-    if (row.kind === 'suggestion') {
+    if (row.kind === 'ask') {
+      onAsk(row.question);
+    } else if (row.kind === 'suggestion') {
       field.take(row.suggestion);
     } else if (row.kind === 'event') {
       openEvent(row.hit.event);
@@ -366,6 +306,11 @@ export function SearchPanel({
       if (next !== null && next >= 0) {
         reveal(next);
       }
+    } else if (key.key === 'Enter' && key.metaKey) {
+      key.preventDefault();
+      if (question !== '') {
+        onAsk(question);
+      }
     } else if (key.key === 'Enter') {
       key.preventDefault();
       const walkedTo = highlight === null ? undefined : rows[highlight];
@@ -388,88 +333,59 @@ export function SearchPanel({
     ...queryTerms(search.query),
     ...(results?.near ?? []).map((reading) => reading.read),
   ];
-  const optionProps = (index: number) => ({
+  const optionProps = (index: number): RowButtonProps => ({
     'aria-selected': index === highlight,
     className: `${ROW_CLASS} ${index === highlight ? HIGHLIGHT_CLASS : ''}`,
     id: `${listId}-${String(index)}`,
-    role: 'option' as const,
+    role: 'option',
   });
 
-  const eventRow = (hit: EventSearchHit, index: number) => {
-    const { event } = hit;
-    return (
-      <li key={`${event.accountId}:${event.calendarId}:${event.id}`}>
-        <button
-          {...optionProps(index)}
-          data-search-result
-          data-testid="search-event"
-          onClick={() => openEvent(event)}
-          type="button"
-        >
-          <span
-            aria-hidden
-            className="mt-1.5 size-2 shrink-0 rounded-full"
-            data-color={colorOf(event)}
-            style={{ backgroundColor: tint(colorOf(event)).edge }}
-          />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1">
-              <span className="truncate text-sm font-medium" data-testid="search-title">
-                <Marked text={event.title} words={marks} />
-              </span>
-              {hit.repeating ? (
-                <span className="shrink-0 text-ink-secondary" data-testid="search-repeats">
-                  <RepeatIcon size={12} />
-                  <span className="sr-only">, repeats</span>
-                </span>
-              ) : null}
-            </span>
-            <span className="block truncate text-xs text-ink-secondary" data-testid="search-when">
-              {searchEventWhen(event, timeZone, today)}
-            </span>
-            {event.location ? (
-              <span className="block truncate text-xs text-ink-secondary">
-                <Marked text={event.location} words={marks} />
-              </span>
-            ) : null}
-          </span>
-        </button>
-      </li>
-    );
-  };
+  const eventRow = (hit: EventSearchHit, index: number) => (
+    <EventResultRow
+      button={optionProps(index)}
+      color={colorOf(hit.event)}
+      hit={hit}
+      key={`${hit.event.accountId}:${hit.event.calendarId}:${hit.event.id}`}
+      marks={marks}
+      onOpen={openEvent}
+      timeZone={timeZone}
+      today={today}
+    />
+  );
 
-  const taskRow = (task: TaskRecord, index: number) => {
-    const done = task.status === 'completed';
-    const list = lists.get(`${task.accountId}:${task.listId}`);
-    return (
-      <li key={`${task.accountId}:${task.listId}:${task.id}`}>
-        <button
-          {...optionProps(index)}
-          data-search-result
-          data-testid="search-task"
-          onClick={() => openTask(task)}
-          type="button"
+  const taskRow = (task: TaskRecord, index: number) => (
+    <TaskResultRow
+      button={optionProps(index)}
+      key={`${task.accountId}:${task.listId}:${task.id}`}
+      list={lists.get(`${task.accountId}:${task.listId}`)}
+      marks={marks}
+      onOpen={openTask}
+      task={task}
+      today={today}
+    />
+  );
+
+  const askRow = (index: number) => (
+    <li key="ask">
+      <button
+        {...optionProps(index)}
+        data-testid="search-ask"
+        onClick={() => onAsk(question)}
+        type="button"
+      >
+        <span aria-hidden className="mt-0.5 shrink-0 text-ink-secondary">
+          <SparkleIcon size={13} />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm">Ask “{question}”</span>
+        <kbd
+          className="shrink-0 font-sans text-[10px] text-ink-secondary"
+          title="Command-Return asks"
         >
-          {/* Wrapped, so the row's hover does not preview a tick: the row opens the task. */}
-          <span className="mt-px shrink-0">
-            <TaskCheckMark checked={done} listColor={list?.colorHex} size="row" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span
-              className={`block truncate text-sm ${done ? 'text-ink-secondary line-through' : ''}`}
-              data-testid="search-title"
-            >
-              <Marked text={task.title} words={marks} />
-            </span>
-            {done ? <span className="sr-only">Done.</span> : null}
-            <span className="block truncate text-xs text-ink-secondary" data-testid="search-when">
-              {[searchTaskWhen(task, today), list?.title].filter(Boolean).join(' · ')}
-            </span>
-          </span>
-        </button>
-      </li>
-    );
-  };
+          ⌘↩
+        </kbd>
+      </button>
+    </li>
+  );
 
   const suggestionRow = (suggestion: SearchFieldSuggestion, index: number) => (
     <li key={suggestion.id}>
@@ -487,7 +403,7 @@ export function SearchPanel({
         </span>
         <span className="min-w-0 flex-1 truncate text-sm">{suggestion.label}</span>
         <span className="shrink-0 text-xs text-ink-secondary">{suggestionDetail(suggestion)}</span>
-        {index === 0 ? (
+        {index === asks.length ? (
           <kbd className="shrink-0 font-sans text-[10px] text-ink-secondary" title="Tab adds it">
             ⇥
           </kbd>
@@ -510,11 +426,12 @@ export function SearchPanel({
   const found =
     results === null ? 0 : results.upcoming.total + results.past.total + results.tasks.total;
   const bestCount = results?.best.length ?? 0;
+  const listed = asks.length + suggestions.length;
   const groups = results && {
-    best: suggestions.length,
-    past: suggestions.length + bestCount + results.upcoming.hits.length,
-    tasks: suggestions.length + bestCount + results.upcoming.hits.length + results.past.hits.length,
-    upcoming: suggestions.length + bestCount,
+    best: listed,
+    past: listed + bestCount + results.upcoming.hits.length,
+    tasks: listed + bestCount + results.upcoming.hits.length + results.past.hits.length,
+    upcoming: listed + bestCount,
   };
   // Read out once the latest query's results are in.
   const status =
@@ -526,11 +443,6 @@ export function SearchPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="search-panel">
-      {lesson !== undefined ? (
-        <div className="px-3 pt-3">
-          <LessonBanner id="search" onSkip={() => endLesson('skipped')} />
-        </div>
-      ) : null}
       <div className="flex items-start gap-2 px-3 pt-3 pb-2">
         <SearchTokenField
           calendars={calendars}
@@ -584,8 +496,9 @@ export function SearchPanel({
         ref={listRef}
         role="listbox"
       >
+        {asks.length > 0 ? <ul className="mb-2">{askRow(0)}</ul> : null}
         <RowGroup id="suggestions" label="Add a filter" shown={suggestions.length} total={0}>
-          {suggestions.map(suggestionRow)}
+          {suggestions.map((suggestion, index) => suggestionRow(suggestion, asks.length + index))}
         </RowGroup>
         {blank ? (
           <div className="px-3 py-4 text-sm text-ink-secondary" data-testid="search-hint">

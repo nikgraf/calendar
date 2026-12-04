@@ -1,5 +1,6 @@
 export * from './accountRemoval.ts';
 export * from './action.ts';
+export * from './askThread.ts';
 export * from './addAll.ts';
 export * from './atoms.ts';
 export * from './calendarNavigation.ts';

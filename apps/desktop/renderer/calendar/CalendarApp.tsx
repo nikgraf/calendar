@@ -7,13 +7,12 @@ import {
   findSameEvent,
   type ItemKind,
   LESSON_CREATE_PHRASE,
-  LESSON_SEARCH_PHRASE,
+  LESSON_ASK_QUESTION,
   type LessonId,
   type NotificationTarget,
   PAN_BUFFER_DAYS,
   parseNotificationTarget,
   type RecurringScope,
-  searchQueryFromText,
   type TaskRecord,
   Temporal,
   toZonedDateTime,
@@ -80,7 +79,7 @@ import { DragGhost } from './panel/DragGhost.tsx';
 import { EditorPanel } from './panel/EditorPanel.tsx';
 import { EventInspector } from './panel/EventInspector.tsx';
 import { LessonPanel, type PanelLessonId } from './panel/LessonPanel.tsx';
-import { SearchPanel } from './panel/SearchPanel.tsx';
+import { SearchOrAsk, useAskMode } from './panel/SearchOrAsk.tsx';
 import { TodayRail } from './panel/TodayRail.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
@@ -490,6 +489,7 @@ function CalendarBody({
   // the field is kept for the next ⌘F.
   const searchField = useSearchField({ calendars, taskLists, timeZone });
   const search = useSearch(searching ? searchField.state.query : EMPTY_SEARCH_QUERY, timeZone);
+  const ask = useAskMode({ calendars, taskLists, timeZone });
 
   // The drag hook lives here, not in the week view: the panel's task rows
   // drag onto the grid and lane too, and the hook reads their rects.
@@ -640,13 +640,14 @@ function CalendarBody({
         : current;
     });
   const openSearch = () => {
+    ask.leave();
     setPanel({ kind: 'search', selectText: true });
     setSearchFocus((count) => count + 1);
   };
   // A Getting started lesson, from the sidebar card or the settings
   // window (`lesson:open`): Create with AI is the editor on today with
-  // the phrase in its quick-add field; Search is the search with its
-  // words typed; the rest frame a settings section in the panel.
+  // the phrase in its quick-add field; Ask your calendar is the Ask
+  // thread asking its question; the rest frame a settings section in the panel.
   const openLesson = (id: LessonId) => {
     switch (id) {
       case 'create': {
@@ -668,12 +669,10 @@ function CalendarBody({
         return;
       }
       case 'search': {
-        // A fresh field, whatever an earlier search left, holding the
-        // lesson's words: its rows offer the date and the person in them.
-        setPanel({ kind: 'search', lesson: nextOpening(), selectText: false }, () => {
-          searchField.showQuery(searchQueryFromText(LESSON_SEARCH_PHRASE));
-          setSearchFocus((count) => count + 1);
-        });
+        // Ask your calendar, a new thread asking the lesson's question.
+        setPanel({ kind: 'search', lesson: nextOpening(), selectText: false }, () =>
+          ask.start(LESSON_ASK_QUESTION),
+        );
         return;
       }
       default:
@@ -832,12 +831,14 @@ function CalendarBody({
                 timeZone={timeZone}
               />
             ) : panel.kind === 'search' ? (
-              <SearchPanel
+              <SearchOrAsk
+                ask={ask}
                 calendars={calendars}
                 field={searchField}
                 focusSignal={searchFocus}
                 lesson={panel.lesson}
                 onClose={() => setPanel(RAIL)}
+                onFocusSearch={() => setSearchFocus((count) => count + 1)}
                 onLessonEnd={() =>
                   setPanel((current) =>
                     current.kind === 'search' ? { ...current, lesson: undefined } : current,

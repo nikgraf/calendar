@@ -83,6 +83,65 @@ const suggestionsFor = (corpus: SearchCorpus, query: SearchQuery): Array<SearchS
   ];
 };
 
+/** What a query matched in the corpus: items with their scores, and the words read as a near spelling. */
+export interface CorpusMatches {
+  readonly events: ReadonlyMap<EventRecord, number>;
+  readonly near: SearchResults['near'];
+  /** Series whose rule failed, skipped as the views skip them. */
+  readonly skipped: ReadonlyArray<string>;
+  readonly tasks: ReadonlyMap<TaskRecord, number>;
+}
+
+/**
+ * Every item `clean` matches: every word met in its text and every filter
+ * set. A series is judged on what all its occurrences share, then stands
+ * as the occurrences `occurrencesOf` gives — search's one per series, a
+ * question's every one in its range — each held to the filters, its days
+ * among them. An override is an item of its own, found by its own text.
+ */
+export const matchCorpus = (
+  corpus: SearchCorpus,
+  clean: SearchQuery,
+  zone: string,
+  occurrencesOf: (master: EventRecord) => ReadonlyArray<EventRecord>,
+): CorpusMatches => {
+  const { near, scores } = corpus.text.match(queryTerms(clean), {
+    exact: clean.exact === true,
+  });
+  const { from: _from, to: _to, ...undated } = clean;
+  const events = new Map<EventRecord, number>();
+  const tasks = new Map<TaskRecord, number>();
+  const skipped: Array<string> = [];
+  for (const [position, score] of scores) {
+    if (position >= corpus.events.length) {
+      const task = corpus.tasks[position - corpus.events.length]!;
+      if (taskMatchesFilters(task, clean)) {
+        tasks.set(task, score);
+      }
+      continue;
+    }
+    const event = corpus.events[position]!;
+    if (!corpus.masters.has(event)) {
+      if (eventMatchesFilters(event, clean, zone)) {
+        events.set(event, score);
+      }
+      continue;
+    }
+    if (!eventMatchesFilters(event, undated, zone)) {
+      continue;
+    }
+    try {
+      for (const occurrence of occurrencesOf(event)) {
+        events.set(occurrence, score);
+      }
+    } catch (error) {
+      // As in the views: one broken rule must not fail the search.
+      skipped.push(`${event.calendarId}/${event.id}: ${String(error)}`);
+    }
+  }
+  return { events, near, skipped, tasks };
+};
+
 /**
  * The `search` rpc: what the views can show that answers `query` — every
  * word of it met in an item's text (`SearchIndex`: at a word's start,
@@ -109,61 +168,29 @@ export const searchCalendar = (
     const zone = engineZoneId(timeZone);
     const nowMs = yield* Clock.currentTimeMillis;
     const corpus = yield* (yield* SearchIndex).corpus;
-    const { near, scores } = corpus.text.match(queryTerms(clean), {
-      exact: clean.exact === true,
+    const { events, near, skipped, tasks } = matchCorpus(corpus, clean, zone, (master) => {
+      const range = seriesRange(master, clean, nowMs, zone);
+      return range.rangeStartUtc >= range.rangeEndUtc
+        ? []
+        : // The walk picks among occurrences inside the query's days: one hit per series, the right one.
+          seriesSearchOccurrences(master, corpus.slotsOf(master), {
+            accept: (occurrence) => eventMatchesFilters(occurrence, clean, zone),
+            nowMs,
+            timeZone: zone,
+            ...range,
+          });
     });
-
-    const eventScores = new Map<EventRecord, number>();
-    const taskScores = new Map<TaskRecord, number>();
-    const skipped: Array<string> = [];
-    for (const [position, score] of scores) {
-      if (position >= corpus.events.length) {
-        const task = corpus.tasks[position - corpus.events.length]!;
-        if (taskMatchesFilters(task, clean)) {
-          taskScores.set(task, score);
-        }
-        continue;
-      }
-      const event = corpus.events[position]!;
-      if (!corpus.masters.has(event)) {
-        if (eventMatchesFilters(event, clean, zone)) {
-          eventScores.set(event, score);
-        }
-        continue;
-      }
-      // A master is judged on what all its occurrences share; the days are the walk's.
-      const { from: _from, to: _to, ...undated } = clean;
-      const range = seriesRange(event, clean, nowMs, zone);
-      if (!eventMatchesFilters(event, undated, zone) || range.rangeStartUtc >= range.rangeEndUtc) {
-        continue;
-      }
-      try {
-        // The walk picks among occurrences inside the query's days: one hit per series, the right one.
-        const occurrences = seriesSearchOccurrences(event, corpus.slotsOf(event), {
-          accept: (occurrence) => eventMatchesFilters(occurrence, clean, zone),
-          nowMs,
-          timeZone: zone,
-          ...range,
-        });
-        for (const occurrence of occurrences) {
-          eventScores.set(occurrence, score);
-        }
-      } catch (error) {
-        // As in the views: one broken rule must not fail the search.
-        skipped.push(`${event.calendarId}/${event.id}: ${String(error)}`);
-      }
-    }
     if (skipped.length > 0) {
       yield* Effect.logWarning('recurring masters skipped in search', { skipped });
     }
     return buildSearchResults({
-      events: [...eventScores.keys()],
-      eventScore: (event) => eventScores.get(event) ?? 0,
+      events: [...events.keys()],
+      eventScore: (event) => events.get(event) ?? 0,
       near,
       nowMs,
       suggestions: suggestionsFor(corpus, clean),
-      tasks: [...taskScores.keys()],
-      taskScore: (task) => taskScores.get(task) ?? 0,
+      tasks: [...tasks.keys()],
+      taskScore: (task) => tasks.get(task) ?? 0,
       timeZone: zone,
     });
   });

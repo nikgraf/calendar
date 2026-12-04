@@ -67,6 +67,7 @@ export * from './scheduling/busy.ts';
 export * from './scheduling/finder.ts';
 export * from './scheduling/findSlots.ts';
 export * from './scheduling/rankSlots.ts';
+export * from './search/ask.ts';
 export * from './search/label.ts';
 export * from './search/match.ts';
 export * from './search/names.ts';

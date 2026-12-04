@@ -137,13 +137,17 @@ tags:
           visible: 'Create with AI, done'
           timeout: 10000
       - assertVisible: '1 of 6'
-      # Search with AI: the Search tab with the lesson's banner over its
-      # chips, the sentence read; Skip ticks it.
+      # Ask your calendar: the Ask screen on the Search tab with the
+      # lesson's banner over its thread, the question asked; Skip ticks it.
       - tapOn:
           id: 'getting-started-row-search'
       - extendedWaitUntil:
           visible:
             id: 'lesson-banner'
+          timeout: 10000
+      - extendedWaitUntil:
+          visible:
+            id: 'ask-answer'
           timeout: 10000
       - tapOn:
           id: 'lesson-skip'
@@ -151,17 +155,11 @@ tags:
           notVisible:
             id: 'lesson-banner'
           timeout: 5000
-      # Out of the Search tab the way flow 25 leaves it: the field's
-      # "Close" ends the search and brings the tab bar back. iOS
-      # activates the field as the tab opens, and its keyboard covers the
-      # tab bar (which Maestro still counts as visible). The tap on the
-      # field first: its "Close" is there whether or not the field still
-      # had the focus.
-      - tapOn: 'Events and tasks'
-      - tapOn: 'Close'
+      # Out of the Ask screen by the tab bar, which stays under a pushed
+      # screen of the Search tab.
       - tapOn: 'Calendar'
       - extendedWaitUntil:
-          visible: 'Search with AI, done'
+          visible: 'Ask your calendar, done'
           timeout: 10000
       # Contacts on this iPhone (access granted ahead, as on CI): the ask
       # answers at once, which ticks the lesson done; Done closes it.

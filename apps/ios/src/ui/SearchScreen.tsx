@@ -3,7 +3,6 @@ import {
   searchFieldSuggestions,
   type SearchState,
   useCalendars,
-  useMarkLesson,
   useSearch,
   useSearchField,
   useTaskLists,
@@ -14,46 +13,40 @@ import {
   type EventSearchHit,
   isBlankSearchQuery,
   makeColorLookup,
-  markMatches,
   queryTerms,
-  REPEAT_MARKER,
   SEARCH_WINDOW_YEARS,
-  searchEventWhen,
   searchFilterChips,
-  searchQueryFromText,
-  searchQueryKey,
   searchQuerySentence,
-  searchTaskWhen,
-  type TaskListInfo,
   type TaskRecord,
   Temporal,
   withoutSearchFilter,
 } from '@calendar/core';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 import { useEditorHost } from './EditorHost.tsx';
-import { LessonBanner } from './lesson/LessonBanner.tsx';
 import { SearchFilterChips } from './SearchFilterChips.tsx';
 import { SearchFiltersSheet } from './SearchFiltersSheet.tsx';
-import { TaskCheck } from './TaskCheck.tsx';
-import { actionText, type ThemeColors, useEventTint, useStyles, useTheme } from './theme.ts';
+import { useSearchHandoff } from './searchHandoff.ts';
+import { EventRow, makeRowStyles, TaskRow } from './SearchRows.tsx';
+import { actionText, type ThemeColors, useStyles, useTheme } from './theme.ts';
 import { MutationNoticeToast } from './Toast.tsx';
 
 /** What a search cannot find: the window Apple Calendar is read over. */
 const WINDOW_NOTE = `Events of any date; Apple Calendar events from ${SEARCH_WINDOW_YEARS} years back to ${SEARCH_WINDOW_YEARS} years ahead.`;
 
 type Row =
+  | { readonly kind: 'ask'; readonly question: string }
   | { readonly hit: EventSearchHit; readonly kind: 'event' }
   | { readonly kind: 'suggestion'; readonly suggestion: SearchFieldSuggestion }
   | { readonly kind: 'task'; readonly task: TaskRecord };
 
 interface Section {
   readonly data: ReadonlyArray<Row>;
-  readonly key: 'best' | 'past' | 'suggestions' | 'tasks' | 'upcoming';
+  readonly key: 'ask' | 'best' | 'past' | 'suggestions' | 'tasks' | 'upcoming';
   readonly title: string;
   readonly total: number;
 }
@@ -104,7 +97,16 @@ export function SearchScreen() {
   const { colors } = useTheme();
   const searchBar = useRef<SearchBarCommands>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const lesson = useSearchLesson(field, (text) => searchBar.current?.setText(text));
+  // What an answer of Ask looked for, handed back: its words and tokens here.
+  const handoff = useSearchHandoff();
+  const takenHandoff = useRef(handoff?.at);
+  useEffect(() => {
+    if (handoff !== null && takenHandoff.current !== handoff.at) {
+      takenHandoff.current = handoff.at;
+      field.showQuery(handoff.query);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one hand-over per `at`
+  }, [handoff]);
 
   // A token taken or Clear: the native field takes the field's text over
   // (it is not controlled; typing never moves the version).
@@ -138,8 +140,7 @@ export function SearchScreen() {
       />
       <SearchResultsList
         header={
-          <View style={{ gap: 6, paddingBottom: 4 }}>
-            {lesson.open ? <LessonBanner id="search" onSkip={lesson.skip} /> : null}
+          <View style={{ paddingBottom: 4 }}>
             <SearchFilterChips
               chips={searchFilterChips(query, field.names)}
               onClear={field.clear}
@@ -150,8 +151,16 @@ export function SearchScreen() {
           </View>
         }
         names={field.names}
+        onAsk={(question) =>
+          router.push({
+            // `at` makes every opening a new one: the screen asks each once.
+            params: { at: String(Date.now()), q: question },
+            pathname: '/search/ask',
+          })
+        }
         onExactly={field.exactly}
         onTake={field.take}
+        question={text.trim()}
         search={search}
         suggestions={suggestions}
         timeZone={timeZone}
@@ -172,79 +181,13 @@ export function SearchScreen() {
   );
 }
 
-/**
- * The Search lesson, opened from the Getting started card with its words
- * (`phrase`, `lesson` and a fresh `at` per opening, as route params): the
- * words go into the field, whose rows offer the date and the person in
- * them. The person's first change (a word, a token, Clear) ticks the
- * lesson as done; Skip ticks it as skipped.
- */
-const useSearchLesson = (
-  field: ReturnType<typeof useSearchField>,
-  /** The native field is not controlled: the words are put into it directly. */
-  showText: (text: string) => void,
-): { readonly open: boolean; readonly skip: () => void } => {
-  const params = useLocalSearchParams<{ at?: string; lesson?: string; phrase?: string }>();
-  const markLesson = useMarkLesson();
-  const [open, setOpen] = useState(false);
-  const taken = useRef<string | undefined>(undefined);
-  const baseline = useRef<string | null>(null);
-  const fieldKey = `${field.state.text}|${searchQueryKey(field.state.query)}`;
-  const { phrase: words } = params;
-  useEffect(() => {
-    if (params.lesson !== '1' || !words || !params.at || taken.current === params.at) {
-      return;
-    }
-    taken.current = params.at;
-    showText(words);
-    field.showQuery(searchQueryFromText(words));
-    baseline.current = null;
-    setOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one opening per `at`
-  }, [params.at, params.lesson, words]);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    if (baseline.current === null) {
-      baseline.current = fieldKey;
-    } else if (baseline.current !== fieldKey) {
-      setOpen(false);
-      void markLesson('search', 'done');
-    }
-  }, [markLesson, open, fieldKey]);
-  return {
-    open,
-    skip: () => {
-      setOpen(false);
-      void markLesson('search', 'skipped');
-    },
-  };
-};
-
-/** The text with the letters a search word met set in bold. */
-function Marked({ text, words }: { text: string; words: ReadonlyArray<string> }) {
-  const styles = useStyles(makeStyles);
-  return (
-    <>
-      {markMatches(text, words).map((piece, index) =>
-        piece.marked ? (
-          <Text key={index} style={styles.mark}>
-            {piece.text}
-          </Text>
-        ) : (
-          piece.text
-        ),
-      )}
-    </>
-  );
-}
-
 function SearchResultsList({
   header,
   names,
+  onAsk,
   onExactly,
   onTake,
+  question,
   search,
   suggestions,
   timeZone,
@@ -252,8 +195,12 @@ function SearchResultsList({
 }: {
   header: ReactElement;
   names: ReturnType<typeof useSearchField>['names'];
+  /** The typed words asked as a question: Ask your calendar. */
+  onAsk: (question: string) => void;
   onExactly: () => void;
   onTake: (suggestion: SearchFieldSuggestion) => void;
+  /** The words typed, which the Ask row heads the list with. */
+  question: string;
   search: SearchState;
   suggestions: ReadonlyArray<SearchFieldSuggestion>;
   timeZone: string;
@@ -273,6 +220,10 @@ function SearchResultsList({
   );
   const { results } = search;
   const sections = useMemo((): ReadonlyArray<Section> => {
+    const asks: ReadonlyArray<Section> =
+      question === ''
+        ? []
+        : [{ data: [{ kind: 'ask' as const, question }], key: 'ask', title: '', total: 1 }];
     const offered: Section = {
       data: suggestions.map((suggestion) => ({ kind: 'suggestion' as const, suggestion })),
       key: 'suggestions',
@@ -280,9 +231,10 @@ function SearchResultsList({
       total: suggestions.length,
     };
     if (results === null) {
-      return offered.data.length > 0 ? [offered] : [];
+      return [...asks, ...(offered.data.length > 0 ? [offered] : [])];
     }
     const all: ReadonlyArray<Section> = [
+      ...asks,
       offered,
       {
         data: results.best.map((best) =>
@@ -312,7 +264,7 @@ function SearchResultsList({
       },
     ];
     return all.filter((section) => section.data.length > 0);
-  }, [results, suggestions]);
+  }, [question, results, suggestions]);
   const marks = [
     ...queryTerms(search.query),
     ...(results?.near ?? []).map((reading) => reading.read),
@@ -368,7 +320,9 @@ function SearchResultsList({
             ? `event:${row.hit.event.accountId}:${row.hit.event.calendarId}:${row.hit.event.id}`
             : row.kind === 'task'
               ? `task:${row.task.accountId}:${row.task.listId}:${row.task.id}`
-              : row.suggestion.id
+              : row.kind === 'ask'
+                ? 'ask'
+                : row.suggestion.id
         }
         ListEmptyComponent={empty}
         ListHeaderComponent={
@@ -395,6 +349,8 @@ function SearchResultsList({
               task={item.task}
               today={today}
             />
+          ) : item.kind === 'ask' ? (
+            <AskRow onPress={() => onAsk(item.question)} question={item.question} />
           ) : (
             <SuggestionRow onPress={() => onTake(item.suggestion)} suggestion={item.suggestion} />
           )
@@ -407,15 +363,17 @@ function SearchResultsList({
             </Text>
           ) : null
         }
-        renderSectionHeader={({ section }) => (
-          <Text
-            accessibilityRole="header"
-            style={styles.sectionLabel}
-            testID={`search-section-${section.key}`}
-          >
-            {section.title}
-          </Text>
-        )}
+        renderSectionHeader={({ section }) =>
+          section.key === 'ask' ? null : (
+            <Text
+              accessibilityRole="header"
+              style={styles.sectionLabel}
+              testID={`search-section-${section.key}`}
+            >
+              {section.title}
+            </Text>
+          )
+        }
         sections={sections}
         stickySectionHeadersEnabled={false}
         testID="search-list"
@@ -434,6 +392,33 @@ function SearchResultsList({
   );
 }
 
+/** "Ask “…”": the words typed, asked as a question on the Ask screen. */
+function AskRow({ onPress, question }: { onPress: () => void; question: string }) {
+  const styles = useStyles(makeStyles);
+  const rows = useStyles(makeRowStyles);
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityHint="Asks your calendar"
+      accessibilityLabel={`Ask “${question}”`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [rows.row, styles.suggestion, pressed && rows.rowPressed]}
+      testID="search-ask"
+    >
+      <SymbolView
+        name="sparkles"
+        size={16}
+        style={styles.symbol}
+        tintColor={colors['text-secondary']}
+      />
+      <Text numberOfLines={1} style={[rows.title, rows.rowBody]}>
+        Ask “{question}”
+      </Text>
+    </Pressable>
+  );
+}
+
 function SuggestionRow({
   onPress,
   suggestion,
@@ -442,6 +427,7 @@ function SuggestionRow({
   suggestion: SearchFieldSuggestion;
 }) {
   const styles = useStyles(makeStyles);
+  const rows = useStyles(makeRowStyles);
   const { colors } = useTheme();
   const detail = suggestionDetail(suggestion);
   return (
@@ -450,7 +436,7 @@ function SuggestionRow({
       accessibilityLabel={`${suggestion.label}, ${detail}`}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.row, styles.suggestion, pressed && styles.rowPressed]}
+      style={({ pressed }) => [rows.row, styles.suggestion, pressed && rows.rowPressed]}
       testID="search-suggestion"
     >
       <SymbolView
@@ -459,133 +445,24 @@ function SuggestionRow({
         style={styles.symbol}
         tintColor={colors['text-secondary']}
       />
-      <Text numberOfLines={1} style={[styles.title, styles.rowBody]}>
+      <Text numberOfLines={1} style={[rows.title, rows.rowBody]}>
         {suggestion.label}
       </Text>
-      <Text numberOfLines={1} style={styles.meta}>
+      <Text numberOfLines={1} style={rows.meta}>
         {detail}
       </Text>
     </Pressable>
   );
 }
 
-function EventRow({
-  color,
-  hit,
-  marks,
-  onPress,
-  timeZone,
-  today,
-}: {
-  color: string;
-  hit: EventSearchHit;
-  marks: ReadonlyArray<string>;
-  onPress: () => void;
-  timeZone: string;
-  today: string;
-}) {
-  const styles = useStyles(makeStyles);
-  const tint = useEventTint(color);
-  const { event } = hit;
-  const when = searchEventWhen(event, timeZone, today);
-  const label = [event.title, when, event.location, hit.repeating ? 'repeats' : undefined]
-    .filter(Boolean)
-    .join(', ');
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-      testID="search-event"
-    >
-      <View style={[styles.dot, { backgroundColor: tint.edge }]} />
-      <View style={styles.rowBody}>
-        <Text numberOfLines={1} style={styles.title}>
-          <Marked text={event.title} words={marks} />
-          {hit.repeating ? <Text style={styles.repeat}> {REPEAT_MARKER}</Text> : null}
-        </Text>
-        <Text numberOfLines={1} style={styles.meta}>
-          {when}
-        </Text>
-        {event.location ? (
-          <Text numberOfLines={1} style={styles.meta}>
-            <Marked text={event.location} words={marks} />
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-}
-
-function TaskRow({
-  list,
-  marks,
-  onPress,
-  task,
-  today,
-}: {
-  list: TaskListInfo | undefined;
-  marks: ReadonlyArray<string>;
-  onPress: () => void;
-  task: TaskRecord;
-  today: string;
-}) {
-  const styles = useStyles(makeStyles);
-  const done = task.status === 'completed';
-  const meta = [searchTaskWhen(task, today), list?.title].filter(Boolean).join(' · ');
-  return (
-    <Pressable
-      accessibilityLabel={[task.title, done ? 'done' : undefined, meta].filter(Boolean).join(', ')}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-      testID="search-task"
-    >
-      <View style={styles.check}>
-        <TaskCheck checked={done} listColor={list?.colorHex} size="agenda" />
-      </View>
-      <View style={styles.rowBody}>
-        <Text numberOfLines={1} style={[styles.title, done && styles.done]}>
-          <Marked text={task.title} words={marks} />
-        </Text>
-        <Text numberOfLines={1} style={styles.meta}>
-          {meta}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    // Centered on the title's first line.
-    check: {
-      paddingTop: 1,
-    },
     content: {
       paddingBottom: 24,
       paddingHorizontal: 16,
     },
-    done: {
-      color: colors['text-secondary'],
-      textDecorationLine: 'line-through',
-    },
-    dot: {
-      borderRadius: 5,
-      height: 10,
-      marginTop: 6,
-      width: 10,
-    },
     failed: {
       color: colors.danger,
-    },
-    mark: {
-      fontWeight: '700',
-    },
-    meta: {
-      color: colors['text-secondary'],
-      fontSize: 13,
     },
     more: {
       color: colors['text-secondary'],
@@ -614,24 +491,6 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors['text-secondary'],
       fontSize: 15,
     },
-    repeat: {
-      color: colors['text-secondary'],
-    },
-    row: {
-      alignItems: 'flex-start',
-      borderRadius: 10,
-      flexDirection: 'row',
-      gap: 10,
-      paddingHorizontal: 4,
-      paddingVertical: 8,
-    },
-    rowBody: {
-      flex: 1,
-      gap: 1,
-    },
-    rowPressed: {
-      backgroundColor: colors.fill,
-    },
     screen: {
       backgroundColor: colors.canvas,
       flex: 1,
@@ -652,11 +511,6 @@ const makeStyles = (colors: ThemeColors) =>
     symbol: {
       height: 18,
       width: 18,
-    },
-    title: {
-      color: colors.text,
-      fontSize: 16,
-      fontWeight: '500',
     },
     // The toast stands on this area's bottom edge: the tab bar's top.
     toastArea: {
