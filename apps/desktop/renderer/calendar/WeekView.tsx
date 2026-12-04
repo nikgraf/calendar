@@ -267,6 +267,20 @@ export function WeekView({
     observer.observe(scroller);
     return () => observer.disconnect();
   }, [scrollRef]);
+  // A day column's width: the timed layout's rails and overlap follow it.
+  const [viewportWidth, setViewportWidth] = useState(0);
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) {
+      return;
+    }
+    const measure = () => setViewportWidth(viewport.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
+  const columnWidth = viewportWidth / days.length;
   // The view's height (day headers to bottom): an expanded all-day lane
   // takes at most a third of it before it scrolls inside itself.
   const [viewHeight, setViewHeight] = useState(0);
@@ -516,8 +530,13 @@ export function WeekView({
                         .filter(
                           (draft) => draft.startUtc < range.endUtc && draft.endUtc > range.startUtc,
                         )
-                        .map((draft) => timedEventBox(draft, draftKey(draft), day, timeZone)),
+                        .map((draft) => ({
+                          ...timedEventBox(draft, draftKey(draft), day, timeZone),
+                          // A draft's block says what it is; a rail could not.
+                          keepsColumn: true,
+                        })),
                     ),
+                  columnWidth,
                 );
                 const isToday = Temporal.PlainDate.compare(day, today) === 0;
                 const weekend = isShadedDay(shaded, day);
@@ -530,7 +549,9 @@ export function WeekView({
                   <div
                     aria-label={`${day.toLocaleString('en-US', { day: 'numeric', month: 'long', weekday: 'long' })}: press Enter for a new event`}
                     // The hour-line gradient paints over the weekend background.
-                    className={`relative border-l border-hairline outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${weekend ? 'bg-weekend' : ''}`}
+                    // `--day-surface` is the column's own color, for the gap
+                    // around a block that lies over another.
+                    className={`relative border-l border-hairline outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${weekend ? 'bg-weekend [--day-surface:var(--weekend)]' : '[--day-surface:var(--canvas)]'}`}
                     data-day={iso}
                     data-weekend={weekend ? 'true' : undefined}
                     key={iso}
@@ -596,6 +617,7 @@ export function WeekView({
                         <TimedEventBlock
                           box={box}
                           color={colorOf(event)}
+                          columnWidth={columnWidth}
                           drag={drag}
                           event={event}
                           hourHeight={HOUR_HEIGHT}

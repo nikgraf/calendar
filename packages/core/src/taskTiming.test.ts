@@ -219,15 +219,18 @@ describe('timedTaskSlot', () => {
       const epoch = (time: string) =>
         Temporal.PlainDateTime.from(`${dueDate}T${time}`).toZonedDateTime(timeZone)
           .epochMilliseconds;
-      const placed = layoutDayColumn([
-        timedEventBox(
-          { endUtc: epoch('10:15'), startUtc: epoch('09:15') },
-          'event',
-          Temporal.PlainDate.from(dueDate),
-          timeZone,
-        ),
-        { ...timedTaskSlot(timed)!, id: calendarTaskKey(timed) },
-      ]);
+      const placed = layoutDayColumn(
+        [
+          timedEventBox(
+            { endUtc: epoch('10:15'), startUtc: epoch('09:15') },
+            'event',
+            Temporal.PlainDate.from(dueDate),
+            timeZone,
+          ),
+          { ...timedTaskSlot(timed)!, id: calendarTaskKey(timed) },
+        ],
+        300,
+      );
 
       expect(placed).toHaveLength(2);
       for (const box of placed) {

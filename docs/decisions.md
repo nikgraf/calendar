@@ -635,6 +635,15 @@ was cut (pruned 2026-11-17).
 
 ## Calendar: editing, gestures, views
 
+- **A crowded day: rails, then overlap** (2026-12-04, #400) — one layout
+  that follows the column's width (`layoutDayColumn`): below 68 pt a
+  column, the longest event others start inside moves to a rail at the
+  left edge (two fifths at most, a stripe without words below 80 pt), and
+  what still does not fit lies over the earlier blocks a step in. The day
+  view keeps plain columns. Rejected: a design per view (a day rearranged
+  on every switch or resize), a count for what does not fit, lanes with a
+  label per event, overlap alone. Open: what a tap on an iPhone week's
+  stripe should open (the event, or the day).
 - **iOS chevrons only where nothing else pages** (2026-11-30, #391) —
   Day, 2 Days and Week page by swiping, so their header drops ‹ › and
   keeps Today, which Nik found useful in every view; Month and Agenda

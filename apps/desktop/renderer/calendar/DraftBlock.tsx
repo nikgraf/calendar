@@ -1,5 +1,6 @@
 import { formatClockTime, type FreeSlot, type PositionedBox } from '@calendar/core';
 import type { DraftOccurrence } from '@calendar/app-state';
+import { clearPixels, isCompact } from './blockText.ts';
 import { useTint } from './tint.ts';
 
 /** The hatched fill of a draft, over the tint's edge color: pattern, not brightness, says "not yet". */
@@ -32,14 +33,19 @@ export function DraftBlock({
   const tint = useTint()(occurrence.color);
   const dayMinutes = 24 * 60;
   const pixelHeight = box.height * dayMinutes * (hourHeight / 60);
-  const compact = pixelHeight < 28;
+  // An event that starts inside the draft lies over it: the time line goes
+  // where it would be cut.
+  const compact = isCompact(clearPixels(box, pixelHeight, hourHeight));
   const times = `${formatClockTime(occurrence.startUtc, timeZone)} – ${formatClockTime(occurrence.endUtc, timeZone)}`;
   const candidate = occurrence.kind === 'candidate' ? occurrence.slot : undefined;
   const pick = () => onClick(occurrence.draftId, candidate);
   return (
     <div
       aria-label={candidate ? `Free slot: ${times}` : `Draft: ${occurrence.title}, ${times}`}
-      className={`absolute z-10 cursor-pointer overflow-hidden rounded-event border px-1.5 py-0.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      // No z-index of its own: the column draws its boxes in the layout's
+      // paint order, so an event that starts inside a draft lies over it
+      // like over any block, and stays in sight while the editor is open.
+      className={`absolute cursor-pointer overflow-hidden rounded-event border px-1.5 py-0.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
         candidate ? 'border-dotted opacity-70' : 'border-dashed'
       } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
       data-color={occurrence.color}
