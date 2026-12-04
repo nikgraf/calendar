@@ -1075,8 +1075,8 @@ Rules a change to the queue keeps (each broke once):
   Google row and the device list, add the people on a year of events
   (`loadRecentEvents`, read at most every 5 minutes unless a store failed
   to answer, and shared with dictation's names; `peopleMet` counts each
-  occurrence and an Apple meeting's organizer, the user's own accounts
-  left out), so a guest no address book holds is offered and an address
+  occurrence and a meeting's organizer the guest list leaves out, the
+  user's own accounts and Google calendars' own addresses left out), so a guest no address book holds is offered and an address
   no address book names takes the name an event gives (`withPeopleMet`),
   and rank them whole: the best match, then the person met more often and
   more lately, then saved before "other contacts", then the alphabet

@@ -72,12 +72,20 @@ describe('peopleMet', () => {
     expect([...met.keys()]).toEqual(['dana@example.com']);
   });
 
-  it("counts an Apple meeting's organizer, whom EventKit leaves out of the guests", () => {
+  it("counts a meeting's organizer the guests leave out, never a calendar's own address", () => {
     const apple = { accountId: APPLE_CALENDAR_ACCOUNT_ID };
     const met = peopleMet([
+      // EventKit usually leaves the organizer out of the guests.
       event('a', 1000, [{ email: 'me@example.com', isSelf: true }], 'confirmed', {
         ...apple,
         organizerEmail: 'olga@example.com',
+      }),
+      // So does a Google event created through the API (a booking tool's).
+      event('e', 5000, [{ email: 'me@example.com', isSelf: true }], 'confirmed', {
+        organizerEmail: 'sam@example.com',
+      }),
+      event('f', 6000, [{ email: 'tia@example.com' }], 'confirmed', {
+        organizerEmail: 'Holidays@import.calendar.google.com',
       }),
       // Organized by the user: the bridge lists them as the organizer and self.
       event(
@@ -92,7 +100,7 @@ describe('peopleMet', () => {
       ),
       // No guests: not a meeting, whoever the organizer is.
       event('c', 3000, [], 'confirmed', { ...apple, organizerEmail: 'quinn@example.com' }),
-      // Google lists the organizer among the guests; a calendar's own address is no person.
+      // A secondary calendar organizes as itself: its address is no person.
       event('d', 4000, [{ email: 'rosa@example.com' }], 'confirmed', {
         organizerEmail: 'team@group.calendar.google.com',
       }),
@@ -101,6 +109,8 @@ describe('peopleMet', () => {
       'olga@example.com',
       'pia@example.com',
       'rosa@example.com',
+      'sam@example.com',
+      'tia@example.com',
     ]);
   });
 });

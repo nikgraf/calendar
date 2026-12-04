@@ -1,5 +1,5 @@
 import { emailKey } from './email.ts';
-import { Attendee, Contact, isAppleCalendarAccount, type EventRecord } from '../types.ts';
+import { Attendee, Contact, type EventRecord } from '../types.ts';
 
 /** One person on the user's events: how often, how lately, and a name they were listed by. */
 export interface MetPerson {
@@ -18,12 +18,12 @@ export type PeopleMet = ReadonlyMap<string, MetPerson>;
 export const NO_ONE_MET: PeopleMet = new Map();
 
 /**
- * The people on `events` by address: the guests listed on them, and an
- * Apple meeting's organizer (`eventKitOrganizer`), counted once per event
- * (an occurrence of a series is an event), with the start of the latest
- * and the name it lists them by (an earlier one's when it gives none).
- * The user (`isSelf`, and every address in `own`), rooms and cancelled
- * events are left out.
+ * The people on `events` by address: the guests listed on them, and a
+ * meeting's organizer when not listed (`organizerOf`), counted once per
+ * event (an occurrence of a series is an event), with the start of the
+ * latest and the name it lists them by (an earlier one's when it gives
+ * none). The user (`isSelf`, and every address in `own`), rooms and
+ * cancelled events are left out.
  */
 export const peopleMet = (
   events: ReadonlyArray<EventRecord>,
@@ -35,7 +35,7 @@ export const peopleMet = (
       continue;
     }
     const seen = new Set<string>();
-    for (const guest of [...(event.attendees ?? []), ...eventKitOrganizer(event)]) {
+    for (const guest of [...(event.attendees ?? []), ...organizerOf(event)]) {
       const key = emailKey(guest.email);
       if (seen.has(key)) {
         continue;
@@ -50,20 +50,26 @@ export const peopleMet = (
   return met;
 };
 
+/** A Google calendar's own address (a secondary, imported or holiday calendar's), never a person's. */
+const CALENDAR_ADDRESS = /\.calendar\.google\.com$/u;
+
 /**
- * The organizer of an Apple meeting (one with guests), whom EventKit
- * usually leaves out of `attendees`; the bridge lists the user's own
- * organizing as a self guest, which comes first. Google lists its
- * organizer among the guests, and its `organizerEmail` may be a
- * calendar's own address, not a person's.
+ * The organizer of a meeting (an event with guests), who may be missing
+ * from its `attendees`: EventKit usually leaves them out, and a Google
+ * event created through the API never lists them (the web UI does).
+ * Listed after the guests, so a guest entry for the same address (the
+ * user's own, `isSelf`) is the one that counts. An event on a Google
+ * secondary calendar is organized by the calendar itself, whose address
+ * is no person's.
  */
-const eventKitOrganizer = (event: EventRecord): ReadonlyArray<Attendee> =>
-  isAppleCalendarAccount({ id: event.accountId }) &&
-  (event.attendees ?? []).length > 0 &&
-  event.organizerEmail !== undefined &&
-  event.organizerEmail.trim() !== ''
-    ? [new Attendee({ email: event.organizerEmail, isOrganizer: true, responseStatus: 'accepted' })]
+const organizerOf = (event: EventRecord): ReadonlyArray<Attendee> => {
+  const email = event.organizerEmail?.trim() ?? '';
+  return (event.attendees ?? []).length > 0 &&
+    email !== '' &&
+    !CALENDAR_ADDRESS.test(emailKey(email))
+    ? [new Attendee({ email, isOrganizer: true, responseStatus: 'accepted' })]
     : [];
+};
 
 const metAgain = (
   known: MetPerson | undefined,
