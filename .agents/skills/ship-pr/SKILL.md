@@ -154,15 +154,20 @@ the next number.
    desktop session through Terminal, which also covers `gh`:
 
    ```sh
-   cat > "$SCRATCH/run.sh" <<EOF
-   #!/bin/zsh -l
-   cd '$PWD' && { <commands>; } > '$SCRATCH/run.log' 2>&1; echo "exit \$?" >> '$SCRATCH/run.log'
+   S=<scratch>
+   { printf '#!/bin/zsh -l\ncd %q || exit 1\nexec > %q 2>&1\n{\n' "$PWD" "$S/run.log"
+     cat <<'EOF'
+   <commands, joined with &&>
    EOF
-   chmod +x "$SCRATCH/run.sh" && open -a Terminal "$SCRATCH/run.sh"
+     printf '}\necho "exit $?"\n'
+   } > "$S/run.sh"
+   chmod +x "$S/run.sh" && open -a Terminal "$S/run.sh"
    ```
 
-   The commands run in a new Terminal window; the work is done when
-   `run.log` ends in an `exit <n>` line.
+   The quoted `'EOF'` keeps `$(gh auth token)` and the like for Terminal
+   to expand. The commands run in a new Terminal window, from the current
+   directory; the work is done when `$S/run.log` ends in an `exit <n>`
+   line.
 2. Read its number and commit the record in `docs/decisions.md` under its
    area, citing `(#<n>)`: the decision, the alternatives rejected, what it
    leaves open — ten lines at most. The mechanism goes in the current-state
