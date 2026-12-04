@@ -62,6 +62,10 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
  * accounts (Back to such a root froze iOS 26 while it had a large title),
  * and the header's account button carries its sign-in dot.
  * Served by the in-process fake API; nothing here ever reaches Google.
+ *
+ * Dated from the day the app launched on. Each launch builds it again and
+ * pulls every item again, so on a database an earlier day's launch filled
+ * (a CI shard that runs across midnight) the items sit on today too.
  */
 export const googleFixture: GoogleFixture = {
   accounts: [
