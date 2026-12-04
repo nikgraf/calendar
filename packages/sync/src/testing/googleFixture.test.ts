@@ -16,6 +16,7 @@ import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
+import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from '../appleCalendarEvents.ts';
 import { SyncEngine } from '../engine.ts';
@@ -207,6 +208,10 @@ describe('googleFixtureLayer', () => {
           expect(yield* startOf('fixture-series')).toBe(Date.parse('2030-01-03T12:00:00Z'));
         }),
       );
+      // The next day, on the engine's clock too: a full pass drops the
+      // rows no pass has touched since it began, and on a clock that
+      // stands still that is none of them.
+      yield* TestClock.adjust('1 day');
       yield* launch(
         '2030-01-04',
         Effect.gen(function* () {

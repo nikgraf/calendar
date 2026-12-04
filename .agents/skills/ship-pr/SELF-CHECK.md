@@ -34,6 +34,11 @@ The class found in the most PRs (54), almost all by Opus.
   `x ?? (null === 'v')` and passes on any text (#230, #317).
 - Which branch, ordering or failure path did you add that no test fails
   without? Name the test for each.
+- An assertion that pins a design you rejected ("the row is kept, so no
+  full pass ran"): did you run it against that design? Under `it.effect`
+  the clock stands at 0, so a full pass's `deleteStale`, and every other
+  "older than this pass" check, drops nothing until the test moves the
+  clock (`TestClock.adjust`).
 - A round trip between mounted editors or models: does each side change
   to distinct values before switching? Reusing the original values can
   hide missing field adoption even when every assertion passes.
