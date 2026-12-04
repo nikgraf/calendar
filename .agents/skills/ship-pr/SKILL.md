@@ -161,13 +161,14 @@ the next number.
    EOF
      printf '}\necho "exit $?"\n'
    } > "$S/run.sh"
-   chmod +x "$S/run.sh" && open -a Terminal "$S/run.sh"
+   chmod +x "$S/run.sh" && rm -f "$S/run.log" && open -a Terminal "$S/run.sh"
    ```
 
    The quoted `'EOF'` keeps `$(gh auth token)` and the like for Terminal
-   to expand. The commands run in a new Terminal window, from the current
-   directory; the work is done when `$S/run.log` ends in an `exit <n>`
-   line.
+   to expand; likewise Terminal's shell knows none of this
+   shell's variables, so write values (`$FP`, `$UDID`) into the commands.
+   The commands run in a new Terminal window, from the current directory;
+   the work is done when `$S/run.log` ends in an `exit <n>` line.
 2. Read its number and commit the record in `docs/decisions.md` under its
    area, citing `(#<n>)`: the decision, the alternatives rejected, what it
    leaves open — ten lines at most. The mechanism goes in the current-state

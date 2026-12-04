@@ -139,9 +139,10 @@ git -C "$WT" add <branch-slug> && git -C "$WT" commit -q --no-verify -m "Screens
 git -C "$WT" push -q origin pr-screenshots && git worktree remove "$WT"
 ```
 
-A push that fails with "could not read Username" from a shell outside
-the desktop login is the Keychain case in `SKILL.md`, step 8: push from
-Terminal.
+From a shell outside the desktop login (the Keychain case in `SKILL.md`,
+step 8) run the whole block from Terminal, not only the push: the fetch
+fails there too, hidden by `2>/dev/null`, and the block then starts a new
+orphan branch that GitHub refuses as non-fast-forward.
 
 Reference each image as
 `https://github.com/nikgraf/calendar/blob/pr-screenshots/<branch-slug>/<file>.png?raw=true`
