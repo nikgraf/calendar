@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import {
   type AskContext,
+  askDays,
   type AskReading,
   askReadingOf,
   askSaid,
@@ -167,11 +168,11 @@ const wordsKey = (words: ReadonlyArray<string>): string =>
 const daysText = (from: string | undefined, to: string | undefined): string =>
   from === undefined && to === undefined ? NONE : `${from ?? ''}..${to ?? ''}`;
 
-/** The days a case's words name on `today`. */
-const expectedDays = (days: DaysSaid, today: string): string =>
-  typeof days === 'string'
-    ? daysText(daysOf(days, today)?.from, daysOf(days, today)?.to)
-    : daysText(daysOf(days.from, today)?.from, daysOf(days.to, today)?.to);
+/** The days a case's words name on `today`, read as the app reads them for its answer. */
+const expectedDays = (days: DaysSaid, answer: AskAnswer, today: string): string => {
+  const read = askDays(typeof days === 'string' ? { when: days } : days, answer, today);
+  return daysText(read?.from, read?.to);
+};
 
 /** The names of the calendars and lists a query searches. */
 const containersText = (reading: Extract<AskReading, { kind: 'plan' }>): string => {
@@ -224,7 +225,7 @@ export const checkAsk = (expect: AskExpectation, reading: AskReading, today: str
     days:
       expect.days === null
         ? got.days === NONE
-        : expect.days.map((days) => expectedDays(days, today)).includes(got.days),
+        : expect.days.map((days) => expectedDays(days, expect.answer, today)).includes(got.days),
     kind: [expect.kind].flat().includes(query.kind ?? null),
     words: expect.words.map((words) => wordsKey(searchWords(words))).includes(got.words),
   };

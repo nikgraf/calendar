@@ -223,13 +223,34 @@ describe('ask handler', () => {
     }).pipe(Effect.provide(testLayer())),
   );
 
+  it.effect('says when a word was read as a near spelling, not as the one asked', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      const query = { terms: ['lunch', 'sarha'] };
+      const latest = yield* ask('latest', query);
+      expect(latest.near).toEqual([{ read: 'sarah', typed: 'sarha' }]);
+      expect(
+        askAnswerSentence({
+          answer: 'latest',
+          query,
+          result: latest,
+          timeZone: VIENNA,
+          today: TODAY,
+        }),
+      ).toBe(
+        'No “sarha”, so for “sarah”: Last: Lunch with Sarah, Thu, Nov 12 · 12:30 – 1:30 PM (3 weeks ago).',
+      );
+    }).pipe(Effect.provide(testLayer())),
+  );
+
   it.effect('says when nothing matches', () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
       yield* seed;
       const query = { from: '2026-12-07', terms: ['dentist'], to: '2026-12-13' };
       const found = yield* ask('next', query);
-      expect(found).toEqual({ past: 0, rows: [], upcoming: 0 });
+      expect(found).toEqual({ near: [], past: 0, rows: [], upcoming: 0 });
       expect(
         askAnswerSentence({ answer: 'next', query, result: found, timeZone: VIENNA, today: TODAY }),
       ).toBe('Nothing coming up (Dec 7 – Dec 13).');

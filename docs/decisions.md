@@ -1455,15 +1455,14 @@ was cut (pruned 2026-11-17).
   (id kept), answered by its demo until the model is here. Rejected:
   Apple's model, an Undo. Open: actions from an answer (todo.md).
 - **A question's plan copies the words; code reads them** (2026-12-04,
-  #PR) — no dates in the plan: the model copies the words that say when
-  (`when`, or `from` and `to`) and the search's date reader reads them,
-  so the prompt shows no days and no today, and `said.ts` is unchanged.
-  Names and places are `words`. A calendar or list is looked up by name
-  with compounds in mind: a word said starts a word of the name, or
-  starts with one of four letters or more ("Einkaufsliste" finds
-  "Einkauf"). The date reader learnt "morgen" (not "am Morgen"),
-  "heuer" and "Jänner". Rejected: a "Days:" line, `people` and `place`
-  fields, past offsets in `said.ts`.
+  #PR) — the model copies the words that say when (`when`, or `from`
+  and `to`) and the search's date reader reads them, so the prompt shows
+  no days and no today. Names and places are `words`; a calendar or list
+  is looked up by name, compounds in mind ("Einkaufsliste" finds
+  "Einkauf"). A part code keeps none of (days it cannot read, words or a
+  calendar not said) fails the question rather than widening it, and a
+  near spelling is named in the answer. Rejected: a "Days:" line,
+  `people` and `place` fields, past offsets in `said.ts`.
 - **Model v3: three teacher answers a turn, a last day as said, the
   prompt tied to its release** (2026-12-03, #395) — the teacher is not
   the same run to run (24% of turns had more than one reading), so a

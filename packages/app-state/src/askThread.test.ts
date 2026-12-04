@@ -4,14 +4,16 @@ import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   answerQuestion,
+  askedQuestion,
   type AskInput,
   type AskThreadState,
   askTurnBefore,
   type AskThreadTurn,
+  droppedQuestion,
   landAskTurn,
 } from './askThread.ts';
 
-const EMPTY: AskResult = { past: 0, rows: [], upcoming: 0 };
+const EMPTY: AskResult = { near: [], past: 0, rows: [], upcoming: 0 };
 
 const inputWith = (asked: Array<{ answer: AskAnswer; query: SearchQuery }>): AskInput => ({
   backend: {
@@ -38,7 +40,7 @@ describe('answerQuestion', () => {
         answer: 'count',
         kind: 'answered',
         query: { from: '2026-11-01', terms: ['lunch', 'sarah'], to: '2026-11-30' },
-        result: { past: 3, rows: [], upcoming: 0 },
+        result: { near: [], past: 3, rows: [], upcoming: 0 },
         sentence: '3 matches (Nov 1 – Nov 30).',
       },
       plan: { answer: 'count', when: 'last month', words: 'lunch sarah' },
@@ -95,5 +97,26 @@ describe('landAskTurn', () => {
       pending: null,
       turns: [turn('b')],
     });
+  });
+
+  it('drops the answer of a dictated phrase let go of, and lands the grown one', () => {
+    const before: AskThreadState = { id: 2, pending: null, turns: [turn('a')] };
+    // "how many times did I" sent at a pause, then let go of when the words grew.
+    const sent = askedQuestion(before, 3, 'how many times did I', false);
+    const dropped = droppedQuestion(sent, 4);
+    expect(dropped).toEqual({ id: 4, pending: null, turns: [turn('a')] });
+    expect(landAskTurn(dropped, 3, turn('how many times did I'))).toBe(dropped);
+    const grown = askedQuestion(dropped, 5, 'how many times did I see Marta', false);
+    expect(landAskTurn(grown, 3, turn('how many times did I'))).toBe(grown);
+    expect(landAskTurn(grown, 5, turn('how many times did I see Marta'))).toEqual({
+      id: 5,
+      pending: null,
+      turns: [turn('a'), turn('how many times did I see Marta')],
+    });
+  });
+
+  it('starts a new thread without the turns before', () => {
+    const before: AskThreadState = { id: 2, pending: null, turns: [turn('a')] };
+    expect(askedQuestion(before, 3, 'b', true)).toEqual({ id: 3, pending: 'b', turns: [] });
   });
 });

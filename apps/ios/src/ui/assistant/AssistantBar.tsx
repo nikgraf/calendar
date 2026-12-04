@@ -159,6 +159,19 @@ function DemoBar({
   );
 }
 
+/** The typed field's name and placeholder. */
+interface FieldWords {
+  readonly label: string;
+  readonly placeholder: string;
+}
+
+const PHRASE_WORDS: FieldWords = {
+  label: 'Describe what to add',
+  placeholder: 'Lunch with Sarah tomorrow at 1',
+};
+
+const CHANGE_WORDS: FieldWords = { label: 'Describe a change', placeholder: 'Type a change' };
+
 /**
  * The Assistant's bar, at the bottom by the thumb: Type, the microphone,
  * Form. Speaking is the way in — one tap of the microphone listens, each
@@ -176,19 +189,6 @@ function DemoBar({
  * answers. The marker id says the availability check resolved, and under
  * which model (the flows wait for it).
  */
-/** The typed field's name and placeholder. */
-interface FieldWords {
-  readonly label: string;
-  readonly placeholder: string;
-}
-
-const PHRASE_WORDS: FieldWords = {
-  label: 'Describe what to add',
-  placeholder: 'Lunch with Sarah tomorrow at 1',
-};
-
-const CHANGE_WORDS: FieldWords = { label: 'Describe a change', placeholder: 'Type a change' };
-
 export function AssistantBar({
   demo,
   hasDrafts,

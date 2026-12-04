@@ -171,7 +171,10 @@ export function AskScreen() {
     taskLists,
     timeZone,
   });
-  const quick = useQuickAddModel({ onPhrase: thread.ask, speech });
+  const quick = useQuickAddModel({ dropPhrase: thread.drop, onPhrase: thread.ask, speech });
+  // The Ask row's question is on its way without the bar: a follow-up
+  // waits for it, as for the bar's own, to read the turn before it.
+  const bar = thread.pending === null || quick.busy ? quick : { ...quick, busy: true };
   const [typing, setTyping] = useState(false);
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -271,7 +274,7 @@ export function AskScreen() {
           micStyle={NO_MOTION}
           onTyping={setTyping}
           previewing={false}
-          quick={quick}
+          quick={bar}
           status={asker.status}
           typing={typing}
           words={{ label: 'Type a question', placeholder: 'Type a question' }}

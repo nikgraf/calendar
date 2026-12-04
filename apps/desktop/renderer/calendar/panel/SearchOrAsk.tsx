@@ -1,7 +1,7 @@
 import { lessonDemoModel } from '@calendar/ai';
 import { useAskThread } from '@calendar/app-state';
 import { type CalendarInfo, LESSON_ASK_QUESTION, type TaskListInfo } from '@calendar/core';
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   assistantStatusOf,
   desktopAssistantModel,
@@ -36,16 +36,33 @@ export const useAskMode = ({
     timeZone,
   });
   const [asking, setAsking] = useState(false);
+  // The Ask row's words while the model is not ready (its state not in
+  // yet, or the notice's download on its way): asked once it is.
+  const [waiting, setWaiting] = useState<{ readonly question: string } | null>(null);
+  const asked = useRef<{ readonly question: string } | null>(null);
+  const askWaiting = useEffectEvent(() => {
+    if (ready && waiting !== null && asked.current !== waiting) {
+      asked.current = waiting;
+      void thread.start(waiting.question);
+    }
+  });
+  useEffect(() => askWaiting(), [ready, waiting]);
   return {
     asking,
     /** Back to the search. */
-    leave: () => setAsking(false),
+    leave: () => {
+      setAsking(false);
+      setWaiting(null);
+    },
     /** The Ask row's words, or the lesson's question: a new thread. */
     start: (question: string) => {
       setAsking(true);
-      // Without the model the panel shows its notice: only the lesson's question is answered.
+      // The lesson's question has its demo's answer without the model.
       if (ready || question === LESSON_ASK_QUESTION) {
+        setWaiting(null);
         void thread.start(question);
+      } else {
+        setWaiting({ question });
       }
     },
     thread,

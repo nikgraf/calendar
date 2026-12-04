@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  ASK_FIELDS,
   type AskCase,
   type AskCaseReport,
   type AskReport,
@@ -74,10 +75,10 @@ describe('readAskAnswer', () => {
         words: 'gym',
       },
     });
-    // Days the words did not say are dropped: none searched, none expected.
+    // Days the words did not say: the app cannot read the question, so every part is wrong.
     expect(
       readAskAnswer({ answer: 'count', when: 'last year', words: 'gym' }, askCase, TODAY).failed,
-    ).toEqual(['days']);
+    ).toEqual(ASK_FIELDS);
   });
 
   it('reads a span by its two ends', () => {
@@ -106,9 +107,10 @@ describe('readAskAnswer', () => {
     expect(
       readAskAnswer({ answer: 'list', calendar: 'groceries', kind: 'task' }, askCase, TODAY).failed,
     ).toEqual([]);
+    // A calendar not said: the app cannot read the question, so every part is wrong.
     expect(
       readAskAnswer({ answer: 'list', calendar: 'work', kind: 'task' }, askCase, TODAY).failed,
-    ).toEqual(['calendar']);
+    ).toEqual(ASK_FIELDS);
   });
 
   it('keeps a follow-up to its question and the plan before it', () => {

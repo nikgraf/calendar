@@ -70,7 +70,9 @@ const timed = (entries: ReadonlyArray<Placed>) =>
  * of times. The latest needs nothing after now and the next nothing
  * before it, so neither expands that side. The latest is the match over
  * last, the next the match not over that comes first; a row without a
- * time (an undated task) is neither, but counts and is listed.
+ * time (an undated task) is neither, but counts and is listed. A word
+ * that matches nothing is read as its near spelling, as in a search, and
+ * the result says so (`near`), for the sentence to tell.
  */
 export const askCalendar = (
   answer: AskAnswer,
@@ -93,7 +95,7 @@ export const askCalendar = (
         : daySpanRange(Temporal.PlainDate.from(clean.to), 1, zone).endUtc;
     // A day either side of now: an all-day occurrence's UTC instants are hours off the zone's day.
     const end = answer === 'latest' ? Math.min(last, nowMs + DAY_MS) : last;
-    const { events, skipped, tasks } = matchCorpus(corpus, clean, zone, (master) => {
+    const { events, near, skipped, tasks } = matchCorpus(corpus, clean, zone, (master) => {
       const start = Math.max(
         first ?? master.startUtc - DAY_MS,
         answer === 'next' ? nowMs - DAY_MS : Number.NEGATIVE_INFINITY,
@@ -120,5 +122,10 @@ export const askCalendar = (
         : answer === 'next'
           ? timed(upcoming)
           : [...upcoming, ...past].slice(0, ASK_ROW_LIMIT);
-    return { past: past.length, rows: rows.map((entry) => entry.row), upcoming: upcoming.length };
+    return {
+      near,
+      past: past.length,
+      rows: rows.map((entry) => entry.row),
+      upcoming: upcoming.length,
+    };
   });

@@ -102,6 +102,11 @@ The class found in the most PRs (54), almost all by Opus.
   write's reach agree?
 - Does each call get its own time budget, started when the call starts,
   and does a timeout keep what already finished?
+- Where code drops a part of a request it cannot read (a date the reader
+  does not know, words not said, a name nothing is called): does the
+  rest then answer a wider question, stated as fact? Ask counted "since
+  March" over all time and answered a near spelling as the name asked
+  for; fail, or say what was read instead (Ask's first Opus round).
 
 ## The sync queue (`applyOp.ts`, `mutations.ts`, the engine)
 

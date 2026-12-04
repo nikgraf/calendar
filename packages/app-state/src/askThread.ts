@@ -98,7 +98,7 @@ export const answerQuestion = async (
 
 /** A thread as the hook holds it. */
 export interface AskThreadState {
-  /** Which thread this is: a new one starts with the next id. */
+  /** The question asked last: a newer one, a new thread or a dropped phrase takes the next id. */
   readonly id: number;
   /** The question on its way. */
   readonly pending: string | null;
@@ -106,23 +106,41 @@ export interface AskThreadState {
 }
 
 /**
- * A turn lands in the thread it was asked in. A thread started while it was
- * on its way (Escape and ⌘↩ on the Mac) keeps its own turns and its own
- * question on the way.
+ * A turn lands only while its question is the one asked last in the
+ * thread. A thread started while it was on its way (Escape and ⌘↩ on the
+ * Mac) keeps its own turns and its own question on the way; a dictated
+ * phrase let go of (its words grew) leaves no turn.
  */
 export const landAskTurn = (
   thread: AskThreadState,
-  askedIn: number,
+  askedAs: number,
   turn: AskThreadTurn,
 ): AskThreadState =>
-  thread.id === askedIn ? { ...thread, pending: null, turns: [...thread.turns, turn] } : thread;
+  thread.id === askedAs ? { ...thread, pending: null, turns: [...thread.turns, turn] } : thread;
+
+/** A question asked as `id`: a follow-up keeps the turns, a new thread (`fresh`) starts without. */
+export const askedQuestion = (
+  thread: AskThreadState,
+  id: number,
+  question: string,
+  fresh: boolean,
+): AskThreadState => ({ id, pending: question, turns: fresh ? [] : thread.turns });
+
+/** The question on its way let go of: `id` moves on, so its answer does not land. */
+export const droppedQuestion = (thread: AskThreadState, id: number): AskThreadState => ({
+  ...thread,
+  id,
+  pending: null,
+});
 
 /**
  * The thread as a hook: its turns and the question on its way. `start`
  * asks a question as a new thread (the Ask row, the lesson); `ask`
- * follows up on the turns before it. A question that fails (the model
- * gone, the lookup) is a turn that says so, so neither rejects: each
- * resolves when the turn is in.
+ * follows up on the turns before it, once the question on its way is in
+ * (the apps hold the field until then); `drop` lets the question on its
+ * way go (`dropPhrase`: a dictated phrase that grew). A question that
+ * fails (the model gone, the lookup) is a turn that says so, so neither
+ * rejects: each resolves when the turn is in.
  */
 export const useAskThread = ({ timeZone, ...input }: Omit<AskInput, 'today'>) => {
   const [thread, setThread] = useState<AskThreadState>({ id: 0, pending: null, turns: [] });
@@ -140,15 +158,23 @@ export const useAskThread = ({ timeZone, ...input }: Omit<AskInput, 'today'>) =>
   };
   return {
     ask: (question: string): Promise<undefined> => {
-      setThread((latest) => ({ ...latest, pending: question }));
-      return run(ids.current, question, thread.turns);
+      ids.current += 1;
+      const id = ids.current;
+      setThread((latest) => askedQuestion(latest, id, question, false));
+      return run(id, question, thread.turns);
+    },
+    drop: () => {
+      ids.current += 1;
+      const id = ids.current;
+      setThread((latest) => droppedQuestion(latest, id));
     },
     /** The question being answered: shown in the thread until its turn is in. */
     pending: thread.pending,
     start: (question: string): Promise<undefined> => {
       ids.current += 1;
-      setThread({ id: ids.current, pending: question, turns: [] });
-      return run(ids.current, question, []);
+      const id = ids.current;
+      setThread((latest) => askedQuestion(latest, id, question, true));
+      return run(id, question, []);
     },
     today,
     turns: thread.turns,

@@ -88,6 +88,17 @@ describe('tunedAskAnswer', () => {
   });
 });
 
+/** What a plan reads as: a plan, nothing, or failed. */
+const failed = (answer: Record<string, unknown>, question: string) =>
+  askReadingOf(answer, question, CONTEXT).kind;
+
+/** "in March" read for `answer`, asked on `today`. */
+const daysOf = (answer: string, question: string, today = TODAY) =>
+  askReadingOf({ answer, when: 'in March', words: 'dentist' }, question, {
+    ...CONTEXT,
+    today,
+  });
+
 describe('askReadingOf', () => {
   it('keeps the words said, looks the calendar up and reads the days', () => {
     const reading = askReadingOf(
@@ -129,19 +140,71 @@ describe('askReadingOf', () => {
     ]);
   });
 
-  it('drops what was not said, and days the code cannot read', () => {
+  it('drops a word not said, and an answer it does not know', () => {
     expect(
-      askReadingOf(
-        { answer: 'often', calendar: 'Family', when: 'last summer', words: 'lunch tom' },
-        'when did I last have lunch last summer?',
-        CONTEXT,
-      ),
+      askReadingOf({ answer: 'often', words: 'lunch tom' }, 'when did I last have lunch?', CONTEXT),
     ).toEqual({
       answer: 'list',
       kind: 'plan',
       plan: { answer: 'list', words: 'lunch' },
       query: { terms: ['lunch'] },
     });
+  });
+
+  it('cannot read a plan whose days, words or calendar it keeps none of', () => {
+    // Days the date reader does not read, said or not: else a count over all time.
+    expect(
+      failed(
+        { answer: 'count', when: 'since March', words: 'gym' },
+        'how many times did I go to the gym since March?',
+      ),
+    ).toBe('failed');
+    expect(
+      failed(
+        { answer: 'latest', when: 'last summer', words: 'lunch' },
+        'when did I last have lunch last summer?',
+      ),
+    ).toBe('failed');
+    expect(
+      failed(
+        { answer: 'count', when: 'this year', words: 'gym' },
+        'how many times did I go to the gym?',
+      ),
+    ).toBe('failed');
+    // Words to look for, none of them said: else the latest event of all.
+    expect(
+      failed({ answer: 'latest', words: 'dentist' }, 'Wann war ich zuletzt beim Zahnarzt?'),
+    ).toBe('failed');
+    // A calendar no calendar or list is called: else every calendar.
+    expect(
+      failed({ answer: 'list', calendar: 'family' }, "what's on my family calendar this week?"),
+    ).toBe('failed');
+    expect(askReadingOf({ answer: 'next' }, "what's next?", CONTEXT)).toMatchObject({
+      kind: 'plan',
+      query: { terms: [] },
+    });
+  });
+
+  it('ends a span that reads backwards in the year after', () => {
+    expect(
+      askReadingOf(
+        { answer: 'list', from: 'November', to: 'February', words: 'doctor' },
+        'show me doctor visits between November and February',
+        CONTEXT,
+      ),
+    ).toMatchObject({ query: { from: '2026-11-01', terms: ['doctor'], to: '2027-02-28' } });
+  });
+
+  it('reads a month named bare as the next one for next, the last one for latest', () => {
+    expect(daysOf('next', 'when is my next dentist appointment in March?')).toMatchObject({
+      query: { from: '2027-03-01', to: '2027-03-31' },
+    });
+    expect(daysOf('count', 'how often was I at the dentist in March?')).toMatchObject({
+      query: { from: '2026-03-01', to: '2026-03-31' },
+    });
+    expect(
+      daysOf('latest', 'when was I last at the dentist in March?', '2026-02-10'),
+    ).toMatchObject({ query: { from: '2025-03-01', to: '2025-03-31' } });
   });
 
   it('reads the ends of a span, and a list by its name', () => {

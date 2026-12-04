@@ -406,7 +406,9 @@ follow-ups, English and German) through the Assistant's model's own
 prompt (`buildTunedAskPrompt`, no schema) on the models the
 MODEL_BENCH_* variables name, reads each plan as the app does
 (`askReadingOf`: held to the words, the calendar looked up, the days
-read by the code) and scores each part:
+read by the code; a plan it cannot read, with days the reader does not
+know or words or a calendar it keeps none of, is refused and every part
+counts as wrong) and scores each part:
 
 ```bash
 MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/askBench.e2e.ts
@@ -425,7 +427,7 @@ words the reader knows: the cases fail to load otherwise. The report,
 keeps each prompt and answer; `MODEL_BENCH_RESCORE`, `MODEL_BENCH_COMPARE`,
 `MODEL_BENCH_CASES` and `"blind": true` work as for the finder bench.
 All 86 cases of 2026-12-04 are open; DeepSeek V4 Flash on the teacher's
-prompt read 84 of them right that day.
+prompt read 85 of them right that day.
 
 ## Where the models stand
 

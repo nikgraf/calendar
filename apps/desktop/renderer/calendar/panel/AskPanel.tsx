@@ -164,8 +164,15 @@ export function AskPanel({
 }) {
   const modelState = useAssistantModelState();
   const ready = assistantStatusOf(modelState) === 'ready';
-  const quick = useQuickAddModel({ onPhrase: thread.ask, speech: desktopSpeech });
-  const { busy, handsFree, heard, holding, micDown, micUp, phrase, setPhrase, submit } = quick;
+  const quick = useQuickAddModel({
+    dropPhrase: thread.drop,
+    onPhrase: thread.ask,
+    speech: desktopSpeech,
+  });
+  const { handsFree, heard, holding, micDown, micUp, phrase, setPhrase, submit } = quick;
+  // The Ask row's question is on its way without the field: a follow-up
+  // waits for it, as for the field's own, to read the turn before it.
+  const busy = quick.busy || thread.pending !== null;
   const colorOf = useMemo(() => makeColorLookup(calendars), [calendars]);
   const lists = useMemo(
     () => new Map(taskLists.map((list) => [`${list.accountId}:${list.id}`, list])),
