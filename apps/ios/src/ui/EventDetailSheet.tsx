@@ -126,7 +126,7 @@ export function EventDetailSheet({
   return (
     <View style={styles.container} testID="event-detail">
       <View style={styles.header}>
-        <SheetButton label="Close" onPress={onClose} testID="event-detail-close" />
+        <SheetButton ground="plain" label="Close" onPress={onClose} testID="event-detail-close" />
         <View style={styles.calendarPill}>
           <View style={[styles.dot, { backgroundColor: tint.edge }]} />
           <Text

@@ -68,7 +68,7 @@ export function TaskDetailSheet({
   return (
     <View style={styles.container} testID="task-detail">
       <View style={styles.header}>
-        <SheetButton label="Close" onPress={onClose} testID="task-detail-close" />
+        <SheetButton ground="plain" label="Close" onPress={onClose} testID="task-detail-close" />
         <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.listName}>
           {list?.title ?? (reminder ? 'Reminder' : 'Task')}
         </Text>
