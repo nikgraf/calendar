@@ -51,6 +51,15 @@ describe('searchDatesIn', () => {
     ['next March', '2027-03-01', '2027-03-31', 'next March'],
     ['trips in may', '2026-05-01', '2026-05-31', 'in may'],
     ['October 2025 review', '2025-10-01', '2025-10-31', 'October 2025'],
+    // The words leading into a date are read with it.
+    ['lunch in the last month', '2026-09-01', '2026-09-30', 'in the last month'],
+    ['Termine im letzten Monat', '2026-09-01', '2026-09-30', 'im letzten Monat'],
+    ['in den letzten zwei Wochen', '2026-10-01', '2026-10-14', 'in den letzten zwei Wochen'],
+    ['Rechnungen aus dem letzten Jahr', '2025-01-01', '2025-12-31', 'aus dem letzten Jahr'],
+    ['für den nächsten Monat', '2026-11-01', '2026-11-30', 'für den nächsten Monat'],
+    ['in diesem Jahr', '2026-01-01', '2026-12-31', 'in diesem Jahr'],
+    ['gym in the last 30 days', '2026-09-15', '2026-10-14', 'in the last 30 days'],
+    ['plans for today', '2026-10-14', '2026-10-14', 'for today'],
   ])('%s', (phrase, from, to, words) => {
     expect(dates(phrase)).toEqual({ from, to, words });
   });

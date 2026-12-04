@@ -1,12 +1,5 @@
 import { readFileSync } from 'node:fs';
-import {
-  type AskContext,
-  askDays,
-  type AskReading,
-  askReadingOf,
-  askSaid,
-  searchDatesIn,
-} from '@calendar/ai';
+import { type AskContext, askDays, type AskReading, askReadingOf, askSaid } from '@calendar/ai';
 import {
   AskAnswer,
   CalendarInfo,
@@ -89,8 +82,6 @@ const decodeCases = Schema.decodeUnknownSync(Schema.Array(AskCase));
 /** A day the date reader reads every month and weekday name on, to check a case's days. */
 const CHECK_DAY = '2026-06-17';
 
-const daysOf = (said: string, today: string) => searchDatesIn(said.split(/\s+/u), today);
-
 /** The cases in `ask.json`: one array, ids unique, every day's words ones the app reads. */
 export const loadAskCases = (path: string): ReadonlyArray<AskCase> => {
   const cases = decodeCases(JSON.parse(readFileSync(path, 'utf8')));
@@ -104,7 +95,7 @@ export const loadAskCases = (path: string): ReadonlyArray<AskCase> => {
     const said = 'nothing' in expect ? [] : (expect.days ?? []);
     for (const days of said) {
       const parts = typeof days === 'string' ? [days] : [days.from, days.to];
-      const unread = parts.find((part) => daysOf(part, CHECK_DAY) === undefined);
+      const unread = parts.find((part) => askDays({ when: part }, 'list', CHECK_DAY) === undefined);
       if (unread !== undefined) {
         throw new Error(`ask.json: "${askCase.id}" names days the app does not read: "${unread}"`);
       }

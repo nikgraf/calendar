@@ -202,11 +202,13 @@ export const buildTextIndex = (items: ReadonlyArray<IndexedText>): TextIndex => 
         met = met.filter(([, how]) => MATCH_SCORE[how] === best);
       }
       if (met.length === 0 && options?.exact !== true && typed.length >= NEAR_FROM) {
-        met = vocabulary
-          .filter((word) => withinOneEdit(typed, word))
-          .map((word) => [word, 'near'] as const);
-        if (met.length > 0) {
-          near.push({ read: mostUsed(met.map(([word]) => word)), typed });
+        // One spelling, the one the notice names: "maria" reads as Marta
+        // or as Marie, never as both under one name.
+        const close = vocabulary.filter((word) => withinOneEdit(typed, word));
+        if (close.length > 0) {
+          const read = mostUsed(close);
+          met = [[read, 'near']];
+          near.push({ read, typed });
         }
       }
       const scores = scoresOf(met);

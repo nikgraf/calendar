@@ -188,7 +188,8 @@ const yearsOn = (date: string, years: number): string => {
  * already begun. A span whose end reads before its start ("November to
  * February") is the one today is in or nearest: its start a year back
  * while that is still to come, else its end a year on. Undefined when
- * the reader reads one of them not.
+ * the reader reads one of them not, or not whole: "the first week of
+ * June" is not June, "not last month" not last month.
  */
 export const askDays = (
   { from, to, when }: AskDaysSaid,
@@ -196,7 +197,11 @@ export const askDays = (
   today: string,
 ): { readonly from?: string | undefined; readonly to?: string | undefined } | undefined => {
   const lean = answer === 'next' ? 'ahead' : answer === 'latest' ? 'back' : undefined;
-  const read = (value: string) => searchDatesIn(value.split(/\s+/u), today, lean);
+  const read = (value: string) => {
+    const words = value.trim().split(/\s+/u);
+    const days = searchDatesIn(words, today, lean);
+    return days?.first === 0 && days.count === words.length ? days : undefined;
+  };
   if (when !== undefined) {
     return read(when);
   }
@@ -317,6 +322,21 @@ export const askReadingOf = (answer: unknown, said: string, context: AskContext)
     query: cleanSearchQuery({ ...containers, from, kind, terms: [...terms], to }),
   };
 };
+
+/**
+ * The turn a question after this one reads: this one where code kept a
+ * plan of it (one it answers, or what it held of a refused one), else the
+ * one before. The app's thread keeps it so (`askTurnBefore`), and the
+ * training threads follow it.
+ */
+export const askTurnAfter = (
+  before: AskTurn | undefined,
+  reading: AskReading,
+  question: string,
+): AskTurn | undefined =>
+  reading.kind === 'nothing' || reading.plan === undefined
+    ? before
+    : { plan: reading.plan, question };
 
 /**
  * What a plan may take its values from: the question, and in a follow-up

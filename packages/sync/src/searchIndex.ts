@@ -1,4 +1,5 @@
 import {
+  APPLE_CALENDAR_ACCOUNT_ID,
   buildTextIndex,
   countNames,
   type EventRecord,
@@ -10,6 +11,8 @@ import {
   type TextIndex,
 } from '@calendar/core';
 import {
+  ACCOUNTS_KEY,
+  AccountRepo,
   CALENDARS_KEY,
   EVENTS_KEY,
   EventRepo,
@@ -28,9 +31,10 @@ import { AppleCalendarEvents } from './appleCalendarEvents.ts';
  * as its master), the Apple events EventKit answers for
  * SEARCH_WINDOW_YEARS either side of today (it answers only bounded
  * reads), and every task of the visible lists. Built on the first search
- * and again on the first search after a change: the same invalidation
- * that re-runs the UI's search marks it stale first, so a burst of
- * changes costs one build.
+ * and again on the first search after a change (an account, a calendar, a
+ * list, an event or a task): the same invalidation that re-runs the UI's
+ * search marks it stale first, so a burst of changes costs one build. One
+ * built while EventKit failed to answer serves that search only.
  */
 export interface SearchCorpus {
   /** Stored rows, then Apple events: index positions 0 … events.length - 1. */
@@ -91,14 +95,40 @@ const eventText = (event: EventRecord): IndexedText => ({
 
 const taskText = (task: TaskRecord): IndexedText => ({ notes: task.notes, title: task.title });
 
+interface AppleRead {
+  readonly events: ReadonlyArray<EventRecord>;
+  /** False when EventKit failed to answer: none this time, asked again next search. */
+  readonly kept: boolean;
+}
+
+/**
+ * The Apple events of the window. No account, or one whose access was
+ * lost, is no events until its row changes; a read that fails is no
+ * events for this search only, never kept as the calendar's answer.
+ */
+const appleEvents = Effect.fn('SearchIndex.appleEvents')(function* (nowMs: number) {
+  const account = yield* (yield* AccountRepo).get(APPLE_CALENDAR_ACCOUNT_ID);
+  if (account?.status !== 'ok') {
+    return { events: [], kept: true } satisfies AppleRead;
+  }
+  return yield* (yield* AppleCalendarEvents)
+    .eventsInRangeOrFail(nowMs - APPLE_SPAN_MS, nowMs + APPLE_SPAN_MS)
+    .pipe(
+      Effect.map((events): AppleRead => ({ events, kept: true })),
+      Effect.catchCause((cause) =>
+        Effect.as(Effect.logWarning('search: apple calendar events unavailable', { cause }), {
+          events: [],
+          kept: false,
+        } satisfies AppleRead),
+      ),
+    );
+});
+
 const build = Effect.fn('SearchIndex.build')(function* (nowMs: number) {
   const stored = yield* (yield* EventRepo).getWindow(EARLIEST_UTC, LATEST_UTC);
-  const apple = yield* (yield* AppleCalendarEvents).eventsInRange(
-    nowMs - APPLE_SPAN_MS,
-    nowMs + APPLE_SPAN_MS,
-  );
+  const apple = yield* appleEvents(nowMs);
   const tasks = yield* (yield* TaskRepo).getVisible();
-  const events = [...stored.singles, ...stored.masters, ...apple];
+  const events = [...stored.singles, ...stored.masters, ...apple.events];
   const corpus: SearchCorpus = {
     events,
     masters: new Set(stored.masters),
@@ -123,21 +153,24 @@ const build = Effect.fn('SearchIndex.build')(function* (nowMs: number) {
     tasks,
     text: buildTextIndex([...events.map(eventText), ...tasks.map(taskText)]),
   };
-  return corpus;
+  return { corpus, kept: apple.kept };
 });
 
 const make = Effect.gen(function* () {
   const reactivity = yield* Reactivity;
-  const context = yield* Effect.context<AppleCalendarEvents | EventRepo | TaskRepo>();
+  const context = yield* Effect.context<AccountRepo | AppleCalendarEvents | EventRepo | TaskRepo>();
   // The corpus built last, and the UTC day it was built on: Apple's window moves with the day.
   let built: { readonly corpus: SearchCorpus; readonly day: number } | undefined;
   let changes = 0;
   yield* Effect.acquireRelease(
     Effect.sync(() =>
-      reactivity.registerUnsafe([EVENTS_KEY, TASKS_KEY, CALENDARS_KEY, TASKLISTS_KEY], () => {
-        changes += 1;
-        built = undefined;
-      }),
+      reactivity.registerUnsafe(
+        [ACCOUNTS_KEY, EVENTS_KEY, TASKS_KEY, CALENDARS_KEY, TASKLISTS_KEY],
+        () => {
+          changes += 1;
+          built = undefined;
+        },
+      ),
     ),
     (unregister) => Effect.sync(unregister),
   );
@@ -150,11 +183,12 @@ const make = Effect.gen(function* () {
     }
     const before = changes;
     const fresh = yield* build(nowMs).pipe(Effect.provide(context));
-    // A change while it was built leaves it stale: the next search builds again.
-    if (changes === before) {
-      built = { corpus: fresh, day };
+    // A change while it was built, or Apple events EventKit failed to
+    // give, leave it stale: the next search builds again.
+    if (fresh.kept && changes === before) {
+      built = { corpus: fresh.corpus, day };
     }
-    return fresh;
+    return fresh.corpus;
   });
 
   return { corpus } satisfies SearchIndexShape;
@@ -166,6 +200,6 @@ export class SearchIndex extends Context.Service<SearchIndex, SearchIndexShape>(
   static readonly layer: Layer.Layer<
     SearchIndex,
     never,
-    AppleCalendarEvents | EventRepo | Reactivity | TaskRepo
+    AccountRepo | AppleCalendarEvents | EventRepo | Reactivity | TaskRepo
   > = Layer.effect(SearchIndex)(make);
 }

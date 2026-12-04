@@ -125,24 +125,24 @@ const bareMonthYear = (
       ? today.year - 1
       : today.year;
 
-/** The days `window` names where `pattern` matches the words. */
+/**
+ * The words that lead into a date belong to it: "in the last month", "im
+ * nächsten Monat", "aus dem letzten Jahr", "the day after tomorrow". Read
+ * with it, a phrase reads whole, and taking the date takes them too.
+ */
+const LEAD = String.raw`(?:(?:in|im|during|for|fur|aus|over|within)\s+)?(?:(?:the|die|den|dem|der)\s+)?`;
+
+/** The days `window` names where `pattern`, led as a date may be, matches the words. */
 const at = (pattern: RegExp, text: string, window: () => SearchWindow): Found | undefined => {
-  const match = pattern.exec(text);
+  const match = new RegExp(String.raw`\b${LEAD}(?:${pattern.source})`).exec(text);
   return match ? { index: match.index, length: match[0].length, window: window() } : undefined;
 };
 
-/** "the day after tomorrow", "die letzten 3 Monate": the article belongs to the date. */
-const ARTICLE = String.raw`(?:(?:the|die|den)\s+)?`;
-
 const READERS: ReadonlyArray<Reader> = [
   (text, today) =>
-    at(new RegExp(`\\b${ARTICLE}(?:day after tomorrow|ubermorgen)\\b`), text, () =>
-      day(today.add({ days: 2 })),
-    ),
+    at(/\b(?:day after tomorrow|ubermorgen)\b/, text, () => day(today.add({ days: 2 }))),
   (text, today) =>
-    at(new RegExp(`\\b${ARTICLE}(?:day before yesterday|vorgestern)\\b`), text, () =>
-      day(today.subtract({ days: 2 })),
-    ),
+    at(/\b(?:day before yesterday|vorgestern)\b/, text, () => day(today.subtract({ days: 2 }))),
   // German "morgen" is tomorrow; "am Morgen" is a time of day.
   (text, today) =>
     at(/\b(?<!day after )tomorrow\b|(?<!\bam )\bmorgen\b/, text, () => day(today.add({ days: 1 }))),
@@ -203,7 +203,7 @@ const READERS: ReadonlyArray<Reader> = [
   // "the past 3 days", "the last two weeks", "die letzten 3 Monate": up to today.
   (text, today) => {
     const match = new RegExp(
-      `\\b${ARTICLE}(?:last|past|previous|letzten|vergangenen)\\s+(\\d{1,2}|${SMALL_NUMBER})\\s+(days?|weeks?|months?|tagen?|wochen|monaten?)\\b`,
+      `\\b${LEAD}(?:last|past|previous|letzten|vergangenen)\\s+(\\d{1,2}|${SMALL_NUMBER})\\s+(days?|weeks?|months?|tagen?|wochen|monaten?)\\b`,
     ).exec(text);
     if (!match) {
       return undefined;
@@ -219,7 +219,9 @@ const READERS: ReadonlyArray<Reader> = [
   },
   // "last Friday", "letzten Freitag": the latest one before today.
   (text, today) => {
-    const match = /\b(?:last|past|previous|letzten|vergangenen|vorigen)\s+(\S+)/.exec(text);
+    const match = new RegExp(
+      String.raw`\b${LEAD}(?:last|past|previous|letzten|vergangenen|vorigen)\s+(\S+)`,
+    ).exec(text);
     const [weekday, ...more] = namedWeekdays(match?.[1] ?? '');
     if (!match || weekday === undefined || more.length > 0) {
       return undefined;

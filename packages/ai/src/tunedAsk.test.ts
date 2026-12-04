@@ -5,6 +5,7 @@ import type { LanguageModel, ModelStatus } from './model.ts';
 import {
   type AskContext,
   askReadingOf,
+  askTurnAfter,
   buildTunedAskPrompt,
   tunedAsk,
   tunedAskAnswer,
@@ -179,6 +180,25 @@ describe('askReadingOf', () => {
         'how many times did I go to the gym?',
       ),
     ).toBe('failed');
+    // Days the reader reads only a part of: else a wider question than asked.
+    expect(
+      failed(
+        { answer: 'list', when: 'the first week of June', words: 'gym' },
+        'gym in the first week of June?',
+      ),
+    ).toBe('failed');
+    expect(
+      failed(
+        { answer: 'count', when: 'not last month', words: 'gym' },
+        'how often did I go to the gym, not last month?',
+      ),
+    ).toBe('failed');
+    expect(
+      failed(
+        { answer: 'count', from: 'March', to: 'the first half of this year', words: 'gym' },
+        'how often gym from March to the first half of this year?',
+      ),
+    ).toBe('failed');
     // Words to look for, none of them said: else the latest event of all.
     expect(
       failed({ answer: 'latest', words: 'dentist' }, 'Wann war ich zuletzt beim Zahnarzt?'),
@@ -198,6 +218,22 @@ describe('askReadingOf', () => {
       kind: 'plan',
       query: { terms: [] },
     });
+  });
+
+  it('lets a follow-up read the turn a plan was kept of, a refused one too', () => {
+    const before = { plan: { answer: 'list', words: 'lunch' }, question: 'lunch?' };
+    const question = 'how many times did I go to the gym since March?';
+    const refused = askReadingOf(
+      { answer: 'count', when: 'since March', words: 'gym' },
+      question,
+      CONTEXT,
+    );
+    expect(askTurnAfter(before, refused, question)).toEqual({
+      plan: { answer: 'count', words: 'gym' },
+      question,
+    });
+    expect(askTurnAfter(before, { kind: 'nothing' }, 'thanks')).toBe(before);
+    expect(askTurnAfter(before, { kind: 'failed', reason: 'no' }, 'hm')).toBe(before);
   });
 
   it('keeps what it could hold of a refused plan, for the follow-up', () => {

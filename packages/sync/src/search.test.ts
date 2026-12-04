@@ -1,5 +1,7 @@
 import {
+  type AppleCalendarClientShape,
   type AppleCalendarJson,
+  AppleCalendarRequestError,
   type AppleEventJson,
   makeFakeAppleCalendarClient,
 } from '@calendar/apple-calendar';
@@ -295,6 +297,9 @@ const testLayer = (apple = fake()) =>
 
 const titles = (group: SearchResults['upcoming']) => group.hits.map((hit) => hit.event.title);
 
+const accountsOf = (found: SearchResults) =>
+  new Set([...found.upcoming.hits, ...found.past.hits].map((hit) => hit.event.accountId));
+
 describe('search handler', () => {
   it.effect('finds what the views show, one hit per series', () =>
     Effect.gen(function* () {
@@ -578,6 +583,41 @@ describe('search handler', () => {
       yield* TestClock.setTime(NOW + 40 * 24 * HOUR);
       expect(titles((yield* search('concert')).upcoming)).toEqual(['Concert far ahead']);
     }).pipe(Effect.provide(testLayer(apple)));
+  });
+
+  it.effect('forgets the events and tasks of an account removed since the last search', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      const before = yield* search('lunch');
+      expect(accountsOf(before).has('acc')).toBe(true);
+      expect(before.tasks.total).toBeGreaterThan(0);
+      yield* (yield* AccountRepo).remove('acc');
+      const after = yield* search('lunch');
+      expect(accountsOf(after).has('acc')).toBe(false);
+      expect(after.tasks.tasks.every((entry) => entry.accountId !== 'acc')).toBe(true);
+    }).pipe(Effect.provide(testLayer())),
+  );
+
+  it.effect('asks EventKit again on the next search after it failed to answer', () => {
+    const apple = fake();
+    let failing = true;
+    const client: AppleCalendarClientShape = {
+      ...apple.client,
+      events: (params) =>
+        failing
+          ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+          : apple.client.events(params),
+    };
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      // The rest is found without them…
+      expect(titles((yield* search('lunch')).upcoming)).not.toContain('Lunch at the lake');
+      failing = false;
+      // …and nothing changed since, yet the next search has them.
+      expect(titles((yield* search('lunch')).upcoming)).toContain('Lunch at the lake');
+    }).pipe(Effect.provide(testLayer({ ...apple, client })));
   });
 
   it.effect('reads a word that meets nothing as its near spelling, unless asked exactly', () =>

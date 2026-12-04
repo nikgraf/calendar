@@ -56,6 +56,10 @@ The class found in the most PRs (54), almost all by Opus.
 - Adding a test id: did you search existing specs for selectors that rely
   on its absence, such as `:not([data-testid])`, and update those consumers?
 
+- A cache of rows in the backend (the search corpus): which write
+  changes what it holds without a key it listens to? Removing an account
+  deletes its events and tasks under the accounts key alone.
+
 ## Answers that arrive late
 
 - For each await whose answer lands in a draft or on screen (a turn, a
@@ -106,7 +110,9 @@ The class found in the most PRs (54), almost all by Opus.
   does not know, words not said, a name nothing is called): does the
   rest then answer a wider question, stated as fact? Ask counted "since
   March" over all time and answered a near spelling as the name asked
-  for; fail, or say what was read instead (Ask's first Opus round).
+  for; fail, or say what was read instead (Ask's first Opus round). The
+  same for a part read only in part ("the first week of June" read as
+  June) and a reading named as one that met several (Ask's Codex round).
 
 ## The sync queue (`applyOp.ts`, `mutations.ts`, the engine)
 
@@ -230,6 +236,10 @@ The class found in the most PRs (54), almost all by Opus.
   capitals, commas and full stops): do `nearBench`, the said-twice rule
   and the brief-example rule still see the same words? A full stop kept
   on a word hid every recognised phrase from the bench guard (#395).
+- Training threads and bench scorers that rebuild what the app does (a
+  follow-up's turn before, a plan held to the words): do they call the
+  app's own function, or a copy that drifts? The training copy dropped a
+  refused question's partial plan the app keeps (Ask's Codex round).
 - A scorer fed a model's raw answers: which value written like a valid
   one that is none (a date "2027-02-30", a month 13) reaches arithmetic
   that throws? Are the answers on disk before they are counted (#395)?

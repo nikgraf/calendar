@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   type AskContext,
   askReadingOf,
+  askTurnAfter,
   askSaid,
   type AskTurn,
   buildTunedAskPrompt,
@@ -841,23 +842,21 @@ const askContextFor = (plan: Readonly<Record<string, unknown>>, today: string): 
   };
 };
 
-/**
- * The turn a question after `turn` reads, as the app keeps it
- * (`askTurnBefore`): this one where a plan answered it, its plan held to
- * the words as the app holds it; else the one before it.
- */
-const askTurnAfter = (
+/** The turn a question after `turn` reads, its plan held to the words as the app holds it. */
+const turnAfter = (
   before: AskTurn | undefined,
   turn: Pick<AskLabelledTurn, 'answer' | 'text'>,
   today: string,
-): AskTurn | undefined => {
-  const reading = askReadingOf(
-    turn.answer,
-    askSaid({ before, question: turn.text }),
-    askContextFor(turn.answer, today),
+): AskTurn | undefined =>
+  askTurnAfter(
+    before,
+    askReadingOf(
+      turn.answer,
+      askSaid({ before, question: turn.text }),
+      askContextFor(turn.answer, today),
+    ),
+    turn.text,
   );
-  return reading.kind === 'plan' ? { plan: reading.plan, question: turn.text } : before;
-};
 
 const askLabel = async (dir: string, log: (line: string) => void): Promise<void> => {
   const path = join(dir, 'askLabelled.jsonl');
@@ -902,7 +901,7 @@ const askLabel = async (dir: string, log: (line: string) => void): Promise<void>
       apart += pick.agreed < answered.length ? 1 : 0;
       const turn = { answer, text };
       turns.push({ ...(votes > 1 ? { agreed: pick.agreed, votes: answered } : {}), ...turn });
-      before = askTurnAfter(before, turn, referenceDate);
+      before = turnAfter(before, turn, referenceDate);
     }
     const { briefIndex: _brief, id, turns: _said, ...brief } = thread;
     appendFileSync(
@@ -946,7 +945,7 @@ const askExamples = (
             { content: JSON.stringify(turn.answer), role: 'assistant' },
           ],
         };
-        before = askTurnAfter(before, turn, thread.referenceDate);
+        before = turnAfter(before, turn, thread.referenceDate);
         count[index === 0 ? 'questions' : 'followUps'] += 1;
         count.nothing += turn.answer['nothingToFind'] === true ? 1 : 0;
         return { example, id: thread.id, language: thread.language };

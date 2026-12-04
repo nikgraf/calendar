@@ -1387,13 +1387,16 @@ details, or Custom), so a calendar can be shared without the details.
   bounded reads), and every task of the visible lists
   (`TaskRepo.getVisible`), held in memory with their text index and the
   guests and places they hold, counted (core `search/names.ts`,
-  `countNames`). Built on the first search; Reactivity on EVENTS_KEY,
-  TASKS_KEY, CALENDARS_KEY and TASKLISTS_KEY marks it stale synchronously,
-  inside the invalidation that re-runs the UI's search, so a sync burst
-  costs one build, on the next search; a new UTC day builds it again for
-  Apple's window. A build a change lands during answers its search and is
-  not kept. Why not SQLite FTS5: docs/decisions.md → Search on a text
-  index.
+  `countNames`). Built on the first search; Reactivity on ACCOUNTS_KEY
+  (a removed account takes its rows along under that key alone),
+  EVENTS_KEY, TASKS_KEY, CALENDARS_KEY and TASKLISTS_KEY marks it stale
+  synchronously, inside the invalidation that re-runs the UI's search, so
+  a sync burst costs one build, on the next search; a new UTC day builds
+  it again for Apple's window. A build a change lands during, or one
+  EventKit failed to answer for (`eventsInRangeOrFail`; an account
+  without access is no Apple events until its row changes), answers its
+  search and is not kept. Why not SQLite FTS5: docs/decisions.md → Search
+  on a text index.
 - **The text index** (core `search/textIndex.ts`, `buildTextIndex`): an
   item's title, people (guests' names and addresses, the organizer's
   address), place (its text, the picked place's name, rooms booked as
@@ -1403,8 +1406,9 @@ details, or Custom), so a calendar can be shared without the details.
   fields that hold it. A query word meets a word of the vocabulary where
   they are equal, at its start, or inside it from three letters ("arzt"
   in "Zahnarzt"); one of five letters or more that meets nothing is read
-  as the words one edit away (a letter changed, added or dropped, two
-  neighbours swapped), and the results name the reading (`near`: the
+  as the word one edit away (a letter changed, added or dropped, two
+  neighbours swapped) that most items hold, the only one it then meets,
+  and the results name the reading (`near`: the
   panel's "Showing results for … Search for …", which searches again
   with `exact`). Every word must be met. Only the vocabulary is scanned
   per word, never the items. An item's score adds, per word, its best
@@ -1478,7 +1482,9 @@ details, or Custom), so a calendar can be shared without the details.
   the typed words as a question — routing is the user's, never the
   words'. The Assistant's model plans it (`tunedAsk`, see AI under Data
   flow), code holds the plan to the words and makes it a `SearchQuery`
-  (`askReadingOf`: days the date reader does not read, a word not said or
+  (`askReadingOf`: days the date reader does not read whole ("the first
+  week of June" is not June; the words leading into a date, "im letzten
+  Monat", are read with it), a word not said or
   a calendar none is called make the question one it could not read,
   never one about more than was asked, and what it could hold is the
   next question's turn before; a month named bare, at either end of a

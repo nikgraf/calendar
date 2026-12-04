@@ -57,6 +57,16 @@ describe('buildTextIndex', () => {
     expect(positions(['lumc'])).toEqual([]);
   });
 
+  it('reads a word near as the one spelling it names, never two', () => {
+    const matches = buildTextIndex([
+      { title: 'Lunch with Marie' },
+      { title: 'Lunch with Marta' },
+      { title: 'Coffee with Marta' },
+    ]).match(['maria']);
+    expect(matches.near).toEqual([{ read: 'marta', typed: 'maria' }]);
+    expect([...matches.scores.keys()].sort()).toEqual([1, 2]);
+  });
+
   it('does not read a word near when it meets something as typed', () => {
     const matches = buildTextIndex([{ title: 'Brunch' }, { title: 'Lunch' }]).match(['brunch']);
     expect([...matches.scores.keys()]).toEqual([0]);
