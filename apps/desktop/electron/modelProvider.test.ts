@@ -78,8 +78,11 @@ describe('model provider settings', () => {
   });
 });
 
-/** An OpenAI-compatible server that refuses a request: one with `reasoning_effort` (a hosted model that cannot reason), or any. */
-const refusing = (refuses: (body: Record<string, unknown>) => boolean) => {
+/**
+ * An OpenAI-compatible server that refuses some requests with `status`:
+ * one with `reasoning_effort` (a hosted model that cannot reason), or any.
+ */
+const refusing = (status: number, refuses: (body: Record<string, unknown>) => boolean) => {
   const sent: Array<Record<string, unknown>> = [];
   vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
     const body = JSON.parse(init.body) as Record<string, unknown>;
@@ -87,7 +90,7 @@ const refusing = (refuses: (body: Record<string, unknown>) => boolean) => {
     return refuses(body)
       ? Response.json(
           { error: { message: "Unsupported parameter: 'reasoning_effort'" } },
-          { status: 400 },
+          { status },
         )
       : Response.json({ choices: [{ message: { content: '{"events":[]}' } }] });
   });
@@ -125,20 +128,23 @@ describe('a served model answering', () => {
     },
   );
 
-  it('an endpoint that refuses the thinking switch is asked again without it, and from then on', async () => {
-    const { provider } = await launch();
-    await provider.setModelProvider({ kind: 'openai', model: 'gpt-4.1-mini' });
-    const sent = refusing((body) => 'reasoning_effort' in body);
-    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
-    expect(JSON.parse(answer.json)).toEqual({ events: [] });
-    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
-    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
-  });
+  it.each([400, 422])(
+    'an endpoint that refuses the thinking switch (HTTP %i) is asked again without it, and from then on',
+    async (status) => {
+      const { provider } = await launch();
+      await provider.setModelProvider({ kind: 'openai', model: 'gpt-4.1-mini' });
+      const sent = refusing(status, (body) => 'reasoning_effort' in body);
+      const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+      expect(JSON.parse(answer.json)).toEqual({ events: [] });
+      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
+    },
+  );
 
   it('a request refused for another reason fails, and the next one still asks without thinking', async () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
-    const sent = refusing(() => true);
+    const sent = refusing(400, () => true);
     await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow(
       'HTTP 400',
     );
@@ -147,4 +153,19 @@ describe('a served model answering', () => {
     );
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, true, false]);
   });
+
+  it.each([401, 429, 500, 503])(
+    'HTTP %i is no answer to the thinking switch: asked once, the switch kept',
+    async (status) => {
+      const { provider } = await launch();
+      await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
+      let failures = 1;
+      const sent = refusing(status, () => failures-- > 0);
+      await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow(
+        `HTTP ${String(status)}`,
+      );
+      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, true]);
+    },
+  );
 });

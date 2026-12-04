@@ -132,10 +132,10 @@ picked in Settings › AI Model — a model served over HTTP on this Mac:
 Ollama's own API (the JSON schema as `format`, `num_ctx` per call,
 `keep_alive`) or any OpenAI-compatible endpoint
 (`response_format: json_schema`; LM Studio, llama-server). Both routes
-ask the same way (`servedRequest.ts`, which the model bench sends too):
-the strict schema (every property required, an optional one nullable;
-the nulls come back out before the caller reads the answer) and thinking
-off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
+ask the same way (`servedRequest.ts`; the model bench's Ollama path
+sends it too): the strict schema (every property required, an optional
+one nullable; the nulls come back out before the caller reads the
+answer) and thinking off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
 other, left out for an endpoint that refused it, such as a hosted model
 that cannot reason). Only
 `generateJson` and `status` have that second home; dictation and text
