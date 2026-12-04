@@ -241,10 +241,16 @@ was written; re-verify before starting one.
       its labels to weigh: something to hand in at a place at a clock
       time is often a to-do, against the fourth reading ("Paket bei der
       Post abgeben, Montag um fünf" in 20 of 25); a later turn can give
-      a to-do a last day ("bis freitag", nine labels). 816 of the
-      earlier rounds' threads are not labelled on the five readings yet
-      (`TRAIN_DATA=label,said,export` goes on where it stopped; about
-      US$2). In
+      a to-do a last day ("bis freitag", nine labels). v3 is short of
+      German edits: the teacher key's balance ended in the German
+      threads of six earlier topics (`shifts`, `alertEdits`,
+      `kindSwitch`, `renames`, `guestEdits`, `repeatEdits`: 7 of 900
+      threads labelled in German, 785 of 900 in English), so it learned
+      them in German from the fourth round's 143 threads alone. The 816
+      threads left were labelled on 2026-12-04 for the next version
+      (15,226 rows to train on where v3 had 13,812; where they are kept:
+      #395). Count a round's rows by language and topic before training.
+      In
       the thread, a full name does not close an open choice of guests
       ("invite Anna", then "invite Anna Lee" leaves Anna to pick from:
       `flow-lunch-guests` fails on it for every model). For the next

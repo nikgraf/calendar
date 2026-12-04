@@ -186,8 +186,17 @@ The fourth round changes all three:
 
 In numbers (2026-12-03): 10,308 threads generated (v2's 6,608 and 3,700
 new), 9,268 kept by the rules above, 8,452 of them labelled: every new
-thread, and the earlier rounds' as far as the key's balance went (816 are
-left for a later run). With the 2,041 finder sentences that is 14,538
+thread, and the earlier rounds' as far as the key's balance went. The 816
+left were not spread evenly: 780 are German threads of six earlier
+things to exercise (`shifts`, `alertEdits`, `kindSwitch`, `renames`,
+`guestEdits`, `repeatEdits`), whose briefs come last in their round, so
+v3's rows hold 7 of 900 such threads in German and 785 of 900 in
+English, and v3 learned those edits in German from the fourth round's
+143 threads alone. They were labelled on 2026-12-04, after v3, into a
+folder of their own (`data-v4/`: 15,226 rows to train on and 813 held
+back, German 7,799 where v3 has 6,350), for the next version: count a
+round's rows by language and thing to exercise before training. With
+the 2,041 finder sentences v3's data is 14,538
 rows, 13,812 to train on and 726 held back (v2: 11,103 and 598). Of the
 12,498 turns, 3,060 (24%) had three answers that were not all the same
 once written as a model learns them: a quarter of v2's labels were one
