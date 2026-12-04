@@ -198,7 +198,15 @@ export function TimedEventBlock({
       } ${rail ? '' : narrow ? 'px-[3px] py-0.5' : 'px-1.5 py-0.5'} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${
         selected ? 'ring-2 ring-primary' : ''
       } ${look.declined ? 'opacity-60' : ''} ${
-        dragging ? 'z-20 opacity-90 shadow-lg' : box.layer > 0 ? LAYER_GAP : ''
+        dragging
+          ? 'z-20 opacity-90 shadow-lg'
+          : // The selected block comes to the top: a block lying over its
+            // lower part would otherwise hide its resize edge.
+            selected
+            ? `z-10 ${LAYER_GAP}`
+            : box.layer > 0
+              ? LAYER_GAP
+              : ''
       }`}
       data-color={color}
       data-kind={box.kind}

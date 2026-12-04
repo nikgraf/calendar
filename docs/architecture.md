@@ -1606,7 +1606,9 @@ show the time only where it still fits (a wrapping flex column: a line
 without room wraps into a second, clipped column instead of being cut),
 draw a rail's title rotated, and set a block that lies over others apart
 with a line in the column's own color. A rail or stripe is the same
-item with the same click, drag and resize. `apps/desktop/e2e/crowdedDay.e2e.ts`
+item with the same click, drag and resize. On the desktop the selected
+block comes to the top, so a block covered at its end can still be
+resized; iOS has no selection on the grid and no such way (#400). `apps/desktop/e2e/crowdedDay.e2e.ts`
 drives a day six abreast in both views.
 
 ## Time-grid gestures

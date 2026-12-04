@@ -1,6 +1,6 @@
 import { Account, CalendarInfo, EventRecord } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp } from './harness.ts';
+import { type App, launchApp, readEvents } from './harness.ts';
 import type { PageKit } from './page.ts';
 
 // A day with six things going on at once. In a week's column, six columns
@@ -127,6 +127,27 @@ const blockAtHeadOf = ($: PageKit, selector: string): string => {
   );
 };
 
+/** The test id of the block drawn a little inside `selector`'s bottom left corner. */
+const blockAtFootOf = ($: PageKit, selector: string): string => {
+  const rect = $.el(selector)!.getBoundingClientRect();
+  return (
+    document
+      .elementFromPoint(rect.left + 6, rect.bottom - 3)
+      ?.closest<HTMLElement>('[data-testid^="timed-event-"]')?.dataset.testid ?? ''
+  );
+};
+
+/** Polls `check` until it holds, for at most ten seconds. */
+const waitFor = async (check: () => Promise<boolean>): Promise<void> => {
+  const deadline = Date.now() + 10_000;
+  while (!(await check())) {
+    if (Date.now() > deadline) {
+      throw new Error('waitFor timed out');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+};
+
 /** How many pairs of blocks are drawn over one another. */
 const overlappingPairs = ($: PageKit, selector: string): number => {
   const rects = $.all(selector).map((el) => el.getBoundingClientRect());
@@ -244,5 +265,30 @@ describe('a crowded day', () => {
       block('evt-workshops'),
     );
     expect(await cdp.evaluate(overlappingPairs, BLOCKS)).toBeGreaterThan(0);
+  });
+
+  // Last: it moves an event.
+  it('raises a selected block over the one covering its end, so it can be resized', async () => {
+    const { cdp } = app;
+    await cdp.locate(block('evt-apply'));
+    // Later blocks lie over the end of `apply`: its bottom edge is out of reach.
+    expect(await cdp.evaluate(blockAtFootOf, block('evt-apply'))).not.toBe('timed-event-evt-apply');
+    await cdp.openInspector(block('evt-apply'));
+    await cdp.waitUntil(
+      ($, selector) => $.el(selector)?.dataset.selected === '',
+      block('evt-apply'),
+    );
+    expect(await cdp.evaluate(blockAtFootOf, block('evt-apply'))).toBe('timed-event-evt-apply');
+
+    // Its resize edge takes the drag: an hour longer, 13:15 to 16:15.
+    const foot = await cdp.evaluate(($, selector) => {
+      const rect = $.el(selector)!.getBoundingClientRect();
+      return { x: Math.round(rect.left + 6), y: Math.round(rect.bottom - 3) };
+    }, block('evt-apply'));
+    await cdp.drag(foot, { x: foot.x, y: foot.y + HOUR_HEIGHT });
+    await waitFor(async () => {
+      const apply = (await readEvents(app.userDataDir)).find((row) => row.id === 'evt-apply');
+      return apply?.endUtc === todayAt(16, 15);
+    });
   });
 });
