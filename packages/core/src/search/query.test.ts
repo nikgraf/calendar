@@ -231,6 +231,9 @@ describe('withoutSearchFilter and toggleSearchKey', () => {
       people: undefined,
       terms: ['x'],
     });
+    expect(
+      withoutSearchFilter({ ...full, people: ['Anna', 'Bob'] }, 'people', 'Anna').people,
+    ).toEqual(['Bob']);
   });
 
   it('toggles a key', () => {

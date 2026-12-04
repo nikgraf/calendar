@@ -1,11 +1,11 @@
-import { isSearchFilterPhrase } from '@calendar/ai';
 import {
+  type SearchFieldSuggestion,
+  searchFieldSuggestions,
   type SearchState,
   useCalendars,
   useMarkLesson,
-  useModelAvailability,
   useSearch,
-  useSearchThread,
+  useSearchField,
   useTaskLists,
   useTimeZones,
   useToday,
@@ -14,12 +14,13 @@ import {
   type EventSearchHit,
   isBlankSearchQuery,
   makeColorLookup,
+  markMatches,
+  queryTerms,
   REPEAT_MARKER,
   SEARCH_WINDOW_YEARS,
   searchEventWhen,
   searchFilterChips,
-  type SearchNames,
-  type SearchQuery,
+  searchQueryFromText,
   searchQueryKey,
   searchQuerySentence,
   searchTaskWhen,
@@ -29,60 +30,85 @@ import {
   withoutSearchFilter,
 } from '@calendar/core';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
-import { languageModel } from '../model.ts';
 import { useEditorHost } from './EditorHost.tsx';
 import { LessonBanner } from './lesson/LessonBanner.tsx';
-import { onAppActive } from '../appActive.ts';
 import { SearchFilterChips } from './SearchFilterChips.tsx';
 import { SearchFiltersSheet } from './SearchFiltersSheet.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
-import { ThreadTurnList } from './ThreadTurnList.tsx';
-import { type ThemeColors, useEventTint, useStyles, useTheme } from './theme.ts';
+import { actionText, type ThemeColors, useEventTint, useStyles, useTheme } from './theme.ts';
 import { MutationNoticeToast } from './Toast.tsx';
 
-/** What a search cannot find: the window the backend reads. */
-const WINDOW_NOTE = `Events from ${SEARCH_WINDOW_YEARS} years back to ${SEARCH_WINDOW_YEARS} years ahead.`;
+/** What a search cannot find: the window Apple Calendar is read over. */
+const WINDOW_NOTE = `Events of any date; Apple Calendar events from ${SEARCH_WINDOW_YEARS} years back to ${SEARCH_WINDOW_YEARS} years ahead.`;
 
 type Row =
   | { readonly hit: EventSearchHit; readonly kind: 'event' }
+  | { readonly kind: 'suggestion'; readonly suggestion: SearchFieldSuggestion }
   | { readonly kind: 'task'; readonly task: TaskRecord };
 
 interface Section {
   readonly data: ReadonlyArray<Row>;
-  readonly key: 'past' | 'tasks' | 'upcoming';
+  readonly key: 'best' | 'past' | 'suggestions' | 'tasks' | 'upcoming';
   readonly title: string;
   readonly total: number;
 }
 
+const SUGGESTION_SYMBOL: Record<SearchFieldSuggestion['kind'], SymbolViewProps['name']> = {
+  calendar: 'calendar',
+  dates: 'clock',
+  list: 'list.bullet',
+  person: 'person',
+  place: 'mappin',
+};
+
+/** What a suggestion is, beside its name: "Person · 4 events", "Calendar". */
+const suggestionDetail = (suggestion: SearchFieldSuggestion): string => {
+  switch (suggestion.kind) {
+    case 'calendar':
+      return 'Calendar';
+    case 'dates':
+      return 'Dates';
+    case 'list':
+      return 'List';
+    case 'person':
+    case 'place':
+      return `${suggestion.kind === 'person' ? 'Person' : 'Place'} · ${String(suggestion.uses)} ${
+        suggestion.uses === 1 ? 'event' : 'events'
+      }`;
+  }
+};
+
 /**
  * The Search tab: the system search field (the tab's stack header, which
- * iOS 26 moves into the tab bar for the search role) over the results —
- * upcoming events, past ones, then tasks, a series once. An event opens
- * its detail sheet, a task its editor; both come from the editor host, so
- * an edit or a delete there updates the list (`useSearch` re-runs on it).
+ * iOS 26 moves into the tab bar for the search role), the tokens as chips
+ * under it (the system field cannot hold them), and one list: rows that
+ * turn typed words into a token (a person or place the user's events
+ * hold, a calendar or list, a date), then what matches — the best
+ * matches when a few stand out, upcoming events, past ones, then tasks, a
+ * series once, the letters a word met in bold. An event opens its detail
+ * sheet, a task its editor; both come from the editor host, so an edit or
+ * a delete there updates the list (`useSearch` re-runs on it).
  */
 export function SearchScreen() {
   const zones = useTimeZones();
   const timeZone = zones.loaded ? zones.primary : Temporal.Now.timeZoneId();
   const calendars = useCalendars();
   const taskLists = useTaskLists();
-  const thread = useSearchThread({ calendars, model: languageModel, taskLists, timeZone });
-  const search = useSearch(thread.state.query, timeZone);
-  const { status } = useModelAvailability(languageModel, onAppActive);
-  const modelReady = status === 'ready';
+  const field = useSearchField({ calendars, taskLists, timeZone });
+  const search = useSearch(field.state.query, timeZone);
   const { colors } = useTheme();
   const searchBar = useRef<SearchBarCommands>(null);
-  const [threadError, setThreadError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const lesson = useSearchLesson(thread, status, (text) => searchBar.current?.setText(text));
+  const lesson = useSearchLesson(field, (text) => searchBar.current?.setText(text));
 
-  // A turn, an Undo or Clear: the native field takes the thread's text
-  // over (it is not controlled; typing never moves the version).
-  const { text, version } = thread.state;
+  // A token taken or Clear: the native field takes the field's text over
+  // (it is not controlled; typing never moves the version).
+  const { query, text, version } = field.state;
   useEffect(() => {
     if (version > 0) {
       searchBar.current?.setText(text);
@@ -90,35 +116,21 @@ export function SearchScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a moved version rewrites the field
   }, [version]);
 
-  /** The sentence in the field, read into filters: a turn. */
-  const ask = async () => {
-    if (!modelReady || text.trim() === '' || thread.busy) {
-      return;
-    }
-    setThreadError(null);
-    setThreadError((await thread.phrase()) ?? null);
-  };
+  const suggestions = searchFieldSuggestions({
+    calendars,
+    results: search.results,
+    state: field.state,
+    taskLists,
+    today: field.today,
+  });
 
   return (
     <>
       <Stack.SearchBar
         autoCapitalize="none"
         hideWhenScrolling={false}
-        onCancelButtonPress={() => {
-          setThreadError(null);
-          thread.clear();
-        }}
-        onChangeText={(event) => {
-          setThreadError(null);
-          thread.setText(event.nativeEvent.text);
-        }}
-        // The keyboard's Search key reads a sentence with a filter in it;
-        // plain words are searched as typed already.
-        onSearchButtonPress={() => {
-          if (modelReady && isSearchFilterPhrase(text)) {
-            void ask();
-          }
-        }}
+        onCancelButtonPress={field.clear}
+        onChangeText={(event) => field.setText(event.nativeEvent.text)}
         placeholder="Events and tasks"
         ref={searchBar}
         textColor={colors.text}
@@ -126,48 +138,34 @@ export function SearchScreen() {
       />
       <SearchResultsList
         header={
-          <SearchThreadHeader
-            banner={
-              lesson.open ? (
-                <LessonBanner
-                  id="search"
-                  note={
-                    modelReady
-                      ? undefined
-                      : 'Reading a sentence needs Apple Intelligence, which is not ready on this iPhone — plain words still search.'
-                  }
-                  onSkip={lesson.skip}
-                />
-              ) : null
-            }
-            error={threadError}
-            onClear={() => {
-              setThreadError(null);
-              thread.clear();
-            }}
-            onOpenFilters={() => setFiltersOpen(true)}
-            onUndo={() => {
-              setThreadError(null);
-              thread.undo();
-            }}
-            thread={thread}
-          />
+          <View style={{ gap: 6, paddingBottom: 4 }}>
+            {lesson.open ? <LessonBanner id="search" onSkip={lesson.skip} /> : null}
+            <SearchFilterChips
+              chips={searchFilterChips(query, field.names)}
+              onClear={field.clear}
+              onOpenFilters={() => setFiltersOpen(true)}
+              onRemove={(chip) => field.setQuery(withoutSearchFilter(query, chip.field, chip.key))}
+              showClear={!isBlankSearchQuery(query)}
+            />
+          </View>
         }
-        modelReady={modelReady}
-        names={thread.names}
-        query={thread.state.query}
+        names={field.names}
+        onExactly={field.exactly}
+        onTake={field.take}
         search={search}
+        suggestions={suggestions}
         timeZone={timeZone}
+        typedQuery={query}
       />
       {filtersOpen ? (
         <SearchFiltersSheet
           calendars={calendars}
-          onChange={thread.setQuery}
+          onChange={field.setQuery}
           onClose={() => setFiltersOpen(false)}
-          query={thread.state.query}
+          query={query}
           taskLists={taskLists}
           timeZone={timeZone}
-          today={thread.names.today}
+          today={field.today}
         />
       ) : null}
     </>
@@ -175,17 +173,15 @@ export function SearchScreen() {
 }
 
 /**
- * The Search with AI lesson, opened from the Getting started card with a
- * sentence (`phrase`, `lesson` and a fresh `at` per opening, as route
- * params): the sentence goes into the field and, with the model ready,
- * is read into chips. Once that settled, the person's first change (a
- * sentence, a chip, Undo, typing) ticks the lesson as done; Skip ticks it
- * as skipped.
+ * The Search lesson, opened from the Getting started card with its words
+ * (`phrase`, `lesson` and a fresh `at` per opening, as route params): the
+ * words go into the field, whose rows offer the date and the person in
+ * them. The person's first change (a word, a token, Clear) ticks the
+ * lesson as done; Skip ticks it as skipped.
  */
 const useSearchLesson = (
-  thread: ReturnType<typeof useSearchThread>,
-  status: string | null,
-  /** The native field is not controlled: the sentence is put into it directly. */
+  field: ReturnType<typeof useSearchField>,
+  /** The native field is not controlled: the words are put into it directly. */
   showText: (text: string) => void,
 ): { readonly open: boolean; readonly skip: () => void } => {
   const params = useLocalSearchParams<{ at?: string; lesson?: string; phrase?: string }>();
@@ -193,36 +189,30 @@ const useSearchLesson = (
   const [open, setOpen] = useState(false);
   const taken = useRef<string | undefined>(undefined);
   const baseline = useRef<string | null>(null);
-  const threadKey = `${String(thread.state.version)}|${searchQueryKey(thread.state.query)}`;
-  const { phrase: sentence } = params;
+  const fieldKey = `${field.state.text}|${searchQueryKey(field.state.query)}`;
+  const { phrase: words } = params;
   useEffect(() => {
-    if (
-      params.lesson !== '1' ||
-      !sentence ||
-      !params.at ||
-      status === null ||
-      taken.current === params.at
-    ) {
+    if (params.lesson !== '1' || !words || !params.at || taken.current === params.at) {
       return;
     }
     taken.current = params.at;
-    showText(sentence);
-    void thread.startWith(sentence, { read: status === 'ready' });
+    showText(words);
+    field.showQuery(searchQueryFromText(words));
     baseline.current = null;
     setOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one opening per `at`
-  }, [params.at, params.lesson, sentence, status]);
+  }, [params.at, params.lesson, words]);
   useEffect(() => {
-    if (!open || thread.busy) {
+    if (!open) {
       return;
     }
     if (baseline.current === null) {
-      baseline.current = threadKey;
-    } else if (baseline.current !== threadKey) {
+      baseline.current = fieldKey;
+    } else if (baseline.current !== fieldKey) {
       setOpen(false);
       void markLesson('search', 'done');
     }
-  }, [markLesson, open, thread.busy, threadKey]);
+  }, [markLesson, open, fieldKey]);
   return {
     open,
     skip: () => {
@@ -232,66 +222,43 @@ const useSearchLesson = (
   };
 };
 
-/** The chips ("Filters" a spinner while a sentence is read), the turns newest first with Undo, and why a sentence was not read. */
-function SearchThreadHeader({
-  banner,
-  error,
-  onClear,
-  onOpenFilters,
-  onUndo,
-  thread,
-}: {
-  /** The Search lesson's frame, above the chips while it runs. */
-  banner: ReactElement | null;
-  error: string | null;
-  onClear: () => void;
-  onOpenFilters: () => void;
-  onUndo: () => void;
-  thread: ReturnType<typeof useSearchThread>;
-}) {
+/** The text with the letters a search word met set in bold. */
+function Marked({ text, words }: { text: string; words: ReadonlyArray<string> }) {
   const styles = useStyles(makeStyles);
-  const { query, turns } = thread.state;
   return (
-    <View style={styles.threadHeader}>
-      {banner}
-      <SearchFilterChips
-        busy={thread.busy}
-        chips={searchFilterChips(query, thread.names)}
-        flash={thread.flash}
-        onClear={onClear}
-        onOpenFilters={onOpenFilters}
-        onRemove={(chip) => thread.setQuery(withoutSearchFilter(query, chip.field, chip.key))}
-        showClear={!isBlankSearchQuery(query) || turns.length > 0}
-      />
-      <ThreadTurnList
-        onUndo={onUndo}
-        testIDPrefix="search"
-        turns={turns}
-        undoDisabled={thread.busy}
-      />
-      {error ? (
-        <Text style={[styles.meta, styles.failed]} testID="search-thread-status">
-          {error}
-        </Text>
-      ) : null}
-    </View>
+    <>
+      {markMatches(text, words).map((piece, index) =>
+        piece.marked ? (
+          <Text key={index} style={styles.mark}>
+            {piece.text}
+          </Text>
+        ) : (
+          piece.text
+        ),
+      )}
+    </>
   );
 }
 
 function SearchResultsList({
   header,
-  modelReady,
   names,
-  query,
+  onExactly,
+  onTake,
   search,
+  suggestions,
   timeZone,
+  typedQuery,
 }: {
   header: ReactElement;
-  modelReady: boolean;
-  names: SearchNames;
-  query: SearchQuery;
+  names: ReturnType<typeof useSearchField>['names'];
+  onExactly: () => void;
+  onTake: (suggestion: SearchFieldSuggestion) => void;
   search: SearchState;
+  suggestions: ReadonlyArray<SearchFieldSuggestion>;
   timeZone: string;
+  /** The query as it stands now, typed on since `search` settled. */
+  typedQuery: ReturnType<typeof useSearchField>['state']['query'];
 }) {
   const styles = useStyles(makeStyles);
   const host = useEditorHost();
@@ -306,10 +273,25 @@ function SearchResultsList({
   );
   const { results } = search;
   const sections = useMemo((): ReadonlyArray<Section> => {
+    const offered: Section = {
+      data: suggestions.map((suggestion) => ({ kind: 'suggestion' as const, suggestion })),
+      key: 'suggestions',
+      title: 'Add a filter',
+      total: suggestions.length,
+    };
     if (results === null) {
-      return [];
+      return offered.data.length > 0 ? [offered] : [];
     }
     const all: ReadonlyArray<Section> = [
+      offered,
+      {
+        data: results.best.map((best) =>
+          best.kind === 'event' ? { hit: best.hit, kind: 'event' as const } : best,
+        ),
+        key: 'best',
+        title: 'Best matches',
+        total: results.best.length,
+      },
       {
         data: results.upcoming.hits.map((hit) => ({ hit, kind: 'event' as const })),
         key: 'upcoming',
@@ -330,18 +312,20 @@ function SearchResultsList({
       },
     ];
     return all.filter((section) => section.data.length > 0);
-  }, [results]);
+  }, [results, suggestions]);
+  const marks = [
+    ...queryTerms(search.query),
+    ...(results?.near ?? []).map((reading) => reading.read),
+  ];
 
-  const empty = isBlankSearchQuery(query) ? (
+  const empty = isBlankSearchQuery(typedQuery) ? (
     <View style={styles.note} testID="search-hint">
       <Text style={styles.noteText}>
         Search event titles, places, notes and guests, and task titles and notes.
       </Text>
-      {modelReady ? (
-        <Text style={styles.noteSmall}>
-          Or say what you want — “lunch with Anna last month”, “only tasks” — and tap Search.
-        </Text>
-      ) : null}
+      <Text style={styles.noteSmall}>
+        Type a name, a place, a calendar or a date to add it as a filter.
+      </Text>
       <Text style={styles.noteSmall}>{WINDOW_NOTE}</Text>
     </View>
   ) : search.failed ? (
@@ -362,6 +346,15 @@ function SearchResultsList({
       <Text style={styles.noteSmall}>{WINDOW_NOTE}</Text>
     </View>
   );
+  const near =
+    results !== null && results.near.length > 0 && !search.stale ? (
+      <Text style={styles.near} testID="search-near">
+        Showing results for “{results.near.map((reading) => reading.read).join(' ')}”.{' '}
+        <Text accessibilityRole="button" onPress={onExactly} style={styles.nearAction}>
+          Search for “{results.near.map((reading) => reading.typed).join(' ')}”
+        </Text>
+      </Text>
+    ) : null;
 
   return (
     <View style={styles.screen} testID="search-screen">
@@ -373,32 +366,44 @@ function SearchResultsList({
         keyExtractor={(row) =>
           row.kind === 'event'
             ? `event:${row.hit.event.accountId}:${row.hit.event.calendarId}:${row.hit.event.id}`
-            : `task:${row.task.accountId}:${row.task.listId}:${row.task.id}`
+            : row.kind === 'task'
+              ? `task:${row.task.accountId}:${row.task.listId}:${row.task.id}`
+              : row.suggestion.id
         }
         ListEmptyComponent={empty}
-        ListHeaderComponent={header}
+        ListHeaderComponent={
+          <>
+            {header}
+            {near}
+          </>
+        }
         renderItem={({ item }) =>
           item.kind === 'event' ? (
             <EventRow
               color={colorOf(item.hit.event)}
               hit={item.hit}
+              marks={marks}
               onPress={() => host.openEvent(item.hit.event)}
               timeZone={timeZone}
               today={today}
             />
-          ) : (
+          ) : item.kind === 'task' ? (
             <TaskRow
               list={lists.get(`${item.task.accountId}:${item.task.listId}`)}
+              marks={marks}
               onPress={() => host.openTask(item.task)}
               task={item.task}
               today={today}
             />
+          ) : (
+            <SuggestionRow onPress={() => onTake(item.suggestion)} suggestion={item.suggestion} />
           )
         }
         renderSectionFooter={({ section }) =>
           section.total > section.data.length ? (
             <Text style={styles.more} testID="search-more">
-              The first {section.data.length} of {section.total}. Add a word to narrow the search.
+              The first {section.data.length} of {section.total}. Add a word or a filter to narrow
+              the search.
             </Text>
           ) : null
         }
@@ -429,15 +434,52 @@ function SearchResultsList({
   );
 }
 
+function SuggestionRow({
+  onPress,
+  suggestion,
+}: {
+  onPress: () => void;
+  suggestion: SearchFieldSuggestion;
+}) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const detail = suggestionDetail(suggestion);
+  return (
+    <Pressable
+      accessibilityHint="Adds it as a filter"
+      accessibilityLabel={`${suggestion.label}, ${detail}`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, styles.suggestion, pressed && styles.rowPressed]}
+      testID="search-suggestion"
+    >
+      <SymbolView
+        name={SUGGESTION_SYMBOL[suggestion.kind]}
+        size={16}
+        style={styles.symbol}
+        tintColor={colors['text-secondary']}
+      />
+      <Text numberOfLines={1} style={[styles.title, styles.rowBody]}>
+        {suggestion.label}
+      </Text>
+      <Text numberOfLines={1} style={styles.meta}>
+        {detail}
+      </Text>
+    </Pressable>
+  );
+}
+
 function EventRow({
   color,
   hit,
+  marks,
   onPress,
   timeZone,
   today,
 }: {
   color: string;
   hit: EventSearchHit;
+  marks: ReadonlyArray<string>;
   onPress: () => void;
   timeZone: string;
   today: string;
@@ -460,7 +502,7 @@ function EventRow({
       <View style={[styles.dot, { backgroundColor: tint.edge }]} />
       <View style={styles.rowBody}>
         <Text numberOfLines={1} style={styles.title}>
-          {event.title}
+          <Marked text={event.title} words={marks} />
           {hit.repeating ? <Text style={styles.repeat}> {REPEAT_MARKER}</Text> : null}
         </Text>
         <Text numberOfLines={1} style={styles.meta}>
@@ -468,7 +510,7 @@ function EventRow({
         </Text>
         {event.location ? (
           <Text numberOfLines={1} style={styles.meta}>
-            {event.location}
+            <Marked text={event.location} words={marks} />
           </Text>
         ) : null}
       </View>
@@ -478,11 +520,13 @@ function EventRow({
 
 function TaskRow({
   list,
+  marks,
   onPress,
   task,
   today,
 }: {
   list: TaskListInfo | undefined;
+  marks: ReadonlyArray<string>;
   onPress: () => void;
   task: TaskRecord;
   today: string;
@@ -503,7 +547,7 @@ function TaskRow({
       </View>
       <View style={styles.rowBody}>
         <Text numberOfLines={1} style={[styles.title, done && styles.done]}>
-          {task.title}
+          <Marked text={task.title} words={marks} />
         </Text>
         <Text numberOfLines={1} style={styles.meta}>
           {meta}
@@ -536,6 +580,9 @@ const makeStyles = (colors: ThemeColors) =>
     failed: {
       color: colors.danger,
     },
+    mark: {
+      fontWeight: '700',
+    },
     meta: {
       color: colors['text-secondary'],
       fontSize: 13,
@@ -545,6 +592,14 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 12,
       paddingBottom: 8,
       paddingTop: 4,
+    },
+    near: {
+      color: colors['text-secondary'],
+      fontSize: 13,
+      paddingTop: 8,
+    },
+    nearAction: {
+      ...actionText(colors),
     },
     note: {
       gap: 8,
@@ -590,9 +645,13 @@ const makeStyles = (colors: ThemeColors) =>
       paddingTop: 16,
       textTransform: 'uppercase',
     },
-    threadHeader: {
-      gap: 6,
-      paddingBottom: 4,
+    // A suggestion's symbol, name and kind share one line.
+    suggestion: {
+      alignItems: 'center',
+    },
+    symbol: {
+      height: 18,
+      width: 18,
     },
     title: {
       color: colors.text,

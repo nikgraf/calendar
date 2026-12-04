@@ -39,7 +39,7 @@ export * from './quickAddItem.ts';
 export * from './quickAddModel.ts';
 export * from './repeatState.ts';
 export * from './search.ts';
-export * from './searchThread.ts';
+export * from './searchField.ts';
 export * from './settingsCode.ts';
 export * from './taskDrop.ts';
 export * from './threadEditor.ts';

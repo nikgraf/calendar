@@ -5,10 +5,11 @@ import { foldSearchText } from './match.ts';
 import { searchWords } from './textIndex.ts';
 
 /**
- * What a search looks for: the words typed, and the filters set by hand
- * (a chip) or by a sentence the model read. An unset field is "any". The
- * same struct is the rpc's payload, the atom's key and the thread's state,
- * so what the chips show is exactly what was searched.
+ * What a search looks for: the words typed, and the filters set as
+ * tokens — taken from a suggestion, edited by hand, or the plan of a
+ * question asked. An unset field is "any". The same struct is the rpc's
+ * payload, the atom's key and the field's state, so what the tokens show
+ * is exactly what was searched.
  */
 
 export const SearchKind = Schema.Literals(['event', 'task']);
@@ -260,8 +261,9 @@ export type SearchFilterField =
   | 'people';
 
 /**
- * The query without one filter — a chip's ×. A calendar or list chip
- * names its key: only that one goes, the others stay.
+ * The query without one filter — a token's ×. A calendar, list or person
+ * token names its key: only that one goes, the others stay; without a
+ * key the whole field goes.
  */
 export const withoutSearchFilter = (
   query: SearchQuery,
@@ -279,7 +281,7 @@ export const withoutSearchFilter = (
     kind: field === 'kind' ? undefined : clean.kind,
     lists: field === 'list' ? left(clean.lists) : clean.lists,
     location: field === 'location' ? undefined : clean.location,
-    people: field === 'people' ? undefined : clean.people,
+    people: field === 'people' ? left(clean.people) : clean.people,
     to: field === 'dates' ? undefined : clean.to,
   });
 };

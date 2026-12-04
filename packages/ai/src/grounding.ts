@@ -648,10 +648,6 @@ export const durationMinutesOf = (phrase: string): number | undefined => {
   return end === -1 || !Number.isFinite(minutes) || minutes <= 0 ? undefined : minutes;
 };
 
-/** The phrase makes the event last the whole day ("all day", "ganztägig"). */
-export const isAllDayPhrase = (phrase: string): boolean =>
-  /\b(?:all[- ]day|whole day|ganztag(?:ig|s)?|ganzen tag)\b/.test(words(phrase));
-
 export const mentionsDate = (phrase: string): boolean => {
   const text = words(phrase);
   return (
