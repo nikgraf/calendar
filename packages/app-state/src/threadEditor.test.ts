@@ -59,6 +59,10 @@ const ids = () => {
   };
 };
 
+/** What is drawn, as what: its kind, the item it would be, its day. */
+const drawn = (previews: ReturnType<typeof threadPreviews>) =>
+  previews.map((preview) => [preview.kind, preview.item, preview.date]);
+
 /** What is drawn, in short: its kind, where and whether it is the focused one. */
 const kinds = (previews: ReturnType<typeof threadPreviews>) =>
   previews.map((preview) => [preview.kind, preview.date, preview.startTime, preview.focused]);
@@ -306,6 +310,38 @@ describe('threadPreviews of to-dos and of a form without a phrase', () => {
         threadPreviews(state.drafts, 0, at10('Milk'), { ...onList, listKey: 'acc:errands', saved }),
       ),
     ).toEqual([['draft', '2026-08-28', '00:00', true]]);
+  });
+
+  it('draws a saved item turned into the other kind on the same day: its own block is not that draft', () => {
+    const errands = { ...onList, listKey: 'acc:errands' };
+    const allDay: QuickAddItem = {
+      kind: 'event',
+      prefill: {
+        date: '2026-08-28',
+        endTime: '00:00',
+        isAllDay: true,
+        startTime: '00:00',
+        title: 'Call the bank',
+      },
+    };
+    const task = openThread({ extras: noExtras, item: todo }, ids());
+    expect(
+      drawn(
+        threadPreviews(task.drafts, 0, allDay, {
+          ...errands,
+          saved: { instance: false, opened: task.drafts[0] },
+        }),
+      ),
+    ).toEqual([['draft', 'event', '2026-08-28']]);
+    const event = openThread({ extras: noExtras, item: allDay }, ids());
+    expect(
+      drawn(
+        threadPreviews(event.drafts, 0, todo, {
+          ...errands,
+          saved: { instance: false, opened: event.drafts[0] },
+        }),
+      ),
+    ).toEqual([['draft', 'todo', '2026-08-28']]);
   });
 
   it('draws a saved to-do without a due day once a step gives it one', () => {

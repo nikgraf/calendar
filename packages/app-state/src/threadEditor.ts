@@ -304,12 +304,16 @@ export const threadPreviews = (
           ? candidatePreviews(draft, live.prefill, { color: colorOf(calendarKey) })
           : [];
       const opened = saved?.opened ? placeOf(saved.opened) : undefined;
-      if (saved?.opened && samePlace(opened, preview)) {
+      // The saved item's own block stands for a draft only of its kind: a
+      // to-do's chip is not the event (or the series) it is turning into.
+      const standsAsOpened = (other: DraftPreview | undefined) =>
+        samePlace(opened, other) && opened?.item === other?.item;
+      if (saved?.opened && standsAsOpened(preview)) {
         return candidates;
       }
       const before = movedFrom ? placeOf(movedFrom) : undefined;
       const was =
-        before && preview && !samePlace(before, preview) && !(opened && samePlace(opened, before))
+        before && preview && !samePlace(before, preview) && !standsAsOpened(before)
           ? wasPreview(before)
           : undefined;
       const once = preview && saved?.instance ? drawnOnce(preview) : preview;
