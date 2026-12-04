@@ -770,6 +770,7 @@ export function DayTimeline({
                       onTaskPress={onTaskPress}
                       onToggleTask={onToggleTask}
                       secondaryZones={secondaryZones}
+                      shaded={isShadedDay(shaded, day)}
                       taskDrag={taskDrag}
                       timedTasks={timedTasksByDay.get(iso) ?? []}
                       timeZone={timeZone}

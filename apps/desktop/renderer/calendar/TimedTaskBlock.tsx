@@ -9,6 +9,7 @@ import {
 } from '@calendar/core';
 import { useCallback, useSyncExternalStore } from 'react';
 import { TaskCheck } from './TaskCheck.tsx';
+import { LAYER_GAP } from './TimedEventBlock.tsx';
 import type { useEventDrag } from './useEventDrag.ts';
 
 /** A point-in-time Apple Reminder rendered as a compact, move-only block. */
@@ -55,7 +56,7 @@ export function TimedTaskBlock({
       aria-label={`${task.title}, due ${dueLabel}${repeats ? ', repeats' : ''}`}
       className={`absolute flex h-[22px] touch-none items-center gap-0.5 overflow-hidden rounded-event bg-fill pr-1.5 pl-px text-xs text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
         readOnly ? 'cursor-pointer' : 'cursor-grab'
-      } ${dragging ? 'z-20 shadow-lg' : ''}`}
+      } ${dragging ? 'z-20 shadow-lg' : box.layer > 0 ? LAYER_GAP : ''}`}
       data-testid={`timed-task-${task.id}`}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {

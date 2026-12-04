@@ -1,9 +1,21 @@
 /* eslint-disable react/immutability -- Reanimated shared values are mutable
    refs by design (`.value =` is the API); the React Compiler lint cannot tell
    them from hook state. */
-import { type EventRecord, formatClockTime, formatZoneRange } from '@calendar/core';
+import {
+  type EventRecord,
+  formatClockTime,
+  formatZoneRange,
+  type PositionedBox,
+} from '@calendar/core';
 import { useLayoutEffect } from 'react';
-import { Pressable, StyleSheet, Text, type DimensionValue } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type DimensionValue,
+} from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedReaction,
@@ -28,6 +40,21 @@ const RESIZE = 2;
 /** How far up from the block's bottom a hold resizes it. */
 const RESIZE_EDGE = 16;
 
+/** The title's line heights, before the text size setting scales them. */
+const TITLE_LINE = 17;
+const TITLE_LINE_COMPACT = 13;
+/** The rail's title: its size, and the narrowest rail it is drawn in at that size. */
+const RAIL_TEXT = 11;
+const RAIL_TEXT_SMALL = 10;
+const WIDE_RAIL = 20;
+
+/**
+ * How many lines of title fit in the `room` no later block covers, inside
+ * the block's 2-pt padding. Always one: a block too short for it clips it.
+ */
+export const titleLines = (room: number, compact: boolean, fontScale: number): number =>
+  Math.max(1, Math.floor((room - 4) / ((compact ? TITLE_LINE_COMPACT : TITLE_LINE) * fontScale)));
+
 const snapPx = (px: number): number => {
   'worklet';
   return Math.round(px / SNAP_PX) * SNAP_PX;
@@ -38,13 +65,22 @@ const snapPx = (px: number): number => {
  * snap), a long press on the bottom edge resizes it, a tap opens it. Held
  * near the grid's top or bottom edge, either drag scrolls the grid, and the
  * block moves by the finger's travel plus the scroll since the press.
+ *
+ * The title wraps into the room no later block covers, and the time
+ * follows only where it still fits. On a crowded day the layout hands a
+ * long event a rail instead (`kind`): the same item with the same
+ * gestures, as tall as its hours, its title on its side, or none where
+ * the rail is a stripe.
  */
 export function DraggableEventBlock({
+  clearHeight,
   color,
   compact,
   edgeScroll,
   event,
   height,
+  kind,
+  layerGap,
   left,
   onCommitMove,
   onCommitResize,
@@ -55,12 +91,17 @@ export function DraggableEventBlock({
   top,
   width,
 }: {
+  /** How much of the block, from its top, no later block lies over. */
+  clearHeight: number;
   color: string;
   /** Seven columns on a phone: smaller type, no time line. */
   compact: boolean;
   edgeScroll: EdgeScroll;
   event: EventRecord;
   height: number;
+  kind: PositionedBox['kind'];
+  /** The column's color when the block lies over earlier ones: a line of it sets the block apart. */
+  layerGap: string | null;
   left: DimensionValue;
   /** Resolves once the write is done (a failure has shown its toast). */
   onCommitMove: (deltaMinutes: number) => Promise<void>;
@@ -237,6 +278,11 @@ export function DraggableEventBlock({
   });
 
   const tint = useEventTint(color);
+  const fontScale = Math.min(useWindowDimensions().fontScale, BOX_FONT_SCALE);
+  // What the words have: the part nothing covers, less the line a block
+  // lying over this one draws around itself.
+  const room = Math.min(height - 2, clearHeight - (clearHeight < height ? 1 : 0));
+  const railWidth = typeof width === 'number' ? width : 0;
   const animatedStyle = useAnimatedStyle(() => ({
     height: Math.max(height - 2 + extraHeight.value, SNAP_PX),
     shadowOpacity: lifted.value * 0.3,
@@ -249,40 +295,88 @@ export function DraggableEventBlock({
       <Animated.View
         style={[
           styles.eventBlock,
+          kind === 'stripe' && styles.stripe,
           { backgroundColor: tint.fill, left, top, width },
+          layerGap !== null && { borderColor: layerGap, borderWidth: 1 },
           styles.eventShadow,
           animatedStyle,
         ]}
       >
-        <Pressable onPress={onPress} style={styles.eventPressable}>
-          <Text
-            maxFontSizeMultiplier={BOX_FONT_SCALE}
-            numberOfLines={compact ? 2 : 1}
-            style={[styles.eventTitle, compact && styles.eventTitleCompact, { color: tint.text }]}
+        {kind === 'block' ? (
+          // The whole block takes the tap, also where it shows again below
+          // a block lying over it; only the words keep to the clear room.
+          <Pressable
+            onPress={onPress}
+            style={[styles.eventPressable, compact && styles.eventPressableCompact]}
           >
-            {event.title}
-          </Text>
-          {!compact && height > 34 ? (
-            <Text
-              maxFontSizeMultiplier={BOX_FONT_SCALE}
-              numberOfLines={1}
-              style={[styles.eventTime, { color: tint.text }]}
-            >
-              {formatClockTime(event.startUtc, timeZone)} –{' '}
-              {formatClockTime(event.endUtc, timeZone)}
-            </Text>
-          ) : null}
-          {!compact && secondaryZones.length > 0 && height > 52 ? (
-            <Text
-              maxFontSizeMultiplier={BOX_FONT_SCALE}
-              numberOfLines={1}
-              style={[styles.eventZones, { color: tint.text }]}
-              testID="event-secondary-times"
-            >
-              {formatZoneRange(event.startUtc, event.endUtc, secondaryZones)}
-            </Text>
-          ) : null}
-        </Pressable>
+            {/* A wrapping column: a line that no longer fits under the
+                title wraps into a second column, which this clips, so no
+                line is ever cut in half. */}
+            <View style={[styles.eventText, { maxHeight: room - 4 }]}>
+              <Text
+                maxFontSizeMultiplier={BOX_FONT_SCALE}
+                numberOfLines={titleLines(room, compact, fontScale)}
+                style={[
+                  styles.eventTitle,
+                  compact && styles.eventTitleCompact,
+                  { color: tint.text },
+                ]}
+              >
+                {event.title}
+              </Text>
+              {!compact && room > 32 ? (
+                <Text
+                  maxFontSizeMultiplier={BOX_FONT_SCALE}
+                  numberOfLines={1}
+                  style={[styles.eventTime, { color: tint.text }]}
+                >
+                  {formatClockTime(event.startUtc, timeZone)} –{' '}
+                  {formatClockTime(event.endUtc, timeZone)}
+                </Text>
+              ) : null}
+              {!compact && secondaryZones.length > 0 && room > 50 ? (
+                <Text
+                  maxFontSizeMultiplier={BOX_FONT_SCALE}
+                  numberOfLines={1}
+                  style={[styles.eventZones, { color: tint.text }]}
+                  testID="event-secondary-times"
+                >
+                  {formatZoneRange(event.startUtc, event.endUtc, secondaryZones)}
+                </Text>
+              ) : null}
+            </View>
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityLabel={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
+            accessibilityRole="button"
+            hitSlop={kind === 'stripe' ? 6 : 2}
+            onPress={onPress}
+            style={styles.railPressable}
+          >
+            {kind === 'rail' ? (
+              // A line as long as the rail is tall, turned a quarter about
+              // its top left corner, which sits at the rail's top right.
+              <Text
+                maxFontSizeMultiplier={1}
+                numberOfLines={1}
+                style={[
+                  styles.railTitle,
+                  {
+                    color: tint.text,
+                    fontSize: railWidth >= WIDE_RAIL ? RAIL_TEXT : RAIL_TEXT_SMALL,
+                    height: railWidth,
+                    left: railWidth,
+                    lineHeight: railWidth,
+                    width: Math.max(height - 2, SNAP_PX),
+                  },
+                ]}
+              >
+                {event.title}
+              </Text>
+            ) : null}
+          </Pressable>
+        )}
       </Animated.View>
     </GestureDetector>
   );
@@ -293,30 +387,62 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     position: 'absolute',
   },
+  // The padding is here, outside the view that clips the words: a line
+  // wrapped into the second column would show in a clipping view's own
+  // padding.
   eventPressable: {
     flex: 1,
     paddingHorizontal: 6,
     paddingVertical: 2,
+  },
+  // A week's column is a few letters wide: they get the width, not the padding.
+  eventPressableCompact: {
+    paddingHorizontal: 3,
   },
   eventShadow: {
     shadowColor: '#000000',
     shadowOffset: { height: 4, width: 0 },
     shadowRadius: 8,
   },
+  eventText: {
+    alignContent: 'flex-start',
+    flex: 1,
+    flexWrap: 'wrap',
+    overflow: 'hidden',
+  },
   eventTime: {
     fontSize: 11,
     opacity: 0.85,
+    width: '100%',
   },
   eventTitle: {
     fontSize: 13,
     fontWeight: '600',
+    lineHeight: TITLE_LINE,
+    width: '100%',
   },
   eventTitleCompact: {
     fontSize: 11,
-    lineHeight: 13,
+    lineHeight: TITLE_LINE_COMPACT,
   },
   eventZones: {
     fontSize: 9,
     opacity: 0.7,
+    width: '100%',
+  },
+  railPressable: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  railTitle: {
+    fontWeight: '600',
+    paddingHorizontal: 5,
+    position: 'absolute',
+    top: 0,
+    transform: [{ rotate: '90deg' }],
+    transformOrigin: 'top left',
+  },
+  stripe: {
+    borderRadius: 2,
   },
 });

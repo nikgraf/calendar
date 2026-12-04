@@ -20,6 +20,7 @@ import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';
 export function TimedTaskBlock({
   compact,
   dimmed,
+  layerGap,
   left,
   listColor,
   onPress,
@@ -33,6 +34,8 @@ export function TimedTaskBlock({
   compact: boolean;
   /** This block is the one being dragged. */
   dimmed: boolean;
+  /** The column's color when the block lies over earlier ones: a line of it sets the block apart. */
+  layerGap: string | null;
   left: DimensionValue;
   listColor: string | undefined;
   onPress: () => void;
@@ -54,7 +57,12 @@ export function TimedTaskBlock({
 
   return (
     <View
-      style={[styles.block, { left, top, width }, dimmed && styles.dimmed]}
+      style={[
+        styles.block,
+        { left, top, width },
+        layerGap !== null && { borderColor: layerGap, borderWidth: 1 },
+        dimmed && styles.dimmed,
+      ]}
       testID={`timed-task-${task.id}`}
     >
       <Pressable
