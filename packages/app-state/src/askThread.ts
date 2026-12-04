@@ -9,7 +9,7 @@ import {
   type TaskListInfo,
 } from '@calendar/core';
 import { Effect } from 'effect';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { errorMessage } from './action.ts';
 import { useToday } from './hooks.ts';
 
@@ -96,6 +96,27 @@ export const answerQuestion = async (
   };
 };
 
+/** A thread as the hook holds it. */
+export interface AskThreadState {
+  /** Which thread this is: a new one starts with the next id. */
+  readonly id: number;
+  /** The question on its way. */
+  readonly pending: string | null;
+  readonly turns: ReadonlyArray<AskThreadTurn>;
+}
+
+/**
+ * A turn lands in the thread it was asked in. A thread started while it was
+ * on its way (Escape and ⌘↩ on the Mac) keeps its own turns and its own
+ * question on the way.
+ */
+export const landAskTurn = (
+  thread: AskThreadState,
+  askedIn: number,
+  turn: AskThreadTurn,
+): AskThreadState =>
+  thread.id === askedIn ? { ...thread, pending: null, turns: [...thread.turns, turn] } : thread;
+
 /**
  * The thread as a hook: its turns and the question on its way. `start`
  * asks a question as a new thread (the Ask row, the lesson); `ask`
@@ -104,30 +125,32 @@ export const answerQuestion = async (
  * resolves when the turn is in.
  */
 export const useAskThread = ({ timeZone, ...input }: Omit<AskInput, 'today'>) => {
-  const [turns, setTurns] = useState<ReadonlyArray<AskThreadTurn>>([]);
-  const [pending, setPending] = useState<string | null>(null);
+  const [thread, setThread] = useState<AskThreadState>({ id: 0, pending: null, turns: [] });
+  const ids = useRef(0);
   const today = useToday(timeZone);
-  const run = async (question: string, before: ReadonlyArray<AskThreadTurn>) => {
-    setPending(question);
+  const run = async (id: number, question: string, before: ReadonlyArray<AskThreadTurn>) => {
     let turn: AskThreadTurn;
     try {
       turn = await answerQuestion(question, before, { ...input, timeZone, today });
     } catch (error) {
       turn = { outcome: { kind: 'failed', reason: errorMessage(error) }, question };
     }
-    setTurns((latest) => [...latest, turn]);
-    setPending(null);
+    setThread((latest) => landAskTurn(latest, id, turn));
     return undefined;
   };
   return {
-    ask: (question: string): Promise<undefined> => run(question, turns),
+    ask: (question: string): Promise<undefined> => {
+      setThread((latest) => ({ ...latest, pending: question }));
+      return run(ids.current, question, thread.turns);
+    },
     /** The question being answered: shown in the thread until its turn is in. */
-    pending,
+    pending: thread.pending,
     start: (question: string): Promise<undefined> => {
-      setTurns([]);
-      return run(question, []);
+      ids.current += 1;
+      setThread({ id: ids.current, pending: question, turns: [] });
+      return run(ids.current, question, []);
     },
     today,
-    turns,
+    turns: thread.turns,
   };
 };

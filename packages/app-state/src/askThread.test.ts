@@ -2,7 +2,14 @@ import { makeFixtureLanguageModel } from '@calendar/ai';
 import type { AskAnswer, AskResult, SearchQuery } from '@calendar/core';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
-import { answerQuestion, type AskInput, askTurnBefore, type AskThreadTurn } from './askThread.ts';
+import {
+  answerQuestion,
+  type AskInput,
+  type AskThreadState,
+  askTurnBefore,
+  type AskThreadTurn,
+  landAskTurn,
+} from './askThread.ts';
 
 const EMPTY: AskResult = { past: 0, rows: [], upcoming: 0 };
 
@@ -64,5 +71,29 @@ describe('askTurnBefore', () => {
     ];
     expect(askTurnBefore(turns)).toEqual({ plan: { words: 'gym' }, question: 'b' });
     expect(askTurnBefore([])).toBeUndefined();
+  });
+});
+
+const turn = (question: string): AskThreadTurn => ({ outcome: { kind: 'nothing' }, question });
+
+describe('landAskTurn', () => {
+  it('lands a turn in its thread and clears the question on its way', () => {
+    const asked: AskThreadState = { id: 1, pending: 'b', turns: [turn('a')] };
+    expect(landAskTurn(asked, 1, turn('b'))).toEqual({
+      id: 1,
+      pending: null,
+      turns: [turn('a'), turn('b')],
+    });
+  });
+
+  it('drops the answer of a thread a new one replaced while it was on its way', () => {
+    // "a" asked, then a new thread started with "b" before a's answer came.
+    const started: AskThreadState = { id: 2, pending: 'b', turns: [] };
+    expect(landAskTurn(started, 1, turn('a'))).toBe(started);
+    expect(landAskTurn(started, 2, turn('b'))).toEqual({
+      id: 2,
+      pending: null,
+      turns: [turn('b')],
+    });
   });
 });
