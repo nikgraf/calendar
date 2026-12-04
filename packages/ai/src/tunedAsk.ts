@@ -199,7 +199,7 @@ export const askDays = (
   const lean = answer === 'next' ? 'ahead' : answer === 'latest' ? 'back' : undefined;
   const read = (value: string) => {
     const words = value.trim().split(/\s+/u);
-    const days = searchDatesIn(words, today, lean);
+    const days = searchDatesIn(words, today, { dated: true, lean });
     return days?.first === 0 && days.count === words.length ? days : undefined;
   };
   if (when !== undefined) {
@@ -278,7 +278,9 @@ const unkeptPart = ({
  */
 export const askReadingOf = (answer: unknown, said: string, context: AskContext): AskReading => {
   const written = tunedAskAnswer(answer);
-  if (written === undefined) {
+  // No object, or one with nothing of a plan in it (`{}`, a draft's
+  // fields): else a list of everything.
+  if (written === undefined || Object.keys(written).length === 0) {
     return { kind: 'failed', reason: "That couldn't be read — try rephrasing." };
   }
   if (written['nothingToFind'] === true) {

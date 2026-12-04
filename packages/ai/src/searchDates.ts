@@ -107,11 +107,15 @@ interface Found {
 /** Which way a bare month leans: the one still to come, or the one already begun. */
 type MonthLean = 'ahead' | 'back';
 
-type Reader = (
-  text: string,
-  today: Temporal.PlainDate,
-  lean: MonthLean | undefined,
-) => Found | undefined;
+/** How a caller that knows more than the words reads them (Ask's plan fields). */
+interface DateReading {
+  /** The words are a date's, as a plan's `when`, `from` or `to` are: a bare "May" is the month. */
+  readonly dated?: boolean | undefined;
+  /** Which way a month named bare leans (`bareMonthYear`). */
+  readonly lean?: MonthLean | undefined;
+}
+
+type Reader = (text: string, today: Temporal.PlainDate, reading: DateReading) => Found | undefined;
 
 /** The year of a month named bare: this year's, or leaning ahead or back from this month. */
 const bareMonthYear = (
@@ -233,17 +237,25 @@ const READERS: ReadonlyArray<Reader> = [
       window: day(today.subtract({ days: back })),
     };
   },
-  // A month: this year's, unless the reader leans (`bareMonthYear`);
+  // A month: this year's, unless the reading leans (`bareMonthYear`);
   // "last October" the latest before this month, "next October" the first
   // after it, "October 2025" that year's. A leading "in" belongs to it.
-  (text, today, lean) => {
+  (text, today, { dated = false, lean }) => {
     for (const entry of MONTH_NAMES) {
       // After "with" a month is a person: April, June, August.
       const match = new RegExp(
         `\\b(?:(in|im|during)\\s+)?(?:(last|previous|letzten|next|nachsten|kommenden|this)\\s+)?(?<!(?:with|mit|and|und) )(${entry.names})\\b(?:\\s+(\\d{4}))?`,
       ).exec(text);
-      // "may" is a month only after a word that says so.
-      if (!match || (match[3] === 'may' && match[1] === undefined && match[2] === undefined)) {
+      // "may" is a month only where words say so: a word before it, a
+      // year after it, or words that are a date's.
+      if (
+        !match ||
+        (match[3] === 'may' &&
+          match[1] === undefined &&
+          match[2] === undefined &&
+          match[4] === undefined &&
+          !dated)
+      ) {
         continue;
       }
       const found = (window: SearchWindow): Found => ({
@@ -307,13 +319,13 @@ const dateMentions = (text: string, phrase: string): number =>
  * or months, last <weekday>, a month by name. Undefined when they name
  * none, more than one, a span with an end ("between", "since", "until",
  * "before"), or a month with a day beside it. A month named bare is this
- * year's; with `lean` (Ask's next or latest) the one still to come or
- * the one already begun.
+ * year's; leaning (Ask's next or latest) the one still to come or the
+ * one already begun.
  */
 export const searchDatesIn = (
   terms: ReadonlyArray<string>,
   referenceDate: string,
-  lean?: MonthLean,
+  reading: DateReading = {},
 ): SearchDates | undefined => {
   const folded = terms.map(words);
   const text = folded.join(' ');
@@ -322,7 +334,7 @@ export const searchDatesIn = (
     return undefined;
   }
   const today = Temporal.PlainDate.from(referenceDate);
-  const found = READERS.map((read) => read(text, today, lean)).filter(
+  const found = READERS.map((read) => read(text, today, reading)).filter(
     (entry): entry is Found => entry !== undefined,
   );
   // Two readers naming the same days ("today" and "tonight") count once.

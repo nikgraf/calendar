@@ -1,6 +1,6 @@
 import { Account, CalendarInfo, EventRecord, searchDateLabel } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp } from './harness.ts';
+import { type App, DICTATION_LOOP_MS, launchApp } from './harness.ts';
 import type { PageKit } from './page.ts';
 
 // Ask your calendar on the fixture model, which reads a question in its
@@ -92,7 +92,12 @@ const rowTitles = ($: PageKit) =>
 describe('Ask your calendar', () => {
   let app: App;
   beforeAll(async () => {
-    app = await launchApp(seed, { env: { TZ: 'UTC' }, model: 'fixture' });
+    app = await launchApp(seed, {
+      env: { TZ: 'UTC' },
+      // The fixture microphone asks this when dictation is on.
+      microphone: { phrases: ['standup | | count'], readMs: 500 },
+      model: 'fixture',
+    });
   }, 60_000);
   afterAll(async () => {
     await app.stop();
@@ -294,5 +299,39 @@ describe('Ask your calendar', () => {
     await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));
     await cdp.waitUntil(($, input: string) => document.activeElement === $.el(input), SEARCH_INPUT);
     expect(await cdp.evaluate(($) => $.has('[data-testid="ask-panel"]'))).toBe(false);
+  });
+
+  it('ends dictation when a question is typed, and sends nothing it heard', async () => {
+    const { cdp } = app;
+    await cdp.waitUntil(($, input: string) => document.activeElement === $.el(input), SEARCH_INPUT);
+    if (await cdp.evaluate(($) => $.has('[data-testid="search-clear"]'))) {
+      await cdp.clickTestId('search-clear');
+    }
+    await cdp.type(SEARCH_INPUT, 'lunch | | latest');
+    await cdp.waitUntil(($, input: string) => $.value(input) === 'lunch | | latest', SEARCH_INPUT);
+    await pressCommandEnter();
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    await cdp.waitUntil(answered, 1);
+
+    await cdp.clickTestId('ask-mic');
+    await cdp.waitUntil(
+      ($) => $.el('[data-testid="ask-mic"]')?.getAttribute('aria-pressed') === 'true',
+    );
+    await cdp.type(ASK_INPUT, 'gym');
+    await cdp.waitUntil(
+      ($) => $.el('[data-testid="ask-mic"]')?.getAttribute('aria-pressed') !== 'true',
+    );
+    // Long enough for the microphone to say its phrase and pause after it.
+    await new Promise((resolve) =>
+      setTimeout(
+        resolve,
+        DICTATION_LOOP_MS.quietBefore +
+          DICTATION_LOOP_MS.phrase +
+          DICTATION_LOOP_MS.quietAfter +
+          1000,
+      ),
+    );
+    expect(await cdp.evaluate(answered, 1)).toBe(true);
+    expect(await cdp.evaluate(($, input: string) => $.value(input), ASK_INPUT)).toBe('gym');
   });
 });

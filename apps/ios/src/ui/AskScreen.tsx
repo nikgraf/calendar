@@ -16,7 +16,7 @@ import {
   searchQuerySentence,
   Temporal,
 } from '@calendar/core';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -171,10 +171,13 @@ export function AskScreen() {
     taskLists,
     timeZone,
   });
+  // Another tab in front keeps this screen mounted: the microphone ends with it.
+  const focused = useIsFocused();
   const quick = useQuickAddModel({
     dropPhrase: thread.drop,
     // Hands-free waits for the question on its way, as typing does.
     hold: thread.pending !== null,
+    off: !focused,
     onPhrase: thread.ask,
     speech,
   });

@@ -60,6 +60,7 @@ describe('searchDatesIn', () => {
     ['in diesem Jahr', '2026-01-01', '2026-12-31', 'in diesem Jahr'],
     ['gym in the last 30 days', '2026-09-15', '2026-10-14', 'in the last 30 days'],
     ['plans for today', '2026-10-14', '2026-10-14', 'for today'],
+    ['May 2025 trips', '2025-05-01', '2025-05-31', 'May 2025'],
   ])('%s', (phrase, from, to, words) => {
     expect(dates(phrase)).toEqual({ from, to, words });
   });
@@ -84,5 +85,15 @@ describe('searchDatesIn', () => {
     'last lunch',
   ])('reads no days from: %s', (phrase) => {
     expect(dates(phrase)).toBeUndefined();
+  });
+
+  it('reads a bare "May" as the month where the words are a date', () => {
+    expect(searchDatesIn(['May'], TODAY)).toBeUndefined();
+    expect(searchDatesIn(['May'], TODAY, { dated: true })).toEqual({
+      count: 1,
+      first: 0,
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
   });
 });

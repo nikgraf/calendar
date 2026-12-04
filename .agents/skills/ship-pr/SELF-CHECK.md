@@ -112,7 +112,9 @@ The class found in the most PRs (54), almost all by Opus.
   March" over all time and answered a near spelling as the name asked
   for; fail, or say what was read instead (Ask's first Opus round). The
   same for a part read only in part ("the first week of June" read as
-  June) and a reading named as one that met several (Ask's Codex round).
+  June), a reading named as one that met several, and a model's answer
+  with none of the shape's fields (`{}` read as "list everything"; Ask's
+  Codex rounds).
 
 ## The sync queue (`applyOp.ts`, `mutations.ts`, the engine)
 
@@ -249,7 +251,11 @@ The class found in the most PRs (54), almost all by Opus.
 - Does the diff add a word list or a regex that decides what a phrase
   means? That is out (`AGENTS.md` → Working here). A closed vocabulary
   (dates, times, repeats) that stays: run it over negation, German and
-  compound forms, a venue named like a weekday, and the bench.
+  compound forms, a venue named like a weekday, words a caller already
+  knows are a date (Ask's `to: "May"`), and the bench.
+- A new field that takes dictation: does typing into it end hands-free
+  dictation, and does leaving its screen (another tab) end it, as the
+  Assistant's fields do? Ask's missed both (Codex round 2).
 - The place gate: do MapKit's spellings (short forms, region codes, a
   city in the name, "12a") still pass, distinct places (branches) stay
   distinct, and a refusal stay out of the miss cache?

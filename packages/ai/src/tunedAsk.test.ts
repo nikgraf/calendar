@@ -149,6 +149,23 @@ describe('askReadingOf', () => {
     ]);
   });
 
+  it('cannot read an answer with nothing of a plan in it', () => {
+    expect(failed({}, 'when did I last have lunch?')).toBe('failed');
+    expect(failed({ title: 'Lunch with Sam' }, 'when did I last have lunch with Sam?')).toBe(
+      'failed',
+    );
+  });
+
+  it('reads "May" in a plan as the month', () => {
+    expect(
+      askReadingOf(
+        { answer: 'count', from: 'March', to: 'May', words: 'gym' },
+        'how often did I go to the gym between March and May?',
+        CONTEXT,
+      ),
+    ).toMatchObject({ kind: 'plan', query: { from: '2026-03-01', to: '2026-05-31' } });
+  });
+
   it('takes an answer it does not know as a list', () => {
     expect(
       askReadingOf({ answer: 'often', words: 'lunch' }, 'when did I last have lunch?', CONTEXT),

@@ -171,7 +171,7 @@ export function AskPanel({
     onPhrase: thread.ask,
     speech: desktopSpeech,
   });
-  const { handsFree, heard, holding, micDown, micUp, phrase, setPhrase, submit } = quick;
+  const { endVoice, handsFree, heard, holding, micDown, micUp, phrase, setPhrase, submit } = quick;
   // The Ask row's question is on its way without the field: a follow-up
   // waits for it, as for the field's own, to read the turn before it.
   const busy = quick.busy || thread.pending !== null;
@@ -318,7 +318,13 @@ export function AskPanel({
               className="min-w-0 flex-1 rounded-full bg-fill px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-secondary focus-visible:ring-2 focus-visible:ring-focus"
               data-testid="ask-input"
               disabled={!ready}
-              onChange={(input) => setPhrase(input.target.value)}
+              onChange={(input) => {
+                // Typed into while dictating: the user took over.
+                if (handsFree) {
+                  endVoice();
+                }
+                setPhrase(input.target.value);
+              }}
               onKeyDown={(key) => {
                 if (key.key === 'Enter' && !key.nativeEvent.isComposing) {
                   key.preventDefault();
