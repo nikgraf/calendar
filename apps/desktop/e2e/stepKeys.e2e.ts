@@ -83,25 +83,27 @@ const focus = ($: PageKit, selector: string) => $.el(selector)!.focus();
 const focused = ($: PageKit, selector: string) => document.activeElement === $.el(selector);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The page's window as the key watch keeps it: whether the page stopped each Z pressed. */
-type Watched = typeof window & { __stopped?: Array<boolean> };
+/** The page's window as the key watch keeps it: every Z pressed since the watch began. */
+type Watched = typeof window & { __keys?: Array<KeyboardEvent> };
 /**
  * Watches ⌘Z and ⇧⌘Z from now on (one listener for the app's life, the
- * list new per call). It reads the key once its dispatch is over, every
- * listener heard, the editor's included, whichever was added first.
+ * list new per call). It keeps each key's event, and `stopped` reads
+ * whether the page stopped it once its dispatch is over, every listener
+ * heard, the editor's included, whichever was added first. No timer: a
+ * window at the back may run one late.
  */
 const watchKeys = () => {
   const watched = window as Watched;
-  if (watched.__stopped === undefined) {
+  if (watched.__keys === undefined) {
     window.addEventListener('keydown', (key) => {
       if (key.key.toLowerCase() === 'z') {
-        setTimeout(() => watched.__stopped?.push(key.defaultPrevented), 0);
+        watched.__keys?.push(key);
       }
     });
   }
-  watched.__stopped = [];
+  watched.__keys = [];
 };
-const stopped = () => (window as Watched).__stopped ?? [];
+const stopped = () => ((window as Watched).__keys ?? []).map((key) => key.defaultPrevented);
 
 /** Backspace, as the key, to whatever has the focus, with the editing command it runs. */
 const pressBackspace = async (cdp: Cdp) => {
@@ -220,6 +222,19 @@ describe('⌘Z and ⇧⌘Z through the editor’s steps', () => {
     await cdp.waitUntil(valueIs, INPUT, '');
     expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
     expect((await cdp.evaluate(stopped)).slice(-3)).toEqual([false, false, false]);
+    // Typed again, selected and deleted by hand: empty as the typing
+    // began, but the deletion is the field's to undo, and then the typing.
+    await cdp.type(INPUT, 'at 3');
+    await cdp.waitUntil(valueIs, INPUT, 'at 3');
+    await cdp.evaluate(($, field: string) => $.el<HTMLInputElement>(field)!.select(), INPUT);
+    await pressBackspace(cdp);
+    await cdp.waitUntil(valueIs, INPUT, '');
+    await pressUndo(cdp);
+    await cdp.waitUntil(valueIs, INPUT, 'at 3');
+    await pressUndo(cdp);
+    await cdp.waitUntil(valueIs, INPUT, '');
+    expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
+    expect((await cdp.evaluate(stopped)).slice(-2)).toEqual([false, false]);
     // Its typing all taken back, the field hands ⌘Z to the steps.
     await pressUndo(cdp);
     await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');

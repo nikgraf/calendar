@@ -48,20 +48,27 @@ export const useStepKeys = (steps: ReturnType<typeof useThreadEditor>['steps']):
         take({ field: target, kind: 'focus' });
       }
     };
-    const onInput = ({ target, type }: Event) => {
+    const onBeforeInput = ({ target }: Event) => {
       const text = typedText(target);
       if (target && text !== undefined) {
-        take({ field: target, kind: type === 'beforeinput' ? 'beforeinput' : 'input', text });
+        take({ field: target, kind: 'beforeinput', text });
+      }
+    };
+    const onInput = (input: Event) => {
+      const text = typedText(input.target);
+      if (input.target && text !== undefined) {
+        const undo = (input as Partial<InputEvent>).inputType === 'historyUndo';
+        take({ field: input.target, kind: 'input', text, undo });
       }
     };
     const onKey = (key: KeyboardEvent) => onKeyDown(key);
     window.addEventListener('focusin', onFocus);
-    window.addEventListener('beforeinput', onInput);
+    window.addEventListener('beforeinput', onBeforeInput);
     window.addEventListener('input', onInput);
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('focusin', onFocus);
-      window.removeEventListener('beforeinput', onInput);
+      window.removeEventListener('beforeinput', onBeforeInput);
       window.removeEventListener('input', onInput);
       window.removeEventListener('keydown', onKey);
     };

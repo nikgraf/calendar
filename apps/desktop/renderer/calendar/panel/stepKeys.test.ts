@@ -120,7 +120,7 @@ const target = (of: Field) => of as unknown as EventTarget;
 const typeInto = (state: FieldTyping, into: Field, text: string) => {
   const before = fieldTyping(state, { field: target(into), kind: 'beforeinput', text: into.value });
   into.value = text;
-  return fieldTyping(before, { field: target(into), kind: 'input', text });
+  return fieldTyping(before, { field: target(into), kind: 'input', text, undo: false });
 };
 const owns = (state: FieldTyping, of: Field, redo = false) => ownsUndo(state, target(of), redo);
 const focusOn = (state: FieldTyping, on: Field) =>
@@ -135,7 +135,7 @@ describe('fieldTyping and ownsUndo', () => {
     expect(owns(state, title, true)).toBe(false);
     state = typeInto(state, title, 'Lunch at');
     state = typeInto(state, title, 'Lunch at noon');
-    expect(state.typing).toEqual({ last: 'Lunch at noon', start: 'Lunch' });
+    expect(state.typing).toEqual({ last: 'Lunch at noon', start: 'Lunch', undone: false });
     expect(owns(state, title)).toBe(true);
     expect(owns(state, title, true)).toBe(true);
   });
@@ -145,8 +145,16 @@ describe('fieldTyping and ownsUndo', () => {
     let state = typeInto(focusOn(noTyping, phrase), phrase, 'at 3');
     // Edit › Undo: an input, and Chromium may send no `beforeinput` ahead of it.
     phrase.value = '';
-    state = fieldTyping(state, { field: target(phrase), kind: 'input', text: '' });
+    state = fieldTyping(state, { field: target(phrase), kind: 'input', text: '', undo: true });
     expect(owns(state, phrase)).toBe(false);
+    expect(owns(state, phrase, true)).toBe(true);
+  });
+
+  it('keeps ⌘Z for a field deleted back to where its typing began by hand: the deletion is to undo', () => {
+    const phrase = field();
+    // Typed, selected and deleted: empty again, with Edit › Undo bringing the words back.
+    const state = typeInto(typeInto(focusOn(noTyping, phrase), phrase, 'at 3'), phrase, '');
+    expect(owns(state, phrase)).toBe(true);
     expect(owns(state, phrase, true)).toBe(true);
   });
 
@@ -170,7 +178,7 @@ describe('fieldTyping and ownsUndo', () => {
     expect(owns(state, phrase)).toBe(false);
     expect(owns(state, phrase, true)).toBe(false);
     state = typeInto(state, phrase, 'a');
-    expect(state.typing).toEqual({ last: 'a', start: '' });
+    expect(state.typing).toEqual({ last: 'a', start: '', undone: false });
     expect(owns(state, phrase)).toBe(true);
   });
 
@@ -201,7 +209,7 @@ describe('fieldTyping and ownsUndo', () => {
   it('begins at the first input in a field focused before its focus was seen', () => {
     const phrase = field();
     const state = typeInto(noTyping, phrase, 'at 3');
-    expect(state.typing).toEqual({ last: 'at 3', start: '' });
+    expect(state.typing).toEqual({ last: 'at 3', start: '', undone: false });
     expect(owns(state, phrase)).toBe(true);
   });
 
