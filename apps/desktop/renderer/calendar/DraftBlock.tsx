@@ -39,7 +39,10 @@ export function DraftBlock({
   return (
     <div
       aria-label={candidate ? `Free slot: ${times}` : `Draft: ${occurrence.title}, ${times}`}
-      className={`absolute z-10 cursor-pointer overflow-hidden rounded-event border px-1.5 py-0.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      // No z-index of its own: the column draws its boxes in the layout's
+      // paint order, so an event that starts inside a draft lies over it
+      // like over any block, and stays in sight while the editor is open.
+      className={`absolute cursor-pointer overflow-hidden rounded-event border px-1.5 py-0.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
         candidate ? 'border-dotted opacity-70' : 'border-dashed'
       } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
       data-color={occurrence.color}

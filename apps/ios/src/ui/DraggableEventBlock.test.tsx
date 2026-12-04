@@ -45,7 +45,6 @@ vi.mock('react-native-worklets', () => ({
 vi.mock('./theme.ts', () => ({
   BOX_FONT_SCALE: 1.35,
   useEventTint: () => ({ fill: '#ffffff', text: '#000000' }),
-  useTheme: () => ({ colors: { canvas: '#ffffff' }, scheme: 'light' }),
 }));
 
 const { DraggableEventBlock, titleLines } = await import('./DraggableEventBlock.tsx');
@@ -73,7 +72,7 @@ const block = (edge: ReturnType<typeof edgeScroll> = edgeScroll()) => {
     event: { recurrence: null } as unknown as EventRecord,
     height: 56,
     kind: 'block',
-    layered: false,
+    layerGap: null,
     left: 0,
     onCommitMove,
     onCommitResize,
@@ -100,6 +99,80 @@ const drag = (pan: PanMock, y: number, options: { canceled?: boolean; startY?: n
   pan['onDeactivate']!({ canceled, translationY: 28 });
   pan['onFinalize']!({ canceled });
 };
+
+/** What a block renders, as the mocks leave it: elements with a string type. */
+interface Rendered {
+  readonly props: { readonly children?: unknown; readonly style?: unknown };
+  readonly type: string;
+}
+
+/** Every element of `type` under `node`, outermost first. */
+const elementsOf = (node: unknown, type: string): Array<Rendered> => {
+  if (Array.isArray(node)) {
+    return node.flatMap((child) => elementsOf(child, type));
+  }
+  if (typeof node !== 'object' || node === null || !('props' in node)) {
+    return [];
+  }
+  const element = node as Rendered;
+  return [...(element.type === type ? [element] : []), ...elementsOf(element.props.children, type)];
+};
+
+/** A style prop's entries merged, later ones winning. */
+const flat = (style: unknown): Record<string, unknown> =>
+  Array.isArray(style)
+    ? Object.assign({}, ...style.map(flat))
+    : typeof style === 'object' && style !== null
+      ? (style as Record<string, unknown>)
+      : {};
+
+/**
+ * A block of an hour and a half, covered from half an hour in: it shows
+ * again below the block lying over it.
+ */
+const covered = () =>
+  DraggableEventBlock({
+    clearHeight: 28,
+    color: '#3366ff',
+    compact: true,
+    edgeScroll: edgeScroll() as never,
+    event: { recurrence: null, title: 'Planning' } as unknown as EventRecord,
+    height: 84,
+    kind: 'block',
+    layerGap: '#f8f7f4',
+    left: 0,
+    onCommitMove: () => Promise.resolve(),
+    onCommitResize: () => Promise.resolve(),
+    onPress: () => {},
+    readOnly: false,
+    secondaryZones: [],
+    timeZone: 'UTC',
+    top: 0,
+    width: '100%',
+  });
+
+describe('a block another lies over', () => {
+  it('takes a tap over its whole height, not only on its clear head', () => {
+    const [pressable] = elementsOf(covered(), 'Pressable');
+    expect(flat(pressable!.props.style)).toMatchObject({ flex: 1 });
+    expect(flat(pressable!.props.style)).not.toHaveProperty('maxHeight');
+  });
+
+  it('keeps its words to the clear head', () => {
+    const [words] = elementsOf(covered(), 'View');
+    // 28 pt clear, less the line the covering block draws around itself
+    // and the block's padding above and below the words.
+    expect(flat(words!.props.style)['maxHeight']).toBe(23);
+    // Nothing may show in the clipping view's own padding.
+    expect(flat(words!.props.style)).not.toHaveProperty('paddingHorizontal');
+    expect(elementsOf(words, 'Text')).toHaveLength(1);
+  });
+
+  it('draws the line around itself in the color of its column', () => {
+    const [frame] = elementsOf(covered(), 'Animated.View');
+    expect(flat(frame!.props.style)).toMatchObject({ borderColor: '#f8f7f4', borderWidth: 1 });
+  });
+});
 
 describe('titleLines', () => {
   it('fills the room no later block covers, inside the padding', () => {

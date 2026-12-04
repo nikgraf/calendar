@@ -143,6 +143,11 @@ const overlappingPairs = ($: PageKit, selector: string): number => {
 
 const kinds = ($: PageKit, selector: string) => $.all(selector).map((el) => el.dataset.kind ?? '');
 
+/** ⌘N: a new item, open on the Assistant. */
+const commandN = () => {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true }));
+};
+
 const overlap = (a: Box, b: Box): boolean =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
@@ -151,7 +156,7 @@ describe('a crowded day', () => {
   beforeAll(async () => {
     // Wide enough that a day's column holds rails with their titles: the
     // harness cannot aim at a 4-point stripe.
-    app = await launchApp(seed, { window: { height: 900, width: 1600 } });
+    app = await launchApp(seed, { model: 'fixture', window: { height: 900, width: 1600 } });
     await app.cdp.waitUntil(($, selector, count) => $.count(selector) === count, BLOCKS, 16);
   }, 60_000);
   afterAll(async () => {
@@ -190,6 +195,24 @@ describe('a crowded day', () => {
     await cdp.waitUntil(($) => $.text('[data-testid="inspector-title"]') === 'Offsite workshops');
     await cdp.clickTestId('inspector-close');
     await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
+  });
+
+  it('keeps an event that starts inside a draft in sight over it', async () => {
+    const { cdp } = app;
+    // A draft from 8:00 to 9:45 (the fixture model's grammar): the 9:00
+    // events start an hour into it and lie over it.
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'New event');
+    await cdp.say('Prepare the day | +0 | 08:00-09:45');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-block"][data-draft-start="08:00"]'));
+    await cdp.locate(block('evt-call'));
+    const draft = await cdp.evaluate(boxOf, '[data-testid="draft-block"]');
+    const call = await cdp.evaluate(boxOf, block('evt-call'));
+    expect(overlap(draft, call)).toBe(true);
+    expect(await cdp.evaluate(blockAtHeadOf, block('evt-call'))).toBe('timed-event-evt-call');
+    expect(await cdp.evaluate(blockAtHeadOf, block('evt-arrival'))).toBe('timed-event-evt-arrival');
+    await cdp.discardEditor();
+    await cdp.waitUntil(($) => !$.has('[data-testid="draft-block"]'));
   });
 
   it('draws the same day in plain columns where the day view has the room', async () => {

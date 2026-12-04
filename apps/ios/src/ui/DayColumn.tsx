@@ -23,8 +23,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { DraggableEventBlock } from './DraggableEventBlock.tsx';
 import { NowIndicator } from './NowIndicator.tsx';
 import { TimedTaskBlock } from './TimedTaskBlock.tsx';
-import { BOX_FONT_SCALE, type ThemeColors, useStyles } from './theme.ts';
-import { HOUR_HEIGHT } from './timelineLayout.ts';
+import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from './theme.ts';
+import { blockHeights, HOUR_HEIGHT } from './timelineLayout.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 import type { TaskDrag } from './useTaskDrag.ts';
 
@@ -62,6 +62,7 @@ export function DayColumn({
   onTaskPress,
   onToggleTask,
   secondaryZones,
+  shaded,
   taskDrag,
   timedTasks,
   timeZone,
@@ -95,12 +96,17 @@ export function DayColumn({
   onToggleTask: (task: TaskRecord) => void;
   /** The non-primary zones; a tall block adds their start–end as a third line. */
   secondaryZones: ReadonlyArray<string>;
+  /** A weekend column: drawn on the weekend's ground, not the canvas. */
+  shaded: boolean;
   taskDrag: TaskDrag;
   timedTasks: ReadonlyArray<TaskRecord>;
   timeZone: string;
   width: number;
 }) {
   const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  // The column's own color: the line around a block that lies over others.
+  const ground = shaded ? colors.weekend : colors.canvas;
   const boxes = layoutDayColumn(
     events
       .map((event) => timedEventBox(event, eventIdentity(event), date, timeZone))
@@ -183,7 +189,7 @@ export function DayColumn({
               compact={compact}
               dimmed={draggingKey === box.id}
               key={box.id}
-              layered={box.layer > 0}
+              layerGap={box.layer > 0 ? ground : null}
               left={`${box.left * 100}%` as DimensionValue}
               listColor={listColorOf(task)}
               onPress={() => onTaskPress(task)}
@@ -199,17 +205,18 @@ export function DayColumn({
         const event = byId.get(box.id)!;
         // A rail keeps a gap to its neighbour: its place is in points.
         const rail = box.kind !== 'block';
+        const heights = blockHeights(box);
         return (
           <DraggableEventBlock
-            clearHeight={box.clearHeight * 24 * HOUR_HEIGHT}
+            clearHeight={heights.clearHeight}
             color={colorOf(event)}
             compact={compact}
             edgeScroll={edgeScroll}
             event={event}
-            height={Math.max(box.height * 24 * HOUR_HEIGHT, 22)}
+            height={heights.height}
             key={box.id}
             kind={box.kind}
-            layered={box.layer > 0}
+            layerGap={box.layer > 0 ? ground : null}
             left={rail ? box.left * width : (`${box.left * 100}%` as DimensionValue)}
             onCommitMove={(deltaMinutes) =>
               onCommit(event, moveEventTimes(event, timeZone, deltaMinutes))

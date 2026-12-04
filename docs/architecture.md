@@ -1591,7 +1591,8 @@ columns.
   take at most two fifths of the column. A rail is 22 pt wide from a
   200-pt column up, 15 pt from 80 pt up (`kind: 'rail'`, the title set on
   its side), and a 6-pt `stripe` without words below that. A draft never
-  becomes one (`keepsColumn`).
+  becomes one (`keepsColumn`), and has no stacking of its own: an event
+  that starts inside it lies over it like over any block.
 - **Overlap**: a cluster still too narrow is not split further. Boxes
   whose starts are less than 30 minutes apart share the width; a box
   that starts later lies one `layer` over the ones it starts inside,

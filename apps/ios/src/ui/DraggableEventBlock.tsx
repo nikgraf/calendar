@@ -13,6 +13,7 @@ import {
   StyleSheet,
   Text,
   useWindowDimensions,
+  View,
   type DimensionValue,
 } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -23,7 +24,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import { BOX_FONT_SCALE, useEventTint, useTheme } from './theme.ts';
+import { BOX_FONT_SCALE, useEventTint } from './theme.ts';
 import { pxToMinutes, SNAP_PX } from './timelineLayout.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 
@@ -79,7 +80,7 @@ export function DraggableEventBlock({
   event,
   height,
   kind,
-  layered,
+  layerGap,
   left,
   onCommitMove,
   onCommitResize,
@@ -99,8 +100,8 @@ export function DraggableEventBlock({
   event: EventRecord;
   height: number;
   kind: PositionedBox['kind'];
-  /** Lies over earlier blocks: a line in the grid's color sets it apart. */
-  layered: boolean;
+  /** The column's color when the block lies over earlier ones: a line of it sets the block apart. */
+  layerGap: string | null;
   left: DimensionValue;
   /** Resolves once the write is done (a failure has shown its toast). */
   onCommitMove: (deltaMinutes: number) => Promise<void>;
@@ -277,7 +278,6 @@ export function DraggableEventBlock({
   });
 
   const tint = useEventTint(color);
-  const { colors } = useTheme();
   const fontScale = Math.min(useWindowDimensions().fontScale, BOX_FONT_SCALE);
   // What the words have: the part nothing covers, less the line a block
   // lying over this one draws around itself.
@@ -297,43 +297,54 @@ export function DraggableEventBlock({
           styles.eventBlock,
           kind === 'stripe' && styles.stripe,
           { backgroundColor: tint.fill, left, top, width },
-          layered && { borderColor: colors.canvas, borderWidth: 1 },
+          layerGap !== null && { borderColor: layerGap, borderWidth: 1 },
           styles.eventShadow,
           animatedStyle,
         ]}
       >
         {kind === 'block' ? (
-          // A wrapping column: a line that no longer fits under the title
-          // wraps into a second column, which the block clips, so no line
-          // is ever cut in half.
-          <Pressable onPress={onPress} style={[styles.eventPressable, { maxHeight: room }]}>
-            <Text
-              maxFontSizeMultiplier={BOX_FONT_SCALE}
-              numberOfLines={titleLines(room, compact, fontScale)}
-              style={[styles.eventTitle, compact && styles.eventTitleCompact, { color: tint.text }]}
-            >
-              {event.title}
-            </Text>
-            {!compact && room > 32 ? (
+          // The whole block takes the tap, also where it shows again below
+          // a block lying over it; only the words keep to the clear room.
+          <Pressable
+            onPress={onPress}
+            style={[styles.eventPressable, compact && styles.eventPressableCompact]}
+          >
+            {/* A wrapping column: a line that no longer fits under the
+                title wraps into a second column, which this clips, so no
+                line is ever cut in half. */}
+            <View style={[styles.eventText, { maxHeight: room - 4 }]}>
               <Text
                 maxFontSizeMultiplier={BOX_FONT_SCALE}
-                numberOfLines={1}
-                style={[styles.eventTime, { color: tint.text }]}
+                numberOfLines={titleLines(room, compact, fontScale)}
+                style={[
+                  styles.eventTitle,
+                  compact && styles.eventTitleCompact,
+                  { color: tint.text },
+                ]}
               >
-                {formatClockTime(event.startUtc, timeZone)} –{' '}
-                {formatClockTime(event.endUtc, timeZone)}
+                {event.title}
               </Text>
-            ) : null}
-            {!compact && secondaryZones.length > 0 && room > 50 ? (
-              <Text
-                maxFontSizeMultiplier={BOX_FONT_SCALE}
-                numberOfLines={1}
-                style={[styles.eventZones, { color: tint.text }]}
-                testID="event-secondary-times"
-              >
-                {formatZoneRange(event.startUtc, event.endUtc, secondaryZones)}
-              </Text>
-            ) : null}
+              {!compact && room > 32 ? (
+                <Text
+                  maxFontSizeMultiplier={BOX_FONT_SCALE}
+                  numberOfLines={1}
+                  style={[styles.eventTime, { color: tint.text }]}
+                >
+                  {formatClockTime(event.startUtc, timeZone)} –{' '}
+                  {formatClockTime(event.endUtc, timeZone)}
+                </Text>
+              ) : null}
+              {!compact && secondaryZones.length > 0 && room > 50 ? (
+                <Text
+                  maxFontSizeMultiplier={BOX_FONT_SCALE}
+                  numberOfLines={1}
+                  style={[styles.eventZones, { color: tint.text }]}
+                  testID="event-secondary-times"
+                >
+                  {formatZoneRange(event.startUtc, event.endUtc, secondaryZones)}
+                </Text>
+              ) : null}
+            </View>
           </Pressable>
         ) : (
           <Pressable
@@ -376,18 +387,28 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     position: 'absolute',
   },
+  // The padding is here, outside the view that clips the words: a line
+  // wrapped into the second column would show in a clipping view's own
+  // padding.
   eventPressable: {
-    alignContent: 'flex-start',
     flex: 1,
-    flexWrap: 'wrap',
-    overflow: 'hidden',
     paddingHorizontal: 6,
     paddingVertical: 2,
+  },
+  // A week's column is a few letters wide: they get the width, not the padding.
+  eventPressableCompact: {
+    paddingHorizontal: 3,
   },
   eventShadow: {
     shadowColor: '#000000',
     shadowOffset: { height: 4, width: 0 },
     shadowRadius: 8,
+  },
+  eventText: {
+    alignContent: 'flex-start',
+    flex: 1,
+    flexWrap: 'wrap',
+    overflow: 'hidden',
   },
   eventTime: {
     fontSize: 11,
