@@ -1,11 +1,56 @@
-import { formatClockTime, type FreeSlot, type PositionedBox } from '@calendar/core';
+import { type EventTint, formatClockTime, type FreeSlot, type PositionedBox } from '@calendar/core';
 import type { DraftOccurrence } from '@calendar/app-state';
+import { useCallback, type CSSProperties, type KeyboardEvent } from 'react';
 import { clearPixels, isCompact } from './blockText.ts';
+import { TaskCheckMark } from './TaskCheck.tsx';
 import { useTint } from './tint.ts';
 
-/** The hatched fill of a draft, over the tint's edge color: pattern, not brightness, says "not yet". */
+/**
+ * The hatched fill of a draft, over the tint's edge color: pattern, not
+ * brightness, says "not yet". Mixed rather than given an alpha suffix, so
+ * the edge may be a token as well as a calendar's hex.
+ */
 export const hatch = (edge: string): string =>
-  `repeating-linear-gradient(135deg, transparent 0 4px, ${edge}66 4px 6px)`;
+  `repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, ${edge} 40%, transparent) 4px 6px)`;
+
+/** A to-do on a list without a color (Google's) is drawn as its stored to-dos are: neutral. */
+const NEUTRAL: EventTint = {
+  edge: 'var(--border-strong)',
+  fill: 'var(--fill)',
+  text: 'var(--text)',
+};
+
+/** The tint of a draft's calendar or list; the neutral to-do look for none. */
+const useDraftTint = (): ((color: string | undefined) => EventTint) => {
+  const tint = useTint();
+  return useCallback((color: string | undefined) => (color ? tint(color) : NEUTRAL), [tint]);
+};
+
+/** "Draft" (or "Option") in a ring of the text's color, after the title. */
+function DraftTag({ label = 'Draft' }: { label?: 'Draft' | 'Option' }) {
+  return (
+    <span className="shrink-0 rounded-sm px-1 text-[9px] uppercase opacity-80 ring-1 ring-current">
+      {label}
+    </span>
+  );
+}
+
+/** Enter or Space on a draft does what its click does, and goes no further. */
+const pressOn = (pick: () => void) => (keyEvent: KeyboardEvent) => {
+  if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+    keyEvent.preventDefault();
+    keyEvent.stopPropagation();
+    pick();
+  }
+};
+
+/** A draft's own hatched fill and dashed edge, in its tint. */
+const draftFill = (tint: EventTint): CSSProperties => ({
+  backgroundColor: tint.fill,
+  backgroundImage: hatch(tint.edge),
+  borderColor: tint.edge,
+  color: tint.text,
+});
 
 /**
  * A draft from the thread in a day column: hatched, dashed, in the
@@ -14,7 +59,8 @@ export const hatch = (edge: string): string =>
  * panel; the press never reaches the column, so no slot opens under it.
  * A candidate — a free slot a finder phrase offered beside the draft —
  * is the same block fainter: plain fill, dotted, tagged "Option"; a
- * click moves the draft into it.
+ * click moves the draft into it. A to-do draft at a time is a stored
+ * reminder's block with the same marks (`DraftTodoBlock`).
  */
 export function DraftBlock({
   box,
@@ -30,7 +76,18 @@ export function DraftBlock({
   onClick: (draftId: string, slot?: FreeSlot) => void;
   timeZone: string;
 }) {
-  const tint = useTint()(occurrence.color);
+  const tint = useDraftTint()(occurrence.color);
+  if (occurrence.item === 'todo') {
+    return (
+      <DraftTodoBlock
+        box={box}
+        occurrence={occurrence}
+        onClick={onClick}
+        timeZone={timeZone}
+        tint={tint}
+      />
+    );
+  }
   const dayMinutes = 24 * 60;
   const pixelHeight = box.height * dayMinutes * (hourHeight / 60);
   // An event that starts inside the draft lies over it: the time line goes
@@ -52,25 +109,19 @@ export function DraftBlock({
       data-draft={occurrence.draftId}
       data-draft-start={occurrence.startTime}
       data-focused={occurrence.focused ? '' : undefined}
+      data-item="event"
       data-testid={candidate ? 'slot-candidate' : 'draft-block'}
       onClick={(clickEvent) => {
         clickEvent.stopPropagation();
         pick();
       }}
-      onKeyDown={(keyEvent) => {
-        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
-          keyEvent.preventDefault();
-          keyEvent.stopPropagation();
-          pick();
-        }
-      }}
+      onKeyDown={pressOn(pick)}
       onPointerDown={(pointerEvent) => pointerEvent.stopPropagation()}
       role="button"
       style={{
-        backgroundColor: tint.fill,
-        ...(candidate ? {} : { backgroundImage: hatch(tint.edge) }),
-        borderColor: tint.edge,
-        color: tint.text,
+        ...(candidate
+          ? { backgroundColor: tint.fill, borderColor: tint.edge, color: tint.text }
+          : draftFill(tint)),
         height: `max(${box.height * 100}%, 14px)`,
         left: `calc(${box.left * 100}% + 1px)`,
         top: `${box.top * 100}%`,
@@ -85,16 +136,75 @@ export function DraftBlock({
     >
       <p className="flex items-center gap-1 text-xs leading-4 font-medium">
         <span className="min-w-0 flex-1 truncate">{occurrence.title || 'Untitled'}</span>
-        <span className="shrink-0 rounded-sm px-1 text-[9px] uppercase opacity-80 ring-1 ring-current">
-          {candidate ? 'Option' : 'Draft'}
-        </span>
+        <DraftTag label={candidate ? 'Option' : 'Draft'} />
       </p>
       {compact ? null : <p className="truncate text-[10px] opacity-80">{times}</p>}
     </div>
   );
 }
 
-/** A draft in the all-day lane: the same hatch and tag as a block, one row high. */
+/**
+ * A to-do draft at its time: the stored reminder's block — a row with its
+ * box, at the top of the half hour it takes — hatched, dashed and tagged
+ * like every draft, in its list's color (neutral on a list without one).
+ * The box is only drawn: there is nothing to complete yet.
+ */
+function DraftTodoBlock({
+  box,
+  occurrence,
+  onClick,
+  timeZone,
+  tint,
+}: {
+  box: PositionedBox;
+  occurrence: DraftOccurrence;
+  onClick: (draftId: string) => void;
+  timeZone: string;
+  tint: EventTint;
+}) {
+  const pick = () => onClick(occurrence.draftId);
+  const due = formatClockTime(occurrence.startUtc, timeZone);
+  return (
+    <div
+      aria-label={`Draft to-do: ${occurrence.title}, ${due}`}
+      className={`absolute flex h-[22px] cursor-pointer items-center gap-0.5 overflow-hidden rounded-event border border-dashed pr-1.5 pl-px text-xs outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+        occurrence.focused ? 'ring-2 ring-primary' : ''
+      }`}
+      data-color={occurrence.color}
+      data-draft={occurrence.draftId}
+      data-draft-start={occurrence.startTime}
+      data-focused={occurrence.focused ? '' : undefined}
+      data-item="todo"
+      data-testid="draft-block"
+      onClick={(clickEvent) => {
+        clickEvent.stopPropagation();
+        pick();
+      }}
+      onKeyDown={pressOn(pick)}
+      onPointerDown={(pointerEvent) => pointerEvent.stopPropagation()}
+      role="button"
+      style={{
+        ...draftFill(tint),
+        left: `calc(${box.left * 100}% + 1px)`,
+        top: `${box.top * 100}%`,
+        width: `calc(${box.width * 100}% - 3px)`,
+      }}
+      tabIndex={0}
+      title={`Draft: ${occurrence.title} · ${due}`}
+    >
+      <span className="flex size-5 shrink-0 items-center justify-center">
+        <TaskCheckMark checked={false} listColor={occurrence.color} size="chip" />
+      </span>
+      <span className="min-w-0 flex-1 truncate">{occurrence.title || 'Untitled'}</span>
+      <DraftTag />
+    </div>
+  );
+}
+
+/**
+ * A draft in the all-day lane: the same hatch and tag as a block, one row
+ * high; a to-do draft leads with its box, as a stored to-do's chip does.
+ */
 export function DraftChip({
   occurrence,
   onClick,
@@ -104,37 +214,50 @@ export function DraftChip({
   onClick: (draftId: string) => void;
   style: { readonly left: string; readonly top: number; readonly width: string };
 }) {
-  const tint = useTint()(occurrence.color);
+  const tint = useDraftTint()(occurrence.color);
+  const todo = occurrence.item === 'todo';
   return (
     <div
-      className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event border border-dashed px-1.5 text-xs leading-5 ${
-        occurrence.focused ? 'ring-2 ring-primary' : ''
-      }`}
+      className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event border border-dashed text-xs leading-5 ${
+        todo ? 'pr-1.5' : 'px-1.5'
+      } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
       data-color={occurrence.color}
       data-draft={occurrence.draftId}
+      data-draft-day={occurrence.startDate}
       data-focused={occurrence.focused ? '' : undefined}
+      data-item={occurrence.item}
       data-testid="draft-chip"
       onClick={(clickEvent) => {
         clickEvent.stopPropagation();
         onClick(occurrence.draftId);
       }}
       onPointerDown={(pointerEvent) => pointerEvent.stopPropagation()}
-      style={{
-        backgroundColor: tint.fill,
-        backgroundImage: hatch(tint.edge),
-        borderColor: tint.edge,
-        color: tint.text,
-        ...style,
-      }}
+      style={{ ...draftFill(tint), ...style }}
       title={`Draft: ${occurrence.title}`}
     >
+      {todo ? (
+        <span className="-mr-0.5 flex size-5 shrink-0 items-center justify-center">
+          <TaskCheckMark checked={false} listColor={occurrence.color} size="chip" />
+        </span>
+      ) : null}
       <span className="truncate">{occurrence.title || 'Untitled'}</span>
-      <span className="shrink-0 rounded-sm px-1 text-[9px] uppercase opacity-80 ring-1 ring-current">
-        Draft
-      </span>
+      <DraftTag />
     </div>
   );
 }
+
+/**
+ * What a trace says: "Was" and the hours an event had, the time a to-do
+ * had; `short`, the start alone, as a month chip shows an event's.
+ */
+const wasLabel = (occurrence: DraftOccurrence, timeZone: string, short = false): string => {
+  const start = formatClockTime(occurrence.startUtc, timeZone);
+  return occurrence.isAllDay
+    ? 'Was'
+    : occurrence.item === 'todo' || short
+      ? `Was ${start}`
+      : `Was ${start} – ${formatClockTime(occurrence.endUtc, timeZone)}`;
+};
 
 /**
  * Where the focused draft stood before the step on show moved it: a
@@ -156,14 +279,15 @@ export function DraftTrace({
   startMinute: number;
   timeZone: string;
 }) {
-  const tint = useTint()(occurrence.color);
-  const times = `${formatClockTime(occurrence.startUtc, timeZone)} – ${formatClockTime(occurrence.endUtc, timeZone)}`;
+  const tint = useDraftTint()(occurrence.color);
+  const label = wasLabel(occurrence, timeZone);
   return (
     <div
-      aria-label={`Was: ${times}`}
+      aria-label={label.replace('Was', 'Was:')}
       className="pointer-events-none absolute inset-x-0.5 z-[5] overflow-hidden rounded-event border border-dashed px-1.5 py-0.5"
       data-draft={occurrence.draftId}
       data-draft-start={occurrence.startTime}
+      data-item={occurrence.item}
       data-testid="draft-was"
       role="img"
       style={{
@@ -173,7 +297,103 @@ export function DraftTrace({
         top: (startMinute / 60) * hourHeight,
       }}
     >
-      <p className="truncate text-[10px] leading-4 opacity-80">Was {times}</p>
+      <p className="truncate text-[10px] leading-4 opacity-80">{label}</p>
     </div>
+  );
+}
+
+/**
+ * Where an all-day draft stood, in the lane: the column trace's dashed
+ * outline, a chip's size, over the days it had. It takes a row like a
+ * chip — the lane has no room to lie over — and no click.
+ */
+export function DraftLaneTrace({
+  occurrence,
+  style,
+}: {
+  occurrence: DraftOccurrence;
+  style: { readonly left: string; readonly top: number; readonly width: string };
+}) {
+  const tint = useDraftTint()(occurrence.color);
+  return (
+    <div
+      aria-label="Was: all-day"
+      className="pointer-events-none absolute truncate rounded-event border border-dashed px-1.5 text-[10px] leading-5"
+      data-draft={occurrence.draftId}
+      data-draft-day={occurrence.startDate}
+      data-item={occurrence.item}
+      data-testid="draft-was"
+      role="img"
+      style={{ borderColor: tint.edge, color: tint.text, ...style }}
+    >
+      <span className="opacity-80">Was</span>
+    </div>
+  );
+}
+
+/**
+ * A draft in a month cell, as the month draws what it stands for — an
+ * event's time and title, a to-do's box and title — on the draft's hatch
+ * and dashed edge, untagged: a cell has no room beside the title, and the
+ * hatch says it alone. Where the focused draft was is the dashed outline
+ * with "Was" and its start. A click on a draft focuses it, and never
+ * opens the day.
+ */
+export function DraftMonthChip({
+  className,
+  occurrence,
+  onClick,
+  timeZone,
+}: {
+  /** The month's chip shape. */
+  className: string;
+  occurrence: DraftOccurrence;
+  onClick: (draftId: string) => void;
+  timeZone: string;
+}) {
+  const tint = useDraftTint()(occurrence.color);
+  if (occurrence.kind === 'was') {
+    return (
+      <span
+        aria-label={wasLabel(occurrence, timeZone, true).replace('Was', 'Was:')}
+        className={`${className} pointer-events-none border border-dashed text-[10px]`}
+        data-draft={occurrence.draftId}
+        data-item={occurrence.item}
+        data-testid="draft-was"
+        role="img"
+        style={{ borderColor: tint.edge, color: tint.text }}
+      >
+        <span className="truncate opacity-80">{wasLabel(occurrence, timeZone, true)}</span>
+      </span>
+    );
+  }
+  const pick = () => onClick(occurrence.draftId);
+  const todo = occurrence.item === 'todo';
+  const time = occurrence.isAllDay ? undefined : formatClockTime(occurrence.startUtc, timeZone);
+  return (
+    <span
+      aria-label={`Draft: ${occurrence.title}${time ? `, ${time}` : ''}`}
+      className={`${className} cursor-pointer border border-dashed outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+        occurrence.focused ? 'ring-2 ring-primary' : ''
+      }`}
+      data-color={occurrence.color}
+      data-draft={occurrence.draftId}
+      data-focused={occurrence.focused ? '' : undefined}
+      data-item={occurrence.item}
+      data-testid="draft-chip"
+      onClick={(clickEvent) => {
+        clickEvent.stopPropagation();
+        pick();
+      }}
+      onKeyDown={pressOn(pick)}
+      role="button"
+      style={draftFill(tint)}
+      tabIndex={0}
+      title={`Draft: ${occurrence.title}`}
+    >
+      {todo ? <TaskCheckMark checked={false} listColor={occurrence.color} size="month" /> : null}
+      {time ? <span className="shrink-0 opacity-80">{time}</span> : null}
+      <span className="min-w-0 flex-1 truncate">{occurrence.title || 'Untitled'}</span>
+    </span>
   );
 }

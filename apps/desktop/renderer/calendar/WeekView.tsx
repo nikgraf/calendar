@@ -302,17 +302,12 @@ export function WeekView({
   // apart so a draft can never be mistaken for a stored row.
   const draftByKey = new Map(drafts.map((draft) => [draftKey(draft), draft]));
   // Where a draft was is an outline over its column, never part of the
-  // layout: it would narrow the blocks beside it. All-day, it is not
-  // drawn — the lane has no room for a row that is nothing.
+  // layout: it would narrow the blocks beside it. All-day, it takes a row
+  // of the lane like a chip — there is nothing to lie over there.
   const timedDrafts = drafts.filter((draft) => !draft.isAllDay && draft.kind !== 'was');
   const traces = drafts.filter((draft) => !draft.isAllDay && draft.kind === 'was');
   const draftSpans = drafts.flatMap((draft) => {
-    if (
-      draft.kind === 'was' ||
-      !draft.isAllDay ||
-      draft.startDate === undefined ||
-      draft.endDate === undefined
-    ) {
+    if (!draft.isAllDay || draft.startDate === undefined || draft.endDate === undefined) {
       return [];
     }
     const first = strip[0]!;

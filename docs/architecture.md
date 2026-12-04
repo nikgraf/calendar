@@ -1976,11 +1976,20 @@ gateway carries all of it. Details, limits and the threat model:
   in its calendar's hue with a "Draft" tag (`DraftBlock`, `DraftChip` in
   the lane; `draftPreview.ts` derives them from the thread — one union
   on `kind`: a draft, a candidate, or `was` — the focused one from the
-  live form, every occurrence of a repeating one), the focused draft
-  outlined and its day shown, and a dashed outline where the step on
-  show moved it from (`DraftTrace`: over the column, outside the day
-  layout, so it never narrows a block; not where a saved event's own
-  block still stands); a click on a block or the pager — under the
+  live form, every occurrence of a repeating one). A to-do draft is drawn
+  as its stored to-do would be, with the same marks: in the lane on its
+  day, at its time only on a list that keeps one (a Reminders list's
+  half hour, `DraftTodoBlock`), in its list's color or the neutral look
+  of a Google list, and not at all while it has no due day. A new item's
+  editor before its first phrase draws its form as the draft it will be
+  (`FORM_DRAFT_ID`; the iPhone's sheet covers its calendar and scrolls to
+  none of these). The month draws the same drafts as chips leading each
+  cell (`DraftMonthChip`; no free-slot candidates, a cell has no hours).
+  The focused draft is outlined and its day shown, and a dashed outline
+  marks where the step on show moved it from (`DraftTrace`: over the
+  column, outside the day layout, so it never narrows a block; all-day,
+  a row of the lane, `DraftLaneTrace`; not where a saved item's own
+  block still stands); a click on a block, a chip or the pager — under the
   header in either view (`panel/DraftPager.tsx`) — swaps the form. Each draft keeps what the form held for it — its
   kind, the calendar or list picked, guests, notes, a reminder's own
   fields (`DraftExtras`) — and another draft taking the form shows as it

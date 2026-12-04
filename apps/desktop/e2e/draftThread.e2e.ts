@@ -1,4 +1,10 @@
-import { Account, APPLE_REMINDERS_ACCOUNT_ID, CalendarInfo, TaskListInfo } from '@calendar/core';
+import {
+  Account,
+  APPLE_REMINDERS_ACCOUNT_ID,
+  CalendarInfo,
+  TaskListInfo,
+  Temporal,
+} from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, readDeviceSetting, readEvents, readTasks } from './harness.ts';
 import type { PageKit } from './page.ts';
@@ -137,6 +143,40 @@ const disabled = ($: PageKit, testId: string) =>
   $.el<HTMLButtonElement>(`[data-testid="${testId}"]`)?.disabled === true;
 const colorAt = ($: PageKit, start: string) =>
   $.el(`[data-testid="draft-block"][data-draft-start="${start}"]`)?.dataset.color ?? '';
+
+const GROCERIES = '#ff9500';
+// A new item's form, drawn as a draft while no phrase has made one.
+const FORM_DRAFT = '[data-testid="draft-block"][data-draft="form"]';
+const LANE = '[data-testid="all-day-lane"]';
+const laneDraftOn = ($: PageKit, lane: string, day: string) =>
+  $.has(`${lane} [data-testid="draft-chip"][data-draft-day="${day}"]`);
+/**
+ * A point on a day's column of the week grid at a minute of the day, the
+ * grid scrolled to bring it to the middle.
+ */
+const gridPoint = ($: PageKit, day: string, minute: number) => {
+  const column = $.el(`[data-testid="week-grid"] [role="button"][data-day="${day}"]`)!;
+  let scroller = column.parentElement;
+  while (scroller && !['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY)) {
+    scroller = scroller.parentElement;
+  }
+  const offset = (column.getBoundingClientRect().height * minute) / (24 * 60);
+  scroller!.scrollTop = offset - scroller!.clientHeight / 2;
+  const rect = column.getBoundingClientRect();
+  return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + offset) };
+};
+
+/** Closes the editor: Escape out of a field and then the editor, Discard Changes if it asks. */
+const leaveEditor = async (cdp: App['cdp']) => {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (!(await cdp.evaluate(($) => $.has('[data-testid="editor"]')))) {
+      return;
+    }
+    await cdp.escapeOrDiscard();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+};
 
 /** A paste as the OS would deliver it, on the window: the text as text/plain. */
 const paste = (_: PageKit, text: string) => {
@@ -663,6 +703,181 @@ describe('The draft thread', () => {
     } finally {
       await settings.evaluate(setSelect, PICKER, 'lastUsed');
       await app.closeSettings();
+    }
+  });
+
+  it('draws a new event’s form as a draft until a phrase makes one: opened with ⌘N or on an hour, and as it is typed', async () => {
+    const { cdp } = app;
+    const today = Temporal.Now.plainDateISO().toString();
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    // No phrase yet: the form is the draft, focused, and the only one.
+    await cdp.waitUntil(($, form: string) => $.has(`${form}[data-focused]`), FORM_DRAFT);
+    expect(await cdp.evaluate(blocks)).toBe(1);
+    // What is typed into the form is on its block.
+    await cdp.showEditorView('form');
+    await cdp.type(TITLE, 'Haircut');
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="draft-block"][data-focused]').includes('Haircut'),
+    );
+    await leaveEditor(cdp);
+    expect(await cdp.evaluate(blocks)).toBe(0);
+
+    // Opened on a free hour of today: the form is drawn at it.
+    const hour = await cdp.evaluate(gridPoint, today, 12 * 60 + 30);
+    await cdp.click(hour.x, hour.y);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.waitUntil(
+      ($, form: string) => $.has(`${form}[data-draft-start="12:00"]`),
+      FORM_DRAFT,
+    );
+    // The first phrase makes the thread's draft: the form's own is gone.
+    await cdp.showEditorView('assistant');
+    await cdp.say('Tea | +0 | 17:00-18:00');
+    await cdp.waitUntil(blockAt, '17:00');
+    expect(await cdp.evaluate(blocks)).toBe(1);
+    expect(await cdp.evaluate(($, form: string) => $.has(form), FORM_DRAFT)).toBe(false);
+  });
+
+  it('draws a to-do draft as the to-do it would be: at its time on a Reminders list, on its day on a Google list, nowhere without a day', async () => {
+    const { cdp } = app;
+    const today = Temporal.Now.plainDateISO().toString();
+    const TODO_BLOCK = '[data-testid="draft-block"][data-item="todo"]';
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.say('todo: Buy stamps | +0 | 11:30');
+    await cdp.waitUntil(titleIs, TITLE, 'Buy stamps');
+    await cdp.showEditorView('form');
+    // A Reminders list keeps the time: a block at it, in the list's color.
+    await cdp.evaluate(setSelect, LIST, `${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`);
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.waitUntil(
+      ($, block: string) => $.has(`${block}[data-draft-start="11:30"]`),
+      TODO_BLOCK,
+    );
+    expect(await cdp.evaluate(($, block: string) => $.el(block)?.dataset.color, TODO_BLOCK)).toBe(
+      GROCERIES,
+    );
+
+    // A Google list keeps the day alone: a chip in the all-day lane, without a color of its own.
+    await cdp.evaluate(setSelect, LIST, 'acc-e2e:list-errands');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="editor-title"]') === 'New task' ||
+        $.has('[data-testid="move-confirm"]'),
+    );
+    if (await cdp.evaluate(asked)) {
+      await cdp.clickTestId('move-confirm-yes');
+    }
+    await cdp.waitUntil(headingIs, 'New task');
+    const CHIP = `${LANE} [data-testid="draft-chip"][data-item="todo"][data-draft-day="${today}"]`;
+    await cdp.waitUntil(($, chip: string) => $.has(chip), CHIP);
+    expect(
+      await cdp.evaluate(($, chip: string) => $.el(chip)?.dataset.color, CHIP),
+    ).toBeUndefined();
+    expect(await cdp.evaluate(($, block: string) => $.has(block), TODO_BLOCK)).toBe(false);
+
+    // Without a due day it has no place on the calendar.
+    await cdp.clickTestId('task-remove-due-date');
+    await cdp.waitUntil(
+      ($) => !$.has('[data-testid="draft-chip"]') && !$.has('[data-testid="draft-block"]'),
+    );
+  });
+
+  it('outlines the day an all-day draft stood on when a turn moves it', async () => {
+    const { cdp } = app;
+    // Two days of one week whatever today is: today and tomorrow, or on
+    // the week's last day the next week's first two (a turn shows its day).
+    const today = Temporal.Now.plainDateISO();
+    const first = today.dayOfWeek === 7 ? 1 : 0;
+    const from = today.add({ days: first }).toString();
+    const to = today.add({ days: first + 1 }).toString();
+    const was = ($: PageKit, lane: string, day: string) =>
+      $.has(`${lane} [data-testid="draft-was"][data-draft-day="${day}"]`);
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.say(`Conference | +${first}`);
+    await cdp.waitUntil(laneDraftOn, LANE, from);
+    // The step that made it changed nothing of it: no outline.
+    expect(
+      await cdp.evaluate(($, lane: string) => $.has(`${lane} [data-testid="draft-was"]`), LANE),
+    ).toBe(false);
+
+    await cdp.say(`due +${first + 1}`);
+    await cdp.waitUntil(laneDraftOn, LANE, to);
+    // Where it stood: an outline, not a second draft.
+    await cdp.waitUntil(was, LANE, from);
+    expect(await cdp.evaluate(laneDraftOn, LANE, from)).toBe(false);
+    expect(
+      await cdp.evaluate(($, lane: string) => $.count(`${lane} [data-testid="draft-chip"]`), LANE),
+    ).toBe(1);
+
+    // Undo shows the step before: back on its day, nothing outlined.
+    await cdp.clickTestId('assistant-undo');
+    await cdp.waitUntil(laneDraftOn, LANE, from);
+    await cdp.waitUntil(($, lane: string) => !$.has(`${lane} [data-testid="draft-was"]`), LANE);
+  });
+
+  it('draws the drafts in the month first in their day: a click focuses one, a turn outlines where it was', async () => {
+    const { cdp } = app;
+    const CELL = `[data-testid="month-grid"] [data-day="${Temporal.Now.plainDateISO().toString()}"]`;
+    await cdp.clickTestId('view-month');
+    await cdp.waitUntil(($) => $.has('[data-testid="month-grid"]'));
+    try {
+      // ⌘N: the new event's form is on its day before any phrase.
+      await cdp.evaluate(commandN);
+      await cdp.waitUntil(
+        ($, cell: string) => $.has(`${cell} [data-testid="draft-chip"][data-draft="form"]`),
+        CELL,
+      );
+      await leaveEditor(cdp);
+
+      // Two drafts today lead the day's cell, ahead of what is saved on it.
+      await cdp.evaluate(paste, ['Lunch | +0 | 12:00-13:00', 'Tea | +0 | 16:00-17:00'].join('\n'));
+      await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+      await cdp.waitUntil(
+        ($, cell: string) => $.count(`${cell} [data-testid="draft-chip"]`) === 2,
+        CELL,
+      );
+      expect(
+        await cdp.evaluate(($, cell: string) => {
+          // The day's number, then the chips.
+          const chips = [...$.el(cell)!.children].slice(1, 3);
+          return chips.map((chip) => chip.getAttribute('data-testid'));
+        }, CELL),
+      ).toEqual(['draft-chip', 'draft-chip']);
+
+      // A click on the second focuses it, and the month stays.
+      const tea = await cdp.locate(`${CELL} [data-testid="draft-chip"]`, { index: 1 });
+      await cdp.click(tea.x, tea.y);
+      await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '2 of 2');
+      await cdp.waitUntil(titleIs, TITLE, 'Tea');
+      expect(await cdp.evaluate(($) => $.has('[data-testid="month-grid"]'))).toBe(true);
+
+      // A turn that moves its hours: where it was is outlined on the day.
+      await cdp.say('| | 17:00-18:00');
+      await cdp.waitUntil(
+        ($, cell: string) => $.has(`${cell} [data-testid="draft-was"][data-item="event"]`),
+        CELL,
+      );
+      expect(
+        await cdp.evaluate(
+          ($, cell: string) => $.count(`${cell} [data-testid="draft-chip"]`),
+          CELL,
+        ),
+      ).toBe(2);
+      await leaveEditor(cdp);
+
+      // A to-do draft is on its day too.
+      await cdp.evaluate(commandN);
+      await cdp.waitUntil(headingIs, 'New event');
+      await cdp.say('todo: Post the parcel | +0');
+      await cdp.waitUntil(
+        ($, cell: string) => $.has(`${cell} [data-testid="draft-chip"][data-item="todo"]`),
+        CELL,
+      );
+    } finally {
+      await cdp.clickTestId('view-week');
     }
   });
 });

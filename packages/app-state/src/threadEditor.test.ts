@@ -1,8 +1,8 @@
-import { CalendarInfo } from '@calendar/core';
+import { CalendarInfo, TaskListInfo } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import { openThread, startThread } from './draftThread.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
-import { reportingEdits, threadPreviews } from './threadEditor.ts';
+import { FORM_DRAFT_ID, reportingEdits, threadPreviews } from './threadEditor.ts';
 
 const TZ = 'Europe/Vienna';
 const calendar = (id: string, colorHex: string) =>
@@ -27,6 +27,29 @@ const todo: QuickAddItem = {
   kind: 'task',
   prefill: { date: '2026-08-28', title: 'Call the bank' },
 };
+const noExtras = { attendees: [], description: '', reminders: undefined };
+// A Reminders list keeps a time and has a color; a Google list keeps neither.
+const taskLists = [
+  new TaskListInfo({
+    accountId: 'apple-reminders',
+    colorHex: '#ff9500',
+    id: 'groceries',
+    isVisible: true,
+    provider: 'apple',
+    title: 'Groceries',
+  }),
+  new TaskListInfo({
+    accountId: 'acc',
+    id: 'errands',
+    isVisible: true,
+    provider: 'google',
+    title: 'Errands',
+  }),
+];
+const at10 = (title: string, date = '2026-08-28'): QuickAddItem => ({
+  kind: 'task',
+  prefill: { date, time: '10:00', title },
+});
 
 const ids = () => {
   let count = 0;
@@ -44,20 +67,27 @@ describe('threadPreviews', () => {
   const dinner = event('Dinner', '2026-08-28', '19:00', '20:00');
   const lunch = event('Lunch', '2026-08-29', '12:00', '13:00');
 
-  it('draws the focused draft from the live form, the others as the thread holds them, a to-do not at all', () => {
+  it('draws the focused draft from the live form, the others as the thread holds them, a to-do on its day', () => {
     const state = startThread([dinner, lunch, todo], 'x', { id: ids() });
     const live = event('Dinner with Teo', '2026-08-28', '20:00', '21:00');
     const previews = threadPreviews(state.drafts, state.focused, live, context);
     expect(
-      previews.map((preview) => [preview.id, preview.title, preview.startTime, preview.focused]),
+      previews.map((preview) => [
+        preview.id,
+        preview.item,
+        preview.title,
+        preview.isAllDay ? 'all-day' : preview.startTime,
+        preview.focused,
+      ]),
     ).toEqual([
-      ['d1', 'Dinner with Teo', '20:00', true],
-      ['d2', 'Lunch', '12:00', false],
+      ['d1', 'event', 'Dinner with Teo', '20:00', true],
+      ['d2', 'event', 'Lunch', '12:00', false],
+      ['d3', 'todo', 'Call the bank', 'all-day', false],
     ]);
-    expect(previews.every((preview) => preview.color === '#123456')).toBe(true);
+    expect(previews.map((preview) => preview.color)).toEqual(['#123456', '#123456', undefined]);
   });
 
-  it('adds the free slots beside the focused draft as candidates; a focused to-do draws nothing', () => {
+  it('adds the free slots beside the focused draft as candidates; a focused to-do has none', () => {
     const slots = [
       { date: '2026-08-28', endTime: '20:00', startTime: '19:00' },
       { date: '2026-08-29', endTime: '10:00', startTime: '09:00' },
@@ -69,12 +99,14 @@ describe('threadPreviews', () => {
         preview.kind === 'candidate' ? preview.slot.startTime : preview.kind,
       ),
     ).toEqual(['draft', '09:00']);
-    expect(threadPreviews(state.drafts, 0, todo, context)).toEqual([]);
+    expect(kinds(threadPreviews(state.drafts, 0, todo, context))).toEqual([
+      ['draft', '2026-08-28', '00:00', true],
+    ]);
   });
 
   it('leaves a saved event to its own block until its draft is somewhere else', () => {
     const state = openThread({ item: dinner }, ids());
-    const saved = { instance: false, opened: dinner };
+    const saved = { instance: false, opened: state.drafts[0] };
     // Where it was saved: the calendar already draws it.
     expect(threadPreviews(state.drafts, 0, dinner, { ...context, saved })).toEqual([]);
     // A title edit moves nothing on the calendar.
@@ -108,7 +140,7 @@ describe('threadPreviews', () => {
     expect(
       kinds(threadPreviews(state.drafts, 0, dinner, { ...context, movedFrom: before })),
     ).toEqual([['draft', '2026-08-28', '19:00', true]]);
-    // A to-do drew no block, so it leaves no trace.
+    // A to-do that became the event: it stood on its day.
     expect(
       kinds(
         threadPreviews(state.drafts, 0, moved, {
@@ -116,12 +148,24 @@ describe('threadPreviews', () => {
           movedFrom: { id: before.id, item: todo },
         }),
       ),
+    ).toEqual([
+      ['draft', '2026-08-29', '20:00', true],
+      ['was', '2026-08-28', '00:00', false],
+    ]);
+    // One that had no day stood nowhere: nothing to outline.
+    expect(
+      kinds(
+        threadPreviews(state.drafts, 0, moved, {
+          ...context,
+          movedFrom: { extras: { ...noExtras, undated: true }, id: before.id, item: todo },
+        }),
+      ),
     ).toEqual([['draft', '2026-08-29', '20:00', true]]);
   });
 
   it('leaves a saved event’s own block to be its trace, and outlines a later step’s', () => {
     const state = openThread({ item: dinner }, ids());
-    const saved = { instance: false, opened: dinner };
+    const saved = { instance: false, opened: state.drafts[0] };
     const first = event('Dinner', '2026-08-28', '20:00', '21:00');
     const second = event('Dinner', '2026-08-28', '21:00', '22:00');
     // Moved off where it is saved: the event's block shows where it was.
@@ -161,13 +205,13 @@ describe('threadPreviews', () => {
     const state = openThread({ item: weekly }, ids());
     const once = threadPreviews(state.drafts, 0, moved, {
       ...context,
-      saved: { instance: true, opened: weekly },
+      saved: { instance: true, opened: state.drafts[0] },
     });
     expect(once).toHaveLength(1);
     expect(once[0]).not.toHaveProperty('recurrence');
     const all = threadPreviews(state.drafts, 0, moved, {
       ...context,
-      saved: { instance: false, opened: weekly },
+      saved: { instance: false, opened: state.drafts[0] },
     });
     expect(all[0]?.recurrence).toBeDefined();
   });
@@ -199,6 +243,97 @@ describe('threadPreviews', () => {
       '#654321',
       '#123456',
     ]);
+  });
+});
+
+describe('threadPreviews of to-dos and of a form without a phrase', () => {
+  const dinner = event('Dinner', '2026-08-28', '19:00', '20:00');
+  const onList = { ...context, taskLists };
+
+  it('draws a to-do at its time in its list’s color on a Reminders list, on its day without one on a Google list', () => {
+    const state = startThread([at10('Milk'), at10('Post')], 'x', { id: ids() });
+    const drafts = state.drafts.map((draft, index) =>
+      index === 1 ? { ...draft, extras: { ...noExtras, listKey: 'acc:errands' } } : draft,
+    );
+    const previews = threadPreviews(drafts, 0, at10('Milk'), {
+      ...onList,
+      listKey: 'apple-reminders:groceries',
+    });
+    expect(
+      previews.map((preview) => [
+        preview.title,
+        preview.color,
+        preview.isAllDay ? 'all-day' : preview.startTime,
+      ]),
+    ).toEqual([
+      ['Milk', '#ff9500', '10:00'],
+      ['Post', undefined, 'all-day'],
+    ]);
+  });
+
+  it('draws no to-do without a due day: the form’s, or one the form let go of', () => {
+    const state = startThread([at10('Milk'), at10('Post')], 'x', { id: ids() });
+    const drafts = state.drafts.map((draft, index) =>
+      index === 1 ? { ...draft, extras: { ...noExtras, undated: true } } : draft,
+    );
+    expect(threadPreviews(drafts, 0, at10('Milk'), { ...onList, undated: true })).toEqual([]);
+  });
+
+  it('leaves a saved to-do to its own chip until its draft is on another day', () => {
+    const state = openThread(
+      { extras: { ...noExtras, listKey: 'acc:errands' }, item: todo },
+      ids(),
+    );
+    const saved = { instance: false, opened: state.drafts[0] };
+    const where = { ...onList, listKey: 'acc:errands', saved };
+    expect(threadPreviews(state.drafts, 0, todo, where)).toEqual([]);
+    // A time the Google list cannot keep moves nothing.
+    expect(threadPreviews(state.drafts, 0, at10('Call the bank'), where)).toEqual([]);
+    expect(
+      kinds(threadPreviews(state.drafts, 0, at10('Call the bank', '2026-08-29'), where)),
+    ).toEqual([['draft', '2026-08-29', '00:00', true]]);
+  });
+
+  it('draws a saved reminder moved to a Google list on its day, though its time stays', () => {
+    // Saved at 10:00 on a Reminders list; on the Google list it keeps the day alone.
+    const state = openThread(
+      { extras: { ...noExtras, listKey: 'apple-reminders:groceries' }, item: at10('Milk') },
+      ids(),
+    );
+    const saved = { instance: false, opened: state.drafts[0] };
+    expect(
+      kinds(
+        threadPreviews(state.drafts, 0, at10('Milk'), { ...onList, listKey: 'acc:errands', saved }),
+      ),
+    ).toEqual([['draft', '2026-08-28', '00:00', true]]);
+  });
+
+  it('draws a saved to-do without a due day once a step gives it one', () => {
+    const state = openThread({ extras: { ...noExtras, undated: true }, item: todo }, ids());
+    const saved = { instance: false, opened: state.drafts[0] };
+    expect(threadPreviews(state.drafts, 0, todo, { ...onList, saved, undated: true })).toEqual([]);
+    expect(kinds(threadPreviews(state.drafts, 0, todo, { ...onList, saved }))).toEqual([
+      ['draft', '2026-08-28', '00:00', true],
+    ]);
+  });
+
+  it('draws a new item’s form as its draft until the first phrase makes one, and nothing for another editor', () => {
+    const formOnly = threadPreviews([], 0, dinner, { ...context, formAsDraft: true });
+    expect(formOnly.map((preview) => [preview.id, preview.kind, preview.focused])).toEqual([
+      [FORM_DRAFT_ID, 'draft', true],
+    ]);
+    expect(kinds(threadPreviews([], 0, todo, { ...context, formAsDraft: true }))).toEqual([
+      ['draft', '2026-08-28', '00:00', true],
+    ]);
+    // A read-only item's or a converting editor's form is not a new item's.
+    expect(threadPreviews([], 0, dinner, context)).toEqual([]);
+    // Once the thread holds a draft, the form is that draft's view.
+    const state = startThread([dinner], 'x', { id: ids() });
+    expect(
+      threadPreviews(state.drafts, 0, dinner, { ...context, formAsDraft: true }).map(
+        (preview) => preview.id,
+      ),
+    ).toEqual(['d1']);
   });
 });
 

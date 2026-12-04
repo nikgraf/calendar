@@ -1,4 +1,5 @@
 import {
+  FORM_DRAFT_ID,
   useGuardedMutations,
   useBackendInvalidations,
   useCalendarNavigation,
@@ -235,9 +236,15 @@ function CalendarBody({
   useOnDraftReveal(goToDay);
   // The focused timed draft's start, for the grid to scroll to — read off
   // the draft itself: a repeating draft's first occurrence in the loaded
-  // range moves as the calendar pages.
+  // range moves as the calendar pages. An event draft of the thread's only:
+  // not a to-do, nor the form of an editor no phrase has reached yet.
   const focusedDraft = draftPreviews.find(
-    (draft) => draft.focused && !draft.isAllDay && draft.kind === 'draft',
+    (draft) =>
+      draft.focused &&
+      !draft.isAllDay &&
+      draft.kind === 'draft' &&
+      draft.item === 'event' &&
+      draft.id !== FORM_DRAFT_ID,
   );
   const revealMinute =
     focusedDraft === undefined
