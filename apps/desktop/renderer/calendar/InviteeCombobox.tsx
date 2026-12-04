@@ -5,6 +5,7 @@ import {
   nameWithAddress,
   type Attendee,
   type AttendeeInput,
+  type Contact,
 } from '@calendar/core';
 import { useEffect, useId, useState } from 'react';
 import { SuggestionList } from './SuggestionList.tsx';
@@ -17,6 +18,14 @@ const STATUS_DOT: Record<Attendee['responseStatus'], string> = {
 };
 
 const contactsStatus = (): Promise<string> => window.calendarBridge.contactsStatus();
+
+/** The address book a suggestion is saved in; none for Google's "other contacts" and guests met. */
+const sourceLabel = (contact: Contact): string =>
+  contact.source === 'device'
+    ? 'Contacts'
+    : contact.source === 'google' && !contact.isOtherContact
+      ? 'Google'
+      : '';
 
 /**
  * Guest chips + a typeahead over device and Google contacts. Hand-rolled
@@ -189,7 +198,7 @@ export function InviteeCombobox({
                 <span className="truncate text-xs text-ink-secondary">{contact.email}</span>
               ) : null}
               <span className="ml-auto text-[10px] text-ink-secondary/70 uppercase">
-                {contact.source === 'device' ? 'Contacts' : contact.isOtherContact ? '' : 'Google'}
+                {sourceLabel(contact)}
               </span>
             </>
           )}

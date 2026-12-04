@@ -1,32 +1,49 @@
 import { emailKey } from './email.ts';
 import { foldSearchText } from '../search/match.ts';
 import { Contact } from '../types.ts';
+import { NO_ONE_MET, type PeopleMet } from './met.ts';
 
 /**
  * Ranks typeahead candidates from every source into one list.
  *
  * Score: a prefix hit on the email or on any word of the name beats a
- * substring hit; non-matches drop out (the SQL/device candidates are
- * coarse). Ties: saved contacts and device contacts (tier 0) rank above
- * Google's "other contacts" (tier 1), then alphabetically. One row per
- * email — the best-scoring source wins, and a named row beats a bare
- * address for the same email.
+ * substring hit; non-matches drop out. Ties: the person met more often,
+ * then more lately (`met`, the people on a year of events), then saved
+ * and device contacts (tier 0) above Google's "other contacts" (tier 1),
+ * then alphabetically. One row per email — the best-scoring source wins,
+ * and a named row beats a bare address for the same email.
  */
 export const rankContacts = (
   query: string,
   candidates: ReadonlyArray<Contact>,
   limit: number,
+  met: PeopleMet = NO_ONE_MET,
 ): ReadonlyArray<Contact> => {
   const needle = query.trim().toLowerCase();
   if (needle === '' || limit <= 0) {
     return [];
   }
+  return bestFirst(candidates, (contact) => scoreContact(needle, contact), met).slice(0, limit);
+};
+
+/**
+ * One row per address among the candidates `scoreOf` gives a score above
+ * 0, best first: the higher score, then the person met more often and
+ * more lately, then tier 0 before tier 1 (Google's "other contacts"), then
+ * alphabetically. For one address the better-scored row stays, then the
+ * lower tier, then a named row over a bare address.
+ */
+const bestFirst = (
+  candidates: ReadonlyArray<Contact>,
+  scoreOf: (contact: Contact) => number,
+  met: PeopleMet,
+): Array<Contact> => {
   const scored = new Map<
     string,
     { readonly contact: Contact; readonly score: number; readonly tier: number }
   >();
   for (const contact of candidates) {
-    const score = scoreContact(needle, contact);
+    const score = scoreOf(contact);
     if (score === 0) {
       continue;
     }
@@ -45,17 +62,30 @@ export const rankContacts = (
       scored.set(key, { contact, score, tier });
     }
   }
+  const familiar = byFamiliarity(met);
   return [...scored.values()]
     .sort(
       (a, b) =>
         b.score - a.score ||
+        familiar(a.contact, b.contact) ||
         a.tier - b.tier ||
         label(a.contact).localeCompare(label(b.contact)) ||
         emailKey(a.contact.email).localeCompare(emailKey(b.contact.email)),
     )
-    .slice(0, limit)
     .map((entry) => entry.contact);
 };
+
+/** The person met more often first, then the one met more lately; anyone never met after. */
+const byFamiliarity =
+  (met: PeopleMet) =>
+  (a: Contact, b: Contact): number => {
+    const first = met.get(emailKey(a.email));
+    const second = met.get(emailKey(b.email));
+    const often = (second?.meetings ?? 0) - (first?.meetings ?? 0);
+    return often !== 0 || first === undefined || second === undefined
+      ? often
+      : second.last - first.last;
+  };
 
 const label = (contact: Contact): string => (contact.displayName ?? contact.email).toLowerCase();
 
@@ -128,45 +158,20 @@ const MATCH_SCORE = { exact: 3, prefix: 1, words: 2 } as const;
  * Every contact a name could mean (`nameMatch`), from every source and
  * not cut short — whether a name means one person is decided over all of
  * them. One row per address (the better-named, saved one kept), best
- * first: exact, then whole words, then prefixes; saved and device
- * contacts before Google's "other contacts"; then alphabetical.
+ * first: exact, then whole words, then prefixes; the person met more
+ * often, then more lately (`met`); saved and device contacts before
+ * Google's "other contacts"; then alphabetical.
  */
 export const contactsNamed = (
   name: string,
   candidates: ReadonlyArray<Contact>,
-): ReadonlyArray<Contact> => {
-  const scored = new Map<
-    string,
-    { readonly contact: Contact; readonly score: number; readonly tier: number }
-  >();
-  for (const contact of candidates) {
-    const match = nameMatch(name, contact);
-    if (match === undefined) {
-      continue;
-    }
-    const score = MATCH_SCORE[match];
-    const tier = contact.isOtherContact ? 1 : 0;
-    const key = emailKey(contact.email);
-    const current = scored.get(key);
-    if (
-      current === undefined ||
-      score > current.score ||
-      (score === current.score && tier < current.tier) ||
-      (score === current.score &&
-        tier === current.tier &&
-        current.contact.displayName === undefined &&
-        contact.displayName !== undefined)
-    ) {
-      scored.set(key, { contact, score, tier });
-    }
-  }
-  return [...scored.values()]
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        a.tier - b.tier ||
-        label(a.contact).localeCompare(label(b.contact)) ||
-        emailKey(a.contact.email).localeCompare(emailKey(b.contact.email)),
-    )
-    .map((entry) => entry.contact);
-};
+  met: PeopleMet = NO_ONE_MET,
+): ReadonlyArray<Contact> =>
+  bestFirst(
+    candidates,
+    (contact) => {
+      const match = nameMatch(name, contact);
+      return match === undefined ? 0 : MATCH_SCORE[match];
+    },
+    met,
+  );

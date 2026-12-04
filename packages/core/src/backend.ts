@@ -820,8 +820,9 @@ export class AppBackendRpcs extends RpcGroup.make(
   }),
   /**
    * Every contact a name a phrase invited could mean (`contactsNamed`):
-   * device + cached Google contacts, matched on folded words, never cut
-   * short — the thread decides from them whether the name is one person.
+   * device + cached Google contacts and the people on a year of events,
+   * matched on folded words, never cut short — the thread decides from
+   * them whether the name is one person.
    */
   Rpc.make('contactsNamed', {
     error: BackendError,
@@ -839,7 +840,10 @@ export class AppBackendRpcs extends RpcGroup.make(
       places: Schema.Array(Schema.String),
     }),
   }),
-  /** Invitee typeahead: device + cached Google contacts, ranked, deduped by email. */
+  /**
+   * Invitee typeahead: device + cached Google contacts and the people on a
+   * year of events, ranked (the person met most first), deduped by email.
+   */
   Rpc.make('searchContacts', {
     error: BackendError,
     payload: { limit: Schema.optional(Schema.Number), query: Schema.String },

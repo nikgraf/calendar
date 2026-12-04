@@ -12,6 +12,7 @@ export * from './layout/dayStrip.ts';
 export * from './layout/monthCellLabel.ts';
 export * from './color.ts';
 export * from './contacts/email.ts';
+export * from './contacts/met.ts';
 export * from './contacts/search.ts';
 export * from './contacts/vocabulary.ts';
 export * from './format.ts';

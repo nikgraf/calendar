@@ -1,6 +1,6 @@
 import { AppleCalendarRequestError } from '@calendar/apple-calendar';
 import { Contact, EventRecord } from '@calendar/core';
-import { ContactRepo, EventRepo } from '@calendar/db';
+import { AccountRepo, ContactRepo, EventRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { describe } from 'vite-plus/test';
@@ -20,6 +20,9 @@ const contact = (displayName: string) =>
 const setup = () => {
   const state = { appleFailing: true, contactReads: 0 };
   const layer = Layer.mergeAll(
+    Layer.succeed(AccountRepo, {
+      list: () => Effect.succeed([]),
+    } as unknown as AccountRepo['Service']),
     Layer.succeed(EventRepo, {
       getWindow: () =>
         Effect.succeed({

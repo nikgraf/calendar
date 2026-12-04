@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-11-26_
+_Last updated: 2026-12-04_
 
 Solunivo is a calendar and task app for macOS and iOS. It has no server
 of its own: the app talks directly from your device to Google and Apple,
@@ -11,8 +11,9 @@ and nothing you do in it is sent to us.
 When you connect a Google account, Solunivo asks for access to:
 
 - **Google Calendar** — your calendar list and events, to show, create,
-  edit, move and delete them, and to create a calendar when you set up a
-  calendar mirror (below).
+  edit, move and delete them, to suggest the people on them when you
+  invite someone, and to create a calendar when you set up a calendar
+  mirror (below).
 - **Google Tasks** — your task lists and tasks, to show and edit them.
 - **Google Contacts** (read-only) — names, email addresses and birthdays
   of your contacts and "other contacts", to suggest guests when you
