@@ -657,6 +657,13 @@ was cut (pruned 2026-11-17).
   Details follow saved rows through sync and act on their current list;
   an editor draft is unnecessary for completion or deletion. Desktop
   navigation and native Settings headers keep their existing behavior.
+- **Secondary sheet capsules are filled apart from their ground**
+  (2026-12-03, #397) — a secondary iOS `SheetButton` (Close, Cancel,
+  Done) names the ground it sits on: grey `fill` on a plain sheet, white
+  `surface` on the grouped one, with no border. Rejected: a darker
+  hairline (still a border) and one fill for every ground (it vanishes on
+  one of them). Primary capsules and the grouped list's and Assistant
+  bar's own capsules stay as they are.
 - **Clear directions in both event details** (2026-11-18, #358;
   replaces #355) — group equally prominent Apple Maps and Google Maps
   buttons under Get directions, below the location map. iOS uses large
