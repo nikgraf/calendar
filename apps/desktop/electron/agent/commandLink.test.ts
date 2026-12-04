@@ -46,13 +46,14 @@ const noAdmin: AdminRunner = () => Promise.reject(new Error('admin asked'));
 
 /** Stands in for the password dialog: opens the folder up again, then runs the script unprivileged. */
 const fakeAdmin =
-  (calls: Array<ReadonlyArray<string>>): AdminRunner =>
+  (calls: Array<ReadonlyArray<string>>, whileAsking: () => void = () => {}): AdminRunner =>
   (prompt, script, args) => {
     calls.push([prompt, ...args]);
     chmodSync(root, 0o755);
     if (existsSync(dir)) {
       chmodSync(dir, 0o755);
     }
+    whileAsking();
     return new Promise((resolve, reject) =>
       execFile('/bin/sh', ['-c', script, 'solunivo', ...args], (error, _out, stderr) =>
         error ? reject(new Error(stderr)) : resolve('done'),
@@ -82,6 +83,31 @@ describe('the solunivo command on PATH', () => {
     expect(await removeCommandLink(place(), fakeAdmin(calls))).toBe('done');
     expect(calls).toHaveLength(2);
     expect(existsSync(link())).toBe(false);
+  });
+
+  it('a link another program puts there while the password dialog is open stays', async () => {
+    const theirs = '/opt/homebrew/Cellar/solunivo/1.0/bin/solunivo';
+    const plant = () => {
+      rmSync(link(), { force: true });
+      symlinkSync(theirs, link());
+    };
+    mkdirSync(dir);
+    chmodSync(dir, 0o555);
+    const calls: Array<ReadonlyArray<string>> = [];
+    await expect(installCommandLink(place(), fakeAdmin(calls, plant))).rejects.toThrow(
+      /not Solunivo’s/u,
+    );
+    expect(readlinkSync(link())).toBe(theirs);
+
+    // Remove: ours when the pane read it, theirs by the time the dialog was answered.
+    rmSync(link());
+    symlinkSync(wrapper, link());
+    chmodSync(dir, 0o555);
+    await expect(removeCommandLink(place(), fakeAdmin(calls, plant))).rejects.toThrow(
+      /not Solunivo’s/u,
+    );
+    expect(readlinkSync(link())).toBe(theirs);
+    expect(calls).toHaveLength(2);
   });
 
   it('replaces another copy’s link, even a dangling one', async () => {

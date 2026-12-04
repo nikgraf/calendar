@@ -112,19 +112,24 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
  * The privileged scripts. Paths arrive as arguments, never in the text.
  * Install creates the folder when it is missing (`/usr/local/bin`, and
  * `/usr/local` with it, root's like the rest of /usr); apart from that,
- * each one touches nothing but a symlink at "$link": a file that is not a
- * link (put there after the pane read it) stops it.
+ * each one touches nothing but Solunivo's own symlink at "$link", judged
+ * again as root as `readCommandLink` judged it: anything else put there
+ * after the pane read it (a file, another program's link) stops it.
  */
+const ONLY_OURS = [
+  'if [ -L "$link" ]; then',
+  '  case "$(/usr/bin/readlink "$link")" in',
+  `    */Contents/Resources/solunivo-cli) ;;`,
+  '    *) [ "$link" -ef "$wrapper" ] || { echo "$link is not Solunivo’s" >&2; exit 3; } ;;',
+  '  esac',
+  'elif [ -e "$link" ]; then echo "$link is not Solunivo’s" >&2; exit 3; fi',
+];
 const INSTALL_SCRIPT = [
   'dir="$1"; wrapper="$2"; link="$3"',
-  'if [ -e "$link" ] && [ ! -L "$link" ]; then echo "$link is not a link" >&2; exit 3; fi',
+  ...ONLY_OURS,
   '/bin/mkdir -p "$dir" && /bin/ln -sfn "$wrapper" "$link"',
 ].join('\n');
-const REMOVE_SCRIPT = [
-  'link="$1"',
-  'if [ -e "$link" ] && [ ! -L "$link" ]; then echo "$link is not a link" >&2; exit 3; fi',
-  '/bin/rm -f "$link"',
-].join('\n');
+const REMOVE_SCRIPT = ['link="$1"; wrapper="$2"', ...ONLY_OURS, '/bin/rm -f "$link"'].join('\n');
 
 const refusal = (current: CommandLink): Error => {
   switch (current.kind) {
@@ -198,7 +203,7 @@ export const removeCommandLink = async (
   return admin(
     `Solunivo wants to remove the ${COMMAND_NAME} command from ${place.dir}.`,
     REMOVE_SCRIPT,
-    [path],
+    [path, place.wrapper],
   );
 };
 
