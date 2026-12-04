@@ -223,10 +223,13 @@ describe('todoPreview', () => {
         startUtc: wallClock('2026-08-28', '10:15'),
       },
     ]);
-    // A reminder late in the day sits in the day's last half hour, as its stored block does.
+    // A reminder late in the day sits in the day's last half hour, as its
+    // stored block does, and still says its own time.
     const late = todoPreview('d2', { ...bank, time: '23:50' }, { ...shown, keepsTime: true })!;
-    expect([late.startTime, late.endTime]).toEqual(['23:30', '23:59']);
-    expect(draftOccurrences([late], range.start, range.end, TZ)).toHaveLength(1);
+    expect([late.startTime, late.endTime, late.dueTime]).toEqual(['23:30', '23:59', '23:50']);
+    expect(draftOccurrences([late], range.start, range.end, TZ)).toMatchObject([
+      { dueUtc: wallClock('2026-08-28', '23:50'), startUtc: wallClock('2026-08-28', '23:30') },
+    ]);
   });
 
   it('draws nothing for a to-do without a due day', () => {
@@ -266,6 +269,14 @@ describe('wasPreview', () => {
 const dinnerAt = (fields: Partial<typeof dinner> & { endDate?: string }) =>
   previewOfPrefill('d1', { ...dinner, ...fields }, { color: '#000', focused: false, timeZone: TZ });
 
+/** A reminder at a time, on a list that keeps one. */
+const reminderAt = (time: string) =>
+  todoPreview(
+    'd2',
+    { date: '2026-08-28', time, title: 'Bank' },
+    { color: undefined, focused: false, keepsTime: true, undated: false },
+  );
+
 describe('samePlace', () => {
   it('is the same days and, timed, the same hours, whatever else differs', () => {
     expect(samePlace(dinnerAt({}), dinnerAt({ title: 'Supper' }))).toBe(true);
@@ -277,6 +288,11 @@ describe('samePlace', () => {
     expect(
       samePlace(dinnerAt({ isAllDay: true }), dinnerAt({ endDate: '2026-08-29', isAllDay: true })),
     ).toBe(false);
+  });
+
+  it('tells two late reminders apart that share the day’s last half hour', () => {
+    expect(samePlace(reminderAt('23:40'), reminderAt('23:50'))).toBe(false);
+    expect(samePlace(reminderAt('23:50'), reminderAt('23:50'))).toBe(true);
   });
 
   it('holds two items drawn nowhere as one place, and one drawn nowhere apart from any other', () => {

@@ -10,6 +10,7 @@ import {
   geoMatches,
   repeatUntilError,
   type TaskProvider,
+  Temporal,
   timedTaskSlot,
   validateEventDraft,
 } from '@calendar/core';
@@ -37,6 +38,11 @@ interface PreviewFields {
    */
   readonly color?: string | undefined;
   readonly date: string;
+  /**
+   * A timed to-do's own time. Its row may start earlier: a reminder late
+   * in the day takes the day's last half hour.
+   */
+  readonly dueTime?: string | undefined;
   /** The day it ends on, when not `date` (a multi-day or overnight draft). */
   readonly endDate?: string | undefined;
   readonly endTime: string;
@@ -70,6 +76,8 @@ type PlacedPreview = PreviewFields & { readonly kind: 'draft' | 'was' };
 interface OccurrenceFields {
   readonly color?: string | undefined;
   readonly draftId: string;
+  /** A timed to-do's own time, which its label says (`dueTime`). */
+  readonly dueUtc?: number | undefined;
   readonly endDate?: string | undefined;
   readonly endTime: string;
   readonly endUtc: number;
@@ -154,6 +162,7 @@ export const todoPreview = (
   return {
     ...(color === undefined ? {} : { color }),
     date: prefill.date,
+    ...(slot ? { dueTime: prefill.time } : {}),
     endTime: slot ? clockTime(slot.endMinute) : '00:00',
     focused,
     id,
@@ -181,13 +190,17 @@ export const wasPreview = (before: PlacedPreview): DraftPreview => ({
   kind: 'was',
 });
 
-/** Whether the calendar would draw two previews in the same place: the same days, and hours. */
+/**
+ * Whether the calendar would draw two previews in the same place: the same
+ * days, and hours — a timed to-do's own time too, as two late ones share a row.
+ */
 export const samePlace = (one: DraftPreview | undefined, other: DraftPreview | undefined) =>
   one === undefined || other === undefined
     ? one === other
     : one.date === other.date &&
       (one.endDate ?? one.date) === (other.endDate ?? other.date) &&
       one.isAllDay === other.isAllDay &&
+      one.dueTime === other.dueTime &&
       (one.isAllDay || (one.startTime === other.startTime && one.endTime === other.endTime));
 
 /**
@@ -233,8 +246,16 @@ export const draftOccurrences = (
     // ('' or partial) builds no times. Such a draft is simply not drawn
     // until the field is whole again — never a crash in the grid.
     let times;
+    let dueUtc;
     try {
       times = buildEventTimes(preview, timeZone);
+      dueUtc =
+        preview.dueTime === undefined
+          ? undefined
+          : Temporal.PlainDate.from(preview.date).toZonedDateTime({
+              plainTime: Temporal.PlainTime.from(preview.dueTime),
+              timeZone,
+            }).epochMilliseconds;
     } catch {
       return [];
     }
@@ -244,6 +265,7 @@ export const draftOccurrences = (
         : { kind: preview.kind }),
       ...(preview.color === undefined ? {} : { color: preview.color }),
       draftId: preview.id,
+      ...(dueUtc === undefined ? {} : { dueUtc }),
       endTime: preview.endTime,
       focused: preview.focused,
       isAllDay: preview.isAllDay,

@@ -708,6 +708,8 @@ describe('The draft thread', () => {
 
   it('draws a new event’s form as a draft until a phrase makes one: opened with ⌘N or on an hour, and as it is typed', async () => {
     const { cdp } = app;
+    // The test before may leave the calendar on another week (a +1 draft on a Sunday).
+    await cdp.clickButtonWithText('Today');
     const today = Temporal.Now.plainDateISO().toString();
     await cdp.evaluate(commandN);
     await cdp.waitUntil(headingIs, 'New event');
@@ -741,6 +743,8 @@ describe('The draft thread', () => {
 
   it('draws a to-do draft as the to-do it would be: at its time on a Reminders list, on its day on a Google list, nowhere without a day', async () => {
     const { cdp } = app;
+    // The test before may leave the calendar on another week (a +1 draft on a Sunday).
+    await cdp.clickButtonWithText('Today');
     const today = Temporal.Now.plainDateISO().toString();
     const TODO_BLOCK = '[data-testid="draft-block"][data-item="todo"]';
     await cdp.evaluate(commandN);
@@ -786,6 +790,8 @@ describe('The draft thread', () => {
 
   it('outlines the day an all-day draft stood on when a turn moves it', async () => {
     const { cdp } = app;
+    // The test before may leave the calendar on another week (a +1 draft on a Sunday).
+    await cdp.clickButtonWithText('Today');
     // Two days of one week whatever today is: today and tomorrow, or on
     // the week's last day the next week's first two (a turn shows its day).
     const today = Temporal.Now.plainDateISO();
@@ -820,6 +826,8 @@ describe('The draft thread', () => {
 
   it('draws the drafts in the month first in their day: a click focuses one, a turn outlines where it was', async () => {
     const { cdp } = app;
+    // The test before may leave the calendar on another week (a +1 draft on a Sunday).
+    await cdp.clickButtonWithText('Today');
     const CELL = `[data-testid="month-grid"] [data-day="${Temporal.Now.plainDateISO().toString()}"]`;
     await cdp.clickTestId('view-month');
     await cdp.waitUntil(($) => $.has('[data-testid="month-grid"]'));

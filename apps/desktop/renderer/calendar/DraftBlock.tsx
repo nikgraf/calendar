@@ -144,6 +144,12 @@ export function DraftBlock({
 }
 
 /**
+ * When a draft starts as its label says: a to-do's own time, which a late
+ * reminder's row starts before.
+ */
+const startOf = (occurrence: DraftOccurrence): number => occurrence.dueUtc ?? occurrence.startUtc;
+
+/**
  * A to-do draft at its time: the stored reminder's block — a row with its
  * box, at the top of the half hour it takes — hatched, dashed and tagged
  * like every draft, in its list's color (neutral on a list without one).
@@ -163,7 +169,7 @@ function DraftTodoBlock({
   tint: EventTint;
 }) {
   const pick = () => onClick(occurrence.draftId);
-  const due = formatClockTime(occurrence.startUtc, timeZone);
+  const due = formatClockTime(startOf(occurrence), timeZone);
   return (
     <div
       aria-label={`Draft to-do: ${occurrence.title}, ${due}`}
@@ -251,7 +257,7 @@ export function DraftChip({
  * had; `short`, the start alone, as a month chip shows an event's.
  */
 const wasLabel = (occurrence: DraftOccurrence, timeZone: string, short = false): string => {
-  const start = formatClockTime(occurrence.startUtc, timeZone);
+  const start = formatClockTime(startOf(occurrence), timeZone);
   return occurrence.isAllDay
     ? 'Was'
     : occurrence.item === 'todo' || short
@@ -369,7 +375,7 @@ export function DraftMonthChip({
   }
   const pick = () => onClick(occurrence.draftId);
   const todo = occurrence.item === 'todo';
-  const time = occurrence.isAllDay ? undefined : formatClockTime(occurrence.startUtc, timeZone);
+  const time = occurrence.isAllDay ? undefined : formatClockTime(startOf(occurrence), timeZone);
   return (
     <span
       aria-label={`Draft: ${occurrence.title}${time ? `, ${time}` : ''}`}
