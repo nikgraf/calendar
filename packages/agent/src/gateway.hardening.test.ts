@@ -659,6 +659,31 @@ describe('a zero-duration series', () => {
     });
   }
 
+  it.effect('an occurrence, and then the series, move by start alone and keep no length', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      yield* zeroDurationWeekly;
+      const agent = writer();
+      yield* callTool(agent, 'update_event', { ref: weeklyRef, start: iso(slot + HOUR) });
+      const events = yield* eventsBetween(agent, slot, slot + 2 * HOUR);
+      expect(
+        events
+          .filter((event) => event.title === 'Weekly sync')
+          .map((event) => [Date.parse(event.start ?? ''), Date.parse(event.end ?? '')]),
+      ).toEqual([[slot + HOUR, slot + HOUR]]);
+
+      yield* callTool(agent, 'update_event', {
+        ref: refs.occurrence('work', 'weekly', slot + 7 * DAY),
+        scope: 'series',
+        start: iso(slot + 7 * DAY + 2 * HOUR),
+      });
+      expect(yield* master).toMatchObject({
+        endUtc: seriesStart + 2 * HOUR,
+        startUtc: seriesStart + 2 * HOUR,
+      });
+    }).pipe(Effect.provide(world.layer));
+  });
+
   it.effect('a slot it does not have, or no longer has, is still not an occurrence', () => {
     const world = makeWorld();
     return Effect.gen(function* () {
