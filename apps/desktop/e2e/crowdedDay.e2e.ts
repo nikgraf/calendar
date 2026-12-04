@@ -154,10 +154,23 @@ const overlap = (a: Box, b: Box): boolean =>
 describe('a crowded day', () => {
   let app: App;
   beforeAll(async () => {
-    // Wide enough that a day's column holds rails with their titles: the
-    // harness cannot aim at a 4-point stripe.
-    app = await launchApp(seed, { model: 'fixture', window: { height: 900, width: 1600 } });
+    app = await launchApp(seed, { model: 'fixture' });
+    // A pinned viewport: macOS keeps a window inside the screen, so a
+    // requested size depends on the machine. At 1280 the Today panel is
+    // open and a week's column is about 89 points: rails with titles (the
+    // harness cannot aim at a 6-point stripe), and an afternoon too narrow
+    // for columns, so it overlaps.
+    await app.cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 1,
+      height: 900,
+      mobile: false,
+      width: 1280,
+    });
     await app.cdp.waitUntil(($, selector, count) => $.count(selector) === count, BLOCKS, 16);
+    await app.cdp.waitUntil(($, selector) => {
+      const width = $.el(selector)?.getBoundingClientRect().width ?? 0;
+      return width >= 80 && width < 112;
+    }, '[data-testid="week-grid"] > [data-day]');
   }, 60_000);
   afterAll(async () => {
     await app.stop();

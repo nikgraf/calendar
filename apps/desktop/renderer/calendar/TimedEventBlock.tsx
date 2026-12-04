@@ -8,6 +8,7 @@ import {
 } from '@calendar/core';
 import { useCallback, useSyncExternalStore } from 'react';
 import { RepeatIcon, VideoIcon } from '../ui/icons.tsx';
+import { clearPixels, isCompact } from './blockText.ts';
 import { eventLook, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
@@ -80,7 +81,7 @@ function BlockText({
   // Inside the padding, and above the gap a covering block draws around itself.
   const room = Math.max(clearPx - 4 - (covered ? 2 : 0), TITLE_LINE);
   // Three lines need ~46px; the primary line alone hides below 28.
-  const compact = clearPx < 28;
+  const compact = isCompact(clearPx);
   const showZones = secondaryZones.length > 0 && clearPx >= 46;
   return (
     <div className="flex flex-col flex-wrap content-start overflow-hidden" style={{ height: room }}>
@@ -181,9 +182,7 @@ export function TimedEventBlock({
   const pixelHeight = (heightMinutes / 60) * hourHeight;
   // What shows of the block: all of it while it is dragged (it is on top
   // then), otherwise what no later block lies over.
-  const clearPx = dragging
-    ? pixelHeight
-    : Math.min(pixelHeight, box.clearHeight * dayMinutes * (hourHeight / 60));
+  const clearPx = clearPixels(box, pixelHeight, hourHeight, dragging !== null);
   const draggable = !event.recurrence && !readOnly;
   const rail = box.kind !== 'block';
   const drawnWidth = box.width * columnWidth;

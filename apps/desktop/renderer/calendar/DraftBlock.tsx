@@ -1,5 +1,6 @@
 import { formatClockTime, type FreeSlot, type PositionedBox } from '@calendar/core';
 import type { DraftOccurrence } from '@calendar/app-state';
+import { clearPixels, isCompact } from './blockText.ts';
 import { useTint } from './tint.ts';
 
 /** The hatched fill of a draft, over the tint's edge color: pattern, not brightness, says "not yet". */
@@ -32,7 +33,9 @@ export function DraftBlock({
   const tint = useTint()(occurrence.color);
   const dayMinutes = 24 * 60;
   const pixelHeight = box.height * dayMinutes * (hourHeight / 60);
-  const compact = pixelHeight < 28;
+  // An event that starts inside the draft lies over it: the time line goes
+  // where it would be cut.
+  const compact = isCompact(clearPixels(box, pixelHeight, hourHeight));
   const times = `${formatClockTime(occurrence.startUtc, timeZone)} – ${formatClockTime(occurrence.endUtc, timeZone)}`;
   const candidate = occurrence.kind === 'candidate' ? occurrence.slot : undefined;
   const pick = () => onClick(occurrence.draftId, candidate);
