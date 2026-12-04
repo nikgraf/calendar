@@ -116,6 +116,41 @@ describe('peopleMet', () => {
     expect(met.get('mo@example.com')).toMatchObject({ meetings: 2 });
   });
 
+  it('counts an occurrence once whether an account holds it as an exception or draws it', () => {
+    const slot = { originalStartUtc: 1000, recurringEventId: 'series' };
+    const met = peopleMet(
+      [
+        // Moved in one account's copy: Google keeps it as an exception of its own id.
+        event('series_1000', 1500, [{ email: 'mo@example.com' }], 'confirmed', slot),
+        event('series__1000', 1000, [{ email: 'mo@example.com' }], 'confirmed', {
+          ...slot,
+          accountId: 'acc-2',
+        }),
+      ],
+      { ...USER, calendars: new Set(['acc:cal', 'acc-2:cal']) },
+    );
+    expect(met.get('mo@example.com')).toMatchObject({ meetings: 1 });
+  });
+
+  it('leaves out the address EventKit marks as the user, also where a Google event lists it', () => {
+    const met = peopleMet(
+      [
+        event(
+          'a',
+          1000,
+          [{ email: 'me@icloud.example', isSelf: true }, { email: 'ned@example.com' }],
+          'confirmed',
+          {
+            accountId: APPLE_CALENDAR_ACCOUNT_ID,
+          },
+        ),
+        event('b', 2000, [{ email: 'Me@iCloud.example' }, { email: 'ned@example.com' }]),
+      ],
+      USER,
+    );
+    expect([...met.keys()]).toEqual(['ned@example.com']);
+  });
+
   it("counts a meeting's organizer the guests leave out, never a calendar's own address", () => {
     const apple = { accountId: APPLE_CALENDAR_ACCOUNT_ID };
     const met = peopleMet(

@@ -29,19 +29,24 @@ export interface TheUser {
 /**
  * The people on the user's `events` by address: the guests listed on
  * them, and a meeting's organizer when not listed (`organizerOf`),
- * counted once per meeting (an occurrence of a series is one; a meeting
- * seen through two accounts is one), with the start of the latest and the
- * name it lists them by (an earlier one's when it gives none). The user
- * (`isSelf`, and every address of theirs), rooms, cancelled events and
+ * counted once per meeting (an occurrence of a series is one, by its slot
+ * in the series; a meeting seen through two accounts is one), with the
+ * start of the latest and the name it lists them by (an earlier one's
+ * when it gives none). The user (`isSelf`, every address of theirs and
+ * every address EventKit marks as theirs), rooms, cancelled events and
  * the events of calendars they only see (`theUsers`) are left out.
  */
 export const peopleMet = (events: ReadonlyArray<EventRecord>, user: TheUser): PeopleMet => {
+  const theirs = events.filter((event) => event.status !== 'cancelled' && theUsers(event, user));
+  const addresses = new Set([...user.addresses, ...eventKitSelves(theirs)]);
   const met = new Map<string, MetPerson>();
   const counted = new Set<string>();
-  for (const event of events) {
-    // Event ids are Google-global: two accounts' copies share one.
-    const meeting = `${event.id} ${String(event.startUtc)}`;
-    if (event.status === 'cancelled' || counted.has(meeting) || !theUsers(event, user)) {
+  for (const event of theirs) {
+    // Event ids are Google-global: two accounts' copies share one. An
+    // occurrence is named by its slot, which an exception one account
+    // holds and the occurrence another draws share.
+    const meeting = `${event.recurringEventId ?? event.id} ${String(event.originalStartUtc ?? event.startUtc)}`;
+    if (counted.has(meeting)) {
       continue;
     }
     counted.add(meeting);
@@ -52,7 +57,7 @@ export const peopleMet = (events: ReadonlyArray<EventRecord>, user: TheUser): Pe
         continue;
       }
       seen.add(key);
-      if (guest.isSelf === true || guest.isResource === true || user.addresses.has(key)) {
+      if (guest.isSelf === true || guest.isResource === true || addresses.has(key)) {
         continue;
       }
       met.set(key, metAgain(met.get(key), guest, event.startUtc));
@@ -60,6 +65,18 @@ export const peopleMet = (events: ReadonlyArray<EventRecord>, user: TheUser): Pe
   }
   return met;
 };
+
+/**
+ * The addresses EventKit marks as the user's (an iCloud or Exchange
+ * address): the synthetic Apple account holds none, and a Google event
+ * may list one as a guest.
+ */
+const eventKitSelves = (events: ReadonlyArray<EventRecord>): ReadonlyArray<string> =>
+  events
+    .filter((event) => isAppleCalendarAccount({ id: event.accountId }))
+    .flatMap((event) => event.attendees ?? [])
+    .filter((guest) => guest.isSelf === true)
+    .map((guest) => emailKey(guest.email));
 
 /**
  * Whether an event is one of the user's: an Apple event that lists them

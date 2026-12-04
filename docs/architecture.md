@@ -1078,15 +1078,17 @@ Rules a change to the queue keeps (each broke once):
   dictation's names; `peopleMet` counts the user's own meetings only — an
   Apple event that lists them, a Google event on a calendar they own,
   since Google's `self` on a coworker's calendar is the coworker — each
-  occurrence once across accounts, with a meeting's organizer the guest
-  list leaves out, the user's own addresses and Google calendars' own
-  addresses left out), so a guest no address book holds is offered and an address
-  no address book names takes the name an event gives (`withPeopleMet`),
-  and rank them whole: the best match, then the person met more often and
-  more lately, then saved before "other contacts", then the alphabet
-  (`rankContacts`, `contactsNamed`). The field asks for a row more per
-  guest already on the list, which it filters out. Whether a said name invites on its
-  own is still decided over every match (`pickContact`). An agent's
+  occurrence once across accounts, by its series and original start, with
+  a meeting's organizer the guest list leaves out; the user's own
+  addresses, those EventKit marks as theirs and Google calendars' own
+  addresses left out), so a guest no address book holds is offered and an
+  address no address book names takes the name an event gives
+  (`withPeopleMet`), and rank them whole: the best match, then the person
+  met more often and more lately, then saved before "other contacts",
+  then the alphabet (`rankContacts`, `contactsNamed`). The field asks for
+  a row more per guest already on the list, which it filters out. Whether
+  a said name invites on its own is still decided over every match
+  (`pickContact`). An agent's
   `search_contacts` stays on the two address books: the guests come from
   calendars its grant may hide. The UI holds a bounded LRU of query atoms
   on `CONTACTS_KEY`. The connections tier also asks for `birthdays` and
