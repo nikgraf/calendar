@@ -34,8 +34,9 @@ import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
-import { type AppleCalendarEvents, appleCalendarServicesLayer } from './appleCalendarEvents.ts';
+import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { commonBackendHandlers } from './backendHandlers.ts';
+import { SearchIndex } from './searchIndex.ts';
 
 const VIENNA = 'Europe/Vienna';
 const HOUR = 3_600_000;
@@ -54,7 +55,7 @@ const search = (query: string | SearchQuery) =>
   commonBackendHandlers.search({
     query: typeof query === 'string' ? searchQueryFromText(query) : query,
     timeZone: VIENNA,
-  }) as Effect.Effect<SearchResults, unknown, AppleCalendarEvents | EventRepo | TaskRepo>;
+  }) as Effect.Effect<SearchResults, unknown, SearchIndex>;
 
 const account = (id: string, provider: 'apple' | 'google') =>
   new Account({
@@ -284,7 +285,8 @@ const seed = Effect.gen(function* () {
 });
 
 const testLayer = (apple = fake()) =>
-  appleCalendarServicesLayer(apple.client).pipe(
+  SearchIndex.layer.pipe(
+    Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
     Layer.provideMerge(reposLayer),
     Layer.provideMerge(Layer.effectDiscard(runMigrations)),
     Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
@@ -546,6 +548,118 @@ describe('search handler', () => {
         const far = yield* search({ from: '2031-01-01', terms: ['lunch'] });
         expect(far.upcoming.total + far.past.total).toBe(0);
       }).pipe(Effect.provide(testLayer())),
+  );
+
+  it.effect('reads every stored event whatever its age, and builds again after a change', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      expect((yield* search('picnic')).past.total).toBe(0);
+      yield* (yield* EventRepo).upsertMany([
+        event('Picnic', at('2019-05-10T12:00')),
+        event('Picnic ahead', at('2031-05-10T12:00')),
+      ]);
+      const found = yield* search('picnic');
+      expect(titles(found.past)).toEqual(['Picnic']);
+      expect(titles(found.upcoming)).toEqual(['Picnic ahead']);
+    }).pipe(Effect.provide(testLayer())),
+  );
+
+  it.effect('reads Apple events SEARCH_WINDOW_YEARS either side of today, as the day moves', () => {
+    const later = NOW + 760 * 24 * HOUR;
+    const apple = makeFakeAppleCalendarClient({
+      calendars: [appleCalendar({})],
+      events: [{ event: appleEvent('Concert far ahead', later) }],
+    });
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      expect((yield* search('concert')).upcoming.total).toBe(0);
+      yield* TestClock.setTime(NOW + 40 * 24 * HOUR);
+      expect(titles((yield* search('concert')).upcoming)).toEqual(['Concert far ahead']);
+    }).pipe(Effect.provide(testLayer(apple)));
+  });
+
+  it.effect('reads a word that meets nothing as its near spelling, unless asked exactly', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      const typo = yield* search('lunhc anna');
+      expect(titles(typo.upcoming)).toEqual(['Lunch with Anna']);
+      expect(typo.near).toEqual([{ read: 'lunch', typed: 'lunhc' }]);
+      const exact = yield* search({ exact: true, terms: ['lunhc', 'anna'] });
+      expect(exact.upcoming.total + exact.past.total).toBe(0);
+      expect(exact.near).toEqual([]);
+    }).pipe(Effect.provide(testLayer())),
+  );
+
+  it.effect('lists the few hits that match better than the rest first', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      const anna = [
+        {
+          displayName: 'Anna Berg',
+          email: 'anna@example.com',
+          responseStatus: 'accepted' as const,
+        },
+      ];
+      yield* (yield* EventRepo).upsertMany(
+        ['Review', 'Planning', 'Retro', 'Budget', 'Kickoff', 'Demo'].map((title, day) =>
+          event(title, at(`2026-11-0${day + 1}T09:00`), { attendees: anna }),
+        ),
+      );
+      const found = yield* search('anna');
+      // Anna in a title beats Anna as a guest.
+      expect(found.best).toMatchObject([
+        { hit: { event: { title: 'Lunch with Anna' } }, kind: 'event' },
+      ]);
+      expect(titles(found.upcoming)).not.toContain('Lunch with Anna');
+      expect(found.upcoming.total).toBe(6);
+    }).pipe(Effect.provide(testLayer())),
+  );
+
+  it.effect('offers the people and places the last words start, most used first', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      yield* seed;
+      const sarah = {
+        displayName: 'Sarah Keller',
+        email: 'sarah.keller@example.com',
+        responseStatus: 'accepted' as const,
+      };
+      yield* (yield* EventRepo).upsertMany([
+        event('Lunch at Figlmüller', at('2026-11-03T12:00'), {
+          attendees: [sarah],
+          location: 'Figlmüller\nWollzeile 5, 1010 Wien',
+        }),
+        event('Design review', at('2026-11-04T10:00'), { attendees: [sarah] }),
+        event('Sardinia trip', at('2027-05-01T10:00')),
+      ]);
+      expect((yield* search('lunch sarah kel')).suggestions).toEqual([
+        {
+          count: 2,
+          kind: 'person',
+          label: 'Sarah Keller',
+          value: 'sarah.keller@example.com',
+          words: 2,
+        },
+      ]);
+      expect((yield* search('figl')).suggestions).toEqual([
+        {
+          count: 1,
+          kind: 'place',
+          label: 'Figlmüller',
+          value: 'Figlmüller\nWollzeile 5, 1010 Wien',
+          words: 1,
+        },
+      ]);
+      // A person already filtered on is not offered again; tasks have no guests.
+      expect(
+        (yield* search({ people: ['sarah.keller@example.com'], terms: ['sar'] })).suggestions,
+      ).toEqual([]);
+      expect((yield* search({ kind: 'task', terms: ['sar'] })).suggestions).toEqual([]);
+    }).pipe(Effect.provide(testLayer())),
   );
 
   it.effect('finds nothing for a blank query', () =>

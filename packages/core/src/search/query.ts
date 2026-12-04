@@ -1,7 +1,8 @@
 import { Schema } from 'effect';
 import { addDaysToPlainDate, toZonedDateTime } from '../time/convert.ts';
 import type { EventRecord, TaskRecord } from '../types.ts';
-import { eventMatchesSearch, foldSearchText, searchTerms, taskMatchesSearch } from './match.ts';
+import { foldSearchText } from './match.ts';
+import { searchWords } from './textIndex.ts';
 
 /**
  * What a search looks for: the words typed, and the filters set by hand
@@ -18,6 +19,8 @@ export const SearchQuery = Schema.Struct({
   allDay: Schema.optional(Schema.Boolean),
   /** Calendars by `calendarKey` (`accountId:calendarId`). */
   calendars: Schema.optional(Schema.Array(Schema.String)),
+  /** The words as typed: none is read as a near spelling. Not a filter. */
+  exact: Schema.optional(Schema.Boolean),
   /** `YYYY-MM-DD`, the first day searched. */
   from: Schema.optional(Schema.String),
   kind: Schema.optional(SearchKind),
@@ -60,6 +63,7 @@ export const cleanSearchQuery = (query: SearchQuery): SearchQuery => {
   return {
     ...(query.allDay === undefined ? {} : { allDay: query.allDay }),
     ...(calendars ? { calendars } : {}),
+    ...(query.exact === true ? { exact: true } : {}),
     ...(from ? { from } : {}),
     ...(query.kind === undefined ? {} : { kind: query.kind }),
     ...(lists ? { lists } : {}),
@@ -70,15 +74,18 @@ export const cleanSearchQuery = (query: SearchQuery): SearchQuery => {
   };
 };
 
-/** Any filter set beyond the words. */
+/** Any filter set beyond the words (`exact` says how to read them, and is none). */
 export const hasSearchFilters = (query: SearchQuery): boolean => {
   const clean = cleanSearchQuery(query);
-  return Object.keys(clean).some((key) => key !== 'terms');
+  return Object.keys(clean).some((key) => key !== 'terms' && key !== 'exact');
 };
 
-/** The folded words every match must hold; a term with spaces is several words. */
+/**
+ * The folded words every match must hold, as the index splits text: on
+ * anything that is not a letter or a digit ("max@example" is two words).
+ */
 export const queryTerms = (query: SearchQuery): ReadonlyArray<string> =>
-  query.terms.flatMap((term) => searchTerms(term));
+  query.terms.flatMap((term) => searchWords(term));
 
 /** No words and no filters: nothing to look for. */
 export const isBlankSearchQuery = (query: SearchQuery): boolean =>
@@ -240,25 +247,6 @@ export const taskMatchesFilters = (
     }
   }
   return true;
-};
-
-/** Every word in the event's text (none typed: any text) and every filter answered. */
-export const eventMatchesQuery = (
-  event: EventRecord,
-  query: SearchQuery,
-  timeZone: string,
-): boolean => {
-  const terms = queryTerms(query);
-  return (
-    (terms.length === 0 || eventMatchesSearch(event, terms)) &&
-    eventMatchesFilters(event, query, timeZone)
-  );
-};
-
-/** Every word in the task's text (none typed: any text) and every filter answered. */
-export const taskMatchesQuery = (task: TaskRecord, query: SearchQuery): boolean => {
-  const terms = queryTerms(query);
-  return (terms.length === 0 || taskMatchesSearch(task, terms)) && taskMatchesFilters(task, query);
 };
 
 /** A filter as the chips name it: one field, a calendar or list by its key. */

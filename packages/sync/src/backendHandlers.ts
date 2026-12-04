@@ -72,6 +72,7 @@ import { ownVersion } from './heldEvents.ts';
 import { EventMutations } from './mutations.ts';
 import { PlatformSettings } from './platformSettings.ts';
 import { searchCalendar } from './search.ts';
+import { SearchIndex } from './searchIndex.ts';
 import { buildSettingsDocument } from './settingsExport.ts';
 import { Mirrors } from './mirrors.ts';
 import { importSettings, previewSettingsImport } from './settingsImport.ts';
@@ -99,6 +100,7 @@ export type CommonBackendServices =
   | PendingOpRepo
   | PlatformSettings
   | RemindersClient
+  | SearchIndex
   | SyncEngine
   | SyncStateRepo
   | TaskRepo

@@ -803,15 +803,18 @@ export class AppBackendRpcs extends RpcGroup.make(
     },
   }),
   /**
-   * Events and tasks answering `query`: every word in their text, case and
-   * accents ignored (`queryTerms`), and every filter set (dates, place,
-   * people, calendars and lists, kind, all-day — `eventMatchesQuery`,
-   * `taskMatchesQuery`), read the way the views read them: visible
-   * calendars and lists only, no mirror copies, no cancelled events, Apple
-   * events through EventKit. Events are looked for SEARCH_WINDOW_YEARS
-   * either side of today in `timeZone` (the primary zone), or the query's
-   * days inside that window, a series collapsed into one hit
-   * (`buildSearchResults`). A blank query finds nothing.
+   * Events and tasks answering `query`: every word met in their text, case
+   * and accents ignored (`buildTextIndex`: at a word's start, inside it,
+   * or one edit away when it meets nothing as typed), and every filter set
+   * (dates, place, people, calendars and lists, kind, all-day —
+   * `eventMatchesFilters`, `taskMatchesFilters`), read the way the views
+   * read them: visible calendars and lists only, no mirror copies, no
+   * cancelled events. Stored events whatever their age; Apple events
+   * through EventKit, SEARCH_WINDOW_YEARS either side of today in
+   * `timeZone` (the primary zone); a series collapsed into one hit
+   * (`buildSearchResults`). With them: the few that match best, the
+   * people and places the last words typed start, and the words read as a
+   * near spelling. A blank query finds nothing.
    */
   Rpc.make('search', {
     error: BackendError,
