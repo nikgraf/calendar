@@ -1588,6 +1588,16 @@ was cut (pruned 2026-11-17).
   item. Rejected: a wait in the spec (it hides the race), drawing the
   step control from the form's last step (a second copy of the thread).
   Open: a kind switch that asks nothing still lands a task later.
+- **⌘Z and ⇧⌘Z step through the editor's steps on the Mac** (2026-12-04,
+  #406) — as the footer's arrows do, from either view, unless the focused
+  field holds what was typed into it since the focus came (Edit › Undo
+  then undoes that typing), a dialog is open or the editor has no steps;
+  a key the editor takes is stopped, so the stock Edit menu roles never
+  run it twice. Rejected: every text field keeping ⌘Z (Chromium's undo is
+  the page's: ⌘Z in an untouched title undid typing elsewhere), a custom
+  Edit › Undo asking the window (an IPC hop per text undo, out of the
+  e2e's reach). Open: ⌘Z can step while the menu could still undo or redo
+  a field's text (an Undo through its first text, a step taken between).
 - **Create with AI runs a demo until the model is here** (2026-11-13,
   #319) — nothing asks for the model at launch; the Create lesson says
   what the Assistant is and offers the download, the card's row shows its
