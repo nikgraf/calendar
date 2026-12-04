@@ -1717,8 +1717,7 @@ was cut (pruned 2026-11-17).
   `LanguageModelSession` transcript (4K context, session state across
   IPC, nothing the fixture could play).
   Rejected: a `draft` tint variant (pattern over color — the hatch reads
-  in both schemes). Open: drafts in the month view, a slot editor drawing
-  its form as a draft.
+  in both schemes).
 - **The draft thread on iOS, in the sheet** (2026-10-12, #187) — the
   desktop panel's logic became `useThreadEditor`, which the iOS edit
   sheet runs too: the field takes changes, the turns with Undo, the
@@ -1738,7 +1737,7 @@ was cut (pruned 2026-11-17).
   from a reminder to an event used to ask about its priority). Rejected:
   pinning every draft to the default calendar at creation (a pick on the
   first would stop reaching the rest — the common capture case), one
-  calendar for the batch (what this replaced). Open: to-do drafts on the grid.
+  calendar for the batch (what this replaced).
 - **A fleeting tint holds, then fades** (2026-10-13) — a 1.1 s fade was
   over before the eye reached it: the tint holds at full for 1 s and
   eases out over 1.5 s (`TURN_FLASH_HOLD_MS`, `TURN_FLASH_FADE_MS`), on
@@ -1855,6 +1854,15 @@ was cut (pruned 2026-11-17).
   Rejected: schema fields (a model invents notes and writes "unknown").
   Open: a to-do's alarms, "remind me at 9", a summed offset ("an hour
   and 15 minutes before" is two).
+- **Every draft on the Mac's calendar** (2026-12-04, #404) — a to-do
+  draft is drawn as its stored to-do would be, with the draft's hatch and
+  dashed edge: on its day in the lane, at its time only on a list that
+  keeps one, in the list's color or a Google list's neutral look, not at
+  all without a due day. A new item's form is the draft before its first
+  phrase; the month draws the drafts first in each cell, untagged; an
+  all-day draft's "Was" takes a row of the lane. Rejected: a look of its
+  own for a to-do draft, free-slot options in the month (a cell has no
+  hours). Open: the iPhone's sheet covers its calendar, so none of this.
 
 ## Notifications
 
