@@ -1,0 +1,223 @@
+import { Account, CalendarInfo } from '@calendar/core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { type App, type Cdp, launchApp } from './harness.ts';
+import type { PageKit } from './page.ts';
+
+// ⌘Z and ⇧⌘Z go back and forward through the editor's steps, as the
+// footer's arrows do, from either view — but a field typed in keeps them
+// for its text. The Edit menu's stock Undo and Redo hold the same keys,
+// and on the Mac a key the page stopped never reaches the menu, so the
+// spec watches whether the page stopped each one. The menu itself is not
+// there under CDP: each ⌘Z carries the editing command the menu would
+// run (`commands`), which the page runs only when it left the key alone.
+// The model is the deterministic fixture (`Title | +N | HH:MM-HH:MM`, an
+// empty part meaning "unchanged").
+const TZ = 'Europe/Vienna';
+
+const seed = {
+  accounts: [
+    new Account({
+      contactsEnabled: false,
+      createdAt: 1,
+      email: 'e2e@example.com',
+      id: 'acc-e2e',
+      provider: 'google',
+      status: 'ok',
+      tasksEnabled: false,
+    }),
+  ],
+  calendars: [
+    new CalendarInfo({
+      accessRole: 'owner',
+      accountId: 'acc-e2e',
+      colorHex: '#16a34a',
+      id: 'cal-e2e',
+      isPrimary: true,
+      isVisible: true,
+      provider: 'google',
+      summary: 'Personal',
+      timeZone: TZ,
+    }),
+  ],
+  events: [],
+};
+
+// CDP key events don't carry macOS meta reliably: dispatch ⌘N to the app's own window listener.
+const commandN = () => {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true }));
+};
+const INPUT = '[data-testid="quick-add-input"]';
+const TITLE = 'input[placeholder="Title"]';
+const START = 'input[aria-label="Start time"]';
+const stepPosition = ($: PageKit) => $.text('[data-testid="step-position"]');
+const cardTime = ($: PageKit) => $.text('[data-testid="assistant-card-time"]');
+const previewing = ($: PageKit) => $.has('[data-testid="step-preview"]');
+const valueOf = ($: PageKit, selector: string) => $.el<HTMLInputElement>(selector)?.value ?? null;
+const locked = ($: PageKit, selector: string) => $.el(selector)?.matches(':disabled') === true;
+const saveIsOff = ($: PageKit) => $.button('Save')?.disabled === true;
+const focus = ($: PageKit, selector: string) => $.el(selector)!.focus();
+const focused = ($: PageKit, selector: string) => document.activeElement === $.el(selector);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The page's window as the key watch keeps it: whether the page stopped each Z pressed. */
+type Watched = typeof window & { __stopped?: Array<boolean> };
+/**
+ * Watches ⌘Z and ⇧⌘Z from now on (one listener for the app's life, the
+ * list new per call). It reads the key once its dispatch is over, every
+ * listener heard, the editor's included, whichever was added first.
+ */
+const watchKeys = () => {
+  const watched = window as Watched;
+  if (watched.__stopped === undefined) {
+    window.addEventListener('keydown', (key) => {
+      if (key.key.toLowerCase() === 'z') {
+        setTimeout(() => watched.__stopped?.push(key.defaultPrevented), 0);
+      }
+    });
+  }
+  watched.__stopped = [];
+};
+const stopped = () => (window as Watched).__stopped ?? [];
+
+/**
+ * ⌘Z, or ⇧⌘Z, as the key, to whatever has the focus, carrying the
+ * command the Edit menu's Undo or Redo would run.
+ */
+const pressUndo = async (cdp: Cdp, redo = false) => {
+  await cdp.send('Input.dispatchKeyEvent', {
+    code: 'KeyZ',
+    commands: [redo ? 'redo' : 'undo'],
+    key: 'z',
+    modifiers: redo ? 4 | 8 : 4,
+    type: 'rawKeyDown',
+    windowsVirtualKeyCode: 90,
+  });
+  await cdp.send('Input.dispatchKeyEvent', {
+    code: 'KeyZ',
+    key: 'z',
+    modifiers: redo ? 4 | 8 : 4,
+    type: 'keyUp',
+    windowsVirtualKeyCode: 90,
+  });
+};
+
+describe('⌘Z and ⇧⌘Z through the editor’s steps', () => {
+  let app: App;
+  beforeAll(async () => {
+    app = await launchApp(seed, { env: { TZ }, model: 'fixture' });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+  beforeEach(async () => {
+    // An earlier test's `+1` moved the view on.
+    await app.cdp.clickTestId('today');
+  }, 20_000);
+  afterEach(async () => {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (!(await app.cdp.evaluate(($) => $.has('[data-testid="editor"]')))) {
+        return;
+      }
+      await app.cdp.escapeOrDiscard();
+      await sleep(150);
+    }
+  });
+
+  /** A new event from two phrases: Version 2 on show, at 12:30. */
+  const twoSteps = async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'New event');
+    await cdp.say('Lunch with Sarah | +1 | 13:00-14:00');
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 1');
+    await cdp.say('| | 12:30-13:30');
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '2 of 2');
+    await cdp.evaluate(watchKeys);
+  };
+
+  it('steps from the Assistant’s field once its phrase is sent, and leaves words typed there to the field’s own undo', async () => {
+    const { cdp } = app;
+    await twoSteps();
+    expect(await cdp.evaluate(cardTime)).toContain('12:30');
+    // The field keeps the focus after a phrase, empty: nothing typed to undo.
+    expect(await cdp.evaluate(focused, INPUT)).toBe(true);
+
+    // ⌘Z: one step back, as the footer's arrow and the card's Undo go.
+    await pressUndo(cdp);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');
+    expect(await cdp.evaluate(previewing)).toBe(true);
+    expect(await cdp.evaluate(cardTime)).toContain('13:00');
+    await pressUndo(cdp);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === 'Start');
+    // Nothing before the start: the key does nothing, and goes no further.
+    await pressUndo(cdp);
+    await sleep(300);
+    expect(await cdp.evaluate(stepPosition)).toBe('Start');
+
+    // ⇧⌘Z: forward again, to the newest, and no further.
+    await pressUndo(cdp, true);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');
+    await pressUndo(cdp, true);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '2 of 2');
+    expect(await cdp.evaluate(previewing)).toBe(false);
+    expect(await cdp.evaluate(cardTime)).toContain('12:30');
+    await pressUndo(cdp, true);
+    await sleep(300);
+    expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
+    // Every one of them was the editor's: none reached the Edit menu.
+    expect(await cdp.evaluate(stopped)).toEqual([true, true, true, true, true, true]);
+
+    // Words typed into the field: ⌘Z is the field's, and undoes the typing.
+    await cdp.type(INPUT, 'at 3');
+    await cdp.waitUntil(
+      ($, input: string) => $.el<HTMLInputElement>(input)?.value === 'at 3',
+      INPUT,
+    );
+    await pressUndo(cdp);
+    await cdp.waitUntil(($, input: string) => $.el<HTMLInputElement>(input)?.value === '', INPUT);
+    expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
+    expect((await cdp.evaluate(stopped)).at(-1)).toBe(false);
+    // Emptied, the field hands the next one to the steps.
+    await pressUndo(cdp);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');
+    expect((await cdp.evaluate(stopped)).at(-1)).toBe(true);
+  });
+
+  it('steps from the Form outside a field typed in: the older step locks the form until ⇧⌘Z brings the newest back', async () => {
+    const { cdp } = app;
+    await twoSteps();
+    await cdp.showEditorView('form');
+
+    // In the title, ⌘Z is the field's: the steps stay, the key goes on.
+    await cdp.evaluate(focus, TITLE);
+    expect(await cdp.evaluate(valueOf, TITLE)).toBe('Lunch with Sarah');
+    await pressUndo(cdp);
+    await sleep(300);
+    expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
+    expect(await cdp.evaluate(stopped)).toEqual([false]);
+
+    // A time field takes no typing of its own: the keys step from it.
+    await cdp.evaluate(focus, START);
+    await pressUndo(cdp);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');
+    // The older step is looked at, not edited.
+    await cdp.waitUntil(
+      ($, start: string) => $.el<HTMLInputElement>(start)?.value === '13:00',
+      START,
+    );
+    expect(await cdp.evaluate(locked, TITLE)).toBe(true);
+    expect(await cdp.evaluate(saveIsOff)).toBe(true);
+
+    // From nowhere in particular (the field it was in is locked now): forward again.
+    await cdp.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await pressUndo(cdp, true);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '2 of 2');
+    await cdp.waitUntil(
+      ($, start: string) => $.el<HTMLInputElement>(start)?.value === '12:30',
+      START,
+    );
+    expect(await cdp.evaluate(locked, TITLE)).toBe(false);
+    expect(await cdp.evaluate(saveIsOff)).toBe(false);
+    expect(await cdp.evaluate(stopped)).toEqual([false, true, true]);
+  });
+});

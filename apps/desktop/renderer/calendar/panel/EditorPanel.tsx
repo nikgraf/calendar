@@ -50,6 +50,7 @@ import { EventEditorForm } from '../EventEditorForm.tsx';
 import { DiscardConfirm } from '../DiscardConfirm.tsx';
 import { MoveConfirm } from '../MoveConfirm.tsx';
 import { DraftPager } from './DraftPager.tsx';
+import { useStepKeys } from './useStepKeys.ts';
 import { useViewSwitch } from './useViewSwitch.ts';
 import { ReminderEditorForm } from '../ReminderEditorForm.tsx';
 import { TaskEditorForm } from '../TaskEditorForm.tsx';
@@ -228,7 +229,8 @@ const useUnsavedReport = (
  * sheet): a phrase, an edit made by hand and a picked choice are its
  * steps, and the calendar draws every draft hatched, the focused one
  * outlined and scrolled to (the draft atoms). The footer steps back and
- * forward through them; an older step on show is looked at, not edited —
+ * forward through them, and so do ⌘Z and ⇧⌘Z outside a field typed in
+ * (`useStepKeys`); an older step on show is looked at, not edited —
  * the form is locked, Save is off — until "Use this" keeps it (and lets
  * the later steps go) or the newest is shown again. The fields the step
  * on show changed stay marked in the form. Save writes the focused
@@ -344,6 +346,8 @@ export function EditorPanel({
   const { joinUrl } = eventModel;
   const { available, convertBlocked, kind, mode, switchTo } = kinds;
   const setHeld = useUnsavedReport(editor, onUnsaved);
+  // ⌘Z and ⇧⌘Z go through the steps as the footer's arrows do, but in a field typed in.
+  useStepKeys(steps);
   // A step that made the item the other kind: the control stays marked.
   const kindMark = useFlash<HTMLDivElement>(marks?.fields.has('kind') ? marks.key : null, true);
 
@@ -568,6 +572,7 @@ function StepControl({ steps }: { steps: ReturnType<typeof useThreadEditor>['ste
   return (
     <div className="flex items-center" data-testid="step-control">
       <IconButton
+        aria-keyshortcuts="Meta+Z"
         data-testid="step-back"
         disabled={steps.locked || steps.at === 0}
         label="Step back"
@@ -583,6 +588,7 @@ function StepControl({ steps }: { steps: ReturnType<typeof useThreadEditor>['ste
         {steps.at === 0 ? 'Start' : `${String(steps.at)} of ${String(steps.of)}`}
       </span>
       <IconButton
+        aria-keyshortcuts="Shift+Meta+Z"
         data-testid="step-forward"
         disabled={steps.locked || steps.at === steps.of}
         label="Step forward"
