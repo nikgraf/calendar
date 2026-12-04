@@ -78,6 +78,22 @@ describe('model provider settings', () => {
   });
 });
 
+/** An OpenAI-compatible server that refuses a request: one with `reasoning_effort` (a hosted model that cannot reason), or any. */
+const refusing = (refuses: (body: Record<string, unknown>) => boolean) => {
+  const sent: Array<Record<string, unknown>> = [];
+  vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+    const body = JSON.parse(init.body) as Record<string, unknown>;
+    sent.push(body);
+    return refuses(body)
+      ? Response.json(
+          { error: { message: "Unsupported parameter: 'reasoning_effort'" } },
+          { status: 400 },
+        )
+      : Response.json({ choices: [{ message: { content: '{"events":[]}' } }] });
+  });
+  return sent;
+};
+
 describe('a served model answering', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -108,4 +124,27 @@ describe('a served model answering', () => {
       ]);
     },
   );
+
+  it('an endpoint that refuses the thinking switch is asked again without it, and from then on', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'gpt-4.1-mini' });
+    const sent = refusing((body) => 'reasoning_effort' in body);
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
+  });
+
+  it('a request refused for another reason fails, and the next one still asks without thinking', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
+    const sent = refusing(() => true);
+    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow(
+      'HTTP 400',
+    );
+    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB')).rejects.toThrow(
+      'HTTP 400',
+    );
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, true, false]);
+  });
 });

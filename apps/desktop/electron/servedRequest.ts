@@ -42,12 +42,19 @@ export const ollamaChatRequest = (model: string, schema: unknown, prompt: string
  * An OpenAI-compatible chat request with strict structured outputs.
  * `reasoning_effort: "none"` switches thinking off on Ollama's `/v1`,
  * llama-server and vLLM. LM Studio documents no such field; its users
- * report that it takes it and goes by its own setting.
+ * report that it takes it and goes by its own setting. A server that
+ * refuses it (a hosted model that cannot reason) is asked without it
+ * (`thinkingSwitch: false`).
  */
-export const openAiChatRequest = (model: string, schema: unknown, prompt: string) => ({
+export const openAiChatRequest = (
+  model: string,
+  schema: unknown,
+  prompt: string,
+  { thinkingSwitch = true }: { readonly thinkingSwitch?: boolean } = {},
+) => ({
   messages: [{ content: prompt, role: 'user' }],
   model,
-  reasoning_effort: 'none',
+  ...(thinkingSwitch ? { reasoning_effort: 'none' } : {}),
   response_format: {
     json_schema: { name: 'answer', schema: strictSchema(schema), strict: true },
     type: 'json_schema',

@@ -428,25 +428,76 @@ export const providerGenerate = async (
   const current = stored;
   const base = current.baseUrl.replace(/\/+$/, '');
   const key = await apiKey(current, current.baseUrl);
-  if (current.kind === 'ollama') {
-    const response = await fetch(`${base}/api/chat`, {
-      body: JSON.stringify(ollamaChatRequest(current.model, schema, prompt)),
-      headers: headers(key),
-      method: 'POST',
-      signal: withTimeout(GENERATE_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`Ollama answered HTTP ${String(response.status)}`);
-    }
-    const body = (await response.json()) as { message?: { content?: unknown } };
-    return { json: JSON.stringify(servedAnswer(contentOf(body.message?.content))) };
+  if (current.kind !== 'ollama') {
+    return openAiGenerate({ base, key, model: current.model, prompt, schema });
   }
-  const response = await fetch(`${base}/chat/completions`, {
-    body: JSON.stringify(openAiChatRequest(current.model, schema, prompt)),
+  const response = await postJson(
+    `${base}/api/chat`,
+    key,
+    ollamaChatRequest(current.model, schema, prompt),
+  );
+  if (!response.ok) {
+    throw new Error(`Ollama answered HTTP ${String(response.status)}`);
+  }
+  const body = (await response.json()) as { message?: { content?: unknown } };
+  return { json: JSON.stringify(servedAnswer(contentOf(body.message?.content))) };
+};
+
+const postJson = (url: string, key: string | undefined, body: object): Promise<Response> =>
+  fetch(url, {
+    body: JSON.stringify(body),
     headers: headers(key),
     method: 'POST',
     signal: withTimeout(GENERATE_TIMEOUT_MS),
   });
+
+/**
+ * The OpenAI-compatible endpoints (URL and model) that refused
+ * `reasoning_effort` and answered without it: a hosted model that cannot
+ * reason (OpenAI's API turns the field down for one, an older vLLM turns
+ * down "none"). They are asked without it for as long as the app runs.
+ */
+const refusesThinkingSwitch = new Set<string>();
+
+/**
+ * A generation over the OpenAI shape. A 400 (422 from a server that
+ * validates the request) may be the thinking switch alone: the question
+ * is asked once more without it, and an endpoint that then answers is
+ * asked without it from then on. A request refused either way keeps the
+ * switch for the next one.
+ */
+const openAiGenerate = async ({
+  base,
+  key,
+  model,
+  prompt,
+  schema,
+}: {
+  readonly base: string;
+  readonly key: string | undefined;
+  readonly model: string;
+  readonly prompt: string;
+  readonly schema: object;
+}): Promise<{ readonly json: string }> => {
+  const url = `${base}/chat/completions`;
+  const endpoint = `${base} ${model}`;
+  const switched = !refusesThinkingSwitch.has(endpoint);
+  let response = await postJson(
+    url,
+    key,
+    openAiChatRequest(model, schema, prompt, { thinkingSwitch: switched }),
+  );
+  if (switched && (response.status === 400 || response.status === 422)) {
+    await response.body?.cancel();
+    response = await postJson(
+      url,
+      key,
+      openAiChatRequest(model, schema, prompt, { thinkingSwitch: false }),
+    );
+    if (response.ok) {
+      refusesThinkingSwitch.add(endpoint);
+    }
+  }
   if (!response.ok) {
     throw new Error(`the server answered HTTP ${String(response.status)}`);
   }
