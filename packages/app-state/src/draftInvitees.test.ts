@@ -71,6 +71,17 @@ describe('resolveInvitees', () => {
     expect(result.choices[0]?.contacts).toEqual(many.slice(0, 5));
   });
 
+  it('leaves the guests already on the list out of the choices', async () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      contact(`Tom ${String(index)}`, `tom${String(index)}@example.com`),
+    );
+    const result = await resolveInvitees(['Tom'], async () => many, [
+      { email: 'TOM0@example.com' },
+      { email: 'tom1@example.com' },
+    ]);
+    expect(result.choices[0]?.contacts).toEqual(many.slice(2, 7));
+  });
+
   it('reads a failing lookup as finding no one', async () => {
     const result = await resolveInvitees(['Tom'], () => Promise.reject(new Error('offline')));
     expect(result).toEqual({ add: [], choices: [{ contacts: [], name: 'Tom' }] });

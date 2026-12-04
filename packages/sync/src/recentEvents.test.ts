@@ -1,8 +1,8 @@
 import { AppleCalendarAccessError, AppleCalendarRequestError } from '@calendar/apple-calendar';
-import { Account, Attendee, Contact, EventRecord } from '@calendar/core';
-import { AccountRepo, ContactRepo, EventRepo } from '@calendar/db';
+import { Account, Attendee, CalendarInfo, Contact, EventRecord } from '@calendar/core';
+import { AccountRepo, CalendarRepo, ContactRepo, EventRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Effect, Fiber, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -12,7 +12,7 @@ import { loadRecentEvents, RECENT_TTL_MS } from './recentEvents.ts';
 
 const HOUR_MS = 3_600_000;
 
-const meeting = (id: string, hoursAgo: number, guests: ReadonlyArray<string>) =>
+const meeting = (id: string, hoursAgo: number, guests: ReadonlyArray<string>, calendarId = 'cal') =>
   new EventRecord({
     accountId: 'acc',
     attendees: [
@@ -26,7 +26,7 @@ const meeting = (id: string, hoursAgo: number, guests: ReadonlyArray<string>) =>
         });
       }),
     ],
-    calendarId: 'cal',
+    calendarId,
     endUtc: -hoursAgo * HOUR_MS + HOUR_MS,
     etag: null,
     id,
@@ -40,12 +40,13 @@ const meeting = (id: string, hoursAgo: number, guests: ReadonlyArray<string>) =>
   });
 
 /**
- * Three meetings: Dana on two, Dan on one, and the user's other account
- * on all of them; one saved contact (Dan Saved) and one unnamed "other
- * contact" Gil, whom a meeting names.
+ * Three meetings on the user's calendar: Dana on two, Dan on one, and the
+ * user's other account on all of them; one on a coworker's calendar the
+ * user only sees, with Vera; one saved contact (Dan Saved) and one
+ * unnamed "other contact" Gil, whom a meeting names.
  */
 const setup = () => {
-  const state = { appleDenied: false, appleFailing: false, windowReads: 0 };
+  const state = { appleDenied: false, appleFailing: false, windowMs: 0, windowReads: 0 };
   const layer = Layer.mergeAll(
     Layer.succeed(AccountRepo, {
       list: () =>
@@ -61,10 +62,29 @@ const setup = () => {
           }),
         ]),
     } as unknown as AccountRepo['Service']),
+    Layer.succeed(CalendarRepo, {
+      list: () =>
+        Effect.succeed(
+          ['cal', 'vera-boss@example.com'].map(
+            (id) =>
+              new CalendarInfo({
+                accessRole: id === 'cal' ? 'owner' : 'reader',
+                accountId: 'acc',
+                colorHex: '#4285f4',
+                id,
+                isPrimary: id === 'cal',
+                isVisible: true,
+                provider: 'google',
+                summary: id,
+                timeZone: 'UTC',
+              }),
+          ),
+        ),
+    } as unknown as CalendarRepo['Service']),
     Layer.succeed(EventRepo, {
       getWindow: () => {
         state.windowReads += 1;
-        return Effect.succeed({
+        return Effect.as(Effect.sleep(state.windowMs), {
           masters: [],
           overrides: [],
           singles: [
@@ -76,6 +96,7 @@ const setup = () => {
               'gil@example.com|Gil Named',
             ]),
             meeting('three', 10, ['dora@example.com|Dora Guest', 'me@work.example']),
+            meeting('boss', 5, ['vera@example.com|Vera Visitor'], 'vera-boss@example.com'),
           ],
         });
       },
@@ -112,7 +133,13 @@ const setup = () => {
   return { layer, state };
 };
 
-type Services = AccountRepo | AppleCalendarEvents | ContactRepo | DeviceContacts | EventRepo;
+type Services =
+  | AccountRepo
+  | AppleCalendarEvents
+  | CalendarRepo
+  | ContactRepo
+  | DeviceContacts
+  | EventRepo;
 const searchContacts = (query: string) =>
   commonBackendHandlers.searchContacts({ query }) as Effect.Effect<
     ReadonlyArray<Contact>,
@@ -127,19 +154,25 @@ const contactsNamed = (name: string) =>
   >;
 
 describe('loadRecentEvents', () => {
-  it.effect('counts the people met, leaving out the user and their accounts', () => {
-    const { layer } = setup();
-    return Effect.gen(function* () {
-      const { met } = yield* loadRecentEvents;
-      expect([...met.keys()].toSorted()).toEqual([
-        'dan@example.com',
-        'dana@example.com',
-        'dora@example.com',
-        'gil@example.com',
-      ]);
-      expect(met.get('dana@example.com')).toMatchObject({ displayName: 'Dana Guest', meetings: 2 });
-    }).pipe(Effect.provide(layer));
-  });
+  it.effect(
+    'counts the people met on their calendars, leaving out the user and their accounts',
+    () => {
+      const { layer } = setup();
+      return Effect.gen(function* () {
+        const { met } = yield* loadRecentEvents;
+        expect([...met.keys()].toSorted()).toEqual([
+          'dan@example.com',
+          'dana@example.com',
+          'dora@example.com',
+          'gil@example.com',
+        ]);
+        expect(met.get('dana@example.com')).toMatchObject({
+          displayName: 'Dana Guest',
+          meetings: 2,
+        });
+      }).pipe(Effect.provide(layer));
+    },
+  );
 
   it.effect('keeps a whole read for a while, and never one EventKit failed', () => {
     const { layer, state } = setup();
@@ -156,6 +189,22 @@ describe('loadRecentEvents', () => {
       yield* TestClock.adjust(RECENT_TTL_MS);
       yield* loadRecentEvents;
       expect(state.windowReads).toBe(4);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect('shares one read among the lookups that ask while it runs', () => {
+    const { layer, state } = setup();
+    state.windowMs = 50;
+    return Effect.gen(function* () {
+      const asked = yield* Effect.forkChild(
+        Effect.all([loadRecentEvents, loadRecentEvents, loadRecentEvents], {
+          concurrency: 'unbounded',
+        }),
+      );
+      yield* TestClock.adjust(50);
+      const answers = yield* Fiber.join(asked);
+      expect(answers.map((answer) => answer.met.size)).toEqual([4, 4, 4]);
+      expect(state.windowReads).toBe(1);
     }).pipe(Effect.provide(layer));
   });
 

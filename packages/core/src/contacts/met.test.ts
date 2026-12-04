@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vite-plus/test';
 import { APPLE_CALENDAR_ACCOUNT_ID, Attendee, Contact, EventRecord } from '../types.ts';
 import { peopleMet, withPeopleMet } from './met.ts';
 
+/** The user owns the calendar `event` puts its events on. */
+const USER = { addresses: new Set<string>(), calendars: new Set(['acc:cal']) };
+
 const event = (
   id: string,
   startUtc: number,
@@ -28,17 +31,20 @@ const event = (
 
 describe('peopleMet', () => {
   it('counts each event a person was on, with the latest start and name', () => {
-    const met = peopleMet([
-      event('a', 1000, [{ displayName: 'Anna', email: 'anna@example.com' }]),
-      event('b', 3000, [{ displayName: 'Anna Lee', email: 'Anna@Example.com' }]),
-      // An earlier event is counted, but its name does not replace a later one.
-      event('c', 2000, [{ displayName: 'A. Lee', email: 'anna@example.com' }]),
-      // Listed twice on one event: still one meeting.
-      event('d', 500, [
-        { email: 'bob@example.com' },
-        { displayName: 'Bob', email: 'BOB@example.com' },
-      ]),
-    ]);
+    const met = peopleMet(
+      [
+        event('a', 1000, [{ displayName: 'Anna', email: 'anna@example.com' }]),
+        event('b', 3000, [{ displayName: 'Anna Lee', email: 'Anna@Example.com' }]),
+        // An earlier event is counted, but its name does not replace a later one.
+        event('c', 2000, [{ displayName: 'A. Lee', email: 'anna@example.com' }]),
+        // Listed twice on one event: still one meeting.
+        event('d', 500, [
+          { email: 'bob@example.com' },
+          { displayName: 'Bob', email: 'BOB@example.com' },
+        ]),
+      ],
+      USER,
+    );
     expect(met.get('anna@example.com')).toEqual({
       displayName: 'Anna Lee',
       email: 'Anna@Example.com',
@@ -49,10 +55,13 @@ describe('peopleMet', () => {
   });
 
   it('keeps an earlier name when the latest event lists none', () => {
-    const met = peopleMet([
-      event('a', 1000, [{ displayName: ' Carol Diaz ', email: 'carol@example.com' }]),
-      event('b', 2000, [{ displayName: ' ', email: 'carol@example.com' }]),
-    ]);
+    const met = peopleMet(
+      [
+        event('a', 1000, [{ displayName: ' Carol Diaz ', email: 'carol@example.com' }]),
+        event('b', 2000, [{ displayName: ' ', email: 'carol@example.com' }]),
+      ],
+      USER,
+    );
     expect(met.get('carol@example.com')).toMatchObject({ displayName: 'Carol Diaz', last: 2000 });
   });
 
@@ -67,44 +76,82 @@ describe('peopleMet', () => {
         ]),
         event('b', 2000, [{ email: 'erin@example.com' }], 'cancelled'),
       ],
-      new Set(['me@work.example']),
+      { ...USER, addresses: new Set(['me@work.example']) },
     );
     expect([...met.keys()]).toEqual(['dana@example.com']);
   });
 
+  it("counts only the user's events, never those of a calendar they only see", () => {
+    const met = peopleMet(
+      [
+        // A coworker's calendar: on its copies Google marks the coworker as self.
+        event(
+          'a',
+          1000,
+          [{ email: 'carla@example.com', isSelf: true }, { email: 'jane@example.com' }],
+          'confirmed',
+          { calendarId: 'carla@example.com' },
+        ),
+        // An Apple event on a shared calendar that does not list the user.
+        event('b', 2000, [{ email: 'kai@example.com' }], 'confirmed', {
+          accountId: APPLE_CALENDAR_ACCOUNT_ID,
+          calendarId: 'family',
+        }),
+        event('c', 3000, [{ email: 'me@example.com', isSelf: true }, { email: 'lou@example.com' }]),
+      ],
+      USER,
+    );
+    expect([...met.keys()]).toEqual(['lou@example.com']);
+  });
+
+  it('counts a meeting seen through two accounts once, and each occurrence', () => {
+    const met = peopleMet(
+      [
+        event('m', 1000, [{ email: 'mo@example.com' }]),
+        event('m', 1000, [{ email: 'mo@example.com' }], 'confirmed', { accountId: 'acc-2' }),
+        event('m', 2000, [{ email: 'mo@example.com' }]),
+      ],
+      { ...USER, calendars: new Set(['acc:cal', 'acc-2:cal']) },
+    );
+    expect(met.get('mo@example.com')).toMatchObject({ meetings: 2 });
+  });
+
   it("counts a meeting's organizer the guests leave out, never a calendar's own address", () => {
     const apple = { accountId: APPLE_CALENDAR_ACCOUNT_ID };
-    const met = peopleMet([
-      // EventKit usually leaves the organizer out of the guests.
-      event('a', 1000, [{ email: 'me@example.com', isSelf: true }], 'confirmed', {
-        ...apple,
-        organizerEmail: 'olga@example.com',
-      }),
-      // So does a Google event created through the API (a booking tool's).
-      event('e', 5000, [{ email: 'me@example.com', isSelf: true }], 'confirmed', {
-        organizerEmail: 'sam@example.com',
-      }),
-      event('f', 6000, [{ email: 'tia@example.com' }], 'confirmed', {
-        organizerEmail: 'Holidays@import.calendar.google.com',
-      }),
-      // Organized by the user: the bridge lists them as the organizer and self.
-      event(
-        'b',
-        2000,
-        [
-          { email: 'me@icloud.example', isOrganizer: true, isSelf: true },
-          { email: 'pia@example.com' },
-        ],
-        'confirmed',
-        { ...apple, organizerEmail: 'me@icloud.example' },
-      ),
-      // No guests: not a meeting, whoever the organizer is.
-      event('c', 3000, [], 'confirmed', { ...apple, organizerEmail: 'quinn@example.com' }),
-      // A secondary calendar organizes as itself: its address is no person.
-      event('d', 4000, [{ email: 'rosa@example.com' }], 'confirmed', {
-        organizerEmail: 'team@group.calendar.google.com',
-      }),
-    ]);
+    const met = peopleMet(
+      [
+        // EventKit usually leaves the organizer out of the guests.
+        event('a', 1000, [{ email: 'me@example.com', isSelf: true }], 'confirmed', {
+          ...apple,
+          organizerEmail: 'olga@example.com',
+        }),
+        // So does a Google event created through the API (a booking tool's).
+        event('e', 5000, [{ email: 'me@example.com', isSelf: true }], 'confirmed', {
+          organizerEmail: 'sam@example.com',
+        }),
+        event('f', 6000, [{ email: 'tia@example.com' }], 'confirmed', {
+          organizerEmail: 'Holidays@import.calendar.google.com',
+        }),
+        // Organized by the user: the bridge lists them as the organizer and self.
+        event(
+          'b',
+          2000,
+          [
+            { email: 'me@icloud.example', isOrganizer: true, isSelf: true },
+            { email: 'pia@example.com' },
+          ],
+          'confirmed',
+          { ...apple, organizerEmail: 'me@icloud.example' },
+        ),
+        // No guests: not a meeting, whoever the organizer is.
+        event('c', 3000, [], 'confirmed', { ...apple, organizerEmail: 'quinn@example.com' }),
+        // A secondary calendar organizes as itself: its address is no person.
+        event('d', 4000, [{ email: 'rosa@example.com' }], 'confirmed', {
+          organizerEmail: 'team@group.calendar.google.com',
+        }),
+      ],
+      USER,
+    );
     expect([...met.keys()].toSorted()).toEqual([
       'olga@example.com',
       'pia@example.com',
@@ -116,13 +163,16 @@ describe('peopleMet', () => {
 });
 
 describe('withPeopleMet', () => {
-  const met = peopleMet([
-    event('a', 1000, [
-      { displayName: 'Fran Guest', email: 'fran@example.com' },
-      { displayName: 'Gil Named', email: 'gil@example.com' },
-      { displayName: 'Hana Saved', email: 'Hana@Example.com' },
-    ]),
-  ]);
+  const met = peopleMet(
+    [
+      event('a', 1000, [
+        { displayName: 'Fran Guest', email: 'fran@example.com' },
+        { displayName: 'Gil Named', email: 'gil@example.com' },
+        { displayName: 'Hana Saved', email: 'Hana@Example.com' },
+      ]),
+    ],
+    USER,
+  );
 
   it('adds the people met whom no address book holds, and names the unnamed', () => {
     const merged = withPeopleMet(

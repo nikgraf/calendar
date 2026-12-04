@@ -1,5 +1,6 @@
 import { emailKey } from './email.ts';
-import { Attendee, Contact, type EventRecord } from '../types.ts';
+import { calendarKey } from '../color.ts';
+import { Attendee, Contact, isAppleCalendarAccount, type EventRecord } from '../types.ts';
 
 /** One person on the user's events: how often, how lately, and a name they were listed by. */
 export interface MetPerson {
@@ -17,23 +18,33 @@ export type PeopleMet = ReadonlyMap<string, MetPerson>;
 
 export const NO_ONE_MET: PeopleMet = new Map();
 
+/** Who the user is, to tell their meetings from those of a calendar they only see. */
+export interface TheUser {
+  /** Their accounts' addresses, by `emailKey`. */
+  readonly addresses: ReadonlySet<string>;
+  /** The Google calendars they own (`calendarKey`): their primary and secondary calendars. */
+  readonly calendars: ReadonlySet<string>;
+}
+
 /**
- * The people on `events` by address: the guests listed on them, and a
- * meeting's organizer when not listed (`organizerOf`), counted once per
- * event (an occurrence of a series is an event), with the start of the
- * latest and the name it lists them by (an earlier one's when it gives
- * none). The user (`isSelf`, and every address in `own`), rooms and
- * cancelled events are left out.
+ * The people on the user's `events` by address: the guests listed on
+ * them, and a meeting's organizer when not listed (`organizerOf`),
+ * counted once per meeting (an occurrence of a series is one; a meeting
+ * seen through two accounts is one), with the start of the latest and the
+ * name it lists them by (an earlier one's when it gives none). The user
+ * (`isSelf`, and every address of theirs), rooms, cancelled events and
+ * the events of calendars they only see (`theUsers`) are left out.
  */
-export const peopleMet = (
-  events: ReadonlyArray<EventRecord>,
-  own: ReadonlySet<string> = new Set(),
-): PeopleMet => {
+export const peopleMet = (events: ReadonlyArray<EventRecord>, user: TheUser): PeopleMet => {
   const met = new Map<string, MetPerson>();
+  const counted = new Set<string>();
   for (const event of events) {
-    if (event.status === 'cancelled') {
+    // Event ids are Google-global: two accounts' copies share one.
+    const meeting = `${event.id} ${String(event.startUtc)}`;
+    if (event.status === 'cancelled' || counted.has(meeting) || !theUsers(event, user)) {
       continue;
     }
+    counted.add(meeting);
     const seen = new Set<string>();
     for (const guest of [...(event.attendees ?? []), ...organizerOf(event)]) {
       const key = emailKey(guest.email);
@@ -41,7 +52,7 @@ export const peopleMet = (
         continue;
       }
       seen.add(key);
-      if (guest.isSelf === true || guest.isResource === true || own.has(key)) {
+      if (guest.isSelf === true || guest.isResource === true || user.addresses.has(key)) {
         continue;
       }
       met.set(key, metAgain(met.get(key), guest, event.startUtc));
@@ -49,6 +60,18 @@ export const peopleMet = (
   }
   return met;
 };
+
+/**
+ * Whether an event is one of the user's: an Apple event that lists them
+ * (EventKit's `isSelf` is the user), or a Google one on a calendar they
+ * own. Google's `self` marks the calendar a copy sits on, so on a
+ * coworker's calendar it is the coworker, and its guests are people the
+ * user never met; the user's own copy of a meeting is on their calendar.
+ */
+const theUsers = (event: EventRecord, user: TheUser): boolean =>
+  isAppleCalendarAccount({ id: event.accountId })
+    ? (event.attendees ?? []).some((guest) => guest.isSelf === true)
+    : user.calendars.has(calendarKey({ accountId: event.accountId, id: event.calendarId }));
 
 /** A Google calendar's own address (a secondary, imported or holiday calendar's), never a person's. */
 const CALENDAR_ADDRESS = /\.calendar\.google\.com$/u;

@@ -62,14 +62,18 @@ export const pickContact = <
 };
 
 /**
- * The guests the names make and the names left to pick from. A lookup
+ * The guests the names make and the names left to pick from, the guests
+ * already on the list (`onList`) left out of those: the people met most
+ * come first, and on a meeting's own draft they are its guests. A lookup
  * that fails reads as finding no one: the name is still offered, so the
  * user sees what was said and can type the address.
  */
 export const resolveInvitees = async (
   names: ReadonlyArray<string>,
   lookup: (name: string) => Promise<ReadonlyArray<Contact>>,
+  onList: ReadonlyArray<AttendeeInput> = [],
 ): Promise<Pick<GuestChange, 'add' | 'choices'>> => {
+  const taken = new Set(onList.map((attendee) => emailKey(attendee.email)));
   const add: Array<AttendeeInput> = [];
   const choices: Array<InviteeChoice> = [];
   for (const name of names) {
@@ -82,7 +86,8 @@ export const resolveInvitees = async (
     if (contact) {
       add.push({ displayName: contact.displayName, email: contact.email });
     } else {
-      choices.push({ contacts: found.slice(0, CHOICE_LIMIT), name });
+      const open = found.filter((person) => !taken.has(emailKey(person.email)));
+      choices.push({ contacts: open.slice(0, CHOICE_LIMIT), name });
     }
   }
   return { add, choices };
