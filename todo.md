@@ -142,11 +142,11 @@ was written; re-verify before starting one.
       is here; search and capture have no bench (#405 measured capture
       with a throwaway probe). Find a time with thinking on for its
       prompt alone (Gemma 4 E2B: 38 of 124 at 1.4 s without, 70 at 10 s
-      with); the model's own context from Ollama's `/api/show` instead of
-      the fixed `num_ctx`; image input for a served model (Gemma 4 takes
-      images, so capture could skip OCR); the `ModelInfo` capability
-      record beyond the context (modalities, guided JSON) once a feature
-      reads it.
+      with, where an empty answer scores 33); the model's own context
+      from Ollama's `/api/show` instead of the fixed `num_ctx`; image
+      input for a served model (Gemma 4 takes images, so capture could
+      skip OCR); the `ModelInfo` capability record beyond the context
+      (modalities, guided JSON) once a feature reads it.
 - [ ] A to-do's repeat from the Assistant — "water the plants every
       Monday" as a to-do: its result keeps only the day, time and title
       (`answerResult`, `convertQuickAddItem`), so a repeat said for it is
