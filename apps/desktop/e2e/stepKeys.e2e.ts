@@ -4,8 +4,9 @@ import { type App, type Cdp, launchApp } from './harness.ts';
 import type { PageKit } from './page.ts';
 
 // ⌘Z and ⇧⌘Z go back and forward through the editor's steps, as the
-// footer's arrows do, from either view — but a field typed in keeps them
-// for its text. The Edit menu's stock Undo and Redo hold the same keys,
+// footer's arrows do, from either view — but a field typed into since it
+// took the focus keeps them for that typing, until ⌘Z took it all back.
+// The Edit menu's stock Undo and Redo hold the same keys,
 // and on the Mac a key the page stopped never reaches the menu, so the
 // spec watches whether the page stopped each one. The menu itself is not
 // there under CDP: each ⌘Z carries the editing command the menu would
@@ -53,6 +54,8 @@ const stepPosition = ($: PageKit) => $.text('[data-testid="step-position"]');
 const cardTime = ($: PageKit) => $.text('[data-testid="assistant-card-time"]');
 const previewing = ($: PageKit) => $.has('[data-testid="step-preview"]');
 const valueOf = ($: PageKit, selector: string) => $.el<HTMLInputElement>(selector)?.value ?? null;
+const valueIs = ($: PageKit, selector: string, value: string | null) =>
+  $.el<HTMLInputElement>(selector)?.value === value;
 const locked = ($: PageKit, selector: string) => $.el(selector)?.matches(':disabled') === true;
 const saveIsOff = ($: PageKit) => $.button('Save')?.disabled === true;
 const focus = ($: PageKit, selector: string) => $.el(selector)!.focus();
@@ -167,57 +170,72 @@ describe('⌘Z and ⇧⌘Z through the editor’s steps', () => {
     // Every one of them was the editor's: none reached the Edit menu.
     expect(await cdp.evaluate(stopped)).toEqual([true, true, true, true, true, true]);
 
-    // Words typed into the field: ⌘Z is the field's, and undoes the typing.
+    // Words typed into the field: ⌘Z and ⇧⌘Z are the field's, through
+    // the menu, and undo and redo the typing; the steps stay.
     await cdp.type(INPUT, 'at 3');
-    await cdp.waitUntil(
-      ($, input: string) => $.el<HTMLInputElement>(input)?.value === 'at 3',
-      INPUT,
-    );
+    await cdp.waitUntil(valueIs, INPUT, 'at 3');
     await pressUndo(cdp);
-    await cdp.waitUntil(($, input: string) => $.el<HTMLInputElement>(input)?.value === '', INPUT);
+    await cdp.waitUntil(valueIs, INPUT, '');
+    await pressUndo(cdp, true);
+    await cdp.waitUntil(valueIs, INPUT, 'at 3');
+    await pressUndo(cdp);
+    await cdp.waitUntil(valueIs, INPUT, '');
     expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
-    expect((await cdp.evaluate(stopped)).at(-1)).toBe(false);
-    // Emptied, the field hands the next one to the steps.
+    expect((await cdp.evaluate(stopped)).slice(-3)).toEqual([false, false, false]);
+    // Its typing all taken back, the field hands ⌘Z to the steps.
     await pressUndo(cdp);
     await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');
     expect((await cdp.evaluate(stopped)).at(-1)).toBe(true);
   });
 
-  it('steps from the Form outside a field typed in: the older step locks the form until ⇧⌘Z brings the newest back', async () => {
+  it('steps from the Form but from a field typed in: the older step locks the form until ⇧⌘Z brings the newest back', async () => {
     const { cdp } = app;
     await twoSteps();
     await cdp.showEditorView('form');
 
-    // In the title, ⌘Z is the field's: the steps stay, the key goes on.
+    // The title holds words the phrase put there, none typed: ⌘Z steps from it.
     await cdp.evaluate(focus, TITLE);
     expect(await cdp.evaluate(valueOf, TITLE)).toBe('Lunch with Sarah');
     await pressUndo(cdp);
-    await sleep(300);
-    expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
-    expect(await cdp.evaluate(stopped)).toEqual([false]);
-
-    // A time field takes no typing of its own: the keys step from it.
-    await cdp.evaluate(focus, START);
-    await pressUndo(cdp);
     await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');
     // The older step is looked at, not edited.
-    await cdp.waitUntil(
-      ($, start: string) => $.el<HTMLInputElement>(start)?.value === '13:00',
-      START,
-    );
+    await cdp.waitUntil(valueIs, START, '13:00');
     expect(await cdp.evaluate(locked, TITLE)).toBe(true);
     expect(await cdp.evaluate(saveIsOff)).toBe(true);
 
-    // From nowhere in particular (the field it was in is locked now): forward again.
+    // From nowhere in particular (the title it was in is locked now): forward again.
     await cdp.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await pressUndo(cdp, true);
     await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '2 of 2');
-    await cdp.waitUntil(
-      ($, start: string) => $.el<HTMLInputElement>(start)?.value === '12:30',
-      START,
-    );
+    await cdp.waitUntil(valueIs, START, '12:30');
     expect(await cdp.evaluate(locked, TITLE)).toBe(false);
     expect(await cdp.evaluate(saveIsOff)).toBe(false);
-    expect(await cdp.evaluate(stopped)).toEqual([false, true, true]);
+
+    // Typed into, the title keeps both keys for its typing, until ⌘Z took it all back.
+    await cdp.type(TITLE, ' at noon');
+    await cdp.waitUntil(
+      ($, title: string) => $.el<HTMLInputElement>(title)?.value.includes('at noon') === true,
+      TITLE,
+    );
+    const typed = await cdp.evaluate(valueOf, TITLE);
+    await pressUndo(cdp);
+    await cdp.waitUntil(valueIs, TITLE, 'Lunch with Sarah');
+    await pressUndo(cdp, true);
+    await cdp.waitUntil(valueIs, TITLE, typed);
+    await pressUndo(cdp);
+    await cdp.waitUntil(valueIs, TITLE, 'Lunch with Sarah');
+    expect(await cdp.evaluate(previewing)).toBe(false);
+    await pressUndo(cdp);
+    await cdp.waitUntil(previewing);
+    expect(await cdp.evaluate(stopped)).toEqual([true, true, false, false, false, true]);
+
+    // A time field takes no typing of its own: the keys step from it.
+    await cdp.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await pressUndo(cdp, true);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '2 of 2');
+    await cdp.evaluate(focus, START);
+    await pressUndo(cdp);
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');
+    expect((await cdp.evaluate(stopped)).at(-1)).toBe(true);
   });
 });

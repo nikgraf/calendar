@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { ownsUndo, type StepKeyPress, stepKeyAction } from './stepKeys.ts';
+import { ownsUndo, type StepKeyPress, stepKeyAction, typedText, typingBefore } from './stepKeys.ts';
 
 const press = (key: string, more: Partial<StepKeyPress> = {}): StepKeyPress => ({
   altKey: false,
@@ -53,50 +53,87 @@ describe('stepKeyAction', () => {
   });
 });
 
-const input = (more: Record<string, unknown> = {}) => ({
-  disabled: false,
-  readOnly: false,
-  tagName: 'INPUT',
-  type: 'text',
-  value: 'Lunch',
-  ...more,
+const input = (more: Record<string, unknown> = {}) =>
+  ({
+    disabled: false,
+    readOnly: false,
+    tagName: 'INPUT',
+    type: 'text',
+    value: 'Lunch',
+    ...more,
+  }) as unknown as EventTarget;
+
+describe('typedText', () => {
+  it('reads a field that takes typing', () => {
+    expect(typedText(input())).toBe('Lunch');
+    for (const type of ['email', 'number', 'password', 'search', 'tel', 'url']) {
+      expect(typedText(input({ type }))).toBe('Lunch');
+    }
+    expect(typedText(input({ tagName: 'TEXTAREA', type: 'textarea', value: '' }))).toBe('');
+    expect(
+      typedText({ isContentEditable: true, textContent: 'Notes' } as unknown as EventTarget),
+    ).toBe('Notes');
+  });
+
+  it('reads nothing from a field that takes no typing', () => {
+    expect(typedText(input({ readOnly: true }))).toBeUndefined();
+    expect(typedText(input({ disabled: true }))).toBeUndefined();
+    for (const type of ['checkbox', 'date', 'radio', 'time']) {
+      expect(typedText(input({ type }))).toBeUndefined();
+    }
+    expect(typedText({ tagName: 'SELECT', value: 'cal-e2e' } as unknown as EventTarget)).toBe(
+      undefined,
+    );
+    expect(typedText({ tagName: 'BUTTON' } as unknown as EventTarget)).toBeUndefined();
+    expect(typedText({ isContentEditable: false, tagName: 'BODY' } as unknown as EventTarget)).toBe(
+      undefined,
+    );
+    expect(typedText(null)).toBeUndefined();
+  });
+});
+
+describe('typingBefore', () => {
+  it('begins at the text the field holds, and goes on while it holds what the typing left', () => {
+    const begun = typingBefore(undefined, 'Lunch');
+    expect(begun).toEqual({ last: 'Lunch', start: 'Lunch' });
+    const typed = { ...begun, last: 'Lunch at noon' };
+    expect(typingBefore(typed, 'Lunch at noon')).toBe(typed);
+  });
+
+  it('begins again once the app changed the text: the Assistant’s field emptied after its phrase', () => {
+    expect(typingBefore({ last: 'at 3', start: '' }, '')).toEqual({ last: '', start: '' });
+  });
 });
 
 describe('ownsUndo', () => {
-  it('keeps ⌘Z for a text field that holds typed words', () => {
-    expect(ownsUndo(input() as unknown as EventTarget)).toBe(true);
-    for (const type of ['email', 'number', 'password', 'search', 'tel', 'url']) {
-      expect(ownsUndo(input({ type }) as unknown as EventTarget)).toBe(true);
-    }
-    expect(
-      ownsUndo(input({ tagName: 'TEXTAREA', type: 'textarea' }) as unknown as EventTarget),
-    ).toBe(true);
-    expect(
-      ownsUndo({ isContentEditable: true, textContent: 'Notes' } as unknown as EventTarget),
-    ).toBe(true);
+  const typed = { last: 'Lunch at noon', start: 'Lunch' };
+
+  it('gives both keys to a field while it holds what was typed into it', () => {
+    expect(ownsUndo('Lunch at noon', typed, false)).toBe(true);
+    expect(ownsUndo('Lunch at noon', typed, true)).toBe(true);
+    // Its typing undone to nothing: ⇧⌘Z is the menu's Redo, to bring it back.
+    expect(ownsUndo('', { last: '', start: 'at 3' }, true)).toBe(true);
   });
 
-  it('hands ⌘Z to the steps from an empty field: the Assistant’s once a phrase is sent', () => {
-    expect(ownsUndo(input({ value: '' }) as unknown as EventTarget)).toBe(false);
-    expect(ownsUndo(input({ tagName: 'TEXTAREA', value: '' }) as unknown as EventTarget)).toBe(
-      false,
-    );
-    expect(ownsUndo({ isContentEditable: true, textContent: '' } as unknown as EventTarget)).toBe(
-      false,
-    );
+  it('gives ⌘Z to the steps once the field is back where its typing began', () => {
+    expect(ownsUndo('Lunch', { ...typed, last: 'Lunch' }, false)).toBe(false);
+    expect(ownsUndo('Lunch', { ...typed, last: 'Lunch' }, true)).toBe(true);
   });
 
-  it('hands ⌘Z to the steps from a field that takes no typing', () => {
-    expect(ownsUndo(input({ readOnly: true }) as unknown as EventTarget)).toBe(false);
-    expect(ownsUndo(input({ disabled: true }) as unknown as EventTarget)).toBe(false);
-    for (const type of ['checkbox', 'date', 'radio', 'time']) {
-      expect(ownsUndo(input({ type }) as unknown as EventTarget)).toBe(false);
-    }
-    expect(ownsUndo({ tagName: 'SELECT', value: 'cal-e2e' } as unknown as EventTarget)).toBe(false);
-    expect(ownsUndo({ tagName: 'BUTTON' } as unknown as EventTarget)).toBe(false);
-    expect(ownsUndo({ isContentEditable: false, tagName: 'BODY' } as unknown as EventTarget)).toBe(
-      false,
-    );
-    expect(ownsUndo(null)).toBe(false);
+  it('gives both keys to the steps where nothing was typed since the focus came', () => {
+    // The title the form focused, holding the phrase's words.
+    expect(ownsUndo('Lunch with Sarah', undefined, false)).toBe(false);
+    expect(ownsUndo('Lunch with Sarah', undefined, true)).toBe(false);
+  });
+
+  it('gives both keys to the steps once the app changed what the typing left', () => {
+    // The Assistant's field, emptied once its phrase was sent.
+    expect(ownsUndo('', { last: 'at 3', start: '' }, false)).toBe(false);
+    expect(ownsUndo('', { last: 'at 3', start: '' }, true)).toBe(false);
+  });
+
+  it('never gives a key to a field that takes no typing', () => {
+    expect(ownsUndo(undefined, typed, false)).toBe(false);
+    expect(ownsUndo(undefined, typed, true)).toBe(false);
   });
 });

@@ -229,8 +229,8 @@ const useUnsavedReport = (
  * sheet): a phrase, an edit made by hand and a picked choice are its
  * steps, and the calendar draws every draft hatched, the focused one
  * outlined and scrolled to (the draft atoms). The footer steps back and
- * forward through them, and so do ⌘Z and ⇧⌘Z outside a field typed in
- * (`useStepKeys`); an older step on show is looked at, not edited —
+ * forward through them, and so do ⌘Z and ⇧⌘Z outside a field just typed
+ * into (`useStepKeys`); an older step on show is looked at, not edited —
  * the form is locked, Save is off — until "Use this" keeps it (and lets
  * the later steps go) or the newest is shown again. The fields the step
  * on show changed stay marked in the form. Save writes the focused
@@ -346,7 +346,7 @@ export function EditorPanel({
   const { joinUrl } = eventModel;
   const { available, convertBlocked, kind, mode, switchTo } = kinds;
   const setHeld = useUnsavedReport(editor, onUnsaved);
-  // ⌘Z and ⇧⌘Z go through the steps as the footer's arrows do, but in a field typed in.
+  // ⌘Z and ⇧⌘Z go through the steps as the footer's arrows do, but in a field just typed into.
   useStepKeys(steps);
   // A step that made the item the other kind: the control stays marked.
   const kindMark = useFlash<HTMLDivElement>(marks?.fields.has('kind') ? marks.key : null, true);
