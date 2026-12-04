@@ -90,8 +90,15 @@ export interface PlaceLookup {
   readonly named: (near: string, name: string) => Promise<Answer>;
 }
 
-/** The app's stores in memory, the user's two past events in the city, MapKit the helper's. */
-const layerFor = (near: string, client: ReturnType<typeof geoClientFrom>) => {
+/**
+ * The app's stores in memory, the user's two past events in the city (and one for each place of
+ * `history`, by its name, at the city's point), MapKit the helper's.
+ */
+const layerFor = (
+  near: string,
+  client: ReturnType<typeof geoClientFrom>,
+  history: ReadonlyArray<string>,
+) => {
   const city = CITIES[near];
   if (city === undefined) {
     throw new Error(`no city "${near}": ${Object.keys(CITIES).join(', ')}`);
@@ -140,7 +147,11 @@ const layerFor = (near: string, client: ReturnType<typeof geoClientFrom>) => {
         timeZone: city.timeZone,
       }),
     ]);
-    yield* (yield* EventRepo).upsertMany([placed('home', 1), placed('work', 2)]);
+    yield* (yield* EventRepo).upsertMany([
+      placed('home', 1),
+      placed('work', 2),
+      ...history.map((name, at) => placed(name, 3 + at)),
+    ]);
   });
   return Layer.mergeAll(
     Layer.succeed(GeoClient, client),
@@ -162,7 +173,10 @@ const layerFor = (near: string, client: ReturnType<typeof geoClientFrom>) => {
  * that made it: a call that failed, or had not answered when its lookup
  * did (the lookup's own timeout let it go), is that lookup's to report.
  */
-export const placeLookup = (helper: HelperClient): PlaceLookup => {
+export const placeLookup = (
+  helper: HelperClient,
+  history: ReadonlyArray<string> = [],
+): PlaceLookup => {
   const started: Array<number> = [];
   const calls: Array<{
     error?: string;
@@ -244,13 +258,15 @@ export const placeLookup = (helper: HelperClient): PlaceLookup => {
           match,
           source: 'mapkit',
         }));
-    }).pipe(Effect.provide(layerFor(near, client)));
+    }).pipe(Effect.provide(layerFor(near, client, history)));
   return {
     ask: (near, payload) =>
       askAgain(() =>
         once(CALLS_PER_LOOKUP, () =>
           Effect.runPromise(
-            locationHandlers.placeCandidates(payload).pipe(Effect.provide(layerFor(near, client))),
+            locationHandlers
+              .placeCandidates(payload)
+              .pipe(Effect.provide(layerFor(near, client, history))),
           ),
         ),
       ),

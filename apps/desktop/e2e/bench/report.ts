@@ -30,6 +30,13 @@ export interface TurnReport {
   /** The draft after the turn, or the rejection. */
   readonly outcome: unknown;
   /**
+   * The fields that fail with the ranking's own places added to the place
+   * (`PlaceOutcome.withOwn`): the turn as the ranking would have left it.
+   */
+  readonly own?:
+    | ReadonlyArray<{ readonly failed: ReadonlyArray<Field>; readonly floor: number }>
+    | undefined;
+  /**
    * A heard turn's other readings, beside `heard` (the words that were
    * sent): Apple's recogniser's when Parakeet's were sent, the second
    * language's, and Parakeet's own account (its words before the names

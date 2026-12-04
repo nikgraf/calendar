@@ -40,7 +40,7 @@ import {
   languagesFor,
   type Speech,
 } from './listening.ts';
-import { buildIndex, loadPlaceList } from './placeIndex.ts';
+import { buildIndex, loadPlaceList, type PlaceIndex } from './placeIndex.ts';
 import {
   askListed,
   CASES_LIST,
@@ -49,6 +49,7 @@ import {
   listedOptionsOf,
 } from './placeIndexLookup.ts';
 import { casesList } from './placeIndexScore.ts';
+import { OWN_FLOORS, ownHits, ownIndex, withOwn } from './placeOwn.ts';
 import { type PlaceLookup, placeLookup } from './placeLookup.ts';
 import { CITIES, outcomeOf, type PlaceOutcome } from './places.ts';
 import { plainTurn } from './plain.ts';
@@ -240,11 +241,13 @@ const withPlace = async (
   {
     listed,
     names,
+    own,
     places,
     reading,
   }: {
     readonly listed: Listed | undefined;
     readonly names: ReadonlyArray<string> | undefined;
+    readonly own: PlaceIndex | undefined;
     readonly places: PlaceLookup | undefined;
     readonly reading: Reading | undefined;
   },
@@ -278,6 +281,7 @@ const withPlace = async (
         const found: PlaceOutcome = {
           ...outcomeOf(answer.candidates, names, answer.failures),
           asked: { alternatives, location },
+          ...ownOutcome(own, answer, [location, ...alternatives], names),
           ...(answer.listed === undefined
             ? {}
             : {
@@ -299,6 +303,46 @@ const withPlace = async (
     lookups.set(key, waiting);
   }
   return { draft: { ...outcome.draft, place: await waiting }, kind: 'draft' };
+};
+
+/** What the ranking over the user's own places found for the words, and the place with them added. */
+const ownOutcome = (
+  own: PlaceIndex | undefined,
+  answer: ListedAnswer,
+  texts: ReadonlyArray<string>,
+  names: ReadonlyArray<string>,
+): Pick<PlaceOutcome, 'own' | 'withOwn'> => {
+  if (own === undefined) {
+    return {};
+  }
+  const hits = ownHits(own, texts);
+  return {
+    own: hits.map((hit) => ({ name: hit.place.name, score: hit.score, text: hit.text })),
+    withOwn: OWN_FLOORS.map((floor) => ({
+      floor,
+      place: outcomeOf(withOwn(answer.candidates, hits, floor), names, answer.failures),
+    })),
+  };
+};
+
+/** The turn checked with the own places added to its place, where a run recorded them. */
+const ownCheck = (
+  expect: BenchCase['turns'][number]['expect'],
+  outcome: Outcome,
+  draft: BenchDraft | undefined,
+  today: string,
+): Pick<TurnReport, 'own'> => {
+  const places = outcome.kind === 'draft' ? outcome.draft.place?.withOwn : undefined;
+  if (outcome.kind !== 'draft' || places === undefined) {
+    return {};
+  }
+  return {
+    own: places.map(({ floor, place }) => ({
+      failed: check(expect, { draft: { ...outcome.draft, place }, kind: 'draft' }, draft, today)
+        .failed,
+      floor,
+    })),
+  };
 };
 
 const PIPELINES = ['tuned', 'plain'] as const;
@@ -331,6 +375,7 @@ const runCase = async (
     device,
     listed,
     model,
+    own,
     pipeline,
     placeNames,
     places,
@@ -341,6 +386,7 @@ const runCase = async (
     readonly device: Device;
     readonly listed: Listed | undefined;
     readonly model: ReturnType<typeof recording>;
+    readonly own: PlaceIndex | undefined;
     readonly pipeline: Pipeline;
     readonly placeNames: ReadonlyArray<string>;
     readonly places: PlaceLookup | undefined;
@@ -391,6 +437,7 @@ const runCase = async (
     const outcome: Outcome = await withPlace(applied, {
       listed,
       names: turn.expect.place,
+      own,
       places,
       reading: heard.reading,
     });
@@ -419,7 +466,7 @@ const runCase = async (
           ),
           book,
         ),
-        { listed, names: turn.expect.place, places, reading: undefined },
+        { listed, names: turn.expect.place, own, places, reading: undefined },
       );
       const transcriptCheck = check(turn.expect, transcriptOutcome, draft, today);
       said = {
@@ -438,6 +485,7 @@ const runCase = async (
       ms,
       notes: [...result.notes, ...(error === undefined ? [] : [`recording not read: ${error}`])],
       outcome,
+      ...ownCheck(turn.expect, outcome, draft, today),
       said,
     });
     if (outcome.kind === 'draft') {
@@ -538,10 +586,26 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
       helper !== undefined && process.env['MODEL_BENCH_STT'] !== 'off'
         ? helperSpeech(helper, device)
         : undefined;
+    // The open cases' places as the user's past events (a calendar that has been to each), and
+    // the ranking over them beside the app's own matching: one run records both.
+    const history =
+      process.env['MODEL_BENCH_PLACE_HISTORY'] === 'cases'
+        ? [
+            ...new Set(
+              loadCases(join(BENCH_DIR, 'cases')).flatMap((benchCase) =>
+                benchCase.blind
+                  ? []
+                  : benchCase.turns.flatMap((turn) => turn.expect.place?.slice(0, 1) ?? []),
+              ),
+            ),
+          ]
+        : [];
     const places =
       helper !== undefined && process.env['MODEL_BENCH_PLACES'] === 'mapkit'
-        ? placeLookup(helper)
+        ? placeLookup(helper, history)
         : undefined;
+    const own =
+      places !== undefined && history.length > 0 ? ownIndex(history, CITIES[NEAR]!) : undefined;
     // What the recordings were heard with and looked up in is part of a result, where there are any.
     const recorded = cases.some((benchCase) =>
       benchCase.turns.some(
@@ -569,6 +633,9 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
         ? `${String(Math.min(placeNames.length, VOCABULARY_LIMIT))} places listed`
         : undefined,
       places === undefined ? undefined : 'places asked of MapKit',
+      own === undefined
+        ? undefined
+        : `${String(history.length)} places as past events, the ranking over them beside`,
       list?.settings,
     ].filter((part) => part !== undefined);
     if (around.length > 0) {
@@ -637,6 +704,7 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
               device,
               listed: list?.listed,
               model,
+              own,
               pipeline: provider.pipeline,
               placeNames,
               places,

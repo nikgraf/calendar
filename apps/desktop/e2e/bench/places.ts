@@ -170,6 +170,13 @@ export interface PlaceOutcome {
   readonly listed?: ReadonlyArray<ListedName> | undefined;
   /** Its place among the candidates, from 1; none when it is not among them. */
   readonly offered?: number | undefined;
+  /**
+   * The user's own places the ranking found for the words, the most alike
+   * first (MODEL_BENCH_PLACE_HISTORY). Absent where no history was seeded.
+   */
+  readonly own?:
+    | ReadonlyArray<{ readonly name: string; readonly score: number; readonly text: string }>
+    | undefined;
   /** It was taken unasked, as the draft would hold it. */
   readonly taken: boolean;
   /**
@@ -189,6 +196,13 @@ export interface PlaceOutcome {
         readonly taken: boolean;
         readonly took?: string | undefined;
       }
+    | undefined;
+  /**
+   * The outcome with those own places added to the lookup's candidates
+   * (`withOwn`), per score from which one is offered (`OWN_FLOORS`).
+   */
+  readonly withOwn?:
+    | ReadonlyArray<{ readonly floor: number; readonly place: PlaceOutcome }>
     | undefined;
 }
 
