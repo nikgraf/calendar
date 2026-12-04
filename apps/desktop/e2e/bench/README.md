@@ -90,7 +90,9 @@ MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=plain MODEL_BENCH_O
 request `electron/servedRequest.ts` builds, the strict schema as
 `format` and `think: false`. Ollama's `/v1` hands the command above the
 same schema and switch; only the context differs (the app asks for
-16,384 tokens, `/v1` takes the model's default).
+16,384 tokens, `/v1` takes the model's default). A model that answers
+`think: false` with no text (gpt-oss, on some releases) the app asks
+again without it; the bench counts the empty answer.
 Constrained answers have no length limit on a text field: a model that
 believes it is done can go on inside the last string ("Dinner with Teo…
 Correction: the prompt asks for JSON"), and which field comes last

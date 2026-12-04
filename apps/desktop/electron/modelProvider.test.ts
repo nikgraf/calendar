@@ -97,6 +97,20 @@ const refusing = (status: number, refuses: (body: Record<string, unknown>) => bo
   return sent;
 };
 
+/**
+ * Ollama answering a request with `think` in it with no text (gpt-oss
+ * under a schema on some releases), or every request.
+ */
+const blankOllama = (blank: (body: Record<string, unknown>) => boolean) => {
+  const sent: Array<Record<string, unknown>> = [];
+  vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+    const body = JSON.parse(init.body) as Record<string, unknown>;
+    sent.push(body);
+    return Response.json({ message: { content: blank(body) ? '' : '{"events":[]}' } });
+  });
+  return sent;
+};
+
 describe('a served model answering', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -168,4 +182,40 @@ describe('a served model answering', () => {
       expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, true]);
     },
   );
+
+  it('a model that answers no thinking with no text is asked again as it defaults, and from then on', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'ollama', model: 'gpt-oss:20b' });
+    const sent = blankOllama((body) => 'think' in body);
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+    expect(sent.map((body) => 'think' in body)).toEqual([true, false, false]);
+  });
+
+  it('a model that answers no text either way fails, and the next question still asks without thinking', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
+    const sent = blankOllama(() => true);
+    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow();
+    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB')).rejects.toThrow();
+    expect(sent.map((body) => 'think' in body)).toEqual([true, false, true, false]);
+  });
+
+  it('an endpoint that answers no thinking with no text over the OpenAI shape is asked again without it', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ baseUrl: 'http://localhost:11434/v1', kind: 'openai' });
+    await provider.setModelProvider({ model: 'gpt-oss:20b' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      sent.push(body);
+      const content = 'reasoning_effort' in body ? '' : '{"events":[]}';
+      return Response.json({ choices: [{ message: { content } }] });
+    });
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
+  });
 });

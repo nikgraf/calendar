@@ -26,16 +26,23 @@ const KEEP_ALIVE = '10m';
  * Ollama's own chat request: the schema as `format` (a grammar), the
  * context per call. `think: false` is refused by no model: Ollama turns
  * down only `true` for a model that cannot think, and a model that can
- * thinks unless told not to.
+ * thinks unless told not to. A model that answers it with no text
+ * (gpt-oss under a schema, on some releases) is asked without it
+ * (`thinkingSwitch: false`): thinking as the model defaults.
  */
-export const ollamaChatRequest = (model: string, schema: unknown, prompt: string) => ({
+export const ollamaChatRequest = (
+  model: string,
+  schema: unknown,
+  prompt: string,
+  { thinkingSwitch = true }: { readonly thinkingSwitch?: boolean } = {},
+) => ({
   format: strictSchema(schema),
   keep_alive: KEEP_ALIVE,
   messages: [{ content: prompt, role: 'user' }],
   model,
   options: { num_ctx: SERVED_CONTEXT_TOKENS, temperature: 0 },
   stream: false,
-  think: false,
+  ...(thinkingSwitch ? { think: false } : {}),
 });
 
 /**
@@ -43,8 +50,8 @@ export const ollamaChatRequest = (model: string, schema: unknown, prompt: string
  * `reasoning_effort: "none"` switches thinking off on Ollama's `/v1`,
  * llama-server and vLLM. LM Studio documents no such field; its users
  * report that it takes it and goes by its own setting. A server that
- * refuses it (a hosted model that cannot reason) is asked without it
- * (`thinkingSwitch: false`).
+ * refuses it (a hosted model that cannot reason) or answers it with no
+ * text is asked without it (`thinkingSwitch: false`).
  */
 export const openAiChatRequest = (
   model: string,

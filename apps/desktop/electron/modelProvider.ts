@@ -413,12 +413,13 @@ const contentOf = (value: unknown): string => {
 
 /**
  * One guided generation over HTTP, asked as `servedRequest.ts` builds it:
- * the strict schema and thinking off on both routes. Ollama's own API
- * takes the schema as `format` (grammar-constrained, like the helper's
- * guided generation) and the context size per call; an OpenAI-compatible
- * server takes it as `response_format`. Both answer the JSON as the
- * message text, which comes back without the nulls the strict schema
- * asked for.
+ * the strict schema and thinking off on both routes, unless the endpoint
+ * answers only without the switch (`askWithThinkingSwitch`). Ollama's own
+ * API takes the schema as `format` (grammar-constrained, like the
+ * helper's guided generation) and the context size per call; an
+ * OpenAI-compatible server takes it as `response_format`. Both answer the
+ * JSON as the message text, which comes back without the nulls the
+ * strict schema asked for.
  */
 export const providerGenerate = async (
   schema: object,
@@ -428,20 +429,18 @@ export const providerGenerate = async (
   const current = stored;
   const base = current.baseUrl.replace(/\/+$/, '');
   const key = await apiKey(current, current.baseUrl);
-  if (current.kind !== 'ollama') {
-    return openAiGenerate({ base, key, model: current.model, prompt, schema });
-  }
-  const response = await postJson(
-    `${base}/api/chat`,
-    key,
-    ollamaChatRequest(current.model, schema, prompt),
-  );
-  if (!response.ok) {
-    throw new Error(`Ollama answered HTTP ${String(response.status)}`);
-  }
-  const body = (await response.json()) as { message?: { content?: unknown } };
-  return { json: JSON.stringify(servedAnswer(contentOf(body.message?.content))) };
+  const asked = { base, key, model: current.model, prompt, schema };
+  return current.kind === 'ollama' ? ollamaGenerate(asked) : openAiGenerate(asked);
 };
+
+/** One question to a served model, as `providerGenerate` resolved it. */
+interface Asked {
+  readonly base: string;
+  readonly key: string | undefined;
+  readonly model: string;
+  readonly prompt: string;
+  readonly schema: object;
+}
 
 const postJson = (url: string, key: string | undefined, body: object): Promise<Response> =>
   fetch(url, {
@@ -452,60 +451,84 @@ const postJson = (url: string, key: string | undefined, body: object): Promise<R
   });
 
 /**
- * The OpenAI-compatible endpoints (URL and model) that refused
- * `reasoning_effort` and answered without it: a hosted model that cannot
- * reason (OpenAI's API turns the field down for one, an older vLLM turns
- * down "none"). They are asked without it for as long as the app runs.
+ * The endpoints (URL and model) that answered only once asked without
+ * the thinking switch, and are asked without it for as long as the app
+ * runs: a hosted model that cannot reason refuses `reasoning_effort`
+ * (OpenAI's API turns it down for one, an older vLLM turns down "none"),
+ * and gpt-oss under a schema answers no thinking with no text (on some
+ * Ollama releases, over either route).
  */
-const refusesThinkingSwitch = new Set<string>();
+const withoutThinkingSwitch = new Set<string>();
 
 /**
- * A generation over the OpenAI shape. A 400 (422 from a server that
- * validates the request) may be the thinking switch alone: the question
- * is asked once more without it, and an endpoint that then answers is
- * asked without it from then on. A request refused either way keeps the
- * switch for the next one.
+ * What one ask came back with: the answer text, or the status of a
+ * request the server refused (400, or 422 from one that validates it).
  */
-const openAiGenerate = async ({
-  base,
-  key,
-  model,
-  prompt,
-  schema,
-}: {
-  readonly base: string;
-  readonly key: string | undefined;
-  readonly model: string;
-  readonly prompt: string;
-  readonly schema: object;
-}): Promise<{ readonly json: string }> => {
-  const url = `${base}/chat/completions`;
-  const endpoint = `${base} ${model}`;
-  const switched = !refusesThinkingSwitch.has(endpoint);
-  let response = await postJson(
-    url,
-    key,
-    openAiChatRequest(model, schema, prompt, { thinkingSwitch: switched }),
-  );
-  if (switched && (response.status === 400 || response.status === 422)) {
-    await response.body?.cancel();
-    response = await postJson(
-      url,
-      key,
-      openAiChatRequest(model, schema, prompt, { thinkingSwitch: false }),
-    );
-    if (response.ok) {
-      refusesThinkingSwitch.add(endpoint);
+type Reply = { readonly refused: number } | { readonly text: string };
+
+const answered = (reply: Reply): boolean => 'text' in reply && reply.text.trim() !== '';
+
+/**
+ * One question asked with the thinking switch where the endpoint takes
+ * it. A refusal or an answer with no text may be the switch alone: the
+ * question is asked once more without it, and an endpoint that then
+ * answers is asked without it from then on. No answer either way keeps
+ * the switch for the next question.
+ */
+const askWithThinkingSwitch = async (
+  asked: Asked,
+  ask: (thinkingSwitch: boolean) => Promise<Reply>,
+): Promise<{ readonly json: string }> => {
+  const endpoint = `${asked.base} ${asked.model}`;
+  const switched = !withoutThinkingSwitch.has(endpoint);
+  let reply = await ask(switched);
+  if (switched && !answered(reply)) {
+    reply = await ask(false);
+    if (answered(reply)) {
+      withoutThinkingSwitch.add(endpoint);
     }
   }
-  if (!response.ok) {
-    throw new Error(`the server answered HTTP ${String(response.status)}`);
+  if ('refused' in reply) {
+    throw new Error(`the server answered HTTP ${String(reply.refused)}`);
   }
-  const body = (await response.json()) as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-  };
-  return { json: JSON.stringify(servedAnswer(contentOf(body.choices?.[0]?.message?.content))) };
+  return { json: JSON.stringify(servedAnswer(reply.text)) };
 };
+
+/** A generation over Ollama's own API. */
+const ollamaGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
+  askWithThinkingSwitch(asked, async (thinkingSwitch) => {
+    const response = await postJson(
+      `${asked.base}/api/chat`,
+      asked.key,
+      ollamaChatRequest(asked.model, asked.schema, asked.prompt, { thinkingSwitch }),
+    );
+    if (!response.ok) {
+      throw new Error(`Ollama answered HTTP ${String(response.status)}`);
+    }
+    const body = (await response.json()) as { message?: { content?: unknown } };
+    return { text: contentOf(body.message?.content) };
+  });
+
+/** A generation over the OpenAI shape. */
+const openAiGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
+  askWithThinkingSwitch(asked, async (thinkingSwitch) => {
+    const response = await postJson(
+      `${asked.base}/chat/completions`,
+      asked.key,
+      openAiChatRequest(asked.model, asked.schema, asked.prompt, { thinkingSwitch }),
+    );
+    if (response.status === 400 || response.status === 422) {
+      await response.body?.cancel();
+      return { refused: response.status };
+    }
+    if (!response.ok) {
+      throw new Error(`the server answered HTTP ${String(response.status)}`);
+    }
+    const body = (await response.json()) as {
+      choices?: Array<{ message?: { content?: unknown } }>;
+    };
+    return { text: contentOf(body.choices?.[0]?.message?.content) };
+  });
 
 /** A probe of settings not yet saved (the window's Test button), with the stored key if any. */
 export const testModelProvider = async (candidate: unknown): Promise<EndpointProbe> => {

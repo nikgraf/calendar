@@ -136,8 +136,9 @@ ask the same way (`servedRequest.ts`; the model bench's Ollama path
 sends it too): the strict schema (every property required, an optional
 one nullable; the nulls come back out before the caller reads the
 answer) and thinking off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
-other, left out for an endpoint that refused it, such as a hosted model
-that cannot reason). Only
+other, left out for an endpoint that refuses it or answers it with no
+text: a hosted model that cannot reason, gpt-oss under a schema on some
+Ollama releases). Only
 `generateJson` and `status` have that second home; dictation and text
 recognition stay with the helper. `ModelInfo` (`LanguageModel.info`)
 says the model's context, and capture sizes its text by it
