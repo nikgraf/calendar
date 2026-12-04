@@ -184,8 +184,24 @@ was written; re-verify before starting one.
       MapKit's structured city/region/country fields in a native build.
       The voice cases say what a change does to the whole way
       (`apps/desktop/e2e/bench/README.md` → Recordings): on an English
-      phone with Parakeet, 26 of the 79 places asked are missed and 18
-      are only offered (2026-11-25, #385).
+      phone with Parakeet, 27 of the 83 places asked are missed and 20
+      are only offered (2026-11-27, #385). A list of the area's names
+      is not the way (`docs/decisions.md` → "No list of an area's place
+      names"). Two things its spike turned up, each to measure before it
+      is built: its ranking by letters and sound over the user's own
+      places (counted offline on the spike's 83 heard place texts, the
+      40 places they mean put in as past places: on the location text
+      alone the place meant comes first for 76, for 51 with
+      `rankPastPlaces`; with the hearing's other readings for 79, for
+      62 at most in the app, which only offers what a reading finds;
+      none is wrong from a score of 0.90; the bench's lookup knows only
+      home and work as history, so the whole way is unmeasured, and
+      Parakeet already corrects some of these hearings), and the places the
+      lookup takes unasked that are not the place meant (12 of 46 in
+      the spike's run of 2026-11-29, "Bölton" took Bolton; six of the twelve are
+      MapKit matches by words alone, a kind that was right once and
+      wrong six times on the heard texts, unchecked on the written
+      ones).
 - [ ] Dictation follow-ups (`docs/decisions.md` → AI, "Dictation ends
       on its words, and shows them"; measured on synthetic phrases
       only) — the pauses (900 / 1,200 ms), Reduce Background Noise and
