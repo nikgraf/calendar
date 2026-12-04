@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { ownsUndo, type StepKeyPress, stepKeyAction, typedText, typingBefore } from './stepKeys.ts';
+import {
+  type FieldTyping,
+  fieldTyping,
+  noTyping,
+  ownsUndo,
+  type StepKeyPress,
+  stepKeyAction,
+  typedText,
+} from './stepKeys.ts';
 
 const press = (key: string, more: Partial<StepKeyPress> = {}): StepKeyPress => ({
   altKey: false,
@@ -92,48 +100,115 @@ describe('typedText', () => {
   });
 });
 
-describe('typingBefore', () => {
-  it('begins at the text the field holds, and goes on while it holds what the typing left', () => {
-    const begun = typingBefore(undefined, 'Lunch');
-    expect(begun).toEqual({ last: 'Lunch', start: 'Lunch' });
-    const typed = { ...begun, last: 'Lunch at noon' };
-    expect(typingBefore(typed, 'Lunch at noon')).toBe(typed);
-  });
-
-  it('begins again once the app changed the text: the Assistant’s field emptied after its phrase', () => {
-    expect(typingBefore({ last: 'at 3', start: '' }, '')).toEqual({ last: '', start: '' });
-  });
+/** A text field the tests type into: its value changes as the events say. */
+interface Field {
+  readonly disabled: boolean;
+  readonly readOnly: boolean;
+  readonly tagName: string;
+  readonly type: string;
+  value: string;
+}
+const field = (value = '', type = 'text'): Field => ({
+  disabled: false,
+  readOnly: false,
+  tagName: 'INPUT',
+  type,
+  value,
 });
+const target = (of: Field) => of as unknown as EventTarget;
+/** Typing as the page tells it: `beforeinput` with the text as it stands, then `input` with the new. */
+const typeInto = (state: FieldTyping, into: Field, text: string) => {
+  const before = fieldTyping(state, { field: target(into), kind: 'beforeinput', text: into.value });
+  into.value = text;
+  return fieldTyping(before, { field: target(into), kind: 'input', text });
+};
+const owns = (state: FieldTyping, of: Field, redo = false) => ownsUndo(state, target(of), redo);
+const focusOn = (state: FieldTyping, on: Field) =>
+  fieldTyping(state, { field: target(on), kind: 'focus' });
 
-describe('ownsUndo', () => {
-  const typed = { last: 'Lunch at noon', start: 'Lunch' };
-
-  it('gives both keys to a field while it holds what was typed into it', () => {
-    expect(ownsUndo('Lunch at noon', typed, false)).toBe(true);
-    expect(ownsUndo('Lunch at noon', typed, true)).toBe(true);
-    // Its typing undone to nothing: ⇧⌘Z is the menu's Redo, to bring it back.
-    expect(ownsUndo('', { last: '', start: 'at 3' }, true)).toBe(true);
+describe('fieldTyping and ownsUndo', () => {
+  it('gives both keys to a field while it holds what was typed into it since the focus came', () => {
+    const title = field('Lunch');
+    let state = focusOn(noTyping, title);
+    // The title the form focused, holding the phrase's words: nothing typed.
+    expect(owns(state, title)).toBe(false);
+    expect(owns(state, title, true)).toBe(false);
+    state = typeInto(state, title, 'Lunch at');
+    state = typeInto(state, title, 'Lunch at noon');
+    expect(state.typing).toEqual({ last: 'Lunch at noon', start: 'Lunch' });
+    expect(owns(state, title)).toBe(true);
+    expect(owns(state, title, true)).toBe(true);
   });
 
-  it('gives ⌘Z to the steps once the field is back where its typing began', () => {
-    expect(ownsUndo('Lunch', { ...typed, last: 'Lunch' }, false)).toBe(false);
-    expect(ownsUndo('Lunch', { ...typed, last: 'Lunch' }, true)).toBe(true);
+  it('gives ⌘Z to the steps once the typing is all undone, and keeps ⇧⌘Z to bring it back', () => {
+    const phrase = field();
+    let state = typeInto(focusOn(noTyping, phrase), phrase, 'at 3');
+    // Edit › Undo: an input, and Chromium may send no `beforeinput` ahead of it.
+    phrase.value = '';
+    state = fieldTyping(state, { field: target(phrase), kind: 'input', text: '' });
+    expect(owns(state, phrase)).toBe(false);
+    expect(owns(state, phrase, true)).toBe(true);
   });
 
-  it('gives both keys to the steps where nothing was typed since the focus came', () => {
-    // The title the form focused, holding the phrase's words.
-    expect(ownsUndo('Lunch with Sarah', undefined, false)).toBe(false);
-    expect(ownsUndo('Lunch with Sarah', undefined, true)).toBe(false);
+  it('counts nothing typed for a key that deleted nothing', () => {
+    const phrase = field();
+    // Backspace in the empty field: `beforeinput`, and no input after it.
+    const state = fieldTyping(focusOn(noTyping, phrase), {
+      field: target(phrase),
+      kind: 'beforeinput',
+      text: '',
+    });
+    expect(owns(state, phrase)).toBe(false);
+    expect(owns(state, phrase, true)).toBe(false);
   });
 
-  it('gives both keys to the steps once the app changed what the typing left', () => {
-    // The Assistant's field, emptied once its phrase was sent.
-    expect(ownsUndo('', { last: 'at 3', start: '' }, false)).toBe(false);
-    expect(ownsUndo('', { last: 'at 3', start: '' }, true)).toBe(false);
+  it('ends the typing where the app changed the text, and begins it again at the next input', () => {
+    const phrase = field();
+    let state = typeInto(focusOn(noTyping, phrase), phrase, 'at 3');
+    // The phrase sent: the field emptied by the app, with no input.
+    phrase.value = '';
+    expect(owns(state, phrase)).toBe(false);
+    expect(owns(state, phrase, true)).toBe(false);
+    state = typeInto(state, phrase, 'a');
+    expect(state.typing).toEqual({ last: 'a', start: '' });
+    expect(owns(state, phrase)).toBe(true);
+  });
+
+  it('lets the typing go when the app writes the fields, though they hold the same words again', () => {
+    const phrase = field();
+    // A refused phrase: emptied while read, its words put back.
+    const state = fieldTyping(typeInto(focusOn(noTyping, phrase), phrase, 'repeat weekly'), {
+      kind: 'reset',
+    });
+    expect(phrase.value).toBe('repeat weekly');
+    expect(owns(state, phrase)).toBe(false);
+    expect(owns(state, phrase, true)).toBe(false);
+  });
+
+  it('keeps the typing when the focus comes back to the same field, and lets it go for another', () => {
+    const title = field('Lunch');
+    const notes = field();
+    const typed = typeInto(focusOn(noTyping, title), title, 'Lunch at noon');
+    // The window brought to the front again: the focus comes back to the title.
+    expect(owns(focusOn(typed, title), title)).toBe(true);
+    // Another field, and back.
+    const away = focusOn(focusOn(typed, notes), title);
+    expect(owns(away, title)).toBe(false);
+    // A key that went to another field than the record's.
+    expect(owns(typed, notes, true)).toBe(false);
+  });
+
+  it('begins at the first input in a field focused before its focus was seen', () => {
+    const phrase = field();
+    const state = typeInto(noTyping, phrase, 'at 3');
+    expect(state.typing).toEqual({ last: 'at 3', start: '' });
+    expect(owns(state, phrase)).toBe(true);
   });
 
   it('never gives a key to a field that takes no typing', () => {
-    expect(ownsUndo(undefined, typed, false)).toBe(false);
-    expect(ownsUndo(undefined, typed, true)).toBe(false);
+    const date = field('2026-12-04', 'date');
+    const state = typeInto(focusOn(noTyping, date), date, '2026-12-05');
+    expect(owns(state, date)).toBe(false);
+    expect(owns(state, date, true)).toBe(false);
   });
 });

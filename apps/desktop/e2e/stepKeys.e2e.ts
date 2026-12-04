@@ -1,4 +1,4 @@
-import { Account, CalendarInfo } from '@calendar/core';
+import { Account, CalendarInfo, EventRecord, Temporal } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { type App, type Cdp, launchApp } from './harness.ts';
 import type { PageKit } from './page.ts';
@@ -14,6 +14,10 @@ import type { PageKit } from './page.ts';
 // The model is the deterministic fixture (`Title | +N | HH:MM-HH:MM`, an
 // empty part meaning "unchanged").
 const TZ = 'Europe/Vienna';
+const today = Temporal.Now.plainDateISO(TZ);
+const at = (hour: number): number =>
+  today.toZonedDateTime({ plainTime: new Temporal.PlainTime(hour), timeZone: TZ }).toInstant()
+    .epochMilliseconds;
 
 const seed = {
   accounts: [
@@ -40,7 +44,24 @@ const seed = {
       timeZone: TZ,
     }),
   ],
-  events: [],
+  events: [
+    // A single stored event: an update cannot give it a rule, so "repeat weekly" is refused.
+    new EventRecord({
+      accountId: 'acc-e2e',
+      calendarId: 'cal-e2e',
+      endUtc: at(16),
+      etag: '"1"',
+      id: 'evt-review',
+      isAllDay: false,
+      startTimeZone: TZ,
+      startUtc: at(15),
+      status: 'confirmed',
+      syncedAt: 1,
+      syncStatus: 'synced',
+      title: 'Design review',
+      updatedAt: 1,
+    }),
+  ],
 };
 
 // CDP key events don't carry macOS meta reliably: dispatch ⌘N to the app's own window listener.
@@ -81,6 +102,23 @@ const watchKeys = () => {
   watched.__stopped = [];
 };
 const stopped = () => (window as Watched).__stopped ?? [];
+
+/** Backspace, as the key, to whatever has the focus, with the editing command it runs. */
+const pressBackspace = async (cdp: Cdp) => {
+  await cdp.send('Input.dispatchKeyEvent', {
+    code: 'Backspace',
+    commands: ['deleteBackward'],
+    key: 'Backspace',
+    type: 'rawKeyDown',
+    windowsVirtualKeyCode: 8,
+  });
+  await cdp.send('Input.dispatchKeyEvent', {
+    code: 'Backspace',
+    key: 'Backspace',
+    type: 'keyUp',
+    windowsVirtualKeyCode: 8,
+  });
+};
 
 /**
  * ⌘Z, or ⇧⌘Z, as the key, to whatever has the focus, carrying the
@@ -236,6 +274,38 @@ describe('⌘Z and ⇧⌘Z through the editor’s steps', () => {
     await cdp.evaluate(focus, START);
     await pressUndo(cdp);
     await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 2');
+    expect((await cdp.evaluate(stopped)).at(-1)).toBe(true);
+  });
+  it('steps from the Assistant’s field after a key that deleted nothing, and after a phrase it refused', async () => {
+    const { cdp } = app;
+    await cdp.openEditor('[title^="Design review"]');
+    await cdp.showEditorView('assistant');
+    await cdp.waitUntil(($) => $.text('[data-testid="assistant-card-title"]') === 'Design review');
+    await cdp.say('| | 10:00-11:00');
+    await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 1');
+    await cdp.evaluate(watchKeys);
+
+    // Backspace in the emptied field deletes nothing: nothing typed, so
+    // ⇧⌘Z stays the editor's, at the newest step, and the menu's Redo
+    // never brings back typing from elsewhere.
+    expect(await cdp.evaluate(valueOf, INPUT)).toBe('');
+    await pressBackspace(cdp);
+    await pressUndo(cdp, true);
+    await sleep(300);
+    expect(await cdp.evaluate(stopped)).toEqual([true]);
+    expect(await cdp.evaluate(stepPosition)).toBe('1 of 1');
+
+    // Refused, the phrase's words come back into the field, put there by
+    // the app as it was read: nothing typed is left for the field's undo.
+    await cdp.say('repeat weekly');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'How this event repeats can’t be changed here.',
+    );
+    expect(await cdp.evaluate(valueOf, INPUT)).toBe('repeat weekly');
+    await pressUndo(cdp);
+    await cdp.waitUntil(previewing);
     expect((await cdp.evaluate(stopped)).at(-1)).toBe(true);
   });
 });

@@ -504,8 +504,11 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   page's, not the field's: ⌘Z in a field nobody typed into undoes the
   newest typing in another one, focus and all. So stop the key exactly
   where the page acts on it, and leave it to a field only for what was
-  typed into that field since it took the focus (`panel/stepKeys.ts`
-  keeps that per field from `beforeinput` and `input`). Under CDP there
+  typed into that field since the focus came (`panel/stepKeys.ts` keeps
+  that from `beforeinput` and `input`: a `beforeinput` with no `input`
+  after it, a Backspace that deleted nothing, typed nothing). Text the
+  app sets ends it, even the same words set back: React's `value` writes
+  leave the field's undo steps with nothing to undo. Under CDP there
   is no menu; `Input.dispatchKeyEvent` with `commands: ['undo']` runs the
   menu's editing command when the page leaves the key alone
   (`stepKeys.e2e.ts`).

@@ -64,9 +64,9 @@ export const typedText = (target: EventTarget | null): string | undefined => {
 };
 
 /**
- * What was typed into a field since it took the focus: its text when the
- * typing began, and the text the latest input left. Text the app puts in
- * meanwhile ends it — the Assistant's field emptied once its phrase is
+ * What was typed into a field since the focus came to it: its text when
+ * the typing began, and the text the latest input left. Text the app puts
+ * in meanwhile ends it — the Assistant's field emptied once its phrase is
  * sent, a title a step changed: the field no longer holds what the
  * typing left.
  */
@@ -77,28 +77,93 @@ export interface Typing {
   readonly start: string;
 }
 
-/** Before an input to a field (its `text` as it stands): the typing goes on, or begins. */
-export const typingBefore = (typing: Typing | undefined, text: string): Typing =>
-  typing?.last === text ? typing : { last: text, start: text };
+/**
+ * The field the focus came to last and what was typed into it, kept from
+ * the page's own events (`fieldTyping`). One field at a time: Edit › Undo
+ * is the page's, so another field's typing is never one ⌘Z may leave to it.
+ */
+export interface FieldTyping {
+  /**
+   * The text the field held as the latest input began (`beforeinput`),
+   * until that input lands. A Backspace at the start deletes nothing and
+   * no input follows: nothing was typed.
+   */
+  readonly before: string | undefined;
+  readonly field: EventTarget | null;
+  /** What was typed into it since the focus came, once an input landed. */
+  readonly typing: Typing | undefined;
+}
+
+export const noTyping: FieldTyping = { before: undefined, field: null, typing: undefined };
+
+/** What the page tells of a field, as `fieldTyping` takes it. */
+export type FieldEvent =
+  | { readonly field: EventTarget; readonly kind: 'focus' }
+  | { readonly field: EventTarget; readonly kind: 'beforeinput' | 'input'; readonly text: string }
+  /**
+   * The app writes the fields: a phrase being read (refused, its words
+   * come back), a step written or put on show. Whatever was typed is no
+   * longer what Edit › Undo would take back.
+   */
+  | { readonly kind: 'reset' };
+
+/** An input landed: the typing goes on while the field held what it left, or begins where the input found it. */
+const typedInto = ({ before, typing }: FieldTyping, text: string): Typing | undefined => {
+  if (before === undefined) {
+    // No `beforeinput` ahead of it: it can only go on.
+    return typing === undefined ? undefined : { ...typing, last: text };
+  }
+  return typing?.last === before ? { ...typing, last: text } : { last: text, start: before };
+};
 
 /**
- * Whether ⌘Z (or ⇧⌘Z, `redo`) belongs to the field the key went to: it
- * holds what its typing left (`Typing`), and for ⌘Z it is not back where
- * that typing began. Nothing typed since the focus came — a title the
- * form focused, the Assistant's field once its phrase is sent — or all
- * of it undone: ⌘Z steps. ⇧⌘Z stays the field's while it holds its
- * typing, since only the menu's Redo brings back what its Undo took; and
- * while a field takes typing no step is ahead to go to.
+ * The record after one of the page's events. The focus coming back to
+ * the same field — the window brought to the front again — keeps its
+ * typing; another field begins with none. A field typed into before its
+ * focus was seen (one focused as the editor opened) begins at its first
+ * input.
+ */
+export const fieldTyping = (state: FieldTyping, event: FieldEvent): FieldTyping => {
+  switch (event.kind) {
+    case 'focus':
+      return event.field === state.field ? state : { ...noTyping, field: event.field };
+    case 'beforeinput':
+      return event.field === state.field
+        ? { ...state, before: event.text }
+        : { ...noTyping, before: event.text, field: event.field };
+    case 'input':
+      return event.field === state.field
+        ? { before: undefined, field: state.field, typing: typedInto(state, event.text) }
+        : state;
+    case 'reset':
+      return { ...noTyping, field: state.field };
+  }
+};
+
+/**
+ * Whether ⌘Z (or ⇧⌘Z, `redo`) belongs to the field the key went to
+ * (`target`): it is the one the record is of, it holds what its typing
+ * left, and for ⌘Z it is not back where that typing began. Nothing typed
+ * since the focus came — a title the form focused, the Assistant's field
+ * once its phrase is sent — or all of it undone: ⌘Z steps. ⇧⌘Z stays the
+ * field's while it holds its typing, since only the menu's Redo brings
+ * back what its Undo took; and while a field takes typing no step is
+ * ahead to go to.
  */
 export const ownsUndo = (
-  text: string | undefined,
-  typing: Typing | undefined,
+  { field, typing }: FieldTyping,
+  target: EventTarget | null,
   redo: boolean,
-): boolean =>
-  text !== undefined &&
-  typing !== undefined &&
-  typing.last === text &&
-  (redo || text !== typing.start);
+): boolean => {
+  const text = typedText(target);
+  return (
+    target === field &&
+    text !== undefined &&
+    typing !== undefined &&
+    typing.last === text &&
+    (redo || text !== typing.start)
+  );
+};
 
 /**
  * ⌘Z steps back, ⇧⌘Z forward — not in a field whose typing they would

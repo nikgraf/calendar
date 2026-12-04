@@ -1,18 +1,29 @@
 import type { useThreadEditor } from '@calendar/app-state';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { isDialogOpen } from '../../Dialog.tsx';
-import { ownsUndo, stepKeyAction, type Typing, typedText, typingBefore } from './stepKeys.ts';
+import {
+  type FieldEvent,
+  fieldTyping,
+  noTyping,
+  ownsUndo,
+  stepKeyAction,
+  typedText,
+} from './stepKeys.ts';
 
 /**
  * ⌘Z and ⇧⌘Z step back and forward through the open editor's steps, from
  * anywhere in the window but a field whose typing they would undo or redo
  * and a dialog (`stepKeyAction`). A key it takes is stopped, so the Edit
  * menu's Undo does not run as well; one it leaves goes on to the menu.
- * What was typed into each field since it took the focus is kept here
- * (`Typing`), from the page's own input events.
+ * What was typed into the focused field is kept here (`fieldTyping`),
+ * from the page's own events, and let go of whenever the app writes the
+ * fields: while a phrase is read or a step taken in (the steps locked),
+ * and as an older step goes on show or off it.
  */
 export const useStepKeys = (steps: ReturnType<typeof useThreadEditor>['steps']): void => {
-  const onKeyDown = useEffectEvent((key: KeyboardEvent, typing: boolean) => {
+  const typed = useRef(noTyping);
+  const onKeyDown = useEffectEvent((key: KeyboardEvent) => {
+    const typing = ownsUndo(typed.current, key.target, key.shiftKey);
     const action = stepKeyAction(key, { dialog: isDialogOpen(), steps, typing });
     if (action === 'pass') {
       return;
@@ -24,38 +35,33 @@ export const useStepKeys = (steps: ReturnType<typeof useThreadEditor>['steps']):
       steps.forward();
     }
   });
+  const previewing = steps.at < steps.of;
   useEffect(() => {
-    const typed = new WeakMap<EventTarget, Typing>();
-    // The focus coming to a field: nothing typed into it yet.
+    typed.current = fieldTyping(typed.current, { kind: 'reset' });
+  }, [steps.locked, previewing]);
+  useEffect(() => {
+    const take = (event: FieldEvent) => {
+      typed.current = fieldTyping(typed.current, event);
+    };
     const onFocus = ({ target }: FocusEvent) => {
       if (target) {
-        typed.delete(target);
+        take({ field: target, kind: 'focus' });
       }
     };
-    const onBeforeInput = ({ target }: Event) => {
+    const onInput = ({ target, type }: Event) => {
       const text = typedText(target);
       if (target && text !== undefined) {
-        typed.set(target, typingBefore(typed.get(target), text));
+        take({ field: target, kind: type === 'beforeinput' ? 'beforeinput' : 'input', text });
       }
     };
-    const onInput = ({ target }: Event) => {
-      const text = typedText(target);
-      const typing = target ? typed.get(target) : undefined;
-      if (target && text !== undefined && typing) {
-        typed.set(target, { ...typing, last: text });
-      }
-    };
-    const onKey = (key: KeyboardEvent) => {
-      const typing = key.target ? typed.get(key.target) : undefined;
-      onKeyDown(key, ownsUndo(typedText(key.target), typing, key.shiftKey));
-    };
+    const onKey = (key: KeyboardEvent) => onKeyDown(key);
     window.addEventListener('focusin', onFocus);
-    window.addEventListener('beforeinput', onBeforeInput);
+    window.addEventListener('beforeinput', onInput);
     window.addEventListener('input', onInput);
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('focusin', onFocus);
-      window.removeEventListener('beforeinput', onBeforeInput);
+      window.removeEventListener('beforeinput', onInput);
       window.removeEventListener('input', onInput);
       window.removeEventListener('keydown', onKey);
     };
