@@ -2,6 +2,7 @@ import {
   buildEventTimes,
   buildRecurrenceRule,
   byDayError,
+  dayRange,
   type EventDraft,
   EventReminders,
   expandRecurringEvent,
@@ -11,6 +12,8 @@ import {
   repeatUntilError,
   type TaskProvider,
   Temporal,
+  timedEventBox,
+  type TimedBox,
   timedTaskSlot,
   validateEventDraft,
 } from '@calendar/core';
@@ -50,8 +53,8 @@ interface PreviewFields {
   readonly id: string;
   readonly isAllDay: boolean;
   /**
-   * What the draft would be written as: an event, or a to-do — drawn as
-   * one, on its day, or at its time where its list keeps one.
+   * What the draft would be written as: an event, or a to-do — drawn in
+   * a to-do's shape on its due day, at its time where its list keeps one.
    */
   readonly item: 'event' | 'todo';
   /** The RRULE line the save would write, when the draft repeats. */
@@ -76,8 +79,11 @@ type PlacedPreview = PreviewFields & { readonly kind: 'draft' | 'was' };
 interface OccurrenceFields {
   readonly color?: string | undefined;
   readonly draftId: string;
-  /** A timed to-do's own time, which its label says (`dueTime`). */
-  readonly dueUtc?: number | undefined;
+  /**
+   * A timed to-do's due day and time, wall-clock as a stored reminder's:
+   * its row and label go by these, never through the zone.
+   */
+  readonly due?: { readonly date: string; readonly time: string } | undefined;
   readonly endDate?: string | undefined;
   readonly endTime: string;
   readonly endUtc: number;
@@ -137,10 +143,12 @@ const clockTime = (minute: number): string => {
 };
 
 /**
- * A to-do draft's preview, as its stored to-do would be drawn: on its day,
- * or — where its list keeps a time (a Reminders list) and it has one — in
- * the half hour a stored reminder takes at its time. None while it has no
- * due day: there is nowhere on the calendar to draw it.
+ * A to-do draft's preview in a stored to-do's shape, on its due day: on
+ * the day, or — where its list keeps a time (a Reminders list) and it has
+ * one — in the half hour a stored reminder takes at its time. A past due
+ * day stays where it is, though a stored open to-do would be on today:
+ * the draft shows the day it was given. None while it has no due day:
+ * there is nowhere on the calendar to draw it.
  */
 export const todoPreview = (
   id: string,
@@ -246,16 +254,8 @@ export const draftOccurrences = (
     // ('' or partial) builds no times. Such a draft is simply not drawn
     // until the field is whole again — never a crash in the grid.
     let times;
-    let dueUtc;
     try {
       times = buildEventTimes(preview, timeZone);
-      dueUtc =
-        preview.dueTime === undefined
-          ? undefined
-          : Temporal.PlainDate.from(preview.date).toZonedDateTime({
-              plainTime: Temporal.PlainTime.from(preview.dueTime),
-              timeZone,
-            }).epochMilliseconds;
     } catch {
       return [];
     }
@@ -265,7 +265,9 @@ export const draftOccurrences = (
         : { kind: preview.kind }),
       ...(preview.color === undefined ? {} : { color: preview.color }),
       draftId: preview.id,
-      ...(dueUtc === undefined ? {} : { dueUtc }),
+      ...(preview.dueTime === undefined
+        ? {}
+        : { due: { date: preview.date, time: preview.dueTime } }),
       endTime: preview.endTime,
       focused: preview.focused,
       isAllDay: preview.isAllDay,
@@ -315,6 +317,33 @@ export const draftOccurrences = (
       startUtc: instance.startUtc,
     }));
   });
+
+/**
+ * Where a timed draft, or where one was, sits in a day's column, or
+ * undefined when it is not on that day. A to-do takes a stored reminder's
+ * row on its due day, by the wall clock, so a time the zone skips (the
+ * spring-forward hour) stands where the reminder will; an event goes by
+ * its instants, as a stored event does.
+ */
+export const draftBox = (
+  occurrence: DraftOccurrence,
+  id: string,
+  day: Temporal.PlainDate,
+  timeZone: string,
+): TimedBox | undefined => {
+  const { due } = occurrence;
+  if (due !== undefined) {
+    const slot =
+      due.date === day.toString()
+        ? timedTaskSlot({ dueDate: due.date, dueTime: due.time })
+        : undefined;
+    return slot && { ...slot, id };
+  }
+  const range = dayRange(day, timeZone);
+  return occurrence.startUtc < range.endUtc && occurrence.endUtc > range.startUtc
+    ? timedEventBox(occurrence, id, day, timeZone)
+    : undefined;
+};
 
 /**
  * Why a draft cannot be written as it stands, in the editor's own words,

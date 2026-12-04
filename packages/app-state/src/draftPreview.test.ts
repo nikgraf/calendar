@@ -2,6 +2,7 @@ import { GeoLocation, plainDateToUtcMs, Temporal, toZonedDateTime } from '@calen
 import { describe, expect, it } from 'vite-plus/test';
 import {
   candidatePreviews,
+  draftBox,
   draftOccurrences,
   eventDraftFromPrefill,
   prefillError,
@@ -228,8 +229,39 @@ describe('todoPreview', () => {
     const late = todoPreview('d2', { ...bank, time: '23:50' }, { ...shown, keepsTime: true })!;
     expect([late.startTime, late.endTime, late.dueTime]).toEqual(['23:30', '23:59', '23:50']);
     expect(draftOccurrences([late], range.start, range.end, TZ)).toMatchObject([
-      { dueUtc: wallClock('2026-08-28', '23:50'), startUtc: wallClock('2026-08-28', '23:30') },
+      { due: { date: '2026-08-28', time: '23:50' }, startUtc: wallClock('2026-08-28', '23:30') },
     ]);
+  });
+
+  it('puts a reminder’s row at its wall-clock time, as its stored block, even where the zone skips it', () => {
+    // 02:15 on the spring-forward night does not exist in Vienna: an
+    // instant would land at 03:15, the stored reminder's row sits at 02:15.
+    const night = { end: plainDateToUtcMs('2026-04-01'), start: plainDateToUtcMs('2026-03-27') };
+    const gap = todoPreview(
+      'd1',
+      { date: '2026-03-29', time: '02:15', title: 'Bank' },
+      { ...shown, keepsTime: true },
+    )!;
+    const [occurrence] = draftOccurrences([gap], night.start, night.end, TZ);
+    const day = Temporal.PlainDate.from('2026-03-29');
+    expect(draftBox(occurrence!, 'k', day, TZ)).toEqual({
+      endMinute: 165,
+      id: 'k',
+      startMinute: 135,
+    });
+    expect(draftBox(occurrence!, 'k', day.add({ days: 1 }), TZ)).toBeUndefined();
+    // An event draft is placed by its instants, as a stored event is.
+    const [event] = draftOccurrences(
+      [previewOfPrefill('d2', dinner, { color: '#000', focused: false, timeZone: TZ })],
+      range.start,
+      range.end,
+      TZ,
+    );
+    expect(draftBox(event!, 'e', Temporal.PlainDate.from('2026-08-28'), TZ)).toEqual({
+      endMinute: 20 * 60,
+      id: 'e',
+      startMinute: 19 * 60,
+    });
   });
 
   it('draws nothing for a to-do without a due day', () => {

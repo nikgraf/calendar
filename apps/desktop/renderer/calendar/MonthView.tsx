@@ -96,11 +96,15 @@ export function MonthView({
   // One pass over each kind, not one filter + sort per cell.
   const cellDays = weeks.flat().map((cell) => cell.date);
   const eventsByDay = groupEventsByDay(events, cellDays, timeZone);
-  // The drafts before the trace of where the focused one was.
+  // Grouped apart, as grouping sorts a day by time: the drafts lead a
+  // cell, the trace of where the focused one was follows them.
   const draftsByDay = groupEventsByDay(
-    drafts
-      .filter((draft) => draft.kind === 'draft')
-      .concat(drafts.filter((draft) => draft.kind === 'was')),
+    drafts.filter((draft) => draft.kind === 'draft'),
+    cellDays,
+    timeZone,
+  );
+  const tracesByDay = groupEventsByDay(
+    drafts.filter((draft) => draft.kind === 'was'),
     cellDays,
     timeZone,
   );
@@ -246,7 +250,9 @@ export function MonthView({
           const dayBirthdays = birthdaysByDay.get(iso) ?? [];
           const dayTasks = (isToday ? todayTasks : []).concat(tasksByDay.get(iso) ?? []);
           const items: ReadonlyArray<CellItem> = [
-            ...(draftsByDay.get(iso) ?? []).map((draft): CellItem => ({ draft, kind: 'draft' })),
+            ...(draftsByDay.get(iso) ?? [])
+              .concat(tracesByDay.get(iso) ?? [])
+              .map((draft): CellItem => ({ draft, kind: 'draft' })),
             ...dayEvents.map((event): CellItem => ({ event, kind: 'event' })),
             ...dayBirthdays.map((birthday): CellItem => ({ birthday, kind: 'birthday' })),
             ...dayTasks.map((task): CellItem => ({ kind: 'task', task })),

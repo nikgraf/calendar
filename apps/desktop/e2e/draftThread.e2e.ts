@@ -868,12 +868,13 @@ describe('The draft thread', () => {
         ($, cell: string) => $.has(`${cell} [data-testid="draft-was"][data-item="event"]`),
         CELL,
       );
+      // After the drafts, though it stood between them in time (16:00).
       expect(
-        await cdp.evaluate(
-          ($, cell: string) => $.count(`${cell} [data-testid="draft-chip"]`),
-          CELL,
-        ),
-      ).toBe(2);
+        await cdp.evaluate(($, cell: string) => {
+          const chips = [...$.el(cell)!.children].slice(1, 4);
+          return chips.map((chip) => chip.getAttribute('data-testid'));
+        }, CELL),
+      ).toEqual(['draft-chip', 'draft-chip', 'draft-was']);
       await leaveEditor(cdp);
 
       // A to-do draft is on its day too.

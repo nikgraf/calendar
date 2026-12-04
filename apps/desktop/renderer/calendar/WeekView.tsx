@@ -1,4 +1,5 @@
 import {
+  draftBox,
   type DraftOccurrence,
   useShadedWeekdays,
   useUpdateViewPreferences,
@@ -521,15 +522,11 @@ export function WeekView({
                     .map((event) => timedEventBox(event, eventIdentity(event), day, timeZone))
                     .concat(
                       timedTaskLayout.byDay.get(iso) ?? [],
-                      timedDrafts
-                        .filter(
-                          (draft) => draft.startUtc < range.endUtc && draft.endUtc > range.startUtc,
-                        )
-                        .map((draft) => ({
-                          ...timedEventBox(draft, draftKey(draft), day, timeZone),
-                          // A draft's block says what it is; a rail could not.
-                          keepsColumn: true,
-                        })),
+                      timedDrafts.flatMap((draft) => {
+                        const box = draftBox(draft, draftKey(draft), day, timeZone);
+                        // A draft's block says what it is; a rail could not.
+                        return box ? [{ ...box, keepsColumn: true }] : [];
+                      }),
                     ),
                   columnWidth,
                 );
@@ -626,23 +623,19 @@ export function WeekView({
                       );
                     })}
 
-                    {traces
-                      .filter(
-                        (trace) => trace.startUtc < range.endUtc && trace.endUtc > range.startUtc,
-                      )
-                      .map((trace) => {
-                        const box = timedEventBox(trace, trace.key, day, timeZone);
-                        return (
-                          <DraftTrace
-                            endMinute={Math.min(box.endMinute, 24 * 60)}
-                            hourHeight={HOUR_HEIGHT}
-                            key={trace.key}
-                            occurrence={trace}
-                            startMinute={Math.max(box.startMinute, 0)}
-                            timeZone={timeZone}
-                          />
-                        );
-                      })}
+                    {traces.map((trace) => {
+                      const box = draftBox(trace, trace.key, day, timeZone);
+                      return box ? (
+                        <DraftTrace
+                          endMinute={Math.min(box.endMinute, 24 * 60)}
+                          hourHeight={HOUR_HEIGHT}
+                          key={trace.key}
+                          occurrence={trace}
+                          startMinute={Math.max(box.startMinute, 0)}
+                          timeZone={timeZone}
+                        />
+                      ) : null;
+                    })}
 
                     {isToday ? <NowIndicator date={day} timeZone={timeZone} /> : null}
 

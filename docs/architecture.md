@@ -1976,11 +1976,13 @@ gateway carries all of it. Details, limits and the threat model:
   in its calendar's hue with a "Draft" tag (`DraftBlock`, `DraftChip` in
   the lane; `draftPreview.ts` derives them from the thread — one union
   on `kind`: a draft, a candidate, or `was` — the focused one from the
-  live form, every occurrence of a repeating one). A to-do draft is drawn
-  as its stored to-do would be, with the same marks: in the lane on its
-  day, at its time only on a list that keeps one (a Reminders list's
-  half hour, `DraftTodoBlock`), in its list's color or the neutral look
-  of a Google list, and not at all while it has no due day. A new item's
+  live form, every occurrence of a repeating one). A to-do draft takes a
+  stored to-do's shape, with the same marks, on its due day: in the lane,
+  at its time only on a list that keeps one (a Reminders list's half
+  hour by the wall clock, `DraftTodoBlock`, `draftBox`), in its list's
+  color or the neutral look of a Google list, and not at all while it has
+  no due day. A past due day stays where it is (a stored open to-do
+  would be on today): the draft shows the day it was given. A new item's
   editor before its first phrase draws its form as the draft it will be
   (`FORM_DRAFT_ID`; the iPhone's sheet covers its calendar and scrolls to
   none of these). The month draws the same drafts as chips leading each

@@ -1,4 +1,10 @@
-import { type EventTint, formatClockTime, type FreeSlot, type PositionedBox } from '@calendar/core';
+import {
+  type EventTint,
+  formatClockTime,
+  formatPlainTime,
+  type FreeSlot,
+  type PositionedBox,
+} from '@calendar/core';
 import type { DraftOccurrence } from '@calendar/app-state';
 import { useCallback, type CSSProperties, type KeyboardEvent } from 'react';
 import { clearPixels, isCompact } from './blockText.ts';
@@ -144,10 +150,13 @@ export function DraftBlock({
 }
 
 /**
- * When a draft starts as its label says: a to-do's own time, which a late
- * reminder's row starts before.
+ * When a draft starts as its label says: a to-do's own wall-clock time, as
+ * a stored reminder's label says it (a late reminder's row starts before).
  */
-const startOf = (occurrence: DraftOccurrence): number => occurrence.dueUtc ?? occurrence.startUtc;
+const startLabel = (occurrence: DraftOccurrence, timeZone: string): string =>
+  occurrence.due === undefined
+    ? formatClockTime(occurrence.startUtc, timeZone)
+    : formatPlainTime(occurrence.due.time);
 
 /**
  * A to-do draft at its time: the stored reminder's block — a row with its
@@ -169,7 +178,7 @@ function DraftTodoBlock({
   tint: EventTint;
 }) {
   const pick = () => onClick(occurrence.draftId);
-  const due = formatClockTime(startOf(occurrence), timeZone);
+  const due = startLabel(occurrence, timeZone);
   return (
     <div
       aria-label={`Draft to-do: ${occurrence.title}, ${due}`}
@@ -257,7 +266,7 @@ export function DraftChip({
  * had; `short`, the start alone, as a month chip shows an event's.
  */
 const wasLabel = (occurrence: DraftOccurrence, timeZone: string, short = false): string => {
-  const start = formatClockTime(startOf(occurrence), timeZone);
+  const start = startLabel(occurrence, timeZone);
   return occurrence.isAllDay
     ? 'Was'
     : occurrence.item === 'todo' || short
@@ -375,7 +384,7 @@ export function DraftMonthChip({
   }
   const pick = () => onClick(occurrence.draftId);
   const todo = occurrence.item === 'todo';
-  const time = occurrence.isAllDay ? undefined : formatClockTime(startOf(occurrence), timeZone);
+  const time = occurrence.isAllDay ? undefined : startLabel(occurrence, timeZone);
   return (
     <span
       aria-label={`Draft: ${occurrence.title}${time ? `, ${time}` : ''}`}
