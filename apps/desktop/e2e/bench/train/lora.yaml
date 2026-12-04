@@ -24,10 +24,10 @@ val_batches: 20
 save_every: 200
 seed: 7
 # Cosine decay over the optimizer's steps: half the iterations of a
-# three-pass run, here v3's over 13,812 examples (10,360 iterations).
+# three-pass run, here v4's over 17,154 examples (12,867 iterations).
 # Set the middle argument for the run at hand.
 lr_schedule:
   name: cosine_decay
   warmup: 50
   warmup_init: 1.0e-6
-  arguments: [2.0e-5, 5180, 2.0e-6]
+  arguments: [2.0e-5, 6433, 2.0e-6]
