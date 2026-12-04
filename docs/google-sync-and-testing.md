@@ -1717,9 +1717,9 @@ matches one of these):
   built on, and the database kept the events of the shard's first launch,
   on the weekday before: the next launch's fake read the stored sync
   token as its own and sent nothing, while tasks and contacts came again
-  at every launch and followed the day. Fixed: every launch pulls its
-  fixture's events too (The fake Google server), so a rerun is no longer
-  the answer. If a dated fixture event is missing again, the shard's
+  at every launch and followed the day. Fixed in #399: every launch pulls
+  its fixture's events too (The fake Google server), so a rerun is no
+  longer the answer. If a dated fixture event is missing again, the shard's
   `calendar.db` says which launch its row is from (`select
   datetime(start_utc / 1000, 'unixepoch') from events where id =
   'fixture-kolkata'`: three weeks before the launch's day, at noon on
