@@ -74,11 +74,16 @@ The repacked e2e build with this branch's JS, the same way CI runs it
    `bash e2e/ci/fetch-eas-build.sh <hash> e2e-simulator <scratch>/eas --wait-only`.
    `--wait-only` never requests a build. No build for a new fingerprint
    means the PR changed native code: ask Nik before requesting one
-   (`docs/distribution.md` → Simulator dev client).
+   (`docs/distribution.md` → Simulator dev client). It needs an EAS
+   login and says so up front; a shell outside the desktop login cannot
+   read a token from the login Keychain, so run it from Terminal then
+   (`SKILL.md`, step 8).
 3. Embed this branch's JS with the switches CI uses (its "Embed this
    commit's JS" step in `.github/workflows/ci.yml` is the reference):
    `EXPO_PUBLIC_CALENDAR_GEO=off EXPO_PUBLIC_CALENDAR_GOOGLE=fixture EXPO_PUBLIC_CALENDAR_MODEL=fixture EXPO_PUBLIC_CALENDAR_ONBOARDING=off EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off bash e2e/ci/repack-app.sh <scratch>/eas/Solunivo.app <scratch>/repacked/Solunivo.app`.
    The values are inlined into the bundle: change one, repack again.
+   Write the switches inline as above or `export` them, never as one
+   unquoted variable (`env $VARS …`): zsh does not split it into words.
    Leave `EXPO_PUBLIC_CALENDAR_GEO` out only for a shot of a live map.
 4. Install on the booted simulator (uninstall what is there first):
    `UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][]] | .[0].udid')`,
@@ -133,6 +138,11 @@ mkdir -p "$WT/<branch-slug>" && cp <images> "$WT/<branch-slug>/"
 git -C "$WT" add <branch-slug> && git -C "$WT" commit -q --no-verify -m "Screenshots for <branch>"
 git -C "$WT" push -q origin pr-screenshots && git worktree remove "$WT"
 ```
+
+From a shell outside the desktop login (the Keychain case in `SKILL.md`,
+step 8) run the whole block from Terminal, not only the push: the fetch
+fails there too, hidden by `2>/dev/null`, and the block then starts a new
+orphan branch that GitHub refuses as non-fast-forward.
 
 Reference each image as
 `https://github.com/nikgraf/calendar/blob/pr-screenshots/<branch-slug>/<file>.png?raw=true`

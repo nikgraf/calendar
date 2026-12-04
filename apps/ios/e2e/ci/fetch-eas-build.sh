@@ -18,6 +18,31 @@ PROFILE="${2:?EAS build profile}"
 OUT="${3:?output directory}"
 WAIT_ONLY="${4:-}"
 
+# Credentials first, in one cheap call: without them the first build:list
+# below fails late, behind "eas build:list (finished) failed", and with no
+# word on why a token is missing. eas reads EXPO_TOKEN (CI's secret) or the
+# session `eas login` stored. Only a signed-out answer is reported as one:
+# a network error or an EAS outage says so instead of blaming the token.
+WHOAMI_ERR=$(mktemp)
+if ! WHOAMI=$(pnpm exec eas whoami 2> "$WHOAMI_ERR"); then
+  # "Not logged in" comes on stdout, a rejected token on stderr.
+  WHOAMI_OUT="$WHOAMI"$'\n'"$(cat "$WHOAMI_ERR")"
+  echo "$WHOAMI_OUT" >&2
+  if grep -qiE 'not logged in|bearer token|unauthori[sz]ed' <<< "$WHOAMI_OUT"; then
+    echo "::error::EAS is not signed in: set EXPO_TOKEN in the environment or run \`pnpm exec eas login\`." \
+      "If your credentials come from the macOS login Keychain and \`security show-keychain-info ~/Library/Keychains/login.keychain-db\`" \
+      "says \"User interaction is not allowed\", this shell is outside the desktop login (SSH or a background session):" \
+      "run the command from a Terminal window on the desktop (\`open -a Terminal <script>\`)."
+  else
+    echo "::error::eas whoami failed (see its output above): EAS could not be reached or answered with an error"
+  fi
+  rm -f "$WHOAMI_ERR"
+  exit 1
+fi
+rm -f "$WHOAMI_ERR"
+# stdout only: eas-cli's "now available" notice goes to stderr.
+echo "EAS account: $(head -n 1 <<< "$WHOAMI")"
+
 list() {
   pnpm exec eas build:list --platform ios --build-profile "$PROFILE" \
     --fingerprint-hash "$FP" --status "$1" --limit 1 --json --non-interactive

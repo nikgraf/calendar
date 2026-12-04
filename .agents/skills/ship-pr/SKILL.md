@@ -185,6 +185,33 @@ the next number.
    hangs, push over 443: `ssh://git@ssh.github.com:443/nikgraf/calendar.git`
    with GitHub's host keys (`gh api meta --jq '.ssh_keys[]'`, each prefixed
    `[ssh.github.com]:443 `) in a scratch `known_hosts`.
+   If `git push` says "could not read Username" and `gh` fails while
+   they work in a Terminal window, the credentials likely sit in the
+   macOS login Keychain and this shell cannot reach it: it runs outside
+   the desktop login (SSH, or a launchd background session —
+   `launchctl managername` prints `Background` instead of `Aqua`), and
+   `security show-keychain-info ~/Library/Keychains/login.keychain-db`
+   answers "User interaction is not allowed". Every Keychain-backed
+   credential fails there (git, `gh`, an `EXPO_TOKEN` read from the
+   Keychain). Don't hunt for another login: run the commands in the
+   desktop session through Terminal, which also covers `gh`:
+
+   ```sh
+   S=<scratch>
+   { printf '#!/bin/zsh -l\ncd %q || exit 1\nexec > %q 2>&1\n{\n' "$PWD" "$S/run.log"
+     cat <<'EOF'
+   <commands, joined with &&>
+   EOF
+     printf '}\necho "exit $?"\n'
+   } > "$S/run.sh"
+   chmod +x "$S/run.sh" && rm -f "$S/run.log" && open -a Terminal "$S/run.sh"
+   ```
+
+   The quoted `'EOF'` keeps `$(gh auth token)` and the like for Terminal
+   to expand; likewise Terminal's shell knows none of this
+   shell's variables, so write values (`$FP`, `$UDID`) into the commands.
+   The commands run in a new Terminal window, from the current directory;
+   the work is done when `$S/run.log` ends in an `exit <n>` line.
 2. Read its number and commit the record in `docs/decisions.md` under its
    area, citing `(#<n>)`: the decision, the alternatives rejected, what it
    leaves open — ten lines at most. The mechanism goes in the current-state
@@ -203,9 +230,19 @@ the next number.
    fixed gets its failing test, the fix and the gate: its line in the
    review section becomes **Fixed** and its entry goes, and the section
    goes with its last entry. Run `gh pr ready <n>` yourself only when he asked for that.
+   The session is not done yet: it stays on the PR until CI is green
+   (step 9).
 
 ## 9. CI and after
 
+- A session is done only when CI is green on its last push. Watch the
+  checks after every push, without being asked, and fix what fails on
+  your own: read the failing job's log, reproduce locally, fix, gate,
+  push, watch again. A known flake (below) gets one rerun once its log
+  shows it is that flake; a second failure is treated as real. Report
+  back only when CI is green, or when a fix needs Nik (a secret, a
+  `workflow`-scope push, an EAS build for a new fingerprint, a red
+  `main`).
 - CI: the gate, the macOS desktop e2e, the iOS e2e and `PR complete`.
   `PR complete` is a commit status, set by the `Post PR complete` job: a
   body edit runs it again and the new verdict replaces the old one. That
