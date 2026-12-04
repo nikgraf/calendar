@@ -404,9 +404,13 @@ export const providerInfo = (): { contextTokens?: number; name: string } =>
       ? { contextTokens: SERVED_CONTEXT_TOKENS, name: stored.model }
       : { name: stored.model };
 
+/** An answer's text; `null` (a server that wrote only reasoning) is no text. */
 const contentOf = (value: unknown): string => {
   if (typeof value === 'string') {
     return value;
+  }
+  if (value === null) {
+    return '';
   }
   throw new Error('the server answered without content');
 };

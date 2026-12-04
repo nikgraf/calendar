@@ -218,4 +218,19 @@ describe('a served model answering', () => {
     await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
   });
+
+  it('an answer with null for its text is an answer with no text', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      sent.push(body);
+      const content = 'reasoning_effort' in body ? null : '{"events":[]}';
+      return Response.json({ choices: [{ message: { content, reasoning_content: '…' } }] });
+    });
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false]);
+  });
 });
