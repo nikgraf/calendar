@@ -28,6 +28,9 @@ import { HOUR_HEIGHT } from './timelineLayout.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 import type { TaskDrag } from './useTaskDrag.ts';
 
+/** What a rail leaves free to its right, so two side by side stay two. */
+const RAIL_GAP = 2;
+
 /** Hold this long on empty space before a drag draws a slot instead of scrolling. */
 const HOLD_TO_CREATE_MS = 300;
 
@@ -107,6 +110,7 @@ export function DayColumn({
           return slot === undefined ? [] : [{ ...slot, id: calendarTaskKey(task) }];
         }),
       ),
+    width,
   );
   const byId = new Map(events.map((event) => [eventIdentity(event), event]));
   const tasksById = new Map(timedTasks.map((task) => [calendarTaskKey(task), task]));
@@ -179,6 +183,7 @@ export function DayColumn({
               compact={compact}
               dimmed={draggingKey === box.id}
               key={box.id}
+              layered={box.layer > 0}
               left={`${box.left * 100}%` as DimensionValue}
               listColor={listColorOf(task)}
               onPress={() => onTaskPress(task)}
@@ -192,15 +197,20 @@ export function DayColumn({
           );
         }
         const event = byId.get(box.id)!;
+        // A rail keeps a gap to its neighbour: its place is in points.
+        const rail = box.kind !== 'block';
         return (
           <DraggableEventBlock
+            clearHeight={box.clearHeight * 24 * HOUR_HEIGHT}
             color={colorOf(event)}
             compact={compact}
             edgeScroll={edgeScroll}
             event={event}
             height={Math.max(box.height * 24 * HOUR_HEIGHT, 22)}
             key={box.id}
-            left={`${box.left * 100}%` as DimensionValue}
+            kind={box.kind}
+            layered={box.layer > 0}
+            left={rail ? box.left * width : (`${box.left * 100}%` as DimensionValue)}
             onCommitMove={(deltaMinutes) =>
               onCommit(event, moveEventTimes(event, timeZone, deltaMinutes))
             }
@@ -212,7 +222,7 @@ export function DayColumn({
             secondaryZones={secondaryZones}
             timeZone={timeZone}
             top={box.top * 24 * HOUR_HEIGHT}
-            width={`${box.width * 100}%` as DimensionValue}
+            width={rail ? box.width * width - RAIL_GAP : (`${box.width * 100}%` as DimensionValue)}
           />
         );
       })}

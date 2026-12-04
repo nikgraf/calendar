@@ -19,6 +19,7 @@ vi.mock('react-native', () => ({
   Pressable: 'Pressable',
   StyleSheet: { create: <T,>(styles: T) => styles },
   Text: 'Text',
+  useWindowDimensions: () => ({ fontScale: 1 }),
   View: 'View',
 }));
 vi.mock('react-native-gesture-handler', () => ({
@@ -44,9 +45,10 @@ vi.mock('react-native-worklets', () => ({
 vi.mock('./theme.ts', () => ({
   BOX_FONT_SCALE: 1.35,
   useEventTint: () => ({ fill: '#ffffff', text: '#000000' }),
+  useTheme: () => ({ colors: { canvas: '#ffffff' }, scheme: 'light' }),
 }));
 
-const { DraggableEventBlock } = await import('./DraggableEventBlock.tsx');
+const { DraggableEventBlock, titleLines } = await import('./DraggableEventBlock.tsx');
 
 /** The timeline's edge scroll as a block sees it: the grid's offset and the drag's calls. */
 const edgeScroll = () => ({
@@ -64,11 +66,14 @@ const block = (edge: ReturnType<typeof edgeScroll> = edgeScroll()) => {
   const onCommitMove = vi.fn((_deltaMinutes: number) => Promise.resolve());
   const onCommitResize = vi.fn((_deltaMinutes: number) => Promise.resolve());
   DraggableEventBlock({
+    clearHeight: 56,
     color: '#3366ff',
     compact: true,
     edgeScroll: edge as never,
     event: { recurrence: null } as unknown as EventRecord,
     height: 56,
+    kind: 'block',
+    layered: false,
     left: 0,
     onCommitMove,
     onCommitResize,
@@ -95,6 +100,25 @@ const drag = (pan: PanMock, y: number, options: { canceled?: boolean; startY?: n
   pan['onDeactivate']!({ canceled, translationY: 28 });
   pan['onFinalize']!({ canceled });
 };
+
+describe('titleLines', () => {
+  it('fills the room no later block covers, inside the padding', () => {
+    // 17-pt lines: an hour (54 pt drawn) holds two, with 4 pt of padding.
+    expect(titleLines(54, false, 1)).toBe(2);
+    expect(titleLines(55, false, 1)).toBe(3);
+    // Half an hour clear above a block lying over this one: one line.
+    expect(titleLines(27, false, 1)).toBe(1);
+  });
+
+  it('takes the week view’s smaller lines and the text size setting into account', () => {
+    expect(titleLines(54, true, 1)).toBe(3);
+    expect(titleLines(54, true, 1.35)).toBe(2);
+  });
+
+  it('always keeps one line', () => {
+    expect(titleLines(12, false, 1.35)).toBe(1);
+  });
+});
 
 describe('DraggableEventBlock', () => {
   beforeEach(() => {

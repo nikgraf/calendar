@@ -1573,6 +1573,41 @@ details, or Custom), so a calendar can be shared without the details.
   what the user saw. An untouched Save writes nothing; a move still runs.
 - Dragging a recurring instance commits an instance-scope override.
 
+## Day-column layout (core `layout/dayGrid.ts`)
+
+`layoutDayColumn(boxes, columnWidth)` places a day's timed events, timed
+reminders and (on the desktop) drafts. It is pure and shared; the desktop
+measures the strip's viewport (`WeekView`), iOS passes the column width
+it already has. A width of 0 (not measured yet) lays out as plain
+columns.
+
+- **Columns**: overlapping boxes form clusters; each box takes the
+  leftmost column free at its start and grows into the free columns to
+  its right.
+- **Rails**: while a cluster's columns would be narrower than 68 pt, its
+  longest event of two hours or more that another box starts inside
+  leaves the columns for a lane at the column's left edge, and the rest
+  share what is left. Lanes are reused once a rail ends; together they
+  take at most two fifths of the column. A rail is 22 pt wide from a
+  200-pt column up, 15 pt from 80 pt up (`kind: 'rail'`, the title set on
+  its side), and a 6-pt `stripe` without words below that. A draft never
+  becomes one (`keepsColumn`).
+- **Overlap**: a cluster still too narrow is not split further. Boxes
+  whose starts are less than 30 minutes apart share the width; a box
+  that starts later lies one `layer` over the ones it starts inside,
+  indented 12, 8 or 4 pt per layer by the same three widths (never past
+  half the room). `clearHeight` is how much of a box no later one
+  covers, and the list comes back in paint order.
+
+The blocks draw from that: `TimedEventBlock` (desktop) and
+`DraggableEventBlock` (iOS) wrap the title into the clear height and
+show the time only where it still fits (a wrapping flex column: a line
+without room wraps into a second, clipped column instead of being cut),
+draw a rail's title rotated, and set a block that lies over others apart
+with a line in the column's own color. A rail or stripe is the same
+item with the same click, drag and resize. `apps/desktop/e2e/crowdedDay.e2e.ts`
+drives a day six abreast in both views.
+
 ## Time-grid gestures
 
 - **Move and resize an event**: desktop `useEventDrag` (pointer capture,
