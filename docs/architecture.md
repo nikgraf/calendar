@@ -1933,7 +1933,10 @@ gateway carries all of it. Details, limits and the threat model:
   (`FormSection.tsx`) — and needs no model. Under both is one history of
   **steps**: a phrase, an edit by hand (further edits to the same field
   join it, `foldForm`) and a picked choice. The footer steps back and
-  forward through them (`stepTo`); an older step on show is looked at,
+  forward through them (`stepTo`), and so do ⌘Z and ⇧⌘Z unless the
+  focused field was typed into since it took the focus (the keys then
+  undo and redo that typing, through the Edit menu) or a dialog is open
+  (`panel/stepKeys.ts`); an older step on show is looked at,
   not edited — the form is locked, Save is off, dictation ends
   (`useQuickAddModel`'s `off`) — until "Use this" keeps
   it and lets the later ones go (`keepShown`) or the newest is shown

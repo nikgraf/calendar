@@ -494,6 +494,21 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 - **Faking `screencapture` in a test** needs a compiled binary of that
   name: a copied `/bin/sleep` gets killed at its new path. The real ⌘⇧3
   process lives only about 200 ms.
+- **A renderer shortcut on a menu's key (⌘Z) runs twice, or a field's
+  undo stops working.** On macOS the page hears a key first, and Electron
+  offers the application menu only the keys the renderer left unhandled
+  (`PlatformHandleKeyboardEvent`): a `keydown` the page stopped with
+  `preventDefault` never runs the menu item (the Edit menu's `undo`
+  role), one it left alone does. A text field undoes only through that
+  menu: Chromium on the Mac binds no ⌘Z of its own. And that undo is the
+  page's, not the field's: ⌘Z in a field nobody typed into undoes the
+  newest typing in another one, focus and all. So stop the key exactly
+  where the page acts on it, and leave it to a field only for what was
+  typed into that field since it took the focus (`panel/stepKeys.ts`
+  keeps that per field from `beforeinput` and `input`). Under CDP there
+  is no menu; `Input.dispatchKeyEvent` with `commands: ['undo']` runs the
+  menu's editing command when the page leaves the key alone
+  (`stepKeys.e2e.ts`).
 - **On a macOS 26 Mac a run from source respawns the helper every 5 s**:
   dyld refuses it (it is built for macOS 27, the floor). Unsupported.
 
