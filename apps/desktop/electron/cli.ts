@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import packageJson from '../package.json' with { type: 'json' };
 import {
   AGENT_BUNDLE_ENV,
+  AGENT_CLI_NAME_ENV,
   AGENT_PROTOCOL_VERSION,
   AGENT_SOCKET_ENV,
   AGENT_TOKEN_ENV,
@@ -11,6 +12,7 @@ import {
   type AgentHello,
   type AgentHelloReply,
   agentSocketPath,
+  cliName,
 } from './agent/protocol.ts';
 
 /**
@@ -23,11 +25,15 @@ import {
  * Electron binary as Node, so it needs no Node install.
  */
 
+/** What this relay was run as: `solunivo` through the PATH link, else `solunivo-cli`. */
+const NAME = cliName(process.env[AGENT_CLI_NAME_ENV]);
+const command = (rest: string): string => `  ${`${NAME} ${rest}`.padEnd(37)} `;
+
 const USAGE = `Usage:
-  solunivo-cli mcp                      Serve MCP over stdio (for an agent's MCP config)
-  solunivo-cli tools                    List the tools and their input schemas (JSON)
-  solunivo-cli <tool> [--flag value …]  Call one tool; the result is printed as JSON
-  solunivo-cli --version
+${command('mcp')}Serve MCP over stdio (for an agent's MCP config)
+${command('tools')}List the tools and their input schemas (JSON)
+${command('<tool> [--flag value …]')}Call one tool; the result is printed as JSON
+  ${NAME} --version
 
 The agent token is read from the ${AGENT_TOKEN_ENV} environment variable; create an
 agent in Solunivo → Settings → Agents to get one. Solunivo must be running.
@@ -42,7 +48,7 @@ const MAX_REPLY_BYTES = 256 * 1024 * 1024;
 const RETRY_EVERY_MS = 250;
 
 const fail = (message: string, exitCode = 1): never => {
-  process.stderr.write(`solunivo-cli: ${message}\n`);
+  process.stderr.write(`${NAME}: ${message}\n`);
   process.exit(exitCode);
 };
 
@@ -184,7 +190,7 @@ const main = async (): Promise<void> => {
   const lines = lineReader(socket);
 
   const hello: AgentHello = {
-    ...(mode === 'cli' ? { argv } : {}),
+    ...(mode === 'cli' ? { argv, name: NAME } : {}),
     mode,
     token,
     v: AGENT_PROTOCOL_VERSION,

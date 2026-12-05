@@ -95,10 +95,9 @@ was written; re-verify before starting one.
       — a login item and a menu-bar item, so agents work without anyone
       having opened the app (today: it keeps running after the last
       window closes, and the relay launches it with `--background`, Dock
-      icon included); an "Install `solunivo` on PATH" button (the wrapper
-      already resolves symlinks); undo for an agent's write from the
-      activity list; grants on calendars hidden in the app (range reads
-      filter on `is_visible`, so today hidden = `none`); an Apple event
+      icon included); undo for an agent's write from the activity list;
+      grants on calendars hidden in the app (range reads filter on
+      `is_visible`, so today hidden = `none`); an Apple event
       marked free still counts as busy in free/busy and slots (Google's
       are skipped since #197; the Apple bridge does not read EventKit's
       `availability`, one fix with the mirrors entry; the app's own
