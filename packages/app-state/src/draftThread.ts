@@ -1696,16 +1696,22 @@ export const useDraftThread = ({
     [],
   );
 
-  /** Whom a turn invited or took off, as guests: each invited name looked up in the contacts. */
+  /**
+   * Whom a turn invited or took off, as guests: each invited name looked
+   * up in the contacts, the draft's guests (`onList`) never offered again.
+   */
   const guestsOf = async (
     invite: ReadonlyArray<string> | undefined,
     uninvite: ReadonlyArray<string> | undefined,
+    onList: ReadonlyArray<AttendeeInput> = [],
   ): Promise<GuestChange | undefined> => {
     if ((invite ?? []).length === 0 && (uninvite ?? []).length === 0) {
       return undefined;
     }
-    const found = await resolveInvitees(invite ?? [], (name) =>
-      Effect.runPromise(backend.contactsNamed({ name })),
+    const found = await resolveInvitees(
+      invite ?? [],
+      (name) => Effect.runPromise(backend.contactsNamed({ name })),
+      onList,
     );
     return { ...found, invited: invite ?? [], remove: uninvite ?? [] };
   };
@@ -1912,7 +1918,9 @@ export const useDraftThread = ({
                     isEvent &&
                     normalizeLocationKey(after ?? '') !== normalizeLocationKey(before ?? '');
                   const [guests, placeFound] = await Promise.all([
-                    isEvent ? guestsOf(result.invite, result.uninvite) : undefined,
+                    isEvent
+                      ? guestsOf(result.invite, result.uninvite, draft.extras?.attendees)
+                      : undefined,
                     moved ? placesOnce(after).then((found) => found ?? NO_PLACE) : undefined,
                   ]);
                   // The log keeps the first draft's: words said to several find the same.

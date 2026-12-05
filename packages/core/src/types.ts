@@ -66,8 +66,11 @@ export const isAppleRemindersAccount = (account: { readonly id: string }): boole
 export const isAppleCalendarAccount = (account: { readonly id: string }): boolean =>
   account.id === APPLE_CALENDAR_ACCOUNT_ID;
 
-/** Where a typeahead suggestion came from. */
-export const ContactSource = Schema.Literals(['device', 'google']);
+/**
+ * Where a typeahead suggestion came from: an address book, or (`calendar`)
+ * a guest on the user's events whom no address book holds (`withPeopleMet`).
+ */
+export const ContactSource = Schema.Literals(['calendar', 'device', 'google']);
 export type ContactSource = typeof ContactSource.Type;
 
 /** One suggestion for the invitee typeahead: a person + one email address. */
@@ -76,7 +79,10 @@ export class Contact extends Schema.Class<Contact>('Contact')({
   accountId: Schema.optional(Schema.String),
   displayName: Schema.optional(Schema.String),
   email: Schema.String,
-  /** Stable across syncs: `google:<accountId>:<resourceName>:<email>` / `device:<contactId>:<email>`. */
+  /**
+   * Stable across syncs: `google:<accountId>:<resourceName>:<email>` /
+   * `device:<contactId>:<email>` / `calendar:<email>`.
+   */
   id: Schema.String,
   /** Google "other contacts" (people you've emailed) rank below saved ones. */
   isOtherContact: Schema.optional(Schema.Boolean),

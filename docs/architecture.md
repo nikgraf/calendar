@@ -1076,10 +1076,28 @@ Rules a change to the queue keeps (each broke once):
   the tier in one transaction. An insufficient-scope 403 flips
   `contactsEnabled` off, like tasks. Device contacts never enter SQLite:
   `DeviceContacts` holds the bridge snapshot in memory, refreshed on
-  change notifications, when stale, and after `connectContacts`. The
-  `searchContacts` rpc asks `ContactRepo.search` for coarse candidates,
-  adds the device list, and `rankContacts` (core) produces one deduped,
-  ranked list for the combobox; the UI holds a bounded LRU of query atoms
+  change notifications, when stale, and after `connectContacts`. Both
+  guest lookups — the `searchContacts` rpc behind the combobox and
+  `contactsNamed` behind a name the Assistant heard — take every cached
+  Google row and the device list, add the people on a year of events
+  (`loadRecentEvents`, read at most every 5 minutes unless a store failed
+  to answer, once for all who ask while it runs, and shared with
+  dictation's names; `peopleMet` counts the user's own meetings only — an
+  Apple event that lists them, a Google event on a calendar they own,
+  since Google's `self` on a coworker's calendar is the coworker — each
+  occurrence once across accounts, by its series and original start, with
+  a meeting's organizer the guest list leaves out; the user's own
+  addresses, those EventKit marks as theirs and Google calendars' own
+  addresses left out), so a guest no address book holds is offered and an
+  address no address book names takes the name an event gives
+  (`withPeopleMet`), and rank them whole: the best match, then the person
+  met more often and more lately, then saved before "other contacts",
+  then the alphabet (`rankContacts`, `contactsNamed`). The field asks for
+  a row more per guest already on the list, which it filters out. Whether
+  a said name invites on its own is still decided over every match
+  (`pickContact`). An agent's
+  `search_contacts` stays on the two address books: the guests come from
+  calendars its grant may hide. The UI holds a bounded LRU of query atoms
   on `CONTACTS_KEY`. The connections tier also asks for `birthdays` and
   writes `contact_birthdays` (one row per contact, no email needed) under
   `BIRTHDAYS_KEY`; Google's read-only Birthdays calendar is skipped by

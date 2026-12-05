@@ -270,6 +270,9 @@ export const searchContacts = (policy: AgentPolicy, input: ToolInput<'search_con
       );
     }
     const take = Math.min(25, Math.max(1, Math.floor(input.limit ?? 8)));
+    // The address books only, in their own order: the app's own lookups
+    // also offer and rank the people on the user's events, which come from
+    // calendars this agent's grant may hide.
     const google = yield* (yield* ContactRepo).search(input.query, take * 4);
     const device = yield* (yield* DeviceContacts).list();
     const result: { readonly contacts: ReadonlyArray<ContactDto> } = {

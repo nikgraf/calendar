@@ -3,13 +3,68 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, localDayAt, readPendingOps } from './harness.ts';
 
 // Contact suggestions come from Google People rows seeded straight into
-// SQLite: the harness launches with CALENDAR_CONTACTS=off, so the device
-// address book is never read and no TCC prompt can fire. This covers the
-// combobox — typeahead, keyboard selection, free-typed addresses, chips —
-// and that saving sends the attendee list through the queue.
+// SQLite, and from the guests of the seeded events: the harness launches
+// with CALENDAR_CONTACTS=off, so the device address book is never read and
+// no TCC prompt can fire. This covers the combobox — typeahead, the person
+// met most first, keyboard selection, free-typed addresses, chips — and
+// that saving sends the attendee list through the queue.
 const HOUR_MS = 60 * 60 * 1000;
 /** Today at the given local hour. */
 const todayAt = (hour: number): number => localDayAt(0, hour);
+
+/** A past meeting with Dana, whom no address book holds. */
+const metDana = (id: string, daysAgo: number) =>
+  new EventRecord({
+    accountId: 'acc-e2e',
+    attendees: [
+      new Attendee({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+      new Attendee({
+        displayName: 'Dana Guest',
+        email: 'dana@example.com',
+        responseStatus: 'accepted',
+      }),
+    ],
+    calendarId: 'cal-work',
+    endUtc: localDayAt(-daysAgo, 10) + HOUR_MS,
+    etag: `"${id}"`,
+    id,
+    isAllDay: false,
+    startTimeZone: 'UTC',
+    startUtc: localDayAt(-daysAgo, 10),
+    status: 'confirmed',
+    syncedAt: 1,
+    syncStatus: 'synced',
+    title: `Review ${id}`,
+    updatedAt: 1,
+  });
+
+/** Eight guests named Kerry: as many as the typeahead shows at once. */
+const KERRYS = ['Bo', 'Cy', 'Eli', 'Flo', 'Gus', 'Hal', 'Ivo', 'Jo'].map((first) => ({
+  displayName: `Kerry ${first}`,
+  email: `kerry.${first.toLowerCase()}@example.com`,
+}));
+
+/** The team's sync, with all eight Kerrys on it. */
+const teamSync = (id: string, startUtc: number) =>
+  new EventRecord({
+    accountId: 'acc-e2e',
+    attendees: [
+      new Attendee({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+      ...KERRYS.map((kerry) => new Attendee({ ...kerry, responseStatus: 'accepted' })),
+    ],
+    calendarId: 'cal-work',
+    endUtc: startUtc + HOUR_MS,
+    etag: `"${id}"`,
+    id,
+    isAllDay: false,
+    startTimeZone: 'UTC',
+    startUtc,
+    status: 'confirmed',
+    syncedAt: 1,
+    syncStatus: 'synced',
+    title: 'Team sync',
+    updatedAt: 1,
+  });
 
 const seed = {
   accounts: [
@@ -57,6 +112,20 @@ const seed = {
       isOther: false,
       resourceName: 'people/c2',
     }),
+    new GoogleContact({
+      accountId: 'acc-e2e',
+      displayName: 'Dan Saved',
+      email: 'dan@example.com',
+      isOther: false,
+      resourceName: 'people/c3',
+    }),
+    new GoogleContact({
+      accountId: 'acc-e2e',
+      displayName: 'Kevin Saved',
+      email: 'kevin@example.com',
+      isOther: false,
+      resourceName: 'people/c4',
+    }),
   ],
   events: [
     new EventRecord({
@@ -77,6 +146,10 @@ const seed = {
       title: 'Planning session',
       updatedAt: 1,
     }),
+    metDana('met-1', 2),
+    metDana('met-2', 9),
+    teamSync('sync-past', localDayAt(-3, 9)),
+    teamSync('sync-today', todayAt(15)),
   ],
 };
 
@@ -138,6 +211,21 @@ describe('invitee combobox', () => {
     await typeInvitee('');
   });
 
+  it('suggests a guest of past events whom no address book holds, the one met most first', async () => {
+    const { cdp } = app;
+    // "Dan Saved" sorts first by name and is a saved contact; Dana was on two meetings.
+    await typeInvitee('da');
+    await cdp.waitUntil(($) => $.count('[role="option"]') === 2);
+    const options = await cdp.evaluate(($) => $.all('[role="option"]').map((el) => el.textContent));
+    expect(options[0]).toContain('Dana Guest');
+    expect(options[0]).toContain('dana@example.com');
+    // A guest is in no address book, so it carries no source.
+    expect(options[0]).not.toContain('Google');
+    expect(options[1]).toContain('Dan Saved');
+    expect(options[1]).toContain('Google');
+    await typeInvitee('');
+  });
+
   it('accepts a free-typed address on Enter and removes chips', async () => {
     const { cdp } = app;
     await typeInvitee('bob@example.com');
@@ -172,5 +260,24 @@ describe('invitee combobox', () => {
         }),
         expect.objectContaining({ email: 'bob@example.com', responseStatus: 'needsAction' }),
       ]);
+  });
+
+  it('still suggests others when the people met most are guests already', async () => {
+    const { cdp } = app;
+    await cdp.openEditor('[title^="Team sync"]');
+    await cdp.waitUntil(
+      ($, chips: number) => $.count('[data-invitee]') === chips,
+      1 + KERRYS.length,
+    );
+    await cdp.evaluate(($, input: string) => {
+      $.el(input)!.focus();
+    }, INPUT);
+    // The Kerrys, met more often, rank above Kevin and fill a page of
+    // suggestions, but are on the list already.
+    await typeInvitee('ke');
+    await cdp.waitUntil(($) => $.count('[role="option"]') === 1);
+    const options = await cdp.evaluate(($) => $.all('[role="option"]').map((el) => el.textContent));
+    expect(options[0]).toContain('Kevin Saved');
+    await typeInvitee('');
   });
 });

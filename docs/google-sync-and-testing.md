@@ -1192,8 +1192,9 @@ top result; Clear; kind and a calendar added by hand with no turn; the
 dates popover); `modelProvider` (a served model: a fake
 Ollama in the spec's own process with the fixture model behind it, a
 paste read by capture over HTTP, Settings › AI Model's kind, Test and
-Save, the wording when the server is down); `reminders` and
-`contacts` (seeded Apple/Google rows); `appleCalendar` (the in-memory
+Save, the wording when the server is down); `reminders` (seeded Apple
+rows); `contacts` (seeded Google rows and the guests of seeded past
+events, the one met most first); `appleCalendar` (the in-memory
 EventKit, read-only viewer, moves both ways); `location` (the picker and
 map over the geo fixture); `birthdays` (device-contacts fixture, chip,
 detail, device-only reminder settings); `eventReminders`; `timeZones`;
