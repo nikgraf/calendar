@@ -31,7 +31,10 @@ import { earlierRun, notCompared, otherDay } from './report.ts';
  * - `kind`: `event`, `task`, or `null` for both — or a few of them, where
  *   each searches the same ("what's left on my groceries list?");
  *
- * or `{ "nothing": true }` for words that ask the calendar nothing.
+ * or `{ "nothing": true }` for words that ask the calendar nothing, or
+ * `{ "act": "new" }` / `{ "act": "change" }` for words after an answer
+ * that ask to plan another one like what was found, or to change it (such
+ * a case is a follow-up: it has a `before`).
  *
  * The plan is read as the app reads it (`askReadingOf`: held to the
  * words, the calendar looked up, the days read), so the bench scores what
@@ -55,7 +58,11 @@ const Plan = Schema.Struct({
   words: Schema.Array(Schema.String),
 });
 
-const AskExpectation = Schema.Union([Schema.Struct({ nothing: Schema.Literal(true) }), Plan]);
+const AskExpectation = Schema.Union([
+  Schema.Struct({ nothing: Schema.Literal(true) }),
+  Schema.Struct({ act: Schema.Literals(['change', 'new']) }),
+  Plan,
+]);
 
 export type AskExpectation = typeof AskExpectation.Type;
 
@@ -92,7 +99,10 @@ export const loadAskCases = (path: string): ReadonlyArray<AskCase> => {
     }
     seen.add(askCase.id);
     const { expect } = askCase;
-    const said = 'nothing' in expect ? [] : (expect.days ?? []);
+    if ('act' in expect && askCase.before === undefined) {
+      throw new Error(`ask.json: "${askCase.id}" expects an act and has no question before it`);
+    }
+    const said = 'nothing' in expect || 'act' in expect ? [] : (expect.days ?? []);
     for (const days of said) {
       const parts = typeof days === 'string' ? [days] : [days.from, days.to];
       const unread = parts.find((part) => askDays({ when: part }, 'list', CHECK_DAY) === undefined);
@@ -181,19 +191,33 @@ const containersText = (reading: Extract<AskReading, { kind: 'plan' }>): string 
 const everyField = (got: string): AskGot =>
   Object.fromEntries(ASK_FIELDS.map((field) => [field, got])) as Record<AskField, string>;
 
-const readingText = (reading: AskReading): string =>
-  reading.kind === 'failed' ? `refused: ${reading.reason}` : reading.kind;
+const readingText = (reading: AskReading): string => {
+  if (reading.kind === 'failed') {
+    return `refused: ${reading.reason}`;
+  }
+  if (reading.kind === 'act') {
+    return `act: ${reading.act}`;
+  }
+  return reading.kind === 'plan' ? 'a plan' : reading.kind;
+};
 
 /**
  * A reading held against its case: each part right or wrong, and what it
- * was. A question that asks nothing is right only read as nothing; any
- * other read as nothing, or refused, gets every part wrong.
+ * was. A question that asks nothing is right only read as nothing, and
+ * words that ask to do something only read as that act; any other read
+ * as one of them, or refused, gets every part wrong.
  */
 export const checkAsk = (expect: AskExpectation, reading: AskReading, today: string): AskCheck => {
   if ('nothing' in expect) {
     return {
       failed: reading.kind === 'nothing' ? [] : ASK_FIELDS,
-      got: everyField(reading.kind === 'plan' ? 'a plan' : readingText(reading)),
+      got: everyField(readingText(reading)),
+    };
+  }
+  if ('act' in expect) {
+    return {
+      failed: reading.kind === 'act' && reading.act === expect.act ? [] : ASK_FIELDS,
+      got: everyField(readingText(reading)),
     };
   }
   if (reading.kind !== 'plan') {

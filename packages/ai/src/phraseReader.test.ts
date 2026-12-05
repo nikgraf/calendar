@@ -38,6 +38,30 @@ const dinner: TurnDraft = {
   reminders: [30],
 };
 
+describe('tunedReader, a change, with calendars to choose from', () => {
+  it('lists them, and moves the draft to the one the answer names', async () => {
+    const { model, prompts } = modelOf({
+      calendar: 'Work',
+      endTime: '20:00',
+      kind: 'event',
+      notes: 'window table',
+      reminders: [30],
+      startTime: '19:00',
+      title: 'Dinner',
+    });
+    const result = await tunedReader(model).change({
+      calendars: ['Work', 'Family'],
+      draft: dinner,
+      referenceDate: TODAY,
+      said: ['Dinner tomorrow at 7'],
+      timeZone: ZONE,
+      utterance: 'move it to the work calendar',
+    });
+    expect(prompts[0]).toContain('\nCalendars: ["Work","Family"]\nDraft: ');
+    expect(result).toEqual({ calendar: 'Work', kind: 'parsed', prefill: dinner.prefill });
+  });
+});
+
 describe('tunedReader, a first phrase', () => {
   it('asks nothing of a model that is not ready, and says so', async () => {
     const { model, prompts } = modelOf({}, 'not-ready');
@@ -78,6 +102,23 @@ describe('tunedReader, a first phrase', () => {
       }),
     ).resolves.toMatchObject({ prefill: { date: '2026-11-13' } });
   });
+  it('lists the calendars and lists it is given, and takes the one the answer names', async () => {
+    const { model, prompts } = modelOf({ calendar: 'Family', kind: 'event', title: 'Dinner' });
+    const result = await tunedReader(model).first({
+      calendars: ['Work', 'Family'],
+      lists: ['Reminders', 'Shopping'],
+      phrase: 'Dinner, in the family calendar',
+      referenceDate: TODAY,
+      timeZone: ZONE,
+    });
+    expect(prompts[0]?.split('\n').slice(2)).toEqual([
+      'Calendars: ["Work","Family"]',
+      'Lists: ["Reminders","Shopping"]',
+      'Phrase: Dinner, in the family calendar',
+    ]);
+    expect(result).toMatchObject({ calendar: 'Family', kind: 'parsed' });
+  });
+
   it('starts words that give only a last day today, not on the day on show', async () => {
     // "Vacation until Friday", the Friday looked up from today: the days counted run from today.
     const until = modelOf({ endDate: '2026-11-13', kind: 'event', title: 'Vacation' });

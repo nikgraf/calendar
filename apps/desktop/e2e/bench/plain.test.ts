@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { BenchDraft } from './check.ts';
-import { buildPlainPrompt, buildPlainRefinePrompt, plainResult, plainState } from './plain.ts';
+import {
+  buildPlainPrompt,
+  buildPlainRefinePrompt,
+  PLAIN_JSON_SCHEMA,
+  plainResult,
+  plainSchema,
+  plainState,
+} from './plain.ts';
 
 // A Tuesday; the tests only ever compare against it.
 const TODAY = '2026-11-10';
@@ -202,6 +209,44 @@ describe('plainResult, a first phrase', () => {
       notes: { kind: 'add', text: 'bring the contract' },
       reminders: { add: [60, 10], clear: false, remove: [] },
     });
+  });
+});
+
+describe('plainResult, a calendar or a list named', () => {
+  const names = { calendars: ['Work', 'Family'], lists: ['Reminders', 'Shopping'] };
+
+  it('takes the one the answer names among the names shown', () => {
+    expect(
+      plainResult(
+        { calendar: 'Work', kind: 'event', title: 'Review' },
+        { ...names, draft: undefined, referenceDate: TODAY },
+      ),
+    ).toMatchObject({ calendar: 'Work', kind: 'parsed' });
+    expect(
+      plainResult(
+        { kind: 'task', list: 'shopping', title: 'Milk' },
+        { ...names, draft: undefined, referenceDate: TODAY },
+      ),
+    ).toMatchObject({ kind: 'task', list: 'Shopping' });
+    // Without names shown there is none to take.
+    expect(first({ calendar: 'Work', kind: 'event', title: 'Review' })).not.toHaveProperty(
+      'calendar',
+    );
+  });
+
+  it('moves a draft by a later answer', () => {
+    expect(
+      plainResult(
+        {
+          calendar: 'Family',
+          endTime: '20:00',
+          kind: 'event',
+          startTime: '19:00',
+          title: 'Dinner',
+        },
+        { ...names, draft: draftOf({}), referenceDate: TODAY },
+      ),
+    ).toMatchObject({ calendar: 'Family', kind: 'parsed' });
   });
 });
 
@@ -440,6 +485,80 @@ describe('the plain prompts', () => {
     expect(prompt).toContain(`Draft: ${JSON.stringify(state)}`);
     expect(prompt).toContain('Said before: ["Dinner tonight"]');
     expect(prompt).toContain('Now: make it 8');
+  });
+
+  it('state the calendars and lists only where a turn has some to choose from', () => {
+    const turn = { phrase: 'Dinner Friday', referenceDate: TODAY, timeZone: 'Europe/Vienna' };
+    const plain = buildPlainPrompt(turn);
+    // No names, or no choice of them: the prompt the labels so far were made with, to the byte.
+    expect(buildPlainPrompt({ ...turn, calendars: [], lists: ['Reminders'] })).toBe(plain);
+    expect(plain).not.toContain('- calendar:');
+    expect(plain).not.toContain('- list:');
+    const named = buildPlainPrompt({
+      ...turn,
+      calendars: ['Work', 'Family'],
+      lists: ['Reminders', 'Shopping'],
+    });
+    expect(named).toContain('- calendar: the user\'s calendars are ["Work","Family"].');
+    expect(named).toContain('- list: the user\'s to-do lists are ["Reminders","Shopping"].');
+    expect(named.split('\n').at(-1)).toBe('Phrase: Dinner Friday');
+    // The rest is the plain prompt: the two lines sit right before the phrase.
+    expect(named.split('\n').filter((line) => !/^- (?:calendar|list): /u.test(line))).toEqual(
+      plain.split('\n'),
+    );
+    expect(buildPlainPrompt({ ...turn, calendars: ['Work', 'Family'] })).not.toContain('- list:');
+  });
+
+  it('tell a change what names said now do, and only where there are names', () => {
+    const state = plainState(draftOf({}))!;
+    const turn = {
+      earlier: ['Dinner tonight'],
+      referenceDate: TODAY,
+      state,
+      timeZone: 'Europe/Vienna',
+      utterance: 'put it in Family',
+    };
+    const plain = buildPlainRefinePrompt(turn);
+    expect(plain).not.toContain('calendar and list');
+    const named = buildPlainRefinePrompt({ ...turn, calendars: ['Work', 'Family'] });
+    expect(named).toContain('- calendar: the user\'s calendars are ["Work","Family"].');
+    expect(named).toContain('- calendar and list: only for words said now');
+    expect(named.split('\n').filter((line) => !/^- calendar(?: and list)?: /u.test(line))).toEqual(
+      plain.split('\n'),
+    );
+  });
+
+  it('tell a change to a draft nothing was said of that it is an entry or a copy of one', () => {
+    const state = plainState(draftOf({}))!;
+    const turn = {
+      referenceDate: TODAY,
+      state,
+      timeZone: 'Europe/Vienna',
+      utterance: 'the same again next week',
+    };
+    const again = buildPlainRefinePrompt({ ...turn, earlier: [] });
+    expect(again).toContain('- Nothing was said before: the draft is an entry');
+    expect(again).toContain('Said before: []');
+    // A thread's own later turn is asked as it always was.
+    expect(buildPlainRefinePrompt({ ...turn, earlier: ['Dinner'] })).not.toContain(
+      'Nothing was said before',
+    );
+  });
+
+  it('ask for a calendar or a list among the names shown, and for neither without them', () => {
+    expect(plainSchema({})).toBe(PLAIN_JSON_SCHEMA);
+    expect(plainSchema({ calendars: ['Work'], lists: [] })).toBe(PLAIN_JSON_SCHEMA);
+    expect(plainSchema({ calendars: ['Work', 'Family'], lists: ['Reminders'] })).toMatchObject({
+      properties: {
+        calendar: { enum: ['Work', 'Family'], type: 'string' },
+        title: { type: 'string' },
+      },
+      required: ['kind', 'nothingToSchedule', 'title'],
+    });
+    expect(plainSchema({ calendars: ['Work', 'Family'] })).not.toHaveProperty('properties.list');
+    expect(plainSchema({ lists: ['Reminders', 'Shopping'] })).toMatchObject({
+      properties: { list: { enum: ['Reminders', 'Shopping'], type: 'string' } },
+    });
   });
 
   it('reads a to-do as the event it would be, and says it is one', () => {

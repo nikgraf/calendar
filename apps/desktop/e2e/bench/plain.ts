@@ -6,6 +6,8 @@ import {
   type QuickAddPrefill,
   type QuickAddResult,
   type RefineResult,
+  shownNames,
+  type TunedContainers,
   type TurnDraft,
 } from '@calendar/ai';
 import { upcomingDays } from '@calendar/ai/shared';
@@ -68,6 +70,50 @@ export const PLAIN_JSON_SCHEMA = {
   type: 'object',
 } as const;
 
+/**
+ * The schema of a turn: the plain one, with a calendar and a list to
+ * name where the turn has some to choose from. A turn without names is
+ * asked with the plain schema as it always was (a teacher on JSON mode
+ * reads it in its prompt, so its bytes are part of what a label was
+ * made with).
+ */
+export const plainSchema = ({ calendars, lists }: TunedContainers): object => {
+  const shownCalendars = shownNames(calendars);
+  const shownLists = shownNames(lists);
+  if (shownCalendars.length === 0 && shownLists.length === 0) {
+    return PLAIN_JSON_SCHEMA;
+  }
+  return {
+    ...PLAIN_JSON_SCHEMA,
+    properties: {
+      ...PLAIN_JSON_SCHEMA.properties,
+      ...(shownCalendars.length > 0 ? { calendar: { enum: shownCalendars, type: 'string' } } : {}),
+      ...(shownLists.length > 0 ? { list: { enum: shownLists, type: 'string' } } : {}),
+    },
+  };
+};
+
+/**
+ * The conventions for the calendars and lists a turn can name: stated
+ * only where it has some, so every other turn's prompt is as it was.
+ */
+const containerConventions = ({ calendars, lists }: TunedContainers): ReadonlyArray<string> => {
+  const shownCalendars = shownNames(calendars);
+  const shownLists = shownNames(lists);
+  return [
+    ...(shownCalendars.length > 0
+      ? [
+          `- calendar: the user's calendars are ${JSON.stringify(shownCalendars)}. Write calendar only when the words say which calendar an event goes in ("in my Work calendar", "put it in Family", "im Arbeitskalender", "in den Kalender Familie"): that calendar's name exactly as listed. The words may say the name loosely: in lower case, as part of a longer name ("the football calendar" for "Football club"), in a compound ("Arbeitskalender" for "Arbeit"). A name that only occurs in what the event is says no calendar: "family dinner" and "work lunch" are titles. A calendar that is not listed, or one said by another word than its name: leave calendar out. The words that say the calendar are not part of the title. A to-do has no calendar.`,
+        ]
+      : []),
+    ...(shownLists.length > 0
+      ? [
+          `- list: the user's to-do lists are ${JSON.stringify(shownLists)}. Write list only when the words say which list something goes on ("on my Shopping list", "add it to Errands", "auf die Einkaufsliste", "in die Liste Haushalt"): that list's name exactly as listed, said as loosely as a calendar's. What is put on a list is a to-do: kind is "task", also when the list is not one of those listed, and list is then left out. A name that only occurs in what is to do says no list ("go shopping" beside a list called Shopping). The words that say the list are not part of the title ("put milk on the shopping list" is "Milk"). An event has no list.`,
+        ]
+      : []),
+  ];
+};
+
 /** The coming days by name: context for "next Tuesday", the same on every model (the app's own list). */
 export const comingDays = upcomingDays;
 
@@ -95,10 +141,12 @@ export const PLAIN_PHRASE_MARKER = 'Phrase: ';
 
 /** The first phrase: a new event or to-do from one sentence. */
 export const buildPlainPrompt = ({
+  calendars,
+  lists,
   phrase,
   referenceDate,
   timeZone,
-}: {
+}: TunedContainers & {
   readonly phrase: string;
   readonly referenceDate: string;
   readonly timeZone: string;
@@ -107,6 +155,7 @@ export const buildPlainPrompt = ({
     'Someone typed or dictated one phrase to add something to their calendar. Read it as they',
     'meant it and return the event or to-do as JSON.',
     ...conventions(referenceDate, timeZone),
+    ...containerConventions({ calendars, lists }),
     `${PLAIN_PHRASE_MARKER}${phrase}`,
   ].join('\n');
 
@@ -141,14 +190,21 @@ export const plainState = (draft: BenchDraft): PlainState | undefined => {
 export const PLAIN_DRAFT_MARKER = 'Draft: ';
 export const PLAIN_CHANGE_MARKER = 'Now: ';
 
-/** A later turn: the draft, what was said so far, and what is said now. */
+/**
+ * A later turn: the draft, what was said so far, and what is said now. A
+ * draft nothing was said of before is an entry that exists, or a copy of
+ * one (what Ask hands the editor): the prompt says so, and every other
+ * turn's is as it was.
+ */
 export const buildPlainRefinePrompt = ({
+  calendars,
   earlier,
+  lists,
   referenceDate,
   state,
   timeZone,
   utterance,
-}: {
+}: TunedContainers & {
   readonly earlier: ReadonlyArray<string>;
   readonly referenceDate: string;
   readonly state: PlainState;
@@ -161,6 +217,7 @@ export const buildPlainRefinePrompt = ({
     'they say now: every part they did not speak about exactly as it is. A part left out of',
     'your answer is removed from the draft.',
     ...conventions(referenceDate, timeZone),
+    ...containerConventions({ calendars, lists }),
     'When changing a draft:',
     '- Words that only say where the place is (a city, a district, a street) narrow it: keep the place and add the where after a comma ("Blue Door" and "it\'s in Lisbon" make "Blue Door, Lisbon"). Words that name another place replace it.',
     '- Company said on its own ("with Maria") joins the title ("Lunch" becomes "Lunch with Maria"). Nobody is invited by it.',
@@ -169,6 +226,16 @@ export const buildPlainRefinePrompt = ({
     '- An hour said without am or pm takes the reading nearest the start the draft has.',
     '- invite and uninvite hold only the names said now. guests lists who is invited already; do not return it.',
     '- kind stays as it is.',
+    ...(shownNames(calendars).length > 0 || shownNames(lists).length > 0
+      ? [
+          '- calendar and list: only for words said now that say where it goes ("move it to Family", "put it in the work calendar instead", "doch auf die Einkaufsliste"). The draft does not show where it is: leave both out when the words now say nothing of it.',
+        ]
+      : []),
+    ...(earlier.length === 0
+      ? [
+          '- Nothing was said before: the draft is an entry that is in the calendar already, or a copy of one to plan again. Words that ask for another one like it ("the same again next week", "plan the next one for Friday", "noch einmal am Montag") change only what they say: the draft is that other one already, with its title, its times and its place.',
+        ]
+      : []),
     `${PLAIN_DRAFT_MARKER}${JSON.stringify(state)}`,
     `Said before: ${JSON.stringify(earlier)}`,
     `${PLAIN_CHANGE_MARKER}${utterance}`,
@@ -181,12 +248,19 @@ export const buildPlainRefinePrompt = ({
 export const plainResult = (
   answer: unknown,
   {
+    calendars,
     draft,
+    lists,
     referenceDate,
-  }: { readonly draft: BenchDraft | undefined; readonly referenceDate: string },
+  }: TunedContainers & {
+    readonly draft: BenchDraft | undefined;
+    readonly referenceDate: string;
+  },
 ): QuickAddResult | RefineResult =>
   answerResult(answer, {
+    calendars,
     draft: draft === undefined ? undefined : turnDraftOf(draft),
+    lists,
     referenceDate,
   });
 
@@ -196,12 +270,14 @@ const REFUSED = "That couldn't be read — try rephrasing.";
 export const plainTurn = async (
   model: LanguageModel,
   {
+    calendars,
     draft,
     earlier,
+    lists,
     referenceDate,
     text,
     timeZone,
-  }: {
+  }: TunedContainers & {
     readonly draft: BenchDraft | undefined;
     readonly earlier: ReadonlyArray<string>;
     readonly referenceDate: string;
@@ -218,13 +294,21 @@ export const plainTurn = async (
   }
   const prompt =
     state === undefined
-      ? buildPlainPrompt({ phrase: text, referenceDate, timeZone })
-      : buildPlainRefinePrompt({ earlier, referenceDate, state, timeZone, utterance: text });
+      ? buildPlainPrompt({ calendars, lists, phrase: text, referenceDate, timeZone })
+      : buildPlainRefinePrompt({
+          calendars,
+          earlier,
+          lists,
+          referenceDate,
+          state,
+          timeZone,
+          utterance: text,
+        });
   let answer: unknown;
   try {
-    answer = await model.generateJson({ jsonSchema: PLAIN_JSON_SCHEMA, prompt });
+    answer = await model.generateJson({ jsonSchema: plainSchema({ calendars, lists }), prompt });
   } catch {
     return { kind: 'rejected', reason: REFUSED };
   }
-  return plainResult(answer, { draft, referenceDate });
+  return plainResult(answer, { calendars, draft, lists, referenceDate });
 };

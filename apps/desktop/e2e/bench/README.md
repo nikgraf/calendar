@@ -26,6 +26,7 @@ and tooling, on zsh).
 | `MODEL_BENCH_PARAKEET`        | The folder Parakeet's files are in: each recording is then read with Parakeet too, listening for the address book's names, and its reading is the phrase, as in the app once it is downloaded. Without it Apple's recogniser alone writes the phrase.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `MODEL_BENCH_PLACE_NAMES`     | `cases`: the places the run's cases mean (each `expect.place`'s first name) are Parakeet's names beside the address book's people, as the calendar of someone who has been to each hands them on. Without it Parakeet listens for the people alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `MODEL_BENCH_PLACES`          | `mapkit`: each place a case says is meant (`expect.place`) is asked of the app's place lookup against MapKit (the helper's), with the hearing's other readings of it, as a dictated turn asks. Without it the location's text decides. MapKit lets through about forty calls a minute, so a run of the recordings takes a quarter of an hour longer; a lookup that the network or the limit let down is asked again, three times in all, and what still failed is counted with the places (its miss may be that).                                                                                                                                                                                                                                                                  |
+| `MODEL_BENCH_CONTAINERS`      | `default`: every case that lists no calendars or to-do lists of its own is shown the default ones (`DEFAULT_CONTAINERS` in `cases.ts`, the ask bench's names), without a name that shares a word with what the case says. What names in the prompt do to phrases that say nothing of them: a calendar the model invents fails the unsaid or the unchanged rule. Without it such a case's prompts list none, as before model v5.                                                                                                                                                                                                                                                                                                                                                    |
 | `MODEL_BENCH_COMPARE`         | An earlier report (JSON) to print the difference to: the cases that flipped, the fields that moved, and how often chance alone would flip as many cases one way. A run of several models or arms compares each with its own earlier report; a run of one model on one arm (`MODEL_BENCH_APPLE=0`, one pipeline) compares it with whatever report is named, another model's too (v2 beside v3).                                                                                                                                                                                                                                                                                                                                                                                     |
 | `MODEL_BENCH_BLIND`           | `show`: the blind cases are printed like the open ones. For fixing an expectation, never while briefs or prompts are written (see Blind cases).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `MODEL_BENCH_TODAY`           | The day the run reads its phrases on (`YYYY-MM-DD`); default the clock's. What "this week" and "Friday" mean moves with the day, so two runs are compared on one day: name the earlier run's (its report's `today`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -161,11 +162,19 @@ thread does. The report keeps the raw model answers per turn.
   `null`);
   `guests` (`emails` after the turn and `choices` still to pick from,
   both as sets, absent meaning none); `notes` (folded part); `reminders`
-  (minutes before, any order); `rejected: true` when the turn must be
-  refused.
+  (minutes before, any order); `calendar` or `list` (the calendar the
+  words put an event in, the list they put a to-do on, by a name the
+  case lists, or `null` for none said); `rejected: true` when the turn
+  must be refused.
+- `calendars` and `lists`, beside `lang`, are the names of the calendars
+  and to-do lists the case's user has, in the pickers' order: every
+  turn's prompt then lists them (`Calendars:`, `Lists:`; two names or
+  more, a dozen at most), and the app's code keeps a name the answer
+  writes only if it was listed. A case without them is asked as before,
+  unless the run shows the default ones (`MODEL_BENCH_CONTAINERS`).
 - The first turn is also held to the **unsaid rule**: a place, a repeat,
-  guests, a note or a notification is in the draft only where the
-  expectation names one. A model taken at its word can invent these,
+  guests, a note, a notification, a calendar or a list is in the draft
+  only where the expectation names one. A model taken at its word can invent these,
   and "at nichts, every year" is not the event that was said. A first phrase that is refused fails it
   with every other field.
 - Every turn after the first is also held to the **unchanged rule**: each
@@ -304,6 +313,17 @@ teacher, the cases and the next model's labels agree:
   Only travelling somewhere (a train, a flight, a drive, a trip) names
   a destination.
 
+Model v5 reads the calendar or the to-do list a phrase names, which
+took one more (2026-12-05):
+
+- **A calendar or a list is named only by words that say where it
+  goes.** "In my Work calendar" names Work, said as loosely as people
+  say a name (lower case, part of a longer name, a compound:
+  "Arbeitskalender"); "work lunch" is a title beside a calendar called
+  Work. What is put on a list is a to-do. A name that is not one of the
+  user's, or another word for one ("work" beside a calendar called
+  Arbeit), names none, and the words that say it are not the title's.
+
 The plain arm's prompt states them (`plain.ts`), since it is the prompt
 the training data's teacher answers. A convention that changes later
 changes there, in the cases that hold the other reading and in this
@@ -426,7 +446,10 @@ part (`ask.ts` says how): the answer, the words (any of a few readings,
 each a set of words), the days as said (worked out by the app's date
 reader on the day of the run, so a case holds on any day), the calendar
 or list by name, events or to-dos (`null` for both; a list where several
-search the same), or `{ "nothing": true }`. Days a case names must be
+search the same), or `{ "nothing": true }`, or for a follow-up that asks
+to do something with what was found `{ "act": "new" }` (plan another one
+like it) or `{ "act": "change" }` (change it): the model then answers
+the act alone, and the editor's Assistant reads the same words. Days a case names must be
 words the reader knows: the cases fail to load otherwise. The report,
 `output/bench/ask/ask-<yyyymmdd-hhmm>-<sha>-<provider>-<pipeline>.json`,
 keeps each prompt and answer; `MODEL_BENCH_RESCORE`, `MODEL_BENCH_COMPARE`,

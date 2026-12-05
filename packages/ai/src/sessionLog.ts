@@ -54,7 +54,11 @@ export interface SessionInvitee {
 export interface SessionRead {
   /** The model's answer before any code read it; none when it gave no JSON. */
   readonly answer?: unknown;
-  /** The prompt, whole: the days, the draft as shown, what was said before, the words. */
+  /**
+   * The prompt, whole: the days, the names of the calendars and to-do
+   * lists there are to choose from, the draft as shown, what was said
+   * before, the words.
+   */
   readonly prompt?: string | undefined;
   /** The reader's result: a draft, or its refusal. None when the model could not be asked. */
   readonly result?: QuickAddResult | undefined;

@@ -73,6 +73,75 @@ describe('the tuned prompts', () => {
   });
 });
 
+describe('the tuned prompts, with calendars and lists to choose from', () => {
+  const CALENDARS = ['Work', 'Family'];
+  const LISTS = ['Reminders', 'Shopping'];
+  const first = {
+    draft: undefined,
+    earlier: [],
+    referenceDate: TODAY,
+    text: 'Lunch tomorrow at 1',
+  };
+
+  // The model was trained on these bytes too: the names right after the days, the
+  // calendars before the lists, each as a JSON list.
+  it('list the names after the days, in a first phrase and in a later turn', () => {
+    expect(tunedPrompt({ ...first, calendars: CALENDARS, lists: LISTS }).split('\n')).toEqual([
+      'Calendar entry as JSON.',
+      expect.stringMatching(/^Days: Thu 2026-11-12 \(today\), /u),
+      'Calendars: ["Work","Family"]',
+      'Lists: ["Reminders","Shopping"]',
+      'Phrase: Lunch tomorrow at 1',
+    ]);
+    expect(
+      tunedPrompt({
+        calendars: CALENDARS,
+        draft: lunch,
+        earlier: ['Lunch with Tom tomorrow at 1'],
+        lists: LISTS,
+        referenceDate: TODAY,
+        text: 'put it in Family',
+      })
+        .split('\n')
+        .slice(2),
+    ).toEqual([
+      'Calendars: ["Work","Family"]',
+      'Lists: ["Reminders","Shopping"]',
+      // The draft shows neither: where it is put is said by a turn, like a guest invited.
+      'Draft: {"kind":"event","title":"Lunch with Tom","date":"2026-11-13","startTime":"13:00","endTime":"14:00","location":"Café Roth","guests":["tom.baker@example.com"],"reminders":[30]}',
+      'Said before: ["Lunch with Tom tomorrow at 1"]',
+      'Now: put it in Family',
+    ]);
+  });
+
+  it('list only what there is a choice of', () => {
+    expect(
+      tunedPrompt({ ...first, calendars: CALENDARS, lists: ['Reminders'] }).split('\n'),
+    ).toEqual([
+      'Calendar entry as JSON.',
+      expect.stringMatching(/^Days: /u),
+      'Calendars: ["Work","Family"]',
+      'Phrase: Lunch tomorrow at 1',
+    ]);
+    expect(tunedPrompt({ ...first, lists: LISTS }).split('\n')[2]).toBe(
+      'Lists: ["Reminders","Shopping"]',
+    );
+  });
+
+  it('are the bytes without names where there is nothing to choose from', () => {
+    const plain = tunedPrompt(first);
+    expect(tunedPrompt({ ...first, calendars: [], lists: [] })).toBe(plain);
+    expect(tunedPrompt({ ...first, calendars: ['Work'], lists: ['Reminders'] })).toBe(plain);
+    expect(tunedPrompt({ ...first, calendars: ['Work', ' work '] })).toBe(plain);
+  });
+
+  it('list a dozen names at most, none longer than forty characters', () => {
+    const many = Array.from({ length: 14 }, (_, index) => `Team ${String(index + 1)}`);
+    const line = tunedPrompt({ ...first, calendars: ['x'.repeat(41), ...many] }).split('\n')[2];
+    expect(line).toBe(`Calendars: ${JSON.stringify(many.slice(0, 12))}`);
+  });
+});
+
 describe('a draft written short', () => {
   it('writes a last day right after the first, and none where the draft has none', () => {
     const several = shortDraft({
@@ -87,6 +156,58 @@ describe('a draft written short', () => {
       date: '2026-11-10',
       kind: 'event',
       title: 'Dinner',
+    });
+  });
+});
+
+describe('an answer as the model is trained to write it, with a calendar or a list', () => {
+  const names = { calendars: ['Work', 'Family'], lists: ['Reminders', 'Shopping'] };
+
+  it('writes the calendar last, as it was listed', () => {
+    const written = tunedAnswer(
+      { calendar: 'work', date: '2026-11-13', kind: 'event', reminders: [10], title: 'Review' },
+      names,
+    );
+    expect(written).toEqual({
+      calendar: 'Work',
+      date: '2026-11-13',
+      kind: 'event',
+      reminders: [10],
+      title: 'Review',
+    });
+    expect(Object.keys(written ?? {})).toEqual(['kind', 'title', 'date', 'reminders', 'calendar']);
+  });
+
+  it('keeps a first phrase’s empty notifications at their place, before the list', () => {
+    const written = tunedAnswer(
+      { kind: 'task', list: 'Shopping', reminders: [], title: 'Milk' },
+      { ...names, first: true },
+    );
+    expect(JSON.stringify(written)).toBe(
+      '{"kind":"task","title":"Milk","reminders":[],"list":"Shopping"}',
+    );
+    // Without a name the answer is the one v4 was trained on, byte for byte.
+    expect(
+      JSON.stringify(tunedAnswer({ kind: 'event', reminders: [], title: 'Run' }, { first: true })),
+    ).toBe('{"kind":"event","title":"Run","reminders":[]}');
+  });
+
+  it('leaves out a name that was not listed, and the one its kind cannot be put in', () => {
+    expect(tunedAnswer({ calendar: 'School', kind: 'event', title: 'Review' }, names)).toEqual({
+      kind: 'event',
+      title: 'Review',
+    });
+    expect(
+      tunedAnswer({ calendar: 'Work', kind: 'task', list: 'Shopping', title: 'Milk' }, names),
+    ).toEqual({ kind: 'task', list: 'Shopping', title: 'Milk' });
+    expect(tunedAnswer({ kind: 'event', list: 'Shopping', title: 'Dinner' }, names)).toEqual({
+      kind: 'event',
+      title: 'Dinner',
+    });
+    // No names shown, none written.
+    expect(tunedAnswer({ calendar: 'Work', kind: 'event', title: 'Review' })).toEqual({
+      kind: 'event',
+      title: 'Review',
     });
   });
 });
@@ -194,6 +315,85 @@ describe('tunedTurn', () => {
       text: 'actually the 20th',
     });
     expect(result.kind === 'parsed' && result.prefill.date).toBe('2027-03-20');
+  });
+
+  it('puts a first phrase in the calendar or on the list its answer names', async () => {
+    const names = { calendars: ['Work', 'Family'], lists: ['Reminders', 'Shopping'] };
+    const first = { ...names, draft: undefined, earlier: [], referenceDate: TODAY, text: 'x' };
+    const review = answering({ calendar: 'work', kind: 'event', title: 'Review' });
+    await expect(tunedTurn(review.model, first)).resolves.toMatchObject({
+      calendar: 'Work',
+      kind: 'parsed',
+    });
+    expect(review.prompts[0]).toContain('\nCalendars: ["Work","Family"]\n');
+    const milk = answering({ kind: 'task', list: 'Shopping', title: 'Milk' });
+    await expect(tunedTurn(milk.model, first)).resolves.toEqual({
+      kind: 'task',
+      list: 'Shopping',
+      prefill: { date: TODAY, title: 'Milk' },
+    });
+    // Only a to-do goes on a list: one named makes the phrase a to-do, whatever kind was written.
+    const eggs = answering({ kind: 'event', list: 'shopping', title: 'Eggs' });
+    await expect(tunedTurn(eggs.model, first)).resolves.toMatchObject({
+      kind: 'task',
+      list: 'Shopping',
+    });
+    // A calendar named beside it says an event.
+    const both = answering({
+      calendar: 'Family',
+      kind: 'event',
+      list: 'Shopping',
+      title: 'Dinner',
+    });
+    const dinner = await tunedTurn(both.model, first);
+    expect(dinner).toMatchObject({ calendar: 'Family', kind: 'parsed' });
+    expect(dinner).not.toHaveProperty('list');
+  });
+
+  it('keeps no name that was not listed, and none without a choice', async () => {
+    const answer = { calendar: 'School', kind: 'event', list: 'Chores', title: 'Review' };
+    const turn = { draft: undefined, earlier: [], referenceDate: TODAY, text: 'x' };
+    const listed = await tunedTurn(answering(answer).model, {
+      ...turn,
+      calendars: ['Work', 'Family'],
+      lists: ['Reminders', 'Shopping'],
+    });
+    expect(listed).toMatchObject({ kind: 'parsed' });
+    expect(listed).not.toHaveProperty('calendar');
+    expect(listed).not.toHaveProperty('list');
+    // One calendar is no choice: its name was not shown, so it is not taken either.
+    const single = await tunedTurn(answering({ ...answer, calendar: 'Work' }).model, {
+      ...turn,
+      calendars: ['Work'],
+    });
+    expect(single).not.toHaveProperty('calendar');
+  });
+
+  it('moves a draft to the calendar or the list a later turn names, by the draft’s kind', async () => {
+    const names = { calendars: ['Work', 'Family'], lists: ['Reminders', 'Shopping'] };
+    const answer = { calendar: 'family', kind: 'event', list: 'Shopping', title: 'Lunch with Tom' };
+    const turn = { ...names, earlier: ['Lunch'], referenceDate: TODAY, text: 'x' };
+    const moved = await tunedTurn(answering(answer).model, { ...turn, draft: lunch });
+    expect(moved).toMatchObject({ calendar: 'Family', kind: 'parsed' });
+    expect(moved).not.toHaveProperty('list');
+    // A to-do keeps its kind: the list is its, a calendar is not.
+    const todo: TurnDraft = {
+      guests: [],
+      kind: 'task',
+      prefill: {
+        date: TODAY,
+        endTime: '01:00',
+        isAllDay: true,
+        startTime: '00:00',
+        title: 'Milk',
+      },
+    };
+    const listed = await tunedTurn(answering({ ...answer, kind: 'task', title: 'Milk' }).model, {
+      ...turn,
+      draft: todo,
+    });
+    expect(listed).toMatchObject({ kind: 'parsed', list: 'Shopping' });
+    expect(listed).not.toHaveProperty('calendar');
   });
 
   it('turns down empty words without asking, and a model that fails', async () => {

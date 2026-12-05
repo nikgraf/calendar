@@ -81,6 +81,12 @@ export const answerQuestion = async (
   if (reading.kind === 'nothing') {
     return { outcome: reading, question };
   }
+  if (reading.kind === 'act') {
+    return {
+      outcome: { kind: 'failed', reason: "That can't be done from an answer yet." },
+      question,
+    };
+  }
   if (reading.kind === 'failed') {
     // What the code held of a refused plan is the next question's turn before.
     return { outcome: { kind: 'failed', reason: reading.reason }, plan: reading.plan, question };

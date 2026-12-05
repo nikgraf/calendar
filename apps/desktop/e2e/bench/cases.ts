@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { Contact } from '@calendar/core';
+import type { TunedContainers } from '@calendar/ai';
+import { Contact, searchWords } from '@calendar/core';
 import { Schema } from 'effect';
 
 /**
@@ -13,6 +14,10 @@ import { Schema } from 'effect';
  * would put the event — never a literal date, since the bench runs on
  * "today": a weekday, an offset from today, a day of the month, a time,
  * folded text.
+ *
+ * A case may list the calendars and to-do lists its user has (`calendars`,
+ * `lists`): the prompt then shows their names, and a turn's expectation
+ * says which one the words put the draft in (`calendar`, `list`).
  */
 
 const Guests = Schema.Struct({
@@ -42,6 +47,11 @@ export const Expectation = Schema.Struct({
   /** The times came from a meal or part of the day, not a stated clock time. */
   assumedTime: Schema.optional(Schema.Boolean),
   /**
+   * The calendar the words put the event in, by its name as the case
+   * lists it; `null` for none said (the draft's stays the form's).
+   */
+  calendar: Schema.optional(Schema.NullOr(Schema.String)),
+  /**
    * The day of the month (1–31) a date said by its number lands on ("the
    * 23rd", "Oct 20"): never a year. The date is then also held to the
    * next such day from today on; a later turn may keep the month of the
@@ -61,6 +71,8 @@ export const Expectation = Schema.Struct({
   guests: Schema.optional(Guests),
   isAllDay: Schema.optional(Schema.Boolean),
   kind: Schema.optional(Schema.Literals(['event', 'task'])),
+  /** The to-do list the words put the to-do on, by its name as the case lists it; `null` for none said. */
+  list: Schema.optional(Schema.NullOr(Schema.String)),
   /** Folded text the location must contain; `null` for no location at all. */
   location: Schema.optional(Schema.NullOr(Schema.String)),
   /** The whole location, compared folded: for a turn that must not keep what was there. */
@@ -122,9 +134,16 @@ const CaseFile = Schema.Struct({
    * a test nobody tuned to. The README says how the set is kept.
    */
   blind: Schema.optional(Schema.Boolean),
+  /**
+   * The names of the calendars the user can put an event in, in the
+   * picker's order: every turn's prompt lists them.
+   */
+  calendars: Schema.optional(Schema.Array(Schema.String)),
   /** The address book (a key in contacts.json) names are looked up in. */
   contacts: Schema.optional(Schema.String),
   lang: Schema.Literals(['de', 'en']),
+  /** The names of the user's to-do lists, in the picker's order. */
+  lists: Schema.optional(Schema.Array(Schema.String)),
   /** The recogniser's locale; the language picks a default. */
   locale: Schema.optional(Schema.String),
   tags: Schema.optional(Schema.Array(Schema.String)),
@@ -164,6 +183,19 @@ const checkPlace = (parsed: typeof CaseFile.Type): void => {
   }
 };
 
+/** A calendar or list a turn expects is one the case lists: else no answer could pass. */
+const checkContainers = (parsed: typeof CaseFile.Type): void => {
+  for (const turn of parsed.turns) {
+    const { calendar, list } = turn.expect;
+    if (typeof calendar === 'string' && !(parsed.calendars ?? []).includes(calendar)) {
+      throw new Error(`calendar "${calendar}" is not one of the case's calendars`);
+    }
+    if (typeof list === 'string' && !(parsed.lists ?? []).includes(list)) {
+      throw new Error(`list "${list}" is not one of the case's lists`);
+    }
+  }
+};
+
 /** A case's repeat days are weekday codes: a typo there would be a case no answer can pass. */
 const checkByDay = (parsed: typeof CaseFile.Type): void => {
   for (const turn of parsed.turns) {
@@ -185,6 +217,7 @@ export const loadCases = (dir: string): ReadonlyArray<BenchCase> =>
       try {
         parsed = decodeCase(JSON.parse(readFileSync(join(dir, file), 'utf8')));
         checkByDay(parsed);
+        checkContainers(parsed);
         checkPlace(parsed);
       } catch (error) {
         throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`, {
@@ -235,6 +268,46 @@ export const filterCases = (
           benchCase.tags.some((tag) => tag.toLowerCase() === term),
       ),
   );
+};
+
+/**
+ * The calendars and lists a run shows the cases that list none of their
+ * own (`MODEL_BENCH_CONTAINERS=default`): the ask bench's, by name
+ * (`BENCH_CONTAINERS` in `ask.ts`).
+ */
+export const DEFAULT_CONTAINERS = {
+  calendars: ['Work', 'Family', 'Arbeit', 'Familie', 'Football club'],
+  lists: ['Groceries', 'Errands', 'Einkauf', 'Haushalt'],
+} as const;
+
+/** Whether a name shares a word with the words said: either starts the other, as Ask looks a name up. */
+const sharesWord = (name: string, said: ReadonlyArray<string>): boolean =>
+  searchWords(name).some((own) =>
+    said.some((word) => word.startsWith(own) || (word.length >= 4 && own.startsWith(word))),
+  );
+
+/**
+ * The calendars and lists a case's prompts list: its own, or with
+ * `defaults` the default ones for a case that lists none. A default name
+ * that shares a word with what the case says is left out: "family dinner"
+ * beside a calendar called Family would be a case about calendars, which
+ * the case was not written as.
+ */
+export const containersOf = (
+  benchCase: Pick<BenchCase, 'calendars' | 'lists' | 'turns'>,
+  { defaults = false }: { readonly defaults?: boolean } = {},
+): TunedContainers => {
+  if (benchCase.calendars !== undefined || benchCase.lists !== undefined || !defaults) {
+    return { calendars: benchCase.calendars, lists: benchCase.lists };
+  }
+  const said = benchCase.turns.flatMap((turn) =>
+    searchWords('text' in turn.input ? turn.input.text : turn.input.transcript),
+  );
+  const unsaid = (names: ReadonlyArray<string>) => names.filter((name) => !sharesWord(name, said));
+  return {
+    calendars: unsaid(DEFAULT_CONTAINERS.calendars),
+    lists: unsaid(DEFAULT_CONTAINERS.lists),
+  };
 };
 
 /** The recogniser's locale for a case: its own, else its language's default. */

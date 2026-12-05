@@ -1,4 +1,5 @@
 import { validateEventDraft } from '@calendar/core';
+import type { TunedContainers } from './containerNames.ts';
 import { type LanguageModel, ModelUnavailableError } from './model.ts';
 import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
 import { saidDate } from './said.ts';
@@ -13,7 +14,12 @@ import type { TurnDraft } from './tunedResult.ts';
  * hold refused, the step written.
  */
 
-export interface FirstPhrase {
+/**
+ * A reader is one for every editor, so the calendars and lists the open
+ * one can choose from come with each phrase: their names, in the pickers'
+ * order (`TunedContainers`).
+ */
+export interface FirstPhrase extends TunedContainers {
   /** The day the item lands on when the words give none: the one on show. */
   readonly fallbackDate?: string | undefined;
   /** Told what the model was asked and what it wrote, for the session log. */
@@ -23,7 +29,7 @@ export interface FirstPhrase {
   readonly timeZone: string;
 }
 
-export interface ChangePhrase {
+export interface ChangePhrase extends TunedContainers {
   readonly draft: TurnDraft;
   /** Told what the model was asked and what it wrote, for the session log. */
   readonly onExchange?: ((exchange: TunedExchange) => void) | undefined;
@@ -106,13 +112,29 @@ const writesLastDay = (answer: unknown, referenceDate: string): boolean => {
  * check of the result; and notes shown only when short.
  */
 export const tunedReader = (model: LanguageModel): PhraseReader => ({
-  change: async ({ draft, onExchange, referenceDate, said, timeZone, utterance }) => {
+  change: async ({
+    calendars,
+    draft,
+    lists,
+    onExchange,
+    referenceDate,
+    said,
+    timeZone,
+    utterance,
+  }) => {
     await unavailable(model);
     const shown: TurnDraft = { ...draft, notes: shownNotes(draft.notes) };
     let saidDay = false;
     const result = await tunedTurn(
       model,
-      { draft: shown, earlier: said.slice(-SAID_BEFORE), referenceDate, text: utterance },
+      {
+        calendars,
+        draft: shown,
+        earlier: said.slice(-SAID_BEFORE),
+        lists,
+        referenceDate,
+        text: utterance,
+      },
       {
         adjust: (answer) => {
           saidDay = writesDay(answer);
@@ -132,7 +154,15 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
     }
     return saidDay ? { ...result, saidDay: true } : result;
   },
-  first: async ({ fallbackDate, onExchange, phrase, referenceDate, timeZone }) => {
+  first: async ({
+    calendars,
+    fallbackDate,
+    lists,
+    onExchange,
+    phrase,
+    referenceDate,
+    timeZone,
+  }) => {
     await unavailable(model);
     // No day written: the day on show, not today. Set before the result
     // is made, so a repeat starts and a night ends from that day.
@@ -146,7 +176,7 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
         : { ...answer, date: fallbackDate };
     const result = await tunedTurn(
       model,
-      { draft: undefined, earlier: [], referenceDate, text: phrase },
+      { calendars, draft: undefined, earlier: [], lists, referenceDate, text: phrase },
       { adjust: onShow, onExchange },
     );
     if (result.kind === 'rejected') {

@@ -32,9 +32,13 @@ import type { PlaceOutcome } from './places.ts';
  * added, as the thread folds them in (`draftExtras.ts`).
  */
 export interface BenchDraft {
+  /** The calendar the words put an event in, by its name as the prompt listed it: none said, none. */
+  readonly calendar?: string | undefined;
   readonly choices: ReadonlyArray<InviteeChoice>;
   readonly guests: ReadonlyArray<AttendeeInput>;
   readonly item: QuickAddItem;
+  /** The to-do list the words put a to-do on, by its name as the prompt listed it. */
+  readonly list?: string | undefined;
   readonly notes?: string | undefined;
   /**
    * What the app's lookup made of the turn's location, against the place
@@ -52,6 +56,8 @@ export type Outcome =
 /** What an expectation can be about; the score counts each apart. */
 export type Field =
   | 'allDay'
+  /** The calendar or the to-do list the words named. */
+  | 'container'
   | 'date'
   | 'guests'
   | 'kind'
@@ -79,6 +85,7 @@ export const FIELDS: ReadonlyArray<Field> = [
   'guests',
   'notes',
   'reminders',
+  'container',
   'unsaid',
   'unchanged',
   'rejected',
@@ -137,7 +144,8 @@ const alertsAfter = (
  * invite looked up in the address book (`resolveInvitees`, every match
  * of `contactsNamed`), the ones they take off removed, a note added to
  * the notes, the notifications said added to the draft's (a to-do's as
- * its alerts, `applyAlarmChange`).
+ * its alerts, `applyAlarmChange`), a calendar or a list the words name
+ * in place of the one named before.
  */
 export const applyResult = async (
   previous: BenchDraft | undefined,
@@ -157,6 +165,7 @@ export const applyResult = async (
         choices: [],
         guests: [],
         item: { kind: 'task', prefill: result.prefill },
+        list: result.list,
         notes,
         reminders: alertsAfter(previous?.reminders, result.reminders),
       },
@@ -190,7 +199,15 @@ export const applyResult = async (
             applyReminderChange(remindersOf(previous?.reminders), result.reminders).reminders,
           );
   return {
-    draft: { choices, guests, item, notes, reminders },
+    draft: {
+      calendar: result.calendar ?? previous?.calendar,
+      choices,
+      guests,
+      item,
+      list: result.list ?? previous?.list,
+      notes,
+      reminders,
+    },
     kind: 'draft',
   };
 };
@@ -229,6 +246,7 @@ const describeGuests = (draft: BenchDraft): string =>
  * draft changes both, and an expectation about either covers it.
  */
 const VIEW_KEYS = [
+  'container',
   'date',
   'guests',
   'kind',
@@ -253,9 +271,18 @@ const spanText = (item: QuickAddItem): string => {
   return days === 0 ? '' : ` +${String(days)}d`;
 };
 
+/** The calendar or list a draft was put in by words, as the rules compare it: none said, nothing. */
+const containerText = (draft: BenchDraft): string => {
+  if (draft.calendar !== undefined) {
+    return `calendar ${fold(draft.calendar)}`;
+  }
+  return draft.list === undefined ? '' : `list ${fold(draft.list)}`;
+};
+
 const viewOf = (draft: BenchDraft): Readonly<Record<ViewKey, string>> => {
   const { item } = draft;
   return {
+    container: containerText(draft),
     date: item.prefill.date,
     guests: `${sortedText(draft.guests.map((guest) => emailKey(guest.email)))}|${sortedText(
       draft.choices.map((choice) => fold(choice.name)),
@@ -299,6 +326,7 @@ const ABOUT: ReadonlyArray<{
   { field: 'guests', keys: ['guests'], view: 'guests' },
   { field: 'notes', keys: ['notes'], view: 'notes' },
   { field: 'reminders', keys: ['reminders'], view: 'reminders' },
+  { field: 'container', keys: ['calendar', 'list'], view: 'container' },
 ];
 
 const about = (expectation: Expectation) =>
@@ -567,6 +595,18 @@ const checkReminders = (expectation: Expectation, draft: BenchDraft, fail: Fail)
 };
 
 /**
+ * Whether the draft is in the calendar or on the list the words named,
+ * and in none where they named none (`null`).
+ */
+const checkContainer = (expectation: Expectation, draft: BenchDraft, fail: Fail): void => {
+  const wanted = (name: string | null | undefined, got: string | undefined): boolean =>
+    name === undefined || (name === null ? got === undefined : fold(got ?? '') === fold(name));
+  if (!wanted(expectation.calendar, draft.calendar) || !wanted(expectation.list, draft.list)) {
+    fail('container', containerText(draft) || 'no calendar or list');
+  }
+};
+
+/**
  * The unchanged rule: whether each part of the draft the expectation is
  * not about reads as it did before the turn.
  */
@@ -588,6 +628,7 @@ const checkUnchanged = (
 
 /** What each part a phrase may leave out reads as when the draft has none. */
 const EMPTY_VIEW: Readonly<Partial<Record<ViewKey, string>>> = {
+  container: '',
   guests: '|',
   location: '',
   notes: '',
@@ -597,7 +638,8 @@ const EMPTY_VIEW: Readonly<Partial<Record<ViewKey, string>>> = {
 
 /**
  * The unsaid rule: a first phrase makes a place, a repeat, guests, a note
- * or a notification only where the expectation names one, and runs over
+ * or a notification, and names a calendar or a list, only where the
+ * expectation names one, and runs over
  * several days only where it names how many (`spanDays`, `endWeekday`)
  * or an end before its start, which is a night. The app's
  * pipeline cannot invent these (the grounding holds them against the
@@ -674,6 +716,7 @@ export const check = (
   checkGuests(expectation, draft, fail);
   checkNotes(expectation, draft, fail);
   checkReminders(expectation, draft, fail);
+  checkContainer(expectation, draft, fail);
   if (previous === undefined) {
     checkUnsaid(expectation, draft, fail);
   } else {
