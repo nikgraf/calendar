@@ -63,9 +63,10 @@ conversions, accounts, settings, conflicts, the pending-op queue.
   errors.
 - `search` is the app's own search (`searchCalendar`,
   docs/architecture.md → Search) held to a grant (`ops/search.ts`):
-  events of any age and tasks, with or without a due day, by the words
-  they hold, narrowed by `kind`, `fromDate`/`toDate`, `calendars` and
-  `lists`. It answers the app's groups — `best`, `upcoming`, `past`,
+  events of any age (Apple Calendar's two years either side of today:
+  EventKit answers the index only bounded reads) and tasks, with or
+  without a due day, by the words they hold, narrowed by `kind`,
+  `fromDate`/`toDate`, `calendars` and `lists`. It answers the app's groups — `best`, `upcoming`, `past`,
   `tasks`, 50 at most each, `truncated` when one held more — in the
   shapes and with the refs the lists return. A read: it takes `read` or
   more, and a free/busy-only calendar is not searched. See Permissions →
@@ -144,11 +145,14 @@ would tell an agent about text it may not read:
   its filters.
 
 A query needs at least one word (with the grant as its only filter, none
-would list everything) and takes 200 characters. `toDate` reaches at
-most the search window's two years ahead: a matching series is walked
-from now to the last day asked for, and fifty weekly series walked to a
-day far off took four seconds on the main thread. Days in the past cost
-what they cost the app's own search (todo.md → Search follow-ups).
+would list everything) and takes 200 characters. `fromDate` and `toDate`
+reach at most the search window's two years ahead. A matching series is
+walked from now to the last day asked for, and fifty weekly series
+walked to a day far off took four seconds on the main thread; without a
+last day it is looked for up to the window's end, so a first day past
+that would answer without any repeating event and is refused instead.
+Days in the past cost what they cost the app's own search (todo.md →
+Search follow-ups).
 
 ### Resolving the real container
 

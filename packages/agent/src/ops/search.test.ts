@@ -85,6 +85,37 @@ const seedEverywhere = (word: string) =>
     );
   });
 
+/** More items titled `word` than a group lists: events in `calendar`, tasks in `list`. */
+const seedMany = (word: string, calendar: string, list: string) =>
+  Effect.gen(function* () {
+    const many = Array.from({ length: SEARCH_GROUP_LIMIT + 1 }, (_, index) => index);
+    yield* (yield* EventRepo).upsertMany(
+      many.map((index) =>
+        googleEvent(
+          `${word}-${calendar}-${index}`,
+          calendar,
+          `${word} ${index}`,
+          base + index * HOUR,
+        ),
+      ),
+    );
+    yield* (yield* TaskRepo).upsertTasks(
+      many.map(
+        (index) =>
+          new TaskRecord({
+            accountId: APPLE_REMINDERS_ACCOUNT_ID,
+            id: `${word}-${list}-${index}`,
+            listId: list,
+            provider: 'apple',
+            status: 'needsAction',
+            title: `${word} ${index}`,
+            updatedAt: 1,
+          }),
+      ),
+      1,
+    );
+  });
+
 /** A visible Google calendar of any account. */
 const calendarOf = (accountId: string, id: string) =>
   new CalendarInfo({
@@ -189,13 +220,16 @@ describe('search', () => {
     return Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
       yield* seedEverywhere('Budget');
+      // More than a group lists, where no grant reaches: searched after all,
+      // they would be cut short, and `truncated` would say so.
+      yield* seedMany('Retreat', 'private', 'list-b');
       // No readable calendar and no readable list: an empty filter would mean "any".
       for (const agent of [
         agentWith({}),
         agentWith({ calendars: [grantCalendar('private', 'freeBusy')] }),
         agentWith({ calendars: [grantCalendar('hidden', 'write')] }),
       ]) {
-        for (const query of ['budget', 'standup', 'call', 'dentist']) {
+        for (const query of ['budget', 'standup', 'call', 'dentist', 'retreat']) {
           expect(yield* searchAs(agent, { query })).toEqual(NOTHING);
         }
       }
@@ -203,9 +237,11 @@ describe('search', () => {
       const lists = agentWith({ taskLists: [grantList('list-a', 'read')] });
       expect(titles(yield* searchAs(lists, { query: 'budget' }))).toEqual(['Budget in list-a']);
       expect(yield* searchAs(lists, { kind: 'event', query: 'budget' })).toEqual(NOTHING);
+      expect(yield* searchAs(lists, { query: 'retreat' })).toEqual(NOTHING);
       const calendars = agentWith({ calendars: [grantCalendar('work', 'read')] });
       expect(titles(yield* searchAs(calendars, { query: 'budget' }))).toEqual(['Budget in work']);
       expect(yield* searchAs(calendars, { kind: 'task', query: 'budget' })).toEqual(NOTHING);
+      expect(yield* searchAs(calendars, { query: 'retreat' })).toEqual(NOTHING);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -261,6 +297,34 @@ describe('search', () => {
       expect(
         (yield* failureOf(callTool(agent, 'search', { calendars: [listA], query: 'budget' })))._tag,
       ).toBe('InvalidInput');
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('what it may not read shapes neither the best matches nor what is cut short', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      // Seven it may read: one holds the word in its title, six in their notes.
+      yield* (yield* EventRepo).upsertMany([
+        googleEvent('titled', 'work', 'Retreat', base + HOUR),
+        ...Array.from({ length: 6 }, (_, index) =>
+          googleEvent(`noted-${index}`, 'work', `Planning ${index}`, base + (index + 2) * HOUR, {
+            description: 'For the retreat',
+          }),
+        ),
+      ]);
+      // And more title matches than a group lists where it may not read.
+      // Found first and dropped afterwards, they would tie with the one
+      // titled match (no best match stands out), fill the fifty and report
+      // a cut.
+      yield* seedMany('Retreat', 'private', 'list-b');
+      const answer = yield* searchAs(reader(), { query: 'retreat' });
+      expect(answer.best).toMatchObject([{ event: { title: 'Retreat' } }]);
+      expect(answer.upcoming.map((event) => event.title)).toEqual(
+        Array.from({ length: 6 }, (_, index) => `Planning ${index}`),
+      );
+      expect(answer.tasks).toEqual([]);
+      expect(answer.truncated).toBeUndefined();
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -394,6 +458,11 @@ describe('search', () => {
       expect(
         titles(yield* searchAs(agent, { query: 'standup', toDate: windowEnd.toString() })),
       ).toEqual(['Standup']);
+      // A repeating event is looked for up to that day, from a first day inside it.
+      const nextYear = today.toPlainDate().add({ years: 1 }).toString();
+      expect(titles(yield* searchAs(agent, { fromDate: nextYear, query: 'weekly' }))).toEqual([
+        'Weekly sync',
+      ]);
       for (const input of [
         { query: '' },
         // No letter or digit: with the grant as its only filter this would list everything.
@@ -403,6 +472,8 @@ describe('search', () => {
         { query: 'standup', toDate: 'tomorrow' },
         { fromDate: '2026-03-02', query: 'standup', toDate: '2026-03-01' },
         { query: 'standup', toDate: windowEnd.add({ days: 1 }).toString() },
+        // Past that day no repeating event is looked for: refused, not answered without them.
+        { fromDate: windowEnd.add({ days: 1 }).toString(), query: 'weekly' },
         { query: 'standup', toDate: '9999-12-31' },
         { query: 'standup', timeZone: 'Mars/Olympus' },
         { kind: 'reminder', query: 'standup' },

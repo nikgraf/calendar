@@ -2044,7 +2044,7 @@ was cut (pruned 2026-11-17).
   spelling is tried only for a word nothing in the whole index holds, a
   yes or no about hidden calendars; `near` and `suggestions` stay out
   for the same reason. Rejected: filtering the hits afterwards, an index
-  per grant. A query needs a word; `toDate` reaches two years ahead.
+  per grant. A query needs a word; its days reach two years ahead.
   Open: no typo tolerance for agents; the cost of days in the past.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)

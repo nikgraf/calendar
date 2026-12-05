@@ -71,13 +71,18 @@ export const search = (directory: Directory, input: ToolInput<'search'>) =>
     }
     // A matching series is walked from now to the query's last day: with one
     // far off, fifty weekly series took four seconds on the main thread. Up
-    // to the search window's end the walk is the app's own search's.
-    if (input.toDate !== undefined) {
-      const zone = engineZoneId(timeZone);
-      const lastDayEnd = daySpanRange(Temporal.PlainDate.from(input.toDate), 1, zone).endUtc;
-      if (lastDayEnd > searchWindow(yield* Clock.currentTimeMillis, zone).endUtc) {
+    // to the search window's end the walk is the app's own search's. Without
+    // a last day a series is looked for up to that end, so a first day past
+    // it would answer without any repeating event: refused too.
+    const zone = engineZoneId(timeZone);
+    const windowEnd = searchWindow(yield* Clock.currentTimeMillis, zone).endUtc;
+    for (const day of [input.fromDate, input.toDate]) {
+      if (
+        day !== undefined &&
+        daySpanRange(Temporal.PlainDate.from(day), 1, zone).endUtc > windowEnd
+      ) {
         return yield* invalid(
-          `toDate may be at most ${SEARCH_WINDOW_YEARS} years from today; without it the search has no last day.`,
+          `fromDate and toDate may be at most ${SEARCH_WINDOW_YEARS} years from today. Without them every day is searched, for a repeating event up to ${SEARCH_WINDOW_YEARS} years ahead.`,
         );
       }
     }
