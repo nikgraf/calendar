@@ -126,9 +126,11 @@ export const search = (directory: Directory, input: ToolInput<'search'>) =>
     };
     const found = yield* searchCalendar(query, timeZone);
 
-    // The query names a calendar or list by an "account:id" text key. What
-    // goes out is checked by the pair itself, so two keys that read alike
-    // cannot stand for each other.
+    // The query names a calendar or list by an "account:id" text key. Each
+    // hit is checked by the pair itself before it goes out, so none goes out
+    // on a key that reads like a granted one. The best matches and the totals
+    // are counted before this check, by those keys: no account id holds a
+    // colon, so two keys cannot read alike today.
     const readableEvent = (event: EventRecord): boolean =>
       events &&
       calendars.some(

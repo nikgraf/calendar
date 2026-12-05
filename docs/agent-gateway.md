@@ -141,8 +141,11 @@ would tell an agent about text it may not read:
 - **`suggestions` and `near` are not returned.** They count guests,
   places and spellings over the whole corpus.
 - **Each hit is checked again** by its own account and calendar or list
-  before it goes out, so the answer does not rest on how the query reads
-  its filters.
+  before it goes out. The query names a calendar or list by an
+  `account:id` text key, and no hit goes out on a key that merely reads
+  like a granted one. The best matches and `truncated` are worked out
+  before this check, by those keys; no account id holds a colon, so two
+  keys cannot read alike today.
 
 A query needs at least one word (with the grant as its only filter, none
 would list everything) and takes 200 characters. `fromDate` and `toDate`
