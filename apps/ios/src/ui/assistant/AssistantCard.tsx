@@ -119,7 +119,12 @@ export function AssistantCard({
       <View style={styles.top}>
         <View style={styles.container}>
           {color ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
-          <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.secondary}>
+          <Text
+            maxFontSizeMultiplier={BOX_FONT_SCALE}
+            numberOfLines={1}
+            style={styles.secondary}
+            testID="assistant-card-container"
+          >
             {container ?? (draft.item.kind === 'task' ? 'To-do' : 'Event')}
           </Text>
         </View>

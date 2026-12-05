@@ -14,6 +14,7 @@ import {
   type EditorSourceKind,
   type EditorView,
   editorTitle,
+  openingWords,
   stepName,
   stepSource,
   useMarkLesson,
@@ -473,7 +474,7 @@ export function EditorPanel({
               editKey={userEdits}
               editor={editor}
               focusSignal={quickAddFocus}
-              initialText={seed.quickAddText}
+              initialText={openingWords(seed)}
               note={seed.thread?.note}
               onCapture={onCapture}
               onEdit={() => switcher.flip('form')}
@@ -485,6 +486,7 @@ export function EditorPanel({
                 }
                 return message;
               }}
+              said={seed.said}
               taskLists={taskLists}
               timeZone={timeZone}
             />

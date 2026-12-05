@@ -177,8 +177,12 @@ export interface AssistantSession extends SessionAbout {
   readonly id: string;
   /** Drafts not written when the editor closed. */
   readonly left: number;
-  /** What the thread began as: a new item, a saved one opened, or a capture's drafts. */
-  readonly origin: 'capture' | 'new' | 'saved';
+  /**
+   * What the thread began as: a new item, a saved one opened, a capture's
+   * drafts, or the copy of an entry an Ask answer found (its first turn
+   * changes the copy, as a saved item's changes the item).
+   */
+  readonly origin: 'answer' | 'capture' | 'new' | 'saved';
   readonly picks: ReadonlyArray<SessionPick>;
   /** The items written, in order. None: the thread was abandoned. */
   readonly saved: ReadonlyArray<SessionSaved>;

@@ -1,24 +1,28 @@
-import { type AskTurn, type LanguageModel, tunedAsk } from '@calendar/ai';
+import { type AskAct, type AskTurn, type LanguageModel, tunedAsk } from '@calendar/ai';
 import {
   type AskAnswer,
   askAnswerSentence,
   type AskResult,
   type BackendClient,
   type CalendarInfo,
+  type SearchBestHit,
   type SearchQuery,
   type TaskListInfo,
 } from '@calendar/core';
 import { Effect } from 'effect';
 import { useRef, useState } from 'react';
 import { errorMessage } from './action.ts';
+import { type AskActOpening, askActOpening, askActSentence, askActTarget } from './askAct.ts';
 import { useToday } from './hooks.ts';
 
 /**
  * Ask your calendar: a thread of questions, each planned by the
  * Assistant's model (`tunedAsk`), run over the search index (the `ask`
  * rpc) and answered in a sentence the code writes (`askAnswerSentence`).
- * A follow-up reads the plan before it ("how often this year?"). There is
- * no undo: a question is cheap to ask again.
+ * A follow-up reads the plan before it ("how often this year?"), or asks
+ * for something done with what it found ("plan another one next Friday",
+ * "move it to 3": `askAct.ts`), which opens the editor. There is no undo:
+ * a question is cheap to ask again, and an act writes nothing itself.
  */
 
 /** How a question was answered. */
@@ -29,6 +33,17 @@ export type AskOutcome =
       /** What was looked for: Search opens it as words and tokens. */
       readonly query: SearchQuery;
       readonly result: AskResult;
+      readonly sentence: string;
+    }
+  /**
+   * The words asked for something done with the entry the answer before
+   * found (`row`, under the question `found`): the editor opened on it.
+   */
+  | {
+      readonly act: AskAct;
+      readonly found: string;
+      readonly kind: 'acted';
+      readonly row: SearchBestHit;
       readonly sentence: string;
     }
   /** The words asked the calendar nothing. */
@@ -51,6 +66,38 @@ export const askTurnBefore = (turns: ReadonlyArray<AskThreadTurn>): AskTurn | un
     }
   }
   return undefined;
+};
+
+/**
+ * What an act's words did: the entry the latest planned question found is
+ * the one they are about (`askActTarget`), or the reason there is none.
+ * The turn carries no plan, so a question after it still reads the one
+ * that found the entry.
+ */
+export const actedOn = (
+  act: AskAct,
+  turns: ReadonlyArray<AskThreadTurn>,
+  containers: {
+    readonly calendars: ReadonlyArray<CalendarInfo>;
+    readonly taskLists: ReadonlyArray<TaskListInfo>;
+  },
+): AskOutcome => {
+  const before = turns.findLast((turn) => turn.plan !== undefined);
+  const answered = before?.outcome.kind === 'answered' ? before.outcome : undefined;
+  const target = askActTarget(
+    act,
+    answered === undefined ? undefined : { answer: answered.answer, rows: answered.result.rows },
+    containers,
+  );
+  return 'reason' in target
+    ? { kind: 'failed', reason: target.reason }
+    : {
+        act,
+        found: before?.question ?? '',
+        kind: 'acted',
+        row: target.row,
+        sentence: askActSentence(act, target.row),
+      };
 };
 
 export interface AskInput {
@@ -82,10 +129,7 @@ export const answerQuestion = async (
     return { outcome: reading, question };
   }
   if (reading.kind === 'act') {
-    return {
-      outcome: { kind: 'failed', reason: "That can't be done from an answer yet." },
-      question,
-    };
+    return { outcome: actedOn(reading.act, turns, context), question };
   }
   if (reading.kind === 'failed') {
     // What the code held of a refused plan is the next question's turn before.
@@ -150,9 +194,18 @@ export const droppedQuestion = (thread: AskThreadState, id: number): AskThreadSt
  * (the apps hold the field until then); `drop` lets the question on its
  * way go (`dropPhrase`: a dictated phrase that grew). A question that
  * fails (the model gone, the lookup) is a turn that says so, so neither
- * rejects: each resolves when the turn is in.
+ * rejects: each resolves when the turn is in. An act's turn is handed on
+ * (`onAct`) as the editor to open for it, unless the thread moved on
+ * while its words were read.
  */
-export const useAskThread = ({ timeZone, ...input }: Omit<AskInput, 'today'>) => {
+export const useAskThread = ({
+  onAct,
+  timeZone,
+  ...input
+}: Omit<AskInput, 'today'> & {
+  /** An act was asked for: the app opens its editor (`askActOpening`). */
+  readonly onAct?: ((opening: AskActOpening) => void) | undefined;
+}) => {
   const [thread, setThread] = useState<AskThreadState>({ id: 0, pending: null, turns: [] });
   const ids = useRef(0);
   const today = useToday(timeZone);
@@ -164,6 +217,10 @@ export const useAskThread = ({ timeZone, ...input }: Omit<AskInput, 'today'>) =>
       turn = { outcome: { kind: 'failed', reason: errorMessage(error) }, question };
     }
     setThread((latest) => landAskTurn(latest, id, turn));
+    if (turn.outcome.kind === 'acted' && ids.current === id) {
+      const { calendars, taskLists } = input;
+      onAct?.(askActOpening(turn.outcome, question, { calendars, taskLists, timeZone, today }));
+    }
     return undefined;
   };
   return {

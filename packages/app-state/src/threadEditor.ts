@@ -66,11 +66,22 @@ import {
 } from './threadRefusal.ts';
 import { movedFrom, noChangeLines, shownMarks } from './threadSteps.ts';
 
-/** Drafts an editor opens with already made — a capture's events, as one thread. */
+/**
+ * Drafts an editor opens with already made, as one thread: a capture's
+ * events, or the copy of an entry an Ask answer found (`askActOpening`).
+ */
 export interface ThreadSeed {
+  /** What the first draft holds beyond its item: where a copy goes. */
+  readonly extras?: DraftExtras | undefined;
   readonly items: ReadonlyArray<QuickAddItem>;
   /** A caveat about the drafts, shown with the thread (the text was cut short). */
   readonly note?: string | undefined;
+  /**
+   * A copy from an answer: `utterance` is the question that found the
+   * entry, a heading over the draft and not words said to it, so the
+   * first turn reads none before it (`StartOptions.unsaid`).
+   */
+  readonly origin?: 'answer' | undefined;
   readonly utterance: string;
 }
 
@@ -85,12 +96,50 @@ export type FlashField = DraftField | 'calendar' | 'guests' | 'list' | 'notes' |
  * Existing event (edit mode), a prefilled slot (create mode), or a thread
  * of drafts. The Create with AI lesson opens a new item with a phrase
  * already in the quick-add field (`quickAddText`) and its frame above it
- * (`lesson`).
+ * (`lesson`). An act from an Ask answer opens with words to say
+ * (`said`): the Assistant's field holds them and sends them itself once
+ * the thread holds its draft (`useSaidOnOpen`).
  */
 export type EditorSeed = EventEditorSeed & {
   readonly lesson?: 'create' | undefined;
   readonly quickAddText?: string | undefined;
+  readonly said?: string | undefined;
   readonly thread?: ThreadSeed | undefined;
+};
+
+/** What the Assistant's field holds as the editor opens: the words it says itself, or the lesson's phrase. */
+export const openingWords = (seed: EditorSeed): string | undefined =>
+  seed.said ?? seed.quickAddText;
+
+/**
+ * The words an editor opened with to say (`EditorSeed.said`), sent once
+ * as typed words are (`send`: the quick-add field's `submit`, which shows
+ * them on their way and keeps them in the field with the message when
+ * they fail): as soon as the thread holds the draft they are about — the
+ * copy the editor started with, or the saved item once its form has
+ * settled — and the form has taken it in.
+ */
+export const useSaidOnOpen = ({
+  editor,
+  said,
+  send,
+}: {
+  readonly editor: {
+    readonly applying: boolean;
+    readonly drafts: ReadonlyArray<unknown>;
+  };
+  readonly said: string | undefined;
+  readonly send: (words: string) => Promise<void>;
+}): void => {
+  const sent = useRef(false);
+  const due = said !== undefined && editor.drafts.length > 0 && !editor.applying;
+  useEffect(() => {
+    if (due && said !== undefined && !sent.current) {
+      sent.current = true;
+      void send(said);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the draft is there; the sender is the latest render's
+  }, [due]);
 };
 
 /** A draft whose calendar has no color yet (no writable calendar): a neutral hue. */
@@ -516,7 +565,12 @@ export const useThreadEditor = ({
   const { start } = thread;
   useEffect(() => {
     if (seed.thread) {
-      start(seed.thread.items, seed.thread.utterance);
+      const { extras, items, origin, utterance } = seed.thread;
+      start(
+        items,
+        utterance,
+        origin === 'answer' ? { ...(extras ? { extras } : {}), origin, unsaid: true } : {},
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor is keyed per opening; the seed is read once
   }, []);

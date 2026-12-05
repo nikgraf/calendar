@@ -1414,7 +1414,8 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   `editor-view-assistant/form` (the root's `data-view`),
   `quick-add-input` / `quick-add-mic` / `quick-add-status`,
   `assistant-said`, `assistant-version` + `assistant-restore`,
-  `assistant-card` with `assistant-card-title` and
+  `assistant-card` with `assistant-card-title`,
+  `assistant-card-container` (the calendar or list it goes to) and
   `assistant-card-<field>`, `assistant-changed`, `assistant-undo`,
   `assistant-edit`, `step-back` / `step-position` / `step-forward`,
   `step-preview` with `step-name` and `step-use`, `[data-marked]` on a
@@ -1437,7 +1438,8 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   rows and the `search-ask` row, `search-near` (a word read as a near
   spelling), `search-more`; Ask's `ask-panel`, `ask-input` / `ask-send`,
   `ask-turn` with `ask-sentence` / `ask-looked-for` (or `ask-nothing`,
-  `ask-failed`), `ask-pending`, `ask-back`, `ask-close`;
+  `ask-failed`, or `ask-acted` with `data-act` for words that plan another
+  or change what was found), `ask-pending`, `ask-back`, `ask-close`;
   `inspector-back`. A
   block's calendar color is its `data-color` attribute — never assert a
   computed color, the tint is theme-dependent — and Tailwind classes are
@@ -1891,7 +1893,8 @@ Selector gotchas (each caused a real failure):
   the screen with its focus, not with the keyboard: on the iOS 27
   simulator XCTest's typing hides the keyboard under a field that still
   has the focus. Ids on the Assistant's card sit on the texts themselves
-  (`assistant-card-title`, `assistant-card-time`, …), so `text:` reads
+  (`assistant-card-title`, `assistant-card-container`,
+  `assistant-card-time`, …), so `text:` reads
   what a line says; a marked value has a space either side and the old
   one after it, so match with `.*` between.
 - Text selectors are **whole-string regexes**: prefix text does not

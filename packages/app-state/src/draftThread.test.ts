@@ -344,6 +344,31 @@ describe('turnsOf', () => {
     expect(undone.noChange).toEqual([]);
     expect(turnsOf(idle, 'gone')).toEqual([]);
   });
+
+  it('gives a copy none of the words it came under: its first turn reads as a saved item’s does', () => {
+    // An entry an Ask answer found, copied as a draft under the question that found it.
+    const id = ids();
+    const copied = startThread([dinner], 'When did I last have dinner with Teo?', {
+      extras: { attendees: [], calendarKey: 'acc:work', description: '', reminders: undefined },
+      id,
+      unsaid: true,
+    });
+    // The question heads the thread as its first step, with the draft it stands over.
+    expect(phraseSteps(copied)).toMatchObject([
+      {
+        summary: 'Dinner with Teo · Fri, Aug 28 · 19:00–20:00',
+        utterance: 'When did I last have dinner with Teo?',
+      },
+    ]);
+    expect(copied.drafts[0]?.extras?.calendarKey).toBe('acc:work');
+    expect(turnsOf(copied, 'd1')).toEqual([]);
+    // What is said to it from then on is its own.
+    const moved = refineThread(copied, 'another one at 8', [{ id: 'd1', item: later }], id);
+    expect(turnsOf(moved, 'd1')).toEqual(['another one at 8']);
+    // Undone to the copy, and once more to nothing, as any first step.
+    expect(undoTurn(moved).drafts).toEqual(copied.drafts);
+    expect(undoTurn(undoTurn(moved)).drafts).toEqual([]);
+  });
 });
 
 describe('focus, update and remove', () => {

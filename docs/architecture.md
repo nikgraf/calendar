@@ -1559,6 +1559,38 @@ details, or Custom), so a calendar can be shared without the details.
   comes back to it). iOS: a screen pushed on the Search stack
   (`app/(tabs)/search/ask.tsx`, `AskScreen.tsx`, the Assistant's bar, mic
   first), "Looked for" handed back through `searchHandoff.ts`.
+- **Actions from an answer** (app-state `askAct.ts`): a follow-up may
+  say what to do with what was found instead of asking on ("plan another
+  one next Friday", "move it to 3"). The model answers which of the two
+  acts the words are (`{"act":"new"}` / `{"act":"change"}`, `tunedAsk`);
+  everything else is code. The entry is the one the latest planned
+  question found (`askActTarget`): the row of a "last" or "next" answer,
+  or the only row of a count or a list. Several, none, no answer before,
+  or — for a change — an entry in a read-only calendar or list is a
+  reason said in the thread; an act never guesses which one. The turn
+  (`acted`) carries no plan, so the next question still follows up on
+  the one that found the entry, and it shows what was opened and the
+  entry's row. `useAskThread` hands the app the editor to open
+  (`onAct`, `askActOpening`), on the Assistant: for "change" the entry
+  itself; for "new" a new item whose thread starts as a copy
+  (`askActCopy`: title, times and span, place with coordinates it
+  already holds, the calendar or list when that takes a new one; no
+  guests, notes or repeat) placed on today, under the question that
+  found it. That first step is a heading, not words said to the draft
+  (`StartOptions.unsaid`: `turnsOf` gives it none), so the prompt reads
+  `Said before: []`, the shape the model learnt for a saved or copied
+  entry's first turn. The act's own words are then said to the thread
+  once it holds its draft and the form has taken it in (`EditorSeed.said`,
+  `useSaidOnOpen`, through the field's `submit`: on their way they show
+  as any phrase, and if they fail they stay in the field with the
+  message). They change only what they say — a day they name moves the
+  copy off today; one they do not leaves it there to be seen — and
+  nothing is written until Save. A series opens at "This event", with
+  the scope control under the card as for any saved series. Desktop:
+  `openAskAct` in `CalendarApp.tsx` (the panel goes back to the thread
+  when the editor closes); iOS: `EditorHost.actOn`, the editor sheet over
+  the Ask screen. A kept session of such a thread has the origin
+  `answer`.
 
 ## Recurring events
 

@@ -1,5 +1,6 @@
 import type { CaptureSource } from '@calendar/ai';
 import {
+  type AskActOpening,
   defaultTodoKind,
   findNotificationEvent,
   findNotificationTask,
@@ -83,6 +84,12 @@ export interface NewItemRequest {
 
 /** What every screen can ask the host to open. */
 export interface EditorHost {
+  /**
+   * The editor for words that say what to do with an Ask answer's entry
+   * (`askActOpening`): a draft like it, or the entry itself, on the
+   * Assistant, which says the words.
+   */
+  readonly actOn: (opening: AskActOpening) => void;
   readonly closeAll: () => void;
   /** The event editor: a slot, a prefill, an existing event (a to-do `initialKind` converts). */
   readonly editEvent: (seed: EditSeed, options?: { readonly initialKind?: ItemKind }) => void;
@@ -561,6 +568,8 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   };
 
   const host: EditorHost = {
+    actOn: ({ seed, task }) =>
+      setSheet({ kind: 'edit', opening: nextOpening(), opensOn: 'assistant', seed, task }),
     closeAll: () => setSheet(NONE),
     editEvent: (seed, options) =>
       setSheet({

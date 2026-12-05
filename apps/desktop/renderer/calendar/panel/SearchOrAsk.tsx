@@ -1,5 +1,5 @@
 import { lessonDemoModel } from '@calendar/ai';
-import { useAskThread } from '@calendar/app-state';
+import { type AskActOpening, useAskThread } from '@calendar/app-state';
 import { type CalendarInfo, LESSON_ASK_QUESTION, type TaskListInfo } from '@calendar/core';
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
@@ -19,10 +19,13 @@ import { SearchPanel } from './SearchPanel.tsx';
  */
 export const useAskMode = ({
   calendars,
+  onAct,
   taskLists,
   timeZone,
 }: {
   readonly calendars: ReadonlyArray<CalendarInfo>;
+  /** Words that say what to do with an answer's entry: the editor to open for them. */
+  readonly onAct: (opening: AskActOpening) => void;
   readonly taskLists: ReadonlyArray<TaskListInfo>;
   readonly timeZone: string;
 }) => {
@@ -32,6 +35,7 @@ export const useAskMode = ({
     calendars,
     // The Ask lesson's question has an answer before the model is here.
     model: ready ? desktopAssistantModel : lessonDemoModel,
+    onAct,
     taskLists,
     timeZone,
   });

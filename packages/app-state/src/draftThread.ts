@@ -186,7 +186,9 @@ export interface DraftChange {
 export interface PhraseStep {
   /**
    * The drafts the turn made or changed, by id: whose words these are
-   * (`turnsOf`). A turn that changed nothing is nobody's.
+   * (`turnsOf`). A turn that changed nothing is nobody's, and neither are
+   * the words drafts came with that were not said to make them
+   * (`StartOptions.unsaid`).
    */
   readonly drafts: ReadonlyArray<string>;
   readonly id: string;
@@ -577,6 +579,12 @@ export interface StartOptions {
   readonly reminders?: ReminderChange | undefined;
   /** A finder phrase's slots: the first draft's (it sits in the best one). */
   readonly slots?: ReadonlyArray<FreeSlot> | undefined;
+  /**
+   * The utterance is a heading, not words said to the drafts (a copy of
+   * a found entry, under the question that found it): the first turn
+   * then reads no words before it (`turnsOf`), as a saved item's does.
+   */
+  readonly unsaid?: boolean | undefined;
 }
 
 /**
@@ -598,6 +606,7 @@ export const startThread = (
     place,
     reminders,
     slots,
+    unsaid = false,
   }: StartOptions = {},
 ): DraftThreadState => {
   let invited: ReadonlyArray<string> = [];
@@ -636,7 +645,13 @@ export const startThread = (
     history: [{ drafts: [], focused: 0 }],
     noChange: [],
     steps: [
-      { drafts: drafts.map((draft) => draft.id), id: id(), kind: 'phrase', summary, utterance },
+      {
+        drafts: unsaid ? [] : drafts.map((draft) => draft.id),
+        id: id(),
+        kind: 'phrase',
+        summary,
+        utterance,
+      },
     ],
     version: 1,
   };
@@ -2381,9 +2396,19 @@ export const useDraftThread = ({
     removeMany: (ids: ReadonlyArray<string>) => setState((latest) => removeDrafts(latest, ids)),
     reseedRule: (recurrence: EventEditorPrefill['recurrence']) =>
       setState((latest) => reseedRule(latest, recurrence)),
-    /** Drafts the editor opened with (a capture's): the thread starts as them. */
-    start: (items: ReadonlyArray<QuickAddItem>, utterance: string, options?: StartOptions) => {
-      trace.current = { ...trace.current, origin: 'capture' };
+    /**
+     * Drafts the editor opened with: the thread starts as them. A capture's
+     * events, or the copy of an entry an answer found (`origin`).
+     */
+    start: (
+      items: ReadonlyArray<QuickAddItem>,
+      utterance: string,
+      {
+        origin = 'capture',
+        ...options
+      }: StartOptions & { readonly origin?: 'answer' | 'capture' | undefined } = {},
+    ) => {
+      trace.current = { ...trace.current, origin };
       start(items, utterance, options);
     },
     state,

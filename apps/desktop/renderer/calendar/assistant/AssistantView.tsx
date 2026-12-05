@@ -9,6 +9,7 @@ import {
   type NoChangeLine,
   stepSummary,
   useQuickAddModel,
+  useSaidOnOpen,
   type useThreadEditor,
   versionLabel,
 } from '@calendar/app-state';
@@ -195,6 +196,7 @@ export function AssistantView({
   onEdit,
   onHeld,
   onPhrase,
+  said,
   taskLists,
   timeZone,
 }: {
@@ -215,7 +217,7 @@ export function AssistantView({
   readonly editor: ReturnType<typeof useThreadEditor>;
   /** ⌘K focuses the field: bumped per press. */
   readonly focusSignal: number;
-  /** What the field holds on open, selected (the Create lesson's phrase). */
+  /** What the field holds on open, selected (the Create lesson's phrase, or words it sends itself: `said`). */
   readonly initialText?: string | undefined;
   /** A caveat about the drafts (the pasted text was cut short). */
   readonly note?: string | undefined;
@@ -226,6 +228,8 @@ export function AssistantView({
   /** The field holds words typed or dictated and not sent: closing would lose them. */
   readonly onHeld: (held: boolean) => void;
   readonly onPhrase: (text: string, heard?: Heard) => Promise<string | undefined>;
+  /** Words the editor opened with to say (an act from an Ask answer): sent once the draft is here. */
+  readonly said?: string | undefined;
   readonly taskLists: ReadonlyArray<TaskListInfo>;
   readonly timeZone: string;
 }) {
@@ -242,6 +246,7 @@ export function AssistantView({
     onPhrase,
     speech: desktopSpeech,
   });
+  useSaidOnOpen({ editor, said, send: (words) => quick.submit(words) });
   const unavailable = availability.status !== null && availability.status !== 'ready';
   const { busy, give, held } = quick;
   // The demo's next phrase in the field once the last one is taken (the

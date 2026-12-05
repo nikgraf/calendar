@@ -9,6 +9,7 @@ import {
   type EventRecord,
   makeColorLookup,
   queryTerms,
+  type SearchBestHit,
   type SearchNames,
   type SearchQuery,
   searchQuerySentence,
@@ -31,7 +32,60 @@ const ASKED =
 
 const ROW_BUTTON = { className: ROW_CLASS };
 
-/** One answered question: the sentence, the rows it stands on, and what was looked for. */
+/** A row an answer stands on, or the entry an act was about: it opens as a search result does. */
+function AnswerRow({
+  colorOf,
+  lists,
+  marks,
+  onOpenEvent,
+  onOpenTask,
+  row,
+  timeZone,
+  today,
+}: {
+  colorOf: (event: EventRecord) => string;
+  lists: ReadonlyMap<string, TaskListInfo>;
+  marks: ReturnType<typeof queryTerms>;
+  onOpenEvent: (event: EventRecord) => void;
+  onOpenTask: (task: TaskRecord) => void;
+  row: SearchBestHit;
+  timeZone: string;
+  today: string;
+}) {
+  return row.kind === 'event' ? (
+    <EventResultRow
+      button={ROW_BUTTON}
+      color={colorOf(row.hit.event)}
+      hit={row.hit}
+      marks={marks}
+      onOpen={onOpenEvent}
+      timeZone={timeZone}
+      today={today}
+    />
+  ) : (
+    <TaskResultRow
+      button={ROW_BUTTON}
+      list={lists.get(`${row.task.accountId}:${row.task.listId}`)}
+      marks={marks}
+      onOpen={onOpenTask}
+      task={row.task}
+      today={today}
+    />
+  );
+}
+
+const rowKey = (row: SearchBestHit): string =>
+  row.kind === 'event'
+    ? `${row.hit.event.accountId}:${row.hit.event.calendarId}:${row.hit.event.id}`
+    : `${row.task.accountId}:${row.task.listId}:${row.task.id}`;
+
+const NO_MARKS: ReturnType<typeof queryTerms> = [];
+
+/**
+ * One answered question: the sentence, the rows it stands on, and what
+ * was looked for. An act ("plan another one next Friday") is answered
+ * with what the editor opened on, and the entry it was about.
+ */
 function Answer({
   colorOf,
   lists,
@@ -68,6 +122,19 @@ function Answer({
       </p>
     );
   }
+  const open = { colorOf, lists, onOpenEvent, onOpenTask, timeZone, today };
+  if (outcome.kind === 'acted') {
+    return (
+      <div className="flex flex-col gap-1" data-act={outcome.act} data-testid="ask-acted">
+        <p className="text-sm text-ink select-text" data-testid="ask-sentence">
+          {outcome.sentence}
+        </p>
+        <ul className="-mx-2">
+          <AnswerRow {...open} marks={NO_MARKS} row={outcome.row} />
+        </ul>
+      </div>
+    );
+  }
   const marks = queryTerms(outcome.query);
   const lookedFor = searchQuerySentence(outcome.query, names);
   return (
@@ -77,30 +144,9 @@ function Answer({
       </p>
       {outcome.result.rows.length > 0 ? (
         <ul className="-mx-2">
-          {outcome.result.rows.map((row) =>
-            row.kind === 'event' ? (
-              <EventResultRow
-                button={ROW_BUTTON}
-                color={colorOf(row.hit.event)}
-                hit={row.hit}
-                key={`${row.hit.event.accountId}:${row.hit.event.calendarId}:${row.hit.event.id}`}
-                marks={marks}
-                onOpen={onOpenEvent}
-                timeZone={timeZone}
-                today={today}
-              />
-            ) : (
-              <TaskResultRow
-                button={ROW_BUTTON}
-                key={`${row.task.accountId}:${row.task.listId}:${row.task.id}`}
-                list={lists.get(`${row.task.accountId}:${row.task.listId}`)}
-                marks={marks}
-                onOpen={onOpenTask}
-                task={row.task}
-                today={today}
-              />
-            ),
-          )}
+          {outcome.result.rows.map((row) => (
+            <AnswerRow {...open} key={rowKey(row)} marks={marks} row={row} />
+          ))}
         </ul>
       ) : null}
       <p className="text-xs text-ink-secondary">
@@ -124,7 +170,9 @@ function Answer({
  * of questions and their answers — a sentence the code writes, the rows
  * it stands on (each opens as a search result does), and what was looked
  * for, which opens in Search as words and tokens. A question is typed or
- * dictated; a follow-up reads the one before it. Without the Assistant's
+ * dictated; a follow-up reads the one before it, or says what to do with
+ * what it found, which opens the editor (`useAskThread`'s `onAct`).
+ * Without the Assistant's
  * model, its notice stands in the field's place. Escape and the back
  * button go back to the search.
  *

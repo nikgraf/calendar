@@ -19,6 +19,7 @@ import {
   utcMsToPlainDate,
 } from '@calendar/core';
 import {
+  type AskActOpening,
   defaultTodoKind,
   draftOccurrences,
   type EditorSeed,
@@ -135,6 +136,9 @@ type PanelState =
       readonly fromSearch?: boolean | undefined;
       readonly kind: 'editTask';
       readonly opening: number;
+      /** The Assistant, for words from an Ask answer that change the to-do (`said`): it says them. */
+      readonly opensOn?: 'assistant' | undefined;
+      readonly said?: string | undefined;
       readonly task: TaskRecord;
     };
 
@@ -489,7 +493,29 @@ function CalendarBody({
   // the field is kept for the next ⌘F.
   const searchField = useSearchField({ calendars, taskLists, timeZone });
   const search = useSearch(searching ? searchField.state.query : EMPTY_SEARCH_QUERY, timeZone);
-  const ask = useAskMode({ calendars, taskLists, timeZone });
+  // Words that say what to do with an answer's entry ("plan another one
+  // next Friday", "move it to 3") open the editor on the Assistant, which
+  // says them to the copy or to the entry itself; closed, it goes back to
+  // the thread.
+  const openAskAct = ({ seed, task }: AskActOpening) => {
+    if (task) {
+      setPanel({
+        fromSearch: true,
+        kind: 'editTask',
+        opening: nextOpening(),
+        opensOn: 'assistant',
+        said: seed.said,
+        task,
+      });
+      return;
+    }
+    const { event } = seed;
+    setPanel(
+      { fromSearch: true, kind: 'editEvent', opening: nextOpening(), opensOn: 'assistant', seed },
+      event ? () => goToDay(eventStartDay(event, timeZone)) : undefined,
+    );
+  };
+  const ask = useAskMode({ calendars, onAct: openAskAct, taskLists, timeZone });
 
   // The drag hook lives here, not in the week view: the panel's task rows
   // drag onto the grid and lane too, and the hook reads their rects.
@@ -915,8 +941,9 @@ function CalendarBody({
                 onCapture={capture.start}
                 onClose={closeEditor(panel.opening)}
                 onUnsaved={reportUnsaved(panel.opening)}
+                opensOn={panel.opensOn}
                 quickAddFocus={quickAddFocus}
-                seed={{ initialDate: focused }}
+                seed={{ initialDate: focused, said: panel.said }}
                 task={panel.task}
                 taskLists={taskLists}
                 timeZone={timeZone}

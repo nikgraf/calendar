@@ -1,5 +1,12 @@
 import { makeFixtureLanguageModel } from '@calendar/ai';
-import type { AskAnswer, AskResult, SearchQuery } from '@calendar/core';
+import {
+  type AskAnswer,
+  type AskResult,
+  EventRecord,
+  EventSearchHit,
+  type SearchBestHit,
+  type SearchQuery,
+} from '@calendar/core';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import {
@@ -76,6 +83,76 @@ describe('answerQuestion', () => {
       question: 'nothing at all',
     });
     expect(asked).toEqual([]);
+  });
+});
+
+/** An index that finds `rows` for whatever is asked. */
+const inputFinding = (rows: ReadonlyArray<SearchBestHit>): AskInput => ({
+  ...inputWith([]),
+  backend: { ask: () => Effect.succeed({ ...EMPTY, past: rows.length, rows }) },
+});
+
+describe('an act asked of an answer', () => {
+  const lunch: SearchBestHit = {
+    hit: new EventSearchHit({
+      event: new EventRecord({
+        accountId: 'acc',
+        calendarId: 'cal',
+        endUtc: Date.parse('2026-11-14T12:30:00Z'),
+        etag: null,
+        id: 'lunch',
+        isAllDay: false,
+        startUtc: Date.parse('2026-11-14T11:30:00Z'),
+        status: 'confirmed',
+        syncedAt: 0,
+        syncStatus: 'synced',
+        title: 'Lunch with Sarah',
+        updatedAt: 0,
+      }),
+      repeating: false,
+    }),
+    kind: 'event',
+  };
+  it('is about the entry the question before found, and leaves that question the one to follow up on', async () => {
+    const input = inputFinding([lunch]);
+    const first = await answerQuestion('lunch sarah | | latest', [], input);
+    const acted = await answerQuestion('new: | +7', [first], input);
+    expect(acted).toEqual({
+      outcome: {
+        act: 'new',
+        found: 'lunch sarah | | latest',
+        kind: 'acted',
+        row: lunch,
+        sentence: 'Opened a draft like “Lunch with Sarah”.',
+      },
+      question: 'new: | +7',
+    });
+    // No plan of its own: the next question still reads the one that found the entry.
+    expect(askTurnBefore([first, acted])).toEqual({
+      plan: first.plan,
+      question: 'lunch sarah | | latest',
+    });
+    const again = await answerQuestion('change: | | 15:00-16:00', [first, acted], input);
+    expect(again.outcome).toMatchObject({ act: 'change', kind: 'acted', row: lunch });
+  });
+
+  it('says why when the answer before holds no one entry', async () => {
+    const none = inputFinding([]);
+    const first = await answerQuestion('lunch sarah | | latest', [], none);
+    await expect(answerQuestion('change: | +1', [first], none)).resolves.toEqual({
+      outcome: {
+        kind: 'failed',
+        reason: 'Nothing was found, so there is nothing to plan or change.',
+      },
+      question: 'change: | +1',
+    });
+    const refused = await answerQuestion('gym | since March | count', [], none);
+    await expect(answerQuestion('new: | +1', [refused], none)).resolves.toMatchObject({
+      outcome: {
+        kind: 'failed',
+        reason: 'Ask about an event or a to-do first, then say what to do with it.',
+      },
+    });
   });
 });
 
