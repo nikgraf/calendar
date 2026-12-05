@@ -1,8 +1,8 @@
 import {
   Account,
   CalendarInfo,
+  LESSON_ASK_QUESTION,
   LESSON_CREATE_PHRASE,
-  LESSON_SEARCH_PHRASE,
   type OnboardingState,
 } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -136,36 +136,39 @@ describe('first run: the setup dialog, the Getting started card and its lessons'
     );
   });
 
-  it('opens Search with AI from a fresh thread, its sentence read, and Skip ticks it as skipped', async () => {
+  it('opens Ask your calendar as a new thread asking its question, and Skip ticks it as skipped', async () => {
     const { cdp } = app;
-    // An earlier search left a place filter: the lesson starts without it.
+    // An earlier question left a thread: the lesson starts a new one.
     await cdp.clickTestId('search-toggle');
-    await cdp.type('[data-testid="search-input"]', 'lunch | | Hafen');
+    await cdp.type('[data-testid="search-input"]', 'lunch');
     await cdp.clickTestId('search-ask');
-    await cdp.waitUntil(($) => $.has('[data-testid^="search-chip-location"]'));
-    await cdp.clickTestId('search-close');
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-turn"]'));
+    await cdp.clickTestId('ask-close');
     await cdp.clickTestId('getting-started-row-search');
     await cdp.waitUntil(($) => $.el('[data-testid="lesson-banner"]')?.dataset.lesson === 'search');
-    // The fixture model reads the sentence as a turn of plain words, and
-    // the earlier search's place filter is gone.
-    await cdp.waitUntil(($) =>
-      $.has('[data-testid="search-turn"], [data-testid="search-turn-summary"]'),
+    // The lesson's question is the thread's only turn.
+    await cdp.waitUntil(
+      ($) =>
+        $.all('[data-testid="ask-turn"]').length === 1 && !$.has('[data-testid="ask-pending"]'),
     );
-    expect(await cdp.evaluate(($) => $.has('[data-testid^="search-chip-location"]'))).toBe(false);
-    expect(await cdp.evaluate(($) => $.text('[data-testid="search-turn"]'))).toContain(
-      LESSON_SEARCH_PHRASE,
+    expect(await cdp.evaluate(($) => $.text('[data-testid="ask-turn"]'))).toContain(
+      LESSON_ASK_QUESTION,
     );
     // Opened again while it is up: the thread starts over, which is not a
     // try — the lesson stays open with its banner.
     await cdp.clickTestId('getting-started-row-search');
-    await cdp.waitUntil(($) => $.has('[data-testid="search-turn"]'));
+    await cdp.waitUntil(
+      ($) =>
+        $.all('[data-testid="ask-turn"]').length === 1 && !$.has('[data-testid="ask-pending"]'),
+    );
     await sleep(500);
+    expect(await cdp.evaluate(($) => $.all('[data-testid="ask-turn"]').length)).toBe(1);
     expect(await cdp.evaluate(($) => $.has('[data-testid="lesson-banner"]'))).toBe(true);
     expect((await onboarding(app))?.lessons.search).toBeUndefined();
     await cdp.clickTestId('lesson-skip');
     await cdp.waitUntil(($) => !$.has('[data-testid="lesson-banner"]'));
     await expect.poll(async () => (await onboarding(app))?.lessons.search).toBe('skipped');
-    await cdp.clickTestId('search-close');
+    await cdp.clickTestId('ask-close');
   });
 
   it('frames Alerts and Time zones in the side panel: a change ticks done, Done alone ticks skipped', async () => {

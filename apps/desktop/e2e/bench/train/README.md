@@ -27,7 +27,7 @@ published or shipped, and their data and runs were removed from
 ## 1. The data
 
 ```bash
-TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderLabel,export E2E=1 \
+TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 \
   pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
 ```
 
@@ -70,11 +70,22 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
   with one line changed: a length only where the words give one
   (`finderLabel.ts`), so the model learns to leave it out and the finder
   searches its own.
+- `askGenerate`: V4-Pro writes questions to Ask your calendar, about 20
+  threads for each of 88 ask briefs (two languages, four ways of asking,
+  eleven things to exercise), a quarter of them with one or two
+  follow-ups. It is shown no case of the ask bench either.
+- `askLabel`: V4-Flash writes each question's plan through the teacher's
+  ask prompt (`askLabel.ts`: the job spelled out, which the tuned prompt
+  only names), `TRAIN_VOTES` times like a turn. A follow-up is shown the
+  question before it and its plan as the app keeps it: held to the
+  words, its calendar looked up (`askReadingOf`), on a today of its own
+  (`askDateOf`).
 - `export`: every labelled turn as a chat (`train.jsonl`, `valid.jsonl`),
   the prompt and the answer built by `tunedExample`, the function the arm
-  itself asks with, and every finder sentence on the finder's own prompt
-  (`buildTunedFinderPrompt`, `tunedFinderAnswer`). The keep rules of
-  `label` and `finderLabel` run again here, against the benches and the
+  itself asks with, every finder sentence on the finder's own prompt
+  (`buildTunedFinderPrompt`, `tunedFinderAnswer`) and every question on
+  the ask job's (`buildTunedAskPrompt`, `tunedAskAnswer`). The keep rules
+  of `label`, `finderLabel` and `askLabel` run again here, against the benches and the
   briefs as they are now, so a phrase labelled before a case near it was
   written is left out (`left` in `stats.json`): labels made for an
   earlier version can be exported again without holding the test.
@@ -216,6 +227,20 @@ The run cost US$10.88 in all: about 1.40 for the 148 batches of threads
 (V4-Pro), the rest for 25,625 label answers and 5,871 second answers
 (V4-Flash, about US$0.0003 an answer with the trials).
 
+### The fifth round (model v4)
+
+v4 trained from the base model on v3's rows, the 816 German threads
+above and Ask your calendar's questions: 17,154 rows to train on (8,797
+first phrases, 4,490 later turns, 1,939 finder sentences, 1,928
+questions) and 910 held back (470, 241, 102, 97). The questions came
+from `askGenerate` and `askLabel` on 2026-12-04, for about US$3.30.
+Nothing about the other three jobs' prompts changed. The find-a-time
+rows are v3's to the row, yet v4 writes a title for a sentence that
+names nothing to plan ("Find 30 minutes any day except Friday": "any day
+except Friday") where v3 left it out (the bench README, Where the models
+stand): the rows around them moved it, so the next round needs more
+find-a-time sentences without a subject, which a label leaves untitled.
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -231,7 +256,7 @@ are `(3 × rows + 3) / 4` iterations, and the learning rate decays over
 half of them (the `arguments` of `lr_schedule` in `lora.yaml`): v1 ran
 4,496 over 5,994 rows, v2 8,328 over 11,103 (about 12 hours on an M5
 Pro, the adapter saved every 200), v3 10,360 over 13,812 (about 18
-hours). The run waits while the Mac sleeps, and a closed lid puts it to
+hours), v4 12,867 over 17,154 (about 24 hours). The run waits while the Mac sleeps, and a closed lid puts it to
 sleep whatever `caffeinate` holds: keep it open and on power. Things
 that cost time to find out:
 
@@ -276,6 +301,25 @@ that cost time to find out:
   most finder sentences. From 6,800 on the adapters are within a few
   turns of each other, so the choice among them is a small one.
 
+  v4's on its 910 held-back rows, the questions counted apart:
+
+  | Adapter       | Turns (711) | Find a time (102) | Questions (97) |
+  | ------------- | ----------- | ----------------- | -------------- |
+  | 8,000         | 553         | 78                | 73             |
+  | 9,000         | 558         | 81                | 75             |
+  | 9,600         | 546         | 80                | 71             |
+  | 10,200        | 553         | 83                | 76             |
+  | 10,800        | 562         | 79                | 72             |
+  | 11,400        | 561         | 82                | 74             |
+  | 12,000        | 560         | 84                | 74             |
+  | 12,400        | 561         | 80                | 77             |
+  | 12,867 (last) | 556         | 82                | 76             |
+
+  v4 is the adapter of 12,000: the most finder sentences, two turns
+  short of the most, and the most in all with 12,400. The last adapter
+  and 12,000 write the same find-a-time titles on the bench, so no
+  adapter of this run avoids them.
+
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
   the time and two and a half times the size.
@@ -308,8 +352,9 @@ TRAIN_AGREE=1 E2E=1 TRAIN_AGREE_URL=http://127.0.0.1:8089/v1 TRAIN_AGREE_OUT=<an
   pnpm exec vp test run apps/desktop/e2e/bench/train/agreement.e2e.ts
 ```
 
-Find a time's sentences are counted apart, field by field (`find a
-time:`). Both answers are worked out before they are compared, so a
+Find a time's sentences and Ask your calendar's questions are counted
+apart, field by field (`find a time:`, `ask your calendar:`), as
+written: neither has anything to work out. An Assistant turn's two answers are worked out before they are compared, so a
 model trained on whole dates and one trained on days as said can be held
 against the same turns (`TRAIN_AGREE_ANSWERS`, `TRAIN_AGREE_ROWS`: see
 the file's head).

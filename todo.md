@@ -110,14 +110,12 @@ was written; re-verify before starting one.
       under the notarized build from `/Applications`, relay auto-launch,
       a real guest invitation at "ask".
 
-- [ ] Search follow-ups (shipped 2026-10-09, `docs/decisions.md`) — a
-      `search` tool for the agent gateway (a read grant; a hidden calendar or
-      list must answer nothing, as the range reads do), deliberately left out
-      of the first PR; calendar and list names as search text; the matched
-      words highlighted in the rows. Measure on a phone with a large calendar: on
-      Node, 5,000 events in the window, 30 endless series and 3,000 tasks
-      take 55–115 ms a search, on the JS thread on iOS — FTS (or a folded
-      text column) is the way out if Hermes makes typing stutter. A list left
+- [ ] Search follow-ups (the text index and tokens shipped in #407,
+      `docs/decisions.md`) — a `search` tool for the agent gateway on the
+      index (a read grant; a hidden calendar or list must answer nothing, as
+      the range reads do). Measure on a phone with a large calendar: the
+      index is built on the JS thread on iOS, on the first search after
+      every change, and each word scans the whole vocabulary. A list left
       open moves an event from Upcoming to Past only when the next change
       re-runs the search.
 
@@ -130,15 +128,14 @@ was written; re-verify before starting one.
       to-do draft draws nothing yet), the "was" outline for an all-day
       draft.
 - [ ] Assistant view follow-ups (the editor's two views shipped,
-      `docs/decisions.md` → AI): the Search thread on steps too (it keeps
-      its turns and Undo); haptics on the iPhone's
+      `docs/decisions.md` → AI): haptics on the iPhone's
       bar and on the switch between the views (a native build);
       answering the Assistant's question by voice ("the first one", a
       model task with bench cases, not a word list).
 - [ ] Served-model follow-ups (shipped in #184, `docs/decisions.md` →
-      AI) — a served model now answers only search sentences and capture,
-      and find a time until the Assistant's model is here; search and
-      capture have no bench: measure those first. Then: no thinking and
+      AI) — a served model now answers only capture, and find a time
+      until the Assistant's model is here; capture has no bench: measure
+      it first. Then: no thinking and
       the strict schema on Ollama (the app sends the schema as `format`
       with only the title required and turns thinking off on neither
       route; on Assistant phrases, 2026-11-11, Gemma 4 E2B scored 40 of
@@ -224,10 +221,10 @@ was written; re-verify before starting one.
       where Siri AI is available, not in the EU nor in German as of
       2026-10); keep listening and hold to talk on an iPhone (#377: the live
       reading beside the listening, a sheet's pan taking a hold).
-- [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — search
-      sentences and capture still need Apple's model (data and a tuned
-      prompt each, in the next version's one training run); they have no
-      bench yet (capture's schema leaves the time and place optional,
+- [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — capture
+      still needs Apple's model (data and a tuned prompt, in a later
+      version's one training run); it has no bench yet (its schema
+      leaves the time and place optional,
       and Apple's model filled no optional field on any quick-add phrase
       in the bench, 2026-11-11, unmeasured for capture). v3 (#395) reads
       407 of 436 bench cases (v2 360; the bench since the recordings and
@@ -242,10 +239,14 @@ was written; re-verify before starting one.
       a typo in the day ("wendsday"); "doch nur am Montag" leaving a
       span its days; "no specific time" leaving a to-do its time; "the
       Berlin one" as a place of its own; "zu Mittag" at 12:00 where the
-      cases say 12:30. Find a time (106 of 124 without the word rules,
-      116 with) still ends "the next two weeks" on next week's Sunday,
-      and titles three sentences that name no purpose with a word of
-      theirs ("hour", "weekday").
+      cases say 12:30. v4 (#407) reads 410 of 436 (17 fixed, 14 broke:
+      level) and 83 of 86 questions to Ask your calendar. Find a time (v4: 108 of
+      124 without the word rules, 111 with; v3 106 and 116) still ends
+      "the next two weeks" on next week's Sunday, and titles sentences
+      that name no purpose with words of theirs: three on v3 ("hour",
+      "weekday"), five more on v4 ("any day except Friday", "werktags",
+      "frei", "diese Woche"), though both learnt the same find-a-time
+      rows. The next round needs more such sentences, left untitled.
       The hour without a part of the day is the teacher's: it wavers
       where both hours are plausible ("Zug nach Linz am Freitag um
       sechs" is 18:00 in 18 of 26 answers, "David am Praterstern
@@ -255,19 +256,12 @@ was written; re-verify before starting one.
       its labels to weigh: something to hand in at a place at a clock
       time is often a to-do, against the fourth reading ("Paket bei der
       Post abgeben, Montag um fünf" in 20 of 25); a later turn can give
-      a to-do a last day ("bis freitag", nine labels). v3 is short of
-      German edits: the teacher key's balance ended in the German
-      threads of six earlier topics (`shifts`, `alertEdits`,
-      `kindSwitch`, `renames`, `guestEdits`, `repeatEdits`: 7 of 900
-      threads labelled in German, 785 of 900 in English), so it learned
-      them in German from the fourth round's 143 threads alone. The 816
-      threads left were labelled on 2026-12-04 for the next version
-      (15,226 rows to train on where v3 had 13,812; where they are kept:
-      #395). Count a round's rows by language and topic before training.
-      In
-      the thread, a full name does not close an open choice of guests
-      ("invite Anna", then "invite Anna Lee" leaves Anna to pick from:
-      `flow-lunch-guests` fails on it for every model). For the next
+      a to-do a last day ("bis freitag", nine labels). v4 learnt the 816
+      German edit threads v3 was short of. Count a round's rows by
+      language and topic before training. In the thread, a full name
+      does not close an open choice of guests ("invite Anna", then
+      "invite Anna Lee" leaves Anna to pick from: `flow-lunch-guests`
+      fails on it for every model). For the next
       run, the calendar said in words ("put it in my Work calendar",
       "in den Familienkalender", a later "move it to Family"): the draft
       has no calendar part, the prompt names no calendars, and v2's data
@@ -314,14 +308,8 @@ was written; re-verify before starting one.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.
-- [ ] Ask your calendar — plain search shipped (2026-10-09, see
-      `docs/decisions.md` → Search): every-word matching over what the views
-      show, events two years either side of today. Recall beyond that window
-      is this item: SQLite FTS5 over the stored events and tasks (no virtual
-      table exists yet), which honestly covers most recall; on-device
-      embeddings only if fuzzy recall proves necessary. Apple Calendar events
-      are read through, so they keep a window (EventKit answers only bounded
-      queries).
+- [ ] Ask your calendar follow-ups (shipped in #407, `docs/decisions.md`
+      → AI) — actions from an answer ("plan the one after").
 - [ ] Week planning / rescheduling assistant (desktop) — "make room for 3h
       of deep work" proposes a _diff_ of moves to approve, executed through
       the op queue so it stays inspectable and undoable. Weakest fit for a

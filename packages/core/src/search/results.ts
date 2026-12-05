@@ -5,15 +5,24 @@ import { Temporal } from '../time/temporal.ts';
 import { EventRecord, TaskRecord } from '../types.ts';
 
 /**
- * How many years either side of today event search reads. Events are read
- * the way the views read them — series expanded, Apple events asked of
- * EventKit — so the search needs a window; older or farther events are
- * not found (full-text search over the stored rows is the way past it).
+ * How many years either side of today search reads Apple events and walks
+ * an endless series. Stored events are searched whatever their age, but
+ * EventKit answers only bounded reads, and a series that never ends needs
+ * an end to look for its next occurrence.
  */
 export const SEARCH_WINDOW_YEARS = 2;
 
 /** Results per group; a group's `total` says how many matched. */
 export const SEARCH_GROUP_LIMIT = 50;
+
+/**
+ * Up to this many hits are listed first ("Best matches"), when they match
+ * better than every hit below them…
+ */
+export const SEARCH_BEST_LIMIT = 3;
+
+/** …when a search finds more than this many: a short list is read whole anyway. */
+const SEARCH_BEST_FROM = 6;
 
 export class EventSearchHit extends Schema.Class<EventSearchHit>('EventSearchHit')({
   /** The occurrence to show and open: for a series, its next one, else its latest past one. */
@@ -36,20 +45,52 @@ export const TaskSearchGroup = Schema.Struct({
 });
 export type TaskSearchGroup = typeof TaskSearchGroup.Type;
 
+/** One of the best matches: an event hit or a task. */
+export const SearchBestHit = Schema.Union([
+  Schema.Struct({ hit: EventSearchHit, kind: Schema.Literal('event') }),
+  Schema.Struct({ kind: Schema.Literal('task'), task: TaskRecord }),
+]);
+export type SearchBestHit = typeof SearchBestHit.Type;
+
+/** A person or place the last words typed start, offered as a filter. */
+export const SearchSuggestion = Schema.Struct({
+  /** How many items hold it. */
+  count: Schema.Number,
+  kind: Schema.Literals(['person', 'place']),
+  label: Schema.String,
+  /** What the filter looks for: a guest's address, a place's text. */
+  value: Schema.String,
+  /** How many of the last words typed it stands for: taking it removes them. */
+  words: Schema.Number,
+});
+export type SearchSuggestion = typeof SearchSuggestion.Type;
+
+/** A word typed that matched nothing, and the near spelling searched instead. */
+export const SearchNearReading = Schema.Struct({ read: Schema.String, typed: Schema.String });
+
 /**
- * What a search found, in the order the UIs list it: events not over yet
- * (soonest first), past events (most recent first), then tasks (open ones
- * by due day, undated ones, then completed ones, latest first).
+ * What a search found, in the order the UIs list it: the best matches
+ * (when there are many), events not over yet (soonest first), past events
+ * (most recent first), then tasks (open ones by due day, undated ones,
+ * then completed ones, latest first) — a best match is in no other group.
+ * Beside them, the filters the last words typed could stand for, and the
+ * words read as a near spelling.
  */
 export const SearchResults = Schema.Struct({
+  best: Schema.Array(SearchBestHit),
+  near: Schema.Array(SearchNearReading),
   past: EventSearchGroup,
+  suggestions: Schema.Array(SearchSuggestion),
   tasks: TaskSearchGroup,
   upcoming: EventSearchGroup,
 });
 export type SearchResults = typeof SearchResults.Type;
 
 export const EMPTY_SEARCH_RESULTS: SearchResults = {
+  best: [],
+  near: [],
   past: { hits: [], total: 0 },
+  suggestions: [],
   tasks: { tasks: [], total: 0 },
   upcoming: { hits: [], total: 0 },
 };
@@ -133,23 +174,44 @@ const compareTasks = (a: TaskRecord, b: TaskRecord): number => {
   );
 };
 
+/** A task's day on the zone's clock, for nearness to today: undated ones are farthest. */
+const taskDayKey = (task: TaskRecord, timeZone: string): number =>
+  task.dueDate === undefined
+    ? Number.POSITIVE_INFINITY
+    : Temporal.PlainDate.from(task.dueDate).toZonedDateTime({ timeZone }).epochMilliseconds;
+
+type Entry =
+  | { readonly hit: EventSearchHit; readonly kind: 'event'; readonly start: number }
+  | { readonly kind: 'task'; readonly start: number; readonly task: TaskRecord };
+
 /**
- * Orders, collapses and caps what matched a search (see `eventMatchesSearch`
- * / `taskMatchesSearch`). All matching occurrences of one series become one
- * hit: the next occurrence not over yet, else the latest past one. A hit is
- * upcoming until it is over (`isNotOver`), in `timeZone` for all-day ones.
+ * Orders, collapses and caps what matched a search. All matching
+ * occurrences of one series become one hit: the next occurrence not over
+ * yet, else the latest past one. A hit is upcoming until it is over
+ * (`isNotOver`), in `timeZone` for all-day ones. When more than
+ * SEARCH_BEST_FROM match, the few that score better than the rest
+ * (`eventScore`, `taskScore`: higher is better, 0 is no score) come
+ * first, and leave their groups.
  */
 export const buildSearchResults = ({
   events,
+  eventScore = () => 0,
   limit = SEARCH_GROUP_LIMIT,
+  near = [],
   nowMs,
+  suggestions = [],
   tasks,
+  taskScore = () => 0,
   timeZone,
 }: {
   readonly events: ReadonlyArray<EventRecord>;
+  readonly eventScore?: (event: EventRecord) => number;
   readonly limit?: number;
+  readonly near?: SearchResults['near'];
   readonly nowMs: number;
+  readonly suggestions?: SearchResults['suggestions'];
   readonly tasks: ReadonlyArray<TaskRecord>;
+  readonly taskScore?: (task: TaskRecord) => number;
   readonly timeZone: string;
 }): SearchResults => {
   const today = toZonedDateTime(nowMs, timeZone).toPlainDate().toString();
@@ -192,6 +254,23 @@ export const buildSearchResults = ({
     }
   }
 
+  const best = bestOf({
+    entries: [
+      ...hits.map(({ entry, repeating }): Entry => ({
+        hit: new EventSearchHit({ event: entry.event, repeating }),
+        kind: 'event',
+        start: entry.start,
+      })),
+      ...tasks.map((task): Entry => ({ kind: 'task', start: taskDayKey(task, timeZone), task })),
+    ],
+    eventScore,
+    nowMs,
+    taskScore,
+  });
+  const inBest = new Set(
+    best.map((entry) => (entry.kind === 'event' ? entry.hit.event : entry.task)),
+  );
+
   const group = (
     entries: ReadonlyArray<{ readonly entry: Keyed; readonly repeating: boolean }>,
   ): EventSearchGroup => ({
@@ -200,14 +279,69 @@ export const buildSearchResults = ({
       .map(({ entry, repeating }) => new EventSearchHit({ event: entry.event, repeating })),
     total: entries.length,
   });
-  const sortedTasks = [...tasks].sort(compareTasks);
+  const rest = hits.filter(({ entry }) => !inBest.has(entry.event));
+  const sortedTasks = tasks.filter((task) => !inBest.has(task)).sort(compareTasks);
   return {
-    past: group(
-      hits.filter(({ entry }) => !entry.upcoming).sort((a, b) => latestFirst(a.entry, b.entry)),
+    best: best.map((entry) =>
+      entry.kind === 'event'
+        ? { hit: entry.hit, kind: 'event' }
+        : { kind: 'task', task: entry.task },
     ),
+    near,
+    past: group(
+      rest.filter(({ entry }) => !entry.upcoming).sort((a, b) => latestFirst(a.entry, b.entry)),
+    ),
+    suggestions,
     tasks: { tasks: sortedTasks.slice(0, limit), total: sortedTasks.length },
     upcoming: group(
-      hits.filter(({ entry }) => entry.upcoming).sort((a, b) => soonestFirst(a.entry, b.entry)),
+      rest.filter(({ entry }) => entry.upcoming).sort((a, b) => soonestFirst(a.entry, b.entry)),
     ),
   };
+};
+
+/**
+ * The entries that match better than all the rest, when there are more
+ * than SEARCH_BEST_FROM: the longest run of the best-scored, up to
+ * SEARCH_BEST_LIMIT, that the next entry does not equal. When every hit
+ * matches alike ("lunch" in every title) none stands out, and the groups'
+ * own order says enough. Nearest now first among them.
+ */
+const bestOf = ({
+  entries,
+  eventScore,
+  nowMs,
+  taskScore,
+}: {
+  readonly entries: ReadonlyArray<Entry>;
+  readonly eventScore: (event: EventRecord) => number;
+  readonly nowMs: number;
+  readonly taskScore: (task: TaskRecord) => number;
+}): ReadonlyArray<Entry> => {
+  if (entries.length <= SEARCH_BEST_FROM) {
+    return [];
+  }
+  const scored = entries
+    .map((entry) => ({
+      entry,
+      score: entry.kind === 'event' ? eventScore(entry.hit.event) : taskScore(entry.task),
+    }))
+    .sort((a, b) => b.score - a.score);
+  let size = Math.min(SEARCH_BEST_LIMIT, scored.length);
+  while (size > 0 && (scored[size]?.score ?? 0) >= scored[size - 1]!.score) {
+    size -= 1;
+  }
+  const title = (entry: Entry) =>
+    entry.kind === 'event' ? entry.hit.event.title : entry.task.title;
+  // An undated task is farthest from now, after every dated entry.
+  const distance = (entry: Entry) =>
+    Number.isFinite(entry.start) ? Math.abs(entry.start - nowMs) : Number.MAX_VALUE;
+  return scored
+    .slice(0, size)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        distance(a.entry) - distance(b.entry) ||
+        compareText(title(a.entry), title(b.entry)),
+    )
+    .map(({ entry }) => entry);
 };

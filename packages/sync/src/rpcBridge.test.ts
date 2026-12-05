@@ -48,6 +48,7 @@ const notStubbed = () => Effect.fail(new Error('not stubbed')) as Effect.Effect<
 
 const stubHandlers: BackendHandlers = {
   addAccount: notStubbed,
+  ask: notStubbed,
   clearLocationCache: () => Effect.void,
   completeTask: () => Effect.void,
   connectAppleCalendar: () => Effect.succeed({ granted: false }),

@@ -7,7 +7,7 @@ import {
   findSameEvent,
   type ItemKind,
   LESSON_CREATE_PHRASE,
-  LESSON_SEARCH_PHRASE,
+  LESSON_ASK_QUESTION,
   type LessonId,
   type NotificationTarget,
   PAN_BUFFER_DAYS,
@@ -37,12 +37,11 @@ import {
   useEventsInRangeStable,
   useGuardedMutations,
   useListColorLookup,
-  useModelAvailability,
   useOnDraftReveal,
   useOverdueTasksStable,
   useRequestDraftFocus,
   useSearch,
-  useSearchThread,
+  useSearchField,
   useTaskLists,
   useTaskReadOnlyLookup,
   useTasksInRangeStable,
@@ -80,8 +79,7 @@ import { DragGhost } from './panel/DragGhost.tsx';
 import { EditorPanel } from './panel/EditorPanel.tsx';
 import { EventInspector } from './panel/EventInspector.tsx';
 import { LessonPanel, type PanelLessonId } from './panel/LessonPanel.tsx';
-import { SearchPanel } from './panel/SearchPanel.tsx';
-import { onWindowFocus } from '../ai/modelFocus.ts';
+import { SearchOrAsk, useAskMode } from './panel/SearchOrAsk.tsx';
 import { TodayRail } from './panel/TodayRail.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
@@ -104,7 +102,7 @@ type PanelState =
   | {
       readonly kind: 'search';
       /**
-       * The Search with AI lesson, numbered per opening: its banner above
+       * The Search lesson, numbered per opening: its banner above
        * the field until the first change. Opened again while it is up, the
        * new number tells the panel the restarted thread is no change.
        */
@@ -487,16 +485,11 @@ function CalendarBody({
 
   // Search lives here, not in its panel: it stays current while a result
   // is open (an edit or a delete made there updates it) and is there at
-  // once on the way back, words, chips and turns. Closed, it searches
-  // nothing; the thread is kept for the next ⌘F.
-  const searchThread = useSearchThread({
-    calendars,
-    model: desktopLanguageModel,
-    taskLists,
-    timeZone,
-  });
-  const search = useSearch(searching ? searchThread.state.query : EMPTY_SEARCH_QUERY, timeZone);
-  const searchModel = useModelAvailability(desktopLanguageModel, onWindowFocus);
+  // once on the way back, words and tokens. Closed, it searches nothing;
+  // the field is kept for the next ⌘F.
+  const searchField = useSearchField({ calendars, taskLists, timeZone });
+  const search = useSearch(searching ? searchField.state.query : EMPTY_SEARCH_QUERY, timeZone);
+  const ask = useAskMode({ calendars, taskLists, timeZone });
 
   // The drag hook lives here, not in the week view: the panel's task rows
   // drag onto the grid and lane too, and the hook reads their rects.
@@ -536,6 +529,12 @@ function CalendarBody({
           setLeaving(null);
           return;
         }
+        // Ask goes back to its search, wherever the focus is.
+        if (!anyDialog && panel.kind === 'search' && ask.asking) {
+          ask.leave();
+          setSearchFocus((count) => count + 1);
+          return;
+        }
         if (!anyDialog && panel.kind !== 'rail') {
           setPanel(backFrom(panel));
         }
@@ -546,6 +545,7 @@ function CalendarBody({
         // ⌘F opens search, or takes it back to its field — not from under
         // a dialog, and not over an open editor, whose draft it would drop.
         if (!anyDialog && !editing) {
+          ask.leave();
           setPanel({ kind: 'search', selectText: true });
           setSearchFocus((count) => count + 1);
         }
@@ -585,7 +585,7 @@ function CalendarBody({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [asked, dialogOpen, editing, goToday, openNew, panel, setPanel, step]);
+  }, [ask, asked, dialogOpen, editing, goToday, openNew, panel, setPanel, step]);
 
   // ⌘V on the calendar itself: an email or a screenshot becomes events to
   // review; a settings code (the iPhone's, through Universal Clipboard)
@@ -647,13 +647,14 @@ function CalendarBody({
         : current;
     });
   const openSearch = () => {
+    ask.leave();
     setPanel({ kind: 'search', selectText: true });
     setSearchFocus((count) => count + 1);
   };
   // A Getting started lesson, from the sidebar card or the settings
   // window (`lesson:open`): Create with AI is the editor on today with
-  // the phrase in its quick-add field; Search with AI is the search with
-  // its sentence read; the rest frame a settings section in the panel.
+  // the phrase in its quick-add field; Ask your calendar is the Ask
+  // thread asking its question; the rest frame a settings section in the panel.
   const openLesson = (id: LessonId) => {
     switch (id) {
       case 'create': {
@@ -675,14 +676,10 @@ function CalendarBody({
         return;
       }
       case 'search': {
-        // A fresh thread, whatever an earlier search left. Without the
-        // model the words search as plain words; the banner says why.
-        setPanel({ kind: 'search', lesson: nextOpening(), selectText: false }, () => {
-          void searchThread.startWith(LESSON_SEARCH_PHRASE, {
-            read: searchModel.status === 'ready',
-          });
-          setSearchFocus((count) => count + 1);
-        });
+        // Ask your calendar, a new thread asking the lesson's question.
+        setPanel({ kind: 'search', lesson: nextOpening(), selectText: false }, () =>
+          ask.start(LESSON_ASK_QUESTION),
+        );
         return;
       }
       default:
@@ -841,12 +838,14 @@ function CalendarBody({
                 timeZone={timeZone}
               />
             ) : panel.kind === 'search' ? (
-              <SearchPanel
+              <SearchOrAsk
+                ask={ask}
                 calendars={calendars}
+                field={searchField}
                 focusSignal={searchFocus}
                 lesson={panel.lesson}
-                modelReady={searchModel.status === 'ready'}
                 onClose={() => setPanel(RAIL)}
+                onFocusSearch={() => setSearchFocus((count) => count + 1)}
                 onLessonEnd={() =>
                   setPanel((current) =>
                     current.kind === 'search' ? { ...current, lesson: undefined } : current,
@@ -861,7 +860,6 @@ function CalendarBody({
                 search={search}
                 selectText={panel.selectText}
                 taskLists={taskLists}
-                thread={searchThread}
                 timeZone={timeZone}
               />
             ) : panel.kind === 'inspector' ? (

@@ -400,6 +400,42 @@ case takes `"blind": true` as the Assistant's do, and
 `MODEL_BENCH_COMPARE=<earlier finder report>` prints the cases that
 flipped in each arm with the same line about chance.
 
+## Ask bench
+
+Ask your calendar turns a question ("when did I last have lunch with
+Sarah?", "wie oft war ich heuer beim Zahnarzt?") into a plan the code
+runs: the words to look for, a calendar or list, events or to-dos, the
+days as said, and which answer (the latest, the next, how many, a list).
+`askBench.e2e.ts` runs the cases in `ask.json` (single questions and
+follow-ups, English and German) through the Assistant's model's own
+prompt (`buildTunedAskPrompt`, no schema) on the models the
+MODEL_BENCH_* variables name, reads each plan as the app does
+(`askReadingOf`: held to the words, the calendar looked up, the days
+read by the code; a plan it cannot read, with days the reader does not
+know or words or a calendar it keeps none of, is refused and every part
+counts as wrong) and scores each part:
+
+```bash
+MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/askBench.e2e.ts
+```
+
+`MODEL_BENCH_PIPELINE=teacher` asks the teacher's prompt instead
+(`train/askLabel.ts`: the job spelled out), for a model that was not
+trained on it — what the training labels are worth. A case states every
+part (`ask.ts` says how): the answer, the words (any of a few readings,
+each a set of words), the days as said (worked out by the app's date
+reader on the day of the run, so a case holds on any day), the calendar
+or list by name, events or to-dos (`null` for both; a list where several
+search the same), or `{ "nothing": true }`. Days a case names must be
+words the reader knows: the cases fail to load otherwise. The report,
+`output/bench/ask/ask-<yyyymmdd-hhmm>-<sha>-<provider>-<pipeline>.json`,
+keeps each prompt and answer; `MODEL_BENCH_RESCORE`, `MODEL_BENCH_COMPARE`,
+`MODEL_BENCH_CASES` and `"blind": true` work as for the finder bench.
+All 86 cases of 2026-12-04 are open; DeepSeek V4 Flash on the teacher's
+prompt read 85 of them right that day. Model v4 (the first trained on
+the job, 2026-12-05) reads 83: 46 of 47 in English, 37 of 39 in German;
+v3 reads none.
+
 ## Where the models stand
 
 The bench as it grew on 2026-11-15 (305 cases and 504 turns for the
@@ -437,6 +473,7 @@ cases' written words:
 | The teacher, plain arm | `f2536d0a` | 429/436 | 655/663 | 356/362 | 73/74 |
 | Assistant v2           | `f2536d0a` | 360/436 | 581/663 | 296/362 | 64/74 |
 | Assistant v3           | `370a161e` | 407/436 | 633/663 | 340/362 | 67/74 |
+| Assistant v4           | `25c79266` | 410/436 | 637/663 | 341/362 | 69/74 |
 
 - v2 to v3 (each on its own prompt: v3's shows a draft's last day): 62
   cases fixed, 15 broke, more than chance (p < 0.001); 53 and 9 of the
@@ -460,6 +497,14 @@ cases' written words:
   and 116 with; neither is told apart from chance (7 fixed and 5 broke,
   p = 0.77; 6 and 1, p = 0.13). "The next two weeks" still ends on next
   week's Sunday in eight sentences, short of the fortnight.
+- v3 to v4 (v3 read again at `25c79266`: the same 407): 17 cases fixed,
+  14 broke, not told apart from chance (p = 0.72). Find a time, v3 then
+  v4: 106 and 108 of 124 without the word rules, 116 and 111 with. The
+  five v4 broke there (one blind) are all the title: a sentence that
+  names nothing to plan gets the window's words as one ("any day except
+  Friday", "werktags", "frei", "diese Woche"), where v3 left it out.
+  Both were trained on the same find-a-time rows, so v4's new rows (the
+  ask job, the German edits) moved it; the next version is to fix it.
 
 - v2 against the commit before the conventions (359 of 409 there): its
   answers are the same; the four recorded "to München / Zürich"
@@ -481,12 +526,12 @@ cases' written words:
   sechs" at 05:30 (about every second run, not this one).
 
 A later version stands beside these when it reads on the same day. Run
-v2's published file again, then the new one against its report:
+the published file again, then the new one against its report:
 
 ```bash
-MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_TODAY=2026-11-18 \
-  MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v3 \
-  MODEL_BENCH_COMPARE=<v2's report> \
+MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_TODAY=2026-11-25 \
+  MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v5 \
+  MODEL_BENCH_COMPARE=<v4's report> \
   pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 

@@ -2,9 +2,10 @@ import { finderWindowDates, foldSearchText, Temporal } from '@calendar/core';
 
 /**
  * What a sentence itself says, read deterministically and held against
- * what Apple's (or a served) model returned for find a time (`findTime.ts`)
- * and search (`searchGrounding.ts`): the parts of the day, weekdays, a
- * window, bounds and a length. The model is trusted for extraction only,
+ * what Apple's (or a served) model returned for find a time (`findTime.ts`):
+ * the parts of the day, weekdays, a window, bounds and a length (the
+ * search's date reader, `searchDates.ts`, reads weekdays with it too).
+ * The model is trusted for extraction only,
  * and in practice it fills every optional field (a Tuesday in every finder
  * answer), so a value stays only where the words support it. The words are
  * English and German; where the code can see that it cannot read a
@@ -647,10 +648,6 @@ export const durationMinutesOf = (phrase: string): number | undefined => {
   const minutes = Math.round(total);
   return end === -1 || !Number.isFinite(minutes) || minutes <= 0 ? undefined : minutes;
 };
-
-/** The phrase makes the event last the whole day ("all day", "ganztägig"). */
-export const isAllDayPhrase = (phrase: string): boolean =>
-  /\b(?:all[- ]day|whole day|ganztag(?:ig|s)?|ganzen tag)\b/.test(words(phrase));
 
 export const mentionsDate = (phrase: string): boolean => {
   const text = words(phrase);

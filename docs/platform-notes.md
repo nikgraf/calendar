@@ -120,8 +120,7 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 - **A fade that carries state does not run under Reduce Motion**:
   Reanimated layout animations default to `ReduceMotion.System` and are
   skipped. Pass `ReduceMotion.Never` where the motion says something (a
-  new turn arriving, a changed field's flash: `ThreadTurnList.tsx`,
-  `FlashView.tsx`).
+  changed field's flash: `FlashView.tsx`).
 - **The day pager draws a frame a column off.** React places and the UI
   thread only pans: React mirrors the swiped distance the UI thread
   reports and draws the strips there, with the pan as a transform. A UI
@@ -144,6 +143,21 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   decides a blocked pop at render, so a host's `router.back()` from a
   passive effect after the guard dropped is not blocked
   (`discardGuard.tsx`).
+- **A scroll under a see-through header slides short content under it.**
+  With `headerTransparent` and `contentInsetAdjustmentBehavior="automatic"`
+  a `ScrollView` rests at minus the header's height. `scrollToEnd` and
+  `scrollTo` clamp at 0 (by the unadjusted `contentInset`), so on content
+  that fits they move it up under the header, where a tap misses. Clamp by
+  yourself with `scrollToOverflowEnabled`, from a header height that is
+  measured: `useHeaderHeight()` started at 44 there, a guess, while iOS
+  insets 116 on an iPhone 18 Pro; React Native's own `SafeAreaView` reads
+  the view's own safe area, the bar included, and pads by it once iOS has
+  said (`AskScreen.tsx`).
+- **Maestro cannot find a `Text` nested in a `Text` by its `testID`.**
+  iOS gets one element for the paragraph; VoiceOver still reaches a
+  nested `button` or `link` as a part of it, but without the `testID`.
+  For a control a flow taps, lay the two out as siblings in a wrapping
+  row (`AskScreen.tsx`'s "Looked for").
 - **`ActionSheetIOS` ignores `anchor` on an iPhone**: React Native 0.88
   passes it to UIKit on iPad only, so on an iPhone under iOS 26 the sheet
   shows centred.

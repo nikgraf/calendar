@@ -1,0 +1,85 @@
+appId: com.solunivo.app.dev
+name: Ask your calendar answers a question and a follow-up, and hands the search back
+tags:
+  - ci
+---
+# Needs the fixture Google account and the fixture model (CI's bundle):
+# "Kolkata series" repeats weekly (e2e/fixtures/google.ts), and the
+# fixture model reads a question in its grammar `words | when | answer`
+# (packages/ai/src/fixtureModel.ts); a follow-up changes the parts given.
+# The flow only reads: it leaves the account as it found it.
+- runFlow: ../common/launch.yaml
+# Right after launch the tap can be lost like the header's (see
+# common/open-settings.yaml): re-tap while the tab's hint is missing.
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: 'search-hint'
+          commands:
+            - tapOn: 'Search'
+      - extendedWaitUntil:
+          visible:
+            id: 'search-hint'
+          timeout: 5000
+# Words typed in Search offer to ask them; the Ask screen asks at once.
+- runFlow:
+    file: ../common/search-for.yaml
+    env:
+      QUERY: 'kolkata | | next'
+      RESULT: 'Ask .kolkata.*'
+- tapOn:
+    id: 'search-ask'
+- extendedWaitUntil:
+    visible:
+      id: 'ask-sentence'
+    timeout: 15000
+- assertVisible: 'Next: Kolkata series.*'
+# A follow-up keeps the words and changes the days and the answer: how
+# many next week.
+- tapOn:
+    id: 'quick-add-type'
+- tapOn:
+    id: 'quick-add-input'
+- runFlow:
+    file: ../common/type-text.yaml
+    env:
+      FIELD: 'quick-add-input'
+      TEXT: '| next week | count'
+- tapOn:
+    id: 'quick-add-apply'
+- extendedWaitUntil:
+    visible: '1 match .*'
+    timeout: 15000
+# A row the answer stands on opens its event, once the field let go.
+- runFlow:
+    file: ../common/dismiss-keyboard.yaml
+    env:
+      LABEL: '1 match .*'
+- tapOn:
+    text: 'Kolkata series.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'event-detail-title'
+      text: 'Kolkata series'
+    timeout: 10000
+- tapOn:
+    id: 'event-detail-close'
+- extendedWaitUntil:
+    notVisible:
+      id: 'event-detail'
+    timeout: 10000
+# "Looked for" opens what the answer searched in Search.
+- tapOn:
+    id: 'ask-looked-for'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'search-screen'
+    timeout: 10000
+- extendedWaitUntil:
+    visible: 'Kolkata series.*'
+    timeout: 10000

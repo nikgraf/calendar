@@ -1,14 +1,22 @@
-import { Account, CalendarInfo, EventRecord, TaskListInfo, TaskRecord } from '@calendar/core';
+import {
+  Account,
+  CalendarInfo,
+  EventRecord,
+  searchDateLabel,
+  TaskListInfo,
+  TaskRecord,
+} from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp } from './harness.ts';
 import type { PageKit } from './page.ts';
 
-// Search filters: a sentence read into chips (the fixture model, so the
-// sentences are in its grammar — `terms | from..to | location | people |
-// calendar | kind`, days as ±N from today), the chips edited by hand, the
-// turns with Undo, Clear, and Enter routed by the words. The app runs in
-// UTC (TZ) and every day here is a UTC day — the seeds, the due dates and
-// the dates typed into the filter — so one basis holds at any hour.
+// Search filters as tokens in the field: the rows that offer to turn typed
+// words into one (a person or place the events hold, a calendar or list by
+// name, the days a date in the words names), a token edited in its
+// popover, and the filters only "+ Filter" sets (events or tasks, all-day
+// or timed). The app runs in UTC (TZ) and every day here is a UTC day —
+// the seeds, the due dates and the dates typed into the filter — so one
+// basis holds at any hour.
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const dayAt = (days: number, hour: number): number => {
@@ -79,7 +87,7 @@ const seed = {
   ],
   calendars: [calendar({}), calendar({ id: 'cal-family', isPrimary: false, summary: 'Family' })],
   events: [
-    // Weekly from three weeks back: tomorrow ahead, a week ago behind.
+    // Weekly from three weeks back: tomorrow ahead, six days ago behind.
     event('evt-standup', 'Harbour standup', dayAt(-20, 9), { recurrence: ['RRULE:FREQ=WEEKLY'] }),
     event('evt-planning', 'Harbour planning', dayAt(2, 17), { location: 'Café Hafen' }),
     event('evt-retro', 'Harbour retro', dayAt(-10, 10)),
@@ -88,6 +96,13 @@ const seed = {
         { displayName: 'Anna Example', email: 'anna@example.com', responseStatus: 'accepted' },
       ],
       calendarId: 'cal-family',
+    }),
+    event('evt-festival', 'Harbour festival', dayAt(4, 0), {
+      endDate: utcDay(5),
+      endUtc: dayAt(5, 0),
+      isAllDay: true,
+      startDate: utcDay(4),
+      startTimeZone: undefined,
     }),
   ],
   taskLists: [list('list-errands', 'Errands'), list('list-groceries', 'Groceries')],
@@ -100,10 +115,17 @@ const seed = {
 const INPUT = '[data-testid="search-input"]';
 const settled = ($: PageKit) =>
   $.el('[data-testid="search-results"]')?.getAttribute('aria-busy') === 'false';
-const turns = ($: PageKit) => $.count('[data-testid="search-turn"]');
 const fieldIs = ($: PageKit, input: string, text: string) => $.value(input) === text;
-const enter = ($: PageKit, input: string) =>
-  $.el(input)!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
+/** The tokens in the field, by their labels. */
+const tokens = ($: PageKit) =>
+  $.all('[data-testid="search-token"]').map((token) => token.firstElementChild!.textContent);
+/** The offers under the field: kind, then the row's text. */
+const offers = ($: PageKit) =>
+  $.all('[data-testid="search-suggestion"]').map(
+    (row) => `${row.dataset.kind ?? ''}: ${row.textContent}`,
+  );
+const groupShown = ($: PageKit, group: string) => $.has(`[data-testid="search-group-${group}"]`);
+const testIdFocused = () => (document.activeElement as HTMLElement | null)?.dataset.testid;
 
 describe('Search filters', () => {
   let app: App;
@@ -123,6 +145,17 @@ describe('Search filters', () => {
       group,
     );
 
+  /** Waits until a group lists this many rows: the results of the latest query. */
+  const groupCount = async (group: 'past' | 'tasks' | 'upcoming', count: number) => {
+    await app.cdp.waitUntil(settled);
+    await app.cdp.waitUntil(
+      ($, shown: string, want: number) =>
+        $.count(`[data-testid="search-group-${shown}"] [data-testid="search-title"]`) === want,
+      group,
+      count,
+    );
+  };
+
   /** Types over the field; waits for the words to be in it. */
   const typeOver = async (text: string) => {
     const { cdp } = app;
@@ -131,89 +164,101 @@ describe('Search filters', () => {
     await cdp.waitUntil(fieldIs, INPUT, text);
   };
 
-  it('reads a sentence into a date chip, leaves its words in the field, and takes it back on Undo', async () => {
+  /** Clear: no words, no tokens. */
+  const clear = async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('search-clear');
+    await cdp.waitUntil(
+      ($) => $.has('[data-testid="search-hint"]') && $.count('[data-testid="search-token"]') === 0,
+    );
+  };
+
+  it('offers the people and places the events hold, and takes one as a token', async () => {
     const { cdp } = app;
     await cdp.evaluate(() =>
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true })),
     );
     await cdp.waitUntil(($) => $.has('[data-testid="search-input"]'));
-    await typeOver('harbour | -15..-5');
-    await cdp.clickTestId('search-ask');
-    await cdp.waitUntil(($) => $.count('[data-testid="search-turn"]') === 1);
-    await cdp.waitUntil(fieldIs, INPUT, 'harbour');
-    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-dates"]'));
-    await cdp.waitUntil(settled);
-    // A week ago's standup and the retro; nothing ahead, no task due in the range.
-    await cdp.waitUntil(
-      ($) =>
-        !$.has('[data-testid="search-group-upcoming"]') &&
-        $.has('[data-testid="search-group-past"]'),
-    );
-    expect(await titles('past')).toEqual(['Harbour standup', 'Harbour retro']);
-    expect(await cdp.evaluate(($) => $.has('[data-testid="search-group-tasks"]'))).toBe(false);
+    await typeOver('harbour ann');
+    // A guest the index found, with how many events hold them.
+    await cdp.waitUntil(($) => $.has('[data-testid="search-suggestion"][data-kind="person"]'));
+    expect(await cdp.evaluate(offers)).toEqual(['person: Anna ExamplePerson · 1 event⇥']);
+    await cdp.clickTestId('search-suggestion');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-people-anna@example.com"]'));
+    // Its words leave the field; the rest stay, to type on.
+    await cdp.waitUntil(fieldIs, INPUT, 'harbour ');
+    expect(await cdp.evaluate(tokens)).toEqual(['with Anna Example']);
+    await groupCount('upcoming', 1);
+    expect(await titles('upcoming')).toEqual(['Harbour walk']);
+    // A person leaves tasks out.
+    expect(await cdp.evaluate(groupShown, 'tasks')).toBe(false);
 
-    await cdp.clickTestId('search-undo');
-    await cdp.waitUntil(($) => $.count('[data-testid="search-turn"]') === 0);
-    await cdp.waitUntil(fieldIs, INPUT, 'harbour | -15..-5');
-    expect(await cdp.evaluate(($) => $.has('[data-testid="search-chip-dates"]'))).toBe(false);
-  });
-
-  it('routes Enter by the words: a filter is read, plain words open the top result', async () => {
-    const { cdp } = app;
-    await typeOver('harbour | | hafen');
-    expect(await cdp.evaluate(($, input: string) => $.el(input)!.dataset.routes, INPUT)).toBe(
-      'ask',
-    );
-    await cdp.evaluate(enter, INPUT);
-    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-location"]'));
-    expect(
-      await cdp.evaluate(($) => $.el('[data-testid="search-chip-location"]')!.textContent),
-    ).toBe('in hafen');
-    await cdp.waitUntil(settled);
-    await cdp.waitUntil(($) => $.has('[data-testid="search-group-upcoming"]'));
-    expect(await titles('upcoming')).toEqual(['Harbour planning']);
-    // A place leaves tasks out.
-    expect(await cdp.evaluate(($) => $.has('[data-testid="search-group-tasks"]'))).toBe(false);
-
-    // × takes the chip away; a person, read the same way.
+    // × takes the token away; a place, taken with ⇥.
     await cdp.evaluate(($) =>
-      $.el('[data-testid="search-chip-location"]')!
+      $.el('[data-testid="search-chip-people-anna@example.com"]')!
         .parentElement!.querySelector<HTMLElement>('[data-testid="search-chip-remove"]')!
         .click(),
     );
-    await cdp.waitUntil(($) => !$.has('[data-testid="search-chip-location"]'));
-    await typeOver('harbour | | | anna');
-    await cdp.evaluate(enter, INPUT);
-    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-people"]'));
-    await cdp.waitUntil(settled);
-    await cdp.waitUntil(
-      ($) => $.count('[data-testid="search-group-upcoming"] [data-testid="search-title"]') === 1,
-    );
-    expect(await titles('upcoming')).toEqual(['Harbour walk']);
-    expect(
-      await cdp.evaluate(
-        // Newest first.
-        ($) => $.el('[data-testid="search-turn-summary"]')!.textContent,
-      ),
-    ).toContain('with anna');
-
-    // Clear, then plain words: Enter opens the top result.
-    await cdp.clickTestId('search-clear');
-    await cdp.waitUntil(
-      ($) => $.has('[data-testid="search-hint"]') && $.count('[data-testid="search-turn"]') === 0,
-    );
-    await typeOver('harbour');
-    expect(await cdp.evaluate(($, input: string) => $.el(input)!.dataset.routes, INPUT)).toBe(
-      'open',
-    );
-    await cdp.waitUntil(settled);
-    await cdp.evaluate(enter, INPUT);
-    await cdp.waitUntil(($) => $.el('[data-testid="panel"]')?.dataset.panelKind === 'inspector');
-    await cdp.pressEscape();
-    await cdp.waitUntil(($) => $.el('[data-testid="panel"]')?.dataset.panelKind === 'search');
+    await cdp.waitUntil(($) => $.count('[data-testid="search-token"]') === 0);
+    await typeOver('harbour caf');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-suggestion"][data-kind="place"]'));
+    expect(await cdp.evaluate(offers)).toEqual(['place: Café HafenPlace · 1 event⇥']);
+    await cdp.pressTab();
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-location"]'));
+    await cdp.waitUntil(fieldIs, INPUT, 'harbour ');
+    expect(await cdp.evaluate(tokens)).toEqual(['in Café Hafen']);
+    await groupCount('upcoming', 1);
+    expect(await titles('upcoming')).toEqual(['Harbour planning']);
+    expect(await cdp.evaluate(groupShown, 'tasks')).toBe(false);
+    await clear();
   });
 
-  it('adds a filter by hand: tasks only, then a calendar, each a chip with ×', async () => {
+  it('offers calendars and lists by name; a token’s popover edits it', async () => {
+    const { cdp } = app;
+    await typeOver('harbour fam');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-suggestion"]'));
+    expect(await cdp.evaluate(offers)).toEqual(['calendar: FamilyCalendar⇥']);
+    await cdp.clickTestId('search-suggestion');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-calendar-acc-e2e:cal-family"]'));
+    await groupCount('upcoming', 1);
+    expect(await titles('upcoming')).toEqual(['Harbour walk']);
+    // A calendar leaves tasks out.
+    expect(await cdp.evaluate(groupShown, 'tasks')).toBe(false);
+
+    // The token opens its popover: Work beside Family.
+    await cdp.clickTestId('search-chip-calendar-acc-e2e:cal-family');
+    await cdp.clickTestId('search-filter-calendar-acc-e2e:cal-work');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-calendar-acc-e2e:cal-work"]'));
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => !$.has('[aria-label="Edit filter"]'));
+    expect(await cdp.evaluate(($) => $.el('[data-testid="panel"]')?.dataset.panelKind)).toBe(
+      'search',
+    );
+    expect(await cdp.evaluate(tokens)).toEqual(['Family', 'Work']);
+    await groupCount('upcoming', 4);
+    expect(await titles('upcoming')).toEqual([
+      'Harbour standup',
+      'Harbour planning',
+      'Harbour walk',
+      'Harbour festival',
+    ]);
+    expect(await titles('past')).toEqual(['Harbour retro']);
+    await clear();
+
+    // A list: its tasks only.
+    await typeOver('harbour groc');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-suggestion"]'));
+    expect(await cdp.evaluate(offers)).toEqual(['list: GroceriesList⇥']);
+    await cdp.clickTestId('search-suggestion');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-list-acc-e2e:list-groceries"]'));
+    await groupCount('tasks', 1);
+    expect(await titles('tasks')).toEqual(['Harbour fish']);
+    expect(await cdp.evaluate(groupShown, 'upcoming')).toBe(false);
+    expect(await cdp.evaluate(groupShown, 'past')).toBe(false);
+    await clear();
+  });
+
+  it('sets events or tasks and all-day or timed by hand, under "+ Filter"', async () => {
     const { cdp } = app;
     await typeOver('harbour');
     await cdp.clickTestId('search-add-filter');
@@ -221,63 +266,71 @@ describe('Search filters', () => {
     await cdp.clickTestId('search-filter-kind-task');
     await cdp.pressEscape();
     await cdp.waitUntil(($) => $.has('[data-testid="search-chip-kind"]'));
-    await cdp.waitUntil(
-      ($) =>
-        $.el('[data-testid="search-results"]')?.getAttribute('aria-busy') === 'false' &&
-        !$.has('[data-testid="search-group-upcoming"]'),
-    );
+    expect(await cdp.evaluate(tokens)).toEqual(['Tasks only']);
+    await groupCount('tasks', 2);
     expect(await titles('tasks')).toEqual(['Harbour checklist', 'Harbour fish']);
-    // A chip edit is the user's own: no turn.
-    expect(await cdp.evaluate(turns)).toBe(0);
+    expect(await cdp.evaluate(groupShown, 'upcoming')).toBe(false);
 
-    await cdp.evaluate(($) =>
-      $.el('[data-testid="search-chip-kind"]')!
-        .parentElement!.querySelector<HTMLElement>('[data-testid="search-chip-remove"]')!
-        .click(),
-    );
-    await cdp.clickTestId('search-add-filter');
-    await cdp.clickTestId('search-add-calendar');
-    await cdp.clickTestId('search-filter-calendar-acc-e2e:cal-family');
+    // Its token edits it: events instead.
+    await cdp.clickTestId('search-chip-kind');
+    await cdp.clickTestId('search-filter-kind-event');
     await cdp.pressEscape();
-    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-calendar-acc-e2e:cal-family"]'));
-    await cdp.waitUntil(settled);
-    await cdp.waitUntil(
-      ($) => $.count('[data-testid="search-group-upcoming"] [data-testid="search-title"]') === 1,
-    );
-    expect(await titles('upcoming')).toEqual(['Harbour walk']);
-    expect(await cdp.evaluate(($) => $.has('[data-testid="search-group-tasks"]'))).toBe(false);
-    await cdp.clickTestId('search-clear');
-    await cdp.waitUntil(($) => $.has('[data-testid="search-hint"]'));
+    await cdp.waitUntil(($) => $.text('[data-testid="search-chip-kind"]') === 'Events only');
+    await groupCount('upcoming', 4);
+    expect(await cdp.evaluate(groupShown, 'tasks')).toBe(false);
+
+    // All-day events only.
+    await cdp.clickTestId('search-add-filter');
+    await cdp.clickTestId('search-add-allDay');
+    await cdp.clickTestId('search-filter-allday-allDay');
+    await cdp.pressEscape();
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-allDay"]'));
+    expect(await cdp.evaluate(tokens)).toEqual(['Events only', 'All-day']);
+    await groupCount('upcoming', 1);
+    expect(await titles('upcoming')).toEqual(['Harbour festival']);
+    expect(await cdp.evaluate(groupShown, 'past')).toBe(false);
+    await clear();
   });
 
-  it('edits the dates by hand in the chip’s popover', async () => {
+  it('reads the days typed words name as a date token, and edits them in its popover', async () => {
     const { cdp } = app;
-    await typeOver('harbour');
-    await cdp.clickTestId('search-add-filter');
-    await cdp.clickTestId('search-add-dates');
-    const setDate = (testId: string, value: string) =>
-      cdp.evaluate(
-        ($, id: string, date: string) => $.setValue(`[data-testid="${id}"]`, date),
-        testId,
-        value,
-      );
-    // Picking When focuses From, as Place and People focus their field.
-    const focused = () =>
-      document.activeElement?.closest('[role="dialog"]')
-        ? (document.activeElement as HTMLElement).dataset.testid
-        : 'outside';
+    const typed = searchDateLabel(utcDay(-14), utcDay(0), utcDay(0))!;
+    await typeOver('harbour past 15 days');
+    await cdp.waitUntil(($) => $.has('[data-testid="search-suggestion"][data-kind="dates"]'));
+    expect(await cdp.evaluate(offers)).toEqual([`dates: ${typed}Dates⇥`]);
+    await cdp.pressTab();
+    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-dates"]'));
+    await cdp.waitUntil(fieldIs, INPUT, 'harbour ');
+    expect(await cdp.evaluate(tokens)).toEqual([typed]);
+    // Six days ago's standup and the retro; nothing ahead, no task due in the days.
+    await groupCount('past', 2);
+    expect(await titles('past')).toEqual(['Harbour standup', 'Harbour retro']);
+    expect(await cdp.evaluate(groupShown, 'upcoming')).toBe(false);
+    expect(await cdp.evaluate(groupShown, 'tasks')).toBe(false);
+
+    // The token's popover: From takes the focus, as Place and People focus their field.
+    await cdp.clickTestId('search-chip-dates');
     await cdp.waitUntil(
       () =>
         (document.activeElement?.closest('[role="dialog"]')
           ? (document.activeElement as HTMLElement).dataset.testid
           : 'outside') === 'search-filter-from',
     );
-    await setDate('search-filter-from', utcDay(1));
-    await cdp.waitUntil(($) => $.has('[data-testid="search-chip-dates"]'));
+    const setDate = (testId: string, value: string) =>
+      cdp.evaluate(
+        ($, id: string, date: string) => $.setValue(`[data-testid="${id}"]`, date),
+        testId,
+        value,
+      );
     await setDate('search-filter-to', utcDay(2));
+    await setDate('search-filter-from', utcDay(1));
 
     // Tab steps through each date field's segments as Chromium does, and
     // wraps from To's last one to From — never out to the page behind.
+    const focused = () =>
+      document.activeElement?.closest('[role="dialog"]')
+        ? (document.activeElement as HTMLElement).dataset.testid
+        : 'outside';
     const press = async (shift: boolean) => {
       const seen: Array<string | undefined> = [];
       for (let count = 0; count < 16; count += 1) {
@@ -312,19 +365,13 @@ describe('Search filters', () => {
     expect(backFrom.map((run) => run.length)).toEqual(backFrom.map(() => stops));
 
     await cdp.pressEscape();
-    await cdp.waitUntil(settled);
-    // Focus is back on "+ Filter", which opened the popover.
-    expect(
-      await cdp.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid),
-    ).toBe('search-add-filter');
+    // Focus is back on the token, which opened the popover.
+    await cdp.waitUntil(($) => !$.has('[aria-label="Edit filter"]'));
+    expect(await cdp.evaluate(testIdFocused)).toBe('search-chip-dates');
     // Tomorrow's standup and the day after's planning; the tasks due on those days.
-    await cdp.waitUntil(
-      ($) => $.count('[data-testid="search-group-upcoming"] [data-testid="search-title"]') === 2,
-    );
+    await groupCount('upcoming', 2);
     expect(await titles('upcoming')).toEqual(['Harbour standup', 'Harbour planning']);
     expect(await titles('tasks')).toEqual(['Harbour checklist', 'Harbour fish']);
-    expect(
-      await cdp.evaluate(($) => $.el('[data-testid="search-chip-dates"]')!.textContent),
-    ).toContain('–');
+    expect(await cdp.evaluate(tokens)).toEqual([searchDateLabel(utcDay(1), utcDay(2), utcDay(0))]);
   });
 });

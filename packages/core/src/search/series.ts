@@ -45,6 +45,47 @@ const walk = (
   return undefined;
 };
 
+const YEAR_MS = 366 * DAY_MS;
+
+/**
+ * Every occurrence of a series overlapping [rangeStartUtc, rangeEndUtc),
+ * slots an override took over (`slots`) left out: what a question counts
+ * or lists. Expanded a year at a time, a span the expander refuses retried
+ * a quarter as long down to an hour, as `walk` does; an occurrence two
+ * spans overlap is kept once. A rule that fails even for an hour throws.
+ */
+export const seriesOccurrencesIn = (
+  master: EventRecord,
+  slots: ReadonlySet<number> | undefined,
+  { rangeEndUtc, rangeStartUtc }: { readonly rangeEndUtc: number; readonly rangeStartUtc: number },
+): ReadonlyArray<EventRecord> => {
+  if (!master.recurrence || master.recurrence.length === 0) {
+    return [];
+  }
+  const rule = recurrenceMasterOf(master);
+  const found = new Map<number, EventRecord>();
+  let size = YEAR_MS;
+  let at = rangeStartUtc;
+  while (at < rangeEndUtc) {
+    const next = Math.min(rangeEndUtc, at + size);
+    let span;
+    try {
+      span = expandRecurringEvent(rule, at, next, slots);
+    } catch (error) {
+      if (size <= HOUR_MS) {
+        throw error;
+      }
+      size = Math.ceil(size / 4);
+      continue;
+    }
+    for (const instance of span) {
+      found.set(instance.originalStartUtc, occurrenceRecord(master, instance));
+    }
+    at = next;
+  }
+  return [...found.values()];
+};
+
 /**
  * What a matching series offers search inside [rangeStartUtc,
  * rangeEndUtc): its first occurrence that is not over, else its latest

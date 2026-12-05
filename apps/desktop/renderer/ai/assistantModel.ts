@@ -14,8 +14,9 @@ import { desktopLanguageModel } from './desktopModel.ts';
  * The Assistant's own model as this window sees it (electron/assistantModel/):
  * where it stands, followed over `onAssistantModel`, and the
  * `LanguageModel` the Assistant's tuned reader asks. Find a time asks it
- * too once it is here (`useFinder`); Apple's model and a served one stay
- * `desktopLanguageModel` (search, capture, and find a time until then).
+ * too once it is here (`useFinder`), and Ask your calendar only it
+ * (`useAskMode`); Apple's model and a served one stay
+ * `desktopLanguageModel` (capture, and find a time until then).
  */
 
 let state: AssistantModelState | undefined;
