@@ -1,0 +1,18 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["calendar", "title", "de"],
+  "turns": [
+    {
+      "input": { "text": "Familienfeier am Samstag um 15 Uhr" },
+      "expect": {
+        "title": "familienfeier",
+        "weekday": 6,
+        "startTime": "15:00",
+        "endTime": "16:00",
+        "calendar": null
+      }
+    }
+  ]
+}

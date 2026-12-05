@@ -1,0 +1,13 @@
+{
+  "blind": true,
+  "calendars": ["Privat", "Arbeit"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Haustiere", "Apotheke"],
+  "tags": ["list", "task", "command", "de"],
+  "turns": [
+    {
+      "input": { "text": "Schreib Hustensaft und Pflaster auf die Apothekenliste" },
+      "expect": { "kind": "task", "title": "hustensaft und pflaster", "list": "Apotheke" }
+    }
+  ]
+}

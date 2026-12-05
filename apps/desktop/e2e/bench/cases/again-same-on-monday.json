@@ -1,0 +1,21 @@
+{
+  "lang": "en",
+  "saved": true,
+  "tags": ["again", "flow", "location"],
+  "turns": [
+    {
+      "input": { "text": "Lunch at Luigi's Thursday at 12:30" },
+      "expect": {
+        "title": "lunch",
+        "weekday": 4,
+        "startTime": "12:30",
+        "endTime": "13:30",
+        "location": "luigi"
+      }
+    },
+    {
+      "input": { "text": "the same again on Monday" },
+      "expect": { "weekday": 1 }
+    }
+  ]
+}

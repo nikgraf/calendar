@@ -1,0 +1,12 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["list", "task", "title", "de"],
+  "turns": [
+    {
+      "input": { "text": "Erinner mich am Samstag an den Wocheneinkauf" },
+      "expect": { "kind": "task", "titleIncludes": "wocheneinkauf", "weekday": 6, "list": null }
+    }
+  ]
+}

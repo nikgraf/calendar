@@ -1,0 +1,13 @@
+{
+  "blind": true,
+  "calendars": ["Home", "Job"],
+  "lang": "en",
+  "lists": ["Reminders", "Car", "Pets"],
+  "tags": ["list", "task", "title", "dictated"],
+  "turns": [
+    {
+      "input": { "text": "remind me on saturday to wash the car" },
+      "expect": { "kind": "task", "title": "wash the car", "weekday": 6, "list": null }
+    }
+  ]
+}

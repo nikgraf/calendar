@@ -1,0 +1,12 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["list", "task", "command", "de"],
+  "turns": [
+    {
+      "input": { "text": "Setz Batterien auf die Einkaufsliste" },
+      "expect": { "kind": "task", "title": "batterien", "list": "Einkauf" }
+    }
+  ]
+}

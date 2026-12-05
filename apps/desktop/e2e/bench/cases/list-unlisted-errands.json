@@ -1,0 +1,12 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping"],
+  "tags": ["list", "task"],
+  "turns": [
+    {
+      "input": { "text": "Add return the library books to my errands list" },
+      "expect": { "kind": "task", "title": "return the library books", "list": null }
+    }
+  ]
+}

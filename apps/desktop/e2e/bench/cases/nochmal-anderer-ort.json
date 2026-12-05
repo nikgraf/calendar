@@ -1,0 +1,21 @@
+{
+  "lang": "de",
+  "saved": true,
+  "tags": ["again", "flow", "location", "de"],
+  "turns": [
+    {
+      "input": { "text": "Yoga am Montag um 18 Uhr im Studio Mitte" },
+      "expect": {
+        "title": "yoga",
+        "weekday": 1,
+        "startTime": "18:00",
+        "endTime": "19:00",
+        "location": "studio mitte"
+      }
+    },
+    {
+      "input": { "text": "noch ein Termin am Mittwoch, diesmal im Stadtpark" },
+      "expect": { "weekday": 3, "locationIs": "stadtpark" }
+    }
+  ]
+}

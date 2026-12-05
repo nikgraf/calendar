@@ -172,6 +172,11 @@ thread does. The report keeps the raw model answers per turn.
   more, a dozen at most), and the app's code keeps a name the answer
   writes only if it was listed. A case without them is asked as before,
   unless the run shows the default ones (`MODEL_BENCH_CONTAINERS`).
+- `saved: true`, beside `lang`: the first turn's draft is an entry made
+  before the thread (a saved event or to-do opened again, or the copy
+  Ask your calendar hands the editor), not words said in it. The turn
+  after it is asked with `Said before: []`, as the app asks it, and a
+  saved case needs such a turn.
 - The first turn is also held to the **unsaid rule**: a place, a repeat,
   guests, a note, a notification, a calendar or a list is in the draft
   only where the expectation names one. A model taken at its word can invent these,
@@ -216,7 +221,11 @@ use, as it was heard: those are scored apart by their tag, since the
 other cases were written at a desk. `destination` marks a
 journey's "to", `span` days said as several, `errand` something to do at
 a place at a clock time and `outing` what is done at the place it names
-(Conventions, below).
+(Conventions, below). `calendar` and `list` mark a phrase said beside
+its user's calendars or to-do lists: one named, one mentioned and not
+meant, one that is not theirs. `again` is a turn that asks for another
+one like the entry it is said to, `saved` a change said to an entry made
+before (both on a `saved` case).
 `voice` marks a case whose phrase is
 one of Nik's recordings: `voice-place` a sentence that names a place,
 `voice-turn` a few words said to a draft a typed turn made.
@@ -255,6 +264,15 @@ rules that keep them so:
 What they cannot do: they were written by the person who writes the
 briefs, so they share that person's idea of what people say. Phrases
 from real use (`phone`) are the check on that.
+
+The cases for model v5 (2026-12-05: a calendar or a list said in words,
+another one like a saved entry, find a time without a purpose, the acts
+of Ask your calendar) went one step further: the 55 open Assistant
+cases, 12 finder sentences and 19 questions were written with the
+briefs, and a separate session that was told only the areas wrote the
+blind ones (18 cases, 4 sentences, 6 questions, the ask bench's first)
+and checked them against the teacher. Whoever writes the briefs has not
+read them, and their writer has not read the briefs.
 
 ### A phrase from real use
 
@@ -318,11 +336,12 @@ took one more (2026-12-05):
 
 - **A calendar or a list is named only by words that say where it
   goes.** "In my Work calendar" names Work, said as loosely as people
-  say a name (lower case, part of a longer name, a compound:
-  "Arbeitskalender"); "work lunch" is a title beside a calendar called
-  Work. What is put on a list is a to-do. A name that is not one of the
-  user's, or another word for one ("work" beside a calendar called
-  Arbeit), names none, and the words that say it are not the title's.
+  say a name: in lower case, as part of a longer name, in a compound
+  ("Arbeitskalender"), or in the speaker's other language ("im
+  Arbeitskalender" beside a calendar called Work). "Work lunch" is a
+  title beside a calendar called Work. What is put on a list is a
+  to-do. A name that is not one of the user's ("my fitness calendar")
+  names none, and the words that say it are not the title's.
 
 The plain arm's prompt states them (`plain.ts`), since it is the prompt
 the training data's teacher answers. A convention that changes later
@@ -454,8 +473,12 @@ words the reader knows: the cases fail to load otherwise. The report,
 `output/bench/ask/ask-<yyyymmdd-hhmm>-<sha>-<provider>-<pipeline>.json`,
 keeps each prompt and answer; `MODEL_BENCH_RESCORE`, `MODEL_BENCH_COMPARE`,
 `MODEL_BENCH_CASES` and `"blind": true` work as for the finder bench.
-All 86 cases of 2026-12-04 are open; DeepSeek V4 Flash on the teacher's
-prompt read 85 of them right that day. Model v4 (the first trained on
+All 86 cases of 2026-12-04 are open, and so are 19 of the 25 added on
+2026-12-05 for the acts (six are blind); DeepSeek V4 Flash on the
+teacher's prompt read 85 of the 86 right on the first day and 108 of the
+111 on the second: every act, and three earlier questions' words read
+another way than the day before (it thinks before it answers and is not
+the same run to run). Model v4 (the first trained on
 the job, 2026-12-05) reads 83: 46 of 47 in English, 37 of 39 in German;
 v3 reads none.
 

@@ -1,0 +1,18 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "en",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["calendar"],
+  "turns": [
+    {
+      "input": { "text": "Board call Wednesday at 4pm in my work calendar" },
+      "expect": {
+        "title": "board call",
+        "weekday": 3,
+        "startTime": "16:00",
+        "endTime": "17:00",
+        "calendar": "Arbeit"
+      }
+    }
+  ]
+}

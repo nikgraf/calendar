@@ -1,0 +1,18 @@
+{
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar"],
+  "turns": [
+    {
+      "input": { "text": "Team offsite Thursday at 9 in my work calendar" },
+      "expect": {
+        "title": "team offsite",
+        "weekday": 4,
+        "startTime": "09:00",
+        "endTime": "10:00",
+        "calendar": "Work"
+      }
+    }
+  ]
+}

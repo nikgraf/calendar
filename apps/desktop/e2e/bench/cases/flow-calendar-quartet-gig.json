@@ -1,0 +1,28 @@
+{
+  "blind": true,
+  "calendars": ["Private", "Teaching", "Quartet"],
+  "lang": "en",
+  "lists": ["To-dos", "Errands"],
+  "tags": ["calendar", "flow", "location"],
+  "turns": [
+    {
+      "input": { "text": "Gig at the Old Mill Saturday at 9pm" },
+      "expect": {
+        "title": "gig",
+        "weekday": 6,
+        "startTime": "21:00",
+        "endTime": "22:00",
+        "location": "old mill",
+        "calendar": null
+      }
+    },
+    {
+      "input": { "text": "that one goes in the quartet calendar" },
+      "expect": { "calendar": "Quartet" }
+    },
+    {
+      "input": { "text": "actually it starts at 8:30" },
+      "expect": { "startTime": "20:30", "endTime": "21:30" }
+    }
+  ]
+}

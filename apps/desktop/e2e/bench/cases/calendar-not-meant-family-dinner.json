@@ -1,0 +1,18 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar", "title"],
+  "turns": [
+    {
+      "input": { "text": "Family dinner Sunday at 6" },
+      "expect": {
+        "title": "family dinner",
+        "weekday": 7,
+        "startTime": "18:00",
+        "endTime": "19:00",
+        "calendar": null
+      }
+    }
+  ]
+}

@@ -24,6 +24,7 @@ import {
   loadCases,
   loadContacts,
   localeOf,
+  staysSaid,
   type TurnInput,
 } from './cases.ts';
 import {
@@ -422,8 +423,11 @@ const runCase = async (
     });
     if (outcome.kind === 'draft') {
       draft = outcome.draft;
-      // A turn that was refused left no words in the thread.
-      earlier.push(heard.text);
+      // A turn that was refused left no words in the thread, and neither did the words that made
+      // an entry saved before the thread began.
+      if (staysSaid(benchCase, index)) {
+        earlier.push(heard.text);
+      }
     }
   }
   return {

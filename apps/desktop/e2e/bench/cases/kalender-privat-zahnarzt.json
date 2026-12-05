@@ -1,0 +1,18 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": { "text": "Zahnarzt Montag 8 Uhr, Kalender Privat" },
+      "expect": {
+        "title": "zahnarzt",
+        "weekday": 1,
+        "startTime": "08:00",
+        "endTime": "09:00",
+        "calendar": "Privat"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "blind": true,
+  "lang": "en",
+  "saved": true,
+  "tags": ["again", "flow", "location"],
+  "turns": [
+    {
+      "input": { "text": "Pottery class at Studio Ember Thursday at 5:30pm" },
+      "expect": {
+        "title": "pottery class",
+        "weekday": 4,
+        "startTime": "17:30",
+        "endTime": "18:30",
+        "location": "studio ember"
+      }
+    },
+    {
+      "input": { "text": "set up a second one on Tuesday, half an hour earlier" },
+      "expect": { "weekday": 2, "startTime": "17:00", "endTime": "18:00" }
+    }
+  ]
+}

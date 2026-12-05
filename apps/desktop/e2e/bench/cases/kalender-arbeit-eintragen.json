@@ -1,0 +1,20 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["calendar", "command", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Trag das Quartalsmeeting am Mittwoch um 10 Uhr in den Arbeitskalender ein"
+      },
+      "expect": {
+        "title": "quartalsmeeting",
+        "weekday": 3,
+        "startTime": "10:00",
+        "endTime": "11:00",
+        "calendar": "Arbeit"
+      }
+    }
+  ]
+}

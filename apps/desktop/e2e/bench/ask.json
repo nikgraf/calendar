@@ -1099,5 +1099,386 @@
     "id": "de-follow-friseur-danke",
     "lang": "de",
     "text": "Danke!"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "dentist",
+        "answer": "next"
+      },
+      "question": "When is my next dentist appointment?"
+    },
+    "expect": {
+      "act": "new"
+    },
+    "id": "en-act-new-dentist-six-months",
+    "lang": "en",
+    "text": "Plan another one six months later"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "lunch sarah",
+        "answer": "latest"
+      },
+      "question": "When did I last have lunch with Sarah?"
+    },
+    "expect": {
+      "act": "new"
+    },
+    "id": "en-act-new-lunch-again-friday",
+    "lang": "en",
+    "text": "Let's do that again next Friday"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "swimming",
+        "answer": "latest"
+      },
+      "question": "When did I last go swimming?"
+    },
+    "expect": {
+      "act": "new"
+    },
+    "id": "en-act-new-swimming-saturday",
+    "lang": "en",
+    "text": "book the same for Saturday morning"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "football training",
+        "answer": "next"
+      },
+      "question": "When is the next football training?"
+    },
+    "expect": {
+      "act": "new"
+    },
+    "id": "en-act-new-football-week-after",
+    "lang": "en",
+    "text": "add one more the week after"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "football training",
+        "answer": "next"
+      },
+      "question": "When is the next football training?"
+    },
+    "expect": {
+      "act": "change"
+    },
+    "id": "en-act-change-football-thursday",
+    "lang": "en",
+    "text": "Move it to Thursday at 6"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "haircut",
+        "answer": "next"
+      },
+      "question": "When is my next haircut?"
+    },
+    "expect": {
+      "act": "change"
+    },
+    "id": "en-act-change-haircut-hour-later",
+    "lang": "en",
+    "text": "push it back an hour"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "dentist",
+        "answer": "next"
+      },
+      "question": "When is my next dentist appointment?"
+    },
+    "expect": {
+      "act": "change"
+    },
+    "id": "en-act-change-dentist-longer",
+    "lang": "en",
+    "text": "can you make it 30 minutes longer"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "dentist",
+        "answer": "next"
+      },
+      "question": "When is my next dentist appointment?"
+    },
+    "expect": {
+      "nothing": true
+    },
+    "id": "en-act-not-delete",
+    "lang": "en",
+    "text": "Delete it"
+  },
+  {
+    "before": {
+      "plan": {
+        "kind": "task",
+        "when": "this week",
+        "answer": "list"
+      },
+      "question": "Show me my to-dos for this week"
+    },
+    "expect": {
+      "nothing": true
+    },
+    "id": "en-act-not-mark-done",
+    "lang": "en",
+    "text": "mark the first one as done"
+  },
+  {
+    "expect": {
+      "nothing": true
+    },
+    "id": "en-act-not-first-question",
+    "lang": "en",
+    "text": "Plan a dentist appointment for next Friday"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "dentist",
+        "answer": "next"
+      },
+      "question": "When is my next dentist appointment?"
+    },
+    "expect": {
+      "answer": "list",
+      "calendar": null,
+      "days": ["this year"],
+      "kind": [null, "event"],
+      "words": ["dentist"]
+    },
+    "id": "en-act-still-a-question",
+    "lang": "en",
+    "text": "list them all for this year"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "zahnarzt",
+        "answer": "latest"
+      },
+      "question": "Wann war ich zuletzt beim Zahnarzt?"
+    },
+    "expect": {
+      "act": "new"
+    },
+    "id": "de-act-new-zahnarzt-sechs-monate",
+    "lang": "de",
+    "text": "Mach mir den nächsten Termin in sechs Monaten"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "friseur",
+        "answer": "next"
+      },
+      "question": "Wann ist mein nächster Termin beim Friseur?"
+    },
+    "expect": {
+      "act": "new"
+    },
+    "id": "de-act-new-friseur-nochmal",
+    "lang": "de",
+    "text": "Trag das Gleiche nochmal für Jänner ein"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "mittagessen sarah",
+        "answer": "latest"
+      },
+      "question": "Wann war das letzte Mittagessen mit Sarah?"
+    },
+    "expect": {
+      "act": "new"
+    },
+    "id": "de-act-new-mittagessen-wieder",
+    "lang": "de",
+    "text": "Das machen wir nächste Woche wieder"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "training",
+        "answer": "next"
+      },
+      "question": "Wann habe ich das nächste Mal Training?"
+    },
+    "expect": {
+      "act": "change"
+    },
+    "id": "de-act-change-training-donnerstag",
+    "lang": "de",
+    "text": "Verschieb das auf Donnerstag"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "friseur",
+        "answer": "next"
+      },
+      "question": "Wann ist mein nächster Termin beim Friseur?"
+    },
+    "expect": {
+      "act": "change"
+    },
+    "id": "de-act-change-friseur-14-uhr",
+    "lang": "de",
+    "text": "Mach daraus 14 Uhr"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "training",
+        "answer": "next"
+      },
+      "question": "Wann habe ich das nächste Mal Training?"
+    },
+    "expect": {
+      "nothing": true
+    },
+    "id": "de-act-not-loeschen",
+    "lang": "de",
+    "text": "Lösch den Termin"
+  },
+  {
+    "expect": {
+      "nothing": true
+    },
+    "id": "de-act-not-erste-frage",
+    "lang": "de",
+    "text": "Trag einen Zahnarzttermin für Montag ein"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "zahnarzt",
+        "answer": "latest"
+      },
+      "question": "Wann war ich zuletzt beim Zahnarzt?"
+    },
+    "expect": {
+      "answer": "count",
+      "calendar": null,
+      "days": ["heuer"],
+      "kind": null,
+      "words": ["zahnarzt"]
+    },
+    "id": "de-act-noch-eine-frage",
+    "lang": "de",
+    "text": "Und wie oft war das heuer?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "eye test",
+        "answer": "latest"
+      },
+      "question": "When was my last eye test?"
+    },
+    "blind": true,
+    "expect": {
+      "act": "new"
+    },
+    "id": "en-act-new-eye-test-14th",
+    "lang": "en",
+    "text": "set up another one just like it for the 14th"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "driving lesson",
+        "answer": "next"
+      },
+      "question": "When is my next driving lesson?"
+    },
+    "blind": true,
+    "expect": {
+      "act": "change"
+    },
+    "id": "en-act-change-driving-lesson-place",
+    "lang": "en",
+    "text": "change the place to the Elm Street branch"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "dinner priya",
+        "answer": "latest"
+      },
+      "question": "When did I last have dinner with Priya?"
+    },
+    "blind": true,
+    "expect": {
+      "answer": "next",
+      "calendar": null,
+      "days": null,
+      "kind": null,
+      "words": ["dinner priya"]
+    },
+    "id": "en-act-still-next-one-planned",
+    "lang": "en",
+    "text": "and when's the next one planned?"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "reifenwechsel",
+        "answer": "latest"
+      },
+      "question": "Wann war der letzte Reifenwechsel?"
+    },
+    "blind": true,
+    "expect": {
+      "act": "new"
+    },
+    "id": "de-act-new-reifenwechsel-april",
+    "lang": "de",
+    "text": "So einen Termin brauche ich im April wieder, leg ihn bitte an"
+  },
+  {
+    "before": {
+      "plan": {
+        "words": "chorprobe",
+        "answer": "next"
+      },
+      "question": "Wann ist die nächste Chorprobe?"
+    },
+    "blind": true,
+    "expect": {
+      "act": "change"
+    },
+    "id": "de-act-change-chorprobe-umbenennen",
+    "lang": "de",
+    "text": "Nenn den Termin bitte Generalprobe"
+  },
+  {
+    "before": {
+      "plan": {
+        "kind": "task",
+        "when": "heute",
+        "answer": "list"
+      },
+      "question": "Zeig mir meine Aufgaben für heute"
+    },
+    "blind": true,
+    "expect": {
+      "nothing": true
+    },
+    "id": "de-act-not-abhaken",
+    "lang": "de",
+    "text": "Hak die erste bitte ab"
   }
 ]

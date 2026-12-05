@@ -1,0 +1,22 @@
+{
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar", "flow", "correction"],
+  "turns": [
+    {
+      "input": { "text": "Piano recital Sunday at 4pm in my work calendar" },
+      "expect": {
+        "title": "piano recital",
+        "weekday": 7,
+        "startTime": "16:00",
+        "endTime": "17:00",
+        "calendar": "Work"
+      }
+    },
+    {
+      "input": { "text": "sorry, that belongs in Family" },
+      "expect": { "calendar": "Family" }
+    }
+  ]
+}

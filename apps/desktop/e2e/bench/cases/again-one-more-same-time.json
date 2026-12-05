@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "saved": true,
+  "tags": ["again", "flow"],
+  "turns": [
+    {
+      "input": { "text": "Physio Monday at 8am" },
+      "expect": { "title": "physio", "weekday": 1, "startTime": "08:00", "endTime": "09:00" }
+    },
+    {
+      "input": { "text": "one more on Thursday, same time" },
+      "expect": { "weekday": 4 }
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import {
   loadCases,
   loadContacts,
   localeOf,
+  staysSaid,
 } from './cases.ts';
 
 const BENCH_DIR = import.meta.dirname;
@@ -148,6 +149,20 @@ describe('loadCases', () => {
     expect(() =>
       loadCases(caseDir({ 'bare.json': { lang: 'en', turns: [turn({ list: 'Shopping' })] } })),
     ).toThrow('bare.json: list "Shopping" is not one of the case\'s lists');
+  });
+
+  it('takes a saved case’s first turn as an entry made before the thread', () => {
+    const turn = { expect: {}, input: { text: 'x' } };
+    const [saved] = loadCases(
+      caseDir({ 'saved.json': { lang: 'en', saved: true, turns: [turn, turn, turn] } }),
+    );
+    // The words that made the entry are not said before the turn that changes it.
+    expect([0, 1, 2].map((index) => staysSaid(saved!, index))).toEqual([false, true, true]);
+    expect([0, 1].map((index) => staysSaid({ saved: undefined }, index))).toEqual([true, true]);
+    // An entry nothing is said to asks nothing a plain case does not.
+    expect(() =>
+      loadCases(caseDir({ 'alone.json': { lang: 'en', saved: true, turns: [turn] } })),
+    ).toThrow('alone.json: a saved case needs a turn after the one that makes its entry');
   });
 
   it('loads the repository cases', () => {

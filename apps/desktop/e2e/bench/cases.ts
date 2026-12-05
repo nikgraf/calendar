@@ -17,7 +17,9 @@ import { Schema } from 'effect';
  *
  * A case may list the calendars and to-do lists its user has (`calendars`,
  * `lists`): the prompt then shows their names, and a turn's expectation
- * says which one the words put the draft in (`calendar`, `list`).
+ * says which one the words put the draft in (`calendar`, `list`). A
+ * `saved` case's first turn stands for an entry that was saved before:
+ * its words are not shown to the turns after it.
  */
 
 const Guests = Schema.Struct({
@@ -146,6 +148,12 @@ const CaseFile = Schema.Struct({
   lists: Schema.optional(Schema.Array(Schema.String)),
   /** The recogniser's locale; the language picks a default. */
   locale: Schema.optional(Schema.String),
+  /**
+   * The first turn's draft is an entry that is in the calendar already
+   * (or a copy of one to plan again): the turn after it is asked without
+   * the words that made it, as the app asks about a saved entry.
+   */
+  saved: Schema.optional(Schema.Boolean),
   tags: Schema.optional(Schema.Array(Schema.String)),
   turns: Schema.Array(Turn),
 });
@@ -196,6 +204,13 @@ const checkContainers = (parsed: typeof CaseFile.Type): void => {
   }
 };
 
+/** A saved entry is there to be changed: a `saved` case without a later turn asks nothing new. */
+const checkSaved = (parsed: typeof CaseFile.Type): void => {
+  if (parsed.saved === true && parsed.turns.length < 2) {
+    throw new Error('a saved case needs a turn after the one that makes its entry');
+  }
+};
+
 /** A case's repeat days are weekday codes: a typo there would be a case no answer can pass. */
 const checkByDay = (parsed: typeof CaseFile.Type): void => {
   for (const turn of parsed.turns) {
@@ -219,6 +234,7 @@ export const loadCases = (dir: string): ReadonlyArray<BenchCase> =>
         checkByDay(parsed);
         checkContainers(parsed);
         checkPlace(parsed);
+        checkSaved(parsed);
       } catch (error) {
         throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`, {
           cause: error,
@@ -286,6 +302,15 @@ const sharesWord = (name: string, said: ReadonlyArray<string>): boolean =>
     said.some((word) => word.startsWith(own) || (word.length >= 4 && own.startsWith(word))),
   );
 
+/** The names that share no word with what was said: the ones that can be listed beside it. */
+export const namesUnsaid = (
+  names: ReadonlyArray<string>,
+  said: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const words = said.flatMap((text) => searchWords(text));
+  return names.filter((name) => !sharesWord(name, words));
+};
+
 /**
  * The calendars and lists a case's prompts list: its own, or with
  * `defaults` the default ones for a case that lists none. A default name
@@ -300,15 +325,22 @@ export const containersOf = (
   if (benchCase.calendars !== undefined || benchCase.lists !== undefined || !defaults) {
     return { calendars: benchCase.calendars, lists: benchCase.lists };
   }
-  const said = benchCase.turns.flatMap((turn) =>
-    searchWords('text' in turn.input ? turn.input.text : turn.input.transcript),
+  const said = benchCase.turns.map((turn) =>
+    'text' in turn.input ? turn.input.text : turn.input.transcript,
   );
-  const unsaid = (names: ReadonlyArray<string>) => names.filter((name) => !sharesWord(name, said));
   return {
-    calendars: unsaid(DEFAULT_CONTAINERS.calendars),
-    lists: unsaid(DEFAULT_CONTAINERS.lists),
+    calendars: namesUnsaid(DEFAULT_CONTAINERS.calendars, said),
+    lists: namesUnsaid(DEFAULT_CONTAINERS.lists, said),
   };
 };
+
+/**
+ * Whether a turn's words are shown to the turns after it (`Said before:`).
+ * The words that made a `saved` case's entry are not: the app holds a
+ * saved entry and never the words it was once made with.
+ */
+export const staysSaid = (benchCase: Pick<BenchCase, 'saved'>, index: number): boolean =>
+  !(index === 0 && benchCase.saved === true);
 
 /** The recogniser's locale for a case: its own, else its language's default. */
 export const localeOf = (benchCase: BenchCase): string =>

@@ -1,0 +1,20 @@
+{
+  "lang": "de",
+  "saved": true,
+  "tags": ["again", "flow", "de"],
+  "turns": [
+    {
+      "input": { "text": "Mittagessen mit dem Team am Donnerstag um 12:30" },
+      "expect": {
+        "title": "mittagessen mit dem team",
+        "weekday": 4,
+        "startTime": "12:30",
+        "endTime": "13:30"
+      }
+    },
+    {
+      "input": { "text": "das Gleiche nochmal am Montag" },
+      "expect": { "weekday": 1 }
+    }
+  ]
+}

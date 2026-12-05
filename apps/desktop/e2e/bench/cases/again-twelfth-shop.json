@@ -1,0 +1,24 @@
+{
+  "blind": true,
+  "calendars": ["Personal", "Shop", "Scouts"],
+  "lang": "en",
+  "lists": ["Reminders", "Suppliers"],
+  "saved": true,
+  "tags": ["again", "calendar", "flow", "date", "dictated"],
+  "turns": [
+    {
+      "input": { "text": "Stocktake Monday from 8am to 11am in the shop calendar" },
+      "expect": {
+        "title": "stocktake",
+        "weekday": 1,
+        "startTime": "08:00",
+        "endTime": "11:00",
+        "calendar": "Shop"
+      }
+    },
+    {
+      "input": { "text": "do this again on the twelfth but only until ten" },
+      "expect": { "dayOfMonth": 12, "startTime": "08:00", "endTime": "10:00" }
+    }
+  ]
+}

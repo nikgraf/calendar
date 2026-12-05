@@ -1,0 +1,18 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "de",
+  "lists": ["Reminders", "Shopping"],
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": { "text": "Besprechung am Montag um 9 Uhr im Arbeitskalender" },
+      "expect": {
+        "title": "besprechung",
+        "weekday": 1,
+        "startTime": "09:00",
+        "endTime": "10:00",
+        "calendar": "Work"
+      }
+    }
+  ]
+}

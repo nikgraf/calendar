@@ -1,0 +1,17 @@
+{
+  "calendars": ["Home", "Acme Work", "Football club"],
+  "lang": "en",
+  "tags": ["calendar"],
+  "turns": [
+    {
+      "input": { "text": "Training Wednesday at 6pm, football calendar" },
+      "expect": {
+        "title": "training",
+        "weekday": 3,
+        "startTime": "18:00",
+        "endTime": "19:00",
+        "calendar": "Football club"
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["list", "task", "title"],
+  "turns": [
+    {
+      "input": { "text": "Remind me to go shopping for shoes on Saturday" },
+      "expect": { "kind": "task", "title": "go shopping for shoes", "weekday": 6, "list": null }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["calendar", "dictated", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "schreib mir den friseur am freitag um vierzehn uhr in meinen privaten kalender"
+      },
+      "expect": {
+        "title": "friseur",
+        "weekday": 5,
+        "startTime": "14:00",
+        "endTime": "15:00",
+        "calendar": "Privat"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "blind": true,
+  "calendars": ["Privat", "Arbeit"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Werkstatt", "Uni"],
+  "tags": ["list", "task", "typed", "de"],
+  "turns": [
+    {
+      "input": { "text": "auf die uni liste: seminararbeit bis freitag abgeben" },
+      "expect": {
+        "kind": "task",
+        "title": "seminararbeit abgeben",
+        "weekday": 5,
+        "list": "Uni"
+      }
+    }
+  ]
+}

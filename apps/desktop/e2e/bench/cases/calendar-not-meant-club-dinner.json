@@ -1,0 +1,17 @@
+{
+  "calendars": ["Personal", "Work", "Football club"],
+  "lang": "en",
+  "tags": ["calendar", "title"],
+  "turns": [
+    {
+      "input": { "text": "Football club annual dinner Friday at 7pm" },
+      "expect": {
+        "title": "football club annual dinner",
+        "weekday": 5,
+        "startTime": "19:00",
+        "endTime": "20:00",
+        "calendar": null
+      }
+    }
+  ]
+}
