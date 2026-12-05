@@ -750,19 +750,32 @@ export const buildAskGeneratorPrompt = (
   const random = seeded(20_000 + index);
   const people = drawn(names.people, 8, random).map(([first, last]) => `${first} ${last}`);
   const places = drawn(names.places, 4, random);
+  // A batch about what follows an answer is follow-ups throughout: the usual quarter would leave few.
+  const followed = brief.focus === 'actions';
   return [
     'You are writing practice questions for a calendar app\'s "Ask your calendar" box. A person',
     'types or dictates a question about their own events and to-dos (when something last',
     'happened, when it happens next, how often, what is on), and the app looks the answer up in',
     'their calendar. Afterwards they can ask short follow-ups that build on the question before.',
     '',
-    `Write ${String(count)} threads. A thread is the first question and, for about a quarter of`,
-    'the threads, one or two follow-ups (never more than two).',
+    ...(followed
+      ? [
+          `Write ${String(count)} threads. A thread is the first question and one or two follow-ups`,
+          '(never more than two); only the threads the next lines call a single instruction have none.',
+        ]
+      : [
+          `Write ${String(count)} threads. A thread is the first question and, for about a quarter of`,
+          'the threads, one or two follow-ups (never more than two).',
+        ]),
     '',
     `Language: ${brief.language === 'de' ? 'German, as people in Austria and Germany write and speak it' : 'English'}.`,
     `How the questions are written: ${ASK_REGISTERS[brief.register]}.`,
-    `What most of these threads should exercise: ${ASK_FOCUS_TEXT[brief.focus]}. The rest can be`,
-    'any question a person might ask about their calendar.',
+    ...(followed
+      ? [`What these threads are: ${ASK_FOCUS_TEXT[brief.focus]}.`]
+      : [
+          `What most of these threads should exercise: ${ASK_FOCUS_TEXT[brief.focus]}. The rest can be`,
+          'any question a person might ask about their calendar.',
+        ]),
     '',
     'Make them sound like real people, not like test data: different lengths, different lives',
     '(work, family, health, sport, travel, errands, school, hobbies), different ways of asking',

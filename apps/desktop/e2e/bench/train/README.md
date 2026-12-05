@@ -38,11 +38,11 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGener
   calendars named as an account names them, by an email address or a
   person's name, and the lists a reminders or tasks app starts with).
   The export draws each thread's from them (the sixth round, below).
-- `generate`: V4-Pro writes practice threads, one batch for each of 368
+- `generate`: V4-Pro writes practice threads, one batch for each of 402
   briefs (`phrases.ts`: two languages, a way of writing and a thing to
   exercise; v1 had the first 160, v2 added 60 for what v1 missed, 30
-  threads a brief; v3 added 148 at 25 a brief, below). It is shown no
-  case of either bench.
+  threads a brief; v3 added 148 at 25 a brief and v5 34, below). It is
+  shown no case of either bench.
 - `label`: V4-Flash answers every turn through the plain arm, the draft
   carried from turn to turn as the bench carries it. Phrases said twice,
   phrases that read like a bench case and phrases that repeat an example
@@ -76,7 +76,8 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGener
   it runs, another way, or none) (`asSaid.ts`).
 - `finderGenerate`: V4-Pro writes find a time's sentences, about 20 for
   each of 80 finder briefs (two languages, five ways of writing, eight
-  things to exercise).
+  things to exercise) and 30 for each of v5's ten (sentences that say no
+  purpose).
 - `finderLabel`: V4-Flash answers each through the app's finder prompt,
   with one line changed: a length only where the words give one
   (`finderLabel.ts`), so the model learns to leave it out and the finder
@@ -84,7 +85,9 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGener
 - `askGenerate`: V4-Pro writes questions to Ask your calendar, about 20
   threads for each of 88 ask briefs (two languages, four ways of asking,
   eleven things to exercise), a quarter of them with one or two
-  follow-ups. It is shown no case of the ask bench either.
+  follow-ups, and 30 for each of v5's eight about what is done with an
+  answer, every thread with follow-ups. It is shown no case of the ask
+  bench either.
 - `askLabel`: V4-Flash writes each question's plan through the teacher's
   ask prompt (`askLabel.ts`: the job spelled out, which the tuned prompt
   only names), `TRAIN_VOTES` times like a turn. A follow-up is shown the
@@ -252,6 +255,54 @@ except Friday") where v3 left it out (the bench README, Where the models
 stand): the rows around them moved it, so the next round needs more
 find-a-time sentences without a subject, which a label leaves untitled.
 
+### The sixth round (model v5)
+
+v5 reads three things v4 does not, and the round's data is v4's rows
+with these beside them (2026-12-05, about US$2.90 with the teacher's
+bench runs):
+
+- **A calendar or a to-do list said in words.** The draft job's prompts
+  list the person's calendars and lists (`Calendars:`, `Lists:`), and an
+  answer writes `calendar` or `list` where the turn's words say one
+  (`tuned.ts`). 22 briefs (`calendars`, `lists`) have each thread's own
+  names written by the generator and shown to the teacher: 550 threads
+  written, 506 kept, 707 rows, 384 of them naming one (a calendar 165, a
+  list 219; 143 in a later turn). Every other thread, the earlier rounds' too, keeps its
+  label and is drawn names from the pool at export, never one that
+  shares a word with its turns: of the 15,235 draft rows 5,790 list
+  both, 3,682 calendars only, 2,220 lists only and 3,543 none, which is
+  v4's prompt to the byte. That the old labels can stand beside drawn
+  names was measured, not assumed (`containerProbe`): of 300 first
+  phrases asked again with their names, no answer named a calendar or a
+  list, and 58 differed in another part, which is what the teacher
+  differs by from one answer to the next.
+- **Another one like an entry, or a change to it, said to an entry made
+  before** (`again`, 12 briefs, 300 threads written, 267 kept, 547
+  rows). Such a turn is
+  asked with nothing said before, as the app asks the first turn of a
+  saved entry or of the copy Ask your calendar hands over (226 rows; no
+  earlier row has that shape), and the teacher is told what that means.
+- **The acts of Ask your calendar**: a follow-up that asks to plan
+  another one like what was found, or to change it, is answered
+  `{"act":"new"}` or `{"act":"change"}` (8 briefs at 30 threads; 191
+  such rows, 111 and 80, beside 27 follow-ups that ask for what words
+  cannot do there and 24 instructions with no question before them). The
+  first batch, written under the standing "a quarter with follow-ups",
+  held 36 acts and was thrown away: a batch that is all follow-ups says
+  so in the generator's prompt.
+
+And the sentences v4 slipped on: 288 find-a-time sentences that say no
+purpose, so 382 of 2,329 are untitled where 103 of 2,041 were. The
+labels were never wrong there (the teacher reads all 110 open finder
+cases); one row in twenty was too few to hold the reading while another
+job was added.
+
+In numbers: 20,013 rows, 19,002 to train on (9,519 first phrases, 4,942
+later turns, 2,212 finder sentences, 2,329 questions) and 1,011 held
+back (507, 267, 117, 120); 10,210 English and 9,803 German. The longest
+row is 429 tokens of the 1,024 a row may have (`lengths.py`). The new
+bench cases took 14 earlier threads out at export (`left` 253, v4 239).
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -267,7 +318,7 @@ are `(3 × rows + 3) / 4` iterations, and the learning rate decays over
 half of them (the `arguments` of `lr_schedule` in `lora.yaml`): v1 ran
 4,496 over 5,994 rows, v2 8,328 over 11,103 (about 12 hours on an M5
 Pro, the adapter saved every 200), v3 10,360 over 13,812 (about 18
-hours), v4 12,867 over 17,154 (about 24 hours). The run waits while the Mac sleeps, and a closed lid puts it to
+hours), v4 12,867 over 17,154 (about 24 hours), v5 14,252 over 19,002. The run waits while the Mac sleeps, and a closed lid puts it to
 sleep whatever `caffeinate` holds: keep it open and on power. Things
 that cost time to find out:
 

@@ -203,6 +203,18 @@ describe('the generator briefs', () => {
     );
   });
 
+  it('ask follow-ups of every thread about what is done with an answer', () => {
+    const acting = ASK_BRIEFS.findIndex((brief) => brief.focus === 'actions');
+    const prompt = buildAskGeneratorPrompt(ASK_BRIEFS[acting]!, acting, 20, NAMES);
+    expect(prompt).toContain('A thread is the first question and one or two follow-ups');
+    expect(prompt).toContain('What these threads are: what to do with an entry a question found');
+    expect(prompt).not.toContain('about a quarter');
+    // The briefs before it are asked as they were.
+    const earlier = buildAskGeneratorPrompt(ASK_BRIEFS[0]!, 0, 20, NAMES);
+    expect(earlier).toContain('for about a quarter of');
+    expect(earlier).toContain('What most of these threads should exercise');
+  });
+
   it('show the generator no phrase of the bench', () => {
     const prompts = [
       ...BRIEFS.map((brief, index) => fold(buildGeneratorPrompt(brief, index, 30, NAMES))),
