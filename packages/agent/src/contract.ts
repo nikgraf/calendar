@@ -1,4 +1,4 @@
-import { RecurringScope, RsvpResponse, TaskPriority } from '@calendar/core';
+import { RecurringScope, RsvpResponse, SearchKind, TaskPriority } from '@calendar/core';
 import { Schema } from 'effect';
 
 /**
@@ -232,6 +232,41 @@ export const SearchContactsInput = Schema.Struct({
   query: text('Part of a name or email address.'),
 });
 
+export const SearchInput = Schema.Struct({
+  calendars: Schema.optionalKey(
+    Schema.Array(text('A calendar `ref` from list_calendars.')).annotate({
+      description:
+        'Search events in these calendars only. Default: every calendar this agent may read in full. Naming calendars without `lists` leaves tasks out.',
+    }),
+  ),
+  fromDate: Schema.optionalKey(
+    IsoDate.annotate({
+      description:
+        'First day searched, YYYY-MM-DD. Default: no first day. With a first or last day, tasks without a due day are left out.',
+    }),
+  ),
+  kind: Schema.optionalKey(
+    SearchKind.annotate({ description: 'Only events or only tasks. Default: both.' }),
+  ),
+  lists: Schema.optionalKey(
+    Schema.Array(text('A task list `ref` from list_task_lists.')).annotate({
+      description:
+        'Search tasks in these lists only. Default: every list this agent may read. Naming lists without `calendars` leaves events out.',
+    }),
+  ),
+  query: text(
+    'The words to find, at most 200 characters. An item matches when it holds every word, in its title, notes, place or guests.',
+  ),
+  timeZone: Schema.optionalKey(
+    text('IANA zone for reading `fromDate`/`toDate` and for the returned times.'),
+  ),
+  toDate: Schema.optionalKey(
+    IsoDate.annotate({
+      description: 'Last day searched, YYYY-MM-DD (inclusive), at most two years from today.',
+    }),
+  ),
+});
+
 export const GetRequestInput = Schema.Struct({
   requestId: text('The `requestId` a write returned with status pending_approval.'),
 });
@@ -341,6 +376,13 @@ export const TOOLS = {
     kind: 'write',
     name: 'respond_to_event',
     title: 'Respond to invitation',
+  }),
+  search: tool({
+    description: `Finds events of any age and tasks, with or without a due day, by the words they hold, in the calendars and lists this agent may read in full. A word is met whole, at the start of a word, or inside one from three letters on; case and accents do not matter, spelling does. A repeating event is returned once, as its next occurrence, or its latest when none is left. Returns \`best\` (up to three hits that match better than the rest, when more than six match; they are in no other group), \`upcoming\` events soonest first, \`past\` events latest first and \`tasks\`, at most 50 each; \`truncated\` says a group held more, so narrow the search. Free/busy-only calendars are not searched. ${UNTRUSTED}`,
+    input: SearchInput,
+    kind: 'read',
+    name: 'search',
+    title: 'Search events and tasks',
   }),
   search_contacts: tool({
     description:

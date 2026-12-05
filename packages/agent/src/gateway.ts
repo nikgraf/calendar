@@ -7,7 +7,12 @@ import type {
   EventRepo,
   TaskRepo,
 } from '@calendar/db';
-import type { AppleCalendarEvents, DeviceContacts, EventMutations } from '@calendar/sync';
+import type {
+  AppleCalendarEvents,
+  DeviceContacts,
+  EventMutations,
+  SearchIndex,
+} from '@calendar/sync';
 import { Clock, Effect, Schema } from 'effect';
 import { isToolName, isWriteTool, type ToolInput, type ToolName, TOOLS } from './contract.ts';
 import {
@@ -38,6 +43,7 @@ import {
   listTasks,
   searchContacts,
 } from './ops/read.ts';
+import { search } from './ops/search.ts';
 import { planCreateTask, planDeleteTask, planUpdateTask } from './ops/tasks.ts';
 import type { DeniedReason } from './policy.ts';
 import { loadDirectory } from './resolve.ts';
@@ -62,6 +68,7 @@ export type GatewayBackend =
   | DeviceSettingsRepo
   | EventMutations
   | EventRepo
+  | SearchIndex
   | TaskRepo;
 
 export type GatewayServices = AgentRepo | AgentRequestRepo | AgentSignals | GatewayBackend;
@@ -422,6 +429,9 @@ const runRead = (
       }
       case 'list_tasks': {
         return yield* listTasks(directory, input as ToolInput<'list_tasks'>);
+      }
+      case 'search': {
+        return yield* search(directory, input as ToolInput<'search'>);
       }
       default: {
         return yield* Effect.fail(

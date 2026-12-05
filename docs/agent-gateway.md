@@ -46,7 +46,7 @@ enforces everything itself and is the **only** entry for agents.
 `find_free_slots`, `create_event`, `update_event`, `delete_event`,
 `respond_to_event`, `list_tasks`, `create_task`, `update_task` (includes
 complete/reopen; `dueDate: null` leaves the task with no due date),
-`delete_task`, `search_contacts`, `get_request`.
+`delete_task`, `search`, `search_contacts`, `get_request`.
 
 Deliberately absent: moving items between calendars or lists,
 conversions, accounts, settings, conflicts, the pending-op queue.
@@ -61,6 +61,15 @@ conversions, accounts, settings, conflicts, the pending-op queue.
 - Inputs are decoded by the same Effect Schemas the advertised JSON Schema
   is generated from (`toolInputJsonSchema`); unknown properties are
   errors.
+- `search` is the app's own search (`searchCalendar`,
+  docs/architecture.md → Search) held to a grant (`ops/search.ts`):
+  events of any age and tasks, with or without a due day, by the words
+  they hold, narrowed by `kind`, `fromDate`/`toDate`, `calendars` and
+  `lists`. It answers the app's groups — `best`, `upcoming`, `past`,
+  `tasks`, 50 at most each, `truncated` when one held more — in the
+  shapes and with the refs the lists return. A read: it takes `read` or
+  more, and a free/busy-only calendar is not searched. See Permissions →
+  Search for what it leaves out.
 - CLI: `solunivo-cli <tool> [--flag value …]` or `--args '<json>'`; flags
   are derived from the schema. `solunivo-cli tools` prints the schemas.
   Exit codes: 0 ok (a `pending_approval` answer included), 1 refused or
@@ -84,7 +93,8 @@ with nothing.
 - **`none` answers exactly like "does not exist"** — a denial would
   confirm a hidden calendar or event is there.
 - **Hidden in the app = `none` for agents.** Range reads only return
-  visible calendars and lists, so a grant never shows more than the UI.
+  visible calendars and lists, and the search index holds only those, so
+  a grant never shows more than the UI.
 - **Provider read-only** calendars and lists are never writable, whatever
   the grant.
 - **Guests** (`off` | `ask` | `allow`): creating, editing or deleting an
@@ -103,6 +113,42 @@ with nothing.
   EventKit's `availability` (todo.md).
 - A field the provider cannot hold still fails with
   `UnsupportedForProviderError` (as `Unsupported`), never silently.
+
+### Search
+
+The search index knows no caller: its corpus is every visible calendar
+and list, and part of what the app's search answers is worked out over
+all of it. `search` therefore leaves out, or pins down, everything that
+would tell an agent about text it may not read:
+
+- **The grant is part of the query.** The calendars and lists the agent
+  may read in full are the query's own `calendars` and `lists`, so the
+  hits, the one hit per series, the best matches and the totals behind
+  `truncated` are counted over those alone. A side with nothing readable
+  is not searched at all, and with neither the answer is empty without a
+  search: an empty filter means "any" to the query. A calendar or list
+  the agent names narrows that set; one it cannot see is NotFound, and a
+  free/busy-only one adds nothing.
+- **Words are met as typed** (the query's `exact`). The app reads a word
+  as a near spelling only when no item of the corpus holds it as typed,
+  and then as the spelling most items hold. Both are facts about the
+  whole corpus: with "Therapi" in a calendar it may read (found there,
+  or written with a write grant), an agent could ask for "therapy" and
+  learn from the answer whether a calendar it cannot read holds that
+  word. So agents get no near spellings, and may try another spelling
+  themselves.
+- **`suggestions` and `near` are not returned.** They count guests,
+  places and spellings over the whole corpus.
+- **Each hit is checked again** by its own account and calendar or list
+  before it goes out, so the answer does not rest on how the query reads
+  its filters.
+
+A query needs at least one word (with the grant as its only filter, none
+would list everything) and takes 200 characters. `toDate` reaches at
+most the search window's two years ahead: a matching series is walked
+from now to the last day asked for, and fifty weekly series walked to a
+day far off took four seconds on the main thread. Days in the past cost
+what they cost the app's own search (todo.md → Search follow-ups).
 
 ### Resolving the real container
 
@@ -217,7 +263,8 @@ never through MCP elicitation, which the agent's own client could answer.
   drops its connections.
 - Limits: 64 KiB hello within 5 s, 1 MiB per MCP message, 32
   connections (8 per agent), 120 calls a minute per agent, 400-day
-  ranges (92 days for a slot search), 2000 events. A refused or finished connection is destroyed,
+  ranges (92 days for a slot search), 2000 events, a search of 200
+  characters. A refused or finished connection is destroyed,
   not just ended — a peer that keeps its half open must not hold a slot —
   and an MCP session that closes itself (an oversize message) takes its
   socket with it.
@@ -305,7 +352,8 @@ rather than behind safeStorage.
   redaction, store, and `gateway.test.ts` over a seeded world with the
   Apple Calendar and Reminders fakes (forged refs, provider read-only,
   guests, occurrence routing, approvals incl. double approve, narrowed
-  grant, removed agent).
+  grant, removed agent); `ops/search.test.ts` for `search` (every level,
+  an empty grant, the near-spelling probe, keys that read alike).
 - `apps/desktop/electron/agent/*.test.ts` — socket server on a real
   socket (modes, chunking, limits, stale file), MCP against the official
   client in both eras, CLI flag parsing, and the `solunivo` command in a

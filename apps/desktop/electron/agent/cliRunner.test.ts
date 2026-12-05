@@ -107,7 +107,7 @@ describe('runCli', () => {
       kind: string;
       name: string;
     }>;
-    expect(tools).toHaveLength(15);
+    expect(tools).toHaveLength(16);
     expect(tools.find((tool) => tool.name === 'delete_event')).toMatchObject({
       inputSchema: { type: 'object' },
       kind: 'destructive',

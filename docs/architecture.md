@@ -1501,7 +1501,12 @@ details, or Custom), so a calendar can be shared without the details.
   the last token, ⌘↩ asks. iOS (`SearchScreen.tsx`): the system field
   (`Stack.SearchBar`) cannot hold tokens, so they are the chip row under
   it (`SearchFilterChips.tsx`), and the Ask row and the suggestions are
-  the list's first rows. The agent gateway has no search tool yet.
+  the list's first rows.
+- **Agents** search through the gateway's `search` tool
+  (`packages/agent/src/ops/search.ts`): `searchCalendar` with the
+  calendars and lists the grant lets the agent read as the query's own
+  filters and `exact` set, answering the groups without `near` and
+  `suggestions`. Why each: docs/agent-gateway.md → Search.
 - **Ask your calendar** (`useAskThread`, app-state `askThread.ts`): the
   Ask row ("Ask “…”", heading the list while words are typed) or ⌘↩ asks
   the typed words as a question — routing is the user's, never the
