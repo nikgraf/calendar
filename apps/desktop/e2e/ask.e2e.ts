@@ -97,6 +97,8 @@ describe('Ask your calendar', () => {
       // The fixture microphone asks this when dictation is on.
       microphone: { phrases: ['standup | | count'], readMs: 500 },
       model: 'fixture',
+      // CI's screen: the Today rail yields to a narrow window.
+      window: { height: 682, width: 1024 },
     });
   }, 60_000);
   afterAll(async () => {
@@ -256,9 +258,10 @@ describe('Ask your calendar', () => {
         $.value(input) === 'standup | | next' && document.activeElement === $.el(input),
       SEARCH_INPUT,
     );
-    // A second Escape closes the search.
+    // A second Escape closes the search, back to the Today rail, which this
+    // narrow window hides: no panel at all.
     await cdp.pressEscape();
-    await cdp.waitUntil(($) => $.el('[data-testid="panel"]')?.dataset.panelKind === 'rail');
+    await cdp.waitUntil(($) => !$.has('[data-testid="panel"]'));
   });
 
   it('goes back to the search on Escape with the focus off the panel, and on ⌘F', async () => {
