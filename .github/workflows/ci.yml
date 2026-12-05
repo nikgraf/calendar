@@ -219,13 +219,14 @@ jobs:
     needs: [gate, changes]
     if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
-    # A green shard takes 25–34 min, about half of it setup. At 35 a slow
-    # runner was cancelled two flows short of passing (run 37336020673),
+    # A green shard takes 31–57 min, about half of it setup. A slow runner
+    # was cancelled two flows short of passing at 35 (run 37336020673), and
+    # one flow short at 60 after a 30-minute setup (run 47400885495),
     # throwing the whole run away; the cap is for hung jobs. It leaves room
     # for run-flows.ts to run a shard's flows a second time after the
     # driver died under the first, or the simulator drew a flow black or
     # dropped its last touch.
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
