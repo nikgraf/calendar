@@ -123,12 +123,6 @@ was written; re-verify before starting one.
 
 ## Tier 3 — AI features
 
-- [ ] Draft thread leftovers on the desktop (the Mac's grid draws the
-      thread; the iPhone's sheet covers its calendar, `docs/decisions.md`
-      → AI): drafts in the month view, a slot or ⌘N editor without a
-      phrase drawing its form as a draft too, to-do drafts on the grid (a
-      to-do draft draws nothing yet), the "was" outline for an all-day
-      draft.
 - [ ] Assistant view follow-ups (the editor's two views shipped,
       `docs/decisions.md` → AI): the Search thread on steps too (it keeps
       its turns and Undo); haptics on the iPhone's
