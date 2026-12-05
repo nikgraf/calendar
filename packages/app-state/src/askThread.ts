@@ -172,6 +172,19 @@ export const landAskTurn = (
 ): AskThreadState =>
   thread.id === askedAs ? { ...thread, pending: null, turns: [...thread.turns, turn] } : thread;
 
+const ACT_UNOPENED =
+  'This was read after you had moved on, so nothing was opened. Say it again to open it.';
+
+/**
+ * An act's turn once the app was asked for its editor: as read when the
+ * editor opened. When it did not — the person had left the thread while
+ * the words were read (its panel closed, another tab in front, a row
+ * opened over it), and an editor does not open over what they went to —
+ * the turn says that nothing was opened.
+ */
+export const landedAct = (turn: AskThreadTurn, opened: boolean): AskThreadTurn =>
+  opened ? turn : { outcome: { kind: 'failed', reason: ACT_UNOPENED }, question: turn.question };
+
 /** A question asked as `id`: a follow-up keeps the turns, a new thread (`fresh`) starts without. */
 export const askedQuestion = (
   thread: AskThreadState,
@@ -196,15 +209,19 @@ export const droppedQuestion = (thread: AskThreadState, id: number): AskThreadSt
  * fails (the model gone, the lookup) is a turn that says so, so neither
  * rejects: each resolves when the turn is in. An act's turn is handed on
  * (`onAct`) as the editor to open for it, unless the thread moved on
- * while its words were read.
+ * while its words were read; `onAct` answers whether the app opened it
+ * (`landedAct`).
  */
 export const useAskThread = ({
   onAct,
   timeZone,
   ...input
 }: Omit<AskInput, 'today'> & {
-  /** An act was asked for: the app opens its editor (`askActOpening`). */
-  readonly onAct?: ((opening: AskActOpening) => void) | undefined;
+  /**
+   * An act was asked for: the app opens its editor (`askActOpening`) and
+   * says so, or opens nothing because the thread is no longer in front.
+   */
+  readonly onAct?: ((opening: AskActOpening) => boolean) | undefined;
 }) => {
   const [thread, setThread] = useState<AskThreadState>({ id: 0, pending: null, turns: [] });
   const ids = useRef(0);
@@ -216,11 +233,18 @@ export const useAskThread = ({
     } catch (error) {
       turn = { outcome: { kind: 'failed', reason: errorMessage(error) }, question };
     }
-    setThread((latest) => landAskTurn(latest, id, turn));
-    if (turn.outcome.kind === 'acted' && ids.current === id) {
-      const { calendars, taskLists } = input;
-      onAct?.(askActOpening(turn.outcome, question, { calendars, taskLists, timeZone, today }));
-    }
+    const read = turn;
+    const { calendars, taskLists } = input;
+    const landed =
+      read.outcome.kind === 'acted' && ids.current === id
+        ? landedAct(
+            read,
+            onAct?.(
+              askActOpening(read.outcome, question, { calendars, taskLists, timeZone, today }),
+            ) ?? false,
+          )
+        : read;
+    setThread((latest) => landAskTurn(latest, id, landed));
     return undefined;
   };
   return {

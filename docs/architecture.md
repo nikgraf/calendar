@@ -1589,8 +1589,14 @@ details, or Custom), so a calendar can be shared without the details.
   the scope control under the card as for any saved series. Desktop:
   `openAskAct` in `CalendarApp.tsx` (the panel goes back to the thread
   when the editor closes); iOS: `EditorHost.actOn`, the editor sheet over
-  the Ask screen. A kept session of such a thread has the origin
-  `answer`.
+  the Ask screen. An act is read by the model like any question, so its
+  answer can come after the person left the thread: `onAct` answers
+  whether the editor opened, and it does not once the thread is no longer
+  in front (desktop: the panel shows something else, and going back to
+  the search drops the question on its way; iOS: the screen was left,
+  another tab is in front, or a row's sheet is over it). The turn then
+  says that nothing was opened (`landedAct`). A kept session of such a
+  thread has the origin `answer`.
 
 ## Recurring events
 

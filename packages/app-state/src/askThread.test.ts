@@ -18,6 +18,7 @@ import {
   type AskThreadTurn,
   droppedQuestion,
   landAskTurn,
+  landedAct,
 } from './askThread.ts';
 
 const EMPTY: AskResult = { near: [], past: 0, rows: [], upcoming: 0 };
@@ -153,6 +154,25 @@ describe('an act asked of an answer', () => {
         reason: 'Ask about an event or a to-do first, then say what to do with it.',
       },
     });
+  });
+
+  it('lands as read once its editor opened, and says so when the person had moved on', async () => {
+    const input = inputFinding([lunch]);
+    const first = await answerQuestion('lunch sarah | | latest', [], input);
+    const acted = await answerQuestion('new: | +7', [first], input);
+    expect(landedAct(acted, true)).toBe(acted);
+    const unopened = landedAct(acted, false);
+    expect(unopened).toEqual({
+      outcome: {
+        kind: 'failed',
+        reason:
+          'This was read after you had moved on, so nothing was opened. Say it again to open it.',
+      },
+      question: 'new: | +7',
+    });
+    // Said again, it is still about the entry the question before found.
+    const again = await answerQuestion('new: | +7', [first, unopened], input);
+    expect(again.outcome).toMatchObject({ act: 'new', kind: 'acted', row: lunch });
   });
 });
 

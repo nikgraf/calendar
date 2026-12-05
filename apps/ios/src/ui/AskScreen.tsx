@@ -180,17 +180,34 @@ export function AskScreen() {
   // The lesson's question is the demo's until the model is here.
   const demo = !ready && params.lesson === '1' && q === LESSON_ASK_QUESTION;
   const host = useEditorHost();
+  // Another tab in front keeps this screen mounted: the microphone ends with it.
+  const focused = useIsFocused();
+  // Whether this screen is what the person looks at: not once it was left,
+  // another tab came in front, or a row's sheet opened over it.
+  const inFront = useRef(false);
+  useEffect(() => {
+    inFront.current = focused;
+    return () => {
+      inFront.current = false;
+    };
+  }, [focused]);
   const thread = useAskThread({
     backend: backendClient,
     calendars,
     model: demo ? lessonDemoModel : asker.model,
-    // Words that say what to do with an answer's entry: its editor, over this screen.
-    onAct: host.actOn,
+    // Words that say what to do with an answer's entry: its editor, over
+    // this screen. Read once the screen is no longer in front, they open
+    // nothing, and the thread says so.
+    onAct: (opening) => {
+      if (!inFront.current) {
+        return false;
+      }
+      host.actOn(opening);
+      return true;
+    },
     taskLists,
     timeZone,
   });
-  // Another tab in front keeps this screen mounted: the microphone ends with it.
-  const focused = useIsFocused();
   const quick = useQuickAddModel({
     dropPhrase: thread.drop,
     // Hands-free waits for the question on its way, as typing does.
