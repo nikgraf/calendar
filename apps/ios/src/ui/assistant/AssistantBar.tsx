@@ -159,6 +159,19 @@ function DemoBar({
   );
 }
 
+/** The typed field's name and placeholder. */
+interface FieldWords {
+  readonly label: string;
+  readonly placeholder: string;
+}
+
+const PHRASE_WORDS: FieldWords = {
+  label: 'Describe what to add',
+  placeholder: 'Lunch with Sarah tomorrow at 1',
+};
+
+const CHANGE_WORDS: FieldWords = { label: 'Describe a change', placeholder: 'Type a change' };
+
 /**
  * The Assistant's bar, at the bottom by the thumb: Type, the microphone,
  * Form. Speaking is the way in — one tap of the microphone listens, each
@@ -186,6 +199,7 @@ export function AssistantBar({
   startTyping = false,
   status: modelStatus,
   typing: typingAsked,
+  words,
 }: {
   /** The Create lesson's demo, while the model is not here (`BarDemo`). */
   readonly demo?: BarDemo | undefined;
@@ -202,7 +216,10 @@ export function AssistantBar({
   readonly status: ModelStatus | null;
   /** The field is open in place of the bar. */
   readonly typing: boolean;
+  /** The field's name and placeholder, where the bar asks for something other than a phrase (Ask). */
+  readonly words?: FieldWords | undefined;
 }) {
+  const field = words ?? (hasDrafts ? CHANGE_WORDS : PHRASE_WORDS);
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -273,7 +290,7 @@ export function AssistantBar({
       ) : typing ? (
         <View style={styles.field}>
           <TextInput
-            accessibilityLabel={hasDrafts ? 'Describe a change' : 'Describe what to add'}
+            accessibilityLabel={field.label}
             autoFocus
             editable={!busy}
             // The keyboard dismissed, or the phrase taken: back to the bar.
@@ -288,7 +305,7 @@ export function AssistantBar({
               setPhrase(text);
             }}
             onSubmitEditing={() => void submit()}
-            placeholder={hasDrafts ? 'Type a change' : 'Lunch with Sarah tomorrow at 1'}
+            placeholder={field.placeholder}
             placeholderTextColor={colors['text-secondary']}
             ref={input}
             returnKeyType="send"

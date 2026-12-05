@@ -102,8 +102,11 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
     const { cdp } = app;
     await cdp.waitUntil(() => document.body.textContent.includes('No accounts connected'));
     await cdp.clickButtonWithText('Connect Apple Calendar');
+    // A cold helper's first EventKit call can take seconds (as in remindersReal).
     await expect
-      .poll(async () => (await readAccounts(app.userDataDir)).map((account) => account.id))
+      .poll(async () => (await readAccounts(app.userDataDir)).map((account) => account.id), {
+        timeout: 15_000,
+      })
       .toContain(APPLE_CALENDAR_ACCOUNT_ID);
     await expect
       .poll(async () => (await readCalendars(app.userDataDir)).length, { timeout: 30_000 })

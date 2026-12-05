@@ -39,6 +39,7 @@ import { TokenStore } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
+import { askCalendar } from './ask.ts';
 import { loadMergedBirthdays } from './birthdays.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 import { loadDictationVocabulary } from './dictationVocabulary.ts';
@@ -74,6 +75,7 @@ import { ownVersion } from './heldEvents.ts';
 import { EventMutations } from './mutations.ts';
 import { PlatformSettings } from './platformSettings.ts';
 import { searchCalendar } from './search.ts';
+import { SearchIndex } from './searchIndex.ts';
 import { buildSettingsDocument } from './settingsExport.ts';
 import { Mirrors } from './mirrors.ts';
 import { importSettings, previewSettingsImport } from './settingsImport.ts';
@@ -114,6 +116,7 @@ export type CommonBackendServices =
   | PendingOpRepo
   | PlatformSettings
   | RemindersClient
+  | SearchIndex
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
@@ -125,6 +128,8 @@ export type CommonBackendServices =
  */
 export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>, 'addAccount'> = {
   ...locationHandlers,
+
+  ask: ({ answer, query, timeZone }) => askCalendar(answer, query, timeZone),
 
   completeTask: (params) =>
     Effect.gen(function* () {

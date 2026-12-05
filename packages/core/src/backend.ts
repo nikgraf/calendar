@@ -16,6 +16,7 @@ import { PlaceSuggestion } from './geo/location.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
 import { MirrorPreview, MirrorView } from './mirror/status.ts';
 import { EventNotificationSettings, TaskNotificationSettings } from './notifications/settings.ts';
+import { AskAnswer, AskResult } from './search/ask.ts';
 import { SearchQuery } from './search/query.ts';
 import { SearchResults } from './search/results.ts';
 import { NewEventSettings, SettingsDocument, SettingsImportSummary } from './settingsDocument.ts';
@@ -803,20 +804,34 @@ export class AppBackendRpcs extends RpcGroup.make(
     },
   }),
   /**
-   * Events and tasks answering `query`: every word in their text, case and
-   * accents ignored (`queryTerms`), and every filter set (dates, place,
-   * people, calendars and lists, kind, all-day — `eventMatchesQuery`,
-   * `taskMatchesQuery`), read the way the views read them: visible
-   * calendars and lists only, no mirror copies, no cancelled events, Apple
-   * events through EventKit. Events are looked for SEARCH_WINDOW_YEARS
-   * either side of today in `timeZone` (the primary zone), or the query's
-   * days inside that window, a series collapsed into one hit
-   * (`buildSearchResults`). A blank query finds nothing.
+   * Events and tasks answering `query`: every word met in their text, case
+   * and accents ignored (`buildTextIndex`: at a word's start, inside it,
+   * or one edit away when it meets nothing as typed), and every filter set
+   * (dates, place, people, calendars and lists, kind, all-day —
+   * `eventMatchesFilters`, `taskMatchesFilters`), read the way the views
+   * read them: visible calendars and lists only, no mirror copies, no
+   * cancelled events. Stored events whatever their age; Apple events
+   * through EventKit, SEARCH_WINDOW_YEARS either side of today in
+   * `timeZone` (the primary zone); a series collapsed into one hit
+   * (`buildSearchResults`). With them: the few that match best, the
+   * people and places the last words typed start, and the words read as a
+   * near spelling. A blank query finds nothing.
    */
   Rpc.make('search', {
     error: BackendError,
     payload: { query: SearchQuery, timeZone: Schema.String },
     success: SearchResults,
+  }),
+  /**
+   * A question's plan run over the search index (`askCalendar`): the
+   * query's matches with a series as every occurrence in its days, how
+   * many are over and how many still to come, and the rows the answer
+   * stands on — the latest match, the next one, or the list.
+   */
+  Rpc.make('ask', {
+    error: BackendError,
+    payload: { answer: AskAnswer, query: SearchQuery, timeZone: Schema.String },
+    success: AskResult,
   }),
   /**
    * Every contact a name a phrase invited could mean (`contactsNamed`):

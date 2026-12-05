@@ -1,13 +1,17 @@
 import { fileURLToPath } from 'node:url';
 import { Temporal } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
+import { loadAskCases } from '../ask.ts';
 import { loadCases, loadContacts } from '../cases.ts';
 import { fold } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
 import {
+  ASK_BRIEFS,
+  askBriefExamples,
   bookOf,
   briefExamples,
   BRIEFS,
+  buildAskGeneratorPrompt,
   buildFinderGeneratorPrompt,
   buildGeneratorPrompt,
   FINDER_BRIEFS,
@@ -56,6 +60,10 @@ const benchPhrases = [
   ...loadFinderCases(fileURLToPath(new URL('../finder.json', import.meta.url))).map(
     (finderCase) => finderCase.text,
   ),
+  ...loadAskCases(fileURLToPath(new URL('../ask.json', import.meta.url))).flatMap((askCase) => [
+    askCase.text,
+    ...(askCase.before === undefined ? [] : [askCase.before.question]),
+  ]),
 ];
 
 describe('the generator briefs', () => {
@@ -65,6 +73,8 @@ describe('the generator briefs', () => {
     expect(BRIEFS).toHaveLength(2 * 5 * 22 + 2 * 22 + 2 * 6 * 9 - 2 * 2);
     expect(FINDER_BRIEFS).toHaveLength(2 * 5 * 8);
     expect(new Set(FINDER_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(80);
+    expect(ASK_BRIEFS).toHaveLength(2 * 4 * 11);
+    expect(new Set(ASK_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(88);
     expect(new Set(BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(BRIEFS.length);
   });
 
@@ -135,6 +145,7 @@ describe('the generator briefs', () => {
       ...FINDER_BRIEFS.map((brief, index) =>
         fold(buildFinderGeneratorPrompt(brief, index, 20, NAMES)),
       ),
+      ...ASK_BRIEFS.map((brief, index) => fold(buildAskGeneratorPrompt(brief, index, 20, NAMES))),
     ];
     // One word is no phrase ("tomorrow"); two and more would be a case given away.
     const phrases = benchPhrases.map(fold).filter((phrase) => phrase.split(' ').length > 1);
@@ -151,6 +162,11 @@ describe('the generator briefs', () => {
     expect(buildGeneratorPrompt(BRIEFS[0]!, 0, 12, NAMES)).not.toBe(
       buildGeneratorPrompt(BRIEFS[0]!, 1, 12, NAMES),
     );
+    const asking = ASK_BRIEFS.findIndex((brief) => brief.language === 'de');
+    const ask = buildAskGeneratorPrompt(ASK_BRIEFS[asking]!, asking, 20, NAMES);
+    expect(ask).toContain('Write 20 threads.');
+    expect(ask).toContain('Language: German');
+    expect(buildAskGeneratorPrompt(ASK_BRIEFS[asking]!, asking, 20, NAMES)).toBe(ask);
   });
 });
 
@@ -210,6 +226,7 @@ describe('the briefs’ examples', () => {
     for (const examples of [
       ...BRIEFS.map((brief) => briefExamples(brief)),
       ...FINDER_BRIEFS.map((brief) => finderBriefExamples(brief)),
+      ...ASK_BRIEFS.map((brief) => askBriefExamples(brief)),
     ]) {
       expect(repeatsExample('make it all day', examples)).toBe(false);
       expect(repeatsExample('Verschieb es um anderthalb Stunden nach hinten', examples)).toBe(

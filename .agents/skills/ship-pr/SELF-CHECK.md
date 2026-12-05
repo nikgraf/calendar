@@ -56,6 +56,10 @@ The class found in the most PRs (54), almost all by Opus.
 - Adding a test id: did you search existing specs for selectors that rely
   on its absence, such as `:not([data-testid])`, and update those consumers?
 
+- A cache of rows in the backend (the search corpus): which write
+  changes what it holds without a key it listens to? Removing an account
+  deletes its events and tasks under the accounts key alone.
+
 ## Answers that arrive late
 
 - For each await whose answer lands in a draft or on screen (a turn, a
@@ -102,6 +106,15 @@ The class found in the most PRs (54), almost all by Opus.
   write's reach agree?
 - Does each call get its own time budget, started when the call starts,
   and does a timeout keep what already finished?
+- Where code drops a part of a request it cannot read (a date the reader
+  does not know, words not said, a name nothing is called): does the
+  rest then answer a wider question, stated as fact? Ask counted "since
+  March" over all time and answered a near spelling as the name asked
+  for; fail, or say what was read instead (Ask's first Opus round). The
+  same for a part read only in part ("the first week of June" read as
+  June), a reading named as one that met several, and a model's answer
+  with none of the shape's fields (`{}` read as "list everything"; Ask's
+  Codex rounds).
 
 ## The sync queue (`applyOp.ts`, `mutations.ts`, the engine)
 
@@ -225,6 +238,10 @@ The class found in the most PRs (54), almost all by Opus.
   capitals, commas and full stops): do `nearBench`, the said-twice rule
   and the brief-example rule still see the same words? A full stop kept
   on a word hid every recognised phrase from the bench guard (#395).
+- Training threads and bench scorers that rebuild what the app does (a
+  follow-up's turn before, a plan held to the words): do they call the
+  app's own function, or a copy that drifts? The training copy dropped a
+  refused question's partial plan the app keeps (Ask's Codex round).
 - A scorer fed a model's raw answers: which value written like a valid
   one that is none (a date "2027-02-30", a month 13) reaches arithmetic
   that throws? Are the answers on disk before they are counted (#395)?
@@ -234,7 +251,11 @@ The class found in the most PRs (54), almost all by Opus.
 - Does the diff add a word list or a regex that decides what a phrase
   means? That is out (`AGENTS.md` → Working here). A closed vocabulary
   (dates, times, repeats) that stays: run it over negation, German and
-  compound forms, a venue named like a weekday, and the bench.
+  compound forms, a venue named like a weekday, words a caller already
+  knows are a date (Ask's `to: "May"`), and the bench.
+- A new field that takes dictation: does typing into it end hands-free
+  dictation, and does leaving its screen (another tab) end it, as the
+  Assistant's fields do? Ask's missed both (Codex round 2).
 - The place gate: do MapKit's spellings (short forms, region codes, a
   city in the name, "12a") still pass, distinct places (branches) stay
   distinct, and a refusal stay out of the miss cache?

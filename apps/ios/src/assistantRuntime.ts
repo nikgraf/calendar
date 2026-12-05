@@ -4,6 +4,7 @@ import {
   assistantModelManifest,
   type FinderReader,
   type LanguageModel,
+  type ModelStatus,
   type PhraseReader,
   rulesFinder,
   statusOf,
@@ -204,6 +205,8 @@ export interface FinderChoice {
 }
 
 interface AssistantRuntime {
+  /** What asks the calendar: the Assistant's model, or the fixture model (e2e). */
+  readonly asker: LanguageModel;
   readonly download: AssistantDownload;
   /** Find a time on the Assistant's model (or the fixture model, e2e), and with the word rules on Apple's. */
   readonly finders: { readonly own: FinderChoice; readonly rules: FinderChoice };
@@ -225,6 +228,7 @@ const makeRuntime = (): AssistantRuntime => {
   // The fixture model answers the tuned prompts in its own grammar (e2e).
   const own = modelFixture ? languageModel : model;
   return {
+    asker: own,
     download,
     finders: {
       own: { finder: tunedFinder(own), model: own },
@@ -288,6 +292,34 @@ export const useFinder = (): FinderChoice => {
   const state = useAssistantModelState();
   const { finders } = runtime();
   return modelFixture || statusOf(state) === 'ready' ? finders.own : finders.rules;
+};
+
+/**
+ * Ask your calendar on this iPhone: the Assistant's model (the fixture
+ * model, e2e, ready unless a flow says it is absent) and where it stands.
+ * No other model plans a question: without it, the notice offers it.
+ */
+export const useAsker = (): {
+  readonly model: LanguageModel;
+  readonly status: ModelStatus | null;
+} => {
+  const state = useAssistantModelState();
+  return {
+    model: runtime().asker,
+    status: modelFixture && state.kind === 'unsupported' ? 'ready' : statusOf(state),
+  };
+};
+
+/** The model's one action, from the Assistant's notice or the lesson's banner. */
+export const runAssistantModelAction = (action: 'download' | 'mobile' | 'retry'): void => {
+  const { download } = runtime();
+  if (action === 'download') {
+    void download.agree('wifi');
+  } else if (action === 'mobile') {
+    void download.allowMobileData();
+  } else {
+    void download.retry();
+  }
 };
 
 /**

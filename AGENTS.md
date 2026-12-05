@@ -9,9 +9,11 @@ plus an offline-tolerant pending-op queue. The editor's Assistant reads
 what is said with a model of the app's own on both platforms (a
 fine-tuned Qwen3.5 0.8B, downloaded once when asked for, run by llama.cpp:
 llama.rn on the iPhone, a bundled `llama-server` on the Mac), and with
-it find a time once it is downloaded; Apple's on-device AI (Foundation
-Models + SpeechAnalyzer + Vision) powers find-a-time until then, search
-sentences, dictation and capture from text or photo.
+it find a time and Ask your calendar (a question the model plans and
+code answers) once it is downloaded; Apple's on-device AI (Foundation
+Models + SpeechAnalyzer + Vision) powers find-a-time until then,
+dictation and capture from text or photo. Search uses no model: a text
+index over everything stored, filters as tokens.
 
 ## Monorepo map
 
@@ -21,8 +23,9 @@ sentences, dictation and capture from text or photo.
   from `brand/`, never edited; `eventTint` turns a calendar color into a
   fill/text/edge per scheme), up-next / task-inbox / agenda grouping,
   task order (where a dropped row goes, provisional positions),
-  search (`search/`: accent- and case-folded every-word matching, one
-  hit per series), the settings document and its QR settings code
+  search (`search/`: the accent- and case-folded text index with near
+  spellings and best matches, one hit per series, Ask's answer
+  sentence), the settings document and its QR settings code
   (`settingsCode.ts`, imported by subpath so its deflate stays out of
   Electron main), the mirror model. Pure; no IO.
 - `packages/db` — SQLite repos (accounts/calendars/events/tasks/task_lists/
@@ -33,7 +36,8 @@ sentences, dictation and capture from text or photo.
 - `packages/sync` — `EventMutations` (op queue + optimistic writes, event
   and task op kinds, moves and conversions), `SyncEngine` (poll/push/pull;
   tasks watermark sync; the Apple mirrors), backend rpc handlers, duplex
-  rpc protocols, calendar mirrors, search, `LocalNotifications` (event,
+  rpc protocols, calendar mirrors, search (`SearchIndex`, the corpus in
+  memory) and Ask's runner, `LocalNotifications` (event,
   task and birthday reminders, one merged OS schedule) over a platform
   `NotificationSink`.
 - `packages/ai` — the on-device AI seams (`LanguageModel`,
@@ -44,7 +48,9 @@ sentences, dictation and capture from text or photo.
   reads each phrase with once it is downloaded), how the Assistant works
   as the Create lesson and Settings show it (`assistantFlow.ts`: the
   on-device promise, the four steps, the phrases and speech models), the
-  find-time, search and capture prompt/normalize/parse pipelines, and the deterministic
+  find-time and capture prompt/normalize/parse pipelines, Ask's prompt
+  and plan reading (`tunedAsk.ts`), the search's date reader
+  (`searchDates.ts`), and the deterministic
   fixture model both e2e suites run on. Pure TypeScript; platform
   adapters live in the apps. Its Swift sources
   (`swift/OcrBridge.swift`, Vision text recognition;
@@ -74,7 +80,8 @@ sentences, dictation and capture from text or photo.
   approvals, and the agent store (its own `agents.db`, never
   calendar.db). `callTool` is the single entry point for an agent.
 - `packages/app-state` — `@effect/atom-react` atoms + React hooks
-  (`useBackendMutations`, `useEventsInRangeStable`, `useSearch`, …) and
+  (`useBackendMutations`, `useEventsInRangeStable`, `useSearch`,
+  `useSearchField`, `useAskThread`, …) and
   the editor models shared by both apps.
 - `apps/desktop` — Electron (Forge, vite, `vp pack` main bundle); rpc over
   an IPC frame channel; the Swift helper (`helper/`, Foundation Models +
@@ -92,15 +99,16 @@ sentences, dictation and capture from text or photo.
   `vite.config.ts`).
 - `apps/ios` — Expo dev client on expo-router (`app/`: native tabs
   Calendar · Tasks · Search (a stack whose `Stack.SearchBar` is the system
-  search field), Settings as a modal holding its own stack of pages
+  search field, with the Ask screen pushed on it), Settings as a modal
+  holding its own stack of pages
   (`app/settings/`), `+native-intent.tsx` keeps share/OAuth URLs and
   settings codes off the router; `src/ui/EditorHost.tsx` owns every sheet;
   `src/settingsCodeInbox.ts` hands a code that arrives from outside to a
   reader); `@expo/ui` for
   drop-in native controls; zero-hop direct backend; @react-native-ai/apple
-  for Apple's on-device model (search, capture, find a time until the
+  for Apple's on-device model (capture, find a time until the
   Assistant's model is here); llama.rn for the Assistant's own model,
-  which then finds a time too
+  which then finds a time too and plans Ask's questions
   (`src/assistantRuntime.ts`: the download, offered by the Create lesson,
   Settings › Assistant and the Assistant's notice, Wi-Fi
   only unless mobile data is allowed; the Model Spike page measures with
@@ -190,7 +198,9 @@ commits by staging deliberately.
   be asked of MapKit, so the `voice` cases (Nik's recordings) measure the
   way from the voice to the draft and say which step lost a phrase.
   `finderBench.e2e.ts` beside it scores find a time's sentences
-  (`finder.json`) on the same models, with the word rules and without.
+  (`finder.json`) on the same models, with the word rules and without;
+  `askBench.e2e.ts` scores Ask your calendar's questions (`ask.json`)
+  part by part, as the app reads each plan.
   A case marked `"blind": true` is counted and never named: do not read
   the blind cases or a report's answers to them while writing briefs,
   prompts or checks. Format and variables:
@@ -512,7 +522,7 @@ learned it, never only into a chat or a local memory file.
   model. Paths only Apple's models use (their availability notice, the
   "not ready" fallback, prompt workarounds for them) get no polish; name
   such a gap and leave it, but keep them working while they still run
-  search, capture and the find-a-time fallback.
+  capture and the find-a-time fallback.
 - Build on a Google or EventKit behaviour only once it is verified: the
   "Verified …" sections of `docs/google-sync-and-testing.md`, or a probe
   against the live test account (ask Nik before the first live run). The

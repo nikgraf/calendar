@@ -968,25 +968,32 @@ was cut (pruned 2026-11-17).
   patches; it moves with the SDK), padding the root out of the bad
   heights. A signed-out second fixture account makes CI's root scroll.
   Search keeps its large title (nothing pops to it).
-- **Search** (2026-10-09, #152) — one rpc over what the views can show:
-  a two-year window either side of today, not the history (full-text
-  recall is a backlog item); a matching series is walked outward from
-  now, not expanded (an hourly series would pass the expander's cap);
-  matching is TypeScript, not SQL (LIKE folds neither accents nor
-  non-ASCII case); one hit per series at its next occurrence; iOS uses
-  the native `Stack.SearchBar`, so nothing native changed. Deferred: an
-  agent search tool, calendar names as search text, highlighting.
-- **Search filters** (2026-10-12, #186) — search takes a `SearchQuery`
-  (words and filters), shown as chips edited by hand, and a sentence the
-  model reads edits the same struct as a turn with Undo — the create
-  thread's shape over another state. Chip edits are not turns (the
-  user's own); the model's answer is held to the words (dates the code
-  reads win, a place, people or a calendar name must be in the words,
-  kind and all-day are the code's); a filter only an event answers
-  leaves tasks out. Enter is routed by code: plain words open the top
-  result, a filter cue reads. Rejected: Enter always asking (a model
-  round trip per Enter), only a button, FTS5 here. Open: term expansion,
-  German prompt lines, an agent search tool, retrieval past the window.
+- **Search** (2026-10-09, #152) — one rpc over what the views can show;
+  a matching series is walked outward from now, not expanded (an hourly
+  series would pass the expander's cap); matching is TypeScript, not SQL
+  (LIKE folds neither accents nor non-ASCII case); one hit per series at
+  its next occurrence; iOS uses the native `Stack.SearchBar`, so nothing
+  native changed. Its two-year window and every-word substrings went
+  with the text index (#407). Open: an agent search tool.
+- **Search on a text index over the whole history** (2026-12-04, #407)
+  — every stored event whatever its age (Apple's keep two years either
+  side: EventKit answers only bounded reads) and every visible task, in
+  a pure TypeScript index in memory, built on the first search after a
+  change. A word meets a word's start, its inside from three letters,
+  or one edit away (five letters, only when nothing else, said so); up
+  to three best matches come first, the letters met marked. Rejected:
+  SQLite FTS5 (a native op-sqlite build change on iOS moves the
+  fingerprint, Apple events are never stored, no typo tolerance), the
+  two-year window. Open: a large calendar measured on a phone.
+- **Filters as tokens, suggested from the user's data** (2026-12-04,
+  #407; replaces #186's sentence turns) — no model reads a search. While
+  words are typed, rows offer the guests and places the index holds,
+  calendars and lists by name, and the days the closed date vocabulary
+  reads; one taken turns its words into a token, edited by hand as the
+  chips were. Enter always searches. Rejected: a sentence read by
+  Apple's model as a turn with Undo, Enter routed by cue words (353
+  lines of word rules, a model on its way out, no bench), only the
+  latest query shown (2026-11-05, gone with the turns).
 - **iOS account button** (2026-10-09, #157) — Settings opens from an
   account avatar at the top right, as Apple's and Google's apps do; the
   unsynced pill became its badge. Rejected: a Settings tab (the bar is
@@ -1446,6 +1453,34 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **Ask your calendar on the Assistant's model; code writes the answer**
+  (2026-12-04, #407) — a question is a job of the app's own model
+  ("Calendar question as JSON."): a short plan (words, a calendar or
+  list, events or to-dos, the days as said; latest, next, count or list)
+  that code holds to the words, runs over the search index and answers in
+  its own sentence, so no number or date is the model's. The user picks
+  Ask (its row, ⌘↩), no words route to it; on the Mac a mode of the
+  search panel, not a `PanelState` kind. The Search lesson became Ask
+  (id kept), answered by its demo until the model is here. Rejected:
+  Apple's model, an Undo. Open: actions from an answer (todo.md).
+- **A question's plan copies the words; code reads them** (2026-12-04,
+  #407) — the model copies the words that say when (`when`, or `from`
+  and `to`) and the search's date reader reads them, so the prompt shows
+  no days and no today. Names and places are `words`; a calendar or list
+  is looked up by name, compounds in mind ("Einkaufsliste" finds
+  "Einkauf"). Days it cannot read whole, a word not said or a calendar
+  none is called fail the question rather than widen it; a word meets
+  only its strongest match, a near spelling only the one it names.
+  Rejected: a "Days:" line, `people` and `place` fields, past offsets.
+- **Model v4: Ask and the German edits, published with a find-a-time
+  title slip** (2026-12-05, #407) — v4 learnt the ask job and the 816
+  German edit threads v3 lacked, in one run from the base model, its
+  adapter picked by held-back agreement (12,000 of 12,867). It reads 410
+  of 436 bench cases (v3 407) and 83 of 86 questions, but titles five
+  find-a-time sentences that name nothing to plan with the window's
+  words (111 of 124 with the word rules, v3 116). Nik chose to publish
+  it and fix the titles in the next version's data. Rejected: a rule
+  that drops such a title (a word list); another adapter (all write it).
 - **Model v3: three teacher answers a turn, a last day as said, the
   prompt tied to its release** (2026-12-03, #395) — the teacher is not
   the same run to run (24% of turns had more than one reading), so a
@@ -1567,8 +1602,8 @@ was cut (pruned 2026-11-17).
   with the rules (an empty answer scores 8), 0/40 without, 13 unanswered
   (10 ran out of context, about 170 s each); every field required 20/40;
   DeepSeek V4 Flash 39/40 either way. Rejected: scoring the slots found
-  (they depend on a calendar), window and weekdays apart. Open: search
-  and capture have no bench.
+  (they depend on a calendar), window and weekdays apart. Open: capture
+  has no bench.
 - **The editor's two views: Assistant and Form** (2026-11-12, #308) —
   the assistant is its own view, a conversation whose answers are the
   item as a card with what changed marked, and the form a second view of
@@ -1615,7 +1650,7 @@ was cut (pruned 2026-11-17).
   cannot run the model gets the demo, then the Form. Rejected: a setup
   step for the download, the lesson moved into the setup, a scripted
   animation, a Form lesson. Open: how a new model version reaches
-  someone who had the last one, Search on the app's model (todo.md).
+  someone who had the last one (todo.md).
   Canvas: https://claude.ai/artifact/B2YsKc69MLbwGX8dNrNAYT, A picked.
 - **Model v2: one model for the Assistant and find a time** (2026-11-14,
   #321) — one training run, one 834 MB release; the prompt's first line
@@ -1636,10 +1671,6 @@ was cut (pruned 2026-11-17).
   0.001). Rejected: phrases from real use only (too slow to steer v3;
   they join as they come, tagged `phone`), a held-out folder outside the
   repo (not reproducible). Open: recordings for the new cases.
-- **Show only the latest query by default** (2026-11-05) — the search
-  thread keeps the turn with Undo visible on both apps; earlier queries
-  open on demand, leaving more room for the results. The create thread,
-  which it covered too, became the Assistant's conversation in #308.
 - **On-device models only** — no data leaves the device, no API keys, no
   per-request cost, works offline; this matches the app's posture. Apple's
   ~3B Foundation Models handle extraction and classification, not
@@ -1761,7 +1792,7 @@ was cut (pruned 2026-11-17).
 - **A fleeting tint holds, then fades** (2026-10-13) — a 1.1 s fade was
   over before the eye reached it: the tint holds at full for 1 s and
   eases out over 1.5 s (`TURN_FLASH_HOLD_MS`, `TURN_FLASH_FADE_MS`), on
-  the search chips a turn changed and the Settings row a link lands on.
+  the Settings row a link lands on.
   Rejected: just a longer fade (it spends its length half-faded and still
   reads as a blink). The editor's fields, which this was made for, keep a
   lasting mark instead since #308.

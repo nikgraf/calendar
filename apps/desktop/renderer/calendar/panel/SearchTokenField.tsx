@@ -14,10 +14,9 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { FIELD_CLASS } from '../../ui/fieldStyles.ts';
-import { PlusIcon, XIcon } from '../../ui/icons.tsx';
+import { PlusIcon, SearchIcon, XIcon } from '../../ui/icons.tsx';
 import { Popover } from '../../ui/Popover.tsx';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
-import { useFlash } from '../../ui/useFlash.ts';
 
 /** The filters a chip edits, in the order "+ Filter" offers them. */
 const FIELDS: ReadonlyArray<{ readonly field: SearchFilterField; readonly label: string }> = [
@@ -37,25 +36,15 @@ type Editing = {
   readonly field: SearchFilterField | 'add';
 };
 
-/** One filter's chip; it tints and fades back when a turn put it there or changed it. */
-function FilterChip({ children, flash }: { children: ReactNode; flash: string | null }) {
-  const ref = useFlash<HTMLSpanElement>(flash);
-  return (
-    <span className="inline-flex items-center rounded-md bg-fill text-xs" ref={ref}>
-      {children}
-    </span>
-  );
-}
-
 /**
- * The search's filters as chips under the field: a click edits one in a
- * popover, × takes it away, "+ Filter" adds one, "Clear" resets the words,
- * the filters and the turns. Every edit is the user's own — not a turn;
- * the chips a turn added or changed flash (`flash`).
+ * The search field with its filters as tokens inside it, before the
+ * words: a click on a token edits it in a popover, × takes it away; under
+ * the field "+ Filter" adds one by hand and "Clear" empties the field.
+ * The input itself is the panel's (`input`), which owns the keys.
  */
-export function SearchFilterChips({
+export function SearchTokenField({
   calendars,
-  flash,
+  input,
   names,
   onChange,
   onClear,
@@ -64,8 +53,7 @@ export function SearchFilterChips({
   taskLists,
 }: {
   calendars: ReadonlyArray<CalendarInfo>;
-  /** The newest turn's chips, while their flash plays (`useSearchThread().flash`). */
-  flash: { readonly chips: ReadonlySet<string>; readonly key: string } | null;
+  input: ReactNode;
   names: SearchNames;
   onChange: (query: SearchQuery) => void;
   onClear: () => void;
@@ -289,45 +277,55 @@ export function SearchFilterChips({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1" data-testid="search-chips">
-      {chips.map((chip) => (
-        <FilterChip
-          flash={flash?.chips.has(searchChipId(chip)) ? flash.key : null}
-          key={searchChipId(chip)}
-        >
-          <button
-            className="rounded-l-md px-2 py-0.5 hover:bg-hairline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
-            data-testid={`search-chip-${chip.field}${chip.key === undefined ? '' : `-${chip.key}`}`}
-            onClick={(click) => open(chip.field, click.currentTarget)}
-            type="button"
-          >
-            {chip.label}
-          </button>
-          <button
-            aria-label={`Remove ${chip.label}`}
-            className="rounded-r-md px-1 py-0.5 text-ink-secondary hover:bg-hairline hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
-            data-testid="search-chip-remove"
-            onClick={() => onChange(withoutSearchFilter(query, chip.field, chip.key))}
-            type="button"
-          >
-            <XIcon size={10} />
-          </button>
-        </FilterChip>
-      ))}
-      <button
-        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-secondary hover:bg-fill hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
-        data-testid="search-add-filter"
-        onClick={(click) => open('add', click.currentTarget)}
-        type="button"
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <div
+        className="flex min-w-0 flex-wrap items-center gap-1 rounded-control bg-fill py-1 pr-2 pl-2.5 has-[input:focus]:ring-2 has-[input:focus]:ring-focus"
+        data-testid="search-chips"
       >
-        <PlusIcon size={10} />
-        Filter
-      </button>
-      {showClear ? (
-        <Button data-testid="search-clear" onClick={onClear} size="sm" variant="ghost">
-          Clear
-        </Button>
-      ) : null}
+        <SearchIcon className="shrink-0 text-ink-secondary" size={14} />
+        {chips.map((chip) => (
+          <span
+            className="inline-flex max-w-full items-center rounded-md bg-surface text-xs shadow-sm"
+            data-testid="search-token"
+            key={searchChipId(chip)}
+          >
+            <button
+              className="min-w-0 truncate rounded-l-md py-0.5 pr-1 pl-2 hover:bg-hairline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+              data-testid={`search-chip-${chip.field}${chip.key === undefined ? '' : `-${chip.key}`}`}
+              onClick={(click) => open(chip.field, click.currentTarget)}
+              type="button"
+            >
+              {chip.label}
+            </button>
+            <button
+              aria-label={`Remove ${chip.label}`}
+              className="rounded-r-md px-1 py-0.5 text-ink-secondary hover:bg-hairline hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+              data-testid="search-chip-remove"
+              onClick={() => onChange(withoutSearchFilter(query, chip.field, chip.key))}
+              type="button"
+            >
+              <XIcon size={10} />
+            </button>
+          </span>
+        ))}
+        {input}
+      </div>
+      <div className="flex items-center gap-1">
+        <button
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-secondary hover:bg-fill hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+          data-testid="search-add-filter"
+          onClick={(click) => open('add', click.currentTarget)}
+          type="button"
+        >
+          <PlusIcon size={10} />
+          Filter
+        </button>
+        {showClear ? (
+          <Button data-testid="search-clear" onClick={onClear} size="sm" variant="ghost">
+            Clear
+          </Button>
+        ) : null}
+      </div>
       <Popover
         anchor={editing?.anchor ?? null}
         className="w-68"
