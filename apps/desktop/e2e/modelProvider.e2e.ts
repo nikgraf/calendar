@@ -62,10 +62,12 @@ interface ChatRequest {
   readonly messages: Array<{ readonly content: string; readonly role: string }>;
   readonly model: string;
   readonly options: { readonly num_ctx?: number; readonly temperature?: number };
+  readonly think?: boolean;
 }
 
 interface Completion {
   readonly messages: Array<{ readonly content: string }>;
+  readonly reasoning_effort?: string;
   readonly response_format: {
     readonly json_schema: { readonly schema: unknown; readonly strict: boolean };
   };
@@ -205,8 +207,11 @@ describe('A served model', () => {
     expect(chat.model).toBe(MODEL);
     expect(chat.options.temperature).toBe(0);
     expect(chat.options.num_ctx).toBe(16_384);
-    // The schema travels as Ollama's `format`: grammar-constrained, like the helper.
+    // The strict schema travels as Ollama's `format`: grammar-constrained, like the helper,
+    // every field written (null where the text has none), and no thinking first.
     expect(chat.format).toMatchObject({ properties: { events: {} }, type: 'object' });
+    expect(JSON.stringify(chat.format)).toContain('"location":{"type":["string","null"]}');
+    expect(chat.think).toBe(false);
     expect(chat.messages[0]?.content).toContain('Dinner | +2 | 19:00-20:00');
   });
 
@@ -344,6 +349,7 @@ describe('A served model', () => {
     expect(JSON.stringify(completion.response_format.json_schema.schema)).toContain(
       '"location":{"type":["string","null"]}',
     );
+    expect(completion.reasoning_effort).toBe('none');
     // The paste's drafts are unsaved: leaving asks first.
     await cdp.discardEditor();
 

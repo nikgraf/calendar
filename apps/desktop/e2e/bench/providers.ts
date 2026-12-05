@@ -3,13 +3,19 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { LanguageModel } from '@calendar/ai';
 import { Temporal } from '@calendar/core';
+import {
+  ollamaChatRequest,
+  SERVED_CONTEXT_TOKENS,
+  servedAnswer,
+} from '../../electron/servedRequest.ts';
 import { strictSchema, withoutNulls } from '../../electron/strictSchema.ts';
 
 /**
  * The models the bench runs on, behind the app's own `LanguageModel`
  * seam: Apple's through the desktop helper binary, a served one over
- * Ollama's API or an OpenAI-compatible endpoint (the shapes the app's
- * model provider sends). The helper also hears the recorded turns
+ * Ollama's API (the request the app's model provider sends) or an
+ * OpenAI-compatible endpoint (its shape, with what the run joins to it:
+ * the app also sends `reasoning_effort: "none"`). The helper also hears the recorded turns
  * (`listening.ts`) and answers the place lookup (`placeLookup.ts`).
  */
 
@@ -292,8 +298,6 @@ export const helperStatus = async (helper: HelperClient): Promise<string> => {
 };
 
 const GENERATE_TIMEOUT_MS = 120_000;
-/** Ollama's context for the served model, as the app asks for it. */
-const SERVED_CONTEXT_TOKENS = 16_384;
 
 const headers = (apiKey: string | undefined): Record<string, string> => ({
   'Content-Type': 'application/json',
@@ -303,18 +307,11 @@ const headers = (apiKey: string | undefined): Record<string, string> => ({
 const contentOf = (content: unknown): string =>
   typeof content === 'string' ? content : JSON.stringify(content ?? {});
 
-/** A model Ollama serves, asked as the app's model provider asks it. */
+/** A model Ollama serves, asked as the app's model provider asks it: the same request, read the same way. */
 export const ollamaModel = (baseUrl: string, model: string): LanguageModel => ({
   generateJson: async ({ jsonSchema, prompt }) => {
     const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/chat`, {
-      body: JSON.stringify({
-        format: jsonSchema,
-        keep_alive: '10m',
-        messages: [{ content: prompt, role: 'user' }],
-        model,
-        options: { num_ctx: SERVED_CONTEXT_TOKENS, temperature: 0 },
-        stream: false,
-      }),
+      body: JSON.stringify(ollamaChatRequest(model, jsonSchema, prompt)),
       headers: headers(undefined),
       method: 'POST',
       signal: AbortSignal.timeout(GENERATE_TIMEOUT_MS),
@@ -323,7 +320,7 @@ export const ollamaModel = (baseUrl: string, model: string): LanguageModel => ({
       throw new Error(`Ollama answered HTTP ${String(response.status)}`);
     }
     const body = (await response.json()) as { message?: { content?: unknown } };
-    return JSON.parse(contentOf(body.message?.content)) as unknown;
+    return servedAnswer(contentOf(body.message?.content));
   },
   info: async () => ({ contextTokens: SERVED_CONTEXT_TOKENS, name: model }),
   status: async () => 'ready',

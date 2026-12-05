@@ -1,7 +1,8 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { CAPTURE_JSON_SCHEMA } from '@calendar/ai';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 // The keychain: "encrypts" by prefixing, and can be held (a prompt is up)
 // or refuse (the prompt was denied).
@@ -74,5 +75,162 @@ describe('model provider settings', () => {
     expect(provider.getModelProvider()).toEqual(before);
     // The refusal does not hold up the next change.
     expect((await provider.setModelProvider({ model: 'qwen3' })).model).toBe('qwen3');
+  });
+});
+
+/**
+ * An OpenAI-compatible server that refuses some requests with `status`:
+ * one with `reasoning_effort` (a hosted model that cannot reason), or any.
+ */
+const refusing = (status: number, refuses: (body: Record<string, unknown>) => boolean) => {
+  const sent: Array<Record<string, unknown>> = [];
+  vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+    const body = JSON.parse(init.body) as Record<string, unknown>;
+    sent.push(body);
+    return refuses(body)
+      ? Response.json(
+          { error: { message: "Unsupported parameter: 'reasoning_effort'" } },
+          { status },
+        )
+      : Response.json({ choices: [{ message: { content: '{"events":[]}' } }] });
+  });
+  return sent;
+};
+
+/**
+ * Ollama answering a request with `think` in it with no text (gpt-oss
+ * under a schema on some releases), or every request.
+ */
+const blankOllama = (blank: (body: Record<string, unknown>) => boolean) => {
+  const sent: Array<Record<string, unknown>> = [];
+  vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+    const body = JSON.parse(init.body) as Record<string, unknown>;
+    sent.push(body);
+    return Response.json({ message: { content: blank(body) ? '' : '{"events":[]}' } });
+  });
+  return sent;
+};
+
+describe('a served model answering', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['ollama', 'openai'] as const)(
+    'over %s: thinking off, and a field written as null reaches the caller as left out',
+    async (kind) => {
+      const { provider } = await launch();
+      await provider.setModelProvider({ kind, model: 'gemma4' });
+      const sent: Array<Record<string, unknown>> = [];
+      const content =
+        '{"events":[{"date":"2026-12-05","endTime":null,"isAllDay":null,"location":null,"startTime":"19:00","title":"Dinner"}]}';
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        sent.push(JSON.parse(init.body) as Record<string, unknown>);
+        return Response.json(
+          kind === 'ollama' ? { message: { content } } : { choices: [{ message: { content } }] },
+        );
+      });
+      const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nDinner at 7');
+      expect(JSON.parse(answer.json)).toEqual({
+        events: [{ date: '2026-12-05', startTime: '19:00', title: 'Dinner' }],
+      });
+      expect(sent).toEqual([
+        expect.objectContaining(
+          kind === 'ollama' ? { think: false } : { reasoning_effort: 'none' },
+        ),
+      ]);
+    },
+  );
+
+  it.each([400, 422])(
+    'an endpoint that refuses the thinking switch (HTTP %i) is asked again without it, and from then on',
+    async (status) => {
+      const { provider } = await launch();
+      await provider.setModelProvider({ kind: 'openai', model: 'gpt-4.1-mini' });
+      const sent = refusing(status, (body) => 'reasoning_effort' in body);
+      const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+      expect(JSON.parse(answer.json)).toEqual({ events: [] });
+      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
+    },
+  );
+
+  it('a request refused for another reason fails, and the next one still asks without thinking', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
+    const sent = refusing(400, () => true);
+    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow(
+      'HTTP 400',
+    );
+    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB')).rejects.toThrow(
+      'HTTP 400',
+    );
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, true, false]);
+  });
+
+  it.each([401, 429, 500, 503])(
+    'HTTP %i is no answer to the thinking switch: asked once, the switch kept',
+    async (status) => {
+      const { provider } = await launch();
+      await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
+      let failures = 1;
+      const sent = refusing(status, () => failures-- > 0);
+      await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow(
+        `HTTP ${String(status)}`,
+      );
+      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, true]);
+    },
+  );
+
+  it('a model that answers no thinking with no text is asked again as it defaults, and from then on', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'ollama', model: 'gpt-oss:20b' });
+    const sent = blankOllama((body) => 'think' in body);
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+    expect(sent.map((body) => 'think' in body)).toEqual([true, false, false]);
+  });
+
+  it('a model that answers no text either way fails, and the next question still asks without thinking', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
+    const sent = blankOllama(() => true);
+    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow();
+    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB')).rejects.toThrow();
+    expect(sent.map((body) => 'think' in body)).toEqual([true, false, true, false]);
+  });
+
+  it('an endpoint that answers no thinking with no text over the OpenAI shape is asked again without it', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ baseUrl: 'http://localhost:11434/v1', kind: 'openai' });
+    await provider.setModelProvider({ model: 'gpt-oss:20b' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      sent.push(body);
+      const content = 'reasoning_effort' in body ? '' : '{"events":[]}';
+      return Response.json({ choices: [{ message: { content } }] });
+    });
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
+  });
+
+  it('an answer with null for its text is an answer with no text', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      sent.push(body);
+      const content = 'reasoning_effort' in body ? null : '{"events":[]}';
+      return Response.json({ choices: [{ message: { content, reasoning_content: '…' } }] });
+    });
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false]);
   });
 });

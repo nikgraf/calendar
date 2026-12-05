@@ -129,8 +129,7 @@ was written; re-verify before starting one.
       to-do draft draws nothing yet), the "was" outline for an all-day
       draft.
 - [ ] Assistant view follow-ups (the editor's two views shipped,
-      `docs/decisions.md` → AI): ⌘Z / ⇧⌘Z through the steps on the Mac;
-      haptics on the iPhone's
+      `docs/decisions.md` → AI): haptics on the iPhone's
       bar and on the switch between the views (a native build);
       answering the Assistant's question by voice ("the first one", a
       model task with bench cases, not a word list).

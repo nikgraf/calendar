@@ -152,7 +152,14 @@ restart backoff by `apps/desktop/electron/helperProcess.ts`), or —
 picked in Settings › AI Model — a model served over HTTP on this Mac:
 Ollama's own API (the JSON schema as `format`, `num_ctx` per call,
 `keep_alive`) or any OpenAI-compatible endpoint
-(`response_format: json_schema`; LM Studio, llama-server). Only
+(`response_format: json_schema`; LM Studio, llama-server). Both routes
+ask the same way (`servedRequest.ts`; the model bench's Ollama path
+sends it too): the strict schema (every property required, an optional
+one nullable; the nulls come back out before the caller reads the
+answer) and thinking off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
+other, left out for an endpoint that refuses it or answers it with no
+text: a hosted model that cannot reason, gpt-oss under a schema on some
+Ollama releases). Only
 `generateJson` and `status` have that second home; dictation and text
 recognition stay with the helper. `ModelInfo` (`LanguageModel.info`)
 says the model's context, and capture sizes its text by it
@@ -2039,7 +2046,13 @@ gateway carries all of it. Details, limits and the threat model:
   (`FormSection.tsx`) — and needs no model. Under both is one history of
   **steps**: a phrase, an edit by hand (further edits to the same field
   join it, `foldForm`) and a picked choice. The footer steps back and
-  forward through them (`stepTo`); an older step on show is looked at,
+  forward through them (`stepTo`), and so do ⌘Z and ⇧⌘Z unless the
+  focused field holds what was typed into it since the focus came (the
+  keys then undo and redo that typing, through the Edit menu) or a
+  dialog is open (`panel/stepKeys.ts`; a phrase read and a step taken or
+  put on show end the typing, since the app wrote the fields; an editor
+  with no steps leaves the keys to the menu); an older
+  step on show is looked at,
   not edited — the form is locked, Save is off, dictation ends
   (`useQuickAddModel`'s `off`) — until "Use this" keeps
   it and lets the later ones go (`keepShown`) or the newest is shown
