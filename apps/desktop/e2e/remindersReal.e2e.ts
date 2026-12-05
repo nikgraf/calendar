@@ -117,8 +117,13 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
     const { cdp } = app;
     await cdp.waitUntil(() => document.body.textContent.includes('No accounts connected'));
     await cdp.clickButtonWithText('Connect Apple Reminders');
+    // The helper's first EventKit call can take seconds on a cold runner:
+    // past a short wait the account lands anyway, and the retry then never
+    // sees "No accounts connected" again.
     await expect
-      .poll(async () => (await readAccounts(app.userDataDir)).map((account) => account.provider))
+      .poll(async () => (await readAccounts(app.userDataDir)).map((account) => account.provider), {
+        timeout: 15_000,
+      })
       .toContain('apple');
     // connectReminders forks a pass: the lists arrive without waiting for
     // the 90 s schedule.
