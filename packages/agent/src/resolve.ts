@@ -142,13 +142,13 @@ const notACalendarRef = new AgentInvalidInputError({
   message: 'That is not a calendar ref; use a `ref` returned by list_calendars.',
 });
 const notAnEventRef = new AgentInvalidInputError({
-  message: 'That is not an event ref; use a `ref` returned by list_events.',
+  message: 'That is not an event ref; use a `ref` returned by list_events or search.',
 });
 const notAListRef = new AgentInvalidInputError({
   message: 'That is not a task list ref; use a `ref` returned by list_task_lists.',
 });
 const notATaskRef = new AgentInvalidInputError({
-  message: 'That is not a task ref; use a `ref` returned by list_tasks.',
+  message: 'That is not a task ref; use a `ref` returned by list_tasks or search.',
 });
 
 /** A calendar the agent can see (any level above none). */

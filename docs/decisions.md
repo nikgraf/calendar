@@ -974,7 +974,7 @@ was cut (pruned 2026-11-17).
   (LIKE folds neither accents nor non-ASCII case); one hit per series at
   its next occurrence; iOS uses the native `Stack.SearchBar`, so nothing
   native changed. Its two-year window and every-word substrings went
-  with the text index (#407). Open: an agent search tool.
+  with the text index (#407).
 - **Search on a text index over the whole history** (2026-12-04, #407)
   — every stored event whatever its age (Apple's keep two years either
   side: EventKit answers only bounded reads) and every visible task, in
@@ -2036,6 +2036,16 @@ was cut (pruned 2026-11-17).
   run from source offers nothing (no wrapper, and a link into a worktree
   breaks with it); another program's `solunivo` is left alone. Open: the
   shell example and MCP entry still name the full path.
+- **A `search` tool for agents** (2026-12-05, #410) — the app's own
+  search held to the grant: the calendars and lists an agent may read in
+  full are the query's own filters, so hits, best matches and counts are
+  worked out over those alone, and a side with nothing readable is not
+  searched (an empty filter means "any"). Words are met as typed: a near
+  spelling is tried only for a word nothing in the whole index holds, a
+  yes or no about hidden calendars; `near` and `suggestions` stay out
+  for the same reason. Rejected: filtering the hits afterwards, an index
+  per grant. A query needs a word; its days reach two years ahead.
+  Open: no typo tolerance for agents; the cost of days in the past.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)
 
