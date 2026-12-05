@@ -1463,6 +1463,15 @@ was cut (pruned 2026-11-17).
   none is called fail the question rather than widen it; a word meets
   only its strongest match, a near spelling only the one it names.
   Rejected: a "Days:" line, `people` and `place` fields, past offsets.
+- **Model v4: Ask and the German edits, published with a find-a-time
+  title slip** (2026-12-05, #407) — v4 learnt the ask job and the 816
+  German edit threads v3 lacked, in one run from the base model, its
+  adapter picked by held-back agreement (12,000 of 12,867). It reads 410
+  of 436 bench cases (v3 407) and 83 of 86 questions, but titles five
+  find-a-time sentences that name nothing to plan with the window's
+  words (111 of 124 with the word rules, v3 116). Nik chose to publish
+  it and fix the titles in the next version's data. Rejected: a rule
+  that drops such a title (a word list); another adapter (all write it).
 - **Model v3: three teacher answers a turn, a last day as said, the
   prompt tied to its release** (2026-12-03, #395) — the teacher is not
   the same run to run (24% of turns had more than one reading), so a

@@ -40,7 +40,7 @@ and `TextRecognizer` seams. The Assistant reads a phrase through a
 `PhraseReader` (`phraseReader.ts`), on both platforms the tuned path
 (`tunedReader`, `tuned.ts`): a Qwen3.5 0.8B trained for these prompts
 (`apps/desktop/e2e/bench/train/`), the release both apps fetch named in
-`assistantModel.ts` (calendar-models v3). The tuned prompt is the days,
+`assistantModel.ts` (calendar-models v4). The tuned prompt is the days,
 the draft, what was said before (the last six turns) and the words; the answer is the whole draft, a far day, a
 ruled-out weekday and a time said as an amount ("+30m" for "half an
 hour later", "45m" for "for 45 minutes") written as said and worked out

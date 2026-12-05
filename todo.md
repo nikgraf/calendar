@@ -240,10 +240,14 @@ was written; re-verify before starting one.
       a typo in the day ("wendsday"); "doch nur am Montag" leaving a
       span its days; "no specific time" leaving a to-do its time; "the
       Berlin one" as a place of its own; "zu Mittag" at 12:00 where the
-      cases say 12:30. Find a time (106 of 124 without the word rules,
-      116 with) still ends "the next two weeks" on next week's Sunday,
-      and titles three sentences that name no purpose with a word of
-      theirs ("hour", "weekday").
+      cases say 12:30. v4 (#407) reads 410 of 436 (17 fixed, 14 broke:
+      level) and 83 of 86 questions to Ask your calendar. Find a time (v4: 108 of
+      124 without the word rules, 111 with; v3 106 and 116) still ends
+      "the next two weeks" on next week's Sunday, and titles sentences
+      that name no purpose with words of theirs: three on v3 ("hour",
+      "weekday"), five more on v4 ("any day except Friday", "werktags",
+      "frei", "diese Woche"), though both learnt the same find-a-time
+      rows. The next round needs more such sentences, left untitled.
       The hour without a part of the day is the teacher's: it wavers
       where both hours are plausible ("Zug nach Linz am Freitag um
       sechs" is 18:00 in 18 of 26 answers, "David am Praterstern
@@ -253,19 +257,12 @@ was written; re-verify before starting one.
       its labels to weigh: something to hand in at a place at a clock
       time is often a to-do, against the fourth reading ("Paket bei der
       Post abgeben, Montag um fünf" in 20 of 25); a later turn can give
-      a to-do a last day ("bis freitag", nine labels). v3 is short of
-      German edits: the teacher key's balance ended in the German
-      threads of six earlier topics (`shifts`, `alertEdits`,
-      `kindSwitch`, `renames`, `guestEdits`, `repeatEdits`: 7 of 900
-      threads labelled in German, 785 of 900 in English), so it learned
-      them in German from the fourth round's 143 threads alone. The 816
-      threads left were labelled on 2026-12-04 for the next version
-      (15,226 rows to train on where v3 had 13,812; where they are kept:
-      #395). Count a round's rows by language and topic before training.
-      In
-      the thread, a full name does not close an open choice of guests
-      ("invite Anna", then "invite Anna Lee" leaves Anna to pick from:
-      `flow-lunch-guests` fails on it for every model). For the next
+      a to-do a last day ("bis freitag", nine labels). v4 learnt the 816
+      German edit threads v3 was short of. Count a round's rows by
+      language and topic before training. In the thread, a full name
+      does not close an open choice of guests ("invite Anna", then
+      "invite Anna Lee" leaves Anna to pick from: `flow-lunch-guests`
+      fails on it for every model). For the next
       run, the calendar said in words ("put it in my Work calendar",
       "in den Familienkalender", a later "move it to Family"): the draft
       has no calendar part, the prompt names no calendars, and v2's data
