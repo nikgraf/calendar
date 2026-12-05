@@ -1678,7 +1678,7 @@ was cut (pruned 2026-11-17).
   grammar-constrained like the helper's guided generation; `num_ctx` per
   call since Ollama's default context is small; `keep_alive` so a
   thread's turns do not reload the model) or any OpenAI-compatible
-  endpoint; picked in Settings › General, with a Test that lists the
+  endpoint; picked in Settings › AI Model, with a Test that lists the
   server's models. The choice, endpoint and model name are device-local
   (`userData/model-provider.json`, never the settings document); a key is
   safeStorage ciphertext only. Rejected: the provider in the renderer
@@ -1688,6 +1688,16 @@ was cut (pruned 2026-11-17).
   by side — the evidence a Gemma download on iOS would need. Open: a
   per-model context from `/api/show`, image input for a served model,
   the `ModelInfo` capability record beyond the context.
+- **A served model is asked without thinking, for every field**
+  (2026-12-04, #405, #408) — both routes send `think: false` /
+  `reasoning_effort: "none"` and the strict schema. Gemma 4 E2B: capture
+  1.5 s a text, not 10, with its times over Ollama's API (15 of 15
+  events, 3 before); on the bench's plain arm, phrases 116 of 436, not
+  106, at 2.3 s a turn, not 11, but it fills more fields the phrase did
+  not say; find a time 38 of 124 at 1.4 s (an empty answer scores 33),
+  where the strict schema with thinking got 70 at 10 s. Rejected: a
+  capture bench now (image input changes what capture reads). Open:
+  thinking for find a time alone (a per-request switch).
 - **A page that measures an open model on the iPhone** (2026-11-11, #307; it now measures the tuned models only)
   — the development variant can load a GGUF model into the app (llama.rn,
   compiled from the sources its npm package ships, linked into that variant
