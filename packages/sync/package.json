@@ -20,7 +20,7 @@
   "devDependencies": {
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@types/node": "^26.6.7",
+    "@types/node": "^26.6.11",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
