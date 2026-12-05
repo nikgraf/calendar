@@ -13,19 +13,28 @@ import {
   BRIEFS,
   buildAskGeneratorPrompt,
   buildFinderGeneratorPrompt,
+  buildContainersPrompt,
   buildGeneratorPrompt,
+  containersOf,
+  containerThreadsOf,
+  drawnContainers,
   FINDER_BRIEFS,
   finderBriefExamples,
   FIRST_ROUND_BRIEFS,
   type Names,
   namesOf,
   nearBench,
+  ownsContainers,
   referenceDateOf,
   repeatsExample,
   sentencesOf,
+  startsSaved,
   threadsOf,
   V1_BRIEFS,
   V2_BRIEFS,
+  V3_BRIEFS,
+  V4_ASK_BRIEFS,
+  V4_FINDER_BRIEFS,
   wordsKey,
 } from './phrases.ts';
 
@@ -70,11 +79,14 @@ describe('the generator briefs', () => {
   it('cover every language, way of writing and focus once', () => {
     // v3: the 22 earlier focuses as a recogniser writes them, and its own nine in all six ways
     // of writing, but for a slip of the keys spoken (dictated, recognised).
-    expect(BRIEFS).toHaveLength(2 * 5 * 22 + 2 * 22 + 2 * 6 * 9 - 2 * 2);
-    expect(FINDER_BRIEFS).toHaveLength(2 * 5 * 8);
-    expect(new Set(FINDER_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(80);
-    expect(ASK_BRIEFS).toHaveLength(2 * 4 * 11);
-    expect(new Set(ASK_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(88);
+    expect(V3_BRIEFS).toBe(2 * 5 * 22 + 2 * 22 + 2 * 6 * 9 - 2 * 2);
+    // v5: its own three in all six ways of writing, but for a calendar said as a to-do.
+    expect(BRIEFS).toHaveLength(V3_BRIEFS + 2 * 6 * 3 - 2);
+    // Find a time and Ask each gained one focus with v5, in every way of writing.
+    expect(FINDER_BRIEFS).toHaveLength(2 * 5 * 8 + 2 * 5);
+    expect(new Set(FINDER_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(90);
+    expect(ASK_BRIEFS).toHaveLength(2 * 4 * 11 + 2 * 4);
+    expect(new Set(ASK_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(96);
     expect(new Set(BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(BRIEFS.length);
   });
 
@@ -106,7 +118,7 @@ describe('the generator briefs', () => {
   it('keep v2’s briefs where they were, v3’s after them', () => {
     expect(V2_BRIEFS).toBe(220);
     expect(BRIEFS[219]).toEqual({ focus: 'shifts', language: 'de', register: 'todo' });
-    const v3 = BRIEFS.slice(V2_BRIEFS);
+    const v3 = BRIEFS.slice(V2_BRIEFS, V3_BRIEFS);
     // The earlier rounds have no phrase as a recogniser writes it; v3 has every earlier focus so.
     expect(BRIEFS.slice(0, V2_BRIEFS).filter((brief) => brief.register === 'recognised')).toEqual(
       [],
@@ -136,6 +148,58 @@ describe('the generator briefs', () => {
     ).toEqual([]);
     expect(buildGeneratorPrompt(v3[0]!, V2_BRIEFS, 25, NAMES)).toContain(
       'written down by a speech recogniser',
+    );
+  });
+
+  it('keep v3’s briefs where they were, v5’s after them', () => {
+    expect(V3_BRIEFS).toBe(368);
+    expect(BRIEFS[367]).toEqual({ focus: 'todoPlaces', language: 'de', register: 'recognised' });
+    const v5 = BRIEFS.slice(V3_BRIEFS);
+    expect(v5[0]).toEqual({ focus: 'again', language: 'en', register: 'command' });
+    expect([...new Set(v5.map((brief) => brief.focus))].sort()).toEqual([
+      'again',
+      'calendars',
+      'lists',
+    ]);
+    expect(BRIEFS.slice(0, V3_BRIEFS).filter((brief) => v5.includes(brief))).toEqual([]);
+    // A to-do goes on a list: nobody says one into a calendar.
+    expect(v5.filter((brief) => brief.focus === 'calendars' && brief.register === 'todo')).toEqual(
+      [],
+    );
+    expect(v5.filter((brief) => brief.focus === 'lists' && brief.register === 'todo')).toHaveLength(
+      2,
+    );
+    // The briefs about naming a calendar or a list have the generator write each person's own.
+    expect(v5.filter(ownsContainers).map((brief) => brief.focus)).not.toContain('again');
+    const named = BRIEFS.findIndex(ownsContainers);
+    expect(buildGeneratorPrompt(BRIEFS[named]!, named, 25, NAMES)).toContain(
+      'With each thread write the calendars and the to-do lists its person has',
+    );
+    expect(buildGeneratorPrompt(BRIEFS[0]!, 0, 25, NAMES)).not.toContain('to-do lists its person');
+    // An entry saved before is what the `again` briefs start from, and no other.
+    expect(new Set(BRIEFS.filter(startsSaved).map((brief) => brief.focus))).toEqual(
+      new Set(['again']),
+    );
+    // Find a time's and Ask's earlier briefs stay where they were too.
+    expect(FINDER_BRIEFS.slice(0, V4_FINDER_BRIEFS).some((brief) => brief.focus === 'bare')).toBe(
+      false,
+    );
+    expect(FINDER_BRIEFS.slice(V4_FINDER_BRIEFS).every((brief) => brief.focus === 'bare')).toBe(
+      true,
+    );
+    expect(ASK_BRIEFS.slice(0, V4_ASK_BRIEFS).some((brief) => brief.focus === 'actions')).toBe(
+      false,
+    );
+    expect(ASK_BRIEFS.slice(V4_ASK_BRIEFS).every((brief) => brief.focus === 'actions')).toBe(true);
+  });
+
+  it('ask a sentence without a purpose of every sentence, and name nobody for it', () => {
+    const bare = FINDER_BRIEFS.findIndex((brief) => brief.focus === 'bare');
+    const prompt = buildFinderGeneratorPrompt(FINDER_BRIEFS[bare]!, bare, 20, NAMES);
+    expect(prompt).toContain('What these sentences are: free time said without what it is for');
+    expect(prompt).not.toContain('When a sentence needs a person');
+    expect(buildFinderGeneratorPrompt(FINDER_BRIEFS[0]!, 0, 20, NAMES)).toContain(
+      'When a sentence needs a person',
     );
   });
 
@@ -279,6 +343,71 @@ describe('threadsOf', () => {
   it('is empty for an answer that is no list of threads', () => {
     expect(threadsOf(undefined)).toEqual([]);
     expect(threadsOf({ threads: 'none' })).toEqual([]);
+  });
+});
+
+describe('the calendars and lists', () => {
+  const pool = {
+    calendars: ['Job', 'Family', 'Football club', 'Kids', 'Band', 'Flat', 'Travel'],
+    lists: ['Shopping', 'Household', 'Packing', 'Garden', 'Books'],
+  };
+
+  it('keeps the generator’s names a prompt can list: trimmed, none twice, none too long', () => {
+    expect(
+      containersOf({
+        calendars: [' Job ', 'job', 'JOB', '', 7, 'Kids', 'x'.repeat(41)],
+        lists: ['Packing', 'packing', 'Garden'],
+      }),
+    ).toEqual({ calendars: ['Job', 'Kids'], lists: ['Packing', 'Garden'] });
+    expect(containersOf('none')).toEqual({ calendars: [], lists: [] });
+    expect(buildContainersPrompt('de', 40)).toContain('Invent 40 names of calendars');
+    expect(buildContainersPrompt('de', 40)).toContain('Language: German');
+  });
+
+  it('reads a thread with the names written beside it, in the threads’ own order', () => {
+    expect(
+      containerThreadsOf({
+        threads: [
+          {
+            calendars: ['Job', ' Kids ', 'job'],
+            lists: ['Packing'],
+            turns: [' swim  fri ', 'in kids'],
+          },
+          { calendars: ['Band'], lists: [], turns: [] },
+          { turns: ['dentist mon'] },
+        ],
+      }),
+    ).toEqual([
+      { calendars: ['Job', 'Kids'], lists: ['Packing'], turns: ['swim fri', 'in kids'] },
+      { calendars: [], lists: [], turns: ['dentist mon'] },
+    ]);
+    expect(containerThreadsOf(undefined)).toEqual([]);
+  });
+
+  it('draws the same names for a thread on every run, and none that its words hold', () => {
+    const said = ['Family dinner Sunday at 6', 'at 7 instead'];
+    const draws = Array.from({ length: 400 }, (_, seed) => drawnContainers(pool, seed, said));
+    expect(drawnContainers(pool, 12, said)).toEqual(draws[12]);
+    // "family dinner" beside a calendar called Family would be a question nobody labelled.
+    expect(draws.flatMap((draw) => draw.calendars ?? [])).not.toContain('Family');
+    for (const draw of draws) {
+      expect((draw.calendars ?? ['a', 'b']).length).toBeGreaterThanOrEqual(2);
+      expect((draw.calendars ?? []).length).toBeLessThanOrEqual(5);
+      expect((draw.lists ?? ['a', 'b']).length).toBeGreaterThanOrEqual(2);
+      expect((draw.lists ?? []).length).toBeLessThanOrEqual(4);
+    }
+    // About a quarter are shown nothing, a quarter the calendars alone, the rest lists or both.
+    const share = (kind: (draw: (typeof draws)[number]) => boolean) =>
+      draws.filter(kind).length / draws.length;
+    const none = share((draw) => draw.calendars === undefined && draw.lists === undefined);
+    const calendarsOnly = share((draw) => draw.calendars !== undefined && draw.lists === undefined);
+    const listsOnly = share((draw) => draw.calendars === undefined && draw.lists !== undefined);
+    expect(none).toBeGreaterThan(0.18);
+    expect(none).toBeLessThan(0.32);
+    expect(calendarsOnly).toBeGreaterThan(0.18);
+    expect(calendarsOnly).toBeLessThan(0.32);
+    expect(listsOnly).toBeGreaterThan(0.09);
+    expect(listsOnly).toBeLessThan(0.21);
   });
 });
 

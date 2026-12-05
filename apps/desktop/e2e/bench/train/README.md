@@ -27,12 +27,17 @@ published or shipped, and their data and runs were removed from
 ## 1. The data
 
 ```bash
-TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 \
+TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 \
   pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
 ```
 
 - `names`: DeepSeek V4-Pro writes the people and places the phrases may
   name (60 and 40); anyone the bench's books hold is left out.
+- `containers`: V4-Pro writes the calendars and to-do lists a person may
+  have (`containers.json`: 40 of each in each language, among them main
+  calendars named as an account names them, by an email address or a
+  person's name, and the lists a reminders or tasks app starts with).
+  The export draws each thread's from them (the sixth round, below).
 - `generate`: V4-Pro writes practice threads, one batch for each of 368
   briefs (`phrases.ts`: two languages, a way of writing and a thing to
   exercise; v1 had the first 160, v2 added 60 for what v1 missed, 30
@@ -56,6 +61,12 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,generate,label,said,finderGenerate,finderL
   rule admits (delete its line to have it asked whole).
   `TRAIN_FROM_BRIEF=220` takes a round's own briefs first, where the
   budget may end before the earlier rounds' threads are done.
+- `containerProbe` (not part of a round's run, a check before its
+  export): a few hundred first phrases that were labelled without any
+  calendar or list are asked again once, shown the names their thread
+  would be drawn. It counts the answers that now name a calendar or a
+  list and those that differ in anything else (`containerProbe.jsonl`):
+  what names in a prompt do to a label that was made without them.
 - `said`: V4-Flash is asked a second, short question about each turn:
   how the words gave the day (a date by its number, an amount of time
   from today, another way, or none at all), how they gave the start and

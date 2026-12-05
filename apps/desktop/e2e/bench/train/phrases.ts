@@ -1,4 +1,6 @@
-import { Contact, Temporal } from '@calendar/core';
+import type { TunedContainers } from '@calendar/ai';
+import { Contact, foldSearchText, Temporal } from '@calendar/core';
+import { namesUnsaid } from '../cases.ts';
 import { fold } from '../check.ts';
 
 /**
@@ -231,11 +233,30 @@ const V3_FOCUSES = {
     'typed in a hurry, with slips: a misspelt weekday, month or word for a day ("thrusday", "tomorow", "Donerstag", "übermorgn", "nxt friday"), a doubled or a missing letter, a missing space, a wrong case; the meaning still plain to a person',
 } as const;
 
+/**
+ * What model v5's round exercises: the calendar or the to-do list a
+ * phrase names (since v5 the prompt lists the person's own, and the
+ * generator writes them with each thread), and an entry that is in the
+ * calendar already: another one like it, or a change to it, said with
+ * nothing said before (what the app asks about a saved entry, and what
+ * Ask your calendar hands on). Their briefs come after the fourth
+ * round's.
+ */
+const V5_FOCUSES = {
+  again:
+    'an entry that is in the calendar already, and what is said to it later. In this batch every thread has one or two follow-ups to a first phrase that is a plain appointment or to-do with a day (most with a clock time, some with a place). Half the follow-ups ask for another one like it on another day or at another time ("same thing again in two weeks", "book the next one for the 14th at ten", "noch so ein Termin am Dienstag darauf", "das Ganze nächsten Monat nochmal"), now and then with one thing different (another place, another length, another name); the other half change the entry as it stands: another day, another time, a place, a new name, a note',
+  calendars:
+    'which calendar it goes in. The person has a few calendars of their own; you write them for each thread (below). Half the first phrases say which of them the event goes in, in every wording ("… in my Sport calendar", "put … in Kids", "… in den Kalender Verein", "… kommt in den Schulkalender"), the name said as people say one: in lower case, as one word of a longer name, in a compound, now and then in the person\'s other language. A quarter of the threads say it in a follow-up instead ("that one goes in Kids", "nimm dafür den Vereinskalender", "other calendar: Sport") or move the event to another calendar. In the rest a calendar\'s name occurs only in what the event is (a "Verein summer party" beside a calendar called Verein) or no calendar is said at all, and a few name a calendar the person does not have',
+  lists:
+    'which to-do list it goes on. The person has a few to-do lists of their own; you write them for each thread (below). Half the first phrases put something on one of them, in every wording ("… on my Packing list", "add … to Garden", "… auf die Baumarktliste", "… in die Liste Schule"), the name said as people say one: in lower case, as one word of a longer name, in a compound, now and then in the person\'s other language; most are a thing to get or to do with no day, some have a day. A quarter of the threads say the list in a follow-up instead ("that belongs on Packing", "setz das auf die Baumarktliste") or move the to-do to another list. In the rest a list\'s name occurs only in what is to do or no list is said at all, and a few name a list the person does not have',
+} as const;
+
 const FOCUS_TEXT: Readonly<Record<Brief['focus'], string>> = {
   ...FOCUSES,
   ...LATER_FOCUSES,
   ...V2_FOCUSES,
   ...V3_FOCUSES,
+  ...V5_FOCUSES,
 };
 
 const REGISTER_TEXT: Readonly<Record<Brief['register'], string>> = {
@@ -248,7 +269,8 @@ export interface Brief {
     | keyof typeof FOCUSES
     | keyof typeof LATER_FOCUSES
     | keyof typeof V2_FOCUSES
-    | keyof typeof V3_FOCUSES;
+    | keyof typeof V3_FOCUSES
+    | keyof typeof V5_FOCUSES;
   readonly language: Language;
   readonly register: keyof typeof REGISTERS | keyof typeof V3_REGISTERS;
 }
@@ -283,21 +305,48 @@ const EARLIER_FOCUSES: ReadonlyArray<Brief['focus']> = [
 const isTyped = ({ focus, register }: Brief): boolean =>
   focus !== 'typos' || (register !== 'dictated' && register !== 'recognised');
 
+/** How many briefs the first four rounds have: the threads of models v3 and v4. */
+export const V3_BRIEFS = V2_BRIEFS + 2 * 22 + 2 * 6 * 9 - 2 * 2;
+
+/** Every way of writing: the first rounds' five, and the recogniser's. */
+const ALL_REGISTERS: ReadonlyArray<Brief['register']> = [
+  ...sortedKeys(REGISTERS),
+  ...sortedKeys(V3_REGISTERS),
+];
+
+/** A to-do goes on a list and never in a calendar: the to-do way of writing has no calendars brief. */
+const hasItsKind = ({ focus, register }: Brief): boolean =>
+  !(focus === 'calendars' && register === 'todo');
+
 /**
  * Every language, way of writing and focus once, each round's briefs
  * after the one before. The fourth round (v3) is every earlier focus as
- * a recogniser writes it, then its own focuses in every way of writing.
+ * a recogniser writes it, then its own focuses in every way of writing;
+ * v5's are its own three in every way of writing.
  */
 export const BRIEFS: ReadonlyArray<Brief> = [
   ...briefsOf(sortedKeys(FOCUSES)),
   ...briefsOf(sortedKeys(LATER_FOCUSES)),
   ...briefsOf(sortedKeys(V2_FOCUSES)),
   ...briefsOf(EARLIER_FOCUSES, sortedKeys(V3_REGISTERS)),
-  ...briefsOf(sortedKeys(V3_FOCUSES), [
-    ...sortedKeys(REGISTERS),
-    ...sortedKeys(V3_REGISTERS),
-  ]).filter(isTyped),
+  ...briefsOf(sortedKeys(V3_FOCUSES), ALL_REGISTERS).filter(isTyped),
+  ...briefsOf(sortedKeys(V5_FOCUSES), ALL_REGISTERS).filter(hasItsKind),
 ];
+
+/**
+ * Whether a brief's threads come with the calendars and to-do lists
+ * their person has, written by the generator: the briefs about naming
+ * one. Every other thread is given a set at export (`drawnContainers`).
+ */
+export const ownsContainers = (brief: Pick<Brief, 'focus'>): boolean =>
+  brief.focus === 'calendars' || brief.focus === 'lists';
+
+/**
+ * Whether a brief's first phrase stands for an entry saved before: the
+ * turn after it is asked with nothing said before, as the app asks
+ * about a saved entry or a copy of one.
+ */
+export const startsSaved = (brief: Pick<Brief, 'focus'>): boolean => brief.focus === 'again';
 
 /**
  * Find a time's sentences (model v2): one sentence each, the free time a
@@ -329,19 +378,39 @@ const FINDER_FOCUSES = {
     'when to look: today, tomorrow, the day after tomorrow, this week, next week, the weekend, a weekday, the coming two weeks; a few say nothing about when',
 } as const;
 
+/**
+ * What model v5's round adds to find a time: sentences that say nothing
+ * of what the time is for. v4 gave some of them a title made of their
+ * own words about when ("next week", "werktags"); a sentence like that
+ * has none.
+ */
+const V5_FINDER_FOCUSES = {
+  bare: 'free time said without what it is for: only how long, when, on which days and between which hours. Every sentence in this batch is like that; none names an activity, a person, a place or an errand ("ninety minutes some time on Thursday", "wann sind am Dienstag zwei Stunden am Stück frei", "anything before ten on a working day", "irgendwann nächste Woche eine Dreiviertelstunde"). Mix a length or none, a day, a week or no window at all, days ruled out ("not on Mondays", "außer am Wochenende"), parts of the day and clock bounds',
+} as const;
+
+const FINDER_FOCUS_TEXT = { ...FINDER_FOCUSES, ...V5_FINDER_FOCUSES } as const;
+
 export interface FinderBrief {
-  readonly focus: keyof typeof FINDER_FOCUSES;
+  readonly focus: keyof typeof FINDER_FOCUS_TEXT;
   readonly language: Language;
   readonly register: keyof typeof FINDER_REGISTERS;
 }
 
-/** Every language, way of writing and finder focus once. */
-export const FINDER_BRIEFS: ReadonlyArray<FinderBrief> = (['en', 'de'] as const).flatMap(
-  (language) =>
+const finderBriefsOf = (focuses: ReadonlyArray<FinderBrief['focus']>): ReadonlyArray<FinderBrief> =>
+  (['en', 'de'] as const).flatMap((language) =>
     sortedKeys(FINDER_REGISTERS).flatMap((register) =>
-      sortedKeys(FINDER_FOCUSES).map((focus) => ({ focus, language, register })),
+      focuses.map((focus) => ({ focus, language, register })),
     ),
-);
+  );
+
+/** How many finder briefs models v2 to v4 had. */
+export const V4_FINDER_BRIEFS = 2 * 5 * 8;
+
+/** Every language, way of writing and finder focus once, v5's after the earlier ones. */
+export const FINDER_BRIEFS: ReadonlyArray<FinderBrief> = [
+  ...finderBriefsOf(sortedKeys(FINDER_FOCUSES)),
+  ...finderBriefsOf(sortedKeys(V5_FINDER_FOCUSES)),
+];
 
 /**
  * Ask your calendar's questions (model v4): a question about the
@@ -375,18 +444,40 @@ const ASK_FOCUSES = {
   places: 'entries at a place: a city, a restaurant, a doctor, a gym, an office, a school',
 } as const;
 
+/**
+ * What model v5's round adds to Ask your calendar: words after an answer
+ * that ask to do something with the entry found (plan another one like
+ * it, change it), which the model answers with an act alone, beside the
+ * words it must not take for one.
+ */
+const V5_ASK_FOCUSES = {
+  actions:
+    'what to do with an entry a question found. In this batch every thread starts with a question about one entry (the last or the next time something happened or happens) and has one or two follow-ups. Most follow-ups ask to plan another one like the entry found ("put the next one in for March", "das Gleiche nochmal im Herbst", "same again two weeks after that") or to change it ("push that one to the afternoon", "verleg den auf Donnerstagvormittag", "make that a quarter of an hour longer"); a few ask to remove the entry or to tick it off, and a few are ordinary follow-up questions. One thread in ten is instead a single instruction to add something to the calendar, with no question at all',
+} as const;
+
+const ASK_FOCUS_TEXT = { ...ASK_FOCUSES, ...V5_ASK_FOCUSES } as const;
+
 export interface AskBrief {
-  readonly focus: keyof typeof ASK_FOCUSES;
+  readonly focus: keyof typeof ASK_FOCUS_TEXT;
   readonly language: Language;
   readonly register: keyof typeof ASK_REGISTERS;
 }
 
-/** Every language, way of asking and ask focus once. */
-export const ASK_BRIEFS: ReadonlyArray<AskBrief> = (['en', 'de'] as const).flatMap((language) =>
-  sortedKeys(ASK_REGISTERS).flatMap((register) =>
-    sortedKeys(ASK_FOCUSES).map((focus) => ({ focus, language, register })),
-  ),
-);
+const askBriefsOf = (focuses: ReadonlyArray<AskBrief['focus']>): ReadonlyArray<AskBrief> =>
+  (['en', 'de'] as const).flatMap((language) =>
+    sortedKeys(ASK_REGISTERS).flatMap((register) =>
+      focuses.map((focus) => ({ focus, language, register })),
+    ),
+  );
+
+/** How many ask briefs model v4 had. */
+export const V4_ASK_BRIEFS = 2 * 4 * 11;
+
+/** Every language, way of asking and ask focus once, v5's after v4's. */
+export const ASK_BRIEFS: ReadonlyArray<AskBrief> = [
+  ...askBriefsOf(sortedKeys(ASK_FOCUSES)),
+  ...askBriefsOf(sortedKeys(V5_ASK_FOCUSES)),
+];
 
 /** A small seeded generator: the same brief draws the same names on every run. */
 const seeded = (seed: number): (() => number) => {
@@ -429,6 +520,32 @@ export const GENERATOR_SCHEMA = {
   type: 'object',
 } as const;
 
+/**
+ * The same with the calendars and to-do lists each thread's person has,
+ * for the briefs about naming one (`ownsContainers`): the generator
+ * writes them, so no name in the data comes from anywhere else.
+ */
+export const CONTAINER_GENERATOR_SCHEMA = {
+  additionalProperties: false,
+  properties: {
+    threads: {
+      items: {
+        additionalProperties: false,
+        properties: {
+          calendars: { items: { type: 'string' }, type: 'array' },
+          lists: { items: { type: 'string' }, type: 'array' },
+          turns: { items: { type: 'string' }, type: 'array' },
+        },
+        required: ['calendars', 'lists', 'turns'],
+        type: 'object',
+      },
+      type: 'array',
+    },
+  },
+  required: ['threads'],
+  type: 'object',
+} as const;
+
 /** What the generator is asked for one brief. It is shown no case of the bench. */
 export const buildGeneratorPrompt = (
   brief: Brief,
@@ -461,8 +578,114 @@ export const buildGeneratorPrompt = (
     `of the form first.last@example.com, as a person would): ${people.join(', ')}. When it needs`,
     `a place, use these or make up others: ${places.join(', ')}.`,
     '',
+    ...(ownsContainers(brief)
+      ? [
+          'With each thread write the calendars and the to-do lists its person has, as they named',
+          'them themselves: two to five calendars and two to four lists, short names of one to',
+          'three words, other ones from thread to thread. A calendar or a list a phrase names is',
+          'one of them, except where the brief asks for one the person does not have.',
+          '',
+        ]
+      : []),
     'Do not number the phrases and do not explain them.',
   ].join('\n');
+};
+
+/**
+ * The calendars and to-do lists every other thread's prompt may list:
+ * a pool the generator writes for each language (`containers` step), a
+ * few of which are drawn for a thread at export.
+ */
+export interface ContainerPool {
+  readonly calendars: ReadonlyArray<string>;
+  readonly lists: ReadonlyArray<string>;
+}
+
+export const CONTAINERS_SCHEMA = {
+  additionalProperties: false,
+  properties: {
+    calendars: { items: { type: 'string' }, type: 'array' },
+    lists: { items: { type: 'string' }, type: 'array' },
+  },
+  required: ['calendars', 'lists'],
+  type: 'object',
+} as const;
+
+/** What the generator is asked for the pool of one language. */
+export const buildContainersPrompt = (language: Language, count: number): string =>
+  [
+    `Invent ${String(count)} names of calendars and ${String(count)} names of to-do lists, as people name`,
+    'their own in a calendar app and a reminders app.',
+    '- Calendars: for a job, a side job, a family, a partner, children, a school, a club, a',
+    '  sport, a band, a shared flat, travel, health, and whatever else people keep apart.',
+    '- Lists: for shopping, the household, errands, packing, a renovation, a garden, books or',
+    '  films to get to, presents, a project, and whatever else people keep lists of.',
+    'Short names of one to three words, as a person types them; no two alike.',
+    'Beside those, and counted in, the names nobody chose:',
+    '- one calendar in five is a main calendar as an account names it: a made-up',
+    "  person's email address at example.com, or their first and last name;",
+    '- one list in six is a name a reminders or tasks app starts with (its own first',
+    '  list, an inbox, a list for today), each such name once.',
+    `Language: ${language === 'de' ? 'German, as people in Austria and Germany name them; one in five in English, as German speakers also do' : 'English'}.`,
+  ].join('\n');
+
+/** The longest name a prompt lists (`shownNames` in `@calendar/ai`). */
+const NAME_LENGTH = 40;
+
+/** Names as a person's own: trimmed, one per folded spelling, none too long for a prompt to list. */
+const ownNames = (value: unknown): ReadonlyArray<string> => {
+  const seen = new Set<string>();
+  return (Array.isArray(value) ? value : []).flatMap((name: unknown) => {
+    const text = textOf(name);
+    const folded = foldSearchText(text);
+    if (!text || text.length > NAME_LENGTH || seen.has(folded)) {
+      return [];
+    }
+    seen.add(folded);
+    return [text];
+  });
+};
+
+/** The generator's pool, held to names a prompt can list. */
+export const containersOf = (answer: unknown): ContainerPool => {
+  const record = typeof answer === 'object' && answer !== null ? answer : {};
+  return {
+    calendars: ownNames('calendars' in record ? record.calendars : []),
+    lists: ownNames('lists' in record ? record.lists : []),
+  };
+};
+
+/** How many of the threads without names of their own are shown which lines. */
+const SHARE_NONE = 0.25;
+const SHARE_CALENDARS = 0.25;
+const SHARE_LISTS = 0.15;
+
+/**
+ * The calendars and lists a thread without its own is shown: none for a
+ * quarter of the threads (v4's prompt, which a person with one calendar
+ * and one list still gets), the calendars alone for a quarter, the lists
+ * alone for some, both for the rest; two to five calendars and two to
+ * four lists, the same for a thread on every run. A name that shares a
+ * word with what the thread says is never drawn: its label was made
+ * without names, and "family dinner" beside a calendar called Family
+ * would be a question the teacher was not asked.
+ */
+export const drawnContainers = (
+  pool: ContainerPool,
+  seed: number,
+  said: ReadonlyArray<string>,
+): TunedContainers => {
+  const random = seeded(30_000 + seed);
+  const share = random();
+  const calendars = drawn(namesUnsaid(pool.calendars, said), 2 + Math.floor(random() * 4), random);
+  const lists = drawn(namesUnsaid(pool.lists, said), 2 + Math.floor(random() * 3), random);
+  if (share < SHARE_NONE) {
+    return {};
+  }
+  if (share < SHARE_NONE + SHARE_CALENDARS) {
+    return { calendars };
+  }
+  return share < SHARE_NONE + SHARE_CALENDARS + SHARE_LISTS ? { lists } : { calendars, lists };
 };
 
 export const FINDER_GENERATOR_SCHEMA = {
@@ -492,15 +715,25 @@ export const buildFinderGeneratorPrompt = (
     '',
     `Language: ${brief.language === 'de' ? 'German, as people in Austria and Germany write and speak it' : 'English'}.`,
     `How the sentences are written: ${FINDER_REGISTERS[brief.register]}.`,
-    `What most of them should exercise: ${FINDER_FOCUSES[brief.focus]}. The rest can be any`,
-    'free time a person might look for.',
-    '',
-    'Make them sound like real people, not like test data: different lengths, different lives',
-    '(work, family, health, sport, errands, school, hobbies), different ways of saying the same',
-    'thing. No two sentences may be about the same thing.',
-    '',
-    `When a sentence needs a person, use these (a first name alone or the full name): ${people.join(', ')}.`,
-    `When it needs a place, use these or make up others: ${places.join(', ')}.`,
+    ...(brief.focus === 'bare'
+      ? [
+          // Every sentence, and nobody to name: a person or a place would be what the time is for.
+          `What these sentences are: ${FINDER_FOCUS_TEXT[brief.focus]}.`,
+          '',
+          'Make them sound like real people, not like test data: different lengths, different',
+          'ways of saying the same thing. No two sentences may ask for the same time.',
+        ]
+      : [
+          `What most of them should exercise: ${FINDER_FOCUS_TEXT[brief.focus]}. The rest can be any`,
+          'free time a person might look for.',
+          '',
+          'Make them sound like real people, not like test data: different lengths, different lives',
+          '(work, family, health, sport, errands, school, hobbies), different ways of saying the same',
+          'thing. No two sentences may be about the same thing.',
+          '',
+          `When a sentence needs a person, use these (a first name alone or the full name): ${people.join(', ')}.`,
+          `When it needs a place, use these or make up others: ${places.join(', ')}.`,
+        ]),
     '',
     'Do not number the sentences and do not explain them.',
   ].join('\n');
@@ -528,7 +761,7 @@ export const buildAskGeneratorPrompt = (
     '',
     `Language: ${brief.language === 'de' ? 'German, as people in Austria and Germany write and speak it' : 'English'}.`,
     `How the questions are written: ${ASK_REGISTERS[brief.register]}.`,
-    `What most of these threads should exercise: ${ASK_FOCUSES[brief.focus]}. The rest can be`,
+    `What most of these threads should exercise: ${ASK_FOCUS_TEXT[brief.focus]}. The rest can be`,
     'any question a person might ask about their calendar.',
     '',
     'Make them sound like real people, not like test data: different lengths, different lives',
@@ -601,7 +834,7 @@ export const finderBriefExamples = (
   brief: Pick<FinderBrief, 'focus' | 'register'>,
 ): ReadonlyArray<string> => [
   ...quotedExamples(FINDER_REGISTERS[brief.register]),
-  ...quotedExamples(FINDER_FOCUSES[brief.focus]),
+  ...quotedExamples(FINDER_FOCUS_TEXT[brief.focus]),
 ];
 
 /** The same for a question's brief. */
@@ -609,7 +842,7 @@ export const askBriefExamples = (
   brief: Pick<AskBrief, 'focus' | 'register'>,
 ): ReadonlyArray<string> => [
   ...quotedExamples(ASK_REGISTERS[brief.register]),
-  ...quotedExamples(ASK_FOCUSES[brief.focus]),
+  ...quotedExamples(ASK_FOCUS_TEXT[brief.focus]),
 ];
 
 /**
@@ -646,6 +879,39 @@ export const threadsOf = (answer: unknown): ReadonlyArray<ReadonlyArray<string>>
       .filter(Boolean)
       .slice(0, 3);
     return said.length === 0 ? [] : [said];
+  });
+};
+
+/** A thread of a brief about naming a calendar or a list: its phrases and its person's names. */
+export interface ContainerThread {
+  readonly calendars: ReadonlyArray<string>;
+  readonly lists: ReadonlyArray<string>;
+  readonly turns: ReadonlyArray<string>;
+}
+
+/** The most names of a kind a thread's person has: what the generator was asked for, and one more. */
+const OWN_NAMES = 6;
+
+/**
+ * The threads in such a generator's answer, each with the calendars and
+ * lists written beside it. The threads are `threadsOf`'s, in its order:
+ * a thread it drops takes its names along.
+ */
+export const containerThreadsOf = (answer: unknown): ReadonlyArray<ContainerThread> => {
+  const threads =
+    typeof answer === 'object' && answer !== null && 'threads' in answer ? answer.threads : [];
+  return (Array.isArray(threads) ? threads : []).flatMap((thread: unknown) => {
+    const [turns] = threadsOf({ threads: [thread] });
+    const record = typeof thread === 'object' && thread !== null ? thread : {};
+    return turns === undefined
+      ? []
+      : [
+          {
+            calendars: ownNames('calendars' in record ? record.calendars : []).slice(0, OWN_NAMES),
+            lists: ownNames('lists' in record ? record.lists : []).slice(0, OWN_NAMES),
+            turns,
+          },
+        ];
   });
 };
 
