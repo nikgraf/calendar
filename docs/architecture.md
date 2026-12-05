@@ -41,7 +41,10 @@ and `TextRecognizer` seams. The Assistant reads a phrase through a
 (`tunedReader`, `tuned.ts`): a Qwen3.5 0.8B trained for these prompts
 (`apps/desktop/e2e/bench/train/`), the release both apps fetch named in
 `assistantModel.ts` (calendar-models v4). The tuned prompt is the days,
-the draft, what was said before (the last six turns) and the words; the answer is the whole draft, a far day, a
+the names of the calendars and to-do lists there are to choose from
+(`containerNames.ts`: a line each, only with two names or more, at most
+twelve), the draft, what was said before (the last six turns) and the
+words; the answer is the whole draft, a far day, a
 ruled-out weekday and a time said as an amount ("+30m" for "half an
 hour later", "45m" for "for 45 minutes") written as said and worked out
 by code (`said.ts`), and `answerResult` (`tunedResult.ts`) checks shapes
@@ -72,7 +75,20 @@ draft as a choice until the user picks one, lets it go, or a later turn
 says it again; a place the answer changes is looked up among past
 places and MapKit (`draftPlaces.ts`, `settlePlace`); a note and
 notifications fold into the draft's extras (`draftExtras.ts`) and the
-form marks the rows the step changed. A to-do's notifications are its Reminders alerts
+form marks the rows the step changed. A calendar or a list the words
+name ("in my Work calendar", "move it to Family", "on the shopping
+list") is written by the model as the prompt listed it and only when
+this turn says one, and looked up, never guessed
+(`draftContainers.ts`): among the calendars that can be written and the
+lists that take to-dos, by the whole name with case and accents folded,
+a name two accounts share taken from the account the draft is in. It
+becomes the draft's pick as one made in the form is (`withContainer`:
+`extras.calendarKey` / `listKey`), so the form's picker follows, the
+step marks it, and Save moves a saved item as it would after a pick by
+hand; an event takes a calendar and a to-do a list (a first phrase that
+names a list is a to-do), and what the item can hold is asked of the
+one named (`refuseTurn`: guests where it takes none; a part of a series
+does not move). A to-do's notifications are its Reminders alerts
 (`applyAlarmChange`: minutes before the due time, stored as the form's
 negative offsets): a turn is shown the to-do's own, never a calendar's
 default, and the alert picker names one the presets lack.

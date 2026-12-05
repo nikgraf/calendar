@@ -14,6 +14,12 @@ export interface TurnLimits {
   /** The event's calendar takes a guest list (an Apple calendar's does not: none added, none taken off). */
   readonly canInvite: boolean;
   /**
+   * The event can go to another calendar here: a series moves as a whole,
+   * so at "This event" or "This and following" its calendar stays, as the
+   * form's picker does.
+   */
+  readonly canMoveCalendar: boolean;
+  /**
    * How the event repeats can be changed here: a stored series whose rule
    * the app holds. Not a single stored event (an update cannot give it a
    * rule), nor a series read through from Apple.
@@ -84,13 +90,15 @@ const ruleOf = (item: QuickAddItem): string =>
  * would refuse it with, or undefined: a changed rule where none can be
  * written or at "This event"; what a series' times may not change to;
  * guests where the calendar holds none — invited or taken off, since
- * either is a guest list such a calendar's write refuses.
+ * either is a guest list such a calendar's write refuses; another
+ * calendar (`moves`) for a part of a series.
  */
 export const turnRefusal = (
   before: QuickAddItem,
   after: QuickAddItem,
   guests: boolean,
   limits: TurnLimits,
+  moves = false,
 ): string | undefined => {
   const ruleChanged = ruleOf(before) !== ruleOf(after);
   if (ruleChanged && !limits.repeatEditable) {
@@ -110,5 +118,9 @@ export const turnRefusal = (
               scope: series.scope,
             })
           : undefined));
-  return seriesError ?? guestsRefusal(guests, limits.canInvite);
+  return (
+    seriesError ??
+    guestsRefusal(guests, limits.canInvite) ??
+    (moves && !limits.canMoveCalendar ? 'Choose “All events” to move a series.' : undefined)
+  );
 };

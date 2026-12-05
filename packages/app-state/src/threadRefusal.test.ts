@@ -25,9 +25,11 @@ const with_ = (prefill: Record<string, unknown>): QuickAddItem => ({
 const weekly = with_({ recurrence: { freq: 'weekly' } });
 const opened = { date: '2026-08-28', endDate: '2026-08-28', isAllDay: false };
 
-const single: TurnLimits = { canInvite: true, repeatEditable: false };
+const single: TurnLimits = { canInvite: true, canMoveCalendar: true, repeatEditable: false };
 const series = (scope: 'following' | 'instance' | 'series'): TurnLimits => ({
   canInvite: true,
+  // A series moves as a whole (`editorCapabilities`).
+  canMoveCalendar: scope === 'series',
   repeatEditable: true,
   series: { opened, scope },
 });
@@ -48,6 +50,7 @@ describe('turnRefusal', () => {
     expect(
       turnRefusal(standup, weekly, false, {
         canInvite: false,
+        canMoveCalendar: true,
         repeatEditable: false,
         series: { opened, scope: 'series' },
       }),
@@ -94,6 +97,7 @@ describe('turnRefusal', () => {
     expect(
       turnRefusal(weekly, moved, false, {
         canInvite: true,
+        canMoveCalendar: true,
         repeatEditable: true,
         series: { opened: allDay, scope: 'series' },
       }),
@@ -101,6 +105,7 @@ describe('turnRefusal', () => {
     expect(
       turnRefusal(weekly, moved, false, {
         canInvite: true,
+        canMoveCalendar: false,
         repeatEditable: true,
         series: { opened: allDay, scope: 'instance' },
       }),
@@ -108,12 +113,22 @@ describe('turnRefusal', () => {
   });
 
   it('refuses a change of guests where the calendar takes none, and only such a turn', () => {
-    const apple: TurnLimits = { canInvite: false, repeatEditable: false };
+    const apple: TurnLimits = { canInvite: false, canMoveCalendar: true, repeatEditable: false };
     // Invited or taken off: the write refuses either guest list.
     expect(turnRefusal(standup, standup, true, apple)).toBe(
       'This calendar’s guests can’t be changed here.',
     );
     expect(turnRefusal(standup, with_({ title: 'Daily' }), false, apple)).toBeUndefined();
+  });
+
+  it('refuses another calendar for a part of a series, which moves as a whole', () => {
+    const sentence = 'Choose “All events” to move a series.';
+    expect(turnRefusal(weekly, weekly, false, series('instance'), true)).toBe(sentence);
+    expect(turnRefusal(weekly, weekly, false, series('following'), true)).toBe(sentence);
+    expect(turnRefusal(weekly, weekly, false, series('series'), true)).toBeUndefined();
+    // A single event moves; a turn that names no other calendar is never asked.
+    expect(turnRefusal(standup, standup, false, single, true)).toBeUndefined();
+    expect(turnRefusal(weekly, weekly, false, series('instance'))).toBeUndefined();
   });
 
   it('takes a to-do as it is: a series’ rules are an event’s', () => {

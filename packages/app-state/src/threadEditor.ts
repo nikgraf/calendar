@@ -29,6 +29,7 @@ import {
   wasPreview,
 } from './draftPreview.ts';
 import type { DraftField, DraftKeeps } from './draftChanges.ts';
+import { type ContainerChange, draftContainers } from './draftContainers.ts';
 import {
   type Draft,
   type DraftExtras,
@@ -76,9 +77,9 @@ export interface ThreadSeed {
 /**
  * A part of the form a step can change, which the form then marks (the
  * editor's `marks`): a draft's own fields, its guests, notes and
- * notifications.
+ * notifications, and the calendar or list it goes to.
  */
-export type FlashField = DraftField | 'guests' | 'notes' | 'reminders';
+export type FlashField = DraftField | 'calendar' | 'guests' | 'list' | 'notes' | 'reminders';
 
 /**
  * Existing event (edit mode), a prefilled slot (create mode), or a thread
@@ -362,6 +363,8 @@ export const useThreadEditor = ({
   const formCalendar = useRef('');
   const thread = useDraftThread({
     backend,
+    // What a phrase can name: the calendars and lists the pickers offer a new item.
+    containers: draftContainers(calendars, taskLists),
     defaultRemindersOf: (draft) =>
       defaultMinutesOf(calendars, draftCalendarKey(draft, calendars, formCalendar.current)),
     finder,
@@ -940,6 +943,7 @@ export const useThreadEditor = ({
     sourceKind === 'event' && eventModel.existing
       ? {
           canInvite: eventModel.canInvite,
+          canMoveCalendar: eventModel.canMoveCalendar,
           repeatEditable: eventModel.repeatLoaded,
           series: eventModel.openedOccurrence
             ? { opened: eventModel.openedOccurrence, scope: eventModel.scope }
@@ -953,6 +957,8 @@ export const useThreadEditor = ({
    * (`todoTimeRefusal`), and the card shows none a draft carries from
    * elsewhere (a first phrase, a list switched since).
    */
+  const listKeepsTime = (key: string): boolean =>
+    taskLists.find((list) => `${list.accountId}:${list.id}` === key)?.provider === 'apple';
   const keepsTime = (draft: Draft): boolean => {
     if (draft.item.kind !== 'task') {
       return true;
@@ -960,8 +966,7 @@ export const useThreadEditor = ({
     if (draft.id === focusedDraft?.id) {
       return taskModel.provider === 'apple';
     }
-    const key = draftListKey(draft, taskLists, taskModel.listKey);
-    return taskLists.find((list) => `${list.accountId}:${list.id}` === key)?.provider === 'apple';
+    return listKeepsTime(draftListKey(draft, taskLists, taskModel.listKey));
   };
   /**
    * Whether a draft's guests are kept: an event's on a calendar that takes
@@ -969,13 +974,46 @@ export const useThreadEditor = ({
    * refuses one, so a turn that changes the guests there is refused
    * (`guestsRefusal`) and the card lists none a first phrase invited.
    */
+  const calendarInvites = (key: string): boolean =>
+    (calendars.find((each) => `${each.accountId}:${each.id}` === key)?.provider ?? 'google') ===
+    'google';
+  /** The calendar a draft would be written to: the form's for the one it shows. */
+  const calendarOf = (draft: Draft): string =>
+    draft.id === focusedDraft?.id
+      ? eventModel.calendarKey
+      : draftCalendarKey(draft, calendars, eventModel.calendarKey);
   const keepsGuests = (draft: Draft): boolean => {
     if (draft.item.kind !== 'event' || draft.id === focusedDraft?.id) {
       return draft.item.kind !== 'event' || eventModel.canInvite;
     }
-    const key = draftCalendarKey(draft, calendars, eventModel.calendarKey);
-    const calendar = calendars.find((each) => `${each.accountId}:${each.id}` === key);
-    return (calendar?.provider ?? 'google') === 'google';
+    return calendarInvites(calendarOf(draft));
+  };
+  /**
+   * Why a turn cannot be taken (`Refuse`). A turn that names a calendar
+   * or a list is held to what that one keeps: a time said with "on my
+   * Reminders list" is kept there, guests invited with "in the Home
+   * calendar" are not where Home takes none. A stored event's own limits
+   * (`turnRefusal`) count where it lives, and a part of a series does not
+   * move.
+   */
+  const refuseTurn = (
+    draft: Draft,
+    after: QuickAddItem,
+    guests: boolean,
+    alerts: boolean,
+    container?: ContainerChange,
+  ): string | undefined => {
+    const timed = container?.kind === 'list' ? listKeepsTime(container.key) : keepsTime(draft);
+    const invites =
+      container?.kind === 'calendar' ? calendarInvites(container.key) : keepsGuests(draft);
+    const moves = container?.kind === 'calendar' && container.key !== calendarOf(draft);
+    return (
+      todoTimeRefusal(draft.item, after, timed) ??
+      todoAlertRefusal(after, alerts, timed) ??
+      (limits
+        ? turnRefusal(draft.item, after, guests, { ...limits, canInvite: invites }, moves)
+        : guestsRefusal(guests, invites))
+    );
   };
   /**
    * What of a draft is saved where it goes: what its card and row show
@@ -1036,12 +1074,7 @@ export const useThreadEditor = ({
         fallbackDate: seed.initialDate.toString(),
         heard,
         read: readForm,
-        refuse: (draft, after, guests, alerts) =>
-          todoTimeRefusal(draft.item, after, keepsTime(draft)) ??
-          todoAlertRefusal(after, alerts, keepsTime(draft)) ??
-          (limits
-            ? turnRefusal(draft.item, after, guests, limits)
-            : guestsRefusal(guests, keepsGuests(draft))),
+        refuse: refuseTurn,
       });
     } catch (error) {
       return error instanceof ModelUnavailableError

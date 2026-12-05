@@ -240,17 +240,26 @@ export function EventEditForm({
             <CardCaption key={`caption:${group.label}`}>{group.label}</CardCaption>,
             ...group.calendars.map((calendar) => {
               const key = `${calendar.accountId}:${calendar.id}`;
+              const picked = key === calendarKey;
+              // A turn that named the calendar tints the row it picked.
               return (
-                <CheckRow
-                  checked={key === calendarKey}
-                  // Moving takes the whole series: pick "All" to move one.
-                  disabled={Boolean(existing) && !canMoveCalendar}
+                <FieldFlash
+                  bleedX={0}
+                  bleedY={0}
+                  field={picked ? 'calendar' : null}
                   key={key}
-                  leading={<ColorDot color={calendar.colorHex} />}
-                  onPress={() => setCalendarKey(key)}
-                  testID="calendar-option"
-                  title={calendar.summary}
-                />
+                  radius={0}
+                >
+                  <CheckRow
+                    checked={picked}
+                    // Moving takes the whole series: pick "All" to move one.
+                    disabled={Boolean(existing) && !canMoveCalendar}
+                    leading={<ColorDot color={calendar.colorHex} />}
+                    onPress={() => setCalendarKey(key)}
+                    testID="calendar-option"
+                    title={calendar.summary}
+                  />
+                </FieldFlash>
               );
             }),
           ])}
