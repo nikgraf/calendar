@@ -418,7 +418,9 @@ const contentOf = (value: unknown): string => {
 /**
  * One guided generation over HTTP, asked as `servedRequest.ts` builds it:
  * the strict schema and thinking off on both routes, unless the endpoint
- * answers only without the switch (`askWithThinkingSwitch`). Ollama's own
+ * answers only without the switch (`askWithThinkingSwitch`) or the caller
+ * lets the model think (`think`: find a time), when it is asked without
+ * the switch, as the model defaults. Ollama's own
  * API takes the schema as `format` (grammar-constrained, like the
  * helper's guided generation) and the context size per call; an
  * OpenAI-compatible server takes it as `response_format`. Both answer the
@@ -428,12 +430,13 @@ const contentOf = (value: unknown): string => {
 export const providerGenerate = async (
   schema: object,
   prompt: string,
+  { think = false }: { readonly think?: boolean } = {},
 ): Promise<{ readonly json: string }> => {
   // One provider for the whole call, though Settings may change it while the key decrypts.
   const current = stored;
   const base = current.baseUrl.replace(/\/+$/, '');
   const key = await apiKey(current, current.baseUrl);
-  const asked = { base, key, model: current.model, prompt, schema };
+  const asked = { base, key, model: current.model, prompt, schema, think };
   return current.kind === 'ollama' ? ollamaGenerate(asked) : openAiGenerate(asked);
 };
 
@@ -444,6 +447,8 @@ interface Asked {
   readonly model: string;
   readonly prompt: string;
   readonly schema: object;
+  /** Asked without the thinking switch, so a model that can reason does. */
+  readonly think: boolean;
 }
 
 const postJson = (url: string, key: string | undefined, body: object): Promise<Response> =>
@@ -474,17 +479,17 @@ const answered = (reply: Reply): boolean => 'text' in reply && reply.text.trim()
 
 /**
  * One question asked with the thinking switch where the endpoint takes
- * it. A refusal or an answer with no text may be the switch alone: the
- * question is asked once more without it, and an endpoint that then
- * answers is asked without it from then on. No answer either way keeps
- * the switch for the next question.
+ * it and the caller did not let the model think. A refusal or an answer
+ * with no text may be the switch alone: the question is asked once more
+ * without it, and an endpoint that then answers is asked without it from
+ * then on. No answer either way keeps the switch for the next question.
  */
 const askWithThinkingSwitch = async (
   asked: Asked,
   ask: (thinkingSwitch: boolean) => Promise<Reply>,
 ): Promise<{ readonly json: string }> => {
   const endpoint = `${asked.base} ${asked.model}`;
-  const switched = !withoutThinkingSwitch.has(endpoint);
+  const switched = !asked.think && !withoutThinkingSwitch.has(endpoint);
   let reply = await ask(switched);
   if (switched && !answered(reply)) {
     reply = await ask(false);

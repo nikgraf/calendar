@@ -13,8 +13,10 @@ import { strictSchema, withoutNulls } from './strictSchema.ts';
  *
  * Both ask with thinking off: the answer is a few short fields, and a
  * model that reasons first takes seconds where it otherwise takes under
- * one. The measurement: `docs/decisions.md` → AI, "A served model is
- * asked without thinking, for every field".
+ * one. Find a time is the exception (`think` on `generateJson`): asked
+ * without the switch, as the model defaults, it reads nearly twice as
+ * many sentences right. The measurement: `docs/decisions.md` → AI, "A
+ * served model is asked without thinking, for every field".
  */
 
 /** The context a served model is asked to keep (Ollama's `num_ctx`); capture sizes its text by it. */

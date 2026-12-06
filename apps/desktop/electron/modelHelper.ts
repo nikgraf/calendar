@@ -91,23 +91,29 @@ export const registerModelHelper = (): void => {
     const apple = await appleStatus();
     return { helper: apple.detail !== 'helperUnavailable' };
   });
-  ipcMain.handle('model:generate', async (_event, schema: unknown, prompt: unknown) => {
-    if (!isJsonObject(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS) {
-      return invalid('schema');
-    }
-    if (typeof prompt !== 'string' || prompt.length > MAX_PROMPT_CHARS) {
-      return invalid('prompt');
-    }
-    if (fixture) {
-      return {
-        json: JSON.stringify(await fixture.model.generateJson({ jsonSchema: schema, prompt })),
-      };
-    }
-    if (servedModelActive()) {
-      return providerGenerate(schema, prompt);
-    }
-    return callHelper('generateJson', { prompt, schema });
-  });
+  ipcMain.handle(
+    'model:generate',
+    async (_event, schema: unknown, prompt: unknown, think: unknown) => {
+      if (!isJsonObject(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS) {
+        return invalid('schema');
+      }
+      if (typeof prompt !== 'string' || prompt.length > MAX_PROMPT_CHARS) {
+        return invalid('prompt');
+      }
+      if (think !== undefined && typeof think !== 'boolean') {
+        return invalid('think');
+      }
+      if (fixture) {
+        return {
+          json: JSON.stringify(await fixture.model.generateJson({ jsonSchema: schema, prompt })),
+        };
+      }
+      if (servedModelActive()) {
+        return providerGenerate(schema, prompt, { think: think === true });
+      }
+      return callHelper('generateJson', { prompt, schema });
+    },
+  );
   ipcMain.handle('model:prepare-speech', async (_event, locale: unknown, other: unknown) => {
     if (typeof locale !== 'string' || !LOCALE.test(locale)) {
       return invalid('locale');

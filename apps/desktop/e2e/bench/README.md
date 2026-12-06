@@ -88,9 +88,12 @@ MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=plain MODEL_BENCH_O
 
 `MODEL_BENCH_OLLAMA` asks Ollama the way the app's own setting does: the
 request `electron/servedRequest.ts` builds, the strict schema as
-`format` and `think: false`. Ollama's `/v1` hands the command above the
+`format` and `think: false`, except find a time's sentences, which go
+without the switch so a model that can reason does (the finder bench
+measures them that way). Ollama's `/v1` hands the command above the
 same schema and switch; only the context differs (the app asks for
-16,384 tokens, `/v1` takes the model's default). A model that answers
+16,384 tokens, `/v1` takes the model's default), and its extra goes
+with every question, find a time's too. A model that answers
 `think: false` with no text (gpt-oss, on some releases) the app asks
 again without it; the bench counts the empty answer.
 Constrained answers have no length limit on a text field: a model that

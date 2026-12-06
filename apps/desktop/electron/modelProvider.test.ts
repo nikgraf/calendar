@@ -219,6 +219,36 @@ describe('a served model answering', () => {
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
   });
 
+  it.each(['ollama', 'openai'] as const)(
+    'over %s: a question that lets the model think goes without the switch, and the next one has it again',
+    async (kind) => {
+      const { provider } = await launch();
+      await provider.setModelProvider({ kind, model: 'gemma4' });
+      const sent: Array<Record<string, unknown>> = [];
+      const content = '{"events":[]}';
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        sent.push(JSON.parse(init.body) as Record<string, unknown>);
+        return Response.json(
+          kind === 'ollama' ? { message: { content } } : { choices: [{ message: { content } }] },
+        );
+      });
+      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true });
+      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      const field = kind === 'ollama' ? 'think' : 'reasoning_effort';
+      expect(sent.map((body) => field in body)).toEqual([false, true]);
+    },
+  );
+
+  it('a thinking question that comes back empty is not asked again', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
+    const sent = blankOllama(() => true);
+    await expect(
+      provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true }),
+    ).rejects.toThrow();
+    expect(sent.map((body) => 'think' in body)).toEqual([false]);
+  });
+
   it('an answer with null for its text is an answer with no text', async () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
