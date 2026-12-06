@@ -1146,7 +1146,8 @@ move/resize/cancel, slot drag, recurring scopes, RSVP, visibility,
 calendar color, month view, task lane and editor, the sync footer,
 screen privacy in the settings window, the capture hint, the inspector
 and inline editor);
-`capture` (paste-to-drafts on the fixture model); `handsFree` (one
+`capture` (paste-to-drafts on the fixture model, the pasted text in each
+draft's notes); `handsFree` (one
 click of the microphone: the first phrase's words show while it is
 said, two phrases land when their words stop on one microphone open
 throughout, the form brought forward does not end the dictation, a

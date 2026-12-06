@@ -91,16 +91,21 @@ const QUOTED_REPLY = [
   /^_{10,}$/,
 ];
 
+/** A token over the model's length, shortened: the model reads no tracking URL to its end. */
+const clipToken = (token: string): string =>
+  token.length > MAX_TOKEN_CHARS && CLIPPABLE_TOKEN.test(token)
+    ? `${token.slice(0, MAX_TOKEN_CHARS)}…`
+    : token;
+
 /**
- * Makes pasted or recognised text fit the model: one kind of newline, no
- * runs of blanks, quoted replies cut, over-long tokens clipped, and a hard
- * cap at a line boundary. Deterministic on purpose — what the model sees
- * is reproducible from what the user pasted.
+ * Pasted or recognised text, tidied: one kind of newline, invisible
+ * spaces made plain, each line trimmed with one space between its words,
+ * quoted replies cut, no runs of blank lines. The lines stay the text's
+ * own: nothing here can tell a wrapped sentence from a poster's rows, so
+ * none are joined. `word` rewrites each word (the model's text clips the
+ * over-long ones; the notes keep them whole).
  */
-export const prepareCaptureText = (
-  raw: string,
-  maxChars: number = MAX_CAPTURE_TEXT_CHARS,
-): { text: string; truncated: boolean } => {
+const tidyCaptureText = (raw: string, word: (token: string) => string): string => {
   const lines = raw
     .replaceAll(/\r\n?/g, '\n')
     .replaceAll(/[ ​⁠﻿]/g, ' ')
@@ -109,11 +114,7 @@ export const prepareCaptureText = (
       line
         .trim()
         .split(/[ \t]+/)
-        .map((token) =>
-          token.length > MAX_TOKEN_CHARS && CLIPPABLE_TOKEN.test(token)
-            ? `${token.slice(0, MAX_TOKEN_CHARS)}…`
-            : token,
-        )
+        .map(word)
         .join(' '),
     );
   // A message that opens with the marker is itself the quoted mail (a
@@ -129,13 +130,66 @@ export const prepareCaptureText = (
     sawContent ||= line.length > 0 && !isMarker;
   }
   const kept = (cutAt === -1 ? lines : lines.slice(0, cutAt)).join('\n');
-  const text = kept.replaceAll(/\n{3,}/g, '\n\n').trim();
+  return kept.replaceAll(/\n{3,}/g, '\n\n').trim();
+};
+
+/**
+ * Makes pasted or recognised text fit the model: tidied
+ * (`tidyCaptureText`), over-long tokens clipped, and a hard cap at a line
+ * boundary. Deterministic on purpose — what the model sees is
+ * reproducible from what the user pasted.
+ */
+export const prepareCaptureText = (
+  raw: string,
+  maxChars: number = MAX_CAPTURE_TEXT_CHARS,
+): { text: string; truncated: boolean } => {
+  const text = tidyCaptureText(raw, clipToken);
   if (text.length <= maxChars) {
     return { text, truncated: false };
   }
   const head = text.slice(0, maxChars);
   const lastBreak = head.lastIndexOf('\n');
   return { text: (lastBreak > 0 ? head.slice(0, lastBreak) : head).trim(), truncated: true };
+};
+
+/**
+ * The most a draft's notes keep of the text it was read from: what a
+ * small model is given of it (`MAX_CAPTURE_TEXT_CHARS`; a served one with
+ * a large context reads on, the notes do not), and well under the 8192
+ * characters Google holds as a description (core `mirror/transform.ts`),
+ * so what the user writes beside it still fits.
+ */
+export const MAX_CAPTURE_NOTES_CHARS = 6000;
+/** What notes cut short end in, on a line of its own. */
+const NOTES_CUT_MARK = '\n…';
+/** How far back a cut looks for the end of a word; prose without spaces is cut where the room ends. */
+const NOTES_CUT_LOOKBACK = 200;
+
+/** Never half of a character: a cut between the two halves of a surrogate pair drops the first too. */
+const wholeCharacters = (text: string): string => {
+  const last = text.charCodeAt(text.length - 1);
+  return last >= 0xd8_00 && last <= 0xdb_ff ? text.slice(0, -1) : text;
+};
+
+/**
+ * The text a capture read, as the notes of the drafts it made: tidied as
+ * the model's text is (`tidyCaptureText`), every word whole — a link in
+ * a mail is the part most worth keeping. Past `MAX_CAPTURE_NOTES_CHARS`
+ * the rest is dropped at the end of a word and the notes end in `…`, so
+ * a cut is seen in the editor before anything is saved.
+ */
+export const captureNotes = (raw: string): string => {
+  const text = tidyCaptureText(raw, (token) => token);
+  if (text.length <= MAX_CAPTURE_NOTES_CHARS) {
+    return text;
+  }
+  const room = MAX_CAPTURE_NOTES_CHARS - NOTES_CUT_MARK.length;
+  // One character past the room: a gap right there means the last word is whole.
+  const head = text.slice(0, room + 1);
+  const gap = Math.max(head.lastIndexOf(' '), head.lastIndexOf('\n'));
+  const kept =
+    gap > room - NOTES_CUT_LOOKBACK ? head.slice(0, gap) : wholeCharacters(head.slice(0, room));
+  return `${kept.trimEnd()}${NOTES_CUT_MARK}`;
 };
 
 export const buildCapturePrompt = ({

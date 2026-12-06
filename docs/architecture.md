@@ -141,7 +141,10 @@ plan; another question gets the model's notice. The ask bench
 `askLabel` steps (`train/dataset.e2e.ts`, the teacher's prompt in
 `train/askLabel.ts`) write questions and their plans as rows on the
 job's own prompt, beside find a time's. Capture normalizes each item the
-model found (`normalizeQuickAdd`, `capture.ts`). Desktop: renderer → preload IPC
+model found (`normalizeQuickAdd`, `capture.ts`) and hands back the text
+it read as the drafts' notes (`captureNotes`: tidied as the model's text
+is, the quoted reply left out, links whole, at most 6000 characters and
+then ending in `…`). Desktop: renderer → preload IPC
 (the `model:*` channels: status, info, generate, prepare-speech, the
 `speech-*` ones dictation streams over, recognize-text) → main → the
 active provider
@@ -2154,7 +2157,9 @@ gateway carries all of it. Details, limits and the threat model:
   are more); "Add all" the others as they stand, events and to-dos alike,
   each where it was put, after Save's own checks (`planAddAll`,
   `addAll.ts`). Capture opens its events as one such thread
-  (`useCaptureModel.onMany`) rather than a review list. The panel renders
+  (`useCaptureModel.onMany`) rather than a review list, the text it read
+  in every draft's notes (`ThreadSeed.source`, set by `startThread`, so
+  the form shows it and "Add all" writes it). The panel renders
   `useThreadEditor` (`packages/app-state/src/threadEditor.ts`), which the
   iOS edit sheet shares: both editor models, the kind control, the thread
   and everything between, and whether closing now would lose something

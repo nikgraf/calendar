@@ -37,11 +37,13 @@ const seed = {
 };
 
 const TITLE = 'input[placeholder="Title"]';
+const NOTES = '[data-testid="editor-notes"]';
 // Only a capture's progress and error states show a dialog now.
 const captureState = ($: PageKit) => $.el('[data-capture-state]')?.dataset.captureState ?? '';
 const position = ($: PageKit) => $.text('[data-testid="draft-position"]');
 const blocks = ($: PageKit) => $.count('[data-testid="draft-block"]');
 const titleIs = ($: PageKit, title: string, want: string) => $.value(title) === want;
+const notesAre = ($: PageKit, notes: string, want: string) => $.value(notes) === want;
 
 /**
  * A paste as the OS would deliver it, dispatched where `target` says: the
@@ -120,7 +122,13 @@ describe('Capture from a paste', () => {
         const events = await readEvents(app.userDataDir);
         return events.find((event) => event.title === 'Standup');
       })
-      .toMatchObject({ calendarId: 'cal-e2e', isAllDay: false, location: 'Room 4' });
+      .toMatchObject({
+        calendarId: 'cal-e2e',
+        // The mail it was read from, saved with it.
+        description: MAIL,
+        isAllDay: false,
+        location: 'Room 4',
+      });
     const saved = (await readEvents(app.userDataDir)).find((event) => event.title === 'Standup')!;
     // `+0` in the fixture grammar is today in the app's zone: the local
     // date of the stored instant (its UTC date is yesterday's more than
@@ -162,6 +170,63 @@ describe('Capture from a paste', () => {
     });
     await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
     await cdp.waitUntil(titleIs, TITLE, 'Keynote');
+    // What text recognition read is the draft's notes.
+    await cdp.waitUntil(
+      notesAre,
+      NOTES,
+      'Keynote | +2 | 10:00-11:00 | Hall A\nWorkshop | +2 | 13:00-16:00',
+    );
+    await cdp.discardEditor();
+  });
+
+  it("keeps the pasted text as each draft's notes, there to change before a save", async () => {
+    const { cdp } = app;
+    // As a mail client copies it: Windows line ends, blank runs, a space at a line's end.
+    await cdp.evaluate(paste, {
+      text: 'Hello team, \r\n\r\n\r\n\r\nRetro | +0 | 10:00-11:00 | Room 7\r\nDemo | +0 | 15:00-16:00\r\n',
+    });
+    const tidied = 'Hello team,\n\nRetro | +0 | 10:00-11:00 | Room 7\nDemo | +0 | 15:00-16:00';
+    await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
+    await cdp.waitUntil(titleIs, TITLE, 'Retro');
+    // In the form's notes field from the start, and on the Assistant's card.
+    await cdp.waitUntil(notesAre, NOTES, tidied);
+    await cdp.waitUntil(($) => $.text('[data-testid="assistant-card-notes"]').includes('Retro |'));
+    await cdp.clickButtonWithText('Save');
+    // The second draft holds the same text; here it is deleted by hand.
+    await cdp.waitUntil(titleIs, TITLE, 'Demo');
+    await cdp.waitUntil(notesAre, NOTES, tidied);
+    await cdp.evaluate(($, notes: string) => $.setValue(notes, ''), NOTES);
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(async () => {
+        const events = await readEvents(app.userDataDir);
+        return ['Retro', 'Demo'].map(
+          (title) => events.find((event) => event.title === title)?.description ?? null,
+        );
+      })
+      .toEqual([tidied, null]);
+  });
+
+  it("keeps a long text to two lines on the Assistant's card", async () => {
+    const { cdp } = app;
+    const CARD_NOTES = '[data-testid="assistant-card-notes"]';
+    await cdp.evaluate(paste, {
+      text: [
+        'Review | +0 | 10:00-11:00',
+        ...Array.from({ length: 30 }, (_, index) => `Point ${index + 1} of the agenda, to prepare`),
+      ].join('\n'),
+    });
+    await cdp.waitUntil(titleIs, TITLE, 'Review');
+    await cdp.waitUntil(($, notes: string) => $.text(notes).includes('Point 30 of'), CARD_NOTES);
+    const lines = await cdp.evaluate(($, notes: string) => {
+      const line = $.el(notes)!;
+      return (
+        line.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(line).lineHeight)
+      );
+    }, CARD_NOTES);
+    expect(lines).toBeGreaterThan(1.5);
+    expect(lines).toBeLessThan(2.5);
     await cdp.discardEditor();
   });
 

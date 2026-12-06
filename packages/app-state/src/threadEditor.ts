@@ -71,6 +71,8 @@ export interface ThreadSeed {
   readonly items: ReadonlyArray<QuickAddItem>;
   /** A caveat about the drafts, shown with the thread (the text was cut short). */
   readonly note?: string | undefined;
+  /** The text the drafts were read from: each draft's notes (`StartOptions.source`). */
+  readonly source?: string | undefined;
   readonly utterance: string;
 }
 
@@ -571,7 +573,7 @@ export const useThreadEditor = ({
   const { start } = thread;
   useEffect(() => {
     if (seed.thread) {
-      start(seed.thread.items, seed.thread.utterance);
+      start(seed.thread.items, seed.thread.utterance, { source: seed.thread.source });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor is keyed per opening; the seed is read once
   }, []);

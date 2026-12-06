@@ -45,7 +45,8 @@ describe('runCapture', () => {
       ]),
     );
     expect(events.map((event) => event.kind)).toEqual(['phase', 'review']);
-    expect(events[1]).toMatchObject({ kind: 'review', truncated: false });
+    // The text that was read rides along, for the drafts' notes.
+    expect(events[1]).toMatchObject({ kind: 'review', notes: 'mail', truncated: false });
     expect(events[1]?.kind === 'review' && events[1].drafts.map((d) => d.title)).toEqual([
       'Standup',
       'Review',
@@ -58,7 +59,12 @@ describe('runCapture', () => {
       kind: 'image',
     } as never);
     expect(events.map((event) => event.kind)).toEqual(['phase', 'phase', 'single']);
-    expect(events.at(-1)).toMatchObject({ kind: 'single', prefill: { title: 'Dinner' } });
+    // A photo's notes are what text recognition read.
+    expect(events.at(-1)).toMatchObject({
+      kind: 'single',
+      notes: 'Poster text',
+      prefill: { title: 'Dinner' },
+    });
   });
 
   it('turns a rejection and an unavailable model into errors', async () => {
@@ -84,9 +90,10 @@ describe('capture state', () => {
         { date: '2030-01-02', endTime: '01:00', isAllDay: true, startTime: '00:00', title: 'B' },
       ],
       kind: 'review',
+      notes: 'The mail',
       truncated: true,
     });
-    expect(review).toMatchObject({ kind: 'review', truncated: true });
+    expect(review).toMatchObject({ kind: 'review', notes: 'The mail', truncated: true });
     const added = markCaptureRowAdded(review, 'capture-1');
     expect(added.kind === 'review' && added.rows.map((row) => row.status)).toEqual([
       'open',
@@ -103,6 +110,7 @@ describe('capture state', () => {
     });
     const single: CaptureState = applyCaptureEvent({
       kind: 'single',
+      notes: 'The mail',
       prefill: {
         date: '2030-01-01',
         endTime: '01:00',

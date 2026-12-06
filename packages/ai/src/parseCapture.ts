@@ -1,6 +1,7 @@
 import {
   buildCapturePrompt,
   CAPTURE_JSON_SCHEMA,
+  captureNotes,
   captureTextBudget,
   normalizeCapture,
   prepareCaptureText,
@@ -21,6 +22,12 @@ export type CaptureResult =
   | {
       readonly drafts: ReadonlyArray<QuickAddPrefill>;
       readonly kind: 'parsed';
+      /**
+       * The text the drafts were read from, pasted or recognised, as their
+       * notes (`captureNotes`): the editor shows it in each draft's notes
+       * field, to change or delete before anything is saved.
+       */
+      readonly notes: string;
       /** The source was longer than the model can take; the tail was dropped. */
       readonly truncated: boolean;
     }
@@ -96,5 +103,5 @@ export const parseCapture = async (
   if (drafts.length === 0) {
     return { kind: 'rejected', reason: 'No dated events were found.' };
   }
-  return { drafts, kind: 'parsed', truncated };
+  return { drafts, kind: 'parsed', notes: captureNotes(raw), truncated };
 };

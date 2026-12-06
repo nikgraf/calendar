@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-06_
 
 Solunivo is a calendar and task app for macOS and iOS. It has no server
 of its own: the app talks directly from your device to Google and Apple,
@@ -68,7 +68,11 @@ Calendar, Apple Reminders and your address book, for the same purposes.
   downloaded it; it listens for the names of the people and places in your
   calendar and contacts, which it reads there and never sends anywhere.
   Your voice and images never leave the device for this, and the text is
-  sent only to a model server you choose on the Mac (next point).
+  sent only to a model server you choose on the Mac (next point). The
+  text read from a paste, a share or a screenshot is put into the notes
+  of the events it becomes, where you can change or delete it; saved with
+  an event, it goes where that event goes (your Google or Apple
+  calendar).
 - **Assistant sessions stay on your device, if you keep them.** Off
   unless you switch on Keep Assistant Sessions (iOS: Settings ›
   Advanced › Diagnostics; Mac: Settings › AI Model). Then the app keeps
