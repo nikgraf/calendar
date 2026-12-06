@@ -95,7 +95,9 @@ same schema and switch; only the context differs (the app asks for
 16,384 tokens, `/v1` takes the model's default), and its extra goes
 with every question, find a time's too. A model that answers
 `think: false` with no text (gpt-oss, on some releases) the app asks
-again without it; the bench counts the empty answer.
+again without it, and a find-a-time sentence a model has not answered
+thinking within 45 s it asks as any other; the bench waits the full
+time and counts the empty answer, so it shows what the model does.
 Constrained answers have no length limit on a text field: a model that
 believes it is done can go on inside the last string ("Dinner with Teo…
 Correction: the prompt asks for JSON"), and which field comes last

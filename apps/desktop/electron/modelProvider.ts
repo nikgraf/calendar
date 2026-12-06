@@ -68,8 +68,9 @@ const PROBE_TIMEOUT_MS = 4000;
 const GENERATE_TIMEOUT_MS = 120_000;
 /**
  * How long a question that lets the model think may take before it is
- * asked again without thinking: Gemma 4 E2B's thinking answers to find a
- * time took 19 s at most, and a small model may never stop thinking.
+ * asked as any other, where the endpoint takes the thinking switch: Gemma
+ * 4 E2B's thinking answers to find a time took 24 s at most on Ollama's
+ * API, and a small model may never stop thinking.
  */
 const THINKING_TIMEOUT_MS = 45_000;
 const MAX_URL_CHARS = 512;
@@ -496,8 +497,8 @@ interface Ask {
 
 /**
  * A thinking ask, which may run past its time: a model that never stops
- * thinking, or a large one, answers nothing in time, and is then asked
- * without thinking like any other question.
+ * thinking, or a large one, answers nothing in time, and the question is
+ * then asked as any other.
  */
 const askThinking = async (ask: (how: Ask) => Promise<Reply>): Promise<Reply> => {
   try {
@@ -516,9 +517,10 @@ const askThinking = async (ask: (how: Ask) => Promise<Reply>): Promise<Reply> =>
  * question is asked once more without it, and an endpoint that then
  * answers is asked without it from then on. No answer either way keeps
  * the switch for the next question. A question that lets the model think
- * (`think`) goes without the switch first, for `THINKING_TIMEOUT_MS`;
- * with no answer by then it is asked with the switch where the endpoint
- * takes it, and nothing is remembered either way.
+ * (`think`) goes without the switch first, for `THINKING_TIMEOUT_MS`,
+ * and with no answer by then is asked as any other; on an endpoint that
+ * answers only without the switch it is asked as any other at once,
+ * which is without it, for the full time.
  */
 const askWithThinkingSwitch = async (
   asked: Asked,
@@ -526,13 +528,8 @@ const askWithThinkingSwitch = async (
 ): Promise<{ readonly json: string }> => {
   const endpoint = `${asked.base} ${asked.model}`;
   const takesSwitch = !withoutThinkingSwitch.has(endpoint);
-  let reply: Reply;
-  if (asked.think) {
-    reply = await askThinking(ask);
-    if (takesSwitch && !answered(reply)) {
-      reply = await ask({ thinkingSwitch: true, timeoutMs: GENERATE_TIMEOUT_MS });
-    }
-  } else {
+  let reply = asked.think && takesSwitch ? await askThinking(ask) : undefined;
+  if (reply === undefined || !answered(reply)) {
     reply = await ask({ thinkingSwitch: takesSwitch, timeoutMs: GENERATE_TIMEOUT_MS });
     if (takesSwitch && !answered(reply)) {
       reply = await ask({ thinkingSwitch: false, timeoutMs: GENERATE_TIMEOUT_MS });
