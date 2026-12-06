@@ -14,7 +14,8 @@ import {
  * met most first), taken when it names one person, else left as a
  * choice for the user — the contacts it might be, or none. An address is
  * a guest as it is. Nothing is sent before Save; the form shows every
- * guest a turn added, and a choice is only ever picked by hand.
+ * guest a turn added, and a choice is picked by hand, or closed by a
+ * later turn that names the person (`applyGuestChange`).
  */
 
 /** A name the words invited that found no one contact: who it might be (none: nobody by that name). */
@@ -115,10 +116,30 @@ export const guestsNamed = (
 export const sameChoice = (a: string, b: string): boolean => fold(a) === fold(b);
 
 /**
+ * A guest a turn named answers an open choice: one of the contacts it
+ * offers (whichever of their addresses was said), or anyone its name
+ * says whole — "Anna" for Anna Lee, "Sam" for sam.jones@… — since the
+ * offer is cut to `CHOICE_LIMIT`, leaves out the guests already on the
+ * list, and is empty where the lookup found nobody. Never one the name
+ * only begins: "Jo" is not john@… for sure (`pickContact`).
+ */
+const answers = (guest: AttendeeInput, choice: InviteeChoice): boolean => {
+  const key = emailKey(guest.email);
+  if (choice.contacts.some((contact) => emailKey(contact.email) === key)) {
+    return true;
+  }
+  const match = nameMatch(choice.name, guest);
+  return match === 'exact' || match === 'words';
+};
+
+/**
  * A draft's guests and open choices after a turn: the guests the turn
  * took off go, then its new ones join (each address once, the order
  * kept); a choice for a name the turn said again — to invite (found this
- * time or not) or to take off — gives way to what the turn made of it.
+ * time or not) or to take off — gives way to what the turn made of it,
+ * and so does one a guest the turn named answers (`answers`: "Anna Lee"
+ * after "Which Anna?"), on the list already or not. The choices the turn
+ * itself opens stay: two names said together are two people.
  */
 export const applyGuestChange = (
   attendees: ReadonlyArray<AttendeeInput>,
@@ -156,7 +177,11 @@ export const applyGuestChange = (
     added,
     attendees: [...kept, ...added],
     choices: [
-      ...choices.filter((choice) => !said.some((name) => sameChoice(name, choice.name))),
+      ...choices.filter(
+        (choice) =>
+          !said.some((name) => sameChoice(name, choice.name)) &&
+          !change.add.some((guest) => answers(guest, choice)),
+      ),
       ...change.choices,
     ],
     removed: attendees.filter((attendee) => gone.has(emailKey(attendee.email))),

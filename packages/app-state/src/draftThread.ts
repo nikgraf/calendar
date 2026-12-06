@@ -130,8 +130,9 @@ export interface Draft {
   readonly id: string;
   /**
    * Names the words invited that found no one contact, for the user to
-   * pick from (`draftInvitees.ts`). They stay until picked, dismissed or
-   * said again; Undo brings back the ones a turn settled.
+   * pick from (`draftInvitees.ts`). They stay until picked, dismissed,
+   * said again or answered by a turn that names the person; Undo brings
+   * back the ones a turn settled.
    */
   readonly inviteeChoices?: ReadonlyArray<InviteeChoice> | undefined;
   readonly item: QuickAddItem;

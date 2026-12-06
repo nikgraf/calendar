@@ -458,9 +458,9 @@ Assistant, 69 cases blind; 124 sentences for find a time, 26 blind):
 - Of the five cases the teacher missed then, four were conventions it
   did not share (a to-do's place, a destination, "until Friday"): they
   were decided on 2026-11-30 (Conventions) and its prompt states them.
-  The fifth no reading passes: in `flow-lunch-guests` a full name has to
-  close an open choice of guests, which the thread's code does not do
-  (todo.md).
+  The fifth no reading passed then: in `flow-lunch-guests` a full name
+  has to close an open choice of guests, which the thread's code did not
+  do yet (`applyGuestChange` does now, and v4 passes the case).
 - Find a time is scored without the word rules: the teacher on the app's
   prompt, v2 on its own (`MODEL_BENCH_PIPELINE=tuned`).
 
