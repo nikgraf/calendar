@@ -640,10 +640,11 @@ was cut (pruned 2026-11-17).
   column, the longest event others start inside moves to a rail at the
   left edge (two fifths at most, a stripe without words below 80 pt), and
   what still does not fit lies over the earlier blocks a step in. The day
-  view keeps plain columns. Rejected: a design per view (a day rearranged
-  on every switch or resize), a count for what does not fit, lanes with a
-  label per event, overlap alone. Open: what a tap on an iPhone week's
-  stripe should open (the event, or the day).
+  view keeps plain columns (on an iPhone, up to four abreast). Rejected: a
+  design per view (a day rearranged on every switch or resize), a count
+  for what does not fit, lanes with a label per event, overlap alone.
+  Open: what a tap on an iPhone week's stripe should open (the event, or
+  the day).
 - **iOS chevrons only where nothing else pages** (2026-11-30, #391) —
   Day, 2 Days and Week page by swiping, so their header drops ‹ › and
   keeps Today, which Nik found useful in every view; Month and Agenda
@@ -2062,9 +2063,8 @@ was cut (pruned 2026-11-17).
   spelling is tried only for a word nothing in the whole index holds, a
   yes or no about hidden calendars; `near` and `suggestions` stay out
   for the same reason. Rejected: filtering the hits afterwards, an index
-  per grant. A query needs a word; its days reach two years ahead.
-  Open: no typo tolerance for agents; a last day capped at the window's
-  end for a cost #411 removed.
+  per grant. A query needs a word. Open: no typo tolerance for agents;
+  a last day kept within two years, for a cost #411 removed.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)
 
