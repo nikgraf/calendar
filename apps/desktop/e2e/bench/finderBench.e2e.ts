@@ -217,10 +217,12 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
             let read: unknown;
             let error: string | undefined;
             try {
-              read = await model.generateJson({
-                jsonSchema: pipeline === 'tuned' ? undefined : FIND_TIME_JSON_SCHEMA,
-                prompt,
-              });
+              // Asked as the app asks: the rules' prompt lets a served model think (`parseFindTime`).
+              read = await model.generateJson(
+                pipeline === 'tuned'
+                  ? { jsonSchema: undefined, prompt }
+                  : { jsonSchema: FIND_TIME_JSON_SCHEMA, prompt, think: true },
+              );
             } catch (error_) {
               error = error_ instanceof Error ? error_.message : String(error_);
             }
