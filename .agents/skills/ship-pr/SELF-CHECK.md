@@ -263,6 +263,10 @@ The class found in the most PRs (54), almost all by Opus.
   (dates, times, repeats) that stays: run it over negation, German and
   compound forms, a venue named like a weekday, words a caller already
   knows are a date (Ask's `to: "May"`), and the bench.
+- A turn that settles something open (a guest question, a place
+  choice): can one answer settle several at once, and is that meant for
+  the ones a single phrase opened together? "invite Tom Lee" closed both
+  "Which Tom?" and "Which Lee?" (#413, Opus).
 - A new field that takes dictation: does typing into it end hands-free
   dictation, and does leaving its screen (another tab) end it, as the
   Assistant's fields do? Ask's missed both (Codex round 2).

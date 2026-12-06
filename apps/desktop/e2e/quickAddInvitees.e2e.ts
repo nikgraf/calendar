@@ -69,6 +69,10 @@ const chips = ($: PageKit) => $.all('[data-invitee]').map((el) => el.getAttribut
 const chipText = ($: PageKit, email: string) => $.text(`[data-invitee="${email}"]`);
 // The Assistant's newest card: its guests.
 const cardGuests = ($: PageKit) => $.text('[data-testid="assistant-card-guests"]');
+// A choice by its place among the draft's open ones. The question card and
+// the list of notes ("No contact named …") both carry
+// `draft-invitee-choices`, and `$.text` reads the first match: read a
+// choice by its own id, never a note through the container.
 const choiceText = ($: PageKit, index: number) =>
   $.text(`[data-testid="draft-invitee-choice-${String(index)}"]`);
 const hasChoices = ($: PageKit) => $.has('[data-testid="draft-invitee-choices"]');
