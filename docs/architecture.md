@@ -1443,14 +1443,24 @@ details, or Custom), so a calendar can be shared without the details.
 - **A matching series is not expanded over its life** — an hourly one's
   thousands of occurrences would pass the expander's iteration cap. Its
   master is held to the filters that are not days, then
-  `seriesSearchOccurrences` walks it outward from now, forward and then
-  back only when nothing is left ahead, to its next occurrence that is
-  not over, else its latest one, among the occurrences every filter
-  accepts — inside the query's days, else from its first occurrence to
-  the end of the search window (an endless series needs an end). The
-  slots its overrides took over are left out of the walk: an override is
-  a row of its own, matched on its own text (`matchCorpus`, shared with
-  Ask below).
+  `seriesSearchOccurrences` walks it to the one occurrence that stands
+  for it: its next occurrence that is not over, else its latest one,
+  among the occurrences every filter accepts — inside the query's days,
+  else from its first occurrence to the end of the search window (an
+  endless series needs an end). A walk starts where that occurrence is
+  nearest and expands no further than it. Forward first, from a day
+  before now, or from the days' start when they lie ahead; in days that
+  ended more than a day ago it looks only at their last instant, where
+  an occurrence still under way is the one that is not over. Then, only
+  when nothing is left ahead, back from a day after now, or from the end
+  of days that ended. Each span reaches to the next occurrence the rule
+  names that way (`occurrenceStartNear`; the whole rest when it names
+  none) and a week and a day at least, so days years away, a last day
+  decades ahead and a series that ended long ago each cost a span or
+  two. The expander stays the judge of what a span holds. The slots its
+  overrides took over are left out of the walk: an override is a row of
+  its own, matched on its own text (`matchCorpus`, shared with Ask
+  below).
 - **One rpc**, `search({ query, timeZone })`, handled by `searchCalendar`
   for both apps, "now" from Effect's Clock. **Results**
   (`buildSearchResults`): one hit per series, keyed by account, calendar

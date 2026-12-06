@@ -142,6 +142,51 @@ export const ruleOccurrenceNear = (
   }
 };
 
+/** The days an all-day occurrence covers; 0 for a timed series. */
+const allDayLength = (master: RecurrenceMaster): number =>
+  master.isAllDay && master.startDate && master.endDate
+    ? daysBetweenPlainDates(master.startDate, master.endDate)
+    : 0;
+
+/** How long before an instant an occurrence that reaches past it can start. */
+const lookBehindOf = (master: RecurrenceMaster): number =>
+  master.isAllDay ? allDayLength(master) * 24 * 60 * 60 * 1000 : master.endUtc - master.startUtc;
+
+/**
+ * Where the series' occurrence nearest `atUtc` on one side starts, the
+ * set's RDATE and EXDATE lines counted: `next`, the first that ends after
+ * `atUtc` (one under way then is that one); `previous`, the last that
+ * starts before it. Undefined when the series has none that way.
+ *
+ * It says where to look, not what is there: the slots overrides took over
+ * are not known here, and `expandRecurringEvent` stays the judge of what
+ * a window holds. Throws as the expander does, for a rule that cannot be
+ * read or one past the iteration cap.
+ */
+export const occurrenceStartNear = (
+  master: RecurrenceMaster,
+  atUtc: EpochMs,
+  side: 'next' | 'previous',
+): EpochMs | undefined => {
+  const rule = new RRuleTemporal({
+    maxIterations: EXPANSION_MAX_ITERATIONS,
+    rruleString: buildRuleString(master),
+    temporal: Temporal,
+  });
+  const zoned = (utc: EpochMs) =>
+    Temporal.Instant.fromEpochMilliseconds(utc).toZonedDateTimeISO(master.startTimeZone);
+  const found =
+    side === 'next'
+      ? rule.next(zoned(atUtc - lookBehindOf(master)), false)
+      : rule.previous(zoned(atUtc), false);
+  if (!found) {
+    return undefined;
+  }
+  return master.isAllDay
+    ? plainDateToUtcMs(found.toPlainDate().toString())
+    : found.toInstant().epochMilliseconds;
+};
+
 /**
  * Expands a recurring master into concrete instances overlapping
  * [rangeStartUtc, rangeEndUtc). Occurrences whose original start is in
@@ -162,16 +207,12 @@ export const expandRecurringEvent = (
   });
 
   const durationMs = master.isAllDay ? 0 : master.endUtc - master.startUtc;
-  const durationDays =
-    master.isAllDay && master.startDate && master.endDate
-      ? daysBetweenPlainDates(master.startDate, master.endDate)
-      : 0;
+  const durationDays = allDayLength(master);
 
   // Widen the query window backwards so occurrences that start before the
   // range but overlap into it are still found.
-  const lookBehindMs = master.isAllDay ? durationDays * 24 * 60 * 60 * 1000 : durationMs;
   const windowStart = Temporal.Instant.fromEpochMilliseconds(
-    rangeStartUtc - lookBehindMs,
+    rangeStartUtc - lookBehindOf(master),
   ).toZonedDateTimeISO(master.startTimeZone);
   const windowEnd = Temporal.Instant.fromEpochMilliseconds(rangeEndUtc).toZonedDateTimeISO(
     master.startTimeZone,
