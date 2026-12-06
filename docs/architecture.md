@@ -1459,14 +1459,24 @@ details, or Custom), so a calendar can be shared without the details.
 - **A matching series is not expanded over its life** — an hourly one's
   thousands of occurrences would pass the expander's iteration cap. Its
   master is held to the filters that are not days, then
-  `seriesSearchOccurrences` walks it outward from now, forward and then
-  back only when nothing is left ahead, to its next occurrence that is
-  not over, else its latest one, among the occurrences every filter
-  accepts — inside the query's days, else from its first occurrence to
-  the end of the search window (an endless series needs an end). The
-  slots its overrides took over are left out of the walk: an override is
-  a row of its own, matched on its own text (`matchCorpus`, shared with
-  Ask below).
+  `seriesSearchOccurrences` walks it to the one occurrence that stands
+  for it: its next occurrence that is not over, else its latest one,
+  among the occurrences every filter accepts — inside the query's days,
+  else from its first occurrence to the end of the search window (an
+  endless series needs an end). A walk starts where that occurrence is
+  nearest and expands no further than it. Forward first, from a day
+  before now, or from the days' start when they lie ahead; in days that
+  ended more than a day ago it looks only at their last instant, where
+  an occurrence still under way is the one that is not over. Then, only
+  when nothing is left ahead, back from a day after now, or from the end
+  of days that ended. Each span reaches to the next occurrence the rule
+  names that way (`occurrenceStartNear`; the whole rest when it names
+  none) and a week and a day at least, so days years away, a last day
+  decades ahead and a series that ended long ago each cost a span or
+  two. The expander stays the judge of what a span holds. The slots its
+  overrides took over are left out of the walk: an override is a row of
+  its own, matched on its own text (`matchCorpus`, shared with Ask
+  below).
 - **One rpc**, `search({ query, timeZone })`, handled by `searchCalendar`
   for both apps, "now" from Effect's Clock. **Results**
   (`buildSearchResults`): one hit per series, keyed by account, calendar
@@ -1517,7 +1527,12 @@ details, or Custom), so a calendar can be shared without the details.
   the last token, ⌘↩ asks. iOS (`SearchScreen.tsx`): the system field
   (`Stack.SearchBar`) cannot hold tokens, so they are the chip row under
   it (`SearchFilterChips.tsx`), and the Ask row and the suggestions are
-  the list's first rows. The agent gateway has no search tool yet.
+  the list's first rows.
+- **Agents** search through the gateway's `search` tool
+  (`packages/agent/src/ops/search.ts`): `searchCalendar` with the
+  calendars and lists the grant lets the agent read as the query's own
+  filters and `exact` set, answering the groups without `near` and
+  `suggestions`. Why each: docs/agent-gateway.md → Search.
 - **Ask your calendar** (`useAskThread`, app-state `askThread.ts`): the
   Ask row ("Ask “…”", heading the list while words are typed) or ⌘↩ asks
   the typed words as a question — routing is the user's, never the
@@ -2183,11 +2198,22 @@ gateway carries all of it. Details, limits and the threat model:
   in its calendar's hue with a "Draft" tag (`DraftBlock`, `DraftChip` in
   the lane; `draftPreview.ts` derives them from the thread — one union
   on `kind`: a draft, a candidate, or `was` — the focused one from the
-  live form, every occurrence of a repeating one), the focused draft
-  outlined and its day shown, and a dashed outline where the step on
-  show moved it from (`DraftTrace`: over the column, outside the day
-  layout, so it never narrows a block; not where a saved event's own
-  block still stands); a click on a block or the pager — under the
+  live form, every occurrence of a repeating one). A to-do draft takes a
+  stored to-do's shape, with the same marks, on its due day: in the lane,
+  at its time only on a list that keeps one (a Reminders list's half
+  hour by the wall clock, `DraftTodoBlock`, `draftBox`), in its list's
+  color or the neutral look of a Google list, and not at all while it has
+  no due day. A past due day stays where it is (a stored open to-do
+  would be on today): the draft shows the day it was given. A new item's
+  editor before its first phrase draws its form as the draft it will be
+  (`FORM_DRAFT_ID`; the iPhone's sheet covers its calendar and scrolls to
+  none of these). The month draws the same drafts as chips leading each
+  cell (`DraftMonthChip`; no free-slot candidates, a cell has no hours).
+  The focused draft is outlined and its day shown, and a dashed outline
+  marks where the step on show moved it from (`DraftTrace`: over the
+  column, outside the day layout, so it never narrows a block; all-day,
+  a row of the lane, `DraftLaneTrace`; not where a saved item's own
+  block still stands); a click on a block, a chip or the pager — under the
   header in either view (`panel/DraftPager.tsx`) — swaps the form. Each draft keeps what the form held for it — its
   kind, the calendar or list picked, guests, notes, a reminder's own
   fields (`DraftExtras`) — and another draft taking the form shows as it

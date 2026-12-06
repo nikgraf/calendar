@@ -2,6 +2,7 @@ import {
   buildEventTimes,
   buildRecurrenceRule,
   byDayError,
+  dayRange,
   type EventDraft,
   EventReminders,
   expandRecurringEvent,
@@ -10,8 +11,13 @@ import {
   geoMatches,
   repeatUntilError,
   type TaskProvider,
+  Temporal,
+  timedEventBox,
+  type TimedBox,
+  timedTaskSlot,
   validateEventDraft,
 } from '@calendar/core';
+import type { QuickAddTaskPrefill } from '@calendar/ai';
 import { type Draft, type DraftExtras, isAtSlot } from './draftThread.ts';
 import type { EventEditorPrefill } from './editorModel.ts';
 import { repeatSpecFrom, seedRepeatFields } from './repeatState.ts';
@@ -19,23 +25,38 @@ import { repeatSpecFrom, seedRepeatFields } from './repeatState.ts';
 /**
  * What the calendar draws for the thread's drafts: each event draft as a
  * block in its calendar's color, every occurrence of a repeating one in
- * the visible range, the focused one marked, and the free slots a finder
- * phrase offered beside the focused draft as fainter candidates, and
- * where the focused draft stood before the step on show moved it. Nothing
- * here is stored — the previews are derived from the drafts (and the live
- * form for the focused one) on every change.
+ * the visible range, each dated to-do draft in a to-do's own shape, the
+ * focused one marked, and the free slots a finder phrase offered beside
+ * the focused draft as fainter candidates, and where the focused draft
+ * stood before the step on show moved it. Nothing here is stored — the
+ * previews are derived from the drafts (and the live form for the focused
+ * one) on every change.
  */
 
 interface PreviewFields {
-  /** The hex of the calendar the draft would be created in. */
-  readonly color: string;
+  /**
+   * The hex of the calendar or Reminders list the draft would be created
+   * in; none for a to-do on a list without a color (Google's), which is
+   * drawn in the neutral look its stored to-dos have.
+   */
+  readonly color?: string | undefined;
   readonly date: string;
+  /**
+   * A timed to-do's own time. Its row may start earlier: a reminder late
+   * in the day takes the day's last half hour.
+   */
+  readonly dueTime?: string | undefined;
   /** The day it ends on, when not `date` (a multi-day or overnight draft). */
   readonly endDate?: string | undefined;
   readonly endTime: string;
   readonly focused: boolean;
   readonly id: string;
   readonly isAllDay: boolean;
+  /**
+   * What the draft would be written as: an event, or a to-do — drawn in
+   * a to-do's shape on its due day, at its time where its list keeps one.
+   */
+  readonly item: 'event' | 'todo';
   /** The RRULE line the save would write, when the draft repeats. */
   readonly recurrence?: ReadonlyArray<string> | undefined;
   readonly startTime: string;
@@ -49,17 +70,26 @@ interface PreviewFields {
  * before the step on show moved it — an outline, nothing to click.
  */
 export type DraftPreview =
-  | (PreviewFields & { readonly kind: 'draft' | 'was' })
+  | PlacedPreview
   | (PreviewFields & { readonly kind: 'candidate'; readonly slot: FreeSlot });
 
+/** A draft where it stands, or where it stood. */
+type PlacedPreview = PreviewFields & { readonly kind: 'draft' | 'was' };
+
 interface OccurrenceFields {
-  readonly color: string;
+  readonly color?: string | undefined;
   readonly draftId: string;
+  /**
+   * A timed to-do's due day and time, wall-clock as a stored reminder's:
+   * its row and label go by these, never through the zone.
+   */
+  readonly due?: { readonly date: string; readonly time: string } | undefined;
   readonly endDate?: string | undefined;
   readonly endTime: string;
   readonly endUtc: number;
   readonly focused: boolean;
   readonly isAllDay: boolean;
+  readonly item: 'event' | 'todo';
   /** Unique within the strip: the draft's id, and the occurrence's start for a repeat. */
   readonly key: string;
   readonly startDate?: string | undefined;
@@ -86,20 +116,12 @@ export const prefillRecurrence = (
   return spec ? [buildRecurrenceRule(spec, prefill.isAllDay, timeZone)] : undefined;
 };
 
-/** A draft's preview; a to-do draws no block (it has no span on the grid yet). */
-export const draftPreview = (
-  draft: Draft,
-  { color, focused, timeZone }: { color: string; focused: boolean; timeZone: string },
-): DraftPreview | undefined =>
-  draft.item.kind === 'event'
-    ? previewOfPrefill(draft.id, draft.item.prefill, { color, focused, timeZone })
-    : undefined;
-
+/** An event draft's preview, in its calendar's color. */
 export const previewOfPrefill = (
   id: string,
   prefill: EventEditorPrefill,
   { color, focused, timeZone }: { color: string; focused: boolean; timeZone: string },
-): DraftPreview => ({
+): PlacedPreview => ({
   color,
   date: prefill.date,
   ...(prefill.endDate === undefined ? {} : { endDate: prefill.endDate }),
@@ -107,31 +129,87 @@ export const previewOfPrefill = (
   focused,
   id,
   isAllDay: prefill.isAllDay,
+  item: 'event',
   kind: 'draft',
   recurrence: prefillRecurrence(prefill, timeZone),
   startTime: prefill.startTime,
   title: prefill.title,
 });
 
+/** A clock time of a minute of the day, `HH:MM`; the day's end is its last minute, as a time field has no 24:00. */
+const clockTime = (minute: number): string => {
+  const within = Math.min(minute, 24 * 60 - 1);
+  return `${String(Math.floor(within / 60)).padStart(2, '0')}:${String(within % 60).padStart(2, '0')}`;
+};
+
 /**
- * Where a draft stood before a step moved it, for the grid to outline:
- * its day and hours then, once — a repeat is not outlined at every
- * occurrence. A to-do drew no block, so it leaves no trace.
+ * A to-do draft's preview in a stored to-do's shape, on its due day: on
+ * the day, or — where its list keeps a time (a Reminders list) and it has
+ * one — in the half hour a stored reminder takes at its time. A past due
+ * day stays where it is, though a stored open to-do would be on today:
+ * the draft shows the day it was given. None while it has no due day:
+ * there is nowhere on the calendar to draw it.
  */
-export const wasPreview = (
-  before: Draft,
-  { color, timeZone }: { color: string; timeZone: string },
-): DraftPreview | undefined => {
-  if (before.item.kind !== 'event') {
+export const todoPreview = (
+  id: string,
+  prefill: QuickAddTaskPrefill,
+  {
+    color,
+    focused,
+    keepsTime,
+    undated,
+  }: { color: string | undefined; focused: boolean; keepsTime: boolean; undated: boolean },
+): PlacedPreview | undefined => {
+  if (undated) {
     return undefined;
   }
-  const { recurrence: _rule, ...once } = previewOfPrefill(before.id, before.item.prefill, {
-    color,
-    focused: false,
-    timeZone,
-  });
-  return { ...once, kind: 'was' };
+  const slot =
+    keepsTime && prefill.time !== undefined
+      ? timedTaskSlot({ dueDate: prefill.date, dueTime: prefill.time })
+      : undefined;
+  return {
+    ...(color === undefined ? {} : { color }),
+    date: prefill.date,
+    ...(slot ? { dueTime: prefill.time } : {}),
+    endTime: slot ? clockTime(slot.endMinute) : '00:00',
+    focused,
+    id,
+    isAllDay: slot === undefined,
+    item: 'todo',
+    kind: 'draft',
+    startTime: slot ? clockTime(slot.startMinute) : '00:00',
+    title: prefill.title,
+  };
 };
+
+/** A preview drawn once, without the rule it repeats by. */
+export const drawnOnce = (preview: PlacedPreview): PlacedPreview => {
+  const { recurrence: _rule, ...once } = preview;
+  return once;
+};
+
+/**
+ * Where a draft stood before a step moved it, for the calendar to outline:
+ * its preview then, once — a repeat is not outlined at every occurrence.
+ */
+export const wasPreview = (before: PlacedPreview): DraftPreview => ({
+  ...drawnOnce(before),
+  focused: false,
+  kind: 'was',
+});
+
+/**
+ * Whether the calendar would draw two previews in the same place: the same
+ * days, and hours — a timed to-do's own time too, as two late ones share a row.
+ */
+export const samePlace = (one: DraftPreview | undefined, other: DraftPreview | undefined) =>
+  one === undefined || other === undefined
+    ? one === other
+    : one.date === other.date &&
+      (one.endDate ?? one.date) === (other.endDate ?? other.date) &&
+      one.isAllDay === other.isAllDay &&
+      one.dueTime === other.dueTime &&
+      (one.isAllDay || (one.startTime === other.startTime && one.endTime === other.endTime));
 
 /**
  * The free slots offered beside the focused draft, as blocks: every slot
@@ -153,6 +231,7 @@ export const candidatePreviews = (
       focused: false,
       id: draft.id,
       isAllDay: false,
+      item: 'event',
       kind: 'candidate',
       slot,
       startTime: slot.startTime,
@@ -184,11 +263,15 @@ export const draftOccurrences = (
       ...(preview.kind === 'candidate'
         ? { kind: preview.kind, slot: preview.slot }
         : { kind: preview.kind }),
-      color: preview.color,
+      ...(preview.color === undefined ? {} : { color: preview.color }),
       draftId: preview.id,
+      ...(preview.dueTime === undefined
+        ? {}
+        : { due: { date: preview.date, time: preview.dueTime } }),
       endTime: preview.endTime,
       focused: preview.focused,
       isAllDay: preview.isAllDay,
+      item: preview.item,
       startTime: preview.startTime,
       title: preview.title,
     };
@@ -234,6 +317,33 @@ export const draftOccurrences = (
       startUtc: instance.startUtc,
     }));
   });
+
+/**
+ * Where a timed draft, or where one was, sits in a day's column, or
+ * undefined when it is not on that day. A to-do takes a stored reminder's
+ * row on its due day, by the wall clock, so a time the zone skips (the
+ * spring-forward hour) stands where the reminder will; an event goes by
+ * its instants, as a stored event does.
+ */
+export const draftBox = (
+  occurrence: DraftOccurrence,
+  id: string,
+  day: Temporal.PlainDate,
+  timeZone: string,
+): TimedBox | undefined => {
+  const { due } = occurrence;
+  if (due !== undefined) {
+    const slot =
+      due.date === day.toString()
+        ? timedTaskSlot({ dueDate: due.date, dueTime: due.time })
+        : undefined;
+    return slot && { ...slot, id };
+  }
+  const range = dayRange(day, timeZone);
+  return occurrence.startUtc < range.endUtc && occurrence.endUtc > range.startUtc
+    ? timedEventBox(occurrence, id, day, timeZone)
+    : undefined;
+};
 
 /**
  * Why a draft cannot be written as it stands, in the editor's own words,

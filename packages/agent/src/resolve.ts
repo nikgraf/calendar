@@ -142,13 +142,13 @@ const notACalendarRef = new AgentInvalidInputError({
   message: 'That is not a calendar ref; use a `ref` returned by list_calendars.',
 });
 const notAnEventRef = new AgentInvalidInputError({
-  message: 'That is not an event ref; use a `ref` returned by list_events.',
+  message: 'That is not an event ref; use a `ref` returned by list_events or search.',
 });
 const notAListRef = new AgentInvalidInputError({
   message: 'That is not a task list ref; use a `ref` returned by list_task_lists.',
 });
 const notATaskRef = new AgentInvalidInputError({
-  message: 'That is not a task ref; use a `ref` returned by list_tasks.',
+  message: 'That is not a task ref; use a `ref` returned by list_tasks or search.',
 });
 
 /** A calendar the agent can see (any level above none). */
@@ -256,7 +256,11 @@ const ruleProduces = (master: EventRecord, originalStartUtc: number): boolean =>
   let failed = false;
   const occurrences = assembleWindow(
     { masters: [master], overrides: [], singles: [] },
-    originalStartUtc,
+    // A window around the slot, not one starting at it: the window keeps
+    // what overlaps it, and a zero-duration occurrence overlaps only a
+    // window its start lies inside. Which occurrence counts is the exact
+    // start below, never the window.
+    originalStartUtc - 1,
     originalStartUtc + 1,
     () => {
       failed = true;

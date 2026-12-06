@@ -180,11 +180,16 @@ describe('Capture from a paste', () => {
     await cdp.waitUntil(($, input: string) => document.activeElement !== $.el(input), INPUT);
     await cdp.evaluate(commandK);
     await cdp.waitUntil(($, input: string) => document.activeElement === $.el(input), INPUT);
+    // The new event's form is drawn as a draft of its own until a phrase makes one.
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-block"][data-draft="form"]'));
     await cdp.evaluate(paste, { text: 'Lunch | +1 | 12:00' }, INPUT);
-    // Nothing happened: no capture, no draft, the field keeps focus.
+    // Nothing happened: no capture, no draft but the form's, the field keeps focus.
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(await cdp.evaluate(captureState)).toBe('');
-    expect(await cdp.evaluate(blocks)).toBe(0);
+    expect(await cdp.evaluate(blocks)).toBe(1);
+    expect(await cdp.evaluate(($) => $.has('[data-testid="draft-block"][data-draft="form"]'))).toBe(
+      true,
+    );
     expect(
       await cdp.evaluate(($, input: string) => document.activeElement === $.el(input), INPUT),
     ).toBe(true);

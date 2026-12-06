@@ -256,6 +256,18 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     // Neither the free/busy-only calendar nor the ungranted one leaks a title.
     expect(listed.stdout).not.toMatch(/Therapy|offsite/u);
 
+    // The app's search index, held to the same grant.
+    type Found = Record<'past' | 'tasks' | 'upcoming', ReadonlyArray<{ title: string }>>;
+    const found = json<Found>(await runAgentCli(app, READER, ['search', '--query', 'ana lunch']));
+    expect([...found.upcoming, ...found.past].map((entry) => entry.title)).toEqual([
+      'Lunch with Ana',
+    ]);
+    for (const hiddenWord of ['therapy', 'offsite']) {
+      const none = await runAgentCli(app, READER, ['search', '--query', hiddenWord]);
+      expect(json<Found>(none)).toMatchObject({ past: [], tasks: [], upcoming: [] });
+      expect(none.stdout).not.toMatch(/Therapy|offsite/u);
+    }
+
     const busy = json<{ busy: ReadonlyArray<{ end: string; start: string }> }>(
       await runAgentCli(app, READER, ['get_free_busy', '--from', today.from, '--to', today.to]),
     ).busy.map((block) => Date.parse(block.start));
@@ -279,7 +291,7 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     try {
       expect(client.getProtocolEra()).toBe(era);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(15);
+      expect(tools).toHaveLength(16);
       expect(tools.find((tool) => tool.name === 'create_event')?.inputSchema).toMatchObject({
         required: ['calendar', 'title'],
       });

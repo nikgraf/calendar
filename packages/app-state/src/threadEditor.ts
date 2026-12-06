@@ -24,8 +24,10 @@ import { type CreatedItem, useRevealCreatedItem } from './createdItem.ts';
 import {
   candidatePreviews,
   type DraftPreview,
-  draftPreview,
+  drawnOnce,
   previewOfPrefill,
+  samePlace,
+  todoPreview,
   wasPreview,
 } from './draftPreview.ts';
 import type { DraftField, DraftKeeps } from './draftChanges.ts';
@@ -42,7 +44,6 @@ import {
 } from './draftThread.ts';
 import {
   type EditorConfirmRequest,
-  type EventEditorPrefill,
   type EventEditorSeed,
   seedTimeFields,
   useEventEditorModel,
@@ -245,21 +246,25 @@ export const reportingEdits = <Model extends object>(
   return reporting;
 };
 
-/** The same day and hours: where the calendar would draw the two is the same place. */
-const sameWhen = (one: EventEditorPrefill, other: EventEditorPrefill): boolean =>
-  one.date === other.date &&
-  (one.endDate ?? one.date) === (other.endDate ?? other.date) &&
-  one.isAllDay === other.isAllDay &&
-  (one.isAllDay || (one.startTime === other.startTime && one.endTime === other.endTime));
+/**
+ * The id the form goes by on the calendar while a new item's thread holds
+ * no draft yet (no phrase said): no draft of the thread's has it, so a
+ * click on its block focuses nothing.
+ */
+export const FORM_DRAFT_ID = 'form';
 
 /**
  * Every draft as the calendar draws it: the focused one from the live
- * form (`live`, an event — a to-do draws nothing) in the calendar the
- * form has picked, with the free slots offered beside it as candidates
- * and, when the step on show moved it, an outline where it stood before
- * (`movedFrom`); the others as the thread holds them, each in the color
- * of the calendar it would be written to (its own, else the form's —
- * `draftCalendarKey`).
+ * form (`live`) in the calendar or list the form has picked, an event with
+ * the free slots offered beside it as candidates and, when the step on
+ * show moved it, an outline where it stood before (`movedFrom`); the
+ * others as the thread holds them, each in the color of the calendar or
+ * list it would be written to (its own, else the form's —
+ * `draftCalendarKey`, `draftListKey`). A to-do is drawn where its stored
+ * to-do would be: on its day, at its time only on a list that keeps one,
+ * and nowhere while it has no due day. A new item's editor before its
+ * first phrase (`formAsDraft`) has no draft yet: its form is drawn as the
+ * one it will be.
  */
 export const threadPreviews = (
   drafts: ReadonlyArray<Draft>,
@@ -268,58 +273,111 @@ export const threadPreviews = (
   {
     calendarKey,
     calendars,
+    formAsDraft = false,
+    listKey = '',
     movedFrom,
     saved,
+    taskLists = [],
     timeZone,
+    undated = false,
   }: {
     /** The form's calendar. */
     readonly calendarKey: string;
     readonly calendars: ReadonlyArray<CalendarInfo>;
+    /** A new item's editor: the form is drawn while the thread holds no draft. */
+    readonly formAsDraft?: boolean | undefined;
+    /** The form's to-do list. */
+    readonly listKey?: string | undefined;
     /**
      * The focused draft as it was before the step on show, when that step
      * changed its day or hours: where it stood is outlined. Not where a
-     * saved event still stands — its own block is the trace there — and
+     * saved item still stands — its own block is the trace there — and
      * not when the form is back at that place.
      */
     readonly movedFrom?: Draft | undefined;
     /**
-     * A saved event's thread: the event as it opened, and whether the form
-     * is at one occurrence of a series. The calendar draws the event
+     * A saved item's thread: the item as it opened, and whether the form
+     * is at one occurrence of a series. The calendar draws the item
      * itself, so its draft is drawn only once it is somewhere else — the
-     * event's own block then shows where it was — and, at one occurrence,
+     * item's own block then shows where it was — and, at one occurrence,
      * without the series' rule.
      */
-    readonly saved?:
-      | { readonly instance: boolean; readonly opened: QuickAddItem | undefined }
-      | undefined;
+    readonly saved?: { readonly instance: boolean; readonly opened: Draft | undefined } | undefined;
+    readonly taskLists?: ReadonlyArray<TaskListInfo> | undefined;
     readonly timeZone: string;
+    /** The form's to-do has no due day. */
+    readonly undated?: boolean | undefined;
   },
 ): ReadonlyArray<DraftPreview> => {
   const colorOf = (key: string) =>
     calendars.find((calendar) => `${calendar.accountId}:${calendar.id}` === key)?.colorHex ??
     NO_CALENDAR_COLOR;
-  return drafts.flatMap((draft, index) => {
+  const listOf = (key: string) => taskLists.find((list) => `${list.accountId}:${list.id}` === key);
+  /** An item as drawn in a calendar (an event) or on a list (a to-do). */
+  const previewOf = (
+    id: string,
+    item: QuickAddItem,
+    where: { calendar: string; focused: boolean; list: string; undated: boolean },
+  ) =>
+    item.kind === 'event'
+      ? previewOfPrefill(id, item.prefill, {
+          color: colorOf(where.calendar),
+          focused: where.focused,
+          timeZone,
+        })
+      : todoPreview(id, item.prefill, {
+          color: listOf(where.list)?.colorHex,
+          focused: where.focused,
+          keepsTime: listOf(where.list)?.provider === 'apple',
+          undated: where.undated,
+        });
+  /**
+   * A draft before or as saved, where it stood: in the form's calendar (a
+   * calendar moves no event), on its own list (a list decides whether a
+   * to-do keeps its time).
+   */
+  const placeOf = (draft: Draft) =>
+    previewOf(draft.id, draft.item, {
+      calendar: calendarKey,
+      focused: false,
+      list: draftListKey(draft, taskLists, listKey),
+      undated: draft.extras?.undated === true,
+    });
+  const thread = drafts.length === 0 && formAsDraft ? [{ id: FORM_DRAFT_ID, item: live }] : drafts;
+  return thread.flatMap((draft, index) => {
     if (index === focused) {
-      if (live.kind !== 'event') {
-        return [];
-      }
-      const color = colorOf(calendarKey);
-      const candidates = candidatePreviews(draft, live.prefill, { color });
-      if (saved?.opened?.kind === 'event' && sameWhen(saved.opened.prefill, live.prefill)) {
+      const preview = previewOf(draft.id, live, {
+        calendar: calendarKey,
+        focused: true,
+        list: listKey,
+        undated,
+      });
+      const candidates =
+        live.kind === 'event'
+          ? candidatePreviews(draft, live.prefill, { color: colorOf(calendarKey) })
+          : [];
+      const opened = saved?.opened ? placeOf(saved.opened) : undefined;
+      // The saved item's own block stands for a draft only of its kind: a
+      // to-do's chip is not the event (or the series) it is turning into.
+      const standsAsOpened = (other: DraftPreview | undefined) =>
+        samePlace(opened, other) && opened?.item === other?.item;
+      if (saved?.opened && standsAsOpened(preview)) {
         return candidates;
       }
-      const preview = previewOfPrefill(draft.id, live.prefill, { color, focused: true, timeZone });
-      const { recurrence: _rule, ...once } = preview;
+      const before = movedFrom ? placeOf(movedFrom) : undefined;
       const was =
-        movedFrom?.item.kind === 'event' &&
-        !sameWhen(movedFrom.item.prefill, live.prefill) &&
-        !(saved?.opened?.kind === 'event' && sameWhen(saved.opened.prefill, movedFrom.item.prefill))
-          ? wasPreview(movedFrom, { color, timeZone })
+        before && preview && !samePlace(before, preview) && !standsAsOpened(before)
+          ? wasPreview(before)
           : undefined;
-      return [saved?.instance ? once : preview, ...candidates, ...(was ? [was] : [])];
+      const once = preview && saved?.instance ? drawnOnce(preview) : preview;
+      return [...(once ? [once] : []), ...candidates, ...(was ? [was] : [])];
     }
-    const color = colorOf(draftCalendarKey(draft, calendars, calendarKey));
-    const preview = draftPreview(draft, { color, focused: false, timeZone });
+    const preview = previewOf(draft.id, draft.item, {
+      calendar: draftCalendarKey(draft, calendars, calendarKey),
+      focused: false,
+      list: draftListKey(draft, taskLists, listKey),
+      undated: draft.extras?.undated === true,
+    });
     return preview ? [preview] : [];
   });
 };
@@ -1186,16 +1244,20 @@ export const useThreadEditor = ({
   const previews = threadPreviews(drafts, focused, liveItem, {
     calendarKey: eventModel.calendarKey,
     calendars,
+    formAsDraft: assistant === 'new',
+    listKey: taskModel.listKey,
     movedFrom: movedFrom(thread.state, marks),
     saved:
       assistant === 'saved'
         ? {
             instance: eventModel.isRecurring && eventModel.scope === 'instance',
             // The item as saved: the drafts before the first step, else the one there is.
-            opened: (steps.line[0]?.before.drafts[0] ?? drafts[0])?.item,
+            opened: steps.line[0]?.before.drafts[0] ?? drafts[0],
           }
         : undefined,
+    taskLists,
     timeZone,
+    undated: liveItem.kind === 'task' && !taskModel.dated,
   });
   const previewKey = JSON.stringify(previews);
   useEffect(() => {

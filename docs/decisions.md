@@ -969,12 +969,12 @@ was cut (pruned 2026-11-17).
   heights. A signed-out second fixture account makes CI's root scroll.
   Search keeps its large title (nothing pops to it).
 - **Search** (2026-10-09, #152) — one rpc over what the views can show;
-  a matching series is walked outward from now, not expanded (an hourly
+  a matching series is walked to one occurrence, not expanded (an hourly
   series would pass the expander's cap); matching is TypeScript, not SQL
   (LIKE folds neither accents nor non-ASCII case); one hit per series at
   its next occurrence; iOS uses the native `Stack.SearchBar`, so nothing
   native changed. Its two-year window and every-word substrings went
-  with the text index (#407). Open: an agent search tool.
+  with the text index (#407).
 - **Search on a text index over the whole history** (2026-12-04, #407)
   — every stored event whatever its age (Apple's keep two years either
   side: EventKit answers only bounded reads) and every visible task, in
@@ -994,6 +994,16 @@ was cut (pruned 2026-11-17).
   Apple's model as a turn with Undo, Enter routed by cue words (353
   lines of word rules, a model on its way out, no bench), only the
   latest query shown (2026-11-05, gone with the turns).
+- **A search's walk of a series stops at its answer** (2026-12-06, #411)
+  — a matching series is walked from where its one occurrence is
+  nearest (the end of days that ended, the start of days ahead, else
+  now), span by span to the next occurrence the rule names: days years
+  away cost what a search without days does (fifty daily series, 1.5 s
+  → 12 ms). Rejected: skipping the forward walk for days that ended (it
+  hides an occurrence still under way), spans that only grow (a counted
+  monthly series is walked from its start on every call), taking the
+  rule's "none" without an expansion. Open: that expansion makes an
+  ended counted monthly series 1.4 times slower without days.
 - **iOS account button** (2026-10-09, #157) — Settings opens from an
   account avatar at the top right, as Apple's and Google's apps do; the
   unsynced pill became its badge. Rejected: a Settings tab (the bar is
@@ -1767,8 +1777,7 @@ was cut (pruned 2026-11-17).
   `LanguageModelSession` transcript (4K context, session state across
   IPC, nothing the fixture could play).
   Rejected: a `draft` tint variant (pattern over color — the hatch reads
-  in both schemes). Open: drafts in the month view, a slot editor drawing
-  its form as a draft.
+  in both schemes).
 - **The draft thread on iOS, in the sheet** (2026-10-12, #187) — the
   desktop panel's logic became `useThreadEditor`, which the iOS edit
   sheet runs too: the field takes changes, the turns with Undo, the
@@ -1788,7 +1797,7 @@ was cut (pruned 2026-11-17).
   from a reminder to an event used to ask about its priority). Rejected:
   pinning every draft to the default calendar at creation (a pick on the
   first would stop reaching the rest — the common capture case), one
-  calendar for the batch (what this replaced). Open: to-do drafts on the grid.
+  calendar for the batch (what this replaced).
 - **A fleeting tint holds, then fades** (2026-10-13) — a 1.1 s fade was
   over before the eye reached it: the tint holds at full for 1 s and
   eases out over 1.5 s (`TURN_FLASH_HOLD_MS`, `TURN_FLASH_FADE_MS`), on
@@ -1905,6 +1914,15 @@ was cut (pruned 2026-11-17).
   Rejected: schema fields (a model invents notes and writes "unknown").
   Open: a to-do's alarms, "remind me at 9", a summed offset ("an hour
   and 15 minutes before" is two).
+- **Every draft on the Mac's calendar** (2026-12-04, #404) — a to-do
+  draft is drawn as its stored to-do would be, with the draft's hatch and
+  dashed edge: on its day in the lane, at its time only on a list that
+  keeps one, in the list's color or a Google list's neutral look, not at
+  all without a due day. A new item's form is the draft before its first
+  phrase; the month draws the drafts first in each cell, untagged; an
+  all-day draft's "Was" takes a row of the lane. Rejected: a look of its
+  own for a to-do draft, free-slot options in the month (a cell has no
+  hours). Open: the iPhone's sheet covers its calendar, so none of this.
 
 ## Notifications
 
@@ -2036,6 +2054,16 @@ was cut (pruned 2026-11-17).
   run from source offers nothing (no wrapper, and a link into a worktree
   breaks with it); another program's `solunivo` is left alone. Open: the
   shell example and MCP entry still name the full path.
+- **A `search` tool for agents** (2026-12-05, #410) — the app's own
+  search held to the grant: the calendars and lists an agent may read in
+  full are the query's own filters, so hits, best matches and counts are
+  worked out over those alone, and a side with nothing readable is not
+  searched (an empty filter means "any"). Words are met as typed: a near
+  spelling is tried only for a word nothing in the whole index holds, a
+  yes or no about hidden calendars; `near` and `suggestions` stay out
+  for the same reason. Rejected: filtering the hits afterwards, an index
+  per grant. A query needs a word; its days reach two years ahead.
+  Open: no typo tolerance for agents; the cost of days in the past.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)
 

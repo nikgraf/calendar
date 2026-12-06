@@ -8,13 +8,6 @@ was written; re-verify before starting one.
 
 ## Tier 0 — bugs
 
-- [ ] Let agent refs resolve zero-duration Google series occurrences
-      (`packages/agent/src/resolve.ts`, `ruleProduces`; found reviewing
-      #365, present before it). Slot validation uses `[start, start+1)`
-      overlap, so a zero-duration event's occurrence ref returns NotFound
-      on update/delete in every scope. Check exact starts in a window
-      containing the slot, without relying on event duration.
-
 - [ ] File an Expo issue (worked around here; not filed yet): under SDK
       58's scene life cycle a background launch that connects no scene
       starts no React Native, so expo-task-manager tasks
@@ -111,22 +104,17 @@ was written; re-verify before starting one.
       a real guest invitation at "ask".
 
 - [ ] Search follow-ups (the text index and tokens shipped in #407,
-      `docs/decisions.md`) — a `search` tool for the agent gateway on the
-      index (a read grant; a hidden calendar or list must answer nothing, as
-      the range reads do). Measure on a phone with a large calendar: the
+      `docs/decisions.md`) — measure on a phone with a large calendar: the
       index is built on the JS thread on iOS, on the first search after
       every change, and each word scans the whole vocabulary. A list left
       open moves an event from Upcoming to Past only when the next change
-      re-runs the search.
+      re-runs the search. Days in the past walk each matching series back
+      from now to the last day asked for (`seriesSearchOccurrences`; fifty
+      daily series eight years old: 1.8 s against 0.5 s without days), in
+      the app's search and the agents' `search` alike.
 
 ## Tier 3 — AI features
 
-- [ ] Draft thread leftovers on the desktop (the Mac's grid draws the
-      thread; the iPhone's sheet covers its calendar, `docs/decisions.md`
-      → AI): drafts in the month view, a slot or ⌘N editor without a
-      phrase drawing its form as a draft too, to-do drafts on the grid (a
-      to-do draft draws nothing yet), the "was" outline for an all-day
-      draft.
 - [ ] Assistant view follow-ups (the editor's two views shipped,
       `docs/decisions.md` → AI): haptics on the iPhone's
       bar and on the switch between the views (a native build);

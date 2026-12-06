@@ -1,4 +1,4 @@
-import { RecurringScope, RsvpResponse, TaskPriority } from '@calendar/core';
+import { RecurringScope, RsvpResponse, SearchKind, TaskPriority } from '@calendar/core';
 import { Schema } from 'effect';
 
 /**
@@ -138,7 +138,7 @@ export const UpdateEventInput = Schema.Struct({
   ),
   description: Schema.optionalKey(text('New notes ("" clears them).')),
   location: Schema.optionalKey(text('New location ("" clears it).')),
-  ref: text('The event `ref` from list_events.'),
+  ref: text('The event `ref` from list_events or search.'),
   scope: Schema.optionalKey(Scope),
   timeZone: Schema.optionalKey(
     text("IANA zone that offset-less times are read in (default: the event's own zone)."),
@@ -147,12 +147,12 @@ export const UpdateEventInput = Schema.Struct({
 });
 
 export const DeleteEventInput = Schema.Struct({
-  ref: text('The event `ref` from list_events.'),
+  ref: text('The event `ref` from list_events or search.'),
   scope: Schema.optionalKey(Scope),
 });
 
 export const RespondToEventInput = Schema.Struct({
-  ref: text('The event `ref` from list_events.'),
+  ref: text('The event `ref` from list_events or search.'),
   response: RsvpResponse.annotate({ description: "The user's answer to the invitation." }),
 });
 
@@ -212,7 +212,7 @@ export const UpdateTaskInput = Schema.Struct({
       description: 'New priority; null removes it. Apple Reminders lists only.',
     }),
   ),
-  ref: text('The task `ref` from list_tasks.'),
+  ref: text('The task `ref` from list_tasks or search.'),
   title: Schema.optionalKey(text('New title.')),
   url: Schema.optionalKey(
     Schema.NullOr(Schema.String).annotate({
@@ -222,7 +222,7 @@ export const UpdateTaskInput = Schema.Struct({
 });
 
 export const DeleteTaskInput = Schema.Struct({
-  ref: text('The task `ref` from list_tasks.'),
+  ref: text('The task `ref` from list_tasks or search.'),
 });
 
 export const SearchContactsInput = Schema.Struct({
@@ -230,6 +230,41 @@ export const SearchContactsInput = Schema.Struct({
     Schema.Number.annotate({ description: 'Most matches to return (default 8, at most 25).' }),
   ),
   query: text('Part of a name or email address.'),
+});
+
+export const SearchInput = Schema.Struct({
+  calendars: Schema.optionalKey(
+    Schema.Array(text('A calendar `ref` from list_calendars.')).annotate({
+      description:
+        'Search events in these calendars only. Default: every calendar this agent may read in full. Naming calendars without `lists` leaves tasks out.',
+    }),
+  ),
+  fromDate: Schema.optionalKey(
+    IsoDate.annotate({
+      description:
+        'First day searched, YYYY-MM-DD, at most two years from today. Default: no first day. With a first or last day, tasks without a due day are left out.',
+    }),
+  ),
+  kind: Schema.optionalKey(
+    SearchKind.annotate({ description: 'Only events or only tasks. Default: both.' }),
+  ),
+  lists: Schema.optionalKey(
+    Schema.Array(text('A task list `ref` from list_task_lists.')).annotate({
+      description:
+        'Search tasks in these lists only. Default: every list this agent may read. Naming lists without `calendars` leaves events out.',
+    }),
+  ),
+  query: text(
+    'The words to find, at most 200 characters. An item matches when it holds every word, in its title, notes, place or guests.',
+  ),
+  timeZone: Schema.optionalKey(
+    text('IANA zone for reading `fromDate`/`toDate` and for the returned times.'),
+  ),
+  toDate: Schema.optionalKey(
+    IsoDate.annotate({
+      description: 'Last day searched, YYYY-MM-DD (inclusive), at most two years from today.',
+    }),
+  ),
 });
 
 export const GetRequestInput = Schema.Struct({
@@ -341,6 +376,13 @@ export const TOOLS = {
     kind: 'write',
     name: 'respond_to_event',
     title: 'Respond to invitation',
+  }),
+  search: tool({
+    description: `Finds events of any age (Apple Calendar events: two years either side of today) and tasks, with or without a due day, by the words they hold, in the calendars and lists this agent may read in full. A word is met whole, at the start of a word, or inside one from three letters on; case and accents do not matter, spelling does. A repeating event is returned once, as its next occurrence (looked for up to two years ahead), or its latest when none is left. Returns \`best\` (up to three hits that match better than the rest, when more than six match; they are in no other group), \`upcoming\` events soonest first, \`past\` events latest first and \`tasks\`, at most 50 each; \`truncated\` says a group held more, so narrow the search. Free/busy-only calendars are not searched. ${UNTRUSTED}`,
+    input: SearchInput,
+    kind: 'read',
+    name: 'search',
+    title: 'Search events and tasks',
   }),
   search_contacts: tool({
     description:

@@ -34,6 +34,11 @@ The class found in the most PRs (54), almost all by Opus.
   `x ?? (null === 'v')` and passes on any text (#230, #317).
 - Which branch, ordering or failure path did you add that no test fails
   without? Name the test for each.
+- Two guards over one outcome (a filter inside a query, and a check of
+  what comes back): a test that reads only the outcome passes with
+  either one gone. Test each through what only it changes: for a search
+  held to a grant, the best matches and `truncated`, which are counted
+  before the second check (#410).
 - An assertion that pins a design you rejected ("the row is kept, so no
   full pass ran"): did you run it against that design? Under `it.effect`
   the clock stands at 0, so a full pass's `deleteStale`, and every other
@@ -182,12 +187,17 @@ The class found in the most PRs (54), almost all by Opus.
 - If a recurrence check needs only occurrence starts, does it still work
   for a zero-duration event rather than relying on visible overlap?
 - Which zone does each date computation use, and is it the one its
-  consumer means? Does it hold in DST's repeated hour, for all-day rows,
-  at 23:59 and 24:00, and for `Etc/UTC` aliases?
+  consumer means? Does it hold in DST's repeated hour and its skipped
+  one, for all-day rows, at 23:59 and 24:00, and for `Etc/UTC` aliases?
+  A reminder's due time is wall-clock: its draft, label or row never
+  goes through the zone (#404).
 - Does every path that changes a draft's times keep its end date
   (overnight, 25-hour and Friday-to-Saturday drafts)?
 - Does each turn, slot, rename or kind switch date or undate a to-do on
   purpose (`saidDay`)?
+- Where one item stands for another (a saved item's block for its
+  draft), does the match compare the kind, not only the place? A to-do
+  on a day is not the all-day event it is turning into (#404).
 
 ## "Changed" and the UI
 

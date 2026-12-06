@@ -26,7 +26,7 @@ import {
 } from 'react';
 import { ChevronDownIcon, ChevronUpIcon, ListIcon, RepeatIcon } from '../ui/icons.tsx';
 import type { ColorLookup } from './colors.ts';
-import { DraftChip } from './DraftBlock.tsx';
+import { DraftChip, DraftLaneTrace } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { FOLD_POPOVER_WIDTH, TaskFoldPopover } from './TaskFoldPopover.tsx';
 import { eventLook, stripes, useTint } from './tint.ts';
@@ -271,7 +271,7 @@ export function AllDayLane({
   /** Whether the uncapped lane would exceed the collapsed rows — only then is the chevron offered. */
   collapsible: boolean;
   colorOf: ColorLookup;
-  /** The editor's all-day drafts in the lane, by span id. */
+  /** The editor's all-day drafts in the lane, and where the focused one was, by span id. */
   draftById: ReadonlyMap<string, DraftOccurrence>;
   drag: ReturnType<typeof useEventDrag>;
   /** Today's folded backlog, by span id (`taskFoldKey`). */
@@ -430,16 +430,19 @@ export function AllDayLane({
               }
               const draft = draftById.get(span.id);
               if (draft) {
-                return (
+                const style = {
+                  left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
+                  top: span.row * LANE_ROW_PX + 4,
+                  width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,
+                };
+                return draft.kind === 'was' ? (
+                  <DraftLaneTrace key={span.id} occurrence={draft} style={style} />
+                ) : (
                   <DraftChip
                     key={span.id}
                     occurrence={draft}
                     onClick={onDraftClick}
-                    style={{
-                      left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
-                      top: span.row * LANE_ROW_PX + 4,
-                      width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,
-                    }}
+                    style={style}
                   />
                 );
               }

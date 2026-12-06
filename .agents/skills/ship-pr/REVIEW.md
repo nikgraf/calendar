@@ -30,7 +30,10 @@ prints the path.
   Opus; pin a full model id with `REVIEW_CLAUDE_MODEL` only to repeat a
   run. A Claude session may run the same agent as a subagent instead, but
   then it shares your worktree: stage by name and keep your edits away
-  from the files it reads until it reports.
+  from the files it reads until it reports. That is also the way when
+  the script ends in "OAuth session expired and could not be refreshed":
+  the CLI's own sign-in has lapsed (Nik signs it in again with `claude`,
+  then `/login`), while the session's subagents still run.
 - **Codex** runs `codex review --base <base>` with model `gpt-6-astra` and
   `model_reasoning_effort` `xhigh` (`REVIEW_CODEX_MODEL` overrides the
   model). It pins `review_model` too, which would otherwise win over
