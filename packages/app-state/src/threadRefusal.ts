@@ -120,6 +120,24 @@ export const todoMoveRefusal = (held: ReminderOnly, move: TodoMove): string | un
 export const guestsRefusal = (guests: boolean, canInvite: boolean): string | undefined =>
   guests && !canInvite ? 'This calendar’s guests can’t be changed here.' : undefined;
 
+/**
+ * Whether guests a turn changes can be saved: in the calendar the turn
+ * names (`named`), else where the draft is (`own`) — and, for a stored
+ * event, in the calendar it is stored in too (`stored`). Save writes a
+ * stored event's changes there before it moves it, and a calendar that
+ * takes no guest list refuses the whole update: "move it to Work and
+ * invite Anna" said to an Apple event would open a draft Save turns down.
+ */
+export const turnInvites = ({
+  named,
+  own,
+  stored,
+}: {
+  readonly named: boolean | undefined;
+  readonly own: boolean;
+  readonly stored: boolean | undefined;
+}): boolean => (named ?? own) && (stored ?? true);
+
 const ruleOf = (item: QuickAddItem): string =>
   recurrenceKey(item.kind === 'event' ? item.prefill.recurrence : undefined);
 

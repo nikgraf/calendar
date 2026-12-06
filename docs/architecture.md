@@ -2152,7 +2152,9 @@ gateway carries all of it. Details, limits and the threat model:
   takes no time of day and no alert on a list that keeps a due day only
   (a Google task: `todoTimeRefusal`, `todoAlertRefusal`), an event no
   change of guests on a calendar that takes no guest list
-  (`guestsRefusal`), and the card and rows leave out a time, alerts or
+  (`guestsRefusal`; a stored event's own calendar counts beside one the
+  turn names, since Save writes its changes there before it moves it:
+  `turnInvites`, `editorCapabilities`), and the card and rows leave out a time, alerts or
   guests a draft carries from a first phrase (`DraftKeeps`). A turn that
   names a Google list for a new reminder holding a time, alerts, a
   priority or a repeat is refused with what the list would drop

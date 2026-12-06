@@ -63,6 +63,7 @@ import {
   todoAlertRefusal,
   todoMoveRefusal,
   todoTimeRefusal,
+  turnInvites,
   type TurnLimits,
   turnRefusal,
 } from './threadRefusal.ts';
@@ -1062,7 +1063,8 @@ export const useThreadEditor = ({
    * Why a turn cannot be taken (`Refuse`). A turn that names a calendar
    * or a list is held to what that one keeps: a time said with "on my
    * Reminders list" is kept there, guests invited with "in the Home
-   * calendar" are not where Home takes none, and a new reminder does not
+   * calendar" are not where Home takes none — nor for a stored event
+   * whose own calendar takes none (`turnInvites`) — and a new reminder does not
    * go to a list that would drop what it holds (`todoMoveRefusal`). A
    * stored event's own limits (`turnRefusal`) count where it lives, and a
    * part of a series does not move.
@@ -1075,8 +1077,15 @@ export const useThreadEditor = ({
     container?: ContainerChange,
   ): string | undefined => {
     const timed = container?.kind === 'list' ? listKeepsTime(container.key) : keepsTime(draft);
-    const invites =
-      container?.kind === 'calendar' ? calendarInvites(container.key) : keepsGuests(draft);
+    const stored = eventModel.existing;
+    const invites = turnInvites({
+      named: container?.kind === 'calendar' ? calendarInvites(container.key) : undefined,
+      own: keepsGuests(draft),
+      stored:
+        stored === undefined
+          ? undefined
+          : calendarInvites(`${stored.accountId}:${stored.calendarId}`),
+    });
     const moves = container?.kind === 'calendar' && container.key !== calendarOf(draft);
     return (
       todoTimeRefusal(draft.item, after, timed) ??

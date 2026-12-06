@@ -5,6 +5,7 @@ import {
   todoAlertRefusal,
   todoMoveRefusal,
   todoTimeRefusal,
+  turnInvites,
   type TurnLimits,
   turnRefusal,
 } from './threadRefusal.ts';
@@ -239,5 +240,21 @@ describe('todoMoveRefusal', () => {
 
   it('leaves a stored reminder to Save, which asks before it moves one', () => {
     expect(todoMoveRefusal(timed, { ...move, stored: true })).toBeUndefined();
+  });
+});
+
+describe('turnInvites', () => {
+  it('goes by the calendar the turn names, else by the draft’s own', () => {
+    expect(turnInvites({ named: undefined, own: true, stored: undefined })).toBe(true);
+    expect(turnInvites({ named: undefined, own: false, stored: undefined })).toBe(false);
+    expect(turnInvites({ named: true, own: false, stored: undefined })).toBe(true);
+    expect(turnInvites({ named: false, own: true, stored: undefined })).toBe(false);
+  });
+
+  it('holds a stored event to the calendar it is stored in too: its guests are written there first', () => {
+    // "Move it to Work and invite Anna", said to an event stored where no guests are taken.
+    expect(turnInvites({ named: true, own: false, stored: false })).toBe(false);
+    expect(turnInvites({ named: true, own: true, stored: true })).toBe(true);
+    expect(turnInvites({ named: undefined, own: true, stored: true })).toBe(true);
   });
 });

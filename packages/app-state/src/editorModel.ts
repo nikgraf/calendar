@@ -220,10 +220,15 @@ const groupsBy = <T>(
   return [...groups].map(([label, entries]) => ({ items: entries, label }));
 };
 
+/** Whether a calendar takes a guest list: a Google one does, one the app does not know is taken as one. */
+const takesGuests = (calendar: CalendarInfo | undefined): boolean =>
+  (calendar?.provider ?? 'google') === 'google';
+
 /**
  * What the editor offers for an event, from the calendar it lives in and
  * the one picked. Guests and RSVPs exist only on Google (EventKit cannot
- * write attendees); an event in a calendar we cannot write opens as a
+ * write attendees), so a stored event takes guests only where both its
+ * own calendar and the picked one do; an event in a calendar we cannot write opens as a
  * viewer; and moving takes the whole series, so an occurrence-scoped edit
  * keeps its calendar.
  */
@@ -245,7 +250,9 @@ export const editorCapabilities = ({
   const readOnly =
     isExisting && sourceCalendar !== undefined && !isCalendarWritable(sourceCalendar);
   return {
-    canInvite: (targetCalendar?.provider ?? 'google') === 'google',
+    // A stored event's changes are written where it is stored, and a move
+    // follows them (`save`): its guests need both calendars to take them.
+    canInvite: takesGuests(targetCalendar) && (!isExisting || takesGuests(sourceCalendar)),
     canMoveCalendar: isExisting && !readOnly && (!isRecurring || scope === 'series'),
     canRsvp: (sourceCalendar?.provider ?? 'google') === 'google' && hasOwnAttendee,
     /** A repeating event keeps its kind (see `recurringTimesError`). */
