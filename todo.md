@@ -8,15 +8,19 @@ was written; re-verify before starting one.
 
 ## Tier 0 — bugs
 
-- [ ] An alert change on a reminder turns its location alarm into an
-      "At time" alert (it sat among the Reminders follow-ups; a field
-      dropped silently is a bug). The bridge reads every alarm without an
-      absolute date as an offset, so a location alarm (offset 0) shows as
-      "At time", and a write that carries `alarms`, the form's or the
-      Assistant's, keeps only the absolute alarms and makes the rest from
-      the offsets (`RemindersBridge.swift`: `reminderDTO`, `apply`): the
-      place is gone. Keep location alarms through the write and out of
-      the offsets. Swift in both native hosts: the iOS fingerprint moves.
+- [ ] An alert change or a move to another Reminders list turns a
+      reminder's location alarm into an "At time" alert (it sat among the
+      Reminders follow-ups; a field dropped silently is a bug). The bridge
+      reads every alarm without an absolute date as an offset, so a
+      location alarm (offset 0) shows as "At time", and a write that
+      carries `alarms` (an alert change, the form's or the Assistant's, and
+      every Reminders → Reminders `moveTask`) keeps only the absolute
+      alarms and makes the rest from the offsets (`RemindersBridge.swift`:
+      `reminderDTO`, `apply`): the place is gone. A conversion to an event
+      carries it as an alert at the time. Read from the code, never seen
+      on EventKit: probe it first (`ios-simulator` skill). Keep location
+      alarms through the write and out of the offsets. Swift in both
+      native hosts: the iOS fingerprint moves.
 
 ## Tier 1 — AI features
 
@@ -116,8 +120,9 @@ was written; re-verify before starting one.
       match learned from phrases already said); Siri as a way in (an
       App Shortcut that asks for the phrase; iOS 27's calendar schema
       where Siri AI is available, not in the EU nor in German as of
-      2026-10); keep listening and hold to talk on an iPhone (#377: the live
-      reading beside the listening, a sheet's pan taking a hold).
+      2026-10); hold to talk on an iPhone, where a sheet's pan may take
+      the hold (#377; its other iPhone gap, a reading beside the live
+      recognisers, #381 closed).
 - [ ] Dictated place names (two iPhone recordings, 2026-11-06,
       `docs/decisions.md` → "Calendar: editing, gestures, views",
       "Places nearby first", "A misheard place is looked for as its other
@@ -184,20 +189,17 @@ was written; re-verify before starting one.
       model task with bench cases, not a word list).
 - [ ] Ask your calendar follow-ups (shipped in #407, `docs/decisions.md`
       → AI) — actions from an answer ("plan the one after").
-- [ ] Served-model follow-ups (shipped in #184, `docs/decisions.md` →
-      AI) — a served model now answers only capture, and find a time
-      until the Assistant's model is here; capture has no bench: measure
-      it first. Then: no thinking and
-      the strict schema on Ollama (the app sends the schema as `format`
-      with only the title required and turns thinking off on neither
-      route; on Assistant phrases, 2026-11-11, Gemma 4 E2B scored 40 of
-      70 at 4.1 s a turn asked that way, and 59 at 0.7 s over the
-      OpenAI-compatible route with every field required and
-      `reasoning_effort: "none"`); the model's own context from Ollama's
-      `/api/show` instead of the fixed `num_ctx`; image input for a
-      served model (Gemma 4 takes images, so capture could skip OCR); the
-      `ModelInfo` capability record beyond the context (modalities,
-      guided JSON) once a feature reads it.
+- [ ] Served-model follow-ups (shipped in #184 and #405,
+      `docs/decisions.md` → AI) — a served model now answers only
+      capture, and find a time until the Assistant's model is here;
+      capture has no bench (#405 measured it with a throwaway probe).
+      Find a time with thinking on for its prompt alone (Gemma 4 E2B: 38
+      of 124 at 1.4 s without, 70 at 10 s with, where an empty answer
+      scores 33); the model's own context from Ollama's `/api/show`
+      instead of the fixed `num_ctx`; image input for a served model
+      (Gemma 4 takes images, so capture could skip OCR); the `ModelInfo`
+      capability record beyond the context (modalities, guided JSON)
+      once a feature reads it.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.
@@ -231,10 +233,10 @@ was written; re-verify before starting one.
       required; only Reminders → Reminders re-homes in place and keeps it
       undated).
 - [ ] Crowded day on the iPhone (left by #400, `docs/decisions.md` → "A
-      crowded day: rails, then overlap") — in Week and 2 Days a block
-      whose end a later one covers cannot be resized from the grid: the
-      hold on its bottom edge moves the block on top (the editor still
-      changes its times, and the Day view draws it uncovered). iOS has no
+      crowded day: rails, then overlap") — in Week and 2 Days, and in Day
+      once enough lie abreast (five on a 393-pt iPhone), a block whose end
+      a later one covers cannot be resized from the grid: the hold on its bottom edge moves the block
+      on top (the editor still changes its times). iOS has no
       selected block to bring forward as the desktop has, so it needs a
       way in first: a resize handle on the opened event, or a block
       brought forward by its first hold. With it, what a tap on a week's
@@ -252,7 +254,8 @@ was written; re-verify before starting one.
       find-a-time counts them the same way);
       a Swift relay in place of the TS one so the RunAsNode fuse can be
       flipped (`@electron/fuses`); moves and conversions as tools;
-      MCP `subscriptions/listen` fed by the invalidation bus; access from
+      `search` days past the window's end (a last day capped there for a
+      cost #411 removed); MCP `subscriptions/listen` fed by the invalidation bus; access from
       another machine (needs real transport auth — out of scope so far).
       Manual checks still open: a real Hermes/OpenClaw session, the relay
       under the notarized build from `/Applications`, relay auto-launch,
