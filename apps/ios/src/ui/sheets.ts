@@ -163,6 +163,15 @@ export const captureMayOpen = (
 ): boolean => current.kind === 'none' && formSheetGone && !settingsOpen;
 
 /**
+ * Whether words that act on an Ask answer may open their editor: only
+ * over nothing. The words take a moment to read, and a row tapped
+ * meanwhile asks for its own sheet, whose route is not up yet (the Ask
+ * screen is still in front): that is the later thing the person did, and
+ * it stays. The thread then says the act opened nothing (`landingTurn`).
+ */
+export const actMayOpen = (current: Sheet): boolean => current.kind === 'none';
+
+/**
  * The detail's Delete likewise, once the write answers: it closes the
  * sheet only while that shows an event the delete took (`deleteTakes`:
  * this one, or a sibling with a series' scope) — a detail, or an editor

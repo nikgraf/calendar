@@ -103,10 +103,13 @@ export type AskActLookup = Pick<BackendClient, 'getEvent' | 'getEventsInRange' |
 
 /**
  * An answer's entry as it is stored now, or null when it is not found
- * again (deleted, or moved out of the lookup's reach: `lookUpEvent`). The
- * row is a copy from when the question was asked; this is what an editor
- * may open on. Rejects when the backend cannot say, which is not the
- * same as gone.
+ * again: deleted, or moved where the lookup does not follow it — an
+ * event is looked for in the calendar the row names (`lookUpEvent`) and
+ * a Google task on its list; only a reminder is followed to another
+ * list, by EventKit's stable id (the backend's `getTask`). The row is a
+ * copy from when the question was asked; this is what an editor may open
+ * on. Rejects when the backend cannot say, which is not the same as
+ * gone.
  */
 export const askActEntryNow = async (
   backend: AskActLookup,

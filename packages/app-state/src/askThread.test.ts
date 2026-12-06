@@ -7,6 +7,7 @@ import {
   EventSearchHit,
   type SearchBestHit,
   type SearchQuery,
+  TaskListInfo,
   TaskRecord,
   Temporal,
 } from '@calendar/core';
@@ -26,20 +27,40 @@ import {
 
 const EMPTY: AskResult = { near: [], past: 0, rows: [], upcoming: 0 };
 
-/** What the store holds now: an act reads its entry again from here. */
+/**
+ * What the store holds now: an act reads its entry again from here, as
+ * the backend answers. An event is kept under its account, calendar and
+ * id, a to-do under its account, list and id: one asked for in another
+ * calendar or list is not found — but for a reminder, which the backend
+ * follows to another list by EventKit's stable id (`getTask`).
+ */
 const storeOf = (stored: {
   readonly events?: ReadonlyArray<EventRecord>;
   readonly tasks?: ReadonlyArray<TaskRecord>;
 }): Pick<AskInput['backend'], 'getEvent' | 'getEventsInRange' | 'getTask'> => ({
-  getEvent: ({ eventId }) =>
-    Effect.succeed(stored.events?.find((event) => event.id === eventId) ?? null),
+  getEvent: ({ accountId, calendarId, eventId }) =>
+    Effect.succeed(
+      stored.events?.find(
+        (event) =>
+          event.accountId === accountId && event.calendarId === calendarId && event.id === eventId,
+      ) ?? null,
+    ),
   getEventsInRange: ({ rangeEndUtc, rangeStartUtc }) =>
     Effect.succeed(
       (stored.events ?? []).filter(
         (event) => event.startUtc < rangeEndUtc && event.endUtc > rangeStartUtc,
       ),
     ),
-  getTask: ({ taskId }) => Effect.succeed(stored.tasks?.find((task) => task.id === taskId) ?? null),
+  getTask: ({ accountId, listId, taskId }) =>
+    Effect.succeed(
+      stored.tasks?.find(
+        (task) => task.accountId === accountId && task.listId === listId && task.id === taskId,
+      ) ??
+        stored.tasks?.find(
+          (task) => task.accountId === accountId && task.id === taskId && task.provider === 'apple',
+        ) ??
+        null,
+    ),
 });
 
 const inputWith = (asked: Array<{ answer: AskAnswer; query: SearchQuery }>): AskInput => ({
@@ -246,18 +267,15 @@ describe('an act asked of an answer', () => {
     });
   });
 
-  it('holds a change to the calendar the entry is in now', async () => {
-    const first = await answerQuestion('lunch sarah | | latest', [], inputFinding([lunch]));
-    // Moved since the answer into a calendar that takes no change.
-    const shared = new EventRecord({ ...lunch.hit.event, calendarId: 'shared' });
+  it('holds a change to an entry whose calendar takes none, and still copies it', async () => {
     const input: AskInput = {
-      ...inputFinding([lunch], { events: [shared] }),
+      ...inputFinding([lunch]),
       calendars: [
         new CalendarInfo({
           accessRole: 'reader',
           accountId: 'acc',
           colorHex: '#123456',
-          id: 'shared',
+          id: 'cal',
           isPrimary: false,
           isVisible: true,
           provider: 'google',
@@ -266,6 +284,7 @@ describe('an act asked of an answer', () => {
         }),
       ],
     };
+    const first = await answerQuestion('lunch sarah | | latest', [], input);
     await expect(answerQuestion('change: | +1', [first], input)).resolves.toMatchObject({
       outcome: {
         kind: 'failed',
@@ -273,7 +292,80 @@ describe('an act asked of an answer', () => {
       },
     });
     const copied = await answerQuestion('new: | +1', [first], input);
-    expect(copied.outcome).toMatchObject({ act: 'new', row: { hit: { event: shared } } });
+    expect(copied.outcome).toMatchObject({ act: 'new', row: { hit: { event: lunch.hit.event } } });
+  });
+
+  it('does not follow an event or a task elsewhere: it is no longer where it was found', async () => {
+    const first = await answerQuestion('lunch sarah | | latest', [], inputFinding([lunch]));
+    // Moved since the answer (an act before this one put it in another calendar).
+    const moved = new EventRecord({ ...lunch.hit.event, calendarId: 'family' });
+    await expect(
+      answerQuestion('change: | +1', [first], inputFinding([lunch], { events: [moved] })),
+    ).resolves.toMatchObject({
+      outcome: {
+        kind: 'failed',
+        reason:
+          '“Lunch with Sarah” is no longer where it was found. Ask about it again, then say what to do with it.',
+      },
+    });
+    const stamps = new TaskRecord({
+      accountId: 'acc',
+      id: 'stamps',
+      listId: 'errands',
+      provider: 'google',
+      status: 'needsAction',
+      title: 'Buy stamps',
+      updatedAt: 0,
+    });
+    const todo: SearchBestHit = { kind: 'task', task: stamps };
+    const found = await answerQuestion('stamps | | list', [], inputFinding([todo]));
+    const elsewhere = new TaskRecord({ ...stamps, listId: 'home' });
+    await expect(
+      answerQuestion('new: | +1', [found], inputFinding([todo], { tasks: [elsewhere] })),
+    ).resolves.toMatchObject({
+      outcome: {
+        kind: 'failed',
+        reason:
+          '“Buy stamps” is no longer where it was found. Ask about it again, then say what to do with it.',
+      },
+    });
+  });
+
+  it('follows a reminder to the list it is on now, and holds a change where that list takes none', async () => {
+    const milk = new TaskRecord({
+      accountId: 'apple-reminders',
+      id: 'milk',
+      listId: 'groceries',
+      provider: 'apple',
+      status: 'needsAction',
+      title: 'Buy milk',
+      updatedAt: 0,
+    });
+    const todo: SearchBestHit = { kind: 'task', task: milk };
+    const found = await answerQuestion('milk | | list', [], inputFinding([todo]));
+    // Moved since the answer, in Reminders, onto a list shared read-only.
+    const shared = new TaskRecord({ ...milk, listId: 'shared' });
+    const input: AskInput = {
+      ...inputFinding([todo], { tasks: [shared] }),
+      taskLists: [
+        new TaskListInfo({
+          accountId: 'apple-reminders',
+          id: 'shared',
+          isVisible: true,
+          provider: 'apple',
+          readOnly: true,
+          title: 'Shared',
+        }),
+      ],
+    };
+    await expect(answerQuestion('change: | +1', [found], input)).resolves.toMatchObject({
+      outcome: {
+        kind: 'failed',
+        reason: '“Buy milk” can’t be changed: its list is read-only.',
+      },
+    });
+    const copied = await answerQuestion('new: | +1', [found], input);
+    expect(copied.outcome).toMatchObject({ act: 'new', row: { kind: 'task', task: shared } });
   });
 
   it('says so when the entry is no longer there', async () => {

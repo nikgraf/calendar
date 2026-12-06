@@ -1573,7 +1573,10 @@ details, or Custom), so a calendar can be shared without the details.
   through `findCurrentEvent`, a to-do through `getTask`): an act before
   it, a sync or another device may have changed it, and an editor opened
   on the old row would write the old fields back. Not found again is a
-  reason in the thread too. The turn
+  reason in the thread too: deleted, or moved where the lookup does not
+  follow it (an event is looked for in the calendar the row names, a
+  Google task on its list; only a reminder is followed to another list,
+  where a change is held again to what that list takes). The turn
   (`acted`) carries no plan, so the next question still follows up on
   the one that found the entry, and it shows what was opened and the
   entry's row. `useAskThread` hands the app the editor to open
@@ -1600,7 +1603,8 @@ details, or Custom), so a calendar can be shared without the details.
   whether the editor opened, and it does not once the thread is no longer
   in front (desktop: the panel shows something else, and going back to
   the search drops the question on its way; iOS: the screen was left,
-  another tab is in front, or a row's sheet is over it). The turn then
+  another tab is in front, or a row's sheet is over it or asked for,
+  `actMayOpen`). The turn then
   says that nothing was opened (`landingTurn`). A kept session of such a
   thread has the origin `answer`.
 
@@ -2149,7 +2153,11 @@ gateway carries all of it. Details, limits and the threat model:
   (a Google task: `todoTimeRefusal`, `todoAlertRefusal`), an event no
   change of guests on a calendar that takes no guest list
   (`guestsRefusal`), and the card and rows leave out a time, alerts or
-  guests a draft carries from a first phrase (`DraftKeeps`). A to-do kept without a due day is dated by a turn that
+  guests a draft carries from a first phrase (`DraftKeeps`). A turn that
+  names a Google list for a new reminder holding a time, alerts, a
+  priority or a repeat is refused with what the list would drop
+  (`todoMoveRefusal`): by hand the Task | Reminder switch asks first, and
+  words have no such question. A to-do kept without a due day is dated by a turn that
   gives a day or a time — also the day it already reads, where the
   words state it (a refinement's `saidDay`). A place is its text and
   its pin: another point picked under the same text, or the pin let go

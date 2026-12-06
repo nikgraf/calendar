@@ -118,8 +118,10 @@ interface Containers {
 /**
  * An act on its entry as it is stored now. The answer's row is a copy
  * from when the question was asked: an act before this one may have
- * saved a change to it, and so may a sync. Not found again, or no longer
- * in a calendar or list that takes a change, is a reason in the thread.
+ * saved a change to it, and so may a sync. Not found again — deleted, or
+ * moved where the lookup does not follow it (`askActEntryNow`) — is a
+ * reason in the thread, and so is a reminder found on another list that
+ * takes no change.
  */
 const onEntryNow = async (
   acted: Extract<AskOutcome, { readonly kind: 'acted' }>,

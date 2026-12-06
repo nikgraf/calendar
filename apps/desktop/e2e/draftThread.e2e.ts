@@ -622,6 +622,24 @@ describe('The draft thread', () => {
           (await readTasks(app.userDataDir)).find((task) => task.title === 'Buy stamps')?.listId,
       )
       .toBe('ek-groceries');
+
+    // A new reminder that holds a time is not moved to the Google list by
+    // words: the list keeps none, and by hand the Task | Reminder switch
+    // asks first. The turn says so, and nothing of it lands.
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.say('todo: Water the plants | +1 | 08:00');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    const steps = await cdp.evaluate(stepPosition);
+    await cdp.say('list errands');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'Moving it to Errands drops the due time. Choose “Task” to move it.',
+    );
+    expect(await cdp.evaluate(stepPosition)).toBe(steps);
+    expect(await cdp.evaluate(valueOf, LIST)).toBe(`${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`);
+    expect(await cdp.evaluate(headingIs, 'New reminder')).toBe(true);
   });
 
   it('starts new events and the Assistant’s drafts in the default calendar Settings › Calendar picks', async () => {

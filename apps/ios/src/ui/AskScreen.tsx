@@ -196,15 +196,9 @@ export function AskScreen() {
     calendars,
     model: demo ? lessonDemoModel : asker.model,
     // Words that say what to do with an answer's entry: its editor, over
-    // this screen. Read once the screen is no longer in front, they open
-    // nothing, and the thread says so.
-    onAct: (opening) => {
-      if (!inFront.current) {
-        return false;
-      }
-      host.actOn(opening);
-      return true;
-    },
+    // this screen. Read once the screen is no longer in front, or a row's
+    // sheet was asked for, they open nothing, and the thread says so.
+    onAct: (opening) => inFront.current && host.actOn(opening),
     taskLists,
     timeZone,
   });

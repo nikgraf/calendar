@@ -120,7 +120,12 @@ const containerLines = ({ calendars, lists }: TunedContainers): ReadonlyArray<st
  * first phrase that names a list and no calendar is written as a to-do,
  * whatever kind the answer gave: that is how the app reads the same
  * answer (`answerResult`), and the label has to say what the thread's
- * next turn then shows as its draft.
+ * next turn then shows as its draft. On a later turn the kind is the
+ * answer's own, not the draft's: where the teacher turns an event into a
+ * to-do on a list, the label says so. The app keeps a later turn's kind
+ * for now and so drops that list (`placedIn`), which changes nothing
+ * there; the label stays what the words mean, not what the app does with
+ * them today.
  */
 export const tunedAnswer = (
   answer: unknown,

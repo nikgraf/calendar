@@ -32,6 +32,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -51,6 +52,7 @@ import { RouteFade } from './RouteFade.tsx';
 import { TaskDetailSheet } from './TaskDetailSheet.tsx';
 import { TaskFoldSheet } from './TaskFoldSheet.tsx';
 import {
+  actMayOpen,
   cancelEditor,
   captureMayOpen,
   closeDeleted,
@@ -87,9 +89,10 @@ export interface EditorHost {
   /**
    * The editor for words that say what to do with an Ask answer's entry
    * (`askActOpening`): a draft like it, or the entry itself, on the
-   * Assistant, which says the words.
+   * Assistant, which says the words. False when a sheet was asked for
+   * meanwhile (`actMayOpen`): nothing opens.
    */
-  readonly actOn: (opening: AskActOpening) => void;
+  readonly actOn: (opening: AskActOpening) => boolean;
   readonly closeAll: () => void;
   /** The event editor: a slot, a prefill, an existing event (a to-do `initialKind` converts). */
   readonly editEvent: (seed: EditSeed, options?: { readonly initialKind?: ItemKind }) => void;
@@ -172,6 +175,13 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   if (inRoute(sheet) && routeSheet !== sheet) {
     setRouteSheet(sheet);
   }
+  // The sheet as last committed, for a caller that is told at once whether
+  // its own opened (`actOn`): a row tapped a moment before counts, its
+  // route not up yet.
+  const sheetNow = useRef<Sheet>(NONE);
+  useLayoutEffect(() => {
+    sheetNow.current = sheet;
+  }, [sheet]);
   const presented = useRef(false);
   const previousSheet = useRef<Sheet>(NONE);
   // When the last page sheet (birthday, a fold's list) has slid away.
@@ -568,8 +578,13 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   };
 
   const host: EditorHost = {
-    actOn: ({ seed, task }) =>
-      setSheet({ kind: 'edit', opening: nextOpening(), opensOn: 'assistant', seed, task }),
+    actOn: ({ seed, task }) => {
+      if (!actMayOpen(sheetNow.current)) {
+        return false;
+      }
+      setSheet({ kind: 'edit', opening: nextOpening(), opensOn: 'assistant', seed, task });
+      return true;
+    },
     closeAll: () => setSheet(NONE),
     editEvent: (seed, options) =>
       setSheet({

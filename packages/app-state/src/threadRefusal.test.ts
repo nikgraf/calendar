@@ -3,6 +3,7 @@ import type { QuickAddItem } from './quickAddItem.ts';
 import {
   guestsRefusal,
   todoAlertRefusal,
+  todoMoveRefusal,
   todoTimeRefusal,
   type TurnLimits,
   turnRefusal,
@@ -207,5 +208,36 @@ describe('todoAlertRefusal', () => {
       },
     };
     expect(todoAlertRefusal(dinner, true, false)).toBeUndefined();
+  });
+});
+
+describe('todoMoveRefusal', () => {
+  const plain = { alarms: 0, dueTime: false, priority: false, recurrence: false };
+  const timed = { ...plain, dueTime: true };
+  // A new reminder named onto a Google list.
+  const move = { fromReminders: true, name: 'Errands', stored: false, toReminders: false };
+
+  it('takes a reminder that holds nothing a Google list cannot keep', () => {
+    expect(todoMoveRefusal(plain, move)).toBeUndefined();
+  });
+
+  it('says what the list would not keep, and where the move is asked', () => {
+    expect(todoMoveRefusal(timed, move)).toBe(
+      'Moving it to Errands drops the due time. Choose “Task” to move it.',
+    );
+    expect(
+      todoMoveRefusal({ alarms: 2, dueTime: true, priority: true, recurrence: true }, move),
+    ).toBe(
+      'Moving it to Errands drops the due time, 2 alerts, the priority and the repeat rule. Choose “Task” to move it.',
+    );
+  });
+
+  it('takes a move that loses nothing: to another Reminders list, or from a Google list', () => {
+    expect(todoMoveRefusal(timed, { ...move, toReminders: true })).toBeUndefined();
+    expect(todoMoveRefusal(timed, { ...move, fromReminders: false })).toBeUndefined();
+  });
+
+  it('leaves a stored reminder to Save, which asks before it moves one', () => {
+    expect(todoMoveRefusal(timed, { ...move, stored: true })).toBeUndefined();
   });
 });

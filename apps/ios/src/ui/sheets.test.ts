@@ -7,6 +7,7 @@ import {
 } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  actMayOpen,
   cancelEditor,
   captureMayOpen,
   closeDeleted,
@@ -341,6 +342,18 @@ describe('closeDeleted', () => {
 });
 
 // The host asks on every render while a finished capture's thread is held.
+describe('actMayOpen', () => {
+  it('opens over nothing', () => {
+    expect(actMayOpen(NONE)).toBe(true);
+  });
+
+  it('leaves a sheet asked for while the words were read: a tapped row, an editor, a birthday', () => {
+    expect(actMayOpen(detail(event({ id: 'lunch', title: 'Lunch' })))).toBe(false);
+    expect(actMayOpen(newItem(1))).toBe(false);
+    expect(actMayOpen(birthday)).toBe(false);
+  });
+});
+
 describe('captureMayOpen', () => {
   const calendar = { formSheetGone: true, settingsOpen: false };
 

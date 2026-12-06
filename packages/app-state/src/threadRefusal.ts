@@ -1,4 +1,4 @@
-import type { RecurringScope } from '@calendar/core';
+import { isTaskMoveLossy, type RecurringScope, taskMoveLossSummary } from '@calendar/core';
 import { recurringTimesError, repeatScopeError } from './editorModel.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 import { recurrenceKey } from './repeatState.ts';
@@ -72,6 +72,44 @@ export const todoAlertRefusal = (
   alerts && !keepsAlerts && after.kind === 'task'
     ? 'This list keeps no alerts — an alert can’t be saved here.'
     : undefined;
+
+/** What a to-do draft holds that only a Reminders list keeps. */
+export interface ReminderOnly {
+  readonly alarms: number;
+  readonly dueTime: boolean;
+  readonly priority: boolean;
+  readonly recurrence: boolean;
+}
+
+/** A to-do going to the list a turn names. */
+export interface TodoMove {
+  /** It is on a Reminders list now. */
+  readonly fromReminders: boolean;
+  /** The list the turn names, as the picker calls it. */
+  readonly name: string;
+  /** It is a stored to-do: Save asks before it moves one. */
+  readonly stored: boolean;
+  /** The named list is a Reminders list. */
+  readonly toReminders: boolean;
+}
+
+/**
+ * Why a turn that names a Google list for a new reminder cannot be taken,
+ * or undefined: its time of day, alerts, priority and repeat have no home
+ * there, and Save would write the to-do without them. By hand the Task |
+ * Reminder switch asks before it lets them go (`switchEditorMode`); words
+ * have no such question, so the turn says what would go and where the
+ * question is asked. A stored reminder is not held here: its move is
+ * asked at Save.
+ */
+export const todoMoveRefusal = (held: ReminderOnly, move: TodoMove): string | undefined => {
+  if (move.stored || !move.fromReminders || move.toReminders) {
+    return undefined;
+  }
+  const loss = { ...held, leavesParent: false, subtasksUnnested: 0, url: false };
+  const summary = taskMoveLossSummary(loss, `Moving it to ${move.name}`);
+  return isTaskMoveLossy(loss) && summary ? `${summary} Choose “Task” to move it.` : undefined;
+};
 
 /**
  * Why a turn that changes the guests cannot be taken where the calendar

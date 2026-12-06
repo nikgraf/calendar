@@ -59,7 +59,9 @@ import type { QuickAddItem } from './quickAddItem.ts';
 import { type TaskEditorSeed, useTaskEditorModel } from './taskEditorModel.ts';
 import {
   guestsRefusal,
+  type ReminderOnly,
   todoAlertRefusal,
+  todoMoveRefusal,
   todoTimeRefusal,
   type TurnLimits,
   turnRefusal,
@@ -1043,12 +1045,27 @@ export const useThreadEditor = ({
     return calendarInvites(calendarOf(draft));
   };
   /**
+   * What a to-do draft holds that only a Reminders list keeps, once a
+   * turn made it `after`: the form's own fields for the draft it shows.
+   */
+  const reminderOnly = (draft: Draft, after: QuickAddItem): ReminderOnly => {
+    const fields =
+      draft.id === focusedDraft?.id ? taskModel.reminderFields() : draft.extras?.reminder;
+    return {
+      alarms: fields?.alarms.length ?? 0,
+      dueTime: after.kind === 'task' && after.prefill.time !== undefined,
+      priority: fields?.priority !== undefined,
+      recurrence: fields !== undefined && fields.repeat.repeat !== 'none',
+    };
+  };
+  /**
    * Why a turn cannot be taken (`Refuse`). A turn that names a calendar
    * or a list is held to what that one keeps: a time said with "on my
    * Reminders list" is kept there, guests invited with "in the Home
-   * calendar" are not where Home takes none. A stored event's own limits
-   * (`turnRefusal`) count where it lives, and a part of a series does not
-   * move.
+   * calendar" are not where Home takes none, and a new reminder does not
+   * go to a list that would drop what it holds (`todoMoveRefusal`). A
+   * stored event's own limits (`turnRefusal`) count where it lives, and a
+   * part of a series does not move.
    */
   const refuseTurn = (
     draft: Draft,
@@ -1064,6 +1081,14 @@ export const useThreadEditor = ({
     return (
       todoTimeRefusal(draft.item, after, timed) ??
       todoAlertRefusal(after, alerts, timed) ??
+      (container?.kind === 'list' && draft.item.kind === 'task'
+        ? todoMoveRefusal(reminderOnly(draft, after), {
+            fromReminders: keepsTime(draft),
+            name: container.name,
+            stored: taskModel.existing !== undefined,
+            toReminders: timed,
+          })
+        : undefined) ??
       (limits
         ? turnRefusal(draft.item, after, guests, { ...limits, canInvite: invites }, moves)
         : guestsRefusal(guests, invites))
