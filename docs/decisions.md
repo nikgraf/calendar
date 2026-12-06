@@ -994,6 +994,16 @@ was cut (pruned 2026-11-17).
   Apple's model as a turn with Undo, Enter routed by cue words (353
   lines of word rules, a model on its way out, no bench), only the
   latest query shown (2026-11-05, gone with the turns).
+- **A search's walk of a series stops at its answer** (2026-12-06, #411)
+  — a matching series is walked from where its one occurrence is
+  nearest (the end of days that ended, the start of days ahead, else
+  now), span by span to the next occurrence the rule names: days years
+  away cost what a search without days does (fifty daily series, 1.5 s
+  → 12 ms). Rejected: skipping the forward walk for days that ended (it
+  hides an occurrence still under way), spans that only grow (a counted
+  monthly series is walked from its start on every call), taking the
+  rule's "none" without an expansion. Open: that expansion makes an
+  ended counted monthly series 1.4 times slower without days.
 - **iOS account button** (2026-10-09, #157) — Settings opens from an
   account avatar at the top right, as Apple's and Google's apps do; the
   unsynced pill became its badge. Rejected: a Settings tab (the bar is
