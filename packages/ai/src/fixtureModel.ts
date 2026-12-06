@@ -3,11 +3,6 @@ import { CAPTURE_TEXT_MARKER, type CaptureItemParse, type CaptureParse } from '.
 import { FIND_TIME_PHRASE_MARKER, type FindTimeParse } from './findTime.ts';
 import { durationMinutesOf, groundBounds, groundDays, windowOf } from './grounding.ts';
 import type { LanguageModel } from './model.ts';
-import {
-  SEARCH_QUERY_CURRENT_MARKER,
-  SEARCH_QUERY_PHRASE_MARKER,
-  type SearchQueryParse,
-} from './searchQuery.ts';
 import { TextRecognitionError, type ImageInput, type TextRecognizer } from './textRecognition.ts';
 
 /**
@@ -35,11 +30,11 @@ import { TextRecognitionError, type ImageInput, type TextRecognizer } from './te
  *   Asked as the Assistant's model is (`Free time as JSON.`, no schema),
  *   it answers what the finder's word rules read in the sentence, its
  *   length only where one is said: the same search either way.
- * - A search turn: `terms | from..to | location | people | calendar |
- *   kind` — days as `+N`, `-N` or ISO, a single day alone, people and
- *   calendars comma-separated, kind `tasks` or `events` — applied to the
- *   current filters, an empty part unchanged; a sentence without a bar
- *   replaces the words only.
+ * - A question (`Calendar question as JSON.`): `words | when | answer |
+ *   calendar` (`lunch sarah | last month | count`), each part copied into
+ *   the plan; words without a bar are all words, listed. A follow-up
+ *   starts from the plan it was shown, changed by the parts given
+ *   (`| this year | count`). `nothing` asks the calendar nothing.
  */
 
 const TODAY = /Today is (\d{4}-\d{2}-\d{2})/;
@@ -86,49 +81,6 @@ const textAfter = (prompt: string, marker: string): string => {
     throw new Error(`fixture model: the prompt has no "${marker.trim()}" marker`);
   }
   return prompt.slice(index + marker.length);
-};
-
-/** A day in the search grammar: `+N` / `-N` days from the reference date, or ISO. */
-const searchDay = (token: string, referenceDate: string): string | undefined => {
-  const relative = /^([+-]\d+)$/.exec(token);
-  if (relative) {
-    return Temporal.PlainDate.from(referenceDate)
-      .add({ days: Number(relative[1]) })
-      .toString();
-  }
-  return /^\d{4}-\d{2}-\d{2}$/.test(token) ? token : undefined;
-};
-
-const list = (part: string): ReadonlyArray<string> =>
-  part
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== '');
-
-const searchTurn = (
-  current: SearchQueryParse,
-  phrase: string,
-  referenceDate: string,
-): SearchQueryParse => {
-  if (!phrase.includes('|')) {
-    return { ...current, terms: phrase.split(/\s+/).filter((word) => word !== '') };
-  }
-  const [terms = '', days = '', location = '', people = '', calendars = '', kind = ''] = phrase
-    .split('|')
-    .map((part) => part.trim());
-  const [first = '', last = first] = days.split('..').map((part) => part.trim());
-  const from = searchDay(first, referenceDate);
-  const to = searchDay(last, referenceDate);
-  return {
-    ...current,
-    ...(terms ? { terms: terms.split(/\s+/) } : {}),
-    ...(from ? { from } : {}),
-    ...(to ? { to } : {}),
-    ...(location ? { location } : {}),
-    ...(people ? { people: list(people) } : {}),
-    ...(calendars ? { calendars: list(calendars) } : {}),
-    ...(kind === 'tasks' ? { kind: 'task' } : kind === 'events' ? { kind: 'event' } : {}),
-  };
 };
 
 /** The tuned prompt's today: the day list's entry marked "(today)". */
@@ -289,6 +241,29 @@ const tunedFinderAnswer = (prompt: string): FindTimeParse => {
   };
 };
 
+/** The Assistant's model's question prompt (`tunedAsk.ts`), answered with the parts the grammar names. */
+const tunedAskFixtureAnswer = (prompt: string): Record<string, unknown> => {
+  const shown = /^Plan: (.*)$/m.exec(prompt)?.[1];
+  const question = (/^Now: (.*)$/m.exec(prompt)?.[1] ?? textAfter(prompt, 'Question: ')).trim();
+  if (/^nothing\b/i.test(question)) {
+    return { nothingToFind: true };
+  }
+  const plan = shown === undefined ? {} : (JSON.parse(shown) as Record<string, unknown>);
+  if (!question.includes('|')) {
+    return { ...plan, answer: plan['answer'] ?? 'list', words: question };
+  }
+  const [words = '', when = '', answer = '', calendar = ''] = question
+    .split('|')
+    .map((part) => part.trim());
+  return {
+    ...plan,
+    ...(answer ? { answer } : {}),
+    ...(calendar ? { calendar } : {}),
+    ...(when ? { when } : {}),
+    ...(words ? { words } : {}),
+  };
+};
+
 export const makeFixtureLanguageModel = (): LanguageModel => ({
   generateJson: async ({ jsonSchema, prompt }) => {
     // The tuned path asks without a schema.
@@ -298,6 +273,9 @@ export const makeFixtureLanguageModel = (): LanguageModel => ({
     if (jsonSchema === undefined && prompt.startsWith('Free time as JSON.')) {
       return tunedFinderAnswer(prompt);
     }
+    if (jsonSchema === undefined && prompt.startsWith('Calendar question as JSON.')) {
+      return tunedAskFixtureAnswer(prompt);
+    }
     const properties = isRecord(jsonSchema) ? jsonSchema.properties : undefined;
     const referenceDate = referenceDateOf(prompt);
     if (isRecord(properties) && 'events' in properties) {
@@ -306,12 +284,6 @@ export const makeFixtureLanguageModel = (): LanguageModel => ({
         .map((line) => parseLine(line, referenceDate))
         .filter((item): item is CaptureItemParse => item !== undefined);
       return { events } satisfies CaptureParse;
-    }
-    if (isRecord(properties) && 'terms' in properties) {
-      const currentLine = textAfter(prompt, SEARCH_QUERY_CURRENT_MARKER).split('\n')[0] ?? '{}';
-      const current = JSON.parse(currentLine) as SearchQueryParse;
-      const phrase = textAfter(prompt, SEARCH_QUERY_PHRASE_MARKER).trim();
-      return searchTurn(current, phrase, referenceDate);
     }
     if (isRecord(properties) && 'windowStartDate' in properties) {
       const title = textAfter(prompt, FIND_TIME_PHRASE_MARKER).split('|')[1]?.trim();

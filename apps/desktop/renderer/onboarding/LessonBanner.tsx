@@ -8,12 +8,12 @@ import { ChevronDownIcon, ChevronUpIcon, SparkleIcon } from '../ui/icons.tsx';
 const HINTS: Partial<Record<LessonId, string>> = {
   create:
     'Press Return to send it, or say it — the draft lands on the grid, dashed until you save.',
-  search: 'The sentence became the chips: remove one, or say more — “only tasks”, “in Vienna”.',
+  search: 'Follow up — “How many this year?” — or ask your own. A row opens the event.',
 };
 
 /**
  * The lesson's frame when the lesson is an existing surface: a line
- * above the editor's conversation or the search field saying which
+ * above the editor's conversation or the Ask thread saying which
  * lesson this is and what to try, with Skip until it was tried. The
  * surface itself is the real thing; nothing else changes.
  */

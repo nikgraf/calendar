@@ -27,6 +27,7 @@ import { CALLOUT_CLASS } from '../ui/calloutStyles.ts';
 import { Copyable } from '../ui/Copyable.tsx';
 import { ARM_DELAY_MS } from './AgentApprovalDialog.tsx';
 import { type AgentAction, agentActionQuestion } from './agentActions.ts';
+import { CommandLinkLine } from './CommandLinkLine.tsx';
 import { useAgentsLoad } from './useAgentsState.ts';
 import {
   SETTINGS_BUTTON_CLASS as BUTTON,
@@ -583,6 +584,7 @@ export function AgentsSection() {
         A grant limits agents that connect here; it does not protect your data from other software
         running as you.
       </p>
+      <CommandLinkLine link={state.commandLink} />
       {notice ? (
         <p className="mt-2 text-xs text-warning" role="status">
           {notice}

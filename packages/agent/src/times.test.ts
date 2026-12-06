@@ -137,6 +137,24 @@ describe('updateTimes', () => {
     );
   });
 
+  it('a moved start keeps no length too, but a named end must be after start', () => {
+    const instant: ExistingTimes = { ...timed, endUtc: timed.startUtc };
+    expect(valueOf(updateTimes({ start: '2026-10-02T09:00' }, instant, 'UTC'))).toEqual({
+      endUtc: at('2026-10-02T07:00:00Z'),
+      isAllDay: false,
+      startTimeZone: 'Europe/Vienna',
+      startUtc: at('2026-10-02T07:00:00Z'),
+    });
+    expect(messageOf(updateTimes({ end: '2026-10-01T14:00:00+02:00' }, timed, 'UTC'))).toMatch(
+      /after start/u,
+    );
+    expect(
+      messageOf(
+        updateTimes({ end: '2026-10-02T09:00', start: '2026-10-02T09:00' }, instant, 'UTC'),
+      ),
+    ).toMatch(/after start/u);
+  });
+
   it('a moved all-day start keeps the span', () => {
     expect(valueOf(updateTimes({ startDate: '2026-10-10' }, allDay, 'UTC'))).toMatchObject({
       endDate: '2026-10-13',

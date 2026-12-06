@@ -5,6 +5,7 @@ import {
   nameWithAddress,
   type Attendee,
   type AttendeeInput,
+  type Contact,
 } from '@calendar/core';
 import { useEffect, useId, useState } from 'react';
 import { SuggestionList } from './SuggestionList.tsx';
@@ -18,14 +19,22 @@ const STATUS_DOT: Record<Attendee['responseStatus'], string> = {
 
 const contactsStatus = (): Promise<string> => window.calendarBridge.contactsStatus();
 
+/** The address book a suggestion is saved in; none for Google's "other contacts" and guests met. */
+const sourceLabel = (contact: Contact): string =>
+  contact.source === 'device'
+    ? 'Contacts'
+    : contact.source === 'google' && !contact.isOtherContact
+      ? 'Google'
+      : '';
+
 /**
- * Guest chips + a typeahead over device and Google contacts. Hand-rolled
- * (no UI library in the repo): the listbox is absolutely positioned under
- * the input, ArrowUp/Down move the highlight, Enter takes the highlight
- * or the typed address, comma and blur take a typed address, Backspace on
- * an empty input removes the last chip, Escape closes the list without
- * closing the editor. The state machine is useInviteeField, shared with
- * the iOS field.
+ * Guest chips + a typeahead over device and Google contacts and the
+ * people on a year of events. Hand-rolled (no UI library in the repo):
+ * the listbox is absolutely positioned under the input, ArrowUp/Down move
+ * the highlight, Enter takes the highlight or the typed address, comma
+ * and blur take a typed address, Backspace on an empty input removes the
+ * last chip, Escape closes the list without closing the editor. The
+ * state machine is useInviteeField, shared with the iOS field.
  */
 export function InviteeCombobox({
   attendees,
@@ -189,7 +198,7 @@ export function InviteeCombobox({
                 <span className="truncate text-xs text-ink-secondary">{contact.email}</span>
               ) : null}
               <span className="ml-auto text-[10px] text-ink-secondary/70 uppercase">
-                {contact.source === 'device' ? 'Contacts' : contact.isOtherContact ? '' : 'Google'}
+                {sourceLabel(contact)}
               </span>
             </>
           )}

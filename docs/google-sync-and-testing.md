@@ -1192,8 +1192,9 @@ top result; Clear; kind and a calendar added by hand with no turn; the
 dates popover); `modelProvider` (a served model: a fake
 Ollama in the spec's own process with the fixture model behind it, a
 paste read by capture over HTTP, Settings › AI Model's kind, Test and
-Save, the wording when the server is down); `reminders` and
-`contacts` (seeded Apple/Google rows); `appleCalendar` (the in-memory
+Save, the wording when the server is down); `reminders` (seeded Apple
+rows); `contacts` (seeded Google rows and the guests of seeded past
+events, the one met most first); `appleCalendar` (the in-memory
 EventKit, read-only viewer, moves both ways); `location` (the picker and
 map over the geo fixture); `birthdays` (device-contacts fixture, chip,
 detail, device-only reminder settings); `eventReminders`; `timeZones`;
@@ -1225,7 +1226,8 @@ un-nest — a reminder shows no drop line — and ⌘]/⌘[); `convert`;
 `conflicts` (seeded parked 412s resolved through the banner, plus the
 notice stack at 1024 px and 600 px); `search`; `agentGateway` (seeded
 agents, the built relay against the run's socket: CLI + MCP reads, a
-write, refusals, the approval dialog, Settings → Agents); `remindersReal`
+write, refusals, the approval dialog, Settings → Agents and its
+`solunivo` command in the run's temp folder); `remindersReal`
 and `appleCalendarReal` (CI-only real-EventKit siblings, `describe.skipIf`
 unless `CALENDAR_E2E_REMINDERS=real` / `CALENDAR_E2E_APPLE_CALENDAR=real`);
 `googleLive` (opt-in, above); `websiteShots` (the website's Mac
@@ -1419,9 +1421,12 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   `search-repeats`, `search-hint`, `search-empty`, the filters
   `search-chips`, `search-chip-<field>[-<key>]` with `search-chip-remove`,
   `search-add-filter` → `search-add-<field>` → `search-filter-*`,
-  `search-clear`, `search-ask` (the field's `data-routes` says whether
-  Enter reads or opens), `search-turn` / `search-turn-summary` /
-  `search-undo`, `search-thread-status`, `inspector-back`. A
+  `search-clear`, the field's `search-token`s, its `search-suggestion`
+  rows and the `search-ask` row, `search-near` (a word read as a near
+  spelling), `search-more`; Ask's `ask-panel`, `ask-input` / `ask-send`,
+  `ask-turn` with `ask-sentence` / `ask-looked-for` (or `ask-nothing`,
+  `ask-failed`), `ask-pending`, `ask-back`, `ask-close`;
+  `inspector-back`. A
   block's calendar color is its `data-color` attribute — never assert a
   computed color, the tint is theme-dependent — and Tailwind classes are
   not selectors. `[title^="…"]` matches grid blocks and chips only;
@@ -1831,9 +1836,9 @@ done once the button reads "View: `VIEW`"),
 `settings-page-<page>`), `close-settings.yaml` (`BackButton` until the
 root shows, then Done), `search-time-zone.yaml` (`QUERY` erased and
 typed into the time-zone picker's search until the zone `OPTION` shows), `search-for.yaml` (`QUERY` typed into the Search
-tab's system field until `RESULT` shows; a sentence for the search
-thread is typed the same way and sent with `pressKey: Enter`, the
-keyboard's Search key; the chips' × is "Remove <label>"),
+tab's system field until `RESULT` shows; a suggestion row is
+`search-suggestion`, the Ask row `search-ask`, and a token's × is
+"Remove <label>"),
 `type-text.yaml` (`TEXT` typed into the focused field `FIELD` and typed
 again until its value is exactly that: every title or address a
 later step matches), `apply-quick-add.yaml` (`PHRASE` to the Assistant: "Type"

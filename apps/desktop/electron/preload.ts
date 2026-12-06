@@ -3,6 +3,9 @@ import { contextBridge, ipcRenderer } from 'electron';
 // The renderer's only door into the main process: a duplex frame channel
 // carrying the AppBackend rpc protocol (see packages/core/src/backend.ts).
 contextBridge.exposeInMainWorld('calendarBridge', {
+  /** The `solunivo` command on PATH (Settings › Agents): 'done', or 'cancelled' at the password dialog. */
+  agentsCommandInstall: () => ipcRenderer.invoke('agents:command-install'),
+  agentsCommandRemove: () => ipcRenderer.invoke('agents:command-remove'),
   agentsCreate: (name: string) => ipcRenderer.invoke('agents:create', name),
   agentsDecide: (requestId: string, decision: string) =>
     ipcRenderer.invoke('agents:decide', requestId, decision),

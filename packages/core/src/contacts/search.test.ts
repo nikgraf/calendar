@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { Contact } from '../types.ts';
 import { isValidEmail, nameAndAddress, nameWithAddress } from './email.ts';
+import { type MetPerson } from './met.ts';
 import { contactsNamed, nameMatch, rankContacts } from './search.ts';
 
 const contact = (overrides: Partial<Contact> & { readonly email: string }): Contact =>
@@ -11,6 +12,11 @@ const contact = (overrides: Partial<Contact> & { readonly email: string }): Cont
   });
 
 const emails = (rows: ReadonlyArray<Contact>) => rows.map((row) => row.email);
+
+const metAt = (meetings: number, last: number, email: string): [string, MetPerson] => [
+  email,
+  { email, last, meetings },
+];
 
 describe('rankContacts', () => {
   it('prefers prefix hits, then saved over other contacts, then alphabetical', () => {
@@ -44,6 +50,37 @@ describe('rankContacts', () => {
     );
     expect(ranked).toHaveLength(1);
     expect(ranked[0]).toMatchObject({ displayName: 'Alice', source: 'device' });
+  });
+
+  it('puts the person met more often, then more lately, before the alphabet and the tier', () => {
+    const met = new Map([
+      metAt(1, 5000, 'dora@example.com'),
+      metAt(3, 1000, 'dana@example.com'),
+      metAt(1, 9000, 'dax@example.com'),
+    ]);
+    const candidates = [
+      contact({ displayName: 'Dan Saved', email: 'dan@example.com' }),
+      contact({ displayName: 'Dora Other', email: 'dora@example.com', isOtherContact: true }),
+      contact({ displayName: 'Dana Guest', email: 'dana@example.com', source: 'calendar' }),
+      contact({ displayName: 'Dax Guest', email: 'dax@example.com', source: 'calendar' }),
+      contact({ displayName: 'Eddie', email: 'eddie@example.com' }),
+    ];
+    expect(emails(rankContacts('d', candidates, 10, met))).toEqual([
+      'dana@example.com',
+      'dax@example.com',
+      'dora@example.com',
+      'dan@example.com',
+      // A substring hit stays below every prefix hit, however often met.
+      'eddie@example.com',
+    ]);
+    // Without anyone met, the order is the address books' as before.
+    expect(emails(rankContacts('d', candidates, 10))).toEqual([
+      'dan@example.com',
+      'dana@example.com',
+      'dax@example.com',
+      'dora@example.com',
+      'eddie@example.com',
+    ]);
   });
 
   it('returns nothing for an empty query and honours the limit', () => {
@@ -141,6 +178,24 @@ describe('contactsNamed', () => {
     expect(named).toHaveLength(11);
     expect(emails(named.slice(0, 2))).toEqual(['tom@example.com', 'tom@other.example']);
     expect(named.at(-1)?.email).toBe('tommy@example.com');
+  });
+
+  it('puts the person met more often first among equal matches, never above a better match', () => {
+    const met = new Map([metAt(4, 1000, 'tom.guest@example.com')]);
+    const named = contactsNamed(
+      'tom',
+      [
+        contact({ displayName: 'Tom Adams', email: 'tom.adams@example.com' }),
+        contact({ displayName: 'Tom Guest', email: 'tom.guest@example.com', source: 'calendar' }),
+        contact({ displayName: 'Tom', email: 'tom@example.com', isOtherContact: true }),
+      ],
+      met,
+    );
+    expect(emails(named)).toEqual([
+      'tom@example.com',
+      'tom.guest@example.com',
+      'tom.adams@example.com',
+    ]);
   });
 
   it('matches accents and initials the typeahead query does not', () => {

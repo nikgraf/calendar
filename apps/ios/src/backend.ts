@@ -18,17 +18,18 @@ import {
 import {
   AppleCalendarEvents,
   backgroundRefresh,
-  LocalNotifications,
   commonBackendHandlers,
+  type CommonBackendServices,
   DeviceContacts,
   EventMutations,
   finishAddAccount,
+  LocalNotifications,
   makeSyncKicker,
   Mirrors,
   PlatformSettings,
+  SearchIndex,
   SyncEngine,
   SyncInterval,
-  type CommonBackendServices,
 } from '@calendar/sync';
 import { layer as sqliteLayer } from '@effect/sql-sqlite-react-native/SqliteClient';
 import Constants from 'expo-constants';
@@ -130,6 +131,8 @@ const appLayer = Mirrors.layer.pipe(
   Layer.provideMerge(EventMutations.layer),
   // Above the Apple read path: the scheduler plans from it.
   Layer.provideMerge(LocalNotifications.layer({ timeZone: () => Temporal.Now.timeZoneId() })),
+  // Search reads stored rows and the Apple read path.
+  Layer.provideMerge(SearchIndex.layer),
   Layer.provideMerge(AppleCalendarEvents.layer),
   Layer.provideMerge(iosAppleCalendarLayer),
   Layer.provideMerge(GoogleCalendarClient.layer),

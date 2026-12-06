@@ -116,8 +116,10 @@ that pairs a granted calendar with another calendar's event does not
 resolve. `moveToListId` is never exposed.
 
 An occurrence ref must name a real occurrence. Google: a stored
-exception at that slot, or a slot the rule produces (`assembleWindow`);
-a cancelled exception is a deleted occurrence. Apple: the occurrence is
+exception at that slot, or a slot the rule produces (`assembleWindow`
+over a window around the slot, then the exact start, so a zero-duration
+series counts too); a cancelled exception is a deleted occurrence.
+Apple: the occurrence is
 looked up in EventKit by its series and slot, so one that was moved or
 renamed on its own is edited — and summarized — as it is now, at any
 distance from its slot. EventKit names such an occurrence by an
@@ -208,7 +210,8 @@ never through MCP elicitation, which the agent's own client could answer.
   the bundled wrapper sets `SOLUNIVO_CLI_BUNDLE` and gets `agent.sock`,
   `node dist-electron/cli.mjs` gets `agent-dev.sock`.
 - It listens only while at least one agent exists.
-- First line: `{v, token, mode: "mcp" | "cli", argv?}` → `{ok}`. Then MCP's
+- First line: `{v, token, mode: "mcp" | "cli", argv?, name?}` → `{ok}`
+  (`name`: what the relay was run as, for the CLI's usage text). Then MCP's
   own ndjson, or one `{exitCode, stdout, stderr}` line.
 - The token comes from `SOLUNIVO_AGENT_TOKEN` only (never argv, never
   logged). The agent is looked up on **every call**, so a changed grant
@@ -225,6 +228,33 @@ never through MCP elicitation, which the agent's own client could answer.
 - If the socket is missing and the relay runs from a `.app`, it starts the
   app with `open -g -a <bundle> --args --background` (never by exec'ing
   the binary — the app must not inherit `ELECTRON_RUN_AS_NODE`) and waits.
+
+## The `solunivo` command
+
+- Settings › Agents installs `/usr/local/bin/solunivo`, a symlink to the
+  bundled wrapper, which resolves symlinks to find its bundle.
+  `/usr/local/bin` is on macOS's default PATH (`/etc/paths`), so no shell
+  profile is edited. Where the folder is not writable (root's, or not
+  there yet, on most Macs), macOS's administrator dialog asks first
+  (`osascript … with administrator privileges`); the privileged script
+  gets every path as an argument, creates the folder when it is missing,
+  and otherwise only replaces or removes a symlink.
+  Declining the dialog changes nothing.
+- The wrapper passes the name it was run as (`SOLUNIVO_CLI_NAME`:
+  `solunivo` through the link, `solunivo-cli` by its path), so the
+  relay's usage and errors, and the app's, name the command that was
+  typed; anything but a plain command name reads as `solunivo-cli`.
+- The pane shows where the link stands (`commandLink.ts`): absent,
+  installed, another copy's (Install replaces it, Remove removes it),
+  another program's (left alone), or nothing offered while the app runs
+  translocated (a link into Gatekeeper's random mount breaks once the app
+  quits).
+- Only the packaged app offers it, as `solunivo`. A run from source has
+  no wrapper, and a link into one worktree would break once the worktree
+  goes, so it offers nothing and keeps `node dist-electron/cli.mjs`.
+  `CALENDAR_COMMAND_DIR` moves the folder (and turns the control on in a
+  run from source, linking the checkout's wrapper); **the e2e harness
+  always points it under its temp profile**.
 
 ## Storage
 
@@ -280,9 +310,12 @@ rather than behind safeStorage.
   grant, removed agent).
 - `apps/desktop/electron/agent/*.test.ts` — socket server on a real
   socket (modes, chunking, limits, stale file), MCP against the official
-  client in both eras, CLI flag parsing.
+  client in both eras, CLI flag parsing, and the `solunivo` command in a
+  temp folder (the password path runs the privileged script for real on
+  a folder made read-only).
 - `apps/desktop/e2e/agentGateway.e2e.ts` — the real relay spawned against
   the launched app: CLI and MCP reads, a permitted write, refusals, the
-  approval dialog, and Settings → Agents.
+  approval dialog, and Settings → Agents (the `solunivo` command in the
+  run's temp folder included).
 - CI runs `solunivo-cli --version` from the packaged and from the signed
   app (the hardened-runtime check).

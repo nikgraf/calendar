@@ -2,6 +2,7 @@ import { Temporal } from '@calendar/core';
 import {
   type DraftTimes,
   LENGTH_KEY,
+  TUNED_ASK_LINE,
   TUNED_FINDER_LINE,
   timesOf,
   worked,
@@ -39,6 +40,12 @@ const textOf = (value: unknown): string => JSON.stringify(ordered(value)) ?? '';
 
 /** A finder sentence's prompt (`tunedFinder.ts`): its answer has nothing to work out. */
 export const isFinderPrompt = (prompt: string): boolean => prompt.startsWith(TUNED_FINDER_LINE);
+
+/**
+ * A question's prompt (`tunedAsk.ts`): it shows no today, and its answer
+ * has nothing to work out, the code reads the days from the words.
+ */
+export const isAskPrompt = (prompt: string): boolean => prompt.startsWith(TUNED_ASK_LINE);
 
 /** The "today" a tuned prompt was written for, and the day and times of the draft it shows. */
 export const promptDates = (
@@ -186,13 +193,14 @@ export const rowAgreement = (
   want: unknown,
   got: unknown,
 ): RowAgreement | undefined => {
+  const ask = isAskPrompt(prompt);
   const dates = promptDates(prompt);
-  if (dates === undefined) {
+  if (dates === undefined && !ask) {
     return undefined;
   }
-  const finder = isFinderPrompt(prompt);
-  const wanted = finder ? want : workedOut(want, dates);
-  const given = finder ? got : workedOut(got, dates);
+  const asWritten = ask || isFinderPrompt(prompt) || dates === undefined;
+  const wanted = asWritten ? want : workedOut(want, dates);
+  const given = asWritten ? got : workedOut(got, dates);
   const wantedParts = isRecord(wanted) ? wanted : {};
   const givenParts = isRecord(given) ? given : {};
   const parts = Object.fromEntries(
@@ -204,7 +212,7 @@ export const rowAgreement = (
     parts,
     same: textOf(want) === textOf(got),
     sameWorked: isRecord(given) && textOf(wanted) === textOf(given),
-    span: spanOf(wantedParts['date'], dates.referenceDate),
+    span: dates === undefined ? 'none' : spanOf(wantedParts['date'], dates.referenceDate),
     // A part it wrote that is another value once worked out, not one the working out added.
     writtenAsSaid:
       isRecord(want) &&

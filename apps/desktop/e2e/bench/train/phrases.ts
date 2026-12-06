@@ -343,6 +343,51 @@ export const FINDER_BRIEFS: ReadonlyArray<FinderBrief> = (['en', 'de'] as const)
     ),
 );
 
+/**
+ * Ask your calendar's questions (model v4): a question about the
+ * person's own events and to-dos, and now and then one or two follow-ups
+ * that build on it.
+ */
+const ASK_REGISTERS = {
+  command: 'said as a request ("show me …", "list …", "zeig mir …", "such …")',
+  dictated: REGISTERS.dictated,
+  question: 'asked as an ordinary question, typed',
+  terse: 'typed fast on a phone: lowercase, few words, little or no punctuation',
+} as const;
+
+const ASK_FOCUSES = {
+  containers:
+    'a calendar or a to-do list by its name ("on the team calendar", "on the shopping list", "im Vereinskalender", "auf der Packliste")',
+  count:
+    'how often or how many times something happened or is planned, mostly over some span of days',
+  days: 'when, said in every way: today, yesterday, tomorrow, this, last and next week, month or year, the past few days, weeks or months, a weekday of last week, a month by name, between two months; German as Austrians say it too ("heuer", "Jänner", "vorige Woche")',
+  followUps:
+    'a question and one or two follow-ups that build on it: another span of days, another person, how often instead of when, the one before or after',
+  kinds:
+    'only to-dos, tasks or reminders, or only appointments, meetings or events, said as such; and some that say neither',
+  latest:
+    'the last time something happened: a meeting, a visit, a sport, an appointment, an errand',
+  list: 'what is on, or which entries there were, on some days or about something',
+  next: 'the next time something happens or is due',
+  nothing:
+    'words that ask the calendar nothing: thanks, greetings, small talk, questions about the weather, the time or the world; mixed with a few ordinary calendar questions',
+  people: 'entries with a person: meals, calls, meetings, visits, training with someone named',
+  places: 'entries at a place: a city, a restaurant, a doctor, a gym, an office, a school',
+} as const;
+
+export interface AskBrief {
+  readonly focus: keyof typeof ASK_FOCUSES;
+  readonly language: Language;
+  readonly register: keyof typeof ASK_REGISTERS;
+}
+
+/** Every language, way of asking and ask focus once. */
+export const ASK_BRIEFS: ReadonlyArray<AskBrief> = (['en', 'de'] as const).flatMap((language) =>
+  sortedKeys(ASK_REGISTERS).flatMap((register) =>
+    sortedKeys(ASK_FOCUSES).map((focus) => ({ focus, language, register })),
+  ),
+);
+
 /** A small seeded generator: the same brief draws the same names on every run. */
 const seeded = (seed: number): (() => number) => {
   let state = (seed + 1) * 0x9e_37_79_b1;
@@ -461,6 +506,42 @@ export const buildFinderGeneratorPrompt = (
   ].join('\n');
 };
 
+/** What the generator is asked for one ask brief. It is shown no case of any bench. */
+export const buildAskGeneratorPrompt = (
+  brief: AskBrief,
+  index: number,
+  count: number,
+  names: Names,
+): string => {
+  // Drawn apart from the other briefs, so the same index does not draw the same names.
+  const random = seeded(20_000 + index);
+  const people = drawn(names.people, 8, random).map(([first, last]) => `${first} ${last}`);
+  const places = drawn(names.places, 4, random);
+  return [
+    'You are writing practice questions for a calendar app\'s "Ask your calendar" box. A person',
+    'types or dictates a question about their own events and to-dos (when something last',
+    'happened, when it happens next, how often, what is on), and the app looks the answer up in',
+    'their calendar. Afterwards they can ask short follow-ups that build on the question before.',
+    '',
+    `Write ${String(count)} threads. A thread is the first question and, for about a quarter of`,
+    'the threads, one or two follow-ups (never more than two).',
+    '',
+    `Language: ${brief.language === 'de' ? 'German, as people in Austria and Germany write and speak it' : 'English'}.`,
+    `How the questions are written: ${ASK_REGISTERS[brief.register]}.`,
+    `What most of these threads should exercise: ${ASK_FOCUSES[brief.focus]}. The rest can be`,
+    'any question a person might ask about their calendar.',
+    '',
+    'Make them sound like real people, not like test data: different lengths, different lives',
+    '(work, family, health, sport, travel, errands, school, hobbies), different ways of asking',
+    'the same thing. No two threads may be about the same thing.',
+    '',
+    `When a question needs a person, use these (a first name alone or the full name): ${people.join(', ')}.`,
+    `When it needs a place, use these or make up others: ${places.join(', ')}.`,
+    '',
+    'Do not number the questions and do not explain them.',
+  ].join('\n');
+};
+
 /** The sentences in a generator's answer, none empty. */
 export const sentencesOf = (answer: unknown): ReadonlyArray<string> => {
   const sentences =
@@ -521,6 +602,14 @@ export const finderBriefExamples = (
 ): ReadonlyArray<string> => [
   ...quotedExamples(FINDER_REGISTERS[brief.register]),
   ...quotedExamples(FINDER_FOCUSES[brief.focus]),
+];
+
+/** The same for a question's brief. */
+export const askBriefExamples = (
+  brief: Pick<AskBrief, 'focus' | 'register'>,
+): ReadonlyArray<string> => [
+  ...quotedExamples(ASK_REGISTERS[brief.register]),
+  ...quotedExamples(ASK_FOCUSES[brief.focus]),
 ];
 
 /**

@@ -5,6 +5,10 @@
 # It runs the relay script with the app's own Electron binary as Node, so
 # no Node install is needed. Shipped as Contents/Resources/solunivo-cli.
 
+# The name it was run as (`solunivo` through the link Settings › Agents
+# installs), for the relay's usage text and errors.
+NAME="$(basename "$0")"
+
 # Resolve symlinks, so the script still finds its bundle when linked onto PATH.
 SELF="$0"
 while [ -L "$SELF" ]; do
@@ -18,5 +22,5 @@ done
 RESOURCES="$(cd "$(dirname "$SELF")" && pwd)"
 BUNDLE="$(cd "$RESOURCES/../.." && pwd)"
 
-SOLUNIVO_CLI_BUNDLE="$BUNDLE" ELECTRON_RUN_AS_NODE=1 \
+SOLUNIVO_CLI_BUNDLE="$BUNDLE" SOLUNIVO_CLI_NAME="$NAME" ELECTRON_RUN_AS_NODE=1 \
   exec "$BUNDLE/Contents/MacOS/solunivo" "$RESOURCES/app/dist-electron/cli.mjs" "$@"

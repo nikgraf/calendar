@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vite-plus/test';
 import { plainDateToUtcMs } from '../time/convert.ts';
 import { Temporal } from '../time/temporal.ts';
 import {
-  changedSearchChips,
   searchDateLabel,
   searchEventWhen,
   searchFilterChips,
   searchQuerySentence,
   searchTaskWhen,
-  summarizeSearchChange,
 } from './label.ts';
 
 const VIENNA = 'Europe/Vienna';
@@ -127,60 +125,29 @@ describe('searchFilterChips', () => {
       { field: 'calendar', key: 'acc:gone', label: 'Calendar' },
       { field: 'list', key: 'acc:groceries', label: 'Groceries' },
       { field: 'location', label: 'in Vienna' },
-      { field: 'people', label: 'with Anna, Bob' },
+      { field: 'people', key: 'Anna', label: 'with Anna' },
+      { field: 'people', key: 'Bob', label: 'with Bob' },
       { field: 'allDay', label: 'Timed' },
     ]);
     expect(searchFilterChips({ terms: ['harbour'] }, names)).toEqual([]);
+  });
+
+  it('names a person or place taken from a suggestion by its label', () => {
+    const labels = new Map([
+      ['sarah@example.com', 'Sarah Keller'],
+      ['Figlmüller\nWollzeile 5', 'Figlmüller'],
+    ]);
+    expect(
+      searchFilterChips(
+        { location: 'Figlmüller\nWollzeile 5', people: ['sarah@example.com'], terms: [] },
+        { ...names, labels },
+      ).map((chip) => chip.label),
+    ).toEqual(['in Figlmüller', 'with Sarah Keller']);
   });
 
   it('says the query in one line', () => {
     expect(searchQuerySentence({ location: 'Vienna', terms: ['harbour', 'lunch'] }, names)).toBe(
       '“harbour lunch” · in Vienna',
     );
-  });
-});
-
-describe('summarizeSearchChange', () => {
-  it('lists what changed, and what was taken away', () => {
-    expect(
-      summarizeSearchChange(
-        { terms: ['harbour'] },
-        { from: '2026-10-01', location: 'Hafen', terms: ['harbour'], to: '2026-10-31' },
-        names,
-      ),
-    ).toBe('→ Oct 1 – Oct 31 · → in Hafen');
-    expect(
-      summarizeSearchChange(
-        { calendars: ['acc:work'], from: '2026-10-01', kind: 'task', terms: ['a'] },
-        { terms: ['b'] },
-        names,
-      ),
-    ).toBe('→ “b” · → any time · → events and tasks · → any calendar');
-    expect(summarizeSearchChange({ terms: ['a'] }, { terms: ['a'] }, names)).toBe('no change');
-  });
-});
-
-describe('changedSearchChips', () => {
-  it('names the chips a turn added or relabelled, not the ones it kept or took away', () => {
-    expect(
-      changedSearchChips(
-        { calendars: ['acc:work'], from: '2026-10-01', terms: [], to: '2026-10-31' },
-        {
-          calendars: ['acc:work', 'acc:family'],
-          from: '2026-09-01',
-          location: 'Hafen',
-          terms: [],
-          to: '2026-09-30',
-        },
-        names,
-      ),
-    ).toEqual(['dates:', 'calendar:acc:family', 'location:']);
-    // Taken away only: nothing left to flash.
-    expect(
-      changedSearchChips({ kind: 'task', location: 'Hafen', terms: [] }, { terms: [] }, names),
-    ).toEqual([]);
-    expect(
-      changedSearchChips({ kind: 'task', terms: [] }, { kind: 'event', terms: [] }, names),
-    ).toEqual(['kind:']);
   });
 });

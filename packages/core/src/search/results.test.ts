@@ -253,3 +253,81 @@ describe('searchWindow', () => {
     expect(searchWindow(evening, VIENNA).startUtc).toBe(at('2024-10-25T00:00'));
   });
 });
+
+const titles = (found: ReturnType<typeof buildSearchResults>) =>
+  found.best.map((entry) => (entry.kind === 'event' ? entry.hit.event.id : entry.task.id));
+
+describe('best matches', () => {
+  const many = [
+    event('far', at('2027-06-01T12:00')),
+    event('near', at('2026-10-26T12:00')),
+    event('past', at('2026-10-20T12:00')),
+    event('old', at('2025-01-10T12:00')),
+    event('older', at('2024-01-10T12:00')),
+    event('soon', at('2026-10-25T12:00')),
+  ];
+
+  it('lists the few that score above the rest first, and takes them from their groups', () => {
+    const found = buildSearchResults({
+      events: many,
+      eventScore: (entry) => (entry.id === 'far' ? 12 : entry.id === 'old' ? 16 : 4),
+      nowMs: now,
+      tasks: [task('due', { dueDate: '2026-10-30' })],
+      taskScore: () => 12,
+      timeZone: VIENNA,
+    });
+    // Best score first, then nearest today among equals.
+    expect(titles(found)).toEqual(['old', 'due', 'far']);
+    expect(ids(found.upcoming)).toEqual(['soon', 'near']);
+    expect(ids(found.past)).toEqual(['past', 'older']);
+    expect(found.tasks.tasks).toEqual([]);
+  });
+
+  it('lists only the run the next hit does not equal', () => {
+    // Two at 12 stand out; a third at 12 would tie with the fourth.
+    const two = buildSearchResults({
+      events: many,
+      eventScore: (entry) => (entry.id === 'far' || entry.id === 'old' ? 12 : 4),
+      nowMs: now,
+      tasks: [task('a')],
+      timeZone: VIENNA,
+    });
+    expect(titles(two)).toEqual(['far', 'old']);
+    // Four alike at the top: none stands out.
+    const tied = buildSearchResults({
+      events: many,
+      eventScore: (entry) => (['far', 'old', 'near', 'soon'].includes(entry.id) ? 12 : 4),
+      nowMs: now,
+      tasks: [task('a')],
+      timeZone: VIENNA,
+    });
+    expect(tied.best).toEqual([]);
+  });
+
+  it('lists none when the search finds a short list, or every hit matches alike', () => {
+    const short = buildSearchResults({
+      events: many.slice(0, 5),
+      eventScore: (entry) => (entry.id === 'far' ? 12 : 4),
+      nowMs: now,
+      tasks: [],
+      timeZone: VIENNA,
+    });
+    expect(short.best).toEqual([]);
+    const alike = buildSearchResults({
+      events: many,
+      eventScore: () => 4,
+      nowMs: now,
+      tasks: [task('a')],
+      timeZone: VIENNA,
+    });
+    expect(alike.best).toEqual([]);
+    const unscored = buildSearchResults({
+      events: many,
+      nowMs: now,
+      tasks: [task('a')],
+      timeZone: VIENNA,
+    });
+    expect(unscored.best).toEqual([]);
+    expect(unscored.upcoming.total + unscored.past.total).toBe(6);
+  });
+});

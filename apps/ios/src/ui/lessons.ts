@@ -1,9 +1,4 @@
-import {
-  LESSON_CREATE_PHRASE,
-  LESSON_SEARCH_PHRASE,
-  type LessonId,
-  Temporal,
-} from '@calendar/core';
+import { LESSON_ASK_QUESTION, LESSON_CREATE_PHRASE, type LessonId, Temporal } from '@calendar/core';
 import { router } from 'expo-router';
 import type { EditorHost } from './EditorHost.tsx';
 
@@ -20,11 +15,11 @@ const LESSON_PATHS = {
 
 /**
  * Opens a Getting started lesson: Create with AI is the editor on today
- * with the phrase in its quick-add field; Search with AI is the Search
- * tab with its sentence read; the rest are pages of their own, over
- * whatever is up. From Settings, the calendar's sheets wait for the
- * modal to slide away first — the editor and Settings are both routes
- * over the tabs, and one presents at a time.
+ * with the phrase in its quick-add field; Ask your calendar is the Ask
+ * screen on the Search tab, asking its question; the rest are pages of
+ * their own, over whatever is up. From Settings, the calendar's sheets
+ * wait for the modal to slide away first — the editor and Settings are
+ * both routes over the tabs, and one presents at a time.
  */
 export const openLesson = (
   id: LessonId,
@@ -53,9 +48,9 @@ export const openLesson = (
     case 'search':
       leaveSettings(() =>
         router.navigate({
-          // `at` makes every opening a new one: the screen reads each once.
-          params: { at: String(Date.now()), lesson: '1', phrase: LESSON_SEARCH_PHRASE },
-          pathname: '/search',
+          // `at` makes every opening a new one: the screen asks once per opening.
+          params: { at: String(Date.now()), lesson: '1', q: LESSON_ASK_QUESTION },
+          pathname: '/search/ask',
         }),
       );
       return;

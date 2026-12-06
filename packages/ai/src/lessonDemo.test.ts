@@ -1,7 +1,13 @@
-import { LESSON_CREATE_CHANGE, LESSON_CREATE_PHRASE, Temporal } from '@calendar/core';
+import {
+  LESSON_ASK_QUESTION,
+  LESSON_CREATE_CHANGE,
+  LESSON_CREATE_PHRASE,
+  Temporal,
+} from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import { LESSON_DEMO_ONLY, lessonDemoModel } from './lessonDemo.ts';
 import { tunedReader } from './phraseReader.ts';
+import { tunedAsk } from './tunedAsk.ts';
 import { buildTunedPrompt } from './tuned.ts';
 
 const reader = tunedReader(lessonDemoModel);
@@ -68,5 +74,15 @@ describe('the Create lesson’s demo', () => {
         prompt: buildTunedPrompt({ phrase: 'Dinner with Anna at 7', referenceDate: today }),
       }),
     ).rejects.toThrow(LESSON_DEMO_ONLY);
+  });
+
+  it('answers the Ask lesson’s question, and no other', async () => {
+    const context = { calendars: [], taskLists: [], today };
+    await expect(
+      tunedAsk(lessonDemoModel, { ...context, question: LESSON_ASK_QUESTION }),
+    ).resolves.toMatchObject({ answer: 'next', query: { terms: ['lunch', 'sam'] } });
+    await expect(
+      tunedAsk(lessonDemoModel, { ...context, question: 'When is my next dentist?' }),
+    ).resolves.toMatchObject({ kind: 'failed' });
   });
 });

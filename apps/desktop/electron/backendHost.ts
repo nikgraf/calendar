@@ -11,16 +11,17 @@ import {
 } from '@calendar/google';
 import {
   AppleCalendarEvents,
-  LocalNotifications,
   commonBackendHandlers,
   type CommonBackendServices,
   DeviceContacts,
   EventMutations,
   finishAddAccount,
+  LocalNotifications,
   makeAppBackendLayer,
   makeSyncKicker,
   Mirrors,
   PlatformSettings,
+  SearchIndex,
   SyncEngine,
   SyncInterval,
 } from '@calendar/sync';
@@ -106,6 +107,8 @@ export const startBackendHost = (): BackendHost => {
     Layer.provideMerge(EventMutations.layer),
     // Above the Apple read path: the scheduler plans from it.
     Layer.provideMerge(LocalNotifications.layer({ timeZone: () => Temporal.Now.timeZoneId() })),
+    // Search reads stored rows and the Apple read path.
+    Layer.provideMerge(SearchIndex.layer),
     Layer.provideMerge(AppleCalendarEvents.layer),
     Layer.provideMerge(desktopAppleCalendarLayer),
     Layer.provideMerge(GoogleCalendarClient.layer),

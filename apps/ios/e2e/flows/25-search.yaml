@@ -166,39 +166,40 @@ tags:
     visible:
       id: 'search-section-upcoming'
     timeout: 10000
-# A sentence read into a chip on the keyboard's Search key — the fixture
-# model's grammar (`terms | days | place | people | calendar | kind`), so
-# only under the fixture bundle CI runs; a real model's answer is its own.
-- tapOn: 'Events and tasks'
+# A word that matches nothing is read as the nearest spelling the index
+# holds, and the list says so: "fixtrue" finds "Fixture planning".
 - runFlow:
-    when:
-      visible: 'Clear text'
-    commands:
-      - tapOn: 'Clear text'
-- inputText: 'fixture | | | | Mock Calendar'
-- pressKey: Enter
+    file: ../common/search-for.yaml
+    env:
+      QUERY: 'fixtrue'
+      RESULT: 'Fixture planning.*'
+- assertVisible:
+    id: 'search-near'
+# A calendar's name offers it as a filter: taking it turns the word into
+# a token, and with no words left the calendar alone decides (its events,
+# no tasks). The token's × takes it away again.
+- runFlow:
+    file: ../common/search-for.yaml
+    env:
+      QUERY: 'mock'
+      RESULT: 'Mock Calendar.*'
+- tapOn:
+    id: 'search-suggestion'
+    text: 'Mock Calendar.*'
 - extendedWaitUntil:
     visible:
       id: 'search-chip-calendar-.*'
     timeout: 10000
-    optional: true
-- runFlow:
-    when:
-      visible:
-        id: 'search-chip-calendar-.*'
-    commands:
-      - assertVisible:
-          id: 'search-turn'
-      - assertVisible: 'Mock Calendar'
-      - assertNotVisible:
-          id: 'search-section-tasks'
-      - assertVisible: 'Fixture planning.*'
-      - tapOn:
-          id: 'search-undo'
-      - extendedWaitUntil:
-          notVisible:
-            id: 'search-chip-calendar-.*'
-          timeout: 10000
+- extendedWaitUntil:
+    visible: 'Fixture planning.*'
+    timeout: 10000
+- assertNotVisible:
+    id: 'search-section-tasks'
+- tapOn: 'Remove Mock Calendar'
+- extendedWaitUntil:
+    notVisible:
+      id: 'search-chip-calendar-.*'
+    timeout: 10000
 # An event made on the calendar is found, and deleting it from its result
 # takes it out of the list. The field's "Close" (beside it, above the
 # keyboard) ends the search and brings the tab bar back; Maestro's

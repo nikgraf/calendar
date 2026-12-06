@@ -426,6 +426,8 @@ describe('recurring events', () => {
       const events = yield* EventRepo;
       // A made-up slot, and an occurrence ref on an event that does not repeat.
       for (const ref of [
+        refs.occurrence('work', 'weekly', slot - 1),
+        refs.occurrence('work', 'weekly', slot + 1),
         refs.occurrence('work', 'weekly', slot + 1000),
         refs.occurrence('work', 'weekly', slot + DAY),
         refs.occurrence('work', 'standup', base + 10 * HOUR),
@@ -615,6 +617,108 @@ const weeklyException = (
     updatedAt: 1,
     ...overrides,
   });
+
+/** The weekly series with no length: every occurrence ends where it starts. */
+const zeroDurationWeekly = Effect.gen(function* () {
+  const record = new EventRecord({ ...(yield* master), endUtc: seriesStart });
+  yield* (yield* EventRepo).upsertMany([record]);
+});
+
+describe('a zero-duration series', () => {
+  for (const scope of ['instance', 'following', 'series'] as const) {
+    it.effect(`an occurrence ref updates with scope "${scope}"`, () => {
+      const world = makeWorld();
+      return Effect.gen(function* () {
+        yield* zeroDurationWeekly;
+        const agent = writer();
+        yield* callTool(agent, 'update_event', { ref: weeklyRef, scope, title: 'Check-in' });
+        const events = yield* eventsBetween(agent, seriesStart - HOUR, slot + 8 * DAY);
+        expect(titlesAt(events, seriesStart)).toEqual([
+          scope === 'series' ? 'Check-in' : 'Weekly sync',
+        ]);
+        expect(titlesAt(events, slot)).toEqual(['Check-in']);
+        expect(titlesAt(events, slot + 7 * DAY)).toEqual([
+          scope === 'instance' ? 'Weekly sync' : 'Check-in',
+        ]);
+      }).pipe(Effect.provide(world.layer));
+    });
+
+    it.effect(`an occurrence ref deletes with scope "${scope}"`, () => {
+      const world = makeWorld();
+      return Effect.gen(function* () {
+        yield* zeroDurationWeekly;
+        const agent = writer();
+        yield* callTool(agent, 'delete_event', { ref: weeklyRef, scope });
+        const events = yield* eventsBetween(agent, seriesStart - HOUR, slot + 8 * DAY);
+        expect(titlesAt(events, seriesStart)).toEqual(scope === 'series' ? [] : ['Weekly sync']);
+        expect(titlesAt(events, slot)).toEqual([]);
+        expect(titlesAt(events, slot + 7 * DAY)).toEqual(
+          scope === 'instance' ? ['Weekly sync'] : [],
+        );
+      }).pipe(Effect.provide(world.layer));
+    });
+  }
+
+  it.effect('an occurrence, and then the series, move by start alone and keep no length', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      yield* zeroDurationWeekly;
+      const agent = writer();
+      yield* callTool(agent, 'update_event', { ref: weeklyRef, start: iso(slot + HOUR) });
+      const events = yield* eventsBetween(agent, slot, slot + 2 * HOUR);
+      expect(
+        events
+          .filter((event) => event.title === 'Weekly sync')
+          .map((event) => [Date.parse(event.start ?? ''), Date.parse(event.end ?? '')]),
+      ).toEqual([[slot + HOUR, slot + HOUR]]);
+
+      yield* callTool(agent, 'update_event', {
+        ref: refs.occurrence('work', 'weekly', slot + 7 * DAY),
+        scope: 'series',
+        start: iso(slot + 7 * DAY + 2 * HOUR),
+      });
+      expect(yield* master).toMatchObject({
+        endUtc: seriesStart + 2 * HOUR,
+        startUtc: seriesStart + 2 * HOUR,
+      });
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('a slot it does not have, or no longer has, is still not an occurrence', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      yield* zeroDurationWeekly;
+      const agent = writer();
+      const events = yield* EventRepo;
+      const cancelledSlot = slot + 7 * DAY;
+      yield* events.upsertMany([
+        weeklyException(cancelledSlot, { endUtc: cancelledSlot, status: 'cancelled' }),
+      ]);
+      // Made-up slots (two a millisecond off a real one), and one the series cancelled.
+      for (const ref of [
+        refs.occurrence('work', 'weekly', slot - 1),
+        refs.occurrence('work', 'weekly', slot + 1),
+        refs.occurrence('work', 'weekly', slot + DAY),
+        refs.occurrence('work', 'weekly', cancelledSlot),
+      ]) {
+        expect(
+          yield* failureOf(callTool(agent, 'update_event', { ref, title: 'Phantom' })),
+        ).toMatchObject({ _tag: 'NotFound', what: 'Event' });
+        expect((yield* failureOf(callTool(agent, 'delete_event', { ref })))._tag).toBe('NotFound');
+      }
+      expect(yield* events.listOverrides(ACCOUNT, 'work', 'weekly')).toMatchObject([
+        { originalStartUtc: cancelledSlot, status: 'cancelled' },
+      ]);
+      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+
+      // A deleted occurrence is gone for good.
+      yield* callTool(agent, 'delete_event', { ref: weeklyRef });
+      expect(
+        (yield* failureOf(callTool(agent, 'update_event', { ref: weeklyRef, title: 'Back' })))._tag,
+      ).toBe('NotFound');
+    }).pipe(Effect.provide(world.layer));
+  });
+});
 
 const guest = (email: string) => new Attendee({ email, responseStatus: 'accepted' });
 

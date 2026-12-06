@@ -1,10 +1,14 @@
 import { Stack } from 'expo-router';
 import { useTheme } from '../../../src/ui/theme.ts';
 
+/** Ask opened straight from a lesson still has the search under it, for Back. */
+export const unstable_settings = { anchor: 'index' };
+
 /**
- * The Search tab is a native stack of one screen: the stack's header is
- * what holds the system search field (`Stack.SearchBar`), which iOS 26
- * moves into the tab bar for a tab with the search role.
+ * The Search tab is a native stack: the search, whose header holds the
+ * system search field (`Stack.SearchBar`, which iOS 26 moves into the tab
+ * bar for a tab with the search role), and Ask your calendar, pushed by
+ * the search's Ask row.
  */
 export default function SearchLayout() {
   const { colors } = useTheme();
@@ -21,6 +25,7 @@ export default function SearchLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ headerLargeTitle: true, title: 'Search' }} />
+      <Stack.Screen name="ask" options={{ title: 'Ask' }} />
     </Stack>
   );
 }

@@ -1093,6 +1093,8 @@ export interface App {
   readonly cdp: Cdp;
   /** Closes the settings window, if one is open. */
   readonly closeSettings: () => Promise<void>;
+  /** The folder Settings › Agents installs the `solunivo` command into: never /usr/local/bin. */
+  readonly commandDir: string;
   readonly dump: (label: string) => Promise<void>;
   /**
    * Holds or lets go of the Reminders and Apple Calendar fixtures' writes
@@ -1457,6 +1459,8 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
   // Like the settings file: HOME is not isolated, so the agent socket is
   // pinned inside the temp profile for every run, agents or not.
   const agentSocketPath = join(userDataDir, 'agent.sock');
+  // And so is the `solunivo` command's folder: a run never writes to a PATH folder.
+  const commandDir = join(userDataDir, 'bin');
   const contactsEnv: Record<string, string> =
     options.contacts === 'real'
       ? {}
@@ -1586,6 +1590,7 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
         ...microphoneEnv,
         ...(options.model === 'fixture' ? { CALENDAR_MODEL: 'fixture' } : {}),
         CALENDAR_AGENT_SOCKET: agentSocketPath,
+        CALENDAR_COMMAND_DIR: commandDir,
         // The Assistant's own model: off unless a spec points it at a file.
         ...assistantModelEnv(options.assistantModel),
         CALENDAR_PARAKEET: options.parakeet ?? 'off',
@@ -1681,6 +1686,7 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
         await sleep(50);
       }
     },
+    commandDir,
     remoteDebugger: `http://127.0.0.1:${port}`,
     /** Screenshot + DOM (of each open window) + app log, for CI to upload when a test fails. */
     dump: async (label: string) => {

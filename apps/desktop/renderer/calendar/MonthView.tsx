@@ -1,4 +1,4 @@
-import { useShadedWeekdays } from '@calendar/app-state';
+import { type DraftOccurrence, useShadedWeekdays } from '@calendar/app-state';
 import {
   type BirthdayOccurrence,
   birthdayChipLabel,
@@ -20,18 +20,23 @@ import {
   Temporal,
 } from '@calendar/core';
 import type { ColorLookup } from './colors.ts';
+import { DraftMonthChip } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { eventLook, stripes, useTint } from './tint.ts';
 
 const MAX_CHIPS = 3;
 
-// A cell's items: the day's events (all-day first), then birthdays, then
-// tasks. Events lead because they carry the calendar's color and are what
-// the month grid showed before; a day full of tasks must not push them
-// into "+N more". Each chip opens its own item; the cell (and "+N more")
+// A cell's items: the editor's drafts on the day and where the focused
+// one was, then the day's events (all-day first), then birthdays, then
+// tasks. Drafts lead because they are what the editor beside is making:
+// "+N more" hides everything else first. Events come next because they carry the
+// calendar's color and are what the month grid showed before; a day full
+// of tasks must not push them into "+N more". Each chip opens its own
+// item (a draft's focuses it in the editor); the cell (and "+N more")
 // opens the day.
 type CellItem =
   | { readonly birthday: BirthdayOccurrence; readonly kind: 'birthday' }
+  | { readonly draft: DraftOccurrence; readonly kind: 'draft' }
   | { readonly event: EventRecord; readonly kind: 'event' }
   | { readonly kind: 'task'; readonly task: TaskRecord };
 
@@ -41,9 +46,11 @@ const CHIP =
 export function MonthView({
   birthdays,
   colorOf,
+  drafts,
   events,
   listColorOf,
   onBirthdayClick,
+  onDraftClick,
   onEventClick,
   onSelectDay,
   onTaskClick,
@@ -57,9 +64,17 @@ export function MonthView({
 }: {
   birthdays: ReadonlyArray<BirthdayOccurrence>;
   colorOf: ColorLookup;
+  /**
+   * The editor's drafts, one per occurrence in the month, and where the
+   * focused one was. The free slots a finder phrase offers stay in the
+   * editor's chips: a cell has no hours to put them beside.
+   */
+  drafts: ReadonlyArray<DraftOccurrence>;
   events: ReadonlyArray<EventRecord>;
   listColorOf: (task: TaskRecord) => string | undefined;
   onBirthdayClick: (birthday: BirthdayOccurrence) => void;
+  /** A draft's chip was clicked: the editor focuses that draft. */
+  onDraftClick: (draftId: string) => void;
   onEventClick: (event: EventRecord) => void;
   onSelectDay: (date: Temporal.PlainDate) => void;
   onTaskClick: (task: TaskRecord) => void;
@@ -79,9 +94,18 @@ export function MonthView({
   const weeks = buildMonthGrid(yearMonth, today);
 
   // One pass over each kind, not one filter + sort per cell.
-  const eventsByDay = groupEventsByDay(
-    events,
-    weeks.flat().map((cell) => cell.date),
+  const cellDays = weeks.flat().map((cell) => cell.date);
+  const eventsByDay = groupEventsByDay(events, cellDays, timeZone);
+  // Grouped apart, as grouping sorts a day by time: the drafts lead a
+  // cell, the trace of where the focused one was follows them.
+  const draftsByDay = groupEventsByDay(
+    drafts.filter((draft) => draft.kind === 'draft'),
+    cellDays,
+    timeZone,
+  );
+  const tracesByDay = groupEventsByDay(
+    drafts.filter((draft) => draft.kind === 'was'),
+    cellDays,
     timeZone,
   );
   const calendarTasks = partitionCalendarTasks([...tasks, ...overdue], todayIso, timeZone);
@@ -94,6 +118,17 @@ export function MonthView({
   const birthdaysByDay = groupByDate(birthdays, (birthday) => birthday.date);
 
   const chip = (item: CellItem) => {
+    if (item.kind === 'draft') {
+      return (
+        <DraftMonthChip
+          className={CHIP}
+          key={`draft:${item.draft.key}`}
+          occurrence={item.draft}
+          onClick={onDraftClick}
+          timeZone={timeZone}
+        />
+      );
+    }
     if (item.kind === 'task') {
       const { task } = item;
       const done = task.status === 'completed';
@@ -215,6 +250,9 @@ export function MonthView({
           const dayBirthdays = birthdaysByDay.get(iso) ?? [];
           const dayTasks = (isToday ? todayTasks : []).concat(tasksByDay.get(iso) ?? []);
           const items: ReadonlyArray<CellItem> = [
+            ...(draftsByDay.get(iso) ?? [])
+              .concat(tracesByDay.get(iso) ?? [])
+              .map((draft): CellItem => ({ draft, kind: 'draft' })),
             ...dayEvents.map((event): CellItem => ({ event, kind: 'event' })),
             ...dayBirthdays.map((birthday): CellItem => ({ birthday, kind: 'birthday' })),
             ...dayTasks.map((task): CellItem => ({ kind: 'task', task })),

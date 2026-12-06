@@ -7,6 +7,7 @@ import {
   type AgentCliReply,
   type AgentHello,
   type AgentHelloReply,
+  cliName,
   MAX_HELLO_BYTES,
   MAX_SOCKET_PATH_BYTES,
 } from './protocol.ts';
@@ -21,7 +22,12 @@ import {
 export interface AgentSocketHandlers {
   /** The agent id a token belongs to, or undefined. */
   readonly authenticate: (token: string) => Promise<string | undefined>;
-  readonly runCli: (token: string, argv: ReadonlyArray<string>) => Promise<AgentCliReply>;
+  /** `name`: what the relay was run as (`cliName`), for usage text. */
+  readonly runCli: (
+    token: string,
+    argv: ReadonlyArray<string>,
+    name: string,
+  ) => Promise<AgentCliReply>;
   /** Takes over an authenticated connection for an MCP session. */
   readonly serveMcp: (session: {
     readonly input: Readable;
@@ -183,7 +189,7 @@ export const startAgentSocketServer = async (
     const accepted: AgentHelloReply = { ok: true };
     if (hello.mode === 'cli') {
       writeLine(socket, accepted);
-      finish(socket, await handlers.runCli(hello.token, hello.argv ?? []));
+      finish(socket, await handlers.runCli(hello.token, hello.argv ?? [], cliName(hello.name)));
       return;
     }
     writeLine(socket, accepted);

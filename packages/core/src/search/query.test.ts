@@ -6,13 +6,13 @@ import {
   cleanSearchQuery,
   EMPTY_SEARCH_QUERY,
   eventInDateRange,
-  eventMatchesQuery,
+  eventMatchesFilters,
   hasSearchFilters,
   isBlankSearchQuery,
   queryTerms,
   searchQueryKey,
   searchQueryOfKey,
-  taskMatchesQuery,
+  taskMatchesFilters,
   toggleSearchKey,
   withoutSearchFilter,
 } from './query.ts';
@@ -78,6 +78,16 @@ describe('the query struct', () => {
     expect(isBlankSearchQuery({ terms: ['  '] })).toBe(true);
     expect(isBlankSearchQuery({ kind: 'event', terms: [] })).toBe(false);
     expect(queryTerms({ terms: ['Café harbour', 'X'] })).toEqual(['cafe', 'harbour', 'x']);
+    expect(queryTerms({ terms: ['max@example.com'] })).toEqual(['max', 'example', 'com']);
+    expect(isBlankSearchQuery({ terms: ['…'] })).toBe(true);
+  });
+
+  it('keeps words as typed apart from the filters, and in the key', () => {
+    expect(cleanSearchQuery({ exact: false, terms: ['lunhc'] })).toEqual({ terms: ['lunhc'] });
+    expect(hasSearchFilters({ exact: true, terms: ['lunhc'] })).toBe(false);
+    expect(searchQueryKey({ exact: true, terms: ['lunhc'] })).not.toBe(
+      searchQueryKey({ terms: ['lunhc'] }),
+    );
   });
 });
 
@@ -114,81 +124,84 @@ describe('eventInDateRange', () => {
   });
 });
 
-describe('eventMatchesQuery', () => {
-  it('needs every word, and with no words only the filters', () => {
-    expect(eventMatchesQuery(event(), { terms: ['harbour'] }, VIENNA)).toBe(true);
-    expect(eventMatchesQuery(event(), { terms: ['harbour', 'lunch'] }, VIENNA)).toBe(false);
-    expect(eventMatchesQuery(event(), { kind: 'event', terms: [] }, VIENNA)).toBe(true);
+describe('eventMatchesFilters', () => {
+  it('ignores the words: the index matches those', () => {
+    expect(eventMatchesFilters(event(), { terms: ['lunch'] }, VIENNA)).toBe(true);
+    expect(eventMatchesFilters(event(), { kind: 'event', terms: [] }, VIENNA)).toBe(true);
   });
 
   it('picks events by calendar; a lists filter alone leaves events out; kind task too', () => {
-    expect(eventMatchesQuery(event(), { calendars: ['acc:work'], terms: [] }, VIENNA)).toBe(true);
-    expect(eventMatchesQuery(event(), { calendars: ['acc:home'], terms: [] }, VIENNA)).toBe(false);
-    expect(eventMatchesQuery(event(), { lists: ['acc:groceries'], terms: [] }, VIENNA)).toBe(false);
+    expect(eventMatchesFilters(event(), { calendars: ['acc:work'], terms: [] }, VIENNA)).toBe(true);
+    expect(eventMatchesFilters(event(), { calendars: ['acc:home'], terms: [] }, VIENNA)).toBe(
+      false,
+    );
+    expect(eventMatchesFilters(event(), { lists: ['acc:groceries'], terms: [] }, VIENNA)).toBe(
+      false,
+    );
     expect(
-      eventMatchesQuery(
+      eventMatchesFilters(
         event(),
         { calendars: ['acc:work'], lists: ['acc:groceries'], terms: [] },
         VIENNA,
       ),
     ).toBe(true);
-    expect(eventMatchesQuery(event(), { kind: 'task', terms: [] }, VIENNA)).toBe(false);
+    expect(eventMatchesFilters(event(), { kind: 'task', terms: [] }, VIENNA)).toBe(false);
   });
 
   it('reads all-day or not, the place (text or picked name) and the people, folded', () => {
-    expect(eventMatchesQuery(event(), { allDay: true, terms: [] }, VIENNA)).toBe(false);
-    expect(eventMatchesQuery(event(), { allDay: false, terms: [] }, VIENNA)).toBe(true);
+    expect(eventMatchesFilters(event(), { allDay: true, terms: [] }, VIENNA)).toBe(false);
+    expect(eventMatchesFilters(event(), { allDay: false, terms: [] }, VIENNA)).toBe(true);
     const placed = event({ location: 'Café Central, Wien' });
-    expect(eventMatchesQuery(placed, { location: 'cafe central', terms: [] }, VIENNA)).toBe(true);
-    expect(eventMatchesQuery(placed, { location: 'Graz', terms: [] }, VIENNA)).toBe(false);
+    expect(eventMatchesFilters(placed, { location: 'cafe central', terms: [] }, VIENNA)).toBe(true);
+    expect(eventMatchesFilters(placed, { location: 'Graz', terms: [] }, VIENNA)).toBe(false);
     const named = event({
       geo: { lat: 0, lng: 0, name: 'Hafen Wien', source: 'x' },
     });
-    expect(eventMatchesQuery(named, { location: 'hafen', terms: [] }, VIENNA)).toBe(true);
+    expect(eventMatchesFilters(named, { location: 'hafen', terms: [] }, VIENNA)).toBe(true);
     const guests = event({
       attendees: [
         { displayName: 'Anna Ëxample', email: 'anna@example.com', responseStatus: 'accepted' },
       ],
       organizerEmail: 'boss@example.com',
     });
-    expect(eventMatchesQuery(guests, { people: ['anna example'], terms: [] }, VIENNA)).toBe(true);
-    expect(eventMatchesQuery(guests, { people: ['boss@'], terms: [] }, VIENNA)).toBe(true);
-    expect(eventMatchesQuery(guests, { people: ['anna', 'bob'], terms: [] }, VIENNA)).toBe(false);
+    expect(eventMatchesFilters(guests, { people: ['anna example'], terms: [] }, VIENNA)).toBe(true);
+    expect(eventMatchesFilters(guests, { people: ['boss@'], terms: [] }, VIENNA)).toBe(true);
+    expect(eventMatchesFilters(guests, { people: ['anna', 'bob'], terms: [] }, VIENNA)).toBe(false);
   });
 
   it('applies the date range', () => {
-    expect(eventMatchesQuery(event(), { from: '2026-10-14', terms: [] }, VIENNA)).toBe(true);
-    expect(eventMatchesQuery(event(), { from: '2026-10-15', terms: [] }, VIENNA)).toBe(false);
+    expect(eventMatchesFilters(event(), { from: '2026-10-14', terms: [] }, VIENNA)).toBe(true);
+    expect(eventMatchesFilters(event(), { from: '2026-10-15', terms: [] }, VIENNA)).toBe(false);
   });
 });
 
-describe('taskMatchesQuery', () => {
+describe('taskMatchesFilters', () => {
   it('picks tasks by list and by kind; calendars alone leave tasks out', () => {
-    expect(taskMatchesQuery(task(), { lists: ['acc:groceries'], terms: [] })).toBe(true);
-    expect(taskMatchesQuery(task(), { lists: ['acc:work'], terms: [] })).toBe(false);
-    expect(taskMatchesQuery(task(), { calendars: ['acc:work'], terms: [] })).toBe(false);
-    expect(taskMatchesQuery(task(), { kind: 'event', terms: [] })).toBe(false);
-    expect(taskMatchesQuery(task(), { kind: 'task', terms: ['fish'] })).toBe(true);
+    expect(taskMatchesFilters(task(), { lists: ['acc:groceries'], terms: [] })).toBe(true);
+    expect(taskMatchesFilters(task(), { lists: ['acc:work'], terms: [] })).toBe(false);
+    expect(taskMatchesFilters(task(), { calendars: ['acc:work'], terms: [] })).toBe(false);
+    expect(taskMatchesFilters(task(), { kind: 'event', terms: [] })).toBe(false);
+    expect(taskMatchesFilters(task(), { kind: 'task', terms: [] })).toBe(true);
   });
 
   it('leaves tasks out of a filter only events can answer', () => {
-    expect(taskMatchesQuery(task(), { location: 'Hafen', terms: [] })).toBe(false);
-    expect(taskMatchesQuery(task(), { people: ['Anna'], terms: [] })).toBe(false);
-    expect(taskMatchesQuery(task(), { allDay: true, terms: [] })).toBe(false);
+    expect(taskMatchesFilters(task(), { location: 'Hafen', terms: [] })).toBe(false);
+    expect(taskMatchesFilters(task(), { people: ['Anna'], terms: [] })).toBe(false);
+    expect(taskMatchesFilters(task(), { allDay: true, terms: [] })).toBe(false);
   });
 
   it('needs a due day inside a date range', () => {
-    expect(taskMatchesQuery(task(), { from: '2026-10-01', terms: [] })).toBe(false);
+    expect(taskMatchesFilters(task(), { from: '2026-10-01', terms: [] })).toBe(false);
     expect(
-      taskMatchesQuery(task({ dueDate: '2026-10-05' }), {
+      taskMatchesFilters(task({ dueDate: '2026-10-05' }), {
         from: '2026-10-01',
         terms: [],
         to: '2026-10-31',
       }),
     ).toBe(true);
-    expect(taskMatchesQuery(task({ dueDate: '2026-11-01' }), { terms: [], to: '2026-10-31' })).toBe(
-      false,
-    );
+    expect(
+      taskMatchesFilters(task({ dueDate: '2026-11-01' }), { terms: [], to: '2026-10-31' }),
+    ).toBe(false);
   });
 });
 
@@ -218,6 +231,9 @@ describe('withoutSearchFilter and toggleSearchKey', () => {
       people: undefined,
       terms: ['x'],
     });
+    expect(
+      withoutSearchFilter({ ...full, people: ['Anna', 'Bob'] }, 'people', 'Anna').people,
+    ).toEqual(['Bob']);
   });
 
   it('toggles a key', () => {

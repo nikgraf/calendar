@@ -18,6 +18,7 @@ import {
   type TaskRecord,
   contactsNamed,
   rankContacts,
+  withPeopleMet,
 } from '@calendar/core';
 import { AppleCalendarClient } from '@calendar/apple-calendar';
 import { ContactsClient, contactsReadable } from '@calendar/contacts';
@@ -38,9 +39,11 @@ import { TokenStore } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
+import { askCalendar } from './ask.ts';
 import { loadMergedBirthdays } from './birthdays.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 import { loadDictationVocabulary } from './dictationVocabulary.ts';
+import { loadRecentEvents } from './recentEvents.ts';
 import { loadEventsInRange, loadEventsInRangeOrFail } from './eventsInRange.ts';
 import { LocalNotifications } from './localNotifications.ts';
 import {
@@ -72,12 +75,26 @@ import { ownVersion } from './heldEvents.ts';
 import { EventMutations } from './mutations.ts';
 import { PlatformSettings } from './platformSettings.ts';
 import { searchCalendar } from './search.ts';
+import { SearchIndex } from './searchIndex.ts';
 import { buildSettingsDocument } from './settingsExport.ts';
 import { Mirrors } from './mirrors.ts';
 import { importSettings, previewSettingsImport } from './settingsImport.ts';
 
-/** Suggestions shown at once; the repo is asked for a few times that before ranking. */
+/** Suggestions shown at once. */
 const DEFAULT_SEARCH_LIMIT = 8;
+
+/**
+ * Everyone a guest lookup can offer — both address books and the people
+ * on a year of events (`withPeopleMet`) — and how often and how lately
+ * each was met, which orders them. Ranked whole, never a page cut first:
+ * an alphabetical page of candidates would drop the person met most.
+ */
+const guestCandidates = Effect.gen(function* () {
+  const google = yield* (yield* ContactRepo).listAll();
+  const device = yield* (yield* DeviceContacts).list();
+  const { met } = yield* loadRecentEvents;
+  return { candidates: withPeopleMet([...google, ...device], met), met };
+});
 
 export type CommonBackendServices =
   | AccountRepo
@@ -99,6 +116,7 @@ export type CommonBackendServices =
   | PendingOpRepo
   | PlatformSettings
   | RemindersClient
+  | SearchIndex
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
@@ -110,6 +128,8 @@ export type CommonBackendServices =
  */
 export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>, 'addAccount'> = {
   ...locationHandlers,
+
+  ask: ({ answer, query, timeZone }) => askCalendar(answer, query, timeZone),
 
   completeTask: (params) =>
     Effect.gen(function* () {
@@ -220,11 +240,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
     }),
 
   contactsNamed: ({ name }) =>
-    Effect.gen(function* () {
-      const google = yield* (yield* ContactRepo).listAll();
-      const device = yield* (yield* DeviceContacts).list();
-      return contactsNamed(name, [...google, ...device]);
-    }),
+    Effect.map(guestCandidates, ({ candidates, met }) => contactsNamed(name, candidates, met)),
 
   convertEventToTask: (params) =>
     Effect.gen(function* () {
@@ -569,12 +585,11 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   search: ({ query, timeZone }) => searchCalendar(query, timeZone),
 
   searchContacts: ({ limit, query }) =>
-    Effect.gen(function* () {
-      const take = limit ?? DEFAULT_SEARCH_LIMIT;
-      const google = yield* (yield* ContactRepo).search(query, take * 4);
-      const device = yield* (yield* DeviceContacts).list();
-      return rankContacts(query, [...google, ...device], take);
-    }),
+    query.trim() === ''
+      ? Effect.succeed([])
+      : Effect.map(guestCandidates, ({ candidates, met }) =>
+          rankContacts(query, candidates, limit ?? DEFAULT_SEARCH_LIMIT, met),
+        ),
 
   setBirthdayReminderOverride: (input) => applyBirthdayReminderOverride(input),
 

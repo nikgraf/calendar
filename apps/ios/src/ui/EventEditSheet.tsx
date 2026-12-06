@@ -56,6 +56,7 @@ import type { AssistantDownload } from '../assistantDownload.ts';
 import {
   assistantDownload,
   assistantReader,
+  runAssistantModelAction,
   useAssistantModelState,
   useFinder,
 } from '../assistantRuntime.ts';
@@ -596,17 +597,6 @@ function FormView({
  */
 const demoReader = tunedReader(lessonDemoModel);
 
-/** The model's one action, from the Assistant's notice or the lesson's banner. */
-const runModelAction = (download: AssistantDownload, action: 'download' | 'mobile' | 'retry') => {
-  if (action === 'download') {
-    void download.agree('wifi');
-  } else if (action === 'mobile') {
-    void download.allowMobileData();
-  } else {
-    void download.retry();
-  }
-};
-
 /**
  * The lesson's offer, pressed: the Assistant's model, Parakeet beside it
  * (`both`, Download Models), or Parakeet alone; "Download Only Phrases
@@ -648,7 +638,7 @@ const runOffer = (
       void parakeet().setOn(false);
       return;
     default:
-      runModelAction(download, kind);
+      runAssistantModelAction(kind);
   }
 };
 
@@ -899,7 +889,7 @@ export function EventEditSheet({
     status === null || status === 'ready' || demo ? undefined : (
       <AssistantModelNotice
         network={download.network()}
-        onAction={(action) => runModelAction(download, action)}
+        onAction={runAssistantModelAction}
         size={download.size()}
         state={own}
       />
