@@ -182,12 +182,17 @@ The class found in the most PRs (54), almost all by Opus.
 - If a recurrence check needs only occurrence starts, does it still work
   for a zero-duration event rather than relying on visible overlap?
 - Which zone does each date computation use, and is it the one its
-  consumer means? Does it hold in DST's repeated hour, for all-day rows,
-  at 23:59 and 24:00, and for `Etc/UTC` aliases?
+  consumer means? Does it hold in DST's repeated hour and its skipped
+  one, for all-day rows, at 23:59 and 24:00, and for `Etc/UTC` aliases?
+  A reminder's due time is wall-clock: its draft, label or row never
+  goes through the zone (#404).
 - Does every path that changes a draft's times keep its end date
   (overnight, 25-hour and Friday-to-Saturday drafts)?
 - Does each turn, slot, rename or kind switch date or undate a to-do on
   purpose (`saidDay`)?
+- Where one item stands for another (a saved item's block for its
+  draft), does the match compare the kind, not only the place? A to-do
+  on a day is not the all-day event it is turning into (#404).
 
 ## "Changed" and the UI
 

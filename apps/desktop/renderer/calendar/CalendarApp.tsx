@@ -320,10 +320,11 @@ function CalendarBody({
     [focused, setPanel],
   );
 
-  // The editor's drafts, as the grid draws them: every event draft of the
-  // thread (and every occurrence of a repeating one), hatched, the focused
-  // one outlined. The editor publishes them (the draft atoms), asks for
-  // its focused draft's day, and hears about a click on a draft block.
+  // The editor's drafts, as the grid and the month draw them: every draft
+  // of the thread (every occurrence of a repeating one, a to-do once it
+  // has a day) and a new item's form before its first phrase, hatched, the
+  // focused one outlined. The editor publishes them (the draft atoms), asks
+  // for its focused draft's day, and hears about a click on a draft.
   const draftPreviews = useDraftPreviews();
   const requestDraftFocus = useRequestDraftFocus();
   useOnDraftReveal(goToDay);
@@ -771,9 +772,11 @@ function CalendarBody({
             <MonthView
               birthdays={birthdays}
               colorOf={colorOf}
+              drafts={drafts}
               events={events}
               listColorOf={listColorOf}
               onBirthdayClick={(birthday) => setViewBirthday(birthday)}
+              onDraftClick={requestDraftFocus}
               onEventClick={(event) => setPanel({ event, kind: 'inspector' })}
               onSelectDay={(date) => {
                 setFocused(date);
