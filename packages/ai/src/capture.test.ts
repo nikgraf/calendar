@@ -99,6 +99,17 @@ describe('captureNotes', () => {
     expect(captureNotes(raw)).toBe(raw);
   });
 
+  it('drops a link the cap falls in whole, however long the link is', () => {
+    // Half a link opens another page, or none.
+    const lead = 'word '.repeat((MAX_CAPTURE_NOTES_CHARS - 500) / 5);
+    const link = `https://example.com/meet/${'a'.repeat(600)}`;
+    expect(captureNotes(`${lead}Join: ${link} and bring the slides`)).toBe(`${lead}Join:\n…`);
+    // A text that is one link has nothing before it to end at: cut where the room ends.
+    const only = captureNotes(`https://example.com/${'a'.repeat(2 * MAX_CAPTURE_NOTES_CHARS)}`);
+    expect(only).toHaveLength(MAX_CAPTURE_NOTES_CHARS);
+    expect(only.endsWith('a\n…')).toBe(true);
+  });
+
   it('keeps a text of exactly the cap and marks nothing', () => {
     const exact = `${'word '.repeat(MAX_CAPTURE_NOTES_CHARS / 5 - 1)}words`;
     expect(exact).toHaveLength(MAX_CAPTURE_NOTES_CHARS);

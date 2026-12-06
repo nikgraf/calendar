@@ -71,8 +71,8 @@ Calendar, Apple Reminders and your address book, for the same purposes.
   sent only to a model server you choose on the Mac (next point). The
   text read from a paste, a share or a screenshot is put into the notes
   of the events it becomes, where you can change or delete it; saved with
-  an event, it goes where that event goes (your Google or Apple
-  calendar).
+  an event, it goes where that event goes: to your Google or Apple
+  calendar, and to the guests of a Google event, who see its notes.
 - **Assistant sessions stay on your device, if you keep them.** Off
   unless you switch on Keep Assistant Sessions (iOS: Settings ›
   Advanced › Diagnostics; Mac: Settings › AI Model). Then the app keeps

@@ -161,7 +161,7 @@ export const prepareCaptureText = (
 export const MAX_CAPTURE_NOTES_CHARS = 6000;
 /** What notes cut short end in, on a line of its own. */
 const NOTES_CUT_MARK = '\n…';
-/** How far back a cut looks for the end of a word; prose without spaces is cut where the room ends. */
+/** How far back a cut looks for the end of a word. */
 const NOTES_CUT_LOOKBACK = 200;
 
 /** Never half of a character: a cut between the two halves of a surrogate pair drops the first too. */
@@ -171,11 +171,26 @@ const wholeCharacters = (text: string): string => {
 };
 
 /**
+ * A text with no gap near its end, cut where it ends: without the run of
+ * ASCII it ends in when `next`, the character after it, goes on with the
+ * run — a link or an id, and half a link opens another page. Prose
+ * without spaces has no such run and is cut where the room ends, as is a
+ * text that is one run.
+ */
+const withoutBrokenRun = (text: string, next: string): string => {
+  const run = /^[!-~]/.test(next) ? (/[!-~]+$/.exec(text)?.[0] ?? '') : '';
+  return run.length > 0 && run.length < text.length
+    ? text.slice(0, -run.length)
+    : wholeCharacters(text);
+};
+
+/**
  * The text a capture read, as the notes of the drafts it made: tidied as
  * the model's text is (`tidyCaptureText`), every word whole — a link in
  * a mail is the part most worth keeping. Past `MAX_CAPTURE_NOTES_CHARS`
- * the rest is dropped at the end of a word and the notes end in `…`, so
- * a cut is seen in the editor before anything is saved.
+ * the rest is dropped at the end of a word, or before the link the room
+ * ends in (`withoutBrokenRun`), and the notes end in `…`, so a cut is
+ * seen in the editor before anything is saved.
  */
 export const captureNotes = (raw: string): string => {
   const text = tidyCaptureText(raw, 'whole');
@@ -187,7 +202,9 @@ export const captureNotes = (raw: string): string => {
   const head = text.slice(0, room + 1);
   const gap = Math.max(head.lastIndexOf(' '), head.lastIndexOf('\n'));
   const kept =
-    gap > room - NOTES_CUT_LOOKBACK ? head.slice(0, gap) : wholeCharacters(head.slice(0, room));
+    gap > room - NOTES_CUT_LOOKBACK
+      ? head.slice(0, gap)
+      : withoutBrokenRun(text.slice(0, room), text.charAt(room));
   return `${kept.trimEnd()}${NOTES_CUT_MARK}`;
 };
 

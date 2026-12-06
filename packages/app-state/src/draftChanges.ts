@@ -483,15 +483,17 @@ export interface CardLine {
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * What a step added under notes that were there (`applyNotesChange`'s
- * `add`): a card has two lines for notes, which a capture's text fills,
- * so the card of that step reads the addition, after an ellipsis for what
- * stands above it. Undefined for notes the step wrote anew or rewrote.
+ * A notes change that only added under notes that were there
+ * (`applyNotesChange`'s `add`, or a line typed below them), as a card and
+ * a version's row read it: what was added, after an ellipsis for what
+ * stands above it. A card has two lines for notes and a row one, which a
+ * capture's text fills, so the notes read from their start would never
+ * show it. Undefined for notes written anew or rewritten.
  */
-const addedNotes = (notes: string, change: FieldChange | undefined): string | undefined => {
-  const before = change?.from;
-  return before !== undefined && notes.startsWith(`${before}\n`)
-    ? notes.slice(before.length + 1)
+export const addedNotes = (change: FieldChange | undefined): string | undefined => {
+  const { from, to } = change ?? {};
+  return change?.field === 'notes' && from !== undefined && to?.startsWith(`${from}\n`)
+    ? `… ${to.slice(from.length + 1)}`
     : undefined;
 };
 
@@ -535,10 +537,7 @@ export const cardLines = (
   const guests = keeps.guests ? guestsOf(draft).map(nameWithAddress) : [];
   const repeat = repeatText(draft);
   const notes = notesOf(draft);
-  const added = addedNotes(
-    notes,
-    changes.find((each) => each.field === 'notes'),
-  );
+  const added = addedNotes(changes.find((each) => each.field === 'notes'));
   const isAllDay = item.kind === 'event' && item.prefill.isAllDay;
   const reminders = item.kind === 'event' ? extras?.reminders : undefined;
   const reminder = item.kind === 'task' ? extras?.reminder : undefined;
@@ -571,6 +570,6 @@ export const cardLines = (
     ...line('url', reminder?.url.trim() || 'No link', (reminder?.url.trim() ?? '') !== ''),
     ...(added === undefined
       ? line('notes', notes || 'No notes', notes !== '')
-      : [{ changed: true, field: 'notes' as const, text: `… ${added}` }]),
+      : [{ changed: true, field: 'notes' as const, text: added }]),
   ];
 };
