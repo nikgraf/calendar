@@ -153,9 +153,10 @@ export const matchCorpus = (
  * filter set — over every stored event whatever its age, the Apple events
  * of SEARCH_WINDOW_YEARS either side of today, and every task of the
  * visible lists. A matching series is not expanded over its whole life — an
- * hourly one would pass the expander's cap and drop out — but walked from
- * now to its next occurrence that is not over, else its latest one
- * (`seriesSearchOccurrences`), inside the query's days when it has some. An
+ * hourly one would pass the expander's cap and drop out — but walked to its
+ * next occurrence that is not over, else its latest one
+ * (`seriesSearchOccurrences`), inside the query's days when it has some:
+ * days years away cost what a search without days does. An
  * override is a row of its own, found by its own text. Beside the hits:
  * how well each matched (the best come first), the people and places the
  * last words typed start, and the words read as a near spelling.
@@ -172,18 +173,15 @@ export const searchCalendar = (
     const zone = engineZoneId(timeZone);
     const nowMs = yield* Clock.currentTimeMillis;
     const corpus = yield* (yield* SearchIndex).corpus;
-    const { events, near, skipped, tasks } = matchCorpus(corpus, clean, zone, (master) => {
-      const range = seriesRange(master, clean, nowMs, zone);
-      return range.rangeStartUtc >= range.rangeEndUtc
-        ? []
-        : // The walk picks among occurrences inside the query's days: one hit per series, the right one.
-          seriesSearchOccurrences(master, corpus.slotsOf(master), {
-            accept: (occurrence) => eventMatchesFilters(occurrence, clean, zone),
-            nowMs,
-            timeZone: zone,
-            ...range,
-          });
-    });
+    const { events, near, skipped, tasks } = matchCorpus(corpus, clean, zone, (master) =>
+      // The walk picks among occurrences inside the query's days: one hit per series, the right one.
+      seriesSearchOccurrences(master, corpus.slotsOf(master), {
+        accept: (occurrence) => eventMatchesFilters(occurrence, clean, zone),
+        nowMs,
+        timeZone: zone,
+        ...seriesRange(master, clean, nowMs, zone),
+      }),
+    );
     if (skipped.length > 0) {
       yield* Effect.logWarning('recurring masters skipped in search', { skipped });
     }
