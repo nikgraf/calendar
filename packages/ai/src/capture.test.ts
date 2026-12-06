@@ -62,6 +62,10 @@ describe('prepareCaptureText', () => {
   });
 });
 
+/** A mail with a rule of underscores under its first line, a link below the rule. */
+const ruledMail = (rule: string) =>
+  ['Planning, Thursday 10:00.', rule, 'Join: https://example.com/meet/abc', 'ID 123'].join('\n');
+
 describe('captureNotes', () => {
   it('tidies the text as the model reads it and keeps its lines', () => {
     expect(
@@ -74,6 +78,18 @@ describe('captureNotes', () => {
   it('leaves the quoted reply out, as the model never read it', () => {
     const mail = ['Moved to Friday 10:00.', '', 'On Mon, Sep 14, Anna wrote:', '> Thursday 09:00?'];
     expect(captureNotes(mail.join('\n'))).toBe('Moved to Friday 10:00.');
+  });
+
+  it('ends at the line the model stops reading at, whatever clipping did to it', () => {
+    // A rule of underscores is the mail quoted under a reply; one over the
+    // clip length is read on by the model (an invite's frame), so the
+    // notes read on too and keep the link under it.
+    const quoted = ruledMail('_'.repeat(32));
+    expect(prepareCaptureText(quoted).text).toBe('Planning, Thursday 10:00.');
+    expect(captureNotes(quoted)).toBe('Planning, Thursday 10:00.');
+    const framed = ruledMail('_'.repeat(80));
+    expect(prepareCaptureText(framed).text.endsWith('ID 123')).toBe(true);
+    expect(captureNotes(framed)).toBe(framed);
   });
 
   it('keeps a link whole where the model reads it clipped', () => {

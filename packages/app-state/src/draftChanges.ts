@@ -483,11 +483,25 @@ export interface CardLine {
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
+ * What a step added under notes that were there (`applyNotesChange`'s
+ * `add`): a card has two lines for notes, which a capture's text fills,
+ * so the card of that step reads the addition, after an ellipsis for what
+ * stands above it. Undefined for notes the step wrote anew or rewrote.
+ */
+const addedNotes = (notes: string, change: FieldChange | undefined): string | undefined => {
+  const before = change?.from;
+  return before !== undefined && notes.startsWith(`${before}\n`)
+    ? notes.slice(before.length + 1)
+    : undefined;
+};
+
+/**
  * A draft as its card lists it, below the title: the day and the hours,
  * then what it holds beyond them — a place, guests, a repeat, notes,
  * notifications that are not the calendar's default, a reminder's own
  * fields — each only when there is something to say, or when the step the
  * card is of (`changes`) took it away, which is said too ("No place").
+ * Notes the step added to read as what it added (`addedNotes`).
  */
 export const cardLines = (
   draft: Draft,
@@ -521,6 +535,10 @@ export const cardLines = (
   const guests = keeps.guests ? guestsOf(draft).map(nameWithAddress) : [];
   const repeat = repeatText(draft);
   const notes = notesOf(draft);
+  const added = addedNotes(
+    notes,
+    changes.find((each) => each.field === 'notes'),
+  );
   const isAllDay = item.kind === 'event' && item.prefill.isAllDay;
   const reminders = item.kind === 'event' ? extras?.reminders : undefined;
   const reminder = item.kind === 'task' ? extras?.reminder : undefined;
@@ -551,6 +569,8 @@ export const cardLines = (
       ? line('alert', alertsText(reminder?.alarms), (reminder?.alarms.length ?? 0) > 0)
       : []),
     ...line('url', reminder?.url.trim() || 'No link', (reminder?.url.trim() ?? '') !== ''),
-    ...line('notes', notes || 'No notes', notes !== ''),
+    ...(added === undefined
+      ? line('notes', notes || 'No notes', notes !== '')
+      : [{ changed: true, field: 'notes' as const, text: `… ${added}` }]),
   ];
 };

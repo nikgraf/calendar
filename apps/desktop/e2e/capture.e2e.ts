@@ -227,6 +227,18 @@ describe('Capture from a paste', () => {
     }, CARD_NOTES);
     expect(lines).toBeGreaterThan(1.5);
     expect(lines).toBeLessThan(2.5);
+    // A note said after it goes under the text, and the card of that step
+    // reads the note: two lines from the text's start would never reach it.
+    await cdp.say('note: bring the slides');
+    await cdp.waitUntil(
+      ($, notes: string) => $.all(notes).at(-1)?.textContent === '… bring the slides',
+      CARD_NOTES,
+    );
+    await cdp.waitUntil(
+      ($, notes: string) =>
+        $.value(notes).endsWith('Point 30 of the agenda, to prepare\nbring the slides'),
+      NOTES,
+    );
     await cdp.discardEditor();
   });
 

@@ -102,26 +102,25 @@ const clipToken = (token: string): string =>
  * spaces made plain, each line trimmed with one space between its words,
  * quoted replies cut, no runs of blank lines. The lines stay the text's
  * own: nothing here can tell a wrapped sentence from a poster's rows, so
- * none are joined. `word` rewrites each word (the model's text clips the
- * over-long ones; the notes keep them whole).
+ * none are joined. The model's text has its over-long words clipped
+ * (`clipped`); the notes keep them whole. Where the quoted reply starts is
+ * read off the clipped lines for both, so the notes end at the line the
+ * model stops reading at: a rule of underscores over the clip length is
+ * no marker for it (an invite's frame), and the notes read on with it.
  */
-const tidyCaptureText = (raw: string, word: (token: string) => string): string => {
-  const lines = raw
+const tidyCaptureText = (raw: string, words: 'clipped' | 'whole'): string => {
+  const tokens = raw
     .replaceAll(/\r\n?/g, '\n')
     .replaceAll(/[ ​⁠﻿]/g, ' ')
     .split('\n')
-    .map((line) =>
-      line
-        .trim()
-        .split(/[ \t]+/)
-        .map(word)
-        .join(' '),
-    );
+    .map((line) => line.trim().split(/[ \t]+/));
+  const clipped = tokens.map((line) => line.map(clipToken).join(' '));
+  const lines = words === 'clipped' ? clipped : tokens.map((line) => line.join(' '));
   // A message that opens with the marker is itself the quoted mail (a
   // forward); only a marker after some unquoted content cuts.
   let sawContent = false;
   let cutAt = -1;
-  for (const [index, line] of lines.entries()) {
+  for (const [index, line] of clipped.entries()) {
     const isMarker = QUOTED_REPLY.some((marker) => marker.test(line));
     if (isMarker && sawContent) {
       cutAt = index;
@@ -143,7 +142,7 @@ export const prepareCaptureText = (
   raw: string,
   maxChars: number = MAX_CAPTURE_TEXT_CHARS,
 ): { text: string; truncated: boolean } => {
-  const text = tidyCaptureText(raw, clipToken);
+  const text = tidyCaptureText(raw, 'clipped');
   if (text.length <= maxChars) {
     return { text, truncated: false };
   }
@@ -179,7 +178,7 @@ const wholeCharacters = (text: string): string => {
  * a cut is seen in the editor before anything is saved.
  */
 export const captureNotes = (raw: string): string => {
-  const text = tidyCaptureText(raw, (token) => token);
+  const text = tidyCaptureText(raw, 'whole');
   if (text.length <= MAX_CAPTURE_NOTES_CHARS) {
     return text;
   }
