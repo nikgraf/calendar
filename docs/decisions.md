@@ -1126,6 +1126,16 @@ was cut (pruned 2026-11-17).
   a file per region to build, host and license (ODbL) and a matcher that
   needs an index or native code on the phone, for eight phrases. MapKit
   may not be the list (`docs/platform-notes.md`). Open: todo.md.
+- **No ranking by sound over the user's own places** (2026-12-04, #412)
+  — the list spike's matcher (letters plus the Kölner phonetic key)
+  finds past places `rankPastPlaces` misses ("Bratestern" →
+  Praterstern). Nik's 104 recordings, their 40 places put in as past
+  events, its matches offered from a score of 0.70 and taken from 0.90:
+  63 pass where the app passes 62 with Parakeet listening for the
+  calendar's places, 29 where it passes 20 with Apple's recogniser
+  alone, none broken. Below the five phrases set beforehand, so Nik
+  dropped it. The bench arm: `a8ca8b8a` on `todo/place-index`. Open:
+  phones without Parakeet.
 - **Places on a map** (2026-11-16, #334) — "which place?" shows its
   places on one map, numbered like the rows; a pin takes its place. The map
   fits the places within 150 km of each other: pins that would cover
