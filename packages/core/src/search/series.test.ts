@@ -610,7 +610,7 @@ describe('seriesOccurrencesIn', () => {
     expect(new Set(starts).size).toBe(starts.length);
 
     // Every half hour: a year of it is past the expander's cap, so the
-    // spans are a quarter as long (91.5 days) and begin on a noon.
+    // spans are a quarter as long (91.5 days), each begun on a half hour.
     const halfHourly = master(at('2024-01-10T00:00'), ['RRULE:FREQ=MINUTELY;INTERVAL=30'], 0);
     const year = {
       rangeEndUtc: at('2024-01-01T00:00') + 366 * DAY,

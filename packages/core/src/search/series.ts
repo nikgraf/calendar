@@ -161,11 +161,12 @@ export const seriesOccurrencesIn = (
  * draw years of occurrences to pick one. It is walked (`walk`) from where
  * the answer is nearest: forward from now for the first one not over,
  * then, only when there is none, back from now for the latest one. A
- * range that ends before now is walked from its own end, one that
- * starts after now from its own start: what lies between now and the
- * range is never expanded, so days years away cost what today's do. An
- * empty range leaves neither walk a stretch. A rule that fails even for
- * an hour throws; the caller skips that series, as the views do.
+ * range that ended more than a day before now is walked from its own
+ * end, one that starts after now from its own start: what lies between
+ * now and the range is never expanded, so days years away cost what
+ * today's do. An empty range leaves neither walk a stretch. A rule that
+ * fails even for an hour throws; the caller skips that series, as the
+ * views do.
  */
 export const seriesSearchOccurrences = (
   master: EventRecord,
