@@ -169,9 +169,9 @@ was written; re-verify before starting one.
       (`apps/desktop/e2e/bench/README.md` → Recordings): on an English
       phone with Parakeet, 27 of the 83 places asked are missed and 20
       are only offered (2026-11-27, #385). A list of the area's names
-      is not the way, nor its spike's ranking by sound over the user's
+      is not the way, nor its spike's likeness score over the user's
       own places (`docs/decisions.md` → "No list of an area's place
-      names", "No ranking by sound over the user's own places"). One
+      names", "No likeness score over the user's own places"). One
       more thing that spike turned up, to measure before it is fixed:
       the places the lookup takes unasked that are not the place meant
       (12 of 46 in the spike's run of 2026-11-29, "Bölton" took Bolton;
