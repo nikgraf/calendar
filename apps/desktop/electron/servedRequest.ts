@@ -16,7 +16,7 @@ import { strictSchema, withoutNulls } from './strictSchema.ts';
  * one. Find a time is the exception (`think` on `generateJson`): asked
  * without the switch, as the model defaults, it reads nearly twice as
  * many sentences right. The measurement: `docs/decisions.md` → AI, "A
- * served model is asked without thinking, for every field".
+ * served model thinks only to find a time".
  */
 
 /** The context a served model is asked to keep (Ollama's `num_ctx`); capture sizes its text by it. */

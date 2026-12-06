@@ -119,17 +119,15 @@ was written; re-verify before starting one.
       bar and on the switch between the views (a native build);
       answering the Assistant's question by voice ("the first one", a
       model task with bench cases, not a word list).
-- [ ] Served-model follow-ups (shipped in #184 and #405,
+- [ ] Served-model follow-ups (shipped in #184, #405 and #408,
       `docs/decisions.md` → AI) — a served model now answers only
       capture, and find a time until the Assistant's model is here;
       capture has no bench (#405 measured it with a throwaway probe).
-      Find a time with thinking on for its prompt alone (Gemma 4 E2B: 38
-      of 124 at 1.4 s without, 70 at 10 s with, where an empty answer
-      scores 33); the model's own context from Ollama's `/api/show`
-      instead of the fixed `num_ctx`; image input for a served model
-      (Gemma 4 takes images, so capture could skip OCR); the `ModelInfo`
-      capability record beyond the context (modalities, guided JSON)
-      once a feature reads it.
+      Then: the model's own context from Ollama's `/api/show` instead of
+      the fixed `num_ctx`; image input for a served model (Gemma 4 takes
+      images, so capture could skip OCR); the `ModelInfo` capability
+      record beyond the context (modalities, guided JSON) once a feature
+      reads it.
 - [ ] A to-do's repeat from the Assistant — "water the plants every
       Monday" as a to-do: its result keeps only the day, time and title
       (`answerResult`, `convertQuickAddItem`), so a repeat said for it is
