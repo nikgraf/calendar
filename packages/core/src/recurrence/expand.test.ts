@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { plainDateToUtcMs, toZonedDateTime } from '../time/convert.ts';
 import { Temporal } from '../time/temporal.ts';
-import { expandRecurringEvent, type RecurrenceMaster } from './expand.ts';
+import { expandRecurringEvent, occurrenceStartNear, type RecurrenceMaster } from './expand.ts';
 
 const instant = (iso: string): number => Temporal.Instant.from(iso).epochMilliseconds;
 
@@ -268,5 +268,118 @@ describe('expandRecurringEvent', () => {
     );
     expect(instances).toHaveLength(1);
     expect(instances[0]!.startDate).toBe('2026-07-04');
+  });
+});
+
+/** The instant a wall-clock time names in Vienna. */
+const vienna = (wall: string): number =>
+  Temporal.PlainDateTime.from(wall).toZonedDateTime('Europe/Vienna').epochMilliseconds;
+
+describe('occurrenceStartNear', () => {
+  // Mondays at nine for an hour through January, the 19th taken out, and
+  // one more date in June.
+  const mondays: RecurrenceMaster = {
+    endUtc: vienna('2026-01-05T10:00'),
+    id: 'mondays',
+    isAllDay: false,
+    recurrence: [
+      'RRULE:FREQ=WEEKLY;UNTIL=20260201T000000Z',
+      'RDATE;TZID=Europe/Vienna:20260610T140000',
+      'EXDATE;TZID=Europe/Vienna:20260119T090000',
+    ],
+    startTimeZone: 'Europe/Vienna',
+    startUtc: vienna('2026-01-05T09:00'),
+  };
+
+  it('names the first occurrence that ends after an instant, one under way included', () => {
+    expect(occurrenceStartNear(mondays, vienna('2026-01-01T00:00'), 'next')).toBe(
+      vienna('2026-01-05T09:00'),
+    );
+    // Half past nine on the 12th: that Monday's is under way.
+    expect(occurrenceStartNear(mondays, vienna('2026-01-12T09:30'), 'next')).toBe(
+      vienna('2026-01-12T09:00'),
+    );
+    // At ten it has ended; the 19th is an EXDATE.
+    expect(occurrenceStartNear(mondays, vienna('2026-01-12T10:00'), 'next')).toBe(
+      vienna('2026-01-26T09:00'),
+    );
+    // Past UNTIL, the RDATE; past that, none.
+    expect(occurrenceStartNear(mondays, vienna('2026-03-01T00:00'), 'next')).toBe(
+      vienna('2026-06-10T14:00'),
+    );
+    expect(occurrenceStartNear(mondays, vienna('2026-06-10T15:00'), 'next')).toBeUndefined();
+  });
+
+  it('names the last occurrence that starts before an instant', () => {
+    expect(occurrenceStartNear(mondays, vienna('2026-12-01T00:00'), 'previous')).toBe(
+      vienna('2026-06-10T14:00'),
+    );
+    expect(occurrenceStartNear(mondays, vienna('2026-06-10T14:00'), 'previous')).toBe(
+      vienna('2026-01-26T09:00'),
+    );
+    expect(occurrenceStartNear(mondays, vienna('2026-01-25T00:00'), 'previous')).toBe(
+      vienna('2026-01-12T09:00'),
+    );
+    expect(occurrenceStartNear(mondays, vienna('2026-01-05T09:00'), 'previous')).toBeUndefined();
+  });
+
+  it('names a DTSTART its rule skips, and an all-day occurrence by its date', () => {
+    // A Tuesday start on a Monday rule: the start is the first occurrence.
+    const tuesday: RecurrenceMaster = {
+      ...mondays,
+      endUtc: vienna('2026-01-06T10:00'),
+      recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO'],
+      startUtc: vienna('2026-01-06T09:00'),
+    };
+    expect(occurrenceStartNear(tuesday, vienna('2026-01-01T00:00'), 'next')).toBe(
+      vienna('2026-01-06T09:00'),
+    );
+    expect(occurrenceStartNear(tuesday, vienna('2026-01-10T00:00'), 'previous')).toBe(
+      vienna('2026-01-06T09:00'),
+    );
+
+    // Two days long, every Monday: the one from the 12th covers the 13th.
+    const allDay: RecurrenceMaster = {
+      endDate: '2026-01-07',
+      endUtc: plainDateToUtcMs('2026-01-07'),
+      id: 'all-day',
+      isAllDay: true,
+      recurrence: ['RRULE:FREQ=WEEKLY;COUNT=3'],
+      startDate: '2026-01-05',
+      startTimeZone: 'UTC',
+      startUtc: plainDateToUtcMs('2026-01-05'),
+    };
+    expect(occurrenceStartNear(allDay, instant('2026-01-13T12:00:00Z'), 'next')).toBe(
+      plainDateToUtcMs('2026-01-12'),
+    );
+    expect(occurrenceStartNear(allDay, instant('2026-01-14T00:00:00Z'), 'next')).toBe(
+      plainDateToUtcMs('2026-01-19'),
+    );
+    expect(occurrenceStartNear(allDay, instant('2026-01-19T00:00:00Z'), 'previous')).toBe(
+      plainDateToUtcMs('2026-01-12'),
+    );
+    expect(occurrenceStartNear(allDay, instant('2026-01-21T00:00:00Z'), 'next')).toBeUndefined();
+  });
+
+  it('names what the expander draws there', () => {
+    for (const at of [
+      vienna('2026-01-01T00:00'),
+      vienna('2026-01-12T09:30'),
+      vienna('2026-01-19T09:30'),
+      vienna('2026-02-10T00:00'),
+      vienna('2026-06-10T14:00'),
+    ]) {
+      const all = expandRecurringEvent(
+        mondays,
+        vienna('2025-01-01T00:00'),
+        vienna('2027-01-01T00:00'),
+      );
+      expect(occurrenceStartNear(mondays, at, 'next')).toBe(
+        all.find((occurrence) => occurrence.endUtc > at)?.startUtc,
+      );
+      expect(occurrenceStartNear(mondays, at, 'previous')).toBe(
+        all.findLast((occurrence) => occurrence.startUtc < at)?.startUtc,
+      );
+    }
   });
 });

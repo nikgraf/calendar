@@ -969,7 +969,7 @@ was cut (pruned 2026-11-17).
   heights. A signed-out second fixture account makes CI's root scroll.
   Search keeps its large title (nothing pops to it).
 - **Search** (2026-10-09, #152) — one rpc over what the views can show;
-  a matching series is walked outward from now, not expanded (an hourly
+  a matching series is walked to one occurrence, not expanded (an hourly
   series would pass the expander's cap); matching is TypeScript, not SQL
   (LIKE folds neither accents nor non-ASCII case); one hit per series at
   its next occurrence; iOS uses the native `Stack.SearchBar`, so nothing

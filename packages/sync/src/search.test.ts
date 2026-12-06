@@ -297,6 +297,9 @@ const testLayer = (apple = fake()) =>
 
 const titles = (group: SearchResults['upcoming']) => group.hits.map((hit) => hit.event.title);
 
+const starts = (group: SearchResults['upcoming']) =>
+  group.hits.map((hit) => [hit.event.title, hit.event.startUtc]);
+
 const accountsOf = (found: SearchResults) =>
   new Set([...found.upcoming.hits, ...found.past.hits].map((hit) => hit.event.accountId));
 
@@ -552,6 +555,50 @@ describe('search handler', () => {
         // Outside the window: no event read, nothing found.
         const far = yield* search({ from: '2031-01-01', terms: ['lunch'] });
         expect(far.upcoming.total + far.past.total).toBe(0);
+      }).pipe(Effect.provide(testLayer())),
+  );
+
+  it.effect(
+    'days years away find a series by its occurrence there, one still under way as upcoming',
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(NOW);
+        yield* seed;
+        const seasonStart = at('2018-06-01T09:00');
+        yield* (yield* EventRepo).upsertMany([
+          event('swim', at('2018-10-01T07:00'), {
+            recurrence: ['RRULE:FREQ=DAILY'],
+            title: 'Morning swim',
+          }),
+          // From June the first for two hundred days, every year: this year's still runs.
+          event('season', seasonStart, {
+            endUtc: seasonStart + 200 * 24 * HOUR,
+            recurrence: ['RRULE:FREQ=YEARLY'],
+            title: 'Swim season',
+          }),
+        ]);
+
+        const day = yield* search({ from: '2020-03-10', terms: ['swim'], to: '2020-03-10' });
+        expect(day.upcoming.total).toBe(0);
+        expect(starts(day.past)).toEqual([['Morning swim', at('2020-03-10T07:00')]]);
+        // No first day: the latest of each up to the last one.
+        const until = yield* search({ terms: ['swim'], to: '2020-03-10' });
+        expect(until.upcoming.total).toBe(0);
+        expect(starts(until.past)).toEqual([
+          ['Morning swim', at('2020-03-10T07:00')],
+          ['Swim season', at('2019-06-01T09:00')],
+        ]);
+        // Days in June, long over, in which this year's season began: it is not over.
+        const june = yield* search({ from: '2026-06-01', terms: ['swim'], to: '2026-06-30' });
+        expect(starts(june.upcoming)).toEqual([['Swim season', at('2026-06-01T09:00')]]);
+        expect(starts(june.past)).toEqual([['Morning swim', at('2026-06-30T07:00')]]);
+        // A day decades ahead.
+        const ahead = yield* search({ from: '2060-07-01', terms: ['swim'], to: '2060-07-01' });
+        expect(starts(ahead.upcoming)).toEqual([
+          ['Swim season', at('2060-06-01T09:00')],
+          ['Morning swim', at('2060-07-01T07:00')],
+        ]);
+        expect(ahead.past.total).toBe(0);
       }).pipe(Effect.provide(testLayer())),
   );
 
