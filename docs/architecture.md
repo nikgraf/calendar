@@ -160,8 +160,8 @@ answer) and thinking off (`think: false` on Ollama's API, `reasoning_effort: "no
 other, left out for an endpoint that refuses it or answers it with no
 text: a hosted model that cannot reason, gpt-oss under a schema on some
 Ollama releases). Find a time asks with `think` (`generateJson`), and
-its sentences go without the switch, so a model that can reason does.
-Only
+its sentences go without the switch, so a model that can reason does;
+one that answers nothing within 45 s is asked again with it. Only
 `generateJson` and `status` have that second home; dictation and text
 recognition stay with the helper. `ModelInfo` (`LanguageModel.info`)
 says the model's context, and capture sizes its text by it

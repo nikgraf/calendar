@@ -239,14 +239,49 @@ describe('a served model answering', () => {
     },
   );
 
-  it('a thinking question that comes back empty is not asked again', async () => {
+  it('a thinking question that comes back empty is asked again without thinking, and nothing is remembered', async () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
-    const sent = blankOllama(() => true);
+    const sent = blankOllama((body) => !('think' in body));
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', {
+      think: true,
+    });
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB', { think: true });
+    expect(sent.map((body) => 'think' in body)).toEqual([false, true, false, true]);
+  });
+
+  it('a thinking question that runs out of time is asked again without thinking', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'qwen3.5' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      sent.push(body);
+      if (!('reasoning_effort' in body)) {
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      }
+      return Response.json({ choices: [{ message: { content: '{"events":[]}' } }] });
+    });
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', {
+      think: true,
+    });
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([false, true]);
+  });
+
+  it('a thinking question that fails for another reason is not asked again', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'qwen3.5' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body) as Record<string, unknown>);
+      throw new TypeError('fetch failed');
+    });
     await expect(
       provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true }),
-    ).rejects.toThrow();
-    expect(sent.map((body) => 'think' in body)).toEqual([false]);
+    ).rejects.toThrow('fetch failed');
+    expect(sent).toHaveLength(1);
   });
 
   it('an answer with null for its text is an answer with no text', async () => {

@@ -66,6 +66,12 @@ export const PROVIDER_DEFAULTS: Readonly<Record<ModelProviderKind, ModelProvider
 
 const PROBE_TIMEOUT_MS = 4000;
 const GENERATE_TIMEOUT_MS = 120_000;
+/**
+ * How long a question that lets the model think may take before it is
+ * asked again without thinking: Gemma 4 E2B's thinking answers to find a
+ * time took 19 s at most, and a small model may never stop thinking.
+ */
+const THINKING_TIMEOUT_MS = 45_000;
 const MAX_URL_CHARS = 512;
 const MAX_MODEL_CHARS = 128;
 const MAX_KEY_CHARS = 512;
@@ -451,12 +457,17 @@ interface Asked {
   readonly think: boolean;
 }
 
-const postJson = (url: string, key: string | undefined, body: object): Promise<Response> =>
+const postJson = (
+  url: string,
+  key: string | undefined,
+  body: object,
+  timeoutMs: number,
+): Promise<Response> =>
   fetch(url, {
     body: JSON.stringify(body),
     headers: headers(key),
     method: 'POST',
-    signal: withTimeout(GENERATE_TIMEOUT_MS),
+    signal: withTimeout(timeoutMs),
   });
 
 /**
@@ -477,24 +488,57 @@ type Reply = { readonly refused: number } | { readonly text: string };
 
 const answered = (reply: Reply): boolean => 'text' in reply && reply.text.trim() !== '';
 
+/** How one ask goes out: with the thinking switch or without it, and how long it may take. */
+interface Ask {
+  readonly thinkingSwitch: boolean;
+  readonly timeoutMs: number;
+}
+
+/**
+ * A thinking ask, which may run past its time: a model that never stops
+ * thinking, or a large one, answers nothing in time, and is then asked
+ * without thinking like any other question.
+ */
+const askThinking = async (ask: (how: Ask) => Promise<Reply>): Promise<Reply> => {
+  try {
+    return await ask({ thinkingSwitch: false, timeoutMs: THINKING_TIMEOUT_MS });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      return { text: '' };
+    }
+    throw error;
+  }
+};
+
 /**
  * One question asked with the thinking switch where the endpoint takes
- * it and the caller did not let the model think. A refusal or an answer
- * with no text may be the switch alone: the question is asked once more
- * without it, and an endpoint that then answers is asked without it from
- * then on. No answer either way keeps the switch for the next question.
+ * it. A refusal or an answer with no text may be the switch alone: the
+ * question is asked once more without it, and an endpoint that then
+ * answers is asked without it from then on. No answer either way keeps
+ * the switch for the next question. A question that lets the model think
+ * (`think`) goes without the switch first, for `THINKING_TIMEOUT_MS`;
+ * with no answer by then it is asked with the switch where the endpoint
+ * takes it, and nothing is remembered either way.
  */
 const askWithThinkingSwitch = async (
   asked: Asked,
-  ask: (thinkingSwitch: boolean) => Promise<Reply>,
+  ask: (how: Ask) => Promise<Reply>,
 ): Promise<{ readonly json: string }> => {
   const endpoint = `${asked.base} ${asked.model}`;
-  const switched = !asked.think && !withoutThinkingSwitch.has(endpoint);
-  let reply = await ask(switched);
-  if (switched && !answered(reply)) {
-    reply = await ask(false);
-    if (answered(reply)) {
-      withoutThinkingSwitch.add(endpoint);
+  const takesSwitch = !withoutThinkingSwitch.has(endpoint);
+  let reply: Reply;
+  if (asked.think) {
+    reply = await askThinking(ask);
+    if (takesSwitch && !answered(reply)) {
+      reply = await ask({ thinkingSwitch: true, timeoutMs: GENERATE_TIMEOUT_MS });
+    }
+  } else {
+    reply = await ask({ thinkingSwitch: takesSwitch, timeoutMs: GENERATE_TIMEOUT_MS });
+    if (takesSwitch && !answered(reply)) {
+      reply = await ask({ thinkingSwitch: false, timeoutMs: GENERATE_TIMEOUT_MS });
+      if (answered(reply)) {
+        withoutThinkingSwitch.add(endpoint);
+      }
     }
   }
   if ('refused' in reply) {
@@ -505,11 +549,12 @@ const askWithThinkingSwitch = async (
 
 /** A generation over Ollama's own API. */
 const ollamaGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
-  askWithThinkingSwitch(asked, async (thinkingSwitch) => {
+  askWithThinkingSwitch(asked, async ({ thinkingSwitch, timeoutMs }) => {
     const response = await postJson(
       `${asked.base}/api/chat`,
       asked.key,
       ollamaChatRequest(asked.model, asked.schema, asked.prompt, { thinkingSwitch }),
+      timeoutMs,
     );
     if (!response.ok) {
       throw new Error(`Ollama answered HTTP ${String(response.status)}`);
@@ -520,11 +565,12 @@ const ollamaGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
 
 /** A generation over the OpenAI shape. */
 const openAiGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
-  askWithThinkingSwitch(asked, async (thinkingSwitch) => {
+  askWithThinkingSwitch(asked, async ({ thinkingSwitch, timeoutMs }) => {
     const response = await postJson(
       `${asked.base}/chat/completions`,
       asked.key,
       openAiChatRequest(asked.model, asked.schema, asked.prompt, { thinkingSwitch }),
+      timeoutMs,
     );
     if (response.status === 400 || response.status === 422) {
       await response.body?.cancel();
