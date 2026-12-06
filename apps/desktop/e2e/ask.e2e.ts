@@ -419,14 +419,31 @@ describe('Ask your calendar', () => {
       sentence: 'Opened “Lunch with Anna” to change it.',
     });
 
+    // Said again of the same answer, the words are about the lunch as it
+    // is stored now, not as the question found it: the day moves and the
+    // hours just saved stay.
+    await cdp.type(ASK_INPUT, 'change: | +1');
+    await cdp.pressEnter();
+    await cdp.waitUntil(stepIs, '1 of 1');
+    await cdp.waitUntil(($) => $.text('[data-testid="assistant-changed"]') === 'Changed: day');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-block"][data-draft-start="15:00"]'));
+    await cdp.clickButtonWithText('Save');
+    await expect
+      .poll(async () =>
+        (await readEvents(app.userDataDir)).find((row) => row.id === 'evt-lunch-anna'),
+      )
+      .toMatchObject({ endUtc: dayAt(1, 16), startUtc: dayAt(1, 15) });
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    await cdp.waitUntil(answered, 4);
+
     // An answer that lists several is no one entry to act on: the thread says so, nothing opens.
     await cdp.type(ASK_INPUT, '| | list');
     await cdp.pressEnter();
-    await cdp.waitUntil(answered, 4);
+    await cdp.waitUntil(answered, 5);
     expect((await cdp.evaluate(rowTitles)).length).toBeGreaterThan(1);
     await cdp.type(ASK_INPUT, 'new: | +1');
     await cdp.pressEnter();
-    await cdp.waitUntil(answered, 5);
+    await cdp.waitUntil(answered, 6);
     expect(
       await cdp.evaluate(($) => $.all('[data-testid="ask-failed"]').at(-1)?.textContent ?? ''),
     ).toBe('Several were found. Ask for the last or the next one, then say what to do with it.');

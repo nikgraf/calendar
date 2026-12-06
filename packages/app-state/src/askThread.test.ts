@@ -2,10 +2,13 @@ import { makeFixtureLanguageModel } from '@calendar/ai';
 import {
   type AskAnswer,
   type AskResult,
+  CalendarInfo,
   EventRecord,
   EventSearchHit,
   type SearchBestHit,
   type SearchQuery,
+  TaskRecord,
+  Temporal,
 } from '@calendar/core';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
@@ -18,10 +21,26 @@ import {
   type AskThreadTurn,
   droppedQuestion,
   landAskTurn,
-  landedAct,
+  landingTurn,
 } from './askThread.ts';
 
 const EMPTY: AskResult = { near: [], past: 0, rows: [], upcoming: 0 };
+
+/** What the store holds now: an act reads its entry again from here. */
+const storeOf = (stored: {
+  readonly events?: ReadonlyArray<EventRecord>;
+  readonly tasks?: ReadonlyArray<TaskRecord>;
+}): Pick<AskInput['backend'], 'getEvent' | 'getEventsInRange' | 'getTask'> => ({
+  getEvent: ({ eventId }) =>
+    Effect.succeed(stored.events?.find((event) => event.id === eventId) ?? null),
+  getEventsInRange: ({ rangeEndUtc, rangeStartUtc }) =>
+    Effect.succeed(
+      (stored.events ?? []).filter(
+        (event) => event.startUtc < rangeEndUtc && event.endUtc > rangeStartUtc,
+      ),
+    ),
+  getTask: ({ taskId }) => Effect.succeed(stored.tasks?.find((task) => task.id === taskId) ?? null),
+});
 
 const inputWith = (asked: Array<{ answer: AskAnswer; query: SearchQuery }>): AskInput => ({
   backend: {
@@ -30,6 +49,7 @@ const inputWith = (asked: Array<{ answer: AskAnswer; query: SearchQuery }>): Ask
         asked.push({ answer, query });
         return { ...EMPTY, past: 3 };
       }),
+    ...storeOf({}),
   },
   calendars: [],
   model: makeFixtureLanguageModel(),
@@ -87,10 +107,23 @@ describe('answerQuestion', () => {
   });
 });
 
-/** An index that finds `rows` for whatever is asked. */
-const inputFinding = (rows: ReadonlyArray<SearchBestHit>): AskInput => ({
+/**
+ * An index that finds `rows` for whatever is asked, over a store that
+ * holds `stored` now: the rows' own entries unless a test says they
+ * changed since.
+ */
+const inputFinding = (
+  rows: ReadonlyArray<SearchBestHit>,
+  stored: Parameters<typeof storeOf>[0] = {
+    events: rows.flatMap((row) => (row.kind === 'event' ? [row.hit.event] : [])),
+    tasks: rows.flatMap((row) => (row.kind === 'task' ? [row.task] : [])),
+  },
+): AskInput => ({
   ...inputWith([]),
-  backend: { ask: () => Effect.succeed({ ...EMPTY, past: rows.length, rows }) },
+  backend: {
+    ask: () => Effect.succeed({ ...EMPTY, past: rows.length, rows }),
+    ...storeOf(stored),
+  },
 });
 
 describe('an act asked of an answer', () => {
@@ -156,12 +189,151 @@ describe('an act asked of an answer', () => {
     });
   });
 
-  it('lands as read once its editor opened, and says so when the person had moved on', async () => {
+  it('is about the entry as it is stored now, not as the question found it', async () => {
+    const first = await answerQuestion('lunch sarah | | latest', [], inputFinding([lunch]));
+    // Changed since the answer (an act before this one saved it, another device): three hours later.
+    const moved = new EventRecord({
+      ...lunch.hit.event,
+      endUtc: lunch.hit.event.endUtc + 3 * 3_600_000,
+      startUtc: lunch.hit.event.startUtc + 3 * 3_600_000,
+    });
+    const acted = await answerQuestion(
+      'change: | +1',
+      [first],
+      inputFinding([lunch], { events: [moved] }),
+    );
+    expect(acted.outcome).toEqual({
+      act: 'change',
+      found: 'lunch sarah | | latest',
+      kind: 'acted',
+      row: { hit: new EventSearchHit({ event: moved, repeating: false }), kind: 'event' },
+      sentence: 'Opened “Lunch with Sarah” to change it.',
+    });
+    // Moved out of the days around where it was found: read by its id.
+    const far = new EventRecord({
+      ...moved,
+      endUtc: moved.endUtc + 9 * 86_400_000,
+      startUtc: moved.startUtc + 9 * 86_400_000,
+    });
+    const again = await answerQuestion(
+      'new: | +1',
+      [first, acted],
+      inputFinding([lunch], { events: [far] }),
+    );
+    expect(again.outcome).toMatchObject({ act: 'new', row: { hit: { event: far } } });
+
+    // A to-do likewise, by its id.
+    const stamps = new TaskRecord({
+      accountId: 'acc',
+      id: 'stamps',
+      listId: 'errands',
+      provider: 'google',
+      status: 'needsAction',
+      title: 'Buy stamps',
+      updatedAt: 0,
+    });
+    const todo: SearchBestHit = { kind: 'task', task: stamps };
+    const found = await answerQuestion('stamps | | list', [], inputFinding([todo]));
+    const renamed = new TaskRecord({ ...stamps, dueDate: '2026-12-10', title: 'Buy ten stamps' });
+    const changed = await answerQuestion(
+      'change: | +2',
+      [found],
+      inputFinding([todo], { tasks: [renamed] }),
+    );
+    expect(changed.outcome).toMatchObject({
+      row: { kind: 'task', task: renamed },
+      sentence: 'Opened “Buy ten stamps” to change it.',
+    });
+  });
+
+  it('holds a change to the calendar the entry is in now', async () => {
+    const first = await answerQuestion('lunch sarah | | latest', [], inputFinding([lunch]));
+    // Moved since the answer into a calendar that takes no change.
+    const shared = new EventRecord({ ...lunch.hit.event, calendarId: 'shared' });
+    const input: AskInput = {
+      ...inputFinding([lunch], { events: [shared] }),
+      calendars: [
+        new CalendarInfo({
+          accessRole: 'reader',
+          accountId: 'acc',
+          colorHex: '#123456',
+          id: 'shared',
+          isPrimary: false,
+          isVisible: true,
+          provider: 'google',
+          summary: 'Shared',
+          timeZone: 'Europe/Vienna',
+        }),
+      ],
+    };
+    await expect(answerQuestion('change: | +1', [first], input)).resolves.toMatchObject({
+      outcome: {
+        kind: 'failed',
+        reason: '“Lunch with Sarah” can’t be changed: its calendar is read-only.',
+      },
+    });
+    const copied = await answerQuestion('new: | +1', [first], input);
+    expect(copied.outcome).toMatchObject({ act: 'new', row: { hit: { event: shared } } });
+  });
+
+  it('says so when the entry is no longer there', async () => {
+    const first = await answerQuestion('lunch sarah | | latest', [], inputFinding([lunch]));
+    const gone = inputFinding([lunch], {});
+    for (const words of ['change: | +1', 'new: | +1']) {
+      await expect(answerQuestion(words, [first], gone)).resolves.toEqual({
+        outcome: {
+          kind: 'failed',
+          reason:
+            '“Lunch with Sarah” is no longer where it was found. Ask about it again, then say what to do with it.',
+        },
+        question: words,
+      });
+    }
+  });
+
+  it('lands as read once the app opened its editor, and says so when the person had moved on', async () => {
     const input = inputFinding([lunch]);
     const first = await answerQuestion('lunch sarah | | latest', [], input);
     const acted = await answerQuestion('new: | +7', [first], input);
-    expect(landedAct(acted, true)).toBe(acted);
-    const unopened = landedAct(acted, false);
+    const context = {
+      calendars: [],
+      taskLists: [],
+      timeZone: 'Europe/Vienna',
+      today: '2026-12-04',
+    };
+    const opened: Array<unknown> = [];
+    const open = (answer: boolean) => (opening: unknown) => {
+      opened.push(opening);
+      return answer;
+    };
+    expect(landingTurn(acted, { context, current: true, open: open(true) })).toBe(acted);
+    expect(opened).toEqual([
+      {
+        seed: {
+          initialDate: Temporal.PlainDate.from('2026-12-04'),
+          said: 'new: | +7',
+          thread: {
+            extras: { attendees: [], description: '', reminders: undefined },
+            items: [
+              {
+                kind: 'event',
+                prefill: {
+                  date: '2026-12-04',
+                  endTime: '13:30',
+                  isAllDay: false,
+                  startTime: '12:30',
+                  title: 'Lunch with Sarah',
+                },
+              },
+            ],
+            origin: 'answer',
+            utterance: 'lunch sarah | | latest',
+          },
+        },
+      },
+    ]);
+    // The app opened nothing (the thread is no longer in front): the turn says so.
+    const unopened = landingTurn(acted, { context, current: true, open: open(false) });
     expect(unopened).toEqual({
       outcome: {
         kind: 'failed',
@@ -170,6 +342,14 @@ describe('an act asked of an answer', () => {
       },
       question: 'new: | +7',
     });
+    expect(landingTurn(acted, { context, current: true, open: undefined })).toEqual(unopened);
+    // A question asked since: the app is not asked, and the turn does not land anyway.
+    opened.length = 0;
+    expect(landingTurn(acted, { context, current: false, open: open(true) })).toBe(acted);
+    expect(opened).toEqual([]);
+    // Any other turn lands as read.
+    expect(landingTurn(first, { context, current: true, open: open(true) })).toBe(first);
+    expect(opened).toEqual([]);
     // Said again, it is still about the entry the question before found.
     const again = await answerQuestion('new: | +7', [first, unopened], input);
     expect(again.outcome).toMatchObject({ act: 'new', kind: 'acted', row: lunch });

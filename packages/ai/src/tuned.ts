@@ -116,7 +116,11 @@ const containerLines = ({ calendars, lists }: TunedContainers): ReadonlyArray<st
  * phrase keeps an empty list of notifications ("no reminder"): it gives
  * up the calendar's default, where no list keeps to it (`answerResult`).
  * A calendar or a list is written as the prompt listed it, and only the
- * one its kind can be put in: an event's calendar, a to-do's list.
+ * one its kind can be put in: an event's calendar, a to-do's list. A
+ * first phrase that names a list and no calendar is written as a to-do,
+ * whatever kind the answer gave: that is how the app reads the same
+ * answer (`answerResult`), and the label has to say what the thread's
+ * next turn then shows as its draft.
  */
 export const tunedAnswer = (
   answer: unknown,
@@ -128,11 +132,14 @@ export const tunedAnswer = (
   if (answer['nothingToSchedule'] === true) {
     return { nothingToSchedule: true };
   }
-  const task = answer['kind'] === 'task';
+  const calendar = namedAmong(answer['calendar'], shownNames(calendars));
+  const list = namedAmong(answer['list'], shownNames(lists));
+  const task = answer['kind'] === 'task' || (first && list !== undefined && calendar === undefined);
   const written = shortDraft({
     ...answer,
-    calendar: task ? undefined : namedAmong(answer['calendar'], shownNames(calendars)),
-    list: task ? namedAmong(answer['list'], shownNames(lists)) : undefined,
+    calendar: task ? undefined : calendar,
+    kind: task ? 'task' : answer['kind'],
+    list: task ? list : undefined,
   });
   if (typeof written['title'] !== 'string') {
     return undefined;

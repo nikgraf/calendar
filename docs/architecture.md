@@ -1567,7 +1567,13 @@ details, or Custom), so a calendar can be shared without the details.
   question found (`askActTarget`): the row of a "last" or "next" answer,
   or the only row of a count or a list. Several, none, no answer before,
   or — for a change — an entry in a read-only calendar or list is a
-  reason said in the thread; an act never guesses which one. The turn
+  reason said in the thread; an act never guesses which one. The row is
+  a copy from when the question was asked, so the act reads the entry
+  again from the store before anything opens (`askActEntryNow`: an event
+  through `findCurrentEvent`, a to-do through `getTask`): an act before
+  it, a sync or another device may have changed it, and an editor opened
+  on the old row would write the old fields back. Not found again is a
+  reason in the thread too. The turn
   (`acted`) carries no plan, so the next question still follows up on
   the one that found the entry, and it shows what was opened and the
   entry's row. `useAskThread` hands the app the editor to open
@@ -1595,7 +1601,7 @@ details, or Custom), so a calendar can be shared without the details.
   in front (desktop: the panel shows something else, and going back to
   the search drops the question on its way; iOS: the screen was left,
   another tab is in front, or a row's sheet is over it). The turn then
-  says that nothing was opened (`landedAct`). A kept session of such a
+  says that nothing was opened (`landingTurn`). A kept session of such a
   thread has the origin `answer`.
 
 ## Recurring events

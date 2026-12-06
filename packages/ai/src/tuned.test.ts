@@ -204,6 +204,25 @@ describe('an answer as the model is trained to write it, with a calendar or a li
       kind: 'event',
       title: 'Dinner',
     });
+    // A first phrase that names a list is a to-do, whatever kind was written:
+    // the label says what the app reads from the same answer (`answerResult`).
+    expect(
+      tunedAnswer(
+        { date: '2026-12-08', kind: 'event', list: 'shopping', title: 'Eggs' },
+        { ...names, first: true },
+      ),
+    ).toEqual({ date: '2026-12-08', kind: 'task', list: 'Shopping', title: 'Eggs' });
+    // A calendar named beside it says an event, there too.
+    expect(
+      tunedAnswer(
+        { calendar: 'Family', kind: 'event', list: 'Shopping', title: 'Dinner' },
+        { ...names, first: true },
+      ),
+    ).toEqual({ calendar: 'Family', kind: 'event', title: 'Dinner' });
+    // A list that was not listed makes no to-do.
+    expect(
+      tunedAnswer({ kind: 'event', list: 'Chores', title: 'Dinner' }, { ...names, first: true }),
+    ).toEqual({ kind: 'event', title: 'Dinner' });
     // No names shown, none written.
     expect(tunedAnswer({ calendar: 'Work', kind: 'event', title: 'Review' })).toEqual({
       kind: 'event',

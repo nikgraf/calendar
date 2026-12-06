@@ -12,7 +12,16 @@ import {
 import { Effect } from 'effect';
 import { useRef, useState } from 'react';
 import { errorMessage } from './action.ts';
-import { type AskActOpening, askActOpening, askActSentence, askActTarget } from './askAct.ts';
+import {
+  askActEntryNow,
+  askActGone,
+  type AskActLookup,
+  type AskActOpening,
+  askActOpening,
+  askActRefusal,
+  askActSentence,
+  askActTarget,
+} from './askAct.ts';
 import { useToday } from './hooks.ts';
 
 /**
@@ -81,7 +90,7 @@ export const actedOn = (
     readonly calendars: ReadonlyArray<CalendarInfo>;
     readonly taskLists: ReadonlyArray<TaskListInfo>;
   },
-): AskOutcome => {
+): Exclude<AskOutcome, { readonly kind: 'answered' | 'nothing' }> => {
   const before = turns.findLast((turn) => turn.plan !== undefined);
   const answered = before?.outcome.kind === 'answered' ? before.outcome : undefined;
   const target = askActTarget(
@@ -100,8 +109,35 @@ export const actedOn = (
       };
 };
 
+/** The calendars and lists there are: what says whether an entry can be changed. */
+interface Containers {
+  readonly calendars: ReadonlyArray<CalendarInfo>;
+  readonly taskLists: ReadonlyArray<TaskListInfo>;
+}
+
+/**
+ * An act on its entry as it is stored now. The answer's row is a copy
+ * from when the question was asked: an act before this one may have
+ * saved a change to it, and so may a sync. Not found again, or no longer
+ * in a calendar or list that takes a change, is a reason in the thread.
+ */
+const onEntryNow = async (
+  acted: Extract<AskOutcome, { readonly kind: 'acted' }>,
+  backend: AskActLookup,
+  containers: Containers,
+): Promise<AskOutcome> => {
+  const row = await askActEntryNow(backend, acted.row);
+  if (row === null) {
+    return { kind: 'failed', reason: askActGone(acted.row) };
+  }
+  const refusal = askActRefusal(acted.act, row, containers);
+  return refusal === undefined
+    ? { ...acted, row, sentence: askActSentence(acted.act, row) }
+    : { kind: 'failed', reason: refusal };
+};
+
 export interface AskInput {
-  readonly backend: Pick<BackendClient, 'ask'>;
+  readonly backend: Pick<BackendClient, 'ask'> & AskActLookup;
   readonly calendars: ReadonlyArray<CalendarInfo>;
   readonly model: LanguageModel;
   readonly taskLists: ReadonlyArray<TaskListInfo>;
@@ -129,7 +165,11 @@ export const answerQuestion = async (
     return { outcome: reading, question };
   }
   if (reading.kind === 'act') {
-    return { outcome: actedOn(reading.act, turns, context), question };
+    const acted = actedOn(reading.act, turns, context);
+    return {
+      outcome: acted.kind === 'acted' ? await onEntryNow(acted, backend, context) : acted,
+      question,
+    };
   }
   if (reading.kind === 'failed') {
     // What the code held of a refused plan is the next question's turn before.
@@ -176,14 +216,33 @@ const ACT_UNOPENED =
   'This was read after you had moved on, so nothing was opened. Say it again to open it.';
 
 /**
- * An act's turn once the app was asked for its editor: as read when the
- * editor opened. When it did not — the person had left the thread while
- * the words were read (its panel closed, another tab in front, a row
- * opened over it), and an editor does not open over what they went to —
- * the turn says that nothing was opened.
+ * A read turn as it lands. An act's is handed to the app first (`open`,
+ * with the editor to open: `askActOpening`), while the thread is still on
+ * its question (`current`). The app opens nothing once the person has
+ * left the thread while the words were read (its panel closed, another
+ * tab in front, a row opened over it): an editor does not open over what
+ * they went to, and the turn says that nothing was opened.
  */
-export const landedAct = (turn: AskThreadTurn, opened: boolean): AskThreadTurn =>
-  opened ? turn : { outcome: { kind: 'failed', reason: ACT_UNOPENED }, question: turn.question };
+export const landingTurn = (
+  turn: AskThreadTurn,
+  {
+    context,
+    current,
+    open,
+  }: {
+    readonly context: Containers & { readonly timeZone: string; readonly today: string };
+    readonly current: boolean;
+    readonly open: ((opening: AskActOpening) => boolean) | undefined;
+  },
+): AskThreadTurn => {
+  if (turn.outcome.kind !== 'acted' || !current) {
+    return turn;
+  }
+  const opened = open?.(askActOpening(turn.outcome, turn.question, context)) ?? false;
+  return opened
+    ? turn
+    : { outcome: { kind: 'failed', reason: ACT_UNOPENED }, question: turn.question };
+};
 
 /** A question asked as `id`: a follow-up keeps the turns, a new thread (`fresh`) starts without. */
 export const askedQuestion = (
@@ -210,7 +269,7 @@ export const droppedQuestion = (thread: AskThreadState, id: number): AskThreadSt
  * rejects: each resolves when the turn is in. An act's turn is handed on
  * (`onAct`) as the editor to open for it, unless the thread moved on
  * while its words were read; `onAct` answers whether the app opened it
- * (`landedAct`).
+ * (`landingTurn`).
  */
 export const useAskThread = ({
   onAct,
@@ -233,17 +292,12 @@ export const useAskThread = ({
     } catch (error) {
       turn = { outcome: { kind: 'failed', reason: errorMessage(error) }, question };
     }
-    const read = turn;
     const { calendars, taskLists } = input;
-    const landed =
-      read.outcome.kind === 'acted' && ids.current === id
-        ? landedAct(
-            read,
-            onAct?.(
-              askActOpening(read.outcome, question, { calendars, taskLists, timeZone, today }),
-            ) ?? false,
-          )
-        : read;
+    const landed = landingTurn(turn, {
+      context: { calendars, taskLists, timeZone, today },
+      current: ids.current === id,
+      open: onAct,
+    });
     setThread((latest) => landAskTurn(latest, id, landed));
     return undefined;
   };
