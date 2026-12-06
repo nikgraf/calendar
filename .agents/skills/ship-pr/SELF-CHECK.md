@@ -212,6 +212,12 @@ The class found in the most PRs (54), almost all by Opus.
 - Did you look at it at 1024×768, in a 400 px-tall window, in the 560 px
   Settings window, at 320 px wide, with a long string, and after a scroll
   or the keyboard was left over?
+- A field that held a line and now holds a page (notes that became a
+  whole pasted mail): which surfaces show it cut from its start (a card,
+  a version's row, a list, a notification), and does each still show
+  what a step did to it? And where does it travel once saved (a Google
+  event's notes reach its guests)? The card, the row and `PRIVACY.md`
+  each took a finding (#415).
 - What happens on a second press mid-slide, Escape mid-drag, Cancel
   mid-fade, a lost pointer capture, or a gesture that starts at its end
   state?

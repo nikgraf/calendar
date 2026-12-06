@@ -286,13 +286,12 @@ was written; re-verify before starting one.
       "when everyone is free" would go.
 
 - [ ] Capture follow-ups (shipped 2026-10-04, OCR-first; see
-      docs/decisions.md) — keep the source text as the event's notes
-      (both editors have a notes field; capture does not fill it); shared
-      web URLs (the activation rule leaves them out — nothing fetches a
-      page); multi-day events (capture's schema has no end day); a
-      File-menu entry if ⌘V proves undiscoverable. What only Apple's
-      model would gain (native image input, its own context size) is
-      left: capture moves to the app's model first (above).
+      docs/decisions.md) — shared web URLs (the activation rule leaves
+      them out — nothing fetches a page); multi-day events (capture's
+      schema has no end day); a File-menu entry if ⌘V proves
+      undiscoverable. What only Apple's model would gain (native image
+      input, its own context size) is left: capture moves to the app's
+      model first (above).
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.
