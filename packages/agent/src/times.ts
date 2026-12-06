@@ -215,7 +215,10 @@ export const updateTimes = (
   if (endUtc === undefined) {
     return fail(`end "${String(input.end)}" is not an ISO 8601 date-time.`);
   }
-  if (endUtc <= startUtc) {
+  // An end the agent names must be after the start. A lone start keeps the
+  // event's own length, none included: Google keeps events that end where
+  // they start, and moving one is no reason to refuse it.
+  if (input.end === undefined ? endUtc < startUtc : endUtc <= startUtc) {
     return fail('end must be after start.');
   }
   return { ok: true, value: { endUtc, isAllDay: false, startTimeZone: zone.value, startUtc } };

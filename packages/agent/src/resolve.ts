@@ -256,7 +256,11 @@ const ruleProduces = (master: EventRecord, originalStartUtc: number): boolean =>
   let failed = false;
   const occurrences = assembleWindow(
     { masters: [master], overrides: [], singles: [] },
-    originalStartUtc,
+    // A window around the slot, not one starting at it: the window keeps
+    // what overlaps it, and a zero-duration occurrence overlaps only a
+    // window its start lies inside. Which occurrence counts is the exact
+    // start below, never the window.
+    originalStartUtc - 1,
     originalStartUtc + 1,
     () => {
       failed = true;
