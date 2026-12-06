@@ -48,7 +48,7 @@ const DEFAULT_TASK_WINDOW_DAYS = 30;
 
 const invalid = (message: string) => Effect.fail(new AgentInvalidInputError({ message }));
 
-const zoneFor = (requested: string | undefined, directory: Directory) =>
+export const zoneFor = (requested: string | undefined, directory: Directory) =>
   requested === undefined
     ? Effect.succeed(directory.timeZone)
     : isValidTimeZone(requested)

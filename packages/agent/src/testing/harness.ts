@@ -35,7 +35,12 @@ import {
   type ReminderJson,
   RemindersClient,
 } from '@calendar/reminders';
-import { appleCalendarServicesLayer, DeviceContacts, EventMutations } from '@calendar/sync';
+import {
+  appleCalendarServicesLayer,
+  DeviceContacts,
+  EventMutations,
+  SearchIndex,
+} from '@calendar/sync';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
@@ -332,6 +337,7 @@ export const makeWorld = (
   const reminders = makeFakeRemindersClient({ lists: REMINDER_LISTS, reminders: REMINDERS });
 
   const backend = EventMutations.layer.pipe(
+    Layer.provideMerge(SearchIndex.layer),
     Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
     Layer.provideMerge(
       Layer.succeed(DeviceContacts, {

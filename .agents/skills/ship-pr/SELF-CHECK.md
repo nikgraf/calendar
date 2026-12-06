@@ -34,6 +34,11 @@ The class found in the most PRs (54), almost all by Opus.
   `x ?? (null === 'v')` and passes on any text (#230, #317).
 - Which branch, ordering or failure path did you add that no test fails
   without? Name the test for each.
+- Two guards over one outcome (a filter inside a query, and a check of
+  what comes back): a test that reads only the outcome passes with
+  either one gone. Test each through what only it changes: for a search
+  held to a grant, the best matches and `truncated`, which are counted
+  before the second check (#410).
 - An assertion that pins a design you rejected ("the row is kept, so no
   full pass ran"): did you run it against that design? Under `it.effect`
   the clock stands at 0, so a full pass's `deleteStale`, and every other

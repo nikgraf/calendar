@@ -1,7 +1,9 @@
 import { expect, it } from '@effect/vitest';
 import { Effect, Schema } from 'effect';
+import { TestClock } from 'effect/testing';
 import type { EventDto } from './dto.ts';
 import { callTool } from './gateway.ts';
+import type { SearchAnswer } from './ops/search.ts';
 import { CalendarLevel, decideWrite, GuestsCapability } from './policy.ts';
 import { agentWith, base, DAY, grantCalendar, iso, makeWorld } from './testing/harness.ts';
 
@@ -55,6 +57,17 @@ it.effect.each(
         ...(['read', 'ask', 'write'].includes(privateLevel) ? ['Therapy'] : []),
       ];
       expect(result.events.map((event) => event.title).sort()).toEqual(expected.sort());
+
+      // The search index holds every visible calendar: the same grant decides what it answers.
+      yield* TestClock.setTime(base - DAY);
+      const found: Array<string> = [];
+      for (const query of ['standup', 'lunch', 'weekly', 'vendor', 'therapy']) {
+        const answer = (yield* callTool(agent, 'search', { query })) as SearchAnswer;
+        expect(answer.best).toEqual([]);
+        expect(answer.tasks).toEqual([]);
+        found.push(...[...answer.upcoming, ...answer.past].map((event) => event.title));
+      }
+      expect(found.sort()).toEqual(expected.sort());
     }).pipe(Effect.provide(world.layer), Effect.scoped);
   },
 );

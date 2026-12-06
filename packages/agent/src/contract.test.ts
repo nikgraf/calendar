@@ -17,6 +17,7 @@ describe('tool contract', () => {
       'list_task_lists',
       'list_tasks',
       'respond_to_event',
+      'search',
       'search_contacts',
       'update_event',
       'update_task',

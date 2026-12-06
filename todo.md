@@ -104,13 +104,14 @@ was written; re-verify before starting one.
       a real guest invitation at "ask".
 
 - [ ] Search follow-ups (the text index and tokens shipped in #407,
-      `docs/decisions.md`) — a `search` tool for the agent gateway on the
-      index (a read grant; a hidden calendar or list must answer nothing, as
-      the range reads do). Measure on a phone with a large calendar: the
+      `docs/decisions.md`) — measure on a phone with a large calendar: the
       index is built on the JS thread on iOS, on the first search after
       every change, and each word scans the whole vocabulary. A list left
       open moves an event from Upcoming to Past only when the next change
-      re-runs the search.
+      re-runs the search. Days in the past walk each matching series back
+      from now to the last day asked for (`seriesSearchOccurrences`; fifty
+      daily series eight years old: 1.8 s against 0.5 s without days), in
+      the app's search and the agents' `search` alike.
 
 ## Tier 3 — AI features
 
