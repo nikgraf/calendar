@@ -137,9 +137,13 @@ const answers = (guest: AttendeeInput, choice: InviteeChoice): boolean => {
  * took off go, then its new ones join (each address once, the order
  * kept); a choice for a name the turn said again — to invite (found this
  * time or not) or to take off — gives way to what the turn made of it,
- * and so does one a guest the turn named answers (`answers`: "Anna Lee"
- * after "Which Anna?"), on the list already or not. The choices the turn
- * itself opens stay: two names said together are two people.
+ * and so does every older one a guest the turn named answers (`answers`:
+ * "Anna Lee" after "Which Anna?"), on the list already or not. One guest
+ * may close several: "Anna", then "Anna L", then "Anna Lee" narrows one
+ * person down, and so "invite Tom and Lee", then "invite Tom Lee" closes
+ * both of its questions too, though they may have meant two people. The
+ * choices the turn itself opens stay: a name said beside a full name is
+ * someone else.
  */
 export const applyGuestChange = (
   attendees: ReadonlyArray<AttendeeInput>,
