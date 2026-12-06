@@ -1450,16 +1450,17 @@ details, or Custom), so a calendar can be shared without the details.
   endless series needs an end). A walk starts where that occurrence is
   nearest and expands no further than it. Forward first, from a day
   before now, or from the days' start when they lie ahead; in days that
-  ended it looks only at their last instant, where an occurrence still
-  under way is the one that is not over. Then, only when nothing is left
-  ahead, back from a day after now, or from the end of days that ended.
-  Each span reaches to the next occurrence the rule names that way
-  (`occurrenceStartNear`; the whole rest when it names none) and a week
-  and a day at least, so days years away, a last day decades ahead and a
-  series that ended long ago each cost a span or two. The expander stays
-  the judge of what a span holds. The slots its overrides took over are
-  left out of the walk: an override is a row of its own, matched on its
-  own text (`matchCorpus`, shared with Ask below).
+  ended more than a day ago it looks only at their last instant, where
+  an occurrence still under way is the one that is not over. Then, only
+  when nothing is left ahead, back from a day after now, or from the end
+  of days that ended. Each span reaches to the next occurrence the rule
+  names that way (`occurrenceStartNear`; the whole rest when it names
+  none) and a week and a day at least, so days years away, a last day
+  decades ahead and a series that ended long ago each cost a span or
+  two. The expander stays the judge of what a span holds. The slots its
+  overrides took over are left out of the walk: an override is a row of
+  its own, matched on its own text (`matchCorpus`, shared with Ask
+  below).
 - **One rpc**, `search({ query, timeZone })`, handled by `searchCalendar`
   for both apps, "now" from Effect's Clock. **Results**
   (`buildSearchResults`): one hit per series, keyed by account, calendar

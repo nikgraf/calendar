@@ -112,7 +112,8 @@ const YEAR_MS = 366 * DAY_MS;
  * Every occurrence of a series overlapping [rangeStartUtc, rangeEndUtc),
  * slots an override took over (`slots`) left out: what a question counts
  * or lists. Expanded a year at a time, a span the expander refuses retried
- * a quarter as long down to an hour, as `walk` does; an occurrence two
+ * a quarter as long down to an hour, and every span after the first begun
+ * a millisecond inside the one before, as `walk` does; an occurrence two
  * spans overlap is kept once. A rule that fails even for an hour throws.
  */
 export const seriesOccurrencesIn = (
@@ -131,7 +132,7 @@ export const seriesOccurrencesIn = (
     const next = Math.min(rangeEndUtc, at + size);
     let span;
     try {
-      span = expandRecurringEvent(rule, at, next, slots);
+      span = expandRecurringEvent(rule, at === rangeStartUtc ? at : at - 1, next, slots);
     } catch (error) {
       if (size <= HOUR_MS) {
         throw error;

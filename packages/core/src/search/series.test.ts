@@ -281,12 +281,13 @@ describe('seriesSearchOccurrences, inside the days of a search', () => {
       { startUtc: at('2025-06-01T09:00') },
     ]);
 
-    // Three days long, every morning: of the two still under way that touch
-    // days ending the day before yesterday, the earlier.
+    // Three days long, every morning: the one still under way that touches
+    // days ending the day before yesterday.
     const overlapping = master(at('2026-01-01T09:00'), ['RRULE:FREQ=DAILY'], 3 * 24 * 60);
     expect(pickIn(overlapping, { to: '2026-10-22' })).toMatchObject([
       { startUtc: at('2026-10-22T09:00') },
     ]);
+    // Of the two that touch days ending yesterday, the earlier.
     expect(pickIn(overlapping, { from: '2026-10-01', to: '2026-10-23' })).toMatchObject([
       { startUtc: at('2026-10-22T09:00') },
     ]);
@@ -457,8 +458,8 @@ describe('seriesSearchOccurrences, inside the days of a search', () => {
   });
 
   it('keeps to the range whatever `accept` lets through', () => {
-    // Seventy days long, every month: three are under way now, all begun
-    // after the range ended. None of them is inside it.
+    // Seventy days long, every month: two are under way now, both begun
+    // after the range ended. Neither is inside it.
     const long = master(at('2018-10-01T09:00'), ['RRULE:FREQ=MONTHLY'], 70 * 24 * 60);
     const range = { rangeEndUtc: at('2026-07-01T00:00'), rangeStartUtc: at('2026-06-01T00:00') };
     expect(
@@ -593,5 +594,31 @@ describe('what a walk costs', () => {
       picked: [{ startUtc: at('2026-12-04T09:00') }],
       spans: 3,
     });
+  });
+});
+
+describe('seriesOccurrencesIn', () => {
+  it('keeps an occurrence without a length that starts where one span ends and the next begins', () => {
+    // Every midnight from June 2024. The range is expanded a year (366
+    // days) at a time, and its second span begins on midnight, 1 January 2025.
+    const midnight = master(at('2024-06-01T00:00'), ['RRULE:FREQ=DAILY'], 0);
+    const range = { rangeEndUtc: at('2026-01-01T00:00'), rangeStartUtc: at('2024-01-01T00:00') };
+    const starts = seriesOccurrencesIn(midnight, undefined, range).map(({ startUtc }) => startUtc);
+    expect(starts).toContain(at('2025-01-01T00:00'));
+    // 214 days of 2024 and all of 2025, each once.
+    expect(starts).toHaveLength(214 + 365);
+    expect(new Set(starts).size).toBe(starts.length);
+
+    // Every half hour: a year of it is past the expander's cap, so the
+    // spans are a quarter as long (91.5 days) and begin on a noon.
+    const halfHourly = master(at('2024-01-10T00:00'), ['RRULE:FREQ=MINUTELY;INTERVAL=30'], 0);
+    const year = {
+      rangeEndUtc: at('2024-01-01T00:00') + 366 * DAY,
+      rangeStartUtc: at('2024-01-01T00:00'),
+    };
+    const drawn = seriesOccurrencesIn(halfHourly, undefined, year).map(({ startUtc }) => startUtc);
+    expect(drawn).toContain(at('2024-01-01T00:00') + 91.5 * DAY);
+    expect(drawn).toHaveLength((year.rangeEndUtc - at('2024-01-10T00:00')) / (30 * MINUTE));
+    expect(refusals().length).toBeGreaterThan(0);
   });
 });
