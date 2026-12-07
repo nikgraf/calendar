@@ -523,7 +523,8 @@ MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/captureBench.e2
 Before capture moved to the Assistant's model it asked Apple's model with
 a prompt and schema of its own; that run (2026-12-07, `current` in its
 report) is the baseline a new model is compared with
-(`MODEL_BENCH_COMPARE`), never rescored. A case names its own
+(`MODEL_BENCH_COMPARE`); the code that made its drafts is gone, so
+`MODEL_BENCH_RESCORE` reads them back from its report lines. A case names its own
 day (`today`: a text holds its dates written out, and "next Friday"
 moves with the day), the text, and every event with every part
 (`capture.ts` says how): the titles a person would accept, the day and a
@@ -534,8 +535,9 @@ person would accept or `null`; `"events": []` is a text with no event.
 The drafts are matched with the events, each with the draft on its day
 and start, else on its day, else with its title (the title also settles
 two drafts on one day and start), and scored part by
-part: found, title (its words), day, last day, times, place (it holds
-the words of one accepted place). An event no draft stands for is
+part: found, title (it holds the words of one accepted title in order,
+with at most five more beside them), day, last day, times, place (it
+holds the words of one accepted place). An event no draft stands for is
 missed, a draft no event wants is made up, and a case is right only
 with every event right and nothing made up. The table adds each tag
 (`MODEL_BENCH_CASES=#span` runs one). Blind cases live in

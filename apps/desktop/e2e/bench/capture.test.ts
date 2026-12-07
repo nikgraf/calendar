@@ -102,6 +102,17 @@ describe('checkCapture', () => {
     expect(caseRight(check)).toBe(true);
   });
 
+  it('takes a title holding an accepted one’s words in order, with at most five more beside them', () => {
+    // The teacher's run: "Termin bei Dr. Leitner" against "Termin Dr. Leitner", "OS 211 Vienna (VIE) → Berlin (BER)" against "OS 211".
+    const titled = (title: string) => checkCapture([dinner], [draft({ title })]).events[0]?.failed;
+    expect(titled('Dinner bei Lea')).toEqual([]);
+    expect(titled('Friday: dinner at Lea’s with the Hubers')).toEqual([]);
+    expect(titled('Lunch at Lea’s')).toEqual(['title']);
+    expect(titled('Dinner at Lea’s, Lindengasse 14, third floor, at half past seven')).toEqual([
+      'title',
+    ]);
+  });
+
   it('ends a late start with no end where the app does: the day’s last minute', () => {
     // Review: an hour after 23:15 would be the next day; the app's draft ends at 23:59.
     const check = checkCapture(
@@ -296,8 +307,35 @@ describe('rescoreCapture', () => {
     });
   });
 
-  it('refuses a report of the old prompt, whose drafts nothing makes any more', () => {
-    const before: CaptureReport = { ...report([]), pipeline: 'current' };
-    expect(() => rescoreCapture(before, [], { sha: 'def', when: 'now' })).toThrow(/never rescored/);
+  it('scores a report of the old prompt again from its lines, since nothing makes its drafts any more', () => {
+    const stored: CaptureCaseReport = {
+      ...caseReport('dinner', false, { title: 'Dinner' }),
+      events: [
+        { failed: ['title'], got: 'Dinner with Lea | 2026-12-11 | 19:30-20:30 | Lindengasse 14' },
+      ],
+      madeUp: ['Ski week | 2027-01-09..2027-01-16 | all day'],
+      unread: false,
+    };
+    const before: CaptureReport = { ...report([stored]), pipeline: 'current' };
+    const skiWeek = {
+      date: '2027-01-09',
+      endDate: '2027-01-16',
+      place: null,
+      start: null,
+      title: ['Ski week'],
+    };
+    const now: CaptureCase = {
+      blind: false,
+      events: [dinner, skiWeek],
+      id: 'dinner',
+      lang: 'en',
+      tags: ['mail'],
+      text: stored.text,
+      today: '2026-12-07',
+    };
+    const { report: after } = rescoreCapture(before, [now], { sha: 'def', when: 'now' });
+    expect(after.cases[0]?.events.map((each) => each.failed)).toEqual([[], []]);
+    expect(after.cases[0]?.madeUp).toEqual([]);
+    expect(after.score.cases).toBe(1);
   });
 });

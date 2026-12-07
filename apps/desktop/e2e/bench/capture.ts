@@ -28,8 +28,9 @@ import { buildCaptureLabelPrompt } from './train/captureLabel.ts';
  *
  * Each expected event:
  *
- * - `title`: the titles a person would accept, any one of them (compared
- *   by their words, folded);
+ * - `title`: the titles a person would accept, any one of them (the
+ *   draft's title holds its words, folded and in order, with at most five
+ *   more beside them);
  * - `date`, `endDate`: its day and, for one over several days, its last;
  * - `start`: `HH:MM`, or `null` for all day; `end`: the end the text
  *   states, left out where it states none (the draft then ends an hour
@@ -145,8 +146,8 @@ export type CapturePipeline = (typeof CAPTURE_PIPELINES)[number];
 /**
  * A report's pipeline: one of today's, or `current`, Apple's model on the
  * prompt and schema capture had before it moved to the Assistant's model
- * (the baseline, 2026-12-07). Such a report is compared, never rescored:
- * the code that made its drafts is gone.
+ * (the baseline, 2026-12-07). The code that made its drafts is gone, so a
+ * rescore reads them back from the report's lines (`storedDrafts`).
  */
 export type ReportPipeline = CapturePipeline | 'current';
 
@@ -201,10 +202,27 @@ export interface CaptureCheck {
   readonly unread: boolean;
 }
 
-const wordsOf = (text: string): string => searchWords(text).join(' ');
+/** How many words a title may have beside those of the accepted title it holds. */
+const TITLE_SLACK = 5;
 
-const titleRight = (draft: QuickAddPrefill, event: ExpectedEvent): boolean =>
-  event.title.map(wordsOf).includes(wordsOf(draft.title));
+/** Whether `words` holds every one of `own`, in order, others between them allowed. */
+const holdsInOrder = (words: ReadonlyArray<string>, own: ReadonlyArray<string>): boolean => {
+  let at = 0;
+  for (const word of words) {
+    if (word === own[at]) {
+      at += 1;
+    }
+  }
+  return at === own.length;
+};
+
+const titleRight = (draft: QuickAddPrefill, event: ExpectedEvent): boolean => {
+  const words = searchWords(draft.title);
+  return event.title.some((title) => {
+    const own = searchWords(title);
+    return own.length > 0 && words.length - own.length <= TITLE_SLACK && holdsInOrder(words, own);
+  });
+};
 
 const placeRight = (draft: QuickAddPrefill, event: ExpectedEvent): boolean => {
   if (event.place === null) {
@@ -258,6 +276,8 @@ const matched = (
   return byEvent;
 };
 
+const LINE_PARTS = ' | ';
+
 /** A draft as a report line shows it. */
 export const draftText = (draft: QuickAddPrefill): string =>
   [
@@ -265,7 +285,35 @@ export const draftText = (draft: QuickAddPrefill): string =>
     `${draft.date}${draft.endDate === undefined ? '' : `..${draft.endDate}`}`,
     draft.isAllDay ? 'all day' : `${draft.startTime}-${draft.endTime}`,
     ...(draft.location === undefined ? [] : [draft.location]),
-  ].join(' | ');
+  ].join(LINE_PARTS);
+
+/** A report line read back as the draft it shows: every part a check reads (`draftText`). */
+const draftOfLine = (line: string): QuickAddPrefill => {
+  const [title = '', days = '', times = '', ...place] = line.split(LINE_PARTS);
+  const [date = '', endDate] = days.split('..');
+  const isAllDay = times === 'all day';
+  const [startTime = '00:00', endTime = '23:59'] = isAllDay ? [] : times.split('-');
+  return {
+    date,
+    endDate,
+    endTime,
+    isAllDay,
+    location: place.length === 0 ? undefined : place.join(LINE_PARTS),
+    startTime,
+    title,
+  };
+};
+
+/**
+ * The drafts a report of the old prompt holds, read back from its lines,
+ * those matched first: the code that made them is gone.
+ */
+const storedDrafts = (old: CaptureCaseReport): ReadonlyArray<QuickAddPrefill> | undefined =>
+  old.unread
+    ? undefined
+    : [...old.events.map((each) => each.got).filter((got) => got !== '-'), ...old.madeUp].map(
+        draftOfLine,
+      );
 
 /**
  * The drafts held against the expected events: each matched with the
@@ -366,19 +414,15 @@ export const scoreCapture = (cases: ReadonlyArray<CaptureCaseReport>): CaptureSc
 
 /**
  * A report scored again by the cases and the code as they are now: the
- * answers it holds, read on each case's day. A case that is gone or says
- * other words now is left out.
+ * answers it holds, read on each case's day (a report of the old prompt:
+ * the drafts its lines show). A case that is gone or says other words now
+ * is left out.
  */
 export const rescoreCapture = (
   before: CaptureReport,
   cases: ReadonlyArray<CaptureCase>,
   stamp: { readonly sha: string; readonly when: string },
 ): { readonly left: ReadonlyArray<string>; readonly report: CaptureReport } => {
-  if (before.pipeline === 'current') {
-    throw new Error(
-      'capture: a report of the old prompt (current) is compared with MODEL_BENCH_COMPARE, never rescored',
-    );
-  }
   const byId = new Map(cases.map((each) => [each.id, each]));
   const left: Array<string> = [];
   const kept: Array<CaptureCaseReport> = [];
@@ -388,15 +432,17 @@ export const rescoreCapture = (
       left.push(old.id);
       continue;
     }
-    // The text the model was given, as its prompt ends with it: the budget was the run's.
-    const text = old.prompt.slice(
-      old.prompt.indexOf(CAPTURE_TEXT_MARKER) + CAPTURE_TEXT_MARKER.length,
-    );
-    const drafts = captureDrafts(old.answer, {
-      referenceDate: now.today,
-      text,
-      timeZone: before.timeZone,
-    });
+    const drafts =
+      before.pipeline === 'current'
+        ? storedDrafts(old)
+        : captureDrafts(old.answer, {
+            referenceDate: now.today,
+            // The text the model was given, as its prompt ends with it: the budget was the run's.
+            text: old.prompt.slice(
+              old.prompt.indexOf(CAPTURE_TEXT_MARKER) + CAPTURE_TEXT_MARKER.length,
+            ),
+            timeZone: before.timeZone,
+          });
     kept.push({ ...old, ...checkCapture(now.events, drafts), blind: now.blind, tags: now.tags });
   }
   return {
