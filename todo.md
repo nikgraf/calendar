@@ -171,13 +171,12 @@ was written; re-verify before starting one.
       guests' free/busy is not fetched (Google freeBusy), which is where
       "when everyone is free" would go.
 - [ ] Capture follow-ups (shipped 2026-10-04, OCR-first; see
-      docs/decisions.md) — keep the source text as the event's notes
-      (both editors have a notes field; capture does not fill it); shared
-      web URLs (the activation rule leaves them out — nothing fetches a
-      page); multi-day events (capture's schema has no end day); a
-      File-menu entry if ⌘V proves undiscoverable. What only Apple's
-      model would gain (native image input, its own context size) is
-      left: capture moves to the app's model first (above).
+      docs/decisions.md) — shared web URLs (the activation rule leaves
+      them out — nothing fetches a page); multi-day events (capture's
+      schema has no end day); a File-menu entry if ⌘V proves
+      undiscoverable. What only Apple's model would gain (native image
+      input, its own context size) is left: capture moves to the app's
+      model first (above).
 - [ ] Assistant view follow-ups (the editor's two views shipped,
       `docs/decisions.md` → AI): haptics on the iPhone's
       bar and on the switch between the views (a native build);

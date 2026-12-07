@@ -277,6 +277,12 @@ describe('draftChanges', () => {
   });
 });
 
+/** A card's notes line, the card being of the step from `before` (of no step without it). */
+const notesLine = (after: Draft, before?: Draft) =>
+  cardLines(after, before ? draftChanges(before, after) : []).filter(
+    (line) => line.field === 'notes',
+  );
+
 describe('cardLines', () => {
   it('lists the day and the hours, and beyond them only what there is', () => {
     expect(cardLines(draft(lunch))).toEqual([
@@ -362,6 +368,37 @@ describe('cardLines', () => {
       ['guests', 'No guests', 'Sarah Keller (sarah@example.com)'],
     ]);
     expect(cardLines(bare).map((line) => line.field)).toEqual(['date', 'time']);
+  });
+
+  it('reads what a step added under notes already there, not the notes from their start', () => {
+    // A capture's notes are a whole mail and a card has two lines for
+    // them: a note added under the mail would never be seen.
+    const mail = 'Hi all,\n\nthe offsite is confirmed.\nSee you there';
+    const captured = draft(lunch, { description: mail });
+    const noted = draft(lunch, { description: `${mail}\nBring the slides` });
+    expect(notesLine(noted, captured)).toEqual([
+      { changed: true, field: 'notes', text: '… Bring the slides' },
+    ]);
+    // A to-do's own notes read the same way.
+    expect(
+      notesLine(
+        draft(call, { taskNotes: `${mail}\nBring the slides` }),
+        draft(call, { taskNotes: mail }),
+      ),
+    ).toEqual([{ changed: true, field: 'notes', text: '… Bring the slides' }]);
+    // Notes rewritten read whole, beside what they were; so do notes that only begin alike.
+    const rewritten = draft(lunch, { description: 'Bring the slides' });
+    expect(notesLine(rewritten, captured)).toEqual([
+      { changed: true, field: 'notes', text: 'Bring the slides', was: mail },
+    ]);
+    const longer = draft(lunch, { description: `${mail}s` });
+    expect(notesLine(longer, captured)).toEqual([
+      { changed: true, field: 'notes', text: `${mail}s`, was: mail },
+    ]);
+    // The card of a step that left the notes alone starts where they start.
+    expect(notesLine(noted)).toEqual([
+      { changed: false, field: 'notes', text: `${mail}\nBring the slides` },
+    ]);
   });
 
   it('lists a reminder’s own fields once it has them', () => {

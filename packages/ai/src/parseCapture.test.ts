@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import type { CaptureParse } from './capture.ts';
+import { MAX_CAPTURE_NOTES_CHARS, type CaptureParse } from './capture.ts';
 import { fixtureTextRecognizer, makeFixtureLanguageModel } from './fixtureModel.ts';
 import type { LanguageModel, ModelStatus } from './model.ts';
 import { ModelUnavailableError } from './model.ts';
@@ -63,6 +63,33 @@ describe('parseCapture', () => {
     expect(result.kind).toBe('parsed');
     expect(phases).toEqual(['reading', 'extracting']);
     expect(model.prompts[0]).toContain('CONCERT\nOct 3');
+  });
+
+  it('hands back the text it read as the notes of the drafts', async () => {
+    const model = fakeModel({ events: [{ date: '2026-09-25', title: 'Review' }] });
+    const link = `https://example.com/join/${'x'.repeat(120)}`;
+    const pasted = await parseCapture(
+      { model, recognizer: recognizing('') },
+      {
+        kind: 'text',
+        text: `  Review moved to Friday.\r\n\r\n\r\n\r\nJoin: ${link}  \r\nOn Mon, Sep 14, Anna wrote:\r\n> Thursday?`,
+      },
+      CONTEXT,
+    );
+    // Tidied, the quoted mail left out, the link whole (the model's copy is clipped).
+    expect(pasted).toMatchObject({
+      kind: 'parsed',
+      notes: `Review moved to Friday.\n\nJoin: ${link}`,
+    });
+    expect(model.prompts[0]).not.toContain(link);
+
+    // A photo: what text recognition read.
+    const photo = await parseCapture(
+      { model, recognizer: recognizing('REVIEW \nSep 25\n') },
+      { image: { base64: 'ignored', kind: 'base64' }, kind: 'image' },
+      CONTEXT,
+    );
+    expect(photo).toMatchObject({ kind: 'parsed', notes: 'REVIEW\nSep 25' });
   });
 
   it('rejects an unreadable or empty image without calling the model', async () => {
@@ -133,6 +160,11 @@ describe('parseCapture', () => {
       CONTEXT,
     );
     expect(result).toMatchObject({ kind: 'parsed', truncated: true });
+    // The notes have their own cap, and end in the mark of a cut.
+    const notes = result.kind === 'parsed' ? result.notes : '';
+    expect(notes.length).toBeLessThanOrEqual(MAX_CAPTURE_NOTES_CHARS);
+    expect(notes.startsWith('Planning Tuesday\nPlanning Tuesday\n')).toBe(true);
+    expect(notes.endsWith('\nPlanning\n…')).toBe(true);
   });
 
   it('runs end to end on the fixture model and recognizer', async () => {

@@ -125,7 +125,10 @@ export interface Draft {
    * once the first was answered. Absent with nothing to ask.
    */
   readonly asked?: Asked | undefined;
-  /** Set once the form held the draft (or a turn gave it guests); absent for a draft the form never showed. */
+  /**
+   * Set once the form held the draft, a turn gave it guests or a capture
+   * its notes; absent for a draft the form never showed.
+   */
   readonly extras?: DraftExtras | undefined;
   readonly id: string;
   /**
@@ -537,28 +540,45 @@ export interface StartOptions {
   readonly reminders?: ReminderChange | undefined;
   /** A finder phrase's slots: the first draft's (it sits in the best one). */
   readonly slots?: ReadonlyArray<FreeSlot> | undefined;
+  /**
+   * The text the drafts were read from (a capture's paste, share or
+   * photo): the notes of every draft, since each may be saved alone.
+   */
+  readonly source?: string | undefined;
 }
+
+/**
+ * A capture's text as a draft's notes, there to change or delete in the
+ * form before anything is written: under the notes the draft already
+ * holds, which stay.
+ */
+const withSource = (draft: Draft, source: string | undefined): Draft =>
+  source?.trim() ? withNotes(draft, { kind: 'add', text: source.trim() }).draft : draft;
 
 /**
  * The first turn: the phrase (or the paste) and every draft it made. What
  * the form already held (guests or notes typed before the phrase) goes
  * with the draft, the phrase's own note and notifications on top — a
  * phrase makes one draft, so the extras are its, as are the slots a
- * finder phrase found.
+ * finder phrase found. A capture makes several, and each holds the text
+ * it was read from as its notes (`source`).
  */
 export const startThread = (
   items: ReadonlyArray<QuickAddItem>,
   utterance: string,
-  { extras, guests, id = nextDraftId, notes, place, reminders, slots }: StartOptions = {},
+  { extras, guests, id = nextDraftId, notes, place, reminders, slots, source }: StartOptions = {},
 ): DraftThreadState => {
   let invited: ReadonlyArray<string> = [];
   const drafts = items.map((item, index) => {
-    const draft: Draft = {
-      ...(extras ? { extras } : {}),
-      id: id(),
-      item,
-      ...(index === 0 && slots ? { slots } : {}),
-    };
+    const draft = withSource(
+      {
+        ...(extras ? { extras } : {}),
+        id: id(),
+        item,
+        ...(index === 0 && slots ? { slots } : {}),
+      },
+      source,
+    );
     if (index > 0) {
       return draft;
     }

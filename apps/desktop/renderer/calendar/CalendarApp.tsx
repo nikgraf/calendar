@@ -330,8 +330,14 @@ function CalendarBody({
   useOnDraftReveal(goToDay);
 
   // Captured events open the editor as one thread of drafts on the first
-  // one's day: each is seen on the grid before anything is written.
-  const openThread = (items: ReadonlyArray<QuickAddItem>, utterance: string, note?: string) => {
+  // one's day: each is seen on the grid before anything is written, with
+  // the text it was read from (`source`) in its notes.
+  const openThread = (
+    items: ReadonlyArray<QuickAddItem>,
+    utterance: string,
+    source: string,
+    note?: string,
+  ) => {
     const first = items[0];
     if (!first) {
       return;
@@ -343,7 +349,7 @@ function CalendarBody({
         opensOn: 'assistant',
         seed: {
           initialDate: Temporal.PlainDate.from(first.prefill.date),
-          thread: { items, ...(note ? { note } : {}), utterance },
+          thread: { items, ...(note ? { note } : {}), source, utterance },
         },
       },
       () => goToDay(Temporal.PlainDate.from(first.prefill.date)),
@@ -353,15 +359,17 @@ function CalendarBody({
   // list the dialog used to show), and its warning when the text was cut.
   const capture = useCaptureModel({
     model: desktopLanguageModel,
-    onMany: (prefills, truncated) =>
+    onMany: (prefills, truncated, notes) =>
       openThread(
         prefills.map((prefill) => ({ kind: 'event', prefill })),
         'From your paste',
+        notes,
         truncated
           ? 'The text was long, so only its beginning was read — later events may be missing.'
           : undefined,
       ),
-    onSingle: (prefill) => openThread([{ kind: 'event', prefill }], 'From your paste'),
+    onSingle: (prefill, notes) =>
+      openThread([{ kind: 'event', prefill }], 'From your paste', notes),
     recognizer: desktopTextRecognizer,
     timeZone,
   });
