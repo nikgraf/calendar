@@ -93,7 +93,10 @@ step marks it, and Save moves a saved item as it would after a pick by
 hand; an event takes a calendar and a to-do a list (a first phrase that
 names a list is a to-do), and what the item can hold is asked of the
 one named (`refuseTurn`: guests where it takes none; a part of a series
-does not move). A to-do's notifications are its Reminders alerts
+does not move; a reminder is not put on a Google list that would lose
+its time, alerts, priority or repeat, counted after what the turn itself
+takes off, and a first phrase is asked the same of what the form already
+holds, `formLoss`). A to-do's notifications are its Reminders alerts
 (`applyAlarmChange`: minutes before the due time, stored as the form's
 negative offsets): a turn is shown the to-do's own, never a calendar's
 default, and the alert picker names one the presets lack.

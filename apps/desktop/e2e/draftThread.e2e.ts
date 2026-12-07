@@ -680,6 +680,31 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(stepPosition)).toBe(steps);
     expect(await cdp.evaluate(valueOf, LIST)).toBe(`${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`);
     expect(await cdp.evaluate(headingIs, 'New reminder')).toBe(true);
+
+    // The same for a first phrase over a form filled by hand: a new
+    // reminder given a priority is not put on the Google list by the words
+    // that name it, or Save would write the task without the priority.
+    await leaveEditor(cdp);
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('mode-reminder');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.evaluate(pickPriority, 'High');
+    await cdp.waitUntil(
+      ($) => $.text('[aria-label="Priority"] [role="radio"][aria-checked="true"]') === 'High',
+    );
+    await cdp.showEditorView('assistant');
+    await cdp.say('todo: Buy stamps | +1 | | | list errands');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'Moving it to Errands drops the priority. Choose “Task” to move it.',
+    );
+    expect(await cdp.evaluate(blocks)).toBe(0);
+    expect(await cdp.evaluate(headingIs, 'New reminder')).toBe(true);
+    expect(await cdp.evaluate(valueOf, LIST)).toBe(`${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`);
+    expect(await cdp.evaluate(priority)).toBe('High');
   });
 
   it('starts new events and the Assistant’s drafts in the default calendar Settings › Calendar picks', async () => {

@@ -8,6 +8,7 @@ import {
   firstDraftExtras,
   focusDraft,
   foldForm,
+  formLoss,
   isAtSlot,
   itemAtSlot,
   keepShown,
@@ -17,6 +18,7 @@ import {
   openThread,
   phraseSteps,
   readingDoes,
+  type Refuse,
   refineTargets,
   refineThread,
   removeDraft,
@@ -1118,6 +1120,58 @@ describe('firstDraftExtras', () => {
       taskNotes: 'bring the card',
     });
     expect(firstDraftExtras(undefined)).toBeUndefined();
+  });
+});
+
+describe('formLoss', () => {
+  // The form as a new reminder with an alert set by hand, before any phrase.
+  const held = {
+    attendees: [],
+    description: '',
+    listKey: 'apple-reminders:ek-groceries',
+    reminder: { alarms: [-10], repeat: seedRepeatFields(undefined), url: '' },
+    reminders: undefined,
+  };
+  const prefill = { date: '2026-08-28', time: '08:00', title: 'Buy stamps' };
+  const errands = { key: 'acc:list-errands', kind: 'list' as const, name: 'Errands' };
+  const asked: Array<Parameters<Refuse>> = [];
+  const refuse: Refuse = (...args) => {
+    asked.push(args);
+    return 'Moving it to Errands drops 1 alert. Choose “Task” to move it.';
+  };
+
+  it('asks what the form held of a first phrase that names a list, and says why it is not taken', () => {
+    asked.length = 0;
+    expect(formLoss(prefill, held, { container: errands }, refuse)).toBe(
+      'Moving it to Errands drops 1 alert. Choose “Task” to move it.',
+    );
+    // The form as the draft before, without the phrase's own time: only what the form held is asked.
+    const item = { kind: 'task', prefill: { date: '2026-08-28', title: 'Buy stamps' } };
+    expect(asked).toEqual([[{ extras: held, id: 'form', item }, item, false, undefined, errands]]);
+  });
+
+  it('hands on the alerts the phrase takes off, never the ones it adds', () => {
+    asked.length = 0;
+    formLoss(
+      prefill,
+      held,
+      { container: errands, reminders: { add: [30], clear: true, remove: [] } },
+      refuse,
+    );
+    expect(asked[0]?.[3]).toEqual({ add: [], clear: true, remove: [] });
+  });
+
+  it('asks nothing without a list, of an event form, or of a calendar', () => {
+    asked.length = 0;
+    expect(formLoss(prefill, held, {}, refuse)).toBeUndefined();
+    const { reminder: _reminder, ...eventForm } = held;
+    expect(formLoss(prefill, eventForm, { container: errands }, refuse)).toBeUndefined();
+    expect(formLoss(prefill, undefined, { container: errands }, refuse)).toBeUndefined();
+    expect(
+      formLoss(prefill, held, { container: { ...errands, kind: 'calendar' } }, refuse),
+    ).toBeUndefined();
+    expect(asked).toEqual([]);
+    expect(formLoss(prefill, held, { container: errands }, undefined)).toBeUndefined();
   });
 });
 

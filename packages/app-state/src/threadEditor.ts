@@ -3,6 +3,7 @@ import {
   type Heard,
   ModelUnavailableError,
   type PhraseReader,
+  type ReminderChange,
   type SessionSink,
 } from '@calendar/ai';
 import {
@@ -61,6 +62,7 @@ import { type TaskEditorSeed, useTaskEditorModel } from './taskEditorModel.ts';
 import {
   guestsRefusal,
   type ReminderOnly,
+  reminderOnlyAfter,
   todoAlertRefusal,
   todoMoveRefusal,
   todoTimeRefusal,
@@ -1105,18 +1107,19 @@ export const useThreadEditor = ({
   };
   /**
    * What a to-do draft holds that only a Reminders list keeps, once a
-   * turn made it `after`: the form's own fields for the draft it shows.
+   * turn made it `after` and changed its alerts (`reminders`): the form's
+   * own fields for the draft it shows.
    */
-  const reminderOnly = (draft: Draft, after: QuickAddItem): ReminderOnly => {
-    const fields =
-      draft.id === focusedDraft?.id ? taskModel.reminderFields() : draft.extras?.reminder;
-    return {
-      alarms: fields?.alarms.length ?? 0,
-      dueTime: after.kind === 'task' && after.prefill.time !== undefined,
-      priority: fields?.priority !== undefined,
-      recurrence: fields !== undefined && fields.repeat.repeat !== 'none',
-    };
-  };
+  const reminderOnly = (
+    draft: Draft,
+    after: QuickAddItem,
+    reminders: ReminderChange | undefined,
+  ): ReminderOnly =>
+    reminderOnlyAfter(
+      draft.id === focusedDraft?.id ? taskModel.reminderFields() : draft.extras?.reminder,
+      after,
+      reminders,
+    );
   /**
    * Why a turn cannot be taken (`Refuse`). A turn that names a calendar
    * or a list is held to what that one keeps: a time said with "on my
@@ -1131,9 +1134,10 @@ export const useThreadEditor = ({
     draft: Draft,
     after: QuickAddItem,
     guests: boolean,
-    alerts: boolean,
+    reminders: ReminderChange | undefined,
     container?: ContainerChange,
   ): string | undefined => {
+    const alerts = (reminders?.add.length ?? 0) > 0;
     const timed = container?.kind === 'list' ? listKeepsTime(container.key) : keepsTime(draft);
     const stored = eventModel.existing;
     const invites = turnInvites({
@@ -1149,7 +1153,7 @@ export const useThreadEditor = ({
       todoTimeRefusal(draft.item, after, timed) ??
       todoAlertRefusal(after, alerts, timed) ??
       (container?.kind === 'list' && draft.item.kind === 'task'
-        ? todoMoveRefusal(reminderOnly(draft, after), {
+        ? todoMoveRefusal(reminderOnly(draft, after, reminders), {
             fromReminders: keepsTime(draft),
             name: container.name,
             stored: taskModel.existing !== undefined,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { QuickAddItem } from './quickAddItem.ts';
+import { seedRepeatFields } from './repeatState.ts';
 import {
   guestsRefusal,
+  reminderOnlyAfter,
   todoAlertRefusal,
   todoMoveRefusal,
   todoTimeRefusal,
@@ -240,6 +242,45 @@ describe('todoMoveRefusal', () => {
 
   it('leaves a stored reminder to Save, which asks before it moves one', () => {
     expect(todoMoveRefusal(timed, { ...move, stored: true })).toBeUndefined();
+  });
+});
+
+describe('reminderOnlyAfter', () => {
+  const todo: QuickAddItem = { kind: 'task', prefill: { date: '2026-08-28', title: 'Buy stamps' } };
+  const fields = { alarms: [-10, -60], repeat: seedRepeatFields(undefined), url: '' };
+  const move = { fromReminders: true, name: 'Errands', stored: false, toReminders: false };
+
+  it('counts the alerts a to-do holds, its time after the turn, its priority and its repeat', () => {
+    expect(reminderOnlyAfter(fields, todo, undefined)).toEqual({
+      alarms: 2,
+      dueTime: false,
+      priority: false,
+      recurrence: false,
+    });
+    expect(
+      reminderOnlyAfter(
+        { ...fields, priority: 'high' },
+        { kind: 'task', prefill: { ...todo.prefill, time: '08:00' } },
+        undefined,
+      ),
+    ).toMatchObject({ dueTime: true, priority: true });
+    expect(reminderOnlyAfter(undefined, todo, undefined)).toMatchObject({ alarms: 0 });
+  });
+
+  it('counts the alerts left once the turn took its own off: a move that says "without alerts" loses none', () => {
+    const cleared = reminderOnlyAfter(fields, todo, { add: [], clear: true, remove: [] });
+    expect(cleared.alarms).toBe(0);
+    expect(todoMoveRefusal(cleared, move)).toBeUndefined();
+    // One of two taken off: the other would still be dropped.
+    const one = reminderOnlyAfter(fields, todo, { add: [], clear: false, remove: [10] });
+    expect(one.alarms).toBe(1);
+    expect(todoMoveRefusal(one, move)).toBe(
+      'Moving it to Errands drops 1 alert. Choose “Task” to move it.',
+    );
+    // A turn that says nothing of alerts leaves both to lose.
+    expect(todoMoveRefusal(reminderOnlyAfter(fields, todo, undefined), move)).toBe(
+      'Moving it to Errands drops 2 alerts. Choose “Task” to move it.',
+    );
   });
 });
 

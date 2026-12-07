@@ -1,7 +1,10 @@
+import type { ReminderChange } from '@calendar/ai';
 import { isTaskMoveLossy, type RecurringScope, taskMoveLossSummary } from '@calendar/core';
+import { applyAlarmChange } from './draftExtras.ts';
 import { recurringTimesError, repeatScopeError } from './editorModel.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 import { recurrenceKey } from './repeatState.ts';
+import type { ReminderFields } from './taskEditorModel.ts';
 
 /**
  * What a stored event can take from a turn. A new item takes whatever
@@ -80,6 +83,26 @@ export interface ReminderOnly {
   readonly priority: boolean;
   readonly recurrence: boolean;
 }
+
+/**
+ * What a to-do holds that only a Reminders list keeps, once a turn made
+ * its item `after`: the Reminders-only fields it has, with the alerts
+ * the turn itself takes off or adds counted. "Put it on Errands without
+ * alerts" leaves no alert to lose, so it is a move like any other.
+ */
+export const reminderOnlyAfter = (
+  fields: ReminderFields | undefined,
+  after: QuickAddItem,
+  reminders: ReminderChange | undefined,
+): ReminderOnly => {
+  const alarms = fields?.alarms ?? [];
+  return {
+    alarms: (reminders ? applyAlarmChange(alarms, reminders).alarms : alarms).length,
+    dueTime: after.kind === 'task' && after.prefill.time !== undefined,
+    priority: fields?.priority !== undefined,
+    recurrence: fields !== undefined && fields.repeat.repeat !== 'none',
+  };
+};
 
 /** A to-do going to the list a turn names. */
 export interface TodoMove {

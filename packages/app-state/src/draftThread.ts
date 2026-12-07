@@ -9,6 +9,7 @@ import {
   type QuickAddPrefill,
   readExtras,
   readingsFor,
+  type QuickAddTaskPrefill,
   type ReminderChange,
   type SessionSink,
   type TurnDraft,
@@ -1580,20 +1581,49 @@ export const firstDraftExtras = (extras: DraftExtras | undefined): DraftExtras |
   return kept;
 };
 
+/** The form before any draft, as the draft a refusal is asked about (`formLoss`): no draft carries this id. */
+const FORM_DRAFT_ID = 'form';
+
+/**
+ * Why a first phrase that names a list cannot be taken, or undefined:
+ * what the form held before it (a reminder's alerts, priority or repeat,
+ * set by hand) has no home on that list, and a later turn's move is held
+ * for the same (`Refuse`). Only what the form held is asked: the phrase's
+ * own time and alerts are the phrase's to give, and where the list keeps
+ * none the card shows none.
+ */
+export const formLoss = (
+  prefill: QuickAddTaskPrefill,
+  held: DraftExtras | undefined,
+  { container, reminders }: Pick<StartOptions, 'container' | 'reminders'>,
+  refuse: Refuse | undefined,
+): string | undefined => {
+  if (container?.kind !== 'list' || held?.reminder === undefined) {
+    return undefined;
+  }
+  const { time: _time, ...untimed } = prefill;
+  const item: QuickAddItem = { kind: 'task', prefill: untimed };
+  // Alerts the phrase takes off are not lost; one it adds is its own.
+  const takenOff = reminders ? { ...reminders, add: [] } : undefined;
+  return refuse?.({ extras: held, id: FORM_DRAFT_ID, item }, item, false, takenOff, container);
+};
+
 /**
  * Why a turn cannot be taken, or undefined: what the item being changed
  * cannot hold (a stored event's limits — `turnRefusal`; a time or an
  * alert on a list that keeps none — `todoTimeRefusal`, `todoAlertRefusal`),
  * given the draft before the turn, its item after it, whether the turn
- * changes its guests (invites someone or takes someone off), whether it
- * adds notifications (a to-do's alerts), and the calendar or list it
- * names, if any: what the item can hold is then asked of that one.
+ * changes its guests (invites someone or takes someone off), what it
+ * does to the notifications (a to-do's alerts: one added counts where the
+ * list keeps none, ones taken off are not lost by a move), and the
+ * calendar or list it names, if any: what the item can hold is then
+ * asked of that one.
  */
 export type Refuse = (
   draft: Draft,
   after: QuickAddItem,
   guests: boolean,
-  alerts: boolean,
+  reminders: ReminderChange | undefined,
   container?: ContainerChange | undefined,
 ) => string | undefined;
 
@@ -1901,8 +1931,7 @@ export const useDraftThread = ({
         const guests =
           draft.item.kind === 'event' &&
           (result.invite?.length ?? 0) + (result.uninvite?.length ?? 0) > 0;
-        const alerts = (result.reminders?.add.length ?? 0) > 0;
-        return refuse?.(draft, change.item, guests, alerts, container) === undefined
+        return refuse?.(draft, change.item, guests, result.reminders, container) === undefined
           ? readingDoes(base, change, result)
           : undefined;
       },
@@ -2059,7 +2088,7 @@ export const useDraftThread = ({
                 draft,
                 change.item,
                 changesGuests(change.guests),
-                (change.reminders?.add.length ?? 0) > 0,
+                change.reminders,
                 change.container,
               );
         })
@@ -2193,7 +2222,7 @@ export const useDraftThread = ({
         target,
         itemAtSlot(target.item, best, result.title),
         false,
-        (reminders?.add.length ?? 0) > 0,
+        reminders,
       );
       if (refused !== undefined) {
         return refused;
@@ -2294,6 +2323,13 @@ export const useDraftThread = ({
       result.kind === 'task'
         ? containerChange(result, 'task', containers, held?.listKey)
         : containerChange(result, 'event', containers, held?.calendarKey);
+    const lost =
+      result.kind === 'task'
+        ? formLoss(result.prefill, held, { container, reminders: result.reminders }, refuse)
+        : undefined;
+    if (lost !== undefined) {
+      return lost;
+    }
     const started = start(
       [
         result.kind === 'task'
