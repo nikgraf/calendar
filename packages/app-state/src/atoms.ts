@@ -236,6 +236,19 @@ export const deviceZoneAtom = (
     return current;
   });
 
+/**
+ * `Atom.withReactivity` over a query that keeps nothing once nothing reads
+ * it. Effect's own stops listening the moment its atom goes unread, while
+ * the query beneath keeps its rows for the registry's idle time (400 ms):
+ * a write in that time went unheard, and a read soon after came back with
+ * the rows from before it — a rail back just after a save listed its
+ * to-dos without the new one. A query read again is fetched again.
+ */
+const reactive =
+  (keys: ReadonlyArray<string>) =>
+  <A extends Atom.Atom<unknown>>(atom: A): A =>
+    Atom.withReactivity(keys)(Atom.setIdleTTL(atom, 0));
+
 const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
   const runtime = Atom.runtime(Layer.succeed(AppBackend, client));
 
@@ -246,7 +259,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.listAccounts(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([ACCOUNTS_KEY]));
+    .pipe(reactive([ACCOUNTS_KEY]));
 
   const calendars = runtime
     .atom(
@@ -255,7 +268,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.listCalendars({});
       }),
     )
-    .pipe(Atom.withReactivity([CALENDARS_KEY]));
+    .pipe(reactive([CALENDARS_KEY]));
 
   // Refetched per imported page (EVENTS_KEY) while Settings is mounted —
   // one COUNT per page is nothing next to the page itself — and the moment
@@ -268,7 +281,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.listMirrors(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([MIRRORS_KEYS, MIRRORS_LOCAL_KEY]));
+    .pipe(reactive([MIRRORS_KEYS, MIRRORS_LOCAL_KEY]));
 
   const syncStatus = runtime
     .atom(
@@ -277,7 +290,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.listSyncStatus(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([ACCOUNTS_KEY, EVENTS_KEY, SYNC_STATE_KEY]));
+    .pipe(reactive([ACCOUNTS_KEY, EVENTS_KEY, SYNC_STATE_KEY]));
 
   const pendingOps = runtime
     .atom(
@@ -286,7 +299,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.listPendingOps(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([OPS_KEY]));
+    .pipe(reactive([OPS_KEY]));
 
   // Bounded LRU instead of Atom.family: the family memoizes per key
   // forever, so months of navigation would accumulate range atoms. The cap
@@ -309,7 +322,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
           return yield* backend.getEventsInRange({ rangeEndUtc, rangeStartUtc });
         }),
       )
-      .pipe(Atom.withReactivity([EVENTS_KEY]));
+      .pipe(reactive([EVENTS_KEY]));
   });
 
   const taskLists = runtime
@@ -319,7 +332,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.listTaskLists(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([TASKLISTS_KEY]));
+    .pipe(reactive([TASKLISTS_KEY]));
 
   // Keys are date strings because task due days are date-only. TASKS_KEY
   // only, for the same reason as eventsInRange: list visibility and list
@@ -335,7 +348,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
           return yield* backend.getTasksInRange({ endDate, startDate });
         }),
       )
-      .pipe(Atom.withReactivity([TASKS_KEY]));
+      .pipe(reactive([TASKS_KEY]));
   });
 
   // Keyed by today's date: open tasks due before it, drawn on today. Rolls
@@ -348,7 +361,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
           return yield* backend.getOverdueTasks({ before });
         }),
       )
-      .pipe(Atom.withReactivity([TASKS_KEY])),
+      .pipe(reactive([TASKS_KEY])),
   );
 
   const birthdayReminderOverrides = runtime
@@ -358,7 +371,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.getBirthdayReminderOverrides(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([BIRTHDAY_OVERRIDES_KEY]));
+    .pipe(reactive([BIRTHDAY_OVERRIDES_KEY]));
 
   // Keyed per setting: the reminder scheduler's own bookkeeping rows never
   // refetch this.
@@ -369,7 +382,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.getBirthdayReminderSettings(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([deviceSettingsKey('birthdayReminders')]));
+    .pipe(reactive([deviceSettingsKey('birthdayReminders')]));
 
   const eventNotificationSettings = runtime
     .atom(
@@ -378,7 +391,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.getEventNotificationSettings(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([deviceSettingsKey('eventNotifications')]));
+    .pipe(reactive([deviceSettingsKey('eventNotifications')]));
 
   const taskNotificationSettings = runtime
     .atom(
@@ -387,7 +400,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.getTaskNotificationSettings(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([deviceSettingsKey('taskNotifications')]));
+    .pipe(reactive([deviceSettingsKey('taskNotifications')]));
 
   // Device-local time zones as stored entries; refetched only when they
   // are written. The device entry resolves against `deviceZone` in the
@@ -400,7 +413,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.getTimeZoneSettings(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([deviceSettingsKey('timeZones')]));
+    .pipe(reactive([deviceSettingsKey('timeZones')]));
 
   // Where new events start (the default calendar); refetched only when written.
   const newEventSettings = runtime
@@ -410,7 +423,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.getNewEventSettings(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([deviceSettingsKey('newEvents')]));
+    .pipe(reactive([deviceSettingsKey('newEvents')]));
 
   // The first run and the Getting started card on this device; refetched
   // only when written (a tick, a collapse, Hide, Start Over).
@@ -421,7 +434,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.getOnboarding(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([deviceSettingsKey('onboarding')]));
+    .pipe(reactive([deviceSettingsKey('onboarding')]));
 
   // The settings document, for the settings code. Its keys exclude events
   // and tasks, so a sync page never rebuilds the code.
@@ -432,7 +445,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.exportSettings(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([...SETTINGS_DOCUMENT_KEYS]));
+    .pipe(reactive([...SETTINGS_DOCUMENT_KEYS]));
 
   // Device-local view preferences; refetched only when they are written.
   const viewPreferences = runtime
@@ -442,7 +455,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
         return yield* backend.getViewPreferences(undefined);
       }),
     )
-    .pipe(Atom.withReactivity([deviceSettingsKey('viewPreferences')]));
+    .pipe(reactive([deviceSettingsKey('viewPreferences')]));
 
   // Keys are date strings, like tasksInRange. BIRTHDAYS_KEY fires from the
   // Google cache writes and from a device snapshot that changed the list.
@@ -457,7 +470,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
           return yield* backend.getBirthdaysInRange({ endDate, startDate });
         }),
       )
-      .pipe(Atom.withReactivity([BIRTHDAYS_KEY]));
+      .pipe(reactive([BIRTHDAYS_KEY]));
   });
 
   // Typeahead queries, keyed `${limit}:${query}`. CONTACTS_KEY re-runs an
@@ -473,7 +486,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
           return yield* backend.searchContacts({ limit, query });
         }),
       )
-      .pipe(Atom.withReactivity([CONTACTS_KEY]));
+      .pipe(reactive([CONTACTS_KEY]));
   });
 
   // Event and task search, keyed by searchKey. EVENTS_KEY and TASKS_KEY
@@ -495,7 +508,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
             return yield* backend.search({ query, timeZone });
           }),
     );
-    return blank ? atom : atom.pipe(Atom.withReactivity([EVENTS_KEY, TASKS_KEY]));
+    return blank ? atom : atom.pipe(reactive([EVENTS_KEY, TASKS_KEY]));
   });
 
   // Location typeahead, keyed `${limit}:${query}`. No reactivity: MapKit
@@ -529,7 +542,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
               return yield* backend.resolveLocation({ location });
             }),
       )
-      .pipe(Atom.withReactivity([LOCATION_GEO_KEY])),
+      .pipe(reactive([LOCATION_GEO_KEY])),
   );
 
   // One stored event by `accountId|calendarId|eventId`: the editor reads
@@ -545,7 +558,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
               return yield* backend.getEvent({ accountId, calendarId, eventId });
             }),
       )
-      .pipe(Atom.withReactivity([EVENTS_KEY])),
+      .pipe(reactive([EVENTS_KEY])),
   );
 
   // Where an event on screen is now, keyed by `currentEventKey`: its row
@@ -561,7 +574,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
           return target?.kind === 'event' ? yield* lookUpEvent(backend, target) : null;
         }),
       )
-      .pipe(Atom.withReactivity([EVENTS_KEY])),
+      .pipe(reactive([EVENTS_KEY])),
   );
 
   // A detail follows its task even when it is completed, undated or hidden from the calendar.
@@ -578,7 +591,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
           return yield* backend.getTask({ accountId, listId, taskId });
         }),
       )
-      .pipe(Atom.withReactivity([TASKS_KEY])),
+      .pipe(reactive([TASKS_KEY])),
   );
 
   // Desktop map images, keyed by mapSnapshotKey; '' resolves to null.

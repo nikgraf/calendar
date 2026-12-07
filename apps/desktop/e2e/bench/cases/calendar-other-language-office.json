@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "calendars": ["Privat", "Büro", "Verein"],
+  "lang": "en",
+  "lists": ["Erledigungen", "Einkauf"],
+  "tags": ["calendar", "command"],
+  "turns": [
+    {
+      "input": { "text": "Put the tax audit in my office calendar for Thursday at 2:30pm" },
+      "expect": {
+        "title": "tax audit",
+        "weekday": 4,
+        "startTime": "14:30",
+        "endTime": "15:30",
+        "calendar": "Büro"
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import {
   readingsFor,
   type RefineResult,
   TUNED_PROMPT_RELEASE,
+  type TunedContainers,
 } from '@calendar/ai';
 import {
   type Contact,
@@ -18,10 +19,12 @@ import {
 import { describe, expect, it } from 'vite-plus/test';
 import {
   type BenchCase,
+  containersOf,
   filterCases,
   loadCases,
   loadContacts,
   localeOf,
+  staysSaid,
   type TurnInput,
 } from './cases.ts';
 import {
@@ -107,6 +110,10 @@ import { tunedTurn } from './tuned.ts';
  * MODEL_BENCH_PLACES=mapkit asks the app's place lookup for each place a
  * case says is meant (`expect.place`), with the hearing's other readings
  * of it, as a dictated turn does; without it the location's text decides.
+ * MODEL_BENCH_CONTAINERS=default lists the default calendars and to-do
+ * lists (`DEFAULT_CONTAINERS`) in the prompts of every case that lists
+ * none of its own: what names in the prompt do to the cases that say
+ * nothing of them.
  */
 
 const TIME_ZONE = 'Europe/Vienna';
@@ -263,7 +270,16 @@ type Pipeline = (typeof PIPELINES)[number];
 
 /** One turn through the pipeline the thread would use: the first phrase, or a change to the draft. */
 const runTurn = async (
-  { model, pipeline }: { readonly model: LanguageModel; readonly pipeline: Pipeline },
+  {
+    containers,
+    model,
+    pipeline,
+  }: {
+    /** The calendars and lists the case's user has: every turn's prompt lists them. */
+    readonly containers: TunedContainers;
+    readonly model: LanguageModel;
+    readonly pipeline: Pipeline;
+  },
   draft: BenchDraft | undefined,
   text: string,
   today: string,
@@ -271,6 +287,7 @@ const runTurn = async (
 ): Promise<QuickAddResult | RefineResult> => {
   if (pipeline === 'plain') {
     return plainTurn(model, {
+      ...containers,
       draft,
       earlier: said,
       referenceDate: today,
@@ -278,8 +295,11 @@ const runTurn = async (
       timeZone: TIME_ZONE,
     });
   }
-  return tunedTurn(model, { draft, earlier: said, referenceDate: today, text });
+  return tunedTurn(model, { ...containers, draft, earlier: said, referenceDate: today, text });
 };
+
+/** `MODEL_BENCH_CONTAINERS=default`: a case that lists no calendars or lists is shown the default ones. */
+const defaultContainers = (): boolean => process.env['MODEL_BENCH_CONTAINERS'] === 'default';
 
 const runCase = async (
   benchCase: BenchCase,
@@ -310,6 +330,7 @@ const runCase = async (
     people: dictationVocabulary([], book).people,
     places: placeNames.slice(0, VOCABULARY_LIMIT),
   };
+  const containers = containersOf(benchCase, { defaults: defaultContainers() });
   const turns: Array<TurnReport> = [];
   // The thread's words so far, as heard: what a later turn leans on.
   const earlier: Array<string> = [];
@@ -338,7 +359,13 @@ const runCase = async (
     const calls = model.begin();
     const applied = await applyResult(
       draft,
-      await runTurn({ model: model.model, pipeline }, draft, heard.text, today, earlier),
+      await runTurn(
+        { containers, model: model.model, pipeline },
+        draft,
+        heard.text,
+        today,
+        earlier,
+      ),
       book,
     );
     // The model's time: the place lookup may wait a minute for MapKit's limit.
@@ -365,7 +392,7 @@ const runCase = async (
         await applyResult(
           draft,
           await runTurn(
-            { model: model.model, pipeline },
+            { containers, model: model.model, pipeline },
             draft,
             turn.input.transcript,
             today,
@@ -396,8 +423,11 @@ const runCase = async (
     });
     if (outcome.kind === 'draft') {
       draft = outcome.draft;
-      // A turn that was refused left no words in the thread.
-      earlier.push(heard.text);
+      // A turn that was refused left no words in the thread, and neither did the words that made
+      // an entry saved before the thread began.
+      if (staysSaid(benchCase, index)) {
+        earlier.push(heard.text);
+      }
     }
   }
   return {
@@ -492,6 +522,7 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
         ? `${String(Math.min(placeNames.length, VOCABULARY_LIMIT))} places listed`
         : undefined,
       places === undefined ? undefined : 'places asked of MapKit',
+      defaultContainers() ? 'default calendars and lists shown' : undefined,
     ].filter((part) => part !== undefined);
     if (around.length > 0) {
       log(`   ${around.join('; ')}\n`);

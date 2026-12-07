@@ -5,8 +5,10 @@ import {
   type EditorSourceKind,
   type EditorView,
   editorTitle,
+  openingWords,
   useMarkLesson,
   useQuickAddModel,
+  useSaidOnOpen,
   useThreadEditor,
   type TaskEditorSeed,
   type ViewSwitch,
@@ -912,7 +914,8 @@ export function EventEditSheet({
     dropPhrase: editor.dropPhrase,
     editKey: editor.userEdits,
     hold: editor.applying,
-    initialText: seed.quickAddText,
+    // The lesson's phrase, or words the editor says itself (`said`): kept here if they fail.
+    initialText: openingWords(seed),
     // An older step on show: nothing is listened for, and listening ends.
     off: previewing,
     onPhrase: async (text, heard) => {
@@ -926,6 +929,8 @@ export function EventEditSheet({
     },
     speech,
   });
+  // An act from an Ask answer: its words are said once the draft is here.
+  useSaidOnOpen({ editor, said: seed.said, send: (words) => quick.submit(words) });
   const barDemo = useDemoBar({
     demo,
     formOnly: status === 'unsupported',

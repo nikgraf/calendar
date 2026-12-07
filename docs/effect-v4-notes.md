@@ -65,8 +65,15 @@ resolves the same `vitest` through the workspace override.
   (`boundedAtomCache` in `packages/app-state/src/atoms.ts`).
 - `AsyncResult.value(result)` carries the previous success during a
   refetch — the hooks read it so lists never flicker to empty.
+- `Atom.withReactivity` stops listening the moment its atom goes unread,
+  while the query beneath keeps its value for the registry's idle time
+  (atom-react's `defaultIdleTTL`, 400 ms): an invalidation in that time is
+  lost, and a read soon after returns the value from before it, with no
+  refetch pending. Reads go through `reactive([keys])` (atoms.ts), which
+  gives the query an idle time of 0 first, so a query read again is
+  fetched again.
 - Mutations are `runtime.fn(effectFn, { reactivityKeys })`; reads are
-  `runtime.atom(effect).pipe(Atom.withReactivity([keys]))`. `Atom.fn` runs
+  `runtime.atom(effect).pipe(reactive([keys]))`. `Atom.fn` runs
   latest-wins, so each mutation _call_ gets its own fn atom
   (`runMutation`) — a second quick call would otherwise interrupt the
   first and both read its result.

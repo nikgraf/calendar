@@ -1,0 +1,18 @@
+{
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar", "command"],
+  "turns": [
+    {
+      "input": { "text": "Add a dentist appointment on Monday at 3pm to the Family calendar" },
+      "expect": {
+        "title": ["dentist appointment", "dentist"],
+        "weekday": 1,
+        "startTime": "15:00",
+        "endTime": "16:00",
+        "calendar": "Family"
+      }
+    }
+  ]
+}

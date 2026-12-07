@@ -1,0 +1,16 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Errands", "Groceries"],
+  "tags": ["list", "flow", "task"],
+  "turns": [
+    {
+      "input": { "text": "Remind me to buy stamps tomorrow" },
+      "expect": { "kind": "task", "title": "buy stamps", "dayOffset": 1, "list": null }
+    },
+    {
+      "input": { "text": "put it on the errands list" },
+      "expect": { "list": "Errands" }
+    }
+  ]
+}

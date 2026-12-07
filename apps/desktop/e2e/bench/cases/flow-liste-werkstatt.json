@@ -1,0 +1,17 @@
+{
+  "blind": true,
+  "calendars": ["Privat", "Arbeit"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Garten", "Werkstatt"],
+  "tags": ["list", "flow", "task", "correction", "typed", "de"],
+  "turns": [
+    {
+      "input": { "text": "schleifpapier auf die gartenliste" },
+      "expect": { "kind": "task", "title": "schleifpapier", "list": "Garten" }
+    },
+    {
+      "input": { "text": "ach nein, werkstattliste" },
+      "expect": { "list": "Werkstatt" }
+    }
+  ]
+}

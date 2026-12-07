@@ -554,6 +554,49 @@ describe('check', () => {
     );
   });
 
+  it('holds a draft to the calendar or the list the words named, and to none where they named none', () => {
+    const inWork = drafted(event({}, { calendar: 'Work' }));
+    expect(check({ calendar: 'work' }, inWork, undefined, TODAY)).toMatchObject({
+      checked: ['container', 'unsaid'],
+      failed: [],
+    });
+    expect(check({ calendar: 'Family' }, inWork, undefined, TODAY)).toMatchObject({
+      failed: ['container'],
+      notes: ['calendar work'],
+    });
+    expect(check({ calendar: 'Family' }, drafted(event()), undefined, TODAY)).toMatchObject({
+      failed: ['container'],
+      notes: ['no calendar or list'],
+    });
+    expect(check({ calendar: null }, inWork, undefined, TODAY).failed).toEqual(['container']);
+    expect(check({ calendar: null }, drafted(event()), undefined, TODAY).failed).toEqual([]);
+    const onList = drafted({ ...task(), list: 'Shopping' });
+    expect(check({ kind: 'task', list: 'Shopping' }, onList, undefined, TODAY).failed).toEqual([]);
+    expect(check({ kind: 'task', list: 'Errands' }, onList, undefined, TODAY)).toMatchObject({
+      failed: ['container'],
+      notes: ['list shopping'],
+    });
+  });
+
+  it('a calendar nobody named is unsaid in a first phrase, and a change in a later turn', () => {
+    const inWork = event({}, { calendar: 'Work' });
+    expect(check({ title: 'dinner with teo' }, drafted(inWork), undefined, TODAY)).toMatchObject({
+      failed: ['unsaid'],
+      notes: ['unsaid container: calendar work'],
+    });
+    expect(check({ startTime: '19:00' }, drafted(inWork), event(), TODAY)).toMatchObject({
+      failed: ['unchanged'],
+      notes: ['changed container: calendar work'],
+    });
+    // Kept through a turn about something else, and moved by one about it.
+    expect(check({ startTime: '19:00' }, drafted(inWork), inWork, TODAY).failed).toEqual([]);
+    const moved = drafted(event({}, { calendar: 'Family' }));
+    expect(check({ calendar: 'Family' }, moved, inWork, TODAY)).toMatchObject({
+      checked: ['container', 'unchanged'],
+      failed: [],
+    });
+  });
+
   it('a rejected later turn fails the unchanged rule too', () => {
     const result = check(
       { startTime: '20:00' },
@@ -754,6 +797,44 @@ describe('applyResult', () => {
       notes: 'x',
       reminders: [10],
     });
+  });
+});
+
+describe('applyResult — a calendar or a list the words name', () => {
+  const lunch: QuickAddResult = {
+    kind: 'parsed',
+    prefill: {
+      date: FRIDAY,
+      endTime: '14:00',
+      isAllDay: false,
+      startTime: '13:00',
+      title: 'Lunch',
+    },
+  };
+
+  it('puts a first phrase where its result says, and keeps it there through later turns', async () => {
+    const first = await applyResult(undefined, { ...lunch, calendar: 'Work' }, BOOK);
+    expect(first).toMatchObject({ draft: { calendar: 'Work' }, kind: 'draft' });
+    const draft = first.kind === 'draft' ? first.draft : undefined;
+    // A turn that names none keeps it; one that names another moves it.
+    await expect(applyResult(draft, lunch, BOOK)).resolves.toMatchObject({
+      draft: { calendar: 'Work' },
+    });
+    await expect(applyResult(draft, { ...lunch, calendar: 'Family' }, BOOK)).resolves.toMatchObject(
+      { draft: { calendar: 'Family' } },
+    );
+  });
+
+  it('keeps a to-do’s list, from a first phrase and a later turn', async () => {
+    const first = await applyResult(
+      undefined,
+      { kind: 'task', list: 'Shopping', prefill: { date: FRIDAY, title: 'Milk' } },
+      BOOK,
+    );
+    expect(first).toMatchObject({ draft: { item: { kind: 'task' }, list: 'Shopping' } });
+    const draft = first.kind === 'draft' ? first.draft : undefined;
+    const moved = await applyResult(draft, { ...lunch, list: 'Errands' }, BOOK);
+    expect(moved).toMatchObject({ draft: { item: { kind: 'task' }, list: 'Errands' } });
   });
 });
 

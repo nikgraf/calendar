@@ -1,0 +1,12 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["list", "task", "de"],
+  "turns": [
+    {
+      "input": { "text": "Erinner mich am Dienstag an den Elternbrief" },
+      "expect": { "kind": "task", "titleIncludes": "elternbrief", "weekday": 2, "list": null }
+    }
+  ]
+}

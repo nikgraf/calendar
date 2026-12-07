@@ -1,0 +1,17 @@
+{
+  "calendars": ["Arbeit", "Familie"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Büro", "Einkauf"],
+  "tags": ["list", "task", "dictated", "de"],
+  "turns": [
+    {
+      "input": { "text": "erinner mich am montag an die reisekostenabrechnung auf der büroliste" },
+      "expect": {
+        "kind": "task",
+        "titleIncludes": "reisekostenabrechnung",
+        "weekday": 1,
+        "list": "Büro"
+      }
+    }
+  ]
+}

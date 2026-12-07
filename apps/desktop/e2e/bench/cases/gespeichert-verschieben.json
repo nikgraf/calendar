@@ -1,0 +1,15 @@
+{
+  "lang": "de",
+  "saved": true,
+  "tags": ["saved", "flow", "shift", "de"],
+  "turns": [
+    {
+      "input": { "text": "Elternabend am Donnerstag um 19 Uhr" },
+      "expect": { "title": "elternabend", "weekday": 4, "startTime": "19:00", "endTime": "20:00" }
+    },
+    {
+      "input": { "text": "verschieb das auf Mittwoch" },
+      "expect": { "weekday": 3 }
+    }
+  ]
+}

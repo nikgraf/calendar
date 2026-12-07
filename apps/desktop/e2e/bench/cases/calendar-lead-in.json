@@ -1,0 +1,18 @@
+{
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar"],
+  "turns": [
+    {
+      "input": { "text": "In my personal calendar: haircut Friday at 2" },
+      "expect": {
+        "title": "haircut",
+        "weekday": 5,
+        "startTime": "14:00",
+        "endTime": "15:00",
+        "calendar": "Personal"
+      }
+    }
+  ]
+}

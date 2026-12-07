@@ -84,6 +84,55 @@ describe('the fixture model on the tuned prompt', () => {
     });
   });
 
+  it('names a calendar or a list, kept where the prompt listed it', async () => {
+    const names = { calendars: ['Work', 'Family'], lists: ['Reminders', 'Shopping'] };
+    await expect(
+      reader.first({
+        ...names,
+        phrase: 'Review | +1 | 10:00-11:00 | | calendar work, remind 10',
+        referenceDate: TODAY,
+        timeZone: ZONE,
+      }),
+    ).resolves.toMatchObject({
+      calendar: 'Work',
+      kind: 'parsed',
+      prefill: { date: '2026-09-21', startTime: '10:00', title: 'Review' },
+      reminders: { add: [10] },
+    });
+    await expect(
+      reader.first({
+        ...names,
+        phrase: 'todo: Milk | | | | list Shopping',
+        referenceDate: TODAY,
+        timeZone: ZONE,
+      }),
+    ).resolves.toEqual({ kind: 'task', list: 'Shopping', prefill: { date: TODAY, title: 'Milk' } });
+    // A later turn moves the draft, and nothing else of it.
+    await expect(
+      reader.change({
+        ...names,
+        draft: dentist,
+        referenceDate: TODAY,
+        said: ['Dentist'],
+        timeZone: ZONE,
+        utterance: 'calendar Family',
+      }),
+    ).resolves.toEqual({ calendar: 'Family', kind: 'parsed', prefill: dentist.prefill });
+    // Not listed (no names to choose from here): not kept.
+    const unlisted = await change('calendar Family');
+    expect(unlisted).not.toHaveProperty('calendar');
+  });
+
+  it('leaves out the "new:" or "change:" Ask hands on with the words of an act', async () => {
+    await expect(change('new: | +7')).resolves.toMatchObject({
+      prefill: { date: '2026-09-27', startTime: '10:00', title: 'Dentist' },
+      saidDay: true,
+    });
+    await expect(change('change: | | 16:00-17:00')).resolves.toMatchObject({
+      prefill: { date: '2026-09-22', startTime: '16:00' },
+    });
+  });
+
   it('keeps a later turn to what it names, the rest of the draft as it was', async () => {
     await expect(change('| | 16:00-17:00')).resolves.toEqual({
       kind: 'parsed',

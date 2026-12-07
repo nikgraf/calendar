@@ -1,0 +1,18 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar"],
+  "turns": [
+    {
+      "input": { "text": "Yoga Tuesday at 7am in my fitness calendar" },
+      "expect": {
+        "title": "yoga",
+        "weekday": 2,
+        "startTime": "07:00",
+        "endTime": "08:00",
+        "calendar": null
+      }
+    }
+  ]
+}

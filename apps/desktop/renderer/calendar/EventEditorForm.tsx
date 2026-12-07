@@ -73,6 +73,7 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
     accounts.find((account) => account.id === accountId)?.email ?? accountId;
   // What the last turn changed tints and fades back (the thread's flash).
   const titleFlash = useFieldFlash<HTMLInputElement>('title');
+  const calendarFlash = useFieldFlash<HTMLSelectElement>('calendar');
   const allDayFlash = useFieldFlash<HTMLLabelElement>(isAllDay ? 'time' : null);
   const dateFlash = useFieldFlash<HTMLInputElement>('date');
   const endDateFlash = useFieldFlash<HTMLInputElement>('date');
@@ -128,6 +129,7 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
             className={field}
             disabled={Boolean(existing) && !canMoveCalendar}
             onChange={(changeEvent) => setCalendarKey(changeEvent.target.value)}
+            ref={calendarFlash}
             title={
               existing && !canMoveCalendar ? 'Choose "All events" to move a series' : undefined
             }

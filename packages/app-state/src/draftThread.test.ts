@@ -8,6 +8,7 @@ import {
   firstDraftExtras,
   focusDraft,
   foldForm,
+  formLoss,
   isAtSlot,
   itemAtSlot,
   keepShown,
@@ -17,6 +18,7 @@ import {
   openThread,
   phraseSteps,
   readingDoes,
+  type Refuse,
   refineTargets,
   refineThread,
   removeDraft,
@@ -41,6 +43,7 @@ import {
   ReminderOverride,
 } from '@calendar/core';
 import { livePlaceChoice, pickedCandidate, readsAsSaid } from './draftPlaces.ts';
+import { lineChanges as draftChangesOf } from './threadSteps.ts';
 import { seedRepeatFields } from './repeatState.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 
@@ -381,6 +384,31 @@ describe('turnsOf', () => {
     expect(turnsOf(undone, 'd2')).toEqual(['two things']);
     expect(undone.noChange).toEqual([]);
     expect(turnsOf(idle, 'gone')).toEqual([]);
+  });
+
+  it('gives a copy none of the words it came under: its first turn reads as a saved item’s does', () => {
+    // An entry an Ask answer found, copied as a draft under the question that found it.
+    const id = ids();
+    const copied = startThread([dinner], 'When did I last have dinner with Teo?', {
+      extras: { attendees: [], calendarKey: 'acc:work', description: '', reminders: undefined },
+      id,
+      unsaid: true,
+    });
+    // The question heads the thread as its first step, with the draft it stands over.
+    expect(phraseSteps(copied)).toMatchObject([
+      {
+        summary: 'Dinner with Teo · Fri, Aug 28 · 19:00–20:00',
+        utterance: 'When did I last have dinner with Teo?',
+      },
+    ]);
+    expect(copied.drafts[0]?.extras?.calendarKey).toBe('acc:work');
+    expect(turnsOf(copied, 'd1')).toEqual([]);
+    // What is said to it from then on is its own.
+    const moved = refineThread(copied, 'another one at 8', [{ id: 'd1', item: later }], id);
+    expect(turnsOf(moved, 'd1')).toEqual(['another one at 8']);
+    // Undone to the copy, and once more to nothing, as any first step.
+    expect(undoTurn(moved).drafts).toEqual(copied.drafts);
+    expect(undoTurn(undoTurn(moved)).drafts).toEqual([]);
   });
 });
 
@@ -1134,6 +1162,58 @@ describe('firstDraftExtras', () => {
   });
 });
 
+describe('formLoss', () => {
+  // The form as a new reminder with an alert set by hand, before any phrase.
+  const held = {
+    attendees: [],
+    description: '',
+    listKey: 'apple-reminders:ek-groceries',
+    reminder: { alarms: [-10], repeat: seedRepeatFields(undefined), url: '' },
+    reminders: undefined,
+  };
+  const prefill = { date: '2026-08-28', time: '08:00', title: 'Buy stamps' };
+  const errands = { key: 'acc:list-errands', kind: 'list' as const, name: 'Errands' };
+  const asked: Array<Parameters<Refuse>> = [];
+  const refuse: Refuse = (...args) => {
+    asked.push(args);
+    return 'Moving it to Errands drops 1 alert. Choose “Task” to move it.';
+  };
+
+  it('asks what the form held of a first phrase that names a list, and says why it is not taken', () => {
+    asked.length = 0;
+    expect(formLoss(prefill, held, { container: errands }, refuse)).toBe(
+      'Moving it to Errands drops 1 alert. Choose “Task” to move it.',
+    );
+    // The form as the draft before, without the phrase's own time: only what the form held is asked.
+    const item = { kind: 'task', prefill: { date: '2026-08-28', title: 'Buy stamps' } };
+    expect(asked).toEqual([[{ extras: held, id: 'form', item }, item, false, undefined, errands]]);
+  });
+
+  it('hands on the alerts the phrase takes off, never the ones it adds', () => {
+    asked.length = 0;
+    formLoss(
+      prefill,
+      held,
+      { container: errands, reminders: { add: [30], clear: true, remove: [] } },
+      refuse,
+    );
+    expect(asked[0]?.[3]).toEqual({ add: [], clear: true, remove: [] });
+  });
+
+  it('asks nothing without a list, of an event form, or of a calendar', () => {
+    asked.length = 0;
+    expect(formLoss(prefill, held, {}, refuse)).toBeUndefined();
+    const { reminder: _reminder, ...eventForm } = held;
+    expect(formLoss(prefill, eventForm, { container: errands }, refuse)).toBeUndefined();
+    expect(formLoss(prefill, undefined, { container: errands }, refuse)).toBeUndefined();
+    expect(
+      formLoss(prefill, held, { container: { ...errands, kind: 'calendar' } }, refuse),
+    ).toBeUndefined();
+    expect(asked).toEqual([]);
+    expect(formLoss(prefill, held, { container: errands }, undefined)).toBeUndefined();
+  });
+});
+
 describe('guests from the words', () => {
   const tom = { displayName: 'Tom Baker', email: 'tom@example.com' };
   const anna = { displayName: 'Anna Lee', email: 'anna@example.com' };
@@ -1660,6 +1740,161 @@ describe('notes and notifications from the words', () => {
     expect(moved.drafts).toBe(started.drafts);
     expect(moved.steps).toBe(started.steps);
     expect(moved.noChange.map((turn) => turn.utterance)).toEqual(['remove the 15 minute reminder']);
+  });
+});
+
+describe('a calendar or a list from the words', () => {
+  const inPersonal = {
+    attendees: [],
+    calendarKey: 'acc:personal',
+    description: '',
+    reminders: undefined,
+  };
+  const work = { key: 'acc:work', kind: 'calendar', name: 'Work' } as const;
+  const shopping = { key: 'acc:shopping', kind: 'list', name: 'Shopping' } as const;
+  const milk: QuickAddItem = { kind: 'task', prefill: { date: '2026-08-28', title: 'Buy milk' } };
+
+  it('starts a draft in the calendar the phrase named, and says so', () => {
+    const state = startThread([dinner], 'dinner with Teo Friday at 7 in my work calendar', {
+      container: work,
+      extras: inPersonal,
+      id: ids(),
+    });
+    expect(state.drafts[0]?.extras).toEqual({ ...inPersonal, calendarKey: 'acc:work' });
+    expect(phraseSteps(state)[0]?.summary).toBe(
+      'Dinner with Teo · Fri, Aug 28 · 19:00–20:00 · in Work',
+    );
+    // The calendar the form already points at is nothing to say.
+    const same = startThread([dinner], 'dinner in my work calendar', {
+      container: work,
+      extras: { ...inPersonal, calendarKey: 'acc:work' },
+      id: ids(),
+    });
+    expect(phraseSteps(same)[0]?.summary).toBe('Dinner with Teo · Fri, Aug 28 · 19:00–20:00');
+  });
+
+  it('starts a to-do on the list the phrase named, on blank extras for a form that held none', () => {
+    const state = startThread([milk], 'put milk on the shopping list', {
+      container: shopping,
+      id: ids(),
+    });
+    expect(state.drafts[0]?.extras).toEqual({
+      attendees: [],
+      description: '',
+      listKey: 'acc:shopping',
+      reminders: undefined,
+    });
+    expect(phraseSteps(state)[0]?.summary).toBe('Buy milk · Fri, Aug 28 · on Shopping');
+  });
+
+  it('leaves a draft where it is for the other kind’s name', () => {
+    const state = startThread([dinner], 'dinner', {
+      container: shopping,
+      extras: inPersonal,
+      id: ids(),
+    });
+    expect(state.drafts[0]?.extras).toEqual(inPersonal);
+    expect(phraseSteps(state)[0]?.summary).toBe('Dinner with Teo · Fri, Aug 28 · 19:00–20:00');
+  });
+
+  it('moves a draft with a later turn: a step of its own, marked as the calendar, undone as one', () => {
+    const started = startThread([dinner], 'dinner', { extras: inPersonal, id: ids() });
+    const moved = refineThread(
+      started,
+      'move it to work',
+      [{ container: work, id: 'd1', item: dinner }],
+      ids(),
+    );
+    expect(moved.drafts[0]?.extras?.calendarKey).toBe('acc:work');
+    expect(phraseSteps(moved).at(-1)?.summary).toBe('→ in Work');
+    expect(
+      draftChangesOf(threadLine(moved).at(-1)!, undefined, {
+        calendar: (key) => key.split(':')[1]!,
+      }),
+    ).toEqual([{ field: 'calendar', from: 'personal', to: 'work' }]);
+    expect(undoTurn(moved).drafts[0]?.extras?.calendarKey).toBe('acc:personal');
+  });
+
+  it('says a move beside what else the turn changed', () => {
+    const started = startThread([dinner], 'dinner', { extras: inPersonal, id: ids() });
+    const moved = refineThread(
+      started,
+      'an hour later, and put it in work',
+      [{ container: work, id: 'd1', item: later }],
+      ids(),
+    );
+    expect(phraseSteps(moved).at(-1)?.summary).toBe('→ 20:00–21:00 · → in Work');
+  });
+
+  it('makes no step of the calendar the draft is in already', () => {
+    const started = startThread([dinner], 'dinner', {
+      extras: { ...inPersonal, calendarKey: 'acc:work' },
+      id: ids(),
+    });
+    const same = refineThread(
+      started,
+      'put it in my work calendar',
+      [{ container: work, id: 'd1', item: dinner }],
+      ids(),
+    );
+    expect(same.steps).toBe(started.steps);
+    expect(same.noChange.map((turn) => turn.utterance)).toEqual(['put it in my work calendar']);
+  });
+
+  it('keeps a move said to a draft the form never held', () => {
+    // "both" reaches the second draft, which has no pick of its own to compare.
+    const started = startThread([dinner, planning], 'dinner Friday, planning Saturday', {
+      id: ids(),
+    });
+    const moved = refineThread(
+      started,
+      'both in work',
+      [
+        { container: work, id: 'd1', item: dinner },
+        { container: work, id: 'd2', item: planning },
+      ],
+      ids(),
+    );
+    expect(moved.drafts.map((draft) => draft.extras?.calendarKey)).toEqual([
+      'acc:work',
+      'acc:work',
+    ]);
+    expect(moved.steps).toHaveLength(2);
+  });
+
+  it('lands a move on the form as it is now, edits made meanwhile kept', () => {
+    const started = startThread([dinner], 'dinner', { extras: inPersonal, id: ids() });
+    const typed = { ...inPersonal, description: 'Bring wine' };
+    const landed = landRefinement(started, {
+      changes: [{ container: work, id: 'd1', item: dinner }],
+      fresh: { extras: typed, item: dinner },
+      submitted: { extras: inPersonal, item: dinner },
+      targetId: 'd1',
+      utterance: 'move it to work',
+    });
+    expect(landed.drafts[0]?.extras).toEqual({ ...typed, calendarKey: 'acc:work' });
+  });
+
+  it('moves a to-do to the list a later turn named', () => {
+    const started = startThread([milk], 'buy milk', {
+      extras: { attendees: [], description: '', listKey: 'acc:inbox', reminders: undefined },
+      id: ids(),
+    });
+    const moved = refineThread(
+      started,
+      'put it on shopping',
+      [{ container: shopping, id: 'd1', item: milk }],
+      ids(),
+    );
+    expect(moved.drafts[0]?.extras?.listKey).toBe('acc:shopping');
+    expect(phraseSteps(moved).at(-1)?.summary).toBe('→ on Shopping');
+  });
+
+  it('offers another reading by the move it would make', () => {
+    const started = startThread([dinner], 'dinner', { extras: inPersonal, id: ids() });
+    expect(readingDoes(started, { container: work, id: 'd1', item: dinner }, {})?.does).toBe(
+      '→ in Work',
+    );
   });
 });
 

@@ -1,0 +1,12 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["list", "task"],
+  "turns": [
+    {
+      "input": { "text": "Remind me to call the plumber tomorrow, put it on the Home list" },
+      "expect": { "kind": "task", "title": "call the plumber", "dayOffset": 1, "list": "Home" }
+    }
+  ]
+}

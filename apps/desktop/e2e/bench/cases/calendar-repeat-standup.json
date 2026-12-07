@@ -1,0 +1,21 @@
+{
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar", "repeat"],
+  "turns": [
+    {
+      "input": { "text": "Standup every weekday at 9:15 in the work calendar" },
+      "expect": {
+        "title": "standup",
+        "startTime": "09:15",
+        "endTime": "10:15",
+        "repeat": {
+          "freq": "weekly",
+          "byDay": ["MO", "TU", "WE", "TH", "FR"]
+        },
+        "calendar": "Work"
+      }
+    }
+  ]
+}

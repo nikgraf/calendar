@@ -1,13 +1,16 @@
 import { Account, CalendarInfo, EventRecord, searchDateLabel } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, DICTATION_LOOP_MS, launchApp } from './harness.ts';
+import { type App, DICTATION_LOOP_MS, launchApp, readEvents } from './harness.ts';
 import type { PageKit } from './page.ts';
 
 // Ask your calendar on the fixture model, which reads a question in its
 // grammar — `words | when | answer | calendar`, each part copied into the
 // plan; a follow-up keeps the plan before it but for the parts it gives —
 // so the code's own part is what is tested: the days read from the words,
-// the lookup, and the sentence written from what was found. The app runs
+// the lookup, and the sentence written from what was found. `new:` or
+// `change:` in front of a follow-up is an act on what the answer before
+// found: the editor opens on a copy or on the entry, and its Assistant
+// reads the rest of the words as a turn (`| +7 | 13:00-14:00`). The app runs
 // in UTC (TZ) and every day here is a UTC day, so one basis holds at any hour.
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -88,6 +91,20 @@ const rowTitles = ($: PageKit) =>
       .at(-1)
       ?.querySelectorAll('[data-testid="search-title"]') ?? []),
   ].map((title) => title.textContent);
+/** The latest act's turn: which act, what the thread says of it, the entry it was about. */
+const acted = ($: PageKit) => {
+  const turn = $.all('[data-testid="ask-acted"]').at(-1);
+  return {
+    act: turn?.dataset.act,
+    entry: turn?.querySelector('[data-testid="search-title"]')?.textContent,
+    sentence: turn?.querySelector('[data-testid="ask-sentence"]')?.textContent,
+  };
+};
+/** What was said in the editor's Assistant, oldest first. */
+const saidInEditor = ($: PageKit) =>
+  $.all('[data-testid="assistant-said"]').map((line) => line.textContent);
+/** Where the editor's step control stands ("2 of 2"); empty without an editor. */
+const stepIs = ($: PageKit, want: string) => $.text('[data-testid="step-position"]') === want;
 
 describe('Ask your calendar', () => {
   let app: App;
@@ -302,6 +319,140 @@ describe('Ask your calendar', () => {
     await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));
     await cdp.waitUntil(($, input: string) => document.activeElement === $.el(input), SEARCH_INPUT);
     expect(await cdp.evaluate(($) => $.has('[data-testid="ask-panel"]'))).toBe(false);
+  });
+
+  /** ⌘F, then the question on ⌘↩: a new thread with its answer in. */
+  const askAfresh = async (question: string) => {
+    const { cdp } = app;
+    await cdp.evaluate(() =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true })),
+    );
+    await cdp.waitUntil(($, input: string) => document.activeElement === $.el(input), SEARCH_INPUT);
+    if (await cdp.evaluate(($) => $.has('[data-testid="search-clear"]'))) {
+      await cdp.clickTestId('search-clear');
+    }
+    await cdp.type(SEARCH_INPUT, question);
+    await cdp.waitUntil(
+      ($, input: string, want: string) => $.value(input) === want,
+      SEARCH_INPUT,
+      question,
+    );
+    await pressCommandEnter();
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    await cdp.waitUntil(answered, 1);
+  };
+  /** The event written as another lunch: the one that is not the seeded row. */
+  const anotherLunch = async () =>
+    (await readEvents(app.userDataDir)).find(
+      (row) => row.title === 'Lunch with Anna' && row.id !== 'evt-lunch-anna',
+    );
+
+  it('plans another one like what an answer found: a copy as a draft, the words said to it', async () => {
+    const { cdp } = app;
+    await askAfresh('lunch | | latest');
+    expect(await cdp.evaluate(rowTitles)).toEqual(['Lunch with Anna']);
+    await cdp.type(ASK_INPUT, 'new: | +7 | 13:00-14:00');
+    await cdp.pressEnter();
+
+    // The editor, on the Assistant: the lunch as a draft under the question
+    // that found it, and the words said to that draft as its first turn.
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'New event');
+    expect(await cdp.evaluate(panelKind)).toBe('editEvent');
+    await cdp.waitUntil(stepIs, '2 of 2');
+    expect(await cdp.evaluate(saidInEditor)).toEqual([
+      'lunch | | latest',
+      'new: | +7 | 13:00-14:00',
+    ]);
+    expect(await cdp.evaluate(($) => $.text('[data-testid="assistant-card-title"]'))).toBe(
+      'Lunch with Anna',
+    );
+    // The field sent its words itself and is free for the next ones.
+    expect(await cdp.evaluate(($) => $.value('[data-testid="quick-add-input"]'))).toBe('');
+    // One step back is the copy as it came, at the lunch's hours; forward again, the turn's.
+    await cdp.clickTestId('step-back');
+    await cdp.waitUntil(stepIs, '1 of 2');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-block"][data-draft-start="12:00"]'));
+    await cdp.clickTestId('step-forward');
+    await cdp.waitUntil(stepIs, '2 of 2');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-block"][data-draft-start="13:00"]'));
+
+    await cdp.clickButtonWithText('Save');
+    // Written as its own event a week from today, in the lunch's calendar, with nobody invited.
+    await expect
+      .poll(anotherLunch)
+      .toMatchObject({ calendarId: 'cal-work', endUtc: dayAt(7, 14), startUtc: dayAt(7, 13) });
+    expect((await anotherLunch())?.attendees ?? []).toEqual([]);
+
+    // Closed, the thread is back, the act answered with what it opened.
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    await cdp.waitUntil(answered, 2);
+    expect(await cdp.evaluate(acted)).toEqual({
+      act: 'new',
+      entry: 'Lunch with Anna',
+      sentence: 'Opened a draft like “Lunch with Anna”.',
+    });
+  });
+
+  it('changes what an answer found from words, and says why when no one entry was found', async () => {
+    const { cdp } = app;
+    // The thread of the test before: the act left its question the one to follow up on.
+    await cdp.type(ASK_INPUT, 'change: | | 15:00-16:00');
+    await cdp.pressEnter();
+    // The lunch itself, on the Assistant, which says the words to it.
+    await cdp.waitUntil(stepIs, '1 of 1');
+    expect(await cdp.evaluate(panelKind)).toBe('editEvent');
+    expect(await cdp.evaluate(saidInEditor)).toEqual(['change: | | 15:00-16:00']);
+    expect(await cdp.evaluate(($) => $.text('[data-testid="assistant-changed"]'))).toBe(
+      'Changed: time',
+    );
+    await cdp.clickButtonWithText('Save');
+    await expect
+      .poll(async () =>
+        (await readEvents(app.userDataDir)).find((row) => row.id === 'evt-lunch-anna'),
+      )
+      .toMatchObject({ endUtc: dayAt(-9, 16), startUtc: dayAt(-9, 15) });
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    await cdp.waitUntil(answered, 3);
+    expect(await cdp.evaluate(acted)).toEqual({
+      act: 'change',
+      entry: 'Lunch with Anna',
+      sentence: 'Opened “Lunch with Anna” to change it.',
+    });
+
+    // Said again of the same answer, the words are about the lunch as it
+    // is stored now, not as the question found it: the day moves and the
+    // hours just saved stay.
+    await cdp.type(ASK_INPUT, 'change: | +1');
+    await cdp.pressEnter();
+    await cdp.waitUntil(stepIs, '1 of 1');
+    await cdp.waitUntil(($) => $.text('[data-testid="assistant-changed"]') === 'Changed: day');
+    await cdp.waitUntil(($) => $.has('[data-testid="draft-block"][data-draft-start="15:00"]'));
+    await cdp.clickButtonWithText('Save');
+    await expect
+      .poll(async () =>
+        (await readEvents(app.userDataDir)).find((row) => row.id === 'evt-lunch-anna'),
+      )
+      .toMatchObject({ endUtc: dayAt(1, 16), startUtc: dayAt(1, 15) });
+    await cdp.waitUntil(($) => $.has('[data-testid="ask-panel"]'));
+    await cdp.waitUntil(answered, 4);
+
+    // An answer that lists several is no one entry to act on: the thread says so, nothing opens.
+    await cdp.type(ASK_INPUT, '| | list');
+    await cdp.pressEnter();
+    await cdp.waitUntil(answered, 5);
+    expect((await cdp.evaluate(rowTitles)).length).toBeGreaterThan(1);
+    await cdp.type(ASK_INPUT, 'new: | +1');
+    await cdp.pressEnter();
+    await cdp.waitUntil(answered, 6);
+    expect(
+      await cdp.evaluate(($) => $.all('[data-testid="ask-failed"]').at(-1)?.textContent ?? ''),
+    ).toBe('Several were found. Ask for the last or the next one, then say what to do with it.');
+    expect(await cdp.evaluate(panelKind)).toBe('search');
+    // The search again, for the next test.
+    await cdp.evaluate(() =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true })),
+    );
+    await cdp.waitUntil(($) => $.has('[data-testid="search-panel"]'));
   });
 
   it('ends dictation when a question is typed, and sends nothing it heard', async () => {

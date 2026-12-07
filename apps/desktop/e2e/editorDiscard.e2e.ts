@@ -260,6 +260,48 @@ describe('Discarding an editor that holds something', () => {
     await cdp.waitUntil(($) => $.has('[title^="Lunch plan moved"]'));
   });
 
+  it('writes a new event once when Save is pressed again while the editor goes', async () => {
+    const { cdp } = app;
+    await openNewForm();
+    await setTitle('Pressed twice');
+    // The editor waits for the grid to hold the write before it goes. In
+    // that wait Save must stay taken: pressed again in the first frame it
+    // is free with the editor still up, it wrote the event a second time.
+    type Watched = Window & { __saveBusy?: boolean };
+    await cdp.evaluate(() => {
+      (window as Watched).__saveBusy = false;
+    });
+    const pressed = await cdp.noteWhen(
+      ($) => {
+        const save = $.button('Save');
+        if (save?.getAttribute('aria-busy') === 'true') {
+          (window as Watched).__saveBusy = true;
+          return false;
+        }
+        const free = save !== null && !save.disabled;
+        return (
+          (window as Watched).__saveBusy === true && (!$.has('[data-testid="editor"]') || free)
+        );
+      },
+      ($) => {
+        const save = $.button('Save');
+        if (!$.has('[data-testid="editor"]') || save === null) {
+          return 'closed';
+        }
+        save.click();
+        return 'pressed again';
+      },
+    );
+    await cdp.clickButtonWithText('Save');
+    await closesAtOnce();
+    expect(await pressed()).toBe('closed');
+    await expect
+      .poll(async () =>
+        (await readEvents(app.userDataDir)).filter((event) => event.title === 'Pressed twice'),
+      )
+      .toHaveLength(1);
+  });
+
   it('lets a saved to-do taken through Event and back close at once', async () => {
     const { cdp } = app;
     await cdp.clickTaskChip('[title="Water plants"]');

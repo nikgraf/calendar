@@ -1,4 +1,5 @@
 import { type ByDay, byDayError, Temporal, type Weekday } from '@calendar/core';
+import { namedAmong, shownNames, type TunedContainers } from './containerNames.ts';
 import type { NotesChange, ReminderChange } from './extras.ts';
 import { LENGTH_KEY } from './said.ts';
 import {
@@ -449,17 +450,52 @@ const lastDayFrom = (
 const REFUSED = "That couldn't be read — try rephrasing.";
 
 /**
+ * The calendar and the list an answer names, each as the prompt listed
+ * it: looked up among the names shown, so one that was not listed is
+ * none.
+ */
+const containersOf = (
+  answer: Readonly<Record<string, unknown>>,
+  { calendars, lists }: TunedContainers,
+): { readonly calendar: string | undefined; readonly list: string | undefined } => ({
+  calendar: namedAmong(answer['calendar'], shownNames(calendars)),
+  list: namedAmong(answer['list'], shownNames(lists)),
+});
+
+/** Where a turn puts the draft it leaves an event or a to-do: an event's calendar, a to-do's list. */
+const placedIn = (
+  draft: TurnDraft | undefined,
+  { calendar, list }: ReturnType<typeof containersOf>,
+): { readonly calendar?: string; readonly list?: string } => {
+  if (draft?.kind === 'task') {
+    return list === undefined ? {} : { list };
+  }
+  return calendar === undefined ? {} : { calendar };
+};
+
+/**
  * A model's answer (the whole draft after the turn) as a turn's result:
  * shapes checked, a form's defaults filled, a repeat held to the editor's
  * rules, and the notes, notifications and guests as changes to the draft
  * before. Nothing here reads the words.
+ *
+ * A calendar or a list the answer names goes where its kind can be put:
+ * an event's calendar, a to-do's list. A first phrase that names a list
+ * and no calendar is a to-do, whatever kind it wrote: nothing else goes
+ * on a list. A later turn keeps the draft's kind, so the other kind's
+ * name is dropped there.
  */
 export const answerResult = (
   answer: unknown,
   {
+    calendars,
     draft,
+    lists,
     referenceDate,
-  }: { readonly draft: TurnDraft | undefined; readonly referenceDate: string },
+  }: TunedContainers & {
+    readonly draft: TurnDraft | undefined;
+    readonly referenceDate: string;
+  },
 ): QuickAddResult | RefineResult => {
   if (!isRecord(answer)) {
     return { kind: 'rejected', reason: REFUSED };
@@ -473,9 +509,13 @@ export const answerResult = (
   const start = timeOf(answer['startTime']);
   const notes = notesChange(answer['notes'], draft?.notes);
   const reminders = remindersChange(answer['reminders'], draft);
-  if (draft === undefined && answer['kind'] === 'task') {
+  const named = containersOf(answer, { calendars, lists });
+  const { list } = named;
+  const onList = list !== undefined && named.calendar === undefined;
+  if (draft === undefined && (answer['kind'] === 'task' || onList)) {
     return {
       kind: 'task',
+      ...(list === undefined ? {} : { list }),
       ...(notes === undefined ? {} : { notes }),
       prefill: { date: said, ...(start === undefined ? {} : { time: start }), title },
       ...(reminders === undefined ? {} : { reminders }),
@@ -496,6 +536,7 @@ export const answerResult = (
   const invite = namesOf(answer['invite']);
   const uninvite = namesOf(answer['uninvite']);
   return {
+    ...placedIn(draft, named),
     ...(invite.length > 0 ? { invite } : {}),
     kind: 'parsed',
     ...(notes === undefined ? {} : { notes }),

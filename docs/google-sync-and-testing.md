@@ -685,13 +685,19 @@ separate: it also covers tasks, moves, discards and other-device writes.
   counted from today so no spec computes a date. It answers the
   Assistant's tuned prompt as the trained model does, the whole draft
   after the turn: a first phrase in the grammar, extras after a fifth
-  bar (`invite Anna Lee and Tom`, `remind 30`, `note: bring the card`),
+  bar (`invite Anna Lee and Tom`, `remind 30`, `calendar Work`,
+  `list Shopping`, `note: bring the card`),
   `todo:` in front for a to-do, any other phrase a title on the day on
   show; a later turn is the draft it was shown, changed only by what the
   turn names — the grammar with empty parts unchanged (`| | 10:00-11:00`
   moves the times only) or one extra (`invite Tom`, `remove Anna`,
-  `remind 60`, `note: …`, `due +0`, `repeat weekly`, `repeat none`); any
-  other sentence changes nothing. Like the trained model it writes a day
+  `remind 60`, `note: …`, `due +0`, `repeat weekly`, `repeat none`,
+  `calendar Family`, `list Errands`); any
+  other sentence changes nothing. A calendar or a list is written as the
+  turn names it, and the app keeps one whose name the prompt listed (two
+  or more writable calendars, or lists, in the profile). `new:` or
+  `change:` in front of a turn is left out: Ask hands those words on
+  (below). Like the trained model it writes a day
   only where the words give one, and never the last day of several the
   draft it was shown has (the code keeps those days, and moves them with
   the first). A find-a-time sentence (`find 30 min
@@ -699,7 +705,13 @@ separate: it also covers tasks, moves, discards and other-device writes.
   Assistant's finder prompt with what the finder's word rules read in it,
   so the search is the one the app's own prompt gives on Apple's model;
   it offers one slot per free gap per day, so a check that wants several
-  chips names a window of several days ("next week mornings").
+  chips names a window of several days ("next week mornings"). A
+  question to Ask your calendar is `words | when | answer | calendar`
+  (`lunch sarah | last month | count`), a follow-up the parts it changes
+  (`| this year | count`), `nothing` words that ask nothing; `new:` or
+  `change:` in front of a follow-up (`new: | +7`) asks to plan another
+  one like what was found, or to change it, and the editor's Assistant
+  then reads the same words as a turn.
   Real models are measured, never gated:
   the model bench (`apps/desktop/e2e/bench/`, `MODEL_BENCH=1 E2E=1 pnpm
   exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts`) runs the
@@ -1404,7 +1416,8 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   `editor-view-assistant/form` (the root's `data-view`),
   `quick-add-input` / `quick-add-mic` / `quick-add-status`,
   `assistant-said`, `assistant-version` + `assistant-restore`,
-  `assistant-card` with `assistant-card-title` and
+  `assistant-card` with `assistant-card-title`,
+  `assistant-card-container` (the calendar or list it goes to) and
   `assistant-card-<field>`, `assistant-changed`, `assistant-undo`,
   `assistant-edit`, `step-back` / `step-position` / `step-forward`,
   `step-preview` with `step-name` and `step-use`, `[data-marked]` on a
@@ -1427,7 +1440,8 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   rows and the `search-ask` row, `search-near` (a word read as a near
   spelling), `search-more`; Ask's `ask-panel`, `ask-input` / `ask-send`,
   `ask-turn` with `ask-sentence` / `ask-looked-for` (or `ask-nothing`,
-  `ask-failed`), `ask-pending`, `ask-back`, `ask-close`;
+  `ask-failed`, or `ask-acted` with `data-act` for words that plan another
+  or change what was found), `ask-pending`, `ask-back`, `ask-close`;
   `inspector-back`. A
   block's calendar color is its `data-color` attribute — never assert a
   computed color, the tint is theme-dependent — and Tailwind classes are
@@ -1881,7 +1895,8 @@ Selector gotchas (each caused a real failure):
   the screen with its focus, not with the keyboard: on the iOS 27
   simulator XCTest's typing hides the keyboard under a field that still
   has the focus. Ids on the Assistant's card sit on the texts themselves
-  (`assistant-card-title`, `assistant-card-time`, …), so `text:` reads
+  (`assistant-card-title`, `assistant-card-container`,
+  `assistant-card-time`, …), so `text:` reads
   what a line says; a marked value has a space either side and the old
   one after it, so match with `.*` between.
 - Text selectors are **whole-string regexes**: prefix text does not

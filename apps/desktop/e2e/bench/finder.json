@@ -1745,5 +1745,218 @@
       "bounds": null,
       "title": ["garage aufräumen", "die garage aufräumen", "garage", "garage aufzuräumen"]
     }
+  },
+  {
+    "id": "when-hour-weekday-but-tuesday",
+    "lang": "en",
+    "text": "An hour any weekday but Tuesday",
+    "expect": {
+      "duration": 60,
+      "window": "default",
+      "days": [1, 3, 4, 5],
+      "bounds": null,
+      "title": null
+    }
+  },
+  {
+    "id": "when-40-free-next-week",
+    "lang": "en",
+    "text": "Got 40 minutes free next week?",
+    "expect": {
+      "duration": 40,
+      "window": "nextWeek",
+      "days": null,
+      "bounds": null,
+      "title": null
+    }
+  },
+  {
+    "id": "when-open-weekdays-before-9",
+    "lang": "en",
+    "text": "Anything open on weekdays before 9?",
+    "expect": {
+      "duration": "default",
+      "window": "default",
+      "days": [1, 2, 3, 4, 5],
+      "bounds": {
+        "latest": "09:00"
+      },
+      "title": null
+    }
+  },
+  {
+    "id": "when-half-hour-this-week-evenings",
+    "lang": "en",
+    "text": "Half an hour sometime this week, evenings",
+    "expect": {
+      "duration": 30,
+      "window": "thisWeek",
+      "days": null,
+      "bounds": {
+        "period": "evening"
+      },
+      "title": null
+    }
+  },
+  {
+    "id": "when-25-not-the-weekend",
+    "lang": "en",
+    "text": "25 minutes, any day but the weekend",
+    "expect": {
+      "duration": 25,
+      "window": "default",
+      "days": [1, 2, 3, 4, 5],
+      "bounds": null,
+      "title": null
+    }
+  },
+  {
+    "id": "when-next-free-two-hours",
+    "lang": "en",
+    "text": "When's my next free two hours?",
+    "expect": {
+      "duration": 120,
+      "window": "default",
+      "days": null,
+      "bounds": null,
+      "title": null
+    }
+  },
+  {
+    "id": "wann-halbe-stunde-unter-der-woche",
+    "lang": "de",
+    "text": "Eine halbe Stunde unter der Woche",
+    "expect": {
+      "duration": 30,
+      "window": "default",
+      "days": [1, 2, 3, 4, 5],
+      "bounds": null,
+      "title": null
+    }
+  },
+  {
+    "id": "wann-40-minuten-naechste-woche-frei",
+    "lang": "de",
+    "text": "Hab ich nächste Woche irgendwo 40 Minuten frei?",
+    "expect": {
+      "duration": 40,
+      "window": "nextWeek",
+      "days": null,
+      "bounds": null,
+      "title": null
+    }
+  },
+  {
+    "id": "wann-zwei-stunden-nicht-freitag",
+    "lang": "de",
+    "text": "Zwei Stunden, egal wann, nur nicht am Freitag",
+    "expect": {
+      "duration": 120,
+      "window": "default",
+      "days": [1, 2, 3, 4, 6, 7],
+      "bounds": null,
+      "title": null
+    }
+  },
+  {
+    "id": "wann-diese-woche-abends-stunde",
+    "lang": "de",
+    "text": "Wann ist diese Woche abends eine Stunde frei?",
+    "expect": {
+      "duration": 60,
+      "window": "thisWeek",
+      "days": null,
+      "bounds": {
+        "period": "evening"
+      },
+      "title": null
+    }
+  },
+  {
+    "id": "wann-werktags-vormittags-45",
+    "lang": "de",
+    "text": "Irgendwann werktags vormittags 45 Minuten",
+    "expect": {
+      "duration": 45,
+      "window": "default",
+      "days": [1, 2, 3, 4, 5],
+      "bounds": {
+        "period": "morning"
+      },
+      "title": null
+    }
+  },
+  {
+    "id": "wann-wochenende-noch-frei",
+    "lang": "de",
+    "text": "Ist am Wochenende noch was frei?",
+    "expect": {
+      "duration": "default",
+      "window": "weekend",
+      "days": [6, 7],
+      "bounds": null,
+      "title": null
+    }
+  },
+  {
+    "blind": true,
+    "id": "when-50-thursday-or-friday-not-before-10",
+    "lang": "en",
+    "text": "Do I have 50 minutes anywhere on Thursday or Friday, not before 10?",
+    "expect": {
+      "duration": 50,
+      "window": "default",
+      "days": [4, 5],
+      "bounds": {
+        "earliest": "10:00"
+      },
+      "title": null
+    }
+  },
+  {
+    "blind": true,
+    "id": "when-75-next-week-afternoons-not-wednesday",
+    "lang": "en",
+    "text": "Seventy-five minutes next week, afternoons, just not Wednesday",
+    "expect": {
+      "duration": 75,
+      "window": "nextWeek",
+      "days": [1, 2, 4, 5, 6, 7],
+      "bounds": {
+        "period": "afternoon"
+      },
+      "title": null
+    }
+  },
+  {
+    "blind": true,
+    "id": "wann-wochenende-vormittags-anderthalb",
+    "lang": "de",
+    "text": "Hätte ich am Wochenende vormittags anderthalb Stunden frei?",
+    "expect": {
+      "duration": 90,
+      "window": "weekend",
+      "days": [6, 7],
+      "bounds": {
+        "period": "morning"
+      },
+      "title": null
+    }
+  },
+  {
+    "blind": true,
+    "id": "wann-20-diese-woche-mittags-ausser-donnerstag",
+    "lang": "de",
+    "text": "20 Minuten diese Woche zwischen 12 und 14 Uhr, außer am Donnerstag",
+    "expect": {
+      "duration": 20,
+      "window": "thisWeek",
+      "days": [1, 2, 3, 5, 6, 7],
+      "bounds": {
+        "earliest": "12:00",
+        "latest": "14:00"
+      },
+      "title": null
+    }
   }
 ]

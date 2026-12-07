@@ -605,6 +605,108 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(card, 'alert')).toBe('');
   });
 
+  it('puts a draft in the calendar or on the list a phrase names, and moves it with a later one', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    // The fixture's extras: the model answers the calendar with the event, as the prompt listed it.
+    await cdp.say('Stretching | +2 | 18:00-19:00 | | calendar yoga');
+    await cdp.waitUntil(blockAt, '18:00');
+    await cdp.waitUntil(
+      ($, calendar: string) => $.value(calendar) === 'acc-e2e:cal-yoga',
+      CALENDAR,
+    );
+    expect(await cdp.evaluate(colorAt, '18:00')).toBe(YOGA);
+    expect(await cdp.evaluate(card, 'container')).toBe('Yoga');
+
+    // A later turn moves it: the picker follows and is what the step marks.
+    await cdp.say('calendar Work');
+    await cdp.waitUntil(($, calendar: string) => $.value(calendar) === 'acc-e2e:cal-e2e', CALENDAR);
+    await cdp.waitUntil(($) => $.text('[data-testid="assistant-changed"]') === 'Changed: calendar');
+    await cdp.waitUntil(marked, CALENDAR);
+    expect(await cdp.evaluate(colorAt, '18:00')).toBe(WORK);
+    expect(await cdp.evaluate(card, 'container')).toBe('Work');
+    expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
+    // A name no calendar carries is no move: the words are answered, the draft stays.
+    await cdp.say('calendar Sport');
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-no-change"]'));
+    expect(await cdp.evaluate(valueOf, CALENDAR)).toBe('acc-e2e:cal-e2e');
+    expect(await cdp.evaluate(stepPosition)).toBe('2 of 2');
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(async () =>
+        (await readEvents(app.userDataDir)).find((event) => event.title === 'Stretching'),
+      )
+      .toMatchObject({ calendarId: 'cal-e2e' });
+
+    // A to-do goes on the list the phrase names (the Google one, over the
+    // Reminders list a new to-do opens in), and a later turn moves it: the
+    // list decides the kind.
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.say('todo: Buy stamps | +1 | | | list errands');
+    await cdp.waitUntil(headingIs, 'New task');
+    await cdp.waitUntil(($, list: string) => $.value(list) === 'acc-e2e:list-errands', LIST);
+    expect(await cdp.evaluate(card, 'container')).toBe('Errands');
+    await cdp.say('list Groceries');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    expect(await cdp.evaluate(valueOf, LIST)).toBe(`${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`);
+    await cdp.waitUntil(($) => $.text('[data-testid="assistant-changed"]') === 'Changed: list');
+    await cdp.waitUntil(marked, LIST);
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(
+        async () =>
+          (await readTasks(app.userDataDir)).find((task) => task.title === 'Buy stamps')?.listId,
+      )
+      .toBe('ek-groceries');
+
+    // A new reminder that holds a time is not moved to the Google list by
+    // words: the list keeps none, and by hand the Task | Reminder switch
+    // asks first. The turn says so, and nothing of it lands.
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.say('todo: Water the plants | +1 | 08:00');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    const steps = await cdp.evaluate(stepPosition);
+    await cdp.say('list errands');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'Moving it to Errands drops the due time. Choose “Task” to move it.',
+    );
+    expect(await cdp.evaluate(stepPosition)).toBe(steps);
+    expect(await cdp.evaluate(valueOf, LIST)).toBe(`${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`);
+    expect(await cdp.evaluate(headingIs, 'New reminder')).toBe(true);
+
+    // The same for a first phrase over a form filled by hand: a new
+    // reminder given a priority is not put on the Google list by the words
+    // that name it, or Save would write the task without the priority.
+    await leaveEditor(cdp);
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('mode-reminder');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.evaluate(pickPriority, 'High');
+    await cdp.waitUntil(
+      ($) => $.text('[aria-label="Priority"] [role="radio"][aria-checked="true"]') === 'High',
+    );
+    await cdp.showEditorView('assistant');
+    await cdp.say('todo: Buy stamps | +1 | | | list errands');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'Moving it to Errands drops the priority. Choose “Task” to move it.',
+    );
+    expect(await cdp.evaluate(blocks)).toBe(0);
+    expect(await cdp.evaluate(headingIs, 'New reminder')).toBe(true);
+    expect(await cdp.evaluate(valueOf, LIST)).toBe(`${APPLE_REMINDERS_ACCOUNT_ID}:ek-groceries`);
+    expect(await cdp.evaluate(priority)).toBe('High');
+  });
+
   it('starts new events and the Assistant’s drafts in the default calendar Settings › Calendar picks', async () => {
     const { cdp } = app;
     const PICKER = '[data-testid="default-calendar-select"]';

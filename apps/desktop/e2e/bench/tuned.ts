@@ -4,6 +4,7 @@ import {
   type RefineResult,
   tunedAnswer,
   tunedAnswerResult,
+  type TunedContainers,
   tunedPrompt as turnPrompt,
   tunedTurn as turnOf,
 } from '@calendar/ai';
@@ -33,7 +34,7 @@ export {
  * so what a model is trained on and what it is asked cannot drift apart.
  */
 
-interface TunedTurn {
+interface TunedTurn extends TunedContainers {
   readonly draft: BenchDraft | undefined;
   readonly earlier: ReadonlyArray<string>;
   readonly referenceDate: string;
@@ -80,7 +81,7 @@ const withoutIdleLastDay = (
   }
   const { endDate: _unsaid, ...without } = answer;
   const comesTo = (written: unknown) =>
-    JSON.stringify(tunedAnswerResult(written, { draft, referenceDate: turn.referenceDate }));
+    JSON.stringify(tunedAnswerResult(written, { ...turn, draft }));
   return comesTo(answer) === comesTo(without) ? without : { ...answer };
 };
 
@@ -91,7 +92,11 @@ const withoutIdleLastDay = (
  */
 export const tunedExample = (turn: TunedTurn, teacherAnswer: unknown): TunedExample | undefined => {
   const prompt = tunedPrompt(turn);
-  const written = tunedAnswer(teacherAnswer, { first: turn.draft === undefined });
+  const written = tunedAnswer(teacherAnswer, {
+    calendars: turn.calendars,
+    first: turn.draft === undefined,
+    lists: turn.lists,
+  });
   const answer = written === undefined ? undefined : withoutIdleLastDay(written, turn);
   return prompt === undefined || answer === undefined
     ? undefined

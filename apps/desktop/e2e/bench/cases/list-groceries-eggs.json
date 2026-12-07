@@ -1,0 +1,11 @@
+{
+  "lang": "en",
+  "lists": ["Reminders", "Errands", "Groceries"],
+  "tags": ["list", "task"],
+  "turns": [
+    {
+      "input": { "text": "eggs and butter on the groceries list" },
+      "expect": { "kind": "task", "title": "eggs and butter", "list": "Groceries" }
+    }
+  ]
+}

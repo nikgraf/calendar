@@ -298,6 +298,36 @@ describe('backend atoms', () => {
     registry.dispose();
   });
 
+  it('a range read again after a write it missed while unread is read anew', async () => {
+    const { calls, client } = makeStubClient();
+    const atoms = makeBackendAtoms(client);
+    // As the React provider makes it: an unread atom is kept for 400 ms.
+    const registry = AtomRegistry.make({ defaultIdleTTL: 400 });
+    const range = atoms.eventsInRange(rangeKey(0, 1));
+    const unmount = registry.mount(range);
+    await waitFor(() => registry.get(range), AsyncResult.isSuccess);
+    expect(calls.events).toBe(1);
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    // The write lands while nothing reads the range (the rail behind an
+    // editor), and the range is read again soon after (the editor gone).
+    const visible = atoms.mutationCall('setCalendarVisible');
+    registry.set(visible, { accountId: 'acc-1', calendarId: 'cal-1', isVisible: false });
+    await waitFor(
+      () => registry.get(visible),
+      (result) => !AsyncResult.isInitial(result) && !AsyncResult.isWaiting(result),
+    );
+    const again = registry.mount(range);
+    await waitFor(
+      () => registry.get(range),
+      (result) => AsyncResult.isSuccess(result) && !result.waiting && calls.events >= 2,
+    );
+    expect(calls.events).toBe(2);
+    again();
+    registry.dispose();
+  });
+
   it('bindInvalidations feeds external keys into the runtime reactivity', async () => {
     const { calls, client } = makeStubClient();
     const atoms = makeBackendAtoms(client);

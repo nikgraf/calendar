@@ -1,0 +1,17 @@
+{
+  "blind": true,
+  "calendars": ["Home", "Job"],
+  "lang": "en",
+  "lists": ["Inbox", "Hardware store", "Weekend"],
+  "tags": ["list", "task", "dictated"],
+  "turns": [
+    {
+      "input": { "text": "put wood glue and a paint roller on the hardware store list" },
+      "expect": {
+        "kind": "task",
+        "title": ["wood glue and a paint roller", "wood glue and paint roller"],
+        "list": "Hardware store"
+      }
+    }
+  ]
+}

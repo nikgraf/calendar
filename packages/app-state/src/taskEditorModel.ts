@@ -174,7 +174,8 @@ export const useTaskEditorModel = ({
 }: {
   /** Asks before a move or conversion that drops fields; resolves false to leave things as they are. */
   confirm: (request: EditorConfirmRequest) => Promise<boolean>;
-  onClose: () => void;
+  /** The editor's own close (see the event model): a promise keeps the write in force until it settles. */
+  onClose: () => void | Promise<void>;
   /** Save went through (see the event model); not called for a delete. */
   onSaved?: ((created?: CreatedItem) => void) | undefined;
   seed: TaskEditorSeed;
@@ -532,7 +533,7 @@ export const useTaskEditorModel = ({
         created = { date: input.dueDate, kind: 'task' };
       }
       onSaved?.(created);
-      onClose();
+      await onClose();
     } catch (error) {
       setError(String(error));
     }
@@ -549,7 +550,7 @@ export const useTaskEditorModel = ({
         taskId: task.id,
         taskListId: task.listId,
       });
-      onClose();
+      await onClose();
     } catch (error) {
       setError(String(error));
     }
@@ -577,7 +578,7 @@ export const useTaskEditorModel = ({
         return;
       }
       await mutations.deleteTask(address);
-      onClose();
+      await onClose();
     } catch (error) {
       setError(String(error));
     }

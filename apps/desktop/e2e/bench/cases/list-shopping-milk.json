@@ -1,0 +1,12 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["list", "task", "command"],
+  "turns": [
+    {
+      "input": { "text": "Add milk to my shopping list" },
+      "expect": { "kind": "task", "title": "milk", "list": "Shopping" }
+    }
+  ]
+}

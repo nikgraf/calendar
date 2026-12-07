@@ -3,6 +3,7 @@ import {
   type Heard,
   ModelUnavailableError,
   type PhraseReader,
+  type ReminderChange,
   type SessionSink,
 } from '@calendar/ai';
 import {
@@ -31,6 +32,7 @@ import {
   wasPreview,
 } from './draftPreview.ts';
 import type { DraftField, DraftKeeps } from './draftChanges.ts';
+import { type ContainerChange, draftContainers } from './draftContainers.ts';
 import {
   type Draft,
   type DraftExtras,
@@ -59,18 +61,33 @@ import type { QuickAddItem } from './quickAddItem.ts';
 import { type TaskEditorSeed, useTaskEditorModel } from './taskEditorModel.ts';
 import {
   guestsRefusal,
+  type ReminderOnly,
+  reminderOnlyAfter,
   todoAlertRefusal,
+  todoMoveRefusal,
   todoTimeRefusal,
+  turnInvites,
   type TurnLimits,
   turnRefusal,
 } from './threadRefusal.ts';
 import { movedFrom, noChangeLines, shownMarks } from './threadSteps.ts';
 
-/** Drafts an editor opens with already made — a capture's events, as one thread. */
+/**
+ * Drafts an editor opens with already made, as one thread: a capture's
+ * events, or the copy of an entry an Ask answer found (`askActOpening`).
+ */
 export interface ThreadSeed {
+  /** What the first draft holds beyond its item: where a copy goes. */
+  readonly extras?: DraftExtras | undefined;
   readonly items: ReadonlyArray<QuickAddItem>;
   /** A caveat about the drafts, shown with the thread (the text was cut short). */
   readonly note?: string | undefined;
+  /**
+   * A copy from an answer: `utterance` is the question that found the
+   * entry, a heading over the draft and not words said to it, so the
+   * first turn reads none before it (`StartOptions.unsaid`).
+   */
+  readonly origin?: 'answer' | undefined;
   /** The text the drafts were read from: each draft's notes (`StartOptions.source`). */
   readonly source?: string | undefined;
   readonly utterance: string;
@@ -79,20 +96,58 @@ export interface ThreadSeed {
 /**
  * A part of the form a step can change, which the form then marks (the
  * editor's `marks`): a draft's own fields, its guests, notes and
- * notifications.
+ * notifications, and the calendar or list it goes to.
  */
-export type FlashField = DraftField | 'guests' | 'notes' | 'reminders';
+export type FlashField = DraftField | 'calendar' | 'guests' | 'list' | 'notes' | 'reminders';
 
 /**
  * Existing event (edit mode), a prefilled slot (create mode), or a thread
  * of drafts. The Create with AI lesson opens a new item with a phrase
  * already in the quick-add field (`quickAddText`) and its frame above it
- * (`lesson`).
+ * (`lesson`). An act from an Ask answer opens with words to say
+ * (`said`): the Assistant's field holds them and sends them itself once
+ * the thread holds its draft (`useSaidOnOpen`).
  */
 export type EditorSeed = EventEditorSeed & {
   readonly lesson?: 'create' | undefined;
   readonly quickAddText?: string | undefined;
+  readonly said?: string | undefined;
   readonly thread?: ThreadSeed | undefined;
+};
+
+/** What the Assistant's field holds as the editor opens: the words it says itself, or the lesson's phrase. */
+export const openingWords = (seed: EditorSeed): string | undefined =>
+  seed.said ?? seed.quickAddText;
+
+/**
+ * The words an editor opened with to say (`EditorSeed.said`), sent once
+ * as typed words are (`send`: the quick-add field's `submit`, which shows
+ * them on their way and keeps them in the field with the message when
+ * they fail): as soon as the thread holds the draft they are about — the
+ * copy the editor started with, or the saved item once its form has
+ * settled — and the form has taken it in.
+ */
+export const useSaidOnOpen = ({
+  editor,
+  said,
+  send,
+}: {
+  readonly editor: {
+    readonly applying: boolean;
+    readonly drafts: ReadonlyArray<unknown>;
+  };
+  readonly said: string | undefined;
+  readonly send: (words: string) => Promise<void>;
+}): void => {
+  const sent = useRef(false);
+  const due = said !== undefined && editor.drafts.length > 0 && !editor.applying;
+  useEffect(() => {
+    if (due && said !== undefined && !sent.current) {
+      sent.current = true;
+      void send(said);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the draft is there; the sender is the latest render's
+  }, [due]);
 };
 
 /** A draft whose calendar has no color yet (no writable calendar): a neutral hue. */
@@ -401,7 +456,8 @@ export const useThreadEditor = ({
   readonly finder: FinderReader;
   /** The kind to open on: a to-do for a "+" that wants one, or Convert. */
   readonly initialKind?: ItemKind | undefined;
-  readonly onClose: () => void;
+  /** The editor's own close (see the event model): a promise keeps the write in force until it settles. */
+  readonly onClose: () => void | Promise<void>;
   /** Save went through, as an event or a task. */
   readonly onSaved?: (() => void) | undefined;
   /** How the Assistant reads a phrase: its own model, through `tunedReader`. */
@@ -422,6 +478,8 @@ export const useThreadEditor = ({
   const formCalendar = useRef('');
   const thread = useDraftThread({
     backend,
+    // What a phrase can name: the calendars and lists the pickers offer a new item.
+    containers: draftContainers(calendars, taskLists),
     defaultRemindersOf: (draft) =>
       defaultMinutesOf(calendars, draftCalendarKey(draft, calendars, formCalendar.current)),
     finder,
@@ -460,12 +518,12 @@ export const useThreadEditor = ({
       thread.remove(current.focused);
     }
   };
-  const close = () => {
+  const close = (): void | Promise<void> => {
     if (keepOpen.current) {
       keepOpen.current = false;
       return;
     }
-    onClose();
+    return onClose();
   };
 
   // A write's own question (a lossy move, a delete) is no write yet:
@@ -573,7 +631,12 @@ export const useThreadEditor = ({
   const { start } = thread;
   useEffect(() => {
     if (seed.thread) {
-      start(seed.thread.items, seed.thread.utterance, { source: seed.thread.source });
+      const { extras, items, origin, source, utterance } = seed.thread;
+      start(
+        items,
+        utterance,
+        origin === 'answer' ? { ...(extras ? { extras } : {}), origin, unsaid: true } : { source },
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor is keyed per opening; the seed is read once
   }, []);
@@ -1000,6 +1063,7 @@ export const useThreadEditor = ({
     sourceKind === 'event' && eventModel.existing
       ? {
           canInvite: eventModel.canInvite,
+          canMoveCalendar: eventModel.canMoveCalendar,
           repeatEditable: eventModel.repeatLoaded,
           series: eventModel.openedOccurrence
             ? { opened: eventModel.openedOccurrence, scope: eventModel.scope }
@@ -1013,6 +1077,8 @@ export const useThreadEditor = ({
    * (`todoTimeRefusal`), and the card shows none a draft carries from
    * elsewhere (a first phrase, a list switched since).
    */
+  const listKeepsTime = (key: string): boolean =>
+    taskLists.find((list) => `${list.accountId}:${list.id}` === key)?.provider === 'apple';
   const keepsTime = (draft: Draft): boolean => {
     if (draft.item.kind !== 'task') {
       return true;
@@ -1020,8 +1086,7 @@ export const useThreadEditor = ({
     if (draft.id === focusedDraft?.id) {
       return taskModel.provider === 'apple';
     }
-    const key = draftListKey(draft, taskLists, taskModel.listKey);
-    return taskLists.find((list) => `${list.accountId}:${list.id}` === key)?.provider === 'apple';
+    return listKeepsTime(draftListKey(draft, taskLists, taskModel.listKey));
   };
   /**
    * Whether a draft's guests are kept: an event's on a calendar that takes
@@ -1029,13 +1094,79 @@ export const useThreadEditor = ({
    * refuses one, so a turn that changes the guests there is refused
    * (`guestsRefusal`) and the card lists none a first phrase invited.
    */
+  const calendarInvites = (key: string): boolean =>
+    (calendars.find((each) => `${each.accountId}:${each.id}` === key)?.provider ?? 'google') ===
+    'google';
+  /** The calendar a draft would be written to: the form's for the one it shows. */
+  const calendarOf = (draft: Draft): string =>
+    draft.id === focusedDraft?.id
+      ? eventModel.calendarKey
+      : draftCalendarKey(draft, calendars, eventModel.calendarKey);
   const keepsGuests = (draft: Draft): boolean => {
     if (draft.item.kind !== 'event' || draft.id === focusedDraft?.id) {
       return draft.item.kind !== 'event' || eventModel.canInvite;
     }
-    const key = draftCalendarKey(draft, calendars, eventModel.calendarKey);
-    const calendar = calendars.find((each) => `${each.accountId}:${each.id}` === key);
-    return (calendar?.provider ?? 'google') === 'google';
+    return calendarInvites(calendarOf(draft));
+  };
+  /**
+   * What a to-do draft holds that only a Reminders list keeps, once a
+   * turn made it `after` and changed its alerts (`reminders`): the form's
+   * own fields for the draft it shows.
+   */
+  const reminderOnly = (
+    draft: Draft,
+    after: QuickAddItem,
+    reminders: ReminderChange | undefined,
+  ): ReminderOnly =>
+    reminderOnlyAfter(
+      draft.id === focusedDraft?.id ? taskModel.reminderFields() : draft.extras?.reminder,
+      after,
+      reminders,
+    );
+  /**
+   * Why a turn cannot be taken (`Refuse`). A turn that names a calendar
+   * or a list is held to what that one keeps: a time said with "on my
+   * Reminders list" is kept there, guests invited with "in the Home
+   * calendar" are not where Home takes none — nor for a stored event
+   * whose own calendar takes none (`turnInvites`) — and a new reminder does not
+   * go to a list that would drop what it holds (`todoMoveRefusal`). A
+   * stored event's own limits (`turnRefusal`) count where it lives, and a
+   * part of a series does not move.
+   */
+  const refuseTurn = (
+    draft: Draft,
+    after: QuickAddItem,
+    guests: boolean,
+    reminders: ReminderChange | undefined,
+    container?: ContainerChange,
+  ): string | undefined => {
+    const alerts = (reminders?.add.length ?? 0) > 0;
+    const timed = container?.kind === 'list' ? listKeepsTime(container.key) : keepsTime(draft);
+    const stored = eventModel.existing;
+    const invites = turnInvites({
+      named: container?.kind === 'calendar' ? calendarInvites(container.key) : undefined,
+      own: keepsGuests(draft),
+      stored:
+        stored === undefined
+          ? undefined
+          : calendarInvites(`${stored.accountId}:${stored.calendarId}`),
+    });
+    const moves = container?.kind === 'calendar' && container.key !== calendarOf(draft);
+    return (
+      todoTimeRefusal(draft.item, after, timed) ??
+      todoAlertRefusal(after, alerts, timed) ??
+      (container?.kind === 'list' && draft.item.kind === 'task'
+        ? todoMoveRefusal(reminderOnly(draft, after, reminders), {
+            fromReminders: keepsTime(draft),
+            name: container.name,
+            stored: taskModel.existing !== undefined,
+            toReminders: timed,
+          })
+        : undefined) ??
+      (limits
+        ? turnRefusal(draft.item, after, guests, { ...limits, canInvite: invites }, moves)
+        : guestsRefusal(guests, invites))
+    );
   };
   /**
    * What of a draft is saved where it goes: what its card and row show
@@ -1096,12 +1227,7 @@ export const useThreadEditor = ({
         fallbackDate: seed.initialDate.toString(),
         heard,
         read: readForm,
-        refuse: (draft, after, guests, alerts) =>
-          todoTimeRefusal(draft.item, after, keepsTime(draft)) ??
-          todoAlertRefusal(after, alerts, keepsTime(draft)) ??
-          (limits
-            ? turnRefusal(draft.item, after, guests, limits)
-            : guestsRefusal(guests, keepsGuests(draft))),
+        refuse: refuseTurn,
       });
     } catch (error) {
       return error instanceof ModelUnavailableError

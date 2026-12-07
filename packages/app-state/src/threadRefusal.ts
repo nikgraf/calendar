@@ -1,7 +1,10 @@
-import type { RecurringScope } from '@calendar/core';
+import type { ReminderChange } from '@calendar/ai';
+import { isTaskMoveLossy, type RecurringScope, taskMoveLossSummary } from '@calendar/core';
+import { applyAlarmChange } from './draftExtras.ts';
 import { recurringTimesError, repeatScopeError } from './editorModel.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 import { recurrenceKey } from './repeatState.ts';
+import type { ReminderFields } from './taskEditorModel.ts';
 
 /**
  * What a stored event can take from a turn. A new item takes whatever
@@ -13,6 +16,12 @@ import { recurrenceKey } from './repeatState.ts';
 export interface TurnLimits {
   /** The event's calendar takes a guest list (an Apple calendar's does not: none added, none taken off). */
   readonly canInvite: boolean;
+  /**
+   * The event can go to another calendar here: a series moves as a whole,
+   * so at "This event" or "This and following" its calendar stays, as the
+   * form's picker does.
+   */
+  readonly canMoveCalendar: boolean;
   /**
    * How the event repeats can be changed here: a stored series whose rule
    * the app holds. Not a single stored event (an update cannot give it a
@@ -67,6 +76,64 @@ export const todoAlertRefusal = (
     ? 'This list keeps no alerts — an alert can’t be saved here.'
     : undefined;
 
+/** What a to-do draft holds that only a Reminders list keeps. */
+export interface ReminderOnly {
+  readonly alarms: number;
+  readonly dueTime: boolean;
+  readonly priority: boolean;
+  readonly recurrence: boolean;
+}
+
+/**
+ * What a to-do holds that only a Reminders list keeps, once a turn made
+ * its item `after`: the Reminders-only fields it has, with the alerts
+ * the turn itself takes off or adds counted. "Put it on Errands without
+ * alerts" leaves no alert to lose, so it is a move like any other.
+ */
+export const reminderOnlyAfter = (
+  fields: ReminderFields | undefined,
+  after: QuickAddItem,
+  reminders: ReminderChange | undefined,
+): ReminderOnly => {
+  const alarms = fields?.alarms ?? [];
+  return {
+    alarms: (reminders ? applyAlarmChange(alarms, reminders).alarms : alarms).length,
+    dueTime: after.kind === 'task' && after.prefill.time !== undefined,
+    priority: fields?.priority !== undefined,
+    recurrence: fields !== undefined && fields.repeat.repeat !== 'none',
+  };
+};
+
+/** A to-do going to the list a turn names. */
+export interface TodoMove {
+  /** It is on a Reminders list now. */
+  readonly fromReminders: boolean;
+  /** The list the turn names, as the picker calls it. */
+  readonly name: string;
+  /** It is a stored to-do: Save asks before it moves one. */
+  readonly stored: boolean;
+  /** The named list is a Reminders list. */
+  readonly toReminders: boolean;
+}
+
+/**
+ * Why a turn that names a Google list for a new reminder cannot be taken,
+ * or undefined: its time of day, alerts, priority and repeat have no home
+ * there, and Save would write the to-do without them. By hand the Task |
+ * Reminder switch asks before it lets them go (`switchEditorMode`); words
+ * have no such question, so the turn says what would go and where the
+ * question is asked. A stored reminder is not held here: its move is
+ * asked at Save.
+ */
+export const todoMoveRefusal = (held: ReminderOnly, move: TodoMove): string | undefined => {
+  if (move.stored || !move.fromReminders || move.toReminders) {
+    return undefined;
+  }
+  const loss = { ...held, leavesParent: false, subtasksUnnested: 0, url: false };
+  const summary = taskMoveLossSummary(loss, `Moving it to ${move.name}`);
+  return isTaskMoveLossy(loss) && summary ? `${summary} Choose “Task” to move it.` : undefined;
+};
+
 /**
  * Why a turn that changes the guests cannot be taken where the calendar
  * takes no guest list, or undefined: invited or taken off, either is a
@@ -76,6 +143,24 @@ export const todoAlertRefusal = (
 export const guestsRefusal = (guests: boolean, canInvite: boolean): string | undefined =>
   guests && !canInvite ? 'This calendar’s guests can’t be changed here.' : undefined;
 
+/**
+ * Whether guests a turn changes can be saved: in the calendar the turn
+ * names (`named`), else where the draft is (`own`) — and, for a stored
+ * event, in the calendar it is stored in too (`stored`). Save writes a
+ * stored event's changes there before it moves it, and a calendar that
+ * takes no guest list refuses the whole update: "move it to Work and
+ * invite Anna" said to an Apple event would open a draft Save turns down.
+ */
+export const turnInvites = ({
+  named,
+  own,
+  stored,
+}: {
+  readonly named: boolean | undefined;
+  readonly own: boolean;
+  readonly stored: boolean | undefined;
+}): boolean => (named ?? own) && (stored ?? true);
+
 const ruleOf = (item: QuickAddItem): string =>
   recurrenceKey(item.kind === 'event' ? item.prefill.recurrence : undefined);
 
@@ -84,13 +169,15 @@ const ruleOf = (item: QuickAddItem): string =>
  * would refuse it with, or undefined: a changed rule where none can be
  * written or at "This event"; what a series' times may not change to;
  * guests where the calendar holds none — invited or taken off, since
- * either is a guest list such a calendar's write refuses.
+ * either is a guest list such a calendar's write refuses; another
+ * calendar (`moves`) for a part of a series.
  */
 export const turnRefusal = (
   before: QuickAddItem,
   after: QuickAddItem,
   guests: boolean,
   limits: TurnLimits,
+  moves = false,
 ): string | undefined => {
   const ruleChanged = ruleOf(before) !== ruleOf(after);
   if (ruleChanged && !limits.repeatEditable) {
@@ -110,5 +197,9 @@ export const turnRefusal = (
               scope: series.scope,
             })
           : undefined));
-  return seriesError ?? guestsRefusal(guests, limits.canInvite);
+  return (
+    seriesError ??
+    guestsRefusal(guests, limits.canInvite) ??
+    (moves && !limits.canMoveCalendar ? 'Choose “All events” to move a series.' : undefined)
+  );
 };

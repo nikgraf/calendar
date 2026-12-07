@@ -79,7 +79,8 @@ Calendar, Apple Reminders and your address book, for the same purposes.
   your last 200 conversations with the Assistant in a file on the
   device: what you typed or dictated as the speech recognisers read it,
   what the model was shown (the item as it stood, its guests' addresses
-  and short notes included) and what it answered, the places and
+  and short notes included, and the names of your calendars and to-do
+  lists) and what it answered, the places and
   contacts it found, and what you saved, changed by hand or left, with
   the app's and the model's version. No audio. The file goes nowhere
   but the device's own backups unless you export it, and it holds the

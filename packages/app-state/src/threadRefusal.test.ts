@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { QuickAddItem } from './quickAddItem.ts';
+import { seedRepeatFields } from './repeatState.ts';
 import {
   guestsRefusal,
+  reminderOnlyAfter,
   todoAlertRefusal,
+  todoMoveRefusal,
   todoTimeRefusal,
+  turnInvites,
   type TurnLimits,
   turnRefusal,
 } from './threadRefusal.ts';
@@ -25,9 +29,11 @@ const with_ = (prefill: Record<string, unknown>): QuickAddItem => ({
 const weekly = with_({ recurrence: { freq: 'weekly' } });
 const opened = { date: '2026-08-28', endDate: '2026-08-28', isAllDay: false };
 
-const single: TurnLimits = { canInvite: true, repeatEditable: false };
+const single: TurnLimits = { canInvite: true, canMoveCalendar: true, repeatEditable: false };
 const series = (scope: 'following' | 'instance' | 'series'): TurnLimits => ({
   canInvite: true,
+  // A series moves as a whole (`editorCapabilities`).
+  canMoveCalendar: scope === 'series',
   repeatEditable: true,
   series: { opened, scope },
 });
@@ -48,6 +54,7 @@ describe('turnRefusal', () => {
     expect(
       turnRefusal(standup, weekly, false, {
         canInvite: false,
+        canMoveCalendar: true,
         repeatEditable: false,
         series: { opened, scope: 'series' },
       }),
@@ -94,6 +101,7 @@ describe('turnRefusal', () => {
     expect(
       turnRefusal(weekly, moved, false, {
         canInvite: true,
+        canMoveCalendar: true,
         repeatEditable: true,
         series: { opened: allDay, scope: 'series' },
       }),
@@ -101,6 +109,7 @@ describe('turnRefusal', () => {
     expect(
       turnRefusal(weekly, moved, false, {
         canInvite: true,
+        canMoveCalendar: false,
         repeatEditable: true,
         series: { opened: allDay, scope: 'instance' },
       }),
@@ -108,12 +117,22 @@ describe('turnRefusal', () => {
   });
 
   it('refuses a change of guests where the calendar takes none, and only such a turn', () => {
-    const apple: TurnLimits = { canInvite: false, repeatEditable: false };
+    const apple: TurnLimits = { canInvite: false, canMoveCalendar: true, repeatEditable: false };
     // Invited or taken off: the write refuses either guest list.
     expect(turnRefusal(standup, standup, true, apple)).toBe(
       'This calendar’s guests can’t be changed here.',
     );
     expect(turnRefusal(standup, with_({ title: 'Daily' }), false, apple)).toBeUndefined();
+  });
+
+  it('refuses another calendar for a part of a series, which moves as a whole', () => {
+    const sentence = 'Choose “All events” to move a series.';
+    expect(turnRefusal(weekly, weekly, false, series('instance'), true)).toBe(sentence);
+    expect(turnRefusal(weekly, weekly, false, series('following'), true)).toBe(sentence);
+    expect(turnRefusal(weekly, weekly, false, series('series'), true)).toBeUndefined();
+    // A single event moves; a turn that names no other calendar is never asked.
+    expect(turnRefusal(standup, standup, false, single, true)).toBeUndefined();
+    expect(turnRefusal(weekly, weekly, false, series('instance'))).toBeUndefined();
   });
 
   it('takes a to-do as it is: a series’ rules are an event’s', () => {
@@ -192,5 +211,91 @@ describe('todoAlertRefusal', () => {
       },
     };
     expect(todoAlertRefusal(dinner, true, false)).toBeUndefined();
+  });
+});
+
+describe('todoMoveRefusal', () => {
+  const plain = { alarms: 0, dueTime: false, priority: false, recurrence: false };
+  const timed = { ...plain, dueTime: true };
+  // A new reminder named onto a Google list.
+  const move = { fromReminders: true, name: 'Errands', stored: false, toReminders: false };
+
+  it('takes a reminder that holds nothing a Google list cannot keep', () => {
+    expect(todoMoveRefusal(plain, move)).toBeUndefined();
+  });
+
+  it('says what the list would not keep, and where the move is asked', () => {
+    expect(todoMoveRefusal(timed, move)).toBe(
+      'Moving it to Errands drops the due time. Choose “Task” to move it.',
+    );
+    expect(
+      todoMoveRefusal({ alarms: 2, dueTime: true, priority: true, recurrence: true }, move),
+    ).toBe(
+      'Moving it to Errands drops the due time, 2 alerts, the priority and the repeat rule. Choose “Task” to move it.',
+    );
+  });
+
+  it('takes a move that loses nothing: to another Reminders list, or from a Google list', () => {
+    expect(todoMoveRefusal(timed, { ...move, toReminders: true })).toBeUndefined();
+    expect(todoMoveRefusal(timed, { ...move, fromReminders: false })).toBeUndefined();
+  });
+
+  it('leaves a stored reminder to Save, which asks before it moves one', () => {
+    expect(todoMoveRefusal(timed, { ...move, stored: true })).toBeUndefined();
+  });
+});
+
+describe('reminderOnlyAfter', () => {
+  const todo: QuickAddItem = { kind: 'task', prefill: { date: '2026-08-28', title: 'Buy stamps' } };
+  const fields = { alarms: [-10, -60], repeat: seedRepeatFields(undefined), url: '' };
+  const move = { fromReminders: true, name: 'Errands', stored: false, toReminders: false };
+
+  it('counts the alerts a to-do holds, its time after the turn, its priority and its repeat', () => {
+    expect(reminderOnlyAfter(fields, todo, undefined)).toEqual({
+      alarms: 2,
+      dueTime: false,
+      priority: false,
+      recurrence: false,
+    });
+    expect(
+      reminderOnlyAfter(
+        { ...fields, priority: 'high' },
+        { kind: 'task', prefill: { ...todo.prefill, time: '08:00' } },
+        undefined,
+      ),
+    ).toMatchObject({ dueTime: true, priority: true });
+    expect(reminderOnlyAfter(undefined, todo, undefined)).toMatchObject({ alarms: 0 });
+  });
+
+  it('counts the alerts left once the turn took its own off: a move that says "without alerts" loses none', () => {
+    const cleared = reminderOnlyAfter(fields, todo, { add: [], clear: true, remove: [] });
+    expect(cleared.alarms).toBe(0);
+    expect(todoMoveRefusal(cleared, move)).toBeUndefined();
+    // One of two taken off: the other would still be dropped.
+    const one = reminderOnlyAfter(fields, todo, { add: [], clear: false, remove: [10] });
+    expect(one.alarms).toBe(1);
+    expect(todoMoveRefusal(one, move)).toBe(
+      'Moving it to Errands drops 1 alert. Choose “Task” to move it.',
+    );
+    // A turn that says nothing of alerts leaves both to lose.
+    expect(todoMoveRefusal(reminderOnlyAfter(fields, todo, undefined), move)).toBe(
+      'Moving it to Errands drops 2 alerts. Choose “Task” to move it.',
+    );
+  });
+});
+
+describe('turnInvites', () => {
+  it('goes by the calendar the turn names, else by the draft’s own', () => {
+    expect(turnInvites({ named: undefined, own: true, stored: undefined })).toBe(true);
+    expect(turnInvites({ named: undefined, own: false, stored: undefined })).toBe(false);
+    expect(turnInvites({ named: true, own: false, stored: undefined })).toBe(true);
+    expect(turnInvites({ named: false, own: true, stored: undefined })).toBe(false);
+  });
+
+  it('holds a stored event to the calendar it is stored in too: its guests are written there first', () => {
+    // "Move it to Work and invite Anna", said to an event stored where no guests are taken.
+    expect(turnInvites({ named: true, own: false, stored: false })).toBe(false);
+    expect(turnInvites({ named: true, own: true, stored: true })).toBe(true);
+    expect(turnInvites({ named: undefined, own: true, stored: true })).toBe(true);
   });
 });

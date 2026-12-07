@@ -1,0 +1,18 @@
+{
+  "blind": true,
+  "calendars": ["Private", "Lakeside Rowing Club", "Job"],
+  "lang": "en",
+  "tags": ["calendar", "typed"],
+  "turns": [
+    {
+      "input": { "text": "regatta briefing sat 10am rowing cal" },
+      "expect": {
+        "title": "regatta briefing",
+        "weekday": 6,
+        "startTime": "10:00",
+        "endTime": "11:00",
+        "calendar": "Lakeside Rowing Club"
+      }
+    }
+  ]
+}

@@ -44,13 +44,26 @@ was written; re-verify before starting one.
       span its days; "no specific time" leaving a to-do its time; "the
       Berlin one" as a place of its own; "zu Mittag" at 12:00 where the
       cases say 12:30. v4 (#407) reads 410 of 436 (17 fixed, 14 broke:
-      level) and 83 of 86 questions to Ask your calendar. Find a time (v4: 108 of
-      124 without the word rules, 111 with; v3 106 and 116) still ends
-      "the next two weeks" on next week's Sunday, and titles sentences
-      that name no purpose with words of theirs: three on v3 ("hour",
-      "weekday"), five more on v4 ("any day except Friday", "werktags",
-      "frei", "diese Woche"), though both learnt the same find-a-time
-      rows. The next round needs more such sentences, left untitled.
+      level) and 83 of 86 questions to Ask your calendar. v5 (#416)
+      reads 466 of the 509 cases there are now (v4 442) and 106 of 111
+      questions (v4 87), but 403 of the 436 older cases (v4 410: 12
+      fixed, 19 broke, four of them a weekday kept in the title, "Flight
+      Sunday"). Its weak spot is a stretch of time said after the first
+      phrase ("push it back two weeks", "another one in a month"): it
+      writes a whole date it worked out, the same wrong one nearly
+      every time, where v4 had the months right and the weeks wrong.
+      The app holds such an answer and asks for a date (`worksOutDay`),
+      a holiday said by its name with them. The next round needs
+      threads written as a copy waits (on today), a written form for a
+      stretch counted from the draft's day ("two weeks later":
+      `said.ts` has none) and bench cases for both and for a holiday by
+      name; a whole date before today that the model works out is not
+      held ("the last Friday of January" came back a year early). Find
+      a time (v5: 124 of 140 without the word rules, 131 with, every
+      title right) still ends "the next two weeks" on next week's
+      Sunday without the rules and "the next 14 days" with them, and
+      misreads days left out ("any day but the weekend", "an einem
+      Werktag, nur nicht mittwochs").
       The hour without a part of the day is the teacher's: it wavers
       where both hours are plausible ("Zug nach Linz am Freitag um
       sechs" is 18:00 in 18 of 26 answers, "David am Praterstern
@@ -67,16 +80,9 @@ was written; re-verify before starting one.
       ("Which Anna?" after Anna Lee is typed under Invitees), and a turn
       that only closes such a question (the name taken back, a full
       name for someone already on the list) is a step that reads "no
-      change". For the next
-      run, the calendar said in words ("put it in my Work calendar",
-      "in den Familienkalender", a later "move it to Family"): the draft
-      has no calendar part, the prompt names no calendars, and v2's data
-      holds no such phrase (none of the 11,103 training rows, nor any
-      bench case that is not blind), so only the form's picker changes
-      it. Needs the writable calendars' names in the prompt, a
-      `calendar` part in the answer that the code looks up among them
-      (a lookup, no word list), teacher data with names in the prompt,
-      and bench cases in both languages, first phrase and later turn.
+      change". Of a calendar or a list said in words (#416), left:
+      a name of the other kind (a list said to an event, a calendar to
+      a to-do) is dropped without a word.
       Also open: a model for 6 GB iPhones (Q4_K_M, 1.2 GB loaded,
       or a smaller base); "next Friday" and deadlines ("before Friday")
       are read as the teacher read them, which wavers; notes over 200
@@ -182,8 +188,10 @@ was written; re-verify before starting one.
       bar and on the switch between the views (a native build);
       answering the Assistant's question by voice ("the first one", a
       model task with bench cases, not a word list).
-- [ ] Ask your calendar follow-ups (shipped in #407, `docs/decisions.md`
-      → AI) — actions from an answer ("plan the one after").
+- [ ] Ask your calendar follow-ups (shipped in #407 and #416,
+      `docs/decisions.md` → AI) — a copy made from an answer takes no
+      guests; deleting or completing what an answer found is a tap on
+      its row, not words.
 - [ ] Served-model follow-ups (shipped in #184, #405 and #408,
       `docs/decisions.md` → AI) — a served model now answers only
       capture, and find a time until the Assistant's model is here;
@@ -314,6 +322,15 @@ was written; re-verify before starting one.
       trigger by it, taking the trigger's own margin off the trigger's
       width, so the content is clipped (the view menu's "▾"; SDK 57's
       `matchContents` host ignored the margin instead).
+- [ ] File an effect issue (worked around here; not filed yet): in 4.1.4
+      the atom `Atom.withReactivity` makes stops listening as soon as
+      nothing reads it, while the atom beneath keeps its value for the
+      registry's idle time, so an invalidation in that time is lost and a
+      read soon after returns the value from before it, with no refetch
+      (`withReactivity` in `effect/src/reactivity/Atom.ts`; the repro is
+      the "missed while unread" test in `packages/app-state/src/atoms.test.ts`).
+      Our workaround to point at: `reactive` in
+      `packages/app-state/src/atoms.ts`.
 
 ## Later / ideas (unranked)
 

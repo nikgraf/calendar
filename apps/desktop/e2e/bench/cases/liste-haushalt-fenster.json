@@ -1,0 +1,12 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["list", "task", "de"],
+  "turns": [
+    {
+      "input": { "text": "Fenster putzen am Samstag, Liste Haushalt" },
+      "expect": { "kind": "task", "title": "fenster putzen", "weekday": 6, "list": "Haushalt" }
+    }
+  ]
+}

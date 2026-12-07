@@ -21,7 +21,11 @@ import { searchDatesIn } from './searchDates.ts';
  * (`calendar`), events or to-dos (`kind`), the days as said (`when`, or
  * `from` and `to` for a span's ends), and which answer (`latest`, `next`,
  * `count`, `list`) — or `{"nothingToFind":true}` for words that ask the
- * calendar nothing.
+ * calendar nothing. Words after an answer that ask to do something with
+ * what was found are no question: the answer is the act alone,
+ * `{"act":"new"}` for another one like it ("plan the one after") or
+ * `{"act":"change"}` for a change to it ("move it to Friday"), and the
+ * editor's Assistant reads the same words for what to do.
  *
  * The code holds the plan to the words: a calendar is looked up among
  * the user's own, and the days are read from the words said by the closed
@@ -50,6 +54,16 @@ const ASK_ORDER = ['words', 'calendar', 'kind', 'when', 'from', 'to', 'answer'] 
 
 const ANSWERS: ReadonlyArray<AskAnswer> = ['count', 'latest', 'list', 'next'];
 
+/**
+ * What words after an answer ask to do with what was found: plan another
+ * one like it, or change it.
+ */
+export type AskAct = 'change' | 'new';
+
+const ACTS: ReadonlyArray<AskAct> = ['change', 'new'];
+
+const actOf = (value: unknown): AskAct | undefined => ACTS.find((act) => act === value);
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -63,8 +77,8 @@ const text = (value: unknown): string =>
 
 /**
  * A plan as the tuned model is trained to write it: its fields in one
- * order, empty ones left out; `{"nothingToFind":true}` as it is.
- * Undefined for an answer that is no object.
+ * order, empty ones left out; `{"nothingToFind":true}` as it is, and an
+ * act alone (`{"act":"new"}`). Undefined for an answer that is no object.
  */
 export const tunedAskAnswer = (answer: unknown): Record<string, unknown> | undefined => {
   if (!isRecord(answer)) {
@@ -72,6 +86,10 @@ export const tunedAskAnswer = (answer: unknown): Record<string, unknown> | undef
   }
   if (answer['nothingToFind'] === true) {
     return { nothingToFind: true };
+  }
+  const act = actOf(answer['act']);
+  if (act !== undefined) {
+    return { act };
   }
   return Object.fromEntries(
     ASK_ORDER.flatMap((key) => (text(answer[key]) === '' ? [] : [[key, text(answer[key])]])),
@@ -108,6 +126,12 @@ export type AskReading =
     }
   /** Words that ask the calendar nothing. */
   | { readonly kind: 'nothing' }
+  /**
+   * Words that ask to do something with what the turn before found: the
+   * thread picks the entry (`askActTarget` in app-state) and the editor's
+   * Assistant reads the words.
+   */
+  | { readonly act: AskAct; readonly kind: 'act' }
   | {
       readonly kind: 'failed';
       /**
@@ -286,6 +310,10 @@ export const askReadingOf = (answer: unknown, said: string, context: AskContext)
   if (written['nothingToFind'] === true) {
     return { kind: 'nothing' };
   }
+  const act = actOf(written['act']);
+  if (act !== undefined) {
+    return { act, kind: 'act' };
+  }
   const words = searchWords(said);
   const chosen = ANSWERS.find((entry) => entry === written['answer']) ?? 'list';
   const terms = saidWords(written['words'], words);
@@ -328,7 +356,9 @@ export const askReadingOf = (answer: unknown, said: string, context: AskContext)
 /**
  * The turn a question after this one reads: this one where code kept a
  * plan of it (one it answers, or what it held of a refused one), else the
- * one before. The app's thread keeps it so (`askTurnBefore`), and the
+ * one before. Words that asked nothing, or to do something with an
+ * answer, leave the one before: the next question is still about what
+ * was found. The app's thread keeps it so (`askTurnBefore`), and the
  * training threads follow it.
  */
 export const askTurnAfter = (
@@ -336,7 +366,7 @@ export const askTurnAfter = (
   reading: AskReading,
   question: string,
 ): AskTurn | undefined =>
-  reading.kind === 'nothing' || reading.plan === undefined
+  reading.kind === 'nothing' || reading.kind === 'act' || reading.plan === undefined
     ? before
     : { plan: reading.plan, question };
 
@@ -356,6 +386,9 @@ export const askSaid = ({
     question,
     ...(before === undefined ? [] : [before.question, ...Object.values(before.plan).map(String)]),
   ].join('\n');
+
+/** Said for words that ask to plan or change something before any question found it. */
+const NOTHING_TO_ACT_ON = 'Ask about an event or a to-do first, then say what to do with it.';
 
 /** One question (and the turn before it, for a follow-up) through the Assistant's model. */
 export const tunedAsk = async (
@@ -382,5 +415,9 @@ export const tunedAsk = async (
   } catch {
     return { kind: 'failed', reason: "That couldn't be read — try rephrasing." };
   }
-  return askReadingOf(answer, askSaid({ before, question }), context);
+  const reading = askReadingOf(answer, askSaid({ before, question }), context);
+  // An act is about what a question found: without one before, there is nothing to act on.
+  return reading.kind === 'act' && before === undefined
+    ? { kind: 'failed', reason: NOTHING_TO_ACT_ON }
+    : reading;
 };
