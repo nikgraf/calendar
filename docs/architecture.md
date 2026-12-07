@@ -104,6 +104,21 @@ holds, `formLoss`). A to-do's notifications are its Reminders alerts
 negative offsets): a turn is shown the to-do's own, never a calendar's
 default, and the alert picker names one the presets lack.
 
+What can be said is shown where it is said (`@calendar/ai`
+`assistantGuide.ts`, both apps' `AssistantGuide.tsx`): a new item's
+empty conversation offers three examples, the first one that names a
+calendar or list the prompt lists here, and "What can I say?" puts the
+guide in the conversation's place, the bar staying under it. The guide
+lists the names the prompt is given (`nameReadings`, read as
+`shownNames` reads them: told, an address that is hard to say, longer
+than a name can be, past the first dozen), then examples by kind, what
+to say once it answered, find a time, Ask and three tips. A tap or
+click puts a first phrase in the field as given words
+(`useQuickAddModel` `give`: not held, Cancel does not ask). Every example
+is a bench case's words to the letter, one the shipped model passed
+(`apps/desktop/e2e/bench/guide.test.ts` holds each to its open case); a
+new model release checks them again.
+
 Keep Assistant Sessions (off unless switched on; iOS Settings › Advanced ›
 Diagnostics, Mac Settings › AI Model) keeps each thread for measuring
 the Assistant on real use (`@calendar/ai` `sessionLog.ts`). The thread

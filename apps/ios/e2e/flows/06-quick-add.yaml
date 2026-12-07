@@ -229,3 +229,43 @@ tags:
 - tapOn: 'Discard Changes'
 - assertVisible:
     id: 'view-menu'
+# "What can I say?": an empty new item offers examples and the guide in
+# the conversation's place. Back returns; an example picked in the guide
+# goes into the bar's field as if typed, and the guide closes. Words
+# given that way are not held: Cancel closes without asking.
+- runFlow: ../common/open-new-item.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'editor-view-(form|assistant)'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'assistant-examples'
+    commands:
+      - tapOn:
+          id: 'assistant-guide-open'
+      - extendedWaitUntil:
+          visible: 'What you can say'
+          timeout: 5000
+      - tapOn:
+          id: 'assistant-guide-back'
+      - extendedWaitUntil:
+          visible:
+            id: 'assistant-empty'
+          timeout: 5000
+      - tapOn:
+          id: 'assistant-guide-open'
+      - scrollUntilVisible:
+          element: 'Find an hour for a walk today'
+          direction: DOWN
+      - tapOn: 'Find an hour for a walk today'
+      - extendedWaitUntil:
+          notVisible: 'What you can say'
+          timeout: 5000
+      - copyTextFrom:
+          id: 'quick-add-input'
+      - assertTrue: ${maestro.copiedText === 'Find an hour for a walk today'}
+- tapOn: 'Cancel'
+- assertVisible:
+    id: 'view-menu'

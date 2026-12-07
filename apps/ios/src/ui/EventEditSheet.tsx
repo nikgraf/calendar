@@ -1000,6 +1000,10 @@ export function EventEditSheet({
                   note={seed.thread?.note}
                   notice={notice}
                   onEdit={() => switcher.flip('form', keyboard > 0)}
+                  onPick={(words) => {
+                    quick.give(words);
+                    setTyping(true);
+                  }}
                   onReading={quick.say}
                   pending={quick.pending}
                   taskLists={taskLists}

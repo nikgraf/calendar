@@ -1,6 +1,9 @@
+import { guideNames } from '@calendar/ai';
 import {
   changedLine,
+  containerNames,
   describeDraft,
+  draftContainers,
   type Draft,
   draftCalendarKey,
   draftListKey,
@@ -12,7 +15,7 @@ import {
 } from '@calendar/app-state';
 import type { CalendarInfo, TaskListInfo } from '@calendar/core';
 import { SymbolView } from 'expo-symbols';
-import { type ReactNode, use, useRef } from 'react';
+import { type ReactNode, use, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -23,6 +26,7 @@ import {
 } from 'react-native';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from '../theme.ts';
 import { AssistantCard } from './AssistantCard.tsx';
+import { AssistantGuide, type ColorOf, GuideChips } from './AssistantGuide.tsx';
 import { ConversationHoldContext } from './conversationHold.ts';
 import { DraftQuestions } from './DraftQuestions.tsx';
 import { SwitchAnchorContext } from './useViewSwitch.ts';
@@ -298,6 +302,7 @@ export function AssistantView({
   note,
   notice,
   onEdit,
+  onPick,
   onReading,
   pending,
   taskLists,
@@ -316,6 +321,8 @@ export function AssistantView({
   readonly notice?: ReactNode;
   /** To the form, on the same draft. */
   readonly onEdit: () => void;
+  /** An example picked (the empty conversation's, or the guide's): into the bar's field, as if typed. */
+  readonly onPick: (words: string) => void;
   /** Another reading of dictated words that changed nothing, said as if typed. */
   readonly onReading?: ((text: string) => void) | undefined;
   /** The words being read, until their answer lands. */
@@ -345,6 +352,22 @@ export function AssistantView({
   };
   const unavailable = notice !== undefined && notice !== null;
   const started = steps.of > 0;
+  const empty = !started && assistant === 'new' && !pending && !unavailable;
+  // "What can I say?": the guide in the conversation's place, until an
+  // example is picked or a phrase is on its way.
+  const [guide, setGuide] = useState(false);
+  const names = useMemo(
+    () => guideNames(containerNames(draftContainers(calendars, taskLists))),
+    [calendars, taskLists],
+  );
+  const colorOf: ColorOf = (kind, name) =>
+    kind === 'calendar'
+      ? calendars.find((calendar) => calendar.summary.trim() === name)?.colorHex
+      : taskLists.find((list) => list.title.trim() === name)?.colorHex;
+  const pick = (words: string) => {
+    setGuide(false);
+    onPick(words);
+  };
   const answer = (
     <StepAnswer
       calendars={calendars}
@@ -365,6 +388,16 @@ export function AssistantView({
         onReading={onReading}
       />
     ));
+  if (guide && empty && !demo) {
+    return (
+      <AssistantGuide
+        colorOf={colorOf}
+        names={names}
+        onBack={() => setGuide(false)}
+        onPick={pick}
+      />
+    );
+  }
   return (
     <ScrollView
       contentContainerStyle={styles.content}
@@ -391,15 +424,31 @@ export function AssistantView({
     >
       <ConversationHoldContext value={hold}>{banner}</ConversationHoldContext>
       {unavailable ? <View testID="assistant-unavailable">{notice}</View> : null}
-      {!started && assistant === 'new' && !pending && !unavailable ? (
-        <View style={styles.empty} testID={demo ? 'assistant-demo-empty' : undefined}>
+      {empty ? (
+        <View style={styles.empty} testID={demo ? 'assistant-demo-empty' : 'assistant-empty'}>
           <SymbolView name="sparkles" size={22} tintColor={colors['text-secondary']} />
           <Text style={styles.emptyTitle}>{demo ? 'Try the demo' : 'Say what to add'}</Text>
           <Text style={styles.emptyHint}>
             {demo
               ? 'Send the phrase below. The answer is the event as a card, the same the Assistant gives once its model is here.'
-              : '“Lunch with Sarah tomorrow at 1”, then change it the same way: “at 12:30”, “invite Tom”.'}
+              : 'Then change it the same way: “at 1 instead”, “invite Sarah and Teo”.'}
           </Text>
+          {/* The lesson's own phrase is in the field: no other examples beside it. */}
+          {demo || (banner !== undefined && banner !== null) ? null : (
+            <GuideChips names={names} onPick={pick} />
+          )}
+          {demo ? null : (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() => setGuide(true)}
+              style={({ pressed }) => [styles.guideLink, pressed && styles.readingPressed]}
+              testID="assistant-guide-open"
+            >
+              <SymbolView name="questionmark.circle" size={17} tintColor={colors.text} />
+              <Text style={styles.guideLinkLabel}>What can I say?</Text>
+            </Pressable>
+          )}
         </View>
       ) : null}
       {assistant === 'saved' && steps.at > 0 ? (
@@ -513,6 +562,18 @@ const makeStyles = (colors: ThemeColors) =>
     footerActions: {
       flexDirection: 'row',
       gap: 4,
+    },
+    guideLink: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 6,
+      marginTop: 8,
+      minHeight: 44,
+    },
+    guideLinkLabel: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '600',
     },
     otherDraft: {
       alignItems: 'center',
