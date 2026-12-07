@@ -1493,6 +1493,16 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **What can be said, shown where it is said** (2026-12-07, #418) — a new
+  item's empty Assistant offers three examples and "What can I say?", a
+  guide in the conversation's place: the calendar and list names the
+  prompt is given, examples by kind, Ask and three tips. Every example is
+  an open bench case's words that the shipped model passed (Nik: none
+  written for the guide); a new release checks them again. Rejected: an
+  onboarding step, a tip under the card, a Help menu entry, a Rename
+  button (Nik picked the guide alone), the user's own names put into an
+  example (words never measured). Open: English only; no link on a
+  saved item. Canvas: https://claude.ai/artifact/LceY4eKp14yj6rpxSZxb5c
 - **A calendar or a list said in words: the prompt lists the names, the
   model writes one, code looks it up** (2026-12-07, #416) — the draft
   job's prompt lists the calendars that can be written and the lists on
