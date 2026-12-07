@@ -309,9 +309,11 @@ const contentOf = (content: unknown): string =>
 
 /** A model Ollama serves, asked as the app's model provider asks it: the same request, read the same way. */
 export const ollamaModel = (baseUrl: string, model: string): LanguageModel => ({
-  generateJson: async ({ jsonSchema, prompt }) => {
+  generateJson: async ({ jsonSchema, prompt, think }) => {
     const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/chat`, {
-      body: JSON.stringify(ollamaChatRequest(model, jsonSchema, prompt)),
+      body: JSON.stringify(
+        ollamaChatRequest(model, jsonSchema, prompt, { thinkingSwitch: think !== true }),
+      ),
       headers: headers(undefined),
       method: 'POST',
       signal: AbortSignal.timeout(GENERATE_TIMEOUT_MS),

@@ -215,6 +215,23 @@ describe('A served model', () => {
     expect(chat.messages[0]?.content).toContain('Dinner | +2 | 19:00-20:00');
   });
 
+  it("lets find a time think: its sentence goes without Ollama's switch", async () => {
+    const { cdp } = app;
+    const add = await cdp.locate('button[aria-label="New event"]');
+    await cdp.click(add.x, add.y);
+    await cdp.waitUntil(() => document.body.textContent.includes('New event'));
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('find-time');
+    await cdp.waitUntil(($) => $.has('[data-testid="find-time-phrase"]'));
+    const asked = ollama.chats.length;
+    await cdp.type('[data-testid="find-time-phrase"]', 'find 30 min tomorrow | Focus');
+    await cdp.pressEnter();
+    await expect.poll(() => ollama.chats.length).toBeGreaterThan(asked);
+    const chat = ollama.chats.at(-1)!;
+    expect(chat.format).toMatchObject({ properties: { windowStartDate: {} } });
+    expect('think' in chat).toBe(false);
+  });
+
   it('is set up in Settings › AI Model: the kind, a test of the server, the saved endpoint', async () => {
     const settings = await app.openSettings('model');
     await settings.waitUntil(($) => $.has('[data-testid="model-section"]'));
