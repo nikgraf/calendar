@@ -205,7 +205,8 @@ commits by staging deliberately.
   part by part, as the app reads each plan.
   A case marked `"blind": true` is counted and never named: do not read
   the blind cases or a report's answers to them while writing briefs,
-  prompts or checks. Format and variables:
+  prompts or checks, and a review round leaves them unopened (its
+  findings are read by the author). Format and variables:
   `apps/desktop/e2e/bench/README.md`.
 - `GOOGLE_LIVE=1 pnpm exec vp test run` — the live Google suite
   (`packages/sync/src/live/*.live.ts`) against the dedicated test account

@@ -273,6 +273,10 @@ rules that keep them so:
   for the same reason, a rescore counts the ones it left alone instead
   of naming them, and the iPhone's measurement page, which shows every
   phrase with its answer, is given the open cases only.
+- A review round neither opens nor quotes a blind case (a file under
+  `blind/`, or a case with the flag), even when a commit under review
+  adds it: the author reads its findings and writes the next briefs.
+  The gate's loader tests check their shape.
 
 What they cannot do: they were written by the person who writes the
 briefs, so they share that person's idea of what people say. Phrases
