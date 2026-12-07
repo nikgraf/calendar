@@ -322,6 +322,15 @@ export function AssistantView({
   // "What can I say?": the guide in the conversation's place, until a
   // phrase is on its way or an example is picked.
   const [guide, setGuide] = useState(false);
+  // Back goes back to the link it came from, once the empty conversation is there again.
+  const guideLink = useRef<HTMLButtonElement>(null);
+  const backToLink = useRef(false);
+  useEffect(() => {
+    if (!guide && backToLink.current) {
+      backToLink.current = false;
+      guideLink.current?.focus();
+    }
+  }, [guide]);
   const names = useMemo(
     () => guideNames(containerNames(draftContainers(calendars, taskLists))),
     [calendars, taskLists],
@@ -353,7 +362,10 @@ export function AssistantView({
         <AssistantGuide
           colorOf={colorOf}
           names={names}
-          onBack={() => setGuide(false)}
+          onBack={() => {
+            backToLink.current = true;
+            setGuide(false);
+          }}
           onPick={pick}
         />
       ) : (
@@ -398,6 +410,7 @@ export function AssistantView({
                 className={`mt-3 text-sm ${TEXT_LINK_CLASS}`}
                 data-testid="assistant-guide-open"
                 onClick={() => setGuide(true)}
+                ref={guideLink}
                 type="button"
               >
                 What can I say?

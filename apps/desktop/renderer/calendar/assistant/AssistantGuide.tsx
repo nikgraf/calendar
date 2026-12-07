@@ -8,6 +8,7 @@ import {
   type NameReading,
   nameReadingNote,
 } from '@calendar/ai';
+import { useEffect, useRef } from 'react';
 import { ChevronLeftIcon, ListIcon } from '../../ui/icons.tsx';
 
 /** An example to try: the words, and what they show under them. */
@@ -134,6 +135,11 @@ export function AssistantGuide({
   readonly onPick: (words: string) => void;
 }) {
   const hasNames = names.calendars.length > 0 || names.lists.length > 0;
+  // The link that opened it is gone with the empty conversation: the focus comes here.
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    back.current?.focus();
+  }, []);
   return (
     <div
       className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-1 pb-4"
@@ -146,6 +152,7 @@ export function AssistantGuide({
             className="-ml-1.5 flex size-7 items-center justify-center rounded-md text-ink-secondary hover:bg-fill focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
             data-testid="assistant-guide-back"
             onClick={onBack}
+            ref={back}
             type="button"
           >
             <ChevronLeftIcon size={16} />

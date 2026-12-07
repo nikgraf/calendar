@@ -712,6 +712,13 @@ describe('The draft thread', () => {
     await cdp.evaluate(commandN);
     await cdp.waitUntil(headingIs, 'New event');
     await cdp.waitUntil(($) => $.has('[data-testid="assistant-empty"]'));
+    // A phrase the reader turns down (the fixture's to-do with no title):
+    // its line stays under the field, the conversation still empty.
+    await cdp.say('todo:');
+    await cdp.waitUntil(
+      ($) => $.text('[data-testid="quick-add-status"]') === 'Nothing to schedule was understood.',
+    );
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-empty"]'));
     // Three examples, the first naming a calendar this Mac has (Work).
     const examples = () =>
       cdp.evaluate(($) =>
@@ -730,10 +737,16 @@ describe('The draft thread', () => {
       ($, input: string) => $.value(input) === 'Standup every weekday at 9:30',
       INPUT,
     );
+    // Picked, as typed words would be: the turned-down phrase's line goes.
+    expect(await cdp.evaluate(($) => $.text('[data-testid="quick-add-status"]'))).toBe('');
 
     // The guide takes the conversation's place: the calendars and lists by name, then the sections.
     await cdp.clickButtonWithText('What can I say?');
     await cdp.waitUntil(($) => $.has('[data-testid="assistant-guide"]'));
+    // The link is gone with the empty conversation: the focus goes to the guide's Back.
+    const focused = () =>
+      cdp.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['testid'] ?? '');
+    expect(await focused()).toBe('assistant-guide-back');
     expect(
       await cdp.evaluate(($) =>
         $.all('[data-testid="assistant-guide-name"]').map(
@@ -746,6 +759,8 @@ describe('The draft thread', () => {
       $.el<HTMLButtonElement>('[data-testid="assistant-guide-back"]')!.click();
     });
     await cdp.waitUntil(($) => $.has('[data-testid="assistant-empty"]'));
+    // Back goes back to the link it came from.
+    expect(await focused()).toBe('assistant-guide-open');
     await cdp.clickButtonWithText('What can I say?');
     await cdp.waitUntil(($) => $.has('[data-testid="assistant-guide"]'));
     await cdp.evaluate(($) => {
