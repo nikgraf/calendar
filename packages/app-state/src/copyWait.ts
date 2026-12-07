@@ -10,12 +10,12 @@ export interface CopyWait {
 }
 
 /**
- * The wait after a turn: it ends once a turn gives the copy a day, the
- * day it waits on too where the words said it ("today"), and a later
- * move back to that day does not start it again. The bench's threads
- * (`applyResult`) keep the same rule; the plain arm's answers write a
- * day on every turn, so there `saidDay` is never set and only a move
- * ends the wait.
+ * The wait after a turn or an edit by hand: it ends once either gives
+ * the copy a day, the day it waits on too where the words said it
+ * ("today"), and a later move back to that day does not start it again.
+ * The bench's threads (`applyResult`) keep the same rule, with the tuned
+ * arm's `saidDay` asked as the app asks it; the plain arm's answers
+ * write a day on every turn, so there only a move ends the wait.
  */
 export const copyAfterTurn = (
   copyOf: CopyWait | undefined,

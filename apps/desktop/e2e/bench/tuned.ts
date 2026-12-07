@@ -7,6 +7,7 @@ import {
   type TunedContainers,
   tunedPrompt as turnPrompt,
   tunedTurn as turnOf,
+  writesDay,
 } from '@calendar/ai';
 import type { BenchDraft } from './check.ts';
 import { turnDraftOf } from './plain.ts';
@@ -117,5 +118,20 @@ export const tunedTurn = async (
   if (turn.draft !== undefined && draft === undefined && turn.text.trim()) {
     return { kind: 'rejected', reason: 'not an event' };
   }
-  return turnOf(model, { ...turn, draft });
+  let saidDay = false;
+  const result = await turnOf(
+    model,
+    { ...turn, draft },
+    {
+      adjust: (answer) => {
+        saidDay = writesDay(answer);
+        return answer;
+      },
+    },
+  );
+  // A later turn that wrote a day says so, as the app's reader does
+  // (`tunedReader`'s change): the thread ends a copy's wait by it.
+  return draft !== undefined && saidDay && result.kind === 'parsed'
+    ? { ...result, saidDay: true }
+    : result;
 };

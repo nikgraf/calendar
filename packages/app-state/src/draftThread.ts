@@ -720,23 +720,31 @@ export const turnsOf = (state: DraftThreadState, draftId: string): ReadonlyArray
 const withoutSlots = ({ slots: _slots, ...draft }: Draft): Draft => draft;
 
 /**
- * The draft as a turn leaves its copy's wait (`copyAfterTurn`): the same
- * draft where the wait goes on, or where there is none.
+ * The draft as a turn or an edit by hand leaves its copy's wait
+ * (`copyAfterTurn`): the same draft where the wait goes on, or where
+ * there is none.
  */
-const waitAfter = (draft: Draft, change: DraftChange | undefined): Draft => {
-  if (draft.copyOf === undefined || change === undefined) {
+const waitAfter = (
+  draft: Draft,
+  day: { readonly date: string; readonly saidDay: boolean } | undefined,
+): Draft => {
+  if (draft.copyOf === undefined || day === undefined) {
     return draft;
   }
-  const copyOf = copyAfterTurn(draft.copyOf, {
-    date: change.item.prefill.date,
-    saidDay: change.saidDay === true,
-  });
-  if (copyOf !== undefined) {
+  if (copyAfterTurn(draft.copyOf, day) !== undefined) {
     return draft;
   }
   const { copyOf: _ended, ...rest } = draft;
   return rest;
 };
+
+/** The day a turn's change gives its draft, as `waitAfter` reads it. */
+const dayOf = (
+  change: DraftChange | undefined,
+): { readonly date: string; readonly saidDay: boolean } | undefined =>
+  change === undefined
+    ? undefined
+    : { date: change.item.prefill.date, saidDay: change.saidDay === true };
 
 /**
  * A to-do the form held undated, as a turn that gave it a day or a time
@@ -846,7 +854,7 @@ export const refineThread = (
     }
     const placed = withPlace(
       {
-        ...waitAfter(withoutSlots(draft), change),
+        ...waitAfter(withoutSlots(draft), dayOf(change)),
         ...(change.extras ? { extras: change.extras } : datedBy(draft, change)),
         item: change.item,
         ...(change.slots ? { slots: change.slots } : {}),
@@ -891,7 +899,7 @@ export const refineThread = (
     })
   ) {
     // "today" said to a copy shown on today changes no field and ends its wait.
-    const waited = state.drafts.map((draft) => waitAfter(draft, changed.get(draft.id)));
+    const waited = state.drafts.map((draft) => waitAfter(draft, dayOf(changed.get(draft.id))));
     return {
       ...state,
       ahead: [],
@@ -1340,7 +1348,12 @@ export const updateDraft = (
     : {
         ...state,
         drafts: state.drafts.map((draft, at) =>
-          at === index ? { ...draft, ...(extras ? { extras } : {}), item } : draft,
+          at === index
+            ? waitAfter(
+                { ...draft, ...(extras ? { extras } : {}), item },
+                { date: item.prefill.date, saidDay: false },
+              )
+            : draft,
         ),
       };
 
@@ -1392,8 +1405,12 @@ export const foldForm = (
   ) {
     return state;
   }
+  // A day set by hand ends a copy's wait, as one said does.
   const next = withoutChoice(
-    { ...draft, ...(form.extras ? { extras: form.extras } : {}), item: form.item },
+    waitAfter(
+      { ...draft, ...(form.extras ? { extras: form.extras } : {}), item: form.item },
+      { date: form.item.prefill.date, saidDay: false },
+    ),
     how,
   );
   const drafts = state.drafts.map((each, at) => (at === state.focused ? next : each));

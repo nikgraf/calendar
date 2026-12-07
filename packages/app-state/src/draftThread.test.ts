@@ -423,6 +423,18 @@ describe('turnsOf', () => {
     expect(away.drafts[0]).not.toHaveProperty('copyOf');
     const back = refineThread(away, 'back to the 28th', [{ id: 'd1', item: later }], id);
     expect(back.drafts[0]).not.toHaveProperty('copyOf');
+    // Codex round 2: the same for a day set in the form, and moved back there.
+    const monday: QuickAddItem = { ...dinner, prefill: { ...dinner.prefill, date: '2026-08-31' } };
+    const byHand = foldForm(copied, { item: monday }, { kind: 'edit' }, id);
+    expect(byHand.drafts[0]).not.toHaveProperty('copyOf');
+    expect(foldForm(byHand, { item: dinner }, { kind: 'edit' }, id).drafts[0]).not.toHaveProperty(
+      'copyOf',
+    );
+    expect(updateDraft(copied, 0, monday).drafts[0]).not.toHaveProperty('copyOf');
+    expect(updateDraft(copied, 0, dinner).drafts[0]?.copyOf).toEqual({
+      day: '2026-08-14',
+      waits: '2026-08-28',
+    });
     // Undone to the copy, and once more to nothing, as any first step.
     expect(undoTurn(moved).drafts).toEqual(copied.drafts);
     expect(undoTurn(undoTurn(moved)).drafts).toEqual([]);

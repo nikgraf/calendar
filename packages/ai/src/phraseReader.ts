@@ -83,8 +83,12 @@ const invalidIn = (result: QuickAddResult, timeZone: string): string | undefined
       ) ?? undefined)
     : undefined;
 
-/** Whether an answer wrote a day: the model writes one only where the words gave it. */
-const writesDay = (answer: unknown): boolean =>
+/**
+ * Whether an answer wrote a day: the model writes one only where the
+ * words gave it. A later turn's result says so (`saidDay`); the bench's
+ * tuned arm asks the same.
+ */
+export const writesDay = (answer: unknown): boolean =>
   typeof answer === 'object' &&
   answer !== null &&
   (answer as { date?: unknown }).date !== undefined;
