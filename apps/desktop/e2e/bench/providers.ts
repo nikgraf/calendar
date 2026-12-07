@@ -3,11 +3,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { LanguageModel } from '@calendar/ai';
 import { Temporal } from '@calendar/core';
-import {
-  ollamaChatRequest,
-  SERVED_CONTEXT_TOKENS,
-  servedAnswer,
-} from '../../electron/servedRequest.ts';
+import { ollamaChatRequest, servedAnswer } from '../../electron/servedRequest.ts';
 import { strictSchema, withoutNulls } from '../../electron/strictSchema.ts';
 
 /**
@@ -183,7 +179,6 @@ export const helperModel = (helper: HelperClient): LanguageModel => ({
     };
     return JSON.parse(result.json) as unknown;
   },
-  info: async () => ({ contextTokens: 4096, name: 'Apple Intelligence' }),
   status: async () => 'ready',
 });
 
@@ -324,7 +319,6 @@ export const ollamaModel = (baseUrl: string, model: string): LanguageModel => ({
     const body = (await response.json()) as { message?: { content?: unknown } };
     return servedAnswer(contentOf(body.message?.content));
   },
-  info: async () => ({ contextTokens: SERVED_CONTEXT_TOKENS, name: model }),
   status: async () => 'ready',
 });
 
@@ -482,7 +476,6 @@ export const openAiModel = (
     }
     throw new Error(failure);
   },
-  info: async () => ({ contextTokens: SERVED_CONTEXT_TOKENS, name: model }),
   status: async () => 'ready',
 });
 

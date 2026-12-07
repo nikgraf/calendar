@@ -132,8 +132,8 @@ the prompt's first line ("Free time as JSON."), asked without a schema,
 its answer the finder's fields the words state, each read only where it
 has its type; what it leaves out is the code's default (the coming week,
 the finder's own length), and no word rule reads the sentence. Until
-then, and for capture, Apple's model (or a served one on the Mac): the
-model extracts, the code decides. `grounding.ts` reads that finder's
+then, Apple's model (or a served one on the Mac): the model extracts,
+the code decides. `grounding.ts` reads that finder's
 words itself — meal and part-of-day words, weekdays, windows, bounds and
 durations — and keeps a model value only where the words support it.
 A phrase said to the Assistant that asks for free time ("find 90 min for
@@ -167,12 +167,27 @@ plan; another question gets the model's notice. The ask bench
 `askReadingOf` reads them, and the training data's `askGenerate` and
 `askLabel` steps (`train/dataset.e2e.ts`, the teacher's prompt in
 `train/askLabel.ts`) write questions and their plans as rows on the
-job's own prompt, beside find a time's. Capture normalizes each item the
-model found (`normalizeQuickAdd`, `capture.ts`) and hands back the text
-it read as the drafts' notes (`captureNotes`: tidied as the model's text
-is, the quoted reply left out, links whole, at most 6000 characters and
-then ending in `…`). Desktop: renderer → preload IPC
-(the `model:*` channels: status, info, generate, prepare-speech, the
+job's own prompt, beside find a time's. Capture runs on the same model
+and on no other (`tunedCapture.ts`, `parseCapture.ts`; the Mac's
+`desktopAssistantModel`, iOS's `assistantCaptureModel`): the prompt's
+first line ("Events from a text as JSON."), the day list and the text,
+cut at `TUNED_CAPTURE_TEXT_CHARS` (4,000 characters, as long as a
+training row's text), asked without a schema. The answer is
+`{"events":[…]}`, each event in the draft's keys and written forms (its
+day as the text gives it, a last day for a stretch), and the draft's own
+code reads each as a first phrase's answer (`tunedCaptureDrafts`): an
+event without a day is dropped, a date without its year counts from 30
+days back (last week's mail stays in this year), a place is kept only
+where the text has its words, eight events at most. Without the model a
+paste or a share ends in the model's notice, and is pasted or shared
+again once it is here. The capture bench (`captureBench.e2e.ts`,
+`capture/`) scores the events part by part, and the training data's
+`captureGenerate` and `captureLabel` steps write texts and their events
+as rows on the job's prompt. Capture hands back the text it read as the
+drafts' notes (`captureNotes`: tidied as the model's text is, the quoted
+reply left out, links whole, at most 6000 characters and then ending in
+`…`). Desktop: renderer → preload IPC
+(the `model:*` channels: status, generate, prepare-speech, the
 `speech-*` ones dictation streams over, recognize-text) → main → the
 active provider
 (`apps/desktop/electron/modelProvider.ts`): by default the Swift helper
@@ -193,11 +208,8 @@ Ollama releases). Find a time asks with `think` (`generateJson`), and
 its sentences go without the switch, so a model that can reason does;
 one that answers nothing within 45 s is asked as any other question. Only
 `generateJson` and `status` have that second home; dictation and text
-recognition stay with the helper. `ModelInfo` (`LanguageModel.info`)
-says the model's context, and capture sizes its text by it
-(`captureTextBudget`). A served model's failure is worded by server
-(`modelUnavailableCopy`), and a host that is not loopback gets a notice
-in Settings: text pasted into capture leaves the Mac then. The model
+recognition stay with the helper. A host that is not loopback gets a
+notice in Settings: find a time's sentence leaves the Mac then. The model
 bench (`apps/desktop/e2e/bench/`, run by path with `MODEL_BENCH=1 E2E=1`)
 runs the Assistant's cases — a phrase and the changes a thread would
 make to it, as text or recordings — through the tuned path on any served
@@ -211,7 +223,7 @@ and reason under the same timeout. A stale dev client without that native
 API reports a failed check. Both hosts map the reason through `APPLE_REASON_STATUS`
 (packages/ai); `LanguageModel.availability` carries it with a failed
 check's error beside the status. Every entry point on Apple's model (find
-a time, the desktop's capture dialog) checks through `useModelAvailability` (app-state): one check at a time (a request while
+a time) checks through `useModelAvailability` (app-state): one check at a time (a request while
 one is out runs once more after it), a re-check on returning to the app,
 a 30 s poll while 'not-ready', and every Check Again answered even when
 nothing changed; Settings › Diagnostics (iOS) words it with

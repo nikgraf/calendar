@@ -80,9 +80,9 @@ describe('built website', () => {
     expect(home).toContain('Try it on iPhone');
   });
 
-  it('says quick add runs on a model of its own on both devices', () => {
+  it('says quick add and capture run on a model of their own on both devices', () => {
     expect(home).toContain(
-      'Quick add and find a time run on a model of their own, on the iPhone and the Mac',
+      'Quick add, find a time, capture and Ask your calendar run on a model of their own, on the iPhone and the Mac; dictation runs on Apple',
     );
   });
 

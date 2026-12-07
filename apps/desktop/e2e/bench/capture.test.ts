@@ -186,7 +186,7 @@ describe('the tuned pipeline on the fixture model', () => {
       text: 'Lunch | +2 | 13:00-14:00 | Figlmüller\nOffsite | +3..+5',
       today: '2026-12-07',
     };
-    const asked = captureAsk('tuned', captureCase, { timeZone: ZONE });
+    const asked = captureAsk('tuned', captureCase);
     expect(asked.jsonSchema).toBeUndefined();
     expect(asked.prompt.startsWith('Events from a text as JSON.\n')).toBe(true);
     const answer = await makeFixtureLanguageModel().generateJson({
@@ -195,7 +195,7 @@ describe('the tuned pipeline on the fixture model', () => {
     });
     const check = checkCapture(
       captureCase.events,
-      captureDrafts('tuned', answer, {
+      captureDrafts(answer, {
         referenceDate: '2026-12-07',
         text: asked.text,
         timeZone: ZONE,
@@ -268,5 +268,10 @@ describe('rescoreCapture', () => {
       sha: 'abc',
       when: '2026-12-07T10:00:00.000Z',
     });
+  });
+
+  it('refuses a report of the old prompt, whose drafts nothing makes any more', () => {
+    const before: CaptureReport = { ...report([]), pipeline: 'current' };
+    expect(() => rescoreCapture(before, [], { sha: 'def', when: 'now' })).toThrow(/never rescored/);
   });
 });

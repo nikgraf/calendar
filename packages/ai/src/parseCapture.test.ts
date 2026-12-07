@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { MAX_CAPTURE_NOTES_CHARS, type CaptureParse } from './capture.ts';
+import { MAX_CAPTURE_NOTES_CHARS } from './capture.ts';
 import { fixtureTextRecognizer, makeFixtureLanguageModel } from './fixtureModel.ts';
 import type { LanguageModel, ModelStatus } from './model.ts';
 import { ModelUnavailableError } from './model.ts';
 import { parseCapture, type CapturePhase } from './parseCapture.ts';
+import { buildTunedCapturePrompt, TUNED_CAPTURE_TEXT_CHARS } from './tunedCapture.ts';
 import type { TextRecognizer } from './textRecognition.ts';
 
 const CONTEXT = { referenceDate: '2026-09-20', timeZone: 'Europe/Vienna' };
 
+/** The model's answer as the capture job writes it: `{"events":[…]}`. */
+type CaptureAnswer = { readonly events: ReadonlyArray<Readonly<Record<string, string>>> };
+
 const fakeModel = (
-  parse: CaptureParse | (() => never),
+  parse: CaptureAnswer | (() => never),
   { status = 'ready' }: { status?: ModelStatus } = {},
 ): LanguageModel & { prompts: Array<string> } => {
   const prompts: Array<string> = [];
@@ -49,7 +53,13 @@ describe('parseCapture', () => {
       'Offsite',
     ]);
     expect(phases).toEqual(['extracting']);
-    expect(model.prompts[0]).toContain('Planning Tue 10:00, offsite Thursday');
+    // The Assistant's model is asked its own capture job.
+    expect(model.prompts).toEqual([
+      buildTunedCapturePrompt({
+        referenceDate: CONTEXT.referenceDate,
+        text: 'Planning Tue 10:00, offsite Thursday',
+      }),
+    ]);
   });
 
   it('reads an image first, then extracts', async () => {
@@ -111,7 +121,11 @@ describe('parseCapture', () => {
   it('rejects blank text, a throwing model and a nonsense answer', async () => {
     const recognizer = recognizing('');
     await expect(
-      parseCapture({ model: fakeModel({}), recognizer }, { kind: 'text', text: ' \n ' }, CONTEXT),
+      parseCapture(
+        { model: fakeModel({ events: [] }), recognizer },
+        { kind: 'text', text: ' \n ' },
+        CONTEXT,
+      ),
     ).resolves.toMatchObject({ kind: 'rejected' });
     const thrower = fakeModel(() => {
       throw new Error('timeout');
@@ -143,7 +157,7 @@ describe('parseCapture', () => {
     });
     await expect(
       parseCapture(
-        { model: fakeModel({}, { status: 'unavailable' }), recognizer },
+        { model: fakeModel({ events: [] }, { status: 'unavailable' }), recognizer },
         { image: { base64: 'x', kind: 'base64' }, kind: 'image' },
         CONTEXT,
       ),
@@ -151,15 +165,18 @@ describe('parseCapture', () => {
   });
 
   it('flags truncation', async () => {
+    const model = fakeModel({ events: [{ date: '2026-09-22', title: 'Planning' }] });
     const result = await parseCapture(
-      {
-        model: fakeModel({ events: [{ date: '2026-09-22', title: 'Planning' }] }),
-        recognizer: recognizing(''),
-      },
+      { model, recognizer: recognizing('') },
       { kind: 'text', text: 'Planning Tuesday\n'.repeat(1000) },
       CONTEXT,
     );
     expect(result).toMatchObject({ kind: 'parsed', truncated: true });
+    // The model reads what its training rows held, cut at the end of a line.
+    const read = model.prompts[0]?.split('\nText:\n')[1] ?? '';
+    expect(read.length).toBeLessThanOrEqual(TUNED_CAPTURE_TEXT_CHARS);
+    expect(read.length).toBeGreaterThan(TUNED_CAPTURE_TEXT_CHARS - 20);
+    expect(read.endsWith('Planning Tuesday')).toBe(true);
     // The notes have their own cap, and end in the mark of a cut.
     const notes = result.kind === 'parsed' ? result.notes : '';
     expect(notes.length).toBeLessThanOrEqual(MAX_CAPTURE_NOTES_CHARS);

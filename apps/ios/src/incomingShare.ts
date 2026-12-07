@@ -116,9 +116,13 @@ export const takeIncomingShare = (
   }
 };
 
-/** The e2e flows' stand-in for a share: `solunivo-dev://capture-fixture?text=…`, fixture model only. */
+/**
+ * The e2e flows' stand-in for a share: `solunivo-dev://capture-fixture?text=…`,
+ * fixture model only. `assistant=absent&` may come before the text
+ * (`EditorHost` reads it); the text is always last.
+ */
 export const fixtureShareFromUrl = (url: string): CaptureSource | undefined => {
-  const match = /^[a-z-]+:\/\/capture-fixture\?text=(.*)$/i.exec(url);
+  const match = /^[a-z-]+:\/\/capture-fixture\?(?:assistant=absent&)?text=(.*)$/i.exec(url);
   if (!match?.[1]) {
     return undefined;
   }

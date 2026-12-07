@@ -34,7 +34,6 @@ contextBridge.exposeInMainWorld('calendarBridge', {
     ipcRenderer.invoke('model:generate', schema, prompt, think),
   /** The Swift helper's own status: what dictation and text recognition depend on. */
   modelHelperStatus: () => ipcRenderer.invoke('model:helper-status'),
-  modelInfo: () => ipcRenderer.invoke('model:info'),
   modelPrepareSpeech: (locale: string, other: string) =>
     ipcRenderer.invoke('model:prepare-speech', locale, other),
   /** The model provider (Settings › AI Model): the view, changes, and a probe of unsaved settings. */

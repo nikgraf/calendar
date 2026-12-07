@@ -19,7 +19,7 @@ import {
   scoreCapture,
 } from './capture.ts';
 import { namedCases } from './flips.ts';
-import { benchProviders, connectHelper, findHelper, gitSha, recording } from './providers.ts';
+import { benchProviders, gitSha, recording } from './providers.ts';
 
 /**
  * The capture bench: texts a person pastes or shares (`capture/`, the
@@ -35,8 +35,6 @@ import { benchProviders, connectHelper, findHelper, gitSha, recording } from './
  * MODEL_BENCH_PIPELINE=teacher asks the teacher's prompt instead
  * (`train/captureLabel.ts`, the job spelled out), for a model that was
  * not trained on the job: what the training labels are worth.
- * MODEL_BENCH_PIPELINE=current asks today's prompt and schema
- * (`buildCapturePrompt`), as the app asks Apple's model.
  *
  *   MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/captureBench.e2e.ts
  */
@@ -135,9 +133,6 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('capture bench', () => {
       compareWith === undefined
         ? undefined
         : (JSON.parse(readFileSync(compareWith, 'utf8')) as CaptureReport);
-    // Apple's model only for today's prompt: it was never asked the tuned one.
-    const helperBinary = pipeline === 'current' ? findHelper() : undefined;
-    const helper = helperBinary === undefined ? undefined : connectHelper(helperBinary);
     try {
       const toRescore = process.env['MODEL_BENCH_RESCORE'];
       if (toRescore) {
@@ -166,23 +161,18 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('capture bench', () => {
         }
         return;
       }
-      const available = await benchProviders(helper, log);
+      // Served models only: Apple's model never reads the job's prompt.
+      const available = await benchProviders(undefined, log);
       if (available.length === 0) {
-        log(
-          'No model to bench: name a served model (MODEL_BENCH_OPENAI, MODEL_BENCH_OLLAMA), or build the desktop helper for the current pipeline.',
-        );
+        log('No model to bench: name a served model (MODEL_BENCH_OPENAI, MODEL_BENCH_OLLAMA).');
       }
       for (const provider of available) {
         const recorded = recording(provider.model);
         const model =
           provider.around === undefined ? recorded.model : provider.around(recorded.model);
-        const contextTokens = (await model.info?.().catch(() => undefined))?.contextTokens;
         const reports: Array<CaptureCaseReport> = [];
         for (const captureCase of cases) {
-          const asked = captureAsk(pipeline, captureCase, {
-            ...(contextTokens === undefined ? {} : { contextTokens }),
-            timeZone: TIME_ZONE,
-          });
+          const asked = captureAsk(pipeline, captureCase);
           const calls = recorded.begin();
           const started = Date.now();
           let read: unknown;
@@ -195,7 +185,7 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('capture bench', () => {
           const [call] = calls;
           const drafts =
             error === undefined
-              ? captureDrafts(pipeline, read, {
+              ? captureDrafts(read, {
                   referenceDate: captureCase.today,
                   text: asked.text,
                   timeZone: TIME_ZONE,
@@ -241,7 +231,6 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('capture bench', () => {
         log(`   report: ${writeReport(outDir, report)}\n`);
       }
     } finally {
-      helper?.close();
       process.stdout.write(`${lines.join('\n')}\n`);
     }
     expect(cases.length).toBeGreaterThan(0);

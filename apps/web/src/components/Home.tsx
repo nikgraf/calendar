@@ -108,7 +108,7 @@ const privacyPoints = [
     title: 'Hide it from screen shares',
   },
   {
-    body: "Quick add and find a time run on a model of their own, on the iPhone and the Mac; dictation and capture run on Apple's on-device models. Nothing is uploaded for them unless you point the Mac at a model server you choose.",
+    body: "Quick add, find a time, capture and Ask your calendar run on a model of their own, on the iPhone and the Mac; dictation runs on Apple's on-device models. Nothing is uploaded for them unless you point the Mac at a model server you choose.",
     title: 'AI on the device',
   },
 ];

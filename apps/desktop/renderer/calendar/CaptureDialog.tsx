@@ -1,24 +1,47 @@
-import {
-  CAPTURE_MODEL_UNAVAILABLE,
-  useModelAvailability,
-  type CaptureState,
-} from '@calendar/app-state';
-import { desktopLanguageModel } from '../ai/desktopModel.ts';
-import { modelUnavailableCopy } from '../ai/modelUnavailableCopy.ts';
+import type { CaptureState } from '@calendar/app-state';
+import { useAssistantModelState } from '../ai/assistantModel.ts';
 import { Dialog } from '../Dialog.tsx';
+import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
 
-/** Why the model could not read the paste, in the quick-add field's words. */
-function ModelUnavailableReason() {
-  const { status } = useModelAvailability(desktopLanguageModel);
-  return modelUnavailableCopy(status).long;
+function CloseButton({ onClose }: { readonly onClose: () => void }) {
+  return (
+    <button
+      className="rounded-lg border border-hairline px-3 py-1.5 text-sm"
+      onClick={onClose}
+      type="button"
+    >
+      Close
+    </button>
+  );
+}
+
+/**
+ * The Assistant's model is not on this Mac: its notice, as Ask your
+ * calendar shows it (the download, its progress, a retry). The paste is
+ * not kept: once the model is here, it is pasted again.
+ */
+function ModelNotice({ onClose }: { readonly onClose: () => void }) {
+  const state = useAssistantModelState();
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-ink-secondary">
+        Events in a text or an image are found by the Assistant’s model, which is not on this Mac.
+      </p>
+      {state === undefined ? null : <AssistantModelNotice state={state} />}
+      <div className="flex justify-end">
+        <CloseButton onClose={onClose} />
+      </div>
+    </div>
+  );
 }
 
 /**
  * What a paste shows while it is being read, and what it says when it
- * could not be: the progress and error states of a capture. The events
- * it finds go to the editor as drafts of one thread (CalendarApp), where
- * each is seen on the grid before anything is written, so there is no
- * list to review here any more.
+ * could not be: the progress and error states of a capture, and the
+ * Assistant's model's notice when it is not here. The events it finds go
+ * to the editor as drafts of one thread (CalendarApp), where each is
+ * seen on the grid before anything is written, so there is no list to
+ * review here any more.
  */
 export function CaptureDialog({
   onClose,
@@ -40,22 +63,12 @@ export function CaptureDialog({
           <p className="text-sm text-ink-secondary">
             {state.kind === 'reading' ? 'Reading the image…' : 'Looking for events…'}
           </p>
+        ) : state.kind === 'unavailable' ? (
+          <ModelNotice onClose={onClose} />
         ) : (
           <div className="flex items-center gap-3">
-            <p className="flex-1 text-sm text-ink-secondary">
-              {state.message === CAPTURE_MODEL_UNAVAILABLE ? (
-                <ModelUnavailableReason />
-              ) : (
-                state.message
-              )}
-            </p>
-            <button
-              className="rounded-lg border border-hairline px-3 py-1.5 text-sm"
-              onClick={onClose}
-              type="button"
-            >
-              Close
-            </button>
+            <p className="flex-1 text-sm text-ink-secondary">{state.message}</p>
+            <CloseButton onClose={onClose} />
           </div>
         )}
       </div>

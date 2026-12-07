@@ -9,10 +9,11 @@ plus an offline-tolerant pending-op queue. The editor's Assistant reads
 what is said with a model of the app's own on both platforms (a
 fine-tuned Qwen3.5 0.8B, downloaded once when asked for, run by llama.cpp:
 llama.rn on the iPhone, a bundled `llama-server` on the Mac), and with
-it find a time and Ask your calendar (a question the model plans and
-code answers) once it is downloaded; Apple's on-device AI (Foundation
-Models + SpeechAnalyzer + Vision) powers find-a-time until then,
-dictation and capture from text or photo. Search uses no model: a text
+it find a time, Ask your calendar (a question the model plans and code
+answers) and capture (the events in a pasted or shared text, or in what
+Vision reads off a photo) once it is downloaded; Apple's on-device AI
+(Foundation Models + SpeechAnalyzer + Vision) powers find-a-time until
+then, dictation and text recognition. Search uses no model: a text
 index over everything stored, filters as tokens.
 
 ## Monorepo map
@@ -48,7 +49,8 @@ index over everything stored, filters as tokens.
   reads each phrase with once it is downloaded), how the Assistant works
   as the Create lesson and Settings show it (`assistantFlow.ts`: the
   on-device promise, the four steps, the phrases and speech models), the
-  find-time and capture prompt/normalize/parse pipelines, Ask's prompt
+  find-time prompt/normalize/parse pipeline, capture's prompt and
+  reading (`tunedCapture.ts`, `parseCapture.ts`), Ask's prompt
   and plan reading (`tunedAsk.ts`), the search's date reader
   (`searchDates.ts`), and the deterministic
   fixture model both e2e suites run on. Pure TypeScript; platform
@@ -106,9 +108,9 @@ index over everything stored, filters as tokens.
   `src/settingsCodeInbox.ts` hands a code that arrives from outside to a
   reader); `@expo/ui` for
   drop-in native controls; zero-hop direct backend; @react-native-ai/apple
-  for Apple's on-device model (capture, find a time until the
-  Assistant's model is here); llama.rn for the Assistant's own model,
-  which then finds a time too and plans Ask's questions
+  for Apple's on-device model (find a time until the Assistant's model
+  is here); llama.rn for the Assistant's own model, which then finds a
+  time too, plans Ask's questions and reads captures
   (`src/assistantRuntime.ts`: the download, offered by the Create lesson,
   Settings › Assistant and the Assistant's notice, Wi-Fi
   only unless mobile data is allowed; the Model Spike page measures with
@@ -522,7 +524,7 @@ learned it, never only into a chat or a local memory file.
   model. Paths only Apple's models use (their availability notice, the
   "not ready" fallback, prompt workarounds for them) get no polish; name
   such a gap and leave it, but keep them working while they still run
-  capture and the find-a-time fallback.
+  the find-a-time fallback.
 - Build on a Google or EventKit behaviour only once it is verified: the
   "Verified …" sections of `docs/google-sync-and-testing.md`, or a probe
   against the live test account (ask Nik before the first live run). The

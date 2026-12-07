@@ -1,12 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
-  buildCapturePrompt,
   buildTunedCapturePrompt,
-  CAPTURE_JSON_SCHEMA,
   CAPTURE_TEXT_MARKER,
-  captureTextBudget,
-  normalizeCapture,
   prepareCaptureText,
   type QuickAddPrefill,
   TUNED_CAPTURE_TEXT_CHARS,
@@ -138,12 +134,19 @@ export const loadCaptureCases = (dir: string): ReadonlyArray<CaptureCase> => {
 
 /**
  * How the model is asked: the Assistant's model's own prompt (`tuned`),
- * the teacher's (`teacher`, `train/captureLabel.ts`: the job spelled
- * out, for a model not trained on it), or today's prompt and schema
- * (`current`, Apple's model until the Assistant's reads captures).
+ * or the teacher's (`teacher`, `train/captureLabel.ts`: the job spelled
+ * out, for a model not trained on it).
  */
-export const CAPTURE_PIPELINES = ['tuned', 'teacher', 'current'] as const;
+export const CAPTURE_PIPELINES = ['tuned', 'teacher'] as const;
 export type CapturePipeline = (typeof CAPTURE_PIPELINES)[number];
+
+/**
+ * A report's pipeline: one of today's, or `current`, Apple's model on the
+ * prompt and schema capture had before it moved to the Assistant's model
+ * (the baseline, 2026-12-07). Such a report is compared, never rescored:
+ * the code that made its drafts is gone.
+ */
+export type ReportPipeline = CapturePipeline | 'current';
 
 export interface CaptureAsk {
   readonly jsonSchema: unknown;
@@ -153,47 +156,30 @@ export interface CaptureAsk {
 }
 
 /**
- * A case as the app asks it: the text prepared as the app prepares it,
- * to the budget of the pipeline (`contextTokens`, what the model says it
- * holds, for the current one), in the prompt of the pipeline.
+ * A case as the app asks it: the text prepared as the app prepares it
+ * (`TUNED_CAPTURE_TEXT_CHARS`), in the prompt of the pipeline, without a
+ * schema.
  */
-export const captureAsk = (
-  pipeline: CapturePipeline,
-  captureCase: CaptureCase,
-  { contextTokens, timeZone }: { readonly contextTokens?: number; readonly timeZone: string },
-): CaptureAsk => {
-  if (pipeline !== 'current') {
-    const { text } = prepareCaptureText(captureCase.text, TUNED_CAPTURE_TEXT_CHARS);
-    const asked = { referenceDate: captureCase.today, text };
-    return {
-      jsonSchema: undefined,
-      prompt:
-        pipeline === 'tuned' ? buildTunedCapturePrompt(asked) : buildCaptureLabelPrompt(asked),
-      text,
-    };
-  }
-  const { text } = prepareCaptureText(captureCase.text, captureTextBudget(contextTokens));
+export const captureAsk = (pipeline: CapturePipeline, captureCase: CaptureCase): CaptureAsk => {
+  const { text } = prepareCaptureText(captureCase.text, TUNED_CAPTURE_TEXT_CHARS);
+  const asked = { referenceDate: captureCase.today, text };
   return {
-    jsonSchema: CAPTURE_JSON_SCHEMA,
-    prompt: buildCapturePrompt({ referenceDate: captureCase.today, text, timeZone }),
+    jsonSchema: undefined,
+    prompt: pipeline === 'tuned' ? buildTunedCapturePrompt(asked) : buildCaptureLabelPrompt(asked),
     text,
   };
 };
 
-/** A model's answer as the app makes drafts of it; undefined for an answer that is no reading. */
+/**
+ * A model's answer as the app makes drafts of it; undefined for an answer
+ * that is no reading. The teacher writes whole dates, which the same
+ * reader takes as they are.
+ */
 export const captureDrafts = (
-  pipeline: CapturePipeline,
   answer: unknown,
   { referenceDate, text, timeZone }: { referenceDate: string; text: string; timeZone: string },
-): ReadonlyArray<QuickAddPrefill> | undefined => {
-  if (pipeline !== 'current') {
-    // The teacher writes whole dates, which the same reader takes as they are.
-    return tunedCaptureDrafts(answer, { referenceDate, sourceText: text, timeZone });
-  }
-  return typeof answer === 'object' && answer !== null
-    ? normalizeCapture(answer, { referenceDate, sourceText: text, timeZone })
-    : undefined;
-};
+): ReadonlyArray<QuickAddPrefill> | undefined =>
+  tunedCaptureDrafts(answer, { referenceDate, sourceText: text, timeZone });
 
 /** The parts an expected event is scored on, in the order a report lists them. */
 export const CAPTURE_FIELDS = ['found', 'title', 'day', 'lastDay', 'times', 'place'] as const;
@@ -340,7 +326,7 @@ export interface CaptureScore {
 
 export interface CaptureReport {
   readonly cases: ReadonlyArray<CaptureCaseReport>;
-  readonly pipeline: CapturePipeline;
+  readonly pipeline: ReportPipeline;
   readonly provider: string;
   /** A report scored again (`MODEL_BENCH_RESCORE`): the run whose answers it holds. */
   readonly rescored?:
@@ -383,6 +369,11 @@ export const rescoreCapture = (
   cases: ReadonlyArray<CaptureCase>,
   stamp: { readonly sha: string; readonly when: string },
 ): { readonly left: ReadonlyArray<string>; readonly report: CaptureReport } => {
+  if (before.pipeline === 'current') {
+    throw new Error(
+      'capture: a report of the old prompt (current) is compared with MODEL_BENCH_COMPARE, never rescored',
+    );
+  }
   const byId = new Map(cases.map((each) => [each.id, each]));
   const left: Array<string> = [];
   const kept: Array<CaptureCaseReport> = [];
@@ -396,7 +387,7 @@ export const rescoreCapture = (
     const text = old.prompt.slice(
       old.prompt.indexOf(CAPTURE_TEXT_MARKER) + CAPTURE_TEXT_MARKER.length,
     );
-    const drafts = captureDrafts(before.pipeline, old.answer, {
+    const drafts = captureDrafts(old.answer, {
       referenceDate: now.today,
       text,
       timeZone: before.timeZone,

@@ -711,10 +711,9 @@ separate: it also covers tasks, moves, discards and other-device writes.
   (`| this year | count`), `nothing` words that ask nothing; `new:` or
   `change:` in front of a follow-up (`new: | +7`) asks to plan another
   one like what was found, or to change it, and the editor's Assistant
-  then reads the same words as a turn. A capture text is one event per
-  line of the grammar, on today's prompt and on the Assistant's own
-  (`Events from a text as JSON.`), where a span's day part is
-  `+N..+M`, its first and last day.
+  then reads the same words as a turn. A capture text (`Events from a
+  text as JSON.`) is one event per line of the grammar, a span's day
+  part `+N..+M`, its first and last day.
   Real models are measured, never gated:
   the model bench (`apps/desktop/e2e/bench/`, `MODEL_BENCH=1 E2E=1 pnpm
   exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts`) runs the
@@ -735,7 +734,8 @@ separate: it also covers tasks, moves, discards and other-device writes.
   share (flow 22: the events open the editor's Assistant as one thread,
   `draft-*`, `assistant-*` and `step-*` ids as on the desktop; the
   full-height sheet covers the calendar, which draws no drafts on the
-  phone).
+  phone), and `capture-fixture?assistant=absent&text=…` as one on an
+  iPhone without the Assistant's model, for this launch (its notice).
 - Apple Calendar never hits EventKit in tests: `makeFakeAppleCalendarClient`
   (`packages/apple-calendar/src/fake.ts`) answers like the bridge. It
   keeps series the way EventKit does (master + rules, detached and
@@ -1161,8 +1161,9 @@ move/resize/cancel, slot drag, recurring scopes, RSVP, visibility,
 calendar color, month view, task lane and editor, the sync footer,
 screen privacy in the settings window, the capture hint, the inspector
 and inline editor);
-`capture` (paste-to-drafts on the fixture model, the pasted text in each
-draft's notes); `handsFree` (one
+`capture` (paste-to-drafts on the fixture model, a stretch of days as
+one draft, the pasted text in each draft's notes; without the
+Assistant's model, its notice); `handsFree` (one
 click of the microphone: the first phrase's words show while it is
 said, two phrases land when their words stop on one microphone open
 throughout, the form brought forward does not end the dictation, a
@@ -1206,9 +1207,9 @@ sentence to a date chip with its words left in the field, Undo; Enter
 routed by the words, a place and a person read, plain words opening the
 top result; Clear; kind and a calendar added by hand with no turn; the
 dates popover); `modelProvider` (a served model: a fake
-Ollama in the spec's own process with the fixture model behind it, a
-paste read by capture over HTTP, Settings › AI Model's kind, Test and
-Save, the wording when the server is down); `reminders` (seeded Apple
+Ollama in the spec's own process with the fixture model behind it, find
+a time's sentence read over HTTP, Settings › AI Model's kind, Test and
+Save, no sentence while the server lacks the model); `reminders` (seeded Apple
 rows); `contacts` (seeded Google rows and the guests of seeded past
 events, the one met most first); `appleCalendar` (the in-memory
 EventKit, read-only viewer, moves both ways); `location` (the picker and

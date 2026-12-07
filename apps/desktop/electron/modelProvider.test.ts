@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CAPTURE_JSON_SCHEMA } from '@calendar/ai';
+import { FIND_TIME_JSON_SCHEMA } from '@calendar/ai';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 // The keychain: "encrypts" by prefixing, and can be held (a prompt is up)
@@ -92,7 +92,7 @@ const refusing = (status: number, refuses: (body: Record<string, unknown>) => bo
           { error: { message: "Unsupported parameter: 'reasoning_effort'" } },
           { status },
         )
-      : Response.json({ choices: [{ message: { content: '{"events":[]}' } }] });
+      : Response.json({ choices: [{ message: { content: '{"durationMinutes":30}' } }] });
   });
   return sent;
 };
@@ -106,7 +106,7 @@ const blankOllama = (blank: (body: Record<string, unknown>) => boolean) => {
   vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
     const body = JSON.parse(init.body) as Record<string, unknown>;
     sent.push(body);
-    return Response.json({ message: { content: blank(body) ? '' : '{"events":[]}' } });
+    return Response.json({ message: { content: blank(body) ? '' : '{"durationMinutes":30}' } });
   });
   return sent;
 };
@@ -137,16 +137,21 @@ describe('a served model answering', () => {
       await provider.setModelProvider({ kind, model: 'gemma4' });
       const sent: Array<Record<string, unknown>> = [];
       const content =
-        '{"events":[{"date":"2026-12-05","endTime":null,"isAllDay":null,"location":null,"startTime":"19:00","title":"Dinner"}]}';
+        '{"daysOfWeek":null,"durationMinutes":30,"earliestTime":null,"latestTime":null,"title":"Focus","windowEndDate":null,"windowStartDate":"2026-12-05"}';
       vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
         sent.push(JSON.parse(init.body) as Record<string, unknown>);
         return Response.json(
           kind === 'ollama' ? { message: { content } } : { choices: [{ message: { content } }] },
         );
       });
-      const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nDinner at 7');
+      const answer = await provider.providerGenerate(
+        FIND_TIME_JSON_SCHEMA,
+        'Phrase: 30 min Friday',
+      );
       expect(JSON.parse(answer.json)).toEqual({
-        events: [{ date: '2026-12-05', startTime: '19:00', title: 'Dinner' }],
+        durationMinutes: 30,
+        title: 'Focus',
+        windowStartDate: '2026-12-05',
       });
       expect(sent).toEqual([
         expect.objectContaining(
@@ -162,9 +167,9 @@ describe('a served model answering', () => {
       const { provider } = await launch();
       await provider.setModelProvider({ kind: 'openai', model: 'gpt-4.1-mini' });
       const sent = refusing(status, (body) => 'reasoning_effort' in body);
-      const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
-      expect(JSON.parse(answer.json)).toEqual({ events: [] });
-      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A');
+      expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
+      await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
       expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
     },
   );
@@ -173,10 +178,10 @@ describe('a served model answering', () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
     const sent = refusing(400, () => true);
-    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow(
+    await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A')).rejects.toThrow(
       'HTTP 400',
     );
-    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB')).rejects.toThrow(
+    await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B')).rejects.toThrow(
       'HTTP 400',
     );
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, true, false]);
@@ -189,10 +194,10 @@ describe('a served model answering', () => {
       await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
       let failures = 1;
       const sent = refusing(status, () => failures-- > 0);
-      await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow(
+      await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A')).rejects.toThrow(
         `HTTP ${String(status)}`,
       );
-      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
       expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, true]);
     },
   );
@@ -201,9 +206,9 @@ describe('a served model answering', () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'ollama', model: 'gpt-oss:20b' });
     const sent = blankOllama((body) => 'think' in body);
-    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
-    expect(JSON.parse(answer.json)).toEqual({ events: [] });
-    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A');
+    expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
+    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
     expect(sent.map((body) => 'think' in body)).toEqual([true, false, false]);
   });
 
@@ -211,8 +216,8 @@ describe('a served model answering', () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
     const sent = blankOllama(() => true);
-    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA')).rejects.toThrow();
-    await expect(provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB')).rejects.toThrow();
+    await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A')).rejects.toThrow();
+    await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B')).rejects.toThrow();
     expect(sent.map((body) => 'think' in body)).toEqual([true, false, true, false]);
   });
 
@@ -224,12 +229,12 @@ describe('a served model answering', () => {
     vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
       const body = JSON.parse(init.body) as Record<string, unknown>;
       sent.push(body);
-      const content = 'reasoning_effort' in body ? '' : '{"events":[]}';
+      const content = 'reasoning_effort' in body ? '' : '{"durationMinutes":30}';
       return Response.json({ choices: [{ message: { content } }] });
     });
-    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
-    expect(JSON.parse(answer.json)).toEqual({ events: [] });
-    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A');
+    expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
+    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
   });
 
@@ -239,15 +244,15 @@ describe('a served model answering', () => {
       const { provider } = await launch();
       await provider.setModelProvider({ kind, model: 'gemma4' });
       const sent: Array<Record<string, unknown>> = [];
-      const content = '{"events":[]}';
+      const content = '{"durationMinutes":30}';
       vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
         sent.push(JSON.parse(init.body) as Record<string, unknown>);
         return Response.json(
           kind === 'ollama' ? { message: { content } } : { choices: [{ message: { content } }] },
         );
       });
-      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true });
-      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', { think: true });
+      await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
       const field = kind === 'ollama' ? 'think' : 'reasoning_effort';
       expect(sent.map((body) => field in body)).toEqual([false, true]);
     },
@@ -257,11 +262,11 @@ describe('a served model answering', () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
     const sent = blankOllama((body) => !('think' in body));
-    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', {
+    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', {
       think: true,
     });
-    expect(JSON.parse(answer.json)).toEqual({ events: [] });
-    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB', { think: true });
+    expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
+    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B', { think: true });
     expect(sent.map((body) => 'think' in body)).toEqual([false, true, false, true]);
   });
 
@@ -275,13 +280,13 @@ describe('a served model answering', () => {
       if (!('reasoning_effort' in body)) {
         throw timedOut();
       }
-      return Response.json({ choices: [{ message: { content: '{"events":[]}' } }] });
+      return Response.json({ choices: [{ message: { content: '{"durationMinutes":30}' } }] });
     });
     const given = timeouts();
-    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', {
+    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', {
       think: true,
     });
-    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([false, true]);
     expect(given).toEqual([45_000, 120_000]);
   });
@@ -296,11 +301,13 @@ describe('a served model answering', () => {
       if (sent.length === 1) {
         throw timedOut();
       }
-      return Response.json({ message: { content: 'think' in body ? '' : '{"events":[]}' } });
+      return Response.json({
+        message: { content: 'think' in body ? '' : '{"durationMinutes":30}' },
+      });
     });
     const given = timeouts();
-    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true });
-    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB', { think: true });
+    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', { think: true });
+    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B', { think: true });
     expect(sent.map((body) => 'think' in body)).toEqual([false, true, false, false]);
     expect(given).toEqual([45_000, 120_000, 120_000, 120_000]);
   });
@@ -314,7 +321,7 @@ describe('a served model answering', () => {
       throw new TypeError('fetch failed');
     });
     await expect(
-      provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true }),
+      provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', { think: true }),
     ).rejects.toThrow('fetch failed');
     expect(sent).toHaveLength(1);
   });
@@ -326,11 +333,11 @@ describe('a served model answering', () => {
     vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
       const body = JSON.parse(init.body) as Record<string, unknown>;
       sent.push(body);
-      const content = 'reasoning_effort' in body ? null : '{"events":[]}';
+      const content = 'reasoning_effort' in body ? null : '{"durationMinutes":30}';
       return Response.json({ choices: [{ message: { content, reasoning_content: '…' } }] });
     });
-    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA');
-    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A');
+    expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false]);
   });
 });

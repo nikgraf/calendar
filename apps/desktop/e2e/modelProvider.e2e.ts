@@ -5,15 +5,15 @@ import { makeFixtureLanguageModel } from '@calendar/ai';
 import { Account, CalendarInfo } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp } from './harness.ts';
-import type { PageKit } from './page.ts';
 
 // A served model: the app's main process talks Ollama's API to a server
 // on this machine. The server here is a fake that answers like Ollama
 // (`/api/tags`, `/api/chat` with `format`) with the deterministic fixture
 // model from @calendar/ai behind it, so the whole path — Settings,
-// main-process HTTP, a paste read into events (capture: the Assistant runs
-// the app's own model, never a served one) — runs without Ollama or Apple
-// Intelligence, and nothing depends on the date.
+// main-process HTTP, find a time's sentence read into a search (all a
+// served model still answers: the Assistant and capture run the app's own
+// model, never a served one) — runs without Ollama or Apple Intelligence,
+// and nothing depends on the date.
 const seed = {
   accounts: [
     new Account({
@@ -45,17 +45,29 @@ const seed = {
 const MODEL = 'fixture-model';
 /** The key the fake's /v1 routes want. */
 const SECRET = 'e2e-secret';
-const blockAt = ($: PageKit, start: string) =>
-  $.has(`[data-testid="draft-block"][data-draft-start="${start}"]`);
-/** A paste of `text` on the calendar, as the OS delivers it: capture reads it with the served model. */
-const paste = (_: PageKit, text: string) => {
-  const data = new DataTransfer();
-  data.setData('text/plain', text);
-  window.dispatchEvent(
-    new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }),
-  );
+/** A find-a-time sentence the fixture reads: its title after the bar. */
+const SENTENCE = 'find 30 min tomorrow | Focus';
+
+/** A new event's form with find a time open: its sentence field once the model is ready. */
+const openFindTime = async (app: App) => {
+  const { cdp } = app;
+  const add = await cdp.locate('button[aria-label="New event"]');
+  await cdp.click(add.x, add.y);
+  await cdp.waitUntil(() => document.body.textContent.includes('New event'));
+  await cdp.showEditorView('form');
+  await cdp.clickTestId('find-time');
+  await cdp.waitUntil(($) => $.has('[data-testid="find-time-fields"]'));
 };
-const captureSays = ($: PageKit, words: string) => $.text('[data-capture-state]').includes(words);
+
+/** Types the sentence into find a time and waits until the server was asked. */
+const askFindTime = async (app: App, asked: () => number) => {
+  const { cdp } = app;
+  await cdp.waitUntil(($) => $.has('[data-testid="find-time-phrase"]'));
+  const before = asked();
+  await cdp.type('[data-testid="find-time-phrase"]', SENTENCE);
+  await cdp.pressEnter();
+  await expect.poll(asked).toBeGreaterThan(before);
+};
 
 interface ChatRequest {
   readonly format: unknown;
@@ -83,6 +95,8 @@ const fakeOllama = async (): Promise<{
   readonly completions: Array<Completion>;
   readonly port: number;
   readonly server: Server;
+  /** How often the app asked for the list, as each status check does. */
+  tagReads: number;
   tags: Array<string>;
 }> => {
   const model = makeFixtureLanguageModel();
@@ -93,6 +107,7 @@ const fakeOllama = async (): Promise<{
     completions,
     port: 0,
     server: null as unknown as Server,
+    tagReads: 0,
     tags: [`${MODEL}:latest`],
   };
   const server = createServer((request, response) => {
@@ -101,6 +116,7 @@ const fakeOllama = async (): Promise<{
       response.end(JSON.stringify(body));
     };
     if (request.method === 'GET' && request.url === '/api/tags') {
+      fake.tagReads += 1;
       send(200, { models: fake.tags.map((name) => ({ model: name, name })) });
       return;
     }
@@ -151,7 +167,7 @@ const fakeOllama = async (): Promise<{
                   choices: [
                     {
                       message: {
-                        content: JSON.stringify({ location: null, ...(answer as object) }),
+                        content: JSON.stringify({ earliestTime: null, ...(answer as object) }),
                         role: 'assistant',
                       },
                     },
@@ -199,37 +215,20 @@ describe('A served model', () => {
     }
   });
 
-  it('reads a paste over HTTP with a guided generation', async () => {
-    const { cdp } = app;
-    await cdp.evaluate(paste, 'Dinner | +2 | 19:00-20:00\nReview | +2 | 21:00-22:00');
-    await cdp.waitUntil(blockAt, '19:00');
+  it("reads find a time's sentence over HTTP with a guided generation, thinking as the model defaults", async () => {
+    await openFindTime(app);
+    await askFindTime(app, () => ollama.chats.length);
     const chat = ollama.chats.at(-1)!;
     expect(chat.model).toBe(MODEL);
     expect(chat.options.temperature).toBe(0);
     expect(chat.options.num_ctx).toBe(16_384);
     // The strict schema travels as Ollama's `format`: grammar-constrained, like the helper,
-    // every field written (null where the text has none), and no thinking first.
-    expect(chat.format).toMatchObject({ properties: { events: {} }, type: 'object' });
-    expect(JSON.stringify(chat.format)).toContain('"location":{"type":["string","null"]}');
-    expect(chat.think).toBe(false);
-    expect(chat.messages[0]?.content).toContain('Dinner | +2 | 19:00-20:00');
-  });
-
-  it("lets find a time think: its sentence goes without Ollama's switch", async () => {
-    const { cdp } = app;
-    const add = await cdp.locate('button[aria-label="New event"]');
-    await cdp.click(add.x, add.y);
-    await cdp.waitUntil(() => document.body.textContent.includes('New event'));
-    await cdp.showEditorView('form');
-    await cdp.clickTestId('find-time');
-    await cdp.waitUntil(($) => $.has('[data-testid="find-time-phrase"]'));
-    const asked = ollama.chats.length;
-    await cdp.type('[data-testid="find-time-phrase"]', 'find 30 min tomorrow | Focus');
-    await cdp.pressEnter();
-    await expect.poll(() => ollama.chats.length).toBeGreaterThan(asked);
-    const chat = ollama.chats.at(-1)!;
-    expect(chat.format).toMatchObject({ properties: { windowStartDate: {} } });
+    // every field written (null where the sentence has none).
+    expect(chat.format).toMatchObject({ properties: { windowStartDate: {} }, type: 'object' });
+    expect(JSON.stringify(chat.format)).toContain('"title":{"type":["string","null"]}');
+    // Find a time thinks: its sentence goes without Ollama's switch.
     expect('think' in chat).toBe(false);
+    expect(chat.messages[0]?.content).toContain(SENTENCE);
   });
 
   it('is set up in Settings › AI Model: the kind, a test of the server, the saved endpoint', async () => {
@@ -357,17 +356,17 @@ describe('A served model', () => {
     );
     await app.closeSettings();
 
-    // A paste over the OpenAI shape: strict schema out, nulls stripped on the way back.
+    // Find a time over the OpenAI shape: strict schema out, nulls stripped on the way back.
     const { cdp } = app;
-    await cdp.evaluate(paste, 'Review | +1 | 10:00-11:00\nLunch | +1 | 12:00-13:00');
-    await cdp.waitUntil(blockAt, '10:00');
+    await openFindTime(app);
+    await askFindTime(app, () => ollama.completions.length);
     const completion = ollama.completions.at(-1)!;
     expect(completion.response_format.json_schema.strict).toBe(true);
     expect(JSON.stringify(completion.response_format.json_schema.schema)).toContain(
-      '"location":{"type":["string","null"]}',
+      '"title":{"type":["string","null"]}',
     );
-    expect(completion.reasoning_effort).toBe('none');
-    // The paste's drafts are unsaved: leaving asks first.
+    // Thinking as the model defaults, as on Ollama.
+    expect('reasoning_effort' in completion).toBe(false);
     await cdp.discardEditor();
 
     // Back to Ollama for the tests below.
@@ -385,29 +384,20 @@ describe('A served model', () => {
     await app.closeSettings();
   });
 
-  it('says the model is not on the server when Ollama lists nothing', async () => {
+  it("offers find a time's sentence only while the server has the model", async () => {
     // Review: a fresh Ollama lists no models at all, which used to read as ready.
     ollama.tags = [];
     const { cdp } = app;
-    await cdp.evaluate(paste, 'Dinner | +2 | 19:00-20:00\nReview | +2 | 21:00-22:00');
-    await cdp.waitUntil(captureSays, `does not have "${MODEL}"`);
-    await cdp.pressEscape();
+    const reads = ollama.tagReads;
+    await openFindTime(app);
+    // The check that opening ran has answered: only the form's own fields.
+    await expect.poll(() => ollama.tagReads).toBeGreaterThan(reads);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await cdp.evaluate(($) => $.has('[data-testid="find-time-phrase"]'))).toBe(false);
+    // Pulled meanwhile: an editor opened again asks the server again, and offers it.
     ollama.tags = [`${MODEL}:latest`];
-  });
-
-  it('says which server is down when the endpoint cannot be reached', async () => {
-    const settings = await app.openSettings('model');
-    await settings.waitUntil(($) => $.has('[data-testid="model-url"]'));
-    await settings.evaluate(($) => $.el('[data-testid="model-url"]')!.focus());
-    await settings.evaluate(() => document.execCommand('selectAll'));
-    // A port nothing listens on.
-    await settings.type('[data-testid="model-url"]', 'http://127.0.0.1:9');
-    await settings.clickTestId('model-save');
-    await settings.waitUntil(($) => $.has('[data-testid="model-saved"]'));
-    await app.closeSettings();
-
-    const { cdp } = app;
-    await cdp.evaluate(paste, 'Dinner | +2 | 19:00-20:00\nReview | +2 | 21:00-22:00');
-    await cdp.waitUntil(captureSays, 'Ollama at http://127.0.0.1:9 is not reachable');
+    await cdp.discardEditor();
+    await openFindTime(app);
+    await cdp.waitUntil(($) => $.has('[data-testid="find-time-phrase"]'));
   });
 });

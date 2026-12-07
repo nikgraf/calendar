@@ -1,14 +1,12 @@
-import {
-  buildCapturePrompt,
-  CAPTURE_JSON_SCHEMA,
-  captureNotes,
-  captureTextBudget,
-  normalizeCapture,
-  prepareCaptureText,
-} from './capture.ts';
+import { captureNotes, prepareCaptureText } from './capture.ts';
 import { ModelUnavailableError, type LanguageModel } from './model.ts';
 import type { QuickAddPrefill } from './normalizeQuickAdd.ts';
 import type { ImageInput, TextRecognizer } from './textRecognition.ts';
+import {
+  buildTunedCapturePrompt,
+  TUNED_CAPTURE_TEXT_CHARS,
+  tunedCaptureDrafts,
+} from './tunedCapture.ts';
 
 /** What the user pasted or shared. */
 export type CaptureSource =
@@ -36,12 +34,12 @@ export type CaptureResult =
 const UNREADABLE = "That couldn't be read — try again or paste the text instead.";
 
 /**
- * A text or an image in, editor prefills out. Only OCR and the model call
- * are impure; text preparation, prompt building and normalization are pure
- * around them, so the whole path runs against fakes in tests.
- *
- * Reading an image on OS 27 can later skip OCR and hand the image to the
- * model itself — that is one more branch here, nothing above changes.
+ * A text or an image in, editor prefills out, read by the Assistant's own
+ * model (`tunedCapture.ts`): `model` is that model, and without it the
+ * capture is unavailable (`ModelUnavailableError`), as Ask your calendar
+ * is. Only OCR and the model call are impure; text preparation, the
+ * prompt and the reading of the answer are pure around them, so the whole
+ * path runs against fakes in tests.
  */
 export const parseCapture = async (
   { model, recognizer }: { model: LanguageModel; recognizer: TextRecognizer },
@@ -75,9 +73,8 @@ export const parseCapture = async (
     raw = source.text;
   }
 
-  // A provider with a larger context reads more of a long paste.
-  const info = await model.info?.().catch(() => undefined);
-  const { text, truncated } = prepareCaptureText(raw, captureTextBudget(info?.contextTokens));
+  // The model reads as much text as its training rows held, on every device.
+  const { text, truncated } = prepareCaptureText(raw, TUNED_CAPTURE_TEXT_CHARS);
   if (!text) {
     return { kind: 'rejected', reason: 'There was nothing to read.' };
   }
@@ -86,20 +83,16 @@ export const parseCapture = async (
   let parsed: unknown;
   try {
     parsed = await model.generateJson({
-      jsonSchema: CAPTURE_JSON_SCHEMA,
-      prompt: buildCapturePrompt({ referenceDate, text, timeZone }),
+      jsonSchema: undefined,
+      prompt: buildTunedCapturePrompt({ referenceDate, text }),
     });
   } catch {
     return { kind: 'rejected', reason: UNREADABLE };
   }
-  if (typeof parsed !== 'object' || parsed === null) {
+  const drafts = tunedCaptureDrafts(parsed, { referenceDate, sourceText: text, timeZone });
+  if (drafts === undefined) {
     return { kind: 'rejected', reason: UNREADABLE };
   }
-  const drafts = normalizeCapture(parsed, {
-    referenceDate,
-    sourceText: text,
-    timeZone,
-  });
   if (drafts.length === 0) {
     return { kind: 'rejected', reason: 'No dated events were found.' };
   }

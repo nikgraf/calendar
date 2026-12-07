@@ -1,18 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  buildCapturePrompt,
-  CAPTURE_JSON_SCHEMA,
-  CAPTURE_TEXT_MARKER,
   captureNotes,
-  MAX_CAPTURE_EVENTS,
   MAX_CAPTURE_NOTES_CHARS,
-  MAX_CAPTURE_TEXT_CHARS,
-  normalizeCapture,
-  prepareCaptureText,
+  prepareCaptureText as prepareAt,
   resolveUnstatedYear,
 } from './capture.ts';
 
-const CONTEXT = { referenceDate: '2026-09-20', sourceText: '', timeZone: 'Europe/Vienna' };
+/** The cap the tests read with: the model's (`TUNED_CAPTURE_TEXT_CHARS`), the one the app uses. */
+const MAX_TEXT = 4000;
+const prepareCaptureText = (raw: string) => prepareAt(raw, MAX_TEXT);
 const at = (referenceDate: string, sourceText = '') => ({ referenceDate, sourceText });
 
 describe('prepareCaptureText', () => {
@@ -57,7 +53,7 @@ describe('prepareCaptureText', () => {
     const raw = Array.from({ length: 100 }, () => line).join('\n');
     const { text, truncated } = prepareCaptureText(raw);
     expect(truncated).toBe(true);
-    expect(text.length).toBeLessThanOrEqual(MAX_CAPTURE_TEXT_CHARS);
+    expect(text.length).toBeLessThanOrEqual(MAX_TEXT);
     expect(text.endsWith('end')).toBe(true);
   });
 });
@@ -169,77 +165,5 @@ describe('resolveUnstatedYear', () => {
 
   it('constrains Feb 29 when the next year has none', () => {
     expect(resolveUnstatedYear('2028-02-29', at('2028-12-01'))).toBe('2029-02-28');
-  });
-});
-
-describe('normalizeCapture', () => {
-  it('validates each item like quick-add and sorts by when', () => {
-    const drafts = normalizeCapture(
-      {
-        events: [
-          { date: '2026-09-22', startTime: '14:00', title: 'Review' },
-          { date: '2026-09-21', isAllDay: true, title: 'Offsite' },
-          { date: '2026-09-22', location: 'Room 4', startTime: '09:00', title: 'Standup' },
-        ],
-      },
-      CONTEXT,
-    );
-    expect(drafts.map((draft) => `${draft.date} ${draft.startTime} ${draft.title}`)).toEqual([
-      '2026-09-21 00:00 Offsite',
-      '2026-09-22 09:00 Standup',
-      '2026-09-22 14:00 Review',
-    ]);
-    expect(drafts[1]).toMatchObject({ endTime: '10:00', isAllDay: false, location: 'Room 4' });
-  });
-
-  it('drops undated items instead of placing them on today', () => {
-    const drafts = normalizeCapture(
-      { events: [{ title: 'Someday' }, { date: 'next week', title: 'Vague' }] },
-      CONTEXT,
-    );
-    expect(drafts).toEqual([]);
-  });
-
-  it('drops duplicates and tolerates junk', () => {
-    const item = { date: '2026-09-22', startTime: '09:00', title: 'Standup' };
-    const drafts = normalizeCapture(
-      {
-        events: [item, { ...item, title: 'standup' }, null as never, 'x' as never, { title: ' ' }],
-      },
-      CONTEXT,
-    );
-    expect(drafts).toHaveLength(1);
-    expect(normalizeCapture({}, CONTEXT)).toEqual([]);
-  });
-
-  it('caps the number of events', () => {
-    const events = Array.from({ length: MAX_CAPTURE_EVENTS + 3 }, (_, index) => ({
-      date: '2026-10-01',
-      title: `Talk ${String(index).padStart(2, '0')}`,
-    }));
-    expect(normalizeCapture({ events }, CONTEXT)).toHaveLength(MAX_CAPTURE_EVENTS);
-  });
-
-  it('applies the unstated-year rule per item', () => {
-    const drafts = normalizeCapture(
-      { events: [{ date: '2026-01-10', title: 'Kickoff' }] },
-      { ...CONTEXT, sourceText: 'Kickoff on Jan 10' },
-    );
-    expect(drafts[0]?.date).toBe('2027-01-10');
-  });
-});
-
-describe('buildCapturePrompt and schema', () => {
-  it('ends with the marker and the text, and names today', () => {
-    const prompt = buildCapturePrompt({ ...CONTEXT, text: 'Dinner Friday' });
-    expect(prompt).toContain('Today is 2026-09-20 in time zone Europe/Vienna');
-    expect(prompt.endsWith(`${CAPTURE_TEXT_MARKER}Dinner Friday`)).toBe(true);
-  });
-
-  it('asks for an array of dated items without a repeat', () => {
-    const item = CAPTURE_JSON_SCHEMA.properties.events.items;
-    expect(item.required).toEqual(['date', 'title']);
-    expect(Object.keys(item.properties)).not.toContain('recurrence');
-    expect(CAPTURE_JSON_SCHEMA.properties.events.maxItems).toBe(MAX_CAPTURE_EVENTS);
   });
 });

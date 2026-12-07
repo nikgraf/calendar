@@ -175,7 +175,6 @@ export const createAssistantModel = ({
       queue = next.catch(() => undefined);
       return next;
     },
-    info: async () => ({ name: 'Solunivo quick add' }),
     leave: async () => {
       await letGo();
     },

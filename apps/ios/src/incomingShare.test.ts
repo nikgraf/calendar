@@ -205,6 +205,11 @@ describe('fixtureShareFromUrl', () => {
     expect(fixtureShareFromUrl('solunivo-dev://capture-fixture?text=Standup%20%7C%20%2B0')).toEqual(
       { kind: 'text', text: 'Standup | +0' },
     );
+    expect(
+      fixtureShareFromUrl(
+        'solunivo-dev://capture-fixture?assistant=absent&text=Standup%20%7C%20%2B0',
+      ),
+    ).toEqual({ kind: 'text', text: 'Standup | +0' });
     expect(fixtureShareFromUrl('solunivo://expo-sharing')).toBeUndefined();
     expect(fixtureShareFromUrl('solunivo-dev://capture-fixture?text=%E0%A4%A')).toBeUndefined();
   });

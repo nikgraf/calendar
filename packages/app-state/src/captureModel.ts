@@ -24,6 +24,8 @@ export type CaptureState =
   | { readonly kind: 'extracting' }
   | { readonly kind: 'idle' }
   | { readonly kind: 'reading' }
+  /** The Assistant's model is not on the device: the caller shows its notice. */
+  | { readonly kind: 'unavailable' }
   | {
       readonly kind: 'review';
       /** The text the rows were read from, for their notes. */
@@ -36,6 +38,7 @@ export type CaptureState =
 /** What one capture run reports back, in order. */
 export type CaptureEvent =
   | { readonly kind: 'error'; readonly message: string }
+  | { readonly kind: 'unavailable' }
   | { readonly kind: 'phase'; readonly phase: CapturePhase }
   | {
       readonly drafts: ReadonlyArray<EventEditorPrefill>;
@@ -46,15 +49,14 @@ export type CaptureEvent =
     }
   | { readonly kind: 'single'; readonly notes: string; readonly prefill: EventEditorPrefill };
 
-export const CAPTURE_MODEL_UNAVAILABLE = 'The on-device model is unavailable.';
-
 const IDLE: CaptureState = { kind: 'idle' };
 
 /**
  * One capture, start to finish, as events: the phases while it runs, then
  * exactly one of `single` (open the editor directly), `review` (show the
- * list) or `error`. Pure apart from the model and OCR calls, so it is the
- * part under test; the hook below only threads it into React state.
+ * list), `unavailable` (the Assistant's model is not here) or `error`.
+ * Pure apart from the model and OCR calls, so it is the part under test;
+ * the hook below only threads it into React state.
  */
 export const runCapture = async (
   {
@@ -73,13 +75,11 @@ export const runCapture = async (
       timeZone,
     });
   } catch (error) {
-    emit({
-      kind: 'error',
-      message:
-        error instanceof ModelUnavailableError
-          ? CAPTURE_MODEL_UNAVAILABLE
-          : "That couldn't be read — try again.",
-    });
+    emit(
+      error instanceof ModelUnavailableError
+        ? { kind: 'unavailable' }
+        : { kind: 'error', message: "That couldn't be read — try again." },
+    );
     return;
   }
   if (result.kind === 'rejected') {
@@ -119,6 +119,8 @@ export const applyCaptureEvent = (event: CaptureEvent): CaptureState => {
       };
     case 'single':
       return IDLE;
+    case 'unavailable':
+      return { kind: 'unavailable' };
   }
 };
 
@@ -142,6 +144,7 @@ export const useCaptureModel = ({
   recognizer,
   timeZone,
 }: {
+  /** The Assistant's own model: capture is one of its jobs (`parseCapture`). */
   readonly model: LanguageModel;
   /**
    * Takes several found events instead of the review list (both apps

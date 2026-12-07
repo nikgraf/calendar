@@ -37,12 +37,12 @@ import {
   useState,
 } from 'react';
 import { AppState, Linking } from 'react-native';
-import { showAssistantAbsent } from '../assistantRuntime.ts';
+import { assistantCaptureModel, showAssistantAbsent } from '../assistantRuntime.ts';
 import { backendClient } from '../backend.ts';
 import { fixtureShareFromUrl, settingsCodeOf, takeIncomingShare } from '../incomingShare.ts';
 import { launchUrl } from '../launchUrl.ts';
 import { subscribeNotificationTaps } from '../notifications.ts';
-import { languageModel, modelFixture, textRecognizer } from '../model.ts';
+import { modelFixture, textRecognizer } from '../model.ts';
 import { forceOnboarding } from '../onboarding.ts';
 import { deliverSettingsCode } from '../settingsCodeInbox.ts';
 import { CaptureBanner } from './CaptureBanner.tsx';
@@ -348,7 +348,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
     });
   };
   const capture = useCaptureModel({
-    model: languageModel,
+    model: assistantCaptureModel(),
     onMany: (prefills, truncated, notes) =>
       openThread(prefills, notes, truncated ? TRUNCATED_NOTE : undefined),
     onSingle: (prefill, notes) => openThread([prefill], notes),
@@ -457,6 +457,11 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       }
       const fixtureSource = modelFixture ? fixtureShareFromUrl(url) : undefined;
       if (fixtureSource) {
+        // `?assistant=absent&text=…`: as on an iPhone without the Assistant's
+        // model yet, so the share ends in its notice (flow 22).
+        if (/[?&]assistant=absent&/i.test(url)) {
+          showAssistantAbsent();
+        }
         onIncoming(fixtureSource);
       }
     };

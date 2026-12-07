@@ -207,6 +207,8 @@ export interface FinderChoice {
 interface AssistantRuntime {
   /** What asks the calendar: the Assistant's model, or the fixture model (e2e). */
   readonly asker: LanguageModel;
+  /** What reads a share: the same model, ready only where the Assistant is (`assistantCaptureModel`). */
+  readonly capture: LanguageModel;
   readonly download: AssistantDownload;
   /** Find a time on the Assistant's model (or the fixture model, e2e), and with the word rules on Apple's. */
   readonly finders: { readonly own: FinderChoice; readonly rules: FinderChoice };
@@ -229,6 +231,10 @@ const makeRuntime = (): AssistantRuntime => {
   const own = modelFixture ? languageModel : model;
   return {
     asker: own,
+    capture: {
+      generateJson: (request) => own.generateJson(request),
+      status: async () => statusNow(stateNow()),
+    },
     download,
     finders: {
       own: { finder: tunedFinder(own), model: own },
@@ -278,6 +284,10 @@ const subscribeState = (listener: () => void): (() => void) => {
 };
 const stateNow = (): AssistantModelState => (absent ? ABSENT : runtime().download.getState());
 
+/** Where the Assistant's model stands for what asks it: the fixture model is ready unless a flow says it is absent. */
+const statusNow = (state: AssistantModelState): ModelStatus =>
+  modelFixture && state.kind === 'unsupported' ? 'ready' : statusOf(state);
+
 /** The download's state, for a screen that shows it. */
 export const useAssistantModelState = (): AssistantModelState =>
   useSyncExternalStore(subscribeState, stateNow);
@@ -304,11 +314,16 @@ export const useAsker = (): {
   readonly status: ModelStatus | null;
 } => {
   const state = useAssistantModelState();
-  return {
-    model: runtime().asker,
-    status: modelFixture && state.kind === 'unsupported' ? 'ready' : statusOf(state),
-  };
+  return { model: runtime().asker, status: statusNow(state) };
 };
+
+/**
+ * Capture on this iPhone: the Assistant's model (the fixture model, e2e),
+ * whose status is where the model stands, so a share without it ends in
+ * the model's notice (`CaptureBanner`) — under the fixture model too,
+ * once a flow says it is absent.
+ */
+export const assistantCaptureModel = (): LanguageModel => runtime().capture;
 
 /** The model's one action, from the Assistant's notice or the lesson's banner. */
 export const runAssistantModelAction = (action: 'download' | 'mobile' | 'retry'): void => {

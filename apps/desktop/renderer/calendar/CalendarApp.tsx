@@ -63,8 +63,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { desktopLanguageModel } from '../ai/desktopModel.ts';
 import { backend } from '../backend.ts';
+import { desktopAssistantModel } from '../ai/assistantModel.ts';
 import { desktopTextRecognizer } from '../ai/desktopTextRecognizer.ts';
 import { Dialog, isDialogOpen } from '../Dialog.tsx';
 import { NoticeStack } from '../NoticeStack.tsx';
@@ -371,7 +371,7 @@ function CalendarBody({
   // Several events found: the same thread, with a draft each (the review
   // list the dialog used to show), and its warning when the text was cut.
   const capture = useCaptureModel({
-    model: desktopLanguageModel,
+    model: desktopAssistantModel,
     onMany: (prefills, truncated, notes) =>
       openThread(
         prefills.map((prefill) => ({ kind: 'event', prefill })),

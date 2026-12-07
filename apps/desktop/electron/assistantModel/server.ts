@@ -21,7 +21,8 @@ export const ANSWER_LIMIT_MS = 30_000;
 /** Loading the model and opening the socket. */
 const START_LIMIT_MS = 60_000;
 const IDLE_SECONDS = 600;
-const MAX_ANSWER_TOKENS = 512;
+/** A capture of eight events runs to about 500 tokens; a draft is under 200. */
+const MAX_ANSWER_TOKENS = 768;
 
 /** This launch's socket: short, since a UNIX socket's path holds at most 104 bytes. */
 export const socketPathFor = (folder: string, pid: number): string =>

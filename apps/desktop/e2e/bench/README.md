@@ -513,9 +513,12 @@ against the events a person would put in the calendar:
 MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/captureBench.e2e.ts
 ```
 
-`MODEL_BENCH_PIPELINE=current` asks today's prompt and schema
-(`buildCapturePrompt`) on Apple's model through the helper, as the app
-does until the Assistant's model reads captures. A case names its own
+`MODEL_BENCH_PIPELINE=teacher` asks the teacher's prompt
+(`train/captureLabel.ts`) instead, for a model not trained on the job.
+Before capture moved to the Assistant's model it asked Apple's model with
+a prompt and schema of its own; that run (2026-12-07, `current` in its
+report) is the baseline a new model is compared with
+(`MODEL_BENCH_COMPARE`), never rescored. A case names its own
 day (`today`: a text holds its dates written out, and "next Friday"
 moves with the day), the text, and every event with every part
 (`capture.ts` says how): the titles a person would accept, the day and a
