@@ -202,6 +202,7 @@ export const parseFindTime = async (
     raw = await model.generateJson({
       jsonSchema: FIND_TIME_JSON_SCHEMA,
       prompt: buildFindTimePrompt({ phrase, referenceDate, timeZone }),
+      think: true,
     });
   } catch {
     return { kind: 'rejected', reason: "That couldn't be read — try rephrasing." };

@@ -120,20 +120,15 @@ was written; re-verify before starting one.
       bar and on the switch between the views (a native build);
       answering the Assistant's question by voice ("the first one", a
       model task with bench cases, not a word list).
-- [ ] Served-model follow-ups (shipped in #184, `docs/decisions.md` →
-      AI) — a served model now answers only capture, and find a time
-      until the Assistant's model is here; capture has no bench: measure
-      it first. Then: no thinking and
-      the strict schema on Ollama (the app sends the schema as `format`
-      with only the title required and turns thinking off on neither
-      route; on Assistant phrases, 2026-11-11, Gemma 4 E2B scored 40 of
-      70 at 4.1 s a turn asked that way, and 59 at 0.7 s over the
-      OpenAI-compatible route with every field required and
-      `reasoning_effort: "none"`); the model's own context from Ollama's
-      `/api/show` instead of the fixed `num_ctx`; image input for a
-      served model (Gemma 4 takes images, so capture could skip OCR); the
-      `ModelInfo` capability record beyond the context (modalities,
-      guided JSON) once a feature reads it.
+- [ ] Served-model follow-ups (shipped in #184, #405 and #408,
+      `docs/decisions.md` → AI) — a served model now answers only
+      capture, and find a time until the Assistant's model is here;
+      capture has no bench (#405 measured it with a throwaway probe).
+      Then: the model's own context from Ollama's `/api/show` instead of
+      the fixed `num_ctx`; image input for a served model (Gemma 4 takes
+      images, so capture could skip OCR); the `ModelInfo` capability
+      record beyond the context (modalities, guided JSON) once a feature
+      reads it.
 - [ ] A to-do's repeat from the Assistant — "water the plants every
       Monday" as a to-do: its result keeps only the day, time and title
       (`answerResult`, `convertQuickAddItem`), so a repeat said for it is
@@ -169,22 +164,15 @@ was written; re-verify before starting one.
       (`apps/desktop/e2e/bench/README.md` → Recordings): on an English
       phone with Parakeet, 27 of the 83 places asked are missed and 20
       are only offered (2026-11-27, #385). A list of the area's names
-      is not the way (`docs/decisions.md` → "No list of an area's place
-      names"). Two things its spike turned up, each to measure before it
-      is built: its ranking by letters and sound over the user's own
-      places (counted offline on the spike's 83 heard place texts, the
-      40 places they mean put in as past places: on the location text
-      alone the place meant comes first for 76, for 51 with
-      `rankPastPlaces`; with the hearing's other readings for 79, for
-      62 at most in the app, which only offers what a reading finds;
-      none is wrong from a score of 0.90; the bench's lookup knows only
-      home and work as history, so the whole way is unmeasured, and
-      Parakeet already corrects some of these hearings), and the places the
-      lookup takes unasked that are not the place meant (12 of 46 in
-      the spike's run of 2026-11-29, "Bölton" took Bolton; six of the twelve are
-      MapKit matches by words alone, a kind that was right once and
-      wrong six times on the heard texts, unchecked on the written
-      ones).
+      is not the way, nor its spike's likeness score over the user's
+      own places (`docs/decisions.md` → "No list of an area's place
+      names", "No likeness score over the user's own places"). One
+      more thing that spike turned up, to measure before it is fixed:
+      the places the lookup takes unasked that are not the place meant
+      (12 of 46 in the spike's run of 2026-11-29, "Bölton" took Bolton;
+      six of the twelve are MapKit matches by words alone, a kind that
+      was right once and wrong six times on the heard texts, unchecked
+      on the written ones).
 - [ ] Dictation follow-ups (`docs/decisions.md` → AI, "Dictation ends
       on its words, and shows them"; measured on synthetic phrases
       only) — the pauses (900 / 1,200 ms), Reduce Background Noise and

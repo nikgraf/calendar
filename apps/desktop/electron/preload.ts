@@ -30,8 +30,8 @@ contextBridge.exposeInMainWorld('calendarBridge', {
   cameraReadQr: (imageBase64: string) => ipcRenderer.invoke('camera:read-qr', imageBase64),
   contactsStatus: () => ipcRenderer.invoke('contacts:status'),
   logError: (text: string) => ipcRenderer.send('renderer-error', text),
-  modelGenerate: (schema: unknown, prompt: string) =>
-    ipcRenderer.invoke('model:generate', schema, prompt),
+  modelGenerate: (schema: unknown, prompt: string, think: boolean) =>
+    ipcRenderer.invoke('model:generate', schema, prompt, think),
   /** The Swift helper's own status: what dictation and text recognition depend on. */
   modelHelperStatus: () => ipcRenderer.invoke('model:helper-status'),
   modelInfo: () => ipcRenderer.invoke('model:info'),

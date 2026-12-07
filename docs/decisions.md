@@ -1136,6 +1136,16 @@ was cut (pruned 2026-11-17).
   a file per region to build, host and license (ODbL) and a matcher that
   needs an index or native code on the phone, for eight phrases. MapKit
   may not be the list (`docs/platform-notes.md`). Open: todo.md.
+- **No likeness score over the user's own places** (2026-12-04, #412)
+  — the list spike's matcher scores how alike letters and Kölner keys
+  are, where `rankPastPlaces` needs them equal ("Café Speer" → Café
+  Sperl). Nik's 104 recordings, their 40 places as past events, its
+  matches offered from 0.70 and taken from 0.90: with Parakeet listening
+  for the calendar's places 63 pass where the app passes 62, none
+  broken: below the five phrases set beforehand, so Nik dropped it
+  (bench arm: `a8ca8b8a` on `todo/place-index`). Open: phones without
+  Parakeet: Apple's recogniser alone passes 29 against 20, three of the
+  nine by the app's own matching on readings it skips after a take.
 - **Places on a map** (2026-11-16, #334) — "which place?" shows its
   places on one map, numbered like the rows; a pin takes its place. The map
   fits the places within 150 km of each other: pins that would cover
@@ -1719,7 +1729,7 @@ was cut (pruned 2026-11-17).
   grammar-constrained like the helper's guided generation; `num_ctx` per
   call since Ollama's default context is small; `keep_alive` so a
   thread's turns do not reload the model) or any OpenAI-compatible
-  endpoint; picked in Settings › General, with a Test that lists the
+  endpoint; picked in Settings › AI Model, with a Test that lists the
   server's models. The choice, endpoint and model name are device-local
   (`userData/model-provider.json`, never the settings document); a key is
   safeStorage ciphertext only. Rejected: the provider in the renderer
@@ -1729,6 +1739,16 @@ was cut (pruned 2026-11-17).
   by side — the evidence a Gemma download on iOS would need. Open: a
   per-model context from `/api/show`, image input for a served model,
   the `ModelInfo` capability record beyond the context.
+- **A served model thinks only to find a time** (2026-12-04, #405,
+  #408) — both routes ask for every field (the strict schema) and send
+  `think: false` / `reasoning_effort: "none"`, but for find a time's
+  sentences. Gemma 4 E2B: capture 1.5 s a text, not 10, with its times
+  over Ollama's API (15 of 15 events, 3 before); on the bench's plain
+  arm, phrases 116 of 436, not 106, at 2.3 s a turn, not 11, though it
+  fills more fields nobody said; find a time 70 of 124 at 12.5 s with
+  thinking, 38 at 1.4 s without (an empty answer scores 33). Rejected:
+  thinking for all (capture gains nothing at 7× the time), a capture
+  bench now (image input will change what capture reads).
 - **A page that measures an open model on the iPhone** (2026-11-11, #307; it now measures the tuned models only)
   — the development variant can load a GGUF model into the app (llama.rn,
   compiled from the sources its npm package ships, linked into that variant

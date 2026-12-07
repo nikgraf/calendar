@@ -97,7 +97,8 @@ declare global {
       ) => Promise<{ codes: ReadonlyArray<string>; error?: string }>;
       contactsStatus: () => Promise<string>;
       logError?: (text: string) => void;
-      modelGenerate: (schema: unknown, prompt: string) => Promise<{ json: string }>;
+      /** `think`: a served model may reason first (find a time); Apple's model ignores it. */
+      modelGenerate: (schema: unknown, prompt: string, think: boolean) => Promise<{ json: string }>;
       modelHelperStatus: () => Promise<{ helper: boolean }>;
       modelInfo: () => Promise<{ contextTokens?: number; name: string }>;
       modelPrepareSpeech: (
