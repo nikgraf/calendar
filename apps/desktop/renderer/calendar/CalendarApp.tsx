@@ -39,6 +39,7 @@ import {
   useListColorLookup,
   useOnDraftReveal,
   useOverdueTasksStable,
+  useRangeRefreshing,
   useRequestDraftFocus,
   useSearch,
   useSearchField,
@@ -146,6 +147,13 @@ const RESULTS: PanelState = { kind: 'search', selectText: false };
 const isSearching = (panel: PanelState): boolean =>
   panel.kind === 'search' ||
   (panel.kind !== 'rail' && panel.kind !== 'lesson' && panel.fromSearch === true);
+
+/**
+ * The longest an editor's close after its write waits for the grid: a
+ * range read again and again (a sync landing page after page) must not
+ * hold it up.
+ */
+const CLOSE_WAIT_MS = 1000;
 
 /** Where closing a panel leads: from a search result back to the results, else the rail. */
 const backFrom = (panel: PanelState): PanelState =>
@@ -626,13 +634,39 @@ function CalendarBody({
     return () => window.removeEventListener('paste', onPaste);
   }, [capture, dialogOpen]);
 
-  // An editor closes itself — Cancel, or Save and Delete once the write's
-  // reply is back — only while the panel still holds its opening: a reply
-  // landing after another chip, slot or event was opened leaves that one up.
-  const closeEditor = (opening: number) => () =>
-    showPanel((current) =>
-      'opening' in current && current.opening === opening ? backFrom(current) : current,
-    );
+  // An editor closes itself — Save and Delete once the write's reply is
+  // back — only while the panel still holds its opening: a reply landing
+  // after another chip, slot or event was opened leaves that one up. It
+  // closes once the grid holds the write too: the write invalidated the
+  // range before its reply, so the rows are being read again, and closing
+  // at once took the drafts off over rows from before the write (a moved
+  // event stood back at its old time, where a click opened a new event's
+  // form). At most CLOSE_WAIT_MS.
+  const refreshing = useRangeRefreshing(
+    range.startUtc,
+    range.endUtc,
+    utcMsToPlainDate(range.startUtc),
+    utcMsToPlainDate(range.endUtc),
+  );
+  const [closing, setClosing] = useState<number | null>(null);
+  const closeEditor = (opening: number) => () => setClosing(opening);
+  useEffect(() => {
+    if (closing === null) {
+      return undefined;
+    }
+    const close = () => {
+      setClosing(null);
+      showPanel((current) =>
+        'opening' in current && current.opening === closing ? backFrom(current) : current,
+      );
+    };
+    if (!refreshing) {
+      close();
+      return undefined;
+    }
+    const timer = setTimeout(close, CLOSE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [closing, refreshing]);
   // Cancel, the X and the lesson's Skip: the same way back, asked about
   // while the editor holds something.
   const cancelEditor = (opening: number) => () =>

@@ -144,6 +144,24 @@ export const useEventsInRangeStable = (
 };
 
 /**
+ * Whether a range's events or tasks are being read again, the stable
+ * hooks above holding the rows they had meanwhile. A write invalidates
+ * them before its reply resolves, so once the reply is back and this is
+ * false, the rows hold the write.
+ */
+export const useRangeRefreshing = (
+  rangeStartUtc: number,
+  rangeEndUtc: number,
+  startDate: string,
+  endDate: string,
+): boolean => {
+  const atoms = useBackendAtoms();
+  const events = useAtomValue(atoms.eventsInRange(rangeKey(rangeStartUtc, rangeEndUtc)));
+  const tasks = useAtomValue(atoms.tasksInRange(`${startDate}:${endDate}`));
+  return events.waiting || tasks.waiting;
+};
+
+/**
  * Typeahead rows for a query, holding the previous list while the next
  * one loads so a dropdown never flickers empty between keystrokes. An
  * empty query yields [] without asking the backend. `stale` = the rows

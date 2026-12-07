@@ -18,7 +18,7 @@ React UI (desktop renderer / iOS)
   ▼
 @effect/atom-react atoms                 (packages/app-state/src/atoms.ts)
   │  Atom.runtime(Layer.succeed(AppBackend, client))
-  │  reads: Atom.withReactivity([...keys])   writes: runtime.fn({reactivityKeys})
+  │  reads: reactive([...keys])              writes: runtime.fn({reactivityKeys})
   ▼
 BackendClient                            (packages/core/src/backend.ts)
   │  desktop: RpcClient over an Electron IPC frame channel
@@ -2194,6 +2194,12 @@ gateway carries all of it. Details, limits and the threat model:
   shows an event that delete took (`deleteTakes`: the event, or with a
   series' scope its siblings; an editor opened on one meanwhile
   included), so a late reply never closes what was opened since.
+  Save and Delete close it once the grid holds the write too: the write
+  invalidates the range before its reply, and the panel goes when the
+  grid's events and tasks are no longer being read again
+  (`useRangeRefreshing`), at most a second later — closing on the reply
+  took the drafts off over rows from before the write, so a moved event
+  stood back at its old time for a frame or more.
   Every other way the panel changes goes through one gate
   (`CalendarApp`'s `setPanel`): while the editor holds something it
   would lose (`useThreadEditor().unsaved`, or words in the Assistant's

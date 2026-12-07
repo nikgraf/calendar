@@ -199,6 +199,12 @@ const blockAt = ($: PageKit, start: string) =>
 const wasAt = ($: PageKit, start: string) =>
   $.has(`[data-testid="draft-was"][data-draft-start="${start}"]`);
 const traces = ($: PageKit) => $.count('[data-testid="draft-was"]');
+/** A stored event's block on the grid, by what it says: its title and start. */
+const blockTitle = ($: PageKit, id: string) =>
+  $.el(`[data-testid="timed-event-${id}"]`)?.getAttribute('title') ?? null;
+/** A stored to-do's chip in the all-day lane, by where it stands: its day's column. */
+const chipLeft = ($: PageKit, id: string) =>
+  $.el(`[data-testid="all-day-task-${id}"]`)?.getBoundingClientRect().left ?? null;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The top of the title a pane's switch is anchored on (`data-switch-anchor`). */
 const topOf = ($: PageKit, pane: string) =>
@@ -581,8 +587,21 @@ describe('The editor’s Assistant and Form views', () => {
     await cdp.waitUntil(blockAt, '16:00');
     expect(await cdp.evaluate(traces)).toBe(0);
 
+    // The editor goes once the grid holds the write: from the moment it is
+    // gone the event stands where it was saved, never a frame back where it
+    // was without its draft (CI's runner was slow enough for the next
+    // click to land on that empty slot and open a new event's form).
+    const asSaved = await cdp.evaluate(blockTitle, 'evt-review');
+    const atClose = await cdp.noteWhen(
+      ($, _id: string) => !$.has('[data-testid="editor"]'),
+      blockTitle,
+      'evt-review',
+    );
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    const shown = await atClose();
+    expect(shown).not.toBe(asSaved);
+    expect(await cdp.evaluate(blockTitle, 'evt-review')).toBe(shown);
     // The times, and nothing the event already had: its own
     // notification, its guests, its place and notes are as they were, and
     // no flag asks for them to be written again.
@@ -705,8 +724,19 @@ describe('The editor’s Assistant and Form views', () => {
     await cdp.waitUntil(($) => $.text('[data-testid="step-position"]') === '1 of 1');
     expect(await undatedAtStep()).toBe(false);
     expect(await cdp.evaluate(exists, 'task-no-due-date')).toBe(false);
+    // The editor goes once the grid holds a to-do's write as well: from the
+    // moment it is gone the chip stands on its new day.
+    const asSaved = await cdp.evaluate(chipLeft, 'task-loose');
+    const atClose = await cdp.noteWhen(
+      ($, _id: string) => !$.has('[data-testid="editor"]'),
+      chipLeft,
+      'task-loose',
+    );
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    const shown = await atClose();
+    expect(shown).not.toBe(asSaved);
+    expect(await cdp.evaluate(chipLeft, 'task-loose')).toBe(shown);
     await expect.poll(dueDate).toBe(today.add({ days: 1 }).toString());
   });
 
