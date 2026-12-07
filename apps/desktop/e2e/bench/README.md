@@ -189,7 +189,8 @@ thread does. The report keeps the raw model answers per turn.
   on as Ask's copy does (`askCopy` in `check.ts`): on today, without
   its guests, notes, notifications or repeat, remembering its own day,
   which a stretch said of it counts from ("two weeks after that") while
-  the copy still waits on today; "in two weeks" counts from today.
+  the copy still waits on today, until a turn gives it a day
+  (`copyAfterTurn`); "in two weeks" counts from today.
 - The first turn is also held to the **unsaid rule**: a place, a repeat,
   guests, a note, a notification, a calendar or a list is in the draft
   only where the expectation names one. A model taken at its word can invent these,
@@ -531,7 +532,8 @@ one (else an hour after the start, at 23:59 at the latest, as the app
 makes it), the places a
 person would accept or `null`; `"events": []` is a text with no event.
 The drafts are matched with the events, each with the draft on its day
-and start, else on its day, else with its title, and scored part by
+and start, else on its day, else with its title (the title also settles
+two drafts on one day and start), and scored part by
 part: found, title (its words), day, last day, times, place (it holds
 the words of one accepted place). An event no draft stands for is
 missed, a draft no event wants is made up, and a case is right only

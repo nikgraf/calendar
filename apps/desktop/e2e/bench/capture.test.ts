@@ -111,6 +111,23 @@ describe('checkCapture', () => {
     expect(check.events[0]?.failed).toEqual([]);
   });
 
+  it('matches two events on one day and start by their titles, whatever order the drafts come in', () => {
+    // Codex round 1: the drafts come sorted by title, and were matched by their place in the list.
+    const deadline = (title: string) => ({
+      date: '2026-12-11',
+      place: null,
+      start: null,
+      title: [title],
+    });
+    const allDay = (title: string) =>
+      draft({ endTime: '01:00', isAllDay: true, location: undefined, startTime: '00:00', title });
+    const check = checkCapture(
+      [deadline('Rent deadline'), deadline('Insurance deadline')],
+      [allDay('Insurance deadline'), allDay('Rent deadline')],
+    );
+    expect(check.events.map((event) => event.failed)).toEqual([[], []]);
+  });
+
   it('names each part a draft got wrong', () => {
     const check = checkCapture(
       [{ ...dinner, end: '22:00' }],

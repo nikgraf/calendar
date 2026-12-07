@@ -137,6 +137,25 @@ describe('tunedCaptureDrafts', () => {
     ]);
   });
 
+  it('moves a span’s last day with its first when the year the text left out is worked out', () => {
+    // Codex round 1: the first day went to next year, the last stayed and the span was lost.
+    expect(
+      read(
+        { events: [{ date: '2026-01-15', endDate: '2026-01-17', title: 'Holiday' }] },
+        'Holiday from 15 to 17 January',
+      ),
+    ).toEqual([
+      {
+        date: '2027-01-15',
+        endDate: '2027-01-17',
+        endTime: '01:00',
+        isAllDay: true,
+        startTime: '00:00',
+        title: 'Holiday',
+      },
+    ]);
+  });
+
   it('ends an event at 24:00 at the start of the next day', () => {
     // Review: a poster's "20 bis 24 Uhr" was read as one hour.
     expect(

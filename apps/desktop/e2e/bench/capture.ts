@@ -224,12 +224,18 @@ const timesRight = (draft: QuickAddPrefill, event: ExpectedEvent): boolean =>
       draft.startTime === event.start &&
       draft.endTime === (event.end ?? addHour(event.start));
 
-/** How strongly a draft stands for an expected event: its day and start, its day, its title, none. */
+/**
+ * How strongly a draft stands for an expected event: its day and start,
+ * its day, its title, none; the title also settles a tie of day and start
+ * (two deadlines on one day, whatever order the drafts come in).
+ */
 const affinity = (draft: QuickAddPrefill, event: ExpectedEvent): number => {
+  const titled = titleRight(draft, event) ? 1 : 0;
   if (draft.date === event.date) {
-    return (event.start === null ? draft.isAllDay : draft.startTime === event.start) ? 3 : 2;
+    const started = event.start === null ? draft.isAllDay : draft.startTime === event.start;
+    return (started ? 4 : 2) + titled;
   }
-  return titleRight(draft, event) ? 1 : 0;
+  return titled;
 };
 
 /** The drafts matched with the expected events, the strongest pairs first. */

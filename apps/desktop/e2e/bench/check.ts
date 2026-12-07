@@ -10,6 +10,7 @@ import {
   type InviteeChoice,
   resolveInvitees,
 } from '@calendar/app-state/draftInvitees';
+import { copyAfterTurn, type CopyWait } from '@calendar/app-state/copyWait';
 import { convertQuickAddItem, type QuickAddItem } from '@calendar/app-state/quickAddItem';
 import {
   type AttendeeInput,
@@ -37,11 +38,11 @@ export interface BenchDraft {
   readonly choices: ReadonlyArray<InviteeChoice>;
   /**
    * A copy of an entry, as Ask hands it over (`Draft.copyOf` in
-   * app-state): the entry's day and the day the copy waits on. While it
-   * is still there, a stretch said of the entry counts from the entry's
-   * day (`turnDraftOf` in `plain.ts`).
+   * app-state): the entry's day and the day the copy waits on, until a
+   * turn gives it a day (`copyAfterTurn`). While it waits, a stretch said
+   * of the entry counts from the entry's day (`turnDraftOf` in `plain.ts`).
    */
-  readonly copyOf?: { readonly day: string; readonly waits: string } | undefined;
+  readonly copyOf?: CopyWait | undefined;
   readonly guests: ReadonlyArray<AttendeeInput>;
   readonly item: QuickAddItem;
   /** The to-do list the words put a to-do on, by its name as the prompt listed it. */
@@ -166,11 +167,16 @@ export const applyResult = async (
     result.notes === undefined
       ? previous?.notes
       : applyNotesChange(previous?.notes ?? '', result.notes);
+  // A turn that gives a copy its day ends its wait, as the thread's does.
+  const copyOf = copyAfterTurn(previous?.copyOf, {
+    date: result.prefill.date,
+    saidDay: result.kind === 'parsed' && result.saidDay === true,
+  });
   if (result.kind === 'task') {
     return {
       draft: {
         choices: [],
-        copyOf: previous?.copyOf,
+        copyOf,
         guests: [],
         item: { kind: 'task', prefill: result.prefill },
         list: result.list,
@@ -210,7 +216,7 @@ export const applyResult = async (
     draft: {
       calendar: result.calendar ?? previous?.calendar,
       choices,
-      copyOf: previous?.copyOf,
+      copyOf,
       guests,
       item,
       list: result.list ?? previous?.list,

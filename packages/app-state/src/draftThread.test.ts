@@ -410,6 +410,19 @@ describe('turnsOf', () => {
     const moved = refineThread(copied, 'another one at 8', [{ id: 'd1', item: later }], id);
     expect(turnsOf(moved, 'd1')).toEqual(['another one at 8']);
     expect(moved.drafts[0]?.copyOf).toEqual({ day: '2026-08-14', waits: '2026-08-28' });
+    // Codex round 1: a day said ends the wait, the one it waits on too,
+    // and moving back to that day does not start it again.
+    const today = refineThread(moved, 'today', [{ id: 'd1', item: later, saidDay: true }], id);
+    expect(today.drafts[0]).not.toHaveProperty('copyOf');
+    const away = refineThread(
+      moved,
+      'on Monday',
+      [{ id: 'd1', item: { ...later, prefill: { ...later.prefill, date: '2026-08-31' } } }],
+      id,
+    );
+    expect(away.drafts[0]).not.toHaveProperty('copyOf');
+    const back = refineThread(away, 'back to the 28th', [{ id: 'd1', item: later }], id);
+    expect(back.drafts[0]).not.toHaveProperty('copyOf');
     // Undone to the copy, and once more to nothing, as any first step.
     expect(undoTurn(moved).drafts).toEqual(copied.drafts);
     expect(undoTurn(undoTurn(moved)).drafts).toEqual([]);

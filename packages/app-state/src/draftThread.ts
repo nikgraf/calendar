@@ -1,3 +1,4 @@
+import { copyAfterTurn, type CopyWait } from './copyWait.ts';
 import {
   isFinderPhrase,
   type FinderReader,
@@ -133,12 +134,11 @@ export interface Draft {
    */
   readonly asked?: Asked | undefined;
   /**
-   * A copy of an entry an answer found (`askActCopy`): the entry's own
-   * day, and the day the copy waits on for one of its own. While it is
-   * still there, a stretch said of the entry ("two weeks after that")
-   * counts from the entry's day (`turnDraftOf`).
+   * A copy of an entry an answer found, while it waits on today for a
+   * day of its own (`CopyWait`): a turn that gives it one ends the wait
+   * (`copyAfterTurn`).
    */
-  readonly copyOf?: { readonly day: string; readonly waits: string } | undefined;
+  readonly copyOf?: CopyWait | undefined;
   /**
    * Set once the form held the draft, a turn gave it guests or a capture
    * its notes; absent for a draft the form never showed.
@@ -720,6 +720,25 @@ export const turnsOf = (state: DraftThreadState, draftId: string): ReadonlyArray
 const withoutSlots = ({ slots: _slots, ...draft }: Draft): Draft => draft;
 
 /**
+ * The draft as a turn leaves its copy's wait (`copyAfterTurn`): the same
+ * draft where the wait goes on, or where there is none.
+ */
+const waitAfter = (draft: Draft, change: DraftChange | undefined): Draft => {
+  if (draft.copyOf === undefined || change === undefined) {
+    return draft;
+  }
+  const copyOf = copyAfterTurn(draft.copyOf, {
+    date: change.item.prefill.date,
+    saidDay: change.saidDay === true,
+  });
+  if (copyOf !== undefined) {
+    return draft;
+  }
+  const { copyOf: _ended, ...rest } = draft;
+  return rest;
+};
+
+/**
  * A to-do the form held undated, as a turn that gave it a day or a time
  * leaves it: dated — the day is the words' now, no placeholder the form
  * may clear again (and undated once more with Undo). The day counts as
@@ -827,7 +846,7 @@ export const refineThread = (
     }
     const placed = withPlace(
       {
-        ...withoutSlots(draft),
+        ...waitAfter(withoutSlots(draft), change),
         ...(change.extras ? { extras: change.extras } : datedBy(draft, change)),
         item: change.item,
         ...(change.slots ? { slots: change.slots } : {}),
@@ -871,9 +890,12 @@ export const refineThread = (
       );
     })
   ) {
+    // "today" said to a copy shown on today changes no field and ends its wait.
+    const waited = state.drafts.map((draft) => waitAfter(draft, changed.get(draft.id)));
     return {
       ...state,
       ahead: [],
+      drafts: waited.every((draft, index) => draft === state.drafts[index]) ? state.drafts : waited,
       noChange: [
         ...kept,
         {

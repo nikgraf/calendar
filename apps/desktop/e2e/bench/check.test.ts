@@ -688,6 +688,21 @@ describe('applyResult', () => {
     ]);
   });
 
+  it('ends a copy’s wait once a turn gives it a day, as the thread does', async () => {
+    // Codex round 1: a copy put on today and said "today" counted on from the entry.
+    const copy = event({}, { copyOf: { day: '2026-08-14', waits: FRIDAY } });
+    const draftOf = async (result: QuickAddResult) => {
+      const outcome = await applyResult(copy, result, BOOK);
+      return outcome.kind === 'draft' ? outcome.draft : undefined;
+    };
+    expect((await draftOf(parsed({ startTime: '20:00' })))?.copyOf).toEqual({
+      day: '2026-08-14',
+      waits: FRIDAY,
+    });
+    expect((await draftOf(parsedWith({ saidDay: true })))?.copyOf).toBeUndefined();
+    expect((await draftOf(parsed({ date: '2026-08-31' })))?.copyOf).toBeUndefined();
+  });
+
   it('a later turn takes guests off and keeps the rest', async () => {
     const previous = event(
       {},

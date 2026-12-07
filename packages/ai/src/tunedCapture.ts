@@ -116,6 +116,33 @@ export const capturedDay = (
     : day;
 };
 
+/**
+ * A whole last day moved by the years its event's first day was moved
+ * (`resolveUnstatedYear`), so a span keeps its days; anything else as
+ * written.
+ */
+const lastDayAlong = (
+  value: unknown,
+  { first, written }: { readonly first: string; readonly written: unknown },
+): unknown => {
+  if (
+    typeof value !== 'string' ||
+    typeof written !== 'string' ||
+    !WHOLE_DATE.test(value.trim()) ||
+    !WHOLE_DATE.test(written.trim())
+  ) {
+    return value;
+  }
+  const years = Temporal.PlainDate.from(first).year - Number(written.trim().slice(0, 4));
+  try {
+    return years === 0
+      ? value
+      : Temporal.PlainDate.from(value.trim(), { overflow: 'reject' }).add({ years }).toString();
+  } catch {
+    return value;
+  }
+};
+
 /** `place` when the text has every word of it, however they are written there. */
 const placeInText = (place: string | undefined, words: ReadonlySet<string>): string | undefined => {
   const own = place === undefined ? [] : searchWords(place);
@@ -148,7 +175,11 @@ const capturedDraft = (
   const written = Object.fromEntries(
     CAPTURE_ORDER.flatMap((key) => (isBlank(event[key]) ? [] : [[key, event[key]]])),
   );
-  const day = workedTimes(worked({ ...written, date }, { referenceDate }), { draft: undefined });
+  const endDate = lastDayAlong(written['endDate'], { first: date, written: event['date'] });
+  const day = workedTimes(
+    worked({ ...written, date, ...(endDate === undefined ? {} : { endDate }) }, { referenceDate }),
+    { draft: undefined },
+  );
   if (!isRecord(day)) {
     return undefined;
   }
