@@ -11,7 +11,8 @@ tags:
 # Room 4` and `Planning | +1 | 09:00-10:00`, URL-encoded. A bundle without
 # the fixture ignores the link, and the flow passes without asserting. The
 # events open the editor as one thread of drafts, as on the desktop — no
-# review list. The saved events are an hour long on purpose: a half-hour
+# review list — each with the shared text as its notes. The saved events
+# are an hour long on purpose: a half-hour
 # block's title text is taller than the block, and XCTest taps the text's
 # centre, below it.
 - runFlow: ../common/launch.yaml
@@ -76,6 +77,10 @@ tags:
           text: 'From your share'
       - assertVisible:
           id: 'assistant-draft'
+      # The shared text is the draft's notes: both of its lines on the card.
+      - assertVisible:
+          id: 'assistant-card-notes'
+          text: 'Standup \| \+0 \| 09:00-10:00 \| Room 4\nPlanning \| \+1 \| 09:00-10:00'
       # The pager steps through the drafts; the card follows.
       - tapOn:
           id: 'draft-next'
@@ -107,6 +112,22 @@ tags:
       - assertVisible:
           id: 'draft-position'
           text: '1 of 2'
+      # Its notes field holds the shared text before anything is written,
+      # to change or delete. Then back to the top: the calendar row there
+      # decides the next step.
+      - scrollUntilVisible:
+          element:
+            id: 'event-notes'
+          direction: DOWN
+          timeout: 10000
+      - assertVisible:
+          id: 'event-notes'
+          text: 'Standup \| \+0 \| 09:00-10:00 \| Room 4\nPlanning \| \+1 \| 09:00-10:00'
+      - scrollUntilVisible:
+          element:
+            id: 'event-title'
+          direction: UP
+          timeout: 10000
       # Writing needs a writable calendar: the fixture Google account (CI).
       - runFlow:
           when:
@@ -135,6 +156,10 @@ tags:
                 element:
                   id: 'event-delete'
                 direction: DOWN
+            # Saved with its notes (the form's own save), right above Delete.
+            - assertVisible:
+                id: 'event-notes'
+                text: 'Standup \| \+0 \| 09:00-10:00 \| Room 4\nPlanning \| \+1 \| 09:00-10:00'
             - tapOn:
                 id: 'event-delete'
             # The confirmation alert (deleteQuestion).
@@ -156,6 +181,10 @@ tags:
                 element:
                   id: 'event-delete'
                 direction: DOWN
+            # The draft Add all wrote beside the form's has them too.
+            - assertVisible:
+                id: 'event-notes'
+                text: 'Standup \| \+0 \| 09:00-10:00 \| Room 4\nPlanning \| \+1 \| 09:00-10:00'
             - tapOn:
                 id: 'event-delete'
             - tapOn: 'Delete'

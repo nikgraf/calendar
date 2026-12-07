@@ -133,6 +133,29 @@ describe('draftCalendarKey and draftListKey', () => {
 });
 
 describe('planAddAll', () => {
+  it("writes a capture's text as the notes of a draft the form never showed", () => {
+    const state = startThread([event('Focused'), event('Standup')], 'From your paste', {
+      id: ids(),
+      source: 'Standup at nine\nRoom 4',
+    });
+    const plan = planAddAll(state, { calendars, defaults, taskLists, timeZone: TZ });
+    expect(plan).toMatchObject({
+      kind: 'ready',
+      writes: [
+        {
+          event: {
+            accountId: 'acc',
+            calendarId: 'work',
+            description: 'Standup at nine\nRoom 4',
+            title: 'Standup',
+          },
+          id: 'd2',
+          kind: 'event',
+        },
+      ],
+    });
+  });
+
   it('writes every draft beside the focused one, events and to-dos, each where it was put', () => {
     const state = thread(
       [event('Focused'), { calendarKey: 'acc:home' }],

@@ -211,6 +211,27 @@ describe('versionLabel, stepSummary and changedLine', () => {
     expect(stepSummary(threadLine(invited).at(-1)!)).toBe('Guests: Sarah Keller, tom@example.com');
   });
 
+  it('reads a line added by hand under notes already there as that line, as a card does', () => {
+    // A capture's notes are a whole mail and a row is one line of them.
+    const id = ids();
+    const mail = 'Hi all,\n\nthe offsite is confirmed.\nSee you there';
+    const captured = startThread([lunch], 'From your paste', { id, source: mail });
+    const typed = (description: string) =>
+      stepSummary(
+        threadLine(
+          foldForm(
+            captured,
+            { extras: { attendees: [], description, reminders: undefined }, item: lunch },
+            { kind: 'edit' },
+            id,
+          ),
+        ).at(-1)!,
+      );
+    expect(typed(`${mail}\nBring the slides`)).toBe('Notes: … Bring the slides');
+    // Notes rewritten read from their start.
+    expect(typed('Bring the slides')).toBe('Notes: Bring the slides');
+  });
+
   it('lists what a step changed in a line, and says nothing for none', () => {
     const [, moved] = threadLine(story());
     expect(changedLine(lineChanges(moved!))).toBe('Changed: time');

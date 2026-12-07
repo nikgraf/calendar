@@ -1923,6 +1923,16 @@ was cut (pruned 2026-11-17).
   worth it); iOS uses `expo-sharing`'s receive support with a wrapped
   plugin. Open: the real share sheet on a device (both variants), HEIC
   from Photos, whether 6000 chars / 8 events fit the context.
+- **Capture keeps its text as notes** (2026-12-06, #415) — the text a
+  capture read is the notes of every draft it makes, in the form from the
+  start: nothing is added at save, a draft's own notes stay above it, and
+  each draft holds all of it (code cannot tell whose lines are whose).
+  Tidied as the model's text and cut where the model stops reading, lines
+  kept, links whole; 6000 characters at most (Google holds 8192), cut at a
+  word's end and marked `…`. Notes only added to read as the addition on
+  a card and a version's row. Rejected: the text on the first draft only,
+  a split by the model, a cap per provider. Open: a served model reads
+  past the notes' cap; no warning when guests get a pasted mail.
 
 - **The model bench** (2026-10-25, #254) — `apps/desktop/e2e/bench/`
   grows the #184 phrase table into cases with turns (a phrase, then the
