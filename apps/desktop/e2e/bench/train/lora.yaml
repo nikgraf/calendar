@@ -1,10 +1,11 @@
-# LoRA settings for the tuned arm's models: `mlx_lm.lora -c lora.yaml`,
+# LoRA settings for the tuned arm's models: `chunked_lora.py -c lora.yaml`,
 # with the model, the data folder, the adapter folder and the number of
 # iterations given on the command line (see README.md here).
 #
-# Qwen3.5 has recurrent layers that MLX trains with a per-token loop, which
-# needs gradient checkpointing to fit in memory at all and makes a step
-# slow. Batches of 4 with two steps accumulated act as batches of 8.
+# Qwen3.5's recurrent layers are trained in chunks (`chunked_lora.py`);
+# gradient checkpointing keeps a batch of four capture rows (2,048 tokens,
+# a text of 4,000 characters and its answer) at 25 GB. Batches of 4 with
+# two steps accumulated act as batches of 8.
 fine_tune_type: lora
 optimizer: adamw
 num_layers: -1
@@ -17,7 +18,7 @@ lora_parameters:
   scale: 20.0
   dropout: 0.0
 mask_prompt: true
-max_seq_length: 1024
+max_seq_length: 2048
 steps_per_report: 20
 steps_per_eval: 200
 val_batches: 20

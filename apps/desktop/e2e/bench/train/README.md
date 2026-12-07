@@ -332,10 +332,17 @@ thirteen right when probed).
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install mlx-lm
-.venv/bin/mlx_lm.lora -c apps/desktop/e2e/bench/train/lora.yaml \
+.venv/bin/python apps/desktop/e2e/bench/train/chunked_lora.py --check
+.venv/bin/python apps/desktop/e2e/bench/train/chunked_lora.py \
+  -c apps/desktop/e2e/bench/train/lora.yaml \
   --model <model dir> --train --data <data dir> \
   --iters <three passes> --adapter-path <adapter dir>
 ```
+
+`chunked_lora.py` is `mlx_lm.lora` with its arguments, with Qwen3.5's
+recurrent layers trained in chunks (below); `--check` holds the chunks
+to mlx-lm's own loop and exits 1 where they differ. v1 to v5 were
+trained with `mlx_lm.lora` itself, which reads the same arguments.
 
 `<model dir>` is a model in Hugging Face format (`Qwen/Qwen3.5-0.8B`,
 `Qwen/Qwen3.5-2B`). Three passes over `train.jsonl` in batches of four
@@ -349,13 +356,36 @@ the Mac sleeps, and a closed lid on battery puts it to sleep whatever
 `caffeinate` holds: keep it open and on power. Things that cost time to
 find out:
 
-- **Qwen3.5 trains slowly in MLX.** Three of four layers are recurrent
-  (gated delta rule). MLX computes them with a Metal kernel that has no
-  gradient, so training falls back to a loop over the tokens that keeps a
-  megabyte of state per token, layer and example: 38 GB for four short
-  examples. `grad_checkpoint` brings that down to one layer at a time, at
-  about five seconds a step for batches of four. Batches of 16 run out of
-  memory on a 48 GB Mac.
+- **Qwen3.5's recurrent layers are trained in chunks.** Three of four
+  layers run the gated delta rule. MLX computes them with a Metal kernel
+  that has no gradient, so `mlx_lm.lora` trains them with a loop over the
+  tokens that keeps about five megabytes per token and layer for the
+  backward pass, even with `grad_checkpoint`: rows of 1,024 tokens take
+  29 GB, rows of 1,536 take 50 GB, more than a 48 GB Mac holds, and a
+  capture row (a text of up to 4,000 characters and its answer) needs
+  2,048. `chunked_lora.py` runs the same recurrence 64 tokens at a time
+  (the WY form of the delta rule): the state is kept between chunks only,
+  and within one the work is matrix products. The inverse each chunk
+  needs is built by doubling blocks; the shorter product of powers is
+  wrong in float32 as soon as a chunk's keys point the same way, which
+  random test keys never do and trained ones often do (its first runs
+  trained to NaN at the first step), so `--check` draws such keys too.
+  The losses of the first twelve steps match the loop's to the third
+  decimal. Measured on the M5 Pro (48 GB), twelve steps each, a step's
+  seconds and the run's peak memory:
+
+  | Rows         | Batch | `mlx_lm.lora` (loop)  | `chunked_lora.py` |
+  | ------------ | ----- | --------------------- | ----------------- |
+  | 320 tokens   | 4     | 5.3 s, 15.8 GB        | 0.7 s, 5.7 GB     |
+  | 1,024 tokens | 1     | 15 s, 29.4 GB         | 0.75 s, 5.8 GB    |
+  | 1,536 tokens | 1     | 31 s, 50.5 GB (swaps) | 1.2 s, 8.0 GB     |
+  | 2,048 tokens | 1     | not run               | 1.8 s, 9.4 GB     |
+  | 2,048 tokens | 4     | not run               | 6.8 s, 25.0 GB    |
+
+  mlx-lm batches rows of like length, so the long rows train together
+  and the short ones as fast as before. Generation keeps the kernel, and
+  an adapter trained so loads and fuses like any other.
+
 - **The prompt a model is asked with must read like its training
   examples.** The chat template renders an assistant turn without
   reasoning with an empty thinking block, so the model has to be asked

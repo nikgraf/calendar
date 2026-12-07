@@ -1,6 +1,6 @@
 """How long the training rows are, in the model's own tokens.
 
-    python lengths.py --model <base model dir> --data <data dir> [--max 1024]
+    python lengths.py --model <base model dir> --data <data dir> [--max 2048]
 
 mlx-lm cuts a row that is longer than `max_seq_length` (lora.yaml) at its
 end, and a row ends with its answer: the model would learn a prompt whose
@@ -25,7 +25,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
     parser.add_argument("--data", required=True)
-    parser.add_argument("--max", type=int, default=1024)
+    parser.add_argument("--max", type=int, default=2048)
     args = parser.parse_args()
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
