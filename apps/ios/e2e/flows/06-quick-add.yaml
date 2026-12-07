@@ -238,11 +238,15 @@ tags:
     visible:
       id: 'editor-view-(form|assistant)'
     timeout: 30000
+# Gated on the Assistant's bar, as the block above is: where it answers,
+# the examples must be there.
 - runFlow:
     when:
       visible:
-        id: 'assistant-examples'
+        id: 'quick-add-type'
     commands:
+      - assertVisible:
+          id: 'assistant-examples'
       - tapOn:
           id: 'assistant-guide-open'
       - extendedWaitUntil:

@@ -60,6 +60,13 @@ describe('nameReadings', () => {
     ]);
   });
 
+  it('takes only an email address for an address, not any name with an @ in it', () => {
+    expect(nameReadings(['Work', 'Kids @ School', 'team@school']).map((each) => each.kind)).toEqual(
+      ['heard', 'heard', 'heard'],
+    );
+    expect(nameReadings(['Work', 'Alex.Lee@Example.co.uk'])[1]?.kind).toBe('address');
+  });
+
   it('says which names fall past the first dozen', () => {
     const many = Array.from({ length: 14 }, (_, index) => `Calendar ${String(index + 1)}`);
     const readings = nameReadings(many);

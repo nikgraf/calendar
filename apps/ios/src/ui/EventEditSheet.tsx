@@ -1001,7 +1001,7 @@ export function EventEditSheet({
                   notice={notice}
                   onEdit={() => switcher.flip('form', keyboard > 0)}
                   onPick={(words) => {
-                    quick.give(words);
+                    quick.pick(words);
                     setTyping(true);
                   }}
                   onReading={quick.say}

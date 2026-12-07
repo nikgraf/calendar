@@ -332,7 +332,7 @@ export function AssistantView({
       : taskLists.find((list) => list.title.trim() === name)?.colorHex;
   // An example goes into the field, as if typed: sent with Return, or changed first.
   const pick = (words: string) => {
-    give(words);
+    quick.pick(words);
     setGuide(false);
     inputRef.current?.focus();
   };

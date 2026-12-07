@@ -638,6 +638,20 @@ export const useQuickAddModel = ({
   endRef.current = endVoice;
 
   /**
+   * Words the person picked (an example the Assistant offers): into the
+   * field as given words, so closing does not ask for them. The person
+   * took over, as a key typed into the field says: hands-free ends and a
+   * failed phrase's line goes.
+   */
+  const pick = (text: string) => {
+    if (handsFreeRef.current) {
+      endVoice();
+    }
+    setError(null);
+    give(text);
+  };
+
+  /**
    * "That's all": what was said is sent, and nothing more is listened
    * for. A phrase already on its way with nothing said after it just
    * lands; otherwise everything since the last phrase landed is read as one.
@@ -931,6 +945,8 @@ export const useQuickAddModel = ({
     give,
     /** Hands-free dictation is on, between phrases included. */
     handsFree,
+    /** An example picked: into the field, hands-free and a failed phrase's line ended (`pick`). */
+    pick,
     /** A first word of the phrase being recorded was heard. */
     heard,
     /** The microphone is held down: it listens through any pause until let go of. */

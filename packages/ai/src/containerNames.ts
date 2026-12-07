@@ -1,4 +1,4 @@
-import { foldSearchText } from '@calendar/core';
+import { foldSearchText, isValidEmail } from '@calendar/core';
 
 /**
  * The calendars and to-do lists a phrase can name, as the Assistant's
@@ -67,7 +67,7 @@ export const nameReadings = (
     }
     seen.add(folded);
     const kind = shown.has(folded)
-      ? trimmed.includes('@')
+      ? isValidEmail(trimmed)
         ? 'address'
         : 'heard'
       : trimmed.length > NAME_LENGTH
