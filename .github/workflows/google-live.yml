@@ -181,6 +181,12 @@ jobs:
       GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
     steps:
       - uses: actions/checkout@v7
+      # First, in the background, as in ci.yml's ios-e2e: the boot overlaps
+      # the install and the dev client fetch. Booting and installing in one
+      # step raced the boot just started — CoreSimulator refused the second
+      # boot and three nightlies died before any flow ran.
+      - name: Start booting a simulator
+        run: bash apps/ios/e2e/ci/prepare-simulator.sh boot
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
@@ -203,14 +209,6 @@ jobs:
           test -n "$HASH" || { echo "::error::fingerprint generation failed"; exit 1; }
           echo "fingerprint: $HASH"
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
-      # In the background, after the setup, as in ci.yml's ios-e2e: started
-      # right after checkout, the boot's first-run data migration slowed the
-      # pnpm setup several times over. It overlaps the dev client's restore
-      # or fetch. Booting and installing in one step raced the boot just
-      # started — CoreSimulator refused the second boot and three nightlies
-      # died before any flow ran.
-      - name: Start booting a simulator
-        run: bash apps/ios/e2e/ci/prepare-simulator.sh boot
       - id: devclient
         name: Restore the dev client for this fingerprint
         uses: actions/cache@v6

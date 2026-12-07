@@ -172,15 +172,15 @@ was cut (pruned 2026-11-17).
   repacked in, two shards; with the dev client a run took 49 minutes,
   18 before the first flow. The dev client with Metro stays for local
   runs and the live suite.
-- **iOS e2e setup out of the boot's way** (2026-12-07, #420) — the
-  simulator boots after the setup and the repack, not right after
-  checkout: its first-run data migration made the pnpm setup minutes
-  slower than the same steps on the desktop e2e's runner. The repack
-  reads expo-updates as off (`E2E_REPACK`) and skips a manifest that
-  bundled the app twice. Rejected: a separate job that bundles once (a
-  serial stage every shard waits on), two simulators per runner (CPU
-  contention, flakes). Open: the shard count and a split by measured
-  flow time, once the shards show what setup costs now.
+- **iOS e2e repack without app.manifest** (2026-12-07, #420) — the
+  repack reads expo-updates as off (`E2E_REPACK`) and skips a manifest
+  that bundled the app twice; the app runs with expo-updates off. Tried
+  and dropped: booting the simulator after the setup. The setup then
+  ran as fast as the desktop e2e's, but the boot's slowdown moved onto
+  Maestro's restore and the first flows, and the first flow came no
+  sooner. Rejected: a separate job that bundles once (a serial stage
+  every shard waits on), two simulators per runner (CPU contention).
+  Open: the shard count, against about ten minutes of setup per shard.
 - **Flow branches on script flags** (2026-10-14, `todo/maestro-flow-flags`)
   — a `while`/`when` condition gets up to 7 s to come true, so the flows'
   "sheet still open?" clean-ups after a save (07, 08, 09, 12, 17, 22),
