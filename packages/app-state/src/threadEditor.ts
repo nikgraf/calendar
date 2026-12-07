@@ -88,6 +88,8 @@ export interface ThreadSeed {
    * first turn reads none before it (`StartOptions.unsaid`).
    */
   readonly origin?: 'answer' | undefined;
+  /** The text the drafts were read from: each draft's notes (`StartOptions.source`). */
+  readonly source?: string | undefined;
   readonly utterance: string;
 }
 
@@ -628,11 +630,11 @@ export const useThreadEditor = ({
   const { start } = thread;
   useEffect(() => {
     if (seed.thread) {
-      const { extras, items, origin, utterance } = seed.thread;
+      const { extras, items, origin, source, utterance } = seed.thread;
       start(
         items,
         utterance,
-        origin === 'answer' ? { ...(extras ? { extras } : {}), origin, unsaid: true } : {},
+        origin === 'answer' ? { ...(extras ? { extras } : {}), origin, unsaid: true } : { source },
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor is keyed per opening; the seed is read once

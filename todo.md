@@ -234,10 +234,12 @@ was written; re-verify before starting one.
       Post abgeben, Montag um fünf" in 20 of 25); a later turn can give
       a to-do a last day ("bis freitag", nine labels). v4 learnt the 816
       German edit threads v3 was short of. Count a round's rows by
-      language and topic before training. In the thread, a full name
-      does not close an open choice of guests ("invite Anna", then
-      "invite Anna Lee" leaves Anna to pick from: `flow-lunch-guests`
-      fails on it for every model). For the next
+      language and topic before training. In the thread, a guest
+      added in the form leaves the question he or she answers standing
+      ("Which Anna?" after Anna Lee is typed under Invitees), and a turn
+      that only closes such a question (the name taken back, a full
+      name for someone already on the list) is a step that reads "no
+      change". For the next
       run, the calendar said in words ("put it in my Work calendar",
       "in den Familienkalender", a later "move it to Family"): the draft
       has no calendar part, the prompt names no calendars, and v2's data
@@ -274,13 +276,12 @@ was written; re-verify before starting one.
       "when everyone is free" would go.
 
 - [ ] Capture follow-ups (shipped 2026-10-04, OCR-first; see
-      docs/decisions.md) — keep the source text as the event's notes
-      (both editors have a notes field; capture does not fill it); shared
-      web URLs (the activation rule leaves them out — nothing fetches a
-      page); multi-day events (capture's schema has no end day); a
-      File-menu entry if ⌘V proves undiscoverable. What only Apple's
-      model would gain (native image input, its own context size) is
-      left: capture moves to the app's model first (above).
+      docs/decisions.md) — shared web URLs (the activation rule leaves
+      them out — nothing fetches a page); multi-day events (capture's
+      schema has no end day); a File-menu entry if ⌘V proves
+      undiscoverable. What only Apple's model would gain (native image
+      input, its own context size) is left: capture moves to the app's
+      model first (above).
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.

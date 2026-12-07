@@ -26,6 +26,8 @@ export type CaptureState =
   | { readonly kind: 'reading' }
   | {
       readonly kind: 'review';
+      /** The text the rows were read from, for their notes. */
+      readonly notes: string;
       readonly rows: ReadonlyArray<CaptureRow>;
       /** The source was cut to fit the model; some events may be missing. */
       readonly truncated: boolean;
@@ -38,9 +40,11 @@ export type CaptureEvent =
   | {
       readonly drafts: ReadonlyArray<EventEditorPrefill>;
       readonly kind: 'review';
+      /** The text the drafts were read from, for their notes. */
+      readonly notes: string;
       readonly truncated: boolean;
     }
-  | { readonly kind: 'single'; readonly prefill: EventEditorPrefill };
+  | { readonly kind: 'single'; readonly notes: string; readonly prefill: EventEditorPrefill };
 
 export const CAPTURE_MODEL_UNAVAILABLE = 'The on-device model is unavailable.';
 
@@ -84,10 +88,15 @@ export const runCapture = async (
   }
   const [only] = result.drafts;
   if (only && result.drafts.length === 1 && !result.truncated) {
-    emit({ kind: 'single', prefill: only });
+    emit({ kind: 'single', notes: result.notes, prefill: only });
     return;
   }
-  emit({ drafts: result.drafts, kind: 'review', truncated: result.truncated });
+  emit({
+    drafts: result.drafts,
+    kind: 'review',
+    notes: result.notes,
+    truncated: result.truncated,
+  });
 };
 
 /** Applies a run's event to the state; `single` is the caller's, so it leaves idle. */
@@ -100,6 +109,7 @@ export const applyCaptureEvent = (event: CaptureEvent): CaptureState => {
     case 'review':
       return {
         kind: 'review',
+        notes: event.notes,
         rows: event.drafts.map((prefill, index) => ({
           id: `capture-${index}`,
           prefill,
@@ -134,14 +144,15 @@ export const useCaptureModel = ({
 }: {
   readonly model: LanguageModel;
   /**
-   * Takes several found events instead of the review list (the desktop
-   * opens them as one thread of drafts); without it the state goes to
-   * `review` and the caller shows the list.
+   * Takes several found events instead of the review list (both apps
+   * open them as one thread of drafts); without it the state goes to
+   * `review` and the caller shows the list. `notes` is the text they
+   * were read from, for each draft's notes.
    */
   readonly onMany?:
-    | ((drafts: ReadonlyArray<EventEditorPrefill>, truncated: boolean) => void)
+    | ((drafts: ReadonlyArray<EventEditorPrefill>, truncated: boolean, notes: string) => void)
     | undefined;
-  readonly onSingle: (prefill: EventEditorPrefill) => void;
+  readonly onSingle: (prefill: EventEditorPrefill, notes: string) => void;
   readonly recognizer: TextRecognizer;
   readonly timeZone: string;
 }) => {
@@ -166,10 +177,10 @@ export const useCaptureModel = ({
         return;
       }
       if (event.kind === 'single') {
-        onSingle(event.prefill);
+        onSingle(event.prefill, event.notes);
       }
       if (event.kind === 'review' && onMany) {
-        onMany(event.drafts, event.truncated);
+        onMany(event.drafts, event.truncated, event.notes);
         setState(IDLE);
         return;
       }

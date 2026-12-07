@@ -288,9 +288,10 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
 
   // What a capture found opens the editor as one thread of drafts on the
   // first one's day, as on the desktop: each is seen in the editor before
-  // anything is written; the pager steps through them, "Add all" writes
-  // them. It never replaces what the user opened while it ran (an editor,
-  // a detail, Settings): the thread is held until that has closed
+  // anything is written, with the text it was read from (`source`) in its
+  // notes; the pager steps through them, "Add all" writes them. It never
+  // replaces what the user opened while it ran (an editor, a detail,
+  // Settings): the thread is held until that has closed
   // (`captureMayOpen`).
   const pathname = usePathname();
   const settingsShown = pathname === '/settings' || pathname.startsWith('/settings/');
@@ -322,7 +323,11 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
     setCaptured(null);
     setSheet(captured);
   }
-  const openThread = (prefills: ReadonlyArray<EventEditorPrefill>, note?: string) => {
+  const openThread = (
+    prefills: ReadonlyArray<EventEditorPrefill>,
+    source: string,
+    note?: string,
+  ) => {
     const first = prefills[0];
     if (!first) {
       return;
@@ -336,6 +341,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
         thread: {
           items: prefills.map((prefill) => ({ kind: 'event', prefill })),
           ...(note ? { note } : {}),
+          source,
           utterance: FROM_SHARE,
         },
       },
@@ -343,8 +349,9 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   };
   const capture = useCaptureModel({
     model: languageModel,
-    onMany: (prefills, truncated) => openThread(prefills, truncated ? TRUNCATED_NOTE : undefined),
-    onSingle: (prefill) => openThread([prefill]),
+    onMany: (prefills, truncated, notes) =>
+      openThread(prefills, notes, truncated ? TRUNCATED_NOTE : undefined),
+    onSingle: (prefill, notes) => openThread([prefill], notes),
     recognizer: textRecognizer,
     timeZone,
   });

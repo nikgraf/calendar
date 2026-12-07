@@ -120,6 +120,45 @@ describe('startThread', () => {
     const state = startThread([dinner], 'Dinner with Teo next Friday', { id: ids() });
     expect(phraseSteps(state)[0]?.summary).toBe('Dinner with Teo · Fri, Aug 28 · 19:00–20:00');
   });
+
+  it("puts the text a capture read into every draft's notes, a to-do's own", () => {
+    const bank: QuickAddItem = { kind: 'task', prefill: { date: '2026-08-25', title: 'Bank' } };
+    const state = startThread([dinner, planning, bank], 'From your paste', {
+      id: ids(),
+      source: '  Dinner Friday 19:00\nPlanning Saturday 14:00\n',
+    });
+    const mail = 'Dinner Friday 19:00\nPlanning Saturday 14:00';
+    expect(state.drafts.map((draft) => draft.extras)).toEqual([
+      { attendees: [], description: mail, reminders: undefined },
+      { attendees: [], description: mail, reminders: undefined },
+      { attendees: [], description: '', reminders: undefined, taskNotes: mail },
+    ]);
+    // The first turn says what it made, not what it noted.
+    expect(phraseSteps(state)[0]?.summary).toBe('3 drafts');
+    expect(
+      phraseSteps(startThread([dinner], 'From your paste', { id: ids(), source: mail }))[0]
+        ?.summary,
+    ).toBe('Dinner with Teo · Fri, Aug 28 · 19:00–20:00');
+  });
+
+  it('keeps the notes a draft already holds, the text under them', () => {
+    const state = startThread([dinner], 'From your paste', {
+      extras: { ...pinnedAt(48.2), description: 'Ask about the terrace\n' },
+      id: ids(),
+      source: 'Dinner Friday 19:00',
+    });
+    expect(state.drafts[0]?.extras).toEqual({
+      ...pinnedAt(48.2),
+      description: 'Ask about the terrace\nDinner Friday 19:00',
+    });
+  });
+
+  it('leaves a draft without extras when there is no text to keep', () => {
+    for (const source of [undefined, '', ' \n ']) {
+      const state = startThread([dinner, planning], 'x', { id: ids(), source });
+      expect(state.drafts.map((draft) => 'extras' in draft)).toEqual([false, false]);
+    }
+  });
 });
 
 describe('describeDraftItem', () => {
@@ -1316,6 +1355,61 @@ describe('guests from the words', () => {
     );
     expect(found.drafts[0]?.extras?.attendees).toEqual([sarah]);
     expect(found.drafts[0]).not.toHaveProperty('inviteeChoices');
+  });
+
+  it('closes an open choice when a later turn names the person in full', () => {
+    // "invite Mia" asked which Mia; "invite Mia Lu" left the question standing.
+    const asked = startThread([dinner], 'dinner, invite Mia', {
+      guests: {
+        add: [],
+        choices: [{ contacts: [mia, miaToo], name: 'Mia' }],
+        invited: ['Mia'],
+        remove: [],
+      },
+      id: ids(),
+    });
+    const lu = { displayName: 'Mia Lu', email: 'lu@example.com' };
+    const answered = refineThread(
+      asked,
+      'invite Mia Lu',
+      [
+        {
+          guests: { add: [lu], choices: [], invited: ['Mia Lu'], remove: [] },
+          id: 'd1',
+          item: dinner,
+        },
+      ],
+      ids(),
+    );
+    expect(answered.drafts[0]?.extras?.attendees).toEqual([lu]);
+    expect(answered.drafts[0]).not.toHaveProperty('inviteeChoices');
+    expect(phraseSteps(answered).at(-1)?.summary).toBe('→ invites Mia Lu');
+    // Undo brings the question back with the guest gone.
+    const undone = undoTurn(answered);
+    expect(undone.drafts[0]?.extras?.attendees).toEqual([]);
+    expect(undone.drafts[0]?.inviteeChoices).toEqual([{ contacts: [mia, miaToo], name: 'Mia' }]);
+    // A full name nobody has is its own note: the question stays.
+    const unknown = refineThread(
+      asked,
+      'invite Mia Stone',
+      [
+        {
+          guests: {
+            add: [],
+            choices: [{ contacts: [], name: 'Mia Stone' }],
+            invited: ['Mia Stone'],
+            remove: [],
+          },
+          id: 'd1',
+          item: dinner,
+        },
+      ],
+      ids(),
+    );
+    expect(unknown.drafts[0]?.inviteeChoices).toEqual([
+      { contacts: [mia, miaToo], name: 'Mia' },
+      { contacts: [], name: 'Mia Stone' },
+    ]);
   });
 
   it('drops a choice settled by hand, without a turn or a version', () => {

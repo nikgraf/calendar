@@ -77,7 +77,10 @@ names an answer invites are looked up (`draftInvitees.ts`) through
 (core `nameMatch`), so "one person" is decided over all of them: a name
 that is one contact's joins the draft's guests; any other waits on the
 draft as a choice until the user picks one, lets it go, or a later turn
-says it again; a place the answer changes is looked up among past
+says it again or names the person it meant (`applyGuestChange`: a
+contact the choice offered, or anyone its name says whole, so "invite
+Anna Lee" answers "Which Anna?"; a full name nobody has is a note of its
+own beside it); a place the answer changes is looked up among past
 places and MapKit (`draftPlaces.ts`, `settlePlace`); a note and
 notifications fold into the draft's extras (`draftExtras.ts`) and the
 form marks the rows the step changed. A calendar or a list the words
@@ -165,7 +168,10 @@ plan; another question gets the model's notice. The ask bench
 `askLabel` steps (`train/dataset.e2e.ts`, the teacher's prompt in
 `train/askLabel.ts`) write questions and their plans as rows on the
 job's own prompt, beside find a time's. Capture normalizes each item the
-model found (`normalizeQuickAdd`, `capture.ts`). Desktop: renderer → preload IPC
+model found (`normalizeQuickAdd`, `capture.ts`) and hands back the text
+it read as the drafts' notes (`captureNotes`: tidied as the model's text
+is, the quoted reply left out, links whole, at most 6000 characters and
+then ending in `…`). Desktop: renderer → preload IPC
 (the `model:*` channels: status, info, generate, prepare-speech, the
 `speech-*` ones dictation streams over, recognize-text) → main → the
 active provider
@@ -2234,7 +2240,9 @@ gateway carries all of it. Details, limits and the threat model:
   are more); "Add all" the others as they stand, events and to-dos alike,
   each where it was put, after Save's own checks (`planAddAll`,
   `addAll.ts`). Capture opens its events as one such thread
-  (`useCaptureModel.onMany`) rather than a review list. The panel renders
+  (`useCaptureModel.onMany`) rather than a review list, the text it read
+  in every draft's notes (`ThreadSeed.source`, set by `startThread`, so
+  the form shows it and "Add all" writes it). The panel renders
   `useThreadEditor` (`packages/app-state/src/threadEditor.ts`), which the
   iOS edit sheet shares: both editor models, the kind control, the thread
   and everything between, and whether closing now would lose something

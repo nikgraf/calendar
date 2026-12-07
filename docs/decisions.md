@@ -1288,6 +1288,16 @@ was cut (pruned 2026-11-17).
   once per series. Deferred: remembering a pick, names from Gmail headers
   (a restricted scope). Open: Apple rooms suggested as people, agents'
   `search_contacts` stays on the address books.
+- **A full name answers an open guest question** (2026-12-06, #413) — a
+  later phrase that names one person closes every older question she
+  answers: one that offered her (by any of her addresses), or whose name
+  says her words whole, since the offer is cut to five and is empty where
+  nothing was found. Before, only the same name said again closed it.
+  Rejected: closing by the words alone (a full name nobody has would drop
+  the question); a name that only begins the guest's ("Jo" for john@…).
+  Open: one full name closes two questions one phrase asked ("invite Tom
+  and Lee", then "Tom Lee"); a guest typed in the form closes none; a
+  turn that only closes a question reads "no change".
 
 ## Google Tasks and Apple Reminders
 
@@ -1913,6 +1923,16 @@ was cut (pruned 2026-11-17).
   worth it); iOS uses `expo-sharing`'s receive support with a wrapped
   plugin. Open: the real share sheet on a device (both variants), HEIC
   from Photos, whether 6000 chars / 8 events fit the context.
+- **Capture keeps its text as notes** (2026-12-06, #415) — the text a
+  capture read is the notes of every draft it makes, in the form from the
+  start: nothing is added at save, a draft's own notes stay above it, and
+  each draft holds all of it (code cannot tell whose lines are whose).
+  Tidied as the model's text and cut where the model stops reading, lines
+  kept, links whole; 6000 characters at most (Google holds 8192), cut at a
+  word's end and marked `…`. Notes only added to read as the addition on
+  a card and a version's row. Rejected: the text on the first draft only,
+  a split by the model, a cap per provider. Open: a served model reads
+  past the notes' cap; no warning when guests get a pasted mail.
 
 - **The model bench** (2026-10-25, #254) — `apps/desktop/e2e/bench/`
   grows the #184 phrase table into cases with turns (a phrase, then the

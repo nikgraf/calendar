@@ -1,4 +1,5 @@
 import {
+  addedNotes,
   type ChangeLabels,
   draftChanges,
   type FieldChange,
@@ -119,12 +120,13 @@ export const versionLabel = (line: StepLine): string =>
 /**
  * What a changed field reads now, in a row. Guests go by name, as a
  * phrase's own summary names them: the row is one line, and a card
- * shows their addresses.
+ * shows their addresses. Notes that were only added to read as what was
+ * added, as on a card (`addedNotes`).
  */
 const rowValue = (change: FieldChange, draft: Draft | undefined): string =>
   change.field === 'guests'
     ? guestsOf(draft).map(guestLabel).join(', ') || 'none'
-    : (change.to ?? 'none');
+    : (addedNotes(change) ?? change.to ?? 'none');
 
 /**
  * What a step did, in the one line of its row: a phrase's own summary,

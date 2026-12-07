@@ -26,6 +26,13 @@ const MAP_HEIGHT = 120;
 /** What a step changed, on the card: the `highlight` tint the form marks its fields with. */
 const MARK = 'rounded bg-highlight px-1 font-semibold';
 
+/**
+ * The notes on a card: their first two lines, since a capture's notes are
+ * the whole text it read. Not a flex row like the other lines: the clamp
+ * needs the line's own box, so what the notes read before follows inline.
+ */
+const NOTES_LINE = 'line-clamp-2 [&>*+*]:ml-2';
+
 const ICONS: Partial<Record<CardLine['field'], (props: IconProps) => ReactNode>> = {
   alert: BellIcon,
   guests: UsersIcon,
@@ -156,8 +163,8 @@ export function AssistantCard({
           <div className="flex items-start gap-2 text-sm" key={line.field}>
             <LineIcon className="mt-0.5 shrink-0 text-ink-secondary" size={15} />
             <span
-              className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere] ${
-                line.field === 'notes' ? 'line-clamp-2' : ''
+              className={`min-w-0 [overflow-wrap:anywhere] ${
+                line.field === 'notes' ? NOTES_LINE : 'flex flex-wrap items-center gap-x-2 gap-y-1'
               }`}
               data-testid={`assistant-card-${line.field}`}
             >

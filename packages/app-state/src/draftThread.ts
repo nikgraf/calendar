@@ -132,13 +132,17 @@ export interface Draft {
    * once the first was answered. Absent with nothing to ask.
    */
   readonly asked?: Asked | undefined;
-  /** Set once the form held the draft (or a turn gave it guests); absent for a draft the form never showed. */
+  /**
+   * Set once the form held the draft, a turn gave it guests or a capture
+   * its notes; absent for a draft the form never showed.
+   */
   readonly extras?: DraftExtras | undefined;
   readonly id: string;
   /**
    * Names the words invited that found no one contact, for the user to
-   * pick from (`draftInvitees.ts`). They stay until picked, dismissed or
-   * said again; Undo brings back the ones a turn settled.
+   * pick from (`draftInvitees.ts`). They stay until picked, dismissed,
+   * said again or answered by a turn that names the person; Undo brings
+   * back the ones a turn settled.
    */
   readonly inviteeChoices?: ReadonlyArray<InviteeChoice> | undefined;
   readonly item: QuickAddItem;
@@ -581,6 +585,11 @@ export interface StartOptions {
   /** A finder phrase's slots: the first draft's (it sits in the best one). */
   readonly slots?: ReadonlyArray<FreeSlot> | undefined;
   /**
+   * The text the drafts were read from (a capture's paste, share or
+   * photo): the notes of every draft, since each may be saved alone.
+   */
+  readonly source?: string | undefined;
+  /**
    * The utterance is a heading, not words said to the drafts (a copy of
    * a found entry, under the question that found it): the first turn
    * then reads no words before it (`turnsOf`), as a saved item's does.
@@ -589,11 +598,20 @@ export interface StartOptions {
 }
 
 /**
+ * A capture's text as a draft's notes, there to change or delete in the
+ * form before anything is written: under the notes the draft already
+ * holds, which stay.
+ */
+const withSource = (draft: Draft, source: string | undefined): Draft =>
+  source?.trim() ? withNotes(draft, { kind: 'add', text: source.trim() }).draft : draft;
+
+/**
  * The first turn: the phrase (or the paste) and every draft it made. What
  * the form already held (guests or notes typed before the phrase) goes
  * with the draft, the phrase's own note and notifications on top — a
  * phrase makes one draft, so the extras are its, as are the slots a
- * finder phrase found.
+ * finder phrase found. A capture makes several, and each holds the text
+ * it was read from as its notes (`source`).
  */
 export const startThread = (
   items: ReadonlyArray<QuickAddItem>,
@@ -607,17 +625,21 @@ export const startThread = (
     place,
     reminders,
     slots,
+    source,
     unsaid = false,
   }: StartOptions = {},
 ): DraftThreadState => {
   let invited: ReadonlyArray<string> = [];
   const drafts = items.map((item, index) => {
-    const draft: Draft = {
-      ...(extras ? { extras } : {}),
-      id: id(),
-      item,
-      ...(index === 0 && slots ? { slots } : {}),
-    };
+    const draft = withSource(
+      {
+        ...(extras ? { extras } : {}),
+        id: id(),
+        item,
+        ...(index === 0 && slots ? { slots } : {}),
+      },
+      source,
+    );
     if (index > 0) {
       return draft;
     }

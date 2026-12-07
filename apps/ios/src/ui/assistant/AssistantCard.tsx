@@ -28,6 +28,13 @@ const ICONS: Partial<Record<CardLine['field'], SymbolViewProps['name']>> = {
 };
 
 /**
+ * The lines a card shows of the notes, as the desktop's card: they may be
+ * a whole mail (a capture keeps the text it read), and the form has them
+ * in full.
+ */
+const NOTES_LINES = 2;
+
+/**
  * A line's value: marked when the step changed it, with what it read
  * before struck through after it. Guests are listed one by one, so only
  * the ones the step invited are marked.
@@ -52,7 +59,11 @@ function Value({ line }: { readonly line: CardLine }) {
     );
   }
   return (
-    <Text style={styles.value} testID={testID}>
+    <Text
+      numberOfLines={line.field === 'notes' ? NOTES_LINES : undefined}
+      style={styles.value}
+      testID={testID}
+    >
       <Text style={line.changed ? styles.mark : null}>
         {line.changed ? ` ${line.text} ` : line.text}
       </Text>
