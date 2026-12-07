@@ -39,7 +39,7 @@ import {
   useListColorLookup,
   useOnDraftReveal,
   useOverdueTasksStable,
-  useRangeRefreshing,
+  useGridRefreshing,
   useRequestDraftFocus,
   useSearch,
   useSearchField,
@@ -77,6 +77,7 @@ import { captureSourceOf, isCapturable, readPaste, settingsCodeOf } from './capt
 import { makeColorLookup } from './colors.ts';
 import { MonthView } from './MonthView.tsx';
 import { DragGhost } from './panel/DragGhost.tsx';
+import { closeEnded, closeWaits, type PendingClose } from './editorClose.ts';
 import { EditorPanel } from './panel/EditorPanel.tsx';
 import { EventInspector } from './panel/EventInspector.tsx';
 import { LessonPanel, type PanelLessonId } from './panel/LessonPanel.tsx';
@@ -643,33 +644,42 @@ function CalendarBody({
   // event stood back at its old time, where a click opened a new event's
   // form). At most CLOSE_WAIT_MS. Its write holds until then (`onClose`
   // resolves once the editor is let go): Save and Delete stay taken, as
-  // pressed again in the wait they wrote the item a second time.
-  const refreshing = useRangeRefreshing(
+  // pressed again in the wait they wrote the item a second time. Each
+  // close waits and ends on its own (`editorClose.ts`).
+  const refreshing = useGridRefreshing(
     range.startUtc,
     range.endUtc,
     utcMsToPlainDate(range.startUtc),
     utcMsToPlainDate(range.endUtc),
+    today,
   );
-  const [closing, setClosing] = useState<number | null>(null);
-  const closed = useRef<(() => void) | null>(null);
+  const [closing, setClosing] = useState<PendingClose | null>(null);
   const closeEditor = (opening: number) => () =>
     new Promise<void>((done) => {
-      // A close it replaces lets its write go: that editor is gone.
-      closed.current?.();
-      closed.current = done;
-      setClosing(opening);
+      const current = panelNow.current;
+      if (!closeWaits('opening' in current ? current.opening : undefined, opening)) {
+        done();
+        return;
+      }
+      setClosing({ done, opening });
     });
+  // A close lets its write go once it is over or replaced (its editor is
+  // gone either way), and when the window goes.
+  useEffect(() => {
+    if (closing === null) {
+      return undefined;
+    }
+    return () => closing.done();
+  }, [closing]);
   useEffect(() => {
     if (closing === null) {
       return undefined;
     }
     const close = () => {
-      setClosing(null);
+      setClosing((waiting) => closeEnded(waiting, closing));
       showPanel((current) =>
-        'opening' in current && current.opening === closing ? backFrom(current) : current,
+        'opening' in current && current.opening === closing.opening ? backFrom(current) : current,
       );
-      closed.current?.();
-      closed.current = null;
     };
     if (!refreshing) {
       close();

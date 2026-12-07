@@ -144,21 +144,24 @@ export const useEventsInRangeStable = (
 };
 
 /**
- * Whether a range's events or tasks are being read again, the stable
- * hooks above holding the rows they had meanwhile. A write invalidates
- * them before its reply resolves, so once the reply is back and this is
- * false, the rows hold the write.
+ * Whether what the grid draws is being read again — a range's events and
+ * tasks, and the open to-dos due before `today` that stand on today —
+ * the stable hooks holding the rows they had meanwhile. A write
+ * invalidates them before its reply resolves, so once the reply is back
+ * and this is false, the rows hold the write.
  */
-export const useRangeRefreshing = (
+export const useGridRefreshing = (
   rangeStartUtc: number,
   rangeEndUtc: number,
   startDate: string,
   endDate: string,
+  today: string,
 ): boolean => {
   const atoms = useBackendAtoms();
   const events = useAtomValue(atoms.eventsInRange(rangeKey(rangeStartUtc, rangeEndUtc)));
   const tasks = useAtomValue(atoms.tasksInRange(`${startDate}:${endDate}`));
-  return events.waiting || tasks.waiting;
+  const overdue = useAtomValue(atoms.overdueTasks(today));
+  return events.waiting || tasks.waiting || overdue.waiting;
 };
 
 /**
