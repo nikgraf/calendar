@@ -235,7 +235,7 @@ export const buildCapturePrompt = ({
   ].join('\n');
 
 /** How far in the past a date may lie before an unstated year is read as "next year". */
-const PAST_GRACE_DAYS = 30;
+export const PAST_GRACE_DAYS = 30;
 
 /**
  * "Oct 14" written in September means next month, but a small model given
@@ -256,6 +256,33 @@ export const resolveUnstatedYear = (
 };
 
 /**
+ * A capture's drafts as the user is shown them: each event once (the same
+ * title, day and start is one event however often the text names it), by
+ * day, start and title, and no more than a capture makes.
+ */
+export const orderedCaptureDrafts = (
+  drafts: ReadonlyArray<QuickAddPrefill>,
+): ReadonlyArray<QuickAddPrefill> => {
+  const seen = new Set<string>();
+  // A fresh array, sorted in place: Hermes has no toSorted.
+  const once = drafts.filter((draft) => {
+    const key = `${draft.title.toLowerCase()}|${draft.date}|${draft.startTime}`;
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+  once.sort(
+    (left, right) =>
+      Temporal.PlainDate.compare(left.date, right.date) ||
+      left.startTime.localeCompare(right.startTime) ||
+      left.title.localeCompare(right.title),
+  );
+  return once.slice(0, MAX_CAPTURE_EVENTS);
+};
+
+/**
  * Validates every extracted item the way quick-add validates its one, then
  * drops undated items (a date is what makes a capture an event — nothing
  * is placed on today by default), duplicates and anything past the cap.
@@ -269,36 +296,19 @@ export const normalizeCapture = (
   }: { referenceDate: string; sourceText: string; timeZone: string },
 ): ReadonlyArray<QuickAddPrefill> => {
   const items = Array.isArray(parse.events) ? parse.events : [];
-  const seen = new Set<string>();
-  const drafts: Array<QuickAddPrefill> = [];
-  for (const item of items) {
+  const drafts = items.flatMap((item) => {
     if (typeof item !== 'object' || item === null) {
-      continue;
+      return [];
     }
     const itemDate = realDate(typeof item.date === 'string' ? item.date.trim() : undefined);
     if (!itemDate) {
-      continue;
+      return [];
     }
     const result = normalizeQuickAdd(
       { ...item, date: resolveUnstatedYear(itemDate, { referenceDate, sourceText }) },
       { referenceDate, timeZone },
     );
-    if (result.kind !== 'parsed') {
-      continue;
-    }
-    const { prefill } = result;
-    const key = `${prefill.title.toLowerCase()}|${prefill.date}|${prefill.startTime}`;
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    drafts.push(prefill);
-  }
-  drafts.sort(
-    (left, right) =>
-      Temporal.PlainDate.compare(left.date, right.date) ||
-      left.startTime.localeCompare(right.startTime) ||
-      left.title.localeCompare(right.title),
-  );
-  return drafts.slice(0, MAX_CAPTURE_EVENTS);
+    return result.kind === 'parsed' ? [result.prefill] : [];
+  });
+  return orderedCaptureDrafts(drafts);
 };

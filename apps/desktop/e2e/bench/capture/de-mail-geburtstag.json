@@ -1,0 +1,27 @@
+{
+  "lang": "de",
+  "tags": ["mail"],
+  "today": "2026-12-07",
+  "text": "Hallo ihr Lieben,\n\nich feiere meinen 40er am Samstag, 19. Dezember ab 18 Uhr im Gasthaus Zum Goldenen Hirschen, Hauptplatz 3 in Mödling.\n\nIch freu mich auf euch!\nLiebe Grüße\nKathi",
+  "events": [
+    {
+      "title": [
+        "Kathis 40er",
+        "Kathis Geburtstag",
+        "Geburtstagsfeier",
+        "40er",
+        "Kathis 40. Geburtstag",
+        "Geburtstag Kathi",
+        "40er Kathi",
+        "Kathis Geburtstagsfeier",
+        "40. Geburtstag",
+        "Kathis 40er Geburtstag",
+        "40er Feier",
+        "Geburtstagsfeier Kathi"
+      ],
+      "date": "2026-12-19",
+      "start": "18:00",
+      "place": ["Gasthaus Zum Goldenen Hirschen", "Zum Goldenen Hirschen", "Hauptplatz 3"]
+    }
+  ]
+}

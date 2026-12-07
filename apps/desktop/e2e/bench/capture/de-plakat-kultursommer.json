@@ -1,0 +1,26 @@
+{
+  "lang": "de",
+  "tags": ["image", "poster", "several"],
+  "today": "2027-06-14",
+  "text": "KULTURSOMMER IM ARKADENHOF\nDI 6.7. LESUNG: MARTA LINDNER 19:30\nMI 7.7. JAZZ IM HOF 20:00\nFR 9.7. KABARETT: PAUL BRENNER 20:00\nEINTRITT FREI\nARKADENHOF RATHAUS",
+  "events": [
+    {
+      "title": ["Lesung: Marta Lindner", "Lesung Marta Lindner", "Lesung", "Marta Lindner"],
+      "date": "2027-07-06",
+      "start": "19:30",
+      "place": ["Arkadenhof", "Arkadenhof Rathaus"]
+    },
+    {
+      "title": ["Jazz im Hof"],
+      "date": "2027-07-07",
+      "start": "20:00",
+      "place": ["Arkadenhof", "Arkadenhof Rathaus"]
+    },
+    {
+      "title": ["Kabarett: Paul Brenner", "Kabarett Paul Brenner", "Kabarett", "Paul Brenner"],
+      "date": "2027-07-09",
+      "start": "20:00",
+      "place": ["Arkadenhof", "Arkadenhof Rathaus"]
+    }
+  ]
+}

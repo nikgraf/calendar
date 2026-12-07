@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "tags": ["mail", "link"],
+  "today": "2026-12-07",
+  "text": "Invitation: Q1 roadmap sync @ Wed 16 Dec 2026 3pm – 3:45pm (CET)\n\nJoin with Google Meet: https://meet.example.com/abc-defg-hij\nJoin by phone: +1 555 0100, PIN 123 456\n\nOrganizer: dana@example.com\nGuests: dana@example.com, li@example.com, sam@example.com\n\nReply for sam@example.com: Yes / Maybe / No",
+  "events": [
+    {
+      "title": ["Q1 roadmap sync"],
+      "date": "2026-12-16",
+      "start": "15:00",
+      "end": "15:45",
+      "place": null
+    }
+  ]
+}

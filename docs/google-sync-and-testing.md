@@ -711,7 +711,10 @@ separate: it also covers tasks, moves, discards and other-device writes.
   (`| this year | count`), `nothing` words that ask nothing; `new:` or
   `change:` in front of a follow-up (`new: | +7`) asks to plan another
   one like what was found, or to change it, and the editor's Assistant
-  then reads the same words as a turn.
+  then reads the same words as a turn. A capture text is one event per
+  line of the grammar, on today's prompt and on the Assistant's own
+  (`Events from a text as JSON.`), where a span's day part is
+  `+N..+M`, its first and last day.
   Real models are measured, never gated:
   the model bench (`apps/desktop/e2e/bench/`, `MODEL_BENCH=1 E2E=1 pnpm
   exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts`) runs the

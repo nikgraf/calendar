@@ -1,0 +1,25 @@
+{
+  "lang": "de",
+  "tags": ["mail", "reply", "long"],
+  "today": "2026-12-07",
+  "text": "Sehr geehrter Herr Novak,\n\nvielen Dank für Ihre Anfrage. Gerne bestätige ich den Besichtigungstermin für die Wohnung in der Margaretenstraße 112/8 am Freitag, 11. Dezember 2026 um 16:30 Uhr. Treffpunkt ist vor dem Hauseingang.\n\nMit freundlichen Grüßen\nMag. Eva Steiner\nImmobilien Steiner GmbH\nTel. +43 1 987 65 43 · www.example.com\n\nDiese E-Mail enthält vertrauliche und/oder rechtlich geschützte Informationen. Wenn Sie nicht der richtige Adressat sind oder diese E-Mail irrtümlich erhalten haben, informieren Sie bitte sofort den Absender und vernichten Sie diese E-Mail. Das unerlaubte Kopieren sowie die unbefugte Weitergabe dieser E-Mail sind nicht gestattet. Immobilien Steiner GmbH, Firmenbuchnummer FN 654321b, Handelsgericht Wien, UID ATU12345678. Informationen zum Datenschutz finden Sie unter https://example.com/datenschutz?utm_source=signature&utm_medium=email&utm_campaign=footer2026\n\nAm 4.12.2026 um 11:03 schrieb Martin Novak <martin.novak@example.com>:\n> Sehr geehrte Frau Steiner,\n> ich interessiere mich für die Wohnung in der Margaretenstraße. Wäre ein Termin am Donnerstag, 10.12. möglich?\n> Mit besten Grüßen\n> Martin Novak",
+  "events": [
+    {
+      "title": [
+        "Wohnungsbesichtigung",
+        "Besichtigung",
+        "Besichtigungstermin",
+        "Wohnungsbesichtigung Margaretenstraße",
+        "Besichtigung Wohnung Margaretenstraße 112/8",
+        "Besichtigung Margaretenstraße 112/8",
+        "Wohnungsbesichtigung Margaretenstraße 112/8",
+        "Besichtigung Wohnung Margaretenstraße",
+        "Besichtigung Margaretenstraße",
+        "Besichtigungstermin Margaretenstraße 112/8"
+      ],
+      "date": "2026-12-11",
+      "start": "16:30",
+      "place": ["Margaretenstraße 112/8", "Margaretenstraße 112"]
+    }
+  ]
+}

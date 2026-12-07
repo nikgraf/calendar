@@ -1,0 +1,26 @@
+{
+  "lang": "en",
+  "tags": ["mail", "reply", "long", "relative"],
+  "today": "2026-12-07",
+  "text": "Hi Tom,\n\nThursday works for me — let's meet at 10:00 at our office, Mariahilfer Straße 47, 2nd floor. I'll book the small meeting room.\n\nBest,\nMaria Lindqvist\nSenior Project Manager\nNorthwind Logistics GmbH\n+43 1 234 5678 | www.example.com\n\nThis e-mail and any attachments are confidential and intended solely for the use of the individual or entity to whom they are addressed. If you have received this e-mail in error, please notify the sender immediately and delete it from your system. Any unauthorised copying, disclosure or distribution of the material in this e-mail is strictly forbidden. Northwind Logistics GmbH, registered office: Vienna, commercial register FN 123456a, Commercial Court of Vienna. Please consider the environment before printing this e-mail.\n\nOn Mon, 7 Dec 2026 at 09:12, Tom Berger <tom@example.com> wrote:\n> Hi Maria,\n> could we meet this week to go through the offer? Tuesday or Thursday morning would suit me.\n> Thanks, Tom",
+  "events": [
+    {
+      "title": [
+        "Meeting with Tom",
+        "Meeting with Tom Berger",
+        "Meeting with Maria",
+        "Meeting with Maria Lindqvist",
+        "Offer meeting",
+        "Offer review",
+        "Meeting",
+        "Meeting about the offer",
+        "Go through the offer",
+        "Offer discussion",
+        "Meeting: offer"
+      ],
+      "date": "2026-12-10",
+      "start": "10:00",
+      "place": ["Mariahilfer Straße 47", "Northwind Logistics"]
+    }
+  ]
+}

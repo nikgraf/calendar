@@ -1,0 +1,26 @@
+{
+  "lang": "en",
+  "tags": ["deadline"],
+  "today": "2026-12-07",
+  "text": "INVOICE #2026-118\nDate: 7 December 2026\nAmount due: €240.00\n\nPlease pay by 21 December 2026.\nIBAN: AT12 3456 7890 1234 5678\nBIC: EXAMATWW\n\nThank you for your business!",
+  "events": [
+    {
+      "title": [
+        "Pay invoice",
+        "Pay invoice #2026-118",
+        "Invoice #2026-118 due",
+        "Invoice due",
+        "Payment due",
+        "Pay invoice 2026-118",
+        "Invoice 2026-118 due",
+        "Invoice #2026-118",
+        "Invoice 2026-118",
+        "Pay invoice #2026-118 (€240.00)",
+        "Payment due: invoice #2026-118"
+      ],
+      "date": "2026-12-21",
+      "start": null,
+      "place": null
+    }
+  ]
+}

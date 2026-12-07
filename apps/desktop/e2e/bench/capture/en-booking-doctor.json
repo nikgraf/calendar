@@ -1,0 +1,26 @@
+{
+  "lang": "en",
+  "tags": ["booking"],
+  "today": "2026-12-07",
+  "text": "Appointment reminder\n\nDr. Sarah Klein, Dermatology\nMonday, 14 December 2026 at 8:15 AM\n\nPlease arrive 10 minutes early and bring your insurance card.\nTo cancel, call +43 1 555 0199 at least 24 hours in advance.",
+  "events": [
+    {
+      "title": [
+        "Dr. Sarah Klein",
+        "Dermatologist",
+        "Dermatology appointment",
+        "Appointment with Dr. Sarah Klein",
+        "Dr. Klein",
+        "Dermatologist appointment",
+        "Dr. Sarah Klein, Dermatology",
+        "Dermatology",
+        "Appointment with Dr. Klein",
+        "Dermatology: Dr. Sarah Klein",
+        "Dermatology – Dr. Sarah Klein"
+      ],
+      "date": "2026-12-14",
+      "start": "08:15",
+      "place": null
+    }
+  ]
+}

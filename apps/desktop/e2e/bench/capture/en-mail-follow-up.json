@@ -1,0 +1,23 @@
+{
+  "lang": "en",
+  "tags": ["mail", "relative"],
+  "today": "2026-12-07",
+  "text": "Great talking today, Jun. Let's follow up in two weeks — I'll send an invite for Monday the 21st at 4pm.\n\nBest,\nIngrid",
+  "events": [
+    {
+      "title": [
+        "Follow-up",
+        "Follow-up call",
+        "Follow up",
+        "Follow-up meeting",
+        "Follow-up with Jun",
+        "Follow-up with Ingrid",
+        "Follow up with Jun",
+        "Follow up with Ingrid"
+      ],
+      "date": "2026-12-21",
+      "start": "16:00",
+      "place": null
+    }
+  ]
+}

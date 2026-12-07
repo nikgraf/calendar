@@ -489,6 +489,43 @@ v3 reads none. Model v5 (2026-12-07) reads 106 of the 111, 58 of 61 in
 English and 48 of 50 in German, where v4 reads 87: the first 86 stay at
 83, and of the 25 added for the acts it reads 23.
 
+## Capture bench
+
+Capture turns a text a person pastes or shares (a mail, a chat, a
+booking, what the recogniser reads off a poster or a screenshot) into
+the drafts of every event in it. `captureBench.e2e.ts` runs the cases
+under `capture/` (one file each, English and German) through the
+Assistant's model's own prompt (`buildTunedCapturePrompt`, no schema)
+on the models the MODEL_BENCH_* variables name, makes drafts of each
+answer as the app does (`tunedCaptureDrafts`: an event without a day
+dropped, a place kept only where the text has its words) and holds them
+against the events a person would put in the calendar:
+
+```bash
+MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/captureBench.e2e.ts
+```
+
+`MODEL_BENCH_PIPELINE=current` asks today's prompt and schema
+(`buildCapturePrompt`) on Apple's model through the helper, as the app
+does until the Assistant's model reads captures. A case names its own
+day (`today`: a text holds its dates written out, and "next Friday"
+moves with the day), the text, and every event with every part
+(`capture.ts` says how): the titles a person would accept, the day and a
+last day, the start (`null` all day) and an end where the text states
+one (else an hour after the start, as the app makes it), the places a
+person would accept or `null`; `"events": []` is a text with no event.
+The drafts are matched with the events, each with the draft on its day
+and start, else on its day, else with its title, and scored part by
+part: found, title (its words), day, last day, times, place (it holds
+the words of one accepted place). An event no draft stands for is
+missed, a draft no event wants is made up, and a case is right only
+with every event right and nothing made up. The table adds each tag
+(`MODEL_BENCH_CASES=#span` runs one). Blind cases live in
+`capture/blind/`, so the open ones can be read without them;
+`MODEL_BENCH_RESCORE`, `MODEL_BENCH_COMPARE` and `MODEL_BENCH_BLIND`
+work as for the other benches. The report is
+`output/bench/capture/capture-<yyyymmdd-hhmm>-<sha>-<provider>-<pipeline>.json`.
+
 ## Where the models stand
 
 The bench as it grew on 2026-11-15 (305 cases and 504 turns for the

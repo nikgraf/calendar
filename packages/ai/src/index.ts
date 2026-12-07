@@ -19,6 +19,7 @@ export * from './said.ts';
 export * from './containerNames.ts';
 export * from './tuned.ts';
 export * from './tunedAsk.ts';
+export * from './tunedCapture.ts';
 export * from './tunedFinder.ts';
 export * from './tunedResult.ts';
 export * from './phraseReader.ts';

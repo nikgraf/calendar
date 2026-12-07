@@ -1,0 +1,26 @@
+{
+  "lang": "en",
+  "tags": ["booking", "trip"],
+  "today": "2026-12-07",
+  "text": "Your ticket\nWien Hbf → Salzburg Hbf\nSat, 12.12.2026\n\nDep. 08:08  Wien Hbf, platform 8\nArr. 10:30  Salzburg Hbf\nRJX 562 · car 24 · seat 51\nPassenger: J. Mayer\nPrice: € 34.90",
+  "events": [
+    {
+      "title": [
+        "Train to Salzburg",
+        "RJX 562",
+        "RJX 562 Wien Hbf → Salzburg Hbf",
+        "Train Wien Hbf to Salzburg Hbf",
+        "Wien Hbf → Salzburg Hbf",
+        "Train Vienna to Salzburg",
+        "Train to Salzburg Hbf",
+        "RJX 562 to Salzburg",
+        "Train RJX 562",
+        "Train RJX 562 to Salzburg"
+      ],
+      "date": "2026-12-12",
+      "start": "08:08",
+      "end": "10:30",
+      "place": ["Wien Hbf"]
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "lang": "de",
+  "tags": ["mail", "deadline", "several"],
+  "today": "2026-12-07",
+  "text": "Liebe Studierende,\n\ndie Seminararbeit ist bis spätestens 29. Jänner über Moodle abzugeben. Die Präsentationen finden am 3. und 4. Februar jeweils ab 9 Uhr im HS 2 statt.\n\nBeste Grüße\nProf. Hofer",
+  "events": [
+    {
+      "title": [
+        "Abgabe Seminararbeit",
+        "Seminararbeit abgeben",
+        "Abgabe der Seminararbeit",
+        "Seminararbeit Abgabe",
+        "Abgabe Seminararbeit (Moodle)",
+        "Seminararbeit"
+      ],
+      "date": "2027-01-29",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": [
+        "Präsentationen",
+        "Präsentation",
+        "Präsentationen Seminararbeit",
+        "Seminarpräsentationen"
+      ],
+      "date": "2027-02-03",
+      "start": "09:00",
+      "place": ["HS 2"]
+    },
+    {
+      "title": [
+        "Präsentationen",
+        "Präsentation",
+        "Präsentationen Seminararbeit",
+        "Seminarpräsentationen"
+      ],
+      "date": "2027-02-04",
+      "start": "09:00",
+      "place": ["HS 2"]
+    }
+  ]
+}

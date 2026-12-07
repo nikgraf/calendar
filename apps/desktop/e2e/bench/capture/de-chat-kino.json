@@ -1,0 +1,25 @@
+{
+  "lang": "de",
+  "tags": ["chat", "relative"],
+  "today": "2026-12-07",
+  "text": "Gehma morgen ins Kino? 🎬\nJa gern! Welcher Film?\nDer neue Animationsfilm, 20:15 im Votiv Kino\nPasst, bis morgen!",
+  "events": [
+    {
+      "title": [
+        "Kino",
+        "Kinoabend",
+        "Kino im Votiv Kino",
+        "Film im Votiv Kino",
+        "Kino Votiv",
+        "Kinobesuch",
+        "Kino: der neue Animationsfilm",
+        "Animationsfilm",
+        "Kino – Animationsfilm",
+        "Votiv Kino"
+      ],
+      "date": "2026-12-08",
+      "start": "20:15",
+      "place": ["Votiv Kino"]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { FIND_TIME_PHRASE_MARKER, type FindTimeParse } from './findTime.ts';
 import { durationMinutesOf, groundBounds, groundDays, windowOf } from './grounding.ts';
 import type { LanguageModel } from './model.ts';
 import { TextRecognitionError, type ImageInput, type TextRecognizer } from './textRecognition.ts';
+import { TUNED_CAPTURE_LINE } from './tunedCapture.ts';
 
 /**
  * A stand-in for the models both e2e suites can run on any machine. It
@@ -28,7 +29,9 @@ import { TextRecognitionError, type ImageInput, type TextRecognizer } from './te
  *   draft's. A calendar or a list is written as the turn names it; the
  *   app keeps one it listed in the prompt. `new:` or `change:` in front
  *   of a turn (what Ask hands on, below) is left out.
- * - Capture: one event per line of the grammar.
+ * - Capture: one event per line of the grammar. Asked as the Assistant's
+ *   model is (`Events from a text as JSON.`, no schema), a span's day part
+ *   is `+N..+M`, its first and last day.
  * - A finder sentence (`find 30 min tomorrow morning | Focus`): the title
  *   after the bar and an hour; the finder reads the rest from the words.
  *   Asked as the Assistant's model is (`Free time as JSON.`, no schema),
@@ -255,6 +258,50 @@ const tunedFinderAnswer = (prompt: string): FindTimeParse => {
   };
 };
 
+/** A capture line's day part: `+N`, a whole date, or a span `+N..+M` with its last day. */
+const capturedDays = (when: string, today: string): { date?: string; endDate?: string } => {
+  const [first = '', last] = when.split('..');
+  const date = tunedDay(first, today);
+  const endDate = last === undefined ? undefined : tunedDay(last, today);
+  return {
+    ...(date === undefined ? {} : { date }),
+    ...(endDate === undefined ? {} : { endDate }),
+  };
+};
+
+/**
+ * The Assistant's model's capture prompt (`tunedCapture.ts`), answered as
+ * the trained model writes it: one event per line of the grammar, its day
+ * as a whole date, a span's last day after `..` (`+1..+3`).
+ */
+const tunedCaptureFixtureAnswer = (prompt: string): Record<string, unknown> => {
+  const today = TUNED_TODAY.exec(prompt)?.[1];
+  if (today === undefined) {
+    throw new Error('fixture model: the capture prompt names no day as today');
+  }
+  const events = textAfter(prompt, CAPTURE_TEXT_MARKER)
+    .split('\n')
+    .flatMap((line) => {
+      const [title = '', when = '', time = '', location = ''] = line
+        .split('|')
+        .map((part) => part.trim());
+      if (title === '') {
+        return [];
+      }
+      const range = TIME_RANGE.exec(time);
+      return [
+        {
+          title,
+          ...capturedDays(when, today),
+          ...(range?.[1] ? { startTime: range[1] } : {}),
+          ...(range?.[2] ? { endTime: range[2] } : {}),
+          ...(location ? { location } : {}),
+        },
+      ];
+    });
+  return { events };
+};
+
 /** The Assistant's model's question prompt (`tunedAsk.ts`), answered with the parts the grammar names. */
 const tunedAskFixtureAnswer = (prompt: string): Record<string, unknown> => {
   const shown = /^Plan: (.*)$/m.exec(prompt)?.[1];
@@ -293,6 +340,9 @@ export const makeFixtureLanguageModel = (): LanguageModel => ({
     }
     if (jsonSchema === undefined && prompt.startsWith('Calendar question as JSON.')) {
       return tunedAskFixtureAnswer(prompt);
+    }
+    if (jsonSchema === undefined && prompt.startsWith(TUNED_CAPTURE_LINE)) {
+      return tunedCaptureFixtureAnswer(prompt);
     }
     const properties = isRecord(jsonSchema) ? jsonSchema.properties : undefined;
     const referenceDate = referenceDateOf(prompt);

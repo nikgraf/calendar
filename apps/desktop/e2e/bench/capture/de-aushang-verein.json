@@ -1,0 +1,26 @@
+{
+  "lang": "de",
+  "tags": ["image", "poster", "several"],
+  "today": "2026-12-07",
+  "text": "FC LINDENHOF\nVereinsaushang\n\nWeihnachtsfeier\nFreitag 18.12. ab 19:00 im Vereinsheim\n\nDas Training am 18.12. entfällt!\n\nTrainingsbeginn 2027: Di 12.1., 18:00\nDer Vorstand",
+  "events": [
+    {
+      "title": ["Weihnachtsfeier", "Weihnachtsfeier FC Lindenhof"],
+      "date": "2026-12-18",
+      "start": "19:00",
+      "place": ["Vereinsheim"]
+    },
+    {
+      "title": [
+        "Trainingsbeginn",
+        "Training",
+        "Trainingsbeginn 2027",
+        "Erstes Training",
+        "Training FC Lindenhof"
+      ],
+      "date": "2027-01-12",
+      "start": "18:00",
+      "place": null
+    }
+  ]
+}

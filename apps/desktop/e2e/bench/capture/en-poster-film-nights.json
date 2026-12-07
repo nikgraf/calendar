@@ -1,0 +1,41 @@
+{
+  "lang": "en",
+  "tags": ["image", "poster", "several"],
+  "today": "2026-12-07",
+  "text": "FILM NIGHTS\nAT THE VOLKSKINO\nMON 14.12. THE LIGHTHOUSE KEEPER\nMON 21.12. SNOW ON THE HARBOUR\nMON 28.12. A QUIET WINTER\nSTART 20:30\nFREE ENTRY · DONATIONS WELCOME",
+  "events": [
+    {
+      "title": [
+        "The Lighthouse Keeper",
+        "Film night: The Lighthouse Keeper",
+        "Film night – The Lighthouse Keeper",
+        "Film night The Lighthouse Keeper"
+      ],
+      "date": "2026-12-14",
+      "start": "20:30",
+      "place": ["Volkskino"]
+    },
+    {
+      "title": [
+        "Snow on the Harbour",
+        "Film night: Snow on the Harbour",
+        "Film night – Snow on the Harbour",
+        "Film night Snow on the Harbour"
+      ],
+      "date": "2026-12-21",
+      "start": "20:30",
+      "place": ["Volkskino"]
+    },
+    {
+      "title": [
+        "A Quiet Winter",
+        "Film night: A Quiet Winter",
+        "Film night – A Quiet Winter",
+        "Film night A Quiet Winter"
+      ],
+      "date": "2026-12-28",
+      "start": "20:30",
+      "place": ["Volkskino"]
+    }
+  ]
+}

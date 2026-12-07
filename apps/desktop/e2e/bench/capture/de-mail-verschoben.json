@@ -1,0 +1,15 @@
+{
+  "lang": "de",
+  "tags": ["mail", "moved"],
+  "today": "2026-12-07",
+  "text": "Hallo zusammen,\n\nder Teamworkshop muss leider verschoben werden: statt Donnerstag, 10.12. findet er jetzt am Dienstag, 15.12. statt, wieder von 9 bis 12 Uhr im Seminarraum 3.\n\nDanke fürs Verständnis!\nJonas",
+  "events": [
+    {
+      "title": ["Teamworkshop", "Team-Workshop", "Workshop"],
+      "date": "2026-12-15",
+      "start": "09:00",
+      "end": "12:00",
+      "place": ["Seminarraum 3"]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "lang": "de",
+  "tags": ["image", "poster", "doors"],
+  "today": "2026-12-07",
+  "text": "WIENER SÄNGERKNABEN\nWEIHNACHTSKONZERT\nSO 20. DEZ\nBEGINN 16:00 UHR\nEINLASS 15:30\nMUTH – KONZERTSAAL DER\nWIENER SÄNGERKNABEN\nAM AUGARTEN 1\nKARTEN AB € 29",
+  "events": [
+    {
+      "title": [
+        "Weihnachtskonzert",
+        "Wiener Sängerknaben Weihnachtskonzert",
+        "Weihnachtskonzert der Wiener Sängerknaben",
+        "Wiener Sängerknaben – Weihnachtskonzert",
+        "Wiener Sängerknaben",
+        "Weihnachtskonzert Wiener Sängerknaben"
+      ],
+      "date": "2026-12-20",
+      "start": "16:00",
+      "place": ["MuTh", "Am Augarten 1"]
+    }
+  ]
+}
