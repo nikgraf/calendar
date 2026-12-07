@@ -641,7 +641,9 @@ function CalendarBody({
   // range before its reply, so the rows are being read again, and closing
   // at once took the drafts off over rows from before the write (a moved
   // event stood back at its old time, where a click opened a new event's
-  // form). At most CLOSE_WAIT_MS.
+  // form). At most CLOSE_WAIT_MS. Its write holds until then (`onClose`
+  // resolves once the editor is let go): Save and Delete stay taken, as
+  // pressed again in the wait they wrote the item a second time.
   const refreshing = useRangeRefreshing(
     range.startUtc,
     range.endUtc,
@@ -649,7 +651,14 @@ function CalendarBody({
     utcMsToPlainDate(range.endUtc),
   );
   const [closing, setClosing] = useState<number | null>(null);
-  const closeEditor = (opening: number) => () => setClosing(opening);
+  const closed = useRef<(() => void) | null>(null);
+  const closeEditor = (opening: number) => () =>
+    new Promise<void>((done) => {
+      // A close it replaces lets its write go: that editor is gone.
+      closed.current?.();
+      closed.current = done;
+      setClosing(opening);
+    });
   useEffect(() => {
     if (closing === null) {
       return undefined;
@@ -659,6 +668,8 @@ function CalendarBody({
       showPanel((current) =>
         'opening' in current && current.opening === closing ? backFrom(current) : current,
       );
+      closed.current?.();
+      closed.current = null;
     };
     if (!refreshing) {
       close();

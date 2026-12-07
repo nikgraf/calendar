@@ -401,7 +401,8 @@ export const useThreadEditor = ({
   readonly finder: FinderReader;
   /** The kind to open on: a to-do for a "+" that wants one, or Convert. */
   readonly initialKind?: ItemKind | undefined;
-  readonly onClose: () => void;
+  /** The editor's own close (see the event model): a promise keeps the write in force until it settles. */
+  readonly onClose: () => void | Promise<void>;
   /** Save went through, as an event or a task. */
   readonly onSaved?: (() => void) | undefined;
   /** How the Assistant reads a phrase: its own model, through `tunedReader`. */
@@ -460,12 +461,12 @@ export const useThreadEditor = ({
       thread.remove(current.focused);
     }
   };
-  const close = () => {
+  const close = (): void | Promise<void> => {
     if (keepOpen.current) {
       keepOpen.current = false;
       return;
     }
-    onClose();
+    return onClose();
   };
 
   // A write's own question (a lossy move, a delete) is no write yet:

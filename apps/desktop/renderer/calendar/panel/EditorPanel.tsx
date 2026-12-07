@@ -272,8 +272,11 @@ export function EditorPanel({
   onCancel: () => void;
   /** A paste into the assistant's field that is an email or an image goes to capture. */
   onCapture: (source: CaptureSource) => void;
-  /** The editor's own close: Save and Delete once the write is through. */
-  onClose: () => void;
+  /**
+   * The editor's own close: Save and Delete once the write is through.
+   * The write holds until it resolves, once the panel has let the editor go.
+   */
+  onClose: () => Promise<void>;
   /** Save went through, as an event or a task. */
   onSaved?: (() => void) | undefined;
   /** Whether closing would lose something: the form's changes, a paste's drafts, words in the field. */

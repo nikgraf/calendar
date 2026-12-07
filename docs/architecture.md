@@ -2199,7 +2199,11 @@ gateway carries all of it. Details, limits and the threat model:
   grid's events and tasks are no longer being read again
   (`useRangeRefreshing`), at most a second later — closing on the reply
   took the drafts off over rows from before the write, so a moved event
-  stood back at its old time for a frame or more.
+  stood back at its old time for a frame or more. The write holds until
+  then: `onClose` returns a promise the editor models await, resolved
+  once the panel lets the editor go, so Save and Delete stay taken and
+  nothing reads as unsaved while it waits (a Save pressed again in the
+  wait wrote the item twice).
   Every other way the panel changes goes through one gate
   (`CalendarApp`'s `setPanel`): while the editor holds something it
   would lose (`useThreadEditor().unsaved`, or words in the Assistant's

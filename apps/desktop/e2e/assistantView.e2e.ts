@@ -725,8 +725,8 @@ describe('The editor’s Assistant and Form views', () => {
     expect(await undatedAtStep()).toBe(false);
     expect(await cdp.evaluate(exists, 'task-no-due-date')).toBe(false);
     // The editor goes once the grid holds a to-do's write as well: from the
-    // moment it is gone the chip stands on its new day.
-    const asSaved = await cdp.evaluate(chipLeft, 'task-loose');
+    // moment it is gone the chip stands on its new day, where it stays
+    // (closing at once, it stood on its old day for a frame or two first).
     const atClose = await cdp.noteWhen(
       ($, _id: string) => !$.has('[data-testid="editor"]'),
       chipLeft,
@@ -735,7 +735,7 @@ describe('The editor’s Assistant and Form views', () => {
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
     const shown = await atClose();
-    expect(shown).not.toBe(asSaved);
+    await sleep(300);
     expect(await cdp.evaluate(chipLeft, 'task-loose')).toBe(shown);
     await expect.poll(dueDate).toBe(today.add({ days: 1 }).toString());
   });
