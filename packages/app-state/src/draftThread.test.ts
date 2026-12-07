@@ -1238,6 +1238,61 @@ describe('guests from the words', () => {
     expect(found.drafts[0]).not.toHaveProperty('inviteeChoices');
   });
 
+  it('closes an open choice when a later turn names the person in full', () => {
+    // "invite Mia" asked which Mia; "invite Mia Lu" left the question standing.
+    const asked = startThread([dinner], 'dinner, invite Mia', {
+      guests: {
+        add: [],
+        choices: [{ contacts: [mia, miaToo], name: 'Mia' }],
+        invited: ['Mia'],
+        remove: [],
+      },
+      id: ids(),
+    });
+    const lu = { displayName: 'Mia Lu', email: 'lu@example.com' };
+    const answered = refineThread(
+      asked,
+      'invite Mia Lu',
+      [
+        {
+          guests: { add: [lu], choices: [], invited: ['Mia Lu'], remove: [] },
+          id: 'd1',
+          item: dinner,
+        },
+      ],
+      ids(),
+    );
+    expect(answered.drafts[0]?.extras?.attendees).toEqual([lu]);
+    expect(answered.drafts[0]).not.toHaveProperty('inviteeChoices');
+    expect(phraseSteps(answered).at(-1)?.summary).toBe('→ invites Mia Lu');
+    // Undo brings the question back with the guest gone.
+    const undone = undoTurn(answered);
+    expect(undone.drafts[0]?.extras?.attendees).toEqual([]);
+    expect(undone.drafts[0]?.inviteeChoices).toEqual([{ contacts: [mia, miaToo], name: 'Mia' }]);
+    // A full name nobody has is its own note: the question stays.
+    const unknown = refineThread(
+      asked,
+      'invite Mia Stone',
+      [
+        {
+          guests: {
+            add: [],
+            choices: [{ contacts: [], name: 'Mia Stone' }],
+            invited: ['Mia Stone'],
+            remove: [],
+          },
+          id: 'd1',
+          item: dinner,
+        },
+      ],
+      ids(),
+    );
+    expect(unknown.drafts[0]?.inviteeChoices).toEqual([
+      { contacts: [mia, miaToo], name: 'Mia' },
+      { contacts: [], name: 'Mia Stone' },
+    ]);
+  });
+
   it('drops a choice settled by hand, without a turn or a version', () => {
     const started = startThread([dinner], 'dinner, invite Mia and Sarah', {
       guests: {

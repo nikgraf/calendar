@@ -1288,6 +1288,16 @@ was cut (pruned 2026-11-17).
   once per series. Deferred: remembering a pick, names from Gmail headers
   (a restricted scope). Open: Apple rooms suggested as people, agents'
   `search_contacts` stays on the address books.
+- **A full name answers an open guest question** (2026-12-06, #413) — a
+  later phrase that names one person closes every older question she
+  answers: one that offered her (by any of her addresses), or whose name
+  says her words whole, since the offer is cut to five and is empty where
+  nothing was found. Before, only the same name said again closed it.
+  Rejected: closing by the words alone (a full name nobody has would drop
+  the question); a name that only begins the guest's ("Jo" for john@…).
+  Open: one full name closes two questions one phrase asked ("invite Tom
+  and Lee", then "Tom Lee"); a guest typed in the form closes none; a
+  turn that only closes a question reads "no change".
 
 ## Google Tasks and Apple Reminders
 

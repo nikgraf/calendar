@@ -654,6 +654,50 @@ describe('applyResult', () => {
     ).toBe('20:00');
   });
 
+  it('a full name closes the choice an earlier turn left open, as `flow-lunch-guests` asks', async () => {
+    // The case's guest turns, each read as said: no reading passed its last turn before.
+    const book = [...BOOK, contact('Jo Winter', 'jo@example.com')];
+    const turns: ReadonlyArray<{
+      readonly choices: ReadonlyArray<string>;
+      readonly emails: ReadonlyArray<string>;
+      readonly said: {
+        readonly invite?: ReadonlyArray<string>;
+        readonly uninvite?: ReadonlyArray<string>;
+      };
+    }> = [
+      { choices: ['Anna'], emails: [], said: { invite: ['Anna'] } },
+      {
+        choices: ['Anna'],
+        emails: ['tom.baker@example.com', 'jo@example.com'],
+        said: { invite: ['Tom Baker', 'jo@example.com'] },
+      },
+      { choices: ['Anna'], emails: ['jo@example.com'], said: { uninvite: ['Tom'] } },
+      {
+        choices: [],
+        emails: ['jo@example.com', 'anna.lee@example.com'],
+        said: { invite: ['Anna Lee'] },
+      },
+    ];
+    let draft: BenchDraft | undefined = event();
+    for (const turn of turns) {
+      const outcome = await applyResult(draft, parsed({}, turn.said), book);
+      draft = outcome.kind === 'draft' ? outcome.draft : undefined;
+      expect(draft?.guests.map((guest) => guest.email)).toEqual(turn.emails);
+      expect(draft?.choices.map((choice) => choice.name)).toEqual(turn.choices);
+    }
+    // A full name nobody has leaves the question open.
+    const asked = await applyResult(event(), parsed({}, { invite: ['Anna'] }), book);
+    const unknown = await applyResult(
+      asked.kind === 'draft' ? asked.draft : undefined,
+      parsed({}, { invite: ['Anna Schmidt'] }),
+      book,
+    );
+    expect(unknown.kind === 'draft' && unknown.draft.choices.map((choice) => choice.name)).toEqual([
+      'Anna',
+      'Anna Schmidt',
+    ]);
+  });
+
   it('a to-do stays a to-do through a change, and its words about people stay its title’s', async () => {
     const outcome = await applyResult(
       task(),
