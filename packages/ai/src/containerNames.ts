@@ -33,6 +33,52 @@ export const shownNames = (names: ReadonlyArray<string> | undefined): ReadonlyAr
 };
 
 /**
+ * One calendar's or list's name as the Assistant meets it (the guide's
+ * "Your calendars and lists"): listed in its prompt, so saying it puts an
+ * entry there (`heard`; `address` when the name is an email address, as a
+ * Google account's own calendar is called, listed but hard to say), or
+ * not listed, longer than a name can be (`long`) or past the first dozen
+ * (`past`).
+ */
+export interface NameReading {
+  readonly kind: 'address' | 'heard' | 'long' | 'past';
+  readonly name: string;
+}
+
+/**
+ * The names a prompt is given, each read as `shownNames` reads it, in the
+ * order given and one per spelling. None where fewer than two would be
+ * listed: with nothing to choose from, there is nothing to say.
+ */
+export const nameReadings = (
+  names: ReadonlyArray<string> | undefined,
+): ReadonlyArray<NameReading> => {
+  const shown = new Set(shownNames(names).map((name) => foldSearchText(name)));
+  if (shown.size === 0) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const readings: Array<NameReading> = [];
+  for (const name of names ?? []) {
+    const trimmed = name.trim();
+    const folded = foldSearchText(trimmed);
+    if (trimmed === '' || seen.has(folded)) {
+      continue;
+    }
+    seen.add(folded);
+    const kind = shown.has(folded)
+      ? trimmed.includes('@')
+        ? 'address'
+        : 'heard'
+      : trimmed.length > NAME_LENGTH
+        ? 'long'
+        : 'past';
+    readings.push({ kind, name: trimmed });
+  }
+  return readings;
+};
+
+/**
  * The name an answer wrote, as the prompt listed it: looked up among the
  * names shown, case and accents folded, the whole name. Undefined for a
  * name that was not listed, so a model cannot invent a calendar.
