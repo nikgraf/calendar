@@ -54,7 +54,8 @@ the day on show, a later turn keeps the draft's. A later turn whose
 answer holds a whole date after the last day the prompt shows, with a
 year the words do not hold, is a day the model worked out itself, and it
 is held with a reason instead of taken (`worksOutDay`: "another one in
-two weeks" came back four weeks out on v5). Each device downloads
+two weeks" came back four weeks out on v5; a holiday said by its name
+is written that way too and held with it). Each device downloads
 the model once, when the person asks for it (the Create lesson's
 banner, the Assistant's notice, iOS Settings › Assistant, the Mac's
 Settings › AI Model; nothing

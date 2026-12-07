@@ -305,16 +305,28 @@ bench cases took 14 earlier threads out at export (`left` 253, v4 239).
 
 What it gave is in the bench README (Where the models stand): the names
 and the acts learnt, the find-a-time titles back, the earlier cases level
-with v4. What it did not: **an amount said to a copy**. "Plan another
-one in two weeks" comes back as a whole date the model worked out, and a
-wrong one. The `again` rows are why. Their threads were written with the
-entry on a day of its own, later than the thread's today, so where the
-words give an amount the teacher counted it from the entry's day, and
-the answer to learn is a whole date that `said` cannot write as the
-amount, which counts from today: twelve of the fourteen such rows to
-train on, too few and of a kind a model this size cannot work out. The
-next round writes those threads as the app's copy waits, on today, and
-more of them, so that the answer to learn is the amount as said ("+2w").
+with v4. What it did not: **a stretch of time said in a later turn**.
+"Plan another one in two weeks" and "push it back two weeks" come back
+as a whole date the model worked out, and a wrong one, wherever the day
+lies after the two weeks the prompt shows (the bench README has the
+probe; a first phrase's "in two weeks" is written "+2w" and is right).
+Hardly a row teaches it: of the 4,942 later turns to train on, 26 move
+the day by weeks or months, four of them written as said and ten by "a
+week". Twelve are `again` rows, and they taught it wrong. Their threads were
+written with the entry on a day of its own, later than the thread's
+today, so where the words give an amount the teacher counted it from the
+entry's day, and the answer to learn is a whole date that `said` cannot
+write as the amount, which counts from today: too few rows, and of a
+kind a model this size cannot work out. v4 had none of them and worked
+such a turn out as well, right for a month and wrong for weeks.
+
+For the next round: write the `again` threads as the app's copy waits,
+on today, and more of them, so that the answer to learn is the amount as
+said ("+2w"); give a stretch counted from the draft's day ("two weeks
+later") a written form of its own, which `said.ts` has none for, and
+threads that say one; and add bench cases for both, and for a holiday
+said by its name, which the model also writes as a whole date (six of
+thirteen right when probed).
 
 ## 2. Training (Apple silicon, MLX)
 

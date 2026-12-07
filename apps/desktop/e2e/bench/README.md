@@ -613,18 +613,31 @@ The bench since calendars, lists and the acts (509 cases and 769 turns,
 - Ask your calendar, v4 then v5: 87 and 106 of 111. The 86 questions
   before stay at 83 (three fixed, three broke); the 25 new ones are the
   acts and what words cannot do there.
-- **An amount said to a copy is v5's weak spot** (probed on the published
-  file, not a bench case): "Plan another one in two weeks", "in a
-  month", "six months after that" come back as a whole date the model
-  worked out itself, the same day four weeks from today for eleven of
-  twelve such phrases, whatever was said before and whichever day the
-  draft is on. A day that is named ("next Friday", "on the 18th",
-  "tomorrow", "a week from today") is right. The `again` rows taught it
-  that (train/README.md, the sixth round): the next round has to teach
-  the amount as said. Until then the app holds such a turn and asks for
+- **A stretch of time said in a later turn is v5's weak spot** (probed
+  on the published file, not a bench case): "Plan another one in two
+  weeks", "push it back two weeks", "move it out by a month", "six
+  months after that". Where the day lies after the two weeks the prompt
+  shows, the answer is a whole date the model worked out itself, and on
+  v5 the same day four weeks from today for eleven of twelve such
+  phrases said to a copy and five of five said to a draft, whatever was
+  said before and whichever day the draft is on. v4 worked those five
+  out too: both months right, the three counts of weeks wrong and on
+  days inside the two weeks, where nothing tells them from a day that
+  was said. What is right: a day that is named, a far one too ("next
+  Friday", "on the 18th", "a week from today"; "January 15th", "am 3.
+  März", "the 5th of next month": 16 of 18, the two others no date by
+  its number), a stretch inside the two weeks ("a week later", the
+  bench's cases) and one in a first phrase ("in three weeks", written
+  "+3w"). Few rows teach the later turn, and the `again` rows taught it
+  wrong (train/README.md, the sixth round): the next round has to teach
+  the stretch as said. Until then the app holds such a turn and asks for
   a date (`worksOutDay` in `phraseReader.ts`: a whole date after the
   days the prompt shows, with a year the words do not hold); no later
-  turn of the bench writes one.
+  turn of the bench writes one. A holiday said by its name in a later
+  turn is held with them when it lies after those two weeks ("move it to
+  Christmas Eve"): the model writes it as a whole date as well, and had
+  six of thirteen right (v4 five). A whole date before today is not
+  held ("the last Friday of January" came back a year early on both).
 
 A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:
