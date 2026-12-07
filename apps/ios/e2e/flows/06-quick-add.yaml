@@ -260,12 +260,18 @@ tags:
           timeout: 5000
       - tapOn:
           id: 'assistant-guide-open'
+      # Centred and settled first: a tap while the scroll still moves misses the row.
       - scrollUntilVisible:
+          centerElement: true
           element: 'Find an hour for a walk today'
           direction: DOWN
+      - waitForAnimationToEnd:
+          timeout: 3000
       - tapOn: 'Find an hour for a walk today'
+      # The guide itself gone, not only its title scrolled out of view.
       - extendedWaitUntil:
-          notVisible: 'What you can say'
+          notVisible:
+            id: 'assistant-guide'
           timeout: 5000
       - copyTextFrom:
           id: 'quick-add-input'
