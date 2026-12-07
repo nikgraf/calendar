@@ -15,8 +15,11 @@ OUT="${2:?path to the repacked .app}"
 rm -rf "$OUT"
 mkdir -p "$(dirname "$OUT")"
 # --js-bundle-only: the native config is the fingerprint's and stays as
-# built; without it repack-app runs a whole `expo prebuild`.
-APP_VARIANT=development pnpm exec repack-app --platform ios --js-bundle-only \
+# built; without it repack-app runs a whole `expo prebuild`. E2E_REPACK
+# turns expo-updates off in the config repack-app reads (app.config.js),
+# so it skips the `app.manifest` it would write for expo-updates: that
+# bundles the app a second time, and the app below never reads it.
+APP_VARIANT=development E2E_REPACK=1 pnpm exec repack-app --platform ios --js-bundle-only \
   --source-app "$SRC" --output "$OUT" \
   --working-directory "$(dirname "$OUT")/repack-work"
 

@@ -12,11 +12,12 @@
 #                                       install as above (run-flows.ts,
 #                                       before a second run; CI only)
 #
-# The split lets a job start the boot first: a runner's first boot spends
-# two minutes in data migration, which then overlaps the install and the
-# bundling instead of preceding them. Run them as separate steps, never
-# back to back: `install` right after `boot` raced the boot it had just
-# started (see install below).
+# The split lets a job overlap the boot with other work. Not with the
+# setup: a runner's first boot spends minutes in data migration, and
+# started right after checkout it made the pnpm setup and the bundling
+# several times slower (ci.yml, "Start booting a simulator"). Run them as
+# separate steps, never back to back: `install` right after `boot` raced
+# the boot it had just started (see install below).
 set -euo pipefail
 
 # The dev variant (app.config.js): e2e always drives it.

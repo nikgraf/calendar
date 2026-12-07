@@ -252,11 +252,6 @@ jobs:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
     steps:
       - uses: actions/checkout@v7
-      # First, in the background: a runner's first boot spends about two
-      # minutes in data migration, which now overlaps the install and the
-      # bundling below.
-      - name: Start booting a simulator
-        run: bash apps/ios/e2e/ci/prepare-simulator.sh boot
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
@@ -325,8 +320,14 @@ jobs:
           # its time, and the iOS permission alert would cover the next flow.
           EXPO_PUBLIC_CALENDAR_NOTIFICATIONS: 'off'
         run: bash e2e/ci/repack-app.sh build/e2e-app/Solunivo.app build/e2e-repacked/Solunivo.app
-      - name: Install on the simulator, pre-grant Reminders
-        run: bash apps/ios/e2e/ci/prepare-simulator.sh install apps/ios/build/e2e-repacked/Solunivo.app
+      # Only now, once the setup above is done: a runner's first boot spends
+      # minutes in data migration, and booted first it slowed the steps it
+      # was meant to overlap. Beside it, pnpm/action-setup's npm install
+      # took 3-5 min (3-5 s in the desktop e2e on the same image), the pnpm
+      # store's extraction 2-6 min (under 1 min there) and the repack's
+      # bundle up to 5 min. The boot overlaps Maestro's restore instead.
+      - name: Start booting a simulator
+        run: bash apps/ios/e2e/ci/prepare-simulator.sh boot
       - name: Cache Maestro
         id: maestro
         uses: actions/cache@v6
@@ -352,6 +353,8 @@ jobs:
           mkdir -p "$HOME/.maestro"
           cp -R "$RUNNER_TEMP/maestro-unzip/maestro/." "$HOME/.maestro/"
       - run: echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Install on the simulator, pre-grant Reminders
+        run: bash apps/ios/e2e/ci/prepare-simulator.sh install apps/ios/build/e2e-repacked/Solunivo.app
       # A separate invocation, on one shard only: the permission prompts
       # must come before any Apple account is connected, and Maestro runs
       # a set of flows in a non-deterministic order (config.yaml
