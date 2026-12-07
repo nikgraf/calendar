@@ -13,16 +13,19 @@ import { ChevronLeftIcon, ListIcon } from '../../ui/icons.tsx';
 
 /** An example to try: the words, and what they show under them. */
 const EXAMPLE =
-  'flex w-full flex-col gap-0.5 rounded-lg bg-fill px-3 py-2 text-left text-sm text-ink hover:bg-hairline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none';
+  'flex w-full flex-col gap-0.5 rounded-lg bg-fill px-3 py-2 text-left text-sm text-ink not-disabled:hover:bg-hairline disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none';
 
 /**
  * The empty conversation's examples (`guideChips`): a click puts one in
  * the field, to send or change first.
  */
 export function GuideChips({
+  disabled,
   names,
   onPick,
 }: {
+  /** A phrase is on its way: its words would go over a pick (`canSay`). */
+  readonly disabled: boolean;
   readonly names: GuideNames;
   readonly onPick: (words: string) => void;
 }) {
@@ -32,6 +35,7 @@ export function GuideChips({
         <button
           className={EXAMPLE}
           data-testid="assistant-example"
+          disabled={disabled}
           key={example.words}
           onClick={() => onPick(example.words)}
           type="button"
@@ -87,9 +91,11 @@ function NameRows({
 }
 
 function Example({
+  disabled,
   example,
   onPick,
 }: {
+  readonly disabled: boolean;
   readonly example: GuideExample;
   readonly onPick: ((words: string) => void) | undefined;
 }) {
@@ -106,6 +112,7 @@ function Example({
     <button
       className={EXAMPLE}
       data-testid="assistant-guide-example"
+      disabled={disabled}
       onClick={() => onPick(example.words)}
       type="button"
     >
@@ -125,11 +132,14 @@ const SECTION_TITLE = 'text-xs font-semibold tracking-wide text-ink-secondary up
  */
 export function AssistantGuide({
   colorOf,
+  disabled,
   names,
   onBack,
   onPick,
 }: {
   readonly colorOf: ColorOf;
+  /** A phrase is on its way: its words would go over a pick (`canSay`). */
+  readonly disabled: boolean;
   readonly names: GuideNames;
   readonly onBack: () => void;
   readonly onPick: (words: string) => void;
@@ -181,6 +191,7 @@ export function AssistantGuide({
           )}
           {section.examples.map((example) => (
             <Example
+              disabled={disabled}
               example={example}
               key={example.words}
               onPick={section.tryable ? onPick : undefined}

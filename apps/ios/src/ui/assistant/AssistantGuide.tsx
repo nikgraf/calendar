@@ -20,9 +20,12 @@ export type ColorOf = (kind: 'calendar' | 'list', name: string) => string | unde
  * field, to send or change first.
  */
 export function GuideChips({
+  disabled,
   names,
   onPick,
 }: {
+  /** A phrase is on its way: its words would go over a pick (`canSay`). */
+  readonly disabled: boolean;
   readonly names: GuideNames;
   readonly onPick: (words: string) => void;
 }) {
@@ -32,9 +35,11 @@ export function GuideChips({
       {guideChips(names).map((example) => (
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
           key={example.words}
           onPress={() => onPick(example.words)}
-          style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.chip, (pressed || disabled) && styles.pressed]}
           testID="assistant-example"
         >
           <Text style={styles.chipText}>{example.words}</Text>
@@ -79,10 +84,12 @@ function NameRow({
 }
 
 function Example({
+  disabled,
   example,
   last,
   onPick,
 }: {
+  readonly disabled: boolean;
   readonly example: GuideExample;
   readonly last: boolean;
   readonly onPick: ((words: string) => void) | undefined;
@@ -103,11 +110,13 @@ function Example({
   ) : (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={() => onPick(example.words)}
       style={({ pressed }) => [
         styles.example,
         !last && styles.separated,
-        pressed && styles.pressed,
+        (pressed || disabled) && styles.pressed,
       ]}
       testID="assistant-guide-example"
     >
@@ -125,11 +134,14 @@ function Example({
  */
 export function AssistantGuide({
   colorOf,
+  disabled,
   names,
   onBack,
   onPick,
 }: {
   readonly colorOf: ColorOf;
+  /** A phrase is on its way: its words would go over a pick (`canSay`). */
+  readonly disabled: boolean;
   readonly names: GuideNames;
   readonly onBack: () => void;
   readonly onPick: (words: string) => void;
@@ -186,6 +198,7 @@ export function AssistantGuide({
           <View style={styles.group}>
             {section.examples.map((example, index) => (
               <Example
+                disabled={disabled}
                 example={example}
                 key={example.words}
                 last={index === section.examples.length - 1}

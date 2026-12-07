@@ -392,6 +392,7 @@ export function AssistantView({
     return (
       <AssistantGuide
         colorOf={colorOf}
+        disabled={!canSay}
         names={names}
         onBack={() => setGuide(false)}
         onPick={pick}
@@ -435,7 +436,7 @@ export function AssistantView({
           </Text>
           {/* The lesson's own phrase is in the field: no other examples beside it. */}
           {demo || (banner !== undefined && banner !== null) ? null : (
-            <GuideChips names={names} onPick={pick} />
+            <GuideChips disabled={!canSay} names={names} onPick={pick} />
           )}
           {demo ? null : (
             <Pressable

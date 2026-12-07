@@ -361,6 +361,7 @@ export function AssistantView({
       {guide && empty ? (
         <AssistantGuide
           colorOf={colorOf}
+          disabled={!quick.canSay}
           names={names}
           onBack={() => {
             backToLink.current = true;
@@ -404,7 +405,7 @@ export function AssistantView({
               </p>
               {/* The lesson's own phrase is in the field: no other examples beside it. */}
               {banner === undefined || banner === null ? (
-                <GuideChips names={names} onPick={pick} />
+                <GuideChips disabled={!quick.canSay} names={names} onPick={pick} />
               ) : null}
               <button
                 className={`mt-3 text-sm ${TEXT_LINK_CLASS}`}
