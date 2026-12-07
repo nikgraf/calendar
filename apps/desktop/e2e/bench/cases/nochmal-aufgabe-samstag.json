@@ -1,0 +1,15 @@
+{
+  "lang": "de",
+  "saved": true,
+  "tags": ["again", "flow", "task", "de"],
+  "turns": [
+    {
+      "input": { "text": "Erinner mich am Mittwoch ans Blumengießen" },
+      "expect": { "kind": "task", "titleIncludes": "blumen", "weekday": 3 }
+    },
+    {
+      "input": { "text": "nochmal am Samstag" },
+      "expect": { "weekday": 6 }
+    }
+  ]
+}

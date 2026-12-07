@@ -1,0 +1,26 @@
+{
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar", "flow"],
+  "turns": [
+    {
+      "input": { "text": "Lunch with the team Thursday at 12" },
+      "expect": {
+        "title": "lunch with the team",
+        "weekday": 4,
+        "startTime": "12:00",
+        "endTime": "13:00",
+        "calendar": null
+      }
+    },
+    {
+      "input": { "text": "move it to the work calendar" },
+      "expect": { "calendar": "Work" }
+    },
+    {
+      "input": { "text": "at 1 instead" },
+      "expect": { "startTime": "13:00", "endTime": "14:00" }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import {
   isFinderPrompt,
   type RowAgreement,
   rowAgreement,
+  showsContainers,
   totalsOf,
 } from './agreement.ts';
 
@@ -98,20 +99,25 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
     const later: Array<RowAgreement> = [];
     const finder: Array<RowAgreement> = [];
     const asked: Array<RowAgreement> = [];
+    const named: Array<RowAgreement> = [];
     for (const { got, prompt, want } of answered) {
       const row = rowAgreement(prompt, want, got);
-      if (row !== undefined) {
-        (isAskPrompt(prompt)
-          ? asked
-          : isFinderPrompt(prompt)
-            ? finder
-            : prompt.includes('\nPhrase: ')
-              ? first
-              : later
-        ).push(row);
+      if (row === undefined) {
+        continue;
+      }
+      if (isAskPrompt(prompt)) {
+        asked.push(row);
+      } else if (isFinderPrompt(prompt)) {
+        finder.push(row);
+      } else {
+        (prompt.includes('\nPhrase: ') ? first : later).push(row);
+        if (showsContainers(prompt)) {
+          named.push(row);
+        }
       }
     }
     const all = totalsOf([...first, ...later]);
+    const withNames = totalsOf(named);
     const found = totalsOf(finder);
     const questions = totalsOf(asked);
     const byPart = (totals: ReturnType<typeof totalsOf>): ReadonlyArray<string> =>
@@ -122,6 +128,7 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
       `\nHELD-BACK TURNS — ${given === undefined ? url : (answersPath ?? '')}`,
       `turns ${String(all.rows)} of ${String(examples.length)} · the same once worked out ${String(all.sameWorked)} · as written ${String(all.same)}`,
       `first phrases ${String(totalsOf(first).sameWorked)}/${String(first.length)} · later turns ${String(totalsOf(later).sameWorked)}/${String(later.length)}`,
+      `with calendars or lists in the prompt ${String(withNames.sameWorked)}/${String(named.length)} · without ${String(all.sameWorked - withNames.sameWorked)}/${String(all.rows - named.length)}`,
       `answers to learn written as said: ${String(all.writtenAsSaid.sameWorked)}/${String(all.writtenAsSaid.rows)} the same`,
       `date, by where the day to learn lies: listed ${share(all.bySpan.listed)} · beyond ${share(all.bySpan.beyond)} · past ${share(all.bySpan.past)} · none ${share(all.bySpan.none)}`,
       ...byPart(all),

@@ -38,6 +38,30 @@ const dinner: TurnDraft = {
   reminders: [30],
 };
 
+describe('tunedReader, a change, with calendars to choose from', () => {
+  it('lists them, and moves the draft to the one the answer names', async () => {
+    const { model, prompts } = modelOf({
+      calendar: 'Work',
+      endTime: '20:00',
+      kind: 'event',
+      notes: 'window table',
+      reminders: [30],
+      startTime: '19:00',
+      title: 'Dinner',
+    });
+    const result = await tunedReader(model).change({
+      calendars: ['Work', 'Family'],
+      draft: dinner,
+      referenceDate: TODAY,
+      said: ['Dinner tomorrow at 7'],
+      timeZone: ZONE,
+      utterance: 'move it to the work calendar',
+    });
+    expect(prompts[0]).toContain('\nCalendars: ["Work","Family"]\nDraft: ');
+    expect(result).toEqual({ calendar: 'Work', kind: 'parsed', prefill: dinner.prefill });
+  });
+});
+
 describe('tunedReader, a first phrase', () => {
   it('asks nothing of a model that is not ready, and says so', async () => {
     const { model, prompts } = modelOf({}, 'not-ready');
@@ -78,6 +102,23 @@ describe('tunedReader, a first phrase', () => {
       }),
     ).resolves.toMatchObject({ prefill: { date: '2026-11-13' } });
   });
+  it('lists the calendars and lists it is given, and takes the one the answer names', async () => {
+    const { model, prompts } = modelOf({ calendar: 'Family', kind: 'event', title: 'Dinner' });
+    const result = await tunedReader(model).first({
+      calendars: ['Work', 'Family'],
+      lists: ['Reminders', 'Shopping'],
+      phrase: 'Dinner, in the family calendar',
+      referenceDate: TODAY,
+      timeZone: ZONE,
+    });
+    expect(prompts[0]?.split('\n').slice(2)).toEqual([
+      'Calendars: ["Work","Family"]',
+      'Lists: ["Reminders","Shopping"]',
+      'Phrase: Dinner, in the family calendar',
+    ]);
+    expect(result).toMatchObject({ calendar: 'Family', kind: 'parsed' });
+  });
+
   it('starts words that give only a last day today, not on the day on show', async () => {
     // "Vacation until Friday", the Friday looked up from today: the days counted run from today.
     const until = modelOf({ endDate: '2026-11-13', kind: 'event', title: 'Vacation' });
@@ -173,6 +214,40 @@ describe('tunedReader, a later turn', () => {
     expect(withTeo).not.toHaveProperty('saidDay');
     // No day written keeps the draft's.
     expect(withTeo).toMatchObject({ prefill: { date: dinner.prefill.date } });
+  });
+
+  it('holds a turn whose day the model worked out: a whole date past the days it is shown', async () => {
+    // Shown: 2026-11-12 to 2026-11-25. "In two weeks" is the 26th; v5 wrote a day four weeks out.
+    const worked = modelOf({ ...undated, date: '2026-12-10', kind: 'event' });
+    await expect(
+      tunedReader(worked.model).change({ ...input, utterance: 'another one in two weeks' }),
+    ).resolves.toEqual({
+      kind: 'rejected',
+      reason: 'Which day? Say a date, like “on the 21st”.',
+    });
+    // The same day is taken where the words hold its year, in four digits or two.
+    for (const utterance of ['on 10 December 2026', 'am 10.12.26']) {
+      await expect(
+        tunedReader(worked.model).change({ ...input, utterance }),
+      ).resolves.toMatchObject({ prefill: { date: '2026-12-10' }, saidDay: true });
+    }
+    // Written as it was said, code works the day out: that is the way there.
+    const said = modelOf({ ...undated, date: '+2w', kind: 'event' });
+    await expect(
+      tunedReader(said.model).change({ ...input, utterance: 'another one in two weeks' }),
+    ).resolves.toMatchObject({ prefill: { date: '2026-11-26' }, saidDay: true });
+  });
+
+  it('takes a whole date that is shown, or the draft’s own, however far off', async () => {
+    const shown = modelOf({ ...undated, date: '2026-11-25', kind: 'event' });
+    await expect(
+      tunedReader(shown.model).change({ ...input, utterance: 'the Wednesday after next' }),
+    ).resolves.toMatchObject({ prefill: { date: '2026-11-25' }, saidDay: true });
+    const far: TurnDraft = { ...dinner, prefill: { ...dinner.prefill, date: '2027-03-14' } };
+    const own = modelOf({ ...far.prefill, kind: 'event' });
+    await expect(
+      tunedReader(own.model).change({ ...input, draft: far, utterance: 'at 8' }),
+    ).resolves.toMatchObject({ prefill: { date: '2027-03-14' } });
   });
 
   it('works out times written as amounts from the draft’s', async () => {

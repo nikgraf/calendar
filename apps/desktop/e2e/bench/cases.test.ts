@@ -2,7 +2,16 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import { filterCases, loadCases, loadContacts, localeOf } from './cases.ts';
+import { BENCH_CONTAINERS } from './ask.ts';
+import {
+  containersOf,
+  DEFAULT_CONTAINERS,
+  filterCases,
+  loadCases,
+  loadContacts,
+  localeOf,
+  staysSaid,
+} from './cases.ts';
 
 const BENCH_DIR = import.meta.dirname;
 
@@ -105,6 +114,57 @@ describe('loadCases', () => {
     expect(loadCases(placed({ locationIs: 'figlmüller', place: ['Figlmüller'] }))).toHaveLength(1);
   });
 
+  it('reads the calendars and lists a case names, and holds an expectation to them', () => {
+    const turn = (expect: Record<string, unknown>) => ({ expect, input: { text: 'x' } });
+    const [named] = loadCases(
+      caseDir({
+        'named.json': {
+          calendars: ['Work', 'Family'],
+          lang: 'en',
+          lists: ['Reminders', 'Shopping'],
+          turns: [turn({ calendar: 'Work' }), turn({ calendar: null, list: null })],
+        },
+      }),
+    );
+    expect(named).toMatchObject({
+      calendars: ['Work', 'Family'],
+      lists: ['Reminders', 'Shopping'],
+    });
+    expect(containersOf(named!)).toEqual({
+      calendars: ['Work', 'Family'],
+      lists: ['Reminders', 'Shopping'],
+    });
+    // No answer could name a calendar the prompt never listed.
+    expect(() =>
+      loadCases(
+        caseDir({
+          'unlisted.json': {
+            calendars: ['Work', 'Family'],
+            lang: 'en',
+            turns: [turn({ calendar: 'School' })],
+          },
+        }),
+      ),
+    ).toThrow('unlisted.json: calendar "School" is not one of the case\'s calendars');
+    expect(() =>
+      loadCases(caseDir({ 'bare.json': { lang: 'en', turns: [turn({ list: 'Shopping' })] } })),
+    ).toThrow('bare.json: list "Shopping" is not one of the case\'s lists');
+  });
+
+  it('takes a saved case’s first turn as an entry made before the thread', () => {
+    const turn = { expect: {}, input: { text: 'x' } };
+    const [saved] = loadCases(
+      caseDir({ 'saved.json': { lang: 'en', saved: true, turns: [turn, turn, turn] } }),
+    );
+    // The words that made the entry are not said before the turn that changes it.
+    expect([0, 1, 2].map((index) => staysSaid(saved!, index))).toEqual([false, true, true]);
+    expect([0, 1].map((index) => staysSaid({ saved: undefined }, index))).toEqual([true, true]);
+    // An entry nothing is said to asks nothing a plain case does not.
+    expect(() =>
+      loadCases(caseDir({ 'alone.json': { lang: 'en', saved: true, turns: [turn] } })),
+    ).toThrow('alone.json: a saved case needs a turn after the one that makes its entry');
+  });
+
   it('loads the repository cases', () => {
     const cases = loadCases(join(BENCH_DIR, 'cases'));
     expect(cases.length).toBeGreaterThan(0);
@@ -115,6 +175,55 @@ describe('loadCases', () => {
         expect(words.trim(), `${benchCase.id}`).not.toBe('');
       }
     }
+  });
+});
+
+describe('containersOf', () => {
+  const caseSaying = (...said: ReadonlyArray<string>) =>
+    loadCases(
+      caseDir({
+        'case.json': {
+          lang: 'en',
+          turns: said.map((text) => ({ expect: {}, input: { text } })),
+        },
+      }),
+    )[0]!;
+
+  it('lists nothing for a case that names none, unless the run shows the default ones', () => {
+    const lunch = caseSaying('Lunch tomorrow at 1', 'make it 2');
+    expect(containersOf(lunch)).toEqual({ calendars: undefined, lists: undefined });
+    expect(containersOf(lunch, { defaults: true })).toEqual({
+      calendars: [...DEFAULT_CONTAINERS.calendars],
+      lists: [...DEFAULT_CONTAINERS.lists],
+    });
+  });
+
+  it('leaves a default name out that shares a word with what the case says', () => {
+    // "family" is the Family calendar's word, "Einkaufen" starts with the Einkauf list's.
+    const dinner = caseSaying(
+      'Family dinner on Friday',
+      'danach Einkaufen',
+      'at the football club',
+    );
+    expect(containersOf(dinner, { defaults: true })).toEqual({
+      calendars: ['Work', 'Arbeit', 'Familie'],
+      lists: ['Groceries', 'Errands', 'Haushalt'],
+    });
+  });
+
+  it('keeps a case to its own names, whatever the run shows', () => {
+    const own = { ...caseSaying('Lunch'), calendars: ['Home', 'Office'] };
+    expect(containersOf(own, { defaults: true })).toEqual({
+      calendars: ['Home', 'Office'],
+      lists: undefined,
+    });
+  });
+
+  it('has the ask bench’s calendars and lists as its default ones', () => {
+    expect(DEFAULT_CONTAINERS).toEqual({
+      calendars: BENCH_CONTAINERS.calendars.map((calendar) => calendar.summary),
+      lists: BENCH_CONTAINERS.taskLists.map((list) => list.title),
+    });
   });
 });
 

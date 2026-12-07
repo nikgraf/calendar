@@ -1,0 +1,23 @@
+{
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "saved": true,
+  "tags": ["again", "calendar", "flow"],
+  "turns": [
+    {
+      "input": { "text": "Sprint review Friday at 11 in my work calendar" },
+      "expect": {
+        "title": "sprint review",
+        "weekday": 5,
+        "startTime": "11:00",
+        "endTime": "12:00",
+        "calendar": "Work"
+      }
+    },
+    {
+      "input": { "text": "another one on Tuesday at 2, but in Family" },
+      "expect": { "weekday": 2, "startTime": "14:00", "endTime": "15:00", "calendar": "Family" }
+    }
+  ]
+}

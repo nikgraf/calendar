@@ -1,0 +1,18 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar", "title"],
+  "turns": [
+    {
+      "input": { "text": "Work lunch Friday at 12:30" },
+      "expect": {
+        "title": "work lunch",
+        "weekday": 5,
+        "startTime": "12:30",
+        "endTime": "13:30",
+        "calendar": null
+      }
+    }
+  ]
+}

@@ -135,8 +135,10 @@ export const runSpike = async ({
     try {
       const model = modelFor((call) => calls.push(call));
       result = await tunedTurn(model, {
+        calendars: spikeCase.calendars,
         draft: undefined,
         earlier: [],
+        lists: spikeCase.lists,
         referenceDate,
         text: spikeCase.text,
       });

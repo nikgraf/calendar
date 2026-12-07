@@ -101,6 +101,36 @@ describe('runSpike', () => {
     });
   });
 
+  it('lists a case’s calendars and to-do lists in its prompt, and keeps the one the answer names', async () => {
+    const prompts: Array<string> = [];
+    const rows = await runSpike({
+      cases: [
+        {
+          calendars: ['Work', 'Family'],
+          id: 'named',
+          lang: 'en',
+          lists: ['Reminders', 'Shopping'],
+          text: 'Offsite on Friday at 9am in my work calendar',
+        },
+      ],
+      modelFor: () => ({
+        generateJson: async ({ prompt }) => {
+          prompts.push(prompt);
+          return { calendar: 'Work', date: '2026-11-13', startTime: '09:00', title: 'Offsite' };
+        },
+        status: async () => 'ready',
+      }),
+      now: clock(),
+      referenceDate: '2026-11-11',
+    });
+    expect(prompts[0]?.split('\n').slice(2)).toEqual([
+      'Calendars: ["Work","Family"]',
+      'Lists: ["Reminders","Shopping"]',
+      'Phrase: Offsite on Friday at 9am in my work calendar',
+    ]);
+    expect(rows[0]?.result).toMatchObject({ calendar: 'Work', kind: 'parsed' });
+  });
+
   it('leaves out the phrase that was under way when the run was cut short', async () => {
     let cut = false;
     let rowsSeen = 0;

@@ -54,7 +54,11 @@ export interface SessionInvitee {
 export interface SessionRead {
   /** The model's answer before any code read it; none when it gave no JSON. */
   readonly answer?: unknown;
-  /** The prompt, whole: the days, the draft as shown, what was said before, the words. */
+  /**
+   * The prompt, whole: the days, the names of the calendars and to-do
+   * lists there are to choose from, the draft as shown, what was said
+   * before, the words.
+   */
   readonly prompt?: string | undefined;
   /** The reader's result: a draft, or its refusal. None when the model could not be asked. */
   readonly result?: QuickAddResult | undefined;
@@ -173,8 +177,12 @@ export interface AssistantSession extends SessionAbout {
   readonly id: string;
   /** Drafts not written when the editor closed. */
   readonly left: number;
-  /** What the thread began as: a new item, a saved one opened, or a capture's drafts. */
-  readonly origin: 'capture' | 'new' | 'saved';
+  /**
+   * What the thread began as: a new item, a saved one opened, a capture's
+   * drafts, or the copy of an entry an Ask answer found (its first turn
+   * changes the copy, as a saved item's changes the item).
+   */
+  readonly origin: 'answer' | 'capture' | 'new' | 'saved';
   readonly picks: ReadonlyArray<SessionPick>;
   /** The items written, in order. None: the thread was abandoned. */
   readonly saved: ReadonlyArray<SessionSaved>;

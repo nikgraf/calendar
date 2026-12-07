@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "saved": true,
+  "tags": ["saved", "flow", "shift"],
+  "turns": [
+    {
+      "input": { "text": "Team sync Wednesday at 3pm" },
+      "expect": { "title": "team sync", "weekday": 3, "startTime": "15:00", "endTime": "16:00" }
+    },
+    {
+      "input": { "text": "move it to Thursday at 4" },
+      "expect": { "weekday": 4, "startTime": "16:00", "endTime": "17:00" }
+    }
+  ]
+}

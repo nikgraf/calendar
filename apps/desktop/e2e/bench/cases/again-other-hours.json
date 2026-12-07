@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "saved": true,
+  "tags": ["again", "flow", "time"],
+  "turns": [
+    {
+      "input": { "text": "Workshop Monday from 9 to 12" },
+      "expect": { "title": "workshop", "weekday": 1, "startTime": "09:00", "endTime": "12:00" }
+    },
+    {
+      "input": { "text": "another one on Wednesday afternoon from 2 to 5" },
+      "expect": { "weekday": 3, "startTime": "14:00", "endTime": "17:00" }
+    }
+  ]
+}

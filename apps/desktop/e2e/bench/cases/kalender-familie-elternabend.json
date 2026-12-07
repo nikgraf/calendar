@@ -1,0 +1,18 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": { "text": "Elternabend am Donnerstag um 19 Uhr in den Familienkalender" },
+      "expect": {
+        "title": "elternabend",
+        "weekday": 4,
+        "startTime": "19:00",
+        "endTime": "20:00",
+        "calendar": "Familie"
+      }
+    }
+  ]
+}

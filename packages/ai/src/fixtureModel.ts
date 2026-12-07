@@ -16,14 +16,18 @@ import { TextRecognitionError, type ImageInput, type TextRecognizer } from './te
  *
  * - The Assistant's tuned prompt (`tuned.ts`, asked without a schema): a
  *   first phrase in the grammar, with extras after a fifth bar
- *   (`invite A and B`, `remind N`, `note: …`), makes an event; `todo:` in
- *   front makes a to-do; any other phrase is a title. A later turn
- *   answers the draft it was shown, changed only by what the turn names:
- *   the grammar with empty parts unchanged (`| | 10:00-11:00`), or one
- *   extra (`invite Tom`, `remove Anna`, `remind 60`, `note: …`, `due +0`,
- *   `repeat weekly`, `repeat none`). As the trained model does, it writes
- *   a day only where the words give one (`+N`, `due +N`): the app puts
- *   the rest on the day on show, or keeps the draft's.
+ *   (`invite A and B`, `remind N`, `calendar Work`, `list Shopping`,
+ *   `note: …`), makes an event; `todo:` in front makes a to-do; any other
+ *   phrase is a title. A later turn answers the draft it was shown,
+ *   changed only by what the turn names: the grammar with empty parts
+ *   unchanged (`| | 10:00-11:00`), or one extra (`invite Tom`,
+ *   `remove Anna`, `remind 60`, `note: …`, `due +0`, `repeat weekly`,
+ *   `repeat none`, `calendar Family`, `list Errands`). As the trained
+ *   model does, it writes a day only where the words give one (`+N`,
+ *   `due +N`): the app puts the rest on the day on show, or keeps the
+ *   draft's. A calendar or a list is written as the turn names it; the
+ *   app keeps one it listed in the prompt. `new:` or `change:` in front
+ *   of a turn (what Ask hands on, below) is left out.
  * - Capture: one event per line of the grammar.
  * - A finder sentence (`find 30 min tomorrow morning | Focus`): the title
  *   after the bar and an hour; the finder reads the rest from the words.
@@ -34,7 +38,10 @@ import { TextRecognitionError, type ImageInput, type TextRecognizer } from './te
  *   calendar` (`lunch sarah | last month | count`), each part copied into
  *   the plan; words without a bar are all words, listed. A follow-up
  *   starts from the plan it was shown, changed by the parts given
- *   (`| this year | count`). `nothing` asks the calendar nothing.
+ *   (`| this year | count`). `nothing` asks the calendar nothing; `new:`
+ *   or `change:` in front (`new: | +7`) asks to plan another one like
+ *   what was found, or to change it, and the editor's Assistant then
+ *   reads the same words as a turn.
  */
 
 const TODAY = /Today is (\d{4}-\d{2}-\d{2})/;
@@ -104,10 +111,14 @@ const names = (text: string): ReadonlyArray<string> =>
     .map((name) => name.trim())
     .filter((name) => name !== '');
 
+/** What Ask hands on with the words of an act: `new:` or `change:` in front. */
+const ACT_PREFIX = /^(new|change):\s*/i;
+
 /**
  * The extras a turn names, comma-separated: `invite A and B`, `remove A`,
  * `remind N` (minutes), `note: text` (to the end), `due +N`,
- * `repeat weekly` / `repeat none`. Applied to the answer so far.
+ * `repeat weekly` / `repeat none`, `calendar Name`, `list Name`. Applied
+ * to the answer so far.
  */
 const withExtras = (
   answer: Record<string, unknown>,
@@ -132,7 +143,10 @@ const withExtras = (
     const remind = /^remind\s+(\d+)$/i.exec(part);
     const due = /^due\s+([+-]\d+)$/i.exec(part);
     const repeat = /^repeat\s+(daily|weekly|monthly|yearly|none)$/i.exec(part);
-    if (invite?.[1]) {
+    const container = /^(calendar|list)\s+(.+)$/i.exec(part);
+    if (container?.[1] && container[2]) {
+      next = { ...next, [container[1].toLowerCase()]: container[2].trim() };
+    } else if (invite?.[1]) {
       // The rest of the turn, commas and all, names the people.
       next = { ...next, invite: names([invite[1], rest].filter(Boolean).join(', ')) };
       rest = '';
@@ -200,7 +214,7 @@ const tunedFixtureAnswer = (prompt: string): Record<string, unknown> => {
   }
   const draftLine = /^Draft: (.*)$/m.exec(prompt)?.[1];
   if (draftLine === undefined) {
-    const phrase = textAfter(prompt, 'Phrase: ').trim();
+    const phrase = textAfter(prompt, 'Phrase: ').trim().replace(ACT_PREFIX, '');
     const task = /^todo:\s*/i.test(phrase);
     const words = phrase.replace(/^todo:\s*/i, '');
     const base = { kind: task ? 'task' : 'event', title: words };
@@ -213,7 +227,7 @@ const tunedFixtureAnswer = (prompt: string): Record<string, unknown> => {
     endDate: _last,
     ...draft
   } = JSON.parse(draftLine) as Record<string, unknown>;
-  const change = textAfter(prompt, 'Now: ').trim();
+  const change = textAfter(prompt, 'Now: ').trim().replace(ACT_PREFIX, '');
   return change.includes('|')
     ? withGrammar(draft, change, today)
     : withExtras(draft, change, today);
@@ -247,6 +261,10 @@ const tunedAskFixtureAnswer = (prompt: string): Record<string, unknown> => {
   const question = (/^Now: (.*)$/m.exec(prompt)?.[1] ?? textAfter(prompt, 'Question: ')).trim();
   if (/^nothing\b/i.test(question)) {
     return { nothingToFind: true };
+  }
+  const act = ACT_PREFIX.exec(question)?.[1];
+  if (act !== undefined) {
+    return { act: act.toLowerCase() };
   }
   const plan = shown === undefined ? {} : (JSON.parse(shown) as Record<string, unknown>);
   if (!question.includes('|')) {

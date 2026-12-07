@@ -26,6 +26,7 @@ and tooling, on zsh).
 | `MODEL_BENCH_PARAKEET`        | The folder Parakeet's files are in: each recording is then read with Parakeet too, listening for the address book's names, and its reading is the phrase, as in the app once it is downloaded. Without it Apple's recogniser alone writes the phrase.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `MODEL_BENCH_PLACE_NAMES`     | `cases`: the places the run's cases mean (each `expect.place`'s first name) are Parakeet's names beside the address book's people, as the calendar of someone who has been to each hands them on. Without it Parakeet listens for the people alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `MODEL_BENCH_PLACES`          | `mapkit`: each place a case says is meant (`expect.place`) is asked of the app's place lookup against MapKit (the helper's), with the hearing's other readings of it, as a dictated turn asks. Without it the location's text decides. MapKit lets through about forty calls a minute, so a run of the recordings takes a quarter of an hour longer; a lookup that the network or the limit let down is asked again, three times in all, and what still failed is counted with the places (its miss may be that).                                                                                                                                                                                                                                                                  |
+| `MODEL_BENCH_CONTAINERS`      | `default`: every case that lists no calendars or to-do lists of its own is shown the default ones (`DEFAULT_CONTAINERS` in `cases.ts`, the ask bench's names), without a name that shares a word with what the case says. What names in the prompt do to phrases that say nothing of them: a calendar the model invents fails the unsaid or the unchanged rule. Without it such a case's prompts list none, as before model v5.                                                                                                                                                                                                                                                                                                                                                    |
 | `MODEL_BENCH_COMPARE`         | An earlier report (JSON) to print the difference to: the cases that flipped, the fields that moved, and how often chance alone would flip as many cases one way. A run of several models or arms compares each with its own earlier report; a run of one model on one arm (`MODEL_BENCH_APPLE=0`, one pipeline) compares it with whatever report is named, another model's too (v2 beside v3).                                                                                                                                                                                                                                                                                                                                                                                     |
 | `MODEL_BENCH_BLIND`           | `show`: the blind cases are printed like the open ones. For fixing an expectation, never while briefs or prompts are written (see Blind cases).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `MODEL_BENCH_TODAY`           | The day the run reads its phrases on (`YYYY-MM-DD`); default the clock's. What "this week" and "Friday" mean moves with the day, so two runs are compared on one day: name the earlier run's (its report's `today`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -166,11 +167,24 @@ thread does. The report keeps the raw model answers per turn.
   `null`);
   `guests` (`emails` after the turn and `choices` still to pick from,
   both as sets, absent meaning none); `notes` (folded part); `reminders`
-  (minutes before, any order); `rejected: true` when the turn must be
-  refused.
+  (minutes before, any order); `calendar` or `list` (the calendar the
+  words put an event in, the list they put a to-do on, by a name the
+  case lists, or `null` for none said); `rejected: true` when the turn
+  must be refused.
+- `calendars` and `lists`, beside `lang`, are the names of the calendars
+  and to-do lists the case's user has, in the pickers' order: every
+  turn's prompt then lists them (`Calendars:`, `Lists:`; two names or
+  more, a dozen at most), and the app's code keeps a name the answer
+  writes only if it was listed. A case without them is asked as before,
+  unless the run shows the default ones (`MODEL_BENCH_CONTAINERS`).
+- `saved: true`, beside `lang`: the first turn's draft is an entry made
+  before the thread (a saved event or to-do opened again, or the copy
+  Ask your calendar hands the editor), not words said in it. The turn
+  after it is asked with `Said before: []`, as the app asks it, and a
+  saved case needs such a turn.
 - The first turn is also held to the **unsaid rule**: a place, a repeat,
-  guests, a note or a notification is in the draft only where the
-  expectation names one. A model taken at its word can invent these,
+  guests, a note, a notification, a calendar or a list is in the draft
+  only where the expectation names one. A model taken at its word can invent these,
   and "at nichts, every year" is not the event that was said. A first phrase that is refused fails it
   with every other field.
 - Every turn after the first is also held to the **unchanged rule**: each
@@ -212,7 +226,11 @@ use, as it was heard: those are scored apart by their tag, since the
 other cases were written at a desk. `destination` marks a
 journey's "to", `span` days said as several, `errand` something to do at
 a place at a clock time and `outing` what is done at the place it names
-(Conventions, below).
+(Conventions, below). `calendar` and `list` mark a phrase said beside
+its user's calendars or to-do lists: one named, one mentioned and not
+meant, one that is not theirs. `again` is a turn that asks for another
+one like the entry it is said to, `saved` a change said to an entry made
+before (both on a `saved` case).
 `voice` marks a case whose phrase is
 one of Nik's recordings: `voice-place` a sentence that names a place,
 `voice-turn` a few words said to a draft a typed turn made.
@@ -251,6 +269,15 @@ rules that keep them so:
 What they cannot do: they were written by the person who writes the
 briefs, so they share that person's idea of what people say. Phrases
 from real use (`phone`) are the check on that.
+
+The cases for model v5 (2026-12-05: a calendar or a list said in words,
+another one like a saved entry, find a time without a purpose, the acts
+of Ask your calendar) went one step further: the 55 open Assistant
+cases, 12 finder sentences and 19 questions were written with the
+briefs, and a separate session that was told only the areas wrote the
+blind ones (18 cases, 4 sentences, 6 questions, the ask bench's first)
+and checked them against the teacher. Whoever writes the briefs has not
+read them, and their writer has not read the briefs.
 
 ### A phrase from real use
 
@@ -308,6 +335,18 @@ teacher, the cases and the next model's labels agree:
   Kahlenberg" has the hill as its place, whichever word leads to it.
   Only travelling somewhere (a train, a flight, a drive, a trip) names
   a destination.
+
+Model v5 reads the calendar or the to-do list a phrase names, which
+took one more (2026-12-05):
+
+- **A calendar or a list is named only by words that say where it
+  goes.** "In my Work calendar" names Work, said as loosely as people
+  say a name: in lower case, as part of a longer name, in a compound
+  ("Arbeitskalender"), or in the speaker's other language ("im
+  Arbeitskalender" beside a calendar called Work). "Work lunch" is a
+  title beside a calendar called Work. What is put on a list is a
+  to-do. A name that is not one of the user's ("my fitness calendar")
+  names none, and the words that say it are not the title's.
 
 The plain arm's prompt states them (`plain.ts`), since it is the prompt
 the training data's teacher answers. A convention that changes later
@@ -431,15 +470,24 @@ part (`ask.ts` says how): the answer, the words (any of a few readings,
 each a set of words), the days as said (worked out by the app's date
 reader on the day of the run, so a case holds on any day), the calendar
 or list by name, events or to-dos (`null` for both; a list where several
-search the same), or `{ "nothing": true }`. Days a case names must be
+search the same), or `{ "nothing": true }`, or for a follow-up that asks
+to do something with what was found `{ "act": "new" }` (plan another one
+like it) or `{ "act": "change" }` (change it): the model then answers
+the act alone, and the editor's Assistant reads the same words. Days a case names must be
 words the reader knows: the cases fail to load otherwise. The report,
 `output/bench/ask/ask-<yyyymmdd-hhmm>-<sha>-<provider>-<pipeline>.json`,
 keeps each prompt and answer; `MODEL_BENCH_RESCORE`, `MODEL_BENCH_COMPARE`,
 `MODEL_BENCH_CASES` and `"blind": true` work as for the finder bench.
-All 86 cases of 2026-12-04 are open; DeepSeek V4 Flash on the teacher's
-prompt read 85 of them right that day. Model v4 (the first trained on
+All 86 cases of 2026-12-04 are open, and so are 19 of the 25 added on
+2026-12-05 for the acts (six are blind); DeepSeek V4 Flash on the
+teacher's prompt read 85 of the 86 right on the first day and 108 of the
+111 on the second: every act, and three earlier questions' words read
+another way than the day before (it thinks before it answers and is not
+the same run to run). Model v4 (the first trained on
 the job, 2026-12-05) reads 83: 46 of 47 in English, 37 of 39 in German;
-v3 reads none.
+v3 reads none. Model v5 (2026-12-07) reads 106 of the 111, 58 of 61 in
+English and 48 of 50 in German, where v4 reads 87: the first 86 stay at
+83, and of the 25 added for the acts it reads 23.
 
 ## Where the models stand
 
@@ -530,13 +578,79 @@ cases' written words:
   one run in three), and "David am Praterstern abholen, morgen um halb
   sechs" at 05:30 (about every second run, not this one).
 
+The bench since calendars, lists and the acts (509 cases and 769 turns,
+92 cases blind; 140 sentences for find a time, 30 blind; 111 questions,
+6 blind), read as of Wednesday 2026-11-25:
+
+| Model                               | At         | Cases   | Turns   | Open    | Blind |
+| ----------------------------------- | ---------- | ------- | ------- | ------- | ----- |
+| Assistant v4                        | `a41f1c24` | 442/509 | 698/769 | 367/417 | 75/92 |
+| Assistant v5                        | `a41f1c24` | 466/509 | 726/769 | 386/417 | 80/92 |
+| Assistant v5, names in every prompt | `a41f1c24` | 466/509 | 725/769 | 385/417 | 81/92 |
+
+- v4 to v5: 46 cases fixed, 22 broke, more than chance (p = 0.005). The
+  gain is the 73 new cases, 32 and 63: a calendar said 14 and 33 of 38,
+  a list 4 and 18 of 19, another one like an entry 10 and 11 of 14 (v4
+  was asked with the cases' names too, which it never learnt). On the
+  436 cases before, 410 and 403: 12 fixed and 19 broke, not told apart
+  from chance (p = 0.28).
+- The fifteen open cases of the 436 that v5 broke: four titles keep the
+  weekday that was said ("Flight Sunday", "Movie Friday", "Demo
+  Wednesday", "Retro Thursday"); a train "from Westbahnhof" keeps the
+  station in its title and has no place, in both languages; "at
+  Kaffemik" is left out, "morgen" lands on today once, "wendsday" on a
+  Tuesday; a note is written "Zuweisung" for "Zeugnis", a long phrase
+  misses on its note and a long German one is read as a to-do; a weekly
+  sync "for half an hour" loses its repeat, "10 minutes later" leaves
+  the start, and a shift with an alert changes what it did not say.
+- With the default names in every prompt
+  (`MODEL_BENCH_CONTAINERS=default`) v5 reads the same 466: four cases
+  fixed and four broke, so a person's calendars and lists in the prompt
+  cost the other readings nothing.
+- Find a time, v4 then v5: 118 and 124 of 140 without the word rules,
+  121 and 131 with. The title is right in all 140, with the rules and
+  without: the five v4 broke are back, and of the sixteen new sentences
+  that name nothing to plan 15 are right in all (v4: 10). On the 124
+  sentences before: 108 and 109 without the rules, 111 and 116 with. The
+  five open sentences v5 still misses with the rules are all days: a
+  fortnight said as "14 days" twice, and days with some taken out (a
+  weekday but Wednesday, this week without the weekend).
+- Ask your calendar, v4 then v5: 87 and 106 of 111. The 86 questions
+  before stay at 83 (three fixed, three broke); the 25 new ones are the
+  acts and what words cannot do there.
+- **A stretch of time said in a later turn is v5's weak spot** (probed
+  on the published file, not a bench case): "Plan another one in two
+  weeks", "push it back two weeks", "move it out by a month", "six
+  months after that". Where the day lies after the two weeks the prompt
+  shows, the answer is a whole date the model worked out itself, and on
+  v5 the same day four weeks from today for eleven of twelve such
+  phrases said to a copy and five of five said to a draft, whatever was
+  said before and whichever day the draft is on. v4 worked those five
+  out too: both months right, the three counts of weeks wrong and on
+  days inside the two weeks, where nothing tells them from a day that
+  was said. What is right: a day that is named, a far one too ("next
+  Friday", "on the 18th", "a week from today"; "January 15th", "am 3.
+  März", "the 5th of next month": 16 of 18, the two others no date by
+  its number), a stretch inside the two weeks ("a week later", the
+  bench's cases) and one in a first phrase ("in three weeks", written
+  "+3w"). Few rows teach the later turn, and the `again` rows taught it
+  wrong (train/README.md, the sixth round): the next round has to teach
+  the stretch as said. Until then the app holds such a turn and asks for
+  a date (`worksOutDay` in `phraseReader.ts`: a whole date after the
+  days the prompt shows, with a year the words do not hold); no later
+  turn of the bench writes one. A holiday said by its name in a later
+  turn is held with them when it lies after those two weeks ("move it to
+  Christmas Eve"): the model writes it as a whole date as well, and had
+  six of thirteen right (v4 five). A whole date before today is not
+  held ("the last Friday of January" came back a year early on both).
+
 A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:
 
 ```bash
 MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_TODAY=2026-11-25 \
-  MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v5 \
-  MODEL_BENCH_COMPARE=<v4's report> \
+  MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v6 \
+  MODEL_BENCH_COMPARE=<v5's report> \
   pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 

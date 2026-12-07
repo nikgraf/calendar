@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf"],
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": { "text": "Bandprobe am Donnerstag um 20 Uhr, Kalender Musik" },
+      "expect": {
+        "title": "bandprobe",
+        "weekday": 4,
+        "startTime": "20:00",
+        "endTime": "21:00",
+        "calendar": null
+      }
+    }
+  ]
+}

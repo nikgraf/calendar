@@ -65,9 +65,20 @@ export interface QuickAddTaskPrefill {
 
 export type QuickAddResult =
   | {
+      /**
+       * The calendar the words put an event in, by its name as the prompt
+       * listed it (`tuned.ts`): the thread looks it up among the writable
+       * ones.
+       */
+      readonly calendar?: string | undefined;
       /** Names or addresses the words invite, as said: the thread looks them up in the contacts. */
       readonly invite?: ReadonlyArray<string> | undefined;
       readonly kind: 'parsed';
+      /**
+       * A refinement of a to-do only: the list the words move it to, by
+       * its name as the prompt listed it.
+       */
+      readonly list?: string | undefined;
       /** What the words do to the draft's notes (`extras.ts`); a first phrase's note is the draft's. */
       readonly notes?: NotesChange | undefined;
       readonly prefill: QuickAddPrefill;
@@ -86,6 +97,8 @@ export type QuickAddResult =
   | { readonly kind: 'rejected'; readonly reason: string }
   | {
       readonly kind: 'task';
+      /** The list the words put the to-do on, by its name as the prompt listed it. */
+      readonly list?: string | undefined;
       /** A to-do's notes, when the words add one. */
       readonly notes?: NotesChange | undefined;
       readonly prefill: QuickAddTaskPrefill;

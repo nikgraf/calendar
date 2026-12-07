@@ -12,6 +12,7 @@ import {
   LESSON_ASK_QUESTION,
   makeColorLookup,
   queryTerms,
+  type SearchBestHit,
   type SearchNames,
   searchQuerySentence,
   Temporal,
@@ -45,7 +46,13 @@ import { actionText, type ThemeColors, useStyles, useTheme } from './theme.ts';
 
 const NO_MOTION = {};
 
-/** One question and its answer: the sentence, the rows it stands on, what was looked for. */
+const NO_MARKS: ReturnType<typeof queryTerms> = [];
+
+/**
+ * One question and its answer: the sentence, the rows it stands on, what
+ * was looked for. An act ("plan another one next Friday") is answered
+ * with what the editor opened on, and the entry it was about.
+ */
 function Turn({
   names,
   onUsed,
@@ -70,6 +77,33 @@ function Turn({
     [taskLists],
   );
   const { outcome } = turn;
+  const rowOf = (row: SearchBestHit, marks: ReturnType<typeof queryTerms>) =>
+    row.kind === 'event' ? (
+      <EventRow
+        color={colorOf(row.hit.event)}
+        hit={row.hit}
+        key={`${row.hit.event.accountId}:${row.hit.event.calendarId}:${row.hit.event.id}`}
+        marks={marks}
+        onPress={() => {
+          onUsed();
+          host.openEvent(row.hit.event);
+        }}
+        timeZone={timeZone}
+        today={today}
+      />
+    ) : (
+      <TaskRow
+        key={`${row.task.accountId}:${row.task.listId}:${row.task.id}`}
+        list={lists.get(`${row.task.accountId}:${row.task.listId}`)}
+        marks={marks}
+        onPress={() => {
+          onUsed();
+          host.openTask(row.task);
+        }}
+        task={row.task}
+        today={today}
+      />
+    );
   return (
     <View style={styles.turn} testID="ask-turn">
       <Text style={styles.asked}>{turn.question}</Text>
@@ -81,39 +115,19 @@ function Turn({
         <Text style={styles.note} testID="ask-nothing">
           That asks your calendar nothing. Try “When did I last have lunch with Sarah?”
         </Text>
+      ) : outcome.kind === 'acted' ? (
+        <View testID="ask-acted">
+          <Text selectable style={styles.sentence} testID="ask-sentence">
+            {outcome.sentence}
+          </Text>
+          {rowOf(outcome.row, NO_MARKS)}
+        </View>
       ) : (
         <View testID="ask-answer">
           <Text selectable style={styles.sentence} testID="ask-sentence">
             {outcome.sentence}
           </Text>
-          {outcome.result.rows.map((row) =>
-            row.kind === 'event' ? (
-              <EventRow
-                color={colorOf(row.hit.event)}
-                hit={row.hit}
-                key={`${row.hit.event.accountId}:${row.hit.event.calendarId}:${row.hit.event.id}`}
-                marks={queryTerms(outcome.query)}
-                onPress={() => {
-                  onUsed();
-                  host.openEvent(row.hit.event);
-                }}
-                timeZone={timeZone}
-                today={today}
-              />
-            ) : (
-              <TaskRow
-                key={`${row.task.accountId}:${row.task.listId}:${row.task.id}`}
-                list={lists.get(`${row.task.accountId}:${row.task.listId}`)}
-                marks={queryTerms(outcome.query)}
-                onPress={() => {
-                  onUsed();
-                  host.openTask(row.task);
-                }}
-                task={row.task}
-                today={today}
-              />
-            ),
-          )}
+          {outcome.result.rows.map((row) => rowOf(row, queryTerms(outcome.query)))}
           {/* Two elements: a Text inside a Text loses its testID on iOS, which the flows tap. */}
           <View style={styles.lookedFor}>
             <Text style={styles.note}>Looked for: </Text>
@@ -143,7 +157,8 @@ function Turn({
  * thread of questions and answers — a sentence the code writes, the rows
  * it stands on (each opens as a search result does), and what was looked
  * for, which goes back to Search as words and tokens. A follow-up reads
- * the question before it. The Assistant's bar asks: the microphone first,
+ * the question before it, or says what to do with what it found, which
+ * opens the editor on it (`EditorHost.actOn`). The Assistant's bar asks: the microphone first,
  * Type for the keyboard. Without the Assistant's model, its notice stands
  * in the bar's place.
  *
@@ -164,15 +179,29 @@ export function AskScreen() {
   const { at, q } = params;
   // The lesson's question is the demo's until the model is here.
   const demo = !ready && params.lesson === '1' && q === LESSON_ASK_QUESTION;
+  const host = useEditorHost();
+  // Another tab in front keeps this screen mounted: the microphone ends with it.
+  const focused = useIsFocused();
+  // Whether this screen is what the person looks at: not once it was left,
+  // another tab came in front, or a row's sheet opened over it.
+  const inFront = useRef(false);
+  useEffect(() => {
+    inFront.current = focused;
+    return () => {
+      inFront.current = false;
+    };
+  }, [focused]);
   const thread = useAskThread({
     backend: backendClient,
     calendars,
     model: demo ? lessonDemoModel : asker.model,
+    // Words that say what to do with an answer's entry: its editor, over
+    // this screen. Read once the screen is no longer in front, or a row's
+    // sheet was asked for, they open nothing, and the thread says so.
+    onAct: (opening) => inFront.current && host.actOn(opening),
     taskLists,
     timeZone,
   });
-  // Another tab in front keeps this screen mounted: the microphone ends with it.
-  const focused = useIsFocused();
   const quick = useQuickAddModel({
     dropPhrase: thread.drop,
     // Hands-free waits for the question on its way, as typing does.

@@ -1,0 +1,12 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "en",
+  "lists": ["Reminders", "Errands", "Groceries"],
+  "tags": ["list", "task", "typed"],
+  "turns": [
+    {
+      "input": { "text": "todo: renew passport by Friday, errands list" },
+      "expect": { "kind": "task", "title": "renew passport", "weekday": 5, "list": "Errands" }
+    }
+  ]
+}

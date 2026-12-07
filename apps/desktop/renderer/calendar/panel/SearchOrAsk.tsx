@@ -1,5 +1,5 @@
 import { lessonDemoModel } from '@calendar/ai';
-import { useAskThread } from '@calendar/app-state';
+import { type AskActOpening, useAskThread } from '@calendar/app-state';
 import { type CalendarInfo, LESSON_ASK_QUESTION, type TaskListInfo } from '@calendar/core';
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
@@ -19,10 +19,13 @@ import { SearchPanel } from './SearchPanel.tsx';
  */
 export const useAskMode = ({
   calendars,
+  onAct,
   taskLists,
   timeZone,
 }: {
   readonly calendars: ReadonlyArray<CalendarInfo>;
+  /** Words that say what to do with an answer's entry: the editor to open for them, or false when none opened. */
+  readonly onAct: (opening: AskActOpening) => boolean;
   readonly taskLists: ReadonlyArray<TaskListInfo>;
   readonly timeZone: string;
 }) => {
@@ -32,6 +35,7 @@ export const useAskMode = ({
     calendars,
     // The Ask lesson's question has an answer before the model is here.
     model: ready ? desktopAssistantModel : lessonDemoModel,
+    onAct,
     taskLists,
     timeZone,
   });
@@ -49,10 +53,15 @@ export const useAskMode = ({
   useEffect(() => askWaiting(), [ready, waiting]);
   return {
     asking,
-    /** Back to the search. */
+    /**
+     * Back to the search. The question on its way goes with the thread,
+     * which nothing shows again (the next Ask row starts a new one): words
+     * that open an editor would otherwise open it over the search.
+     */
     leave: () => {
       setAsking(false);
       setWaiting(null);
+      thread.drop();
     },
     /** The Ask row's words, or the lesson's question: a new thread. */
     start: (question: string) => {

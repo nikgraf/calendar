@@ -1,0 +1,21 @@
+{
+  "blind": true,
+  "calendars": ["Me", "Mia", "Household"],
+  "lang": "en",
+  "lists": ["Reminders", "Chores"],
+  "tags": ["calendar", "dictated"],
+  "turns": [
+    {
+      "input": {
+        "text": "dance class friday at four fifteen in the afternoon on mia's calendar"
+      },
+      "expect": {
+        "title": "dance class",
+        "weekday": 5,
+        "startTime": "16:15",
+        "endTime": "17:15",
+        "calendar": "Mia"
+      }
+    }
+  ]
+}

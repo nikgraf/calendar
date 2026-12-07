@@ -1,0 +1,22 @@
+{
+  "blind": true,
+  "lang": "de",
+  "saved": true,
+  "tags": ["again", "flow", "location", "de"],
+  "turns": [
+    {
+      "input": { "text": "Physiotherapie am Dienstag um 7:45 Uhr im Therapiezentrum Nord" },
+      "expect": {
+        "title": "physiotherapie",
+        "weekday": 2,
+        "startTime": "07:45",
+        "endTime": "08:45",
+        "location": "therapiezentrum nord"
+      }
+    },
+    {
+      "input": { "text": "leg mir so einen Termin auch für Freitag an, aber erst um 16 Uhr" },
+      "expect": { "weekday": 5, "startTime": "16:00", "endTime": "17:00" }
+    }
+  ]
+}

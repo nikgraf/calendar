@@ -20,7 +20,11 @@ const rows = readdirSync(casesDir)
   .filter(({ benchCase }) => benchCase.blind !== true)
   .map(({ benchCase, file }) => {
     const { input } = benchCase.turns[0];
-    return `  { id: ${quote(basename(file, '.json'))}, lang: ${quote(benchCase.lang)}, text: ${quote(input.text ?? input.transcript)} },`;
+    // The names a case's prompts list: the phone's prompt has to read as the Mac's does.
+    const names = (key) =>
+      benchCase[key] === undefined ? '' : `${key}: [${benchCase[key].map(quote).join(', ')}], `;
+    // Keys in the alphabet's order, as the linter wants an object written.
+    return `  { ${names('calendars')}id: ${quote(basename(file, '.json'))}, lang: ${quote(benchCase.lang)}, ${names('lists')}text: ${quote(input.text ?? input.transcript)} },`;
   });
 
 writeFileSync(
@@ -35,9 +39,13 @@ writeFileSync(
  * A phrase that was recorded is its transcript.
  */
 export interface SpikeCase {
+  /** The calendars the case's user has, where it lists any: the prompt shows them. */
+  readonly calendars?: ReadonlyArray<string>;
   /** The bench case's file name: the Mac scores the phone's answer by it. */
   readonly id: string;
   readonly lang: 'de' | 'en';
+  /** The to-do lists the case's user has, where it lists any. */
+  readonly lists?: ReadonlyArray<string>;
   readonly text: string;
 }
 

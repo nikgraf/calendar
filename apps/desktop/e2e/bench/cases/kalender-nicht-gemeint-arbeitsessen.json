@@ -1,0 +1,18 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["calendar", "title", "de"],
+  "turns": [
+    {
+      "input": { "text": "Arbeitsessen am Donnerstag um 19 Uhr" },
+      "expect": {
+        "title": "arbeitsessen",
+        "weekday": 4,
+        "startTime": "19:00",
+        "endTime": "20:00",
+        "calendar": null
+      }
+    }
+  ]
+}

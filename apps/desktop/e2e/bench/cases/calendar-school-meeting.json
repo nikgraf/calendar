@@ -1,0 +1,18 @@
+{
+  "calendars": ["Personal", "School", "Work"],
+  "lang": "en",
+  "lists": ["Reminders", "Groceries"],
+  "tags": ["calendar", "command"],
+  "turns": [
+    {
+      "input": { "text": "Put the parent-teacher meeting on the school calendar, Tuesday at 5pm" },
+      "expect": {
+        "title": "parent-teacher meeting",
+        "weekday": 2,
+        "startTime": "17:00",
+        "endTime": "18:00",
+        "calendar": "School"
+      }
+    }
+  ]
+}

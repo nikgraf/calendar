@@ -1,0 +1,16 @@
+{
+  "calendars": ["Work", "Family"],
+  "lang": "de",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["list", "task", "de"],
+  "turns": [
+    {
+      "input": { "text": "Setz Spülmittel auf die Einkaufsliste" },
+      "expect": {
+        "kind": "task",
+        "title": "spülmittel",
+        "list": "Shopping"
+      }
+    }
+  ]
+}

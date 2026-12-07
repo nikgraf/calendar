@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "calendars": ["Privat", "Schule", "Praxis"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Besorgungen"],
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": { "text": "Lesenacht am Montag um 18:30 Uhr, bitte in den Schulkalender" },
+      "expect": {
+        "title": "lesenacht",
+        "weekday": 1,
+        "startTime": "18:30",
+        "endTime": "19:30",
+        "calendar": "Schule"
+      }
+    }
+  ]
+}

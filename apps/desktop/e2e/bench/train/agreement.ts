@@ -47,6 +47,14 @@ export const isFinderPrompt = (prompt: string): boolean => prompt.startsWith(TUN
  */
 export const isAskPrompt = (prompt: string): boolean => prompt.startsWith(TUNED_ASK_LINE);
 
+/**
+ * A draft prompt that lists the person's calendars or to-do lists
+ * (`tuned.ts`, model v5): counted apart, since names in the prompt are
+ * what a model may start writing into answers that say none.
+ */
+export const showsContainers = (prompt: string): boolean =>
+  /\n(?:Calendars|Lists): \[/u.test(prompt);
+
 /** The "today" a tuned prompt was written for, and the day and times of the draft it shows. */
 export const promptDates = (
   prompt: string,

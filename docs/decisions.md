@@ -1483,6 +1483,34 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **A calendar or a list said in words: the prompt lists the names, the
+  model writes one, code looks it up** (2026-12-07, #416) — the draft
+  job's prompt lists the calendars that can be written and the lists on
+  offer (the first twelve, a line only with two names or more; without
+  them it is v4's to the byte), and the answer names one only when this
+  turn says it. A list in a first phrase makes a to-do; later the
+  draft's kind stands. Words refuse a move that would drop a reminder's
+  fields or a stored event's guests, where a hand edit asks. Rejected:
+  finding a name in the words (a word list); asking the switch's
+  question from a turn.
+- **Ask acts by words on one entry: another like it, or a change to
+  it** (2026-12-07, #416) — a follow-up is answered `{"act":"new"}` or
+  `{"act":"change"}`; code picks the entry (the answer's only row, the
+  first for a last or next one), reads it from the store again and
+  opens the editor, where the words are the first said to it. A copy
+  waits on today with the title, times, place and calendar or list, and
+  nothing is written before Save. Rejected: deleting or marking done by
+  words (they stay taps, Nik 2026-12-05). Open: guests on a copy.
+- **Model v5, published with two weak spots; a day the model works out
+  in a later turn is held** (2026-12-07, #416) — one run from the base
+  model on 19,002 rows, the last adapter by held-back agreement. It
+  reads 466 of 509 bench cases (v4 442), 106 of 111 questions and
+  titles every find-a-time sentence rightly, but 403 of the 436 older
+  cases (v4 410), and a stretch of time said after the first phrase
+  comes back as a wrong whole date. Nik chose to publish it; the app
+  holds such an answer (a whole date past the days shown, its year
+  unsaid) and asks for a date, a holiday said by its name with them.
+  Rejected: reading the stretch by rule (a word list); letting it land.
 - **Ask your calendar on the Assistant's model; code writes the answer**
   (2026-12-04, #407) — a question is a job of the app's own model
   ("Calendar question as JSON."): a short plan (words, a calendar or
@@ -1492,7 +1520,7 @@ was cut (pruned 2026-11-17).
   Ask (its row, ⌘↩), no words route to it; on the Mac a mode of the
   search panel, not a `PanelState` kind. The Search lesson became Ask
   (id kept), answered by its demo until the model is here. Rejected:
-  Apple's model, an Undo. Open: actions from an answer (todo.md).
+  Apple's model, an Undo.
 - **A question's plan copies the words; code reads them** (2026-12-04,
   #407) — the model copies the words that say when (`when`, or `from`
   and `to`) and the search's date reader reads them, so the prompt shows
@@ -1509,8 +1537,8 @@ was cut (pruned 2026-11-17).
   of 436 bench cases (v3 407) and 83 of 86 questions, but titles five
   find-a-time sentences that name nothing to plan with the window's
   words (111 of 124 with the word rules, v3 116). Nik chose to publish
-  it and fix the titles in the next version's data. Rejected: a rule
-  that drops such a title (a word list); another adapter (all write it).
+  it; v5's data fixed the titles. Rejected: a rule that drops such a
+  title (a word list); another adapter (all write it).
 - **Model v3: three teacher answers a turn, a last day as said, the
   prompt tied to its release** (2026-12-03, #395) — the teacher is not
   the same run to run (24% of turns had more than one reading), so a

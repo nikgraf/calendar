@@ -1,0 +1,22 @@
+{
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar", "flow", "notifications"],
+  "turns": [
+    {
+      "input": { "text": "Dentist Tuesday at 10" },
+      "expect": {
+        "title": "dentist",
+        "weekday": 2,
+        "startTime": "10:00",
+        "endTime": "11:00",
+        "calendar": null
+      }
+    },
+    {
+      "input": { "text": "remind me an hour before" },
+      "expect": { "reminders": [60] }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { namedAmong, shownNames, type TunedContainers } from './containerNames.ts';
 import type { LanguageModel } from './model.ts';
 import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
 import { worked, workedTimes } from './said.ts';
@@ -16,6 +17,12 @@ import { answerResult, type DraftState, draftState, type TurnDraft } from './tun
  * prompts has nothing to go by. The prompt's bytes are the ones the model
  * was trained on (the bench's `train/` makes the data with these same
  * functions): a change here needs a model trained again.
+ *
+ * Where the user has calendars or to-do lists to choose from, the prompt
+ * lists their names (`Calendars:`, `Lists:`), and an answer may name one
+ * (`calendar`, `list`) when the words of the turn do. The code looks the
+ * name up among the ones it listed (`namedAmong`): a lookup, never a
+ * reading of the words.
  */
 
 /**
@@ -26,7 +33,7 @@ import { answerResult, type DraftState, draftState, type TurnDraft } from './tun
  * A change to a prompt's bytes moves this, together with a model trained
  * on the new bytes.
  */
-export const TUNED_PROMPT_RELEASE = 'v4';
+export const TUNED_PROMPT_RELEASE = 'v5';
 
 export const TUNED_PHRASE_MARKER = 'Phrase: ';
 export const TUNED_DRAFT_MARKER = 'Draft: ';
@@ -48,6 +55,9 @@ const ORDER = [
   'uninvite',
   'notes',
   'reminders',
+  // Said this turn, as `invite` is: never part of the draft a turn is shown.
+  'calendar',
+  'list',
 ] as const;
 
 const REPEAT_ORDER = ['freq', 'interval', 'byDay', 'except', 'count', 'untilDate'] as const;
@@ -89,16 +99,37 @@ export const shortDraft = (draft: Readonly<Record<string, unknown>>): Record<str
   return { ...written, repeat: inOrder(repeat, REPEAT_ORDER) };
 };
 
+/** The lines that list the names to choose from: none where there is no choice. */
+const containerLines = ({ calendars, lists }: TunedContainers): ReadonlyArray<string> => {
+  const shownCalendars = shownNames(calendars);
+  const shownLists = shownNames(lists);
+  return [
+    ...(shownCalendars.length > 0 ? [`Calendars: ${JSON.stringify(shownCalendars)}`] : []),
+    ...(shownLists.length > 0 ? [`Lists: ${JSON.stringify(shownLists)}`] : []),
+  ];
+};
+
 /**
  * A plain-arm answer as the tuned model is trained to write it: the
  * draft written short, or the one flag when there is nothing to put in a
  * calendar. Undefined for an answer that is no draft at all. A first
  * phrase keeps an empty list of notifications ("no reminder"): it gives
  * up the calendar's default, where no list keeps to it (`answerResult`).
+ * A calendar or a list is written as the prompt listed it, and only the
+ * one its kind can be put in: an event's calendar, a to-do's list. A
+ * first phrase that names a list and no calendar is written as a to-do,
+ * whatever kind the answer gave: that is how the app reads the same
+ * answer (`answerResult`), and the label has to say what the thread's
+ * next turn then shows as its draft. On a later turn the kind is the
+ * answer's own, not the draft's: where the teacher turns an event into a
+ * to-do on a list, the label says so. The app keeps a later turn's kind
+ * for now and so drops that list (`placedIn`), which changes nothing
+ * there; the label stays what the words mean, not what the app does with
+ * them today.
  */
 export const tunedAnswer = (
   answer: unknown,
-  { first = false }: { readonly first?: boolean } = {},
+  { calendars, first = false, lists }: TunedContainers & { readonly first?: boolean } = {},
 ): Record<string, unknown> | undefined => {
   if (!isRecord(answer)) {
     return undefined;
@@ -106,36 +137,59 @@ export const tunedAnswer = (
   if (answer['nothingToSchedule'] === true) {
     return { nothingToSchedule: true };
   }
-  const written = shortDraft(answer);
+  const calendar = namedAmong(answer['calendar'], shownNames(calendars));
+  const list = namedAmong(answer['list'], shownNames(lists));
+  const task = answer['kind'] === 'task' || (first && list !== undefined && calendar === undefined);
+  const written = shortDraft({
+    ...answer,
+    calendar: task ? undefined : calendar,
+    kind: task ? 'task' : answer['kind'],
+    list: task ? list : undefined,
+  });
   if (typeof written['title'] !== 'string') {
     return undefined;
   }
   const none = Array.isArray(answer['reminders']) && answer['reminders'].length === 0;
-  // `reminders` comes last in the order, so the empty list goes at the end.
-  return first && none ? { ...written, reminders: [] } : written;
+  if (!first || !none) {
+    return written;
+  }
+  // An empty list is nothing to a draft written short: put back at its place in the order.
+  return Object.fromEntries(
+    ORDER.flatMap((key): Array<[string, unknown]> => {
+      if (key === 'reminders') {
+        return [[key, []]];
+      }
+      return key in written ? [[key, written[key]]] : [];
+    }),
+  );
 };
 
 /** The first phrase: the days to look a weekday up in, and the words. */
 export const buildTunedPrompt = ({
+  calendars,
+  lists,
   phrase,
   referenceDate,
-}: {
+}: TunedContainers & {
   readonly phrase: string;
   readonly referenceDate: string;
 }): string =>
   [
     'Calendar entry as JSON.',
     `Days: ${upcomingDays(referenceDate)}`,
+    ...containerLines({ calendars, lists }),
     `${TUNED_PHRASE_MARKER}${phrase}`,
   ].join('\n');
 
 /** A later turn: the days, the draft so far, what was said before, and what is said now. */
 export const buildTunedRefinePrompt = ({
+  calendars,
   earlier,
+  lists,
   referenceDate,
   state,
   utterance,
-}: {
+}: TunedContainers & {
   readonly earlier: ReadonlyArray<string>;
   readonly referenceDate: string;
   readonly state: DraftState;
@@ -144,14 +198,18 @@ export const buildTunedRefinePrompt = ({
   [
     'Calendar entry as JSON, after the change.',
     `Days: ${upcomingDays(referenceDate)}`,
+    ...containerLines({ calendars, lists }),
     // The whole draft, the last day of several with it: a turn that counts from it reads it here.
     `${TUNED_DRAFT_MARKER}${JSON.stringify(shortDraft({ ...state }))}`,
     `Said before: ${JSON.stringify(earlier)}`,
     `${TUNED_CHANGE_MARKER}${utterance}`,
   ].join('\n');
 
-/** A turn of the tuned path: the draft it changes (none for a first phrase), what was said before, the words. */
-export interface TunedTurn {
+/**
+ * A turn of the tuned path: the draft it changes (none for a first phrase), what was said
+ * before, the words, and the calendars and lists there are to choose from.
+ */
+export interface TunedTurn extends TunedContainers {
   readonly draft: TurnDraft | undefined;
   readonly earlier: ReadonlyArray<string>;
   readonly referenceDate: string;
@@ -159,10 +217,24 @@ export interface TunedTurn {
 }
 
 /** The prompt of a turn. */
-export const tunedPrompt = ({ draft, earlier, referenceDate, text }: TunedTurn): string =>
+export const tunedPrompt = ({
+  calendars,
+  draft,
+  earlier,
+  lists,
+  referenceDate,
+  text,
+}: TunedTurn): string =>
   draft === undefined
-    ? buildTunedPrompt({ phrase: text, referenceDate })
-    : buildTunedRefinePrompt({ earlier, referenceDate, state: draftState(draft), utterance: text });
+    ? buildTunedPrompt({ calendars, lists, phrase: text, referenceDate })
+    : buildTunedRefinePrompt({
+        calendars,
+        earlier,
+        lists,
+        referenceDate,
+        state: draftState(draft),
+        utterance: text,
+      });
 
 /**
  * What a tuned answer comes to for a turn: its day, its last day and its
@@ -171,7 +243,7 @@ export const tunedPrompt = ({ draft, earlier, referenceDate, text }: TunedTurn):
  */
 export const tunedAnswerResult = (
   answer: unknown,
-  turn: Pick<TunedTurn, 'draft' | 'referenceDate'>,
+  turn: Pick<TunedTurn, 'calendars' | 'draft' | 'lists' | 'referenceDate'>,
   adjust?: (answer: unknown) => unknown,
 ): QuickAddResult | RefineResult => {
   const day = workedTimes(
@@ -179,7 +251,9 @@ export const tunedAnswerResult = (
     { draft: turn.draft?.prefill },
   );
   return answerResult(adjust === undefined ? day : adjust(day), {
+    calendars: turn.calendars,
     draft: turn.draft,
+    lists: turn.lists,
     referenceDate: turn.referenceDate,
   });
 };

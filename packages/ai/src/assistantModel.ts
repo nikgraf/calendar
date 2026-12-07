@@ -19,17 +19,18 @@ export interface AssistantModelManifest {
 }
 
 /**
- * Release v4 of `nikgraf/calendar-models`: the Assistant, find a time and
- * Ask your calendar.
+ * Release v5 of `nikgraf/calendar-models`: the Assistant (a calendar or a
+ * list said in words with it), find a time and Ask your calendar with its
+ * two acts.
  * Its version is the one the tuned prompt names (`TUNED_PROMPT_RELEASE`):
  * the two move together.
  */
 export const PUBLISHED_MODEL: AssistantModelManifest = {
   bytes: 833_590_240,
   file: 'solunivo-assistant-q8_0.gguf',
-  sha256: '6e00022a5a16cff634c05d5576c6f7abd68c16f1a9d59d72cd147ccba5f318a0',
-  url: 'https://github.com/nikgraf/calendar-models/releases/download/v4/solunivo-assistant-q8_0.gguf',
-  version: 'v4',
+  sha256: '6a9eb74437d06513d161113a84c02ad3506ee9541339ad3daf7949a02d91152c',
+  url: 'https://github.com/nikgraf/calendar-models/releases/download/v5/solunivo-assistant-q8_0.gguf',
+  version: 'v5',
 };
 
 const isManifest = (value: unknown): value is AssistantModelManifest => {

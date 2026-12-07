@@ -13,7 +13,9 @@ describe('SPIKE_CASES', () => {
       .map((file) => ({
         benchCase: JSON.parse(readFileSync(join(CASES_DIR, file), 'utf8')) as {
           blind?: boolean;
+          calendars?: ReadonlyArray<string>;
           lang: string;
+          lists?: ReadonlyArray<string>;
           turns: ReadonlyArray<{ input: { text?: string; transcript?: string } }>;
         },
         file,
@@ -23,8 +25,11 @@ describe('SPIKE_CASES', () => {
       .map(({ benchCase, file }) => {
         const input = benchCase.turns[0]?.input;
         return {
+          // The names a case's prompts list, where it lists any.
+          ...(benchCase.calendars === undefined ? {} : { calendars: benchCase.calendars }),
           id: basename(file, '.json'),
           lang: benchCase.lang,
+          ...(benchCase.lists === undefined ? {} : { lists: benchCase.lists }),
           text: input?.text ?? input?.transcript,
         };
       });

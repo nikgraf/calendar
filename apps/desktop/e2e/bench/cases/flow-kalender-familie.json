@@ -1,0 +1,26 @@
+{
+  "calendars": ["Arbeit", "Familie", "Privat"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["calendar", "flow", "de"],
+  "turns": [
+    {
+      "input": { "text": "Kinderarzt Dienstag um 15 Uhr" },
+      "expect": {
+        "title": "kinderarzt",
+        "weekday": 2,
+        "startTime": "15:00",
+        "endTime": "16:00",
+        "calendar": null
+      }
+    },
+    {
+      "input": { "text": "in den Familienkalender" },
+      "expect": { "calendar": "Familie" }
+    },
+    {
+      "input": { "text": "doch in den privaten Kalender" },
+      "expect": { "calendar": "Privat" }
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import {
   buildTunedAskPrompt,
   buildTunedFinderPrompt,
   tunedAskAnswer,
+  type TunedContainers,
   tunedFinderAnswer,
 } from '@calendar/ai';
 import { CalendarInfo } from '@calendar/core';
@@ -46,21 +47,31 @@ import {
   type Brief,
   briefExamples,
   BRIEFS,
+  buildContainersPrompt,
   buildFinderGeneratorPrompt,
   buildGeneratorPrompt,
   buildNamesPrompt,
+  CONTAINER_GENERATOR_SCHEMA,
+  type ContainerPool,
+  CONTAINERS_SCHEMA,
+  containersOf,
+  containerThreadsOf,
+  drawnContainers,
   type FinderBrief,
   finderBriefExamples,
   FINDER_BRIEFS,
   FINDER_GENERATOR_SCHEMA,
   GENERATOR_SCHEMA,
+  type Language,
   type Names,
   NAMES_SCHEMA,
   namesOf,
   nearBench,
+  ownsContainers,
   referenceDateOf,
   repeatsExample,
   sentencesOf,
+  startsSaved,
   threadsOf,
   wordsKey,
 } from './phrases.ts';
@@ -72,12 +83,21 @@ import { agreedAnswer } from './votes.ts';
  *
  *   names     the generator writes the people and places the phrases
  *             may name                                    → names.json
+ *   containers  it writes the calendars and to-do lists a prompt may
+ *             list, a pool for each language          → containers.json
  *   generate  it writes practice threads, one batch per brief
- *             (`phrases.ts`)                              → threads.jsonl
+ *             (`phrases.ts`), for the briefs about naming a calendar or
+ *             a list with each person's own beside them   → threads.jsonl
  *   label     a teacher answers every turn through the plain arm, the
- *             draft carried from turn to turn as the bench carries it;
- *             asked TRAIN_VOTES times, the answer the others agree with
- *             most is the label (`votes.ts`)              → labelled.jsonl
+ *             draft carried from turn to turn as the bench carries it,
+ *             shown a thread's own calendars and lists where it has
+ *             them; asked TRAIN_VOTES times, the answer the others agree
+ *             with most is the label (`votes.ts`)         → labelled.jsonl
+ *   containerProbe  the teacher answers TRAIN_LIMIT (300) first phrases
+ *             labelled without names again, shown the names the export
+ *             would draw for them: how many answers then name one says
+ *             whether drawn names can stand beside the old labels
+ *                                                  → containerProbe.jsonl
  *   said      the teacher is asked how each turn gave its day, its last
  *             day and its times, and which weekdays a repeat rules out
  *             (`asSaid.ts`)                               → said.jsonl
@@ -99,11 +119,13 @@ import { agreedAnswer } from './votes.ts';
  *             prompt and each question on the ask job's own prompt (a
  *             follow-up shown the plan before it as the app keeps it);
  *             a phrase that reads like a bench case as the bench
- *             is now is left out again, whenever it was labelled; the
+ *             is now is left out again, whenever it was labelled; a
+ *             thread without calendars and lists of its own is shown
+ *             some drawn from the pool, or none (`drawnContainers`); the
  *             threads and sentences split into training and validation
  *                                             → train.jsonl, valid.jsonl
  *
- *   TRAIN_DATA=names,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
+ *   TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
  *
  * Both models are served behind an OpenAI-compatible endpoint and only
  * models whose licence and whose API's terms allow training other models
@@ -220,7 +242,42 @@ const names = async (dir: string, log: (line: string) => void): Promise<void> =>
 const ROOT = fileURLToPath(new URL('../../../../..', import.meta.url));
 const CASES_DIR = fileURLToPath(new URL('../cases', import.meta.url));
 
-interface GeneratedThread extends Brief {
+/** The pool of calendar and list names, one for each language. */
+type ContainerPools = Readonly<Record<Language, ContainerPool>>;
+
+const readContainers = (dir: string): ContainerPools => {
+  const path = join(dir, 'containers.json');
+  if (!existsSync(path)) {
+    throw new Error(`${path} is missing: run the containers step first`);
+  }
+  return JSON.parse(readFileSync(path, 'utf8')) as ContainerPools;
+};
+
+/** How many calendars and how many lists the generator is asked for, per language. */
+const POOL_SIZE = 40;
+
+const containers = async (dir: string, log: (line: string) => void): Promise<void> => {
+  const path = join(dir, 'containers.json');
+  if (existsSync(path)) {
+    log(`containers: ${path} is there already`);
+    return;
+  }
+  const generator = trainingModel('generator', dir, 'containers');
+  const poolOf = async (language: Language): Promise<ContainerPool> =>
+    containersOf(
+      await generator.model.generateJson({
+        jsonSchema: CONTAINERS_SCHEMA,
+        prompt: buildContainersPrompt(language, POOL_SIZE),
+      }),
+    );
+  const written: ContainerPools = { de: await poolOf('de'), en: await poolOf('en') };
+  writeFileSync(path, `${JSON.stringify(written, null, 2)}\n`);
+  log(
+    `containers: ${(['de', 'en'] as const).map((language) => `${language} ${String(written[language].calendars.length)} calendars and ${String(written[language].lists.length)} lists`).join(', ')} from ${generator.name}; ${usageLine(generator.settle())}`,
+  );
+};
+
+interface GeneratedThread extends Brief, TunedContainers {
   readonly briefIndex: number;
   readonly turns: ReadonlyArray<string>;
 }
@@ -241,7 +298,7 @@ interface LabelledTurn {
   readonly votes?: ReadonlyArray<unknown> | undefined;
 }
 
-interface LabelledThread extends Brief {
+interface LabelledThread extends Brief, TunedContainers {
   readonly id: number;
   readonly referenceDate: string;
   readonly turns: ReadonlyArray<LabelledTurn>;
@@ -293,10 +350,12 @@ const generate = async (dir: string, log: (line: string) => void): Promise<void>
   let written = 0;
   let failed = 0;
   await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async ({ brief, briefIndex }) => {
+    // A brief about naming a calendar or a list has each thread's person's own written beside it.
+    const named = ownsContainers(brief);
     let answer: unknown;
     try {
       answer = await generator.generateJson({
-        jsonSchema: GENERATOR_SCHEMA,
+        jsonSchema: named ? CONTAINER_GENERATOR_SCHEMA : GENERATOR_SCHEMA,
         prompt: buildGeneratorPrompt(brief, briefIndex, perBrief, listed),
       });
     } catch (error) {
@@ -306,13 +365,15 @@ const generate = async (dir: string, log: (line: string) => void): Promise<void>
       );
       return;
     }
-    const threads = threadsOf(answer);
+    const threads: ReadonlyArray<TunedContainers & Pick<GeneratedThread, 'turns'>> = named
+      ? containerThreadsOf(answer)
+      : threadsOf(answer).map((turns) => ({ turns }));
     appendFileSync(
       path,
       threads
         .map(
-          (turns) =>
-            `${JSON.stringify({ ...brief, briefIndex, turns } satisfies GeneratedThread)}\n`,
+          (thread) =>
+            `${JSON.stringify({ ...brief, briefIndex, ...thread } satisfies GeneratedThread)}\n`,
         )
         .join(''),
     );
@@ -423,9 +484,18 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
     const referenceDate = referenceDateOf(thread.id);
     const turns: Array<LabelledTurn> = [];
     const earlier: Array<string> = [];
+    // The calendars and lists the thread's person has, where its generator wrote them.
+    const own: TunedContainers = { calendars: thread.calendars, lists: thread.lists };
     let draft: BenchDraft | undefined;
-    for (const text of thread.turns) {
-      const turn = { draft, earlier: [...earlier], referenceDate, text, timeZone: TIME_ZONE };
+    for (const [index, text] of thread.turns.entries()) {
+      const turn = {
+        ...own,
+        draft,
+        earlier: [...earlier],
+        referenceDate,
+        text,
+        timeZone: TIME_ZONE,
+      };
       // One recorder an answer: answers are asked for side by side, as the threads are.
       const ask = async (): Promise<Vote> => {
         const recorded = recording(teacher);
@@ -444,7 +514,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
       // Compared as a model learns them: a flag that is off and one left out are the same answer.
       const pick = agreedAnswer(
         answered.map(
-          (vote) => tunedAnswer(vote.answer, { first: draft === undefined }) ?? vote.answer,
+          (vote) => tunedAnswer(vote.answer, { ...own, first: draft === undefined }) ?? vote.answer,
         ),
       );
       // No answer at all: the first says why.
@@ -472,7 +542,10 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
       const outcome = await applyResult(draft, result, book);
       if (outcome.kind === 'draft') {
         draft = outcome.draft;
-        earlier.push(text);
+        // An entry saved before the thread: the words that made it are not said before the next.
+        if (!(index === 0 && startsSaved(thread))) {
+          earlier.push(text);
+        }
       } else if (draft === undefined) {
         // Nothing was made: a follow-up has nothing to change.
         break;
@@ -486,6 +559,70 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
   });
   log(
     `label: ${String(todo.length - failed)} of ${String(todo.length)} threads with ${model}, ${String(votes)} answers a turn, ${String(apart)} of ${String(asked)} turns with answers apart, ${String(failed)} left for the next run after a turn no answer came back for, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
+  );
+};
+
+/** A first phrase's answer without the calendar and the list: what showing names must not change. */
+const withoutContainers = (answer: Readonly<Record<string, unknown>> | undefined): string => {
+  const { calendar: _calendar, list: _list, ...rest } = answer ?? {};
+  return JSON.stringify(rest);
+};
+
+/**
+ * Whether names drawn at export can stand beside labels made without
+ * them: the teacher answers first phrases again with the names their
+ * thread would be shown, once each. An answer that names a calendar or
+ * a list for a phrase the draw kept apart from every name is a label the
+ * export would get wrong, so the count should be about none. Answers
+ * that differ in another part are the teacher's own run-to-run spread
+ * (the label was the one of three the others agreed with most).
+ */
+const containerProbe = async (dir: string, log: (line: string) => void): Promise<void> => {
+  const pools = readContainers(dir);
+  const limit = numberOf('TRAIN_LIMIT', 300);
+  const candidates = readLines<LabelledThread>(join(dir, 'labelled.jsonl')).flatMap((thread) => {
+    const [first] = thread.turns;
+    const shown = containersFor(thread, pools);
+    return ownsContainers(thread) ||
+      first === undefined ||
+      first.error !== undefined ||
+      (shown.calendars === undefined && shown.lists === undefined)
+      ? []
+      : [{ first, shown, thread }];
+  });
+  // Spread over the rounds: every so-many-th thread.
+  const every = Math.max(1, Math.floor(candidates.length / limit));
+  const todo = candidates.filter((_, index) => index % every === 0).slice(0, limit);
+  const prober = trainingModel('teacher', dir, 'containerProbe');
+  const rows: Array<string> = [];
+  const count = { asked: 0, calendar: 0, failed: 0, list: 0, otherwise: 0 };
+  await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async ({ first, shown, thread }) => {
+    const recorded = recording(prober.model);
+    const calls = recorded.begin();
+    await plainTurn(recorded.model, {
+      ...shown,
+      draft: undefined,
+      earlier: [],
+      referenceDate: thread.referenceDate,
+      text: first.text,
+      timeZone: TIME_ZONE,
+    });
+    const call = calls[0];
+    if (call === undefined || call.error !== undefined) {
+      count.failed += 1;
+      return;
+    }
+    const before = tunedAnswer(first.answer, { first: true });
+    const now = tunedAnswer(call.answer, { ...shown, first: true });
+    count.asked += 1;
+    count.calendar += typeof now?.['calendar'] === 'string' ? 1 : 0;
+    count.list += typeof now?.['list'] === 'string' ? 1 : 0;
+    count.otherwise += withoutContainers(before) === withoutContainers(now) ? 0 : 1;
+    rows.push(JSON.stringify({ before, id: thread.id, now, shown, text: first.text }));
+  });
+  writeFileSync(join(dir, 'containerProbe.jsonl'), `${rows.join('\n')}\n`);
+  log(
+    `containerProbe: ${String(count.asked)} first phrases with ${prober.name}, shown the names their thread is drawn: ${String(count.calendar)} answers name a calendar, ${String(count.list)} a list, ${String(count.otherwise)} differ in another part, ${String(count.failed)} failed; ${usageLine(prober.settle())}`,
   );
 };
 
@@ -919,7 +1056,7 @@ const askExamples = (
   dir: string,
   log: (line: string) => void,
 ): {
-  readonly count: Readonly<Record<'followUps' | 'left' | 'nothing' | 'questions', number>>;
+  readonly count: Readonly<Record<'acts' | 'followUps' | 'left' | 'nothing' | 'questions', number>>;
   readonly examples: ReadonlyArray<{
     readonly example: TunedExample;
     readonly id: number;
@@ -929,7 +1066,7 @@ const askExamples = (
   const kept = new Map(
     askThreadsToLabel(dir, log, 'export').map((thread) => [thread.id, thread.turns.length]),
   );
-  const count = { followUps: 0, left: 0, nothing: 0, questions: 0 };
+  const count = { acts: 0, followUps: 0, left: 0, nothing: 0, questions: 0 };
   const examples = readLines<AskLabelledThread>(join(dir, 'askLabelled.jsonl')).flatMap(
     (thread) => {
       const turns = kept.get(thread.id);
@@ -948,6 +1085,7 @@ const askExamples = (
         before = turnAfter(before, turn, thread.referenceDate);
         count[index === 0 ? 'questions' : 'followUps'] += 1;
         count.nothing += turn.answer['nothingToFind'] === true ? 1 : 0;
+        count.acts += typeof turn.answer['act'] === 'string' ? 1 : 0;
         return { example, id: thread.id, language: thread.language };
       });
     },
@@ -994,11 +1132,26 @@ const voteCount = (
   };
 };
 
+/**
+ * The calendars and lists a thread's prompts list: its person's own
+ * where its generator wrote them, else some drawn from its language's
+ * pool, or none (`drawnContainers`).
+ */
+const containersFor = (thread: LabelledThread, pools: ContainerPools): TunedContainers =>
+  ownsContainers(thread)
+    ? { calendars: thread.calendars, lists: thread.lists }
+    : drawnContainers(
+        pools[thread.language],
+        thread.id,
+        thread.turns.map((turn) => turn.text),
+      );
+
 /** A labelled turn as a training example, its answer written as said, and what was rewritten. */
 const turnExample = (
   thread: LabelledThread,
   turn: LabelledTurn,
   what: Said | undefined,
+  shown: TunedContainers,
 ): { readonly example: TunedExample | undefined; readonly forms: ReadonlyArray<SaidForm> } => {
   const state = turn.draft === undefined ? undefined : plainState(turn.draft);
   const written = isRecord(turn.answer)
@@ -1015,6 +1168,7 @@ const turnExample = (
     turn.error === undefined
       ? tunedExample(
           {
+            ...shown,
             draft: turn.draft,
             earlier: turn.earlier,
             referenceDate: thread.referenceDate,
@@ -1024,6 +1178,41 @@ const turnExample = (
         )
       : undefined;
   return { example, forms: written?.forms ?? [] };
+};
+
+/** What the export counts of the calendars and lists in the draft job's rows. */
+interface ContainerCount {
+  /** Rows by the lines their prompt lists. */
+  readonly lines: Record<'both' | 'calendars' | 'lists' | 'none', number>;
+  /**
+   * Rows whose answer names a calendar or a list, and `lost`: the teacher
+   * named one the row does not hold (a list on an event, a calendar on a
+   * to-do, a name that was not listed).
+   */
+  readonly named: Record<'calendar' | 'list' | 'lost', number>;
+  /** Later turns asked with nothing said before: an entry saved before the thread. */
+  savedTurns: number;
+}
+
+const countContainers = (
+  count: ContainerCount,
+  turn: LabelledTurn,
+  index: number,
+  example: TunedExample,
+): void => {
+  const [asked, answered] = example.messages;
+  const calendars = asked.content.includes('\nCalendars: ');
+  const lists = asked.content.includes('\nLists: ');
+  count.lines[calendars && lists ? 'both' : calendars ? 'calendars' : lists ? 'lists' : 'none'] +=
+    1;
+  const written = JSON.parse(answered.content) as Record<string, unknown>;
+  const taught = isRecord(turn.answer) ? turn.answer : {};
+  const kept = typeof written['calendar'] === 'string' || typeof written['list'] === 'string';
+  count.named.calendar += typeof written['calendar'] === 'string' ? 1 : 0;
+  count.named.list += typeof written['list'] === 'string' ? 1 : 0;
+  const said = typeof taught['calendar'] === 'string' || typeof taught['list'] === 'string';
+  count.named.lost += said && !kept ? 1 : 0;
+  count.savedTurns += index > 0 && turn.earlier.length === 0 ? 1 : 0;
 };
 
 type Unfit = 'lastUnfit' | 'timeUnfit' | 'unfit';
@@ -1055,9 +1244,25 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   const second = new Map(
     readLines<SaidThread>(join(dir, 'said.jsonl')).map((thread) => [thread.id, thread.turns]),
   );
+  const pools = readContainers(dir);
   const train: Array<string> = [];
   const valid: Array<string> = [];
   const count = { first: 0, later: 0, nothing: 0, skipped: 0 };
+  const containerCount: ContainerCount = {
+    lines: { both: 0, calendars: 0, lists: 0, none: 0 },
+    named: { calendar: 0, list: 0, lost: 0 },
+    savedTurns: 0,
+  };
+  const byFocus: Record<string, number> = {};
+  const byJob: Record<'ask' | 'draft' | 'finder', Record<string, number>> = {
+    ask: {},
+    draft: {},
+    finder: {},
+  };
+  const counted = (job: keyof typeof byJob, language: string): void => {
+    byJob[job][language] = (byJob[job][language] ?? 0) + 1;
+    byLanguage[language] = (byLanguage[language] ?? 0) + 1;
+  };
   // How many answers are written as said, and how many a second answer did not fit.
   const asSaidCount: Record<SaidForm | Unfit, number> = {
     day: 0,
@@ -1077,9 +1282,10 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   };
   const byLanguage: Record<string, number> = {};
   for (const thread of threads) {
+    const shown = containersFor(thread, pools);
     for (const [index, turn] of thread.turns.entries()) {
       const what = saidOf(second.get(thread.id)?.[index]);
-      const { example, forms } = turnExample(thread, turn, what);
+      const { example, forms } = turnExample(thread, turn, what, shown);
       if (example === undefined) {
         count.skipped += 1;
         continue;
@@ -1090,10 +1296,12 @@ const exportData = (dir: string, log: (line: string) => void): void => {
       }
       count[index === 0 ? 'first' : 'later'] += 1;
       count.nothing += example.messages[1].content === '{"nothingToSchedule":true}' ? 1 : 0;
-      byLanguage[thread.language] = (byLanguage[thread.language] ?? 0) + 1;
+      countContainers(containerCount, turn, index, example);
+      byFocus[thread.focus] = (byFocus[thread.focus] ?? 0) + 1;
+      counted('draft', thread.language);
     }
   }
-  const finder = { left: 0, lengthLeftOut: 0, sentences: 0, skipped: 0 };
+  const finder = { left: 0, lengthLeftOut: 0, sentences: 0, skipped: 0, untitled: 0 };
   const sentences = new Set(sentencesToLabel(dir, log, 'export').map((sentence) => sentence.id));
   for (const sentence of readLines<LabelledSentence>(join(dir, 'finderLabelled.jsonl'))) {
     if (!sentences.has(sentence.id)) {
@@ -1108,19 +1316,23 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     (isValidation(sentence.id) ? valid : train).push(JSON.stringify(example));
     finder.sentences += 1;
     finder.lengthLeftOut += example.messages[1].content.includes('"durationMinutes"') ? 0 : 1;
-    byLanguage[sentence.language] = (byLanguage[sentence.language] ?? 0) + 1;
+    finder.untitled += example.messages[1].content.includes('"title"') ? 0 : 1;
+    counted('finder', sentence.language);
   }
   const ask = askExamples(dir, log);
   for (const { example, id, language } of ask.examples) {
     (isValidation(id) ? valid : train).push(JSON.stringify(example));
-    byLanguage[language] = (byLanguage[language] ?? 0) + 1;
+    counted('ask', language);
   }
   writeFileSync(join(dir, 'train.jsonl'), `${train.join('\n')}\n`);
   writeFileSync(join(dir, 'valid.jsonl'), `${valid.join('\n')}\n`);
   const stats = {
     ask: ask.count,
     asSaid: asSaidCount,
+    byFocus,
+    byJob,
     byLanguage,
+    containers: containerCount,
     ...count,
     finder,
     left,
@@ -1140,8 +1352,10 @@ describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', (
       (step) =>
         ![
           'names',
+          'containers',
           'generate',
           'label',
+          'containerProbe',
           'said',
           'finderGenerate',
           'finderLabel',
@@ -1161,11 +1375,17 @@ describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', (
       if (steps.includes('names')) {
         await names(dir, log);
       }
+      if (steps.includes('containers')) {
+        await containers(dir, log);
+      }
       if (steps.includes('generate')) {
         await generate(dir, log);
       }
       if (steps.includes('label')) {
         await label(dir, log);
+      }
+      if (steps.includes('containerProbe')) {
+        await containerProbe(dir, log);
       }
       if (steps.includes('said')) {
         await said(dir, log);

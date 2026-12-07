@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "saved": true,
+  "tags": ["again", "flow", "date"],
+  "turns": [
+    {
+      "input": { "text": "Haircut Friday at 2pm" },
+      "expect": { "title": "haircut", "weekday": 5, "startTime": "14:00", "endTime": "15:00" }
+    },
+    {
+      "input": { "text": "book another one, the 18th at 4" },
+      "expect": { "dayOfMonth": 18, "startTime": "16:00", "endTime": "17:00" }
+    }
+  ]
+}

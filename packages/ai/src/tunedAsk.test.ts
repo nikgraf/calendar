@@ -87,6 +87,13 @@ describe('tunedAskAnswer', () => {
     expect(tunedAskAnswer({ nothingToFind: true, words: 'x' })).toEqual({ nothingToFind: true });
     expect(tunedAskAnswer('lunch')).toBeUndefined();
   });
+
+  it('writes an act alone', () => {
+    expect(tunedAskAnswer({ act: 'new', words: 'dentist' })).toEqual({ act: 'new' });
+    expect(tunedAskAnswer({ act: 'change' })).toEqual({ act: 'change' });
+    // An act it does not know is none: what else was written is the plan.
+    expect(tunedAskAnswer({ act: 'delete', words: 'dentist' })).toEqual({ words: 'dentist' });
+  });
 });
 
 /** What a plan reads as: a plan, nothing, or failed. */
@@ -251,6 +258,8 @@ describe('askReadingOf', () => {
     });
     expect(askTurnAfter(before, { kind: 'nothing' }, 'thanks')).toBe(before);
     expect(askTurnAfter(before, { kind: 'failed', reason: 'no' }, 'hm')).toBe(before);
+    // Words that act on what was found leave it the turn the next question reads.
+    expect(askTurnAfter(before, { act: 'new', kind: 'act' }, 'plan the next one')).toBe(before);
   });
 
   it('keeps what it could hold of a refused plan, for the follow-up', () => {
@@ -325,6 +334,17 @@ describe('askReadingOf', () => {
     expect(askReadingOf({ nothingToFind: true }, 'hello', CONTEXT)).toEqual({ kind: 'nothing' });
     expect(askReadingOf([], 'hello', CONTEXT)).toMatchObject({ kind: 'failed' });
   });
+
+  it('says when the words ask to do something with what was found', () => {
+    expect(askReadingOf({ act: 'new' }, 'plan the one after', CONTEXT)).toEqual({
+      act: 'new',
+      kind: 'act',
+    });
+    expect(askReadingOf({ act: 'change' }, 'move it to Friday', CONTEXT)).toEqual({
+      act: 'change',
+      kind: 'act',
+    });
+  });
 });
 
 describe('tunedAsk', () => {
@@ -342,6 +362,25 @@ describe('tunedAsk', () => {
     expect(reading).toMatchObject({
       answer: 'count',
       query: { from: '2026-01-01', terms: ['lunch', 'sarah'], to: '2026-12-31' },
+    });
+  });
+
+  it('takes an act only after a question: there is nothing to act on before one', async () => {
+    const before = {
+      plan: { answer: 'latest', words: 'dentist' },
+      question: 'when was I last at the dentist?',
+    };
+    const { asked, model } = modelOf({ act: 'new' });
+    await expect(
+      tunedAsk(model, { ...CONTEXT, before, question: 'plan the next one for March' }),
+    ).resolves.toEqual({ act: 'new', kind: 'act' });
+    // The prompt is the follow-up's, as for any question after another.
+    expect(asked[0]).toContain('Now: plan the next one for March');
+    await expect(
+      tunedAsk(model, { ...CONTEXT, question: 'plan a dentist visit for March' }),
+    ).resolves.toEqual({
+      kind: 'failed',
+      reason: 'Ask about an event or a to-do first, then say what to do with it.',
     });
   });
 
@@ -376,6 +415,17 @@ describe('tunedAsk', () => {
     await expect(tunedAsk(model, { ...CONTEXT, question: 'nothing here' })).resolves.toEqual({
       kind: 'nothing',
     });
+    const before = {
+      plan: (first as { plan: Record<string, unknown> }).plan,
+      question: 'lunch sarah | last month | count',
+    };
+    await expect(tunedAsk(model, { ...CONTEXT, before, question: 'new: | +7' })).resolves.toEqual({
+      act: 'new',
+      kind: 'act',
+    });
+    await expect(
+      tunedAsk(model, { ...CONTEXT, before, question: 'Change: | | 10:00-11:00' }),
+    ).resolves.toEqual({ act: 'change', kind: 'act' });
   });
 });
 

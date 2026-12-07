@@ -128,7 +128,7 @@ export function AssistantCard({
           {color ? (
             <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
           ) : null}
-          <span className="truncate">
+          <span className="truncate" data-testid="assistant-card-container">
             {container ?? (draft.item.kind === 'task' ? 'To-do' : 'Event')}
           </span>
         </span>

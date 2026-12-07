@@ -1,0 +1,29 @@
+{
+  "blind": true,
+  "calendars": ["Persönlich", "Kanzlei", "Tennisverein"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf"],
+  "tags": ["calendar", "flow", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Betriebsausflug am Freitag um 9 Uhr in meinem persönlichen Kalender"
+      },
+      "expect": {
+        "title": "betriebsausflug",
+        "weekday": 5,
+        "startTime": "09:00",
+        "endTime": "10:00",
+        "calendar": "Persönlich"
+      }
+    },
+    {
+      "input": { "text": "verschieb das bitte in den Kanzleikalender" },
+      "expect": { "calendar": "Kanzlei" }
+    },
+    {
+      "input": { "text": "und es dauert bis 17 Uhr" },
+      "expect": { "startTime": "09:00", "endTime": "17:00" }
+    }
+  ]
+}

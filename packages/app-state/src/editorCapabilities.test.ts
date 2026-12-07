@@ -37,6 +37,14 @@ describe('editorCapabilities', () => {
     );
   });
 
+  it('offers no guests for an event stored where none are taken, whatever calendar is picked', () => {
+    // Save writes a stored event's changes where it is stored, then moves it.
+    const stored = { ...base, sourceCalendar: calendar('apple') };
+    expect(editorCapabilities(stored).canInvite).toBe(false);
+    // A new event has no calendar of its own yet: the picked one decides.
+    expect(editorCapabilities({ ...stored, isExisting: false }).canInvite).toBe(true);
+  });
+
   it('offers "calendar default" reminders only on Google calendars', () => {
     expect(editorCapabilities(base).canUseDefaultReminders).toBe(true);
     expect(

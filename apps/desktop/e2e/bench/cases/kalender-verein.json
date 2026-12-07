@@ -1,0 +1,17 @@
+{
+  "calendars": ["Privat", "Arbeit", "Fußballverein"],
+  "lang": "de",
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": { "text": "Training am Dienstag um 18 Uhr im Vereinskalender" },
+      "expect": {
+        "title": "training",
+        "weekday": 2,
+        "startTime": "18:00",
+        "endTime": "19:00",
+        "calendar": "Fußballverein"
+      }
+    }
+  ]
+}

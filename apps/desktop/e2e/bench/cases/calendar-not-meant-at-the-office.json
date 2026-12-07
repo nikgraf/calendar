@@ -1,0 +1,20 @@
+{
+  "blind": true,
+  "calendars": ["Home", "Office", "Gym"],
+  "lang": "en",
+  "lists": ["Reminders", "Errands"],
+  "tags": ["calendar", "location"],
+  "turns": [
+    {
+      "input": { "text": "Meet the notary at the office on Tuesday at 4pm" },
+      "expect": {
+        "title": ["meet the notary", "meeting with the notary"],
+        "weekday": 2,
+        "startTime": "16:00",
+        "endTime": "17:00",
+        "location": "office",
+        "calendar": null
+      }
+    }
+  ]
+}

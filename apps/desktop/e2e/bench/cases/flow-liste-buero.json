@@ -1,0 +1,16 @@
+{
+  "calendars": ["Arbeit", "Familie"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Büro", "Einkauf"],
+  "tags": ["list", "flow", "task", "de"],
+  "turns": [
+    {
+      "input": { "text": "Ich muss am Freitag die Steuererklärung abgeben" },
+      "expect": { "kind": "task", "titleIncludes": "steuererklärung", "weekday": 5, "list": null }
+    },
+    {
+      "input": { "text": "auf die Liste Büro" },
+      "expect": { "list": "Büro" }
+    }
+  ]
+}

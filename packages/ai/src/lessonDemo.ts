@@ -10,9 +10,9 @@ import { buildTunedAskPrompt } from './tunedAsk.ts';
  * nothing else. Its answers are the ones model v2 gave to them, kept in
  * the app, so the real editor turns them into the real card, the form
  * and Save as it would the model's (recorded 2026-11-14 on three days,
- * through `llama-server` as the Mac asks it; v3 and v4 answer the same,
- * asked on five days on 2026-12-03 and 2026-12-05: ask a later version
- * again). Two things are written so they hold on any day: the day v2
+ * through `llama-server` as the Mac asks it; v3, v4 and v5 answer the
+ * same, asked on five days on 2026-12-03, 2026-12-05 and 2026-12-07: ask
+ * a later version again). Two things are written so they hold on any day: the day v2
  * looked up for "tomorrow" in the days it is shown, as a count from today
  * ("+1d", worked out by `said.ts`); and the change as the draft it is
  * shown with the new hours and without its date, which is all v2 changed
@@ -33,9 +33,10 @@ export const LESSON_DEMO_FIRST = {
 export const LESSON_DEMO_CHANGE = { endTime: '14:00', startTime: '13:00' } as const;
 
 /**
- * The plan v4 gives `LESSON_ASK_QUESTION`, for the Ask lesson's demo: the
- * words copied from the question and the next one asked for (asked on
- * five days on 2026-12-05: ask a new version of the model again).
+ * The plan v4 and v5 give `LESSON_ASK_QUESTION`, for the Ask lesson's
+ * demo: the words copied from the question and the next one asked for
+ * (asked on five days on 2026-12-05 and 2026-12-07: ask a new version of
+ * the model again).
  */
 export const LESSON_DEMO_ASK = { answer: 'next', words: 'lunch Sam' } as const;
 

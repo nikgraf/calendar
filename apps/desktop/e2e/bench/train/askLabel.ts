@@ -10,6 +10,10 @@ import { type AskTurn, tunedAskAnswer } from '@calendar/ai';
  * The plan holds no date: the code reads the days from the words copied
  * into `when` (or `from` and `to`), so neither the teacher nor the model
  * is shown or asked for today's date.
+ *
+ * Since model v5 a follow-up may be answered with an act alone: plan
+ * another one like the entry found, or change it. Deleting and ticking
+ * off stay taps, so the words for them ask the calendar nothing.
  */
 const JOB = [
   "You turn a question about a person's calendar into a plan that a calendar app runs. The",
@@ -43,6 +47,14 @@ const JOB = [
   "A follow-up comes with the question before it and that question's plan. Write the whole",
   'new plan: keep what the follow-up leaves as it was (the words, the calendar), and change',
   'what it says ("and this year?" changes when; "how often?" changes answer to count).',
+  '',
+  'A follow-up may ask to do something with the entry the question before found instead of',
+  'asking again. Words that ask for another one like it ("book that again for the 12th", "das',
+  'Gleiche nochmal im März", "put the next one in for spring") are {"act":"new"}. Words that',
+  'ask to change that entry itself (another day or time, longer or shorter, another place,',
+  'another name) are {"act":"change"}. Nothing else goes beside act: the app hands the words',
+  'on. Words that ask to delete the entry or to tick it off, and an instruction to add or',
+  'change something that comes with no question before it, are {"nothingToFind":true}.',
   '',
   'Answer with the JSON object only.',
 ].join('\n');

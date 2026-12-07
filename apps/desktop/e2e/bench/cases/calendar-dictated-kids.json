@@ -1,0 +1,18 @@
+{
+  "calendars": ["Me", "Kids", "Work"],
+  "lang": "en",
+  "lists": ["Reminders", "Groceries"],
+  "tags": ["calendar", "dictated"],
+  "turns": [
+    {
+      "input": { "text": "put swimming lessons on the kids calendar thursday at four pm" },
+      "expect": {
+        "title": ["swimming lessons", "swimming lesson"],
+        "weekday": 4,
+        "startTime": "16:00",
+        "endTime": "17:00",
+        "calendar": "Kids"
+      }
+    }
+  ]
+}

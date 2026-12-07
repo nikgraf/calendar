@@ -1,0 +1,21 @@
+{
+  "blind": true,
+  "calendars": ["Personal", "Work", "Kids"],
+  "lang": "de",
+  "lists": ["Reminders", "Groceries"],
+  "tags": ["calendar", "dictated", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "trag das laternenfest am freitag um siebzehn uhr in den kinderkalender ein"
+      },
+      "expect": {
+        "title": "laternenfest",
+        "weekday": 5,
+        "startTime": "17:00",
+        "endTime": "18:00",
+        "calendar": "Kids"
+      }
+    }
+  ]
+}

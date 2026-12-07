@@ -186,6 +186,44 @@ describe('tunedExample', () => {
     });
   });
 
+  it('lists the names a turn has and writes the one the teacher named, as listed', () => {
+    const names = { calendars: ['Work', 'Family'], lists: ['Reminders', 'Shopping'] };
+    const turn = { ...names, draft: undefined, earlier: [], referenceDate: TODAY, text: 'x' };
+    const example = tunedExample(turn, {
+      calendar: 'work',
+      kind: 'event',
+      nothingToSchedule: false,
+      reminders: [],
+      title: 'Review',
+    });
+    expect(example?.messages[0].content).toBe(
+      buildTunedPrompt({ ...names, phrase: 'x', referenceDate: TODAY }),
+    );
+    expect(example?.messages[0].content).toContain('\nCalendars: ["Work","Family"]\n');
+    expect(example?.messages[1].content).toBe(
+      '{"kind":"event","title":"Review","reminders":[],"calendar":"Work"}',
+    );
+    // A later turn: the names again, the draft without where it is, the move as the answer's last part.
+    const later = tunedExample(
+      { ...names, draft: dinner, earlier: ['Dinner with Teo'], referenceDate: TODAY, text: 'y' },
+      { calendar: 'Family', kind: 'event', nothingToSchedule: false, title: 'Dinner with Teo' },
+    );
+    expect(later?.messages[0].content.split('\n').slice(2, 5)).toEqual([
+      'Calendars: ["Work","Family"]',
+      'Lists: ["Reminders","Shopping"]',
+      expect.stringMatching(/^Draft: \{"kind":"event","title":"Dinner with Teo",/u),
+    ]);
+    expect(later?.messages[1].content).toBe(
+      '{"kind":"event","title":"Dinner with Teo","calendar":"Family"}',
+    );
+    // A name the turn was not shown is not learnt.
+    const unlisted = tunedExample(
+      { draft: undefined, earlier: [], referenceDate: TODAY, text: 'x' },
+      { calendar: 'Work', kind: 'event', nothingToSchedule: false, title: 'Review' },
+    );
+    expect(unlisted?.messages[1].content).toBe('{"kind":"event","title":"Review"}');
+  });
+
   it('leaves a last day the turn did not say out of a later turn’s label, and keeps one the turn changed', () => {
     const week: BenchDraft = {
       choices: [],

@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "saved": true,
+  "tags": ["again", "flow", "task"],
+  "turns": [
+    {
+      "input": { "text": "Remind me to water the plants tomorrow" },
+      "expect": { "kind": "task", "title": "water the plants", "dayOffset": 1 }
+    },
+    {
+      "input": { "text": "again on Sunday" },
+      "expect": { "weekday": 7 }
+    }
+  ]
+}

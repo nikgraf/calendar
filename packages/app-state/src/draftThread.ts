@@ -9,6 +9,7 @@ import {
   type QuickAddPrefill,
   readExtras,
   readingsFor,
+  type QuickAddTaskPrefill,
   type ReminderChange,
   type SessionSink,
   type TurnDraft,
@@ -36,6 +37,12 @@ import {
   summarizeChange,
   timesOf,
 } from './draftChanges.ts';
+import {
+  type ContainerChange,
+  containerChange,
+  containerNames,
+  type DraftContainers,
+} from './draftContainers.ts';
 import {
   alertMinutesOf,
   applyAlarmChange,
@@ -162,6 +169,8 @@ export interface Draft {
  * restores, is the one the thread held.
  */
 export interface DraftChange {
+  /** The calendar or list the words named: where the draft goes from this turn on. */
+  readonly container?: ContainerChange | undefined;
   readonly extras?: DraftExtras | undefined;
   /** Whom the turn invited or took off: applied to the draft's guests as they are when it lands. */
   readonly guests?: GuestChange | undefined;
@@ -182,7 +191,9 @@ export interface DraftChange {
 export interface PhraseStep {
   /**
    * The drafts the turn made or changed, by id: whose words these are
-   * (`turnsOf`). A turn that changed nothing is nobody's.
+   * (`turnsOf`). A turn that changed nothing is nobody's, and neither are
+   * the words drafts came with that were not said to make them
+   * (`StartOptions.unsaid`).
    */
   readonly drafts: ReadonlyArray<string>;
   readonly id: string;
@@ -522,11 +533,44 @@ const withReminders = (
   return { draft: { ...draft, extras: { ...extras, reminders: applied.reminders } }, said };
 };
 
+/** Where a draft goes as it holds it: an event's calendar, a to-do's list; undefined for one never given any. */
+const containerOf = (draft: Draft): string | undefined =>
+  draft.item.kind === 'task' ? draft.extras?.listKey : draft.extras?.calendarKey;
+
+/**
+ * The calendar or the list a turn's words named, folded into a draft: an
+ * event's calendar, a to-do's list (the other kind's is nothing to it),
+ * kept with the draft as a pick in the form is, on blank extras for a
+ * draft the form never held. What it says: "in Work", "on Shopping" —
+ * nothing for the one the draft is in already.
+ */
+const withContainer = (
+  draft: Draft,
+  change: ContainerChange | undefined,
+): { readonly draft: Draft; readonly said: ReadonlyArray<string> } => {
+  const fits = change?.kind === (draft.item.kind === 'task' ? 'list' : 'calendar');
+  if (change === undefined || !fits || containerOf(draft) === change.key) {
+    return { draft, said: [] };
+  }
+  const extras = draft.extras ?? BLANK_EXTRAS;
+  return change.kind === 'calendar'
+    ? {
+        draft: { ...draft, extras: { ...extras, calendarKey: change.key } },
+        said: [`in ${change.name}`],
+      }
+    : {
+        draft: { ...draft, extras: { ...extras, listKey: change.key } },
+        said: [`on ${change.name}`],
+      };
+};
+
 /** "… · 3 free slots" when a turn found alternatives beside the draft's own. */
 const withSlots = (summary: string, slots: ReadonlyArray<FreeSlot> | undefined): string =>
   slots && slots.length > 1 ? `${summary} · ${String(slots.length)} free slots` : summary;
 
 export interface StartOptions {
+  /** The calendar or list the phrase named: where the first draft goes. */
+  readonly container?: ContainerChange | undefined;
   /** What the form already held: the first draft's. */
   readonly extras?: DraftExtras | undefined;
   /** Whom the phrase invited: the first draft's guests. */
@@ -545,6 +589,12 @@ export interface StartOptions {
    * photo): the notes of every draft, since each may be saved alone.
    */
   readonly source?: string | undefined;
+  /**
+   * The utterance is a heading, not words said to the drafts (a copy of
+   * a found entry, under the question that found it): the first turn
+   * then reads no words before it (`turnsOf`), as a saved item's does.
+   */
+  readonly unsaid?: boolean | undefined;
 }
 
 /**
@@ -566,7 +616,18 @@ const withSource = (draft: Draft, source: string | undefined): Draft =>
 export const startThread = (
   items: ReadonlyArray<QuickAddItem>,
   utterance: string,
-  { extras, guests, id = nextDraftId, notes, place, reminders, slots, source }: StartOptions = {},
+  {
+    container,
+    extras,
+    guests,
+    id = nextDraftId,
+    notes,
+    place,
+    reminders,
+    slots,
+    source,
+    unsaid = false,
+  }: StartOptions = {},
 ): DraftThreadState => {
   let invited: ReadonlyArray<string> = [];
   const drafts = items.map((item, index) => {
@@ -586,8 +647,9 @@ export const startThread = (
     const first = withGuests(placed.draft, guests);
     const noted = withNotes(first.draft, notes);
     const reminded = withReminders(noted.draft, reminders);
-    invited = [...placed.said, ...first.said, ...noted.said, ...reminded.said];
-    return withAsked(undefined, reminded.draft);
+    const contained = withContainer(reminded.draft, container);
+    invited = [...placed.said, ...first.said, ...noted.said, ...reminded.said, ...contained.said];
+    return withAsked(undefined, contained.draft);
   });
   const summary =
     drafts.length === 1 && drafts[0]
@@ -606,7 +668,13 @@ export const startThread = (
     history: [{ drafts: [], focused: 0 }],
     noChange: [],
     steps: [
-      { drafts: drafts.map((draft) => draft.id), id: id(), kind: 'phrase', summary, utterance },
+      {
+        drafts: unsaid ? [] : drafts.map((draft) => draft.id),
+        id: id(),
+        kind: 'phrase',
+        summary,
+        utterance,
+      },
     ],
     version: 1,
   };
@@ -679,13 +747,16 @@ const alarmsOf = (draft: Draft): string => (draft.extras?.reminder?.alarms ?? []
  * A turn left a draft as it was: no field its card or the form shows
  * changed (`draftChanges`, and a to-do's alerts where the form never
  * held it), no question was opened or settled, no day was given to a
- * to-do held undated (`dated`), it found no free slots of its own, and
- * an assumed time is still assumed — a time said is one the form stops
- * asking for. The slots a turn would drop are not a change of its.
+ * to-do held undated (`dated`), it found no free slots of its own, it
+ * named no other calendar or list than the draft's (also for a draft the
+ * form never held, whose pick no card compares), and an assumed time is
+ * still assumed — a time said is one the form stops asking for. The
+ * slots a turn would drop are not a change of its.
  */
 const leftAlone = (before: Draft, after: Draft, change: DraftChange, dated: boolean): boolean =>
   !dated &&
   alike(before, after) &&
+  (change.container === undefined || containerOf(before) === containerOf(after)) &&
   (change.slots === undefined || sameJson(before.slots, change.slots));
 
 /** Two states of a draft that read the same: its card, the form, its open questions (`leftAlone`). */
@@ -730,7 +801,7 @@ export const refineThread = (
     return state;
   }
   const changed = new Map(changes.map((change) => [change.id, change]));
-  // What the turn did to the focused draft's place, guests, notes and notifications, in words.
+  // What the turn did to the focused draft's place, guests, notes, notifications and calendar or list, in words.
   let invited: ReadonlyArray<string> = [];
   const focused = state.drafts[state.focused];
   // The focused draft as the turn leaves it: a place taken changed its location too.
@@ -753,7 +824,8 @@ export const refineThread = (
     const guested = withGuests(placed.draft, change.guests);
     const noted = withNotes(guested.draft, change.notes);
     const reminded = withReminders(noted.draft, change.reminders);
-    const next = { ...reminded, draft: withAsked(draft, reminded.draft) };
+    const contained = withContainer(reminded.draft, change.container);
+    const next = { ...reminded, draft: withAsked(draft, contained.draft) };
     // A to-do dated on the day it already read ("today" said of one shown
     // on today): no field of the item moved, and yet it is due now.
     const due =
@@ -770,6 +842,7 @@ export const refineThread = (
         ...guested.said,
         ...noted.said,
         ...next.said,
+        ...contained.said,
       ];
       focusedAfter = next.draft;
     }
@@ -1530,19 +1603,50 @@ export const firstDraftExtras = (extras: DraftExtras | undefined): DraftExtras |
   return kept;
 };
 
+/** The form before any draft, as the draft a refusal is asked about (`formLoss`): no draft carries this id. */
+const FORM_DRAFT_ID = 'form';
+
+/**
+ * Why a first phrase that names a list cannot be taken, or undefined:
+ * what the form held before it (a reminder's alerts, priority or repeat,
+ * set by hand) has no home on that list, and a later turn's move is held
+ * for the same (`Refuse`). Only what the form held is asked: the phrase's
+ * own time and alerts are the phrase's to give, and where the list keeps
+ * none the card shows none.
+ */
+export const formLoss = (
+  prefill: QuickAddTaskPrefill,
+  held: DraftExtras | undefined,
+  { container, reminders }: Pick<StartOptions, 'container' | 'reminders'>,
+  refuse: Refuse | undefined,
+): string | undefined => {
+  if (container?.kind !== 'list' || held?.reminder === undefined) {
+    return undefined;
+  }
+  const { time: _time, ...untimed } = prefill;
+  const item: QuickAddItem = { kind: 'task', prefill: untimed };
+  // Alerts the phrase takes off are not lost; one it adds is its own.
+  const takenOff = reminders ? { ...reminders, add: [] } : undefined;
+  return refuse?.({ extras: held, id: FORM_DRAFT_ID, item }, item, false, takenOff, container);
+};
+
 /**
  * Why a turn cannot be taken, or undefined: what the item being changed
  * cannot hold (a stored event's limits — `turnRefusal`; a time or an
  * alert on a list that keeps none — `todoTimeRefusal`, `todoAlertRefusal`),
  * given the draft before the turn, its item after it, whether the turn
- * changes its guests (invites someone or takes someone off), and whether
- * it adds notifications (a to-do's alerts).
+ * changes its guests (invites someone or takes someone off), what it
+ * does to the notifications (a to-do's alerts: one added counts where the
+ * list keeps none, ones taken off are not lost by a move), and the
+ * calendar or list it names, if any: what the item can hold is then
+ * asked of that one.
  */
 export type Refuse = (
   draft: Draft,
   after: QuickAddItem,
   guests: boolean,
-  alerts: boolean,
+  reminders: ReminderChange | undefined,
+  container?: ContainerChange | undefined,
 ) => string | undefined;
 
 /** What a phrase is said with. */
@@ -1628,6 +1732,7 @@ export const turnDraftOf = (
 
 export const useDraftThread = ({
   backend,
+  containers,
   defaultRemindersOf,
   finder,
   reader,
@@ -1636,6 +1741,12 @@ export const useDraftThread = ({
 }: {
   /** The events a finder phrase searches between. */
   backend: BackendClient;
+  /**
+   * The calendars and to-do lists a phrase can name (`draftContainers`):
+   * every turn's prompt lists their names, and a name it answers with is
+   * looked up among them. None: no phrase names one.
+   */
+  containers?: DraftContainers | undefined;
   /** The default notifications of the calendar a draft would go to (minutes before), where known. */
   defaultRemindersOf?: ((draft: Draft) => ReadonlyArray<number> | undefined) | undefined;
   /** How a finder phrase is read: the Assistant's model once it is ready, else Apple's or a served one with the word rules. */
@@ -1765,6 +1876,9 @@ export const useDraftThread = ({
     return { candidates, text: location };
   };
 
+  /** The names every turn's prompt lists: the calendars and lists there are to choose from. */
+  const names = () => (containers === undefined ? {} : containerNames(containers));
+
   const start = (
     items: ReadonlyArray<QuickAddItem>,
     utterance: string,
@@ -1817,6 +1931,7 @@ export const useDraftThread = ({
           return undefined;
         }
         const result = await reader.change({
+          ...names(),
           draft: turnDraftOf(draft, asEvent.prefill, defaultRemindersOf?.(draft)),
           referenceDate,
           said: turnsOf(base, draft.id),
@@ -1826,7 +1941,9 @@ export const useDraftThread = ({
         if (result.kind !== 'parsed') {
           return undefined;
         }
+        const container = containerChange(result, draft.item.kind, containers, containerOf(draft));
         const change: DraftChange = {
+          ...(container ? { container } : {}),
           id: draft.id,
           item: convertQuickAddItem({ kind: 'event', prefill: result.prefill }, draft.item.kind),
           ...(result.notes ? { notes: result.notes } : {}),
@@ -1836,8 +1953,7 @@ export const useDraftThread = ({
         const guests =
           draft.item.kind === 'event' &&
           (result.invite?.length ?? 0) + (result.uninvite?.length ?? 0) > 0;
-        const alerts = (result.reminders?.add.length ?? 0) > 0;
-        return refuse?.(draft, change.item, guests, alerts) === undefined
+        return refuse?.(draft, change.item, guests, result.reminders, container) === undefined
           ? readingDoes(base, change, result)
           : undefined;
       },
@@ -1895,6 +2011,7 @@ export const useDraftThread = ({
             asEvent.kind === 'event'
               ? reading.done(
                   await reader.change({
+                    ...names(),
                     draft: turnDraftOf(draft, asEvent.prefill, defaultRemindersOf?.(draft)),
                     onExchange: reading.onExchange,
                     referenceDate,
@@ -1950,7 +2067,14 @@ export const useDraftThread = ({
                     notes.place = sessionPlace(placeFound);
                     notes.uninvited = guests?.remove;
                   }
+                  const container = containerChange(
+                    result,
+                    draft.item.kind,
+                    containers,
+                    containerOf(draft),
+                  );
                   return {
+                    ...(container ? { container } : {}),
                     ...(guests ? { guests } : {}),
                     id: draft.id,
                     item: convertQuickAddItem(
@@ -1986,7 +2110,8 @@ export const useDraftThread = ({
                 draft,
                 change.item,
                 changesGuests(change.guests),
-                (change.reminders?.add.length ?? 0) > 0,
+                change.reminders,
+                change.container,
               );
         })
         .find((message) => message !== undefined);
@@ -2119,7 +2244,7 @@ export const useDraftThread = ({
         target,
         itemAtSlot(target.item, best, result.title),
         false,
-        (reminders?.add.length ?? 0) > 0,
+        reminders,
       );
       if (refused !== undefined) {
         return refused;
@@ -2189,6 +2314,7 @@ export const useDraftThread = ({
     const reading = openRead(notes);
     const result = reading.done(
       await reader.first({
+        ...names(),
         fallbackDate,
         onExchange: reading.onExchange,
         phrase: text,
@@ -2213,6 +2339,19 @@ export const useDraftThread = ({
     if (mine !== request.current) {
       return undefined;
     }
+    // What the form held before the phrase: the first draft's, and where a name is looked up from.
+    const held = firstDraftExtras(read?.().extras);
+    const container =
+      result.kind === 'task'
+        ? containerChange(result, 'task', containers, held?.listKey)
+        : containerChange(result, 'event', containers, held?.calendarKey);
+    const lost =
+      result.kind === 'task'
+        ? formLoss(result.prefill, held, { container, reminders: result.reminders }, refuse)
+        : undefined;
+    if (lost !== undefined) {
+      return lost;
+    }
     const started = start(
       [
         result.kind === 'task'
@@ -2221,7 +2360,8 @@ export const useDraftThread = ({
       ],
       text,
       {
-        extras: firstDraftExtras(read?.().extras),
+        ...(container ? { container } : {}),
+        extras: held,
         guests,
         ...(result.notes ? { notes: result.notes } : {}),
         place: placeFound,
@@ -2314,9 +2454,19 @@ export const useDraftThread = ({
     removeMany: (ids: ReadonlyArray<string>) => setState((latest) => removeDrafts(latest, ids)),
     reseedRule: (recurrence: EventEditorPrefill['recurrence']) =>
       setState((latest) => reseedRule(latest, recurrence)),
-    /** Drafts the editor opened with (a capture's): the thread starts as them. */
-    start: (items: ReadonlyArray<QuickAddItem>, utterance: string, options?: StartOptions) => {
-      trace.current = { ...trace.current, origin: 'capture' };
+    /**
+     * Drafts the editor opened with: the thread starts as them. A capture's
+     * events, or the copy of an entry an answer found (`origin`).
+     */
+    start: (
+      items: ReadonlyArray<QuickAddItem>,
+      utterance: string,
+      {
+        origin = 'capture',
+        ...options
+      }: StartOptions & { readonly origin?: 'answer' | 'capture' | undefined } = {},
+    ) => {
+      trace.current = { ...trace.current, origin };
       start(items, utterance, options);
     },
     state,

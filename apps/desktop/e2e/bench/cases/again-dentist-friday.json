@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "saved": true,
+  "tags": ["again", "flow"],
+  "turns": [
+    {
+      "input": { "text": "Dentist Tuesday at 10" },
+      "expect": { "title": "dentist", "weekday": 2, "startTime": "10:00", "endTime": "11:00" }
+    },
+    {
+      "input": { "text": "plan another one for Friday at 9" },
+      "expect": { "weekday": 5, "startTime": "09:00", "endTime": "10:00" }
+    }
+  ]
+}

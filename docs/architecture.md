@@ -40,14 +40,22 @@ and `TextRecognizer` seams. The Assistant reads a phrase through a
 `PhraseReader` (`phraseReader.ts`), on both platforms the tuned path
 (`tunedReader`, `tuned.ts`): a Qwen3.5 0.8B trained for these prompts
 (`apps/desktop/e2e/bench/train/`), the release both apps fetch named in
-`assistantModel.ts` (calendar-models v4). The tuned prompt is the days,
-the draft, what was said before (the last six turns) and the words; the answer is the whole draft, a far day, a
+`assistantModel.ts` (calendar-models v5). The tuned prompt is the days,
+the names of the calendars and to-do lists there are to choose from
+(`containerNames.ts`: a line each, only with two names or more, at most
+twelve), the draft, what was said before (the last six turns) and the
+words; the answer is the whole draft, a far day, a
 ruled-out weekday and a time said as an amount ("+30m" for "half an
 hour later", "45m" for "for 45 minutes") written as said and worked out
 by code (`said.ts`), and `answerResult` (`tunedResult.ts`) checks shapes
 and fills a form's defaults without reading the words. The answer has a
 day only where the words gave one: a first phrase without one lands on
-the day on show, a later turn keeps the draft's. Each device downloads
+the day on show, a later turn keeps the draft's. A later turn whose
+answer holds a whole date after the last day the prompt shows, with a
+year the words do not hold, is a day the model worked out itself, and it
+is held with a reason instead of taken (`worksOutDay`: "another one in
+two weeks" came back four weeks out on v5; a holiday said by its name
+is written that way too and held with it). Each device downloads
 the model once, when the person asks for it (the Create lesson's
 banner, the Assistant's notice, iOS Settings › Assistant, the Mac's
 Settings › AI Model; nothing
@@ -75,7 +83,23 @@ Anna Lee" answers "Which Anna?"; a full name nobody has is a note of its
 own beside it); a place the answer changes is looked up among past
 places and MapKit (`draftPlaces.ts`, `settlePlace`); a note and
 notifications fold into the draft's extras (`draftExtras.ts`) and the
-form marks the rows the step changed. A to-do's notifications are its Reminders alerts
+form marks the rows the step changed. A calendar or a list the words
+name ("in my Work calendar", "move it to Family", "on the shopping
+list") is written by the model as the prompt listed it and only when
+this turn says one, and looked up, never guessed
+(`draftContainers.ts`): among the calendars that can be written and the
+lists that take to-dos, by the whole name with case and accents folded,
+a name two accounts share taken from the account the draft is in. It
+becomes the draft's pick as one made in the form is (`withContainer`:
+`extras.calendarKey` / `listKey`), so the form's picker follows, the
+step marks it, and Save moves a saved item as it would after a pick by
+hand; an event takes a calendar and a to-do a list (a first phrase that
+names a list is a to-do), and what the item can hold is asked of the
+one named (`refuseTurn`: guests where it takes none; a part of a series
+does not move; a reminder is not put on a Google list that would lose
+its time, alerts, priority or repeat, counted after what the turn itself
+takes off, and a first phrase is asked the same of what the form already
+holds, `formLoss`). A to-do's notifications are its Reminders alerts
 (`applyAlarmChange`: minutes before the due time, stored as the form's
 negative offsets): a turn is shown the to-do's own, never a calendar's
 default, and the alert picker names one the presets lack.
@@ -1566,6 +1590,54 @@ details, or Custom), so a calendar can be shared without the details.
   comes back to it). iOS: a screen pushed on the Search stack
   (`app/(tabs)/search/ask.tsx`, `AskScreen.tsx`, the Assistant's bar, mic
   first), "Looked for" handed back through `searchHandoff.ts`.
+- **Actions from an answer** (app-state `askAct.ts`): a follow-up may
+  say what to do with what was found instead of asking on ("plan another
+  one next Friday", "move it to 3"). The model answers which of the two
+  acts the words are (`{"act":"new"}` / `{"act":"change"}`, `tunedAsk`);
+  everything else is code. The entry is the one the latest planned
+  question found (`askActTarget`): the row of a "last" or "next" answer,
+  or the only row of a count or a list. Several, none, no answer before,
+  or — for a change — an entry in a read-only calendar or list is a
+  reason said in the thread; an act never guesses which one. The row is
+  a copy from when the question was asked, so the act reads the entry
+  again from the store before anything opens (`askActEntryNow`: an event
+  through `findCurrentEvent`, a to-do through `getTask`): an act before
+  it, a sync or another device may have changed it, and an editor opened
+  on the old row would write the old fields back. Not found again is a
+  reason in the thread too: deleted, or moved where the lookup does not
+  follow it (an event is looked for in the calendar the row names, a
+  Google task on its list; only a reminder is followed to another list,
+  where a change is held again to what that list takes). The turn
+  (`acted`) carries no plan, so the next question still follows up on
+  the one that found the entry, and it shows what was opened and the
+  entry's row. `useAskThread` hands the app the editor to open
+  (`onAct`, `askActOpening`), on the Assistant: for "change" the entry
+  itself; for "new" a new item whose thread starts as a copy
+  (`askActCopy`: title, times and span, place with coordinates it
+  already holds, the calendar or list when that takes a new one; no
+  guests, notes or repeat) placed on today, under the question that
+  found it. That first step is a heading, not words said to the draft
+  (`StartOptions.unsaid`: `turnsOf` gives it none), so the prompt reads
+  `Said before: []`, the shape the model learnt for a saved or copied
+  entry's first turn. The act's own words are then said to the thread
+  once it holds its draft and the form has taken it in (`EditorSeed.said`,
+  `useSaidOnOpen`, through the field's `submit`: on their way they show
+  as any phrase, and if they fail they stay in the field with the
+  message). They change only what they say — a day they name moves the
+  copy off today; one they do not leaves it there to be seen — and
+  nothing is written until Save. A series opens at "This event", with
+  the scope control under the card as for any saved series. Desktop:
+  `openAskAct` in `CalendarApp.tsx` (the panel goes back to the thread
+  when the editor closes); iOS: `EditorHost.actOn`, the editor sheet over
+  the Ask screen. An act is read by the model like any question, so its
+  answer can come after the person left the thread: `onAct` answers
+  whether the editor opened, and it does not once the thread is no longer
+  in front (desktop: the panel shows something else, and going back to
+  the search drops the question on its way; iOS: the screen was left,
+  another tab is in front, or a row's sheet is over it or asked for,
+  `actMayOpen`). The turn then
+  says that nothing was opened (`landingTurn`). A kept session of such a
+  thread has the origin `answer`.
 
 ## Recurring events
 
@@ -2111,8 +2183,14 @@ gateway carries all of it. Details, limits and the threat model:
   takes no time of day and no alert on a list that keeps a due day only
   (a Google task: `todoTimeRefusal`, `todoAlertRefusal`), an event no
   change of guests on a calendar that takes no guest list
-  (`guestsRefusal`), and the card and rows leave out a time, alerts or
-  guests a draft carries from a first phrase (`DraftKeeps`). A to-do kept without a due day is dated by a turn that
+  (`guestsRefusal`; a stored event's own calendar counts beside one the
+  turn names, since Save writes its changes there before it moves it:
+  `turnInvites`, `editorCapabilities`), and the card and rows leave out a time, alerts or
+  guests a draft carries from a first phrase (`DraftKeeps`). A turn that
+  names a Google list for a new reminder holding a time, alerts, a
+  priority or a repeat is refused with what the list would drop
+  (`todoMoveRefusal`): by hand the Task | Reminder switch asks first, and
+  words have no such question. A to-do kept without a due day is dated by a turn that
   gives a day or a time — also the day it already reads, where the
   words state it (a refinement's `saidDay`). A place is its text and
   its pin: another point picked under the same text, or the pin let go

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { buildTunedAskPrompt, buildTunedFinderPrompt } from '@calendar/ai';
 import { buildTunedPrompt, buildTunedRefinePrompt } from '../tuned.ts';
-import { promptDates, rowAgreement, totalsOf } from './agreement.ts';
+import { promptDates, rowAgreement, showsContainers, totalsOf } from './agreement.ts';
 
 // A Thursday; the tests only ever compare against it.
 const TODAY = '2026-11-12';
@@ -35,6 +35,39 @@ describe('promptDates', () => {
       startTime: '00:00',
     });
     expect(promptDates(later)?.draftTimes).not.toHaveProperty('endDate');
+  });
+});
+
+describe('showsContainers', () => {
+  it('tells a prompt that lists calendars or to-do lists from one that lists none', () => {
+    expect(showsContainers(first)).toBe(false);
+    expect(showsContainers(later)).toBe(false);
+    expect(
+      showsContainers(
+        buildTunedPrompt({
+          calendars: ['Work', 'Family'],
+          phrase: 'haircut on the 23rd',
+          referenceDate: TODAY,
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      showsContainers(
+        buildTunedRefinePrompt({
+          earlier: ['wedding March 14'],
+          lists: ['Reminders', 'Shopping'],
+          referenceDate: TODAY,
+          state: { date: '2027-03-14', kind: 'event', title: 'Wedding' },
+          utterance: 'actually the 15th',
+        }),
+      ),
+    ).toBe(true);
+    // A phrase that only says the word is no list of names.
+    expect(
+      showsContainers(
+        buildTunedPrompt({ phrase: 'Calendars: ["Work"] review', referenceDate: TODAY }),
+      ),
+    ).toBe(false);
   });
 });
 
