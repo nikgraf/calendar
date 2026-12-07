@@ -1,0 +1,42 @@
+{
+  "lang": "de",
+  "tags": ["mail", "reply", "moved", "long"],
+  "today": "2027-11-08",
+  "text": "Betreff: AW: Termin Steuerberatung\n\nSehr geehrte Frau Hofbauer,\n\nleider ist Mag. Lechner diese Woche erkrankt, daher müssen wir Ihren Termin am Donnerstag verschieben. Ihr neuer Termin ist am Dienstag, 16. November, um 9:30 Uhr, wie gewohnt in unserer Kanzlei in der Brunngasse 14, 2. Stock. Sollte Ihnen das nicht passen, rufen Sie mich bitte kurz an.\n\nBitte bringen Sie die Belege für 2026 sowie den letzten Einkommensteuerbescheid mit.\n\nMit freundlichen Grüßen\n\nJulia Brandstetter\nAssistenz der Geschäftsführung\n\nLechner & Partner Steuerberatung GmbH\nBrunngasse 14, 4020 Linz\nT +43 732 000 000-12 | F +43 732 000 000-99\njulia.brandstetter@example.com | www.example.com\nBürozeiten: Mo–Do 8:00–17:00, Fr 8:00–12:00\n\nDer Inhalt dieser E-Mail ist vertraulich und ausschließlich für den bezeichneten Adressaten bestimmt. Wenn Sie nicht der vorgesehene Adressat dieser E-Mail oder dessen Vertreter sein sollten, beachten Sie bitte, dass jede Form der Kenntnisnahme, Veröffentlichung, Vervielfältigung oder Weitergabe des Inhalts dieser E-Mail unzulässig ist. Wir bitten Sie, sich in diesem Fall mit dem Absender der E-Mail in Verbindung zu setzen. Lechner & Partner Steuerberatung GmbH, FN 000000x, Landesgericht Linz, UID ATU00000000.\nBitte denken Sie an die Umwelt, bevor Sie diese E-Mail ausdrucken.\n\nAm Mi., 3. Nov. 2027 um 14:12 Uhr schrieb Karin Hofbauer <karin.hofbauer@example.com>:\n> Sehr geehrte Frau Brandstetter,\n> vielen Dank, ich bestätige den Termin am Donnerstag, 11. November, um 14 Uhr.\n> Mit freundlichen Grüßen\n> Karin Hofbauer",
+  "events": [
+    {
+      "title": [
+        "Steuerberatung",
+        "Steuerberatung (verschoben)",
+        "Steuerberatung Lechner",
+        "Steuerberatung Lechner & Partner",
+        "Steuerberatung Mag. Lechner",
+        "Steuerberatung bei Mag. Lechner",
+        "Steuerberatung (Mag. Lechner)",
+        "Steuerberatungstermin",
+        "Steuerberatungstermin Mag. Lechner",
+        "Steuerberater",
+        "Steuerberater-Termin",
+        "Termin Steuerberater",
+        "Termin beim Steuerberater",
+        "Termin Steuerberatung",
+        "Termin Steuerberatung (verschoben)",
+        "Termin Steuerberatung Mag. Lechner",
+        "Termin Steuerberatung bei Mag. Lechner",
+        "Termin Steuerberatung Lechner & Partner",
+        "Termin bei Mag. Lechner",
+        "Termin Mag. Lechner",
+        "Mag. Lechner",
+        "Termin Lechner & Partner",
+        "Termin bei Lechner & Partner",
+        "Lechner & Partner",
+        "Termin Kanzlei Lechner",
+        "Termin in der Kanzlei",
+        "Beratungstermin"
+      ],
+      "date": "2027-11-16",
+      "start": "09:30",
+      "place": ["Brunngasse 14", "Lechner & Partner"]
+    }
+  ]
+}

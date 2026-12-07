@@ -1,0 +1,80 @@
+{
+  "lang": "de",
+  "tags": ["letter", "several", "span", "past", "deadline", "long"],
+  "today": "2027-01-19",
+  "text": "Bergsteigerrunde Hochwies\nMitgliederbrief Jänner 2027\n\nLiebe Mitglieder, liebe Bergfreundinnen und Bergfreunde!\n\nEin ereignisreiches Vereinsjahr liegt hinter uns. Beim Hüttenabend am 14. November auf der Grünkogelhütte war die Stube bis auf den letzten Platz gefüllt, und die Fotoschau unserer Peru-Gruppe hat für viel Fernweh gesorgt. Die Adventwanderung am 5. Dezember musste wegen Sturm leider verkürzt werden – der Punsch beim Feuerwehrhaus hat dafür umso besser geschmeckt. Insgesamt haben wir 2026 bei 38 Touren über 1.200 Teilnahmen gezählt, und das ganz ohne ernsthafte Verletzung. Danke an alle Tourenführerinnen und Tourenführer!\n\nNeues aus dem Ausschuss\nUnser langjähriger Kassier Ferdinand Grabmayr hat sein Amt mit Jahresende zurückgelegt. Bis zur Wahl übernimmt Theresa Aichinger die Kassengeschäfte. Die Ausrüstungskammer im Vereinsheim wurde neu sortiert: LVS-Geräte, Schaufeln und Sonden können ab sofort jeden Donnerstag zwischen 18 und 19 Uhr ausgeliehen werden. Bitte tragt euch dafür in die Liste an der Tür ein.\n\nMitgliedsbeitrag\nDer Mitgliedsbeitrag für 2027 bleibt unverändert bei 45 € (Jugend 20 €). Bitte überweist ihn bis spätestens 31. März auf das Vereinskonto, Verwendungszweck: Name und Mitgliedsnummer. Wer bis dahin nicht bezahlt hat, ist bei unseren Touren nicht mehr versichert.\n\nProgramm für das erste Halbjahr\nDie Jahreshauptversammlung findet am Freitag, 19. Februar 2027, um 19:00 Uhr im Gasthaus Hirschenwirt, Hauptstraße 12, statt. Auf der Tagesordnung stehen unter anderem die Neuwahl des Kassiers und das Tourenprogramm für den Sommer. Anträge bitte schriftlich an den Obmann.\n\nVon 12. bis 14. März fahren wir zum Schitourenwochenende ins Hintere Grünkogeltal; Stützpunkt ist wieder die Grünkogelhütte. Voraussetzung sind gute Kondition, sicheres Abfahren im Gelände und eine vollständige Notfallausrüstung.\n\nAm Samstag, 10. April, treffen wir uns ab 9 Uhr zum Frühjahrsputz im Vereinsheim. Für Jause und Getränke ist gesorgt, Handschuhe bitte selbst mitbringen.\n\nWir freuen uns auf ein gutes, unfallfreies Bergjahr mit euch!\n\nBerg Heil\nLorenz Pichlmayr, Obmann",
+  "events": [
+    {
+      "title": [
+        "Jahreshauptversammlung",
+        "Jahreshauptversammlung 2027",
+        "Jahreshauptversammlung Bergsteigerrunde",
+        "Jahreshauptversammlung Bergsteigerrunde Hochwies",
+        "Jahreshauptversammlung der Bergsteigerrunde",
+        "Jahreshauptversammlung der Bergsteigerrunde Hochwies",
+        "Jahreshauptversammlung Hochwies",
+        "Bergsteigerrunde Hochwies: Jahreshauptversammlung",
+        "Hauptversammlung",
+        "JHV"
+      ],
+      "date": "2027-02-19",
+      "start": "19:00",
+      "place": ["Hirschenwirt", "Hauptstraße 12"]
+    },
+    {
+      "title": [
+        "Schitourenwochenende",
+        "Skitourenwochenende",
+        "Schitourenwochenende Hochwies",
+        "Schitourenwochenende Bergsteigerrunde",
+        "Schitouren-Wochenende",
+        "Skitouren-Wochenende",
+        "Schitourenwochenende Grünkogeltal",
+        "Schitourenwochenende im Hinteren Grünkogeltal"
+      ],
+      "date": "2027-03-12",
+      "endDate": "2027-03-14",
+      "start": null,
+      "place": ["Grünkogelhütte", "Grünkogeltal"]
+    },
+    {
+      "title": [
+        "Mitgliedsbeitrag",
+        "Mitgliedsbeitrag 2027",
+        "Mitgliedsbeitrag überweisen",
+        "Mitgliedsbeitrag 2027 überweisen",
+        "Mitgliedsbeitrag zahlen",
+        "Mitgliedsbeitrag bezahlen",
+        "Mitgliedsbeitrag 2027 bezahlen",
+        "Mitgliedsbeitrag einzahlen",
+        "Mitgliedsbeitrag fällig",
+        "Mitgliedsbeitrag 2027 fällig",
+        "Mitgliedsbeitrag Bergsteigerrunde",
+        "Mitgliedsbeitrag Bergsteigerrunde überweisen",
+        "Mitgliedsbeitrag Bergsteigerrunde Hochwies",
+        "Mitgliedsbeitrag Bergsteigerrunde Hochwies überweisen",
+        "Mitgliedsbeitrag überweisen (45 €)",
+        "Mitgliedsbeitrag 45 € überweisen",
+        "Zahlung Mitgliedsbeitrag",
+        "Frist Mitgliedsbeitrag",
+        "Mitgliedsbeitrag Frist"
+      ],
+      "date": "2027-03-31",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": [
+        "Frühjahrsputz",
+        "Frühjahrsputz Vereinsheim",
+        "Frühjahrsputz im Vereinsheim",
+        "Frühjahrsputz am Vereinsheim",
+        "Frühjahrsputz Bergsteigerrunde",
+        "Vereinsheim Frühjahrsputz"
+      ],
+      "date": "2027-04-10",
+      "start": "09:00",
+      "place": ["Vereinsheim"]
+    }
+  ]
+}

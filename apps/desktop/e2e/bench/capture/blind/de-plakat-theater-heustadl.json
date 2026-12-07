@@ -1,0 +1,52 @@
+{
+  "lang": "de",
+  "tags": ["image", "poster", "several", "doors"],
+  "today": "2027-10-11",
+  "text": "THEATERGRUPPE\nSPIELWIESE\npräsentiert\nDIE HOCHZEIT\nIM HEUSTADL\nKomödie in drei Akten\nvon Agnes Lindtner\nFR 5. NOV\nSA 6. NOV\nEinlass 18:45\nBeginn 19:30\nKULTURSTADL\nMOOSBRUNN\nEintritt: freie Spende\nKartenreservierung unter\n0664 000 00 00\nKinder bis 12 Jahre frei\nFür das leibliche Wohl\nsorgt die Landjugend",
+  "events": [
+    {
+      "title": [
+        "Die Hochzeit im Heustadl",
+        "Hochzeit im Heustadl",
+        "Theater: Die Hochzeit im Heustadl",
+        "Theater: Hochzeit im Heustadl",
+        "Theaterstück: Die Hochzeit im Heustadl",
+        "Theateraufführung: Die Hochzeit im Heustadl",
+        "Theatergruppe Spielwiese: Die Hochzeit im Heustadl",
+        "Spielwiese: Die Hochzeit im Heustadl",
+        "Die Hochzeit im Heustadl (Theatergruppe Spielwiese)",
+        "Komödie: Die Hochzeit im Heustadl",
+        "Die Hochzeit im Heustadl (Komödie)",
+        "Theater",
+        "Theateraufführung",
+        "Theatergruppe Spielwiese",
+        "Theater Spielwiese"
+      ],
+      "date": "2027-11-05",
+      "start": "19:30",
+      "place": ["Kulturstadl"]
+    },
+    {
+      "title": [
+        "Die Hochzeit im Heustadl",
+        "Hochzeit im Heustadl",
+        "Theater: Die Hochzeit im Heustadl",
+        "Theater: Hochzeit im Heustadl",
+        "Theaterstück: Die Hochzeit im Heustadl",
+        "Theateraufführung: Die Hochzeit im Heustadl",
+        "Theatergruppe Spielwiese: Die Hochzeit im Heustadl",
+        "Spielwiese: Die Hochzeit im Heustadl",
+        "Die Hochzeit im Heustadl (Theatergruppe Spielwiese)",
+        "Komödie: Die Hochzeit im Heustadl",
+        "Die Hochzeit im Heustadl (Komödie)",
+        "Theater",
+        "Theateraufführung",
+        "Theatergruppe Spielwiese",
+        "Theater Spielwiese"
+      ],
+      "date": "2027-11-06",
+      "start": "19:30",
+      "place": ["Kulturstadl"]
+    }
+  ]
+}

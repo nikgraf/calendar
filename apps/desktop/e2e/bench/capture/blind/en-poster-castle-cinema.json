@@ -1,0 +1,65 @@
+{
+  "lang": "en",
+  "tags": ["image", "poster", "several", "doors"],
+  "today": "2027-06-28",
+  "text": "OPEN AIR\nCINEMA\nIN THE CASTLE\nCOURTYARD\nBRACKENMOOR CASTLE\nFRI 9 JULY\nTHE LONG SUMMER\nSAT 10 JULY\nPAPER MOONS\nSUN 11 JULY\nNIGHT TRAIN TO\nNOWHERE\nGATES OPEN 20:00\nFILMS START 21:30\nTICKETS £9 · CONCESSIONS £7\nBRING A BLANKET!\nIF IT RAINS, SCREENINGS\nMOVE TO THE TOWN HALL\nbrackenmoor.example.com",
+  "events": [
+    {
+      "title": [
+        "The Long Summer",
+        "Open air cinema: The Long Summer",
+        "Open air cinema The Long Summer",
+        "The Long Summer (open air cinema)",
+        "Outdoor cinema: The Long Summer",
+        "Cinema: The Long Summer",
+        "Film: The Long Summer",
+        "Open air film: The Long Summer",
+        "Open air cinema at Brackenmoor Castle: The Long Summer",
+        "Brackenmoor Castle open air cinema: The Long Summer",
+        "Open air cinema",
+        "Outdoor cinema"
+      ],
+      "date": "2027-07-09",
+      "start": "21:30",
+      "place": ["Brackenmoor Castle", "castle courtyard"]
+    },
+    {
+      "title": [
+        "Paper Moons",
+        "Open air cinema: Paper Moons",
+        "Open air cinema Paper Moons",
+        "Paper Moons (open air cinema)",
+        "Outdoor cinema: Paper Moons",
+        "Cinema: Paper Moons",
+        "Film: Paper Moons",
+        "Open air film: Paper Moons",
+        "Open air cinema at Brackenmoor Castle: Paper Moons",
+        "Brackenmoor Castle open air cinema: Paper Moons",
+        "Open air cinema",
+        "Outdoor cinema"
+      ],
+      "date": "2027-07-10",
+      "start": "21:30",
+      "place": ["Brackenmoor Castle", "castle courtyard"]
+    },
+    {
+      "title": [
+        "Night Train to Nowhere",
+        "Open air cinema: Night Train to Nowhere",
+        "Open air cinema Night Train to Nowhere",
+        "Night Train to Nowhere (open air cinema)",
+        "Outdoor cinema: Night Train to Nowhere",
+        "Cinema: Night Train to Nowhere",
+        "Film: Night Train to Nowhere",
+        "Open air film: Night Train to Nowhere",
+        "Open air cinema at Brackenmoor Castle: Night Train to Nowhere",
+        "Brackenmoor Castle open air cinema: Night Train to Nowhere",
+        "Open air cinema",
+        "Outdoor cinema"
+      ],
+      "date": "2027-07-11",
+      "start": "21:30",
+      "place": ["Brackenmoor Castle", "castle courtyard"]
+    }
+  ]
+}

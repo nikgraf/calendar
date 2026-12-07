@@ -1,0 +1,15 @@
+{
+  "blind": true,
+  "lang": "de",
+  "tags": ["stretch", "flow", "date", "de"],
+  "turns": [
+    {
+      "input": { "text": "Lauftreff am 24. um 18 Uhr" },
+      "expect": { "title": "lauftreff", "dayOfMonth": 24, "startTime": "18:00", "endTime": "19:00" }
+    },
+    {
+      "input": { "text": "zieh das um fünf Tage vor" },
+      "expect": { "afterEntry": "-5d", "startTime": "18:00", "endTime": "19:00" }
+    }
+  ]
+}

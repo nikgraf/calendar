@@ -1,0 +1,32 @@
+{
+  "lang": "en",
+  "tags": ["chat", "relative"],
+  "today": "2027-05-19",
+  "text": "[19/05/2027, 08:02] Tobi: who's up for a hike this weekend? 🥾\n[19/05/2027, 08:10] Lena: Saturday or Sunday?\n[19/05/2027, 08:11] Tobi: Saturday is meant to pour, so Sunday\n[19/05/2027, 08:15] Priya: Sunday works! what time?\n[19/05/2027, 08:16] Tobi: 8:30 at the car park by the Lindenhof inn? then the ridge loop\n[19/05/2027, 08:20] Lena: 👍\n[19/05/2027, 08:21] Priya: could we say 9? first bus only gets there at 8:50\n[19/05/2027, 08:25] Tobi: fine, 9 it is\n[19/05/2027, 08:26] Lena: see you Sunday!",
+  "events": [
+    {
+      "title": [
+        "Hike",
+        "Hiking",
+        "Ridge loop",
+        "Ridge loop hike",
+        "Hike: ridge loop",
+        "Hike on the ridge loop",
+        "Hike the ridge loop",
+        "Weekend hike",
+        "Group hike",
+        "Hike with friends",
+        "Hike with Tobi",
+        "Hike with Tobi and Lena",
+        "Hike with Lena and Priya",
+        "Hike with Tobi, Lena and Priya",
+        "Hike with Tobi, Lena & Priya",
+        "Ridge loop hike with Tobi, Lena and Priya",
+        "Ridge loop with Tobi, Lena and Priya"
+      ],
+      "date": "2027-05-23",
+      "start": "09:00",
+      "place": ["Lindenhof"]
+    }
+  ]
+}

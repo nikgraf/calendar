@@ -1,0 +1,16 @@
+{
+  "blind": true,
+  "lang": "de",
+  "tags": ["holiday", "date", "de"],
+  "turns": [
+    {
+      "input": { "text": "Am Dreikönigstag Skifahren mit den Kindern" },
+      "expect": {
+        "title": ["skifahren mit den kindern", "skifahren"],
+        "month": 1,
+        "dayOfMonth": 6,
+        "isAllDay": true
+      }
+    }
+  ]
+}

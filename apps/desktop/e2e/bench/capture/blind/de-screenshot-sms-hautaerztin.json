@@ -1,0 +1,38 @@
+{
+  "lang": "de",
+  "tags": ["image", "booking"],
+  "today": "2027-03-22",
+  "text": "14:07 ▲ 4G ▮\n‹ 12\nDr.\nSommerauer\nTextnachricht\nHeute 14:05\nErinnerung: Ihr Termin\nbei Dr. Sommerauer (Haut-\närztin) ist am Mi 31.03.\num 08:40 Uhr. Bitte e-card\nund Überweisung mitbringen.\nAbsage bitte bis spätestens\n24 h vorher unter\n01 000 00 00.\nDiese Nachricht wurde auto-\nmatisch versendet.\nTextnachricht\nSMS",
+  "events": [
+    {
+      "title": [
+        "Hautärztin",
+        "Hautärztin Dr. Sommerauer",
+        "Hautärztin Sommerauer",
+        "Hautärztin Termin",
+        "Termin Hautärztin",
+        "Termin Hautärztin Dr. Sommerauer",
+        "Termin bei der Hautärztin",
+        "Termin bei Hautärztin Dr. Sommerauer",
+        "Hautarzt",
+        "Hautarzt Dr. Sommerauer",
+        "Hautarzttermin",
+        "Termin Hautarzt",
+        "Termin beim Hautarzt",
+        "Dr. Sommerauer",
+        "Dr. Sommerauer (Hautärztin)",
+        "Dr. Sommerauer Hautärztin",
+        "Termin Dr. Sommerauer",
+        "Termin Dr. Sommerauer (Hautärztin)",
+        "Termin bei Dr. Sommerauer",
+        "Termin bei Dr. Sommerauer (Hautärztin)",
+        "Arzttermin",
+        "Arzttermin Dr. Sommerauer",
+        "Arzttermin Hautärztin"
+      ],
+      "date": "2027-03-31",
+      "start": "08:40",
+      "place": null
+    }
+  ]
+}

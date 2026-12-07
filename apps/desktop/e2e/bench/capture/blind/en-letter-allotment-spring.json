@@ -1,0 +1,80 @@
+{
+  "lang": "en",
+  "tags": ["letter", "several", "span", "past", "deadline", "long"],
+  "today": "2027-03-15",
+  "text": "Hawthorn Lane Allotment Association\nSpring letter 2027\n\nDear plot holders,\n\nwhat a turnout at the AGM on 6 March – thank you to the 41 of you who braved the sleet! For those who couldn't make it, here is a summary of what was decided and what's coming up.\n\nCommittee\nMargaret Doyle stays on as chair, and we're delighted to welcome Ravi Banerjee as our new treasurer. Huge thanks to Colin Fairweather, who looked after the accounts for eleven years and has promised to keep running the seed library from the shed by the main gate.\n\nRules and reminders\n– Bonfires remain banned on site, including in incinerator bins.\n– Hosepipes must not be left running unattended. The water supply will be switched back on during the week of 29 March, depending on frost.\n– Please keep the paths between plots at least 60 cm wide and free of buckets, netting and tools.\n– The manure delivery is planned for the end of March; we'll text everyone the day before it arrives.\n– New this year: a second compost bay by the north fence for woody material only.\n\nLast season\nOur harvest show last September raised £640 for the hospice, and the winter pruning workshop on 23 January was so popular that we'll run it again next year. Well done to the Okafor family, whose squash took first prize at the county show.\n\nDates for your diary\nPlot fees for 2027 (£48 for a full plot, £26 for a half plot) are due by 30 April. Please pay by bank transfer using your plot number as the reference; plots with unpaid fees after that date will be offered to the waiting list.\n\nOur spring work day is on Saturday 3 April from 10:00 to 14:00 – meet at the tool shed. We'll be clearing the boundary hedge and repairing the polytunnel, so bring gloves and, if you have one, a wheelbarrow. Soup and rolls are provided at lunchtime.\n\nThe Open Gardens weekend takes place on 12–13 June. Visitors will walk round the whole site, so if you're happy for people to look at your plot, put up the yellow flag we'll hand out at the work day.\n\nAnd to round off the first half of the season, our summer barbecue is on Saturday 10 July from 17:00 at the clubhouse. Families are welcome; please bring a salad or a dessert to share.\n\nHappy growing!\nMargaret Doyle, Chair\non behalf of the committee",
+  "events": [
+    {
+      "title": [
+        "Spring work day",
+        "Work day",
+        "Spring working day",
+        "Working day",
+        "Allotment work day",
+        "Work day at the allotment",
+        "Spring work day at the allotment",
+        "Allotment spring work day"
+      ],
+      "date": "2027-04-03",
+      "start": "10:00",
+      "end": "14:00",
+      "place": ["tool shed"]
+    },
+    {
+      "title": [
+        "Plot fees due",
+        "Plot fees",
+        "Plot fee due",
+        "Plot fees 2027",
+        "Plot fees 2027 due",
+        "Plot fees for 2027 due",
+        "Pay plot fees",
+        "Pay plot fee",
+        "Pay plot fees 2027",
+        "Pay plot fees for 2027",
+        "Pay the plot fees",
+        "Plot fee deadline",
+        "Plot fees deadline",
+        "Deadline plot fees",
+        "Deadline: plot fees",
+        "Plot fee payment",
+        "Plot fees payment deadline",
+        "Allotment fees due",
+        "Pay allotment fees",
+        "Allotment plot fees due",
+        "Pay allotment plot fees"
+      ],
+      "date": "2027-04-30",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": [
+        "Open Gardens weekend",
+        "Open Gardens",
+        "Open garden weekend",
+        "Open Gardens weekend at the allotment",
+        "Allotment Open Gardens weekend"
+      ],
+      "date": "2027-06-12",
+      "endDate": "2027-06-13",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": [
+        "Summer barbecue",
+        "Barbecue",
+        "Summer BBQ",
+        "BBQ",
+        "Allotment barbecue",
+        "Allotment summer barbecue",
+        "Allotment BBQ",
+        "Summer barbecue at the clubhouse"
+      ],
+      "date": "2027-07-10",
+      "start": "17:00",
+      "place": ["clubhouse"]
+    }
+  ]
+}

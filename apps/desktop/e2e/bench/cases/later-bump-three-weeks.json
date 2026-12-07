@@ -1,0 +1,20 @@
+{
+  "blind": true,
+  "lang": "en",
+  "tags": ["stretch", "flow", "date"],
+  "turns": [
+    {
+      "input": { "text": "Car service on the 9th at 8am" },
+      "expect": {
+        "title": "car service",
+        "dayOfMonth": 9,
+        "startTime": "08:00",
+        "endTime": "09:00"
+      }
+    },
+    {
+      "input": { "text": "can we bump it three weeks later" },
+      "expect": { "afterEntry": "3w", "startTime": "08:00", "endTime": "09:00" }
+    }
+  ]
+}
