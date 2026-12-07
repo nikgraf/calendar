@@ -1,6 +1,14 @@
-import { CAPTURE_TEXT_MARKER, capturedDay, saidDate, tunedCaptureAnswer } from '@calendar/ai';
+import {
+  buildTunedCapturePrompt,
+  CAPTURE_TEXT_MARKER,
+  capturedDay,
+  saidDate,
+  tunedCaptureAnswer,
+  tunedCaptureDrafts,
+} from '@calendar/ai';
 import { lastUpcomingDay, upcomingDays } from '@calendar/ai/shared';
 import { Temporal } from '@calendar/core';
+import type { TunedExample } from '../tuned.ts';
 
 /**
  * Capture as the teacher is asked it: the job spelled out (the tuned
@@ -187,4 +195,58 @@ export const capturedLabel = (
   }
   // The keys in the draft order again, the days in their places.
   return tunedCaptureAnswer({ events });
+};
+
+/** The zone a captured draft is checked in: the one the training data is written for. */
+const TIME_ZONE = 'Europe/Vienna';
+
+/**
+ * What a teacher's answers to one text are compared on (`agreedAnswer`):
+ * the drafts the app would make of each, part by part: how many, their
+ * days, their times and their places. Titles are left out, since two
+ * answers name the same event in other words.
+ */
+export const captureVoteKey = (
+  answer: unknown,
+  { referenceDate, text }: { readonly referenceDate: string; readonly text: string },
+): Readonly<Record<string, unknown>> => {
+  const drafts = tunedCaptureDrafts(answer, {
+    referenceDate,
+    sourceText: text,
+    timeZone: TIME_ZONE,
+  });
+  return drafts === undefined
+    ? { count: 'none' }
+    : {
+        count: drafts.length,
+        days: drafts.map((draft) => [draft.date, draft.endDate ?? null]),
+        places: drafts.map((draft) => draft.location ?? null),
+        times: drafts.map((draft) => (draft.isAllDay ? null : [draft.startTime, draft.endTime])),
+      };
+};
+
+/**
+ * A labelled text as a training row: the capture prompt the app sends,
+ * and the teacher's answer written as the text says it (`capturedLabel`).
+ * Undefined for an answer no label can be made of.
+ */
+export const captureExample = ({
+  answer,
+  referenceDate,
+  text,
+}: {
+  readonly answer: unknown;
+  readonly referenceDate: string;
+  /** The text as the prompt holds it (`prepareCaptureText`). */
+  readonly text: string;
+}): TunedExample | undefined => {
+  const label = capturedLabel(answer, { referenceDate, text });
+  return label === undefined
+    ? undefined
+    : {
+        messages: [
+          { content: buildTunedCapturePrompt({ referenceDate, text }), role: 'user' },
+          { content: JSON.stringify(label), role: 'assistant' },
+        ],
+      };
 };

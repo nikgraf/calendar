@@ -27,7 +27,7 @@ published or shipped, and their data and runs were removed from
 ## 1. The data
 
 ```bash
-TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 \
+TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,captureGenerate,captureLabel,export E2E=1 \
   pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
 ```
 
@@ -94,12 +94,29 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGener
   question before it and its plan as the app keeps it: held to the
   words, its calendar looked up (`askReadingOf`), on a today of its own
   (`askDateOf`).
+- `captureGenerate`: V4-Pro writes texts for capture, a batch for each
+  of 240 capture briefs (`captureTexts.ts`: ten kinds of text, from
+  invitations and bookings to what text recognition reads off a poster
+  or a screenshot, and texts with no event; two languages; short,
+  middle-length and long, 15, 10 and 4 texts a brief; four rounds, each
+  drawing other names, another today and three other things to cover),
+  about 2,300 texts. It is shown no case of the capture bench.
+- `captureLabel`: V4-Flash lists each text's events through the
+  teacher's capture prompt (`captureLabel.ts`: the job and its readings
+  spelled out), on the text as the app's prompt holds it
+  (`prepareCaptureText` at `TUNED_CAPTURE_TEXT_CHARS`) and on the
+  brief's today (`captureDateOf`). `TRAIN_VOTES` answers are compared on
+  the drafts the app would make of each (`captureVoteKey`: how many,
+  their days, times and places; not their titles). A text that reads
+  like a case of the capture bench, the blind ones too, is left out.
 - `export`: every labelled turn as a chat (`train.jsonl`, `valid.jsonl`),
   the prompt and the answer built by `tunedExample`, the function the arm
   itself asks with, every finder sentence on the finder's own prompt
   (`buildTunedFinderPrompt`, `tunedFinderAnswer`) and every question on
-  the ask job's (`buildTunedAskPrompt`, `tunedAskAnswer`). The keep rules
-  of `label`, `finderLabel` and `askLabel` run again here, against the benches and the
+  the ask job's (`buildTunedAskPrompt`, `tunedAskAnswer`), and every
+  capture text on the capture job's (`captureExample`: its days written
+  as the text says them, `capturedLabel`). The keep rules
+  of `label`, `finderLabel`, `askLabel` and `captureLabel` run again here, against the benches and the
   briefs as they are now, so a phrase labelled before a case near it was
   written is left out (`left` in `stats.json`): labels made for an
   earlier version can be exported again without holding the test.

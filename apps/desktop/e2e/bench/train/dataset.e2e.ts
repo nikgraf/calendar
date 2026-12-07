@@ -9,7 +9,10 @@ import {
   type AskTurn,
   buildTunedAskPrompt,
   buildTunedFinderPrompt,
+  prepareCaptureText,
   tunedAskAnswer,
+  tunedCaptureAnswer,
+  TUNED_CAPTURE_TEXT_CHARS,
   type TunedContainers,
   tunedFinderAnswer,
   worksOutDay,
@@ -17,6 +20,7 @@ import {
 import { CalendarInfo } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import { loadAskCases } from '../ask.ts';
+import { loadCaptureCases } from '../capture.ts';
 import { loadCases, loadContacts } from '../cases.ts';
 import { applyResult, askCopy, type BenchDraft } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
@@ -38,6 +42,15 @@ import {
   saidOf,
 } from './asSaid.ts';
 import { buildAskLabelPrompt } from './askLabel.ts';
+import { buildCaptureLabelPrompt, captureExample, captureVoteKey } from './captureLabel.ts';
+import {
+  buildCaptureGeneratorPrompt,
+  type CaptureBrief,
+  CAPTURE_BRIEFS,
+  CAPTURE_GENERATOR_SCHEMA,
+  captureDateOf,
+  captureTextsOf,
+} from './captureTexts.ts';
 import { buildFinderLabelPrompt, FINDER_LABEL_SCHEMA } from './finderLabel.ts';
 import {
   type AskBrief,
@@ -1103,6 +1116,181 @@ const askExamples = (
   return { count, examples };
 };
 
+/** A text the generator wrote for a capture brief. */
+interface CaptureText extends CaptureBrief {
+  readonly briefIndex: number;
+  readonly text: string;
+}
+
+/** A capture text with the teacher's answer: the text as the prompt holds it. */
+interface CaptureLabelled extends CaptureBrief {
+  readonly agreed?: number;
+  readonly answer: unknown;
+  readonly briefIndex: number;
+  readonly id: number;
+  readonly referenceDate: string;
+  readonly text: string;
+  readonly votes?: ReadonlyArray<unknown>;
+}
+
+const CAPTURE_CASES = fileURLToPath(new URL('../capture', import.meta.url));
+
+const captureGenerate = async (dir: string, log: (line: string) => void): Promise<void> => {
+  const path = join(dir, 'captureTexts.jsonl');
+  const done = new Set(readLines<CaptureText>(path).map((text) => text.briefIndex));
+  const writer = trainingModel('generator', dir, 'captureGenerate');
+  const listed = readNames(dir);
+  const todo = CAPTURE_BRIEFS.map((brief, briefIndex) => ({ brief, briefIndex }))
+    .filter(({ briefIndex }) => !done.has(briefIndex))
+    .slice(0, numberOf('TRAIN_LIMIT', CAPTURE_BRIEFS.length));
+  let written = 0;
+  let failed = 0;
+  await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async ({ brief, briefIndex }) => {
+    let answer: unknown;
+    try {
+      answer = await writer.model.generateJson({
+        jsonSchema: CAPTURE_GENERATOR_SCHEMA,
+        prompt: buildCaptureGeneratorPrompt(brief, briefIndex, listed),
+      });
+    } catch (error) {
+      failed += 1;
+      log(
+        `captureGenerate: brief ${String(briefIndex)} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return;
+    }
+    const texts = captureTextsOf(answer);
+    appendFileSync(
+      path,
+      texts
+        .map((text) => `${JSON.stringify({ ...brief, briefIndex, text } satisfies CaptureText)}\n`)
+        .join(''),
+    );
+    written += texts.length;
+  });
+  log(
+    `captureGenerate: ${String(todo.length - failed)} of ${String(todo.length)} briefs with ${writer.name}, ${String(written)} texts written, ${String(done.size)} briefs were there already; ${usageLine(writer.settle())}`,
+  );
+};
+
+/**
+ * The generated texts worth labelling, each with its line as its id:
+ * none that reads like a case of the capture bench, the blind ones
+ * included, as the phrases are held against the Assistant's.
+ */
+const captureTextsToLabel = (
+  dir: string,
+  log: (line: string) => void,
+  step: string,
+): ReadonlyArray<CaptureText & { readonly id: number }> => {
+  const bench = loadCaptureCases(CAPTURE_CASES).map((benchCase) => benchCase.text);
+  const all = readLines<CaptureText>(join(dir, 'captureTexts.jsonl')).map((text, id) => ({
+    ...text,
+    id,
+  }));
+  const kept = all.filter((text) => !nearBench(text.text, bench));
+  log(
+    `${step}: ${String(kept.length)} of ${String(all.length)} capture texts, ${String(all.length - kept.length)} left out as near the capture bench`,
+  );
+  return kept;
+};
+
+const captureLabel = async (dir: string, log: (line: string) => void): Promise<void> => {
+  const path = join(dir, 'captureLabelled.jsonl');
+  const votes = numberOf('TRAIN_VOTES', 1);
+  const done = new Set(readLines<CaptureLabelled>(path).map((text) => text.id));
+  const labeller = trainingModel('teacher', dir, 'captureLabel');
+  const todo = captureTextsToLabel(dir, log, 'captureLabel')
+    .filter((text) => !done.has(text.id))
+    .slice(0, numberOf('TRAIN_LIMIT', Number.MAX_SAFE_INTEGER));
+  let failed = 0;
+  let apart = 0;
+  await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (written) => {
+    const { briefIndex, id, text: generated, ...brief } = written;
+    const referenceDate = captureDateOf(briefIndex);
+    // What the app's prompt would hold of it: the label is made on that.
+    const { text } = prepareCaptureText(generated, TUNED_CAPTURE_TEXT_CHARS);
+    const prompt = buildCaptureLabelPrompt({ referenceDate, text });
+    const answerOnce = async (): Promise<unknown> => {
+      try {
+        const answer = await labeller.model.generateJson({ jsonSchema: undefined, prompt });
+        return tunedCaptureAnswer(answer) === undefined ? undefined : answer;
+      } catch {
+        return undefined;
+      }
+    };
+    // The first alone, so the others read the prompt from the provider's cache.
+    const first = await answerOnce();
+    const answered = [
+      first,
+      ...(await Promise.all(Array.from({ length: votes - 1 }, answerOnce))),
+    ].filter((answer) => answer !== undefined);
+    const pick = agreedAnswer(
+      answered.map((answer) => captureVoteKey(answer, { referenceDate, text })),
+    );
+    const answer = pick === undefined ? undefined : answered[pick.index];
+    if (pick === undefined || answer === undefined) {
+      // Not written: the text is asked again by the next run, so an outage costs no text.
+      failed += 1;
+      return;
+    }
+    apart += pick.agreed < answered.length ? 1 : 0;
+    appendFileSync(
+      path,
+      `${JSON.stringify({
+        ...brief,
+        ...(votes > 1 ? { agreed: pick.agreed } : {}),
+        answer,
+        briefIndex,
+        id,
+        referenceDate,
+        text,
+        ...(votes > 1 ? { votes: answered } : {}),
+      } satisfies CaptureLabelled)}\n`,
+    );
+  });
+  log(
+    `captureLabel: ${String(todo.length - failed)} of ${String(todo.length)} texts with ${labeller.name}, ${String(votes)} answers a text, ${String(apart)} with answers apart, ${String(failed)} left for the next run, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
+  );
+};
+
+/** Each labelled capture text as a training row on the capture job's own prompt. */
+const captureExamples = (
+  dir: string,
+  log: (line: string) => void,
+): {
+  readonly count: Readonly<Record<'events' | 'left' | 'none' | 'texts' | 'unlabelled', number>>;
+  readonly examples: ReadonlyArray<{
+    readonly example: TunedExample;
+    readonly id: number;
+    readonly language: Language;
+  }>;
+} => {
+  const kept = new Set(captureTextsToLabel(dir, log, 'export').map((text) => text.id));
+  const count = { events: 0, left: 0, none: 0, texts: 0, unlabelled: 0 };
+  const examples = readLines<CaptureLabelled>(join(dir, 'captureLabelled.jsonl')).flatMap(
+    (labelled) => {
+      if (!kept.has(labelled.id)) {
+        count.left += 1;
+        return [];
+      }
+      const example = captureExample(labelled);
+      if (example === undefined) {
+        count.unlabelled += 1;
+        return [];
+      }
+      const { events } = JSON.parse(example.messages[1].content) as {
+        readonly events: ReadonlyArray<unknown>;
+      };
+      count.texts += 1;
+      count.events += events.length;
+      count.none += events.length === 0 ? 1 : 0;
+      return [{ example, id: labelled.id, language: labelled.language }];
+    },
+  );
+  return { count, examples };
+};
+
 /** One thread (or finder sentence) in twenty is held back to watch the training by. */
 const isValidation = (id: number): boolean => id % 20 === 7;
 
@@ -1277,8 +1465,9 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     savedTurns: 0,
   };
   const byFocus: Record<string, number> = {};
-  const byJob: Record<'ask' | 'draft' | 'finder', Record<string, number>> = {
+  const byJob: Record<'ask' | 'capture' | 'draft' | 'finder', Record<string, number>> = {
     ask: {},
+    capture: {},
     draft: {},
     finder: {},
   };
@@ -1348,6 +1537,11 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     (isValidation(id) ? valid : train).push(JSON.stringify(example));
     counted('ask', language);
   }
+  const capture = captureExamples(dir, log);
+  for (const { example, id, language } of capture.examples) {
+    (isValidation(id) ? valid : train).push(JSON.stringify(example));
+    counted('capture', language);
+  }
   writeFileSync(join(dir, 'train.jsonl'), `${train.join('\n')}\n`);
   writeFileSync(join(dir, 'valid.jsonl'), `${valid.join('\n')}\n`);
   const stats = {
@@ -1356,6 +1550,7 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     byFocus,
     byJob,
     byLanguage,
+    capture: capture.count,
     containers: containerCount,
     ...count,
     finder,
@@ -1385,6 +1580,8 @@ describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', (
           'finderLabel',
           'askGenerate',
           'askLabel',
+          'captureGenerate',
+          'captureLabel',
           'export',
         ].includes(step),
     );
@@ -1425,6 +1622,12 @@ describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', (
       }
       if (steps.includes('askLabel')) {
         await askLabel(dir, log);
+      }
+      if (steps.includes('captureGenerate')) {
+        await captureGenerate(dir, log);
+      }
+      if (steps.includes('captureLabel')) {
+        await captureLabel(dir, log);
       }
       if (steps.includes('export')) {
         exportData(dir, log);

@@ -298,8 +298,9 @@ export interface Brief {
   readonly register: keyof typeof REGISTERS | keyof typeof V3_REGISTERS;
 }
 
-const sortedKeys = <Key extends string>(record: Readonly<Record<Key, unknown>>): Array<Key> =>
-  (Object.keys(record) as Array<Key>).sort();
+export const sortedKeys = <Key extends string>(
+  record: Readonly<Record<Key, unknown>>,
+): Array<Key> => (Object.keys(record) as Array<Key>).sort();
 
 const briefsOf = (
   focuses: ReadonlyArray<Brief['focus']>,
@@ -516,7 +517,7 @@ export const ASK_BRIEFS: ReadonlyArray<AskBrief> = [
 ];
 
 /** A small seeded generator: the same brief draws the same names on every run. */
-const seeded = (seed: number): (() => number) => {
+export const seeded = (seed: number): (() => number) => {
   let state = (seed + 1) * 0x9e_37_79_b1;
   return () => {
     state = Math.imul(state ^ (state >>> 15), 0x2c_1b_3c_6d);
@@ -526,7 +527,7 @@ const seeded = (seed: number): (() => number) => {
   };
 };
 
-const drawn = <Item>(
+export const drawn = <Item>(
   items: ReadonlyArray<Item>,
   count: number,
   random: () => number,

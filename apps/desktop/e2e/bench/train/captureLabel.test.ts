@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { buildCaptureLabelPrompt, capturedLabel } from './captureLabel.ts';
+import { buildTunedCapturePrompt } from '@calendar/ai';
+import {
+  buildCaptureLabelPrompt,
+  capturedLabel,
+  captureExample,
+  captureVoteKey,
+} from './captureLabel.ts';
 
 // A Monday; the days below are relative to it.
 const TODAY = '2026-12-07';
@@ -91,5 +97,63 @@ describe('capturedLabel', () => {
   it('keeps a text with no event, and makes no label of an answer that lists none', () => {
     expect(label([], 'Opening hours: Mon–Fri 8–18')).toEqual({ events: [] });
     expect(capturedLabel({ title: 'Dinner' }, { referenceDate: TODAY, text: 'x' })).toBeUndefined();
+  });
+});
+
+describe('captureVoteKey', () => {
+  const text = 'Dinner at Café Mira on Friday at 7:30, and the summit on 15 January.';
+  const key = (events: ReadonlyArray<Record<string, unknown>>) =>
+    captureVoteKey({ events }, { referenceDate: TODAY, text });
+
+  it('compares answers on the drafts the app makes of them, whatever the titles', () => {
+    const one = key([
+      { date: '2026-12-11', location: 'Café Mira', startTime: '19:30', title: 'Dinner' },
+      { date: '2027-01-15', title: 'Summit' },
+    ]);
+    expect(
+      key([
+        { date: '2027-01-15', title: 'The summit' },
+        { date: '2026-12-11', location: 'Café Mira', startTime: '19:30', title: 'Dinner at Mira' },
+      ]),
+    ).toEqual(one);
+    expect(one).toEqual({
+      count: 2,
+      days: [
+        ['2026-12-11', null],
+        ['2027-01-15', null],
+      ],
+      places: ['Café Mira', null],
+      times: [['19:30', '20:30'], null],
+    });
+    expect(key([{ date: '2026-12-11', startTime: '19:00', title: 'Dinner' }])).not.toEqual(one);
+  });
+
+  it('sets an answer that lists no events apart from one that finds none', () => {
+    expect(captureVoteKey({ answer: 'none' }, { referenceDate: TODAY, text })).toEqual({
+      count: 'none',
+    });
+    expect(key([])).toMatchObject({ count: 0 });
+  });
+});
+
+describe('captureExample', () => {
+  it('is the prompt the app sends and the label written as the text says the day', () => {
+    const text = 'The summit is on 15 January in Rotterdam.';
+    expect(
+      captureExample({
+        answer: { events: [{ date: '2027-01-15', location: 'Rotterdam', title: 'Summit' }] },
+        referenceDate: TODAY,
+        text,
+      }),
+    ).toEqual({
+      messages: [
+        { content: buildTunedCapturePrompt({ referenceDate: TODAY, text }), role: 'user' },
+        {
+          content: '{"events":[{"title":"Summit","date":"01-15","location":"Rotterdam"}]}',
+          role: 'assistant',
+        },
+      ],
+    });
+    expect(captureExample({ answer: { found: [] }, referenceDate: TODAY, text })).toBeUndefined();
   });
 });
