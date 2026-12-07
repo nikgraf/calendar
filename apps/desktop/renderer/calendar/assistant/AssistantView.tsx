@@ -1,6 +1,14 @@
-import type { AssistantModelState, CaptureSource, Heard, ModelStatus } from '@calendar/ai';
+import {
+  type AssistantModelState,
+  type CaptureSource,
+  guideNames,
+  type Heard,
+  type ModelStatus,
+} from '@calendar/ai';
 import {
   changedLine,
+  containerNames,
+  draftContainers,
   describeDraft,
   type Draft,
   draftCalendarKey,
@@ -14,11 +22,20 @@ import {
   versionLabel,
 } from '@calendar/app-state';
 import { type CalendarInfo, LESSON_DEMO_PHRASES, type TaskListInfo } from '@calendar/core';
-import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { assistantFieldCopy } from '../../ai/assistantModel.ts';
 import { desktopSpeech } from '../../ai/desktopSpeech.ts';
 import { requestCodeImport } from '../../settingsCode/codeImportRequests.ts';
 import { Button } from '../../ui/Button.tsx';
+import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
 import {
   ArrowUpIcon,
   EqualCircleIcon,
@@ -33,6 +50,7 @@ import {
   settingsCodeOf,
 } from '../captureClipboard.ts';
 import { AssistantCard } from './AssistantCard.tsx';
+import { AssistantGuide, GuideChips } from './AssistantGuide.tsx';
 import { AssistantModelNotice } from './AssistantModelNotice.tsx';
 import { DraftQuestions } from './DraftQuestions.tsx';
 
@@ -301,6 +319,24 @@ export function AssistantView({
   );
 
   const started = steps.of > 0;
+  // "What can I say?": the guide in the conversation's place, until a
+  // phrase is on its way or an example is picked.
+  const [guide, setGuide] = useState(false);
+  const names = useMemo(
+    () => guideNames(containerNames(draftContainers(calendars, taskLists))),
+    [calendars, taskLists],
+  );
+  const colorOf = (kind: 'calendar' | 'list', name: string): string | undefined =>
+    kind === 'calendar'
+      ? calendars.find((calendar) => calendar.summary.trim() === name)?.colorHex
+      : taskLists.find((list) => list.title.trim() === name)?.colorHex;
+  // An example goes into the field, as if typed: sent with Return, or changed first.
+  const pick = (words: string) => {
+    give(words);
+    setGuide(false);
+    inputRef.current?.focus();
+  };
+  const empty = !started && assistant === 'new' && !saying && !unavailable;
   // Words that changed nothing, after the step they followed (0: before the first).
   const replies = (position: number) =>
     (steps.noChange.get(position) ?? []).map((line) => (
@@ -313,95 +349,118 @@ export function AssistantView({
     ));
   return (
     <>
-      <div
-        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-1 pb-2"
-        data-testid="assistant-thread"
-        ref={threadRef}
-      >
-        {banner}
-        {/* The lesson's banner offers the model in the demo; the notice would say it twice. */}
-        {unavailable && availability.state && demo === undefined ? (
-          <AssistantModelNotice state={availability.state} />
-        ) : null}
-        {!started && demo !== undefined && !saying ? (
-          <div
-            className="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center"
-            data-testid="assistant-demo-empty"
-          >
-            <SparkleIcon className="text-ink-secondary" size={18} />
-            <p className="text-sm font-medium">Try the demo</p>
-            <p className="text-xs text-ink-secondary">
-              Send the phrase below. The answer is the event as a card, the same the Assistant gives
-              once its model is here.
-            </p>
-          </div>
-        ) : null}
-        {!started && assistant === 'new' && !saying && !unavailable ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center">
-            <SparkleIcon className="text-ink-secondary" size={18} />
-            <p className="text-sm font-medium">Say or type what to add</p>
-            <p className="text-xs text-ink-secondary">
-              “Lunch with Sarah tomorrow at 1”, then change it the same way: “at 12:30”, “invite
-              Tom”.
-            </p>
-          </div>
-        ) : null}
-        {assistant === 'saved' && steps.at > 0 ? (
-          <VersionRow
-            disabled={steps.locked}
-            label="As saved"
-            onRestore={() => steps.show(0)}
-            position={0}
-            summary={(() => {
-              const saved = steps.line[0]?.before.drafts[0];
-              return saved ? describeDraft(saved, editor.keeps(saved)) : '';
-            })()}
-          />
-        ) : null}
-        {steps.at === 0 && (assistant === 'saved' || !started) ? answer : null}
-        {steps.at === 0 && assistant === 'new' && started ? (
-          <p className="text-xs text-ink-secondary" data-testid="assistant-start">
-            Before the first step: nothing yet.
-          </p>
-        ) : null}
-        {replies(0)}
-        {steps.line.map((line) => (
-          <div className="flex flex-col gap-2" key={line.step.id}>
-            {line.step.kind === 'phrase' ? (
-              <p
-                className={`${SAID} ${line.dimmed ? 'opacity-55' : ''}`}
-                data-testid="assistant-said"
-              >
-                {line.step.utterance}
+      {guide && empty ? (
+        <AssistantGuide
+          colorOf={colorOf}
+          names={names}
+          onBack={() => setGuide(false)}
+          onPick={pick}
+        />
+      ) : (
+        <div
+          className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-1 pb-2"
+          data-testid="assistant-thread"
+          ref={threadRef}
+        >
+          {banner}
+          {/* The lesson's banner offers the model in the demo; the notice would say it twice. */}
+          {unavailable && availability.state && demo === undefined ? (
+            <AssistantModelNotice state={availability.state} />
+          ) : null}
+          {!started && demo !== undefined && !saying ? (
+            <div
+              className="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center"
+              data-testid="assistant-demo-empty"
+            >
+              <SparkleIcon className="text-ink-secondary" size={18} />
+              <p className="text-sm font-medium">Try the demo</p>
+              <p className="text-xs text-ink-secondary">
+                Send the phrase below. The answer is the event as a card, the same the Assistant
+                gives once its model is here.
               </p>
-            ) : null}
-            {line.position === steps.at ? (
-              answer
-            ) : (
-              <VersionRow
-                dimmed={line.dimmed}
-                disabled={steps.locked}
-                label={versionLabel(line)}
-                onRestore={() => steps.show(line.position)}
-                position={line.position}
-                summary={stepSummary(line, labels)}
-              />
-            )}
-            {replies(line.position)}
-          </div>
-        ))}
-        {demo !== undefined && started && !busy ? (
-          <p className="text-xs text-ink-secondary" data-testid="assistant-demo-note">
-            A demo answer, kept in the app: it answers the lesson’s phrases only. Save keeps the
-            event, as with the real thing.
-          </p>
-        ) : null}
-        {quick.pending === undefined ? null : (
-          <p className={`${SAID} opacity-60`} data-testid="assistant-pending">
-            {quick.pending}
-          </p>
-        )}
-      </div>
+            </div>
+          ) : null}
+          {empty ? (
+            <div
+              className="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center"
+              data-testid="assistant-empty"
+            >
+              <SparkleIcon className="text-ink-secondary" size={18} />
+              <p className="text-sm font-medium">Say or type what to add</p>
+              <p className="mb-3 text-xs text-ink-secondary">
+                Then change it the same way: “at 1 instead”, “invite Sarah and Teo”.
+              </p>
+              {/* The lesson's own phrase is in the field: no other examples beside it. */}
+              {banner === undefined || banner === null ? (
+                <GuideChips names={names} onPick={pick} />
+              ) : null}
+              <button
+                className={`mt-3 text-sm ${TEXT_LINK_CLASS}`}
+                data-testid="assistant-guide-open"
+                onClick={() => setGuide(true)}
+                type="button"
+              >
+                What can I say?
+              </button>
+            </div>
+          ) : null}
+          {assistant === 'saved' && steps.at > 0 ? (
+            <VersionRow
+              disabled={steps.locked}
+              label="As saved"
+              onRestore={() => steps.show(0)}
+              position={0}
+              summary={(() => {
+                const saved = steps.line[0]?.before.drafts[0];
+                return saved ? describeDraft(saved, editor.keeps(saved)) : '';
+              })()}
+            />
+          ) : null}
+          {steps.at === 0 && (assistant === 'saved' || !started) ? answer : null}
+          {steps.at === 0 && assistant === 'new' && started ? (
+            <p className="text-xs text-ink-secondary" data-testid="assistant-start">
+              Before the first step: nothing yet.
+            </p>
+          ) : null}
+          {replies(0)}
+          {steps.line.map((line) => (
+            <div className="flex flex-col gap-2" key={line.step.id}>
+              {line.step.kind === 'phrase' ? (
+                <p
+                  className={`${SAID} ${line.dimmed ? 'opacity-55' : ''}`}
+                  data-testid="assistant-said"
+                >
+                  {line.step.utterance}
+                </p>
+              ) : null}
+              {line.position === steps.at ? (
+                answer
+              ) : (
+                <VersionRow
+                  dimmed={line.dimmed}
+                  disabled={steps.locked}
+                  label={versionLabel(line)}
+                  onRestore={() => steps.show(line.position)}
+                  position={line.position}
+                  summary={stepSummary(line, labels)}
+                />
+              )}
+              {replies(line.position)}
+            </div>
+          ))}
+          {demo !== undefined && started && !busy ? (
+            <p className="text-xs text-ink-secondary" data-testid="assistant-demo-note">
+              A demo answer, kept in the app: it answers the lesson’s phrases only. Save keeps the
+              event, as with the real thing.
+            </p>
+          ) : null}
+          {quick.pending === undefined ? null : (
+            <p className={`${SAID} opacity-60`} data-testid="assistant-pending">
+              {quick.pending}
+            </p>
+          )}
+        </div>
+      )}
 
       <AssistantInput
         demo={demo}

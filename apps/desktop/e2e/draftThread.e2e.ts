@@ -707,6 +707,57 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(priority)).toBe('High');
   });
 
+  it('offers examples on an empty new item, and a guide that lists the names it is told and puts an example in the field', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-empty"]'));
+    // Three examples, the first naming a calendar this Mac has (Work).
+    const examples = () =>
+      cdp.evaluate(($) =>
+        $.all('[data-testid="assistant-example"]').map((each) => each.textContent),
+      );
+    expect(await examples()).toEqual([
+      'Team offsite Thursday at 9 in my work calendar',
+      'Dentist tomorrow at 9, remind me 15 minutes before',
+      'Standup every weekday at 9:30',
+    ]);
+    // A click puts one in the field, sent by Return like typed words.
+    await cdp.evaluate(($) => {
+      $.all<HTMLButtonElement>('[data-testid="assistant-example"]')[2]!.click();
+    });
+    await cdp.waitUntil(
+      ($, input: string) => $.value(input) === 'Standup every weekday at 9:30',
+      INPUT,
+    );
+
+    // The guide takes the conversation's place: the calendars and lists by name, then the sections.
+    await cdp.clickButtonWithText('What can I say?');
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-guide"]'));
+    expect(
+      await cdp.evaluate(($) =>
+        $.all('[data-testid="assistant-guide-name"]').map(
+          (row) => `${row.dataset.kind ?? ''}:${row.textContent ?? ''}`,
+        ),
+      ),
+    ).toEqual(['heard:Work', 'heard:Yoga', 'heard:Errands', 'heard:Groceries']);
+    // Back returns to the empty conversation; an example picked in the guide goes to the field and closes it.
+    await cdp.evaluate(($) => {
+      $.el<HTMLButtonElement>('[data-testid="assistant-guide-back"]')!.click();
+    });
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-empty"]'));
+    await cdp.clickButtonWithText('What can I say?');
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-guide"]'));
+    await cdp.evaluate(($) => {
+      $.all<HTMLButtonElement>('[data-testid="assistant-guide-example"]')
+        .find((button) => button.textContent?.startsWith('Find an hour for a walk today'))!
+        .click();
+    });
+    await cdp.waitUntil(($) => !$.has('[data-testid="assistant-guide"]'));
+    expect(await cdp.evaluate(valueOf, INPUT)).toBe('Find an hour for a walk today');
+    await leaveEditor(cdp);
+  });
+
   it('starts new events and the Assistant’s drafts in the default calendar Settings › Calendar picks', async () => {
     const { cdp } = app;
     const PICKER = '[data-testid="default-calendar-select"]';
