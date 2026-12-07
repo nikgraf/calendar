@@ -47,7 +47,8 @@ twelve), the draft, what was said before (the last six turns) and the
 words; the answer is the whole draft, a far day, a
 ruled-out weekday and a time said as an amount ("+30m" for "half an
 hour later", "45m" for "for 45 minutes") written as said and worked out
-by code (`said.ts`), and `answerResult` (`tunedResult.ts`) checks shapes
+by code (`said.ts`; a stretch from today is "+2w", one from the draft's
+day "draft+2w", refused without a draft), and `answerResult` (`tunedResult.ts`) checks shapes
 and fills a form's defaults without reading the words. The answer has a
 day only where the words gave one: a first phrase without one lands on
 the day on show, a later turn keeps the draft's. A later turn whose
@@ -1637,7 +1638,12 @@ details, or Custom), so a calendar can be shared without the details.
   as any phrase, and if they fail they stay in the field with the
   message). They change only what they say — a day they name moves the
   copy off today; one they do not leaves it there to be seen — and
-  nothing is written until Save. A series opens at "This event", with
+  nothing is written until Save. While the copy waits on today it keeps
+  the entry's day (`Draft.copyOf`, app-state `copyWait.ts`): a stretch
+  said from the entry ("two weeks after that", `draft+2w`) counts from
+  that day, one said from today ("another one in two weeks", `+2w`) from
+  today, and the first turn or hand edit that gives the copy a day ends
+  the wait (`copyAfterTurn`). A series opens at "This event", with
   the scope control under the card as for any saved series. Desktop:
   `openAskAct` in `CalendarApp.tsx` (the panel goes back to the thread
   when the editor closes); iOS: `EditorHost.actOn`, the editor sheet over

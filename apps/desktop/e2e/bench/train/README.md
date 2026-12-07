@@ -345,6 +345,51 @@ threads that say one; and add bench cases for both, and for a holiday
 said by its name, which the model also writes as a whole date (six of
 thirteen right when probed).
 
+### The seventh round (model v6)
+
+v6 takes a fourth job, capture, and the sixth round's list. Its data is
+v5's rows with these beside them (2026-12-07):
+
+- **Capture** (`captureGenerate`, `captureLabel`): 2,312 texts from 238
+  of the 240 briefs (two timed out at the API twice and wrote none),
+  three answers a text, 430 of them with answers apart. 65 texts have no
+  row: their days come from a repeat the text never writes out ("guided
+  tours every Saturday at 11", "every Thursday from October 7"), which no
+  label can write as the text says it. That leaves 2,247 rows (1,113
+  English, 1,134 German) with 3,625 events, and 546 texts with none.
+  Before any text was labelled, the teacher was scored on the capture
+  bench's open cases, and Nik settled the three readings its misses
+  showed: a single time proposed to the person is an event at that
+  time; a date a poster sets for others (sellers signing up) is none; a
+  place said from the writer's side ("bei uns"), or an online meeting's,
+  is no place. With them it gets 52 of the 53 open cases (42 before).
+- **A copy that waits on today** (`copyAfter`, `copyFromToday`,
+  `copyOnDay`, 12 briefs each): a plain entry, then one or two follow-ups
+  said to a copy of it, which the thread puts on today as the app does
+  (`turnDraftOf`). The next one's day is a stretch from the entry
+  ("two weeks after that", written `draft+2w`), from today ("another one
+  in three weeks", `+3w`), or a weekday or date. 838 rows.
+- **An entry moved by a stretch from its own day** (`stretch`, 12
+  briefs): "push it back two weeks", "zehn Tage früher". 347 rows; of all
+  later turns, 113 write the day as a stretch from the draft and 146 as
+  one from today.
+- **A holiday on a fixed date said by its name** (`holidays`, 12 briefs),
+  written as its month and day ("12-24"). 271 rows.
+- **No label the app would turn down**: a later turn whose answer works
+  out a day the words give as an amount (`worksOutDay`) is left out, the
+  earlier rounds' too. That takes 71 turns out, among them v5's `again`
+  rows, which taught whole dates.
+
+In numbers: 23,658 rows, 22,471 to train on (10,504 first phrases, 5,291
+later turns, 2,212 finder sentences, 2,329 questions, 2,135 captures)
+and 1,187 held back (559, 279, 117, 120, 112); 12,039 English and 11,619
+German. The longest capture row is 1,929 tokens of the 2,048 a row may
+now have (median 366, 99th percentile 1,323); the other jobs' longest is
+429, as in v5. The round's answers: 298 from V4-Pro (2.1 million tokens
+written) and 12,829 from V4-Flash (7.0 million written, 13.3 of its 17.1
+million prompt tokens read from the cache), `usage.jsonl` in
+`data-v6/`.
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
