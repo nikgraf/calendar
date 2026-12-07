@@ -50,7 +50,11 @@ hour later", "45m" for "for 45 minutes") written as said and worked out
 by code (`said.ts`), and `answerResult` (`tunedResult.ts`) checks shapes
 and fills a form's defaults without reading the words. The answer has a
 day only where the words gave one: a first phrase without one lands on
-the day on show, a later turn keeps the draft's. Each device downloads
+the day on show, a later turn keeps the draft's. A later turn whose
+answer holds a whole date after the last day the prompt shows, with a
+year the words do not hold, is a day the model worked out itself, and it
+is held with a reason instead of taken (`worksOutDay`: "another one in
+two weeks" came back four weeks out on v5). Each device downloads
 the model once, when the person asks for it (the Create lesson's
 banner, the Assistant's notice, iOS Settings › Assistant, the Mac's
 Settings › AI Model; nothing

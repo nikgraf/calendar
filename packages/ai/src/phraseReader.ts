@@ -3,6 +3,7 @@ import type { TunedContainers } from './containerNames.ts';
 import { type LanguageModel, ModelUnavailableError } from './model.ts';
 import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
 import { saidDate } from './said.ts';
+import { lastUpcomingDay } from './shared.ts';
 import { type TunedExchange, tunedTurn } from './tuned.ts';
 import type { TurnDraft } from './tunedResult.ts';
 
@@ -104,6 +105,39 @@ const writesLastDay = (answer: unknown, referenceDate: string): boolean => {
   return day !== undefined && day === endDate && day > referenceDate;
 };
 
+const WHOLE_DATE = /^\d{4}-\d{2}-\d{2}$/u;
+
+/** What a later turn is told when the day it wrote is one the model worked out. */
+const DAY_WORKED_OUT = 'Couldn’t tell which day you mean. Say a date, like “on the 21st”.';
+
+/**
+ * Whether a later turn's answer wrote a day the model worked out by
+ * itself: a whole date after the last day the prompt shows, not the
+ * draft's own, with a year the words do not hold. A day the words give
+ * out there is written as it was said ("14", "03-14", "+2w") and worked
+ * out by code (`said.ts`); a whole date is arithmetic the model did, and
+ * it gets that wrong ("another one in two weeks" four weeks out, v5).
+ * Such a turn is held rather than taken on a day nobody said.
+ */
+const worksOutDay = (
+  answer: unknown,
+  {
+    draftDate,
+    referenceDate,
+    utterance,
+  }: { readonly draftDate: string; readonly referenceDate: string; readonly utterance: string },
+): boolean => {
+  const written =
+    typeof answer === 'object' && answer !== null ? (answer as { date?: unknown }).date : undefined;
+  const date = typeof written === 'string' ? written.trim() : '';
+  if (!WHOLE_DATE.test(date) || date === draftDate || date <= lastUpcomingDay(referenceDate)) {
+    return false;
+  }
+  // "2027", or "27" as in 14.3.27: the words gave the year, so the date is theirs.
+  const year = date.slice(0, 4);
+  return !new RegExp(`(?<!\\d)(?:${year}|${year.slice(2)})(?!\\d)`, 'u').test(utterance);
+};
+
 /**
  * The tuned path as a reader. What it adds to the bench's turn is what
  * the app's path gives the thread: the model's readiness checked first;
@@ -125,6 +159,7 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
     await unavailable(model);
     const shown: TurnDraft = { ...draft, notes: shownNotes(draft.notes) };
     let saidDay = false;
+    let workedOut = false;
     const result = await tunedTurn(
       model,
       {
@@ -140,13 +175,24 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
           saidDay = writesDay(answer);
           return answer;
         },
-        onExchange,
+        // The answer as the model wrote it: after `said.ts` every day is a whole date.
+        onExchange: (exchange) => {
+          workedOut = worksOutDay(exchange.answer, {
+            draftDate: draft.prefill.date,
+            referenceDate,
+            utterance,
+          });
+          onExchange?.(exchange);
+        },
       },
     );
     if (result.kind !== 'parsed') {
       return result.kind === 'task'
         ? { kind: 'rejected', reason: 'Nothing to change was understood.' }
         : result;
+    }
+    if (workedOut) {
+      return { kind: 'rejected', reason: DAY_WORKED_OUT };
     }
     const invalid = invalidIn(result, timeZone);
     if (invalid !== undefined) {

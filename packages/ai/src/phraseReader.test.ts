@@ -216,6 +216,40 @@ describe('tunedReader, a later turn', () => {
     expect(withTeo).toMatchObject({ prefill: { date: dinner.prefill.date } });
   });
 
+  it('holds a turn whose day the model worked out: a whole date past the days it is shown', async () => {
+    // Shown: 2026-11-12 to 2026-11-25. "In two weeks" is the 26th; v5 wrote a day four weeks out.
+    const worked = modelOf({ ...undated, date: '2026-12-10', kind: 'event' });
+    await expect(
+      tunedReader(worked.model).change({ ...input, utterance: 'another one in two weeks' }),
+    ).resolves.toEqual({
+      kind: 'rejected',
+      reason: 'Couldn’t tell which day you mean. Say a date, like “on the 21st”.',
+    });
+    // The same day is taken where the words hold its year, in four digits or two.
+    for (const utterance of ['on 10 December 2026', 'am 10.12.26']) {
+      await expect(
+        tunedReader(worked.model).change({ ...input, utterance }),
+      ).resolves.toMatchObject({ prefill: { date: '2026-12-10' }, saidDay: true });
+    }
+    // Written as it was said, code works the day out: that is the way there.
+    const said = modelOf({ ...undated, date: '+2w', kind: 'event' });
+    await expect(
+      tunedReader(said.model).change({ ...input, utterance: 'another one in two weeks' }),
+    ).resolves.toMatchObject({ prefill: { date: '2026-11-26' }, saidDay: true });
+  });
+
+  it('takes a whole date that is shown, or the draft’s own, however far off', async () => {
+    const shown = modelOf({ ...undated, date: '2026-11-25', kind: 'event' });
+    await expect(
+      tunedReader(shown.model).change({ ...input, utterance: 'the Wednesday after next' }),
+    ).resolves.toMatchObject({ prefill: { date: '2026-11-25' }, saidDay: true });
+    const far: TurnDraft = { ...dinner, prefill: { ...dinner.prefill, date: '2027-03-14' } };
+    const own = modelOf({ ...far.prefill, kind: 'event' });
+    await expect(
+      tunedReader(own.model).change({ ...input, draft: far, utterance: 'at 8' }),
+    ).resolves.toMatchObject({ prefill: { date: '2027-03-14' } });
+  });
+
   it('works out times written as amounts from the draft’s', async () => {
     const later = modelOf({ ...undated, endTime: '+30m', kind: 'event', startTime: '+30m' });
     await expect(

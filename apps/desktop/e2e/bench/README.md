@@ -621,7 +621,10 @@ The bench since calendars, lists and the acts (509 cases and 769 turns,
   draft is on. A day that is named ("next Friday", "on the 18th",
   "tomorrow", "a week from today") is right. The `again` rows taught it
   that (train/README.md, the sixth round): the next round has to teach
-  the amount as said.
+  the amount as said. Until then the app holds such a turn and asks for
+  a date (`worksOutDay` in `phraseReader.ts`: a whole date after the
+  days the prompt shows, with a year the words do not hold); no later
+  turn of the bench writes one.
 
 A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:

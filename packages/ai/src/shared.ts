@@ -68,3 +68,9 @@ export const upcomingDays = (referenceDate: string): string =>
     const weekday = date.toLocaleString('en-US', { weekday: 'short' });
     return `${weekday} ${date.toString()}${index === 0 ? ' (today)' : ''}`;
   }).join(', ');
+
+/** The last of the days `upcomingDays` lists: a day after it is one no prompt shows. */
+export const lastUpcomingDay = (referenceDate: string): string =>
+  Temporal.PlainDate.from(referenceDate)
+    .add({ days: CALENDAR_HINT_DAYS - 1 })
+    .toString();
