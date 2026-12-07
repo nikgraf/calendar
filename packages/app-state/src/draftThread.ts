@@ -133,6 +133,13 @@ export interface Draft {
    */
   readonly asked?: Asked | undefined;
   /**
+   * A copy of an entry an answer found (`askActCopy`): the entry's own
+   * day, and the day the copy waits on for one of its own. While it is
+   * still there, a stretch said of the entry ("two weeks after that")
+   * counts from the entry's day (`turnDraftOf`).
+   */
+  readonly copyOf?: { readonly day: string; readonly waits: string } | undefined;
+  /**
    * Set once the form held the draft, a turn gave it guests or a capture
    * its notes; absent for a draft the form never showed.
    */
@@ -571,6 +578,8 @@ const withSlots = (summary: string, slots: ReadonlyArray<FreeSlot> | undefined):
 export interface StartOptions {
   /** The calendar or list the phrase named: where the first draft goes. */
   readonly container?: ContainerChange | undefined;
+  /** The day of the entry the first draft is a copy of (`Draft.copyOf`). */
+  readonly copyOf?: string | undefined;
   /** What the form already held: the first draft's. */
   readonly extras?: DraftExtras | undefined;
   /** Whom the phrase invited: the first draft's guests. */
@@ -618,6 +627,7 @@ export const startThread = (
   utterance: string,
   {
     container,
+    copyOf,
     extras,
     guests,
     id = nextDraftId,
@@ -633,6 +643,9 @@ export const startThread = (
   const drafts = items.map((item, index) => {
     const draft = withSource(
       {
+        ...(index === 0 && copyOf !== undefined
+          ? { copyOf: { day: copyOf, waits: item.prefill.date } }
+          : {}),
         ...(extras ? { extras } : {}),
         id: id(),
         item,
@@ -1706,7 +1719,9 @@ const popupMinutesOf = (
  * A draft as a reader's turn sees it (`TurnDraft`): the item as the event
  * it would be, the addresses already invited, its notes and notifications
  * — the calendar's default ones (`defaults`) where an event keeps to them;
- * a to-do's notifications are its own alerts, and it has no default.
+ * a to-do's notifications are its own alerts, and it has no default. A
+ * copy still waiting on its day counts a stretch said of the entry from
+ * the entry's day.
  */
 export const turnDraftOf = (
   draft: Draft,
@@ -1718,10 +1733,12 @@ export const turnDraftOf = (
   const reminders = task
     ? alertMinutesOf(draft.extras?.reminder?.alarms)
     : popupMinutesOf(draft.extras?.reminders);
+  const { copyOf } = draft;
   return {
     ...(!task && reminders === undefined && defaults !== undefined
       ? { defaultReminders: defaults }
       : {}),
+    ...(copyOf !== undefined && prefill.date === copyOf.waits ? { entryDate: copyOf.day } : {}),
     guests: (draft.extras?.attendees ?? []).map((attendee) => attendee.email),
     kind: draft.item.kind,
     notes: notes?.trim() ? notes : undefined,

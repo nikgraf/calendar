@@ -1,0 +1,19 @@
+{
+  "lang": "en",
+  "tags": ["stretch", "flow", "date"],
+  "turns": [
+    {
+      "input": { "text": "Team review on the 28th at 10" },
+      "expect": {
+        "title": "team review",
+        "dayOfMonth": 28,
+        "startTime": "10:00",
+        "endTime": "11:00"
+      }
+    },
+    {
+      "input": { "text": "push it back two weeks" },
+      "expect": { "afterEntry": "2w", "startTime": "10:00", "endTime": "11:00" }
+    }
+  ]
+}

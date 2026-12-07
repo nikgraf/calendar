@@ -25,6 +25,13 @@ export interface TurnDraft {
    * off. A to-do has none: a list has no default alerts.
    */
   readonly defaultReminders?: ReadonlyArray<number> | undefined;
+  /**
+   * The day a stretch said of the entry counts from ("two weeks after
+   * that", written `draft+2w`: `said.ts`) where it is not the draft's own:
+   * the day of the entry a copy was made of, while the copy waits on
+   * today (`askActCopy` in app-state).
+   */
+  readonly entryDate?: string | undefined;
   readonly guests: ReadonlyArray<string>;
   readonly kind: 'event' | 'task';
   readonly notes?: string | undefined;

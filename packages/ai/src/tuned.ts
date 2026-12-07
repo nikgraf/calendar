@@ -247,7 +247,11 @@ export const tunedAnswerResult = (
   adjust?: (answer: unknown) => unknown,
 ): QuickAddResult | RefineResult => {
   const day = workedTimes(
-    worked(answer, { draftDate: turn.draft?.prefill.date, referenceDate: turn.referenceDate }),
+    worked(answer, {
+      draftDate: turn.draft?.prefill.date,
+      entryDate: turn.draft?.entryDate,
+      referenceDate: turn.referenceDate,
+    }),
     { draft: turn.draft?.prefill },
   );
   return answerResult(adjust === undefined ? day : adjust(day), {

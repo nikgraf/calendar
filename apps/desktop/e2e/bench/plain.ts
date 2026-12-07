@@ -167,12 +167,18 @@ const eventOf = (draft: BenchDraft): QuickAddPrefill | undefined => {
   return asEvent.kind === 'event' ? asEvent.prefill : undefined;
 };
 
-/** The bench's draft as a turn sees it: an event, a to-do seen as one. */
+/**
+ * The bench's draft as a turn sees it: an event, a to-do seen as one. A
+ * copy still waiting on its day counts a stretch said of the entry from
+ * the entry's day, as the thread's turns do.
+ */
 export const turnDraftOf = (draft: BenchDraft): TurnDraft | undefined => {
   const prefill = eventOf(draft);
+  const { copyOf } = draft;
   return prefill === undefined
     ? undefined
     : {
+        ...(copyOf !== undefined && prefill.date === copyOf.waits ? { entryDate: copyOf.day } : {}),
         guests: draft.guests.map((guest) => guest.email),
         kind: draft.item.kind,
         notes: draft.notes,
@@ -194,11 +200,14 @@ export const PLAIN_CHANGE_MARKER = 'Now: ';
  * A later turn: the draft, what was said so far, and what is said now. A
  * draft nothing was said of before is an entry that exists, or a copy of
  * one (what Ask hands the editor): the prompt says so, and every other
- * turn's is as it was.
+ * turn's is as it was. A copy waiting on today for its day says which day
+ * the entry it copies is on (`entryDate`): a stretch said of the entry
+ * counts from there.
  */
 export const buildPlainRefinePrompt = ({
   calendars,
   earlier,
+  entryDate,
   lists,
   referenceDate,
   state,
@@ -206,6 +215,7 @@ export const buildPlainRefinePrompt = ({
   utterance,
 }: TunedContainers & {
   readonly earlier: ReadonlyArray<string>;
+  readonly entryDate?: string | undefined;
   readonly referenceDate: string;
   readonly state: PlainState;
   readonly timeZone: string;
@@ -222,6 +232,7 @@ export const buildPlainRefinePrompt = ({
     '- Words that only say where the place is (a city, a district, a street) narrow it: keep the place and add the where after a comma ("Blue Door" and "it\'s in Lisbon" make "Blue Door, Lisbon"). Words that name another place replace it.',
     '- Company said on its own ("with Maria") joins the title ("Lunch" becomes "Lunch with Maria"). Nobody is invited by it.',
     '- A new start keeps the length. "Later" or "earlier" by an amount moves start and end. A new length moves only the end.',
+    '- A day said as a stretch from the entry ("two weeks later", "a week after that", "push it back a month", "three days earlier") counts from the day the draft is on; "in two weeks" counts from today.',
     '- A draft with an endDate runs over several days: write endDate in every answer. A new first day keeps the number of days, so move endDate with it; a new last day changes only endDate; for one day again, write endDate the same as date.',
     '- An hour said without am or pm takes the reading nearest the start the draft has.',
     '- invite and uninvite hold only the names said now. guests lists who is invited already; do not return it.',
@@ -236,6 +247,11 @@ export const buildPlainRefinePrompt = ({
           '- Nothing was said before: the draft is an entry that is in the calendar already, or a copy of one to plan again. Words that ask for another one like it ("the same again next week", "plan the next one for Friday", "noch einmal am Montag") change only what they say: the draft is that other one already, with its title, its times and its place.',
         ]
       : []),
+    ...(entryDate === undefined
+      ? []
+      : [
+          `- The draft is a copy of an entry on ${entryDate}, put on today until it is given a day of its own: a stretch said of the entry ("two weeks after that", "a month later") counts from ${entryDate}.`,
+        ]),
     `${PLAIN_DRAFT_MARKER}${JSON.stringify(state)}`,
     `Said before: ${JSON.stringify(earlier)}`,
     `${PLAIN_CHANGE_MARKER}${utterance}`,
@@ -298,6 +314,7 @@ export const plainTurn = async (
       : buildPlainRefinePrompt({
           calendars,
           earlier,
+          entryDate: draft === undefined ? undefined : turnDraftOf(draft)?.entryDate,
           lists,
           referenceDate,
           state,

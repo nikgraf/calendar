@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "saved": true,
+  "copy": true,
+  "tags": ["again", "copy", "offset", "flow"],
+  "turns": [
+    {
+      "input": { "text": "Dentist on Tuesday at 9" },
+      "expect": { "title": "dentist", "weekday": 2, "startTime": "09:00", "endTime": "10:00" }
+    },
+    {
+      "input": { "text": "book the next one in three weeks" },
+      "expect": { "dayOffset": 21, "startTime": "09:00", "endTime": "10:00" }
+    }
+  ]
+}

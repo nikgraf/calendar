@@ -1,0 +1,19 @@
+{
+  "lang": "de",
+  "tags": ["stretch", "flow", "date", "de"],
+  "turns": [
+    {
+      "input": { "text": "Elternsprechtag am 15. um 16 Uhr" },
+      "expect": {
+        "title": "elternsprechtag",
+        "dayOfMonth": 15,
+        "startTime": "16:00",
+        "endTime": "17:00"
+      }
+    },
+    {
+      "input": { "text": "verschieb das um drei Wochen" },
+      "expect": { "afterEntry": "3w", "startTime": "16:00", "endTime": "17:00" }
+    }
+  ]
+}

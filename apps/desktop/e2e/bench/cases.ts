@@ -19,7 +19,9 @@ import { Schema } from 'effect';
  * `lists`): the prompt then shows their names, and a turn's expectation
  * says which one the words put the draft in (`calendar`, `list`). A
  * `saved` case's first turn stands for an entry that was saved before:
- * its words are not shown to the turns after it.
+ * its words are not shown to the turns after it. A `copy` case hands that
+ * entry on as Ask's copy does: on today, counting a stretch said of it
+ * from its own day.
  */
 
 const Guests = Schema.Struct({
@@ -46,6 +48,14 @@ const Repeat = Schema.Struct({
 });
 
 export const Expectation = Schema.Struct({
+  /**
+   * How far from the entry's day the draft lands, for a day said as a
+   * stretch of it ("two weeks later", "push it back a month": `2w`, `1m`,
+   * `-3d`): from the day of the draft the turn changes, or of the entry a
+   * copy waits for (`copy`). Counted as the app counts it, so a month on
+   * from the 31st is the month's last day.
+   */
+  afterEntry: Schema.optional(Schema.String.check(Schema.isPattern(/^-?\d{1,3}[dwmy]$/u))),
   /** The times came from a meal or part of the day, not a stated clock time. */
   assumedTime: Schema.optional(Schema.Boolean),
   /**
@@ -143,6 +153,13 @@ const CaseFile = Schema.Struct({
   calendars: Schema.optional(Schema.Array(Schema.String)),
   /** The address book (a key in contacts.json) names are looked up in. */
   contacts: Schema.optional(Schema.String),
+  /**
+   * The saved entry is handed on as Ask's copy (`askCopy` in `check.ts`):
+   * put on today, without its guests, notes, notifications or repeat, and
+   * a stretch said of the entry ("two weeks after that") counts from the
+   * entry's own day. Only with `saved`.
+   */
+  copy: Schema.optional(Schema.Boolean),
   lang: Schema.Literals(['de', 'en']),
   /** The names of the user's to-do lists, in the picker's order. */
   lists: Schema.optional(Schema.Array(Schema.String)),
@@ -208,6 +225,9 @@ const checkContainers = (parsed: typeof CaseFile.Type): void => {
 const checkSaved = (parsed: typeof CaseFile.Type): void => {
   if (parsed.saved === true && parsed.turns.length < 2) {
     throw new Error('a saved case needs a turn after the one that makes its entry');
+  }
+  if (parsed.copy === true && parsed.saved !== true) {
+    throw new Error('a copy is of a saved entry: a copy case is a saved one');
   }
 };
 

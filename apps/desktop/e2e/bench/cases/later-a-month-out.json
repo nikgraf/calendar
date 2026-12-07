@@ -1,0 +1,20 @@
+{
+  "lang": "en",
+  "saved": true,
+  "tags": ["stretch", "flow", "date"],
+  "turns": [
+    {
+      "input": { "text": "Quarterly planning on the 10th at 1pm" },
+      "expect": {
+        "title": "quarterly planning",
+        "dayOfMonth": 10,
+        "startTime": "13:00",
+        "endTime": "14:00"
+      }
+    },
+    {
+      "input": { "text": "move it out by a month" },
+      "expect": { "afterEntry": "1m", "startTime": "13:00", "endTime": "14:00" }
+    }
+  ]
+}

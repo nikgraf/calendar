@@ -114,12 +114,14 @@ const DAY_WORKED_OUT = 'Which day? Say a date, like “on the 21st”.';
  * Whether a later turn's answer wrote a day the model worked out by
  * itself: a whole date after the last day the prompt shows, not the
  * draft's own, with a year the words do not hold. A day the words give
- * out there is written as it was said ("14", "03-14", "+2w") and worked
- * out by code (`said.ts`); a whole date is arithmetic the model did, and
- * it gets that wrong ("another one in two weeks" four weeks out, v5).
- * Such a turn is held rather than taken on a day nobody said.
+ * out there is written as it was said ("14", "03-14", "+2w", "draft+2w")
+ * and worked out by code (`said.ts`); a whole date is arithmetic the
+ * model did, and it gets that wrong ("another one in two weeks" four
+ * weeks out, v5). Such a turn is held rather than taken on a day nobody
+ * said. The training export leaves out a label it would hold: a model
+ * is never taught what the app turns down.
  */
-const worksOutDay = (
+export const worksOutDay = (
   answer: unknown,
   {
     draftDate,

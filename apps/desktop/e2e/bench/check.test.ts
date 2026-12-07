@@ -1,8 +1,17 @@
 import type { QuickAddResult } from '@calendar/ai';
-import { Contact } from '@calendar/core';
+import { askActCopy } from '@calendar/app-state';
+import {
+  CalendarInfo,
+  Contact,
+  EventRecord,
+  EventSearchHit,
+  type SearchBestHit,
+  TaskRecord,
+} from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   applyResult,
+  askCopy,
   type BenchDraft,
   check,
   checkWithoutDraft,
@@ -902,5 +911,129 @@ describe('applyResult — notes and notifications', () => {
       notes: 'ask about the fee',
     });
     expect(todo.kind === 'draft' && todo.draft.reminders).toEqual([10]);
+  });
+});
+
+describe('askCopy', () => {
+  // The app's copy of the same entries, in Vienna on 2026-12-05.
+  const context = {
+    calendars: [
+      new CalendarInfo({
+        accessRole: 'owner',
+        accountId: 'acc',
+        colorHex: '#123456',
+        id: 'family',
+        isPrimary: false,
+        isVisible: true,
+        provider: 'google',
+        summary: 'Family',
+        timeZone: 'Europe/Vienna',
+      }),
+    ],
+    taskLists: [],
+    timeZone: 'Europe/Vienna',
+    today: '2026-12-05',
+  };
+  const eventRow = (overrides: Partial<EventRecord>): SearchBestHit => ({
+    hit: new EventSearchHit({
+      event: new EventRecord({
+        accountId: 'acc',
+        calendarId: 'family',
+        endUtc: Date.parse('2026-11-14T12:45:00Z'),
+        etag: null,
+        id: 'lunch',
+        isAllDay: false,
+        startUtc: Date.parse('2026-11-14T11:30:00Z'),
+        status: 'confirmed',
+        syncedAt: 0,
+        syncStatus: 'synced',
+        title: 'Lunch',
+        updatedAt: 0,
+        ...overrides,
+      }),
+      repeating: false,
+    }),
+    kind: 'event',
+  });
+  const taskRow: SearchBestHit = {
+    kind: 'task',
+    task: new TaskRecord({
+      accountId: 'acc',
+      dueDate: '2026-11-20',
+      dueTime: '08:00',
+      id: 'stamps',
+      listId: 'errands',
+      provider: 'google',
+      status: 'needsAction',
+      title: 'Buy stamps',
+      updatedAt: 0,
+    }),
+  };
+  const kept = {
+    guests: [{ email: 'teo@example.com' }],
+    notes: 'Bring the contract',
+    reminders: [10],
+  };
+
+  it('copies an entry as Ask hands one on, and remembers its day', () => {
+    const pairs: ReadonlyArray<readonly [SearchBestHit, BenchDraft]> = [
+      [
+        eventRow({ location: 'Figlmüller', recurrence: ['RRULE:FREQ=WEEKLY'] }),
+        event(
+          {
+            assumedTime: true,
+            date: '2026-11-14',
+            endTime: '13:45',
+            location: 'Figlmüller',
+            recurrence: { freq: 'weekly' },
+            startTime: '12:30',
+            title: 'Lunch',
+          },
+          kept,
+        ),
+      ],
+      [
+        eventRow({
+          endDate: '2026-11-17',
+          endUtc: Date.parse('2026-11-16T23:00:00Z'),
+          isAllDay: true,
+          startDate: '2026-11-14',
+          startUtc: Date.parse('2026-11-13T23:00:00Z'),
+          title: 'Ski trip',
+        }),
+        event({
+          date: '2026-11-14',
+          endDate: '2026-11-16',
+          endTime: '00:00',
+          isAllDay: true,
+          startTime: '00:00',
+          title: 'Ski trip',
+        }),
+      ],
+      [
+        eventRow({
+          endUtc: Date.parse('2026-11-15T01:00:00Z'),
+          startUtc: Date.parse('2026-11-14T21:00:00Z'),
+          title: 'Night train',
+        }),
+        event({
+          date: '2026-11-14',
+          endDate: '2026-11-15',
+          endTime: '02:00',
+          startTime: '22:00',
+          title: 'Night train',
+        }),
+      ],
+      [taskRow, task({ date: '2026-11-20', time: '08:00', title: 'Buy stamps' })],
+    ];
+    for (const [row, entry] of pairs) {
+      const app = askActCopy(row, context);
+      const copy = askCopy(entry, context.today);
+      expect(copy.item).toEqual(app.item);
+      expect(copy.copyOf).toEqual({ day: app.day, waits: context.today });
+      expect(copy).not.toHaveProperty('notes');
+      expect(copy).not.toHaveProperty('reminders');
+      expect(copy.guests).toEqual([]);
+    }
   });
 });

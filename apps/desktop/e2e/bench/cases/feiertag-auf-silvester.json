@@ -1,0 +1,15 @@
+{
+  "lang": "de",
+  "saved": true,
+  "tags": ["holiday", "flow", "date", "de"],
+  "turns": [
+    {
+      "input": { "text": "Essen mit Oma Samstag um 18 Uhr" },
+      "expect": { "title": "essen mit oma", "weekday": 6, "startTime": "18:00", "endTime": "19:00" }
+    },
+    {
+      "input": { "text": "verleg das auf Silvester" },
+      "expect": { "month": 12, "dayOfMonth": 31, "startTime": "18:00", "endTime": "19:00" }
+    }
+  ]
+}

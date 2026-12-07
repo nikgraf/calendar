@@ -148,18 +148,25 @@ const timeOf = (epochMs: number, timeZone: string): string =>
  * take a new one. Not its guests, notes or repeat — "another lunch with
  * Sarah" invites nobody and is one lunch. Today is where it waits for the
  * day: the words that asked for it usually say one, and a turn that says
- * none leaves it there to be seen.
+ * none leaves it there to be seen. `day` is the entry's own, which a
+ * stretch said of it ("two weeks after that") counts from; none for a
+ * to-do without a due day.
  */
 export const askActCopy = (
   row: SearchBestHit,
   { calendars, taskLists, timeZone, today }: Containers & { timeZone: string; today: string },
-): { readonly extras: DraftExtras; readonly item: QuickAddItem } => {
+): {
+  readonly day: string | undefined;
+  readonly extras: DraftExtras;
+  readonly item: QuickAddItem;
+} => {
   if (row.kind === 'task') {
     const { task } = row;
     const offered = taskLists.some(
       (list) => list.accountId === task.accountId && list.id === task.listId && !list.readOnly,
     );
     return {
+      day: task.dueDate,
       extras: {
         ...BLANK,
         ...(offered ? { listKey: `${task.accountId}:${task.listId}` } : {}),
@@ -196,6 +203,7 @@ export const askActCopy = (
     title: event.title,
   };
   return {
+    day: days.date,
     extras: {
       ...BLANK,
       ...(calendar !== undefined && isCalendarWritable(calendar)
@@ -237,12 +245,18 @@ export const askActOpening = (
       ? { seed: { initialDate, said: words }, task: row.task }
       : { seed: { event: row.hit.event, initialDate, said: words } };
   }
-  const { extras, item } = askActCopy(row, context);
+  const { day, extras, item } = askActCopy(row, context);
   return {
     seed: {
       initialDate,
       said: words,
-      thread: { extras, items: [item], origin: 'answer', utterance: found },
+      thread: {
+        ...(day === undefined ? {} : { copyOf: day }),
+        extras,
+        items: [item],
+        origin: 'answer',
+        utterance: found,
+      },
     },
   };
 };

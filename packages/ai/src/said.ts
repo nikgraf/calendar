@@ -4,7 +4,8 @@ import { Temporal } from '@calendar/core';
  * A day and a repeat as the words gave them, and the code that works
  * them out. A model trained for the tuned arm writes a date it cannot
  * look up in the days it is shown the way it was said ("14" for "on the
- * 14th", "03-14" for "March 14", "+2w" for "in two weeks") and a repeat
+ * 14th", "03-14" for "March 14", "+2w" for "in two weeks", "draft+2w"
+ * for "two weeks after that") and a repeat
  * with the weekdays the words ruled out beside it, and a time as an
  * amount where the words gave one ("+30m" for "half an hour later",
  * "45m" for "for 45 minutes"); which year a date falls in, which weekdays
@@ -19,6 +20,8 @@ const FULL = /^\d{4}-\d{2}-\d{2}$/u;
 const MONTH_DAY = /^(\d{1,2})-(\d{1,2})$/u;
 const DAY = /^\d{1,2}$/u;
 const OFFSET = /^\+(\d{1,3})([dmwy])$/u;
+/** A stretch counted from the entry's own day: "draft+2w" for "two weeks later", "draft-3d" for "three days earlier". */
+const FROM_ENTRY = /^draft([+-])(\d{1,3})([dmwy])$/u;
 
 /** How far ahead a date without its year is looked for: a 29 February is at most eight years off. */
 const YEARS_AHEAD = 8;
@@ -77,12 +80,26 @@ const UNITS = { d: 'days', m: 'months', w: 'weeks', y: 'years' } as const;
 /**
  * The date a model wrote, as a real day: a whole date as it is, a month
  * and day ("03-14") or a day alone ("14") as the next one on or after
- * `from`, an amount ("+2w", "+6m") counted from `from`. Undefined for
- * anything else, and for a day no calendar has.
+ * `from`, an amount ("+2w", "+6m") counted from `from`, a stretch said of
+ * the entry ("draft+2w", "draft-3d") counted from `entry`. Undefined for
+ * anything else, for a day no calendar has, and for a stretch said of the
+ * entry where there is none (a first phrase).
  */
 export const saidDate = (
   value: unknown,
-  { from, near }: { readonly from: string; readonly near?: string | undefined },
+  {
+    entry,
+    from,
+    near,
+  }: {
+    /**
+     * The day the entry a turn is said to is on: the draft's own, or the
+     * day of the entry a copy was made of while the copy waits on today.
+     */
+    readonly entry?: string | undefined;
+    readonly from: string;
+    readonly near?: string | undefined;
+  },
 ): string | undefined => {
   const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value : '';
   const written = text.trim();
@@ -105,6 +122,14 @@ export const saidDate = (
   if (offset !== null) {
     const unit = UNITS[offset[2] as keyof typeof UNITS];
     return start.add({ [unit]: Number(offset[1]) }).toString();
+  }
+  const stretch = FROM_ENTRY.exec(written);
+  if (stretch !== null && entry !== undefined) {
+    const unit = UNITS[stretch[3] as keyof typeof UNITS];
+    const amount = Number(stretch[2]) * (stretch[1] === '-' ? -1 : 1);
+    return Temporal.PlainDate.from(entry)
+      .add({ [unit]: amount })
+      .toString();
   }
   return undefined;
 };
@@ -146,23 +171,31 @@ export const withoutRuledOut = (
 /**
  * A tuned model's answer with its day, its end day and its repeat worked
  * out: what the plain arm's code takes. `draftDate` is the day of the
- * draft a later turn changes. A date that cannot be read is left as
- * written, for the code after this to turn down.
+ * draft a later turn changes, `entryDate` the day a stretch said of it
+ * counts from where that is another (a copy waiting on today counts from
+ * the entry it copies). A date that cannot be read is left as written,
+ * for the code after this to turn down.
  */
 export const worked = (
   answer: unknown,
   {
     draftDate,
+    entryDate,
     referenceDate,
-  }: { readonly draftDate?: string | undefined; readonly referenceDate: string },
+  }: {
+    readonly draftDate?: string | undefined;
+    readonly entryDate?: string | undefined;
+    readonly referenceDate: string;
+  },
 ): unknown => {
   if (!isRecord(answer)) {
     return answer;
   }
-  const date = saidDate(answer['date'], { from: referenceDate, near: draftDate });
+  const entry = entryDate ?? draftDate;
+  const date = saidDate(answer['date'], { entry, from: referenceDate, near: draftDate });
   const starts = date ?? draftDate ?? referenceDate;
   // The last day of several is on or after the first: "until the 5th" is the next 5th from there.
-  const endDate = saidDate(answer['endDate'], { from: starts, near: starts });
+  const endDate = saidDate(answer['endDate'], { entry, from: starts, near: starts });
   const dated = {
     ...answer,
     ...(date === undefined ? {} : { date }),

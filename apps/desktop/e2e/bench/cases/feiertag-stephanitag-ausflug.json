@@ -1,0 +1,10 @@
+{
+  "lang": "de",
+  "tags": ["holiday", "date", "de"],
+  "turns": [
+    {
+      "input": { "text": "Ausflug zum Kahlenberg am Stefanitag" },
+      "expect": { "titleIncludes": "kahlenberg", "month": 12, "dayOfMonth": 26, "isAllDay": true }
+    }
+  ]
+}

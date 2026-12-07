@@ -47,8 +47,9 @@ A model is one half of a result; what runs around it is the other.
   write a draft short, and the strict schema would have a server write
   every field. A day it cannot look up in the days it is shown, and a
   repeat with a weekday ruled out, it writes as they were said ("14",
-  "03-14", "+2w"; `except` beside the rule), and code that reads no
-  phrase works them out (`said.ts`). An answer may also write the last
+  "03-14", "+2w"; "draft+2w" for a stretch counted from the entry a
+  later turn is said to, "two weeks later"; `except` beside the rule),
+  and code that reads no phrase works them out (`said.ts`). An answer may also write the last
   day of several (`endDate`, a whole date or as it was said, counted
   from the first day); v2 was never trained to, the next version is. A
   model that was not trained for it has nothing to go by. Data, training and serving: `train/README.md`.
@@ -145,7 +146,10 @@ thread does. The report keeps the raw model answers per turn.
   today); `dayOfMonth` and `month` for a date said by its number ("the
   23rd", "Oct 20"), which is also held to the next such day from today
   on (a later turn may keep the month of the draft it changes instead,
-  as the app does); `startTime`/`endTime` as `HH:MM` (a task has only a start);
+  as the app does); `afterEntry` for a day said as a stretch of the
+  entry ("two weeks later", "push it back a month": `2w`, `1m`, `-3d`),
+  counted from the day of the draft the turn changes, or of the entry a
+  copy waits for; `startTime`/`endTime` as `HH:MM` (a task has only a start);
   `spanDays` (the days it runs past its first: 1 for an end after
   midnight) or `endWeekday` (the ISO weekday of its last day, for an end
   said by its weekday: "until Friday" is a span that moves with the day
@@ -181,7 +185,11 @@ thread does. The report keeps the raw model answers per turn.
   before the thread (a saved event or to-do opened again, or the copy
   Ask your calendar hands the editor), not words said in it. The turn
   after it is asked with `Said before: []`, as the app asks it, and a
-  saved case needs such a turn.
+  saved case needs such a turn. `copy: true` beside it hands the entry
+  on as Ask's copy does (`askCopy` in `check.ts`): on today, without
+  its guests, notes, notifications or repeat, remembering its own day,
+  which a stretch said of it counts from ("two weeks after that") while
+  the copy still waits on today; "in two weeks" counts from today.
 - The first turn is also held to the **unsaid rule**: a place, a repeat,
   guests, a note, a notification, a calendar or a list is in the draft
   only where the expectation names one. A model taken at its word can invent these,

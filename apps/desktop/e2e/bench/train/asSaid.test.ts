@@ -25,6 +25,21 @@ describe('saidOf', () => {
       day: { amount: 2, how: 'offset', unit: 'w' },
       except: [],
     });
+    // Counted from the entry: an earlier one below zero.
+    expect(saidOf({ amount: 2, except: [], how: 'later', unit: 'week' })?.day).toEqual({
+      amount: 2,
+      how: 'stretch',
+      unit: 'w',
+    });
+    expect(saidOf({ amount: 3, except: [], how: 'earlier', unit: 'day' })?.day).toEqual({
+      amount: -3,
+      how: 'stretch',
+      unit: 'd',
+    });
+    // No stretch of nothing.
+    expect(saidOf({ amount: 0, except: [], how: 'later', unit: 'week' })?.day).toEqual({
+      how: 'other',
+    });
   });
 
   it('reads an answer that lacks its numbers as no day said', () => {
@@ -125,6 +140,34 @@ describe('asSaid', () => {
     expect(worked(written, { draftDate: '2027-03-14', referenceDate: '2026-10-31' })).toMatchObject(
       { date: '2027-03-15' },
     );
+  });
+
+  it('writes a stretch said of the entry from the draft’s day, or the day a copy was made from', () => {
+    const later: Said = { day: { amount: 2, how: 'stretch', unit: 'w' }, except: [] };
+    // "Push it back two weeks", said to a draft on the 20th: outside the days the prompt shows.
+    const context = { draftDate: '2026-11-20', referenceDate: '2026-11-12' };
+    expect(asSaid({ date: '2026-12-04', title: 'Haircut' }, later, context)).toEqual({
+      answer: { date: 'draft+2w', title: 'Haircut' },
+      forms: ['stretch'],
+    });
+    // "Two weeks after that", said to a copy waiting on today: from the entry it copies.
+    const copy = { draftDate: '2026-11-12', entryDate: '2026-11-03', referenceDate: '2026-11-12' };
+    const { answer: written } = asSaid({ date: '2026-11-17', title: 'Haircut' }, later, copy);
+    expect(written['date']).toBe('draft+2w');
+    expect(worked(written, copy)).toMatchObject({ date: '2026-11-17' });
+    // Earlier, by days.
+    const earlier: Said = { day: { amount: -3, how: 'stretch', unit: 'd' }, except: [] };
+    expect(asSaid({ date: '2026-11-17', title: 'Haircut' }, earlier, context).answer).toEqual({
+      date: 'draft-3d',
+      title: 'Haircut',
+    });
+    // A sum that is not the teacher's date: the date stays whole.
+    expect(asSaid({ date: '2026-12-05', title: 'Haircut' }, later, context).forms).toEqual([]);
+    // No entry to count from (a first phrase): never written so.
+    expect(
+      asSaid({ date: '2026-11-26', title: 'Haircut' }, later, { referenceDate: '2026-11-12' })
+        .forms,
+    ).toEqual([]);
   });
 
   it('puts ruled-out weekdays beside the rule they are taken from', () => {
@@ -469,11 +512,25 @@ describe('asSaid, notifications', () => {
 
 describe('buildSaidPrompt', () => {
   it('asks about a first phrase, and about what is said now beside what was said before', () => {
-    const first = buildSaidPrompt({ earlier: [], text: 'haircut on the 23rd' });
+    const first = buildSaidPrompt({ earlier: [], text: 'haircut on the 23rd', toDraft: false });
     expect(first.endsWith('Phrase: haircut on the 23rd')).toBe(true);
     expect(first).not.toContain('Said before');
-    const later = buildSaidPrompt({ earlier: ['haircut on the 23rd'], text: 'make it the 24th' });
+    // A first phrase has no entry a stretch could be counted from.
+    expect(first).not.toContain('counted from the day the entry is on');
+    const later = buildSaidPrompt({
+      earlier: ['haircut on the 23rd'],
+      text: 'make it the 24th',
+      toDraft: true,
+    });
     expect(later).toContain('Said before: ["haircut on the 23rd"]');
+    expect(later).toContain('counted from the day the entry is on');
     expect(later.endsWith('Now: make it the 24th')).toBe(true);
+  });
+
+  it('asks about words said to an entry made before the thread as about a later turn', () => {
+    const saved = buildSaidPrompt({ earlier: [], text: 'two weeks after that', toDraft: true });
+    expect(saved).toContain('counted from the day the entry is on');
+    expect(saved).toContain('Said before: []');
+    expect(saved.endsWith('Now: two weeks after that')).toBe(true);
   });
 });

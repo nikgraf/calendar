@@ -1,0 +1,16 @@
+{
+  "lang": "de",
+  "saved": true,
+  "copy": true,
+  "tags": ["again", "copy", "stretch", "flow", "de"],
+  "turns": [
+    {
+      "input": { "text": "Friseur am Mittwoch um 11" },
+      "expect": { "title": "friseur", "weekday": 3, "startTime": "11:00", "endTime": "12:00" }
+    },
+    {
+      "input": { "text": "noch einmal zwei Wochen später" },
+      "expect": { "afterEntry": "2w", "startTime": "11:00", "endTime": "12:00" }
+    }
+  ]
+}

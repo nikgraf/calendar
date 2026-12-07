@@ -12,14 +12,15 @@ import {
   tunedAskAnswer,
   type TunedContainers,
   tunedFinderAnswer,
+  worksOutDay,
 } from '@calendar/ai';
 import { CalendarInfo } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import { loadAskCases } from '../ask.ts';
 import { loadCases, loadContacts } from '../cases.ts';
-import { applyResult, type BenchDraft } from '../check.ts';
+import { applyResult, askCopy, type BenchDraft } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
-import { plainState, plainTurn } from '../plain.ts';
+import { plainState, plainTurn, turnDraftOf } from '../plain.ts';
 import {
   openAiExtra,
   openAiJsonMode,
@@ -71,6 +72,7 @@ import {
   referenceDateOf,
   repeatsExample,
   sentencesOf,
+  startsCopied,
   startsSaved,
   threadsOf,
   wordsKey,
@@ -541,7 +543,11 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
       const { result } = kept;
       const outcome = await applyResult(draft, result, book);
       if (outcome.kind === 'draft') {
-        draft = outcome.draft;
+        // A copy of an entry Ask found: the app puts it on today until it is given a day of its own.
+        draft =
+          index === 0 && startsCopied(thread)
+            ? askCopy(outcome.draft, referenceDate)
+            : outcome.draft;
         // An entry saved before the thread: the words that made it are not said before the next.
         if (!(index === 0 && startsSaved(thread))) {
           earlier.push(text);
@@ -696,7 +702,11 @@ const said = async (dir: string, log: (line: string) => void): Promise<void> => 
         turns.push(
           await teacher.generateJson({
             jsonSchema: SAID_SCHEMA,
-            prompt: buildSaidPrompt({ earlier: turn.earlier, text: turn.text }),
+            prompt: buildSaidPrompt({
+              earlier: turn.earlier,
+              text: turn.text,
+              toDraft: turn.draft !== undefined,
+            }),
           }),
         );
         asked += 1;
@@ -1152,7 +1162,12 @@ const turnExample = (
   turn: LabelledTurn,
   what: Said | undefined,
   shown: TunedContainers,
-): { readonly example: TunedExample | undefined; readonly forms: ReadonlyArray<SaidForm> } => {
+): {
+  readonly example: TunedExample | undefined;
+  readonly forms: ReadonlyArray<SaidForm>;
+  /** A later turn's label the app would hold (`worksOutDay`): left out. */
+  readonly held: boolean;
+} => {
   const state = turn.draft === undefined ? undefined : plainState(turn.draft);
   const written = isRecord(turn.answer)
     ? asSaid(turn.answer, what, {
@@ -1161,11 +1176,19 @@ const turnExample = (
           state?.startTime === undefined || state.endTime === undefined
             ? undefined
             : { endTime: state.endTime, startTime: state.startTime },
+        entryDate: turn.draft === undefined ? undefined : turnDraftOf(turn.draft)?.entryDate,
         referenceDate: thread.referenceDate,
       })
     : undefined;
+  const held =
+    state !== undefined &&
+    worksOutDay(written?.answer ?? turn.answer, {
+      draftDate: state.date,
+      referenceDate: thread.referenceDate,
+      utterance: turn.text,
+    });
   const example =
-    turn.error === undefined
+    turn.error === undefined && !held
       ? tunedExample(
           {
             ...shown,
@@ -1177,7 +1200,7 @@ const turnExample = (
           written?.answer ?? turn.answer,
         )
       : undefined;
-  return { example, forms: written?.forms ?? [] };
+  return { example, forms: written?.forms ?? [], held };
 };
 
 /** What the export counts of the calendars and lists in the draft job's rows. */
@@ -1227,7 +1250,7 @@ const unfitOf = (what: Said | undefined, forms: ReadonlyArray<SaidForm>): Readon
   const timeSaid = what.start?.how === 'shift' || (what.end?.how ?? 'other') !== 'other';
   const lastSaid = what.last?.how === 'number' || what.last?.how === 'length';
   const unfit: Array<Unfit> = [];
-  if (what.day.how !== 'other' && !wrote('day', 'monthDay', 'noDay', 'offset')) {
+  if (what.day.how !== 'other' && !wrote('day', 'monthDay', 'noDay', 'offset', 'stretch')) {
     unfit.push('unfit');
   }
   if (timeSaid && !wrote('shift', 'length')) {
@@ -1247,7 +1270,7 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   const pools = readContainers(dir);
   const train: Array<string> = [];
   const valid: Array<string> = [];
-  const count = { first: 0, later: 0, nothing: 0, skipped: 0 };
+  const count = { first: 0, held: 0, later: 0, nothing: 0, skipped: 0 };
   const containerCount: ContainerCount = {
     lines: { both: 0, calendars: 0, lists: 0, none: 0 },
     named: { calendar: 0, list: 0, lost: 0 },
@@ -1277,6 +1300,7 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     noDay: 0,
     offset: 0,
     shift: 0,
+    stretch: 0,
     timeUnfit: 0,
     unfit: 0,
   };
@@ -1285,9 +1309,9 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     const shown = containersFor(thread, pools);
     for (const [index, turn] of thread.turns.entries()) {
       const what = saidOf(second.get(thread.id)?.[index]);
-      const { example, forms } = turnExample(thread, turn, what, shown);
+      const { example, forms, held } = turnExample(thread, turn, what, shown);
       if (example === undefined) {
-        count.skipped += 1;
+        count[held ? 'held' : 'skipped'] += 1;
         continue;
       }
       (isValidation(thread.id) ? valid : train).push(JSON.stringify(example));

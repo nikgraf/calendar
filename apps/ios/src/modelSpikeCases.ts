@@ -27,6 +27,9 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
   },
   { id: 'add-reminder-call-bank', lang: 'en', text: 'Add a reminder to call the bank tomorrow' },
   { id: 'again-book-another-date', lang: 'en', text: 'Haircut Friday at 2pm' },
+  { id: 'again-copy-a-month-later', lang: 'en', text: 'Book club on the 12th at 7pm' },
+  { id: 'again-copy-in-three-weeks', lang: 'en', text: 'Dentist on Tuesday at 9' },
+  { id: 'again-copy-two-weeks-after', lang: 'en', text: 'Haircut Friday at 2pm' },
   { id: 'again-dentist-friday', lang: 'en', text: 'Dentist Tuesday at 10' },
   { id: 'again-one-more-same-time', lang: 'en', text: 'Physio Monday at 8am' },
   {
@@ -281,6 +284,8 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'en',
     text: 'Team lunch Friday at 12, alert me 10 minutes before',
   },
+  { id: 'feiertag-auf-silvester', lang: 'de', text: 'Essen mit Oma Samstag um 18 Uhr' },
+  { id: 'feiertag-stephanitag-ausflug', lang: 'de', text: 'Ausflug zum Kahlenberg am Stefanitag' },
   { id: 'flow-alerts-add-then-drop-one', lang: 'en', text: 'Flight check-in Friday at 6am' },
   {
     id: 'flow-alerts-make-that',
@@ -438,6 +443,8 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'en',
     text: 'Coffee with Tom tomorrow at 10 and invite Anna Berger',
   },
+  { id: 'holiday-move-to-christmas-eve', lang: 'en', text: 'Family dinner Saturday at 7pm' },
+  { id: 'holiday-new-years-day-brunch', lang: 'en', text: "New Year's Day brunch at 11" },
   { id: 'ich-muss-miete', lang: 'de', text: 'Ich muss morgen die Miete überweisen' },
   { id: 'invite-anna-ambiguous', lang: 'en', text: 'Coffee Thursday at 3, invite Anna' },
   { id: 'invite-email', lang: 'en', text: 'Sync on Friday at 10, invite jo@example.com' },
@@ -511,6 +518,9 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'de',
     text: 'Training am Dienstag um 18 Uhr im Vereinskalender',
   },
+  { id: 'later-a-month-out', lang: 'en', text: 'Quarterly planning on the 10th at 1pm' },
+  { id: 'later-a-week-earlier', lang: 'en', text: 'Workshop in four weeks at 9' },
+  { id: 'later-push-back-two-weeks', lang: 'en', text: 'Team review on the 28th at 10' },
   {
     calendars: ['Work', 'Family'],
     id: 'list-errands-passport',
@@ -698,6 +708,12 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'de',
     text: 'Mittagessen mit dem Team am Donnerstag um 12:30',
   },
+  {
+    id: 'nochmal-kopie-einen-monat-danach',
+    lang: 'de',
+    text: 'Physiotherapie Donnerstag um 17 Uhr',
+  },
+  { id: 'nochmal-kopie-zwei-wochen-spaeter', lang: 'de', text: 'Friseur am Mittwoch um 11' },
   { id: 'nochmal-zahnarzt-freitag', lang: 'de', text: 'Zahnarzt Dienstag um 10 Uhr' },
   {
     id: 'note-ask-about-conference',
@@ -763,6 +779,8 @@ export const SPIKE_CASES: ReadonlyArray<SpikeCase> = [
     lang: 'en',
     text: 'Schedule a call with Sarah for Thursday at 3',
   },
+  { id: 'spaeter-um-drei-wochen', lang: 'de', text: 'Elternsprechtag am 15. um 16 Uhr' },
+  { id: 'spaeter-zehn-tage-frueher', lang: 'de', text: 'Konzert in sechs Wochen um 20 Uhr' },
   {
     id: 'span-conference-wednesday-to-friday',
     lang: 'en',

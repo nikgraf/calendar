@@ -49,6 +49,21 @@ describe('saidDate', () => {
     expect(saidDate('+1y', { from: TODAY })).toBe('2027-11-12');
   });
 
+  it('counts a stretch said of the entry from the entry’s day, either way', () => {
+    const entry = '2026-11-20';
+    expect(saidDate('draft+2w', { entry, from: TODAY })).toBe('2026-12-04');
+    expect(saidDate('draft-3d', { entry, from: TODAY })).toBe('2026-11-17');
+    expect(saidDate('draft+1m', { entry: '2027-01-31', from: TODAY })).toBe('2027-02-28');
+    expect(saidDate(' draft+6m ', { entry, from: TODAY })).toBe('2027-05-20');
+    // Before today too: the code after this says whether that day may stand.
+    expect(saidDate('draft-2w', { entry, from: TODAY })).toBe('2026-11-06');
+    // No entry, no day: a first phrase has none to count from.
+    expect(saidDate('draft+2w', { from: TODAY })).toBeUndefined();
+    for (const value of ['draft+2', 'draft2w', 'draft +2w', 'draft*2w', 'entry+2w', '-2w']) {
+      expect(saidDate(value, { entry, from: TODAY })).toBeUndefined();
+    }
+  });
+
   it('is nothing for anything else', () => {
     for (const value of [
       'next friday',
@@ -177,6 +192,35 @@ describe('worked', () => {
     expect(
       worked({ date: '15', title: 'Wedding' }, { draftDate: '2027-03-14', referenceDate: TODAY }),
     ).toEqual({ date: '2027-03-15', title: 'Wedding' });
+  });
+
+  it('counts a stretch said of the entry from the draft, or from the entry a copy waits for', () => {
+    const later = { date: 'draft+2w', title: 'Haircut' };
+    // "Two weeks later", said to a draft on its own day.
+    expect(worked(later, { draftDate: '2026-11-20', referenceDate: TODAY })).toEqual({
+      date: '2026-12-04',
+      title: 'Haircut',
+    });
+    // "Two weeks after that", said to a copy waiting on today: from the entry it copies.
+    expect(
+      worked(later, { draftDate: TODAY, entryDate: '2026-11-06', referenceDate: TODAY }),
+    ).toEqual({ date: '2026-11-20', title: 'Haircut' });
+    // "In two weeks" still counts from today, whatever the draft.
+    expect(
+      worked(
+        { date: '+2w', title: 'Haircut' },
+        { draftDate: TODAY, entryDate: '2026-11-06', referenceDate: TODAY },
+      ),
+    ).toEqual({ date: '2026-11-26', title: 'Haircut' });
+    // A first phrase has no entry: left as written, for the code after it to turn down.
+    expect(worked(later, { referenceDate: TODAY })).toEqual(later);
+    // A last day said of the entry counts from it too.
+    expect(
+      worked(
+        { endDate: 'draft+3d', title: 'Fair' },
+        { draftDate: '2026-12-01', referenceDate: TODAY },
+      ),
+    ).toEqual({ endDate: '2026-12-04', title: 'Fair' });
   });
 
   it('leaves a whole date, a day it cannot read and an answer that is no draft alone', () => {
