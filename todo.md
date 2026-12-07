@@ -62,10 +62,12 @@ was written; re-verify before starting one.
       Post abgeben, Montag um fünf" in 20 of 25); a later turn can give
       a to-do a last day ("bis freitag", nine labels). v4 learnt the 816
       German edit threads v3 was short of. Count a round's rows by
-      language and topic before training. In the thread, a full name
-      does not close an open choice of guests ("invite Anna", then
-      "invite Anna Lee" leaves Anna to pick from: `flow-lunch-guests`
-      fails on it for every model). For the next
+      language and topic before training. In the thread, a guest
+      added in the form leaves the question he or she answers standing
+      ("Which Anna?" after Anna Lee is typed under Invitees), and a turn
+      that only closes such a question (the name taken back, a full
+      name for someone already on the list) is a step that reads "no
+      change". For the next
       run, the calendar said in words ("put it in my Work calendar",
       "in den Familienkalender", a later "move it to Family"): the draft
       has no calendar part, the prompt names no calendars, and v2's data
@@ -153,22 +155,15 @@ was written; re-verify before starting one.
       (`apps/desktop/e2e/bench/README.md` → Recordings): on an English
       phone with Parakeet, 27 of the 83 places asked are missed and 20
       are only offered (2026-11-27, #385). A list of the area's names
-      is not the way (`docs/decisions.md` → "No list of an area's place
-      names"). Two things its spike turned up, each to measure before it
-      is built: its ranking by letters and sound over the user's own
-      places (counted offline on the spike's 83 heard place texts, the
-      40 places they mean put in as past places: on the location text
-      alone the place meant comes first for 76, for 51 with
-      `rankPastPlaces`; with the hearing's other readings for 79, for
-      62 at most in the app, which only offers what a reading finds;
-      none is wrong from a score of 0.90; the bench's lookup knows only
-      home and work as history, so the whole way is unmeasured, and
-      Parakeet already corrects some of these hearings), and the places the
-      lookup takes unasked that are not the place meant (12 of 46 in
-      the spike's run of 2026-11-29, "Bölton" took Bolton; six of the twelve are
-      MapKit matches by words alone, a kind that was right once and
-      wrong six times on the heard texts, unchecked on the written
-      ones).
+      is not the way, nor its spike's likeness score over the user's
+      own places (`docs/decisions.md` → "No list of an area's place
+      names", "No likeness score over the user's own places"). One
+      more thing that spike turned up, to measure before it is fixed:
+      the places the lookup takes unasked that are not the place meant
+      (12 of 46 in the spike's run of 2026-11-29, "Bölton" took Bolton;
+      six of the twelve are MapKit matches by words alone, a kind that
+      was right once and wrong six times on the heard texts, unchecked
+      on the written ones).
 - [ ] Find-a-time follow-ups — the finder keeps a whole Apple series
       busy through a series edit (its rows are read through EventKit, no
       master to read, detached occurrences not told apart): an
@@ -190,17 +185,15 @@ was written; re-verify before starting one.
       model task with bench cases, not a word list).
 - [ ] Ask your calendar follow-ups (shipped in #407, `docs/decisions.md`
       → AI) — actions from an answer ("plan the one after").
-- [ ] Served-model follow-ups (shipped in #184 and #405,
+- [ ] Served-model follow-ups (shipped in #184, #405 and #408,
       `docs/decisions.md` → AI) — a served model now answers only
       capture, and find a time until the Assistant's model is here;
       capture has no bench (#405 measured it with a throwaway probe).
-      Find a time with thinking on for its prompt alone (Gemma 4 E2B: 38
-      of 124 at 1.4 s without, 70 at 10 s with, where an empty answer
-      scores 33); the model's own context from Ollama's `/api/show`
-      instead of the fixed `num_ctx`; image input for a served model
-      (Gemma 4 takes images, so capture could skip OCR); the `ModelInfo`
-      capability record beyond the context (modalities, guided JSON)
-      once a feature reads it.
+      Then: the model's own context from Ollama's `/api/show` instead of
+      the fixed `num_ctx`; image input for a served model (Gemma 4 takes
+      images, so capture could skip OCR); the `ModelInfo` capability
+      record beyond the context (modalities, guided JSON) once a feature
+      reads it.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.

@@ -69,7 +69,10 @@ names an answer invites are looked up (`draftInvitees.ts`) through
 (core `nameMatch`), so "one person" is decided over all of them: a name
 that is one contact's joins the draft's guests; any other waits on the
 draft as a choice until the user picks one, lets it go, or a later turn
-says it again; a place the answer changes is looked up among past
+says it again or names the person it meant (`applyGuestChange`: a
+contact the choice offered, or anyone its name says whole, so "invite
+Anna Lee" answers "Which Anna?"; a full name nobody has is a note of its
+own beside it); a place the answer changes is looked up among past
 places and MapKit (`draftPlaces.ts`, `settlePlace`); a note and
 notifications fold into the draft's extras (`draftExtras.ts`) and the
 form marks the rows the step changed. A to-do's notifications are its Reminders alerts
@@ -159,7 +162,9 @@ one nullable; the nulls come back out before the caller reads the
 answer) and thinking off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
 other, left out for an endpoint that refuses it or answers it with no
 text: a hosted model that cannot reason, gpt-oss under a schema on some
-Ollama releases). Only
+Ollama releases). Find a time asks with `think` (`generateJson`), and
+its sentences go without the switch, so a model that can reason does;
+one that answers nothing within 45 s is asked as any other question. Only
 `generateJson` and `status` have that second home; dictation and text
 recognition stay with the helper. `ModelInfo` (`LanguageModel.info`)
 says the model's context, and capture sizes its text by it

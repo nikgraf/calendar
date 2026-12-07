@@ -9,15 +9,18 @@ const CONTEXT = { referenceDate: '2026-08-24', timeZone: 'Europe/Vienna' };
 const fakeModel = (
   parse: FindTimeParse | (() => never),
   { status = 'ready' }: { status?: ModelStatus } = {},
-): LanguageModel & { prompts: Array<string> } => {
+): LanguageModel & { prompts: Array<string>; thinks: Array<boolean | undefined> } => {
   const prompts: Array<string> = [];
+  const thinks: Array<boolean | undefined> = [];
   return {
-    generateJson: async ({ prompt }) => {
+    generateJson: async ({ prompt, think }) => {
       prompts.push(prompt);
+      thinks.push(think);
       return typeof parse === 'function' ? parse() : parse;
     },
     prompts,
     status: async () => status,
+    thinks,
   };
 };
 
@@ -215,6 +218,12 @@ describe('parseFindTime', () => {
     expect(result.kind).toBe('parsed');
     expect(model.prompts[0]).toContain('Today is 2026-08-24');
     expect(model.prompts[0]).toContain('(today)');
+  });
+
+  it('lets a model that can reason think first', async () => {
+    const model = fakeModel({ durationMinutes: 90 });
+    await parseFindTime(model, { phrase: '90 min focus', ...CONTEXT });
+    expect(model.thinks).toEqual([true]);
   });
 
   it('rejects an empty phrase without calling the model', async () => {

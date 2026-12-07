@@ -1236,7 +1236,8 @@ distribution.md → Website); `assistantNoChange` (words that change
 nothing are answered without a version, a dictated phrase's other
 readings offered); `editorDiscard` (the question before an edited editor
 closes); `quickAddInvitees` and `quickAddPlaces` (a phrase's guests and
-places: one match taken, two asked about, the places on one map);
+places: one match taken, two asked about, a guest question answered by
+a later full name, the places on one map);
 `unsynced` (a queued change's diff and discard, a parked one's choice);
 `seriesEditQuestion` (the question before new times for all events drop
 an occurrence changed on its own; set the end time before the start: a

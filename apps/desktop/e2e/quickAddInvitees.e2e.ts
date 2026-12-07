@@ -69,6 +69,10 @@ const chips = ($: PageKit) => $.all('[data-invitee]').map((el) => el.getAttribut
 const chipText = ($: PageKit, email: string) => $.text(`[data-invitee="${email}"]`);
 // The Assistant's newest card: its guests.
 const cardGuests = ($: PageKit) => $.text('[data-testid="assistant-card-guests"]');
+// A choice by its place among the draft's open ones. The question card and
+// the list of notes ("No contact named …") both carry
+// `draft-invitee-choices`, and `$.text` reads the first match: read a
+// choice by its own id, never a note through the container.
 const choiceText = ($: PageKit, index: number) =>
   $.text(`[data-testid="draft-invitee-choice-${String(index)}"]`);
 const hasChoices = ($: PageKit) => $.has('[data-testid="draft-invitee-choices"]');
@@ -156,6 +160,50 @@ describe('Invitees from a quick-add phrase', () => {
           ?.attendees?.map((attendee) => attendee.email),
       )
       .toEqual(['tom.baker@example.com']);
+  });
+
+  it('closes "Which Tom?" when a later phrase says the full name, and keeps it for a name nobody has', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'New event');
+    await phrase('Standup | +1 | 09:00-09:30 | | invite Tom');
+    await cdp.waitUntil(hasChoices);
+    expect(await cdp.evaluate(choiceText, 0)).toContain('Which Tom?');
+    expect(await cdp.evaluate(chips)).toEqual([]);
+
+    // A full name nobody has is a note of its own, the second choice: the question stays.
+    await phrase('invite Tom Stone');
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="draft-invitee-choice-1"]').includes('No contact named “Tom Stone”'),
+    );
+    expect(await cdp.evaluate(choiceText, 0)).toContain('Which Tom?');
+    expect(await cdp.evaluate(chips)).toEqual([]);
+
+    // The full name of one of the two answers it: he is a guest, and nothing is asked of Tom.
+    await phrase('invite Tom Lee');
+    await cdp.waitUntil(($) =>
+      $.all('[data-invitee]')
+        .map((el) => el.getAttribute('data-invitee'))
+        .includes('tlee@example.com'),
+    );
+    // The note is the only choice left, so it is the first now.
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="draft-invitee-choice-0"]').includes('No contact named “Tom Stone”'),
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="draft-question"]'))).toBe(false);
+    expect(await cdp.evaluate(($) => $.has('[data-testid="draft-invitee-choice-1"]'))).toBe(false);
+    expect(await cdp.evaluate(chips)).toEqual(['tlee@example.com']);
+    expect(await cdp.evaluate(cardGuests)).toBe('Tom Lee (tlee@example.com)');
+
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(async () =>
+        (await readEvents(app.userDataDir))
+          .find((event) => event.title === 'Standup')
+          ?.attendees?.map((attendee) => attendee.email),
+      )
+      .toEqual(['tlee@example.com']);
   });
 
   it('says when no contact has a name, lets it go, and invites no one the words only mention', async () => {

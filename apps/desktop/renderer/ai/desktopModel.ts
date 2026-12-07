@@ -41,8 +41,8 @@ export const lastModelStatusReply = (): ModelStatusReply | null => lastReply;
  * the seam.
  */
 export const desktopLanguageModel: LanguageModel = {
-  generateJson: async ({ jsonSchema, prompt }) => {
-    const result = await window.calendarBridge.modelGenerate(jsonSchema, prompt);
+  generateJson: async ({ jsonSchema, prompt, think }) => {
+    const result = await window.calendarBridge.modelGenerate(jsonSchema, prompt, think === true);
     return JSON.parse(result.json) as unknown;
   },
   info: () => window.calendarBridge.modelInfo(),

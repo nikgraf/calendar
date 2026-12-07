@@ -111,9 +111,23 @@ const blankOllama = (blank: (body: Record<string, unknown>) => boolean) => {
   return sent;
 };
 
+/** The time each request is given, as `AbortSignal.timeout` is asked for it. */
+const timeouts = (): Array<number> => {
+  const given: Array<number> = [];
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+    given.push(ms);
+    return timeout(ms);
+  });
+  return given;
+};
+
+const timedOut = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+
 describe('a served model answering', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it.each(['ollama', 'openai'] as const)(
@@ -217,6 +231,92 @@ describe('a served model answering', () => {
     expect(JSON.parse(answer.json)).toEqual({ events: [] });
     await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
+  });
+
+  it.each(['ollama', 'openai'] as const)(
+    'over %s: a question that lets the model think goes without the switch, and the next one has it again',
+    async (kind) => {
+      const { provider } = await launch();
+      await provider.setModelProvider({ kind, model: 'gemma4' });
+      const sent: Array<Record<string, unknown>> = [];
+      const content = '{"events":[]}';
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        sent.push(JSON.parse(init.body) as Record<string, unknown>);
+        return Response.json(
+          kind === 'ollama' ? { message: { content } } : { choices: [{ message: { content } }] },
+        );
+      });
+      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true });
+      await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB');
+      const field = kind === 'ollama' ? 'think' : 'reasoning_effort';
+      expect(sent.map((body) => field in body)).toEqual([false, true]);
+    },
+  );
+
+  it('a thinking question that comes back empty is asked again without thinking, and nothing is remembered', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
+    const sent = blankOllama((body) => !('think' in body));
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', {
+      think: true,
+    });
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB', { think: true });
+    expect(sent.map((body) => 'think' in body)).toEqual([false, true, false, true]);
+  });
+
+  it('a thinking question gets 45 s, and with no answer by then is asked with the switch', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'qwen3.5' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      sent.push(body);
+      if (!('reasoning_effort' in body)) {
+        throw timedOut();
+      }
+      return Response.json({ choices: [{ message: { content: '{"events":[]}' } }] });
+    });
+    const given = timeouts();
+    const answer = await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', {
+      think: true,
+    });
+    expect(JSON.parse(answer.json)).toEqual({ events: [] });
+    expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([false, true]);
+    expect(given).toEqual([45_000, 120_000]);
+  });
+
+  it('a slow thinker that answers the switch with no text gets the full time without it, and from then on', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'ollama', model: 'gpt-oss:20b' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      sent.push(body);
+      if (sent.length === 1) {
+        throw timedOut();
+      }
+      return Response.json({ message: { content: 'think' in body ? '' : '{"events":[]}' } });
+    });
+    const given = timeouts();
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true });
+    await provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nB', { think: true });
+    expect(sent.map((body) => 'think' in body)).toEqual([false, true, false, false]);
+    expect(given).toEqual([45_000, 120_000, 120_000, 120_000]);
+  });
+
+  it('a thinking question that fails for another reason is not asked again', async () => {
+    const { provider } = await launch();
+    await provider.setModelProvider({ kind: 'openai', model: 'qwen3.5' });
+    const sent: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body) as Record<string, unknown>);
+      throw new TypeError('fetch failed');
+    });
+    await expect(
+      provider.providerGenerate(CAPTURE_JSON_SCHEMA, 'Text:\nA', { think: true }),
+    ).rejects.toThrow('fetch failed');
+    expect(sent).toHaveLength(1);
   });
 
   it('an answer with null for its text is an answer with no text', async () => {

@@ -81,6 +81,14 @@ export interface LanguageModel {
   readonly generateJson: (request: {
     readonly jsonSchema: unknown;
     readonly prompt: string;
+    /**
+     * Let a model that can reason first do so, where the provider asks
+     * it either way (a served model, otherwise asked without thinking).
+     * Find a time sets it: its sentences read far better with thinking
+     * (`docs/decisions.md` → AI). Apple's model and the Assistant's own
+     * ignore it.
+     */
+    readonly think?: boolean | undefined;
   }) => Promise<unknown>;
   /** The model behind the seam, when the provider can say (capture sizes its text by it). */
   readonly info?: (() => Promise<ModelInfo>) | undefined;

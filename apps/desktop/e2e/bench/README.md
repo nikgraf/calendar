@@ -88,11 +88,16 @@ MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=plain MODEL_BENCH_O
 
 `MODEL_BENCH_OLLAMA` asks Ollama the way the app's own setting does: the
 request `electron/servedRequest.ts` builds, the strict schema as
-`format` and `think: false`. Ollama's `/v1` hands the command above the
+`format` and `think: false`, except find a time's sentences, which go
+without the switch so a model that can reason does (the finder bench
+measures them that way). Ollama's `/v1` hands the command above the
 same schema and switch; only the context differs (the app asks for
-16,384 tokens, `/v1` takes the model's default). A model that answers
+16,384 tokens, `/v1` takes the model's default), and its extra goes
+with every question, find a time's too. A model that answers
 `think: false` with no text (gpt-oss, on some releases) the app asks
-again without it; the bench counts the empty answer.
+again without it, and a find-a-time sentence a model has not answered
+thinking within 45 s it asks as any other; the bench waits the full
+time and counts the empty answer, so it shows what the model does.
 Constrained answers have no length limit on a text field: a model that
 believes it is done can go on inside the last string ("Dinner with Teo…
 Correction: the prompt asks for JSON"), and which field comes last
@@ -458,9 +463,9 @@ Assistant, 69 cases blind; 124 sentences for find a time, 26 blind):
 - Of the five cases the teacher missed then, four were conventions it
   did not share (a to-do's place, a destination, "until Friday"): they
   were decided on 2026-11-30 (Conventions) and its prompt states them.
-  The fifth no reading passes: in `flow-lunch-guests` a full name has to
-  close an open choice of guests, which the thread's code does not do
-  (todo.md).
+  The fifth no reading passed then: in `flow-lunch-guests` a full name
+  has to close an open choice of guests, which the thread's code did not
+  do yet (`applyGuestChange` does now, and v4 passes the case).
 - Find a time is scored without the word rules: the teacher on the app's
   prompt, v2 on its own (`MODEL_BENCH_PIPELINE=tuned`).
 
