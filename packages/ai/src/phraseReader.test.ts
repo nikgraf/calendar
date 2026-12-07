@@ -38,6 +38,13 @@ const dinner: TurnDraft = {
   reminders: [30],
 };
 
+/** A first phrase's answer for a party on 13 November, with `answer`'s times. */
+const partyOn13th = (answer: Readonly<Record<string, unknown>>) =>
+  answerResult(
+    { date: '2026-11-13', kind: 'event', title: 'Party', ...answer },
+    { draft: undefined, referenceDate: TODAY },
+  );
+
 describe('tunedReader, a change, with calendars to choose from', () => {
   it('lists them, and moves the draft to the one the answer names', async () => {
     const { model, prompts } = modelOf({
@@ -501,6 +508,25 @@ describe('answerResult', () => {
     );
     expect(same).toMatchObject({ prefill: { endTime: '10:00' } });
     expect(same).not.toHaveProperty('prefill.endDate');
+  });
+
+  it('reads an end at 24:00 as the end of its day, of the last day where there are several', () => {
+    // Review: "20 bis 24 Uhr" was read as one hour, from 20:00 to 21:00.
+    expect(partyOn13th({ endTime: '24:00', startTime: '20:00' })).toMatchObject({
+      prefill: { date: '2026-11-13', endDate: '2026-11-14', endTime: '00:00', startTime: '20:00' },
+    });
+    expect(partyOn13th({ endTime: '24:00', startTime: '00:00' })).toMatchObject({
+      prefill: { endDate: '2026-11-14', endTime: '00:00', isAllDay: false, startTime: '00:00' },
+    });
+    expect(
+      partyOn13th({ endDate: '2026-11-15', endTime: '24:00', startTime: '20:00' }),
+    ).toMatchObject({
+      prefill: { endDate: '2026-11-16', endTime: '00:00' },
+    });
+    // A day with no time stays one day.
+    const allDay = partyOn13th({ endTime: '24:00' });
+    expect(allDay).toMatchObject({ prefill: { isAllDay: true } });
+    expect(allDay).not.toHaveProperty('prefill.endDate');
   });
 
   it('keeps a draft’s length when only its start moves, across midnight too', () => {

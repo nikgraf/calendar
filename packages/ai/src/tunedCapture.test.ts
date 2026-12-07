@@ -137,6 +137,25 @@ describe('tunedCaptureDrafts', () => {
     ]);
   });
 
+  it('ends an event at 24:00 at the start of the next day', () => {
+    // Review: a poster's "20 bis 24 Uhr" was read as one hour.
+    expect(
+      read(
+        { events: [{ date: '12-12', endTime: '24:00', startTime: '20:00', title: 'Party' }] },
+        'Party, Sa 12.12., 20 bis 24 Uhr',
+      ),
+    ).toEqual([
+      {
+        date: '2026-12-12',
+        endDate: '2026-12-13',
+        endTime: '00:00',
+        isAllDay: false,
+        startTime: '20:00',
+        title: 'Party',
+      },
+    ]);
+  });
+
   it('drops an event without a day instead of putting it on today', () => {
     expect(read({ events: [{ startTime: '19:30', title: 'Dinner' }] })).toEqual([]);
     expect(read({ events: [{ date: 'soon', title: 'Dinner' }] })).toEqual([]);

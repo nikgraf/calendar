@@ -233,7 +233,7 @@ const makeRuntime = (): AssistantRuntime => {
   return {
     asker: own,
     capture: assistantCapture({
-      boot: download.boot,
+      download,
       model: own,
       status: () => statusNow(stateNow()),
     }),

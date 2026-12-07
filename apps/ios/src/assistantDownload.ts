@@ -81,7 +81,10 @@ export interface AssistantDownload {
   readonly agree: (network: 'mobile' | 'wifi') => Promise<void>;
   /** Downloading over mobile data too, after the person said so. */
   readonly allowMobileData: () => Promise<void>;
-  /** At app start, while it is active: picks up where the last launch left off. */
+  /**
+   * At app start, while it is active: picks up where the last launch left
+   * off. Runs once; a later call waits for that run.
+   */
   readonly boot: () => Promise<void>;
   readonly getState: () => AssistantModelState;
   /** The network now, for the offer's wording. */
@@ -102,7 +105,8 @@ export const createAssistantDownload = (deps: AssistantDownloadDeps): AssistantD
   let state: AssistantModelState = deps.supported
     ? { kind: 'unasked' }
     : { kind: 'unsupported', reason: deps.reason };
-  let booted = false;
+  /** The launch's one look (`launch`), shared by every caller of `boot`. */
+  let booted: Promise<void> | undefined;
   /** While `boot` waits for the transfer's state: a finish that arrives then is this model's. */
   let booting = false;
   const set = (next: AssistantModelState) => {
@@ -281,6 +285,56 @@ export const createAssistantDownload = (deps: AssistantDownloadDeps): AssistantD
     },
   };
 
+  /**
+   * The launch's look at what an earlier one left: once, and every caller
+   * waits for that one look, so a share read on a cold launch finds the
+   * state it settled on.
+   */
+  const launch = async () => {
+    transfer.subscribe(handlers);
+    path = transfer.path();
+    if (verified()) {
+      set({ kind: 'ready', path: files.destination });
+      return;
+    }
+    const said = answer();
+    if (said === undefined || said === 'declined') {
+      // A transfer of another version, or one declined since, goes.
+      await transfer.cancel(files.destination).catch(() => undefined);
+      set(said === undefined ? unasked() : { kind: 'declined' });
+      return;
+    }
+    booting = true;
+    const running = await transfer.current().finally(() => {
+      booting = false;
+    });
+    // Finished while the state was read: the check is already under way.
+    if (state.kind === 'verifying' || state.kind === 'ready' || state.kind === 'failed') {
+      return;
+    }
+    if (running.state !== 'none') {
+      progress = {
+        received: running.received,
+        total: running.expected > 0 ? running.expected : manifest.bytes,
+      };
+      set(moving());
+      await reconcile();
+      return;
+    }
+    // Finished while the app was not running: the delegate moved it into place.
+    if (files.exists()) {
+      await verify();
+      return;
+    }
+    // The last file was the wrong one: Try Again fetches it once more, not every launch.
+    const note = files.readVerified();
+    if (note?.version === manifest.version && note.sha256 !== manifest.sha256) {
+      set({ kind: 'failed', message: MISMATCH });
+      return;
+    }
+    await begin();
+  };
+
   return {
     agree: async (network) => {
       files.writeAnswer({ answer: network, version: manifest.version });
@@ -295,54 +349,7 @@ export const createAssistantDownload = (deps: AssistantDownloadDeps): AssistantD
       }
       await begin();
     },
-    boot: async () => {
-      if (booted) {
-        return;
-      }
-      booted = true;
-      transfer.subscribe(handlers);
-      path = transfer.path();
-      if (verified()) {
-        set({ kind: 'ready', path: files.destination });
-        return;
-      }
-      const said = answer();
-      if (said === undefined || said === 'declined') {
-        // A transfer of another version, or one declined since, goes.
-        await transfer.cancel(files.destination).catch(() => undefined);
-        set(said === undefined ? unasked() : { kind: 'declined' });
-        return;
-      }
-      booting = true;
-      const running = await transfer.current().finally(() => {
-        booting = false;
-      });
-      // Finished while the state was read: the check is already under way.
-      if (state.kind === 'verifying' || state.kind === 'ready' || state.kind === 'failed') {
-        return;
-      }
-      if (running.state !== 'none') {
-        progress = {
-          received: running.received,
-          total: running.expected > 0 ? running.expected : manifest.bytes,
-        };
-        set(moving());
-        await reconcile();
-        return;
-      }
-      // Finished while the app was not running: the delegate moved it into place.
-      if (files.exists()) {
-        await verify();
-        return;
-      }
-      // The last file was the wrong one: Try Again fetches it once more, not every launch.
-      const note = files.readVerified();
-      if (note?.version === manifest.version && note.sha256 !== manifest.sha256) {
-        set({ kind: 'failed', message: MISMATCH });
-        return;
-      }
-      await begin();
-    },
+    boot: () => (booted ??= launch()),
     getState: () => state,
     network: () => path,
     retry: begin,

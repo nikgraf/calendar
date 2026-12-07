@@ -142,7 +142,8 @@ const readsAlike = (
  * Whether an event's last day goes without saying: the app makes the
  * same draft without it, as of a night's end before its start
  * (`timesOf`, a night of 12 hours at most), so a label leaves it out. A
- * longer night keeps it: the app would read its end as on the first day.
+ * longer night keeps it: without it the app would end the event an hour
+ * after its start.
  */
 const lastDayImplied = (
   event: Readonly<Record<string, unknown>>,

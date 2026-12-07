@@ -23,6 +23,8 @@ export const makeDialogStack = (target: KeyTarget) => {
       undefined,
     );
   return {
+    /** How many dialogs are open. */
+    count: (): number => open.length,
     /** Whether any dialog is open: the calendar's own keys stand back. */
     isOpen: (): boolean => open.length > 0,
     /** Registers an open dialog; returns what closes it. */

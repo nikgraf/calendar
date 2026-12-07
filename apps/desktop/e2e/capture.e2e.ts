@@ -379,7 +379,7 @@ describe('Capture’s notice once the model’s download lands', () => {
     server.close();
   });
 
-  it('says the model is here and asks for the paste again, the download offered no more', async () => {
+  it('says the model is here and takes the paste it asks for, the download offered no more', async () => {
     // Review: the line said "not on this Mac" after the download had landed.
     const { cdp } = app;
     await cdp.evaluate(paste, { text: MAIL });
@@ -389,6 +389,14 @@ describe('Capture’s notice once the model’s download lands', () => {
       $.text('[data-testid="capture-model-lead"]').includes('on this Mac now'),
     );
     expect(await cdp.evaluate(($) => $.has('[data-testid="assistant-model-notice"]'))).toBe(false);
+    // Review round 2: the line asks for the paste again, and the notice
+    // takes it (the calendar's paste stood back behind any dialog). The
+    // stand-in model answers nothing, so the read ends in its error.
+    await cdp.evaluate(paste, { text: MAIL });
+    await cdp.waitUntil(($) => {
+      const state = $.el('[data-capture-state]')?.dataset.captureState;
+      return state !== undefined && state !== 'unavailable';
+    });
     await cdp.clickButtonWithText('Close');
     await cdp.waitUntil(($) => !$.has('[role="dialog"]'));
     expect(await readEvents(app.userDataDir)).toEqual([]);

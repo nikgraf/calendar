@@ -392,7 +392,13 @@ describe('A served model', () => {
     await openFindTime(app);
     // The check that opening ran has answered: only the form's own fields.
     await expect.poll(() => ollama.tagReads).toBeGreaterThan(reads);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await cdp.waitUntil(($) => {
+      const status = $.el('[data-testid="find-time-fields"]')?.dataset.modelStatus;
+      return status !== undefined && status !== 'checking';
+    });
+    expect(
+      await cdp.evaluate(($) => $.el('[data-testid="find-time-fields"]')?.dataset.modelStatus),
+    ).not.toBe('ready');
     expect(await cdp.evaluate(($) => $.has('[data-testid="find-time-phrase"]'))).toBe(false);
     // Pulled meanwhile: an editor opened again asks the server again, and offers it.
     ollama.tags = [`${MODEL}:latest`];
