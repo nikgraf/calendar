@@ -32,7 +32,10 @@ import { benchProviders, connectHelper, findHelper, gitSha, recording } from './
  * never gated: it prints a table, writes a report under
  * output/bench/capture/ and passes.
  *
- * MODEL_BENCH_PIPELINE=current asks today's prompt and schema instead
+ * MODEL_BENCH_PIPELINE=teacher asks the teacher's prompt instead
+ * (`train/captureLabel.ts`, the job spelled out), for a model that was
+ * not trained on the job: what the training labels are worth.
+ * MODEL_BENCH_PIPELINE=current asks today's prompt and schema
  * (`buildCapturePrompt`), as the app asks Apple's model.
  *
  *   MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/captureBench.e2e.ts

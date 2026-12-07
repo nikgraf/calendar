@@ -16,6 +16,7 @@ import { searchWords, Temporal } from '@calendar/core';
 import { Schema } from 'effect';
 import { type Flip, flipLines } from './flips.ts';
 import { earlierRun, notCompared } from './report.ts';
+import { buildCaptureLabelPrompt } from './train/captureLabel.ts';
 
 /**
  * The capture bench's cases: a text a person pastes or shares (a mail, a
@@ -137,10 +138,11 @@ export const loadCaptureCases = (dir: string): ReadonlyArray<CaptureCase> => {
 
 /**
  * How the model is asked: the Assistant's model's own prompt (`tuned`),
- * or today's prompt and schema (`current`, Apple's model until the
- * Assistant's reads captures).
+ * the teacher's (`teacher`, `train/captureLabel.ts`: the job spelled
+ * out, for a model not trained on it), or today's prompt and schema
+ * (`current`, Apple's model until the Assistant's reads captures).
  */
-export const CAPTURE_PIPELINES = ['tuned', 'current'] as const;
+export const CAPTURE_PIPELINES = ['tuned', 'teacher', 'current'] as const;
 export type CapturePipeline = (typeof CAPTURE_PIPELINES)[number];
 
 export interface CaptureAsk {
@@ -160,11 +162,13 @@ export const captureAsk = (
   captureCase: CaptureCase,
   { contextTokens, timeZone }: { readonly contextTokens?: number; readonly timeZone: string },
 ): CaptureAsk => {
-  if (pipeline === 'tuned') {
+  if (pipeline !== 'current') {
     const { text } = prepareCaptureText(captureCase.text, TUNED_CAPTURE_TEXT_CHARS);
+    const asked = { referenceDate: captureCase.today, text };
     return {
       jsonSchema: undefined,
-      prompt: buildTunedCapturePrompt({ referenceDate: captureCase.today, text }),
+      prompt:
+        pipeline === 'tuned' ? buildTunedCapturePrompt(asked) : buildCaptureLabelPrompt(asked),
       text,
     };
   }
@@ -182,7 +186,8 @@ export const captureDrafts = (
   answer: unknown,
   { referenceDate, text, timeZone }: { referenceDate: string; text: string; timeZone: string },
 ): ReadonlyArray<QuickAddPrefill> | undefined => {
-  if (pipeline === 'tuned') {
+  if (pipeline !== 'current') {
+    // The teacher writes whole dates, which the same reader takes as they are.
     return tunedCaptureDrafts(answer, { referenceDate, sourceText: text, timeZone });
   }
   return typeof answer === 'object' && answer !== null
