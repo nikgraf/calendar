@@ -18,16 +18,20 @@ function CloseButton({ onClose }: { readonly onClose: () => void }) {
 /**
  * The Assistant's model is not on this Mac: its notice, as Ask your
  * calendar shows it (the download, its progress, a retry). The paste is
- * not kept: once the model is here, it is pasted again.
+ * not kept: once the download lands the notice says so and asks for it
+ * again.
  */
 function ModelNotice({ onClose }: { readonly onClose: () => void }) {
   const state = useAssistantModelState();
+  const ready = state?.kind === 'ready';
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-ink-secondary">
-        Events in a text or an image are found by the Assistant’s model, which is not on this Mac.
+      <p className="text-sm text-ink-secondary" data-testid="capture-model-lead">
+        {ready
+          ? 'The Assistant’s model is on this Mac now. Paste the text or image again to find its events.'
+          : 'Events in a text or an image are found by the Assistant’s model, which is not on this Mac.'}
       </p>
-      {state === undefined ? null : <AssistantModelNotice state={state} />}
+      {state === undefined || ready ? null : <AssistantModelNotice state={state} />}
       <div className="flex justify-end">
         <CloseButton onClose={onClose} />
       </div>

@@ -527,7 +527,8 @@ day (`today`: a text holds its dates written out, and "next Friday"
 moves with the day), the text, and every event with every part
 (`capture.ts` says how): the titles a person would accept, the day and a
 last day, the start (`null` all day) and an end where the text states
-one (else an hour after the start, as the app makes it), the places a
+one (else an hour after the start, at 23:59 at the latest, as the app
+makes it), the places a
 person would accept or `null`; `"events": []` is a text with no event.
 The drafts are matched with the events, each with the draft on its day
 and start, else on its day, else with its title, and scored part by

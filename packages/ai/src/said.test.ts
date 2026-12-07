@@ -212,7 +212,7 @@ describe('worked', () => {
         { draftDate: TODAY, entryDate: '2026-11-06', referenceDate: TODAY },
       ),
     ).toEqual({ date: '2026-11-26', title: 'Haircut' });
-    // A first phrase has no entry: left as written, for the code after it to turn down.
+    // A first phrase has no entry: left as written, a day the reader cannot read (it keeps today).
     expect(worked(later, { referenceDate: TODAY })).toEqual(later);
     // A last day said of the entry counts from it too.
     expect(

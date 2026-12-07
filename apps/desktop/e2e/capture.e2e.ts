@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Account, CalendarInfo } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, localIsoDaysAgo, localIsoOf, readEvents } from './harness.ts';
@@ -344,6 +347,48 @@ describe('Capture before the Assistant’s model is here', () => {
       'Download (834 MB)',
     );
     expect(await cdp.evaluate(($) => $.has('[data-testid="editor"]'))).toBe(false);
+    await cdp.clickButtonWithText('Close');
+    await cdp.waitUntil(($) => !$.has('[role="dialog"]'));
+    expect(await readEvents(app.userDataDir)).toEqual([]);
+  });
+});
+
+describe('Capture’s notice once the model’s download lands', () => {
+  let app: App;
+  let server: Server;
+  // A stand-in for the model: the download checks only its size and SHA-256.
+  const file = Buffer.from('solunivo e2e model');
+  beforeAll(async () => {
+    server = createServer((_request, response) => {
+      response.writeHead(200, { 'content-length': String(file.length) });
+      response.end(file);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const manifest = JSON.stringify({
+      bytes: file.length,
+      file: 'e2e.gguf',
+      sha256: createHash('sha256').update(file).digest('hex'),
+      url: `http://127.0.0.1:${String(port)}/e2e.gguf`,
+      version: 'e2e-1',
+    });
+    app = await launchApp(seed, { assistantModel: { llamaServer: '/usr/bin/true', manifest } });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+    server.close();
+  });
+
+  it('says the model is here and asks for the paste again, the download offered no more', async () => {
+    // Review: the line said "not on this Mac" after the download had landed.
+    const { cdp } = app;
+    await cdp.evaluate(paste, { text: MAIL });
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-model-download"]'));
+    await cdp.clickTestId('assistant-model-download');
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="capture-model-lead"]').includes('on this Mac now'),
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="assistant-model-notice"]'))).toBe(false);
     await cdp.clickButtonWithText('Close');
     await cdp.waitUntil(($) => !$.has('[role="dialog"]'));
     expect(await readEvents(app.userDataDir)).toEqual([]);

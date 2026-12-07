@@ -79,6 +79,29 @@ describe('capturedLabel', () => {
     ).toEqual({ date: '12-31', endTime: '02:00', startTime: '21:00', title: 'Party' });
   });
 
+  it('keeps the last day of a night longer than the app works out, so the label reads back the same', () => {
+    // Review: an end before the start says the next day only for a night of 12 hours at most.
+    const text =
+      'Night train Vienna – Hamburg, departs 11 December 19:58, arrives 12 December 09:15';
+    const train = {
+      date: '2026-12-11',
+      endDate: '2026-12-12',
+      endTime: '09:15',
+      startTime: '19:58',
+      title: 'Night train to Hamburg',
+    };
+    const written = label([train], text);
+    expect(written?.events[0]).toEqual({
+      date: '2026-12-11',
+      endDate: '2026-12-12',
+      endTime: '09:15',
+      startTime: '19:58',
+      title: 'Night train to Hamburg',
+    });
+    const context = { referenceDate: TODAY, text };
+    expect(captureVoteKey(written, context)).toEqual(captureVoteKey({ events: [train] }, context));
+  });
+
   it('makes no label of a day the text does not give, or one that reads back as another', () => {
     // "In three weeks": the model would have to count.
     expect(

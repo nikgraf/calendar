@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
+  addHour,
   buildTunedCapturePrompt,
   CAPTURE_TEXT_MARKER,
   prepareCaptureText,
@@ -32,7 +33,8 @@ import { buildCaptureLabelPrompt } from './train/captureLabel.ts';
  * - `date`, `endDate`: its day and, for one over several days, its last;
  * - `start`: `HH:MM`, or `null` for all day; `end`: the end the text
  *   states, left out where it states none (the draft then ends an hour
- *   after the start, as the app makes it);
+ *   after the start, at 23:59 at the latest, as the app makes it:
+ *   `addHour`);
  * - `place`: the places a person would accept, any one of them (the
  *   draft's place holds its words), or `null` for none.
  *
@@ -215,15 +217,12 @@ const placeRight = (draft: QuickAddPrefill, event: ExpectedEvent): boolean => {
   });
 };
 
-const plusHour = (clock: string): string =>
-  Temporal.PlainTime.from(clock).add({ hours: 1 }).toString({ smallestUnit: 'minute' });
-
 const timesRight = (draft: QuickAddPrefill, event: ExpectedEvent): boolean =>
   event.start === null
     ? draft.isAllDay
     : !draft.isAllDay &&
       draft.startTime === event.start &&
-      draft.endTime === (event.end ?? plusHour(event.start));
+      draft.endTime === (event.end ?? addHour(event.start));
 
 /** How strongly a draft stands for an expected event: its day and start, its day, its title, none. */
 const affinity = (draft: QuickAddPrefill, event: ExpectedEvent): number => {

@@ -173,8 +173,9 @@ export const withoutRuledOut = (
  * out: what the plain arm's code takes. `draftDate` is the day of the
  * draft a later turn changes, `entryDate` the day a stretch said of it
  * counts from where that is another (a copy waiting on today counts from
- * the entry it copies). A date that cannot be read is left as written,
- * for the code after this to turn down.
+ * the entry it copies). A date that cannot be read is left as written:
+ * the reader then keeps the draft's day, or today for a first phrase
+ * (`answerResult`).
  */
 export const worked = (
   answer: unknown,

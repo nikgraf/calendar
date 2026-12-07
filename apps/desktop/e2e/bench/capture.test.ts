@@ -102,6 +102,15 @@ describe('checkCapture', () => {
     expect(caseRight(check)).toBe(true);
   });
 
+  it('ends a late start with no end where the app does: the day’s last minute', () => {
+    // Review: an hour after 23:15 would be the next day; the app's draft ends at 23:59.
+    const check = checkCapture(
+      [{ ...dinner, start: '23:15' }],
+      [draft({ endTime: '23:59', startTime: '23:15' })],
+    );
+    expect(check.events[0]?.failed).toEqual([]);
+  });
+
   it('names each part a draft got wrong', () => {
     const check = checkCapture(
       [{ ...dinner, end: '22:00' }],

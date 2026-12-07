@@ -13,6 +13,8 @@ import { announce, NOTICE_GAP } from './Toast.tsx';
 
 const MODEL_LEAD =
   'Events are found in a share by the Assistant’s model, which is not on this iPhone.';
+const READY_LEAD =
+  'The Assistant’s model is on this iPhone now. Share the text or image again to find its events.';
 
 /**
  * Progress and errors of a capture, as a banner rather than a sheet: a
@@ -73,27 +75,31 @@ export function CaptureBanner({
 /**
  * The Assistant's model is not on this iPhone: its notice, as Ask your
  * calendar shows it (the download, its progress, a retry), under a line
- * saying why, with Close. The share is not kept: once the model is here,
- * it is shared again.
+ * saying why, with Close. The share is not kept: once the download
+ * lands the line says so and asks for it again.
  */
 function ModelCard({ onDismiss, top }: { readonly onDismiss: () => void; readonly top: number }) {
   const styles = useStyles(makeStyles);
   const state = useAssistantModelState();
   const download = assistantDownload();
+  const ready = state.kind === 'ready';
+  const lead = ready ? READY_LEAD : MODEL_LEAD;
   useEffect(() => {
-    announce(MODEL_LEAD);
-  }, []);
+    announce(lead);
+  }, [lead]);
   return (
     <View style={[styles.card, { top }]} testID="capture-model-notice">
       <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.cardLead}>
-        {MODEL_LEAD}
+        {lead}
       </Text>
-      <AssistantModelNotice
-        network={download.network()}
-        onAction={runAssistantModelAction}
-        size={download.size()}
-        state={state}
-      />
+      {ready ? null : (
+        <AssistantModelNotice
+          network={download.network()}
+          onAction={runAssistantModelAction}
+          size={download.size()}
+          state={state}
+        />
+      )}
       <Pressable
         accessibilityRole="button"
         onPress={onDismiss}
@@ -110,15 +116,17 @@ function ModelCard({ onDismiss, top }: { readonly onDismiss: () => void; readonl
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    // The notice's own card sits inside this one, on the canvas: one raised sheet at the top.
+    // The notice's own card sits inside this one, on the canvas: one raised
+    // sheet at the top. In light mode the two are the same white, so the
+    // lead and Close take the notice's inset (8 + 16) and line up with its text.
     card: {
       alignSelf: 'center',
       backgroundColor: colors.canvas,
       borderRadius: 16,
       elevation: 4,
-      gap: 12,
+      gap: 4,
       maxWidth: 420,
-      padding: 12,
+      padding: 8,
       position: 'absolute',
       shadowColor: '#000000',
       shadowOffset: { height: 2, width: 0 },
@@ -130,7 +138,8 @@ const makeStyles = (colors: ThemeColors) =>
     cardLead: {
       color: colors.text,
       fontSize: 15,
-      paddingHorizontal: 4,
+      paddingHorizontal: 16,
+      paddingTop: 8,
     },
     close: {
       alignItems: 'center',
@@ -138,7 +147,7 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: 22,
       justifyContent: 'center',
       minHeight: 44,
-      paddingHorizontal: 20,
+      paddingHorizontal: 16,
     },
     closeLabel: {
       color: colors.primary,

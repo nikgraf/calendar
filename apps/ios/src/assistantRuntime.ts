@@ -23,6 +23,7 @@ import {
   type ModelFiles,
   type TransferPort,
 } from './assistantDownload.ts';
+import { assistantCapture } from './assistantCapture.ts';
 import { type AssistantModel, createAssistantModel } from './assistantModel.ts';
 import { languageModel, modelFixture } from './model.ts';
 import { loadOpenModelRuntime } from './openModel.ts';
@@ -231,10 +232,11 @@ const makeRuntime = (): AssistantRuntime => {
   const own = modelFixture ? languageModel : model;
   return {
     asker: own,
-    capture: {
-      generateJson: (request) => own.generateJson(request),
-      status: async () => statusNow(stateNow()),
-    },
+    capture: assistantCapture({
+      boot: download.boot,
+      model: own,
+      status: () => statusNow(stateNow()),
+    }),
     download,
     finders: {
       own: { finder: tunedFinder(own), model: own },

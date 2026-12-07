@@ -155,8 +155,8 @@ export function HomePage() {
               ))}
             </ul>
             <p className="m-0 text-sm text-ink-secondary">
-              On the device by default. On the Mac you can point the AI at a model server of your
-              own instead.
+              On the device. Until the Assistant’s model is downloaded, find a time on the Mac can
+              ask a model server of your own instead.
             </p>
           </div>
           <div className="flex min-w-0 flex-[1_1_380px] justify-center">
@@ -258,9 +258,8 @@ export function HomePage() {
               Get Solunivo for macOS and iPhone
             </h2>
             <p className="m-0 text-on-primary/70">
-              Quick add on the iPhone needs one with 8 GB of memory; the other AI features need
-              Apple Intelligence, or a model server of your own on the Mac. Everything else works
-              without them.
+              On the iPhone the AI features need one with 8 GB of memory, for the Assistant’s model.
+              Everything else works without them.
             </p>
           </div>
           {releases.mac || releases.iphone ? (

@@ -130,21 +130,26 @@ const saidDay = (
   return read(monthDay) === day && (!numbered || dayInText(day, text)) ? monthDay : undefined;
 };
 
+/** The drafts the app makes of two answers come out the same, part by part (`captureVoteKey`). */
+const readsAlike = (
+  one: unknown,
+  other: unknown,
+  context: { readonly referenceDate: string; readonly text: string },
+): boolean =>
+  JSON.stringify(captureVoteKey(one, context)) === JSON.stringify(captureVoteKey(other, context));
+
 /**
- * Whether an event's last day is only the next one, which its end before
- * its start says already: the app works that day out (`timesOf`), so a
- * label leaves it out.
+ * Whether an event's last day goes without saying: the app makes the
+ * same draft without it, as of a night's end before its start
+ * (`timesOf`, a night of 12 hours at most), so a label leaves it out. A
+ * longer night keeps it: the app would read its end as on the first day.
  */
-const nextDayEnd = (event: Readonly<Record<string, unknown>>): boolean => {
-  const { date, endDate, endTime, startTime } = event;
-  return (
-    typeof date === 'string' &&
-    typeof endDate === 'string' &&
-    typeof startTime === 'string' &&
-    typeof endTime === 'string' &&
-    endTime <= startTime &&
-    saidDate('+1d', { from: date }) === endDate
-  );
+const lastDayImplied = (
+  event: Readonly<Record<string, unknown>>,
+  context: { readonly referenceDate: string; readonly text: string },
+): boolean => {
+  const { endDate: _last, ...withoutLast } = event;
+  return readsAlike({ events: [withoutLast] }, { events: [event] }, context);
 };
 
 /**
@@ -171,7 +176,10 @@ export const capturedLabel = (
       referenceDate,
       text,
     });
-    const last = nextDayEnd(event) ? undefined : event['endDate'];
+    const last =
+      event['endDate'] === undefined || lastDayImplied(event, { referenceDate, text })
+        ? undefined
+        : event['endDate'];
     const endDate =
       last === undefined || typeof first !== 'string'
         ? undefined
@@ -241,7 +249,8 @@ export const captureExample = ({
   readonly text: string;
 }): TunedExample | undefined => {
   const label = capturedLabel(answer, { referenceDate, text });
-  return label === undefined
+  // The label must read back as the teacher's answer does, or it teaches another event.
+  return label === undefined || !readsAlike(label, answer, { referenceDate, text })
     ? undefined
     : {
         messages: [
