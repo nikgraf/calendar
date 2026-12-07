@@ -701,6 +701,48 @@ The bench since calendars, lists and the acts (509 cases and 769 turns,
   six of thirteen right (v4 five). A whole date before today is not
   held ("the last Friday of January" came back a year early on both).
 
+The bench since the copy, the stretch and capture (529 cases and 806
+turns, 98 cases blind; 140 sentences for find a time, 30 blind; 111
+questions, 6 blind; 78 capture texts, 25 blind), read as of Wednesday
+2026-11-25:
+
+| Model        | At         | Cases   | Turns   | Open    | Blind |
+| ------------ | ---------- | ------- | ------- | ------- | ----- |
+| Assistant v5 | `d57e3c41` | 471/529 | 748/806 | 390/431 | 81/98 |
+| Assistant v6 | `65c8f7eb` | 497/529 | 773/806 | 409/431 | 88/98 |
+
+- v5 to v6: 36 cases fixed, 10 broke, more than chance (p < 0.001). By
+  tag, v5 then v6: stretch 1 and 8 of 9, copy 0 and 5 of 5, again 8 and
+  15 of 16, holiday 2 and 4 of 4, German 119 and 128 of 135. By part:
+  date 538 and 554 of 561, title 537 and 544 of 550; notes and the
+  calendar or list stay level.
+- The seven open cases v6 broke: a calendar said as a lead-in left out,
+  an unlisted calendar and an unlisted list answered with a listed one,
+  two long phrases' notes left out, a German place left out, and a
+  dinner's title that keeps who it is with.
+- Find a time, v5 then v6: 124 and 127 of 140 without the word rules,
+  131 and 136 with; neither is told apart from chance (6 fixed and 3
+  broke, p = 0.51; 6 and 1, p = 0.13).
+- Ask your calendar, v5 then v6: 106 and 108 of 111 (three fixed, one
+  broke).
+
+Capture, the same day for every model (each case reads on its own
+`today`):
+
+| Model                       | Cases | Open  | Blind | Found   | Times   | Place   | Made up |
+| --------------------------- | ----- | ----- | ----- | ------- | ------- | ------- | ------- |
+| The teacher                 | 73/78 | 52/53 | 21/25 | 120/120 | 120/120 | 116/120 | 4       |
+| Assistant v6                | 56/78 | 43/53 | 13/25 | 113/120 | 105/120 | 107/120 | 11      |
+| Apple's model, old prompt   | 1/77  |       |       | 94/119  | 18/119  | 19/119  | 19      |
+| Assistant v5 (never taught) | 0/78  |       |       | 0/120   | 0/120   | 0/120   | 0       |
+
+- Apple's model was read before the last case was written, with the
+  prompt and schema capture had until v6, and scored again from its
+  lines (`MODEL_BENCH_RESCORE`): every event it finds is all day.
+- v6's weak kinds of text: posters 7 of 14, texts with several events
+  13 of 22, recognised images 8 of 13, doors before a start 2 of 4. Ten
+  of its eleven made-up events are in English texts.
+
 A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:
 

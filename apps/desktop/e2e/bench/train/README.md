@@ -413,7 +413,8 @@ half of them (the `arguments` of `lr_schedule` in `lora.yaml`): v1 ran
 4,496 over 5,994 rows, v2 8,328 over 11,103 (about 12 hours on an M5
 Pro, the adapter saved every 200), v3 10,360 over 13,812 (about 18
 hours), v4 12,867 over 17,154 (about 24 hours), v5 14,252 over 19,002
-(about 22 hours, and five and a half more asleep). The run waits while
+(about 22 hours, and five and a half more asleep), v6 16,854 over 22,471
+with `chunked_lora.py` (4 hours 33 minutes). The run waits while
 the Mac sleeps, and a closed lid on battery puts it to sleep whatever
 `caffeinate` holds: keep it open and on power. Things that cost time to
 find out:
@@ -517,6 +518,35 @@ find out:
   v5 is the last adapter: the most turns, level on the finder sentences
   and one question short of the most. Of its turns asked with calendars
   or lists in the prompt 476 of 594 agree, of those without 129 of 180.
+
+  v6's on its 1,187 held-back rows, the captures counted apart: a text
+  agrees when its events, read as the app reads them, have the same
+  days, last days, times, places and titles (as written), and the
+  event count is the texts whose answer has as many events as the
+  teacher's:
+
+  | Adapter       | Turns (838) | Find a time (117) | Questions (120) | Captures (112) | Event count (112) |
+  | ------------- | ----------- | ----------------- | --------------- | -------------- | ----------------- |
+  | 10,000        | 656         | 90                | 79              | 52             | 88                |
+  | 11,000        | 652         | 92                | 90              | 52             | 89                |
+  | 12,000        | 659         | 96                | 93              | 53             | 88                |
+  | 13,000        | 651         | 98                | 90              | 53             | 87                |
+  | 14,000        | 656         | 94                | 88              | 52             | 87                |
+  | 15,000        | 660         | 94                | 91              | 55             | 89                |
+  | 16,000        | 669         | 96                | 89              | 55             | 92                |
+  | 16,600        | 662         | 95                | 92              | 55             | 90                |
+  | 16,854 (last) | 664         | 96                | 92              | 57             | 89                |
+
+  v6 is the adapter of 16,000. It ties with the last on the sum (909),
+  with the most turns and the most event counts right, four questions
+  short of the most (12,000's 93); the last has three more questions and
+  two more whole captures, and once answered a short German letter with
+  a loop that ran to the token cap (11,000 and 14,000 did so once each;
+  16,000 and the adapters beside it never). On capture's parts 16,000
+  is ahead: days 89 and 86 of 112, times 90 and 86, titles level at 63
+  (the teacher's wording is seldom met word for word). Of its turns asked with
+  calendars or lists in the prompt 521 of 643 agree, of those without
+  148 of 195.
 
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
