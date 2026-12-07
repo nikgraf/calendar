@@ -50,6 +50,11 @@ The class found in the most PRs (54), almost all by Opus.
 - Does the test rely on a fake behaving like the real thing (a released
   recorder that throws, EventKit's DST hours, a clock frozen through
   sleep)? Does the fake?
+- A test, a walkthrough or a screenshot that shows a value being chosen
+  (a calendar, a list, a day): is it another one than the default the
+  item opens with? "Put it in my Family calendar" proved nothing on a
+  profile whose new events open in Family; the "before" shot on `main`
+  showed the same card (model v5).
 - For generated fault sequences, does an assertion prove each required
   fault reached a write? Does the model allow the engine's documented
   intermediate states, including a conflict after our own lost write?
@@ -263,6 +268,18 @@ The class found in the most PRs (54), almost all by Opus.
   (dates, times, repeats) that stays: run it over negation, German and
   compound forms, a venue named like a weekday, words a caller already
   knows are a date (Ask's `to: "May"`), and the bench.
+- A check on what the model answered (a hold, a drop, a correction):
+  what else does it catch? Ask the published file, and the one before
+  it, phrases the check is not meant for and phrases next to the ones
+  it is. The hold on a day the model worked out was written for "another
+  one in two weeks", said to a copy; the probe showed the same wrong
+  date for "push it back two weeks" in any later turn, far named days
+  passing, and holidays by name held with them (model v5). The docs,
+  the release notes and the PR say what was measured, not what was
+  first seen.
+- A reason shown under the Mac's Assistant field is one line (about 55
+  characters at 1280 px, the rest behind a tooltip): does the part that
+  says what to do come first, or fit?
 - A new field that takes dictation: does typing into it end hands-free
   dictation, and does leaving its screen (another tab) end it, as the
   Assistant's fields do? Ask's missed both (Codex round 2).
