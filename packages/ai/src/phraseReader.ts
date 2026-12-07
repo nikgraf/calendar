@@ -108,7 +108,7 @@ const writesLastDay = (answer: unknown, referenceDate: string): boolean => {
 const WHOLE_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** What a later turn is told when the day it wrote is one the model worked out. */
-const DAY_WORKED_OUT = 'Couldn’t tell which day you mean. Say a date, like “on the 21st”.';
+const DAY_WORKED_OUT = 'Which day? Say a date, like “on the 21st”.';
 
 /**
  * Whether a later turn's answer wrote a day the model worked out by

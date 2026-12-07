@@ -223,7 +223,7 @@ describe('tunedReader, a later turn', () => {
       tunedReader(worked.model).change({ ...input, utterance: 'another one in two weeks' }),
     ).resolves.toEqual({
       kind: 'rejected',
-      reason: 'Couldn’t tell which day you mean. Say a date, like “on the 21st”.',
+      reason: 'Which day? Say a date, like “on the 21st”.',
     });
     // The same day is taken where the words hold its year, in four digits or two.
     for (const utterance of ['on 10 December 2026', 'am 10.12.26']) {
