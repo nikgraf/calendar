@@ -515,7 +515,13 @@ export const useEventEditorModel = ({
    * asked about.
    */
   confirm: (request: EditorConfirmRequest) => Promise<boolean>;
-  onClose: () => void;
+  /**
+   * The editor's own close, once Save or Delete went through. A promise
+   * keeps the write in force until it settles: Save and Delete stay taken,
+   * and nothing counts as unsaved, while the editor waits to go (the Mac's
+   * waits for the grid to hold the write).
+   */
+  onClose: () => void | Promise<void>;
   /**
    * Called when Save went through, right before `onClose` — the only way a
    * caller can tell a saved editor from a dismissed one (capture marks its
@@ -1231,7 +1237,7 @@ export const useEventEditorModel = ({
         await mutations.moveEvent(move);
       }
       onSaved?.(created);
-      onClose();
+      await onClose();
     } catch (error) {
       setError(String(error));
     }
@@ -1285,7 +1291,7 @@ export const useEventEditorModel = ({
           eventId: existing.id,
         });
       }
-      onClose();
+      await onClose();
     } catch (error) {
       setError(String(error));
     }

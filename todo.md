@@ -22,6 +22,15 @@ was written; re-verify before starting one.
       trigger by it, taking the trigger's own margin off the trigger's
       width, so the content is clipped (the view menu's "▾"; SDK 57's
       `matchContents` host ignored the margin instead).
+- [ ] File an effect issue (worked around here; not filed yet): in 4.1.4
+      the atom `Atom.withReactivity` makes stops listening as soon as
+      nothing reads it, while the atom beneath keeps its value for the
+      registry's idle time, so an invalidation in that time is lost and a
+      read soon after returns the value from before it, with no refetch
+      (`withReactivity` in `effect/src/reactivity/Atom.ts`; the repro is
+      the "missed while unread" test in `packages/app-state/src/atoms.test.ts`).
+      Our workaround to point at: `reactive` in
+      `packages/app-state/src/atoms.ts`.
 
 ## Tier 1 — CI and distribution
 

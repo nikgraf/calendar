@@ -1219,6 +1219,16 @@ was cut (pruned 2026-11-17).
   blocks one account's copy. Rejected: a new `account:calendar:id`
   string (an edited occurrence would change key). Open: iOS has no e2e
   for it; its fixture signs in one Google account.
+- **The Mac's editor closes once the grid holds its write** (2026-12-07,
+  #417) — Save and Delete close the editor once the grid's events, to-dos
+  and today's overdue to-dos are read again (a second at most), and hold
+  the write until then; each close waits and ends on its own. Closing on
+  the reply showed a moved event at its old time for a frame, where a
+  click opened a new event. Every read drops its rows once unread
+  (`reactive`): effect 4.1.4's `withReactivity` missed a write meanwhile.
+  Rejected: a wait in the test; drafts drawn on after the close; keeping
+  the 400 ms cache. Open: the iPhone's sheet still closes on the reply;
+  the effect issue is not filed yet (todo.md).
 
 ## Invitees, contacts and birthdays
 

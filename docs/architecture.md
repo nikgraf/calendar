@@ -18,7 +18,7 @@ React UI (desktop renderer / iOS)
   ▼
 @effect/atom-react atoms                 (packages/app-state/src/atoms.ts)
   │  Atom.runtime(Layer.succeed(AppBackend, client))
-  │  reads: Atom.withReactivity([...keys])   writes: runtime.fn({reactivityKeys})
+  │  reads: reactive([...keys])              writes: runtime.fn({reactivityKeys})
   ▼
 BackendClient                            (packages/core/src/backend.ts)
   │  desktop: RpcClient over an Electron IPC frame channel
@@ -2272,6 +2272,18 @@ gateway carries all of it. Details, limits and the threat model:
   shows an event that delete took (`deleteTakes`: the event, or with a
   series' scope its siblings; an editor opened on one meanwhile
   included), so a late reply never closes what was opened since.
+  Save and Delete close it once the grid holds the write too: the write
+  invalidates the range before its reply, and the panel goes when the
+  grid's events, tasks and today's overdue to-dos are no longer being
+  read again (`useGridRefreshing`), at most a second later — closing on
+  the reply took the drafts off over rows from before the write, so a
+  moved event stood back at its old time for a frame or more. The write
+  holds until then: `onClose` returns a promise the editor models await,
+  resolved once the panel lets the editor go, so Save and Delete stay
+  taken and nothing reads as unsaved while it waits (a Save pressed
+  again in the wait wrote the item twice). Each close waits and ends on
+  its own (`editorClose.ts`): a late reply waits for nothing, and an
+  older close's end leaves a newer one waiting.
   Every other way the panel changes goes through one gate
   (`CalendarApp`'s `setPanel`): while the editor holds something it
   would lose (`useThreadEditor().unsaved`, or words in the Assistant's
