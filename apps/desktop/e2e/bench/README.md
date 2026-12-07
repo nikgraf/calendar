@@ -480,7 +480,9 @@ teacher's prompt read 85 of the 86 right on the first day and 108 of the
 another way than the day before (it thinks before it answers and is not
 the same run to run). Model v4 (the first trained on
 the job, 2026-12-05) reads 83: 46 of 47 in English, 37 of 39 in German;
-v3 reads none.
+v3 reads none. Model v5 (2026-12-07) reads 106 of the 111, 58 of 61 in
+English and 48 of 50 in German, where v4 reads 87: the first 86 stay at
+83, and of the 25 added for the acts it reads 23.
 
 ## Where the models stand
 
@@ -571,13 +573,63 @@ cases' written words:
   one run in three), and "David am Praterstern abholen, morgen um halb
   sechs" at 05:30 (about every second run, not this one).
 
+The bench since calendars, lists and the acts (509 cases and 769 turns,
+92 cases blind; 140 sentences for find a time, 30 blind; 111 questions,
+6 blind), read as of Wednesday 2026-11-25:
+
+| Model                               | At         | Cases   | Turns   | Open    | Blind |
+| ----------------------------------- | ---------- | ------- | ------- | ------- | ----- |
+| Assistant v4                        | `a41f1c24` | 442/509 | 698/769 | 367/417 | 75/92 |
+| Assistant v5                        | `a41f1c24` | 466/509 | 726/769 | 386/417 | 80/92 |
+| Assistant v5, names in every prompt | `a41f1c24` | 466/509 | 725/769 | 385/417 | 81/92 |
+
+- v4 to v5: 46 cases fixed, 22 broke, more than chance (p = 0.005). The
+  gain is the 73 new cases, 32 and 63: a calendar said 14 and 33 of 38,
+  a list 4 and 18 of 19, another one like an entry 10 and 11 of 14 (v4
+  was asked with the cases' names too, which it never learnt). On the
+  436 cases before, 410 and 403: 12 fixed and 19 broke, not told apart
+  from chance (p = 0.28).
+- The fifteen open cases of the 436 that v5 broke: four titles keep the
+  weekday that was said ("Flight Sunday", "Movie Friday", "Demo
+  Wednesday", "Retro Thursday"); a train "from Westbahnhof" keeps the
+  station in its title and has no place, in both languages; "at
+  Kaffemik" is left out, "morgen" lands on today once, "wendsday" on a
+  Tuesday; a note is written "Zuweisung" for "Zeugnis", a long phrase
+  misses on its note and a long German one is read as a to-do; a weekly
+  sync "for half an hour" loses its repeat, "10 minutes later" leaves
+  the start, and a shift with an alert changes what it did not say.
+- With the default names in every prompt
+  (`MODEL_BENCH_CONTAINERS=default`) v5 reads the same 466: four cases
+  fixed and four broke, so a person's calendars and lists in the prompt
+  cost the other readings nothing.
+- Find a time, v4 then v5: 118 and 124 of 140 without the word rules,
+  121 and 131 with. The title is right in all 140, with the rules and
+  without: the five v4 broke are back, and of the sixteen new sentences
+  that name nothing to plan 15 are right in all (v4: 10). On the 124
+  sentences before: 108 and 109 without the rules, 111 and 116 with. The
+  five open sentences v5 still misses with the rules are all days: a
+  fortnight said as "14 days" twice, and days with some taken out (a
+  weekday but Wednesday, this week without the weekend).
+- Ask your calendar, v4 then v5: 87 and 106 of 111. The 86 questions
+  before stay at 83 (three fixed, three broke); the 25 new ones are the
+  acts and what words cannot do there.
+- **An amount said to a copy is v5's weak spot** (probed on the published
+  file, not a bench case): "Plan another one in two weeks", "in a
+  month", "six months after that" come back as a whole date the model
+  worked out itself, the same day four weeks from today for eleven of
+  twelve such phrases, whatever was said before and whichever day the
+  draft is on. A day that is named ("next Friday", "on the 18th",
+  "tomorrow", "a week from today") is right. The `again` rows taught it
+  that (train/README.md, the sixth round): the next round has to teach
+  the amount as said.
+
 A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:
 
 ```bash
 MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_TODAY=2026-11-25 \
-  MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v5 \
-  MODEL_BENCH_COMPARE=<v4's report> \
+  MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v6 \
+  MODEL_BENCH_COMPARE=<v5's report> \
   pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 

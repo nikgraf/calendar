@@ -303,6 +303,19 @@ back (507, 267, 117, 120); 10,210 English and 9,803 German. The longest
 row is 429 tokens of the 1,024 a row may have (`lengths.py`). The new
 bench cases took 14 earlier threads out at export (`left` 253, v4 239).
 
+What it gave is in the bench README (Where the models stand): the names
+and the acts learnt, the find-a-time titles back, the earlier cases level
+with v4. What it did not: **an amount said to a copy**. "Plan another
+one in two weeks" comes back as a whole date the model worked out, and a
+wrong one. The `again` rows are why. Their threads were written with the
+entry on a day of its own, later than the thread's today, so where the
+words give an amount the teacher counted it from the entry's day, and
+the answer to learn is a whole date that `said` cannot write as the
+amount, which counts from today: twelve of the fourteen such rows to
+train on, too few and of a kind a model this size cannot work out. The
+next round writes those threads as the app's copy waits, on today, and
+more of them, so that the answer to learn is the amount as said ("+2w").
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -318,9 +331,11 @@ are `(3 × rows + 3) / 4` iterations, and the learning rate decays over
 half of them (the `arguments` of `lr_schedule` in `lora.yaml`): v1 ran
 4,496 over 5,994 rows, v2 8,328 over 11,103 (about 12 hours on an M5
 Pro, the adapter saved every 200), v3 10,360 over 13,812 (about 18
-hours), v4 12,867 over 17,154 (about 24 hours), v5 14,252 over 19,002. The run waits while the Mac sleeps, and a closed lid puts it to
-sleep whatever `caffeinate` holds: keep it open and on power. Things
-that cost time to find out:
+hours), v4 12,867 over 17,154 (about 24 hours), v5 14,252 over 19,002
+(about 22 hours, and five and a half more asleep). The run waits while
+the Mac sleeps, and a closed lid on battery puts it to sleep whatever
+`caffeinate` holds: keep it open and on power. Things that cost time to
+find out:
 
 - **Qwen3.5 trains slowly in MLX.** Three of four layers are recurrent
   (gated delta rule). MLX computes them with a Metal kernel that has no
@@ -381,6 +396,23 @@ that cost time to find out:
   short of the most, and the most in all with 12,400. The last adapter
   and 12,000 write the same find-a-time titles on the bench, so no
   adapter of this run avoids them.
+
+  v5's on its 1,011 held-back rows:
+
+  | Adapter       | Turns (774) | Find a time (117) | Questions (120) |
+  | ------------- | ----------- | ----------------- | --------------- |
+  | 10,000        | 594         | 95                | 94              |
+  | 11,000        | 601         | 93                | 90              |
+  | 12,000        | 603         | 98                | 92              |
+  | 13,000        | 598         | 98                | 92              |
+  | 13,400        | 595         | 97                | 92              |
+  | 13,800        | 599         | 98                | 92              |
+  | 14,200        | 597         | 98                | 93              |
+  | 14,252 (last) | 605         | 98                | 93              |
+
+  v5 is the last adapter: the most turns, level on the finder sentences
+  and one question short of the most. Of its turns asked with calendars
+  or lists in the prompt 476 of 594 agree, of those without 129 of 180.
 
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
