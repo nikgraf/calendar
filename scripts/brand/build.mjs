@@ -262,7 +262,7 @@ try {
   await iconExports('default', 'solunivo.svg');
   await iconExports('dark', 'solunivo-dark.svg');
   // Solunivo Beta (the desktop app built from every push to main) runs
-  // beside the production app: the same page with a BETA pill above the date.
+  // beside the production app: the same page with an ultramarine fold.
   await iconExports('beta', 'solunivo-beta.svg');
   for (const file of await readdir(join(brand, 'logos'))) {
     if (file.endsWith('.svg')) {
