@@ -151,7 +151,7 @@ export const serverPlace = (baseUrl: string): string => {
  * what goes to it, and where it is.
  */
 export const serverPromise = (baseUrl: string): string =>
-  `The Assistant sends what you say, with the draft, the calendar and list names and today’s date, to the model server at ${serverPlace(baseUrl)}. Large models read it best.`;
+  `The Assistant sends what you say, find a time’s sentences, your questions and the text you share, with the draft, your calendar and list names and today’s date, to the model server at ${serverPlace(baseUrl)}. Large models read it best.`;
 
 /**
  * What stands in the Assistant's place while the chosen server cannot

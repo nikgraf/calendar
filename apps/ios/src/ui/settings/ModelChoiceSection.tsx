@@ -1,6 +1,6 @@
 import { type EndpointProbe, type ServedKind, SERVED_DEFAULTS } from '@calendar/ai';
 import { type ModelChoice, useAction } from '@calendar/app-state';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   type ModelChoiceView,
   setModelChoice,
@@ -54,6 +54,16 @@ function ServerFields({
   const [probe, setProbe] = useState<Probe>({ kind: 'idle' });
   const saving = useAction();
   const now: TestInputs = { apiKey, baseUrl };
+  // Counts edits of what a test asks with: a late answer fills no model after one.
+  const edits = useRef(0);
+  const editUrl = (value: string) => {
+    edits.current += 1;
+    setBaseUrl(value);
+  };
+  const editKey = (value: string) => {
+    edits.current += 1;
+    setApiKey(value);
+  };
   const shown =
     probe.kind !== 'idle' && probe.for.apiKey === apiKey && probe.for.baseUrl === baseUrl
       ? probe
@@ -62,6 +72,7 @@ function ServerFields({
 
   const test = async () => {
     const asked = now;
+    const editsBefore = edits.current;
     setProbe({ for: asked, kind: 'probing' });
     const result = await testServer({ apiKey: asked.apiKey, baseUrl: asked.baseUrl, kind });
     setProbe((current) =>
@@ -70,7 +81,7 @@ function ServerFields({
         : current,
     );
     const [first] = result.models;
-    if (result.reachable && first !== undefined) {
+    if (edits.current === editsBefore && result.reachable && first !== undefined) {
       setModel((current) => (current === '' ? first : current));
     }
   };
@@ -86,7 +97,7 @@ function ServerFields({
     <Section
       footer={
         saving.error ??
-        'What you say to the Assistant, the drafts it changes and the text you share are sent to this server. Large models read it best. A server outside your network needs an https address.'
+        'What you say to the Assistant with the draft and your calendar and list names, find a time’s sentences, your questions and the text you share are sent to this server. Large models read it best. A server outside your network needs an https address.'
       }
       header="Server"
     >
@@ -95,7 +106,7 @@ function ServerFields({
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
-        onChangeText={setBaseUrl}
+        onChangeText={editUrl}
         placeholder={SERVED_DEFAULTS[kind].baseUrl}
         testID="model-url"
         value={baseUrl}
@@ -114,7 +125,7 @@ function ServerFields({
           accessibilityLabel="API key"
           autoCapitalize="none"
           autoCorrect={false}
-          onChangeText={setApiKey}
+          onChangeText={editKey}
           placeholder={
             choice.hasApiKey ? 'API key: leave empty to keep it' : 'API key, if the server asks'
           }

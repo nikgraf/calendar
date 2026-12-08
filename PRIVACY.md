@@ -102,8 +102,8 @@ Calendar, Apple Reminders and your address book, for the same purposes.
   the sentences you type into find a time; your questions to Ask your
   calendar; and the text you paste or share, or that is read off a
   screenshot, up to 4,000 characters; each with today's date and your
-  time zone. An API key you enter is kept in the device's keychain (on
-  the Mac encrypted by the system) and sent only to that server. It is
+  time zone. An API key you enter is kept encrypted on the device (on
+  the iPhone in its Keychain) and sent only to that server. It is
   off your device only if you point it there. Dictation and text
   recognition stay on the device either way.
 - **Goes where you send it.** Settings can be exported as a file, and the

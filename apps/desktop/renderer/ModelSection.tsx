@@ -236,8 +236,9 @@ export function ModelSection() {
               className="rounded-control bg-fill p-2 text-xs text-ink"
               data-testid="model-remote-notice"
             >
-              This server is not on this Mac: what you say to the Assistant, the drafts it changes
-              and the text you paste are sent to it.
+              This server is not on this Mac: what you say to the Assistant with the draft and your
+              calendar and list names, find a time’s sentences, your questions and the text you
+              paste are sent to it.
             </p>
           ) : null}
           <div className="flex items-center gap-2">
