@@ -703,7 +703,7 @@ describe('The editor’s Assistant and Form views', () => {
 
     // Without a day again, by hand.
     await openLoose();
-    await cdp.clickTestId('task-remove-due-date');
+    await cdp.clickTestId('task-due-none');
     await cdp.waitUntil(exists, 'task-no-due-date');
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));

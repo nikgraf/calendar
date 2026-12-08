@@ -1425,7 +1425,7 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   `draft-was` on the grid, `find-time` and its
   `find-time-window/bounds/days/duration-*`, `find-time-search`,
   `find-time-slot-<n>` (the event form's finder), `mode-event/task/reminder` (a
-  kind with nowhere to go is not rendered), `task-remove-due-date`,
+  kind with nowhere to go is not rendered), `task-due-none` / `task-due-date` / `task-due-time` (the task forms' Due mode; `task-no-due-date` under None),
   `sidebar`, `sync-footer`, `panel` (`data-panel-kind`), `inspector`,
   `editor`, `editor-notes`, `task-done`, `panel-task-<id>`,
   `week-scroller`, `week-grid`, `today-header`, `now-line`,

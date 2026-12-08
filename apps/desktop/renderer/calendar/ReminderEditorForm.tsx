@@ -6,7 +6,7 @@ import {
 } from '@calendar/app-state';
 import type { TaskRecord } from '@calendar/core';
 import { TaskDoneToggle } from './TaskDoneToggle.tsx';
-import { NoDueDate, RemoveDueDate } from './NoDueDate.tsx';
+import { DueMode } from './DueMode.tsx';
 import { RepeatRuleFields } from './RepeatRuleFields.tsx';
 import { FIELD_CLASS, LABEL_CLASS } from '../ui/fieldStyles.ts';
 import { TaskListSelect } from './TaskListSelect.tsx';
@@ -58,45 +58,31 @@ export function ReminderEditorForm({
         {task ? <TaskDoneToggle task={task} /> : null}
       </div>
       <TaskListSelect disabled={Boolean(task) && !taskModel.canMoveList} taskModel={taskModel} />
-      {taskModel.dated ? (
-        <div className="flex gap-3">
-          <label className={`${LABEL_CLASS} flex-1`}>
-            <span className="flex items-center justify-between">
-              Due
-              <RemoveDueDate onRemove={taskModel.clearDueDate} />
-            </span>
+      <div className="flex flex-col gap-2">
+        <DueMode taskModel={taskModel} withTime />
+        {taskModel.dated ? (
+          <div className="flex gap-3">
             <input
-              className={`${FIELD_CLASS} mt-1`}
+              aria-label="Due date"
+              className={`${FIELD_CLASS} min-w-0 flex-1`}
               onChange={(input) => taskModel.setDueDate(input.target.value)}
               ref={dateFlash}
               type="date"
               value={taskModel.dueDate}
             />
-          </label>
-          <label className={`${LABEL_CLASS} flex-1`}>
-            <span className="flex items-center gap-2">
+            {taskModel.timed ? (
               <input
-                aria-label="At a time"
-                checked={taskModel.timed}
-                onChange={(input) => taskModel.setTimed(input.target.checked)}
-                type="checkbox"
+                aria-label="Due time"
+                className={`${FIELD_CLASS} min-w-0 flex-1`}
+                onChange={(input) => taskModel.setDueTime(input.target.value)}
+                ref={timeFlash}
+                type="time"
+                value={taskModel.dueTime}
               />
-              Time
-            </span>
-            <input
-              aria-label="Due time"
-              className={`${FIELD_CLASS} mt-1`}
-              disabled={!taskModel.timed}
-              onChange={(input) => taskModel.setDueTime(input.target.value)}
-              ref={timeFlash}
-              type="time"
-              value={taskModel.dueTime}
-            />
-          </label>
-        </div>
-      ) : (
-        <NoDueDate onAdd={taskModel.addDueDate} />
-      )}
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       <div>
         <span className={LABEL_CLASS}>Priority</span>
         <SegmentedControl

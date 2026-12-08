@@ -1,7 +1,7 @@
 import type { useTaskEditorModel } from '@calendar/app-state';
 import type { TaskRecord } from '@calendar/core';
 import { TaskDoneToggle } from './TaskDoneToggle.tsx';
-import { NoDueDate, RemoveDueDate } from './NoDueDate.tsx';
+import { DueMode } from './DueMode.tsx';
 import { FIELD_CLASS, LABEL_CLASS } from '../ui/fieldStyles.ts';
 import { TaskListSelect } from './TaskListSelect.tsx';
 import { useFieldFlash } from '../ui/useFlash.ts';
@@ -43,23 +43,19 @@ export function TaskEditorForm({
         />
         {task ? <TaskDoneToggle task={task} /> : null}
       </div>
-      {taskModel.dated ? (
-        <label className={LABEL_CLASS}>
-          <span className="flex items-center justify-between">
-            Due
-            <RemoveDueDate onRemove={taskModel.clearDueDate} />
-          </span>
+      <div className="flex flex-col gap-2">
+        <DueMode taskModel={taskModel} withTime={false} />
+        {taskModel.dated ? (
           <input
-            className={`${FIELD_CLASS} mt-1`}
+            aria-label="Due date"
+            className={FIELD_CLASS}
             onChange={(input) => taskModel.setDueDate(input.target.value)}
             placeholder="YYYY-MM-DD"
             ref={dateFlash}
             value={taskModel.dueDate}
           />
-        </label>
-      ) : (
-        <NoDueDate onAdd={taskModel.addDueDate} />
-      )}
+        ) : null}
+      </div>
       <TaskListSelect disabled={Boolean(task) && !taskModel.canMoveList} taskModel={taskModel} />
       <label className={LABEL_CLASS}>
         Notes

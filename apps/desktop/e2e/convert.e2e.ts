@@ -193,7 +193,9 @@ describe('Converting between events and tasks', () => {
       await cdp.evaluate(($, title: string) => $.el<HTMLInputElement>(title)!.value, TITLE),
     ).toBe('Water plants');
     expect(
-      await cdp.evaluate(($) => $.el<HTMLInputElement>('input[aria-label="At a time"]')!.checked),
+      await cdp.evaluate(
+        ($) => $.el('[data-testid="task-due-time"]')!.getAttribute('aria-checked') === 'true',
+      ),
     ).toBe(true);
     expect(
       await cdp.evaluate(($) => $.el<HTMLInputElement>('input[aria-label="Due time"]')!.value),
@@ -247,7 +249,9 @@ describe('Converting between events and tasks', () => {
       await cdp.evaluate(($, title: string) => $.el<HTMLInputElement>(title)!.value, TITLE),
     ).toBe('Plain event');
     expect(
-      await cdp.evaluate(($) => $.el<HTMLInputElement>('input[aria-label="At a time"]')!.checked),
+      await cdp.evaluate(
+        ($) => $.el('[data-testid="task-due-time"]')!.getAttribute('aria-checked') === 'true',
+      ),
     ).toBe(true);
     expect(
       await cdp.evaluate(($, list: string) => $.el<HTMLSelectElement>(list)!.value, LIST_SELECT),

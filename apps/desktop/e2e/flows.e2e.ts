@@ -1977,7 +1977,7 @@ describe('calendar desktop e2e', () => {
     await cdp.showEditorView('form');
     await cdp.clickButtonWithText('Task');
     await cdp.waitUntil(() => document.body.textContent.includes('New task'));
-    await cdp.clickTestId('task-remove-due-date');
+    await cdp.clickTestId('task-due-none');
     await cdp.waitUntil(($) => $.has('[data-testid="task-no-due-date"]'));
     await cdp.evaluate(($) => $.setValue('input[placeholder="Title"]', 'Sharpen the pencils'));
     await cdp.clickButtonWithText('Save');
@@ -2023,8 +2023,8 @@ describe('calendar desktop e2e', () => {
     };
     // Dated today by the drag above.
     await openFromRail();
-    await cdp.waitUntil(($) => $.has('[data-testid="task-remove-due-date"]'));
-    await cdp.clickTestId('task-remove-due-date');
+    await cdp.waitUntil(($) => $.has('[data-testid="task-due-none"]'));
+    await cdp.clickTestId('task-due-none');
     await cdp.waitUntil(($) => $.has('[data-testid="task-no-due-date"]'));
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));

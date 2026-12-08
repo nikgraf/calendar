@@ -950,7 +950,7 @@ describe('The draft thread', () => {
     expect(await cdp.evaluate(($, block: string) => $.has(block), TODO_BLOCK)).toBe(false);
 
     // Without a due day it has no place on the calendar.
-    await cdp.clickTestId('task-remove-due-date');
+    await cdp.clickTestId('task-due-none');
     await cdp.waitUntil(
       ($) => !$.has('[data-testid="draft-chip"]') && !$.has('[data-testid="draft-block"]'),
     );
