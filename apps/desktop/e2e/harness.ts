@@ -1289,10 +1289,12 @@ export interface LaunchOptions {
     readonly readMs?: number;
   };
   /**
-   * Absent (default): the real helper, so the ⌘K bar shows whatever this
-   * machine's Apple Intelligence allows. 'fixture': the deterministic model
-   * and text recognizer from @calendar/ai answer in the main process, so a
-   * spec can paste a text in the fixture grammar and assert the events.
+   * Absent (default): the Assistant's own model as `CALENDAR_ASSISTANT_MODEL`
+   * leaves it (off: not available) and the real helper's text recognizer.
+   * 'fixture': the deterministic model and text recognizer from
+   * @calendar/ai answer in the main process — for the own model and for
+   * any server chosen — so a spec can type or paste words in the fixture
+   * grammar and assert the events.
    */
   readonly model?: 'fixture';
   /**

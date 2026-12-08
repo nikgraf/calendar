@@ -17,7 +17,7 @@ import {
   type TaskRecord,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from 'react';
-import { assistantStatusOf, useAssistantModelState } from '../../ai/assistantModel.ts';
+import { useAssistant } from '../../ai/assistantModel.ts';
 import { desktopSpeech } from '../../ai/desktopSpeech.ts';
 import { LessonBanner } from '../../onboarding/LessonBanner.tsx';
 import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
@@ -210,8 +210,8 @@ export function AskPanel({
   thread: ReturnType<typeof useAskThread>;
   timeZone: string;
 }) {
-  const modelState = useAssistantModelState();
-  const ready = assistantStatusOf(modelState) === 'ready';
+  const assistant = useAssistant();
+  const ready = assistant.status === 'ready';
   const quick = useQuickAddModel({
     dropPhrase: thread.drop,
     // Hands-free waits for the question on its way, as typing does.
@@ -358,7 +358,7 @@ export function AskPanel({
         )}
       </div>
       <div className="border-t border-hairline px-3 pt-2 pb-3">
-        {ready || modelState === undefined ? (
+        {ready || assistant.status === null ? (
           <div className="flex items-center gap-2">
             <input
               aria-label="Type a question"
@@ -428,7 +428,7 @@ export function AskPanel({
             ) : null}
           </div>
         ) : (
-          <AssistantModelNotice state={modelState} />
+          <AssistantModelNotice assistant={assistant} />
         )}
         {quick.error ? (
           <p className="pt-1 text-xs text-danger" role="status">

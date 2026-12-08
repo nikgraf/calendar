@@ -7,10 +7,12 @@ import {
   PARAKEET_BYTES,
   PUBLISHED_MODEL,
   phrasesModelStatus,
+  serverPromise,
   speechModelStatus,
 } from '@calendar/ai';
 import { SETTINGS_HASH } from './settingsPanes.ts';
-import { useAssistantModelState } from './ai/assistantModel.ts';
+import { useAssistantModelState, useModelChoice } from './ai/assistantModel.ts';
+import { ModelSection } from './ModelSection.tsx';
 import { useParakeetState } from './ai/parakeetModel.ts';
 import { AssistantFlow } from './calendar/assistant/AssistantFlow.tsx';
 import { Button } from './ui/Button.tsx';
@@ -88,16 +90,20 @@ function ModelItem({
 }
 
 /**
- * Settings › AI Model, first section: the Assistant. That it uses only
- * models on this Mac, how a phrase becomes an event (`AssistantFlow`), and
- * the two models with where each stands and its one action. The speech
- * model's switch and Delete stay in Dictation.
+ * Settings › AI Model, first section: the Assistant. Where what is said
+ * goes (only models on this Mac, or the server chosen), how a phrase
+ * becomes an event (`AssistantFlow`), the model it asks (`ModelSection`:
+ * its own or a server), and the models on this Mac with where each
+ * stands and its one action — the phrases model only while it is the one
+ * chosen. The speech model's switch and Delete stay in Dictation.
  */
 export function AssistantModelSection() {
+  const choice = useModelChoice();
   const state = useAssistantModelState();
   const speechState = useParakeetState();
+  const own = choice?.kind === 'own';
   const phrases =
-    state === undefined
+    state === undefined || !own
       ? undefined
       : phrasesModelStatus(state, {
           device: 'Mac',
@@ -115,11 +121,13 @@ export function AssistantModelSection() {
     >
       <h2 className="font-medium">Assistant</h2>
       <p className="mt-1 text-sm text-ink-secondary" data-testid="assistant-promise">
-        {flowPromise('Mac')}
+        {choice === undefined || own ? flowPromise('Mac') : serverPromise(choice.baseUrl)}
       </p>
       <h3 className="mt-4 mb-2 text-xs font-medium text-ink-secondary">How it works</h3>
       <AssistantFlow sizes={{ phrases: PUBLISHED_MODEL.bytes, speech: PARAKEET_BYTES }} />
-      <h3 className="mt-4 text-xs font-medium text-ink-secondary">Models</h3>
+      <h3 className="mt-4 mb-2 text-xs font-medium text-ink-secondary">Reads with</h3>
+      <ModelSection />
+      <h3 className="mt-4 text-xs font-medium text-ink-secondary">Models on this Mac</h3>
       <ul className="divide-y divide-hairline">
         {phrases === undefined ? null : (
           <ModelItem model="phrases" onAction={runPhrases} status={phrases} />

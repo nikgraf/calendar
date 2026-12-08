@@ -2,11 +2,7 @@ import { lessonDemoModel, tunedJobs } from '@calendar/ai';
 import { type AskActOpening, useAskThread } from '@calendar/app-state';
 import { type CalendarInfo, LESSON_ASK_QUESTION, type TaskListInfo } from '@calendar/core';
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from 'react';
-import {
-  assistantJobs,
-  assistantStatusOf,
-  useAssistantModelState,
-} from '../../ai/assistantModel.ts';
+import { useAssistant } from '../../ai/assistantModel.ts';
 import { backend } from '../../backend.ts';
 import { AskPanel } from './AskPanel.tsx';
 import { SearchPanel } from './SearchPanel.tsx';
@@ -32,10 +28,11 @@ export const useAskMode = ({
   readonly taskLists: ReadonlyArray<TaskListInfo>;
   readonly timeZone: string;
 }) => {
-  const ready = assistantStatusOf(useAssistantModelState()) === 'ready';
+  const assistant = useAssistant();
+  const ready = assistant.status === 'ready';
   const thread = useAskThread({
-    // The Ask lesson's question has an answer before the model is here.
-    ask: (ready ? assistantJobs : lessonJobs).ask,
+    // The Ask lesson's question has an answer before the model answers.
+    ask: (ready ? assistant.jobs : lessonJobs).ask,
     backend,
     calendars,
     onAct,

@@ -1,3 +1,5 @@
+import type { ServedProblem } from './served.ts';
+
 /**
  * The Assistant's own model, as both apps fetch and describe it: a
  * Qwen3.5 0.8B trained for the tuned path (`tuned.ts`), one GGUF file
@@ -134,6 +136,67 @@ export type AssistantDevice = 'iPhone' | 'Mac';
  */
 export const flowPromise = (device: AssistantDevice): string =>
   `The Assistant reads what you say only with models on this ${device}, never with an AI in the cloud.`;
+
+/** A model server as the Assistant's words name it: its host and port, or the URL as typed. */
+export const serverPlace = (baseUrl: string): string => {
+  try {
+    return new URL(baseUrl).host;
+  } catch {
+    return baseUrl;
+  }
+};
+
+/**
+ * The promise's counterpart while a model server is chosen (Settings):
+ * what goes to it, and where it is.
+ */
+export const serverPromise = (baseUrl: string): string =>
+  `The Assistant sends what you say, with the draft, the calendar and list names and today’s date, to the model server at ${serverPlace(baseUrl)}. Large models read it best.`;
+
+/**
+ * What stands in the Assistant's place while the chosen server cannot
+ * answer: why, and where to change it (`settings`, the device's own
+ * words for the place). The same words on both devices.
+ */
+export const serverNoticeCopy = (
+  {
+    baseUrl,
+    model,
+    problem,
+  }: {
+    readonly baseUrl: string;
+    readonly model: string;
+    readonly problem: ServedProblem | undefined;
+  },
+  settings: string,
+): ReadonlyArray<string> => {
+  const place = serverPlace(baseUrl);
+  switch (problem) {
+    case 'authRejected':
+      return [
+        `The model server at ${place} turned the API key down.`,
+        `Change the key in ${settings}. The Form works meanwhile.`,
+      ];
+    case 'modelMissing':
+      return [
+        `${model === '' ? 'No model is chosen' : `${model} is not`} on the model server at ${place}.`,
+        `Add it there, or choose another in ${settings}. The Form works meanwhile.`,
+      ];
+    default:
+      return [
+        `The model server at ${place} does not answer.`,
+        `Start it, or choose another model in ${settings}. The Form works meanwhile.`,
+      ];
+  }
+};
+
+/** Fits the Assistant's field while the chosen server cannot answer. */
+export const serverFieldCopy = (problem: ServedProblem | undefined): string =>
+  problem === 'modelMissing'
+    ? 'The model is not on the server'
+    : problem === 'authRejected'
+      ? 'The server turned the key down'
+      : 'The model server does not answer';
 
 const UNSUPPORTED: Readonly<Record<AssistantDevice, Readonly<Record<UnsupportedReason, string>>>> =
   {

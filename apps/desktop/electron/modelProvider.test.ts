@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GENERAL_FINDER_SCHEMA } from '@calendar/ai';
@@ -27,13 +27,16 @@ vi.mock('electron', () => ({
   },
 }));
 
-/** The module with its own settings file, as on a fresh launch. */
-const launch = async () => {
+/** The module with its own settings file, as on a fresh launch (`stored`: the file found). */
+const launch = async (stored?: Record<string, unknown>) => {
   vi.resetModules();
   keychain.held = null;
   keychain.refuses = false;
   const provider = await import('./modelProvider.ts');
   const dir = mkdtempSync(join(tmpdir(), 'solunivo-model-provider-'));
+  if (stored !== undefined) {
+    writeFileSync(join(dir, 'model-provider.json'), JSON.stringify(stored));
+  }
   provider.initModelProvider(dir);
   const file = () =>
     JSON.parse(readFileSync(join(dir, 'model-provider.json'), 'utf8')) as Record<string, unknown>;
@@ -41,6 +44,36 @@ const launch = async () => {
 };
 
 describe('model provider settings', () => {
+  it('asks the Assistant’s own model on a fresh Mac, and on one that had Apple’s model', async () => {
+    for (const stored of [undefined, { baseUrl: '', kind: 'apple', model: '' }]) {
+      const { provider } = await launch(stored);
+      expect(provider.getModelProvider()).toEqual({
+        ...provider.PROVIDER_DEFAULTS.own,
+        hasApiKey: false,
+      });
+      // No server to check or ask.
+      await expect(provider.providerStatus()).resolves.toEqual({
+        provider: 'own',
+        status: 'unavailable',
+      });
+      await expect(provider.providerGenerate(undefined, 'Hi')).rejects.toThrow('no model server');
+    }
+  });
+
+  it('keeps a server chosen before', async () => {
+    const { provider } = await launch({
+      baseUrl: 'http://studio.local:11434',
+      kind: 'ollama',
+      model: 'gemma4:e2b',
+    });
+    expect(provider.getModelProvider()).toEqual({
+      baseUrl: 'http://studio.local:11434',
+      hasApiKey: false,
+      kind: 'ollama',
+      model: 'gemma4:e2b',
+    });
+  });
+
   it('a kind switch made while a save encrypts its key applies after the save', async () => {
     const { file, provider } = await launch();
     await provider.setModelProvider({ kind: 'openai' });

@@ -10,22 +10,23 @@ import {
 import { BrowserWindow, safeStorage } from 'electron';
 
 /**
- * Which model answers the renderer's `model:generate`: Apple's on-device
- * Foundation Models through the Swift helper (the default, nothing to
- * configure), or a model served over HTTP on this Mac — Ollama's own API
- * with its preset, or any OpenAI-compatible endpoint (LM Studio,
- * llama-server, vLLM) — picked in Settings › AI Model. The choice, the
- * endpoint and the model name are device-local: this Mac's own, never
- * part of the settings document that travels between devices. An API
- * key, when a server wants one, is kept encrypted by safeStorage, never
- * in plain text, and never leaves this file as a value.
+ * Which model the Assistant asks, for all four of its jobs: its own
+ * (`own`, the default: the downloaded file on the bundled llama-server,
+ * electron/assistantModel/), or a model served over HTTP — Ollama's own
+ * API with its preset, or any OpenAI-compatible endpoint (LM Studio,
+ * llama-server, vLLM, a hosted API) — picked in Settings › AI Model.
+ * `model:generate` asks the server; the renderer asks its own model over
+ * `assistant:*`. The choice, the endpoint and the model name are
+ * device-local: this Mac's own, never part of the settings document that
+ * travels between devices. An API key, when a server wants one, is kept
+ * encrypted by safeStorage, never in plain text, and never leaves this
+ * file as a value.
  *
- * Only `generateJson` has a second home. Dictation and text recognition
- * stay with the helper (Apple's frameworks); a served model has no
- * microphone.
+ * Dictation and text recognition stay with the helper (Apple's
+ * frameworks), whichever model is chosen.
  */
 
-export type ModelProviderKind = 'apple' | 'ollama' | 'openai';
+export type ModelProviderKind = 'ollama' | 'openai' | 'own';
 
 export interface ModelProviderSettings {
   /** The server's base URL; for an OpenAI-compatible one, up to and including `/v1`. */
@@ -50,8 +51,8 @@ export interface ProviderStatusReply {
 }
 
 export const PROVIDER_DEFAULTS: Readonly<Record<ModelProviderKind, ModelProviderSettings>> = {
-  apple: { baseUrl: '', kind: 'apple', model: '' },
   ...SERVED_DEFAULTS,
+  own: { baseUrl: '', kind: 'own', model: '' },
 };
 
 const MAX_URL_CHARS = 512;
@@ -70,10 +71,10 @@ interface StoredSettings extends ModelProviderSettings {
 }
 
 let storePath: string | null = null;
-let stored: StoredSettings = PROVIDER_DEFAULTS.apple;
+let stored: StoredSettings = PROVIDER_DEFAULTS.own;
 
 const isKind = (value: unknown): value is ModelProviderKind =>
-  value === 'apple' || value === 'ollama' || value === 'openai';
+  value === 'own' || value === 'ollama' || value === 'openai';
 
 /** A URL the provider may call: http(s), bounded; anything else is refused. */
 const validBaseUrl = (value: unknown): value is string => {
@@ -92,6 +93,10 @@ export const initModelProvider = (userData: string): void => {
   storePath = join(userData, 'model-provider.json');
   try {
     const parsed = JSON.parse(readFileSync(storePath, 'utf8')) as Record<string, unknown>;
+    // Apple's model, the default before, is gone: the Assistant's own takes its place.
+    if (parsed['kind'] === 'apple') {
+      return;
+    }
     if (isKind(parsed['kind'])) {
       const defaults = PROVIDER_DEFAULTS[parsed['kind']];
       stored = {
@@ -107,7 +112,7 @@ export const initModelProvider = (userData: string): void => {
       };
     }
   } catch {
-    // No file yet, or an unreadable one: Apple's model, as on a fresh install.
+    // No file yet, or an unreadable one: the Assistant's own model, as on a fresh install.
   }
 };
 
@@ -116,7 +121,7 @@ const persist = () => {
     return;
   }
   // Temp file + rename, like the token store: a crash mid-write must not
-  // leave a truncated file that reads as "Apple" with the endpoint lost.
+  // leave a truncated file that reads as the own model with the endpoint lost.
   mkdirSync(dirname(storePath), { recursive: true });
   const temp = `${storePath}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify(stored, null, 2)}\n`, { mode: 0o600 });
@@ -272,34 +277,26 @@ const probeEndpoint = (
   settings: ModelProviderSettings,
   key: string | undefined,
 ): Promise<EndpointProbe> =>
-  settings.kind === 'apple'
+  settings.kind === 'own'
     ? Promise.resolve({ models: [], reachable: false })
     : probeServed({ baseUrl: settings.baseUrl, kind: settings.kind }, key, fetch);
 
 /**
- * Whether the active provider can answer now, and if not, why. The
- * provider can change while a probe is out (Settings, a slow server): an
- * answer for settings that are no longer current is thrown away and the
- * current ones asked instead.
+ * Whether the chosen server can answer now, and if not, why, with the
+ * endpoint the answer is for. The choice can change while a probe is out
+ * (Settings, a slow server): an answer for settings that are no longer
+ * current is thrown away and the current ones asked instead. With the
+ * own model chosen there is no server to ask: the renderer reads that
+ * model's state itself.
  */
-export const providerStatus = async (
-  appleStatus: () => Promise<{ detail?: string; status: string }>,
-): Promise<ProviderStatusReply> => {
+export const providerStatus = async (): Promise<ProviderStatusReply> => {
   const current = stored;
-  if (current.kind === 'apple') {
-    const apple = await appleStatus();
-    if (stored !== current) {
-      return providerStatus(appleStatus);
-    }
-    return {
-      ...(apple.detail ? { detail: apple.detail } : {}),
-      provider: 'apple',
-      status: apple.status === 'ready' ? 'ready' : 'unavailable',
-    };
+  if (current.kind === 'own') {
+    return { provider: 'own', status: 'unavailable' };
   }
   const probe = await probeEndpoint(current, await apiKey(current, current.baseUrl));
   if (stored !== current) {
-    return providerStatus(appleStatus);
+    return providerStatus();
   }
   const served = { endpoint: current.baseUrl, model: current.model, provider: current.kind };
   const status = servedStatusOf({ kind: current.kind, model: current.model }, probe);
@@ -307,9 +304,6 @@ export const providerStatus = async (
     ? { ...served, status: 'ready' }
     : { ...served, detail: status.problem, status: 'unavailable' };
 };
-
-/** The active provider is a served model, not the helper. */
-export const servedModelActive = (): boolean => stored.kind !== 'apple';
 
 /**
  * One question to the served model (`askServed`): the strict schema, or
@@ -324,7 +318,7 @@ export const providerGenerate = async (
 ): Promise<{ readonly json: string }> => {
   // One provider for the whole call, though Settings may change it while the key decrypts.
   const current = stored;
-  if (current.kind === 'apple') {
+  if (current.kind === 'own') {
     throw new Error('model provider: no model server is chosen');
   }
   const key = await apiKey(current, current.baseUrl);
@@ -345,7 +339,7 @@ export const testModelProvider = async (candidate: unknown): Promise<EndpointPro
     throw new Error('model provider: invalid settings');
   }
   const next = candidate as Record<string, unknown>;
-  if (!isKind(next['kind']) || next['kind'] === 'apple' || !validBaseUrl(next['baseUrl'])) {
+  if (!isKind(next['kind']) || next['kind'] === 'own' || !validBaseUrl(next['baseUrl'])) {
     throw new Error('model provider: invalid settings');
   }
   const baseUrl = next['baseUrl'].replace(/\/+$/, '');

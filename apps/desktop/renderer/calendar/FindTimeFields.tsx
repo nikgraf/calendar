@@ -1,7 +1,6 @@
 import {
   rescheduledEventExclusion,
   useFindTimeModel,
-  useModelAvailability,
   type useEventEditorModel,
 } from '@calendar/app-state';
 import {
@@ -11,23 +10,25 @@ import {
   FINDER_WINDOWS,
   formatSlotLabel,
 } from '@calendar/core';
-import { useFinder } from '../ai/assistantModel.ts';
+import { useAssistant } from '../ai/assistantModel.ts';
 import { backend } from '../backend.ts';
 import { Button } from '../ui/Button.tsx';
 import { FIELD_CLASS, LABEL_CLASS } from '../ui/fieldStyles.ts';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
-import { onWindowFocus } from '../ai/modelFocus.ts';
+import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
 
 /**
  * "Find a time" beside the event's date and times: a few presets over
  * the pure solver (window, hours, days, duration), a Search, and the
- * free slots as buttons — a pick moves the event there. With a model (the
- * Assistant's once it is here) a phrase fills the presets; without one
- * the finder works the same. The duration starts as the form's own.
+ * free slots as buttons — a pick moves the event there. While the
+ * Assistant's model answers (its own, or the server chosen) a sentence
+ * fills the presets; until then its notice stands in the sentence's
+ * place, and the presets work the same. The duration starts as the
+ * form's own.
  */
 export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEditorModel> }) {
-  const reads = useFinder();
-  const { status } = useModelAvailability(reads.model, onWindowFocus);
+  const assistant = useAssistant();
+  const { status } = assistant;
   const { existing, scope } = model;
   const finder = useFindTimeModel({
     backend,
@@ -35,7 +36,7 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
     durationMinutes: model.durationMinutes,
     // What the save will move or drop is not in its own way.
     excludeEvent: rescheduledEventExclusion(existing, scope, model.masterSeries),
-    finder: reads.finder,
+    finder: assistant.jobs.finder,
     onTitle: (title) => {
       if (model.title.trim() === '') {
         model.setTitle(title);
@@ -94,7 +95,9 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
             Read
           </Button>
         </div>
-      ) : null}
+      ) : status === null ? null : (
+        <AssistantModelNotice assistant={assistant} />
+      )}
       <SegmentedControl
         className="w-full"
         grow

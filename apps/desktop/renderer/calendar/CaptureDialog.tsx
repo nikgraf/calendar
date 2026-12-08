@@ -1,5 +1,5 @@
 import type { CaptureState } from '@calendar/app-state';
-import { useAssistantModelState } from '../ai/assistantModel.ts';
+import { useAssistant } from '../ai/assistantModel.ts';
 import { Dialog } from '../Dialog.tsx';
 import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
 
@@ -15,23 +15,31 @@ function CloseButton({ onClose }: { readonly onClose: () => void }) {
   );
 }
 
+/** What the dialog says above the notice, and once the model answers. */
+const leadOf = (served: boolean, ready: boolean): string =>
+  served
+    ? ready
+      ? 'The model server answers now. Paste the text or image again to find its events.'
+      : 'Events in a text or an image are found by the model server, which does not answer.'
+    : ready
+      ? 'The Assistant’s model is on this Mac now. Paste the text or image again to find its events.'
+      : 'Events in a text or an image are found by the Assistant’s model, which is not on this Mac.';
+
 /**
- * The Assistant's model is not on this Mac: its notice, as Ask your
- * calendar shows it (the download, its progress, a retry). The paste is
- * not kept: once the download lands the notice says so and asks for it
- * again.
+ * The Assistant's model cannot answer: its notice, as Ask your calendar
+ * shows it (the download, its progress, a retry; or the server that does
+ * not answer). The paste is not kept: once the model answers the dialog
+ * says so and asks for it again.
  */
 function ModelNotice({ onClose }: { readonly onClose: () => void }) {
-  const state = useAssistantModelState();
-  const ready = state?.kind === 'ready';
+  const assistant = useAssistant();
+  const ready = assistant.status === 'ready';
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-ink-secondary" data-testid="capture-model-lead">
-        {ready
-          ? 'The Assistant’s model is on this Mac now. Paste the text or image again to find its events.'
-          : 'Events in a text or an image are found by the Assistant’s model, which is not on this Mac.'}
+        {leadOf(assistant.kind === 'served', ready)}
       </p>
-      {state === undefined || ready ? null : <AssistantModelNotice state={state} />}
+      {ready ? null : <AssistantModelNotice assistant={assistant} />}
       <div className="flex justify-end">
         <CloseButton onClose={onClose} />
       </div>

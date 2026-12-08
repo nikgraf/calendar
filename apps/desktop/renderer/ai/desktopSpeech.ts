@@ -114,14 +114,12 @@ export const desktopSpeech: SpeechToText = {
 
   isSupported: async () => {
     // Same reasoning as iOS: readiness flags are false before first use;
-    // the helper's own status tells us whether its stack exists at all —
-    // not the model provider's, since a served model answers phrases on a
-    // Mac whose helper cannot transcribe — and prepare() decides the rest
-    // at use time.
+    // whether the helper answers tells us whether its stack exists at
+    // all — whatever model reads the phrases — and prepare() decides the
+    // rest at use time.
     try {
       // The helper runs, and with it SpeechAnalyzer (every macOS the app
-      // opens on has it). Apple Intelligence being off does not take
-      // dictation away: main answers only whether the binary responded.
+      // opens on has it): main answers only whether the binary responded.
       return (await window.calendarBridge.modelHelperStatus()).helper;
     } catch {
       return false;

@@ -9,7 +9,7 @@ import {
   lessonRows,
 } from '@calendar/core';
 import { useState } from 'react';
-import { assistantStatusOf, useAssistantModelState } from '../../ai/assistantModel.ts';
+import { useAssistant } from '../../ai/assistantModel.ts';
 import { useOnboardingEnabled } from '../../onboarding/enabled.ts';
 import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
@@ -57,13 +57,17 @@ export function GettingStartedCard({
   // Null until read: the empty fallback would draw "Add your accounts" for a beat.
   const accountCount = useAccountCount();
   const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
-  // The Create row says where the Assistant's model stands until it is
-  // ready: the download shows here, not in a dialog.
-  const model = useAssistantModelState();
+  // The Create row says where the Assistant's own model stands until it
+  // is ready: the download shows here, not in a dialog. Not while a model
+  // server is chosen: there is nothing to download.
+  const assistant = useAssistant();
   const createNote =
-    model === undefined || assistantStatusOf(model) === 'ready'
-      ? undefined
-      : createRowNote(model, { device: 'Mac' });
+    assistant.kind === 'own' &&
+    assistant.state !== undefined &&
+    assistant.status !== null &&
+    assistant.status !== 'ready'
+      ? createRowNote(assistant.state, { device: 'Mac' })
+      : undefined;
   if (!enabled || state === null || !cardVisible(state) || accountCount === null) {
     return null;
   }

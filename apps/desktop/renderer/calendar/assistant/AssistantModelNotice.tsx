@@ -1,29 +1,65 @@
-import { type AssistantModelState, noticeCopy, PUBLISHED_MODEL } from '@calendar/ai';
+import { noticeCopy, PUBLISHED_MODEL, serverNoticeCopy } from '@calendar/ai';
+import type { Assistant } from '../../ai/assistantModel.ts';
 import { Button } from '../../ui/Button.tsx';
 
-/** The notice's one action: download (the person agrees), or try a failed download again. */
-const runAction = (kind: 'download' | 'mobile' | 'retry') => {
-  void (kind === 'retry'
-    ? window.calendarBridge.assistantRetry()
-    : window.calendarBridge.assistantDownload());
+/** The notice's one action: download (the person agrees), try a failed download again, or Settings. */
+const runAction = (kind: 'download' | 'mobile' | 'retry' | 'settings') => {
+  void (kind === 'settings'
+    ? window.calendarBridge.openSettings('model')
+    : kind === 'retry'
+      ? window.calendarBridge.assistantRetry()
+      : window.calendarBridge.assistantDownload());
 };
 
+/** The notice's words, progress and one action, for the model the Assistant asks. */
+const copyOf = (
+  assistant: Assistant,
+): {
+  readonly action?: {
+    readonly kind: 'download' | 'mobile' | 'retry' | 'settings';
+    readonly label: string;
+  };
+  readonly lines: ReadonlyArray<string>;
+  readonly progress?: number;
+} =>
+  assistant.kind === 'served'
+    ? {
+        action: { kind: 'settings', label: 'Open Settings' },
+        lines: serverNoticeCopy(
+          {
+            baseUrl: assistant.server.baseUrl,
+            model: assistant.server.model,
+            problem: assistant.problem,
+          },
+          'Settings › AI Model',
+        ),
+      }
+    : assistant.state === undefined
+      ? { lines: [] }
+      : noticeCopy(assistant.state, {
+          device: 'Mac',
+          network: undefined,
+          size: PUBLISHED_MODEL.bytes,
+        });
+
 /**
- * What stands in the Assistant's place while its model is not on this Mac
- * yet: the download's progress and that the Assistant will be available
- * soon, or what the person can do — download it (the size said) or try
- * again. The form works meanwhile. The same words as the iPhone's
- * (`noticeCopy` in @calendar/ai).
+ * What stands in the Assistant's place while its model cannot answer.
+ * Its own model not on this Mac yet: the download's progress and that the
+ * Assistant will be available soon, or what the person can do — download
+ * it (the size said) or try again. A model server chosen instead: why it
+ * does not answer, and Settings to change it. The form works meanwhile.
+ * The same words as the iPhone's (`noticeCopy`, `serverNoticeCopy` in
+ * @calendar/ai).
  */
-export function AssistantModelNotice({ state }: { readonly state: AssistantModelState }) {
-  const copy = noticeCopy(state, {
-    device: 'Mac',
-    network: undefined,
-    size: PUBLISHED_MODEL.bytes,
-  });
+export function AssistantModelNotice({ assistant }: { readonly assistant: Assistant }) {
+  const copy = copyOf(assistant);
+  if (copy.lines.length === 0) {
+    return null;
+  }
   return (
     <div
       className="flex flex-col items-start gap-2 rounded-control bg-fill p-3"
+      data-kind={assistant.kind}
       data-testid="assistant-model-notice"
     >
       {copy.lines.map((line, index) => (

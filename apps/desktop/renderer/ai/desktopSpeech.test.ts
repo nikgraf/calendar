@@ -478,8 +478,8 @@ const supportedWith = async (status: { readonly helper: boolean }) => {
 
 describe('desktopSpeech availability', () => {
   it('needs the helper and nothing else', async () => {
-    // Apple Intelligence off or its model still downloading never reaches
-    // here: main's reply is only whether the binary answered.
+    // Whatever model reads the phrases, main's reply is only whether the
+    // binary answered.
     expect(await supportedWith({ helper: true })).toBe(true);
     expect(await supportedWith({ helper: false })).toBe(false);
   });

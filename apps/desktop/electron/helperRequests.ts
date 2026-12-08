@@ -71,7 +71,7 @@ export const makeHelperRequests = (options: {
     }
     probing = true;
     // Any answer, an error included, means the helper still reads stdin.
-    void send('status', undefined, PROBE_TIMEOUT_MS, options.kill)
+    void send('ping', undefined, PROBE_TIMEOUT_MS, options.kill)
       .catch(() => undefined)
       .finally(() => {
         probing = false;
