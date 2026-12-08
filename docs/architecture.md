@@ -2592,10 +2592,12 @@ gateway carries all of it. Details, limits and the threat model:
   ("at", "6") stand for nothing. The handler asks them beside the text
   itself, whatever the text finds: the past places each names, then one
   MapKit search each, kept when it resembles its reading and is nearby
-  or where it says, on the text's own 3 s (`CANDIDATE_SEARCH_TIMEOUT`),
-  so the lookup stays within the turn's 5 s, past which every candidate
-  would be dropped (a text that took a place at once may still wait for
-  a slower reading up to the 3 s). Three at most are offered, marked with their reading
+  or where it says, on the text's own clock: 3 s
+  (`CANDIDATE_SEARCH_TIMEOUT`), or what is left of 4 s since the lookup
+  began when reading the past places and the region took longer (none
+  left, the past places alone) — a second short of the turn's 5 s, past
+  which every candidate would be dropped. A text that took a place at
+  once may still wait for a slower reading on that clock. Three at most are offered, marked with their reading
   (`alternative`) and never taken unasked: first, or right after the
   place the text took (`preselectedPlace`), which stays taken — a text
   that took the wrong place ("all garden") then offers the right one

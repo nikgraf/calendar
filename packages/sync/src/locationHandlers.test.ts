@@ -30,15 +30,16 @@ import {
 } from '@calendar/geo';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Effect, Fiber, Layer } from 'effect';
+import { Deferred, Duration, Effect, Fiber, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
-import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
+import { AppleCalendarEvents, appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { writeTimeZoneSettings } from './deviceSettings.ts';
 import {
   ALTERNATIVE_SEARCHES,
   CANDIDATE_SEARCH_TIMEOUT,
+  CANDIDATES_BUDGET_MS,
   FILL_IN_LIMIT,
   FILL_IN_WINDOW_MS,
   LOCATION_MISS_TTL_MS,
@@ -1236,6 +1237,83 @@ describe('dictation’s other readings', () => {
         ['Figlmüller', 'Figlmiller'],
       ]);
     }).pipe(Effect.provide(setup(slow)));
+  });
+
+  it.effect('keeps what the words found when slow reads leave a reading too little time', () => {
+    // Codex review: reading the user's events took 2.5 s, a reading then
+    // stalled for its full 3 s, and the turn's 5 s dropped every
+    // candidate, the place the words found at once too.
+    const { client } = mapkit({ found: { Figlmüller: [figlmueller] } });
+    const stalled = Deferred.makeUnsafe<void>();
+    const oneStalls: GeoClientShape = {
+      ...client,
+      resolve: (params) =>
+        params.query === 'Feigelmiller'
+          ? Deferred.succeed(stalled, undefined).pipe(Effect.andThen(Effect.never))
+          : client.resolve(params),
+    };
+    let reads = 0;
+    const slowEvents = {
+      eventsInRange: () => {
+        reads += 1;
+        return (reads === 1 ? TestClock.adjust(Duration.millis(2500)) : Effect.void).pipe(
+          Effect.as([]),
+        );
+      },
+      eventsInRangeOrFail: () => Effect.succeed([]),
+      invalidate: Effect.void,
+    };
+    return Effect.gen(function* () {
+      yield* inVienna;
+      const asked = yield* Effect.forkChild(
+        locationHandlers
+          .placeCandidates({ alternatives: ['Feigelmiller'], location: 'Figlmüller' })
+          .pipe(Effect.provideService(AppleCalendarEvents, slowEvents)),
+      );
+      // Asked once the events were read, 2.5 s into the lookup.
+      yield* Deferred.await(stalled);
+      yield* TestClock.adjust(Duration.millis(CANDIDATES_BUDGET_MS - 2500));
+      const candidates = yield* Fiber.join(asked);
+      expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
+        ['Figlmüller', undefined],
+      ]);
+    }).pipe(Effect.provide(setup(oneStalls)));
+  });
+
+  it.effect('offers the past places the readings name when no time is left to search', () => {
+    // Review: a lookup that ran out of time dropped the readings' past
+    // places too, which need no search.
+    const { calls, client } = mapkit({ found: { Kaffamek: [figlmueller] } });
+    // Reading the user's events (EventKit's among them) takes the whole budget.
+    const slowEvents = {
+      eventsInRange: () =>
+        TestClock.adjust(Duration.millis(CANDIDATES_BUDGET_MS)).pipe(Effect.as([])),
+      eventsInRangeOrFail: () => Effect.succeed([]),
+      invalidate: Effect.void,
+    };
+    return Effect.gen(function* () {
+      yield* seedPlaced([
+        placedEvent('home', 1, VIENNA),
+        new EventRecord({
+          ...placedEvent('coffee', 30, kaffemik),
+          geo: new GeoLocation({
+            lat: kaffemik.lat,
+            lng: kaffemik.lng,
+            name: 'Kaffemik',
+            source: 'Kaffemik, Zollergasse 5, 1070 Vienna, Austria',
+          }),
+          location: 'Kaffemik, Zollergasse 5, 1070 Vienna, Austria',
+        }),
+      ]);
+      const candidates = yield* locationHandlers
+        .placeCandidates({ alternatives: ['Kaffamek'], location: 'Kathamek' })
+        .pipe(Effect.provideService(AppleCalendarEvents, slowEvents));
+      expect(candidates.map((c) => [c.source, c.geo.name, c.alternative])).toEqual([
+        ['history', 'Kaffemik', 'Kaffamek'],
+      ]);
+      // Past the budget MapKit is not asked at all: the turn would drop its answer.
+      expect(calls).toEqual([]);
+    }).pipe(Effect.provide(setup(client)));
   });
 
   it.effect('lists the past places the readings name before their search hits', () => {

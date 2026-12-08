@@ -18,7 +18,7 @@ import {
 } from '@calendar/core';
 import { type DeviceSettingsRepo, EventRepo, LocationGeoRepo } from '@calendar/db';
 import { GeoClient, type GeoPlaceJson } from '@calendar/geo';
-import { Clock, Effect, Ref } from 'effect';
+import { Clock, Duration, Effect, Ref } from 'effect';
 import type { EventRecord } from '@calendar/core';
 import type { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { readPrimaryTimeZone } from './deviceSettings.ts';
@@ -61,6 +61,15 @@ const pastPlaces = new WeakMap<
  * place at once may wait for a slower reading up to it.
  */
 export const CANDIDATE_SEARCH_TIMEOUT = '3 seconds';
+/**
+ * MapKit is asked only within this of the lookup being asked: a second
+ * short of the turn's own wait for its places (5 s, `draftThread.ts`),
+ * which drops every candidate once passed. Reading the user's past
+ * places and the region first (a year of events, EventKit's too) leaves
+ * the searches what is left of it, up to `CANDIDATE_SEARCH_TIMEOUT`;
+ * none left, the past places answer alone.
+ */
+export const CANDIDATES_BUDGET_MS = 4000;
 /** Of the places offered, the readings' at most: the words as written keep the rest. */
 export const ALTERNATIVES_OFFERED = 3;
 /** Other readings asked at most: each is one search of MapKit's budget. */
@@ -137,22 +146,23 @@ const foundAs =
  * user has been to beats any search hit, and the far namesakes and the
  * hits that resemble nothing are no one's guess here. Each marked with
  * its reading, so it is offered and never taken. MapKit is asked for
- * the readings side by side, each kept as it answers within
- * `CANDIDATE_SEARCH_TIMEOUT`.
+ * the readings side by side, each kept as it answers within `wait`;
+ * with no wait left, not at all.
  */
 const alternativeCandidates = (
   readings: ReadonlyArray<string>,
   places: ReadonlyArray<PastPlace>,
   region: GeoRegion | undefined,
+  wait: Duration.Duration | undefined,
 ) =>
   Effect.gen(function* () {
     const geo = yield* GeoClient;
     const asked = readings.filter(isMappableLocation).slice(0, ALTERNATIVE_SEARCHES);
     const found = yield* Effect.forEach(
-      asked,
+      wait === undefined ? [] : asked,
       (reading) =>
         geo.resolve({ limit: CANDIDATE_LIMIT, query: reading, region }).pipe(
-          Effect.timeout(CANDIDATE_SEARCH_TIMEOUT),
+          Effect.timeout(wait ?? 0),
           Effect.catch(() => Effect.succeed([])),
           Effect.map((hits) =>
             rankFoundPlaces(reading, hits, region, { alike: true })
@@ -291,45 +301,59 @@ export const locationHandlers: Pick<
       // name and address, as a picked typeahead row would.
       const geo = yield* GeoClient;
       const region = yield* regionHint;
+      // Asked since `now`: the searches get what is left of the budget.
+      const left = Math.min(
+        Duration.toMillis(CANDIDATE_SEARCH_TIMEOUT),
+        CANDIDATES_BUDGET_MS - ((yield* Clock.currentTimeMillis) - now),
+      );
+      const wait = left > 0 ? Duration.millis(left) : undefined;
       // Each way on its own clock: what one answers is kept when the
       // other stalls.
-      const searched = geo.resolve({ limit: CANDIDATE_LIMIT, query: location, region }).pipe(
-        Effect.timeout(CANDIDATE_SEARCH_TIMEOUT),
-        Effect.catch(() => Effect.succeed([])),
-      );
+      const searched =
+        wait === undefined
+          ? Effect.succeed([])
+          : geo.resolve({ limit: CANDIDATE_LIMIT, query: location, region }).pipe(
+              Effect.timeout(wait),
+              Effect.catch(() => Effect.succeed([])),
+            );
       // The rows within the same budget, each kept as it resolves: one
       // that stalls costs itself, not the ones that answered. In the
       // completer's order — the first of them may be the one taken.
       const resolved = yield* Ref.make(new Map<number, GeoPlaceJson>());
-      const completed = geo.search({ limit: CANDIDATE_LIMIT, query: location, region }).pipe(
-        Effect.flatMap((rows) =>
-          Effect.forEach(
-            rows,
-            (row, index) =>
-              geo.resolve({ limit: 1, query: placeSuggestionLabel(row), suggestion: row }).pipe(
-                Effect.flatMap((places) => {
-                  const place = places[0];
-                  return place === undefined
-                    ? Effect.void
-                    : Ref.update(resolved, (byRow) => new Map(byRow).set(index, place));
-                }),
-                Effect.catch(() => Effect.void),
+      const completed =
+        wait === undefined
+          ? Effect.succeed([])
+          : geo.search({ limit: CANDIDATE_LIMIT, query: location, region }).pipe(
+              Effect.flatMap((rows) =>
+                Effect.forEach(
+                  rows,
+                  (row, index) =>
+                    geo
+                      .resolve({ limit: 1, query: placeSuggestionLabel(row), suggestion: row })
+                      .pipe(
+                        Effect.flatMap((places) => {
+                          const place = places[0];
+                          return place === undefined
+                            ? Effect.void
+                            : Ref.update(resolved, (byRow) => new Map(byRow).set(index, place));
+                        }),
+                        Effect.catch(() => Effect.void),
+                      ),
+                  { concurrency: 'unbounded', discard: true },
+                ),
               ),
-            { concurrency: 'unbounded', discard: true },
-          ),
-        ),
-        Effect.timeout(CANDIDATE_SEARCH_TIMEOUT),
-        Effect.catch(() => Effect.void),
-        Effect.flatMap(() => Ref.get(resolved)),
-        Effect.map((byRow) =>
-          [...byRow.entries()].sort(([a], [b]) => a - b).map(([, place]) => place),
-        ),
-      );
+              Effect.timeout(wait),
+              Effect.catch(() => Effect.void),
+              Effect.flatMap(() => Ref.get(resolved)),
+              Effect.map((byRow) =>
+                [...byRow.entries()].sort(([a], [b]) => a - b).map(([, place]) => place),
+              ),
+            );
       // Dictated words may have been misheard ("Figelmiller" for
       // Figlmüller): the other readings the recogniser weighed are asked
       // at the same time as the words as written, on the same clock.
       const [fromSearch, fromRows, others] = yield* Effect.all(
-        [searched, completed, alternativeCandidates(alternatives ?? [], places, region)],
+        [searched, completed, alternativeCandidates(alternatives ?? [], places, region, wait)],
         { concurrency: 'unbounded' },
       );
       const found = rankFoundPlaces(location, [...fromSearch, ...fromRows], region).map(
