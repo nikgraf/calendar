@@ -923,7 +923,7 @@ said it on what.
 Where it stands (123 cases, 2026-12-08): as written, 34 taken and 39
 offered; with the readings, 34 taken and 65 offered, 26 of them only
 through a reading. Asking the readings only when the text took no place
-(before #PR) offered 63: the two more, and one moved up from fourth,
+(before #430) offered 63: the two more, and one moved up from fourth,
 are places the text took wrongly, now offered second. Two more turns
 ask (113 of 123).
 
