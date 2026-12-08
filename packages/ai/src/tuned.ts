@@ -27,13 +27,14 @@ import { answerResult, type DraftState, draftState, type TurnDraft } from './tun
 
 /**
  * The release of the Assistant's model that was trained on these prompts
- * (find a time's with them, `tunedFinder.ts`, and Ask's, `tunedAsk.ts`).
+ * (find a time's with them, `tunedFinder.ts`, Ask's, `tunedAsk.ts`, and
+ * capture's, `tunedCapture.ts`).
  * An app asks only the file its manifest names, so the two are one pair:
  * `assistantModel.test.ts` fails where the published release is another.
  * A change to a prompt's bytes moves this, together with a model trained
  * on the new bytes.
  */
-export const TUNED_PROMPT_RELEASE = 'v5';
+export const TUNED_PROMPT_RELEASE = 'v6';
 
 export const TUNED_PHRASE_MARKER = 'Phrase: ';
 export const TUNED_DRAFT_MARKER = 'Draft: ';

@@ -40,7 +40,7 @@ and `TextRecognizer` seams. The Assistant reads a phrase through a
 `PhraseReader` (`phraseReader.ts`), on both platforms the tuned path
 (`tunedReader`, `tuned.ts`): a Qwen3.5 0.8B trained for these prompts
 (`apps/desktop/e2e/bench/train/`), the release both apps fetch named in
-`assistantModel.ts` (calendar-models v5). The tuned prompt is the days,
+`assistantModel.ts` (calendar-models v6). The tuned prompt is the days,
 the names of the calendars and to-do lists there are to choose from
 (`containerNames.ts`: a line each, only with two names or more, at most
 twelve), the draft, what was said before (the last six turns) and the
