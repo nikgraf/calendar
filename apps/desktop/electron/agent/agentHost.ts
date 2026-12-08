@@ -28,6 +28,7 @@ import { SqliteClient } from '@effect/sql-sqlite-node';
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent, Notification } from 'electron';
 import { Effect, Layer, ManagedRuntime, Schema } from 'effect';
 import type { BackendHost } from '../backendHost.ts';
+import { APP_NAMES, APP_VARIANT } from '../variant.ts';
 import { isOwnPage, showMainWindow } from '../windows.ts';
 import { runCli } from './cliRunner.ts';
 import {
@@ -66,14 +67,18 @@ const log = (message: string, detail?: unknown): void =>
 
 const decodePolicy = Schema.decodeUnknownSync(AgentPolicy);
 
-/** How an agent starts the relay: the bundled wrapper, or the built script in a dev checkout. */
+/**
+ * How an agent starts the relay: the bundled wrapper, or the built script
+ * in a dev checkout. The name (the MCP entry's) is the variant's, so an
+ * agent can list production, Beta and a dev build side by side.
+ */
 const relayCommand = (): AgentsState['command'] =>
   app.isPackaged
-    ? { args: [], command: join(process.resourcesPath, 'solunivo-cli'), name: 'solunivo' }
+    ? { args: [], command: join(process.resourcesPath, 'solunivo-cli'), name: APP_NAMES.command }
     : {
         args: [fileURLToPath(new URL('cli.mjs', import.meta.url))],
         command: 'node',
-        name: 'solunivo-dev',
+        name: APP_NAMES.command,
       };
 
 /**
@@ -87,12 +92,17 @@ const commandPlace = (): CommandPlace | undefined => {
   if (app.isPackaged) {
     return {
       dir: dir ?? DEFAULT_COMMAND_DIR,
+      name: APP_NAMES.command,
       wrapper: join(process.resourcesPath, 'solunivo-cli'),
     };
   }
   return dir === undefined
     ? undefined
-    : { dir, wrapper: fileURLToPath(new URL('../resources/solunivo-cli', import.meta.url)) };
+    : {
+        dir,
+        name: APP_NAMES.command,
+        wrapper: fileURLToPath(new URL('../resources/solunivo-cli', import.meta.url)),
+      };
 };
 
 const broadcast = (): void => {
@@ -131,7 +141,7 @@ export const startAgentHost = (backend: BackendHost): void => {
   const socketPath = agentSocketPath({
     env: process.env,
     home: homedir(),
-    packaged: app.isPackaged,
+    variant: APP_VARIANT,
   });
   const runtime = ManagedRuntime.make(
     Layer.mergeAll(

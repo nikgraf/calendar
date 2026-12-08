@@ -8,31 +8,32 @@ import { agentsErrorMessage } from './agentActions.ts';
 const bundleOf = (wrapper: string): string =>
   wrapper.replace(/\/Contents\/Resources\/solunivo-cli$/u, '');
 
-/** What the line says about the command, in each state that is offered. */
-const commandText = (link: Exclude<CommandLink, { kind: 'notOffered' }>): string => {
+/** What the line says about the command `name`, in each state that is offered. */
+const commandText = (link: Exclude<CommandLink, { kind: 'notOffered' }>, name: string): string => {
   switch (link.kind) {
     case 'absent':
-      return 'Install the solunivo command to call Solunivo from a shell.';
+      return `Install the ${name} command to call Solunivo from a shell.`;
     case 'installed':
-      return `The solunivo command is installed at ${link.path}.`;
+      return `The ${name} command is installed at ${link.path}.`;
     case 'otherCopy':
       return `${link.path} runs another copy of Solunivo (${shortPath(bundleOf(link.target))}).`;
     case 'taken':
       return `${link.path} is another program, so Solunivo does not install its command there.`;
     case 'translocated':
-      return 'To install the solunivo command, move Solunivo to the Applications folder and open it from there.';
+      return `To install the ${name} command, move Solunivo to the Applications folder and open it from there.`;
     case 'unreadable':
       return `Solunivo cannot tell whether its command is installed at ${link.path}: ${link.reason}`;
   }
 };
 
 /**
- * Settings › Agents: the `solunivo` command on PATH, one quiet line under
+ * Settings › Agents: the `solunivo` command on PATH (`name`, which is
+ * `solunivo-beta` for Beta), one quiet line under
  * the gateway's status. Install and Remove may bring up macOS's password
  * dialog (hence the ellipsis); declining it changes nothing and says
  * nothing. A run from source offers nothing (`notOffered`).
  */
-export function CommandLinkLine({ link }: { link: CommandLink }) {
+export function CommandLinkLine({ link, name }: { link: CommandLink; name: string }) {
   const action = useAction<'cancelled' | 'done'>(agentsErrorMessage);
   if (link.kind === 'notOffered') {
     return null;
@@ -42,7 +43,7 @@ export function CommandLinkLine({ link }: { link: CommandLink }) {
   return (
     <div className="mt-2 text-xs" data-kind={link.kind} data-testid="agents-command">
       <p className="text-ink-secondary">
-        <span data-testid="agents-command-text">{commandText(link)}</span>
+        <span data-testid="agents-command-text">{commandText(link, name)}</span>
         {canInstall ? (
           <button
             className={`ml-2 ${TEXT_ACTION_CLASS.primary}`}

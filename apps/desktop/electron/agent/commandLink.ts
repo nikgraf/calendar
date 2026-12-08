@@ -4,7 +4,8 @@ import { lstat, mkdir, readlink, realpath, symlink, unlink } from 'node:fs/promi
 import { join } from 'node:path';
 
 /**
- * The `solunivo` command on PATH: Settings › Agents links
+ * The `solunivo` command on PATH (`solunivo-beta` for Beta: each variant
+ * links its own name, `variantNames`): Settings › Agents links
  * `/usr/local/bin/solunivo` to the bundled relay wrapper
  * (`Contents/Resources/solunivo-cli`, which resolves symlinks), and removes
  * the link again. `/usr/local/bin` is on macOS's default PATH
@@ -14,7 +15,6 @@ import { join } from 'node:path';
  * ever replaces or removes a symlink.
  */
 
-export const COMMAND_NAME = 'solunivo';
 /** Overrides the folder (the e2e harness points it under its temp profile). */
 export const COMMAND_DIR_ENV = 'CALENDAR_COMMAND_DIR';
 export const DEFAULT_COMMAND_DIR = '/usr/local/bin';
@@ -22,6 +22,8 @@ export const DEFAULT_COMMAND_DIR = '/usr/local/bin';
 export interface CommandPlace {
   /** The folder on PATH the link goes into. */
   readonly dir: string;
+  /** The command's name: the link's file name. */
+  readonly name: string;
   /** The wrapper the link points to: this app's own. */
   readonly wrapper: string;
 }
@@ -42,7 +44,7 @@ export type AdminRunner = (
 /** A link the bundled wrapper of some copy of the app would be. */
 const WRAPPER_SUFFIX = '/Contents/Resources/solunivo-cli';
 
-const linkPath = (place: CommandPlace): string => join(place.dir, COMMAND_NAME);
+const linkPath = (place: CommandPlace): string => join(place.dir, place.name);
 
 const errorCode = (error: unknown): string | undefined =>
   error instanceof Error && 'code' in error && typeof error.code === 'string'
@@ -169,11 +171,11 @@ export const installCommandLink = async (
       throw error;
     }
   }
-  return admin(
-    `Solunivo wants to add the ${COMMAND_NAME} command to ${place.dir}.`,
-    INSTALL_SCRIPT,
-    [place.dir, place.wrapper, path],
-  );
+  return admin(`Solunivo wants to add the ${place.name} command to ${place.dir}.`, INSTALL_SCRIPT, [
+    place.dir,
+    place.wrapper,
+    path,
+  ]);
 };
 
 /** Removes the command when it is Solunivo's (this copy's or another's); anything else stays. */
@@ -201,7 +203,7 @@ export const removeCommandLink = async (
     }
   }
   return admin(
-    `Solunivo wants to remove the ${COMMAND_NAME} command from ${place.dir}.`,
+    `Solunivo wants to remove the ${place.name} command from ${place.dir}.`,
     REMOVE_SCRIPT,
     [path, place.wrapper],
   );
