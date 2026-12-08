@@ -36,3 +36,4 @@ export * from './generalFinder.ts';
 export * from './generalAsk.ts';
 export * from './generalCapture.ts';
 export * from './served.ts';
+export * from './assistantJobs.ts';

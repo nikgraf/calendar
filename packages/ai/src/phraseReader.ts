@@ -1,5 +1,6 @@
 import { validateEventDraft } from '@calendar/core';
 import type { TunedContainers } from './containerNames.ts';
+import { generalTurn } from './generalPhrase.ts';
 import { type LanguageModel, ModelUnavailableError } from './model.ts';
 import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
 import { countsFromEntry, saidDate } from './said.ts';
@@ -10,9 +11,10 @@ import type { TurnDraft } from './tunedResult.ts';
 /**
  * How the Assistant reads what is said: a first phrase that makes an item,
  * or words that change one, read by the app's own model through the tuned
- * path (`tuned.ts`). The draft thread (app-state) asks a reader and does
- * the rest itself: guests looked up, places found, what an item cannot
- * hold refused, the step written.
+ * path (`tuned.ts`), or by a model server the user chose through the
+ * general prompts (`generalPhrase.ts`). The draft thread (app-state) asks
+ * a reader and does the rest itself: guests looked up, places found, what
+ * an item cannot hold refused, the step written.
  */
 
 /**
@@ -247,5 +249,84 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
     }
     const invalid = invalidIn(result, timeZone);
     return invalid === undefined ? result : { kind: 'rejected', reason: invalid };
+  },
+});
+
+/** A result the calendar can hold, or the refusal for one it cannot. */
+const held = <Result extends QuickAddResult>(
+  result: Result,
+  timeZone: string,
+): Result | { readonly kind: 'rejected'; readonly reason: string } => {
+  const invalid = invalidIn(result, timeZone);
+  return invalid === undefined ? result : { kind: 'rejected', reason: invalid };
+};
+
+/**
+ * The general path as a reader, for a model server: the same readiness
+ * check, earlier turns, notes and check of the result as the tuned
+ * reader. The day on show goes into the first prompt, since a general
+ * model writes a day for every phrase. A later turn's answer is the whole
+ * draft, so its day is always written: a copy stops waiting once the
+ * answer moves it (`copyWait.ts`), and no turn is held for a day the
+ * model worked out, which is the tuned model's slip, not a general
+ * model's.
+ */
+export const generalReader = (model: LanguageModel): PhraseReader => ({
+  change: async ({
+    calendars,
+    draft,
+    lists,
+    onExchange,
+    referenceDate,
+    said,
+    timeZone,
+    utterance,
+  }) => {
+    await unavailable(model);
+    const result = await generalTurn(
+      model,
+      {
+        calendars,
+        draft: { ...draft, notes: shownNotes(draft.notes) },
+        earlier: said.slice(-SAID_BEFORE),
+        lists,
+        referenceDate,
+        text: utterance,
+        timeZone,
+      },
+      { onExchange },
+    );
+    if (result.kind !== 'parsed') {
+      return result.kind === 'task'
+        ? { kind: 'rejected', reason: 'Nothing to change was understood.' }
+        : result;
+    }
+    return held(result, timeZone);
+  },
+  first: async ({
+    calendars,
+    fallbackDate,
+    lists,
+    onExchange,
+    phrase,
+    referenceDate,
+    timeZone,
+  }) => {
+    await unavailable(model);
+    const result = await generalTurn(
+      model,
+      {
+        calendars,
+        draft: undefined,
+        earlier: [],
+        fallbackDate,
+        lists,
+        referenceDate,
+        text: phrase,
+        timeZone,
+      },
+      { onExchange },
+    );
+    return result.kind === 'rejected' ? result : held(result, timeZone);
   },
 });

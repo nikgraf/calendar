@@ -1,4 +1,4 @@
-import { type AskAct, type AskTurn, type LanguageModel, tunedAsk } from '@calendar/ai';
+import type { AskAct, AskJob, AskTurn } from '@calendar/ai';
 import {
   type AskAnswer,
   askAnswerSentence,
@@ -25,8 +25,9 @@ import {
 import { useToday } from './hooks.ts';
 
 /**
- * Ask your calendar: a thread of questions, each planned by the
- * Assistant's model (`tunedAsk`), run over the search index (the `ask`
+ * Ask your calendar: a thread of questions, each planned by the model
+ * the app asks (`AskJob`: the Assistant's own, or a model server), run
+ * over the search index (the `ask`
  * rpc) and answered in a sentence the code writes (`askAnswerSentence`).
  * A follow-up reads the plan before it ("how often this year?"), or asks
  * for something done with what it found ("plan another one next Friday",
@@ -139,9 +140,10 @@ const onEntryNow = async (
 };
 
 export interface AskInput {
+  /** How a question is planned: the Assistant's job set's `ask`. */
+  readonly ask: AskJob;
   readonly backend: Pick<BackendClient, 'ask'> & AskActLookup;
   readonly calendars: ReadonlyArray<CalendarInfo>;
-  readonly model: LanguageModel;
   readonly taskLists: ReadonlyArray<TaskListInfo>;
   readonly timeZone: string;
   readonly today: string;
@@ -155,9 +157,9 @@ export interface AskInput {
 export const answerQuestion = async (
   question: string,
   turns: ReadonlyArray<AskThreadTurn>,
-  { backend, model, timeZone, today, ...context }: AskInput,
+  { ask, backend, timeZone, today, ...context }: AskInput,
 ): Promise<AskThreadTurn> => {
-  const reading = await tunedAsk(model, {
+  const reading = await ask({
     ...context,
     before: askTurnBefore(turns),
     question,

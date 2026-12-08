@@ -410,18 +410,16 @@ broke, which is what chance alone gives.
 Find a time reads a sentence ("find 90 min for focus next week,
 mornings", "wann habe ich morgen Nachmittag eine Stunde Zeit?") into
 the constraints the solver searches with. `finderBench.e2e.ts` runs the
-cases in `finder.json` through the app's finder prompt and schema on the
-same models (the MODEL_BENCH_* variables above), and reads each answer
-two ways:
-
-- `rules`: as the app does today, held to the words by the code
-  (`normalizeFindTime` given the phrase, `grounding.ts`), the finder's
-  own length where the words say none;
-- `raw`: the model's answer without the word rules (`normalizeFindTime`
-  without the phrase), what a model has to get right once the rules go.
-  The code's defaults still fill what the model leaves out (the coming
-  week for a window, as the prompt asks), and a case whose words give no
-  length passes any: the schema has the model write one.
+cases in `finder.json` on the same models (the MODEL_BENCH_* variables
+above), asked as the app asks a model server: the general prompt
+(`buildGeneralFinderPrompt`) under its schema, the model let think. The
+answer is read as the app reads it (`raw`, the one arm): no word rule
+holds it to the sentence, and the code's defaults fill what the model
+leaves out (the coming week for a window, the finder's own length where
+the words say none, which the model has to leave out too). Reports from
+before the rules went also hold a `rules` arm (the answer held to the
+words by `grounding.ts`) and were asked the rules' prompt (`app`), whose
+schema had the model write a length: there an unsaid length passes any.
 
 ```bash
 MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/finderBench.e2e.ts
@@ -429,10 +427,8 @@ MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/finderBench.e2e
 
 `MODEL_BENCH_PIPELINE=tuned` asks the Assistant's own model instead, on
 its finder prompt (`buildTunedFinderPrompt`: "Free time as JSON.", the
-days and the sentence) without a schema. The app reads that answer as
-the `raw` arm does, so `raw` is the app's path there, and a length the
-words do not give has to be left out (the finder then searches its
-own). The report's name ends in `-tuned`.
+days and the sentence) without a schema, read the same way. The
+report's name ends in `-tuned`.
 
 A case states every part a person means (`finder.ts` says how):
 the length (`"default"`: the finder's own, 60), the window by its name
@@ -444,8 +440,7 @@ Wednesday and the coming week on Wednesdays are the same search. The
 bounds are scored as the solver searches them, its own 08:00–20:00 where
 one end is not set, and only the dates from today on (the solver offers
 no slot in the past). Each report says what an empty answer scores: the
-floor the code's defaults give, 33 of the 124 with the rules on a
-weekday and none without. On a Saturday or Sunday "this week" has no
+floor the code's defaults give: none. On a Saturday or Sunday "this week" has no
 weekday left, so the four cases that ask for a weekday this week search
 no dates: the table says so, and a run meant to be compared names a
 weekday (`MODEL_BENCH_TODAY`).

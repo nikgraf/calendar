@@ -1,10 +1,9 @@
 import {
   ModelUnavailableError,
-  parseCapture,
+  type CaptureJob,
   type CapturePhase,
   type CaptureResult,
   type CaptureSource,
-  type LanguageModel,
   type TextRecognizer,
 } from '@calendar/ai';
 import { Temporal } from '@calendar/core';
@@ -60,17 +59,18 @@ const IDLE: CaptureState = { kind: 'idle' };
  */
 export const runCapture = async (
   {
-    model,
+    capture,
     recognizer,
     timeZone,
-  }: { model: LanguageModel; recognizer: TextRecognizer; timeZone: string },
+  }: { capture: CaptureJob; recognizer: TextRecognizer; timeZone: string },
   source: CaptureSource,
   emit: (event: CaptureEvent) => void,
 ): Promise<void> => {
   let result: CaptureResult;
   try {
-    result = await parseCapture({ model, recognizer }, source, {
+    result = await capture(source, {
       onPhase: (phase) => emit({ kind: 'phase', phase }),
+      recognizer,
       referenceDate: Temporal.Now.plainDateISO(timeZone).toString(),
       timeZone,
     });
@@ -138,14 +138,14 @@ export const markCaptureRowAdded = (state: CaptureState, id: string): CaptureSta
  * `onSingle`, and the caller opens its editor exactly as for quick-add.
  */
 export const useCaptureModel = ({
-  model,
+  capture,
   onMany,
   onSingle,
   recognizer,
   timeZone,
 }: {
-  /** The Assistant's own model: capture is one of its jobs (`parseCapture`). */
-  readonly model: LanguageModel;
+  /** How a text is read: the Assistant's job set's `capture`. */
+  readonly capture: CaptureJob;
   /**
    * Takes several found events instead of the review list (both apps
    * open them as one thread of drafts); without it the state goes to
@@ -172,7 +172,7 @@ export const useCaptureModel = ({
   const start = (source: CaptureSource, onSettled?: () => void) => {
     const current = ++run.current;
     setState({ kind: source.kind === 'image' ? 'reading' : 'extracting' });
-    void runCapture({ model, recognizer, timeZone }, source, (event) => {
+    void runCapture({ capture, recognizer, timeZone }, source, (event) => {
       if (event.kind !== 'phase') {
         onSettled?.();
       }

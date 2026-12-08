@@ -33,7 +33,7 @@ import {
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   assistantStatusOf,
-  desktopAssistantModel,
+  assistantJobs,
   useAssistantModelState,
   useFinder,
 } from '../../ai/assistantModel.ts';
@@ -58,7 +58,7 @@ import { TaskEditorForm } from '../TaskEditorForm.tsx';
 import { FieldFlashContext, useFlash } from '../../ui/useFlash.ts';
 
 /** The Assistant reads phrases with its own model (electron/assistantModel/), as on the iPhone. */
-const assistantReader = tunedReader(desktopAssistantModel);
+const assistantReader = assistantJobs.reader;
 /**
  * The Create lesson while the Assistant's model is not on this Mac: the
  * real editor over v2's answers to the lesson's two phrases

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { buildFindTimePrompt, FIND_TIME_JSON_SCHEMA, parseFindTime } from './findTime.ts';
+import { generalJobs, tunedJobs } from './assistantJobs.ts';
 import { fixtureTextRecognizer, makeFixtureLanguageModel } from './fixtureModel.ts';
-import { buildTunedFinderPrompt, tunedFindTime } from './tunedFinder.ts';
+import { buildGeneralFinderPrompt, GENERAL_FINDER_SCHEMA } from './generalFinder.ts';
+import { buildTunedFinderPrompt } from './tunedFinder.ts';
 
+// A Sunday: next week starts tomorrow.
 const CONTEXT = { referenceDate: '2026-09-20', timeZone: 'Europe/Vienna' };
 
 describe('makeFixtureLanguageModel', () => {
@@ -12,40 +14,99 @@ describe('makeFixtureLanguageModel', () => {
     await expect(model.status()).resolves.toBe('ready');
   });
 
-  it('answers a finder sentence with the title after the bar and an hour', async () => {
+  it('reads a finder sentence in its grammar, the same on either finder prompt', async () => {
+    const phrase = 'find 30 min tomorrow morning | Focus';
+    const expected = {
+      durationMinutes: 30,
+      earliestTime: '08:00',
+      latestTime: '12:00',
+      title: 'Focus',
+      windowEndDate: '2026-09-21',
+      windowStartDate: '2026-09-21',
+    };
     await expect(
       model.generateJson({
-        jsonSchema: FIND_TIME_JSON_SCHEMA,
-        prompt: buildFindTimePrompt({ phrase: 'find 30 min tomorrow morning | Focus', ...CONTEXT }),
+        jsonSchema: undefined,
+        prompt: buildTunedFinderPrompt({ phrase, referenceDate: CONTEXT.referenceDate }),
       }),
-    ).resolves.toEqual({ durationMinutes: 60, title: 'Focus' });
+    ).resolves.toEqual(expected);
     await expect(
       model.generateJson({
-        jsonSchema: FIND_TIME_JSON_SCHEMA,
-        prompt: buildFindTimePrompt({ phrase: 'find a slot tomorrow', ...CONTEXT }),
+        jsonSchema: GENERAL_FINDER_SCHEMA,
+        prompt: buildGeneralFinderPrompt({ phrase, ...CONTEXT }),
       }),
-    ).resolves.toEqual({ durationMinutes: 60 });
+    ).resolves.toEqual(expected);
+    await expect(
+      model.generateJson({
+        jsonSchema: undefined,
+        prompt: buildTunedFinderPrompt({
+          phrase: 'find 2 h next week on Tuesdays',
+          referenceDate: CONTEXT.referenceDate,
+        }),
+      }),
+    ).resolves.toEqual({
+      daysOfWeek: [2],
+      durationMinutes: 120,
+      windowEndDate: '2026-09-27',
+      windowStartDate: '2026-09-21',
+    });
   });
 
-  it('answers the Assistant’s finder prompt as the word rules read the sentence: the same search', async () => {
-    const phrase = 'find 30 min tomorrow morning | Focus';
-    const answer = await model.generateJson({
-      jsonSchema: undefined,
-      prompt: buildTunedFinderPrompt({ phrase, referenceDate: CONTEXT.referenceDate }),
+  it('searches the finder’s own length where the sentence says none, on either job set', async () => {
+    const input = { fallbackDurationMinutes: 45, phrase: 'find a slot tomorrow', ...CONTEXT };
+    const tuned = await tunedJobs(model).finder(input);
+    expect(tuned).toMatchObject({ constraints: { durationMinutes: 45 } });
+    await expect(generalJobs(model).finder(input)).resolves.toEqual(tuned);
+  });
+
+  it('answers the general phrase prompts with the whole draft, the day on show where none is said', async () => {
+    const { reader } = generalJobs(model);
+    const first = await reader.first({
+      fallbackDate: '2026-09-23',
+      phrase: 'Lunch | | 12:30-13:30 | Figlmüller',
+      referenceDate: CONTEXT.referenceDate,
+      timeZone: CONTEXT.timeZone,
     });
-    expect(answer).toMatchObject({ durationMinutes: 30, title: 'Focus' });
-    // Read without the rules, it searches what the rules read from the app's own prompt.
-    const tuned = await tunedFindTime(model, { fallbackDurationMinutes: 45, phrase, ...CONTEXT });
-    const rules = await parseFindTime(model, { fallbackDurationMinutes: 45, phrase, ...CONTEXT });
-    expect(tuned).toEqual(rules);
-    // No length said: the finder's own.
+    expect(first).toMatchObject({
+      kind: 'parsed',
+      prefill: { date: '2026-09-23', location: 'Figlmüller', startTime: '12:30', title: 'Lunch' },
+    });
+    if (first.kind !== 'parsed') {
+      throw new Error('not parsed');
+    }
     await expect(
-      tunedFindTime(model, {
-        fallbackDurationMinutes: 45,
-        phrase: 'find a slot tomorrow',
-        ...CONTEXT,
+      reader.change({
+        draft: { guests: [], kind: 'event', prefill: first.prefill },
+        referenceDate: CONTEXT.referenceDate,
+        said: ['Lunch | | 12:30-13:30 | Figlmüller'],
+        timeZone: CONTEXT.timeZone,
+        utterance: '| +1 |',
       }),
-    ).resolves.toMatchObject({ constraints: { durationMinutes: 45 } });
+    ).resolves.toMatchObject({
+      kind: 'parsed',
+      prefill: { date: '2026-09-21', startTime: '12:30', title: 'Lunch' },
+    });
+  });
+
+  it('answers a general question and a general capture in the same grammar', async () => {
+    const { ask, capture } = generalJobs(model);
+    await expect(
+      ask({
+        calendars: [],
+        question: 'lunch sarah | last month | count',
+        taskLists: [],
+        today: CONTEXT.referenceDate,
+      }),
+    ).resolves.toMatchObject({ answer: 'count', kind: 'plan' });
+    await expect(
+      capture(
+        { kind: 'text', text: 'Planning | +2 | 10:00-11:00' },
+        { recognizer: fixtureTextRecognizer, ...CONTEXT },
+      ),
+    ).resolves.toMatchObject({
+      drafts: [{ date: '2026-09-22', startTime: '10:00', title: 'Planning' }],
+      kind: 'parsed',
+    });
   });
 });
 

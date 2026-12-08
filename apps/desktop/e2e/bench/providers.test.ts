@@ -1,4 +1,4 @@
-import { FIND_TIME_JSON_SCHEMA, strictSchema } from '@calendar/ai';
+import { GENERAL_FINDER_SCHEMA, strictSchema } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   benchToday,
@@ -200,13 +200,13 @@ describe('openAiRequest', () => {
   const asked = { extra: { reasoning_effort: 'none' }, model: 'served', prompt: 'Lunch at 1' };
 
   it('holds the strict schema over the answer, and joins the extra', () => {
-    const request = openAiRequest({ ...asked, jsonSchema: FIND_TIME_JSON_SCHEMA });
+    const request = openAiRequest({ ...asked, jsonSchema: GENERAL_FINDER_SCHEMA });
     expect(request).toMatchObject({
       messages: [{ content: 'Lunch at 1', role: 'user' }],
       model: 'served',
       reasoning_effort: 'none',
       response_format: {
-        json_schema: { schema: strictSchema(FIND_TIME_JSON_SCHEMA), strict: true },
+        json_schema: { schema: strictSchema(GENERAL_FINDER_SCHEMA), strict: true },
         type: 'json_schema',
       },
       temperature: 0,
@@ -227,12 +227,12 @@ describe('openAiRequest', () => {
     const request = openAiRequest({
       ...asked,
       jsonMode: 'object',
-      jsonSchema: FIND_TIME_JSON_SCHEMA,
+      jsonSchema: GENERAL_FINDER_SCHEMA,
     });
     expect(request['response_format']).toEqual({ type: 'json_object' });
     const [message] = request['messages'] as ReadonlyArray<{ readonly content: string }>;
     expect(message?.content.startsWith('Lunch at 1\n\nAnswer with one JSON object')).toBe(true);
-    expect(message?.content.endsWith(JSON.stringify(FIND_TIME_JSON_SCHEMA))).toBe(true);
+    expect(message?.content.endsWith(JSON.stringify(GENERAL_FINDER_SCHEMA))).toBe(true);
   });
 
   it('reads the mode from its variable: object, or the strict default', () => {

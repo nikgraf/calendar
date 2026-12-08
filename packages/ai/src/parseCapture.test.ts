@@ -3,7 +3,12 @@ import { MAX_CAPTURE_NOTES_CHARS } from './capture.ts';
 import { fixtureTextRecognizer, makeFixtureLanguageModel } from './fixtureModel.ts';
 import type { LanguageModel, ModelStatus } from './model.ts';
 import { ModelUnavailableError } from './model.ts';
-import { parseCapture, type CapturePhase } from './parseCapture.ts';
+import {
+  type CaptureInput,
+  type CapturePhase,
+  type CaptureSource,
+  tunedCapture,
+} from './parseCapture.ts';
 import { buildTunedCapturePrompt, TUNED_CAPTURE_TEXT_CHARS } from './tunedCapture.ts';
 import type { TextRecognizer } from './textRecognition.ts';
 
@@ -31,9 +36,16 @@ const recognizing = (text: string | (() => never)): TextRecognizer => ({
   recognizeText: async () => (typeof text === 'function' ? text() : text),
 });
 
+/** One capture on the Assistant's model, as the app's capture asks it. */
+const parseCapture = (
+  { model, recognizer }: { model: LanguageModel; recognizer: TextRecognizer },
+  source: CaptureSource,
+  input: Omit<CaptureInput, 'recognizer'>,
+) => tunedCapture(model)(source, { ...input, recognizer });
+
 const toBase64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
 
-describe('parseCapture', () => {
+describe('tunedCapture', () => {
   it('turns a pasted mail into drafts and reports the phases', async () => {
     const model = fakeModel({
       events: [

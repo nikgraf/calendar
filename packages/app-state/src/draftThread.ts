@@ -1805,7 +1805,7 @@ export const useDraftThread = ({
   containers?: DraftContainers | undefined;
   /** The default notifications of the calendar a draft would go to (minutes before), where known. */
   defaultRemindersOf?: ((draft: Draft) => ReadonlyArray<number> | undefined) | undefined;
-  /** How a finder phrase is read: the Assistant's model once it is ready, else Apple's or a served one with the word rules. */
+  /** How a finder phrase is read: the Assistant's model once it is ready, else Apple's or a served one with the general prompt. */
   finder: FinderReader;
   /** How a phrase and a change are read: the Assistant's own model, through `tunedReader`. */
   reader: PhraseReader;

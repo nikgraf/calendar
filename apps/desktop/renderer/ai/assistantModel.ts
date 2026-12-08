@@ -1,11 +1,12 @@
 import {
+  type AssistantJobs,
   type AssistantModelState,
   type FinderReader,
+  generalJobs,
   type LanguageModel,
   type ModelStatus,
-  rulesFinder,
   statusOf,
-  tunedFinder,
+  tunedJobs,
 } from '@calendar/ai';
 import { useSyncExternalStore } from 'react';
 import { desktopLanguageModel } from './desktopModel.ts';
@@ -13,10 +14,10 @@ import { desktopLanguageModel } from './desktopModel.ts';
 /**
  * The Assistant's own model as this window sees it (electron/assistantModel/):
  * where it stands, followed over `onAssistantModel`, and the
- * `LanguageModel` the Assistant's tuned reader asks. Find a time asks it
- * too once it is here (`useFinder`), and Ask your calendar (`useAskMode`)
- * and capture (`CalendarApp`) only it; Apple's model and a served one stay
- * `desktopLanguageModel`, for find a time until then.
+ * `LanguageModel` the Assistant's jobs ask (`assistantJobs`: its reader,
+ * Ask your calendar in `useAskMode`, capture in `CalendarApp`). Find a
+ * time asks it too once it is here (`useFinder`); until then Apple's
+ * model or a served one (`desktopLanguageModel`), with the general prompt.
  */
 
 let state: AssistantModelState | undefined;
@@ -87,20 +88,23 @@ export interface FinderChoice {
   readonly model: LanguageModel;
 }
 
+/** The Assistant's four jobs on its own model (the test model too). */
+export const assistantJobs: AssistantJobs = tunedJobs(desktopAssistantModel);
+
 const ON_ASSISTANT: FinderChoice = {
-  finder: tunedFinder(desktopAssistantModel),
+  finder: assistantJobs.finder,
   model: desktopAssistantModel,
 };
-const WITH_RULES: FinderChoice = {
-  finder: rulesFinder(desktopLanguageModel),
+const ON_ANOTHER: FinderChoice = {
+  finder: generalJobs(desktopLanguageModel).finder,
   model: desktopLanguageModel,
 };
 
 /**
  * How find a time reads a sentence on this Mac: with the Assistant's
  * model once it is here (the test model too), so the words stay on the
- * Mac; until then with Apple's or the served model, held to the words by
- * the rules.
+ * Mac; until then with Apple's or the served model, asked the general
+ * prompt.
  */
 export const useFinder = (): FinderChoice =>
-  assistantStatusOf(useAssistantModelState()) === 'ready' ? ON_ASSISTANT : WITH_RULES;
+  assistantStatusOf(useAssistantModelState()) === 'ready' ? ON_ASSISTANT : ON_ANOTHER;

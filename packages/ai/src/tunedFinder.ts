@@ -1,9 +1,4 @@
-import {
-  type FindTimeParse,
-  type FindTimeResult,
-  normalizeFindTime,
-  parseFindTime,
-} from './findTime.ts';
+import { type FindTimeParse, type FindTimeResult, normalizeFindTime } from './findTime.ts';
 import { type LanguageModel, ModelUnavailableError } from './model.ts';
 import { upcomingDays } from './shared.ts';
 import { TUNED_PHRASE_MARKER } from './tuned.ts';
@@ -30,7 +25,7 @@ export interface FinderInput {
   readonly timeZone: string;
 }
 
-/** How find a time reads a sentence: the Assistant's model, or another with the word rules. */
+/** How find a time reads a sentence: on the Assistant's model, or on a general one (`generalFinder.ts`). */
 export type FinderReader = (input: FinderInput) => Promise<FindTimeResult>;
 
 export const buildTunedFinderPrompt = ({
@@ -117,41 +112,45 @@ export const tunedFinderParse = (answer: unknown): FindTimeParse | undefined => 
   };
 };
 
-/** One sentence through the Assistant's model, its answer read without the word rules. */
-export const tunedFindTime = async (
-  model: LanguageModel,
-  { fallbackDurationMinutes, phrase, referenceDate }: FinderInput,
-): Promise<FindTimeResult> => {
-  if (!phrase.trim()) {
-    return { kind: 'rejected', reason: 'Describe the time you need.' };
-  }
-  if ((await model.status()) !== 'ready') {
-    throw new ModelUnavailableError({ message: "The Assistant's model is not ready." });
-  }
-  let answer: unknown;
-  try {
-    // No schema, as for the Assistant: the model learnt the short form.
-    answer = await model.generateJson({
-      jsonSchema: undefined,
-      prompt: buildTunedFinderPrompt({ phrase, referenceDate }),
-    });
-  } catch {
-    return { kind: 'rejected', reason: REFUSED };
-  }
-  const parse = tunedFinderParse(answer);
-  return parse === undefined
-    ? { kind: 'rejected', reason: REFUSED }
-    : normalizeFindTime(parse, { fallbackDurationMinutes, referenceDate });
+/** How a finder asks its model: the prompt, the schema over the answer, and whether it may think. */
+type FinderRequest = (input: FinderInput) => {
+  readonly jsonSchema: unknown;
+  readonly prompt: string;
+  readonly think?: boolean | undefined;
 };
 
-/** Find a time on the Assistant's own model. */
-export const tunedFinder =
-  (model: LanguageModel): FinderReader =>
-  (input) =>
-    tunedFindTime(model, input);
+/**
+ * A finder on a model, asked as `request` says: the sentence's answer
+ * read without word rules, what it leaves out the code's default (the
+ * coming week, the finder's own length).
+ */
+export const finderOn =
+  (model: LanguageModel, request: FinderRequest): FinderReader =>
+  async (input) => {
+    if (!input.phrase.trim()) {
+      return { kind: 'rejected', reason: 'Describe the time you need.' };
+    }
+    if ((await model.status()) !== 'ready') {
+      throw new ModelUnavailableError({ message: "The Assistant's model is not ready." });
+    }
+    let answer: unknown;
+    try {
+      answer = await model.generateJson(request(input));
+    } catch {
+      return { kind: 'rejected', reason: REFUSED };
+    }
+    const parse = tunedFinderParse(answer);
+    return parse === undefined
+      ? { kind: 'rejected', reason: REFUSED }
+      : normalizeFindTime(parse, {
+          fallbackDurationMinutes: input.fallbackDurationMinutes,
+          referenceDate: input.referenceDate,
+        });
+  };
 
-/** Find a time on Apple's or a served model, held to the words by the rules (`grounding.ts`). */
-export const rulesFinder =
-  (model: LanguageModel): FinderReader =>
-  (input) =>
-    parseFindTime(model, input);
+/** Find a time on the Assistant's own model: no schema, as for the Assistant, since it learnt the short form. */
+export const tunedFinder = (model: LanguageModel): FinderReader =>
+  finderOn(model, ({ phrase, referenceDate }) => ({
+    jsonSchema: undefined,
+    prompt: buildTunedFinderPrompt({ phrase, referenceDate }),
+  }));

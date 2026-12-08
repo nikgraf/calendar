@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { FIND_TIME_JSON_SCHEMA } from './findTime.ts';
+import { GENERAL_FINDER_SCHEMA } from './generalFinder.ts';
 import {
   type EndpointProbe,
   ollamaChatRequest,
@@ -22,9 +22,9 @@ const FIND_TIME_FIELDS = [
 
 describe('what a served model is asked', () => {
   it('on Ollama: the strict schema as format, thinking off, the context per call', () => {
-    const request = ollamaChatRequest('gemma4', FIND_TIME_JSON_SCHEMA, 'Phrase: 30 min Friday');
+    const request = ollamaChatRequest('gemma4', GENERAL_FINDER_SCHEMA, 'Phrase: 30 min Friday');
     expect(request).toEqual({
-      format: strictSchema(FIND_TIME_JSON_SCHEMA),
+      format: strictSchema(GENERAL_FINDER_SCHEMA),
       keep_alive: '10m',
       messages: [{ content: 'Phrase: 30 min Friday', role: 'user' }],
       model: 'gemma4',
@@ -40,12 +40,12 @@ describe('what a served model is asked', () => {
   });
 
   it('over an OpenAI-compatible endpoint: strict outputs, reasoning effort none', () => {
-    expect(openAiChatRequest('gemma4', FIND_TIME_JSON_SCHEMA, 'Phrase: 30 min Friday')).toEqual({
+    expect(openAiChatRequest('gemma4', GENERAL_FINDER_SCHEMA, 'Phrase: 30 min Friday')).toEqual({
       messages: [{ content: 'Phrase: 30 min Friday', role: 'user' }],
       model: 'gemma4',
       reasoning_effort: 'none',
       response_format: {
-        json_schema: { name: 'answer', schema: strictSchema(FIND_TIME_JSON_SCHEMA), strict: true },
+        json_schema: { name: 'answer', schema: strictSchema(GENERAL_FINDER_SCHEMA), strict: true },
         type: 'json_schema',
       },
       temperature: 0,

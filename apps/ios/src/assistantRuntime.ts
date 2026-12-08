@@ -1,16 +1,18 @@
 import {
+  type AskJob,
+  type AssistantJobs,
   type AssistantModelManifest,
   type AssistantModelState,
   assistantModelManifest,
+  type CaptureJob,
   type FinderReader,
+  generalJobs,
   type LanguageModel,
   type ModelStatus,
   type PhraseReader,
-  rulesFinder,
   statusOf,
   storedFileName,
-  tunedFinder,
-  tunedReader,
+  tunedJobs,
 } from '@calendar/ai';
 import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/solunivo-model-download/index.ts';
@@ -206,16 +208,16 @@ export interface FinderChoice {
 }
 
 interface AssistantRuntime {
-  /** What asks the calendar: the Assistant's model, or the fixture model (e2e). */
-  readonly asker: LanguageModel;
-  /** What reads a share: the same model, ready only where the Assistant is (`assistantCaptureModel`). */
-  readonly capture: LanguageModel;
   readonly download: AssistantDownload;
-  /** Find a time on the Assistant's model (or the fixture model, e2e), and with the word rules on Apple's. */
-  readonly finders: { readonly own: FinderChoice; readonly rules: FinderChoice };
+  /** Find a time on the Assistant's model (or the fixture model, e2e), and on Apple's with the general prompt. */
+  readonly finders: { readonly another: FinderChoice; readonly own: FinderChoice };
+  /**
+   * The Assistant's jobs on its model, or on the fixture model (e2e).
+   * Capture's model is ready only where the Assistant is
+   * (`assistantCapture`).
+   */
+  readonly jobs: AssistantJobs;
   readonly model: AssistantModel;
-  /** The Assistant's reader: the tuned path over the app's own model, or over the fixture model (e2e). */
-  readonly reader: PhraseReader;
   started: boolean;
 }
 
@@ -230,20 +232,20 @@ const makeRuntime = (): AssistantRuntime => {
   });
   // The fixture model answers the tuned prompts in its own grammar (e2e).
   const own = modelFixture ? languageModel : model;
+  const jobs = tunedJobs(own);
+  const capture = assistantCapture({
+    download,
+    model: own,
+    status: () => statusNow(stateNow()),
+  });
   return {
-    asker: own,
-    capture: assistantCapture({
-      download,
-      model: own,
-      status: () => statusNow(stateNow()),
-    }),
     download,
     finders: {
-      own: { finder: tunedFinder(own), model: own },
-      rules: { finder: rulesFinder(languageModel), model: languageModel },
+      another: { finder: generalJobs(languageModel).finder, model: languageModel },
+      own: { finder: jobs.finder, model: own },
     },
+    jobs: { ...jobs, capture: tunedJobs(capture).capture },
     model,
-    reader: tunedReader(own),
     started: false,
   };
 };
@@ -253,7 +255,7 @@ const runtime = (): AssistantRuntime => (holder.solunivoAssistantModel ??= makeR
 
 export const assistantDownload = (): AssistantDownload => runtime().download;
 /** How the Assistant reads what is said: the tuned path. */
-export const assistantReader = (): PhraseReader => runtime().reader;
+export const assistantReader = (): PhraseReader => runtime().jobs.reader;
 
 /**
  * The e2e flows' Assistant without its model (flow 28 reaches the Create
@@ -297,13 +299,12 @@ export const useAssistantModelState = (): AssistantModelState =>
 /**
  * How find a time reads a sentence on this iPhone: with the Assistant's
  * model once it is here (the fixture model always, e2e), so the words
- * stay on the phone; until then with Apple's, held to the words by the
- * rules.
+ * stay on the phone; until then with Apple's, asked the general prompt.
  */
 export const useFinder = (): FinderChoice => {
   const state = useAssistantModelState();
   const { finders } = runtime();
-  return modelFixture || statusOf(state) === 'ready' ? finders.own : finders.rules;
+  return modelFixture || statusOf(state) === 'ready' ? finders.own : finders.another;
 };
 
 /**
@@ -312,11 +313,11 @@ export const useFinder = (): FinderChoice => {
  * No other model plans a question: without it, the notice offers it.
  */
 export const useAsker = (): {
-  readonly model: LanguageModel;
+  readonly ask: AskJob;
   readonly status: ModelStatus | null;
 } => {
   const state = useAssistantModelState();
-  return { model: runtime().asker, status: statusNow(state) };
+  return { ask: runtime().jobs.ask, status: statusNow(state) };
 };
 
 /**
@@ -325,7 +326,7 @@ export const useAsker = (): {
  * the model's notice (`CaptureBanner`) — under the fixture model too,
  * once a flow says it is absent.
  */
-export const assistantCaptureModel = (): LanguageModel => runtime().capture;
+export const assistantCaptureJob = (): CaptureJob => runtime().jobs.capture;
 
 /** The model's one action, from the Assistant's notice or the lesson's banner. */
 export const runAssistantModelAction = (action: 'download' | 'mobile' | 'retry'): void => {

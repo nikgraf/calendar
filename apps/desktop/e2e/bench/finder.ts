@@ -327,8 +327,12 @@ export const checkFinder = (
   };
 };
 
-/** How a model's answer is read: as the app does, word rules and all, or without them. */
-export const ARMS = ['rules', 'raw'] as const;
+/**
+ * How a model's answer is read: as the app reads it, without word rules.
+ * One arm since the rules went; a report from before also holds a
+ * `rules` arm, which nothing reads any more.
+ */
+export const ARMS = ['raw'] as const;
 export type Arm = (typeof ARMS)[number];
 
 export interface ArmResult {
@@ -357,18 +361,21 @@ export interface ArmScore {
   readonly fields: Readonly<Record<FinderField, number>>;
 }
 
-export const FINDER_PIPELINES = ['app', 'tuned'] as const;
-export type FinderPipeline = (typeof FINDER_PIPELINES)[number];
+/** How a run asks its models: a general model's prompt, or the Assistant's model's own. */
+export const FINDER_PIPELINES = ['general', 'tuned'] as const;
+/** As a report names it: `app` is the word rules' prompt, in reports from before they went. */
+export type FinderPipeline = (typeof FINDER_PIPELINES)[number] | 'app';
 
 export interface FinderReport {
   readonly cases: ReadonlyArray<FinderCaseReport>;
   /** What an empty answer scores in each arm on these cases: the floor the code's defaults give. */
   readonly floor?: Readonly<Record<Arm, number>> | undefined;
   /**
-   * How the model was asked: the app's finder prompt with its schema
-   * (`app`, absent in reports from before), or the Assistant's model's
-   * own (`tuned`, `buildTunedFinderPrompt`), whose answer the app reads
-   * as the `raw` arm does.
+   * How the model was asked: a general model's prompt under its schema
+   * (`general`, `buildGeneralFinderPrompt`), the Assistant's model's own
+   * (`tuned`, `buildTunedFinderPrompt`), or, in reports from before, the
+   * word rules' prompt, which made the model write a length (`app`, or
+   * absent).
    */
   readonly pipeline?: FinderPipeline | undefined;
   readonly provider: string;
@@ -406,12 +413,12 @@ const normalized = (parse: FindTimeParse, options: Parameters<typeof normalizeFi
 };
 
 /**
- * One answer, read by each arm. Without the rules the code's defaults
- * still fill what the model leaves out: the coming week for a window, the
- * finder's own length for a length. Asked as the app asks, a case whose
- * words give no length passes any, since the schema has the model write
- * one; the Assistant's model is asked without one and has to leave it
- * out.
+ * One answer, read as the app reads it (`finderOn`): the code's defaults
+ * fill what the model leaves out, the coming week for a window and the
+ * finder's own length for a length. A case whose words give no length
+ * passes any in a report asked the word rules' prompt (`app`), whose
+ * schema had the model write one; every other prompt has the model leave
+ * it out.
  */
 export const readAnswer = (
   answer: unknown,
@@ -419,36 +426,20 @@ export const readAnswer = (
   today: string,
   { pipeline = 'app' }: { readonly pipeline?: FinderPipeline | undefined } = {},
 ): Record<Arm, ArmResult> => {
-  // The Assistant's model's answer as the app reads it (`tunedFindTime`).
-  const parse =
-    pipeline === 'tuned'
-      ? tunedFinderParse(answer)
-      : typeof answer === 'object' && answer !== null
-        ? (answer as FindTimeParse)
-        : undefined;
-  const read = (arm: Arm): FindTimeResult =>
+  const parse = tunedFinderParse(answer);
+  const read =
     parse === undefined
       ? NO_ANSWER
-      : normalized(parse, {
-          fallbackDurationMinutes: FALLBACK_MINUTES,
-          ...(arm === 'rules' ? { phrase: finderCase.text } : {}),
-          referenceDate: today,
-        });
+      : normalized(parse, { fallbackDurationMinutes: FALLBACK_MINUTES, referenceDate: today });
   return {
-    raw: checkFinder(finderCase.expect, read('raw'), today, {
-      anyLengthUnsaid: pipeline === 'app',
-    }),
-    rules: checkFinder(finderCase.expect, read('rules'), today),
+    raw: checkFinder(finderCase.expect, read, today, { anyLengthUnsaid: pipeline === 'app' }),
   };
 };
 
 /** What an empty answer scores in each arm: how much the code's defaults give for nothing. */
 export const floorOf = (cases: ReadonlyArray<FinderCase>, today: string): Record<Arm, number> => {
-  const empty = cases.map((each) => readAnswer({}, each, today));
-  return {
-    raw: empty.filter((each) => each.raw.failed.length === 0).length,
-    rules: empty.filter((each) => each.rules.failed.length === 0).length,
-  };
+  const empty = cases.map((each) => readAnswer({}, each, today, { pipeline: 'general' }));
+  return { raw: empty.filter((each) => each.raw.failed.length === 0).length };
 };
 
 export const scoreOf = (cases: ReadonlyArray<FinderCaseReport>): FinderReport['score'] => {
@@ -461,7 +452,7 @@ export const scoreOf = (cases: ReadonlyArray<FinderCaseReport>): FinderReport['s
       ]),
     ) as Record<FinderField, number>,
   });
-  return { raw: arm('raw'), rules: arm('rules'), total: cases.length };
+  return { raw: arm('raw'), total: cases.length };
 };
 
 /**
@@ -581,9 +572,7 @@ export const formatFinderReport = (
       report.rescored ? ` — the answers of ${report.rescored.sha}, ${report.rescored.when}` : ''
     }`,
     `   median ${(median(report.cases.map((each) => each.ms)) / 1000).toFixed(1)}s per phrase${
-      report.floor
-        ? ` · an empty answer: rules ${String(report.floor.rules)}, raw ${String(report.floor.raw)}`
-        : ''
+      report.floor ? ` · an empty answer: ${String(report.floor.raw)}` : ''
     }`,
     ...ARMS.map((arm) => armLine(arm.padEnd(5), report.score[arm], total)),
     ...setLines(report.cases),

@@ -2,9 +2,9 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  buildFindTimePrompt,
+  buildGeneralFinderPrompt,
   buildTunedFinderPrompt,
-  FIND_TIME_JSON_SCHEMA,
+  GENERAL_FINDER_SCHEMA,
   TUNED_PROMPT_RELEASE,
 } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
@@ -33,26 +33,19 @@ import {
 } from './providers.ts';
 
 /**
- * The finder bench: find a time's sentences (`finder.json`) through the
- * app's finder prompt (`buildFindTimePrompt`, the schema the app sends) on
- * each model the MODEL_BENCH_* variables name, the answer read two ways:
- *
- * - `rules`: as the app reads it today, held to the words by the code
- *   (`normalizeFindTime` given the phrase: `grounding.ts`), the finder's own
- *   length where the words say none;
- * - `raw`: the model's answer without the word rules (`normalizeFindTime`
- *   without the phrase): what a model has to get right once the rules go.
- *   The code's defaults still fill what the model leaves out (the coming
- *   week for a window, as the prompt asks it to), and a case whose words
- *   give no length passes any: the schema has the model write one.
+ * The finder bench: find a time's sentences (`finder.json`) on each
+ * model the MODEL_BENCH_* variables name, asked as the app asks a model
+ * server: the general prompt under its schema, the model let think
+ * (`generalFinder`). The answer is read as the app reads it, without word
+ * rules (`normalizeFindTime`): the code's defaults fill what the model
+ * leaves out (the coming week for a window, the finder's own length).
  *
  * Each part is scored (`finder.ts`): the length, the dates searched, the
  * daily bounds, what the time is for. Measured, never gated: it prints a
  * table, writes a report under output/bench/finder/ and passes.
  *
  * MODEL_BENCH_PIPELINE=tuned asks the Assistant's own model instead:
- * its prompt (`buildTunedFinderPrompt`), no schema; the app reads its
- * answer as the `raw` arm does, a length left out where none was said.
+ * its prompt (`buildTunedFinderPrompt`), no schema, read the same way.
  *
  *   MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/finderBench.e2e.ts
  */
@@ -61,11 +54,11 @@ const TIME_ZONE = 'Europe/Vienna';
 const BENCH_DIR = import.meta.dirname;
 const ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
 
-/** How the models are asked, per MODEL_BENCH_PIPELINE: the app's finder prompt unless it says `tuned`. */
+/** How the models are asked, per MODEL_BENCH_PIPELINE: the general prompt unless it says `tuned`. */
 const pipelineOf = (): FinderPipeline => {
   const asked = (process.env['MODEL_BENCH_PIPELINE'] ?? '').trim();
   if (asked === '') {
-    return 'app';
+    return 'general';
   }
   const known = FINDER_PIPELINES.find((pipeline) => pipeline === asked);
   if (known === undefined) {
@@ -135,7 +128,7 @@ const reportsToRescore = (value: string): ReadonlyArray<string> =>
 
 describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
   it(
-    'reads each finder phrase on each model, with and without the rules',
+    'reads each finder phrase on each model, as the app reads it',
     { timeout: 120 * 60_000 },
     async () => {
       const today = benchToday(TIME_ZONE);
@@ -207,7 +200,7 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
             const prompt =
               pipeline === 'tuned'
                 ? buildTunedFinderPrompt({ phrase: finderCase.text, referenceDate: today })
-                : buildFindTimePrompt({
+                : buildGeneralFinderPrompt({
                     phrase: finderCase.text,
                     referenceDate: today,
                     timeZone: TIME_ZONE,
@@ -217,11 +210,11 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
             let read: unknown;
             let error: string | undefined;
             try {
-              // Asked as the app asks: the rules' prompt lets a served model think (`parseFindTime`).
+              // Asked as the app asks: a general model may think first (`generalFinder`).
               read = await model.generateJson(
                 pipeline === 'tuned'
                   ? { jsonSchema: undefined, prompt }
-                  : { jsonSchema: FIND_TIME_JSON_SCHEMA, prompt, think: true },
+                  : { jsonSchema: GENERAL_FINDER_SCHEMA, prompt, think: true },
               );
             } catch (error_) {
               error = error_ instanceof Error ? error_.message : String(error_);

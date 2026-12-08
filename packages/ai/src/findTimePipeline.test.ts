@@ -1,4 +1,3 @@
-import type { LanguageModel } from './model.ts';
 import {
   Attendee,
   EventRecord,
@@ -8,7 +7,7 @@ import {
 } from '@calendar/core';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
-import { findSlotsFor, makeFindSlots } from './findTimePipeline.ts';
+import { findSlotsFor } from './findTimePipeline.ts';
 
 const TZ = 'Europe/Vienna';
 
@@ -22,11 +21,6 @@ const dayAfter = tomorrow.add({ days: 1 });
 const atWallClock = (date: Temporal.PlainDate, hour: number): number =>
   date.toZonedDateTime({ plainTime: new Temporal.PlainTime(hour, 0), timeZone: TZ }).toInstant()
     .epochMilliseconds;
-
-const model = (parse: unknown): LanguageModel => ({
-  generateJson: async () => parse,
-  status: async () => 'ready',
-});
 
 // Only getEventsInRange and listAccounts are consulted; the rest of the
 // client is irrelevant to the pipeline (the appleModelDetail precedent for
@@ -59,68 +53,51 @@ const busyEvent = (startUtc: number, endUtc: number) =>
     updatedAt: 0,
   });
 
-describe('makeFindSlots (shared pipeline)', () => {
-  it('passes parse rejections through as reasons', async () => {
-    const find = makeFindSlots(
-      model({}),
-      backendWith(() => Effect.succeed([])),
-      TZ,
-    );
-    const result = await find('sometime');
-    expect(result).toHaveProperty('reason');
-  });
+const window = (start: Temporal.PlainDate, end: Temporal.PlainDate) => ({
+  durationMinutes: 60,
+  windowEndDate: end.toString(),
+  windowStartDate: start.toString(),
+});
 
-  it('solves over the fetched window and carries the title', async () => {
-    const find = makeFindSlots(
-      model({
-        durationMinutes: 60,
-        title: 'focus',
-        windowEndDate: tomorrow.toString(),
-        windowStartDate: tomorrow.toString(),
-      }),
+describe('findSlotsFor', () => {
+  it('solves over the fetched window', async () => {
+    const found = await findSlotsFor(
       backendWith(() =>
         // Busy 08:00–11:00 Vienna wall clock tomorrow.
         Effect.succeed([busyEvent(atWallClock(tomorrow, 8), atWallClock(tomorrow, 11))]),
       ),
+      { ...window(tomorrow, tomorrow), earliestTime: '08:00' },
       TZ,
     );
-    const result = await find('an hour tomorrow');
-    if ('reason' in result) {
-      throw new Error(result.reason);
+    if ('reason' in found) {
+      throw new Error(found.reason);
     }
-    expect(result.title).toBe('focus');
-    expect(result.slots[0]).toMatchObject({ date: tomorrow.toString(), startTime: '11:00' });
+    expect(found[0]).toMatchObject({ date: tomorrow.toString(), startTime: '11:00' });
   });
 
   it('pads the fetch window a day past the local date bounds', async () => {
     const calls: Array<{ rangeEndUtc: number; rangeStartUtc: number }> = [];
-    const find = makeFindSlots(
-      model({
-        durationMinutes: 60,
-        windowEndDate: dayAfter.toString(),
-        windowStartDate: tomorrow.toString(),
-      }),
+    await findSlotsFor(
       backendWith(() => Effect.succeed([]), calls),
+      window(tomorrow, dayAfter),
       TZ,
     );
-    await find('an hour');
     const day = 24 * 60 * 60 * 1000;
     expect(calls[0]?.rangeStartUtc).toBe(plainDateToUtcMs(tomorrow.toString()) - day);
     expect(calls[0]?.rangeEndUtc).toBe(plainDateToUtcMs(dayAfter.toString()) + 2 * day);
   });
 
   it('maps a backend failure to a human reason, not a crash', async () => {
-    const find = makeFindSlots(
-      model({ durationMinutes: 60 }),
+    const found = await findSlotsFor(
       backendWith(() => Effect.fail(new Error('db locked')) as never),
+      window(tomorrow, tomorrow),
       TZ,
     );
-    const result = await find('an hour');
-    expect(result).toEqual({ reason: "Couldn't load your calendar — try again." });
+    expect(found).toEqual({ reason: "Couldn't load your calendar — try again." });
   });
 });
 
-describe('findSlotsFor (the model-free half)', () => {
+describe('findSlotsFor, what is not busy time', () => {
   it('leaves out the rows the caller excludes — the event being rescheduled', async () => {
     const constraints = {
       durationMinutes: 60,

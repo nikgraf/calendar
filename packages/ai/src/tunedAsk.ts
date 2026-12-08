@@ -390,34 +390,48 @@ export const askSaid = ({
 /** Said for words that ask to plan or change something before any question found it. */
 const NOTHING_TO_ACT_ON = 'Ask about an event or a to-do first, then say what to do with it.';
 
-/** One question (and the turn before it, for a follow-up) through the Assistant's model. */
-export const tunedAsk = async (
-  model: LanguageModel,
-  {
-    before,
-    question,
-    ...context
-  }: AskContext & { readonly before?: AskTurn | undefined; readonly question: string },
-): Promise<AskReading> => {
-  if (!question.trim()) {
-    return { kind: 'failed', reason: 'Ask a question about your calendar.' };
-  }
-  if ((await model.status()) !== 'ready') {
-    throw new ModelUnavailableError({ message: "The Assistant's model is not ready." });
-  }
-  let answer: unknown;
-  try {
-    // No schema, as for the Assistant: the model learnt the short form.
-    answer = await model.generateJson({
-      jsonSchema: undefined,
-      prompt: buildTunedAskPrompt({ before, question }),
-    });
-  } catch {
-    return { kind: 'failed', reason: "That couldn't be read — try rephrasing." };
-  }
-  const reading = askReadingOf(answer, askSaid({ before, question }), context);
-  // An act is about what a question found: without one before, there is nothing to act on.
-  return reading.kind === 'act' && before === undefined
-    ? { kind: 'failed', reason: NOTHING_TO_ACT_ON }
-    : reading;
+/** A question, and the turn before it for a follow-up, with what its plan is read against. */
+export type AskQuestion = AskContext & {
+  readonly before?: AskTurn | undefined;
+  readonly question: string;
 };
+
+/** How Ask your calendar plans a question: on the Assistant's model, or on a general one (`generalAsk.ts`). */
+export type AskJob = (input: AskQuestion) => Promise<AskReading>;
+
+/**
+ * Ask your calendar on a model, its prompt made by `prompt`: asked
+ * without a schema (the Assistant's model learnt the short form, and a
+ * general one is told it), the plan read by the code as it is written.
+ */
+export const askOn =
+  (
+    model: LanguageModel,
+    prompt: (turn: Pick<AskQuestion, 'before' | 'question'>) => string,
+  ): AskJob =>
+  async ({ before, question, ...context }) => {
+    if (!question.trim()) {
+      return { kind: 'failed', reason: 'Ask a question about your calendar.' };
+    }
+    if ((await model.status()) !== 'ready') {
+      throw new ModelUnavailableError({ message: "The Assistant's model is not ready." });
+    }
+    let answer: unknown;
+    try {
+      answer = await model.generateJson({
+        jsonSchema: undefined,
+        prompt: prompt({ before, question }),
+      });
+    } catch {
+      return { kind: 'failed', reason: "That couldn't be read — try rephrasing." };
+    }
+    const reading = askReadingOf(answer, askSaid({ before, question }), context);
+    // An act is about what a question found: without one before, there is nothing to act on.
+    return reading.kind === 'act' && before === undefined
+      ? { kind: 'failed', reason: NOTHING_TO_ACT_ON }
+      : reading;
+  };
+
+/** One question (and the turn before it, for a follow-up) through the Assistant's model. */
+export const tunedAsk = (model: LanguageModel, input: AskQuestion): Promise<AskReading> =>
+  askOn(model, buildTunedAskPrompt)(input);

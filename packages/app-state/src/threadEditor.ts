@@ -454,7 +454,7 @@ export const useThreadEditor = ({
   readonly backend: BackendClient;
   readonly calendars: ReadonlyArray<CalendarInfo>;
   readonly confirm: (request: EditorConfirmRequest) => Promise<boolean>;
-  /** How a finder phrase is read (`tunedFinder` or `rulesFinder`). */
+  /** How a finder phrase is read: the job set's `finder` (`tunedFinder` or `generalFinder`). */
   readonly finder: FinderReader;
   /** The kind to open on: a to-do for a "+" that wants one, or Convert. */
   readonly initialKind?: ItemKind | undefined;

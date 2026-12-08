@@ -1,4 +1,4 @@
-import { lessonDemoModel } from '@calendar/ai';
+import { lessonDemoModel, tunedJobs } from '@calendar/ai';
 import {
   type AskThreadTurn,
   useAskThread,
@@ -45,6 +45,9 @@ import { EventRow, TaskRow } from './SearchRows.tsx';
 import { actionText, type ThemeColors, useStyles, useTheme } from './theme.ts';
 
 const NO_MOTION = {};
+
+/** The Ask lesson's answers, for its question before the model is here. */
+const lessonJobs = tunedJobs(lessonDemoModel);
 
 const NO_MARKS: ReturnType<typeof queryTerms> = [];
 
@@ -192,9 +195,9 @@ export function AskScreen() {
     };
   }, [focused]);
   const thread = useAskThread({
+    ask: demo ? lessonJobs.ask : asker.ask,
     backend: backendClient,
     calendars,
-    model: demo ? lessonDemoModel : asker.model,
     // Words that say what to do with an answer's entry: its editor, over
     // this screen. Read once the screen is no longer in front, or a row's
     // sheet was asked for, they open nothing, and the thread says so.

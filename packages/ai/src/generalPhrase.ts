@@ -2,6 +2,7 @@ import { shownNames, type TunedContainers } from './containerNames.ts';
 import type { LanguageModel } from './model.ts';
 import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
 import { upcomingDays } from './shared.ts';
+import type { TunedExchange } from './tuned.ts';
 import { answerResult, type DraftState, draftState, type TurnDraft } from './tunedResult.ts';
 
 /**
@@ -106,10 +107,19 @@ const containerConventions = ({ calendars, lists }: TunedContainers): ReadonlyAr
   ];
 };
 
-/** The product's conventions, as a person would be told them. */
-const conventions = (referenceDate: string, timeZone: string): ReadonlyArray<string> => [
+/**
+ * The product's conventions, as a person would be told them. A first
+ * phrase said while the calendar shows another day lands there when the
+ * words name none (`fallbackDate`); on today, the line is as the teacher
+ * was asked it.
+ */
+const conventions = (
+  referenceDate: string,
+  timeZone: string,
+  fallbackDate?: string | undefined,
+): ReadonlyArray<string> => [
   'Conventions:',
-  `- date: YYYY-MM-DD. Today is ${referenceDate} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}. No day said means today.`,
+  `- date: YYYY-MM-DD. Today is ${referenceDate} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}. No day said means ${fallbackDate === undefined || fallbackDate === referenceDate ? 'today' : fallbackDate}.`,
   '- startTime and endTime: 24-hour HH:MM. Give a startTime for a clock time the words state. An hour said without am or pm takes the reading that fits the event (dinner at 8 is 20:00).',
   '- A meal or a part of the day said without a clock time takes its usual start, and timeAssumed is true: breakfast 08:00, brunch 11:00, lunch 12:30, dinner 19:00, morning 09:00, afternoon 14:00, evening or tonight 18:00, night 20:00.',
   '- No clock time and no meal or part of the day: leave startTime and endTime out. The event is all day.',
@@ -131,11 +141,14 @@ const PHRASE_MARKER = 'Phrase: ';
 /** The first phrase: a new event or to-do from one sentence. */
 export const buildGeneralPhrasePrompt = ({
   calendars,
+  fallbackDate,
   lists,
   phrase,
   referenceDate,
   timeZone,
 }: TunedContainers & {
+  /** The day on show, where the item lands when the words name none. */
+  readonly fallbackDate?: string | undefined;
   readonly phrase: string;
   readonly referenceDate: string;
   readonly timeZone: string;
@@ -143,7 +156,7 @@ export const buildGeneralPhrasePrompt = ({
   [
     'Someone typed or dictated one phrase to add something to their calendar. Read it as they',
     'meant it and return the event or to-do as JSON.',
-    ...conventions(referenceDate, timeZone),
+    ...conventions(referenceDate, timeZone, fallbackDate),
     ...containerConventions({ calendars, lists }),
     `${PHRASE_MARKER}${phrase}`,
   ].join('\n');
@@ -214,6 +227,17 @@ export const buildGeneralChangePrompt = ({
 
 const REFUSED = "That couldn't be read — try rephrasing.";
 
+/** A turn of the general path: as the tuned one (`TunedTurn`), with the time zone the conventions name. */
+export interface GeneralTurn extends TunedContainers {
+  readonly draft: TurnDraft | undefined;
+  readonly earlier: ReadonlyArray<string>;
+  /** A first phrase's day on show, where it lands when the words name none. */
+  readonly fallbackDate?: string | undefined;
+  readonly referenceDate: string;
+  readonly text: string;
+  readonly timeZone: string;
+}
+
 /**
  * One turn through the general prompt: the first phrase, or a change to
  * the draft. The answer is read by the app's own code (`answerResult`),
@@ -221,28 +245,27 @@ const REFUSED = "That couldn't be read — try rephrasing.";
  */
 export const generalTurn = async (
   model: LanguageModel,
+  { calendars, draft, earlier, fallbackDate, lists, referenceDate, text, timeZone }: GeneralTurn,
   {
-    calendars,
-    draft,
-    earlier,
-    lists,
-    referenceDate,
-    text,
-    timeZone,
-  }: TunedContainers & {
-    readonly draft: TurnDraft | undefined;
-    readonly earlier: ReadonlyArray<string>;
-    readonly referenceDate: string;
-    readonly text: string;
-    readonly timeZone: string;
-  },
+    onExchange,
+  }: {
+    /** Told the prompt and the answer once the model was asked, whether or not it answered. */
+    readonly onExchange?: ((exchange: TunedExchange) => void) | undefined;
+  } = {},
 ): Promise<QuickAddResult | RefineResult> => {
   if (!text.trim()) {
     return { kind: 'rejected', reason: 'Type what you want to schedule.' };
   }
   const prompt =
     draft === undefined
-      ? buildGeneralPhrasePrompt({ calendars, lists, phrase: text, referenceDate, timeZone })
+      ? buildGeneralPhrasePrompt({
+          calendars,
+          fallbackDate,
+          lists,
+          phrase: text,
+          referenceDate,
+          timeZone,
+        })
       : buildGeneralChangePrompt({
           calendars,
           earlier,
@@ -260,7 +283,9 @@ export const generalTurn = async (
       prompt,
     });
   } catch {
+    onExchange?.({ failed: true, prompt });
     return { kind: 'rejected', reason: REFUSED };
   }
+  onExchange?.({ answer, prompt });
   return answerResult(answer, { calendars, draft, lists, referenceDate });
 };

@@ -1,4 +1,11 @@
-import { type AskTurn, tunedAskAnswer } from './tunedAsk.ts';
+import type { LanguageModel } from './model.ts';
+import {
+  type AskQuestion,
+  type AskReading,
+  type AskTurn,
+  askOn,
+  tunedAskAnswer,
+} from './tunedAsk.ts';
 
 /**
  * Ask your calendar as a general model is asked it (the training data's
@@ -78,3 +85,7 @@ export const buildGeneralAskPrompt = ({
           `Follow-up: ${question}`,
         ]),
   ].join('\n');
+
+/** One question (and the turn before it, for a follow-up) through a general model. */
+export const generalAsk = (model: LanguageModel, input: AskQuestion): Promise<AskReading> =>
+  askOn(model, buildGeneralAskPrompt)(input);
