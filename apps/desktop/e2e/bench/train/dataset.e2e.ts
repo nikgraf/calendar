@@ -1,4 +1,11 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -26,6 +33,7 @@ import { loadCases, loadContacts } from '../cases.ts';
 import { applyResult, askCopy, type BenchDraft } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
 import { plainState, plainTurn, turnDraftOf } from '../plain.ts';
+import { publishedReport } from '../published.ts';
 import {
   openAiExtra,
   openAiJsonMode,
@@ -1610,28 +1618,72 @@ const PUBLISHED_FILES = [
   'valid.jsonl',
 ] as const;
 
+/** A bench report with its blind cases cut to their verdicts (`publishedReport`); other text as it is. */
+const publishedText = (
+  file: string,
+  text: string,
+): { readonly blind: number; readonly text: string } => {
+  if (!file.endsWith('.json')) {
+    return { blind: 0, text };
+  }
+  const parsed: unknown = JSON.parse(text);
+  const published = publishedReport(parsed);
+  if (published === parsed) {
+    return { blind: 0, text };
+  }
+  const { cases } = published as { readonly cases: ReadonlyArray<{ readonly blind?: unknown }> };
+  return {
+    blind: cases.filter((each) => each.blind === true).length,
+    text: `${JSON.stringify(published, null, 2)}\n`,
+  };
+};
+
+/**
+ * Files copied from one folder to another, each address outside the
+ * example domains moved under example.com and a bench report's blind
+ * cases cut to whether they passed.
+ */
+const copyPublished = (
+  from: string,
+  to: string,
+  files: ReadonlyArray<string>,
+  log: (line: string) => void,
+): void => {
+  mkdirSync(to, { recursive: true });
+  for (const file of files) {
+    const path = join(from, file);
+    if (!existsSync(path)) {
+      log(`publish: ${file} is not there`);
+      continue;
+    }
+    const { blind, text } = publishedText(file, readFileSync(path, 'utf8'));
+    const moved = realAddresses(text);
+    writeFileSync(join(to, file), exampleAddresses(text));
+    log(
+      `publish: ${file}, ${String(moved)} addresses moved under example.com${blind > 0 ? `, ${String(blind)} blind cases cut to their verdict` : ''}`,
+    );
+  }
+};
+
 /**
  * The round's files as they are published, each address outside the
  * example domains moved under example.com. The rows of a round made
  * before the generator's answers were rewritten (v6) then differ from
- * what its model was trained on in those domains alone.
+ * what its model was trained on in those domains alone. The reports a
+ * round publishes (the benches' and the held-back answers, which hold
+ * held-back texts) go the same way: every file of TRAIN_PUBLISH_REPORTS,
+ * named as published, to TRAIN_PUBLISH_REPORTS_DIR.
  */
 const publish = (dir: string, log: (line: string) => void): void => {
   const to = process.env['TRAIN_PUBLISH_DIR'];
   if (to === undefined || to.trim() === '') {
     throw new Error('publish: TRAIN_PUBLISH_DIR names the folder, calendar-models/data/<version>');
   }
-  mkdirSync(to, { recursive: true });
-  for (const file of PUBLISHED_FILES) {
-    const from = join(dir, file);
-    if (!existsSync(from)) {
-      log(`publish: ${file} is not there`);
-      continue;
-    }
-    const text = readFileSync(from, 'utf8');
-    const moved = realAddresses(text);
-    writeFileSync(join(to, file), exampleAddresses(text));
-    log(`publish: ${file}, ${String(moved)} addresses moved under example.com`);
+  copyPublished(dir, to, PUBLISHED_FILES, log);
+  const reports = process.env['TRAIN_PUBLISH_REPORTS'];
+  const reportsTo = process.env['TRAIN_PUBLISH_REPORTS_DIR'];
+  if (reports !== undefined && reportsTo !== undefined && existsSync(reports)) {
+    copyPublished(reports, reportsTo, readdirSync(reports).toSorted(), log);
   }
 };
 

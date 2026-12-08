@@ -79,13 +79,15 @@ Then, with `export ROUND=v7 FROM=v6`, in this order:
    time (about twelve minutes each). Pick by the held-back agreement of
    all the jobs (section 3), never by the bench, and write the table
    into section 2.
-5. **The file and the bench**: `round.sh gguf <picked>`, then
-   `BENCH_TODAY=2026-11-25 round.sh bench <the file> $ROUND <the last version's assistant, finder, ask and capture reports>`.
-   Every version since v5 is read as of 2026-11-25, so the last
-   version's reports in calendar-models' `reports/$FROM/` compare
-   directly; where cases were added since, bench the last version's file
-   from its release the same way and compare with those reports. The
-   numbers go into `../README.md` and the round's section here.
+5. **The file and the bench**: `round.sh gguf <picked>`. Every version
+   since v5 is read as of 2026-11-25 (`BENCH_TODAY=2026-11-25`). First
+   the last version's file, from its release:
+   `round.sh bench <its file> $FROM`; then the new one against those
+   four reports: `round.sh bench <the file> $ROUND <assistant> <finder> <ask> <capture>`,
+   the reports of `$ROUND/bench-$FROM/`. A report published in
+   calendar-models names no blind case, so the comparison is made with
+   the run of the same day. The numbers go into `../README.md` and the
+   round's section here.
 6. **Nik decides** on the numbers whether the version is released.
 7. **The release**: `round.sh release <picked>` writes the model file
    and the adapter's zip (the config without this Mac's paths) and
@@ -95,13 +97,17 @@ Then, with `export ROUND=v7 FROM=v6`, in this order:
 8. **The switch**: `PUBLISHED_MODEL` (`packages/ai/src/assistantModel.ts`:
    bytes, SHA-256, URL, version) and `TUNED_PROMPT_RELEASE`
    (`packages/ai/src/tuned.ts`) move together, with their test.
-9. **The data, published**: `round.sh publish` copies the round's files
-   into calendar-models' `data/$ROUND/`, any address still outside the
-   example domains moved under example.com. Its `reports/$ROUND/` (the
-   bench reports and the held-back answers, `agree-<picked>.jsonl`) and
-   its README (the files, the training data, how well it does) are
-   written by hand as the last version's are; with Nik's yes, one commit
-   pushed.
+9. **The data, published**: put the reports into `$ROUND/reports/`,
+   named as the last version's in calendar-models' `reports/$FROM/`
+   (`bench-`, `finder-bench-`, `ask-bench-` and `capture-bench-<day>-<commit>.json`,
+   the last version's same-day runs with its name after the kind, and
+   `held-back-answers.jsonl`, the picked adapter's `agree-<picked>.jsonl`).
+   `round.sh publish` copies the round's files into calendar-models'
+   `data/$ROUND/` and the reports into its `reports/$ROUND/`, any address
+   still outside the example domains moved under example.com and a
+   blind case cut to whether it passed (`../published.ts`). Its README
+   (the files, the training data, how well it does) is written by hand
+   as the last version's is; with Nik's yes, one commit pushed.
 
 ## 1. The data
 
@@ -687,6 +693,12 @@ written: neither has anything to work out. An Assistant turn's two answers are w
 model trained on whole dates and one trained on days as said can be held
 against the same turns (`TRAIN_AGREE_ANSWERS`, `TRAIN_AGREE_ROWS`: see
 the file's head).
+
+Two runs of one adapter are not the same row for row: v6's adapter of
+16,000, asked again on 2026-12-08 with `round.sh agree`, answered 10 of
+the 1,187 rows otherwise, with the same totals for turns and texts and
+one find-a-time sentence fewer. Checkpoints a row or two apart are
+level.
 
 ## 4. A file for llama.cpp (the iPhone's runtime)
 

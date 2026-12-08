@@ -10,7 +10,7 @@
 #   round.sh gguf <iteration|last|base>  that adapter as the file the apps load (Q8_0)
 #   round.sh bench <gguf> <name> [assistant finder ask capture report to compare with]
 #   round.sh release <iteration|last>  the release's two files with their bytes and SHA-256
-#   round.sh publish                   the round's data, copied into calendar-models
+#   round.sh publish                   the round's data and reports, copied into calendar-models
 #
 # ROUND names the version a round makes (ROUND=v7); every step but setup
 # needs it. Files go to output/bench/finetune/data-$ROUND (the data) and
@@ -236,12 +236,15 @@ release() {
   echo "The release's files: $out"
 }
 
+# The round's data into calendar-models' data/$ROUND, and the reports put into $RUN/reports (named
+# as they are published) into its reports/$ROUND.
 publish() {
   round
   [ -d "$MODELS/.git" ] || fail "No calendar-models checkout at $MODELS: clone it there, or set MODELS_REPO."
-  TRAIN_DIR=$DATA TRAIN_DATA=publish TRAIN_PUBLISH_DIR=$MODELS/data/$ROUND E2E=1 \
+  TRAIN_DIR=$DATA TRAIN_DATA=publish TRAIN_PUBLISH_DIR=$MODELS/data/$ROUND \
+    TRAIN_PUBLISH_REPORTS=$RUN/reports TRAIN_PUBLISH_REPORTS_DIR=$MODELS/reports/$ROUND E2E=1 \
     pnpm exec vp test run --reporter=default "$TRAIN/dataset.e2e.ts"
-  echo "Copied to $MODELS/data/$ROUND. The reports and the README there are by hand (README.md)."
+  echo "Copied into $MODELS. Its README is by hand (README.md here, step 9)."
 }
 
 step=${1:-}
