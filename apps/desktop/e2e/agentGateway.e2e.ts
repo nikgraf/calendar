@@ -2,7 +2,14 @@ import { spawn } from 'node:child_process';
 import { existsSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type AgentPolicy, EMPTY_POLICY } from '@calendar/agent';
-import { Account, Attendee, CalendarInfo, EventRecord } from '@calendar/core';
+import {
+  Account,
+  Attendee,
+  CalendarInfo,
+  EventRecord,
+  TaskListInfo,
+  TaskRecord,
+} from '@calendar/core';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -109,6 +116,27 @@ const seed = {
     event('evt-therapy', 'cal-private', 'Therapy session', todayAt(14)),
     event('evt-offsite', 'cal-team', 'Team offsite', todayAt(16)),
   ],
+  taskLists: [
+    new TaskListInfo({
+      accountId: ACCOUNT,
+      id: 'tl-1',
+      isVisible: true,
+      provider: 'google',
+      title: 'My Tasks',
+    }),
+  ],
+  // A task with no due day: list_tasks leaves it out unless asked.
+  tasks: [
+    new TaskRecord({
+      accountId: ACCOUNT,
+      id: 'gtask-passport',
+      listId: 'tl-1',
+      provider: 'google',
+      status: 'needsAction',
+      title: 'Renew passport',
+      updatedAt: 1,
+    }),
+  ],
 };
 
 const grant = (calendars: Record<string, AgentPolicy['calendarDefault']>): AgentPolicy => ({
@@ -130,7 +158,14 @@ const agents = [
     policy: grant({ 'cal-private': 'freeBusy', 'cal-work': 'read' }),
     token: READER,
   },
-  { name: 'Writer', policy: grant({ 'cal-team': 'write', 'cal-work': 'write' }), token: WRITER },
+  {
+    name: 'Writer',
+    policy: {
+      ...grant({ 'cal-team': 'write', 'cal-work': 'write' }),
+      taskLists: [{ accountId: ACCOUNT, level: 'write' as const, taskListId: 'tl-1' }],
+    },
+    token: WRITER,
+  },
   { name: 'Asker', policy: grant({ 'cal-work': 'ask' }), token: ASKER },
 ];
 
@@ -340,6 +375,29 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
       status: 'done',
       summary: { title: 'Create event “Agent dinner”' },
       tool: 'create_event',
+    });
+  });
+
+  it('tasks without a due day: listed when asked for, and made without one', async () => {
+    const { taskLists } = json<{ taskLists: ReadonlyArray<{ name: string; ref: string }> }>(
+      await runAgentCli(app, WRITER, ['list_task_lists']),
+    );
+    const list = taskLists.find((entry) => entry.name === 'My Tasks')?.ref ?? '';
+    const titles = async (args: ReadonlyArray<string>) =>
+      json<{ tasks: ReadonlyArray<{ title: string }> }>(
+        await runAgentCli(app, WRITER, ['list_tasks', ...args]),
+      ).tasks.map((task) => task.title);
+    expect(await titles([])).toEqual([]);
+
+    const created = json<{ status: string; task: { dueDate?: string; title: string } }>(
+      await runAgentCli(app, WRITER, ['create_task', '--list', list, '--title', 'Sort photos']),
+    );
+    expect(created).toMatchObject({ status: 'done', task: { title: 'Sort photos' } });
+    expect(created.task).not.toHaveProperty('dueDate');
+    expect(await titles(['--includeUndated'])).toEqual(['Renew passport', 'Sort photos']);
+    expect((await readAgentRequests(app.userDataDir))[0]).toMatchObject({
+      summary: { lines: ['List: My Tasks (e2e@example.com)', 'Due: (none)'] },
+      tool: 'create_task',
     });
   });
 
