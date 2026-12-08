@@ -231,7 +231,7 @@ export const useFindTimeModel = ({
       }
     } catch {
       if (mine === request.current) {
-        setError('On-device model unavailable.');
+        setError('The Assistant’s model is not available.');
       }
     } finally {
       if (mine === request.current) {

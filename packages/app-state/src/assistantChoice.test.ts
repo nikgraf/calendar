@@ -104,6 +104,24 @@ describe('createServerWatch', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('takes the reading a job made itself, so every screen sees a server that stopped', async () => {
+    vi.useFakeTimers();
+    const { answers, read } = pending();
+    const watch = createServerWatch({ read, start: () => undefined });
+    const listener = vi.fn();
+    watch.subscribe(listener);
+    answers[0]?.(READY);
+    await vi.advanceTimersByTimeAsync(0);
+    const down = readingOf(OLLAMA, { problem: 'endpointUnreachable', status: 'unavailable' });
+    watch.take(down);
+    expect(watch.get()).toBe(down);
+    expect(listener).toHaveBeenCalledTimes(2);
+    // A missing model taken this way is checked again like one the watch read.
+    watch.take(readingOf(OLLAMA, { problem: 'modelMissing', status: 'unavailable' }));
+    await vi.advanceTimersByTimeAsync(NOT_READY_RECHECK_MS);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('checks again every 30 s while the model is not on the server', async () => {
     vi.useFakeTimers();
     const { answers, read } = pending();

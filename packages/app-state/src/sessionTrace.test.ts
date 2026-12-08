@@ -175,7 +175,7 @@ describe('finishedSession', () => {
     const notes = turnNotes();
     notes.failed = true;
     const ended = endTurn(begun.trace, begun.index, notes, {
-      message: 'On-device model unavailable.',
+      message: 'The Assistant’s model is not available.',
     });
     expect(ended.turns[0]?.turn.outcome).toEqual({ kind: 'failed' });
   });

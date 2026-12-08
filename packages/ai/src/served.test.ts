@@ -144,6 +144,38 @@ describe('whether a served model can answer', () => {
   });
 });
 
+describe('a question without a schema over the OpenAI shape', () => {
+  it('goes without JSON mode to an endpoint that refuses it, from then on', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    // A server that takes a schema but turns down `json_object` (LM Studio, by reports);
+    // the model then fences its JSON.
+    const fetchFn = async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      sent.push(body);
+      return 'response_format' in body
+        ? Response.json({ error: 'response_format.type must be json_schema' }, { status: 400 })
+        : Response.json({
+            choices: [{ message: { content: '```json\n{"answer":"next","words":"lunch"}\n```' } }],
+          });
+    };
+    const question = {
+      endpoint: { baseUrl: 'http://lm-studio.local:1234/v1', kind: 'openai', model: 'qwen3' },
+      fetch: fetchFn,
+      key: undefined,
+      prompt: 'Question: when is lunch?',
+      schema: undefined,
+    } as const;
+    await expect(askServed(question)).resolves.toEqual({ answer: 'next', words: 'lunch' });
+    expect(sent.map((body) => 'response_format' in body)).toEqual([true, false]);
+    // Known now: the next question goes without it at once.
+    await expect(askServed(question)).resolves.toEqual({ answer: 'next', words: 'lunch' });
+    expect(sent.map((body) => 'response_format' in body)).toEqual([true, false, false]);
+    expect(openAiChatRequest('qwen3', undefined, 'Text', { jsonMode: false })).not.toHaveProperty(
+      'response_format',
+    );
+  });
+});
+
 describe('a question that lets the model think', () => {
   it('is asked again without thinking once its time ran out, whatever the fetch then throws', async () => {
     // The iPhone's runtime: no AbortSignal.timeout, and a fetch that fails an

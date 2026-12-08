@@ -1235,7 +1235,7 @@ export const useThreadEditor = ({
       });
     } catch (error) {
       return error instanceof ModelUnavailableError
-        ? 'On-device model unavailable.'
+        ? 'The Assistant’s model is not available.'
         : "That couldn't be read — try rephrasing.";
     }
   };

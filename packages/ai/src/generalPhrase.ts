@@ -247,8 +247,11 @@ export const generalTurn = async (
   model: LanguageModel,
   { calendars, draft, earlier, fallbackDate, lists, referenceDate, text, timeZone }: GeneralTurn,
   {
+    adjust,
     onExchange,
   }: {
+    /** Changes the answer before it is read (the day on show). */
+    readonly adjust?: ((answer: unknown) => unknown) | undefined;
     /** Told the prompt and the answer once the model was asked, whether or not it answered. */
     readonly onExchange?: ((exchange: TunedExchange) => void) | undefined;
   } = {},
@@ -287,5 +290,10 @@ export const generalTurn = async (
     return { kind: 'rejected', reason: REFUSED };
   }
   onExchange?.({ answer, prompt });
-  return answerResult(answer, { calendars, draft, lists, referenceDate });
+  return answerResult(adjust === undefined ? answer : adjust(answer), {
+    calendars,
+    draft,
+    lists,
+    referenceDate,
+  });
 };

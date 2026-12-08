@@ -231,7 +231,13 @@ const readServer = async (): Promise<ServerReading | undefined> => {
   }
 };
 
-/** The server chosen in Settings › Assistant, asked over this iPhone's fetch. */
+/**
+ * The server chosen in Settings › Assistant, asked over this iPhone's
+ * fetch. Its status is a check of the server, which every screen then
+ * reads (`take`), and a question that failed checks it again: a server
+ * that stopped answering shows as such everywhere, not only to the job
+ * that asked.
+ */
 const servedModel: LanguageModel = {
   generateJson: async ({ jsonSchema, prompt, think }) => {
     const chosen = modelChoice();
@@ -239,16 +245,25 @@ const servedModel: LanguageModel = {
       throw new ModelUnavailableError({ message: 'No model server is chosen.' });
     }
     const endpoint = { baseUrl: chosen.baseUrl, kind: chosen.kind, model: chosen.model };
-    return askServed({
-      endpoint,
-      fetch,
-      key: await serverKey(endpoint.baseUrl),
-      prompt,
-      schema: jsonSchema,
-      think: think === true,
-    });
+    try {
+      return await askServed({
+        endpoint,
+        fetch,
+        key: await serverKey(endpoint.baseUrl),
+        prompt,
+        schema: jsonSchema,
+        think: think === true,
+      });
+    } catch (error) {
+      runtime().server.check();
+      throw error;
+    }
   },
-  status: async () => (await readServer())?.status ?? 'unavailable',
+  status: async () => {
+    const reading = await readServer();
+    runtime().server.take(reading);
+    return reading?.status ?? 'unavailable';
+  },
 };
 
 interface AssistantRuntime {

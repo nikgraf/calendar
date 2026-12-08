@@ -133,34 +133,59 @@ export const ollamaChatRequest = (
 
 /**
  * An OpenAI-compatible chat request: strict structured outputs, or any
- * JSON object without a schema. `reasoning_effort: "none"` switches
- * thinking off on Ollama's `/v1`, llama-server and vLLM. LM Studio
- * documents no such field; its users report that it takes it and goes by
- * its own setting. A server that refuses it (a hosted model that cannot
- * reason) or answers it with no text is asked without it
- * (`thinkingSwitch: false`).
+ * JSON object without a schema (JSON mode). `reasoning_effort: "none"`
+ * switches thinking off on Ollama's `/v1`, llama-server and vLLM. LM
+ * Studio documents no such field; its users report that it takes it and
+ * goes by its own setting. A server that refuses it (a hosted model that
+ * cannot reason) or answers it with no text is asked without it
+ * (`thinkingSwitch: false`). A server that refuses JSON mode (LM Studio,
+ * by reports, takes only a schema) is asked without it (`jsonMode:
+ * false`): the prompt spells the JSON out.
  */
 export const openAiChatRequest = (
   model: string,
   schema: unknown,
   prompt: string,
-  { thinkingSwitch = true }: { readonly thinkingSwitch?: boolean } = {},
+  {
+    jsonMode = true,
+    thinkingSwitch = true,
+  }: { readonly jsonMode?: boolean; readonly thinkingSwitch?: boolean } = {},
 ) => ({
   messages: [{ content: prompt, role: 'user' }],
   model,
   ...(thinkingSwitch ? { reasoning_effort: 'none' } : {}),
-  response_format:
-    schema === undefined
-      ? { type: 'json_object' }
-      : {
+  ...(schema !== undefined
+    ? {
+        response_format: {
           json_schema: { name: 'answer', schema: strictSchema(schema), strict: true },
           type: 'json_schema',
         },
+      }
+    : jsonMode
+      ? { response_format: { type: 'json_object' } }
+      : {}),
   temperature: 0,
 });
 
+/**
+ * The JSON an answer holds: all of it, or, where a model asked without
+ * JSON mode wrapped it (a code fence, a line before it), the object in it.
+ */
+const jsonIn = (content: string): unknown => {
+  try {
+    return JSON.parse(content);
+  } catch (error) {
+    const start = content.indexOf('{');
+    const end = content.lastIndexOf('}');
+    if (start === -1 || end <= start) {
+      throw error;
+    }
+    return JSON.parse(content.slice(start, end + 1));
+  }
+};
+
 /** The answer as a caller reads it: the JSON without the nulls the strict schema had the model write. */
-export const servedAnswer = (content: string): unknown => withoutNulls(JSON.parse(content));
+export const servedAnswer = (content: string): unknown => withoutNulls(jsonIn(content));
 
 const trimmed = (url: string): string => url.replace(/\/+$/u, '');
 
@@ -329,6 +354,13 @@ export interface ServedQuestion {
  */
 const withoutThinkingSwitch = new Set<string>();
 
+/** The endpoints (URL and model) that refused JSON mode and answered without it: asked without it from then on. */
+const withoutJsonMode = new Set<string>();
+
+/** An endpoint as the two sets above name it. */
+const endpointKey = (endpoint: ServedEndpoint): string =>
+  `${trimmed(endpoint.baseUrl)} ${endpoint.model}`;
+
 /**
  * What one ask came back with: the answer text, or the status of a
  * request the server refused (400, or 422 from one that validates it).
@@ -385,7 +417,7 @@ const askWithThinkingSwitch = async (
   question: ServedQuestion,
   ask: (how: Ask) => Promise<Reply>,
 ): Promise<unknown> => {
-  const endpoint = `${trimmed(question.endpoint.baseUrl)} ${question.endpoint.model}`;
+  const endpoint = endpointKey(question.endpoint);
   const takesSwitch = !withoutThinkingSwitch.has(endpoint);
   let reply = question.think === true && takesSwitch ? await askThinking(ask) : undefined;
   if (reply === undefined || !answered(reply)) {
@@ -433,28 +465,51 @@ const askOllama = (question: ServedQuestion): Promise<unknown> =>
     return { text: contentOf(body.message?.content) };
   });
 
-/** A question over the OpenAI shape. */
-const askOpenAi = (question: ServedQuestion): Promise<unknown> =>
-  askWithThinkingSwitch(question, async ({ thinkingSwitch, timeoutMs }) => {
-    const { endpoint, prompt, schema } = question;
-    const response = await postJson(
-      question,
-      `${trimmed(endpoint.baseUrl)}/chat/completions`,
-      openAiChatRequest(endpoint.model, schema, prompt, { thinkingSwitch }),
-      timeoutMs,
-    );
-    if (response.status === 400 || response.status === 422) {
-      await response.body?.cancel();
-      return { refused: response.status };
+/** One ask over the OpenAI shape, with JSON mode or without it. */
+const askOpenAiOnce = async (
+  question: ServedQuestion,
+  { jsonMode, thinkingSwitch, timeoutMs }: Ask & { readonly jsonMode: boolean },
+): Promise<Reply> => {
+  const { endpoint, prompt, schema } = question;
+  const response = await postJson(
+    question,
+    `${trimmed(endpoint.baseUrl)}/chat/completions`,
+    openAiChatRequest(endpoint.model, schema, prompt, { jsonMode, thinkingSwitch }),
+    timeoutMs,
+  );
+  if (response.status === 400 || response.status === 422) {
+    await response.body?.cancel();
+    return { refused: response.status };
+  }
+  if (!response.ok) {
+    throw new Error(`the server answered HTTP ${String(response.status)}`);
+  }
+  const body = (await response.json()) as {
+    choices?: Array<{ message?: { content?: unknown } }>;
+  };
+  return { text: contentOf(body.choices?.[0]?.message?.content) };
+};
+
+/**
+ * A question over the OpenAI shape. One without a schema goes in JSON
+ * mode; refused, it is asked once more without it, and an endpoint that
+ * then answers is asked without it from then on.
+ */
+const askOpenAi = (question: ServedQuestion): Promise<unknown> => {
+  const endpoint = endpointKey(question.endpoint);
+  return askWithThinkingSwitch(question, async (how) => {
+    const jsonMode = question.schema === undefined && !withoutJsonMode.has(endpoint);
+    const reply = await askOpenAiOnce(question, { ...how, jsonMode });
+    if (!jsonMode || !('refused' in reply)) {
+      return reply;
     }
-    if (!response.ok) {
-      throw new Error(`the server answered HTTP ${String(response.status)}`);
+    const without = await askOpenAiOnce(question, { ...how, jsonMode: false });
+    if (answered(without)) {
+      withoutJsonMode.add(endpoint);
     }
-    const body = (await response.json()) as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
-    return { text: contentOf(body.choices?.[0]?.message?.content) };
+    return without;
   });
+};
 
 /**
  * One question to a served model, its answer as JSON without the nulls

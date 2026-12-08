@@ -2210,7 +2210,7 @@ export const useDraftThread = ({
       if (notes) {
         notes.failed = true;
       }
-      return 'On-device model unavailable.';
+      return 'The Assistant’s model is not available.';
     } finally {
       if (mine === request.current) {
         setBusy(false);
@@ -2328,7 +2328,7 @@ export const useDraftThread = ({
       if (kept) {
         kept.failed = true;
       }
-      return 'On-device model unavailable.';
+      return 'The Assistant’s model is not available.';
     } finally {
       if (searching.current === mine) {
         searching.current = undefined;

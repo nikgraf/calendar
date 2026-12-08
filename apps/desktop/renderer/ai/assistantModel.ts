@@ -157,13 +157,27 @@ const server = createServerWatch({
   },
 });
 
-/** A model server the Assistant asks (main's `model:generate`); its status is a check of the server. */
+/**
+ * A model server the Assistant asks (main's `model:generate`); its status
+ * is a check of the server, which every screen then reads (`take`), and a
+ * question that failed checks it again: a server that stopped answering
+ * shows as such everywhere, not only to the job that asked.
+ */
 const servedModel: LanguageModel = {
   generateJson: async ({ jsonSchema, prompt, think }) => {
-    const result = await window.calendarBridge.modelGenerate(jsonSchema, prompt, think === true);
-    return JSON.parse(result.json) as unknown;
+    try {
+      const result = await window.calendarBridge.modelGenerate(jsonSchema, prompt, think === true);
+      return JSON.parse(result.json) as unknown;
+    } catch (error) {
+      server.check();
+      throw error;
+    }
   },
-  status: async () => replyReading(await askStatus())?.status ?? 'unavailable',
+  status: async () => {
+    const reading = replyReading(await askStatus());
+    server.take(reading);
+    return reading?.status ?? 'unavailable';
+  },
 };
 
 const JOBS = { own: tunedJobs(desktopAssistantModel), served: generalJobs(servedModel) };

@@ -123,10 +123,12 @@ export const assistantOf = ({
 /**
  * The chosen server's last reading, for the whole app: taken when first
  * read, whenever `check` is called (the app comes to the front, the
- * choice changes), one check at a time — a request while one is out runs
- * once after it — and again every 30 s while the model is not on the
- * server yet. `read` answers undefined while the own model is chosen; it
- * never rejects.
+ * choice changes, a job's question failed), one check at a time — a
+ * request while one is out runs once after it — and again every 30 s
+ * while the model is not on the server yet. `take` is a reading a job
+ * made itself (its status check before it asks): every screen sees a
+ * server that stopped answering at once. `read` answers undefined while
+ * the own model is chosen; it never rejects.
  */
 export const createServerWatch = ({
   read,
@@ -143,6 +145,17 @@ export const createServerWatch = ({
   let recheck: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
 
+  const take = (next: ServerReading | undefined) => {
+    reading = next;
+    for (const listener of listeners) {
+      listener();
+    }
+    clearTimeout(recheck);
+    if (next?.status === 'not-ready') {
+      recheck = setTimeout(check, NOT_READY_RECHECK_MS);
+    }
+  };
+
   const check = () => {
     if (out) {
       again = true;
@@ -152,13 +165,7 @@ export const createServerWatch = ({
     clearTimeout(recheck);
     void read().then((next) => {
       out = false;
-      reading = next;
-      for (const listener of listeners) {
-        listener();
-      }
-      if (next?.status === 'not-ready') {
-        recheck = setTimeout(check, NOT_READY_RECHECK_MS);
-      }
+      take(next);
       if (again) {
         again = false;
         check();
@@ -178,6 +185,7 @@ export const createServerWatch = ({
       }
       return () => listeners.delete(listener);
     },
+    take,
   };
 };
 

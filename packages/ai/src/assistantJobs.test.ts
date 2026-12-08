@@ -117,6 +117,24 @@ describe('generalJobs: a model server asked the general prompts', () => {
     });
   });
 
+  it('puts an answer that writes no day on the day on show, not today', async () => {
+    // The strict schema lets a general model write null for the date; the nulls are gone by now.
+    const { model } = modelOf({
+      kind: 'event',
+      nothingToSchedule: false,
+      startTime: '19:00',
+      title: 'Dinner',
+    });
+    const result = await generalJobs(model).reader.first({
+      calendars: ['Work'],
+      fallbackDate: '2026-11-20',
+      phrase: 'dinner at 7pm',
+      referenceDate: TODAY,
+      timeZone: ZONE,
+    });
+    expect(result).toMatchObject({ kind: 'parsed', prefill: { date: '2026-11-20' } });
+  });
+
   it('asks on today as the teacher was asked, where the day on show is today', () => {
     const asTaught = buildGeneralPhrasePrompt({
       phrase: 'lunch',

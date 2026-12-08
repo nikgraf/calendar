@@ -228,7 +228,9 @@ llama-server). Both apps ask the same way (`served.ts` in
 model bench's Ollama path sends it too): the strict schema (every
 property required, an optional one nullable; the nulls come back out
 before the caller reads the answer), JSON mode for a prompt without
-one, and thinking off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
+one (asked without it, the object read out of the text, where an
+endpoint refuses it: LM Studio, by reports, takes only a schema), and
+thinking off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
 other, left out for an endpoint that refuses it or answers it with no
 text: a hosted model that cannot reason, gpt-oss under a schema on some
 Ollama releases). Find a time asks with `think` (`generateJson`), and
