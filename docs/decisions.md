@@ -2211,6 +2211,16 @@ was cut (pruned 2026-11-17).
   for the same reason. Rejected: filtering the hits afterwards, an index
   per grant. A query needs a word. Open: no typo tolerance for agents;
   a last day kept within two years, for a cost #411 removed.
+- **An unreadable Apple calendar fails an agent's read; agents reach
+  undated tasks** (2026-12-09, #431) — `list_events`, `get_free_busy` and
+  `find_free_slots` read EventKit strictly when they cover an Apple
+  calendar: lost access or a silent helper fails the call and names the
+  calendars, which `calendars` can leave out. Rejected: an `unavailable`
+  list beside the answer (an agent can skip a field and offer a taken
+  hour). `list_tasks` takes `includeUndated`, off so a window still means
+  "due in it"; `create_task` takes no `dueDate`. Open: a Google account
+  waiting for sign-in answers from rows that age; `search` and the app's
+  own find-a-time still read an unreadable Apple calendar as empty.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)
 
