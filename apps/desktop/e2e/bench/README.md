@@ -879,7 +879,7 @@ MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/placeBench.e2e.
 `MODEL_BENCH_CASES` picks cases by a part of their id. MapKit throttles
 searches (about fifty a minute, then every one fails for a while), so
 the bench keeps to forty calls a minute, waiting between lookups: a run
-of every case takes about ten minutes. A case whose MapKit call failed
+of every case takes about forty minutes (123 cases, 2026-12-08). A case whose MapKit call failed
 is counted apart: its miss may be the throttle. The report goes to
 `output/bench/places/places-<yyyymmdd-hhmm>-<sha>.json`.
 
@@ -919,6 +919,13 @@ the phrase well would take. `places.test.ts` checks
 in the gate that every case's place is among its words. A recording's
 readings belong here as the recogniser wrote them, `voice` naming who
 said it on what.
+
+Where it stands (123 cases, 2026-12-08): as written, 34 taken and 39
+offered; with the readings, 34 taken and 65 offered, 26 of them only
+through a reading. Asking the readings only when the text took no place
+(before #PR) offered 63: the two more, and one moved up from fourth,
+are places the text took wrongly, now offered second. Two more turns
+ask (113 of 123).
 
 ## Recordings
 

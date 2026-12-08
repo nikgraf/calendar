@@ -2589,15 +2589,16 @@ gateway carries all of it. Details, limits and the threat model:
   left out rather than searched in part — combined across segments, the
   likeliest first, four at most, never the text again; words said twice
   are read in both places, and words holding fewer than four letters
-  ("at", "6") stand for nothing. Only when the text itself names nothing
-  nearby (no candidate `preselectedPlace` would take) does the handler
-  ask them: the past places each names, then one MapKit search each,
-  kept when it resembles its reading and is nearby or where it says,
-  within what is left of 4 s since the lookup began (1.5 s at most; none
-  left, the past places alone) — a second short of the turn's 5 s, past
-  which every candidate would be dropped. Three at most come first,
-  marked with their reading (`alternative`), the text's own after them,
-  and none is taken unasked. A refine turn looks each place text up
+  ("at", "6") stand for nothing. The handler asks them beside the text
+  itself, whatever the text finds: the past places each names, then one
+  MapKit search each, kept when it resembles its reading and is nearby
+  or where it says, on the text's own 3 s (`CANDIDATE_SEARCH_TIMEOUT`),
+  so they add no wait to the turn's 5 s, past which every candidate
+  would be dropped. Three at most are offered, marked with their reading
+  (`alternative`) and never taken unasked: first, or right after the
+  place the text took (`preselectedPlace`), which stays taken — a text
+  that took the wrong place ("all garden") then offers the right one
+  second ("Augarten") — the text's other candidates after them. A refine turn looks each place text up
   once, however many drafts it sets it on. The draft thread (app-state `draftPlaces.ts`) asks for them
   whenever a turn sets a place: the best resembling one is taken at once
   (`preselectedPlace`) — its text becomes the location and its pin counts

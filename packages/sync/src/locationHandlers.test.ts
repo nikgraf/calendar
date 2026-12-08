@@ -30,17 +30,15 @@ import {
 } from '@calendar/geo';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Duration, Effect, Fiber, Layer } from 'effect';
+import { Deferred, Effect, Fiber, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
-import { AppleCalendarEvents, appleCalendarServicesLayer } from './appleCalendarEvents.ts';
+import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { writeTimeZoneSettings } from './deviceSettings.ts';
 import {
-  ALTERNATIVE_SEARCH_MS,
   ALTERNATIVE_SEARCHES,
   CANDIDATE_SEARCH_TIMEOUT,
-  CANDIDATES_BUDGET_MS,
   FILL_IN_LIMIT,
   FILL_IN_WINDOW_MS,
   LOCATION_MISS_TTL_MS,
@@ -1094,7 +1092,29 @@ describe('dictation’s other readings', () => {
     }).pipe(Effect.provide(setup(client)));
   });
 
-  it.effect('asks nothing more when the words name a place nearby', () => {
+  it.effect('offers what they name after a place the words took', () => {
+    // The words as written may take the wrong place ("all garden" took a
+    // garden centre, its reading "Augarten" named the park): the right
+    // one is then the first offered beside it, never taken unasked.
+    const { calls, client } = mapkit({
+      found: { Figlmüller: [figlmueller], Kaffemik: [kaffemik] },
+    });
+    return Effect.gen(function* () {
+      yield* inVienna;
+      const candidates = yield* locationHandlers.placeCandidates({
+        alternatives: ['Kaffemik'],
+        location: 'Figlmüller',
+      });
+      expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
+        ['Figlmüller', undefined],
+        ['Kaffemik', 'Kaffemik'],
+      ]);
+      expect(preselectedPlace(candidates)?.geo.name).toBe('Figlmüller');
+      expect(calls).toContain('resolve:Kaffemik');
+    }).pipe(Effect.provide(setup(client)));
+  });
+
+  it.effect('names the place the words took once when a reading finds it too', () => {
     const { calls, client } = mapkit({
       found: { Figelmuller: [figlmueller], Figlmüller: [figlmueller] },
     });
@@ -1107,7 +1127,7 @@ describe('dictation’s other readings', () => {
       expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
         ['Figlmüller', undefined],
       ]);
-      expect(calls).not.toContain('resolve:Figelmuller');
+      expect(calls).toContain('resolve:Figelmuller');
     }).pipe(Effect.provide(setup(client)));
   });
 
@@ -1150,9 +1170,10 @@ describe('dictation’s other readings', () => {
     }).pipe(Effect.provide(setup(client)));
   });
 
-  it.effect('gives the readings only what is left of the turn’s time', () => {
-    // Review: a slow search and stalled readings passed the turn's 5 s,
-    // which then dropped every candidate, the heard text's too.
+  it.effect('waits for the readings no longer than for the words', () => {
+    // A slow search and stalled readings must not pass the turn's 5 s,
+    // which would drop every candidate, the heard text's too: the
+    // readings are asked beside the words, on the same clock.
     const { client } = mapkit({ found: { Figlmiller: [figlmueller] } });
     const slow: GeoClientShape = {
       ...client,
@@ -1171,7 +1192,6 @@ describe('dictation’s other readings', () => {
         }),
       );
       yield* TestClock.adjust(CANDIDATE_SEARCH_TIMEOUT);
-      yield* TestClock.adjust(Duration.millis(CANDIDATES_BUDGET_MS - 3000));
       const candidates = yield* Fiber.join(asked);
       expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
         ['Figlmüller', 'Figlmiller'],
@@ -1206,16 +1226,15 @@ describe('dictation’s other readings', () => {
     }).pipe(Effect.provide(setup(client)));
   });
 
-  it.effect('offers the past places the readings name when no time is left to search', () => {
-    // Review: a lookup that ran out of time dropped the readings' past
-    // places too, which need no search.
-    const { calls, client } = mapkit({ found: { Kaffamek: [figlmueller] } });
-    // Reading the user's events (EventKit's among them) takes the whole budget.
-    const slowEvents = {
-      eventsInRange: () =>
-        TestClock.adjust(Duration.millis(CANDIDATES_BUDGET_MS)).pipe(Effect.as([])),
-      eventsInRangeOrFail: () => Effect.succeed([]),
-      invalidate: Effect.void,
+  it.effect('offers the past places the readings name when their search stalls', () => {
+    // The readings' past places need no search: a stalled one keeps them.
+    const { calls, client } = mapkit({});
+    const stalls: GeoClientShape = {
+      ...client,
+      resolve: (params) =>
+        params.query === 'Kaffamek'
+          ? Effect.sync(() => calls.push('resolve:Kaffamek')).pipe(Effect.andThen(Effect.never))
+          : client.resolve(params),
     };
     return Effect.gen(function* () {
       yield* seedPlaced([
@@ -1231,15 +1250,16 @@ describe('dictation’s other readings', () => {
           location: 'Kaffemik, Zollergasse 5, 1070 Vienna, Austria',
         }),
       ]);
-      const candidates = yield* locationHandlers
-        .placeCandidates({ alternatives: ['Kaffamek'], location: 'Kathamek' })
-        .pipe(Effect.provideService(AppleCalendarEvents, slowEvents));
+      const asked = yield* Effect.forkChild(
+        locationHandlers.placeCandidates({ alternatives: ['Kaffamek'], location: 'Kathamek' }),
+      );
+      yield* TestClock.adjust(CANDIDATE_SEARCH_TIMEOUT);
+      const candidates = yield* Fiber.join(asked);
       expect(candidates.map((c) => [c.source, c.geo.name, c.alternative])).toEqual([
         ['history', 'Kaffemik', 'Kaffamek'],
       ]);
-      expect(calls).toContain('resolve:Kathamek');
-      expect(calls).not.toContain('resolve:Kaffamek');
-    }).pipe(Effect.provide(setup(client)));
+      expect(calls).toContain('resolve:Kaffamek');
+    }).pipe(Effect.provide(setup(stalls)));
   });
 
   it.effect('leaves the words as written a place or two among the candidates', () => {
@@ -1293,7 +1313,7 @@ describe('dictation’s other readings', () => {
           location: 'Figelmiller',
         }),
       );
-      yield* TestClock.adjust(Duration.millis(ALTERNATIVE_SEARCH_MS));
+      yield* TestClock.adjust(CANDIDATE_SEARCH_TIMEOUT);
       const candidates = yield* Fiber.join(asked);
       expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
         ['Figlmüller', 'Figelmuller'],

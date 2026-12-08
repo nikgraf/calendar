@@ -18,7 +18,7 @@ import {
 } from '@calendar/core';
 import { type DeviceSettingsRepo, EventRepo, LocationGeoRepo } from '@calendar/db';
 import { GeoClient, type GeoPlaceJson } from '@calendar/geo';
-import { Clock, Duration, Effect, Ref } from 'effect';
+import { Clock, Effect, Ref } from 'effect';
 import type { EventRecord } from '@calendar/core';
 import type { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { readPrimaryTimeZone } from './deviceSettings.ts';
@@ -55,23 +55,11 @@ const pastPlaces = new WeakMap<
 /**
  * How long the candidates wait for MapKit: a draft is being made, and
  * its title and times must not hang on a search (the helper's own
- * timeout is 15 s). Past it, the past places answer alone.
+ * timeout is 15 s). Past it, the past places answer alone. Dictation's
+ * other readings are asked beside the words as written, on the same
+ * clock, so they add no wait.
  */
 export const CANDIDATE_SEARCH_TIMEOUT = '3 seconds';
-/**
- * How long dictation's other readings wait for MapKit at most, all at
- * once, after the words as written found nothing nearby.
- */
-export const ALTERNATIVE_SEARCH_MS = 1500;
-/**
- * MapKit is asked for the readings only within this of the lookup being
- * asked: a second short of the turn's own wait for its places (5 s,
- * `draftThread.ts`), which drops every candidate once passed. The
- * readings' searches get what is left of it, up to
- * `ALTERNATIVE_SEARCH_MS`; once the past places and the words as written
- * took it all, only the past places the readings name are offered.
- */
-export const CANDIDATES_BUDGET_MS = 4000;
 /** Of the places offered, the readings' at most: the words as written keep the rest. */
 export const ALTERNATIVES_OFFERED = 3;
 /** Other readings asked at most: each is one search of MapKit's budget. */
@@ -148,23 +136,22 @@ const foundAs =
  * user has been to beats any search hit, and the far namesakes and the
  * hits that resemble nothing are no one's guess here. Each marked with
  * its reading, so it is offered and never taken. MapKit is asked for
- * the readings side by side within `wait`, each kept as it answers; with
- * no wait left, not at all.
+ * the readings side by side, each kept as it answers within
+ * `CANDIDATE_SEARCH_TIMEOUT`.
  */
 const alternativeCandidates = (
   readings: ReadonlyArray<string>,
   places: ReadonlyArray<PastPlace>,
   region: GeoRegion | undefined,
-  wait: Duration.Duration | undefined,
 ) =>
   Effect.gen(function* () {
     const geo = yield* GeoClient;
     const asked = readings.filter(isMappableLocation).slice(0, ALTERNATIVE_SEARCHES);
     const found = yield* Effect.forEach(
-      wait === undefined ? [] : asked,
+      asked,
       (reading) =>
         geo.resolve({ limit: CANDIDATE_LIMIT, query: reading, region }).pipe(
-          Effect.timeout(wait ?? 0),
+          Effect.timeout(CANDIDATE_SEARCH_TIMEOUT),
           Effect.catch(() => Effect.succeed([])),
           Effect.map((hits) =>
             rankFoundPlaces(reading, hits, region, { alike: true })
@@ -337,31 +324,29 @@ export const locationHandlers: Pick<
           [...byRow.entries()].sort(([a], [b]) => a - b).map(([, place]) => place),
         ),
       );
-      const [fromSearch, fromRows] = yield* Effect.all([searched, completed], {
-        concurrency: 'unbounded',
-      });
+      // Dictated words may have been misheard ("Figelmiller" for
+      // Figlmüller): the other readings the recogniser weighed are asked
+      // at the same time as the words as written, on the same clock.
+      const [fromSearch, fromRows, others] = yield* Effect.all(
+        [searched, completed, alternativeCandidates(alternatives ?? [], places, region)],
+        { concurrency: 'unbounded' },
+      );
       const found = rankFoundPlaces(location, [...fromSearch, ...fromRows], region).map(
         foundCandidate(location),
       );
       const heard = mergePlaceCandidates(history, found);
-      // Dictated words that name nothing nearby may have been misheard
-      // ("Figelmiller" for Figlmüller): the other readings the recogniser
-      // weighed are asked too, and what they name comes first — offered
-      // before a far namesake, taken only when picked.
-      // Asked since `now`: the readings get what is left of the budget.
-      const elapsed = (yield* Clock.currentTimeMillis) - now;
-      const left = Math.min(ALTERNATIVE_SEARCH_MS, CANDIDATES_BUDGET_MS - elapsed);
-      if ((alternatives ?? []).length === 0 || preselectedPlace(heard) !== undefined) {
+      if (others.length === 0) {
         return heard;
       }
-      const others = yield* alternativeCandidates(
-        alternatives ?? [],
-        places,
-        region,
-        left > 0 ? Duration.millis(left) : undefined,
+      // What the readings name is offered, never taken: after the place
+      // the words as written took, else first — before a far namesake.
+      // Each once, but never all: the words as written keep a place or two.
+      const taken = preselectedPlace(heard);
+      const lead = taken === undefined ? [] : [taken];
+      return mergePlaceCandidates(
+        mergePlaceCandidates(lead, others, lead.length + ALTERNATIVES_OFFERED),
+        heard,
       );
-      // First, each once, but never all: the words as written keep a place or two.
-      return mergePlaceCandidates(mergePlaceCandidates([], others, ALTERNATIVES_OFFERED), heard);
     }),
 
   resolveLocation: ({ location, suggestion }) =>
