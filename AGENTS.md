@@ -203,6 +203,10 @@ commits by staging deliberately.
   (`finder.json`) on the same models, with the word rules and without;
   `askBench.e2e.ts` scores Ask your calendar's questions (`ask.json`)
   part by part, as the app reads each plan.
+  `apps/desktop/e2e/bench/train/round.sh` makes the next version of
+  that model, step by step (data on DeepSeek V4, the run, the
+  checkpoint, the file, the bench, the release, the published data):
+  its README, "Running a round", says what to settle first.
   A case marked `"blind": true` is counted and never named: do not read
   the blind cases or a report's answers to them while writing briefs,
   prompts or checks, and a review round leaves them unopened (its

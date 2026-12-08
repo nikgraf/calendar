@@ -24,12 +24,98 @@ with Claude, before this rule: the models trained on them were never
 published or shipped, and their data and runs were removed from
 `output/bench/finetune/` on 2026-11-13.
 
+## Running a round
+
+A round makes the next version of the model (v7 after v6). `round.sh`
+here runs each of its steps the way v6's ran; `ROUND` names the version
+it makes, and its files go to `output/bench/finetune/data-$ROUND` and
+`output/bench/finetune/$ROUND`, which git ignores. It needs a Mac with
+Apple silicon and 48 GB, on power with its lid open while it trains.
+
+Before the first step:
+
+- **What the round teaches is settled with Nik**: the next-round list of
+  the last round's section below and of `todo.md`, as briefs in
+  `phrases.ts`, `captureTexts.ts`, `finderLabel.ts` or `askLabel.ts`, and
+  bench cases for each new thing before any data is made (the blind ones
+  by a separate session that is told only the areas).
+- **calendar-models beside this checkout**, pulled:
+  `git clone https://github.com/nikgraf/calendar-models ../calendar-models`
+  (or `MODELS_REPO=<its folder>`). A round starts from the last version's
+  published data, so it runs the same on any Mac.
+- **Once per Mac**, `apps/desktop/e2e/bench/train/round.sh setup`: a
+  venv with `requirements.txt` (Homebrew's Python 3.15), Qwen3.5 0.8B
+  at the revision every version so far was trained on, and llama.cpp's
+  `llama-server` and `llama-quantize` at the commit `llama.rn` vendors
+  (the app's own `build:llama`). It says whether DeepSeek's API key is in
+  the Keychain; Nik has the key, and
+  `security add-generic-password -a "$USER" -s deepseek-api-key -w` asks
+  for it and stores it. The scripts read it from there: it is never
+  printed, committed or written on a command line.
+
+Then, with `export ROUND=v7 FROM=v6`, in this order:
+
+1. **The data**: `round.sh data <steps>`, the steps of section 1 that
+   the round needs, `export` last (all of them for a round that adds
+   phrases, finder sentences, questions and texts). The first run copies
+   calendar-models' `data/$FROM/` into `data-$ROUND`; every step picks up
+   where a run before it stopped, so a step that failed is run again. Try
+   a new brief with `TRAIN_LIMIT=1` before the whole step. A run costs a
+   few US dollars, its token counts in `usage.jsonl`. Every answer has
+   its email addresses moved under example.com in code before it is
+   written (`addresses.ts`): the data is public, and the generator does
+   not keep to `first.last@example.com` when told. Look at `data.log`'s
+   counts, `stats.json` (rows by job and language; `addresses`, the ones
+   the export still moved, is 0 for data made since v6) and some new rows
+   by eye, then write the round's section below.
+2. **The rows' lengths**: `round.sh lengths` exits 1 when a row is longer
+   than `max_seq_length` in `lora.yaml`, which would train a cut answer.
+3. **The run**: `round.sh train`, three passes in a Terminal window of
+   its own (v6: 16,854 iterations in four and a half hours). It sets the
+   learning rate's decay for the round's row count in its own copy of
+   `lora.yaml` and saves the adapter every 200 iterations.
+4. **The checkpoint**: `round.sh agree <iteration>` for the last adapter
+   (`last`) and the saved ones from about 60 % of the run on, one at a
+   time (about twelve minutes each). Pick by the held-back agreement of
+   all the jobs (section 3), never by the bench, and write the table
+   into section 2.
+5. **The file and the bench**: `round.sh gguf <picked>`, then
+   `BENCH_TODAY=2026-11-25 round.sh bench <the file> $ROUND <the last version's assistant, finder, ask and capture reports>`.
+   Every version since v5 is read as of 2026-11-25, so the last
+   version's reports in calendar-models' `reports/$FROM/` compare
+   directly; where cases were added since, bench the last version's file
+   from its release the same way and compare with those reports. The
+   numbers go into `../README.md` and the round's section here.
+6. **Nik decides** on the numbers whether the version is released.
+7. **The release**: `round.sh release <picked>` writes the model file
+   and the adapter's zip (the config without this Mac's paths) and
+   prints their bytes and SHA-256. The notes follow the last release's
+   (`gh release view $FROM --repo nikgraf/calendar-models`); with Nik's
+   yes, `gh release create $ROUND --repo nikgraf/calendar-models <the two files> --notes-file <notes>`.
+8. **The switch**: `PUBLISHED_MODEL` (`packages/ai/src/assistantModel.ts`:
+   bytes, SHA-256, URL, version) and `TUNED_PROMPT_RELEASE`
+   (`packages/ai/src/tuned.ts`) move together, with their test.
+9. **The data, published**: `round.sh publish` copies the round's files
+   into calendar-models' `data/$ROUND/`, any address still outside the
+   example domains moved under example.com. Its `reports/$ROUND/` (the
+   bench reports and the held-back answers, `agree-<picked>.jsonl`) and
+   its README (the files, the training data, how well it does) are
+   written by hand as the last version's are; with Nik's yes, one commit
+   pushed.
+
 ## 1. The data
 
 ```bash
-TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,captureGenerate,captureLabel,export E2E=1 \
-  pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
+ROUND=v7 FROM=v6 apps/desktop/e2e/bench/train/round.sh data \
+  names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,captureGenerate,captureLabel,export
 ```
+
+`round.sh data` runs `dataset.e2e.ts` with the steps it is given
+(`TRAIN_DATA`), the round's folder (`TRAIN_DIR`), DeepSeek's key from the
+Keychain (`TRAIN_OPENAI_KEY`), three answers a label (`TRAIN_VOTES=3`),
+twelve at once (`TRAIN_CONCURRENCY=12`) and the thinking switch below
+(`TRAIN_GENERATOR_EXTRA`, `TRAIN_TEACHER_EXTRA`); the other variables
+are in the head of `dataset.e2e.ts` and pass through.
 
 - `names`: DeepSeek V4-Pro writes the people and places the phrases may
   name (60 and 40); anyone the bench's books hold is left out.
@@ -119,7 +205,14 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGener
   of `label`, `finderLabel`, `askLabel` and `captureLabel` run again here, against the benches and the
   briefs as they are now, so a phrase labelled before a case near it was
   written is left out (`left` in `stats.json`): labels made for an
-  earlier version can be exported again without holding the test.
+  earlier version can be exported again without holding the test. No
+  row holds an email address outside the example domains: one a file
+  still has is moved under example.com, and `stats.json` counts them
+  (`addresses`).
+- `publish`: the files calendar-models keeps of a version (not the logs,
+  `usage.jsonl` or the container probe) copied to `TRAIN_PUBLISH_DIR`,
+  each address outside the example domains moved under example.com
+  (`round.sh publish`).
 
 Both run with brief thinking (`{"thinking":{"type":"enabled"},
 "reasoning_effort":"low"}` in `TRAIN_*_EXTRA`). On the bench's plain arm
@@ -379,6 +472,14 @@ v5's rows with these beside them (2026-12-07):
   out a day the words give as an amount (`worksOutDay`) is left out, the
   earlier rounds' too. That takes 71 turns out, among them v5's `again`
   rows, which taught whole dates.
+- **Email addresses**: told to write `first.last@example.com`, V4-Pro
+  still wrote 225 addresses at other domains into the capture texts,
+  most at made-up firms, some at real companies' and cities' domains,
+  two shaped like a person's. v6 was trained on them. Its published
+  data has every one moved under example.com
+  (`bookings@austrianairlines.example.com`), so its rows differ from
+  what v6 was trained on in those domains alone; since then code moves
+  them in every answer before it is written (`addresses.ts`).
 
 In numbers: 23,658 rows, 22,471 to train on (10,504 first phrases, 5,291
 later turns, 2,212 finder sentences, 2,329 questions, 2,135 captures)
