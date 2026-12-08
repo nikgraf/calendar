@@ -711,6 +711,9 @@ questions, 6 blind; 78 capture texts, 25 blind), read as of Wednesday
 | Assistant v5 | `d57e3c41` | 471/529 | 748/806 | 390/431 | 81/98 |
 | Assistant v6 | `65c8f7eb` | 497/529 | 773/806 | 409/431 | 88/98 |
 
+- The counts are as the two ran. One blind case was read by mistake on
+  2026-12-08 and has been open since (`flow-shift-barbecue-new-start`):
+  97 cases blind now.
 - v5 to v6: 36 cases fixed, 10 broke, more than chance (p < 0.001). By
   tag, v5 then v6: stretch 1 and 8 of 9, copy 0 and 5 of 5, again 8 and
   15 of 16, holiday 2 and 4 of 4, German 119 and 128 of 135. By part:
