@@ -1,0 +1,15 @@
+{
+  "lang": "de",
+  "tags": ["image", "screenshot", "mac", "link"],
+  "today": "2026-12-07",
+  "text": "Einladung\nJahresgespräch\nMontag, 18. Jänner 2027\n14:00 – 14:45\nOrt\nMicrosoft Teams-Besprechung\nOrganisator\nClaudia Hofmann\nTeilnehmer\n2 Personen\nBitte die Unterlagen zur Zielvereinbarung mitbringen.\nAnnehmen\nVielleicht\nAblehnen",
+  "events": [
+    {
+      "title": ["Jahresgespräch"],
+      "date": "2027-01-18",
+      "start": "14:00",
+      "end": "14:45",
+      "place": null
+    }
+  ]
+}

@@ -106,7 +106,9 @@ uses no model: a text index over everything stored, filters as tokens.
   the agent gateway host
   (`electron/agent/`: Unix socket, MCP server, CLI runner) and its relay
   `solunivo-cli` (`electron/cli.ts`, a third `pack` entry in
-  `vite.config.ts`).
+  `vite.config.ts`); the app's update of itself (`electron/updater/`:
+  Electron's Squirrel.Mac over the GitHub release of its variant, Restart
+  to Update in the App menu and the "Update ready" card in the sidebar).
 - `apps/ios` — Expo dev client on expo-router (`app/`: native tabs
   Calendar · Tasks · Search (a stack whose `Stack.SearchBar` is the system
   search field, with the Ask screen pushed on it), Settings as a modal
@@ -211,7 +213,11 @@ commits by staging deliberately.
   `finderBench.e2e.ts` beside it scores find a time's sentences
   (`finder.json`) on the same models;
   `askBench.e2e.ts` scores Ask your calendar's questions (`ask.json`)
-  part by part, as the app reads each plan.
+  part by part, as the app reads each plan. `captureBench.e2e.ts`
+  scores capture's texts (`capture/`), and `captureImageBench.e2e.ts`
+  its images (`capture-images/`, drawn by `bench:capture-images`):
+  Vision's reading, the app's way, against the model looking at the
+  image itself.
   `apps/desktop/e2e/bench/train/round.sh` makes the next version of
   that model, step by step (data on DeepSeek V4, the run, the
   checkpoint, the file, the bench, the release, the published data):
@@ -248,8 +254,12 @@ commits by staging deliberately.
   (needs Xcode 27 for the macOS 27 SDK; `make` / `package:app` run it
   automatically).
 - `pnpm --filter @calendar/desktop package:app` — unsigned .app via Forge
-  (signing/notarization activate via `APPLE_*` env vars);
-  `pnpm --filter @calendar/desktop make` — zipped distributable.
+  (signing/notarization activate via `APPLE_*` env vars;
+  `SOLUNIVO_VARIANT=beta` packages Solunivo Beta);
+  `pnpm --filter @calendar/desktop make` — zipped distributable. CI
+  publishes both apps as GitHub releases, which they update themselves
+  from (`node scripts/desktop-release.ts`, docs/distribution.md →
+  Releases).
 - `SOLUNIVO_AGENT_TOKEN=… node apps/desktop/dist-electron/cli.mjs <tool> [--flag value]`
   — the agent CLI against a running dev app (`mcp` serves MCP over stdio,
   `tools` lists the schemas); the packaged app ships it as
@@ -257,8 +267,8 @@ commits by staging deliberately.
   can link as `/usr/local/bin/solunivo`.
 - `pnpm brand:build` / `pnpm brand:check` — regenerate / verify the brand
   exports (macOS only: needs `iconutil`).
-- `pnpm reset:local` — wipe every local store on this Mac (both desktop
-  variants, keychain keys, e2e profiles, the iOS app on booted
+- `pnpm reset:local` — wipe every local store on this Mac (all three
+  desktop variants, keychain keys, e2e profiles, the iOS app on booted
   simulators); see README.
 
 ## Hard rules (each learned the hard way — details in docs/)
@@ -320,7 +330,8 @@ commits by staging deliberately.
   browser), `notifications:take` (the notification clicked last — a
   ref to its event or task, read over rpc), `camera:ask` /
   `camera:read-qr` (the settings-code reader: the camera's TCC status,
-  then a frame read by the helper's Vision), `onboarding:enabled`,
+  then a frame read by the helper's Vision), `update:*` (the app's update
+  of itself: its state and Restart), `onboarding:enabled`,
   `lesson:open` / `lesson:take` (a lesson Settings opened, kept in main
   until the calendar window takes it) and `agents:*`) use plain
   preload IPC; calendar data — reminders, Apple events and contact rows
@@ -363,7 +374,9 @@ commits by staging deliberately.
   `isAppleCalendarAccount`, never on `provider === 'apple'` alone.
 - The e2e harness sets `CALENDAR_REMINDERS=off`, `CALENDAR_CONTACTS=off`,
   `CALENDAR_APPLE_CALENDAR=off`, `CALENDAR_GEO=off`, `CALENDAR_CAMERA=off`,
-  `CALENDAR_CAPTURE_WATCH=off` and `CALENDAR_ONBOARDING=off` (no first-run
+  `CALENDAR_CAPTURE_WATCH=off`, `CALENDAR_UPDATER=off` (no run asks
+  GitHub for a new version; `updater: { offer }` runs the fixture) and
+  `CALENDAR_ONBOARDING=off` (no first-run
   setup or Getting started card over a seeded profile; the onboarding
   spec opts in with `onboarding: 'on'`, and the CI and live iOS bundles
   set `EXPO_PUBLIC_CALENDAR_ONBOARDING=off`, which flow 26's
@@ -430,12 +443,23 @@ commits by staging deliberately.
   `solunivo` command) under its temp profile — a run must never listen
   in a developer's `~/.solunivo` or write to `/usr/local/bin`. See
   docs/agent-gateway.md.
-- Two variants per platform, production and dev, that run side by side —
-  never a third. Desktop: the packaged app vs. a run from source,
-  switched on `app.isPackaged`, which picks the settings file
-  (`solunivo.jsonc` / `solunivo-dev.jsonc`), the agent socket
-  (`agent.sock` / `agent-dev.sock`) and the MCP entry's name (`solunivo` /
-  `solunivo-dev`); userData differs by itself. iOS: `com.solunivo.app`
+- Variants that run side by side: three on the desktop, two on iOS,
+  never another. Desktop: Solunivo (`com.solunivo.desktop`), Solunivo
+  Beta (`com.solunivo.desktop.beta`, its own icon, CI's build of every
+  desktop push to main) and a run from source (dev). Forge packages
+  production unless `SOLUNIVO_VARIANT=beta` (`electron/variants.json`
+  holds both ids, names and icons) and writes `productName` and
+  `solunivoVariant` into the packaged package.json; `electron/variant.ts`
+  reads it (a run from source is dev, `!app.isPackaged`) and
+  `variantNames` names everything per variant: the profile in
+  Application Support (`Solunivo` / `Solunivo Beta` /
+  `@calendar/desktop`), the settings file (`solunivo.jsonc` /
+  `solunivo-beta.jsonc` / `solunivo-dev.jsonc`), the agent socket
+  (`agent.sock` / `agent-beta.sock` / `agent-dev.sock`), the MCP entry
+  and linked command (`solunivo` / `solunivo-beta` / `solunivo-dev`) and
+  the update feed (the release marked latest / the `beta` prerelease /
+  none). `variantNames.test.ts` fails when two variants would claim the
+  same thing. iOS: `com.solunivo.app`
   (TestFlight) vs. `com.solunivo.app.dev` (the dev client), switched by
   `APP_VARIANT=development` in `apps/ios/app.config.js`. Unset means
   production, so release jobs set nothing; every dev consumer sets it
@@ -583,8 +607,9 @@ learned it, never only into a chat or a local memory file.
   the macOS runtime.
 - `docs/google-sync-and-testing.md` — verified Google and EventKit
   semantics + testing conventions, CI and flakiness lessons.
-- `docs/distribution.md` — CI build/signing pipeline, TestFlight, EAS
-  updates, the two variants, dev clients.
+- `docs/distribution.md` — CI build/signing pipeline, the desktop's
+  releases and updates, TestFlight, EAS updates, the variants, dev
+  clients.
 - `docs/agent-gateway.md` — MCP/CLI access for other agents: tools,
   permission levels, ask-first, transport, storage, threat model.
 - `todo.md` — ranked backlog (tiers by impact, one PR per item).

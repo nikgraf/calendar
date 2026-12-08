@@ -18,20 +18,26 @@ was cut (pruned 2026-11-17).
   bought; latent sol+luna+novo reading. Bundle ids `com.solunivo.desktop`
   and `com.solunivo.app`; the internal `@calendar/*` package scopes and
   the GitHub repo name were deliberately kept (#23).
-- **macOS distribution** — a signed + notarized arm64 zip as a CI
-  artifact on every main push (`docs/distribution.md`). No universal
-  build (Intel Macs are outside the target group), no GitHub releases, no
-  auto-update while the repo is private (`update-electron-app` is wired
-  and inert — update.electronjs.org serves public repos only), crash
-  reporting off (privacy posture). The testing build embeds the RFC 8252
-  desktop OAuth client from a secret-fed file.
+- **Mac beta icon** (2026-12-08, #427) — the ultramarine folded corner
+  distinguishes Beta in the Dock. It replaces the label from #423, which
+  shrank to a bar at small sizes, and keeps the centered plum 24.
+- **macOS distribution and updates** (2026-12-08, #423; replaces the
+  CI-artifact record) — signed, notarized arm64 zips as GitHub releases of
+  this repo, which the apps update themselves from (Squirrel.Mac, JSON
+  feeds): Solunivo Beta, a third variant with its own bundle id and icon,
+  from every desktop push into one rolling prerelease `beta`; Solunivo as
+  `v<version>` once a bump passes the latest release. A sidebar card
+  (#428), no dialog. No universal build, crash reporting off. Rejected:
+  update.electronjs.org (a third party sees every Mac's version), a Beta
+  switch inside one app (one profile, two channels), a release per Beta
+  push. Open: Squirrel ignores `LSMinimumSystemVersion`.
 - **macOS 27 minimum** (2026-11-03, `todo/macos-27-minimum`) — the
   desktop app needs macOS 27:
   `LSMinimumSystemVersion` in the packaged Info.plist
   (Finder's own alert below it) and a helper built for 27 (`.macOS(.v27)`,
   swift-tools 6.4), so the helper's OS guards, weak links and `osTooOld`
   answer are gone and the AI copy names Apple Intelligence, not an OS.
-  The helper-building jobs (e2e-reminders, package-smoke, testing-build)
+  The helper-building jobs (e2e-reminders, package-smoke, desktop-build)
   run on GitHub's `xcode-27` image (macOS 27, Xcode 27.1, a preview).
   Rejected: the plist key alone, which keeps a fallback no Mac can reach.
   Open: the TCC seed on the new image.
@@ -90,10 +96,10 @@ was cut (pruned 2026-11-17).
 - **Production and dev side by side** (2026-10-01, #100) — the real
   accounts live in the production app, test accounts in a dev variant
   next to it, on the Mac (a run from source) and on the phone
-  (`com.solunivo.app.dev`). **Two variants, not three**: no separately
-  packaged desktop dev app and no "beta" app in App Store Connect (a
-  second record and update channel, and the binary tested would no longer
-  be the one shipped). `APP_VARIANT` unset means production, so a release
+  (`com.solunivo.app.dev`). No separately packaged desktop dev app and
+  no "beta" app in App Store Connect (a second record and update channel,
+  and the binary tested would no longer be the one shipped). The desktop
+  got a third variant later, Solunivo Beta, with its updates (#423). `APP_VARIANT` unset means production, so a release
   job that forgets it cannot ship the dev identity, while a dev consumer
   that forgets it fails visibly. `app.config.js` is plain CommonJS: a
   `.ts` config is transpiled with Babel on every manifest request, which
@@ -1511,6 +1517,15 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **Capture reads an image as text first, measured** (2026-12-08,
+  #424) — Vision's reading goes to the model, not the image: on v6 with
+  Qwen3.5 0.8B's own vision tower, 22 drawn images read 17 right through
+  Vision, 10 as the image alone and 12 as both. The image helped only
+  where the layout carries the meaning and misread German most, at four
+  times the prompt and a 205 MB projector. Rejected: the image instead
+  of the text or beside it; real screenshots as cases (people's data).
+  Open: real photos, a training round on images (blind image cases
+  first), the iPhone.
 - **Capture on the Assistant's model only, over several days**
   (2026-12-08, #421) — a pasted, shared or recognised text is a fourth
   job of the app's own model: one call over 4,000 characters, events
@@ -1521,6 +1536,16 @@ was cut (pruned 2026-11-17).
   meeting's link and the writer's own place are no place. Rejected:
   Apple's or a served model as fallback, reading in windows. Open:
   to-dos and repeats, longer texts.
+- **Capture trusts a year only where the text writes it with that date**
+  (2026-12-08, #426) — a whole date the model writes keeps its year when
+  the year stands on its line with that date (its day before it or in
+  its word, its day and month in numbers) or with no day beside it ("Pi
+  day 2026"); else a date more than 30 days back moves a year on. A
+  mail's sent line ("7 December 2026") put a January kickoff in the past
+  (the capture image bench). Training labels write a day whole by the
+  same rule. Rejected: header words or month names (word lists). Open: a
+  day further than two words from its year ("7 de diciembre de 2026"), a
+  month-name heading.
 - **Model v6: capture, a stretch from the entry, the copy that waits**
   (2026-12-08, #421) — one run on 22,471 rows (`chunked_lora.py`: rows
   of 2,048 tokens fit, 4.5 h), the adapter of 16,000 by held-back
@@ -1995,10 +2020,9 @@ was cut (pruned 2026-11-17).
   checked only on the simulator.
 - **Capture from text or photo** (2026-10-04, #107) — OCR first, not
   image input: Vision reads the image on-device and the text goes to the
-  model; native image input exists only on OS 27 and
-  `@react-native-ai/apple` is text-only, so `TextRecognizer` is its own
-  seam (the permanent OS 26 path) rather than an image field on
-  `LanguageModel`. An undated item is dropped, never placed on today. Its
+  model, so `TextRecognizer` is its own seam rather than an image field
+  on `LanguageModel` (measured on the Assistant's model in #424). An
+  undated item is dropped, never placed on today. Its
   events open in the
   editor as drafts (a review list until #183), so "never an auto-save"
   holds. Desktop
@@ -2240,12 +2264,12 @@ first. The decisions, one line each:
 
 ## Brand
 
-- **Optical centering** (2026-12-07, #419) — the 24 is about 11% smaller
-  than in the original icon (#67) and sits slightly above and left of
-  center across all icons and logo lockups. Centering it exactly put
-  the 4 too close to the folded corner. A larger shift pulled the number
-  too far toward the upper left. The app keeps its fixed 24, with daily
-  variants left as design studies.
+- **Centered 24** (2026-12-08, #425) — the 24 is centered across all app
+  icons and logo lockups. This replaces the offset in #419, where the 24
+  looked small on iOS. The numerals grew about 5% on iOS and 2% on the
+  Mac and web. Each frame fits all 31 dates without hiding any part of
+  the number behind the fold. The app keeps its fixed 24 and the daily
+  variants remain design studies.
 - **App icons and brand kit** (2026-09-16, #67) — the "24" identity in
   soft ivory (lightened toward white, mint fold, blush backing); SVG
   masters are the source and every raster is generated by

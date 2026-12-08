@@ -816,9 +816,9 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     await app.closeSettings();
   });
 
-  it('Settings → Agents: installs the solunivo command, removes it, and leaves another program alone', async () => {
+  it('Settings → Agents: installs the solunivo-dev command, removes it, and leaves another program alone', async () => {
     // The harness points the folder under the temp profile; a retried run starts without a link.
-    const link = join(app.commandDir, 'solunivo');
+    const link = join(app.commandDir, 'solunivo-dev');
     rmSync(link, { force: true });
     const cdp = await app.openSettings('agents');
     const line = '[data-testid="agents-command"]';
@@ -835,7 +835,7 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     await kind('installed');
     expect(readlinkSync(link)).toMatch(/\/resources\/solunivo-cli$/u);
     expect(await cdp.evaluate(($) => $.text('[data-testid="agents-command-text"]'))).toBe(
-      `The solunivo command is installed at ${link}.`,
+      `The solunivo-dev command is installed at ${link}.`,
     );
 
     await click(cdp, '[data-testid="agents-command-remove"]');

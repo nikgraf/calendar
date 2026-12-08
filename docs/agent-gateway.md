@@ -250,18 +250,22 @@ never through MCP elicitation, which the agent's own client could answer.
 
 ## Transport
 
-- Unix domain socket, `~/.solunivo/run/agent.sock` (packaged) or
-  `agent-dev.sock` (dev), directory 0700, socket 0600 (created under a
+- Unix domain socket in `~/.solunivo/run`, named per variant
+  (`variantNames.ts`): `agent.sock` (Solunivo), `agent-beta.sock`
+  (Solunivo Beta) or `agent-dev.sock` (a run from source), directory
+  0700, socket 0600 (created under a
   umask, so there is no window before a chmod). `CALENDAR_AGENT_SOCKET`
   overrides it; **the e2e harness always points it under its temp
   profile**.
-- The installed app and a run from source are two gateways that can run
-  at once: separate sockets, separate `agents.db` (so separate agents,
-  tokens and grants), and the copyable MCP entry is named `solunivo` in
-  the packaged app and `solunivo-dev` in a dev build, so one agent's
-  configuration can hold both. The relay picks its socket the same way:
-  the bundled wrapper sets `SOLUNIVO_CLI_BUNDLE` and gets `agent.sock`,
-  `node dist-electron/cli.mjs` gets `agent-dev.sock`.
+- Solunivo, Solunivo Beta and a run from source are three gateways that
+  can run at once: separate sockets, separate `agents.db` (so separate
+  agents, tokens and grants), and the copyable MCP entry is named
+  `solunivo`, `solunivo-beta` or `solunivo-dev`, so one agent's
+  configuration can hold all three. The relay picks its socket the same
+  way: the bundled wrapper sets `SOLUNIVO_CLI_BUNDLE`, and the relay
+  reads which variant that bundle is from its `package.json`
+  (`agent.sock` or `agent-beta.sock`); `node dist-electron/cli.mjs` gets
+  `agent-dev.sock`.
 - It listens only while at least one agent exists.
 - First line: `{v, token, mode: "mcp" | "cli", argv?, name?}` → `{ok}`
   (`name`: what the relay was run as, for the CLI's usage text). Then MCP's
@@ -285,8 +289,9 @@ never through MCP elicitation, which the agent's own client could answer.
 
 ## The `solunivo` command
 
-- Settings › Agents installs `/usr/local/bin/solunivo`, a symlink to the
-  bundled wrapper, which resolves symlinks to find its bundle.
+- Settings › Agents installs `/usr/local/bin/solunivo` (Solunivo Beta:
+  `solunivo-beta`), a symlink to the bundled wrapper, which resolves
+  symlinks to find its bundle.
   `/usr/local/bin` is on macOS's default PATH (`/etc/paths`), so no shell
   profile is edited. Where the folder is not writable (root's, or not
   there yet, on most Macs), macOS's administrator dialog asks first
@@ -303,12 +308,13 @@ never through MCP elicitation, which the agent's own client could answer.
   another program's (left alone), or nothing offered while the app runs
   translocated (a link into Gatekeeper's random mount breaks once the app
   quits).
-- Only the packaged app offers it, as `solunivo`. A run from source has
-  no wrapper, and a link into one worktree would break once the worktree
-  goes, so it offers nothing and keeps `node dist-electron/cli.mjs`.
-  `CALENDAR_COMMAND_DIR` moves the folder (and turns the control on in a
-  run from source, linking the checkout's wrapper); **the e2e harness
-  always points it under its temp profile**.
+- Only the packaged apps offer it: Solunivo as `solunivo`, Solunivo Beta
+  as `solunivo-beta`. A run from source has no wrapper, and a link into
+  one worktree would break once the worktree goes, so it offers nothing
+  and keeps `node dist-electron/cli.mjs`. `CALENDAR_COMMAND_DIR` moves
+  the folder (and turns the control on in a run from source, linking the
+  checkout's wrapper as `solunivo-dev`); **the e2e harness always points
+  it under its temp profile**.
 
 ## Storage
 

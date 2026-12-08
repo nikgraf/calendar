@@ -1,0 +1,23 @@
+{
+  "lang": "de",
+  "tags": ["image", "screenshot", "ticket", "doors", "layout"],
+  "today": "2026-12-07",
+  "text": "14:03\n‹ Tickets\nTeilen\nKONZERT\nKaleidoskop Quartett\nWinterreise · Tour 2027\nDATUM\nDo, 21.01.2027\nEINLASS\n19:00\nBEGINN\n20:00\nPLATZ\nStehplatz\nORT\nPorgy & Bess\nRiemergasse 11, 1010 Wien\nTicket 1 von 2 · Bestellnummer 88213-552",
+  "events": [
+    {
+      "title": [
+        "Kaleidoskop Quartett",
+        "Kaleidoskop Quartett live",
+        "Kaleidoskop Quartett Konzert",
+        "Konzert Kaleidoskop Quartett",
+        "Konzert: Kaleidoskop Quartett",
+        "Konzert des Kaleidoskop Quartetts",
+        "Kaleidoskop Quartett – Winterreise",
+        "Kaleidoskop Quartett Winterreise"
+      ],
+      "date": "2027-01-21",
+      "start": "20:00",
+      "place": ["Porgy & Bess", "Riemergasse 11"]
+    }
+  ]
+}

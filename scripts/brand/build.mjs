@@ -28,10 +28,16 @@ function replaceOnce(source, pattern, replacement) {
 }
 
 function iosArtwork(source, idPrefix) {
-  // Fill a square before iOS applies its own mask. Keep the number and curl
-  // curves intact; only the outer paper edges lose the baked-in macOS corners.
+  // Fill a square before iOS applies its own mask.
   let result = replaceOnce(source, /viewBox="0 0 1024 1024"/, 'viewBox="76 68 851 851"');
   result = replaceOnce(result, /transform="scale\(1\.02073\)"/, '');
+  // The square crop centers at (501.5, 493.5), eight units above the paper
+  // body. That extra clearance lets the date grow 2.65% before 22 meets the rim.
+  result = replaceOnce(
+    result,
+    new RegExp(`<g id="${idPrefix}-date-24"`),
+    `<g id="${idPrefix}-date-24" transform="translate(501.5 493.5) scale(1.02651365) translate(-501.5 -501.5)"`,
+  );
   const cream = source.match(new RegExp(`id="${idPrefix}-cream-face" d="[^"]*V483(C[^H]+)H258`));
   if (!cream) {
     throw new Error('The cream-face curl no longer matches the iOS adapter.');
@@ -261,6 +267,9 @@ try {
 
   await iconExports('default', 'solunivo.svg');
   await iconExports('dark', 'solunivo-dark.svg');
+  // Solunivo Beta (the desktop app built from every push to main) runs
+  // beside the production app: the same page with an ultramarine fold.
+  await iconExports('beta', 'solunivo-beta.svg');
   for (const file of await readdir(join(brand, 'logos'))) {
     if (file.endsWith('.svg')) {
       const png = await sharp(join(brand, 'logos', file), { density: 288 })
@@ -310,6 +319,10 @@ try {
   await write(join(kit, 'exports/ios/icon-dev.png'), iosDev);
 
   const generated = new Map([
+    [
+      'apps/desktop/assets/icon-beta.icns',
+      await readFile(join(kit, 'exports/icons/beta/Solunivo.icns')),
+    ],
     [
       'apps/desktop/assets/icon.icns',
       await readFile(join(kit, 'exports/icons/default/Solunivo.icns')),

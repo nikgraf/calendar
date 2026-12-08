@@ -9,6 +9,7 @@ import {
 } from '@calendar/core';
 import { SETTINGS_DOCUMENT_KEYS } from '@calendar/db';
 import { Effect } from 'effect';
+import { type AppVariant, variantNames } from './variantNames.ts';
 
 /**
  * Two-way sync between the backend and the watched settings file
@@ -39,17 +40,17 @@ export const SETTINGS_FILE_ENV = 'CALENDAR_SETTINGS_FILE';
 
 /**
  * Where the watched settings file lives. Like the agent socket next to it
- * (`agentSocketPath`), the packaged app and a dev build use different
- * files: the sync is two-way, so one shared file would list each one's
- * accounts in the other.
+ * (`agentSocketPath`), each variant (production, Beta, a dev build) uses
+ * its own file: the sync is two-way, so one shared file would list each
+ * one's accounts in the others.
  */
 export const settingsFilePath = (options: {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly home: string;
-  readonly packaged: boolean;
+  readonly variant: AppVariant;
 }): string =>
   options.env[SETTINGS_FILE_ENV] ??
-  join(options.home, '.solunivo', options.packaged ? 'solunivo.jsonc' : 'solunivo-dev.jsonc');
+  join(options.home, '.solunivo', variantNames(options.variant).settingsFile);
 
 /** The bookkeeping row in device_settings: what the file held when it was last applied. */
 export const SETTINGS_FILE_KEY = 'settingsFile';

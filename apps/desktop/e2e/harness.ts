@@ -1331,6 +1331,13 @@ export interface LaunchOptions {
    * developer's ~/.solunivo — absent means the app starts without one.
    */
   readonly settingsFile?: string;
+  /**
+   * 'off' (default): the app never checks for a new version of itself
+   * (`CALENDAR_UPDATER=off`). `{ offer }`: the fixture updater — the first
+   * check, at launch, finds that version downloaded at once, and Restart
+   * leaves an `update-restarted` file in the profile instead of quitting.
+   */
+  readonly updater?: 'off' | { readonly offer: string };
   /** The main window's size; CI's runner screen is 1024 wide, so a spec can ask for that. */
   readonly window?: { readonly height: number; readonly width: number };
 }
@@ -1558,6 +1565,11 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
       })()
     : {};
 
+  // The updater answers from the profile (updater/drivers.ts), never from GitHub.
+  if (options.updater !== undefined && options.updater !== 'off') {
+    writeFileSync(join(userDataDir, 'update-fixture'), options.updater.offer);
+  }
+
   // The watched settings file stays inside the temp profile: HOME is not
   // isolated here, and a run must never read or rewrite a developer's file.
   const settingsFilePath = join(userDataDir, 'solunivo.jsonc');
@@ -1615,6 +1627,9 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
         // No setup dialog and no Getting started card unless a spec asks.
         CALENDAR_ONBOARDING: options.onboarding ?? 'off',
         CALENDAR_SETTINGS_FILE: settingsFilePath,
+        // No update checks against GitHub, ever; the fixture when a spec asks.
+        CALENDAR_UPDATER:
+          options.updater === undefined || options.updater === 'off' ? 'off' : 'fixture',
         CALENDAR_USERDATA: userDataDir,
         ...(options.window
           ? {

@@ -1,0 +1,42 @@
+{
+  "lang": "de",
+  "tags": ["image", "photo", "poster"],
+  "today": "2026-12-07",
+  "text": "LESUNG\nMira Holzer\nliest aus ihrem Roman\n»Der stille Hafen«\nDO 14. JÄNNER 2027\n19:30 UHR\nBuchhandlung Seitenweise\nKirchengasse 22, 1070 Wien\nEintritt frei · Anmeldung bis 10.1. erbeten",
+  "events": [
+    {
+      "title": [
+        "Anmeldung",
+        "Anmeldung Lesung",
+        "Anmeldung zur Lesung",
+        "Anmeldung Lesung Mira Holzer",
+        "Anmeldeschluss",
+        "Anmeldeschluss Lesung",
+        "Zur Lesung anmelden",
+        "Für die Lesung anmelden",
+        "Lesung anmelden"
+      ],
+      "date": "2027-01-10",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": [
+        "Lesung",
+        "Lesung Mira Holzer",
+        "Lesung: Mira Holzer",
+        "Lesung mit Mira Holzer",
+        "Lesung von Mira Holzer",
+        "Mira Holzer",
+        "Mira Holzer liest",
+        "Mira Holzer – Der stille Hafen",
+        "Lesung »Der stille Hafen«",
+        "Lesung Der stille Hafen",
+        "Der stille Hafen"
+      ],
+      "date": "2027-01-14",
+      "start": "19:30",
+      "place": ["Buchhandlung Seitenweise", "Seitenweise", "Kirchengasse 22"]
+    }
+  ]
+}

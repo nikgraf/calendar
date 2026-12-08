@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   CAPTURE_PIPELINES,
   captureAsk,
-  type CaptureCase,
   type CaptureCaseReport,
   captureDrafts,
   type CapturePipeline,
@@ -17,6 +16,7 @@ import {
   loadCaptureCases,
   rescoreCapture,
   scoreCapture,
+  selectCaptureCases,
 } from './capture.ts';
 import { namedCases } from './flips.ts';
 import { benchProviders, gitSha, recording } from './providers.ts';
@@ -76,31 +76,6 @@ const writeReport = (dir: string, report: CaptureReport): string => {
   return path;
 };
 
-/**
- * The cases MODEL_BENCH_CASES names: a language ("de", "en"), a tag
- * ("#span"), or a part of an id. A selection names open cases only,
- * unless the blind ones are shown: a run of a few cases would give a
- * blind one's outcome away.
- */
-const selected = (
-  cases: ReadonlyArray<CaptureCase>,
-  { showBlind }: { readonly showBlind: boolean },
-): ReadonlyArray<CaptureCase> => {
-  const terms = (process.env['MODEL_BENCH_CASES'] ?? '')
-    .split(',')
-    .map((term) => term.trim())
-    .filter(Boolean);
-  const named = (each: CaptureCase, term: string): boolean => {
-    if (term === 'de' || term === 'en') {
-      return each.lang === term;
-    }
-    return term.startsWith('#') ? each.tags.includes(term.slice(1)) : each.id.includes(term);
-  };
-  return terms.length === 0
-    ? cases
-    : cases.filter((each) => (showBlind || !each.blind) && terms.some((term) => named(each, term)));
-};
-
 /** The capture reports MODEL_BENCH_RESCORE names: files, or every capture report in a folder. */
 const reportsToRescore = (value: string): ReadonlyArray<string> =>
   value
@@ -127,7 +102,11 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('capture bench', () => {
     const outDir = join(process.env['MODEL_BENCH_OUT'] ?? join(ROOT, 'output', 'bench'), 'capture');
     // Blind cases are counted, never named, unless an expectation is being fixed.
     const table = { showBlind: process.env['MODEL_BENCH_BLIND'] === 'show' };
-    const cases = selected(loadCaptureCases(CASES_DIR), table);
+    const cases = selectCaptureCases(
+      loadCaptureCases(CASES_DIR),
+      process.env['MODEL_BENCH_CASES'],
+      table,
+    );
     const compareWith = process.env['MODEL_BENCH_COMPARE'];
     const earlier =
       compareWith === undefined

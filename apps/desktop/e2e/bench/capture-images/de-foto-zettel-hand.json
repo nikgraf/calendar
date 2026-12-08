@@ -1,0 +1,20 @@
+{
+  "lang": "de",
+  "tags": ["image", "photo", "note", "handwriting"],
+  "today": "2026-12-07",
+  "text": "Zahnarzt!!\nDo 17.12.\n15:15\nMilch\nBrot\nKaffee",
+  "events": [
+    {
+      "title": [
+        "Zahnarzt",
+        "Zahnarzttermin",
+        "Zahnarzt Termin",
+        "Termin Zahnarzt",
+        "Termin beim Zahnarzt"
+      ],
+      "date": "2026-12-17",
+      "start": "15:15",
+      "place": null
+    }
+  ]
+}

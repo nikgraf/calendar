@@ -1,24 +1,25 @@
 # Solunivo brand assets
 
-The **soft ivory icon** pairs an optically centered **24 in Inter Bold** with a mint curl and continuous blush backing. On the 1024 × 1024 master, the visible numerals span 493 × 305 px and center on (494, 486). The offset of 18 px left and 26 px up balances the folded corner. The horizontal logo uses **Inter SemiBold**, with the icon at **115% of the lettering’s visible height**. The interface palette in `tokens/tokens.json` is the one palette both apps draw with (light and dark follow the OS appearance); the dark icon is the iOS dev variant's.
+The **soft ivory icon** pairs a centered **24 in Inter Bold** with a mint curl and continuous blush backing. The visible numerals span 504 × 312 px on the 1024 × 1024 master and 610 × 377 px on the full-square iOS export. Both center on (512, 512) to the nearest pixel. The size in each frame keeps every date from 1 through 31 clear of the curl, with 22 the closest fit. The horizontal logo uses **Inter SemiBold**, with the icon at **115% of the lettering’s visible height**. The interface palette in `tokens/tokens.json` is the one palette both apps draw with (light and dark follow the OS appearance); the dark icon is the iOS dev variant's.
 
 ## Where files live
 
-| Location                               | Contents                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------- |
-| `icons/`                               | Canonical vector icon variants; `solunivo.svg` is the selected default          |
-| `logos/`                               | Outlined wordmarks and horizontal/stacked logo SVGs                             |
-| `fonts/`                               | Inter 4.1 source fonts, variable webfont and SIL Open Font License              |
-| `tokens/tokens.json`                   | Authoritative brand and semantic UI tokens                                      |
-| `tokens/tokens.css`                    | Generated CSS variables; dark on `[data-theme='dark']`, or by the OS when unset |
-| `tokens/tailwind.css`                  | Hand-written Tailwind utilities over those variables (desktop, website)         |
-| `fonts/inter.css`                      | The Inter `@font-face` both web-rendered apps import                            |
-| `../packages/core/src/theme/tokens.ts` | Generated typed tokens for both apps (iOS reads these; Metro has no CSS)        |
-| `preview/`                             | Curated brand preview with a sample calendar and event editor                   |
-| `../scripts/brand/build.mjs`           | Export, validation and distribution build                                       |
-| `../apps/desktop/assets/icon.icns`     | Generated macOS icon used by Forge                                              |
-| `../apps/ios/assets/icon.png`          | Generated opaque 1024 × 1024 icon used by Expo                                  |
-| `../output/branding/`                  | Ignored studies, PNG sets, iconsets and distribution ZIPs                       |
+| Location                                | Contents                                                                         |
+| --------------------------------------- | -------------------------------------------------------------------------------- |
+| `icons/`                                | Canonical vector icon variants; `solunivo.svg` is the selected default           |
+| `logos/`                                | Outlined wordmarks and horizontal/stacked logo SVGs                              |
+| `fonts/`                                | Inter 4.1 source fonts, variable webfont and SIL Open Font License               |
+| `tokens/tokens.json`                    | Authoritative brand and semantic UI tokens                                       |
+| `tokens/tokens.css`                     | Generated CSS variables; dark on `[data-theme='dark']`, or by the OS when unset  |
+| `tokens/tailwind.css`                   | Hand-written Tailwind utilities over those variables (desktop, website)          |
+| `fonts/inter.css`                       | The Inter `@font-face` both web-rendered apps import                             |
+| `../packages/core/src/theme/tokens.ts`  | Generated typed tokens for both apps (iOS reads these; Metro has no CSS)         |
+| `preview/`                              | Curated brand preview with a sample calendar and event editor                    |
+| `../scripts/brand/build.mjs`            | Export, validation and distribution build                                        |
+| `../apps/desktop/assets/icon.icns`      | Generated macOS icon used by Forge                                               |
+| `../apps/desktop/assets/icon-beta.icns` | Generated macOS icon of Solunivo Beta, used by Forge for `SOLUNIVO_VARIANT=beta` |
+| `../apps/ios/assets/icon.png`           | Generated opaque 1024 × 1024 icon used by Expo                                   |
+| `../output/branding/`                   | Ignored studies, PNG sets, iconsets and distribution ZIPs                        |
 
 The SVGs are editable vector sources with outlined lettering, gradients and filters. They have no linked images or font dependencies. Edit these masters and regenerate their raster exports; the iOS export fills an opaque square and lets iOS apply its mask, and its adapter fails loudly if a master's named shapes change, so a new master needs an explicit look at the platform conversion. Earlier exploration galleries stay outside Git.
 
@@ -31,7 +32,7 @@ pnpm brand:build
 pnpm brand:check
 ```
 
-`brand:build` refreshes the three tracked app icons (the macOS one, the iOS one and the iOS dev variant's `icon-dev.png`), `tokens/tokens.css` and `packages/core/src/theme/tokens.ts`, renders export sizes, checks the contrast pairs of both themes, and writes the complete distribution to `output/branding/solunivo-brand-kit/` and `output/branding/solunivo-brand-kit.zip`.
+`brand:build` refreshes the four tracked app icons (the macOS one, Solunivo Beta's `icon-beta.icns`, the iOS one and the iOS dev variant's `icon-dev.png`), `tokens/tokens.css` and `packages/core/src/theme/tokens.ts`, renders export sizes, checks the contrast pairs of both themes, and writes the complete distribution to `output/branding/solunivo-brand-kit/` and `output/branding/solunivo-brand-kit.zip`.
 
 `brand:check` regenerates those tracked files in a temporary directory and compares their bytes. It fails on stale assets or insufficient contrast without changing the working tree. When updating a master, include the regenerated app assets and CSS in the same commit.
 
@@ -68,9 +69,11 @@ Light/dark lockup filenames describe their intended **background**. Both use the
 
 The macOS ICNS retains the selected transparent canvas, dimensional shading and folded silhouette. Forge references the committed file directly.
 
-The iOS export derives from the same master: the outer paper edges extend to fill an opaque square; the numeral and curl paths stay intact. Expo generates the required sizes from the PNG, and iOS applies its corner mask. See the [Expo icon guidance](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/#app-icon) and [Forge icon configuration](https://www.electronforge.io/guides/create-and-add-icons).
+The iOS export extends the paper edges to fill an opaque square. Its crop moves the center up by eight SVG units. The adapter recenters the date there and enlarges it by 2.65% within the crop, keeping the fold intact. Expo generates the required sizes from the PNG, and iOS applies its corner mask. See the [Expo icon guidance](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/#app-icon) and [Forge icon configuration](https://www.electronforge.io/guides/create-and-add-icons).
 
 The dev variant's icon is the dark master (`brand/icons/solunivo-dark.svg`). Its artwork covers the whole square, so a different flatten background changes nothing.
+
+Solunivo Beta, the desktop app built from every push to main, runs beside the production app. Its master (`brand/icons/solunivo-beta.svg`) pairs the centered plum 24 and ivory face with an ultramarine curl and revealed page. When the default master changes, carry the change over to the Beta master too.
 
 The iOS adapter deliberately checks the named SVG shapes and fails if it cannot find them, so future master changes require an explicit review of the platform conversion. Changes to the Expo icon require a native rebuild; an OTA update alone cannot change the installed icon. Native dark/tinted switching and Icon Composer assets remain follow-up work.
 

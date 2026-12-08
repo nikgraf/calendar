@@ -1,23 +1,57 @@
-# Desktop distribution: macOS testing builds
+# Desktop distribution: Solunivo and Solunivo Beta
 
-Every push to `main` that changes desktop code runs the `testing-build` job in `.github/workflows/ci.yml`
-(on `xcode-27`, GitHub's macOS 27 image — the Swift helper needs the macOS
-27 SDK, and the packaged app needs macOS 27 or later: `LSMinimumSystemVersion`
-in `forge.config.cjs`, which Finder enforces with the system's own alert),
-producing a **signed + notarized, Apple Silicon (arm64)** zip of the desktop
-app as a GitHub Actions artifact, kept 14 days. Decisions: arm64 only (Intel
-Macs are out of the target group), artifact-only distribution — no GitHub
-releases and no auto-update while the repo is private
-(`update-electron-app` is wired but update.electronjs.org only serves
-public repos, so it stays a no-op).
+The Mac app ships as two apps that install side by side, both **signed +
+notarized, Apple Silicon (arm64)** zips published as GitHub Releases of
+this repo, which each app updates itself from:
+
+- **Solunivo Beta** follows `main`: every push that changes desktop code
+  builds it (`desktop-build` in `.github/workflows/ci.yml`) and publishes
+  it into the rolling prerelease
+  [`beta`](https://github.com/nikgraf/calendar/releases/tag/beta).
+- **Solunivo** ships when `apps/desktop/package.json`'s version on `main`
+  is bumped past the latest release: release `v<version>`, marked latest.
+
+Both build on `xcode-27`, GitHub's macOS 27 image — the Swift helper
+needs the macOS 27 SDK, and the packaged app needs macOS 27 or later:
+`LSMinimumSystemVersion` in `forge.config.cjs`, which Finder enforces
+with the system's own alert. Arm64 only: Intel Macs are out of the
+target group.
+
+## Three desktop variants
+
+|                   | Solunivo                                 | Solunivo Beta                          | Run from source       |
+| ----------------- | ---------------------------------------- | -------------------------------------- | --------------------- |
+| Bundle id         | `com.solunivo.desktop`                   | `com.solunivo.desktop.beta`            | Electron's            |
+| Profile           | `Application Support/Solunivo`           | `Application Support/Solunivo Beta`    | `…/@calendar/desktop` |
+| Settings file     | `~/.solunivo/solunivo.jsonc`             | `solunivo-beta.jsonc`                  | `solunivo-dev.jsonc`  |
+| Agent socket      | `agent.sock`                             | `agent-beta.sock`                      | `agent-dev.sock`      |
+| MCP name, command | `solunivo`                               | `solunivo-beta`                        | `solunivo-dev`        |
+| Icon              | `assets/icon.icns`                       | `assets/icon-beta.icns`                | Electron's            |
+| Version           | `X.Y.Z`                                  | `X.Y.Z-beta.N`                         | `X.Y.Z`               |
+| Updates from      | `releases/latest/download/RELEASES.json` | `releases/download/beta/RELEASES.json` | nothing               |
+
+`SOLUNIVO_VARIANT=beta` packages Beta (`forge.config.cjs`, from
+`electron/variants.json`); unset is production. The packaged
+`package.json` carries `productName` and `solunivoVariant`, which
+`electron/variant.ts` reads; `electron/variantNames.ts` names the rest.
+Keychain items (safeStorage), TCC grants, Squirrel's ShipIt job and cache
+all follow the bundle id or the name, so the two apps share nothing of
+their own: Beta asks for its own permissions and sign-ins, and downloads
+its own Assistant model. Apple data is the Mac's, shared by all three: a
+Mac running both apps signed in to one account gets every reminder twice
+(turn notifications off in one) and runs an enabled mirror twice. The
+settings document moves between them through Export and Import.
 
 ## Identifying a build
 
-`CFBundleVersion` is the short commit SHA (`BUILD_VERSION` →
-`packagerConfig.buildVersion` in `apps/desktop/forge.config.cjs`):
+`CFBundleShortVersionString` is the version, the one the updater
+compares; `CFBundleVersion` is the short commit SHA (`BUILD_VERSION` →
+`packagerConfig.buildVersion` in `apps/desktop/forge.config.cjs`), which
+Squirrel ignores (docs/platform-notes.md → Electron):
 
 ```
-defaults read /Applications/Solunivo.app/Contents/Info.plist CFBundleVersion
+defaults read "/Applications/Solunivo Beta.app/Contents/Info.plist" CFBundleShortVersionString
+defaults read "/Applications/Solunivo Beta.app/Contents/Info.plist" CFBundleVersion
 ```
 
 ## One-time secret setup (repo admin)
@@ -40,25 +74,30 @@ certificate at developer.apple.com → Certificates if none exists yet. The
 same `APPLE_*` variables activate signing/notarization for local
 `pnpm --filter @calendar/desktop make` runs — the forge config is env-gated.
 
-## OAuth config in the artifact
+## OAuth config in the build
 
 Developers supply the desktop OAuth client through env vars or the
-gitignored `google-oauth.local.json` (see README). For the testing build,
-CI writes `apps/desktop/google-oauth.json` from the
+gitignored `google-oauth.local.json` (see README). For the builds it
+publishes, CI writes `apps/desktop/google-oauth.json` from the
 `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET` repository
 secrets before `make` (`loadOAuthConfig` reads it as its last source, and
 Forge ships it inside the package). Without them the job warns and the
-download can only show the UI. The desktop client secret is not
+build can only show the UI. The desktop client secret is not
 confidential (RFC 8252 — it is a public client), which is why embedding it
 is fine.
 
 ## Versions
 
 The apps are `0.1.0` (root, `apps/desktop`, `apps/ios` and its local
-modules; the iOS `expo.version` is its CFBundleShortVersionString); the
-testing build's CFBundleVersion is the short commit SHA, and iOS build
+modules; the iOS `expo.version` is its CFBundleShortVersionString); a CI
+desktop build's CFBundleVersion is the short commit SHA, Solunivo Beta's
+version is `<version>-beta.<commits on main>` (written by `node
+scripts/desktop-release.ts stamp` before the build), and iOS build
 numbers come from EAS (`appVersionSource: remote`, auto-increment). Bump the
-versions together when a release is worth a number. The iOS one is not
+versions together when a release is worth a number: the push to `main`
+that changes `apps/desktop/package.json`'s version publishes Solunivo
+`<version>` (below), and Beta's next version starts above every earlier
+one. The iOS one is not
 part of the native fingerprint (Expo's `balanced` preset leaves versions
 out), so a bump alone ships as an OTA update: for a build that carries the
 new number, run the `iOS` workflow by hand (`workflow_dispatch`) or put the
@@ -66,37 +105,119 @@ new number, run the `iOS` workflow by hand (`workflow_dispatch`) or put the
 collects what changed between bumps; the decision log in
 `docs/decisions.md` has the detail.
 
-## Installing a testing build (testers)
+## Installing (testers)
 
 The app needs macOS 27 or later; an older Mac refuses to open it with the
 system's own alert.
 
-1. Open the repo's **Actions** tab → latest green `CI` run on `main` that has the
-   artifact (requires repo read access).
-2. Download the `Solunivo-testing-<sha>.zip` artifact.
-3. Unzip once to get `Solunivo.app`, then drag it to `/Applications`. It's
-   notarized and stapled — no Gatekeeper hoops, first launch just works.
+1. Download the zip from the release page:
+   [`beta`](https://github.com/nikgraf/calendar/releases/tag/beta) for
+   Solunivo Beta, the [latest release](https://github.com/nikgraf/calendar/releases/latest)
+   for Solunivo.
+2. Unzip it and drag the app to `/Applications`, then open it from there.
+   It's notarized and stapled — no Gatekeeper hoops.
+
+From then on it updates itself. An app opened from anywhere but
+`/Applications` does not (Check for Updates… says so): Squirrel replaces
+the app where it lies. The testing builds from before the releases (an
+Actions artifact, version 0.1.0, named Solunivo) are replaced once by
+hand; they share the production app's bundle id, but not its data: they
+kept it in `~/Library/Application Support/@calendar/desktop`, the folder
+a run from source uses, and Solunivo starts empty in `Solunivo`. Before
+switching, wait for "All changes synced" (a change still queued there
+never leaves) and export the settings; then sign in again, import them
+and download the Assistant's model again. The old folder stays.
 
 A database from before the schema baseline refuses to open: the app says so
 in a dialog that names its data folder (`~/Library/Application
-Support/Solunivo`) and quits. Delete `calendar.db` and the `calendar.db-*`
-files beside it there, or run `pnpm reset:local` on a developer Mac.
-Deleting `Solunivo.app` alone keeps the folder, and with it the old data.
+Support/Solunivo`, or `Solunivo Beta`) and quits. Delete `calendar.db` and
+the `calendar.db-*` files beside it there, or run `pnpm reset:local` on a
+developer Mac. Deleting the app alone keeps the folder, and with it the
+old data.
 
-## Manual rebuild
+## Releases and updates
 
-Actions → CI → **Run workflow** (`workflow_dispatch`) rebuilds from any branch,
-useful after adding/rotating secrets.
+**In the app** (`apps/desktop/electron/updater/`): Electron's
+`autoUpdater` (Squirrel.Mac) on the variant's JSON feed, `RELEASES.json`
+(`{currentRelease, releases: [{version, updateTo: {name, notes,
+pub_date, url}}]}`). It checks a minute after launch, then every hour and
+when the Mac wakes. A newer version downloads in the background, checked
+against the app's own signature, and installs when the app quits; until
+then the App menu's Check for Updates… reads Restart to Update and the
+main window's sidebar shows an "Update ready" card with Restart. Nothing else
+interrupts: a failed check is only logged (`[updates]` in
+`logs/main.log`), and after a failed download the hourly checks pause
+until the next launch or a manual check. The rules come from a probe of
+Squirrel on macOS 27 (docs/platform-notes.md → Electron). The updater is
+off in a run from source, outside `/Applications` and in an unsigned
+build; `CALENDAR_UPDATER=off` turns it off, and `=fixture` answers from
+the profile (the e2e spec `updater.e2e.ts`).
+
+**On GitHub** (`desktop-release` in `ci.yml`, on ubuntu, the only job
+with a write token, never near the signing keychain;
+`scripts/desktopRelease.ts` holds the rules and is tested in the gate):
+
+- Solunivo: release `v<version>`, marked latest, with the zip and
+  `RELEASES.json`. Its notes are the `## <version>` section of
+  `CHANGELOG.md`, else GitHub's generated notes. The `changes` job asks
+  for it on a push to `main` whose version is newer than the release
+  marked latest and has no tag `v<version>` (before the first release:
+  the push that changes the version). GitHub replaces a run that waits
+  in main's concurrency group with the next push's, so a bump's own run
+  may never run; the next push releases it then. A run that failed is
+  redone by rerunning it: the release job leaves a published release
+  alone, makes a draft an interrupted run left behind again, and never
+  publishes a version older than the latest (that would move the feed
+  back).
+- Solunivo Beta: one rolling prerelease, tag `beta`, never latest. Each
+  push uploads its zip, then replaces `RELEASES.json` (the feed never
+  points at a zip that is not there yet), and deletes all but the two
+  newest zips, so a download that began a push ago still finishes. A run
+  that finishes after a newer one leaves the feed alone, and one that
+  cannot read the feed stops rather than guess. The tag stays at
+  the first Beta's commit (moving it with the workflow token can be
+  refused when workflows changed); the notes name each build's commit.
+
+Watch for:
+
+- **Any release marked latest is production's feed.** Mark nothing else
+  latest by hand.
+- **A Mac user who is not an admin** gets ShipIt's password prompt when
+  an update installs.
+- **Raising the OS floor**: Squirrel does not read `LSMinimumSystemVersion`,
+  so an update that needs a newer macOS would install on an older one.
+  Such a bump needs its own plan (a feed per floor, or a last release
+  that says so).
+- **The repo must stay public.** Squirrel asks for the feed and the zip
+  without credentials, and GitHub answers that for a private repo's
+  release assets with a 404: every check would fail.
+- **The zips' names carry no platform** (`Solunivo-<version>-arm64.zip`,
+  `zipName` in `scripts/desktopRelease.ts`). The 0.1.0 builds still ask
+  update.electronjs.org every hour, and it hands a Mac any zip of the
+  latest release named `-darwin`, `-mac` or `-osx`: they would install
+  the first release on their own and open with an empty profile,
+  skipping the switch Installing describes.
+
+## Manual build
+
+Actions → CI → **Run workflow** (`workflow_dispatch`) builds Solunivo Beta
+from any branch, signed and notarized, and publishes nothing: the
+`desktop-beta` artifact (kept 3 days) holds its zip. Useful after adding
+or rotating secrets, and to try a change to the build before it merges.
+Its version counts main's commits up to where the branch leaves main, not
+the branch's own, so it is numbered like main's Beta of that commit and
+main's next Beta updates it.
 
 ## CI details worth knowing
 
-- The job `needs: gate` (lint/typecheck/unit) but not `e2e` — merge protection
+- `desktop-build` `needs: gate` (lint/typecheck/unit) but not `e2e` — merge protection
   already required e2e on the PR; a flaky e2e rerun shouldn't block builds.
 - The in-CI verification step runs `codesign --verify --deep --strict`,
   `spctl --assess --type execute` (expects "Notarized Developer ID"),
-  `xcrun stapler validate` and `solunivo-cli --version` against the app
-  extracted from the exact ZIP to be uploaded, and checks that the app and
-  helper remain executable.
+  `xcrun stapler validate` and `solunivo-cli --version` (which must print
+  the build's version) against the app extracted from the exact ZIP to be
+  published, checks the bundle id, name, version and commit in its
+  Info.plist, and checks that the app and helper remain executable.
 - The same step checks the app and Swift helper signatures for the Address Book
   and Calendars entitlements, and the app's for the camera
   (`apps/desktop/scripts/check-privacy-entitlements.sh`): the settings-code
@@ -250,7 +371,7 @@ a concurrency group keyed on its number (label runs a second one), not on
 `github.ref`, which is `refs/heads/main` for a merged PR's close and would
 put it in main's group.
 
-## Two variants: production and dev
+## Two iOS variants: production and dev
 
 The app exists twice, and the two install side by side on one device:
 

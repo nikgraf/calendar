@@ -1,3 +1,4 @@
+export * from './appUpdate.ts';
 export * from './backend.ts';
 export * from './birthdays/label.ts';
 export * from './birthdays/model.ts';

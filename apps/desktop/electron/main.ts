@@ -1,5 +1,4 @@
 import { app, ipcMain, session, shell } from 'electron';
-import { updateElectronApp } from 'update-electron-app';
 import { startAgentHost } from './agent/agentHost.ts';
 import { startBackendHost } from './backendHost.ts';
 import { startSettingsFile } from './settingsFile.ts';
@@ -20,6 +19,7 @@ import { registerOnboardingIpc } from './onboardingIpc.ts';
 import { registerAppleCalendarIpc } from './appleCalendarIpc.ts';
 import { registerContactsIpc } from './contactsIpc.ts';
 import { registerRemindersIpc } from './remindersIpc.ts';
+import { registerUpdater } from './updater/index.ts';
 import {
   createMainWindow,
   hasMainWindow,
@@ -118,17 +118,6 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
-// Auto-update from GitHub releases. Only meaningful in packaged builds and
-// once releases are published from a public repo with a signed app —
-// update-electron-app is a no-op otherwise, so it is safe to always wire.
-if (app.isPackaged) {
-  try {
-    updateElectronApp({ repo: 'nikgraf/calendar', updateInterval: '1 hour' });
-  } catch {
-    // Missing signature/releases must never break app startup.
-  }
-}
-
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
@@ -170,6 +159,7 @@ void app.whenReady().then(() => {
   registerOnboardingIpc();
   registerCameraIpc();
   startCaptureHint(app.getPath('userData'));
+  registerUpdater();
   installApplicationMenu();
   if (!startInBackground) {
     createMainWindow();

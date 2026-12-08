@@ -1,0 +1,37 @@
+{
+  "lang": "de",
+  "tags": ["image", "screenshot", "chat", "several", "relative"],
+  "today": "2026-12-07",
+  "text": "10:31\n‹\nLP\nLaufgruppe Prater\nPetra, Markus, Du\nHeute\nPetra\nSonntag Lauf um 9:30, Treffpunkt Lusthaus in der Hauptallee?\n10:12\nMarkus\nBin dabei 💪\n10:15\nIch auch 👍\n10:20 ✓✓\nPetra\nUnd nicht vergessen: Weihnachtsfeier am 18.12. ab 19 Uhr im Gasthaus Grünspan 🎄\n10:22\n+\nNachricht",
+  "events": [
+    {
+      "title": [
+        "Lauf",
+        "Laufen",
+        "Laufgruppe",
+        "Lauftreff",
+        "Sonntagslauf",
+        "Lauf im Prater",
+        "Laufen im Prater",
+        "Lauf Hauptallee",
+        "Lauf Lusthaus",
+        "Laufgruppe Prater",
+        "Lauf mit der Laufgruppe"
+      ],
+      "date": "2026-12-13",
+      "start": "09:30",
+      "place": ["Lusthaus", "Hauptallee"]
+    },
+    {
+      "title": [
+        "Weihnachtsfeier",
+        "Weihnachtsfeier Laufgruppe",
+        "Weihnachtsfeier der Laufgruppe",
+        "Weihnachtsfeier im Gasthaus Grünspan"
+      ],
+      "date": "2026-12-18",
+      "start": "19:00",
+      "place": ["Gasthaus Grünspan", "Grünspan"]
+    }
+  ]
+}

@@ -32,6 +32,11 @@ describe('capturedLabel', () => {
         'date'
       ],
     ).toBe('2027-06-05');
+    // A year the mail's sent line writes is no year of the reunion's: the
+    // app moves a whole day that far back on a year, so no label holds it.
+    expect(
+      label([{ date: '2026-03-14', title: 'Reunion' }], '7 December 2026\nReunion on 14 March'),
+    ).toBeUndefined();
   });
 
   it('writes a last day as its month and day, read from the first', () => {

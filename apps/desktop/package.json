@@ -6,6 +6,7 @@
   "main": "dist-electron/main.mjs",
   "scripts": {
     "build": "vp build && vp pack",
+    "bench:capture-images": "electron e2e/bench/renderCaptureImages.mjs",
     "build:helper": "swift build -c release --package-path helper",
     "build:llama": "bash scripts/build-llama-server.sh",
     "dev": "vp dev --host 127.0.0.1",
@@ -30,14 +31,12 @@
     "@modelcontextprotocol/server": "2.4.0",
     "effect": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:",
-    "update-electron-app": "^3.3.0"
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@antithesishq/bombadil": "0.8.0",
     "@electron-forge/cli": "^8.0.1",
     "@electron-forge/maker-zip": "^8.0.1",
-    "@electron-forge/publisher-github": "^8.0.1",
     "@modelcontextprotocol/client": "2.4.0",
     "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",

@@ -584,7 +584,7 @@ export function AgentsSection() {
         A grant limits agents that connect here; it does not protect your data from other software
         running as you.
       </p>
-      <CommandLinkLine link={state.commandLink} />
+      <CommandLinkLine link={state.commandLink} name={state.command.name} />
       {notice ? (
         <p className="mt-2 text-xs text-warning" role="status">
           {notice}
