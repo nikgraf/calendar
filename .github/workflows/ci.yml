@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Manual reruns of the testing build (Actions → CI → Run workflow).
+  # Manual runs build Solunivo Beta, signed, and publish nothing (Actions → CI → Run workflow).
   workflow_dispatch:
 
 permissions:
@@ -13,8 +13,10 @@ permissions:
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   # PR pushes supersede each other; main pushes must all complete — a
-  # cancelled testing-build ships no artifact, and a cancelled EAS
-  # publish silently strands testers on old JS.
+  # cancelled EAS publish silently strands testers on old JS. GitHub still
+  # replaces a main run that waits in this group with the next push's, so
+  # whether Solunivo is released is decided from the releases, not the
+  # push's diff (the variants step).
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -41,6 +43,7 @@ jobs:
     outputs:
       desktop: ${{ steps.classify.outputs.desktop }}
       ios: ${{ steps.classify.outputs.ios }}
+      variants: ${{ steps.variants.outputs.list }}
     steps:
       - id: classify
         env:
@@ -83,6 +86,68 @@ jobs:
           fi
           echo "desktop jobs: $desktop, iOS jobs: $ios"
           { echo "desktop=$desktop"; echo "ios=$ios"; } >> "$GITHUB_OUTPUT"
+      # The variants step runs scripts/desktop-release.ts.
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Which signed desktop builds this run makes (desktop-build's matrix,
+      # a JSON list): Beta on every push to main that changes desktop
+      # code and on a manual run; production on a push to main when
+      # apps/desktop/package.json's version is newer than the release
+      # marked latest and has no tag v<version> yet (before the first
+      # release: when the push changes the version), so a bump whose own
+      # run never ran is released by the next push. Pull requests make
+      # neither (package-smoke packages production unsigned).
+      # docs/distribution.md → Releases.
+      - id: variants
+        env:
+          BEFORE: ${{ github.event.before }}
+          DESKTOP: ${{ steps.classify.outputs.desktop }}
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          version_at() {
+            gh api "repos/$REPO/contents/apps/desktop/package.json?ref=$1" \
+              -H 'Accept: application/vnd.github.raw+json' | jq -er .version
+          }
+          list=()
+          if [ "$EVENT" = workflow_dispatch ]; then
+            list+=(beta)
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+            if [ "$DESKTOP" = true ]; then
+              list+=(beta)
+            fi
+            now=$(version_at "$SHA") || now=""
+            was=""
+            if [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+              was=$(version_at "$BEFORE") || was=""
+            fi
+            # The release marked latest; Beta's prerelease never is.
+            latest=$(gh api "repos/$REPO/releases/latest" --jq '.tag_name | ltrimstr("v")' \
+              2> /dev/null) || latest=""
+            tag=no
+            if [ -n "$now" ] && gh api "repos/$REPO/git/ref/tags/v$now" > /dev/null 2>&1; then
+              tag=yes
+            fi
+            production=$(node scripts/desktop-release.ts production "$now" "$was" "$latest" "$tag") ||
+              production=no
+            echo "version $now (was ${was:-unknown}), latest release ${latest:-none}, tag v$now exists: $tag"
+            if [ "$production" = yes ]; then
+              list+=(production)
+            fi
+          fi
+          json=$(printf '%s\n' "${list[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
+          echo "desktop builds: $json"
+          echo "list=$json" >> "$GITHUB_OUTPUT"
 
   # The gate lives in gate.yml so ios.yml can run the same one (see the
   # note there about the check name).
@@ -453,7 +518,7 @@ jobs:
   # ENOENT in #36, a dangling .bin symlink in the copy hook) — and both
   # surfaced post-merge because PRs never packaged. Signing is env-gated,
   # so with no APPLE_* env this needs no secrets. xcode-27: build:helper
-  # needs the macOS 27 SDK (same as testing-build).
+  # needs the macOS 27 SDK (same as desktop-build).
   package-smoke:
     name: Packaging smoke (unsigned .app)
     needs: [gate, changes]
@@ -512,21 +577,28 @@ jobs:
             fi
           done
 
-  # Signed + notarized arm64 zip on every push to main, downloadable as an
-  # Actions artifact for team-internal testing. Secret setup and tester
-  # instructions: docs/distribution.md. Not gated on e2e — merge protection
-  # already required it on the PR.
-  testing-build:
-    name: macOS testing build (signed + notarized)
+  # Signed + notarized arm64 builds of the desktop app, one per variant
+  # the changes job lists: Solunivo Beta on every desktop push to main,
+  # Solunivo when a push bumps the version. desktop-release publishes them
+  # as the GitHub releases the apps update themselves from. Secret setup,
+  # releases and tester instructions: docs/distribution.md. Not gated on
+  # e2e — merge protection already required it on the PR.
+  desktop-build:
+    name: macOS ${{ matrix.variant }} build (signed + notarized)
     needs: [gate, changes]
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && needs.changes.outputs.desktop == 'true')
+    if: needs.changes.outputs.variants != '' && needs.changes.outputs.variants != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(needs.changes.outputs.variants) }}
     # xcode-27: the Swift model helper needs the macOS 27 SDK. The packaged
     # app needs macOS 27 too (LSMinimumSystemVersion, forge.config.cjs), so
     # nothing in it is guarded by OS version.
     runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      # forge.config.cjs: the bundle id, name and icon of this variant.
+      SOLUNIVO_VARIANT: ${{ matrix.variant }}
     steps:
       # Forge silently degrades to an unsigned build when the APPLE_* env is
       # missing — fail loudly instead of shipping a misleading artifact.
@@ -549,6 +621,9 @@ jobs:
           done
           exit "$missing"
       - uses: actions/checkout@v7
+        with:
+          # Beta's version counts the commits on main.
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
@@ -590,7 +665,29 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Compute short SHA
         run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-      # Without this a downloaded testing build cannot sign in at all. The
+      # Production is apps/desktop/package.json's version; Beta adds
+      # -beta.<commits on main> (scripts/desktopRelease.ts), written into
+      # that file so the app, its Info.plist and solunivo-cli all carry it.
+      - name: Version this build
+        run: |
+          set -euo pipefail
+          if [ "$SOLUNIVO_VARIANT" = beta ]; then
+            version=$(node scripts/desktop-release.ts stamp)
+          else
+            version=$(jq -er .version apps/desktop/package.json)
+          fi
+          # Each read on its own line: a failure inside `echo "$(…)"` would not end the step.
+          zip=$(node scripts/desktop-release.ts zip-name "$SOLUNIVO_VARIANT" "$version")
+          app_name=$(jq -er ".$SOLUNIVO_VARIANT.productName" apps/desktop/electron/variants.json)
+          bundle_id=$(jq -er ".$SOLUNIVO_VARIANT.bundleId" apps/desktop/electron/variants.json)
+          {
+            echo "VERSION=$version"
+            echo "ZIP=$zip"
+            echo "APP_NAME=$app_name"
+            echo "BUNDLE_ID=$bundle_id"
+          } >> "$GITHUB_ENV"
+          echo "building $SOLUNIVO_VARIANT $version"
+      # Without this a downloaded build cannot sign in at all. The
       # desktop client secret is not confidential (RFC 8252); the file is
       # gitignored and read by loadOAuthConfig as its last source.
       - name: Embed the desktop OAuth client config (when the secrets exist)
@@ -599,7 +696,7 @@ jobs:
           GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
           if [ -z "$GOOGLE_DESKTOP_CLIENT_ID" ]; then
-            echo "::warning::GOOGLE_DESKTOP_CLIENT_ID is not set — the testing build cannot sign in"
+            echo "::warning::GOOGLE_DESKTOP_CLIENT_ID is not set — this build cannot sign in"
             exit 0
           fi
           jq -n --arg id "$GOOGLE_DESKTOP_CLIENT_ID" --arg secret "$GOOGLE_DESKTOP_CLIENT_SECRET" \
@@ -615,7 +712,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           BUILD_VERSION: ${{ env.SHORT_SHA }}
         run: pnpm --filter @calendar/desktop make
-      - name: Stage the testing ZIP
+      - name: Stage the ZIP
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -624,13 +721,28 @@ jobs:
             echo "::error::expected exactly one macOS ZIP, found ${#archives[@]}"
             exit 1
           fi
-          cp "${archives[0]}" "$RUNNER_TEMP/Solunivo-testing-${SHORT_SHA}.zip"
-      - name: Verify the app extracted from the testing ZIP
+          mkdir -p "$RUNNER_TEMP/release"
+          cp "${archives[0]}" "$RUNNER_TEMP/release/$ZIP"
+          echo "$VERSION" > "$RUNNER_TEMP/release/version"
+      - name: Verify the app extracted from the ZIP
         run: |
           set -euo pipefail
           EXTRACT_DIR=$(mktemp -d "$RUNNER_TEMP/solunivo-verify.XXXXXX")
-          ditto -x -k "$RUNNER_TEMP/Solunivo-testing-${SHORT_SHA}.zip" "$EXTRACT_DIR"
-          APP="$EXTRACT_DIR/Solunivo.app"
+          ditto -x -k "$RUNNER_TEMP/release/$ZIP" "$EXTRACT_DIR"
+          APP="$EXTRACT_DIR/$APP_NAME.app"
+          # The variant and version the updater compares (Squirrel reads
+          # CFBundleShortVersionString; CFBundleVersion is the commit).
+          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Contents/Info.plist"; }
+          for pair in "CFBundleIdentifier=$BUNDLE_ID" "CFBundleName=$APP_NAME" \
+                      "CFBundleShortVersionString=$VERSION" "CFBundleVersion=$SHORT_SHA"; do
+            key=${pair%%=*}
+            want=${pair#*=}
+            got=$(plist "$key")
+            if [ "$got" != "$want" ]; then
+              echo "::error::$key is '$got', not '$want'"
+              exit 1
+            fi
+          done
           test -x "$APP/Contents/MacOS/solunivo" \
             || { echo "::error::extracted app executable missing or not executable"; exit 1; }
           test -x "$APP/Contents/Resources/solunivo-model-helper" \
@@ -640,20 +752,135 @@ jobs:
             || { echo "::error::llama-server does not run from the signed app"; exit 1; }
           # Signed and under the hardened runtime: the relay still has to
           # start (it runs the app binary as Node; the RunAsNode fuse stays on).
-          "$APP/Contents/Resources/solunivo-cli" --version \
+          cli_version=$("$APP/Contents/Resources/solunivo-cli" --version) \
             || { echo "::error::solunivo-cli does not run from the signed app"; exit 1; }
+          [ "$cli_version" = "$VERSION" ] \
+            || { echo "::error::solunivo-cli says $cli_version, not $VERSION"; exit 1; }
           codesign --verify --deep --strict --verbose=2 "$APP"
           bash apps/desktop/scripts/check-privacy-entitlements.sh "$APP"
           spctl --assess --type execute -vv "$APP"
           xcrun stapler validate "$APP"
-      # Direct uploads use the filename as the artifact name and avoid an
-      # outer ZIP that Archive Utility would need to expand first.
+      # For desktop-release, which publishes it (and for a look at a
+      # manual run's build).
       - uses: actions/upload-artifact@v7
         with:
-          archive: false
-          path: ${{ runner.temp }}/Solunivo-testing-${{ env.SHORT_SHA }}.zip
-          retention-days: 14
+          name: desktop-${{ matrix.variant }}
+          path: ${{ runner.temp }}/release/
+          retention-days: 3
           if-no-files-found: error
       - name: Remove temporary keychain
         if: always()
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  # Publishes desktop-build's zips as the GitHub releases the apps update
+  # themselves from (electron/updater/, variantNames.ts names the feeds).
+  # Only here does the token write, and this job never sees the signing
+  # keychain. Production: release v<version>, marked latest, with the zip
+  # and RELEASES.json. Beta: the rolling prerelease `beta` (its tag stays
+  # at the first Beta's commit: moving it with this token can be refused
+  # when workflows changed; the notes name each build's commit), the zip
+  # added, RELEASES.json replaced and all but the two newest zips deleted
+  # (a download that began a push ago finishes).
+  desktop-release:
+    name: Publish the macOS ${{ matrix.variant }} release
+    needs: [changes, desktop-build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(needs.changes.outputs.variants) }}
+    # One publish per variant at a time; a newer run's version still wins
+    # if an older one finishes later (the `newer` check below).
+    concurrency:
+      group: desktop-release-${{ matrix.variant }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-${{ matrix.variant }}
+          path: release
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          version=$(cat release/version)
+          zip=$(node scripts/desktop-release.ts zip-name "$VARIANT" "$version")
+          test -f "release/$zip" || { echo "::error::release/$zip is missing"; exit 1; }
+          short=${GITHUB_SHA::7}
+          if [ "$VARIANT" = production ]; then
+            # A draft is what an interrupted `gh release create` leaves; an
+            # older version than the latest (a rerun of an old run) is never
+            # published, or production's feed would move back.
+            existing=none
+            draft=$(gh release view "v$version" --json isDraft --jq .isDraft 2> /dev/null) &&
+              existing=published
+            if [ "$draft" = true ]; then existing=draft; fi
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
+              --jq '.tag_name | ltrimstr("v")' 2> /dev/null) || latest=""
+            action=$(node scripts/desktop-release.ts publish "$version" "$existing" "$latest")
+            echo "release v$version: $existing; latest: ${latest:-none}; so: $action"
+            if [ "$action" = skip ]; then
+              exit 0
+            fi
+            if [ "$action" = replaceDraft ]; then
+              gh release delete "v$version" --yes
+            fi
+            node scripts/desktop-release.ts manifest production "$version" "Solunivo $version" \
+              > release/RELEASES.json
+            node scripts/desktop-release.ts notes "$version" > release/notes.md
+            if [ -s release/notes.md ]; then notes=(--notes-file release/notes.md); else notes=(--generate-notes); fi
+            gh release create "v$version" "release/$zip" release/RELEASES.json \
+              --latest --target "$GITHUB_SHA" --title "Solunivo $version" "${notes[@]}"
+            exit 0
+          fi
+          # One read of the beta release decides what follows. Only its
+          # absence (a 404) means no feed yet; any other failure stops the
+          # job, or an older run could put its version back into the feed
+          # and the prune below would delete the zip it points at.
+          release=""
+          if ! release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/beta" \
+            2> "$RUNNER_TEMP/beta-release.err"); then
+            if ! grep -q 'HTTP 404' "$RUNNER_TEMP/beta-release.err"; then
+              cat "$RUNNER_TEMP/beta-release.err" >&2
+              exit 1
+            fi
+            release=""
+          fi
+          current=""
+          if [ -n "$release" ] &&
+            jq -e '.assets[] | select(.name == "RELEASES.json")' <<< "$release" > /dev/null; then
+            current=$(gh release download beta --pattern RELEASES.json --output - |
+              jq -er .currentRelease)
+          fi
+          if [ -n "$current" ]; then
+            newer=$(node scripts/desktop-release.ts newer "$version" "$current")
+            if [ "$newer" != yes ]; then
+              echo "the beta release is at $current already; $version is not newer"
+              exit 0
+            fi
+          fi
+          notes="Solunivo Beta $version, built from $short. Download the zip, move Solunivo Beta to Applications and open it from there: it updates itself from then on."
+          if [ -n "$release" ]; then
+            gh release edit beta --prerelease --latest=false --notes "$notes"
+          else
+            gh release create beta --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Solunivo Beta" --notes "$notes"
+          fi
+          # The zip first, then the feed that points at it.
+          gh release upload beta "release/$zip" --clobber
+          node scripts/desktop-release.ts manifest beta "$version" "Built from $short." \
+            > release/RELEASES.json
+          gh release upload beta release/RELEASES.json --clobber
+          gh release view beta --json assets --jq '.assets[].name' \
+            | node scripts/desktop-release.ts prune 2 \
+            | while read -r name; do gh release delete-asset beta "$name" --yes; done
