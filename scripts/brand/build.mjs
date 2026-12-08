@@ -261,6 +261,9 @@ try {
 
   await iconExports('default', 'solunivo.svg');
   await iconExports('dark', 'solunivo-dark.svg');
+  // Solunivo Beta (the desktop app built from every push to main) runs
+  // beside the production app: the same page with a BETA pill above the date.
+  await iconExports('beta', 'solunivo-beta.svg');
   for (const file of await readdir(join(brand, 'logos'))) {
     if (file.endsWith('.svg')) {
       const png = await sharp(join(brand, 'logos', file), { density: 288 })
@@ -310,6 +313,10 @@ try {
   await write(join(kit, 'exports/ios/icon-dev.png'), iosDev);
 
   const generated = new Map([
+    [
+      'apps/desktop/assets/icon-beta.icns',
+      await readFile(join(kit, 'exports/icons/beta/Solunivo.icns')),
+    ],
     [
       'apps/desktop/assets/icon.icns',
       await readFile(join(kit, 'exports/icons/default/Solunivo.icns')),
