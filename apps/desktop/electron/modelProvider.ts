@@ -3,9 +3,11 @@ import { dirname, join } from 'node:path';
 import {
   askServed,
   type EndpointProbe,
+  originOf,
   probeServed,
   SERVED_DEFAULTS,
   servedStatusOf,
+  validServerUrl,
 } from '@calendar/ai';
 import { BrowserWindow, safeStorage } from 'electron';
 
@@ -55,7 +57,6 @@ export const PROVIDER_DEFAULTS: Readonly<Record<ModelProviderKind, ModelProvider
   own: { baseUrl: '', kind: 'own', model: '' },
 };
 
-const MAX_URL_CHARS = 512;
 const MAX_MODEL_CHARS = 128;
 const MAX_KEY_CHARS = 512;
 
@@ -76,19 +77,6 @@ let stored: StoredSettings = PROVIDER_DEFAULTS.own;
 const isKind = (value: unknown): value is ModelProviderKind =>
   value === 'own' || value === 'ollama' || value === 'openai';
 
-/** A URL the provider may call: http(s), bounded; anything else is refused. */
-const validBaseUrl = (value: unknown): value is string => {
-  if (typeof value !== 'string' || value.length > MAX_URL_CHARS) {
-    return false;
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-};
-
 export const initModelProvider = (userData: string): void => {
   storePath = join(userData, 'model-provider.json');
   try {
@@ -103,7 +91,7 @@ export const initModelProvider = (userData: string): void => {
         apiKey: typeof parsed['apiKey'] === 'string' ? parsed['apiKey'] : undefined,
         apiKeyOrigin:
           typeof parsed['apiKeyOrigin'] === 'string' ? parsed['apiKeyOrigin'] : undefined,
-        baseUrl: validBaseUrl(parsed['baseUrl']) ? parsed['baseUrl'] : defaults.baseUrl,
+        baseUrl: validServerUrl(parsed['baseUrl']) ? parsed['baseUrl'] : defaults.baseUrl,
         kind: parsed['kind'],
         model:
           typeof parsed['model'] === 'string' && parsed['model'].length <= MAX_MODEL_CHARS
@@ -126,14 +114,6 @@ const persist = () => {
   const temp = `${storePath}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify(stored, null, 2)}\n`, { mode: 0o600 });
   renameSync(temp, storePath);
-};
-
-const originOf = (url: string): string | undefined => {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return undefined;
-  }
 };
 
 /** The stored key, only for the origin it was entered for. */
@@ -183,7 +163,7 @@ const applyChanges = async (changes: unknown): Promise<ModelProviderView> => {
     draft = next['kind'] === draft.kind ? draft : { ...PROVIDER_DEFAULTS[next['kind']] };
   }
   if ('baseUrl' in next) {
-    if (!validBaseUrl(next['baseUrl'])) {
+    if (!validServerUrl(next['baseUrl'])) {
       throw new Error('model provider: invalid base URL');
     }
     const baseUrl = next['baseUrl'].replace(/\/+$/, '');
@@ -339,7 +319,7 @@ export const testModelProvider = async (candidate: unknown): Promise<EndpointPro
     throw new Error('model provider: invalid settings');
   }
   const next = candidate as Record<string, unknown>;
-  if (!isKind(next['kind']) || next['kind'] === 'own' || !validBaseUrl(next['baseUrl'])) {
+  if (!isKind(next['kind']) || next['kind'] === 'own' || !validServerUrl(next['baseUrl'])) {
     throw new Error('model provider: invalid settings');
   }
   const baseUrl = next['baseUrl'].replace(/\/+$/, '');

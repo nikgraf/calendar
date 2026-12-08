@@ -1,5 +1,5 @@
 import { noticeCopy, PUBLISHED_MODEL, serverNoticeCopy } from '@calendar/ai';
-import type { Assistant } from '../../ai/assistantModel.ts';
+import type { Assistant } from '@calendar/app-state';
 import { Button } from '../../ui/Button.tsx';
 
 /** The notice's one action: download (the person agrees), try a failed download again, or Settings. */

@@ -16,9 +16,8 @@ import { type AssistantStore, createAssistantStore } from './store.ts';
  * the iPhone's too): downloaded into the profile once the person asks for
  * it (the Create lesson's banner, the Assistant's notice, Settings),
  * run by the bundled `llama-server`, asked over `assistant:generate` by the
- * renderer's tuned reader, find a time, Ask and capture. Apple's model and
- * a served one keep answering find a time until this one is here
- * (`model:*`, modelHelper.ts).
+ * renderer's tuned reader, find a time, Ask and capture while the person
+ * has not chosen a model server instead (`model:*`, modelHelper.ts).
  *
  * Switches: CALENDAR_MODEL=fixture answers with the deterministic model
  * from @calendar/ai and reports ready (the e2e harness);

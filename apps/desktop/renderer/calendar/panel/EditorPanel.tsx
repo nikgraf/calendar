@@ -10,11 +10,13 @@ import {
 } from '@calendar/ai';
 import {
   CONVERT_SCOPE_HINT,
+  demoesLesson,
   type EditorSeed,
   type EditorSourceKind,
   type EditorView,
   editorTitle,
   openingWords,
+  ownStateOf,
   stepName,
   stepSource,
   useMarkLesson,
@@ -31,7 +33,7 @@ import {
   type TaskRecord,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { type Assistant, useAssistant } from '../../ai/assistantModel.ts';
+import { useAssistant } from '../../ai/assistantModel.ts';
 import { useParakeetState } from '../../ai/parakeetModel.ts';
 import { sessionSink } from '../../ai/assistantSessions.ts';
 import { backend } from '../../backend.ts';
@@ -109,21 +111,6 @@ const runModelAction = (
       void bridge.assistantDownload();
   }
 };
-
-/**
- * The Create lesson without its own model: its demo, on the real editor.
- * With a server chosen there is nothing to download: the lesson is the
- * Assistant on it, or its notice.
- */
-const demoesLesson = (lesson: LessonId | undefined, assistant: Assistant): boolean =>
-  lesson === 'create' &&
-  assistant.kind === 'own' &&
-  assistant.status !== null &&
-  assistant.status !== 'ready';
-
-/** Where the own model stands, for the lesson's banner; none while a server is chosen. */
-const ownStateOf = (assistant: Assistant): AssistantModelState | undefined =>
-  assistant.kind === 'own' ? assistant.state : undefined;
 
 /** What the demo answers next, from the thread's phrases: the lesson's phrase, then its change. */
 const demoNextOf = (line: ReturnType<typeof useThreadEditor>['steps']['line']) =>

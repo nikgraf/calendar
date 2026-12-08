@@ -1,0 +1,197 @@
+import type {
+  AssistantJobs,
+  AssistantModelState,
+  ModelStatus,
+  ServedKind,
+  ServedProblem,
+  ServedStatus,
+} from '@calendar/ai';
+
+/**
+ * The Assistant on either device: the model it asks — its own, downloaded
+ * once, or a model server chosen in Settings — where that model stands,
+ * and its four jobs on it (`AssistantJobs`). Each app keeps the choice
+ * (the Mac in its main process, the iPhone in its documents) and builds
+ * its two job sets once; this is what they share: the reading of the
+ * server (`createServerWatch`) and which of the two answers
+ * (`assistantOf`).
+ */
+
+/** How often a server without the chosen model is checked again: a pull ends while the app is in front. */
+export const NOT_READY_RECHECK_MS = 30_000;
+
+/** The model the Assistant asks, as Settings keeps it: its own (`own`), or a server. */
+export interface ModelChoice {
+  /** The server's base URL; empty for the own model. */
+  readonly baseUrl: string;
+  readonly kind: 'own' | ServedKind;
+  /** The model as the server names it; empty for the own model. */
+  readonly model: string;
+}
+
+/** What a check of the chosen server found, and which server it was. */
+export interface ServerReading {
+  readonly endpoint: string;
+  readonly kind: ServedKind;
+  readonly model: string;
+  readonly problem: ServedProblem | undefined;
+  /** A model not on the server yet is 'not-ready': checked again, as a pull ends while the app is in front. */
+  readonly status: ModelStatus;
+}
+
+/** A check's answer as a reading of the server it was for. */
+export const readingOf = (
+  server: { readonly baseUrl: string; readonly kind: ServedKind; readonly model: string },
+  served: ServedStatus,
+): ServerReading => ({
+  endpoint: server.baseUrl,
+  kind: server.kind,
+  model: server.model,
+  problem: served.status === 'ready' ? undefined : served.problem,
+  status:
+    served.status === 'ready'
+      ? 'ready'
+      : served.problem === 'modelMissing'
+        ? 'not-ready'
+        : 'unavailable',
+});
+
+/** The Assistant: the model it asks, where that model stands, and its jobs on it. */
+export type Assistant =
+  | {
+      readonly jobs: AssistantJobs;
+      readonly kind: 'own';
+      /** Where the own model stands; undefined until it is known. */
+      readonly state: AssistantModelState | undefined;
+      /** Whether the jobs answer now; null until known. */
+      readonly status: ModelStatus | null;
+    }
+  | {
+      readonly jobs: AssistantJobs;
+      readonly kind: 'served';
+      /** Why the server cannot answer, when it said. */
+      readonly problem: ServedProblem | undefined;
+      readonly server: ModelChoice;
+      readonly status: ModelStatus | null;
+    };
+
+/**
+ * The Assistant from the choice (undefined until known), its own model
+ * (its state, and the status the device gives it: the test model counts
+ * as ready) and the server's last reading. A reading counts only for the
+ * server it was taken of, so a server just chosen is unknown until it is
+ * checked.
+ */
+export const assistantOf = ({
+  chosen,
+  jobs,
+  own,
+  reading,
+}: {
+  readonly chosen: ModelChoice | undefined;
+  readonly jobs: { readonly own: AssistantJobs; readonly served: AssistantJobs };
+  readonly own: {
+    readonly state: AssistantModelState | undefined;
+    readonly status: ModelStatus | null;
+  };
+  readonly reading: ServerReading | undefined;
+}): Assistant => {
+  if (chosen === undefined || chosen.kind === 'own') {
+    return {
+      jobs: jobs.own,
+      kind: 'own',
+      state: own.state,
+      status: chosen === undefined ? null : own.status,
+    };
+  }
+  const current =
+    reading !== undefined &&
+    reading.kind === chosen.kind &&
+    reading.endpoint === chosen.baseUrl &&
+    reading.model === chosen.model
+      ? reading
+      : undefined;
+  return {
+    jobs: jobs.served,
+    kind: 'served',
+    problem: current?.problem,
+    server: chosen,
+    status: current?.status ?? null,
+  };
+};
+
+/**
+ * The chosen server's last reading, for the whole app: taken when first
+ * read, whenever `check` is called (the app comes to the front, the
+ * choice changes), one check at a time — a request while one is out runs
+ * once after it — and again every 30 s while the model is not on the
+ * server yet. `read` answers undefined while the own model is chosen; it
+ * never rejects.
+ */
+export const createServerWatch = ({
+  read,
+  start,
+}: {
+  readonly read: () => Promise<ServerReading | undefined>;
+  /** Called once, on the first subscription, with `check`: wire it to the foreground and the choice. */
+  readonly start: (check: () => void) => void;
+}) => {
+  let reading: ServerReading | undefined;
+  let started = false;
+  let out = false;
+  let again = false;
+  let recheck: ReturnType<typeof setTimeout> | undefined;
+  const listeners = new Set<() => void>();
+
+  const check = () => {
+    if (out) {
+      again = true;
+      return;
+    }
+    out = true;
+    clearTimeout(recheck);
+    void read().then((next) => {
+      out = false;
+      reading = next;
+      for (const listener of listeners) {
+        listener();
+      }
+      if (next?.status === 'not-ready') {
+        recheck = setTimeout(check, NOT_READY_RECHECK_MS);
+      }
+      if (again) {
+        again = false;
+        check();
+      }
+    });
+  };
+
+  return {
+    check,
+    get: (): ServerReading | undefined => reading,
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      if (!started) {
+        started = true;
+        check();
+        start(check);
+      }
+      return () => listeners.delete(listener);
+    },
+  };
+};
+
+/**
+ * The Create lesson's demo, on the real editor: it stands in while the
+ * Assistant's own model is not here. With a server chosen there is
+ * nothing to download: the lesson is the Assistant on it, or its notice.
+ */
+export const demoesLesson = (lesson: string | undefined, assistant: Assistant): boolean =>
+  lesson === 'create' &&
+  assistant.kind === 'own' &&
+  assistant.status !== null &&
+  assistant.status !== 'ready';
+
+/** Where the Assistant's own model stands, for the lesson's banner; none while a server is chosen. */
+export const ownStateOf = (assistant: Assistant): AssistantModelState | undefined =>
+  assistant.kind === 'own' ? assistant.state : undefined;

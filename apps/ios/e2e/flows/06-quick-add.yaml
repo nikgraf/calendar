@@ -37,10 +37,9 @@ tags:
           file: ../common/apply-quick-add.yaml
           env:
             PHRASE: 'Lunch with Sarah | +1 | 13:00-14:00'
-      # Generation runs locally and takes a few seconds. A simulator whose
-      # host has no usable model (CI runners: Apple Intelligence is not
-      # enabled) passes the availability check and then fails to
-      # generate — the bar's line shows its "couldn't be read" copy. Either
+      # Generation takes a few seconds. A model that is there and then
+      # fails to answer (a chosen server that stops mid-run) leaves the
+      # bar's "couldn't be read" line instead. Either
       # outcome proves the field, the send and the error path; the answer
       # is asserted wherever a model actually answers: the event as a card.
       - extendedWaitUntil:

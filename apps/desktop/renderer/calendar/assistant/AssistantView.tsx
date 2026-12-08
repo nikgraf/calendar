@@ -1,5 +1,6 @@
 import { type CaptureSource, guideNames, type Heard, type ModelStatus } from '@calendar/ai';
 import {
+  type Assistant,
   changedLine,
   containerNames,
   draftContainers,
@@ -25,7 +26,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { type Assistant, assistantFieldCopy } from '../../ai/assistantModel.ts';
+import { assistantFieldCopy } from '../../ai/assistantModel.ts';
 import { desktopSpeech } from '../../ai/desktopSpeech.ts';
 import { requestCodeImport } from '../../settingsCode/codeImportRequests.ts';
 import { Button } from '../../ui/Button.tsx';

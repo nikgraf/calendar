@@ -1,7 +1,6 @@
 import {
   rescheduledEventExclusion,
   useFindTimeModel,
-  useModelAvailability,
   type useEventEditorModel,
 } from '@calendar/app-state';
 import {
@@ -13,25 +12,26 @@ import {
 } from '@calendar/core';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { backendClient } from '../backend.ts';
-import { useFinder } from '../assistantRuntime.ts';
+import { useAssistant } from '../assistantRuntime.ts';
+import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
 import { Chip } from './Chip.tsx';
 import { ActionRow, RowSlot } from './GroupedList.tsx';
-import { onAppActive } from '../appActive.ts';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from './theme.ts';
 
 /**
  * "Find a time" at the foot of the event's dates card: a row that opens
  * the finder in its place — a few preset chip rows over the pure solver
  * (window, hours, days, duration), a Search, and the free slots as chips,
- * a tap moving the event there. With an on-device model (the
- * Assistant's once it is here) a phrase fills the presets; without one
- * the finder works the same. The duration starts as the form's own.
+ * a tap moving the event there. While the Assistant's model answers
+ * (its own, or the server chosen) a sentence fills the presets; until
+ * then its notice stands in the sentence's place, and the presets work
+ * the same. The duration starts as the form's own.
  */
 export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEditorModel> }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
-  const reads = useFinder();
-  const { status } = useModelAvailability(reads.model, onAppActive);
+  const assistant = useAssistant();
+  const { status } = assistant;
   const { existing, scope } = model;
   const finder = useFindTimeModel({
     backend: backendClient,
@@ -39,7 +39,7 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
     durationMinutes: model.durationMinutes,
     // What the save will move or drop is not in its own way.
     excludeEvent: rescheduledEventExclusion(existing, scope, model.masterSeries),
-    finder: reads.finder,
+    finder: assistant.jobs.finder,
     onTitle: (title) => {
       if (model.title.trim() === '') {
         model.setTitle(title);
@@ -116,7 +116,9 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
             <Text style={styles.secondaryLabel}>Read</Text>
           </Pressable>
         </View>
-      ) : null}
+      ) : status === null ? null : (
+        <AssistantModelNotice assistant={assistant} />
+      )}
       {row('When', FINDER_WINDOWS, finder.window, finder.setWindow, 'find-time-window')}
       {row('Hours', FINDER_BOUNDS, finder.bounds, finder.setBounds, 'find-time-bounds')}
       {row('Days', FINDER_DAYS, finder.days, finder.setDays, 'find-time-days')}

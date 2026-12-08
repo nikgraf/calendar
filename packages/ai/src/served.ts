@@ -43,6 +43,35 @@ export const SERVED_DEFAULTS: Readonly<Record<ServedKind, ServedEndpoint>> = {
   openai: { baseUrl: 'http://localhost:1234/v1', kind: 'openai', model: '' },
 };
 
+/** The longest server URL either app keeps. */
+const MAX_SERVER_URL_CHARS = 512;
+
+/** A server URL either app may call: http(s), bounded; anything else is refused. */
+export const validServerUrl = (value: unknown): value is string => {
+  if (typeof value !== 'string' || value.length > MAX_SERVER_URL_CHARS) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A URL's origin, which an API key is bound to on both apps: a key is
+ * sent to the origin it was entered for and nowhere else. Undefined for
+ * a URL that does not parse.
+ */
+export const originOf = (url: string): string | undefined => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+};
+
 /** What a probe of an endpoint found. */
 export interface EndpointProbe {
   readonly error?: string | undefined;

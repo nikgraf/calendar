@@ -1,5 +1,4 @@
 import {
-  type AssistantJobs,
   type AssistantModelState,
   generalJobs,
   type LanguageModel,
@@ -9,7 +8,13 @@ import {
   statusOf,
   tunedJobs,
 } from '@calendar/ai';
-import { NOT_READY_RECHECK_MS } from '@calendar/app-state';
+import {
+  type Assistant,
+  assistantOf,
+  createServerWatch,
+  readingOf,
+  type ServerReading,
+} from '@calendar/app-state';
 import { useSyncExternalStore } from 'react';
 import type { ModelProviderView, ModelStatusReply } from '../backend.ts';
 import { onWindowFocus } from './modelFocus.ts';
@@ -114,33 +119,22 @@ const PROBLEMS: ReadonlySet<string> = new Set<ServedProblem>([
   'modelMissing',
 ]);
 
-/** What a check of the chosen server found, and which server it was. */
-export interface ServerReading {
-  readonly endpoint: string;
-  readonly kind: 'ollama' | 'openai';
-  readonly model: string;
-  readonly problem: ServedProblem | undefined;
-  /** A model still missing is 'not-ready': checked again, as a pull ends while the app is in front. */
-  readonly status: ModelStatus;
-}
-
-/** Main's status reply as a reading; none while the own model is chosen. */
-export const readingOf = (reply: ModelStatusReply): ServerReading | undefined => {
+/** Main's status reply as a reading of the server it was for; none while the own model is chosen. */
+export const replyReading = (reply: ModelStatusReply): ServerReading | undefined => {
   if (reply.provider === 'own' || reply.endpoint === undefined) {
     return undefined;
   }
-  const problem =
-    reply.status !== 'ready' && reply.detail !== undefined && PROBLEMS.has(reply.detail)
-      ? (reply.detail as ServedProblem)
-      : undefined;
-  return {
-    endpoint: reply.endpoint,
-    kind: reply.provider,
-    model: reply.model ?? '',
-    problem,
-    status:
-      reply.status === 'ready' ? 'ready' : problem === 'modelMissing' ? 'not-ready' : 'unavailable',
-  };
+  const server = { baseUrl: reply.endpoint, kind: reply.provider, model: reply.model ?? '' };
+  if (reply.status === 'ready') {
+    return readingOf(server, { status: 'ready' });
+  }
+  return readingOf(server, {
+    problem:
+      reply.detail !== undefined && PROBLEMS.has(reply.detail)
+        ? (reply.detail as ServedProblem)
+        : 'endpointUnreachable',
+    status: 'unavailable',
+  });
 };
 
 const askStatus = async (): Promise<ModelStatusReply> => {
@@ -152,40 +146,16 @@ const askStatus = async (): Promise<ModelStatusReply> => {
 };
 
 /**
- * The chosen server's last reading, for every part of this window: taken
- * when first read, when the window comes to the front and when the choice
- * changes (`onWindowFocus`), one check at a time — a request while one is
- * out runs once after it — and again every 30 s while the model is not on
- * the server yet.
+ * The chosen server's last reading, for every part of this window
+ * (`createServerWatch`): checked again when the window comes to the front
+ * and when the choice changes (`onWindowFocus`).
  */
-const server = store<ServerReading | undefined>((set) => {
-  let out = false;
-  let again = false;
-  let recheck: ReturnType<typeof setTimeout> | undefined;
-  const check = () => {
-    if (out) {
-      again = true;
-      return;
-    }
-    out = true;
-    clearTimeout(recheck);
-    void askStatus().then((reply) => {
-      out = false;
-      const reading = readingOf(reply);
-      set(reading);
-      if (reading?.status === 'not-ready') {
-        recheck = setTimeout(check, NOT_READY_RECHECK_MS);
-      }
-      if (again) {
-        again = false;
-        check();
-      }
-    });
-  };
-  check();
-  onWindowFocus(check);
+const server = createServerWatch({
+  read: async () => replyReading(await askStatus()),
+  start: (check) => {
+    onWindowFocus(check);
+  },
 });
-const subscribeServer = subscribing(server);
 
 /** A model server the Assistant asks (main's `model:generate`); its status is a check of the server. */
 const servedModel: LanguageModel = {
@@ -193,72 +163,21 @@ const servedModel: LanguageModel = {
     const result = await window.calendarBridge.modelGenerate(jsonSchema, prompt, think === true);
     return JSON.parse(result.json) as unknown;
   },
-  status: async () => readingOf(await askStatus())?.status ?? 'unavailable',
+  status: async () => replyReading(await askStatus())?.status ?? 'unavailable',
 };
 
-const OWN_JOBS: AssistantJobs = tunedJobs(desktopAssistantModel);
-const SERVED_JOBS: AssistantJobs = generalJobs(servedModel);
-
-/** The Assistant: the model it asks, where that model stands, and its jobs on it. */
-export type Assistant =
-  | {
-      readonly jobs: AssistantJobs;
-      readonly kind: 'own';
-      /** Where the own model stands; undefined until main has answered. */
-      readonly state: AssistantModelState | undefined;
-      /** Whether the jobs answer now; null until known. */
-      readonly status: ModelStatus | null;
-    }
-  | {
-      readonly jobs: AssistantJobs;
-      readonly kind: 'served';
-      /** Why the server cannot answer, when it said. */
-      readonly problem: ServedProblem | undefined;
-      readonly server: ModelProviderView;
-      readonly status: ModelStatus | null;
-    };
-
-/**
- * The Assistant from the choice, the own model's state and the server's
- * last reading. A reading counts only for the server it was taken of, so
- * a server just chosen is unknown until it is checked.
- */
-export const assistantOf = (
-  chosen: ModelProviderView | undefined,
-  own: AssistantModelState | undefined,
-  reading: ServerReading | undefined,
-): Assistant => {
-  if (chosen === undefined || chosen.kind === 'own') {
-    return {
-      jobs: OWN_JOBS,
-      kind: 'own',
-      state: own,
-      status: chosen === undefined ? null : assistantStatusOf(own),
-    };
-  }
-  const current =
-    reading !== undefined &&
-    reading.kind === chosen.kind &&
-    reading.endpoint === chosen.baseUrl &&
-    reading.model === chosen.model
-      ? reading
-      : undefined;
-  return {
-    jobs: SERVED_JOBS,
-    kind: 'served',
-    problem: current?.problem,
-    server: chosen,
-    status: current?.status ?? null,
-  };
-};
+const JOBS = { own: tunedJobs(desktopAssistantModel), served: generalJobs(servedModel) };
 
 /** The Assistant as this window has it now (`assistantOf`). */
-export const useAssistant = (): Assistant =>
-  assistantOf(
-    useModelChoice(),
-    useAssistantModelState(),
-    useSyncExternalStore(subscribeServer, server.get),
-  );
+export const useAssistant = (): Assistant => {
+  const state = useAssistantModelState();
+  return assistantOf({
+    chosen: useModelChoice(),
+    jobs: JOBS,
+    own: { state, status: assistantStatusOf(state) },
+    reading: useSyncExternalStore(server.subscribe, server.get),
+  });
+};
 
 /** Fits the Assistant's field while its model cannot answer. */
 export const assistantFieldCopy = (assistant: Assistant): string => {

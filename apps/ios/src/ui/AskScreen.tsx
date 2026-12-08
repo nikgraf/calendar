@@ -28,12 +28,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import {
-  assistantDownload,
-  runAssistantModelAction,
-  useAsker,
-  useAssistantModelState,
-} from '../assistantRuntime.ts';
+import { useAssistant } from '../assistantRuntime.ts';
 import { backendClient } from '../backend.ts';
 import { speech } from '../speech.ts';
 import { AssistantBar } from './assistant/AssistantBar.tsx';
@@ -176,9 +171,8 @@ export function AskScreen() {
   const timeZone = zones.loaded ? zones.primary : Temporal.Now.timeZoneId();
   const calendars = useCalendars();
   const taskLists = useTaskLists();
-  const asker = useAsker();
-  const modelState = useAssistantModelState();
-  const ready = asker.status === 'ready';
+  const assistant = useAssistant();
+  const ready = assistant.status === 'ready';
   const { at, q } = params;
   // The lesson's question is the demo's until the model is here.
   const demo = !ready && params.lesson === '1' && q === LESSON_ASK_QUESTION;
@@ -195,7 +189,7 @@ export function AskScreen() {
     };
   }, [focused]);
   const thread = useAskThread({
-    ask: demo ? lessonJobs.ask : asker.ask,
+    ask: demo ? lessonJobs.ask : assistant.jobs.ask,
     backend: backendClient,
     calendars,
     // Words that say what to do with an answer's entry: its editor, over
@@ -252,7 +246,6 @@ export function AskScreen() {
     }
   }, [asking, keepInView]);
   const names: SearchNames = { calendars, taskLists, today: thread.today };
-  const download = assistantDownload();
   return (
     <View style={styles.screen} testID="ask-screen">
       <SafeAreaView pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -309,25 +302,20 @@ export function AskScreen() {
           </View>
         )}
       </ScrollView>
-      {asker.status === null || ready ? (
+      {assistant.status === null || ready ? (
         <AssistantBar
           hasDrafts={false}
           micStyle={NO_MOTION}
           onTyping={setTyping}
           previewing={false}
           quick={bar}
-          status={asker.status}
+          status={assistant.status}
           typing={typing}
           words={{ label: 'Type a question', placeholder: 'Type a question' }}
         />
       ) : (
         <View style={styles.notice}>
-          <AssistantModelNotice
-            network={download.network()}
-            onAction={runAssistantModelAction}
-            size={download.size()}
-            state={modelState}
-          />
+          <AssistantModelNotice assistant={assistant} />
         </View>
       )}
     </View>

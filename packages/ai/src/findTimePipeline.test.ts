@@ -23,8 +23,7 @@ const atWallClock = (date: Temporal.PlainDate, hour: number): number =>
     .epochMilliseconds;
 
 // Only getEventsInRange and listAccounts are consulted; the rest of the
-// client is irrelevant to the pipeline (the appleModelDetail precedent for
-// partial fakes).
+// client is irrelevant to the pipeline.
 const backendWith = (
   getEventsInRange: BackendClient['getEventsInRange'],
   calls?: Array<{ rangeEndUtc: number; rangeStartUtc: number }>,
