@@ -387,16 +387,23 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
       json<{ tasks: ReadonlyArray<{ title: string }> }>(
         await runAgentCli(app, WRITER, ['list_tasks', ...args]),
       ).tasks.map((task) => task.title);
-    expect(await titles([])).toEqual([]);
+    expect(await titles([])).not.toContain('Renew passport');
 
+    // Unique per attempt: a retry reuses the app, and the last attempt's task is still there.
+    const title = `Sort photos ${String(Date.now())}`;
     const created = json<{ status: string; task: { dueDate?: string; title: string } }>(
-      await runAgentCli(app, WRITER, ['create_task', '--list', list, '--title', 'Sort photos']),
+      await runAgentCli(app, WRITER, ['create_task', '--list', list, '--title', title]),
     );
-    expect(created).toMatchObject({ status: 'done', task: { title: 'Sort photos' } });
+    expect(created).toMatchObject({ status: 'done', task: { title } });
     expect(created.task).not.toHaveProperty('dueDate');
-    expect(await titles(['--includeUndated'])).toEqual(['Renew passport', 'Sort photos']);
+    const undated = await titles(['--includeUndated']);
+    expect(undated).toContain('Renew passport');
+    expect(undated).toContain(title);
     expect((await readAgentRequests(app.userDataDir))[0]).toMatchObject({
-      summary: { lines: ['List: My Tasks (e2e@example.com)', 'Due: (none)'] },
+      summary: {
+        lines: ['List: My Tasks (e2e@example.com)', 'Due: (none)'],
+        title: `Create task “${title}”`,
+      },
       tool: 'create_task',
     });
   });
