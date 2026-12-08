@@ -35,3 +35,4 @@ export * from './generalPhrase.ts';
 export * from './generalFinder.ts';
 export * from './generalAsk.ts';
 export * from './generalCapture.ts';
+export * from './served.ts';

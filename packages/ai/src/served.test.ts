@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { FIND_TIME_JSON_SCHEMA } from './findTime.ts';
+import {
+  type EndpointProbe,
+  ollamaChatRequest,
+  openAiChatRequest,
+  probeServed,
+  servedAnswer,
+  servedStatusOf,
+} from './served.ts';
+import { strictSchema } from './strictSchema.ts';
+
+const FIND_TIME_FIELDS = [
+  'daysOfWeek',
+  'durationMinutes',
+  'earliestTime',
+  'latestTime',
+  'title',
+  'windowEndDate',
+  'windowStartDate',
+];
+
+describe('what a served model is asked', () => {
+  it('on Ollama: the strict schema as format, thinking off, the context per call', () => {
+    const request = ollamaChatRequest('gemma4', FIND_TIME_JSON_SCHEMA, 'Phrase: 30 min Friday');
+    expect(request).toEqual({
+      format: strictSchema(FIND_TIME_JSON_SCHEMA),
+      keep_alive: '10m',
+      messages: [{ content: 'Phrase: 30 min Friday', role: 'user' }],
+      model: 'gemma4',
+      options: { num_ctx: 16_384, temperature: 0 },
+      stream: false,
+      think: false,
+    });
+    // Every field is written, an optional one as null when the sentence has none.
+    expect(request.format).toMatchObject({
+      properties: { title: { type: ['string', 'null'] } },
+      required: FIND_TIME_FIELDS,
+    });
+  });
+
+  it('over an OpenAI-compatible endpoint: strict outputs, reasoning effort none', () => {
+    expect(openAiChatRequest('gemma4', FIND_TIME_JSON_SCHEMA, 'Phrase: 30 min Friday')).toEqual({
+      messages: [{ content: 'Phrase: 30 min Friday', role: 'user' }],
+      model: 'gemma4',
+      reasoning_effort: 'none',
+      response_format: {
+        json_schema: { name: 'answer', schema: strictSchema(FIND_TIME_JSON_SCHEMA), strict: true },
+        type: 'json_schema',
+      },
+      temperature: 0,
+    });
+  });
+
+  it('reads the answer without the nulls the strict schema asked for', () => {
+    expect(
+      servedAnswer(
+        '{"daysOfWeek":[1,2],"durationMinutes":30,"earliestTime":null,"latestTime":null,"title":null,"windowEndDate":null,"windowStartDate":"2026-12-05"}',
+      ),
+    ).toEqual({ daysOfWeek: [1, 2], durationMinutes: 30, windowStartDate: '2026-12-05' });
+  });
+
+  it('without a schema, asks for any JSON object on either route', () => {
+    expect(
+      ollamaChatRequest('gemma4', undefined, 'Question: when did I last see Anna?'),
+    ).toMatchObject({
+      format: 'json',
+      think: false,
+    });
+    expect(openAiChatRequest('gemma4', undefined, 'Text:\nDinner Friday')).toMatchObject({
+      reasoning_effort: 'none',
+      response_format: { type: 'json_object' },
+    });
+  });
+});
+
+const reachable = (models: ReadonlyArray<string>): EndpointProbe => ({ models, reachable: true });
+
+/** A server that is not there. */
+const down = async (): Promise<Response> => {
+  throw new TypeError('fetch failed');
+};
+
+/** A server that refuses the key. */
+const refusing = async (): Promise<Response> => Response.json({}, { status: 401 });
+
+describe('whether a served model can answer', () => {
+  it('needs the server, its model and the key it takes', () => {
+    const ollama = { kind: 'ollama' as const, model: 'gemma3' };
+    expect(servedStatusOf(ollama, reachable(['gemma3:latest']))).toEqual({ status: 'ready' });
+    expect(servedStatusOf(ollama, reachable([]))).toEqual({
+      problem: 'modelMissing',
+      status: 'unavailable',
+    });
+    expect(servedStatusOf(ollama, { models: [], reachable: false })).toEqual({
+      problem: 'endpointUnreachable',
+      status: 'unavailable',
+    });
+    expect(servedStatusOf(ollama, { models: [], reachable: false, unauthorized: true })).toEqual({
+      problem: 'authRejected',
+      status: 'unavailable',
+    });
+    // An OpenAI-compatible server may list nothing: its model is taken at its word.
+    expect(servedStatusOf({ kind: 'openai', model: 'qwen3' }, reachable([]))).toEqual({
+      status: 'ready',
+    });
+    expect(servedStatusOf({ kind: 'openai', model: '' }, reachable([]))).toEqual({
+      problem: 'modelMissing',
+      status: 'unavailable',
+    });
+  });
+
+  it('asks the server what it serves, with the key only where one is given', async () => {
+    const asked: Array<{ readonly headers: unknown; readonly url: string }> = [];
+    const fetchFn = async (url: string, init: RequestInit) => {
+      asked.push({ headers: init.headers, url });
+      return url.endsWith('/api/tags')
+        ? Response.json({ models: [{ name: 'gemma3:latest' }] })
+        : Response.json({ data: [{ id: 'qwen3' }] });
+    };
+    expect(
+      await probeServed({ baseUrl: 'http://localhost:11434/', kind: 'ollama' }, undefined, fetchFn),
+    ).toEqual({ models: ['gemma3:latest'], reachable: true });
+    expect(
+      await probeServed({ baseUrl: 'https://api.example.com/v1', kind: 'openai' }, 'sk-1', fetchFn),
+    ).toEqual({ models: ['qwen3'], reachable: true });
+    expect(asked).toEqual([
+      { headers: undefined, url: 'http://localhost:11434/api/tags' },
+      {
+        headers: { Authorization: 'Bearer sk-1', 'Content-Type': 'application/json' },
+        url: 'https://api.example.com/v1/models',
+      },
+    ]);
+  });
+
+  it('counts a server that cannot be reached, or refuses the key, as unable', async () => {
+    expect(
+      await probeServed({ baseUrl: 'http://localhost:1', kind: 'ollama' }, undefined, down),
+    ).toEqual({ error: 'fetch failed', models: [], reachable: false });
+    expect(
+      await probeServed({ baseUrl: 'https://api.example.com/v1', kind: 'openai' }, 'bad', refusing),
+    ).toMatchObject({ reachable: false, unauthorized: true });
+  });
+});

@@ -1,7 +1,13 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import {
+  askServed,
+  type EndpointProbe,
+  probeServed,
+  SERVED_DEFAULTS,
+  servedStatusOf,
+} from '@calendar/ai';
 import { BrowserWindow, safeStorage } from 'electron';
-import { ollamaChatRequest, openAiChatRequest, servedAnswer } from './servedRequest.ts';
 
 /**
  * Which model answers the renderer's `model:generate`: Apple's on-device
@@ -34,16 +40,6 @@ export interface ModelProviderView extends ModelProviderSettings {
   readonly hasApiKey: boolean;
 }
 
-/** What a probe of an endpoint found. */
-export interface EndpointProbe {
-  readonly error?: string | undefined;
-  /** The models the server lists; empty when it does not say. */
-  readonly models: ReadonlyArray<string>;
-  readonly reachable: boolean;
-  /** The server refused the API key (or wants one). */
-  readonly unauthorized?: boolean | undefined;
-}
-
 /** The status reply the renderer maps to `ModelStatus`, with who answered. */
 export interface ProviderStatusReply {
   readonly detail?: string | undefined;
@@ -55,19 +51,9 @@ export interface ProviderStatusReply {
 
 export const PROVIDER_DEFAULTS: Readonly<Record<ModelProviderKind, ModelProviderSettings>> = {
   apple: { baseUrl: '', kind: 'apple', model: '' },
-  ollama: { baseUrl: 'http://localhost:11434', kind: 'ollama', model: 'gemma3' },
-  openai: { baseUrl: 'http://localhost:1234/v1', kind: 'openai', model: '' },
+  ...SERVED_DEFAULTS,
 };
 
-const PROBE_TIMEOUT_MS = 4000;
-const GENERATE_TIMEOUT_MS = 120_000;
-/**
- * How long a question that lets the model think may take before it is
- * asked as any other, where the endpoint takes the thinking switch: Gemma
- * 4 E2B's thinking answers to find a time took 24 s at most on Ollama's
- * API, and a small model may never stop thinking.
- */
-const THINKING_TIMEOUT_MS = 45_000;
 const MAX_URL_CHARS = 512;
 const MAX_MODEL_CHARS = 128;
 const MAX_KEY_CHARS = 512;
@@ -281,70 +267,14 @@ const apiKey = async (settings: StoredSettings, url: string): Promise<string | u
   }
 };
 
-const withTimeout = (ms: number): AbortSignal => AbortSignal.timeout(ms);
-
-const headers = (key: string | undefined): Record<string, string> => ({
-  'Content-Type': 'application/json',
-  ...(key ? { Authorization: `Bearer ${key}` } : {}),
-});
-
-/** Ollama lists "gemma3:4b"; a configured "gemma3" means its ":latest". */
-const sameModel = (listed: string, wanted: string): boolean =>
-  listed === wanted || listed === `${wanted}:latest`;
-
-/**
- * Asks a server what it serves. Ollama: its tag list; OpenAI-compatible:
- * `/models`, which some servers do not implement — then the server counts
- * as reachable with nothing to list.
- */
-export const probeEndpoint = async (
+/** Asks a server what it serves (`probeServed`), over this process's fetch. */
+const probeEndpoint = (
   settings: ModelProviderSettings,
   key: string | undefined,
-): Promise<EndpointProbe> => {
-  const base = settings.baseUrl.replace(/\/+$/, '');
-  try {
-    if (settings.kind === 'ollama') {
-      const response = await fetch(`${base}/api/tags`, { signal: withTimeout(PROBE_TIMEOUT_MS) });
-      if (!response.ok) {
-        return { error: `HTTP ${String(response.status)}`, models: [], reachable: false };
-      }
-      const body = (await response.json()) as { models?: Array<{ name?: string }> };
-      return {
-        models: (body.models ?? []).flatMap((entry) => (entry.name ? [entry.name] : [])),
-        reachable: true,
-      };
-    }
-    const response = await fetch(`${base}/models`, {
-      headers: headers(key),
-      signal: withTimeout(PROBE_TIMEOUT_MS),
-    });
-    if (response.status === 401 || response.status === 403) {
-      return {
-        error: `HTTP ${String(response.status)} — the API key was refused`,
-        models: [],
-        reachable: false,
-        unauthorized: true,
-      };
-    }
-    if (!response.ok) {
-      // A server without the route (404, 405, 501) is up with nothing to
-      // list; any other failure is the server's.
-      const noRoute = response.status < 500 || response.status === 501;
-      return {
-        ...(noRoute ? {} : { error: `HTTP ${String(response.status)}` }),
-        models: [],
-        reachable: noRoute,
-      };
-    }
-    const body = (await response.json()) as { data?: Array<{ id?: string }> };
-    return {
-      models: (body.data ?? []).flatMap((entry) => (entry.id ? [entry.id] : [])),
-      reachable: true,
-    };
-  } catch (error) {
-    return { error: String(error), models: [], reachable: false };
-  }
-};
+): Promise<EndpointProbe> =>
+  settings.kind === 'apple'
+    ? Promise.resolve({ models: [], reachable: false })
+    : probeServed({ baseUrl: settings.baseUrl, kind: settings.kind }, key, fetch);
 
 /**
  * Whether the active provider can answer now, and if not, why. The
@@ -372,197 +302,42 @@ export const providerStatus = async (
     return providerStatus(appleStatus);
   }
   const served = { endpoint: current.baseUrl, model: current.model, provider: current.kind };
-  if (probe.unauthorized) {
-    return { ...served, detail: 'authRejected', status: 'unavailable' };
-  }
-  if (!probe.reachable) {
-    return { ...served, detail: 'endpointUnreachable', status: 'unavailable' };
-  }
-  if (current.model === '') {
-    return { ...served, detail: 'modelMissing', status: 'unavailable' };
-  }
-  // Ollama's list is the whole truth (a fresh install lists nothing); an
-  // OpenAI-compatible server may just not implement the route.
-  const listed = current.kind === 'ollama' || probe.models.length > 0;
-  if (listed && !probe.models.some((name) => sameModel(name, current.model))) {
-    return { ...served, detail: 'modelMissing', status: 'unavailable' };
-  }
-  return { ...served, status: 'ready' };
+  const status = servedStatusOf({ kind: current.kind, model: current.model }, probe);
+  return status.status === 'ready'
+    ? { ...served, status: 'ready' }
+    : { ...served, detail: status.problem, status: 'unavailable' };
 };
 
 /** The active provider is a served model, not the helper. */
 export const servedModelActive = (): boolean => stored.kind !== 'apple';
 
-/** An answer's text; `null` (a server that wrote only reasoning) is no text. */
-const contentOf = (value: unknown): string => {
-  if (typeof value === 'string') {
-    return value;
-  }
-  if (value === null) {
-    return '';
-  }
-  throw new Error('the server answered without content');
-};
-
 /**
- * One guided generation over HTTP, asked as `servedRequest.ts` builds it:
- * the strict schema and thinking off on both routes, unless the endpoint
- * answers only without the switch (`askWithThinkingSwitch`) or the caller
- * lets the model think (`think`: find a time), when it is asked without
- * the switch, as the model defaults. Ollama's own
- * API takes the schema as `format` (grammar-constrained, like the
- * helper's guided generation) and the context size per call; an
- * OpenAI-compatible server takes it as `response_format`. Both answer the
- * JSON as the message text, which comes back without the nulls the
- * strict schema asked for.
+ * One question to the served model (`askServed`): the strict schema, or
+ * any JSON object without one, and thinking off, unless the caller lets
+ * the model think (`think`: find a time). The answer comes back as JSON
+ * text without the nulls the strict schema asked for.
  */
 export const providerGenerate = async (
-  schema: object,
+  schema: object | undefined,
   prompt: string,
   { think = false }: { readonly think?: boolean } = {},
 ): Promise<{ readonly json: string }> => {
   // One provider for the whole call, though Settings may change it while the key decrypts.
   const current = stored;
-  const base = current.baseUrl.replace(/\/+$/, '');
+  if (current.kind === 'apple') {
+    throw new Error('model provider: no model server is chosen');
+  }
   const key = await apiKey(current, current.baseUrl);
-  const asked = { base, key, model: current.model, prompt, schema, think };
-  return current.kind === 'ollama' ? ollamaGenerate(asked) : openAiGenerate(asked);
-};
-
-/** One question to a served model, as `providerGenerate` resolved it. */
-interface Asked {
-  readonly base: string;
-  readonly key: string | undefined;
-  readonly model: string;
-  readonly prompt: string;
-  readonly schema: object;
-  /** Asked without the thinking switch, so a model that can reason does. */
-  readonly think: boolean;
-}
-
-const postJson = (
-  url: string,
-  key: string | undefined,
-  body: object,
-  timeoutMs: number,
-): Promise<Response> =>
-  fetch(url, {
-    body: JSON.stringify(body),
-    headers: headers(key),
-    method: 'POST',
-    signal: withTimeout(timeoutMs),
+  const answer = await askServed({
+    endpoint: { baseUrl: current.baseUrl, kind: current.kind, model: current.model },
+    fetch,
+    key,
+    prompt,
+    schema,
+    think,
   });
-
-/**
- * The endpoints (URL and model) that answered only once asked without
- * the thinking switch, and are asked without it for as long as the app
- * runs: a hosted model that cannot reason refuses `reasoning_effort`
- * (OpenAI's API turns it down for one, an older vLLM turns down "none"),
- * and gpt-oss under a schema answers no thinking with no text (on some
- * Ollama releases, over either route).
- */
-const withoutThinkingSwitch = new Set<string>();
-
-/**
- * What one ask came back with: the answer text, or the status of a
- * request the server refused (400, or 422 from one that validates it).
- */
-type Reply = { readonly refused: number } | { readonly text: string };
-
-const answered = (reply: Reply): boolean => 'text' in reply && reply.text.trim() !== '';
-
-/** How one ask goes out: with the thinking switch or without it, and how long it may take. */
-interface Ask {
-  readonly thinkingSwitch: boolean;
-  readonly timeoutMs: number;
-}
-
-/**
- * A thinking ask, which may run past its time: a model that never stops
- * thinking, or a large one, answers nothing in time, and the question is
- * then asked as any other.
- */
-const askThinking = async (ask: (how: Ask) => Promise<Reply>): Promise<Reply> => {
-  try {
-    return await ask({ thinkingSwitch: false, timeoutMs: THINKING_TIMEOUT_MS });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
-      return { text: '' };
-    }
-    throw error;
-  }
+  return { json: JSON.stringify(answer) };
 };
-
-/**
- * One question asked with the thinking switch where the endpoint takes
- * it. A refusal or an answer with no text may be the switch alone: the
- * question is asked once more without it, and an endpoint that then
- * answers is asked without it from then on. No answer either way keeps
- * the switch for the next question. A question that lets the model think
- * (`think`) goes without the switch first, for `THINKING_TIMEOUT_MS`,
- * and with no answer by then is asked as any other; on an endpoint that
- * answers only without the switch it is asked as any other at once,
- * which is without it, for the full time.
- */
-const askWithThinkingSwitch = async (
-  asked: Asked,
-  ask: (how: Ask) => Promise<Reply>,
-): Promise<{ readonly json: string }> => {
-  const endpoint = `${asked.base} ${asked.model}`;
-  const takesSwitch = !withoutThinkingSwitch.has(endpoint);
-  let reply = asked.think && takesSwitch ? await askThinking(ask) : undefined;
-  if (reply === undefined || !answered(reply)) {
-    reply = await ask({ thinkingSwitch: takesSwitch, timeoutMs: GENERATE_TIMEOUT_MS });
-    if (takesSwitch && !answered(reply)) {
-      reply = await ask({ thinkingSwitch: false, timeoutMs: GENERATE_TIMEOUT_MS });
-      if (answered(reply)) {
-        withoutThinkingSwitch.add(endpoint);
-      }
-    }
-  }
-  if ('refused' in reply) {
-    throw new Error(`the server answered HTTP ${String(reply.refused)}`);
-  }
-  return { json: JSON.stringify(servedAnswer(reply.text)) };
-};
-
-/** A generation over Ollama's own API. */
-const ollamaGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
-  askWithThinkingSwitch(asked, async ({ thinkingSwitch, timeoutMs }) => {
-    const response = await postJson(
-      `${asked.base}/api/chat`,
-      asked.key,
-      ollamaChatRequest(asked.model, asked.schema, asked.prompt, { thinkingSwitch }),
-      timeoutMs,
-    );
-    if (!response.ok) {
-      throw new Error(`Ollama answered HTTP ${String(response.status)}`);
-    }
-    const body = (await response.json()) as { message?: { content?: unknown } };
-    return { text: contentOf(body.message?.content) };
-  });
-
-/** A generation over the OpenAI shape. */
-const openAiGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
-  askWithThinkingSwitch(asked, async ({ thinkingSwitch, timeoutMs }) => {
-    const response = await postJson(
-      `${asked.base}/chat/completions`,
-      asked.key,
-      openAiChatRequest(asked.model, asked.schema, asked.prompt, { thinkingSwitch }),
-      timeoutMs,
-    );
-    if (response.status === 400 || response.status === 422) {
-      await response.body?.cancel();
-      return { refused: response.status };
-    }
-    if (!response.ok) {
-      throw new Error(`the server answered HTTP ${String(response.status)}`);
-    }
-    const body = (await response.json()) as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
-    return { text: contentOf(body.choices?.[0]?.message?.content) };
-  });
 
 /** A probe of settings not yet saved (the window's Test button), with the stored key if any. */
 export const testModelProvider = async (candidate: unknown): Promise<EndpointProbe> => {

@@ -1,6 +1,5 @@
-import { FIND_TIME_JSON_SCHEMA } from '@calendar/ai';
+import { FIND_TIME_JSON_SCHEMA, strictSchema } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
-import { strictSchema } from '../../electron/strictSchema.ts';
 import {
   benchToday,
   openAiExtra,

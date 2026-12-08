@@ -1,10 +1,14 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { LanguageModel } from '@calendar/ai';
+import {
+  type LanguageModel,
+  ollamaChatRequest,
+  servedAnswer,
+  strictSchema,
+  withoutNulls,
+} from '@calendar/ai';
 import { Temporal } from '@calendar/core';
-import { ollamaChatRequest, servedAnswer } from '../../electron/servedRequest.ts';
-import { strictSchema, withoutNulls } from '../../electron/strictSchema.ts';
 
 /**
  * The models the bench runs on, behind the app's own `LanguageModel`
