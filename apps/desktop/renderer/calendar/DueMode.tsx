@@ -1,6 +1,7 @@
 import type { useTaskEditorModel } from '@calendar/app-state';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { LABEL_CLASS } from '../ui/fieldStyles.ts';
+import { useFieldFlash } from '../ui/useFlash.ts';
 import { type DueMode as Mode, dueModeOf, dueModes } from './dueModes.ts';
 
 const LABEL: Record<Mode, string> = { date: 'Date', none: 'None', time: 'Date & time' };
@@ -26,6 +27,9 @@ type TaskModel = Pick<
 export function DueMode({ taskModel, withTime }: { taskModel: TaskModel; withTime: boolean }) {
   const { addDueDate, clearDueDate, dated, setTimed, timed } = taskModel;
   const mode = dueModeOf({ dated, timed, withTime });
+  // A step that took the day or the time away marks the control, as the
+  // event form's All-day marks a step that took the hours away.
+  const flash = useFieldFlash<HTMLDivElement>(!dated ? 'date' : withTime && !timed ? 'time' : null);
   const options = dueModes({ canClear: clearDueDate !== undefined, dated, withTime }).map(
     (value) => ({ label: LABEL[value], testId: TEST_ID[value], value }),
   );
@@ -50,6 +54,7 @@ export function DueMode({ taskModel, withTime }: { taskModel: TaskModel; withTim
           label="Due"
           onChange={choose}
           options={options}
+          ref={flash}
           size="sm"
           value={mode}
         />

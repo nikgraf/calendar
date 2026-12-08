@@ -28,8 +28,12 @@ export function ReminderEditorForm({
 }) {
   // What the last turn changed tints and fades back (the thread's flash).
   const titleFlash = useFieldFlash<HTMLInputElement>('title');
-  const dateFlash = useFieldFlash<HTMLInputElement>('date');
-  const timeFlash = useFieldFlash<HTMLInputElement>('time');
+  // A field drawn only in its mode takes its mark once it is drawn: the
+  // step's mark arrives a commit before the values that draw the field.
+  const dateFlash = useFieldFlash<HTMLInputElement>(taskModel.dated ? 'date' : null);
+  const timeFlash = useFieldFlash<HTMLInputElement>(
+    taskModel.dated && taskModel.timed ? 'time' : null,
+  );
   return (
     <fieldset className="flex flex-col gap-4" disabled={taskModel.readOnly}>
       {taskModel.error ? (

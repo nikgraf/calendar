@@ -22,7 +22,8 @@ export function TaskEditorForm({
 }) {
   // What the last turn changed tints and fades back (the thread's flash).
   const titleFlash = useFieldFlash<HTMLInputElement>('title');
-  const dateFlash = useFieldFlash<HTMLInputElement>('date');
+  // Drawn only while dated: the mark waits for the field (see the Reminders form).
+  const dateFlash = useFieldFlash<HTMLInputElement>(taskModel.dated ? 'date' : null);
   const notesFlash = useFieldFlash<HTMLTextAreaElement>('notes');
   return (
     <div className="flex flex-col gap-4">

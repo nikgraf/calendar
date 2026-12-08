@@ -956,6 +956,24 @@ describe('The draft thread', () => {
     );
   });
 
+  it('marks the time a turn gives a reminder, though the field is drawn only once it has one', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.say('todo: Post the parcel | +1');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    // A day alone: Date chosen, and no time field drawn.
+    await cdp.waitUntil(
+      ($) => $.text('[aria-label="Due"] [role="radio"][aria-checked="true"]') === 'Date',
+    );
+    expect(await cdp.evaluate(($) => $.has('input[aria-label="Due time"]'))).toBe(false);
+    await cdp.say('| | 17:00');
+    await cdp.waitUntil(($) => $.value('input[aria-label="Due time"]') === '17:00');
+    await cdp.waitUntil(marked, 'input[aria-label="Due time"]');
+    expect(await cdp.evaluate(marked, 'input[aria-label="Due date"]')).toBe(false);
+    await leaveEditor(cdp);
+  });
+
   it('outlines the day an all-day draft stood on when a turn moves it', async () => {
     const { cdp } = app;
     // The test before may leave the calendar on another week (a +1 draft on a Sunday).
