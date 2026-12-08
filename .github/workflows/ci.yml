@@ -252,9 +252,12 @@ jobs:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
     steps:
       - uses: actions/checkout@v7
-      # First, in the background: a runner's first boot spends about two
-      # minutes in data migration, which now overlaps the install and the
-      # bundling below.
+      # First, in the background: a runner's first boot spends minutes in
+      # data migration, which overlaps the install and the bundling below.
+      # It slows them (pnpm/action-setup 3-5 min here against 3-5 s in the
+      # desktop e2e), but booted after them instead (#420) it slowed what
+      # came next: Maestro's restore took 6 min at 1 MB/s, the permissions
+      # flow 8 min, and the job was no faster before its first flow.
       - name: Start booting a simulator
         run: bash apps/ios/e2e/ci/prepare-simulator.sh boot
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

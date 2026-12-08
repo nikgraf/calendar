@@ -61,6 +61,12 @@ module.exports = ({ config }) => {
     // fingerprint. Set for Metro only, never while the fingerprint itself
     // is computed — an explicit runtimeVersion would change it.
     runtimeVersion: process.env.EXPO_RUNTIME_VERSION_PIN || config.runtimeVersion,
+    // e2e/ci/repack-app.sh sets E2E_REPACK: the repacked app runs with
+    // expo-updates off, so the repack skips writing an `app.manifest` for
+    // it, which bundles the app a second time (40 s to 2 min on a runner).
+    // Only the repack's own process sees it; the fingerprint and the
+    // native build never do.
+    ...(process.env.E2E_REPACK === '1' ? { updates: { ...config.updates, enabled: false } } : {}),
   };
   if (variant() === 'production') {
     return {
