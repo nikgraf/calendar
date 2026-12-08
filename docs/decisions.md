@@ -1533,6 +1533,16 @@ was cut (pruned 2026-11-17).
   meeting's link and the writer's own place are no place. Rejected:
   Apple's or a served model as fallback, reading in windows. Open:
   to-dos and repeats, longer texts.
+- **Capture trusts a year only where the text writes it with that date**
+  (2026-12-08, #426) — a whole date the model writes keeps its year when
+  the year stands on its line with that date (its day before it or in
+  its word, its day and month in numbers) or with no day beside it ("Pi
+  day 2026"); else a date more than 30 days back moves a year on. A
+  mail's sent line ("7 December 2026") put a January kickoff in the past
+  (the capture image bench). Training labels write a day whole by the
+  same rule. Rejected: header words or month names (word lists). Open: a
+  day further than two words from its year ("7 de diciembre de 2026"), a
+  month-name heading.
 - **Model v6: capture, a stretch from the entry, the copy that waits**
   (2026-12-08, #421) — one run on 22,471 rows (`chunked_lora.py`: rows
   of 2,048 tokens fit, 4.5 h), the adapter of 16,000 by held-back
