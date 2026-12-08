@@ -57,6 +57,12 @@ export const readingOf = (
 });
 
 /** The Assistant: the model it asks, where that model stands, and its jobs on it. */
+/** Whether a reading is of the server chosen: its kind, endpoint and model. */
+const readingFor = (reading: ServerReading, chosen: ModelChoice): boolean =>
+  reading.kind === chosen.kind &&
+  reading.endpoint === chosen.baseUrl &&
+  reading.model === chosen.model;
+
 export type Assistant =
   | {
       readonly jobs: AssistantJobs;
@@ -104,13 +110,7 @@ export const assistantOf = ({
       status: chosen === undefined ? null : own.status,
     };
   }
-  const current =
-    reading !== undefined &&
-    reading.kind === chosen.kind &&
-    reading.endpoint === chosen.baseUrl &&
-    reading.model === chosen.model
-      ? reading
-      : undefined;
+  const current = reading !== undefined && readingFor(reading, chosen) ? reading : undefined;
   return {
     jobs: jobs.served,
     kind: 'served',
@@ -128,12 +128,17 @@ export const assistantOf = ({
  * while the model is not on the server yet. `take` is a reading a job
  * made itself (its status check before it asks): every screen sees a
  * server that stopped answering at once. `read` answers undefined while
- * the own model is chosen; it never rejects.
+ * the own model is chosen; it never rejects. A reading of a server no
+ * longer chosen (`chosen`, undefined while not known yet) is dropped: a
+ * job's check of the server before can end after the check the change
+ * started, which brings the new one.
  */
 export const createServerWatch = ({
+  chosen,
   read,
   start,
 }: {
+  readonly chosen: () => ModelChoice | undefined;
   readonly read: () => Promise<ServerReading | undefined>;
   /** Called once, on the first subscription, with `check`: wire it to the foreground and the choice. */
   readonly start: (check: () => void) => void;
@@ -146,6 +151,13 @@ export const createServerWatch = ({
   const listeners = new Set<() => void>();
 
   const take = (next: ServerReading | undefined) => {
+    const now = chosen();
+    const stale =
+      now !== undefined &&
+      (next === undefined ? now.kind !== 'own' : now.kind === 'own' || !readingFor(next, now));
+    if (stale) {
+      return;
+    }
     reading = next;
     for (const listener of listeners) {
       listener();

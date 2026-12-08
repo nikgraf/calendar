@@ -304,6 +304,7 @@ const makeRuntime = (): AssistantRuntime => {
     },
     model,
     server: createServerWatch({
+      chosen: modelChoice,
       read: readServer,
       start: (check) => {
         // Checked again when the app comes back (the server started, the

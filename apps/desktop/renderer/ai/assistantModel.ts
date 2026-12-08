@@ -151,6 +151,7 @@ const askStatus = async (): Promise<ModelStatusReply> => {
  * and when the choice changes (`onWindowFocus`).
  */
 const server = createServerWatch({
+  chosen: () => choice.get(),
   read: async () => replyReading(await askStatus()),
   start: (check) => {
     onWindowFocus(check);

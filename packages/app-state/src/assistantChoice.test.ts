@@ -85,7 +85,8 @@ describe('createServerWatch', () => {
   it('checks once on the first reader, then one check at a time, once more after', async () => {
     const { answers, read } = pending();
     const start = vi.fn();
-    const watch = createServerWatch({ read, start });
+    let current: ModelChoice = OLLAMA;
+    const watch = createServerWatch({ chosen: () => current, read, start });
     const listener = vi.fn();
     watch.subscribe(listener);
     watch.subscribe(vi.fn());
@@ -99,6 +100,7 @@ describe('createServerWatch', () => {
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     expect(watch.get()).toBe(READY);
     expect(listener).toHaveBeenCalledTimes(1);
+    current = OWN;
     answers[1]?.(undefined);
     await vi.waitFor(() => expect(watch.get()).toBeUndefined());
     expect(read).toHaveBeenCalledTimes(2);
@@ -107,7 +109,7 @@ describe('createServerWatch', () => {
   it('takes the reading a job made itself, so every screen sees a server that stopped', async () => {
     vi.useFakeTimers();
     const { answers, read } = pending();
-    const watch = createServerWatch({ read, start: () => undefined });
+    const watch = createServerWatch({ chosen: () => OLLAMA, read, start: () => undefined });
     const listener = vi.fn();
     watch.subscribe(listener);
     answers[0]?.(READY);
@@ -122,10 +124,30 @@ describe('createServerWatch', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('drops a reading of a server no longer chosen: the change checks the new one', async () => {
+    vi.useFakeTimers();
+    const { answers, read } = pending();
+    let current: ModelChoice = OLLAMA;
+    const watch = createServerWatch({ chosen: () => current, read, start: () => undefined });
+    watch.subscribe(vi.fn());
+    answers[0]?.(READY);
+    await vi.advanceTimersByTimeAsync(0);
+    // A job checked the old server; Settings picked another meanwhile, and its check came first.
+    const studio = { ...OLLAMA, baseUrl: 'http://studio.local:11434' };
+    current = studio;
+    const studioReady = readingOf(studio, { status: 'ready' });
+    watch.take(studioReady);
+    watch.take(readingOf(OLLAMA, { problem: 'endpointUnreachable', status: 'unavailable' }));
+    expect(watch.get()).toBe(studioReady);
+    // Nor does a reading of the own model stand for a server.
+    watch.take(undefined);
+    expect(watch.get()).toBe(studioReady);
+  });
+
   it('checks again every 30 s while the model is not on the server', async () => {
     vi.useFakeTimers();
     const { answers, read } = pending();
-    const watch = createServerWatch({ read, start: () => undefined });
+    const watch = createServerWatch({ chosen: () => OLLAMA, read, start: () => undefined });
     watch.subscribe(vi.fn());
     answers[0]?.(readingOf(OLLAMA, { problem: 'modelMissing', status: 'unavailable' }));
     await vi.advanceTimersByTimeAsync(NOT_READY_RECHECK_MS);
