@@ -1505,16 +1505,14 @@ was cut (pruned 2026-11-17).
 
 - **Capture on the Assistant's model only, over several days**
   (2026-12-08, #421) — a pasted, shared or recognised text is a fourth
-  job of the app's own model ("Events from a text as JSON."): one call
-  over 4,000 characters, events written as the draft job writes them
-  (`MM-DD`, a last day) and read by its code; an `MM-DD` counts from 30
-  days back, a place stays only where the text has its words. Without
-  the model capture offers the download (Nik, 2026-12-07). Readings
-  (Nik): a deadline for the person and one proposed time are events, a
-  date set for others and a choice nobody picked are not; a meeting's
-  link and the writer's own place are no place. Rejected: Apple's or a
-  served model as fallback, reading in windows. Open: to-dos and
-  repeats, longer texts.
+  job of the app's own model: one call over 4,000 characters, events
+  written as the draft job writes them (a last day too) and read by its
+  code. Without the model capture offers the download (Nik, 2026-12-07).
+  Readings (Nik): a deadline for the person and one proposed time are
+  events, a date set for others and a choice nobody picked are not; a
+  meeting's link and the writer's own place are no place. Rejected:
+  Apple's or a served model as fallback, reading in windows. Open:
+  to-dos and repeats, longer texts.
 - **Model v6: capture, a stretch from the entry, the copy that waits**
   (2026-12-08, #421) — one run on 22,471 rows (`chunked_lora.py`: rows
   of 2,048 tokens fit, 4.5 h), the adapter of 16,000 by held-back
