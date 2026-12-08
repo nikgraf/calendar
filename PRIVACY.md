@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-08_
 
 Solunivo is a calendar and task app for macOS and iOS. It has no server
 of its own: the app talks directly from your device to Google and Apple,
@@ -94,6 +94,12 @@ Calendar, Apple Reminders and your address book, for the same purposes.
   downloads it (about 700 MB; on the iPhone over Wi-Fi unless you allow
   mobile data) from Hugging Face, which sees the requests for the files,
   not your data. Settings › Dictation switches it off or deletes it.
+- **The Mac app checks GitHub for a new version of itself** a minute
+  after it opens, then about once an hour and when the Mac wakes. GitHub
+  (`github.com`, and the host it sends the files from) sees the request
+  and your IP address, never your data. A new
+  version downloads in the background and installs when you quit or
+  restart the app.
 - **Goes to a model server you choose (Mac only).** Under Settings → AI
   Model you can pick Ollama or any OpenAI-compatible server instead of
   Apple's models for find a time until the Assistant's model is
@@ -109,8 +115,9 @@ Calendar, Apple Reminders and your address book, for the same purposes.
 We do not run analytics, crash reporting or advertising, and we do not
 sell, share or transfer your data to anyone. We have no servers that
 could receive it. App updates for iOS are downloaded from Expo's update
-service, the Assistant's model from GitHub and Parakeet from Hugging
-Face; each sees only the request for the file, not your data.
+service, the Mac app's updates and the Assistant's model from GitHub and
+Parakeet from Hugging Face; each sees only the request for the file, not
+your data.
 
 ## Google API data
 

@@ -1,0 +1,12 @@
+{
+  "beta": {
+    "bundleId": "com.solunivo.desktop.beta",
+    "icon": "assets/icon-beta.icns",
+    "productName": "Solunivo Beta"
+  },
+  "production": {
+    "bundleId": "com.solunivo.desktop",
+    "icon": "assets/icon.icns",
+    "productName": "Solunivo"
+  }
+}

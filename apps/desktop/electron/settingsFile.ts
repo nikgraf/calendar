@@ -15,6 +15,7 @@ import {
   settingsFilePath,
   type SettingsFileStatus,
 } from './settingsFileSync.ts';
+import { APP_VARIANT } from './variant.ts';
 
 const AppliedRow = Schema.Struct({ appliedAt: Schema.Number, hash: Schema.String });
 const decodeApplied = Schema.decodeUnknownOption(AppliedRow);
@@ -27,14 +28,14 @@ const broadcast = (status: SettingsFileStatus) => {
 
 /**
  * The watched settings file. Default `~/.solunivo/solunivo.jsonc`
- * (`solunivo-dev.jsonc` for a dev build); the e2e harness points
+ * (`solunivo-beta.jsonc` for Beta, `solunivo-dev.jsonc` for a dev build); the e2e harness points
  * CALENDAR_SETTINGS_FILE under its temp profile so a test never reads or
  * writes a developer's real file. The window-level pieces (file dialogs,
  * status) are plain preload IPC; the document itself only ever crosses the
  * rpc seam.
  */
 export const startSettingsFile = (host: BackendHost): void => {
-  const path = settingsFilePath({ env: process.env, home: homedir(), packaged: app.isPackaged });
+  const path = settingsFilePath({ env: process.env, home: homedir(), variant: APP_VARIANT });
   const sync = makeSettingsFileSync(path, {
     exportDocument: () => host.run(buildSettingsDocument),
     fs: nodeSettingsFileFs,

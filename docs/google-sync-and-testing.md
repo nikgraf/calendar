@@ -1120,9 +1120,11 @@ tests' data (relative assertions, unique titles). The harness always
 sets `CALENDAR_REMINDERS=off`, `CALENDAR_CONTACTS=off`,
 `CALENDAR_APPLE_CALENDAR=off`, `CALENDAR_GEO=off`,
 `CALENDAR_CAPTURE_WATCH=off`, `CALENDAR_NOTIFICATIONS=off`,
-`CALENDAR_ONBOARDING=off`, `CALENDAR_ASSISTANT_MODEL=off` and `CALENDAR_PARAKEET=off`
+`CALENDAR_ONBOARDING=off`, `CALENDAR_ASSISTANT_MODEL=off`, `CALENDAR_PARAKEET=off`
 (a spec's `parakeet: 'fixture'` keeps it in memory, its download done at once
-and nothing loaded), points `CALENDAR_SETTINGS_FILE` and
+and nothing loaded) and `CALENDAR_UPDATER=off` (no run asks GitHub for a
+new version; a spec's `updater: { offer }` finds that version downloaded at
+launch and Restart leaves a file in the profile, `updater.e2e.ts`), points `CALENDAR_SETTINGS_FILE` and
 `CALENDAR_AGENT_SOCKET` under the temp profile (a spec that exports
 Assistant sessions names its file in `CALENDAR_SESSIONS_EXPORT`: no save
 dialog under CDP), sets
@@ -1133,7 +1135,7 @@ access dialog; `launchApp(seed, options)` opts a spec into a
 fixture or a real bridge (`appleCalendar`, `camera`, `captureWatch`,
 `contacts`, `geo`, `google`, `microphone`, `model`, `assistantModel`,
 `modelProvider`, `onboarding`, `reminders`, `agents`, `settingsFile`,
-`window`, and `env` for anything else). Under the `google` fixture "Add
+`updater`, `window`, and `env` for anything else). Under the `google` fixture "Add
 Google Account" signs in the fixture's `signIn` account (else its first)
 with the scopes asked for, no browser. The `reminders` and `appleCalendar` fixtures'
 writes can be held (`App.holdEventKitWrites`, a marker file under the
@@ -1583,9 +1585,12 @@ Electron binary (`electron --version`) and run spec files sequentially.
 - `package-smoke` (xcode-27, PRs only): unsigned `package:app`,
   packaged-contents assertions, `pnpm brand:check`, `solunivo-cli
   --version`.
-- `testing-build` (xcode-27, main only): signed + notarized arm64 zip
-  incl. the Swift helper — the helper needs the macOS 27 SDK, which only
-  the xcode-27 image (macOS 27, Xcode 27) has. See docs/distribution.md.
+- `desktop-build` (xcode-27, main and manual runs): signed + notarized
+  arm64 zips incl. the Swift helper, one per variant the `changes` job
+  lists (Beta on every desktop push, production on a version bump) — the
+  helper needs the macOS 27 SDK, which only the xcode-27 image (macOS 27,
+  Xcode 27) has. `desktop-release` (ubuntu, main only) publishes them as
+  the GitHub releases the apps update from. See docs/distribution.md.
 - `ios.yml` (main + PRs): fingerprint-gated — TestFlight build when the
   native fingerprint changed, otherwise `eas update`; PRs get a `pr-<n>`
   preview channel.

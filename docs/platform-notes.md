@@ -526,6 +526,40 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   is no menu; `Input.dispatchKeyEvent` with `commands: ['undo']` runs the
   menu's editing command when the page leaves the key alone
   (`stepKeys.e2e.ts`).
+- **What `autoUpdater` (Squirrel.Mac) does on macOS 27**, probed
+  2026-12-08. The probe was a Developer ID-signed Electron 45.5 app with
+  its own bundle id, on a JSON feed (`serverType: 'json'`) served from
+  127.0.0.1, with a feed server that answers ETags with 304 as GitHub does.
+  - **A plain quit installs.** After `update-downloaded`, ⌘Q (`app.quit()`)
+    installs the staged bundle in place within a second. ShipIt is a
+    launchd job named `<bundle id>.ShipIt`, and its log is in
+    `~/Library/Caches/<bundle id>.ShipIt/`.
+  - **`quitAndInstall()` relaunches the new version without arguments**
+    (about 3 s). The order is `before-quit-for-update`, `before-quit`, then
+    `will-quit`.
+  - **A second check while one runs fails** with `error` "The command is
+    disabled and cannot be executed". That includes a check started inside
+    the `update-downloaded` handler.
+  - **A later check with the update staged sends `If-None-Match` for the
+    zip.** On a 304 it emits `update-available` then
+    `update-not-available`, and `quitAndInstall()` then emits `error` "No
+    update available, can't quit and install". A plain quit still installs.
+    A server without ETags gets the whole zip downloaded again.
+  - **Versions compare part by part as numbers**, the feed's
+    `currentRelease` against the app's `CFBundleShortVersionString`
+    (`app.getVersion()`):
+    - `0.2.0-beta.9` updates to `-beta.10`;
+    - a feed whose `currentRelease` is lower or equal answers
+      `update-not-available`;
+    - `0.3.0-beta.11` stays against `0.2.0-beta.12`;
+    - `CFBundleVersion` plays no part: an app whose `CFBundleVersion` is
+      a commit SHA (CI's builds) updates from 0.2.0 to 0.2.1, and at
+      0.3.0 stays against 0.2.1.
+  - **A 404 feed** emits `error` "Update check failed. The server sent an
+    invalid response. Try again later."
+
+  `apps/desktop/electron/updater/store.ts` is built on these rules.
+
 - **On a macOS 26 Mac a run from source respawns the helper every 5 s**:
   dyld refuses it (it is built for macOS 27, the floor). Unsupported.
 
@@ -565,6 +599,11 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   that matches nothing exits 1 and aborts the step. Use `set -o
   pipefail`, `jq -e` and `|| true`, and test workflow scripts under `bash
   -e`, not zsh.
+- **`zip` reads `$ZIP` as options.** A `ZIP=<name>` in a job's env (a
+  step wrote it to `$GITHUB_ENV`) made Forge's zip maker, which runs
+  Info-ZIP's `zip`, write its archive as `<name>` beside the app and exit
+  0, leaving `out/make` empty for the next step (#423). Name such a
+  variable anything else (`RELEASE_ZIP`); `ZIPOPT` is read too.
 - **Running repo TypeScript outside vitest**:
   `node_modules/.bin/jiti <script.ts>`. Plain Node fails on extensionless
   ESM imports in dependencies (jsonc-parser, `@calendar/core`).

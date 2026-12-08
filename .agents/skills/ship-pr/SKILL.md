@@ -139,8 +139,8 @@ him to decide, and the proof comes last.
 - `## Try it`: how Nik sees the change with his own hands, one numbered
   list per platform it reaches (Desktop, iOS). Above the list, how to get
   the branch running: the Desktop from source (`pnpm dev:desktop`, with
-  `pnpm --filter @calendar/desktop dev:app` beside it; testing builds come
-  from `main` only), the iPhone through Settings › Advanced › PR Preview
+  `pnpm --filter @calendar/desktop dev:app` beside it; Solunivo Beta
+  builds come from `main` only), the iPhone through Settings › Advanced › PR Preview
   with the PR's channel (`pr-<n>`), or the `testflight` label's build when
   native code changed. Then one action per step, in the words on the
   screen, and what must exist first (an account, an event with guests) as

@@ -38,7 +38,7 @@ afterEach(() => {
   rmSync(root, { force: true, recursive: true });
 });
 
-const place = () => ({ dir, wrapper });
+const place = () => ({ dir, name: 'solunivo', wrapper });
 const link = () => join(dir, 'solunivo');
 
 /** Never reached: the folder is writable. */
@@ -112,7 +112,7 @@ describe('the solunivo command on PATH', () => {
 
   it('replaces another copy’s link, even a dangling one', async () => {
     const other = '/Applications/Old Solunivo.app/Contents/Resources/solunivo-cli';
-    await installCommandLink({ dir, wrapper: other }, noAdmin);
+    await installCommandLink({ dir, name: 'solunivo', wrapper: other }, noAdmin);
     expect(await readCommandLink(place())).toEqual({
       kind: 'otherCopy',
       path: link(),
@@ -137,6 +137,7 @@ describe('the solunivo command on PATH', () => {
   it('offers nothing from a translocated app', async () => {
     const translocated = {
       dir,
+      name: 'solunivo',
       wrapper:
         '/private/var/folders/x/AppTranslocation/ABC/d/Solunivo.app/Contents/Resources/solunivo-cli',
     };

@@ -17,6 +17,7 @@ import {
 } from '../../ui/icons.tsx';
 import { ConflictActions } from '../ConflictBanner.tsx';
 import { TEXT_ACTION_CLASS } from '../../ui/buttonStyles.ts';
+import { UpdateLine } from './UpdateLine.tsx';
 
 /** One field of a change: what it was (struck through) and what it becomes. */
 interface DetailLine {
@@ -71,8 +72,9 @@ function PendingOpDetail({ op, timeZone }: { op: PendingOpSummary; timeZone: str
 }
 
 /**
- * The sidebar's foot: what sync is up to — importing, all synced, or the
- * changes Google has not acknowledged yet — and the way to Settings. The
+ * The sidebar's foot: a new version of the app once one is ready, what
+ * sync is up to — importing, all synced, or the changes Google has not
+ * acknowledged yet — and the way to Settings. The
  * list's rows expand to what each change does, field by field, with the
  * way to discard it (which puts the item back as it was) or, for a
  * conflict, the choice between the two versions.
@@ -154,6 +156,7 @@ export function SyncFooter({ onManageAccounts }: { onManageAccounts: () => void 
           })}
         </ul>
       ) : null}
+      <UpdateLine />
       <div className="flex h-11 items-center justify-between gap-2 pr-2 pl-4">
         {ops.length > 0 ? (
           <button

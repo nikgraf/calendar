@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { type AppVariant, variantNames } from '../variantNames.ts';
 
 /**
  * What the CLI relay and the main process agree on. Plain Node only: the
@@ -63,14 +64,14 @@ export interface AgentCliReply {
 }
 
 /**
- * Where the gateway listens. The packaged app and a dev build use
- * different sockets so both can run at once; the directory is the app's
+ * Where the gateway listens. Each variant (production, Beta, a dev build)
+ * has its own socket so all can run at once; the directory is the app's
  * own (`~/.solunivo`, next to the settings file) and private to the user.
  */
 export const agentSocketPath = (options: {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly home: string;
-  readonly packaged: boolean;
+  readonly variant: AppVariant;
 }): string =>
   options.env[AGENT_SOCKET_ENV] ??
-  join(options.home, '.solunivo', 'run', options.packaged ? 'agent.sock' : 'agent-dev.sock');
+  join(options.home, '.solunivo', 'run', variantNames(options.variant).agentSocket);

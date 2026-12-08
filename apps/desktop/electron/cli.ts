@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { homedir } from 'node:os';
+import { join } from 'node:path';
 import packageJson from '../package.json' with { type: 'json' };
 import {
   AGENT_BUNDLE_ENV,
@@ -14,6 +16,7 @@ import {
   agentSocketPath,
   cliName,
 } from './agent/protocol.ts';
+import { type AppVariant, packagedVariant } from './variantNames.ts';
 
 /**
  * `solunivo-cli`: the relay an agent starts. It holds no logic — it
@@ -79,12 +82,28 @@ const launchApp = (bundle: string): void => {
   }).unref();
 };
 
+/**
+ * Which app this relay belongs to: the variant its bundle's `package.json`
+ * names (production or Beta), or a dev build when it runs outside a bundle.
+ */
+const variantOf = (bundle: string | undefined): AppVariant => {
+  if (bundle === undefined) {
+    return 'dev';
+  }
+  try {
+    const path = join(bundle, 'Contents/Resources/app/package.json');
+    return packagedVariant(JSON.parse(readFileSync(path, 'utf8')));
+  } catch {
+    return 'production';
+  }
+};
+
 const connectToApp = async (): Promise<Socket> => {
   const bundle = process.env[AGENT_BUNDLE_ENV];
   const path = agentSocketPath({
     env: process.env,
     home: homedir(),
-    packaged: bundle !== undefined,
+    variant: variantOf(bundle),
   });
   const first = await tryConnect(path);
   if (first) {

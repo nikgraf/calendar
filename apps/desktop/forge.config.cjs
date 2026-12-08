@@ -1,6 +1,19 @@
 // @ts-check
-const { cp, mkdir } = require('node:fs/promises');
+const { cp, mkdir, readFile, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
+const VARIANTS = require('./electron/variants.json');
+
+/**
+ * Which packaged app this build is (`electron/variantNames.ts`):
+ * `production` (Solunivo.app) unless SOLUNIVO_VARIANT says `beta`
+ * (Solunivo Beta.app, CI's build of every push to main). The two differ in
+ * bundle id, name and icon, and run side by side.
+ */
+const VARIANT = process.env.SOLUNIVO_VARIANT ?? 'production';
+if (VARIANT !== 'production' && VARIANT !== 'beta') {
+  throw new Error(`SOLUNIVO_VARIANT must be production or beta, not ${VARIANT}`);
+}
+const { bundleId, icon, productName } = VARIANTS[VARIANT];
 
 const osxNotarize =
   process.env.APPLE_ID && process.env.APPLE_PASSWORD && process.env.APPLE_TEAM_ID
@@ -22,6 +35,15 @@ const RUNTIME_PACKAGES = ['effect'];
 module.exports = {
   hooks: {
     packageAfterCopy: async (_config, buildPath) => {
+      // Electron names the app, and with it the profile folder in
+      // Application Support, after `productName`; the app reads which
+      // variant it is from `solunivoVariant` (electron/variant.ts).
+      const packageJsonPath = join(buildPath, 'package.json');
+      const packageJson = JSON.parse(await readFile(packageJsonPath, 'utf8'));
+      await writeFile(
+        packageJsonPath,
+        `${JSON.stringify({ ...packageJson, productName, solunivoVariant: VARIANT }, null, 2)}\n`,
+      );
       const rootModules = join(__dirname, '../../node_modules');
       for (const name of RUNTIME_PACKAGES) {
         await mkdir(join(buildPath, 'node_modules', name), { recursive: true });
@@ -44,9 +66,9 @@ module.exports = {
     },
   ],
   packagerConfig: {
-    appBundleId: 'com.solunivo.desktop',
+    appBundleId: bundleId,
     asar: false,
-    icon: join(__dirname, 'assets/icon.icns'),
+    icon: join(__dirname, icon),
     // The Swift model helper (Foundation Models + SpeechAnalyzer over
     // stdio) rides in Resources; osx-sign signs Mach-O binaries it finds
     // in the bundle, and CI's codesign --verify --deep covers it via the
@@ -128,7 +150,7 @@ module.exports = {
       /^\/e2e-artifacts(?:$|\/)/,
       /^\/\.gitignore$/,
     ],
-    name: 'Solunivo',
+    name: productName,
     ...(osxNotarize ? { osxNotarize } : {}),
     ...(process.env.APPLE_SIGNING_IDENTITY
       ? {
@@ -146,7 +168,7 @@ module.exports = {
             // llama-server gets none: an empty list, not osx-sign's default
             // plist (JIT, camera, microphone, …), which `{}` would give it.
             optionsForFile: (filePath) =>
-              filePath.endsWith('/Solunivo.app') ||
+              filePath.endsWith(`/${productName}.app`) ||
               filePath.endsWith('/Contents/Resources/solunivo-model-helper')
                 ? { entitlements: join(__dirname, 'entitlements.mac.plist') }
                 : filePath.endsWith('/Contents/Resources/llama-server')
@@ -156,14 +178,5 @@ module.exports = {
         }
       : {}),
   },
-  publishers: [
-    {
-      config: {
-        draft: true,
-        repository: { name: 'calendar', owner: 'nikgraf' },
-      },
-      name: '@electron-forge/publisher-github',
-    },
-  ],
   rebuildConfig: {},
 };

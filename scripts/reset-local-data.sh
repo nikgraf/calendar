@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Wipe every piece of Solunivo state on this machine: the desktop app's
-# database, tokens, logs and settings (dev and packaged builds), the
+# database, tokens, logs and settings (dev, Beta and production builds), the
 # safeStorage keys in the login keychain, Squirrel update caches, stray e2e
 # profiles, and the iOS app on every booted simulator. Run it after a
 # schema baseline or whenever a clean first launch is wanted.
@@ -25,25 +25,28 @@ remove() {
 
 # Desktop — Electron userData (calendar.db, secure/tokens.json, logs/,
 # settings.json, Chromium caches). The dev build is named after the
-# package (@calendar/desktop); the packaged app after the packager name.
+# package (@calendar/desktop); the packaged apps after their productName
+# (apps/desktop/electron/variants.json).
 remove "$HOME/Library/Application Support/@calendar/desktop"
 remove "$HOME/Library/Application Support/Solunivo"
+remove "$HOME/Library/Application Support/Solunivo Beta"
 
 # The safeStorage master key for tokens.json lives in the login keychain
 # under "<app name> Safe Storage"; without it a leftover blob is unreadable
 # anyway, but drop it so the next launch starts from nothing.
-for service in "@calendar/desktop Safe Storage" "Solunivo Safe Storage"; do
+for service in "@calendar/desktop Safe Storage" "Solunivo Safe Storage" "Solunivo Beta Safe Storage"; do
   if security find-generic-password -s "$service" >/dev/null 2>&1; then
     echo "removing keychain item: $service"
     security delete-generic-password -s "$service" >/dev/null
   fi
 done
 
-# Squirrel.Mac auto-update staging and defaults.
-id=com.solunivo.desktop
-remove "$HOME/Library/Caches/$id"
-remove "$HOME/Library/Caches/$id.ShipIt"
-remove "$HOME/Library/Preferences/$id.plist"
+# Squirrel.Mac auto-update staging and defaults, for production and Beta.
+for id in com.solunivo.desktop com.solunivo.desktop.beta; do
+  remove "$HOME/Library/Caches/$id"
+  remove "$HOME/Library/Caches/$id.ShipIt"
+  remove "$HOME/Library/Preferences/$id.plist"
+done
 
 # Desktop e2e profiles a crashed run may have left behind.
 for dir in "${TMPDIR:-/tmp}"/calendar-e2e-*; do

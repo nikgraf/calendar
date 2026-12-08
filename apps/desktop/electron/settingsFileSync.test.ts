@@ -13,17 +13,20 @@ import {
 const PATH = '/home/nik/.solunivo/solunivo.jsonc';
 
 describe('settingsFilePath', () => {
-  it('keeps the packaged app and a dev build on different files', () => {
-    expect(settingsFilePath({ env: {}, home: '/home/nik', packaged: true })).toBe(PATH);
-    expect(settingsFilePath({ env: {}, home: '/home/nik', packaged: false })).toBe(
+  it('keeps production, Beta and a dev build on different files', () => {
+    expect(settingsFilePath({ env: {}, home: '/home/nik', variant: 'production' })).toBe(PATH);
+    expect(settingsFilePath({ env: {}, home: '/home/nik', variant: 'beta' })).toBe(
+      '/home/nik/.solunivo/solunivo-beta.jsonc',
+    );
+    expect(settingsFilePath({ env: {}, home: '/home/nik', variant: 'dev' })).toBe(
       '/home/nik/.solunivo/solunivo-dev.jsonc',
     );
   });
 
-  it('lets CALENDAR_SETTINGS_FILE override both', () => {
+  it('lets CALENDAR_SETTINGS_FILE override all of them', () => {
     const env = { CALENDAR_SETTINGS_FILE: '/tmp/profile/solunivo.jsonc' };
-    for (const packaged of [true, false]) {
-      expect(settingsFilePath({ env, home: '/home/nik', packaged })).toBe(
+    for (const variant of ['beta', 'dev', 'production'] as const) {
+      expect(settingsFilePath({ env, home: '/home/nik', variant })).toBe(
         '/tmp/profile/solunivo.jsonc',
       );
     }

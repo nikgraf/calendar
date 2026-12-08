@@ -131,7 +131,7 @@ For iOS, the production client id goes into `apps/ios/app.json` under
 (`com.googleusercontent.apps.<id>`) added to `expo.scheme`. The dev client's
 goes into `DEV_GOOGLE_IOS_CLIENT_ID` in `apps/ios/app.config.js`, which derives
 its scheme. Either change needs a new build of that variant (see
-`docs/distribution.md`, "Two variants").
+`docs/distribution.md`, "Two iOS variants").
 
 ## Development
 
@@ -159,7 +159,8 @@ pnpm test:e2e:ios
 
 `pnpm reset:local` (with the desktop app and Metro stopped) wipes
 everything the apps keep on this machine: the desktop database, tokens,
-logs and settings for both the dev and the packaged build, the
+logs and settings for the dev build and both packaged apps (Solunivo
+and Solunivo Beta), the
 safeStorage keys in the login keychain, Squirrel update caches, stray e2e
 profiles, and the iOS app on every booted simulator (a physical device
 is reset by deleting the app). It leaves Contacts/Reminders/Calendar
