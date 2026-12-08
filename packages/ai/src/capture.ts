@@ -161,6 +161,12 @@ const DATE_WORDS = 2;
 const DAY_NUMBER = /(?<![\d:])\d{1,2}(?![\d:])(?!\s*(?:[ap]\.?m|uhr)\b)/giu;
 /** A word that is one number of a date written in numbers: the "7." and "12." of "7. 12. 2026". */
 const NUMBER_WORD = /^\d{1,2}[./]?$/u;
+/**
+ * A month written as a word among a date's numbers ("Mar" of
+ * "14–16-Mar-2026"): letters after a number, never the "T" of an ISO time,
+ * 年 and 月, or a weekday before the numbers ("Mon,07.12.2026").
+ */
+const MONTH_LETTERS = /\d[^\p{L}\d]*\p{L}{3}/u;
 /** A word of no letter or digit ("–", "·", "|"): what stands beyond it is no part of the year's date. */
 const MARK_WORD = /^[^\p{L}\p{N}]+$/u;
 /** The mark of a copyright notice, whose year dates the text and no event in it. */
@@ -189,7 +195,7 @@ interface YearDate extends DayOfYear {
 const namesDate = (numbers: ReadonlyArray<number>, { day, month }: DayOfYear): boolean =>
   numbers.includes(day) && (numbers.length < 2 || numbers.includes(month));
 
-/** The words beside `words[at]` that may be its date's: up to `DATE_WORDS` one way, never past a mark word. */
+/** The words beside `words[at]` that may be its date's, in the text's order: up to `DATE_WORDS` one way, never past a mark word. */
 const dateWordsBeside = (
   words: ReadonlyArray<string>,
   at: number,
@@ -203,7 +209,7 @@ const dateWordsBeside = (
     }
     beside.push(word);
   }
-  return beside;
+  return step < 0 ? beside.reverse() : beside;
 };
 
 /** Where the run of number words just before `words[at]` starts: `at` itself when there is none. */
@@ -218,7 +224,8 @@ const numberRunStart = (words: ReadonlyArray<string>, at: number): number => {
 /**
  * Whether the year in `words[at]` is given to the date (`textGivesYear`).
  * Written in numbers ("14.03.2026", "2026-12-07", "7. 12. 2026"), its
- * date must be that day and month. Else the line before it may hold the
+ * date must be that day and month, or that day where the month is a word
+ * among them ("14–16-Mar-2026"). Else the line before it may hold the
  * date's day: "14 March 2026", "March 14, 2026", and the first days of a
  * range or a list, "28 February – 2 March 2026", "12, 19 and 26 March
  * 2026" (with a date in numbers too: "14.03. – 16.03.2026"). Else a day in
@@ -234,7 +241,9 @@ const yearGiven = (words: ReadonlyArray<string>, at: number, date: YearDate): bo
   const start = numberRunStart(words, at);
   const inNumbers = dayNumbers(words.slice(start, at + 1));
   if (inNumbers.length >= 2) {
-    return namesDate(inNumbers, date) || dayNumbers(words.slice(0, start)).includes(date.day);
+    const monthAsWord = words.slice(start, at + 1).some((each) => MONTH_LETTERS.test(each));
+    const named = monthAsWord ? inNumbers.includes(date.day) : namesDate(inNumbers, date);
+    return named || dayNumbers(words.slice(0, start)).includes(date.day);
   }
   if (dayNumbers(words.slice(0, at)).includes(date.day)) {
     return true;

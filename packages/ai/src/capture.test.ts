@@ -163,6 +163,7 @@ describe('resolveUnstatedYear', () => {
       'Reunion March 14. 2026',
       'Room 2, 14-Mar-2026',
       'Festival 2026: 14–16 March',
+      'Festival 14–16-Mar-2026',
       'Reunion 2026-03-14T18:00',
       'Reunion: el 14 de marzo de 2026',
       'Festival 14–16 March 2026',
@@ -192,6 +193,7 @@ describe('resolveUnstatedYear', () => {
       'Season 2026/27\nSat 14 March',
       'SAT 14 MARCH\n2026 8 PM',
       'SA 14. MÄRZ\n2026 19 Uhr',
+      'SAT 14 MARCH\n8 PM 2026',
     ]) {
       expect(resolveUnstatedYear('2026-03-14', at('2026-12-07', text)), text).toBe('2026-03-14');
     }
@@ -217,6 +219,8 @@ describe('resolveUnstatedYear', () => {
       // A date in separate numbers: the 12 is the mail's month, not the kickoff's day.
       'Odesláno: 7. 12. 2026',
       'Sent: 7-Dec-2026',
+      '送信日時: 2026年12月7日 9:14',
+      'Sent: Mon,07.12.2026',
     ]) {
       const mail = `${sent}\nSave the date: the January kickoff on Tuesday 12 January, 10:00`;
       expect(resolveUnstatedYear('2026-01-12', at('2026-12-07', mail)), sent).toBe('2027-01-12');
