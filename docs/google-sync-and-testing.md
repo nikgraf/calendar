@@ -1507,9 +1507,15 @@ Electron binary (`electron --version`) and run spec files sequentially.
   `EXPO_PUBLIC_CALENDAR_GOOGLE=fixture`, `…_MODEL=fixture` and
   `…_GEO=off` (no MapKit lookups, so the editor draws no live map — flow
   22's "Room 4" once took a 16 s hierarchy read with the map up) are
-  inlined at that step. `prepare-simulator.sh boot` runs right after checkout (a
-  runner's first boot spends two minutes in data migration) and
-  `prepare-simulator.sh install` waits for it, installs, pre-grants
+  inlined at that step. With `E2E_REPACK=1` the repack reads expo-updates as
+  off and skips the `app.manifest` it would bundle a second time for.
+  `prepare-simulator.sh boot` runs right after checkout: a runner's
+  first boot spends minutes in data migration and slows whatever runs
+  beside it. Beside the setup it costs minutes of pnpm setup; started
+  after the repack instead (#420), the setup ran in seconds but
+  Maestro's restore, the driver's start and the permissions flow took
+  the loss, and the job reached its first flow no sooner. Then
+  `prepare-simulator.sh install` waits for the boot, installs, pre-grants
   Reminders, Calendars and Contacts with `simctl privacy grant`,
   switches expo-dev-menu's floating button off, turns the keyboard's
   predictions and autocorrect off, and boots `apsd` out (a runner's

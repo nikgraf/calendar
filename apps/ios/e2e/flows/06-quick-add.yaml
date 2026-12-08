@@ -229,3 +229,53 @@ tags:
 - tapOn: 'Discard Changes'
 - assertVisible:
     id: 'view-menu'
+# "What can I say?": an empty new item offers examples and the guide in
+# the conversation's place. Back returns; an example picked in the guide
+# goes into the bar's field as if typed, and the guide closes. Words
+# given that way are not held: Cancel closes without asking.
+- runFlow: ../common/open-new-item.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'editor-view-(form|assistant)'
+    timeout: 30000
+# Gated on the Assistant's bar, as the block above is: where it answers,
+# the examples must be there.
+- runFlow:
+    when:
+      visible:
+        id: 'quick-add-type'
+    commands:
+      - assertVisible:
+          id: 'assistant-examples'
+      - tapOn:
+          id: 'assistant-guide-open'
+      - extendedWaitUntil:
+          visible: 'What you can say'
+          timeout: 5000
+      - tapOn:
+          id: 'assistant-guide-back'
+      - extendedWaitUntil:
+          visible:
+            id: 'assistant-empty'
+          timeout: 5000
+      - tapOn:
+          id: 'assistant-guide-open'
+      # Centred and settled first: a tap while the scroll still moves misses the row.
+      - scrollUntilVisible:
+          centerElement: true
+          element: 'Find an hour for a walk today'
+          direction: DOWN
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn: 'Find an hour for a walk today'
+      # The guide itself gone, not only its title scrolled out of view.
+      - extendedWaitUntil:
+          notVisible:
+            id: 'assistant-guide'
+          timeout: 5000
+      - copyTextFrom:
+          id: 'quick-add-input'
+      - assertTrue: ${maestro.copiedText === 'Find an hour for a walk today'}
+- tapOn: 'Cancel'
+- assertVisible:
+    id: 'view-menu'

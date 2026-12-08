@@ -152,6 +152,72 @@ describe('Hands-free dictation', () => {
     );
   }, 90_000);
 
+  it('ends when an example is picked: the example stays in the field, and nothing heard is sent', async () => {
+    const { cdp } = app;
+    // The test before leaves its editor open with a draft: a new item needs it gone.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (!(await cdp.evaluate(($) => $.has('[data-testid="editor"]')))) {
+        break;
+      }
+      await cdp.escapeOrDiscard();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'New event');
+    await cdp.showEditorView('assistant');
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-example"]'));
+    const example = await cdp.evaluate(($) => $.text('[data-testid="assistant-example"]'));
+    // Picked in the quiet before the fixture's first phrase: the person took over, as a key typed would.
+    await cdp.clickTestId('quick-add-mic');
+    await cdp.waitUntil(dictating);
+    await cdp.evaluate(($) => {
+      $.el<HTMLButtonElement>('[data-testid="assistant-example"]')!.click();
+    });
+    await cdp.waitUntil(micOff);
+    await new Promise((resolve) => setTimeout(resolve, ONE_LOOP_MS));
+    expect(await cdp.evaluate(said)).toBe(0);
+    expect(await cdp.evaluate(($) => $.value('[data-testid="quick-add-input"]'))).toBe(example);
+    await cdp.escapeOrDiscard();
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+  }, 60_000);
+
+  it('offers no example to pick while a stopped recording is still read', async () => {
+    const { cdp } = app;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (!(await cdp.evaluate(($) => $.has('[data-testid="editor"]')))) {
+        break;
+      }
+      await cdp.escapeOrDiscard();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'New event');
+    await cdp.showEditorView('assistant');
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-example"]'));
+    // Stopped in the quiet before the first phrase: no words are shown, and
+    // the recording is still read for a moment, its words to go over a
+    // pick. Noted as the line says so: reading an empty recording is quick.
+    await cdp.clickTestId('quick-add-mic');
+    // Recording, nothing heard yet (a stop while it still prepares only ends it).
+    await cdp.waitUntil(
+      ($) => $.el('[data-testid="quick-add-mic"]')?.dataset.listening === 'quiet',
+    );
+    const offeredWhileRead = await cdp.noteWhen(
+      ($) => $.text('[data-testid="quick-add-status"]') === 'Reading…',
+      ($) => $.el<HTMLButtonElement>('[data-testid="assistant-example"]')?.disabled === false,
+    );
+    await cdp.clickTestId('quick-add-mic');
+    await expect
+      .poll(() => offeredWhileRead().catch(() => 'not read yet'), { timeout: 10_000 })
+      .toBe(false);
+    // Read, it offers them again.
+    await cdp.waitUntil(
+      { timeoutMs: 10_000 },
+      ($) => $.el<HTMLButtonElement>('[data-testid="assistant-example"]')?.disabled === false,
+    );
+    await cdp.escapeOrDiscard();
+  }, 60_000);
+
   it('reduces background noise until Settings › Dictation turns it off, for both windows', async () => {
     const settings = await app.openSettings('dictation');
     const box = '[data-testid="reduce-background-noise"]';

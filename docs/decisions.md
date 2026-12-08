@@ -172,6 +172,15 @@ was cut (pruned 2026-11-17).
   repacked in, two shards; with the dev client a run took 49 minutes,
   18 before the first flow. The dev client with Metro stays for local
   runs and the live suite.
+- **iOS e2e repack without app.manifest** (2026-12-07, #420) — the
+  repack reads expo-updates as off (`E2E_REPACK`) and skips a manifest
+  that bundled the app twice; the app runs with expo-updates off. Tried
+  and dropped: booting the simulator after the setup. The setup then
+  ran as fast as the desktop e2e's, but the boot's slowdown moved onto
+  Maestro's restore and the first flows, and the first flow came no
+  sooner. Rejected: a separate job that bundles once (a serial stage
+  every shard waits on), two simulators per runner (CPU contention).
+  Open: the shard count, against about ten minutes of setup per shard.
 - **Flow branches on script flags** (2026-10-14, `todo/maestro-flow-flags`)
   — a `while`/`when` condition gets up to 7 s to come true, so the flows'
   "sheet still open?" clean-ups after a save (07, 08, 09, 12, 17, 22),
@@ -640,10 +649,11 @@ was cut (pruned 2026-11-17).
   column, the longest event others start inside moves to a rail at the
   left edge (two fifths at most, a stripe without words below 80 pt), and
   what still does not fit lies over the earlier blocks a step in. The day
-  view keeps plain columns. Rejected: a design per view (a day rearranged
-  on every switch or resize), a count for what does not fit, lanes with a
-  label per event, overlap alone. Open: what a tap on an iPhone week's
-  stripe should open (the event, or the day).
+  view keeps plain columns (on an iPhone, up to four abreast). Rejected: a
+  design per view (a day rearranged on every switch or resize), a count
+  for what does not fit, lanes with a label per event, overlap alone.
+  Open: what a tap on an iPhone week's stripe should open (the event, or
+  the day).
 - **iOS chevrons only where nothing else pages** (2026-11-30, #391) —
   Day, 2 Days and Week page by swiping, so their header drops ‹ › and
   keeps Today, which Nik found useful in every view; Month and Agenda
@@ -1515,6 +1525,16 @@ was cut (pruned 2026-11-17).
   Nik chose to publish it (2026-12-08); v5's hold (`worksOutDay`) stays.
   Rejected: mlx-lm's loop (2,048-token rows need over 48 GB). Open:
   capture's posters, several events and images; the iPhone's time.
+- **What can be said, shown where it is said** (2026-12-07, #418) — a new
+  item's empty Assistant offers three examples and "What can I say?", a
+  guide in the conversation's place: the calendar and list names the
+  prompt is given, examples by kind, Ask and three tips. Every example is
+  an open bench case's words that the shipped model passed (Nik: none
+  written for the guide); a new release checks them again. Rejected: an
+  onboarding step, a tip under the card, a Help menu entry, a Rename
+  button (Nik picked the guide alone), the user's own names put into an
+  example (words never measured). Open: English only; no link on a
+  saved item. Canvas: https://claude.ai/artifact/LceY4eKp14yj6rpxSZxb5c
 - **A calendar or a list said in words: the prompt lists the names, the
   model writes one, code looks it up** (2026-12-07, #416) — the draft
   job's prompt lists the calendars that can be written and the lists on
@@ -1702,7 +1722,7 @@ was cut (pruned 2026-11-17).
   iPhone sheet is full height, mic first. Reverses the header thread
   (#190, #191), the fleeting flash for a lasting mark, #188's half sheet
   and drafts behind it. Rejected: read-back, tracked changes, editing on
-  the calendar. Open: the follow-ups in todo.md (Tier 3).
+  the calendar. Open: the follow-ups in todo.md.
 - **The form rises out of the card; one question at a time** (2026-11-13,
   #313) — switching views, the form's title starts on the newest card's
   and rides up (Web Animations on the Mac; one shared value on the
@@ -2000,7 +2020,7 @@ was cut (pruned 2026-11-17).
   JSON report to diff two commits by. Measured, never gated. Rejected:
   exact-JSON snapshots (wording and dates drift), prompt variants as a
   parameter (two runs on two commits do), a CI gate (no model there).
-  Open: the gaps the baseline shows, listed in todo.md (Tier 3).
+  Open: the gaps the baseline shows, listed in todo.md.
 - **Notes and notifications from the words** (2026-10-26,
   `todo/quick-add-notes-notifications`; the Assistant's part superseded by #307, a finder phrase keeps it) — `extras.ts` reads the offsets
   ("remind me 30 minutes before", "eine Stunde vorher", "the day before",
@@ -2159,8 +2179,8 @@ was cut (pruned 2026-11-17).
   spelling is tried only for a word nothing in the whole index holds, a
   yes or no about hidden calendars; `near` and `suggestions` stay out
   for the same reason. Rejected: filtering the hits afterwards, an index
-  per grant. A query needs a word; its days reach two years ahead.
-  Open: no typo tolerance for agents; the cost of days in the past.
+  per grant. A query needs a word. Open: no typo tolerance for agents;
+  a last day kept within two years, for a cost #411 removed.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)
 
