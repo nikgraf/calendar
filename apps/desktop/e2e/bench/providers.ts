@@ -12,8 +12,7 @@ import { Temporal } from '@calendar/core';
 
 /**
  * The models the bench runs on, behind the app's own `LanguageModel`
- * seam: Apple's through the desktop helper binary, a served one over
- * Ollama's API (the request the app's model provider sends) or an
+ * seam: a served one over Ollama's API (the request the app's model provider sends) or an
  * OpenAI-compatible endpoint (its shape, with what the run joins to it:
  * the app also sends `reasoning_effort: "none"`). The helper also hears the recorded turns
  * (`listening.ts`) and answers the place lookup (`placeLookup.ts`).
@@ -175,126 +174,8 @@ export const findHelper = (): string | undefined => {
   return candidates.find((candidate) => candidate !== undefined && existsSync(candidate));
 };
 
-/** Apple's on-device model, as the helper answers `generateJson`. */
-export const helperModel = (helper: HelperClient): LanguageModel => ({
-  generateJson: async ({ jsonSchema, prompt }) => {
-    const result = (await helper.request('generateJson', { prompt, schema: jsonSchema })) as {
-      json: string;
-    };
-    return JSON.parse(result.json) as unknown;
-  },
-  status: async () => 'ready',
-});
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** What a required property holds when the words give nothing for it. */
-const NONE = 'none';
-
-/**
- * The schema with every property required but a yes-or-no one. Apple's
- * guided generation leaves out every optional property of a first phrase
- * (the title alone comes back, 70 times of 70), and fills the same
- * properties when they are required and may be empty: "" for a text, 0
- * for a number, "none" for a choice, an empty list. A yes-or-no has no
- * empty value, so it stays as it was: forced, an unsaid "all day" would
- * be an answer.
- */
-export const requiredSchema = (schema: unknown, optional = false): unknown => {
-  if (!isObject(schema)) {
-    return schema;
-  }
-  if (Array.isArray(schema['enum'])) {
-    return optional ? { ...schema, enum: [...schema['enum'], NONE] } : schema;
-  }
-  if (schema['type'] === 'array') {
-    return { ...schema, items: requiredSchema(schema['items']) };
-  }
-  if (schema['type'] !== 'object' || !isObject(schema['properties'])) {
-    return schema;
-  }
-  const required = new Set(
-    Array.isArray(schema['required']) ? (schema['required'] as Array<string>) : [],
-  );
-  const entries = Object.entries(schema['properties']);
-  const properties = Object.fromEntries(
-    entries.map(([key, property]) => [
-      key,
-      requiredSchema(property, optional || !required.has(key)),
-    ]),
-  );
-  const forced = entries
-    .filter(
-      ([key, property]) =>
-        required.has(key) || !isObject(property) || property['type'] !== 'boolean',
-    )
-    .map(([key]) => key);
-  return { ...schema, properties, required: forced.sort() };
-};
-
-const isEmptyText = (value: unknown): boolean =>
-  typeof value === 'string' && (value.trim() === '' || value.trim().toLowerCase() === NONE);
-
-/**
- * The answer without its empty values: what a required property held for
- * "nothing". A list loses its empty texts too (a model asked for "none"
- * writes `["none"]` as readily as `[]`); a number in a list stays, since
- * a notification at the start is a real 0.
- */
-export const withoutEmpties = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.filter((item) => !isEmptyText(item)).map(withoutEmpties);
-  }
-  if (!isObject(value)) {
-    return value;
-  }
-  return Object.fromEntries(
-    Object.entries(value)
-      .map(([key, item]) => [key, withoutEmpties(item)] as const)
-      .filter(
-        ([, item]) =>
-          !isEmptyText(item) && item !== 0 && !(isObject(item) && Object.keys(item).length === 0),
-      ),
-  );
-};
-
-/**
- * Said before the prompt, in the wording the table was measured with. A
- * longer one that also spoke of a draft ("no value to copy from a draft",
- * "never a list of empty values") scored 46 of 70 through the rules on
- * Apple's model, against 52 and 51 for this one: titles shrank to a name
- * ("Sarah" for a call with Sarah). A list of empty values is undone in
- * `withoutEmpties` instead. A turn that returns a draft may still read
- * this as "blank what the change does not mention": the unchanged rule
- * shows it where it happens.
- */
-const FILL_EVERY_FIELD =
-  'Every field must be in the answer. When the words give nothing for one, write "" for a text, 0 for a number, "none" for a choice and an empty list; where the lines below say to omit a field or leave it out, write that empty value.';
-
-/**
- * A model asked for every field, empty where the words give nothing, and
- * read back without the empties. Put it around the recorded model, so a
- * report keeps the prompt as sent and the answer as it came.
- */
-export const requiringEveryField = (model: LanguageModel): LanguageModel => ({
-  ...model,
-  generateJson: async ({ jsonSchema, prompt }) =>
-    withoutEmpties(
-      await model.generateJson({
-        jsonSchema: requiredSchema(jsonSchema),
-        prompt: `${FILL_EVERY_FIELD}\n${prompt}`,
-      }),
-    ),
-});
-
-/** What the helper says of the model: 'ready', or why not. */
-export const helperStatus = async (helper: HelperClient): Promise<string> => {
-  const result = (await helper.request('status', {})) as { detail?: string; status: string };
-  return result.status === 'ready'
-    ? 'ready'
-    : `${result.status}${result.detail ? ` (${result.detail})` : ''}`;
-};
 
 const GENERATE_TIMEOUT_MS = 120_000;
 
@@ -527,8 +408,6 @@ export const gitSha = (root: string): string => {
 
 /** A model to bench, as the MODEL_BENCH_* variables name it. */
 export interface BenchProvider {
-  /** What the provider puts around the recorded model, so the report keeps what was sent and what came. */
-  readonly around?: ((model: LanguageModel) => LanguageModel) | undefined;
   readonly model: LanguageModel;
   readonly name: string;
   /** What the run set that the name does not say; the report keeps it. */
@@ -536,35 +415,11 @@ export interface BenchProvider {
 }
 
 /**
- * The models the MODEL_BENCH_* variables name: Apple's through the
- * helper (unless MODEL_BENCH_APPLE=0), Ollama's, and any behind an
- * OpenAI-compatible endpoint. Both benches ask the same ones.
+ * The models the MODEL_BENCH_* variables name: Ollama's, and any behind
+ * an OpenAI-compatible endpoint. Every bench asks the same ones.
  */
-export const benchProviders = async (
-  helper: HelperClient | undefined,
-  log: (line: string) => void,
-): Promise<ReadonlyArray<BenchProvider>> => {
+export const benchProviders = (): ReadonlyArray<BenchProvider> => {
   const list: Array<BenchProvider> = [];
-  if (helper !== undefined && process.env['MODEL_BENCH_APPLE'] !== '0') {
-    let status: string;
-    try {
-      status = await helperStatus(helper);
-    } catch (error) {
-      status = `not answering (${error instanceof Error ? error.message : String(error)})`;
-    }
-    if (status === 'ready') {
-      list.push({ model: helperModel(helper), name: 'apple' });
-      if (process.env['MODEL_BENCH_APPLE_REQUIRED'] === '1') {
-        list.push({
-          around: requiringEveryField,
-          model: helperModel(helper),
-          name: 'apple-required',
-        });
-      }
-    } else {
-      log(`Apple's model is ${status}; left out.`);
-    }
-  }
   const ollamaUrl = process.env['MODEL_BENCH_OLLAMA_URL'] ?? 'http://localhost:11434';
   for (const name of (process.env['MODEL_BENCH_OLLAMA'] ?? '').split(',').filter(Boolean)) {
     list.push({ model: ollamaModel(ollamaUrl, name.trim()), name: `ollama:${name.trim()}` });

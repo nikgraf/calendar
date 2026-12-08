@@ -163,15 +163,13 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('ask bench', () => {
         }
         return;
       }
-      // No helper: Apple's model never asks a question.
-      const available = await benchProviders(undefined, log);
+      const available = benchProviders();
       if (available.length === 0) {
         log('No model to bench: name a served model (MODEL_BENCH_OLLAMA, MODEL_BENCH_OPENAI).');
       }
       for (const provider of available) {
         const recorded = recording(provider.model);
-        const model =
-          provider.around === undefined ? recorded.model : provider.around(recorded.model);
+        const { model } = recorded;
         const reports: Array<AskCaseReport> = [];
         for (const askCase of cases) {
           const prompt = promptOf(pipeline, askCase);

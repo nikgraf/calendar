@@ -1,15 +1,6 @@
 import { GENERAL_FINDER_SCHEMA, strictSchema } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  benchToday,
-  openAiExtra,
-  openAiJsonMode,
-  openAiRequest,
-  recording,
-  requiredSchema,
-  requiringEveryField,
-  withoutEmpties,
-} from './providers.ts';
+import { benchToday, openAiExtra, openAiJsonMode, openAiRequest, recording } from './providers.ts';
 
 const noop = (): void => undefined;
 
@@ -65,114 +56,6 @@ describe('recording', () => {
     ]);
     // The rest of the seam passes through.
     expect(await model.model.status()).toBe('ready');
-  });
-});
-
-const SCHEMA = {
-  additionalProperties: false,
-  properties: {
-    allDay: { type: 'boolean' },
-    date: { type: 'string' },
-    kind: { enum: ['event', 'task'], type: 'string' },
-    people: { items: { type: 'string' }, type: 'array' },
-    repeat: {
-      additionalProperties: false,
-      properties: {
-        count: { type: 'number' },
-        freq: { enum: ['daily', 'weekly'], type: 'string' },
-      },
-      type: 'object',
-    },
-    title: { type: 'string' },
-  },
-  required: ['kind', 'title'],
-  type: 'object',
-} as const;
-
-describe('requiredSchema', () => {
-  it('requires every property but a yes-or-no one, and gives an optional choice a "none"', () => {
-    expect(requiredSchema(SCHEMA)).toEqual({
-      ...SCHEMA,
-      properties: {
-        ...SCHEMA.properties,
-        repeat: {
-          ...SCHEMA.properties.repeat,
-          properties: {
-            count: { type: 'number' },
-            freq: { enum: ['daily', 'weekly', 'none'], type: 'string' },
-          },
-          required: ['count', 'freq'],
-        },
-      },
-      // `allDay` has no empty value to write: it stays optional.
-      required: ['date', 'kind', 'people', 'repeat', 'title'],
-    });
-    // A yes-or-no the schema itself requires stays required.
-    expect(
-      requiredSchema({
-        properties: { done: { type: 'boolean' }, note: { type: 'string' } },
-        required: ['done'],
-        type: 'object',
-      }),
-    ).toMatchObject({ required: ['done', 'note'] });
-  });
-
-  it('reads the empty values back as nothing said, inside a list of texts too', async () => {
-    expect(
-      withoutEmpties({
-        allDay: false,
-        date: ' ',
-        kind: 'event',
-        people: ['', 'none', 'Ben', ' None '],
-        reminders: [0, 10],
-        repeat: { count: 0, freq: 'none' },
-        title: 'Dinner',
-        uninvite: ['none'],
-      }),
-    ).toEqual({
-      allDay: false,
-      kind: 'event',
-      people: ['Ben'],
-      // A notification at the start is a real 0.
-      reminders: [0, 10],
-      title: 'Dinner',
-      uninvite: [],
-    });
-    const asked: Array<{ jsonSchema: unknown; prompt: string }> = [];
-    const model = requiringEveryField({
-      generateJson: async (request) => {
-        asked.push(request);
-        return { date: '', kind: 'event', title: 'Dinner' };
-      },
-      status: async () => 'ready',
-    });
-    expect(await model.generateJson({ jsonSchema: SCHEMA, prompt: 'Phrase: Dinner' })).toEqual({
-      kind: 'event',
-      title: 'Dinner',
-    });
-    expect(asked[0]?.jsonSchema).toEqual(requiredSchema(SCHEMA));
-    expect(asked[0]?.prompt).toMatch(/^Every field must be in the answer\..*\nPhrase: Dinner$/su);
-  });
-
-  it('is recorded as sent and as answered when it sits around the recorder', async () => {
-    const recorded = recording({
-      generateJson: async () => ({ date: '', kind: 'event', people: ['none'], title: 'Dinner' }),
-      status: async () => 'ready',
-    });
-    const calls = recorded.begin();
-    const model = requiringEveryField(recorded.model);
-    expect(await model.generateJson({ jsonSchema: SCHEMA, prompt: 'Phrase: Dinner' })).toEqual({
-      kind: 'event',
-      people: [],
-      title: 'Dinner',
-    });
-    expect(calls[0]?.prompt).toMatch(/^Every field must be in the answer/u);
-    expect(calls[0]?.answer).toEqual({
-      date: '',
-      kind: 'event',
-      people: ['none'],
-      title: 'Dinner',
-    });
   });
 });
 

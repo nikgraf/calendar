@@ -79,9 +79,7 @@ import { tunedTurn } from './tuned.ts';
  *
  *   MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
  *
- * Apple: the desktop helper binary (MODEL_BENCH_HELPER, or the package's
- * own build; MODEL_BENCH_APPLE=0 leaves it out, MODEL_BENCH_APPLE_REQUIRED=1
- * adds it a second time, asked for every field). Ollama: MODEL_BENCH_OLLAMA
+ * Ollama: MODEL_BENCH_OLLAMA
  * names the model (several, comma-separated), MODEL_BENCH_OLLAMA_URL the
  * server. An OpenAI-compatible endpoint: MODEL_BENCH_OPENAI (models,
  * comma-separated), MODEL_BENCH_OPENAI_URL (base, up to `/v1`),
@@ -552,15 +550,12 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
       }
       // A folder without Parakeet's files stops the run: its phrases would be Apple's words under Parakeet's name.
       await speech?.ready();
-      const available = await benchProviders(helper, log);
+      const available = benchProviders();
       if (available.length === 0) {
-        log(
-          'No model to bench: build the desktop helper (pnpm --filter @calendar/desktop build:helper), point MODEL_BENCH_HELPER at one, or name a served model (MODEL_BENCH_OLLAMA, MODEL_BENCH_OPENAI).',
-        );
+        log('No model to bench: name a served model (MODEL_BENCH_OLLAMA, MODEL_BENCH_OPENAI).');
       }
       const arms = available.flatMap((provider) =>
         pipelines().map((pipeline) => ({
-          around: provider.around,
           model: provider.model,
           name: `${provider.name}+${pipeline}`,
           pipeline,
@@ -569,10 +564,7 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('model bench', () => {
       );
       for (const provider of arms) {
         const recorded = recording(provider.model);
-        const model = {
-          begin: recorded.begin,
-          model: provider.around === undefined ? recorded.model : provider.around(recorded.model),
-        };
+        const model = { begin: recorded.begin, model: recorded.model };
         const reports: Array<CaseReport> = [];
         for (const benchCase of cases) {
           const book = books[benchCase.contacts];

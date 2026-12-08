@@ -351,7 +351,7 @@ export interface FinderCaseReport {
   readonly lang: string;
   readonly ms: number;
   readonly prompt: string;
-  /** What the arms read, where a provider's wrapper changed the answer (every field required). */
+  /** What the arms read, where a wrapper changed the answer: Apple's every-field arm, in reports from before 2026-12-08. */
   readonly read?: unknown;
   readonly text: string;
 }

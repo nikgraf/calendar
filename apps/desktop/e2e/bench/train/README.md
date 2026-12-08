@@ -671,7 +671,7 @@ find out:
 
 ```bash
 .venv/bin/python apps/desktop/e2e/bench/train/serve.py --model <model dir> --adapter-path <adapter dir>
-MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=tuned \
+MODEL_BENCH=1 E2E=1 MODEL_BENCH_PIPELINE=tuned \
   MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8089/v1 MODEL_BENCH_OPENAI=<a name for the report> \
   pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```

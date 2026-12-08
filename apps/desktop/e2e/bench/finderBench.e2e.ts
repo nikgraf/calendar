@@ -23,14 +23,7 @@ import {
   scoreOf,
 } from './finder.ts';
 import { namedCases } from './flips.ts';
-import {
-  benchProviders,
-  benchToday,
-  connectHelper,
-  findHelper,
-  gitSha,
-  recording,
-} from './providers.ts';
+import { benchProviders, benchToday, gitSha, recording } from './providers.ts';
 
 /**
  * The finder bench: find a time's sentences (`finder.json`) on each
@@ -138,8 +131,6 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
         lines.push(line);
       };
       const pipeline = pipelineOf();
-      const helperBinary = findHelper();
-      const helper = helperBinary === undefined ? undefined : connectHelper(helperBinary);
       // Beside, not among, the Assistant bench's reports: a folder of those is rescored as one.
       const outDir = join(
         process.env['MODEL_BENCH_OUT'] ?? join(ROOT, 'output', 'bench'),
@@ -184,17 +175,13 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
           }
           return;
         }
-        const available = await benchProviders(helper, log);
+        const available = benchProviders();
         if (available.length === 0) {
-          log(
-            'No model to bench: build the desktop helper (pnpm --filter @calendar/desktop build:helper), point MODEL_BENCH_HELPER at one, or name a served model (MODEL_BENCH_OLLAMA, MODEL_BENCH_OPENAI).',
-          );
+          log('No model to bench: name a served model (MODEL_BENCH_OLLAMA, MODEL_BENCH_OPENAI).');
         }
         for (const provider of available) {
-          // Recorded under any wrapper, so a report keeps what the model was sent and gave.
           const recorded = recording(provider.model);
-          const model =
-            provider.around === undefined ? recorded.model : provider.around(recorded.model);
+          const { model } = recorded;
           const reports: Array<FinderCaseReport> = [];
           for (const finderCase of cases) {
             const prompt =
@@ -230,7 +217,6 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
               lang: finderCase.lang,
               ms: Date.now() - started,
               prompt: call?.prompt ?? prompt,
-              ...(provider.around === undefined ? {} : { read }),
               text: finderCase.text,
             });
           }
@@ -264,7 +250,6 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('finder bench', () => {
           log(`   report: ${writeReport(outDir, report)}\n`);
         }
       } finally {
-        helper?.close();
         process.stdout.write(`${lines.join('\n')}\n`);
       }
       expect(cases.length).toBeGreaterThan(0);
