@@ -9,6 +9,7 @@ import {
   type AskTurn,
   buildTunedAskPrompt,
   buildTunedFinderPrompt,
+  type LanguageModel,
   prepareCaptureText,
   tunedAskAnswer,
   tunedCaptureAnswer,
@@ -33,6 +34,7 @@ import {
   recording,
 } from '../providers.ts';
 import { tunedAnswer, tunedExample, type TunedExample } from '../tuned.ts';
+import { exampleAddresses, realAddresses, withExampleAddresses } from './addresses.ts';
 import {
   asSaid,
   buildSaidPrompt,
@@ -128,6 +130,11 @@ import { agreedAnswer } from './votes.ts';
  *             (`askLabel.ts`), a follow-up shown the plan before it as
  *             the app keeps it; asked TRAIN_VOTES times like a turn
  *                                                     → askLabelled.jsonl
+ *   captureGenerate  the generator writes texts for capture, one batch
+ *             per capture brief (`captureTexts.ts`)   → captureTexts.jsonl
+ *   captureLabel  the teacher lists each text's events on the teacher's
+ *             capture prompt (`captureLabel.ts`), TRAIN_VOTES times
+ *                                                 → captureLabelled.jsonl
  *   export    each labelled turn as a chat a model is trained on, its
  *             days, times and repeat written as said where the two
  *             answers agree, each finder sentence on the finder's own
@@ -139,8 +146,17 @@ import { agreedAnswer } from './votes.ts';
  *             some drawn from the pool, or none (`drawnContainers`); the
  *             threads and sentences split into training and validation
  *                                             → train.jsonl, valid.jsonl
+ *   publish   the files calendar-models keeps of a version, copied to
+ *             TRAIN_PUBLISH_DIR (its `data/<version>/`)
  *
- *   TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
+ * Every answer of either model has its email addresses moved under
+ * example.com before it is written (`addresses.ts`), and the export and
+ * the copy that is published move any a file still holds.
+ *
+ *   TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,captureGenerate,captureLabel,export E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
+ *
+ * `round.sh data` beside this file runs it as a round does (README.md,
+ * "Running a round").
  *
  * Both models are served behind an OpenAI-compatible endpoint and only
  * models whose licence and whose API's terms allow training other models
@@ -194,7 +210,7 @@ const trainingModel = (role: Role, dir: string, step: string) => {
     total.hit += usage.prompt_cache_hit_tokens ?? 0;
     total.miss += usage.prompt_cache_miss_tokens ?? 0;
   };
-  const model = openAiModel(
+  const served = openAiModel(
     process.env['TRAIN_OPENAI_URL'] ?? 'https://api.deepseek.com',
     name,
     process.env['TRAIN_OPENAI_KEY'],
@@ -203,6 +219,11 @@ const trainingModel = (role: Role, dir: string, step: string) => {
     ),
     { jsonMode: openAiJsonMode(process.env['TRAIN_OPENAI_JSON'] ?? 'object'), onUsage },
   );
+  // No address outside the example domains reaches a file, whatever the brief told the model.
+  const model: LanguageModel = {
+    ...served,
+    generateJson: async (request) => withExampleAddresses(await served.generateJson(request)),
+  };
   return {
     model,
     name,
@@ -1542,9 +1563,13 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     (isValidation(id) ? valid : train).push(JSON.stringify(example));
     counted('capture', language);
   }
-  writeFileSync(join(dir, 'train.jsonl'), `${train.join('\n')}\n`);
-  writeFileSync(join(dir, 'valid.jsonl'), `${valid.join('\n')}\n`);
+  // Files written before the answers' addresses were rewritten (v6's capture texts) still hold
+  // some: no row is trained on one.
+  const addresses = [...train, ...valid].reduce((sum, row) => sum + realAddresses(row), 0);
+  writeFileSync(join(dir, 'train.jsonl'), `${train.map(exampleAddresses).join('\n')}\n`);
+  writeFileSync(join(dir, 'valid.jsonl'), `${valid.map(exampleAddresses).join('\n')}\n`);
   const stats = {
+    addresses,
     ask: ask.count,
     asSaid: asSaidCount,
     byFocus,
@@ -1562,6 +1587,52 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   };
   writeFileSync(join(dir, 'stats.json'), `${JSON.stringify(stats, null, 2)}\n`);
   log(`export: ${JSON.stringify(stats)}`);
+};
+
+/**
+ * The files calendar-models keeps of a version (`data/<version>/`): not the
+ * logs, the token counts (`usage.jsonl`) or the container probe.
+ */
+const PUBLISHED_FILES = [
+  'askLabelled.jsonl',
+  'askThreads.jsonl',
+  'captureLabelled.jsonl',
+  'captureTexts.jsonl',
+  'containers.json',
+  'finder.jsonl',
+  'finderLabelled.jsonl',
+  'labelled.jsonl',
+  'names.json',
+  'said.jsonl',
+  'stats.json',
+  'threads.jsonl',
+  'train.jsonl',
+  'valid.jsonl',
+] as const;
+
+/**
+ * The round's files as they are published, each address outside the
+ * example domains moved under example.com. The rows of a round made
+ * before the generator's answers were rewritten (v6) then differ from
+ * what its model was trained on in those domains alone.
+ */
+const publish = (dir: string, log: (line: string) => void): void => {
+  const to = process.env['TRAIN_PUBLISH_DIR'];
+  if (to === undefined || to.trim() === '') {
+    throw new Error('publish: TRAIN_PUBLISH_DIR names the folder, calendar-models/data/<version>');
+  }
+  mkdirSync(to, { recursive: true });
+  for (const file of PUBLISHED_FILES) {
+    const from = join(dir, file);
+    if (!existsSync(from)) {
+      log(`publish: ${file} is not there`);
+      continue;
+    }
+    const text = readFileSync(from, 'utf8');
+    const moved = realAddresses(text);
+    writeFileSync(join(to, file), exampleAddresses(text));
+    log(`publish: ${file}, ${String(moved)} addresses moved under example.com`);
+  }
 };
 
 describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', () => {
@@ -1583,6 +1654,7 @@ describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', (
           'captureGenerate',
           'captureLabel',
           'export',
+          'publish',
         ].includes(step),
     );
     expect(unknown).toEqual([]);
@@ -1631,6 +1703,9 @@ describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', (
       }
       if (steps.includes('export')) {
         exportData(dir, log);
+      }
+      if (steps.includes('publish')) {
+        publish(dir, log);
       }
     } finally {
       process.stdout.write(`${lines.join('\n')}\n`);
