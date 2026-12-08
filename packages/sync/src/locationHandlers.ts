@@ -56,8 +56,9 @@ const pastPlaces = new WeakMap<
  * How long the candidates wait for MapKit: a draft is being made, and
  * its title and times must not hang on a search (the helper's own
  * timeout is 15 s). Past it, the past places answer alone. Dictation's
- * other readings are asked beside the words as written, on the same
- * clock, so they add no wait.
+ * other readings are asked beside the words as written, each on this
+ * same clock: the lookup never takes longer, but one whose words took a
+ * place at once may wait for a slower reading up to it.
  */
 export const CANDIDATE_SEARCH_TIMEOUT = '3 seconds';
 /** Of the places offered, the readings' at most: the words as written keep the rest. */

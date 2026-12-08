@@ -2593,8 +2593,9 @@ gateway carries all of it. Details, limits and the threat model:
   itself, whatever the text finds: the past places each names, then one
   MapKit search each, kept when it resembles its reading and is nearby
   or where it says, on the text's own 3 s (`CANDIDATE_SEARCH_TIMEOUT`),
-  so they add no wait to the turn's 5 s, past which every candidate
-  would be dropped. Three at most are offered, marked with their reading
+  so the lookup stays within the turn's 5 s, past which every candidate
+  would be dropped (a text that took a place at once may still wait for
+  a slower reading up to the 3 s). Three at most are offered, marked with their reading
   (`alternative`) and never taken unasked: first, or right after the
   place the text took (`preselectedPlace`), which stays taken — a text
   that took the wrong place ("all garden") then offers the right one
