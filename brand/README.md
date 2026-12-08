@@ -1,6 +1,6 @@
 # Solunivo brand assets
 
-The **soft ivory icon** pairs an optically centered **24 in Inter Bold** with a mint curl and continuous blush backing. On the 1024 × 1024 master, the visible numerals span 493 × 305 px and center on (494, 486). The offset of 18 px left and 26 px up balances the folded corner. The horizontal logo uses **Inter SemiBold**, with the icon at **115% of the lettering’s visible height**. The interface palette in `tokens/tokens.json` is the one palette both apps draw with (light and dark follow the OS appearance); the dark icon is the iOS dev variant's.
+The **soft ivory icon** pairs a centered **24 in Inter Bold** with a mint curl and continuous blush backing. The visible numerals span 504 × 312 px on the 1024 × 1024 master and 610 × 377 px on the full-square iOS export. Both center on (512, 512) to the nearest pixel. The size in each frame keeps every date from 1 through 31 clear of the curl, with 22 the closest fit. The horizontal logo uses **Inter SemiBold**, with the icon at **115% of the lettering’s visible height**. The interface palette in `tokens/tokens.json` is the one palette both apps draw with (light and dark follow the OS appearance); the dark icon is the iOS dev variant's.
 
 ## Where files live
 
@@ -69,7 +69,7 @@ Light/dark lockup filenames describe their intended **background**. Both use the
 
 The macOS ICNS retains the selected transparent canvas, dimensional shading and folded silhouette. Forge references the committed file directly.
 
-The iOS export derives from the same master: the outer paper edges extend to fill an opaque square; the numeral and curl paths stay intact. Expo generates the required sizes from the PNG, and iOS applies its corner mask. See the [Expo icon guidance](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/#app-icon) and [Forge icon configuration](https://www.electronforge.io/guides/create-and-add-icons).
+The iOS export extends the paper edges to fill an opaque square. Its crop moves the center up by eight SVG units. The adapter recenters the date there and enlarges it by 2.65% within the crop, keeping the fold intact. Expo generates the required sizes from the PNG, and iOS applies its corner mask. See the [Expo icon guidance](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/#app-icon) and [Forge icon configuration](https://www.electronforge.io/guides/create-and-add-icons).
 
 The dev variant's icon is the dark master (`brand/icons/solunivo-dark.svg`). Its artwork covers the whole square, so a different flatten background changes nothing.
 
