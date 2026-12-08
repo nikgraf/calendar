@@ -102,8 +102,8 @@ const railDropAt = (
 /**
  * The rail's task inbox: the late ones, today's and the undated ones. A
  * row's checkbox completes it; the row itself opens the task editor. New
- * tasks come from "+ New" (its Task kind, with "No due date" for an
- * inbox add). A Google subtask sits in a nested list under its parent
+ * tasks come from "+ New" (its Task kind, with the Due row's None for
+ * an inbox add). A Google subtask sits in a nested list under its parent
  * when both are in one group (`nestSubtasks`). Rows carry no `title`
  * attribute: the grid's `[title^=…]` selectors must keep matching the
  * grid alone.

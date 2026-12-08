@@ -1,9 +1,14 @@
 import type { useTaskEditorModel } from '@calendar/app-state';
-import { SegmentedControl, type SegmentedOption } from '../ui/SegmentedControl.tsx';
+import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { LABEL_CLASS } from '../ui/fieldStyles.ts';
+import { type DueMode as Mode, dueModeOf, dueModes } from './dueModes.ts';
 
-/** What a task's due row holds: no day, a day, or a day at a time (Reminders only). */
-type DueMode = 'date' | 'none' | 'time';
+const LABEL: Record<Mode, string> = { date: 'Date', none: 'None', time: 'Date & time' };
+const TEST_ID: Record<Mode, string> = {
+  date: 'task-due-date',
+  none: 'task-due-none',
+  time: 'task-due-time',
+};
 
 type TaskModel = Pick<
   ReturnType<typeof useTaskEditorModel>,
@@ -15,21 +20,16 @@ type TaskModel = Pick<
  * · Date & time where the provider keeps a time (`withTime`, Reminders).
  * The form draws the fields of the chosen mode below it, so no field
  * sits there disabled waiting for a checkbox. None is left out where the
- * model keeps the day (a conversion, a read-only reminder, a rule the
- * form cannot show); a Google task's form without it keeps no control at
- * all. With no day, it says where the task shows instead.
+ * model keeps the day (`dueModes`); a Google task's form without it keeps
+ * no control at all. With no day, it says where the task shows instead.
  */
 export function DueMode({ taskModel, withTime }: { taskModel: TaskModel; withTime: boolean }) {
   const { addDueDate, clearDueDate, dated, setTimed, timed } = taskModel;
-  const mode: DueMode = !dated ? 'none' : withTime && timed ? 'time' : 'date';
-  const options: Array<SegmentedOption<DueMode>> = [
-    ...(clearDueDate ? [{ label: 'None', testId: 'task-due-none', value: 'none' as const }] : []),
-    { label: 'Date', testId: 'task-due-date', value: 'date' },
-    ...(withTime
-      ? [{ label: 'Date & time', testId: 'task-due-time', value: 'time' as const }]
-      : []),
-  ];
-  const choose = (next: DueMode) => {
+  const mode = dueModeOf({ dated, timed, withTime });
+  const options = dueModes({ canClear: clearDueDate !== undefined, dated, withTime }).map(
+    (value) => ({ label: LABEL[value], testId: TEST_ID[value], value }),
+  );
+  const choose = (next: Mode) => {
     if (next === 'none') {
       clearDueDate?.();
       return;
