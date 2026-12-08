@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 /** The note on disk and the Keychain, as the mocks below keep them. */
 const disk = {
   files: new Map<string, string>(),
+  /** Holds a Keychain write's answer back once the item is written, while set. */
+  hold: undefined as Promise<void> | undefined,
   keychain: new Map<string, string>(),
 };
 
@@ -32,7 +34,10 @@ vi.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK: 'afterFirstUnlock',
   deleteItemAsync: (key: string) => Promise.resolve(void disk.keychain.delete(key)),
   getItemAsync: (key: string) => Promise.resolve(disk.keychain.get(key) ?? null),
-  setItemAsync: (key: string, value: string) => Promise.resolve(void disk.keychain.set(key, value)),
+  setItemAsync: async (key: string, value: string) => {
+    disk.keychain.set(key, value);
+    await disk.hold;
+  },
 }));
 
 /** The module afresh, as at launch: it keeps the note it read. */
@@ -43,6 +48,7 @@ const launch = async () => {
 
 beforeEach(() => {
   disk.files.clear();
+  disk.hold = undefined;
   disk.keychain.clear();
 });
 
@@ -90,6 +96,27 @@ describe('model choice', () => {
     expect(choice.modelChoice().hasApiKey).toBe(false);
     expect(await choice.serverKey('https://models.example.com/v1/models')).toBeUndefined();
     expect(disk.keychain.size).toBe(0);
+  });
+
+  it('never hands the key for a new server to the one before, while it is being written', async () => {
+    const choice = await launch();
+    await choice.setModelChoice({ kind: 'openai' });
+    await choice.setModelChoice({ apiKey: 'sk-old', baseUrl: 'https://old.example.com/v1' });
+    const held = Promise.withResolvers<void>();
+    disk.hold = held.promise;
+    const saving = choice.setModelChoice({
+      apiKey: 'sk-new',
+      baseUrl: 'https://new.example.com/v1',
+    });
+    await vi.waitFor(() => {
+      expect([...disk.keychain.values()].join()).toContain('sk-new');
+    });
+    // The Keychain holds the new key and the note still names the old server.
+    expect(await choice.serverKey('https://old.example.com/v1/models')).toBeUndefined();
+    held.resolve();
+    await saving;
+    expect(await choice.serverKey('https://new.example.com/v1/models')).toBe('sk-new');
+    expect(await choice.serverKey('https://old.example.com/v1/models')).toBeUndefined();
   });
 
   it('drops the key with a switch of kind, and refuses a URL that is not http', async () => {

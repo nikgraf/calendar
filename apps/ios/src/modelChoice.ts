@@ -17,8 +17,10 @@ import { useSyncExternalStore } from 'react';
  * or any OpenAI-compatible endpoint. This iPhone's alone, as the Mac's is
  * its own: kept beside the app's other notes, never in the settings
  * document that travels between devices. An API key is kept in the
- * Keychain (as the Google tokens are), never in the note, and is sent
- * only to the origin it was entered for (`serverKey`).
+ * Keychain (as the Google tokens are), never in the note, with the origin
+ * it was entered for in the same item, and is sent only to that origin
+ * (`serverKey`): the item alone says whose key it is, so a check of the
+ * server before never reads the next server's key while it is written.
  */
 
 /** The choice as Settings shows it: whether a key is kept for this server, never the key. */
@@ -119,14 +121,36 @@ const write = (next: Note) => {
   }
 };
 
-/** The key kept for `url`'s origin; none for any other. */
-export const serverKey = async (url: string): Promise<string | undefined> => {
-  const current = note();
-  if (current.keyOrigin === undefined || current.keyOrigin !== originOf(url)) {
+/** The Keychain item: the key with the origin it was entered for. */
+interface KeyItem {
+  readonly key: string;
+  readonly origin: string;
+}
+
+const keyItemOf = (stored: string | null): KeyItem | undefined => {
+  if (stored === null) {
     return undefined;
   }
   try {
-    return (await getItemAsync(KEY_ITEM)) ?? undefined;
+    const item = JSON.parse(stored) as Partial<KeyItem>;
+    return typeof item.key === 'string' && typeof item.origin === 'string'
+      ? { key: item.key, origin: item.origin }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** The key kept for `url`'s origin; none for any other. */
+export const serverKey = async (url: string): Promise<string | undefined> => {
+  const origin = originOf(url);
+  const current = note();
+  if (origin === undefined || current.keyOrigin !== origin) {
+    return undefined;
+  }
+  try {
+    const item = keyItemOf(await getItemAsync(KEY_ITEM));
+    return item?.origin === origin ? item.key : undefined;
   } catch {
     return undefined;
   }
@@ -169,8 +193,13 @@ const apply = async (changes: ModelChoiceChanges): Promise<void> => {
     if (changes.apiKey.length > MAX_KEY_CHARS) {
       throw new Error('The key is too long.');
     }
-    await setItemAsync(KEY_ITEM, changes.apiKey, { keychainAccessible: AFTER_FIRST_UNLOCK });
-    draft = { ...draft, keyOrigin: originOf(draft.baseUrl) };
+    const origin = originOf(draft.baseUrl);
+    if (origin === undefined) {
+      throw new Error('The URL is not an http or https address.');
+    }
+    const item: KeyItem = { key: changes.apiKey, origin };
+    await setItemAsync(KEY_ITEM, JSON.stringify(item), { keychainAccessible: AFTER_FIRST_UNLOCK });
+    draft = { ...draft, keyOrigin: origin };
   }
   if (draft.keyOrigin === undefined) {
     await deleteItemAsync(KEY_ITEM).catch(() => undefined);

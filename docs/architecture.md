@@ -237,13 +237,17 @@ Ollama releases). Find a time asks with `think` (`generateJson`), and
 its sentences go without the switch, so a model that can reason does;
 one that answers nothing within 45 s is asked as any other question
 (each platform's fetch fails an aborted request its own way, so the
-time limit's signal says it ran out, not the error).
+time limit's signal says it ran out, not the error; the limit holds
+until the answer's body is read, since a server may send its headers
+first).
 The choice stays on the device, never in the settings document: the
 Mac's in `userData/model-provider.json` with the key as safeStorage
 ciphertext (a file without `jobs: "all"`, from before a server took
 every job, when it found a time alone, reads as the own model), the iPhone's in a note under `Paths.document` with the key
-in the Keychain (`apps/ios/src/modelChoice.ts`); a key is sent only to
-the origin it was entered for. A host that is not loopback gets a
+in the Keychain beside the origin it was entered for, in one item
+(`apps/ios/src/modelChoice.ts`), so a check of the server before never
+reads a new server's key mid-write; a key is sent only to the origin it
+was entered for. A host that is not loopback gets a
 notice in the Mac's Settings, and both Settings say what a server is
 sent. The model
 bench (`apps/desktop/e2e/bench/`, run by path with `MODEL_BENCH=1 E2E=1`)

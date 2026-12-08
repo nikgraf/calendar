@@ -224,20 +224,24 @@ const isTimeout = (error: unknown): boolean =>
   (error as { readonly name?: unknown }).name === 'TimeoutError';
 
 /**
- * One request with a time limit, on any platform's fetch. Each fetch
- * fails an aborted request its own way (Node's with the signal's reason,
- * React Native's with an AbortError, Expo's with a FetchError): only the
- * limit aborts this signal, so an aborted one is a request past its time.
+ * One request with a time limit, on any platform's fetch, its answer read
+ * (`read`) within the same limit: a server may send its headers at once
+ * and its body only once the model is done. Each fetch fails an aborted
+ * request its own way (Node's with the signal's reason, React Native's
+ * with an AbortError, Expo's with a FetchError or a cancelled read): only
+ * the limit aborts this signal, so an aborted one is a request past its
+ * time.
  */
-const fetchWithin = async (
+const fetchWithin = async <T>(
   fetchFn: Fetch,
   url: string,
   init: RequestInit,
   timeoutMs: number,
-): Promise<Response> => {
+  read: (response: Response) => Promise<T>,
+): Promise<T> => {
   const limit = timeLimit(timeoutMs);
   try {
-    return await fetchFn(url, { ...init, signal: limit.signal });
+    return await read(await fetchFn(url, { ...init, signal: limit.signal }));
   } catch (error) {
     throw limit.signal.aborted ? timeoutError(timeoutMs) : error;
   } finally {
@@ -265,48 +269,57 @@ export const probeServed = async (
   const base = trimmed(endpoint.baseUrl);
   try {
     if (endpoint.kind === 'ollama') {
-      const response = await fetchWithin(fetchFn, `${base}/api/tags`, {}, PROBE_TIMEOUT_MS);
-      if (!response.ok) {
-        return { error: `HTTP ${String(response.status)}`, models: [], reachable: false };
-      }
-      const body = (await response.json()) as { models?: Array<{ name?: string }> };
-      return {
-        models: (body.models ?? []).flatMap((entry) => (entry.name ? [entry.name] : [])),
-        reachable: true,
-      };
+      return await fetchWithin(fetchFn, `${base}/api/tags`, {}, PROBE_TIMEOUT_MS, readOllamaTags);
     }
-    const response = await fetchWithin(
+    return await fetchWithin(
       fetchFn,
       `${base}/models`,
       { headers: headers(key) },
       PROBE_TIMEOUT_MS,
+      readOpenAiModels,
     );
-    if (response.status === 401 || response.status === 403) {
-      return {
-        error: `HTTP ${String(response.status)} — the API key was refused`,
-        models: [],
-        reachable: false,
-        unauthorized: true,
-      };
-    }
-    if (!response.ok) {
-      // A server without the route (404, 405, 501) is up with nothing to
-      // list; any other failure is the server's.
-      const noRoute = response.status < 500 || response.status === 501;
-      return {
-        ...(noRoute ? {} : { error: `HTTP ${String(response.status)}` }),
-        models: [],
-        reachable: noRoute,
-      };
-    }
-    const body = (await response.json()) as { data?: Array<{ id?: string }> };
-    return {
-      models: (body.data ?? []).flatMap((entry) => (entry.id ? [entry.id] : [])),
-      reachable: true,
-    };
   } catch (error) {
     return { error: messageOf(error), models: [], reachable: false };
   }
+};
+
+/** Ollama's tag list, as a probe reads it. */
+const readOllamaTags = async (response: Response): Promise<EndpointProbe> => {
+  if (!response.ok) {
+    return { error: `HTTP ${String(response.status)}`, models: [], reachable: false };
+  }
+  const body = (await response.json()) as { models?: Array<{ name?: string }> };
+  return {
+    models: (body.models ?? []).flatMap((entry) => (entry.name ? [entry.name] : [])),
+    reachable: true,
+  };
+};
+
+/** An OpenAI-compatible server's model list, as a probe reads it. */
+const readOpenAiModels = async (response: Response): Promise<EndpointProbe> => {
+  if (response.status === 401 || response.status === 403) {
+    return {
+      error: `HTTP ${String(response.status)} — the API key was refused`,
+      models: [],
+      reachable: false,
+      unauthorized: true,
+    };
+  }
+  if (!response.ok) {
+    // A server without the route (404, 405, 501) is up with nothing to
+    // list; any other failure is the server's.
+    const noRoute = response.status < 500 || response.status === 501;
+    return {
+      ...(noRoute ? {} : { error: `HTTP ${String(response.status)}` }),
+      models: [],
+      reachable: noRoute,
+    };
+  }
+  const body = (await response.json()) as { data?: Array<{ id?: string }> };
+  return {
+    models: (body.data ?? []).flatMap((entry) => (entry.id ? [entry.id] : [])),
+    reachable: true,
+  };
 };
 
 /** Whether an endpoint can answer with its model, from what a probe of it found. */
@@ -435,48 +448,57 @@ const askWithThinkingSwitch = async (
   return servedAnswer(reply.text);
 };
 
-const postJson = (
+const postJson = <T>(
   question: ServedQuestion,
   url: string,
   body: object,
   timeoutMs: number,
-): Promise<Response> =>
+  read: (response: Response) => Promise<T>,
+): Promise<T> =>
   fetchWithin(
     question.fetch,
     url,
     { body: JSON.stringify(body), headers: headers(question.key), method: 'POST' },
     timeoutMs,
+    read,
   );
 
 /** A question over Ollama's own API. */
 const askOllama = (question: ServedQuestion): Promise<unknown> =>
-  askWithThinkingSwitch(question, async ({ thinkingSwitch, timeoutMs }) => {
+  askWithThinkingSwitch(question, ({ thinkingSwitch, timeoutMs }) => {
     const { endpoint, prompt, schema } = question;
-    const response = await postJson(
+    return postJson(
       question,
       `${trimmed(endpoint.baseUrl)}/api/chat`,
       ollamaChatRequest(endpoint.model, schema, prompt, { thinkingSwitch }),
       timeoutMs,
+      async (response): Promise<Reply> => {
+        if (!response.ok) {
+          throw new Error(`Ollama answered HTTP ${String(response.status)}`);
+        }
+        const body = (await response.json()) as { message?: { content?: unknown } };
+        return { text: contentOf(body.message?.content) };
+      },
     );
-    if (!response.ok) {
-      throw new Error(`Ollama answered HTTP ${String(response.status)}`);
-    }
-    const body = (await response.json()) as { message?: { content?: unknown } };
-    return { text: contentOf(body.message?.content) };
   });
 
 /** One ask over the OpenAI shape, with JSON mode or without it. */
-const askOpenAiOnce = async (
+const askOpenAiOnce = (
   question: ServedQuestion,
   { jsonMode, thinkingSwitch, timeoutMs }: Ask & { readonly jsonMode: boolean },
 ): Promise<Reply> => {
   const { endpoint, prompt, schema } = question;
-  const response = await postJson(
+  return postJson(
     question,
     `${trimmed(endpoint.baseUrl)}/chat/completions`,
     openAiChatRequest(endpoint.model, schema, prompt, { jsonMode, thinkingSwitch }),
     timeoutMs,
+    readOpenAiReply,
   );
+};
+
+/** An OpenAI-compatible server's answer: its text, or the status of a refusal. */
+const readOpenAiReply = async (response: Response): Promise<Reply> => {
   if (response.status === 400 || response.status === 422) {
     await response.body?.cancel();
     return { refused: response.status };

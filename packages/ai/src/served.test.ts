@@ -216,4 +216,51 @@ describe('a question that lets the model think', () => {
       }
     }
   });
+
+  it('runs out of time while its answer is still coming, after the headers', async () => {
+    // A server that sends its headers at once and its body only once the
+    // model is done: the time limit holds until the body is read, and the
+    // iPhone's fetch fails the read with an error of its own.
+    const timeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout');
+    Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: undefined });
+    vi.useFakeTimers();
+    try {
+      const thinking: Array<boolean> = [];
+      const fetchFn = (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string) as Record<string, unknown>;
+        thinking.push(!('think' in body));
+        if ('think' in body) {
+          return Promise.resolve(Response.json({ message: { content: '{"title":"Focus"}' } }));
+        }
+        const held = {
+          json: () =>
+            new Promise<unknown>((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () => {
+                reject(new Error('The operation was cancelled.'));
+              });
+            }),
+          ok: true,
+          status: 200,
+        };
+        return Promise.resolve(held as unknown as Response);
+      };
+      const answer = askServed({
+        endpoint: { baseUrl: 'http://think-body.local:11434', kind: 'ollama', model: 'gemma3' },
+        fetch: fetchFn,
+        key: undefined,
+        prompt: 'find 30 min tomorrow',
+        schema: undefined,
+        think: true,
+      });
+      const settled = answer.catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(await settled).toEqual({ title: 'Focus' });
+      expect(thinking).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+      if (timeout !== undefined) {
+        Object.defineProperty(AbortSignal, 'timeout', timeout);
+      }
+    }
+  });
 });
