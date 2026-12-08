@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { namedAmong, shownNames } from './containerNames.ts';
+import { nameReadings, namedAmong, shownNames } from './containerNames.ts';
 
 describe('shownNames', () => {
   it('lists the names in the order given, trimmed, one per spelling', () => {
@@ -46,5 +46,40 @@ describe('namedAmong', () => {
     expect(namedAmong('', shown)).toBeUndefined();
     expect(namedAmong(['Work'], shown)).toBeUndefined();
     expect(namedAmong(undefined, shown)).toBeUndefined();
+  });
+});
+
+describe('nameReadings', () => {
+  it('reads each name once, in the order given, as the prompt meets it', () => {
+    const long = `Q1 launch ${'x'.repeat(40)}`;
+    expect(nameReadings([' Work ', 'alex@example.com', long, 'work', 'Family'])).toEqual([
+      { kind: 'heard', name: 'Work' },
+      { kind: 'address', name: 'alex@example.com' },
+      { kind: 'long', name: long },
+      { kind: 'heard', name: 'Family' },
+    ]);
+  });
+
+  it('takes only an email address for an address, not any name with an @ in it', () => {
+    expect(nameReadings(['Work', 'Kids @ School', 'team@school']).map((each) => each.kind)).toEqual(
+      ['heard', 'heard', 'heard'],
+    );
+    expect(nameReadings(['Work', 'Alex.Lee@Example.co.uk'])[1]?.kind).toBe('address');
+  });
+
+  it('says which names fall past the first dozen', () => {
+    const many = Array.from({ length: 14 }, (_, index) => `Calendar ${String(index + 1)}`);
+    const readings = nameReadings(many);
+    expect(readings.filter((reading) => reading.kind === 'heard')).toHaveLength(12);
+    expect(readings.slice(12)).toEqual([
+      { kind: 'past', name: 'Calendar 13' },
+      { kind: 'past', name: 'Calendar 14' },
+    ]);
+  });
+
+  it('reads nothing where the prompt lists nothing to choose from', () => {
+    expect(nameReadings(undefined)).toEqual([]);
+    expect(nameReadings(['Work'])).toEqual([]);
+    expect(nameReadings(['Work', 'x'.repeat(41)])).toEqual([]);
   });
 });

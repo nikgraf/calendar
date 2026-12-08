@@ -670,6 +670,24 @@ export const useQuickAddModel = ({
     void submit(text, undefined, { field: false });
   };
 
+  /**
+   * Words the person picked (an example the Assistant offers): into the
+   * field as given words, so closing does not ask for them. The person
+   * took over, as a key typed into the field says: hands-free ends and a
+   * failed phrase's line goes. Not while a phrase is on its way
+   * (`maySay`): a recording still read would put its own words over them.
+   */
+  const pick = (text: string) => {
+    if (!canSay) {
+      return;
+    }
+    if (handsFreeRef.current) {
+      endVoice();
+    }
+    setError(null);
+    give(text);
+  };
+
   /** The microphone pressed as a button (a click from the keyboard, VoiceOver), or tapped. */
   const press = () => {
     switch (micPress({ handsFree, voice })) {
@@ -931,6 +949,8 @@ export const useQuickAddModel = ({
     give,
     /** Hands-free dictation is on, between phrases included. */
     handsFree,
+    /** An example picked: into the field, hands-free and a failed phrase's line ended; not while `canSay` is false (`pick`). */
+    pick,
     /** A first word of the phrase being recorded was heard. */
     heard,
     /** The microphone is held down: it listens through any pause until let go of. */
