@@ -73,7 +73,7 @@ The iOS export extends the paper edges to fill an opaque square. Its crop moves 
 
 The dev variant's icon is the dark master (`brand/icons/solunivo-dark.svg`). Its artwork covers the whole square, so a different flatten background changes nothing.
 
-Solunivo Beta, the desktop app built from every push to main, runs beside the production app. Its master (`brand/icons/solunivo-beta.svg`) is the default one with a plum pill above the date: BETA in Inter Bold 700 at 60 px with 0.08 em tracking, converted to outlines, in soft ivory (`#FFFAEC`), on a 96 px pill filled with the numerals' ink and centered over the 24. At 32 px the pill still shows as a plum bar. When the default master changes, carry the change over to the Beta master too.
+Solunivo Beta, the desktop app built from every push to main, runs beside the production app. Its master (`brand/icons/solunivo-beta.svg`) pairs the centered plum 24 and ivory face with an ultramarine curl and revealed page. When the default master changes, carry the change over to the Beta master too.
 
 The iOS adapter deliberately checks the named SVG shapes and fails if it cannot find them, so future master changes require an explicit review of the platform conversion. Changes to the Expo icon require a native rebuild; an OTA update alone cannot change the installed icon. Native dark/tinted switching and Icon Composer assets remain follow-up work.
 

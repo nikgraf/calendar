@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="solunivo-number-24-title solunivo-number-24-description">
-  <title id="solunivo-number-24-title">Solunivo Beta — 24 / Inter Bold</title>
-  <desc id="solunivo-number-24-description">Solunivo compact-curl icon with a soft ivory face, mint fold, continuous blush backing, and 24 set in Inter Bold 700, version 4.1, converted to vector outlines. 24 hours in a day: a clear connection to time, with room for work and life. The Beta app (built from every change to main) wears a plum BETA pill above the date, set in Inter Bold and converted to outlines.</desc>
+  <title id="solunivo-number-24-title">Solunivo Beta — Ultramarine</title>
+  <desc id="solunivo-number-24-description">Solunivo compact-curl icon with a soft ivory face, ultramarine fold, continuous blush backing, and 24 set in Inter Bold 700, version 4.1, converted to vector outlines. 24 hours in a day: a clear connection to time, with room for work and life.</desc>
   <defs>
     <linearGradient id="solunivo-number-24-base-color" x1="160" y1="0" x2="890" y2="0" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#F3D0C5" />
@@ -30,16 +30,16 @@
       <use href="#solunivo-number-24-curl-flap" />
     </clipPath>
     <linearGradient id="solunivo-number-24-mint" x1="785" y1="746" x2="875" y2="863" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#83AAA2" />
-      <stop offset=".5" stop-color="#BDD5CE" />
-      <stop offset="1" stop-color="#D1E3DB" />
+      <stop stop-color="#7590CC" />
+      <stop offset=".5" stop-color="#A6C0F2" />
+      <stop offset="1" stop-color="#C6D9F9" />
     </linearGradient>
     <linearGradient id="solunivo-number-24-mint-fold" x1="711" y1="676" x2="813" y2="773" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#E2F0E7" />
-      <stop offset=".2" stop-color="#C4DCD3" />
-      <stop offset=".54" stop-color="#ADCAC0" />
-      <stop offset=".83" stop-color="#84A79F" />
-      <stop offset="1" stop-color="#73968C" />
+      <stop stop-color="#DFEEFF" />
+      <stop offset=".2" stop-color="#AFCCFF" />
+      <stop offset=".54" stop-color="#84A8EE" />
+      <stop offset=".83" stop-color="#587AC2" />
+      <stop offset="1" stop-color="#3E60A1" />
     </linearGradient>
     <linearGradient id="solunivo-number-24-cream" x1="223" y1="122" x2="727" y2="886" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFDF5" />
@@ -61,8 +61,8 @@
       <stop offset="1" stop-color="#FAF0DE" stop-opacity=".72" />
     </linearGradient>
     <linearGradient id="solunivo-number-24-lip" x1="713" y1="675" x2="799" y2="775" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F8FFF5" stop-opacity=".95" />
-      <stop offset="1" stop-color="#D1E0C8" stop-opacity=".55" />
+      <stop stop-color="#F4FAFF" stop-opacity=".95" />
+      <stop offset="1" stop-color="#D0DEFA" stop-opacity=".55" />
     </linearGradient>
     <filter id="solunivo-number-24-shadow" x="-10%" y="-10%" width="120%" height="130%" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="11" />
@@ -87,10 +87,10 @@
     </g>
     <g id="solunivo-number-24-revealed-mint-page">
       <use href="#solunivo-number-24-mint-sheet" fill="url(#solunivo-number-24-mint)" />
-      <path d="M927 483C927 611 920 717 894 785C860 867 762 907 550 907" stroke="#E4F1E8" stroke-opacity=".58" stroke-width="2.5" clip-path="url(#solunivo-number-24-mint-clip)" />
+      <path d="M927 483C927 611 920 717 894 785C860 867 762 907 550 907" stroke="#E3EDFF" stroke-opacity=".58" stroke-width="2.5" clip-path="url(#solunivo-number-24-mint-clip)" />
       <g clip-path="url(#solunivo-number-24-mint-clip)">
-        <use href="#solunivo-number-24-free-edge" transform="translate(7 9)" stroke="#305C55" stroke-opacity=".52" stroke-width="22" filter="url(#solunivo-number-24-sheet-shadow)" />
-        <use href="#solunivo-number-24-free-edge" transform="translate(3 4)" stroke="#345D56" stroke-opacity=".28" stroke-width="8" filter="url(#solunivo-number-24-soft-edge)" />
+        <use href="#solunivo-number-24-free-edge" transform="translate(7 9)" stroke="#293D71" stroke-opacity=".52" stroke-width="22" filter="url(#solunivo-number-24-sheet-shadow)" />
+        <use href="#solunivo-number-24-free-edge" transform="translate(3 4)" stroke="#364E82" stroke-opacity=".28" stroke-width="8" filter="url(#solunivo-number-24-soft-edge)" />
       </g>
     </g>
     <g id="solunivo-number-24-calendar-face">
@@ -104,15 +104,11 @@
     <g id="solunivo-number-24-curled-underside">
       <use href="#solunivo-number-24-curl-flap" fill="url(#solunivo-number-24-mint-fold)" />
       <use href="#solunivo-number-24-crease" stroke="url(#solunivo-number-24-lip)" stroke-width="3.5" stroke-linecap="round" clip-path="url(#solunivo-number-24-flap-clip)" />
-      <use href="#solunivo-number-24-free-edge" stroke="#5A837B" stroke-opacity=".23" stroke-width="1.5" clip-path="url(#solunivo-number-24-flap-clip)" />
+      <use href="#solunivo-number-24-free-edge" stroke="#475D8E" stroke-opacity=".23" stroke-width="1.5" clip-path="url(#solunivo-number-24-flap-clip)" />
     </g>
     <g id="solunivo-number-24-date-24" fill="url(#solunivo-number-24-date-ink)">
       <path id="solunivo-number-24-digit-1" d="M257.59396 654.1308L257.59396 609.6556L364.33444 509.5864C377.94628 496.24384 388.42544 484.61964 395.77032 474.7138C403.1152 464.80796 406.78804 453.79024 406.78804 441.66064C406.78804 428.18304 402.37448 417.56964 393.54656 409.82044C384.71864 402.07124 373.56668 398.19624 360.08908 398.19624C346.07292 398.19624 334.85304 402.37448 326.42944 410.73016C318.00584 419.08584 313.79444 430.60896 313.79444 445.29952L254.76372 445.29952C254.76372 425.75712 259.2452 408.74252 268.20736 394.25412C277.16952 379.76572 289.60236 368.5798 305.50588 360.69556C321.4094 352.81132 339.73804 348.8692 360.4934 348.8692C381.78732 348.8692 400.38604 352.67628 416.28956 360.29124C432.19308 367.9062 444.558 378.38456 453.38592 391.72712C462.21384 405.06968 466.6274 420.43384 466.6274 437.8196C466.6274 449.00552 464.4376 460.0572 460.0572 470.97384C455.6768 481.89048 447.86048 494.12116 436.60664 507.66588C425.3528 521.2106 409.41612 537.41736 388.7958 556.28536L343.3098 601.16488L343.3098 603.38864L470.6706 603.38864L470.6706 654.1308Z" />
       <path id="solunivo-number-24-digit-2" d="M507.26156 600.5584L507.26156 551.83784L633.20724 352.9124L710.63452 352.9124L710.63452 550.82704L748.23628 550.82704L748.23628 600.5584L710.63452 600.5584L710.63452 654.1308L651.40164 654.1308L651.40164 600.5584ZM652.6146 550.82704L652.6146 420.83816L650.18868 420.83816L569.52684 548.40112L569.52684 550.82704Z" />
-    </g>
-    <g id="solunivo-number-24-beta-badge">
-      <rect x="369.805" y="168.435" width="263.39" height="96.00" rx="48.00" fill="url(#solunivo-number-24-date-ink)" />
-      <path transform="translate(413.805 238.265)" fill="#FFFAEC" d="M3.955 -0.000L3.955 -43.652L21.270 -43.652Q28.447 -43.652 32.065 -40.488Q35.684 -37.324 35.684 -32.432Q35.684 -28.564 33.442 -26.191Q31.201 -23.818 27.832 -23.057L27.832 -22.617Q30.293 -22.500 32.476 -21.211Q34.658 -19.922 36.021 -17.593Q37.383 -15.264 37.383 -12.041Q37.383 -8.584 35.684 -5.859Q33.984 -3.135 30.645 -1.567Q27.305 -0.000 22.383 -0.000ZM12.891 -7.354L20.625 -7.354Q24.580 -7.354 26.382 -8.877Q28.184 -10.400 28.184 -12.891Q28.184 -15.615 26.206 -17.402Q24.229 -19.189 20.859 -19.189L12.891 -19.189ZM12.891 -25.312L19.951 -25.312Q22.822 -25.312 24.727 -26.836Q26.631 -28.359 26.631 -30.996Q26.631 -33.369 24.946 -34.863Q23.262 -36.357 20.127 -36.357L12.891 -36.357ZM48.452 -0.000L48.452 -43.652L77.661 -43.652L77.661 -36.240L57.388 -36.240L57.388 -25.693L76.138 -25.693L76.138 -18.398L57.388 -18.398L57.388 -7.412L77.720 -7.412L77.720 -0.000ZM87.940 -36.240L87.940 -43.652L123.594 -43.652L123.594 -36.240L110.264 -36.240L110.264 -0.000L101.299 -0.000L101.299 -36.240ZM132.027 -0.000L146.939 -43.652L158.658 -43.652L173.951 -0.000L164.019 -0.000L160.650 -10.137L145.152 -10.137L141.900 -0.000ZM147.379 -17.139L158.336 -17.139L157.017 -21.064Q155.962 -24.404 154.908 -28.301Q153.853 -32.197 152.711 -36.650Q151.627 -32.139 150.630 -28.242Q149.634 -24.346 148.638 -21.064Z" />
     </g>
   </g>
 </svg>
