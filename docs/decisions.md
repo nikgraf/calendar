@@ -18,6 +18,9 @@ was cut (pruned 2026-11-17).
   bought; latent sol+luna+novo reading. Bundle ids `com.solunivo.desktop`
   and `com.solunivo.app`; the internal `@calendar/*` package scopes and
   the GitHub repo name were deliberately kept (#23).
+- **Mac beta icon** (2026-12-08, #427) — the ultramarine folded corner
+  distinguishes Beta in the Dock. It replaces the label from #423, which
+  shrank to a bar at small sizes, and keeps the centered plum 24.
 - **macOS distribution and updates** (2026-12-08, #423; replaces the
   CI-artifact record) — signed, notarized arm64 zips as GitHub releases of
   this repo, which the apps update themselves from (Squirrel.Mac, JSON
