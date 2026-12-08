@@ -701,9 +701,10 @@ separate: it also covers tasks, moves, discards and other-device writes.
   only where the words give one, and never the last day of several the
   draft it was shown has (the code keeps those days, and moves them with
   the first). A find-a-time sentence (`find 30 min
-  tomorrow morning | Focus`, the title after the bar) is answered on the
-  Assistant's finder prompt with what the finder's word rules read in it,
-  so the search is the one the app's own prompt gives on Apple's model;
+  tomorrow morning | Focus`, the title after the bar) is answered with
+  only what it says: a window (`today`, `tomorrow`, `this week`, `next
+  week`, `+N`), a part of the day or a meal (its bounds), weekdays by
+  name, a length only where one is said, the title;
   it offers one slot per free gap per day, so a check that wants several
   chips names a window of several days ("next week mornings"). A
   question to Ask your calendar is `words | when | answer | calendar`
@@ -713,7 +714,11 @@ separate: it also covers tasks, moves, discards and other-device writes.
   one like what was found, or to change it, and the editor's Assistant
   then reads the same words as a turn. A capture text (`Events from a
   text as JSON.`) is one event per line of the grammar, a span's day
-  part `+N..+M`, its first and last day.
+  part `+N..+M`, its first and last day. The general prompts a model
+  server gets are answered in the same grammar, as a general model
+  answers them (a phrase's answer always holds its day, a finder answer
+  comes under its schema), so a spec can stand a fake server in front of
+  the fixture; the fixture tells the prompts apart by their first line.
   Real models are measured, never gated:
   the model bench (`apps/desktop/e2e/bench/`, `MODEL_BENCH=1 E2E=1 pnpm
   exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts`) runs the
@@ -1206,10 +1211,12 @@ as a later step); `searchFilters` (the fixture model: a
 sentence to a date chip with its words left in the field, Undo; Enter
 routed by the words, a place and a person read, plain words opening the
 top result; Clear; kind and a calendar added by hand with no turn; the
-dates popover); `modelProvider` (a served model: a fake
-Ollama in the spec's own process with the fixture model behind it, find
-a time's sentence read over HTTP, Settings › AI Model's kind, Test and
-Save, no sentence while the server lacks the model); `reminders` (seeded Apple
+dates popover); `modelProvider` (a model server: a fake
+Ollama in the spec's own process with the fixture model behind it, a
+phrase, find a time's sentence, an Ask question and a paste read over
+HTTP on the general prompts, Settings › AI Model's kind, Test and Save,
+the notice while the server lacks the model or does not answer, back to
+the own model); `reminders` (seeded Apple
 rows); `contacts` (seeded Google rows and the guests of seeded past
 events, the one met most first); `appleCalendar` (the in-memory
 EventKit, read-only viewer, moves both ways); `location` (the picker and

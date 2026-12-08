@@ -34,9 +34,13 @@ EventMutations / repos                   (packages/sync/src/mutations.ts,
 SQLite (node:sqlite / op-sqlite)
 ```
 
-**AI** (all on-device, no cloud): prompts, JSON schemas, normalization and
-parsing live in `packages/ai` behind the `LanguageModel`, `SpeechToText`
-and `TextRecognizer` seams. The Assistant reads a phrase through a
+**AI** (on the device, unless the person chose a model server):
+prompts, JSON schemas, normalization and parsing live in `packages/ai`
+behind the `LanguageModel`, `SpeechToText` and `TextRecognizer` seams.
+The Assistant has four jobs — a phrase, find a time, Ask your calendar
+and capture — and one choice per device says which model does all four
+(`assistantJobs.ts`): its own model on the tuned prompts (`tunedJobs`),
+or a model server on the general prompts (`generalJobs`), never a mix. The Assistant reads a phrase through a
 `PhraseReader` (`phraseReader.ts`), on both platforms the tuned path
 (`tunedReader`, `tuned.ts`): a Qwen3.5 0.8B trained for these prompts
 (`apps/desktop/e2e/bench/train/`), the release both apps fetch named in
@@ -145,16 +149,15 @@ dialog; `apps/desktop/e2e/bench/sessionsReport.ts` reads the file.
 No audio is kept: that would take `SpeechBridge.swift` writing the
 recording out (a native change) and far more storage.
 
-Find a time runs on the same model once it is on the device
-(`tunedFinder.ts`, picked by each app's `useFinder`): told the job by
+Find a time runs on the same model (`tunedFinder.ts`): told the job by
 the prompt's first line ("Free time as JSON."), asked without a schema,
 its answer the finder's fields the words state, each read only where it
 has its type; what it leaves out is the code's default (the coming week,
-the finder's own length), and no word rule reads the sentence. Until
-then, Apple's model (or a served one on the Mac): the model extracts,
-the code decides. `grounding.ts` reads that finder's
-words itself — meal and part-of-day words, weekdays, windows, bounds and
-durations — and keeps a model value only where the words support it.
+the finder's own length), and no word rule reads the sentence. A model
+server gets the general prompt instead (`generalFinder.ts`: the job
+spelled out, under `GENERAL_FINDER_SCHEMA`, the model let think), read
+the same way. Without either, find a time shows the Assistant's notice
+where its phrase field was.
 A phrase said to the Assistant that asks for free time ("find 90 min for
 focus next week, mornings", "wann habe ich Zeit für …") is routed by
 code (`slotProposals.ts`, `isFinderPhrase`) to the finder prompt
@@ -165,8 +168,8 @@ free slots from the already-synced local events — busy is what
 the rule the agent gateway's free/busy shares — places each gap's slot
 at the named part of the day (`preferredTime`) and `rankSlotsAround`
 orders them by distance from it. Ask your calendar runs on the same
-model and on no other (`tunedAsk.ts`; the Mac's `useAskMode`, iOS's
-`useAsker`): the prompt's first line ("Calendar question as JSON.") and
+model (`tunedAsk.ts`; a server gets `generalAsk.ts`, read by the same
+`askReadingOf`): the prompt's first line ("Calendar question as JSON.") and
 the question, or for a follow-up the question asked before, its plan and
 the new one ("Asked before:", "Plan:", "Now:"), asked without a schema.
 The answer is a short plan in one key order — `words`, `calendar`,
@@ -187,8 +190,8 @@ plan; another question gets the model's notice. The ask bench
 `askLabel` steps (`train/dataset.e2e.ts`, the teacher's prompt in
 `generalAsk.ts`) write questions and their plans as rows on the
 job's own prompt, beside find a time's. Capture runs on the same model
-and on no other (`tunedCapture.ts`, `parseCapture.ts`; the Mac's
-`desktopAssistantModel`, iOS's `assistantCaptureModel`): the prompt's
+(`tunedCapture.ts`, `parseCapture.ts`; a server gets `generalCapture.ts`,
+its whole dates read by the same `tunedCaptureDrafts`): the prompt's
 first line ("Events from a text as JSON."), the day list and the text,
 cut at `TUNED_CAPTURE_TEXT_CHARS` (4,000 characters, as long as a
 training row's text), asked without a schema. The answer is
@@ -206,51 +209,55 @@ as rows on the job's prompt. Capture hands back the text it read as the
 drafts' notes (`captureNotes`: tidied as the model's text is, the quoted
 reply left out, links whole, at most 6000 characters and then ending in
 `…`). Desktop: renderer → preload IPC
-(the `model:*` channels: status, generate, prepare-speech, the
-`speech-*` ones dictation streams over, recognize-text) → main → the
-active provider
-(`apps/desktop/electron/modelProvider.ts`): by default the Swift helper
-child process (`apps/desktop/helper`, Foundation Models, SpeechAnalyzer
-and Vision over newline-JSON stdio; spawned lazily and supervised with
-restart backoff by `apps/desktop/electron/helperProcess.ts`), or —
-picked in Settings › AI Model — a model served over HTTP on this Mac:
-Ollama's own API (the JSON schema as `format`, `num_ctx` per call,
-`keep_alive`) or any OpenAI-compatible endpoint
-(`response_format: json_schema`; LM Studio, llama-server). Both routes
-ask the same way (`servedRequest.ts`; the model bench's Ollama path
-sends it too): the strict schema (every property required, an optional
-one nullable; the nulls come back out before the caller reads the
-answer) and thinking off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
+(the `model:*` channels: status, generate, helper-status,
+prepare-speech, the `speech-*` ones dictation streams over,
+recognize-text) → main. Dictation and text recognition go to the Swift
+helper child process (`apps/desktop/helper`, SpeechAnalyzer and Vision
+over newline-JSON stdio; spawned lazily and supervised with restart
+backoff by `apps/desktop/electron/helperProcess.ts`; `helper-status`
+pings it). `status` and `generate` reach the model server chosen in
+Settings › AI Model (`apps/desktop/electron/modelProvider.ts`); with the
+Assistant's own model chosen, the default, they answer unavailable and
+the renderer asks `assistant:*` instead. The iPhone asks a server from
+JS with `fetch` (`apps/ios/src/assistantRuntime.ts`); the Mac asks from
+main, so HTTP stays out of the renderer. A server is Ollama's own API
+(the JSON schema as `format`, `num_ctx` per call, `keep_alive`) or any
+OpenAI-compatible endpoint (`response_format: json_schema`; LM Studio,
+llama-server). Both apps ask the same way (`served.ts` in
+`packages/ai`: `askServed`, the probe behind Test and the status; the
+model bench's Ollama path sends it too): the strict schema (every
+property required, an optional one nullable; the nulls come back out
+before the caller reads the answer), JSON mode for a prompt without
+one, and thinking off (`think: false` on Ollama's API, `reasoning_effort: "none"` on the
 other, left out for an endpoint that refuses it or answers it with no
 text: a hosted model that cannot reason, gpt-oss under a schema on some
 Ollama releases). Find a time asks with `think` (`generateJson`), and
 its sentences go without the switch, so a model that can reason does;
-one that answers nothing within 45 s is asked as any other question. Only
-`generateJson` and `status` have that second home; dictation and text
-recognition stay with the helper. A host that is not loopback gets a
-notice in Settings: find a time's sentence leaves the Mac then. The model
+one that answers nothing within 45 s is asked as any other question.
+The choice stays on the device, never in the settings document: the
+Mac's in `userData/model-provider.json` with the key as safeStorage
+ciphertext, the iPhone's in a note under `Paths.document` with the key
+in the Keychain (`apps/ios/src/modelChoice.ts`); a key is sent only to
+the origin it was entered for. A host that is not loopback gets a
+notice in the Mac's Settings, and both Settings say what a server is
+sent. The model
 bench (`apps/desktop/e2e/bench/`, run by path with `MODEL_BENCH=1 E2E=1`)
 runs the Assistant's cases — a phrase and the changes a thread would
 make to it, as text or recordings — through the tuned path on any served
 model, the app's file on `llama-server` included (its README;
-docs/google-sync-and-testing.md → Unit tests). iOS reaches Apple's models via
-`@react-native-ai/apple` and Vision through the `solunivo-ocr` Expo
-module; why the model cannot run comes from the `solunivo-model-availability`
-module (Foundation Models' reason, bounded to 5 s). If that module cannot
-load, the package's asynchronous `getModelInfo` supplies the availability
-and reason under the same timeout. A stale dev client without that native
-API reports a failed check. Both hosts map the reason through `APPLE_REASON_STATUS`
-(packages/ai); `LanguageModel.availability` carries it with a failed
-check's error beside the status. Every entry point on Apple's model (find
-a time) checks through `useModelAvailability` (app-state): one check at a time (a request while
-one is out runs once more after it), a re-check on returning to the app,
-a 30 s poll while 'not-ready', and every Check Again answered even when
-nothing changed; Settings › Diagnostics (iOS) words it with
-`modelAvailabilityCopy.ts` and always asks the device's model, never the
-e2e fixture. The Assistant's own model has its own state on both apps
-(`AssistantModelState`): while it is not here the conversation shows
-`AssistantModelNotice` (the download, its progress, Try Again) and the
-editor opens on the Form. Dictation streams each phrase, as it is
+docs/google-sync-and-testing.md → Unit tests). iOS reaches Vision
+through the `solunivo-ocr` Expo module. Which model answers is one
+choice per device, read the same way on both apps (`assistantChoice.ts`
+in app-state): `assistantOf` builds the jobs and their status from the
+choice, and `createServerWatch` checks a chosen server — one check at a
+time (a request while one is out runs once more after it), again on
+returning to the app or window, and every 30 s while the server does
+not list the model. The Assistant's own model has its own state on both apps
+(`AssistantModelState`): while neither it nor a chosen server is here,
+the conversation, find a time, Ask and capture show
+`AssistantModelNotice` (the download, its progress, Try Again; with a
+server chosen, why it does not answer) and the editor opens on the
+Form. Dictation streams each phrase, as it is
 recorded, into one speech session (`packages/ai/swift/SpeechBridge.swift`,
 symlinked into the helper and the iOS module `solunivo-speech`): on the
 desktop the renderer's `getUserMedia` worklet sends 100 ms blocks of

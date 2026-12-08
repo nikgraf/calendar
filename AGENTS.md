@@ -11,10 +11,11 @@ fine-tuned Qwen3.5 0.8B, downloaded once when asked for, run by llama.cpp:
 llama.rn on the iPhone, a bundled `llama-server` on the Mac), and with
 it find a time, Ask your calendar (a question the model plans and code
 answers) and capture (the events in a pasted or shared text, or in what
-Vision reads off a photo) once it is downloaded; Apple's on-device AI
-(Foundation Models + SpeechAnalyzer + Vision) powers find-a-time until
-then, dictation and text recognition. Search uses no model: a text
-index over everything stored, filters as tokens.
+Vision reads off a photo). One choice per device sends all four jobs to
+a model server instead (Ollama or an OpenAI-compatible endpoint), asked
+with general prompts. Apple's language model is not used; Apple's
+SpeechAnalyzer and Vision do dictation and text recognition. Search
+uses no model: a text index over everything stored, filters as tokens.
 
 ## Monorepo map
 
@@ -51,7 +52,12 @@ index over everything stored, filters as tokens.
   on-device promise, the four steps, the phrases and speech models), the
   find-time prompt/normalize/parse pipeline, capture's prompt and
   reading (`tunedCapture.ts`, `parseCapture.ts`), Ask's prompt
-  and plan reading (`tunedAsk.ts`), the search's date reader
+  and plan reading (`tunedAsk.ts`), the general prompts a model server
+  is asked (`generalPhrase.ts`, `generalFinder.ts`, `generalAsk.ts`,
+  `generalCapture.ts`; the bench's plain arm and the training data's
+  teacher use them too), the four jobs as one set (`assistantJobs.ts`:
+  `tunedJobs` / `generalJobs`), the server request itself
+  (`served.ts`: Ollama and OpenAI shapes, the probe), the search's date reader
   (`searchDates.ts`), and the deterministic
   fixture model both e2e suites run on. Pure TypeScript; platform
   adapters live in the apps. Its Swift sources
@@ -83,10 +89,12 @@ index over everything stored, filters as tokens.
   calendar.db). `callTool` is the single entry point for an agent.
 - `packages/app-state` — `@effect/atom-react` atoms + React hooks
   (`useBackendMutations`, `useEventsInRangeStable`, `useSearch`,
-  `useSearchField`, `useAskThread`, …) and
-  the editor models shared by both apps.
+  `useSearchField`, `useAskThread`, …),
+  the editor models shared by both apps, and the Assistant's model
+  choice (`assistantChoice.ts`: which jobs a device asks, and the watch
+  on a chosen server).
 - `apps/desktop` — Electron (Forge, vite, `vp pack` main bundle); rpc over
-  an IPC frame channel; the Swift helper (`helper/`, Foundation Models +
+  an IPC frame channel; the Swift helper (`helper/`,
   SpeechAnalyzer + Vision + EventKit + Contacts + MapKit + a screen-capture
   watch over stdio; process owned by `electron/helperProcess.ts`); macOS 27
   is the floor of both (`LSMinimumSystemVersion` in `forge.config.cjs`,
@@ -107,10 +115,11 @@ index over everything stored, filters as tokens.
   settings codes off the router; `src/ui/EditorHost.tsx` owns every sheet;
   `src/settingsCodeInbox.ts` hands a code that arrives from outside to a
   reader); `@expo/ui` for
-  drop-in native controls; zero-hop direct backend; @react-native-ai/apple
-  for Apple's on-device model (find a time until the Assistant's model
-  is here); llama.rn for the Assistant's own model, which then finds a
-  time too, plans Ask's questions and reads captures
+  drop-in native controls; zero-hop direct backend; llama.rn for the
+  Assistant's own model, which reads phrases, finds a time, plans Ask's
+  questions and reads captures, or a model server chosen in Settings ›
+  Assistant (`src/modelChoice.ts`: the choice in a note, the key in the
+  Keychain, sent only to its origin)
   (`src/assistantRuntime.ts`: the download, offered by the Create lesson,
   Settings › Assistant and the Assistant's notice, Wi-Fi
   only unless mobile data is allowed; the Model Spike page measures with
@@ -200,7 +209,7 @@ commits by staging deliberately.
   be asked of MapKit, so the `voice` cases (Nik's recordings) measure the
   way from the voice to the draft and say which step lost a phrase.
   `finderBench.e2e.ts` beside it scores find a time's sentences
-  (`finder.json`) on the same models, with the word rules and without;
+  (`finder.json`) on the same models;
   `askBench.e2e.ts` scores Ask your calendar's questions (`ask.json`)
   part by part, as the app reads each plan.
   `apps/desktop/e2e/bench/train/round.sh` makes the next version of
@@ -378,8 +387,8 @@ commits by staging deliberately.
   model is real by default too; `CALENDAR_MODEL=fixture` (desktop, a
   spec's `model: 'fixture'`) / `EXPO_PUBLIC_CALENDAR_MODEL=fixture` (iOS
   bundle, on in CI) answer with the deterministic model and text
-  recognizer from `@calendar/ai` instead, the Assistant's tuned prompt
-  included (its grammar: `docs/google-sync-and-testing.md`); the
+  recognizer from `@calendar/ai` instead, the Assistant's tuned and
+  general prompts included (its grammar: `docs/google-sync-and-testing.md`); the
   harness also sets `CALENDAR_ASSISTANT_MODEL=off`, so no run asks to
   download the Assistant's model unless a spec points it at a file, and
   `CALENDAR_PARAKEET=off` (a spec's `parakeet: 'fixture'` for its
@@ -525,11 +534,10 @@ learned it, never only into a chat or a local memory file.
 - Never describe the app by comparison to another calendar product, in
   code, docs, the website or a PR: Nik wants no competitor's name in the
   repo.
-- Apple's on-device models are on their way out: the app moves to its own
-  model. Paths only Apple's models use (their availability notice, the
-  "not ready" fallback, prompt workarounds for them) get no polish; name
-  such a gap and leave it, but keep them working while they still run
-  the find-a-time fallback.
+- No Apple language model: the Assistant's jobs run on its own model or
+  on a model server the person chose. Apple's SpeechAnalyzer and Vision
+  stay for dictation and text recognition, and replacing them is not on
+  the backlog.
 - Build on a Google or EventKit behaviour only once it is verified: the
   "Verified …" sections of `docs/google-sync-and-testing.md`, or a probe
   against the live test account (ask Nik before the first live run). The
