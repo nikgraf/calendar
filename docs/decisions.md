@@ -18,20 +18,23 @@ was cut (pruned 2026-11-17).
   bought; latent sol+luna+novo reading. Bundle ids `com.solunivo.desktop`
   and `com.solunivo.app`; the internal `@calendar/*` package scopes and
   the GitHub repo name were deliberately kept (#23).
-- **macOS distribution** — a signed + notarized arm64 zip as a CI
-  artifact on every main push (`docs/distribution.md`). No universal
-  build (Intel Macs are outside the target group), no GitHub releases, no
-  auto-update while the repo is private (`update-electron-app` is wired
-  and inert — update.electronjs.org serves public repos only), crash
-  reporting off (privacy posture). The testing build embeds the RFC 8252
-  desktop OAuth client from a secret-fed file.
+- **macOS distribution and updates** (2026-12-08, #423; replaces the
+  CI-artifact record) — signed, notarized arm64 zips as GitHub releases of
+  this repo, which the apps update themselves from (Squirrel.Mac, JSON
+  feeds): Solunivo Beta, a third variant with its own bundle id and icon,
+  from every desktop push into one rolling prerelease `beta`; Solunivo as
+  `v<version>` once a bump passes the latest release. A sidebar line, no
+  dialog. No universal build, crash reporting off. Rejected:
+  update.electronjs.org (a third party sees every Mac's version), a Beta
+  switch inside one app (one profile, two channels), a release per Beta
+  push. Open: Squirrel ignores `LSMinimumSystemVersion`.
 - **macOS 27 minimum** (2026-11-03, `todo/macos-27-minimum`) — the
   desktop app needs macOS 27:
   `LSMinimumSystemVersion` in the packaged Info.plist
   (Finder's own alert below it) and a helper built for 27 (`.macOS(.v27)`,
   swift-tools 6.4), so the helper's OS guards, weak links and `osTooOld`
   answer are gone and the AI copy names Apple Intelligence, not an OS.
-  The helper-building jobs (e2e-reminders, package-smoke, testing-build)
+  The helper-building jobs (e2e-reminders, package-smoke, desktop-build)
   run on GitHub's `xcode-27` image (macOS 27, Xcode 27.1, a preview).
   Rejected: the plist key alone, which keeps a fallback no Mac can reach.
   Open: the TCC seed on the new image.
@@ -90,10 +93,10 @@ was cut (pruned 2026-11-17).
 - **Production and dev side by side** (2026-10-01, #100) — the real
   accounts live in the production app, test accounts in a dev variant
   next to it, on the Mac (a run from source) and on the phone
-  (`com.solunivo.app.dev`). **Two variants, not three**: no separately
-  packaged desktop dev app and no "beta" app in App Store Connect (a
-  second record and update channel, and the binary tested would no longer
-  be the one shipped). `APP_VARIANT` unset means production, so a release
+  (`com.solunivo.app.dev`). No separately packaged desktop dev app and
+  no "beta" app in App Store Connect (a second record and update channel,
+  and the binary tested would no longer be the one shipped). The desktop
+  got a third variant later, Solunivo Beta, with its updates (#423). `APP_VARIANT` unset means production, so a release
   job that forgets it cannot ship the dev identity, while a dev consumer
   that forgets it fails visibly. `app.config.js` is plain CommonJS: a
   `.ts` config is transpiled with Babel on every manifest request, which
