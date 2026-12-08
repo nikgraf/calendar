@@ -258,7 +258,7 @@ export const readAskAnswer = (answer: unknown, askCase: AskCase, today: string):
     today,
   );
 
-/** How the model is asked: the Assistant's model's own prompt, or the teacher's (`askLabel.ts`). */
+/** How the model is asked: the Assistant's model's own prompt, or the general one the teacher answers (`generalAsk.ts`). */
 export const ASK_PIPELINES = ['tuned', 'teacher'] as const;
 export type AskPipeline = (typeof ASK_PIPELINES)[number];
 

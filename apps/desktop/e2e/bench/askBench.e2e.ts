@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildTunedAskPrompt, TUNED_PROMPT_RELEASE } from '@calendar/ai';
+import { buildGeneralAskPrompt, buildTunedAskPrompt, TUNED_PROMPT_RELEASE } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   ASK_PIPELINES,
@@ -18,7 +18,6 @@ import {
 } from './ask.ts';
 import { namedCases } from './flips.ts';
 import { benchProviders, benchToday, gitSha, recording } from './providers.ts';
-import { buildAskLabelPrompt } from './train/askLabel.ts';
 
 /**
  * The ask bench: questions to Ask your calendar (`ask.json`), single and
@@ -31,7 +30,7 @@ import { buildAskLabelPrompt } from './train/askLabel.ts';
  * passes.
  *
  * MODEL_BENCH_PIPELINE=teacher asks the teacher's prompt instead
- * (`train/askLabel.ts`, the job spelled out), for a model that was not
+ * (`generalAsk.ts` in `@calendar/ai`, the job spelled out), for a model that was not
  * trained on the job: what the training labels are worth.
  *
  *   MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/askBench.e2e.ts
@@ -115,7 +114,7 @@ const reportsToRescore = (value: string): ReadonlyArray<string> =>
 
 const promptOf = (pipeline: AskPipeline, askCase: AskCase): string => {
   const asked = { before: askCase.before, question: askCase.text };
-  return pipeline === 'teacher' ? buildAskLabelPrompt(asked) : buildTunedAskPrompt(asked);
+  return pipeline === 'teacher' ? buildGeneralAskPrompt(asked) : buildTunedAskPrompt(asked);
 };
 
 describe.skipIf(process.env['MODEL_BENCH'] !== '1')('ask bench', () => {

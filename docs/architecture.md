@@ -185,7 +185,7 @@ plan; another question gets the model's notice. The ask bench
 (`askBench.e2e.ts`, `ask.json`) scores plans part by part as
 `askReadingOf` reads them, and the training data's `askGenerate` and
 `askLabel` steps (`train/dataset.e2e.ts`, the teacher's prompt in
-`train/askLabel.ts`) write questions and their plans as rows on the
+`generalAsk.ts`) write questions and their plans as rows on the
 job's own prompt, beside find a time's. Capture runs on the same model
 and on no other (`tunedCapture.ts`, `parseCapture.ts`; the Mac's
 `desktopAssistantModel`, iOS's `assistantCaptureModel`): the prompt's

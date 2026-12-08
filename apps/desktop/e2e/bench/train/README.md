@@ -36,7 +36,8 @@ Before the first step:
 
 - **What the round teaches is settled with Nik**: the next-round list of
   the last round's section below and of `todo.md`, as briefs in
-  `phrases.ts`, `captureTexts.ts`, `finderLabel.ts` or `askLabel.ts`, and
+  `phrases.ts` or `captureTexts.ts` and the general prompts in
+  `@calendar/ai` (`generalFinder.ts`, `generalAsk.ts`), and
   bench cases for each new thing before any data is made (the blind ones
   by a separate session that is told only the areas).
 - **calendar-models beside this checkout**, pulled:
@@ -175,7 +176,7 @@ are in the head of `dataset.e2e.ts` and pass through.
   purpose).
 - `finderLabel`: V4-Flash answers each through the app's finder prompt,
   with one line changed: a length only where the words give one
-  (`finderLabel.ts`), so the model learns to leave it out and the finder
+  (`generalFinder.ts` in `@calendar/ai`), so the model learns to leave it out and the finder
   searches its own.
 - `askGenerate`: V4-Pro writes questions to Ask your calendar, about 20
   threads for each of 88 ask briefs (two languages, four ways of asking,
@@ -184,7 +185,7 @@ are in the head of `dataset.e2e.ts` and pass through.
   answer, every thread with follow-ups. It is shown no case of the ask
   bench either.
 - `askLabel`: V4-Flash writes each question's plan through the teacher's
-  ask prompt (`askLabel.ts`: the job spelled out, which the tuned prompt
+  ask prompt (`generalAsk.ts` in `@calendar/ai`: the job spelled out, which the tuned prompt
   only names), `TRAIN_VOTES` times like a turn. A follow-up is shown the
   question before it and its plan as the app keeps it: held to the
   words, its calendar looked up (`askReadingOf`), on a today of its own
@@ -303,7 +304,7 @@ The fourth round changes all three:
 
 - **Every thread is labelled again**, the earlier rounds' too, on the
   teacher's prompt as it states the five readings and lets an answer
-  write its last day (`../plain.ts`).
+  write its last day (`generalPhrase.ts` in `@calendar/ai`).
 - **148 new briefs** after v2's 220, so no earlier brief changes its
   number and no thread its "today": the 22 earlier things to exercise in
   a sixth way of writing, `recognised` (a phrase as a speech recogniser

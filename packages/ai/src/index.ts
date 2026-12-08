@@ -31,3 +31,7 @@ export * from './lessonDemo.ts';
 export * from './readings.ts';
 export * from './dictationLanguages.ts';
 export * from './sessionLog.ts';
+export * from './generalPhrase.ts';
+export * from './generalFinder.ts';
+export * from './generalAsk.ts';
+export * from './generalCapture.ts';

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
   addHour,
+  buildGeneralCapturePrompt,
   buildTunedCapturePrompt,
   CAPTURE_TEXT_MARKER,
   prepareCaptureText,
@@ -13,7 +14,6 @@ import { searchWords, Temporal } from '@calendar/core';
 import { Schema } from 'effect';
 import { type Flip, flipLines } from './flips.ts';
 import { earlierRun, notCompared } from './report.ts';
-import { buildCaptureLabelPrompt } from './train/captureLabel.ts';
 
 /**
  * The capture bench's cases: a text a person pastes or shares (a mail, a
@@ -168,7 +168,8 @@ export const captureAsk = (pipeline: CapturePipeline, captureCase: CaptureCase):
   const asked = { referenceDate: captureCase.today, text };
   return {
     jsonSchema: undefined,
-    prompt: pipeline === 'tuned' ? buildTunedCapturePrompt(asked) : buildCaptureLabelPrompt(asked),
+    prompt:
+      pipeline === 'tuned' ? buildTunedCapturePrompt(asked) : buildGeneralCapturePrompt(asked),
     text,
   };
 };

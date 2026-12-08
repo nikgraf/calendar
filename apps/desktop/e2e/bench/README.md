@@ -55,8 +55,9 @@ A model is one half of a result; what runs around it is the other.
   model that was not trained for it has nothing to go by. Data, training and serving: `train/README.md`.
 - `plain`: one prompt per turn that states the product's conventions in
   prose and asks for the whole draft, the same code after it
-  (`plain.ts`). It is what a capable general model does on its own, and
-  the arm the training data's teacher answers.
+  (`generalPhrase.ts` in `@calendar/ai`, `plain.ts` here). It is what a
+  capable general model does on its own, the arm the training data's
+  teacher answers, and what the app asks a model server.
 
 The app's former arms (`app`: the rules pipeline over Apple's or a
 served model; `raw`: its prompts without the rules) left with the rules
@@ -361,7 +362,7 @@ took one more (2026-12-05):
   to-do. A name that is not one of the user's ("my fitness calendar")
   names none, and the words that say it are not the title's.
 
-The plain arm's prompt states them (`plain.ts`), since it is the prompt
+The plain arm's prompt states them (`generalPhrase.ts`), since it is the prompt
 the training data's teacher answers. A convention that changes later
 changes there, in the cases that hold the other reading and in this
 list, in one PR.
@@ -477,7 +478,7 @@ MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/askBench.e2e.ts
 ```
 
 `MODEL_BENCH_PIPELINE=teacher` asks the teacher's prompt instead
-(`train/askLabel.ts`: the job spelled out), for a model that was not
+(`generalAsk.ts` in `@calendar/ai`: the job spelled out), for a model that was not
 trained on it — what the training labels are worth. A case states every
 part (`ask.ts` says how): the answer, the words (any of a few readings,
 each a set of words), the days as said (worked out by the app's date

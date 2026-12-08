@@ -91,7 +91,7 @@ import { tunedTurn } from './tuned.ts';
  * MODEL_BENCH_PIPELINE lists what runs around the model, comma-separated:
  * `tuned` (the default: the app's prompt for a model trained on it,
  * `tuned.ts`) and `plain` (one prompt that states the conventions and
- * the schema, for a general model: `plain.ts`, the arm the training data's
+ * the schema, for a general model: `generalPhrase.ts` through `plain.ts`, the arm the training data's
  * teacher answers). MODEL_BENCH_RESCORE names earlier reports (files or
  * a folder of them) to score again by the checks as they are now, without
  * asking any model (`rescore.ts`).
