@@ -1503,6 +1503,15 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **Capture reads an image as text first, measured** (2026-12-08,
+  #424) — Vision's reading goes to the model, not the image: on v6 with
+  Qwen3.5 0.8B's own vision tower, 22 drawn images read 17 right through
+  Vision, 10 as the image alone and 12 as both. The image helped only
+  where the layout carries the meaning and misread German most, at four
+  times the prompt and a 205 MB projector. Rejected: the image instead
+  of the text or beside it; real screenshots as cases (people's data).
+  Open: real photos, a training round on images (blind image cases
+  first), the iPhone.
 - **Capture on the Assistant's model only, over several days**
   (2026-12-08, #421) — a pasted, shared or recognised text is a fourth
   job of the app's own model: one call over 4,000 characters, events
@@ -1987,10 +1996,9 @@ was cut (pruned 2026-11-17).
   checked only on the simulator.
 - **Capture from text or photo** (2026-10-04, #107) — OCR first, not
   image input: Vision reads the image on-device and the text goes to the
-  model; native image input exists only on OS 27 and
-  `@react-native-ai/apple` is text-only, so `TextRecognizer` is its own
-  seam (the permanent OS 26 path) rather than an image field on
-  `LanguageModel`. An undated item is dropped, never placed on today. Its
+  model, so `TextRecognizer` is its own seam rather than an image field
+  on `LanguageModel` (measured on the Assistant's model in #424). An
+  undated item is dropped, never placed on today. Its
   events open in the
   editor as drafts (a review list until #183), so "never an auto-save"
   holds. Desktop
