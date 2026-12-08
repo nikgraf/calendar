@@ -233,10 +233,13 @@ other, left out for an endpoint that refuses it or answers it with no
 text: a hosted model that cannot reason, gpt-oss under a schema on some
 Ollama releases). Find a time asks with `think` (`generateJson`), and
 its sentences go without the switch, so a model that can reason does;
-one that answers nothing within 45 s is asked as any other question.
+one that answers nothing within 45 s is asked as any other question
+(each platform's fetch fails an aborted request its own way, so the
+time limit's signal says it ran out, not the error).
 The choice stays on the device, never in the settings document: the
 Mac's in `userData/model-provider.json` with the key as safeStorage
-ciphertext, the iPhone's in a note under `Paths.document` with the key
+ciphertext (a file without `jobs: "all"`, from before a server took
+every job, when it found a time alone, reads as the own model), the iPhone's in a note under `Paths.document` with the key
 in the Keychain (`apps/ios/src/modelChoice.ts`); a key is sent only to
 the origin it was entered for. A host that is not loopback gets a
 notice in the Mac's Settings, and both Settings say what a server is
@@ -2057,8 +2060,8 @@ gateway carries all of it. Details, limits and the threat model:
   system's `screencapture` tool, `electron/captureHint.ts`), the
   `model:*` channels, the `reminders:status` / `contacts:status` /
   `appleCalendar:status` permission asks, `settings:open`,
-  `model:provider-*` (which model answers — Apple's helper or a model
-  served over HTTP, `electron/modelProvider.ts`: the choice, endpoint and
+  `model:provider-*` (which model answers — the Assistant's own or a
+  model served over HTTP, `electron/modelProvider.ts`: the choice, endpoint and
   model name in `userData/model-provider.json`, an API key only as
   safeStorage ciphertext, every window hears `model:providerChanged`),
   `settingsFile:*`, `auth:cancel`, `notifications:take`, `rpc:document`

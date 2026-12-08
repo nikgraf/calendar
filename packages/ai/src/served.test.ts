@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { GENERAL_FINDER_SCHEMA } from './generalFinder.ts';
 import {
+  askServed,
   type EndpointProbe,
   ollamaChatRequest,
   openAiChatRequest,
@@ -140,5 +141,47 @@ describe('whether a served model can answer', () => {
     expect(
       await probeServed({ baseUrl: 'https://api.example.com/v1', kind: 'openai' }, 'bad', refusing),
     ).toMatchObject({ reachable: false, unauthorized: true });
+  });
+});
+
+describe('a question that lets the model think', () => {
+  it('is asked again without thinking once its time ran out, whatever the fetch then throws', async () => {
+    // The iPhone's runtime: no AbortSignal.timeout, and a fetch that fails an
+    // aborted request with an error of its own (Expo's FetchError, React
+    // Native's AbortError), never the signal's TimeoutError.
+    const timeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout');
+    Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: undefined });
+    vi.useFakeTimers();
+    try {
+      const thinking: Array<boolean> = [];
+      const fetchFn = (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string) as Record<string, unknown>;
+        thinking.push(!('think' in body));
+        return 'think' in body
+          ? Promise.resolve(Response.json({ message: { content: '{"title":"Focus"}' } }))
+          : new Promise<Response>((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () => {
+                reject(new Error('fetch failed: The operation was aborted.'));
+              });
+            });
+      };
+      const answer = askServed({
+        endpoint: { baseUrl: 'http://think-timeout.local:11434', kind: 'ollama', model: 'gemma3' },
+        fetch: fetchFn,
+        key: undefined,
+        prompt: 'find 30 min tomorrow',
+        schema: undefined,
+        think: true,
+      });
+      const settled = answer.catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(await settled).toEqual({ title: 'Focus' });
+      expect(thinking).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+      if (timeout !== undefined) {
+        Object.defineProperty(AbortSignal, 'timeout', timeout);
+      }
+    }
   });
 });

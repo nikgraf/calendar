@@ -60,9 +60,10 @@ describe('model provider settings', () => {
     }
   });
 
-  it('keeps a server chosen before', async () => {
+  it('keeps a server chosen for all four jobs', async () => {
     const { provider } = await launch({
       baseUrl: 'http://studio.local:11434',
+      jobs: 'all',
       kind: 'ollama',
       model: 'gemma4:e2b',
     });
@@ -72,6 +73,19 @@ describe('model provider settings', () => {
       kind: 'ollama',
       model: 'gemma4:e2b',
     });
+  });
+
+  it('asks its own model where a server was chosen only to find a time, before every job could go there', async () => {
+    const { provider } = await launch({
+      baseUrl: 'http://studio.local:11434',
+      kind: 'ollama',
+      model: 'gemma4:e2b',
+    });
+    expect(provider.getModelProvider()).toEqual({
+      ...provider.PROVIDER_DEFAULTS.own,
+      hasApiKey: false,
+    });
+    await expect(provider.providerGenerate(undefined, 'Hi')).rejects.toThrow('no model server');
   });
 
   it('a kind switch made while a save encrypts its key applies after the save', async () => {
@@ -94,7 +108,7 @@ describe('model provider settings', () => {
       ...provider.PROVIDER_DEFAULTS.ollama,
       hasApiKey: false,
     });
-    expect(file()).toEqual(provider.PROVIDER_DEFAULTS.ollama);
+    expect(file()).toEqual({ ...provider.PROVIDER_DEFAULTS.ollama, jobs: 'all' });
   });
 
   it('a key the keychain will not keep is refused and the settings stay as they were', async () => {

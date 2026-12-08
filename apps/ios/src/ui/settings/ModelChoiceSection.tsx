@@ -2,6 +2,7 @@ import { type EndpointProbe, type ServedKind, SERVED_DEFAULTS } from '@calendar/
 import { type ModelChoice, useAction } from '@calendar/app-state';
 import { useRef, useState } from 'react';
 import {
+  modelChoice,
   type ModelChoiceView,
   setModelChoice,
   testServer,
@@ -89,7 +90,12 @@ function ServerFields({
   const save = () =>
     void saving.run(async () => {
       await setModelChoice({ ...(apiKey === '' ? {} : { apiKey }), baseUrl, model });
-      // Kept now: the field empties, as a kept key is never shown.
+      // The fields take what was kept (a URL without its trailing slash, a
+      // trimmed model), so they read as saved; the key field empties, as a
+      // kept key is never shown.
+      const kept = modelChoice();
+      setBaseUrl(kept.baseUrl);
+      setModel(kept.model);
       setApiKey('');
     });
 

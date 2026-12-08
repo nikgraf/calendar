@@ -169,6 +169,13 @@ const headers = (key: string | undefined): Record<string, string> => ({
   ...(key ? { Authorization: `Bearer ${key}` } : {}),
 });
 
+/** The failure of a request that ran past its time, on every platform. */
+const timeoutError = (ms: number): Error => {
+  const error = new Error(`no answer within ${String(ms / 1000)} s`);
+  error.name = 'TimeoutError';
+  return error;
+};
+
 /**
  * A signal that aborts a request past its time: the platform's own where
  * it has one (`AbortSignal.timeout`, which fails the request with a
@@ -180,9 +187,7 @@ const timeLimit = (ms: number): { readonly done: () => void; readonly signal: Ab
   }
   const controller = new AbortController();
   const timer = setTimeout(() => {
-    const error = new Error(`no answer within ${String(ms / 1000)} s`);
-    error.name = 'TimeoutError';
-    controller.abort(error);
+    controller.abort(timeoutError(ms));
   }, ms);
   return { done: () => clearTimeout(timer), signal: controller.signal };
 };
@@ -193,7 +198,12 @@ const isTimeout = (error: unknown): boolean =>
   error !== null &&
   (error as { readonly name?: unknown }).name === 'TimeoutError';
 
-/** One request with a time limit, on any platform's fetch. */
+/**
+ * One request with a time limit, on any platform's fetch. Each fetch
+ * fails an aborted request its own way (Node's with the signal's reason,
+ * React Native's with an AbortError, Expo's with a FetchError): only the
+ * limit aborts this signal, so an aborted one is a request past its time.
+ */
 const fetchWithin = async (
   fetchFn: Fetch,
   url: string,
@@ -203,6 +213,8 @@ const fetchWithin = async (
   const limit = timeLimit(timeoutMs);
   try {
     return await fetchFn(url, { ...init, signal: limit.signal });
+  } catch (error) {
+    throw limit.signal.aborted ? timeoutError(timeoutMs) : error;
   } finally {
     limit.done();
   }
