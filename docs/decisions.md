@@ -36,7 +36,7 @@ was cut (pruned 2026-11-17).
   `LSMinimumSystemVersion` in the packaged Info.plist
   (Finder's own alert below it) and a helper built for 27 (`.macOS(.v27)`,
   swift-tools 6.4), so the helper's OS guards, weak links and `osTooOld`
-  answer are gone and the AI copy names Apple Intelligence, not an OS.
+  answer are gone.
   The helper-building jobs (e2e-reminders, package-smoke, desktop-build)
   run on GitHub's `xcode-27` image (macOS 27, Xcode 27.1, a preview).
   Rejected: the plist key alone, which keeps a fallback no Mac can reach.
@@ -1724,7 +1724,7 @@ was cut (pruned 2026-11-17).
   Data from DeepSeek V4 (MIT, distillation allowed); Anthropic forbids
   training on Claude's outputs. The Assistant's phrase rules went (#182,
   #248, #302, #303 and three more) bar one day check; `grounding.ts`
-  stays for Apple's model, finder routing and `extras.ts`. Rejected: the
+  stays for finder routing and `extras.ts`. Rejected: the
   rules over Apple's model, llama.cpp in the helper, node-llama-cpp. Open: todo.md.
 - **A to-do's alerts from the Assistant** (2026-11-13, #315) — "remind me
   to call the bank tomorrow at 9, 10 minutes before" gives the to-do an
@@ -1811,15 +1811,13 @@ was cut (pruned 2026-11-17).
   0.001). Rejected: phrases from real use only (too slow to steer v3;
   they join as they come, tagged `phone`), a held-out folder outside the
   repo (not reproducible). Open: recordings for the new cases.
-- **On-device models only** — no data leaves the device, no API keys, no
-  per-request cost, works offline; this matches the app's posture. Apple's
-  ~3B Foundation Models handle extraction and classification, not
-  multi-step reasoning, so **the model parses intent, deterministic code
-  does the work** — which keeps the valuable logic in `packages/*`,
-  unit-testable with a fake provider. iOS through `@react-native-ai/apple`,
-  desktop through a Swift helper over stdio (Foundation Models is
-  Swift-only); the renderer owns the microphone. The Assistant has read
-  with the app's own model since #307, on the device as well.
+- **The model parses intent, code does the work** — by default nothing
+  leaves the device, nothing costs per request, and it works offline. A
+  small model handles extraction and classification, not multi-step
+  reasoning, so deterministic code in `packages/*` does the rest,
+  unit-testable with a fake provider; the renderer owns the microphone.
+  The Assistant reads with the app's own model (#307), or with a model
+  server the person chose (#429).
 - **Quick add, find a time, dictation** — one shared parser and a
   prefilled-editor hand-off, never an auto-save; find-a-time parses only
   the constraint sentence and a pure solver does the rest, chronological
@@ -1843,21 +1841,16 @@ was cut (pruned 2026-11-17).
   (their arms, `app` and `raw`, went with #307): through the rules a 1.7B
   model and Opus alike scored 53–62 of 70; without them Claude 65–66, a
   phone-size model 26 at most. Rejected: a plain prompt tuned per model.
-- **A served model beside Apple's** (2026-10-12, #184)
-  — the desktop can answer `generateJson` from a model served over HTTP
-  on this Mac: Ollama through its own API (the schema as `format`,
-  grammar-constrained like the helper's guided generation; `num_ctx` per
-  call since Ollama's default context is small; `keep_alive` so a
-  thread's turns do not reload the model) or any OpenAI-compatible
-  endpoint; picked in Settings › AI Model, with a Test that lists the
-  server's models. The choice, endpoint and model name are device-local
-  (`userData/model-provider.json`, never the settings document); a key is
-  safeStorage ciphertext only. Rejected: the provider in the renderer
-  (the CSP and the window-level rule keep HTTP in main), Ollama-only (the
-  OpenAI shape is free), an iOS endpoint over the LAN (another privacy
-  posture; left out). The bench runs a phrase set through the models side
-  by side — the evidence a Gemma download on iOS would need. Open: a
-  per-model context from `/api/show`.
+- **The Assistant's model, or a server you choose** (2026-12-08, #429;
+  replaces #184's served model beside Apple's) — one choice per device,
+  Mac and iPhone, for all four jobs: the Assistant's own model (the
+  default) or a model server, Ollama or any OpenAI-compatible endpoint,
+  asked the general prompts the bench's teacher answers. Apple's language
+  model leaves every job; its speech and Vision stay, and replacing them
+  is no backlog item (Nik). The choice and its key stay on the device,
+  the key sent only to its origin. Rejected: a choice per job, Apple's
+  model as a fallback, the tuned prompts on a server (job lines only the
+  trained model reads). Open: Ollama's context per model (todo.md).
 - **A served model thinks only to find a time** (2026-12-04, #405,
   #408) — both routes ask for every field (the strict schema) and send
   `think: false` / `reasoning_effort: "none"`, but for find a time's
@@ -2004,20 +1997,6 @@ was cut (pruned 2026-11-17).
   session and opens a new one; the module's error shows in Diagnostics.
   Rejected: closing the microphone for the reading (the fallback alone:
   words said meanwhile went unheard, up to Parakeet's 4 s).
-- **The model says why it is unavailable** (2026-10-10, #168) —
-  `ModelStatus` carries disabled / not-ready / unsupported (Apple
-  Intelligence switches itself off on a Siri-vs-Mac language mismatch); a
-  not-ready model is re-polled; no "Open System Settings" button, the
-  tooltip names the pane.
-- **iOS quick add says why the model is unavailable** (2026-10-16; the Assistant's part superseded by #307) — a
-  local Expo module reads Foundation Models' reason, since the package
-  answers only yes/no and patching it was declined (#31); generation stays
-  in the package. A failed or timed-out check is worded as a check that
-  failed, never as a model state; Check Again reports every answer (time
-  stamped, announced) and the technical details are collapsed text to
-  copy. The notice now shows for every status, a missing module and an old
-  iOS included. Open: the answers on a physical iPhone in each state,
-  checked only on the simulator.
 - **Capture from text or photo** (2026-10-04, #107) — OCR first, not
   image input: Vision reads the image on-device and the text goes to the
   model, so `TextRecognizer` is its own seam rather than an image field
