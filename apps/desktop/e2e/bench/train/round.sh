@@ -197,7 +197,7 @@ bench() {
     "MODEL_BENCH_OUT=$out" ${assistant:+"MODEL_BENCH_COMPARE=$assistant"} \
     pnpm exec vp test run --reporter=default apps/desktop/e2e/bench/modelBench.e2e.ts \
     > "$out/assistant.log" 2>&1 || echo "The phrase bench failed: $out/assistant.log"
-  env "${served[@]}" MODEL_BENCH_APPLE=0 "MODEL_BENCH_TODAY=$today" "MODEL_BENCH_OUT=$out/finder" \
+  env "${served[@]}" MODEL_BENCH_APPLE=0 "MODEL_BENCH_TODAY=$today" "MODEL_BENCH_OUT=$out" \
     ${finder:+"MODEL_BENCH_COMPARE=$finder"} \
     pnpm exec vp test run --reporter=default apps/desktop/e2e/bench/finderBench.e2e.ts \
     > "$out/finder.log" 2>&1 || echo "The finder bench failed: $out/finder.log"

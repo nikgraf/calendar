@@ -96,7 +96,10 @@ Then, with `export ROUND=v7 FROM=v6`, in this order:
    yes, `gh release create $ROUND --repo nikgraf/calendar-models <the two files> --notes-file <notes>`.
 8. **The switch**: `PUBLISHED_MODEL` (`packages/ai/src/assistantModel.ts`:
    bytes, SHA-256, URL, version) and `TUNED_PROMPT_RELEASE`
-   (`packages/ai/src/tuned.ts`) move together, with their test.
+   (`packages/ai/src/tuned.ts`) move together, with their test. The
+   Assistant's guide (`packages/ai/src/assistantGuide.ts`) shows only
+   open bench cases the shipped version passed: look each example's case
+   up in the new reports, and one it fails leaves the guide.
 9. **The data, published**: put the reports into `$ROUND/reports/`,
    named as the last version's in calendar-models' `reports/$FROM/`
    (`bench-`, `finder-bench-`, `ask-bench-` and `capture-bench-<day>-<commit>.json`,
