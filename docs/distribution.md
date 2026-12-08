@@ -144,7 +144,7 @@ pub_date, url}}]}`). It checks a minute after launch, then every hour and
 when the Mac wakes. A newer version downloads in the background, checked
 against the app's own signature, and installs when the app quits; until
 then the App menu's Check for Updates… reads Restart to Update and the
-main window's sidebar shows "Update ready · Restart". Nothing else
+main window's sidebar shows an "Update ready" card with Restart. Nothing else
 interrupts: a failed check is only logged (`[updates]` in
 `logs/main.log`), and after a failed download the hourly checks pause
 until the next launch or a manual check. The rules come from a probe of

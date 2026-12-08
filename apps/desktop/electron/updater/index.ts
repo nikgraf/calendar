@@ -20,7 +20,7 @@ import { createUpdateStore, type UpdateStore } from './store.ts';
  * (variantNames.ts names each feed). A check a minute after launch, then
  * every hour and on wake; a new version downloads in the background and
  * installs when the app quits. Until then the App menu says Restart to
- * Update and the main window's sidebar shows "Update ready · Restart"
+ * Update and the main window's sidebar shows an "Update ready" card with Restart
  * (`update:*` IPC); nothing interrupts.
  *
  * CALENDAR_UPDATER=off leaves it out (the e2e harness's default), and
