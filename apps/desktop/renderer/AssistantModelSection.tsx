@@ -95,7 +95,8 @@ function ModelItem({
  * becomes an event (`AssistantFlow`), the model it asks (`ModelSection`:
  * its own or a server), and the models on this Mac with where each
  * stands and its one action — the phrases model only while it is the one
- * chosen. The speech model's switch and Delete stay in Dictation.
+ * chosen, the list only while it has a row. The speech model's switch and
+ * Delete stay in Dictation.
  */
 export function AssistantModelSection() {
   const choice = useModelChoice();
@@ -127,33 +128,37 @@ export function AssistantModelSection() {
       <AssistantFlow sizes={{ phrases: PUBLISHED_MODEL.bytes, speech: PARAKEET_BYTES }} />
       <h3 className="mt-4 mb-2 text-xs font-medium text-ink-secondary">Reads with</h3>
       <ModelSection />
-      <h3 className="mt-4 text-xs font-medium text-ink-secondary">Models on this Mac</h3>
-      <ul className="divide-y divide-hairline">
-        {phrases === undefined ? null : (
-          <ModelItem model="phrases" onAction={runPhrases} status={phrases} />
-        )}
-        {speech === undefined ? null : (
-          <ModelItem model="speech" onAction={runSpeech} status={speech} />
-        )}
-      </ul>
-      <p className="mt-2 text-xs text-ink-secondary">
-        {FLOW_DOWNLOADS}
-        {speech === undefined ? null : (
-          <>
-            {' '}
-            The speech model’s switch and Delete are in{' '}
-            <button
-              className={TEXT_LINK_CLASS}
-              data-testid="assistant-open-dictation"
-              onClick={() => window.location.replace(`${SETTINGS_HASH}/dictation`)}
-              type="button"
-            >
-              Dictation
-            </button>
-            .
-          </>
-        )}
-      </p>
+      {phrases === undefined && speech === undefined ? null : (
+        <>
+          <h3 className="mt-4 text-xs font-medium text-ink-secondary">Models on this Mac</h3>
+          <ul className="divide-y divide-hairline">
+            {phrases === undefined ? null : (
+              <ModelItem model="phrases" onAction={runPhrases} status={phrases} />
+            )}
+            {speech === undefined ? null : (
+              <ModelItem model="speech" onAction={runSpeech} status={speech} />
+            )}
+          </ul>
+          <p className="mt-2 text-xs text-ink-secondary">
+            {FLOW_DOWNLOADS}
+            {speech === undefined ? null : (
+              <>
+                {' '}
+                The speech model’s switch and Delete are in{' '}
+                <button
+                  className={TEXT_LINK_CLASS}
+                  data-testid="assistant-open-dictation"
+                  onClick={() => window.location.replace(`${SETTINGS_HASH}/dictation`)}
+                  type="button"
+                >
+                  Dictation
+                </button>
+                .
+              </>
+            )}
+          </p>
+        </>
+      )}
     </section>
   );
 }

@@ -1,12 +1,14 @@
 import { FLOW_DOWNLOADS, FLOW_MODELS, type FlowModel, flowSteps, sizeLabel } from '@calendar/ai';
+import { useModelChoice } from '../../ai/assistantModel.ts';
 
 /**
  * How the Assistant works, as numbered steps down a rail: what is said,
- * the speech model, the phrases model, the card to save (`flowSteps`). A
- * step that runs on a download carries that model's size (raised in the
- * lesson's banner, which is drawn in `fill`). `compact` for the Create
- * lesson's "How it works", with where the downloads come from under it;
- * full size in Settings › AI Model, which says that itself.
+ * the speech model, the phrases model (or the model server chosen), the
+ * card to save (`flowSteps`). A step that runs on a download carries that
+ * model's size (raised in the lesson's banner, which is drawn in `fill`).
+ * `compact` for the Create lesson's "How it works", with where the
+ * downloads come from under it; full size in Settings › AI Model, which
+ * says that itself.
  */
 export function AssistantFlow({
   compact = false,
@@ -16,7 +18,11 @@ export function AssistantFlow({
   /** Each model's size, for its tag. */
   readonly sizes: Readonly<Record<FlowModel, number>>;
 }) {
-  const steps = flowSteps('Mac');
+  const choice = useModelChoice();
+  const steps = flowSteps(
+    'Mac',
+    choice === undefined || choice.kind === 'own' ? undefined : choice.baseUrl,
+  );
   return (
     <div data-testid="assistant-flow">
       <ol>

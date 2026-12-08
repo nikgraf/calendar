@@ -89,7 +89,8 @@ function ModelRows({
  * (`AssistantFlow`), the model it asks (`ModelChoiceSection`), and the
  * models on this iPhone — where each stands and its one action
  * (download, mobile data, try again), the phrases model only while it is
- * the one chosen. The speech model's switch and Delete stay in Dictation.
+ * the one chosen, the section only while it has a row. The speech model's
+ * switch and Delete stay in Dictation.
  */
 export function AssistantPage() {
   const { colors } = useTheme();
@@ -121,54 +122,56 @@ export function AssistantPage() {
         </RowSlot>
       </Section>
       <ModelChoiceSection />
-      <Section
-        footer={
-          speech === undefined
-            ? FLOW_DOWNLOADS
-            : `${FLOW_DOWNLOADS} The speech model’s switch and Delete are in Dictation.`
-        }
-        header="Models on This iPhone"
-      >
-        {own ? (
-          <ModelRows
-            model="phrases"
-            onAction={(kind) => {
-              if (kind === 'download') {
-                void download.agree('wifi');
-              } else if (kind === 'mobile') {
-                void download.allowMobileData();
-              } else {
-                void download.retry();
-              }
-            }}
-            status={phrases}
-          />
-        ) : null}
-        {speech === undefined ? null : (
-          <ModelRows
-            model="speech"
-            onAction={(kind) => {
-              const store = parakeet();
-              if (kind === 'download') {
-                void store.download('wifi');
-              } else if (kind === 'mobile') {
-                void store.allowMobileData();
-              } else {
-                void store.retry();
-              }
-            }}
-            status={speech}
-          />
-        )}
-        {speech === undefined ? null : (
-          <NavRow
-            href="/settings/dictation"
-            testID="assistant-speech-dictation"
-            title="Read With Parakeet"
-            value={speechState.on ? 'On' : 'Off'}
-          />
-        )}
-      </Section>
+      {!own && speech === undefined ? null : (
+        <Section
+          footer={
+            speech === undefined
+              ? FLOW_DOWNLOADS
+              : `${FLOW_DOWNLOADS} The speech model’s switch and Delete are in Dictation.`
+          }
+          header="Models on This iPhone"
+        >
+          {own ? (
+            <ModelRows
+              model="phrases"
+              onAction={(kind) => {
+                if (kind === 'download') {
+                  void download.agree('wifi');
+                } else if (kind === 'mobile') {
+                  void download.allowMobileData();
+                } else {
+                  void download.retry();
+                }
+              }}
+              status={phrases}
+            />
+          ) : null}
+          {speech === undefined ? null : (
+            <ModelRows
+              model="speech"
+              onAction={(kind) => {
+                const store = parakeet();
+                if (kind === 'download') {
+                  void store.download('wifi');
+                } else if (kind === 'mobile') {
+                  void store.allowMobileData();
+                } else {
+                  void store.retry();
+                }
+              }}
+              status={speech}
+            />
+          )}
+          {speech === undefined ? null : (
+            <NavRow
+              href="/settings/dictation"
+              testID="assistant-speech-dictation"
+              title="Read With Parakeet"
+              value={speechState.on ? 'On' : 'Off'}
+            />
+          )}
+        </Section>
+      )}
     </SettingsPage>
   );
 }
