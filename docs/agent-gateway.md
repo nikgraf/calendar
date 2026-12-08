@@ -44,9 +44,11 @@ enforces everything itself and is the **only** entry for agents.
 
 `list_calendars`, `list_task_lists`, `list_events`, `get_free_busy`,
 `find_free_slots`, `create_event`, `update_event`, `delete_event`,
-`respond_to_event`, `list_tasks`, `create_task`, `update_task` (includes
-complete/reopen; `dueDate: null` leaves the task with no due date),
-`delete_task`, `search`, `search_contacts`, `get_request`.
+`respond_to_event`, `list_tasks` (`includeUndated` adds the open tasks
+with no due day), `create_task` (without `dueDate`, a task with no due
+day), `update_task` (includes complete/reopen; `dueDate: null` leaves the
+task with no due date), `delete_task`, `search`, `search_contacts`,
+`get_request`.
 
 Deliberately absent: moving items between calendars or lists,
 conversions, accounts, settings, conflicts, the pending-op queue.
@@ -112,6 +114,15 @@ with nothing.
   core, the rule the app's own find-a-time applies too. An Apple event
   marked free still blocks: the Apple Calendar bridge does not read
   EventKit's `availability` (todo.md).
+- **An Apple calendar EventKit cannot read fails the read.** `list_events`,
+  `get_free_busy` and `find_free_slots` ask EventKit only when the
+  calendars they cover include an Apple one, and then strictly
+  (`loadEventsInRangeOrFail`): lost Calendars access or a bridge that does
+  not answer fails the call (`Failed`, its tag the bridge error's) and
+  names the calendars, so an empty read never passes for a free day. The
+  agent can name the other calendars in `calendars` to answer without
+  them. A Google account waiting for sign-in still answers from its stored
+  rows, as the app's own views do.
 - A field the provider cannot hold still fails with
   `UnsupportedForProviderError` (as `Unsupported`), never silently.
 

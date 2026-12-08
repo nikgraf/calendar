@@ -40,11 +40,14 @@ export const planCreateTask = (
     yield* checkText('title', title, MAX_TITLE);
     yield* checkText('notes', input.notes, MAX_NOTES);
     yield* checkText('url', input.url, MAX_URL);
-    if (!isIsoDate(input.dueDate)) {
+    if (input.dueDate !== undefined && !isIsoDate(input.dueDate)) {
       return yield* invalid('dueDate must be a real date in YYYY-MM-DD form.');
     }
     if (input.dueTime !== undefined && !CLOCK.test(input.dueTime)) {
       return yield* invalid('dueTime must be HH:MM (24h).');
+    }
+    if (input.dueDate === undefined && input.dueTime !== undefined) {
+      return yield* invalid('dueTime needs a due day: send dueDate with it.');
     }
     const plan: WritePlan<EventMutations> = {
       decision: decideWrite({
@@ -56,7 +59,7 @@ export const planCreateTask = (
       run: Effect.gen(function* () {
         const record = yield* (yield* EventMutations).createTask({
           accountId: list.accountId,
-          dueDate: input.dueDate,
+          ...(input.dueDate === undefined ? {} : { dueDate: input.dueDate }),
           ...(input.dueTime === undefined ? {} : { dueTime: input.dueTime }),
           ...(input.notes ? { notes: input.notes } : {}),
           ...(input.priority === undefined ? {} : { priority: input.priority }),
@@ -78,7 +81,7 @@ export const planCreateTask = (
       }),
       summary: summarize(titled('Create', 'task', title), [
         listLine(list.title, directory.accountLabel(list.accountId)),
-        dueLine(input.dueDate, input.dueTime),
+        input.dueDate === undefined ? 'Due: (none)' : dueLine(input.dueDate, input.dueTime),
         input.priority !== undefined && `Priority: ${input.priority}`,
         input.notes !== undefined && input.notes !== '' && textLine('Notes', input.notes),
         input.url !== undefined && textLine('Link', input.url),

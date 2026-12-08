@@ -165,6 +165,12 @@ export const ListTasksInput = Schema.Struct({
       description: 'Also return open tasks due before fromDate (default true).',
     }),
   ),
+  includeUndated: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        'Also return open tasks without a due day, after the dated ones (default false).',
+    }),
+  ),
   lists: Schema.optionalKey(
     Schema.Array(text('A task list `ref` from list_task_lists.')).annotate({
       description: 'Limit to these lists. Default: every list the grant covers.',
@@ -178,9 +184,13 @@ export const ListTasksInput = Schema.Struct({
 });
 
 export const CreateTaskInput = Schema.Struct({
-  dueDate: IsoDate.annotate({ description: 'Due day, YYYY-MM-DD.' }),
+  dueDate: Schema.optionalKey(
+    IsoDate.annotate({ description: 'Due day, YYYY-MM-DD. Leave out for a task with no due day.' }),
+  ),
   dueTime: Schema.optionalKey(
-    ClockTime.annotate({ description: 'Due time, HH:MM. Apple Reminders lists only.' }),
+    ClockTime.annotate({
+      description: 'Due time, HH:MM; needs dueDate. Apple Reminders lists only.',
+    }),
   ),
   list: text('The task list `ref` (from list_task_lists) to create the task in.'),
   notes: Schema.optionalKey(text('Notes for the task.')),
@@ -318,7 +328,7 @@ export const TOOLS = {
   }),
   find_free_slots: tool({
     description:
-      'Finds free slots of a given length inside daily wall-clock bounds, across every calendar the grant covers (including free/busy-only ones). All-day events and events marked free do not block time; declined and cancelled events are ignored.',
+      'Finds free slots of a given length inside daily wall-clock bounds, across every calendar the grant covers (including free/busy-only ones). All-day events and events marked free do not block time; declined and cancelled events are ignored. Fails, rather than answer, when an Apple calendar it covers cannot be read.',
     input: FindFreeSlotsInput,
     kind: 'read',
     name: 'find_free_slots',
@@ -326,7 +336,7 @@ export const TOOLS = {
   }),
   get_free_busy: tool({
     description:
-      'Returns merged busy blocks for a range, across every calendar the grant covers (including free/busy-only ones). No titles or details. All-day events and events marked free do not block time; declined and cancelled events are ignored.',
+      'Returns merged busy blocks for a range, across every calendar the grant covers (including free/busy-only ones). No titles or details. All-day events and events marked free do not block time; declined and cancelled events are ignored. Fails, rather than answer, when an Apple calendar it covers cannot be read.',
     input: GetFreeBusyInput,
     kind: 'read',
     name: 'get_free_busy',
@@ -349,7 +359,7 @@ export const TOOLS = {
     title: 'List calendars',
   }),
   list_events: tool({
-    description: `Lists events in a time range from the calendars this agent may read in full, repeating events expanded into occurrences. Free/busy-only calendars are not included — use get_free_busy for those. ${UNTRUSTED}`,
+    description: `Lists events in a time range from the calendars this agent may read in full, repeating events expanded into occurrences. Free/busy-only calendars are not included — use get_free_busy for those. Fails, rather than answer, when an Apple calendar it covers cannot be read. ${UNTRUSTED}`,
     input: ListEventsInput,
     kind: 'read',
     name: 'list_events',
@@ -364,7 +374,7 @@ export const TOOLS = {
     title: 'List task lists',
   }),
   list_tasks: tool({
-    description: `Lists tasks by due day, plus open overdue ones. Tasks without a due day are not listed. ${UNTRUSTED}`,
+    description: `Lists tasks by due day, plus open overdue ones, and with includeUndated the open tasks without a due day. ${UNTRUSTED}`,
     input: ListTasksInput,
     kind: 'read',
     name: 'list_tasks',
