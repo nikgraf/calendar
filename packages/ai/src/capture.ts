@@ -155,52 +155,74 @@ export const captureNotes = (raw: string): string => {
 /** How far in the past a date may lie before an unstated year is read as "next year". */
 export const PAST_GRACE_DAYS = 30;
 
-/** How many words before a year a date's day may stand: "7 de diciembre de 2026". */
-const DATE_WORDS_BEFORE_YEAR = 4;
+/** How many words after a year a date written year first may stand in: "2026. december 7.". */
+const DATE_WORDS_AFTER_YEAR = 3;
 /** A number that may be a day of the month: one or two digits of their own, never a clock's ("09:12"). */
 const DAY_NUMBER = /(?<![\d:])\d{1,2}(?![\d:])/gu;
 
-const dayNumbers = (text: string): ReadonlyArray<number> =>
-  Array.from(text.matchAll(DAY_NUMBER), ([digits]) => Number(digits)).filter(
+const dayNumbers = (words: ReadonlyArray<string>): ReadonlyArray<number> =>
+  Array.from(words.join(' ').matchAll(DAY_NUMBER), ([digits]) => Number(digits)).filter(
     (day) => day >= 1 && day <= 31,
   );
 
+interface DayOfYear {
+  readonly day: number;
+  readonly month: number;
+}
+
 /**
- * Whether one line gives a date its year (`textGivesYear`): a word holds
- * the year as a number of its own and either names no day at all or
- * names that date — in the word itself with its day and month
- * ("14.03.2026", "2026-03-14"), or among the few words before it on the
- * line with its day ("14 March 2026", "March 14, 2026").
+ * Whether the numbers of one written date are `date`'s: its day is among
+ * them, and its month too where there is more than one ("14.03.2026",
+ * "2026년 12월 7일").
  */
-const lineGivesYear = (
-  line: string,
-  { day, month, year }: { readonly day: number; readonly month: number; readonly year: RegExp },
-): boolean => {
+const namesDate = (numbers: ReadonlyArray<number>, { day, month }: DayOfYear): boolean =>
+  numbers.includes(day) && (numbers.length < 2 || numbers.includes(month));
+
+/**
+ * Whether the year in `words[at]` is given to the date (`textGivesYear`).
+ * The line before it may hold the date's day: "14 March 2026", "March 14,
+ * 2026", "28 February – 2 March 2026", "12, 19 and 26 March 2026". Else
+ * the word itself may be the date ("14.03.2026", "2026-03-14"). Else a day
+ * before it is another day's ("7 December 2026"). With none, the date may
+ * follow it, written year first ("2026. december 7."). With no day around
+ * it at all the year stands alone and is given ("Pi day 2026"), but not
+ * after "©": a copyright year dates the text, not an event in it.
+ */
+const yearGiven = (words: ReadonlyArray<string>, at: number, date: DayOfYear): boolean => {
+  const word = words[at] ?? '';
+  const before = dayNumbers(words.slice(0, at));
+  if (before.includes(date.day)) {
+    return true;
+  }
+  const inWord = dayNumbers([word]);
+  if (inWord.length > 0) {
+    return namesDate(inWord, date);
+  }
+  if (before.length > 0) {
+    return false;
+  }
+  const after = dayNumbers(words.slice(at + 1, at + 1 + DATE_WORDS_AFTER_YEAR));
+  if (after.length > 0) {
+    return namesDate(after, date);
+  }
+  return !word.startsWith('©') && words[at - 1] !== '©';
+};
+
+/** Whether one line gives a date its year (`yearGiven`), at any place the year is written on it. */
+const lineGivesYear = (line: string, date: DayOfYear & { readonly year: RegExp }): boolean => {
   const words = line.split(/\s+/u);
-  return words.some((word, index) => {
-    if (!year.test(word)) {
-      return false;
-    }
-    const inWord = dayNumbers(word);
-    if (inWord.length > 0) {
-      return inWord.includes(day) && inWord.includes(month);
-    }
-    const before = dayNumbers(
-      words.slice(Math.max(0, index - DATE_WORDS_BEFORE_YEAR), index).join(' '),
-    );
-    return before.length === 0 || before.includes(day);
-  });
+  return words.some((word, at) => date.year.test(word) && yearGiven(words, at, date));
 };
 
 /**
  * Whether the text gives `isoDate` its year: the year, as a number of its
- * own, is written somewhere with no other day — alone ("Pi day 2026",
- * "Festival 2026") or with that date (`lineGivesYear`). A year written
- * only with other days dates something else, such as the mail's sent
- * line ("7 December 2026"). A date is read on its line: a year that
- * starts one stands alone. Only numbers are compared, so a sent line on
- * the same day of another month, its month written as a word, still
- * counts.
+ * own, is written somewhere with that date or with no day at all
+ * (`yearGiven`). A year written only with other days dates something
+ * else, such as the mail's sent line ("7 December 2026"). A date is read
+ * on its line, so a sent line on a line of its own never takes the day
+ * of the event above it. Only numbers are compared: a month written as a
+ * word is not read ("December 2026" in a heading stands alone, and a sent
+ * line on the same day of another month still counts).
  */
 export const textGivesYear = (isoDate: string, text: string): boolean => {
   const { day, month, year } = Temporal.PlainDate.from(isoDate);

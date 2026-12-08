@@ -171,6 +171,16 @@ describe('resolveUnstatedYear', () => {
     }
   });
 
+  it('keeps the first days of a range or a list whose year is written after the last', () => {
+    for (const [date, text] of [
+      ['2026-02-28', 'Festival 28 February – 2 March 2026'],
+      ['2026-03-14', 'Festival 14.03. – 16.03.2026'],
+      ['2026-03-12', 'Concerts on 12, 19 and 26 March 2026'],
+    ] as const) {
+      expect(resolveUnstatedYear(date, at('2026-06-01', text)), text).toBe(date);
+    }
+  });
+
   it('moves a date whose year the text writes only with another day', () => {
     // A mail's sent line dates the mail, not the kickoff it announces.
     for (const sent of [
@@ -179,6 +189,12 @@ describe('resolveUnstatedYear', () => {
       'Date: 2026-12-07T09:12:00+01:00',
       // The day of the kickoff is the month of the mail.
       'Gesendet: 07.12.2026',
+      // Orders that write the year first: its month and day follow it.
+      '보낸 날짜: 2026년 12월 7일 오전 9:14',
+      'Elküldve: 2026. december 7.',
+      // A copyright year dates the text, not an event in it.
+      '© 2026 Office Team GmbH',
+      '©2026 Office Team GmbH',
     ]) {
       const mail = `${sent}\nSave the date: the January kickoff on Tuesday 12 January, 10:00`;
       expect(resolveUnstatedYear('2026-01-12', at('2026-12-07', mail)), sent).toBe('2027-01-12');
