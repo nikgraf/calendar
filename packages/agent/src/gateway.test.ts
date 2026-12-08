@@ -222,6 +222,22 @@ describe('reads', () => {
       // Calendar access turned off in System Settings: the 08:00 Dentist is out of sight.
       world.apple.state.authorization = 'denied';
       const agent = reader();
+
+      // Calendars it can read answer when the agent names only those, without asking EventKit.
+      // First, while the account is not yet flagged: a read that asked would reach the bridge.
+      const google = yield* callTool(agent, 'get_free_busy', {
+        ...range,
+        calendars: [refs.calendar('work')],
+      });
+      expect(google).toMatchObject({
+        busy: [
+          { end: at(11), start: at(10) },
+          { end: at(13), start: at(12) },
+          { end: at(16), start: at(15) },
+        ],
+      });
+      expect(world.apple.state.calls).not.toContain('events');
+
       for (const call of [
         callTool(agent, 'get_free_busy', range),
         callTool(agent, 'find_free_slots', {
@@ -237,21 +253,6 @@ describe('reads', () => {
         expect(failure).toMatchObject({ _tag: 'Failed', tag: 'AppleCalendarAccessError' });
         expect(failure).toHaveProperty('message', expect.stringContaining('“Home”'));
       }
-
-      // The calendars it can read answer once the agent names them, and EventKit is not asked.
-      const asked = world.apple.state.calls.length;
-      const google = yield* callTool(agent, 'get_free_busy', {
-        ...range,
-        calendars: [refs.calendar('work')],
-      });
-      expect(google).toMatchObject({
-        busy: [
-          { end: at(11), start: at(10) },
-          { end: at(13), start: at(12) },
-          { end: at(16), start: at(15) },
-        ],
-      });
-      expect(world.apple.state.calls.slice(asked)).not.toContain('events');
 
       // Access back before the next sync pass clears the account's flag: the read answers.
       world.apple.state.authorization = 'fullAccess';
@@ -666,7 +667,10 @@ describe('writes', () => {
           (item) => item.title === 'Paint the shed',
         )?.dueDate,
       ).toBeUndefined();
-      yield* callTool(agent, 'create_task', { list: refs.googleList, title: 'Inbox zero' });
+      // Its ref changes once Google has it: the note says how to find it again.
+      expect(
+        yield* callTool(agent, 'create_task', { list: refs.googleList, title: 'Inbox zero' }),
+      ).toHaveProperty('note', expect.stringContaining('list_tasks with includeUndated: true'));
       const queued = (yield* (yield* PendingOpRepo).listAll()).find(
         (op) => op.kind === 'createTask',
       );

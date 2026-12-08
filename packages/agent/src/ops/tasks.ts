@@ -74,7 +74,7 @@ export const planCreateTask = (
           // ref above then stops resolving.
           ...(list.provider === 'google'
             ? {
-                note: 'The ref of a new Google task changes once it has synced: call list_tasks again before editing it.',
+                note: `The ref of a new Google task changes once it has synced: call list_tasks${input.dueDate === undefined ? ' with includeUndated: true' : ''} again before editing it.`,
               }
             : {}),
         };
