@@ -13,7 +13,7 @@ next numbered version.
   release of each version bump, and the new Solunivo Beta (its own app,
   beside Solunivo, with a Beta icon) from every desktop change on main.
   A new version downloads in the background and installs on the next
-  quit, or at once with "Update ready · Restart" in the sidebar.
+  quit, or at once with Restart on the "Update ready" card in the sidebar.
 - Solunivo keeps its data in `~/Library/Application Support/Solunivo`.
   The 0.1.0 builds kept it in `@calendar/desktop`, the folder a run from
   source uses, so the first release starts empty: let changes sync and

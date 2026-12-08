@@ -17,7 +17,7 @@ import {
 } from '../../ui/icons.tsx';
 import { ConflictActions } from '../ConflictBanner.tsx';
 import { TEXT_ACTION_CLASS } from '../../ui/buttonStyles.ts';
-import { UpdateLine } from './UpdateLine.tsx';
+import { UpdateCard } from './UpdateCard.tsx';
 
 /** One field of a change: what it was (struck through) and what it becomes. */
 interface DetailLine {
@@ -156,7 +156,7 @@ export function SyncFooter({ onManageAccounts }: { onManageAccounts: () => void 
           })}
         </ul>
       ) : null}
-      <UpdateLine />
+      <UpdateCard />
       <div className="flex h-11 items-center justify-between gap-2 pr-2 pl-4">
         {ops.length > 0 ? (
           <button

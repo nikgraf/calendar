@@ -100,7 +100,7 @@ index over everything stored, filters as tokens.
   `solunivo-cli` (`electron/cli.ts`, a third `pack` entry in
   `vite.config.ts`); the app's update of itself (`electron/updater/`:
   Electron's Squirrel.Mac over the GitHub release of its variant, Restart
-  to Update in the App menu and "Update ready · Restart" in the sidebar).
+  to Update in the App menu and the "Update ready" card in the sidebar).
 - `apps/ios` — Expo dev client on expo-router (`app/`: native tabs
   Calendar · Tasks · Search (a stack whose `Stack.SearchBar` is the system
   search field, with the Ask screen pushed on it), Settings as a modal
