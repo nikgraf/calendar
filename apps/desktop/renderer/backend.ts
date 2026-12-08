@@ -1,6 +1,11 @@
 import type { AgentPolicy } from '@calendar/agent/policy';
 import type { AgentRequestView, AgentsState, AgentView } from '@calendar/agent/view';
-import { AppBackendRpcs, type BackendClient, type LessonId } from '@calendar/core';
+import {
+  AppBackendRpcs,
+  type AppUpdateState,
+  type BackendClient,
+  type LessonId,
+} from '@calendar/core';
 import { duplexClientProtocol } from '@calendar/sync/rpcDuplex';
 import { Context, Effect, Fiber, Layer, ManagedRuntime, Stream } from 'effect';
 import { RpcClient, RpcSerialization } from 'effect/rpc';
@@ -162,6 +167,8 @@ declare global {
       onSpeechWords: (
         listener: (words: { session: number; source: WordsSource; text: string }) => void,
       ) => () => void;
+      /** Where the app's update of itself stands: the state now, then every change. */
+      onUpdate: (listener: (state: AppUpdateState) => void) => () => void;
       /** Opens a Getting started lesson in the calendar window, bringing it forward. */
       openLesson: (id: LessonId) => Promise<void>;
       /** Opens the settings window (or focuses it), on `pane` when given. */
@@ -186,6 +193,8 @@ declare global {
       settingsFileOpen: () => Promise<{ canceled: true } | { path: string; text: string }>;
       settingsFileSave: (text: string) => Promise<{ canceled: true } | { path: string }>;
       settingsFileStatus: () => Promise<SettingsFileStatus>;
+      /** Restart to Update: quits, installs the downloaded version and opens it. */
+      updateRestart: () => Promise<void>;
     };
   }
 }

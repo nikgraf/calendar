@@ -205,6 +205,24 @@ contextBridge.exposeInMainWorld('calendarBridge', {
     ipcRenderer.on('model:speech-words', wrapped);
     return () => ipcRenderer.off('model:speech-words', wrapped);
   },
+  /** Where the app's update of itself stands (updater/): the state now, then every change. */
+  onUpdate: (listener: (state: unknown) => void) => {
+    let changed = false;
+    const wrapped = (_event: unknown, state: unknown) => {
+      changed = true;
+      listener(state);
+    };
+    ipcRenderer.on('update:changed', wrapped);
+    void ipcRenderer.invoke('update:state').then(
+      (state: unknown) => {
+        if (!changed) {
+          listener(state);
+        }
+      },
+      () => undefined,
+    );
+    return () => ipcRenderer.off('update:changed', wrapped);
+  },
   /** Opens a Getting started lesson in the calendar window (Settings › Getting Started › Open). */
   openLesson: (id: string) => ipcRenderer.invoke('lesson:open', id),
   /** Fetches Parakeet and switches it on (Settings › Dictation, the Create lesson). */
@@ -228,6 +246,8 @@ contextBridge.exposeInMainWorld('calendarBridge', {
   settingsFileOpen: () => ipcRenderer.invoke('settingsFile:open'),
   settingsFileSave: (text: string) => ipcRenderer.invoke('settingsFile:save', text),
   settingsFileStatus: () => ipcRenderer.invoke('settingsFile:status'),
+  /** Restart to Update: quits, installs the downloaded version and opens it. */
+  updateRestart: () => ipcRenderer.invoke('update:restart'),
 });
 
 // This document is a new rpc client: sent before any of its rpc frames, so
