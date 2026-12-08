@@ -23,8 +23,8 @@ was cut (pruned 2026-11-17).
   this repo, which the apps update themselves from (Squirrel.Mac, JSON
   feeds): Solunivo Beta, a third variant with its own bundle id and icon,
   from every desktop push into one rolling prerelease `beta`; Solunivo as
-  `v<version>` once a bump passes the latest release. A sidebar line, no
-  dialog. No universal build, crash reporting off. Rejected:
+  `v<version>` once a bump passes the latest release. A sidebar card
+  (#428), no dialog. No universal build, crash reporting off. Rejected:
   update.electronjs.org (a third party sees every Mac's version), a Beta
   switch inside one app (one profile, two channels), a release per Beta
   push. Open: Squirrel ignores `LSMinimumSystemVersion`.
