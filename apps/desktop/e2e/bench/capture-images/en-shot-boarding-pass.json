@@ -1,0 +1,32 @@
+{
+  "lang": "en",
+  "tags": ["image", "screenshot", "trip", "layout"],
+  "today": "2026-12-07",
+  "text": "5:58\nDone\n⋯\nSKYLARK AIR\nBOARDING PASS\nVIE\n✈︎\nCPH\nVienna\nCopenhagen\nFLIGHT\nSL 305\nDATE\n22 DEC\nSEAT\n14A\nBOARDING\n06:20\nDEPARTS\n06:55\nARRIVES\n08:50\nGATE\nC36\nPASSENGER\nBERGER / LENA MS",
+  "events": [
+    {
+      "title": [
+        "Flight to Copenhagen",
+        "Flight to CPH",
+        "SL 305",
+        "SL 305 to Copenhagen",
+        "Flight SL 305",
+        "Flight SL 305 to Copenhagen",
+        "Flight SL 305 Vienna to Copenhagen",
+        "Flight Vienna to Copenhagen",
+        "Flight VIE to CPH",
+        "Flight VIE → CPH",
+        "VIE → CPH",
+        "SL 305 VIE → CPH",
+        "SL 305 Vienna to Copenhagen",
+        "Skylark Air SL 305",
+        "Skylark Air SL 305 to Copenhagen",
+        "Skylark Air flight to Copenhagen"
+      ],
+      "date": "2026-12-22",
+      "start": "06:55",
+      "end": "08:50",
+      "place": ["Vienna", "VIE"]
+    }
+  ]
+}

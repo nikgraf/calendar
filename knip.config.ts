@@ -35,15 +35,21 @@ export default {
         'e2e/**/*.e2e.ts',
         // Run by hand with node: an export of Assistant sessions read on the Mac.
         'e2e/bench/sessionsReport.ts',
+        // Run by hand with electron (`bench:capture-images`): draws the capture image cases.
+        'e2e/bench/renderCaptureImages.mjs',
         // Loaded by the Bombadil binary rather than an application import.
         'e2e/bombadil/editor.ts',
         'e2e/bombadil/recurringEditor.ts',
         'e2e/bombadil/taskEditor.ts',
         'public/*.worklet.js',
       ],
-      // llama.cpp's source, checked out by `build:llama` (the bench's server): its own
-      // tooling is not this workspace's, and the folder's .gitignore does not keep knip out.
-      ignore: ['llama/.build/**'],
+      ignore: [
+        // The capture image cases' look, linked only by their HTML pages, which knip does not read.
+        'e2e/bench/capture-images/style.css',
+        // llama.cpp's source, checked out by `build:llama` (the bench's server): its own
+        // tooling is not this workspace's, and the folder's .gitignore does not keep knip out.
+        'llama/.build/**',
+      ],
       ignoreBinaries: ['swift'],
       // The JSDoc type of forge.config.cjs, from @electron-forge/cli.
       ignoreDependencies: ['@electron-forge/shared-types'],

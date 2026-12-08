@@ -1,0 +1,14 @@
+{
+  "lang": "de",
+  "tags": ["image", "photo", "poster"],
+  "today": "2026-12-07",
+  "text": "Hausverwaltung Kramer & Partner\nAushang vom 3.12.2026\nHAUSVERSAMMLUNG\n\nLiebe Bewohnerinnen und Bewohner,\n\nwir laden Sie herzlich zur Hausversammlung ein:\n\nMittwoch, 20. Jänner 2027, 19:00 Uhr\n\nGemeinschaftsraum, Stiege 2, Erdgeschoß\n\nThemen: Fassadensanierung, Fahrradraum, Allfälliges\n\nIhre Hausverwaltung",
+  "events": [
+    {
+      "title": ["Hausversammlung"],
+      "date": "2027-01-20",
+      "start": "19:00",
+      "place": ["Gemeinschaftsraum"]
+    }
+  ]
+}

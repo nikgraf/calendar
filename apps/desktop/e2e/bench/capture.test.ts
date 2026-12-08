@@ -15,6 +15,7 @@ import {
   loadCaptureCases,
   rescoreCapture,
   scoreCapture,
+  selectCaptureCases,
 } from './capture.ts';
 
 const ZONE = 'Europe/Vienna';
@@ -71,6 +72,36 @@ describe('loadCaptureCases', () => {
     writeCase(twice, 'same', caseBody([]));
     writeCase(join(twice, 'blind'), 'same', caseBody([]));
     expect(() => loadCaptureCases(twice)).toThrow('capture: the case "same" is there twice');
+  });
+});
+
+describe('selectCaptureCases', () => {
+  const each = (id: string, lang: 'de' | 'en', tags: ReadonlyArray<string>, blind = false) => ({
+    blind,
+    events: [],
+    id,
+    lang,
+    tags,
+    text: '',
+    today: '2026-12-07',
+  });
+  const cases = [
+    each('en-poster', 'en', ['poster']),
+    each('de-mail', 'de', ['mail']),
+    each('en-hidden', 'en', ['poster'], true),
+  ];
+
+  it('is every case, the blind ones too, when MODEL_BENCH_CASES names none', () => {
+    expect(selectCaptureCases(cases, undefined, { showBlind: false })).toEqual(cases);
+  });
+
+  it('names cases by language, tag or a part of the id, and open ones only', () => {
+    const ids = (value: string, showBlind = false) =>
+      selectCaptureCases(cases, value, { showBlind }).map((one) => one.id);
+    expect(ids('en')).toEqual(['en-poster']);
+    expect(ids('#poster')).toEqual(['en-poster']);
+    expect(ids('mail, hidden')).toEqual(['de-mail']);
+    expect(ids('#poster', true)).toEqual(['en-poster', 'en-hidden']);
   });
 });
 

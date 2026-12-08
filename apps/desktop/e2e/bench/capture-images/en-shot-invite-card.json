@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "tags": ["image", "screenshot", "mail", "link"],
+  "today": "2026-12-07",
+  "text": "9:12\n‹ Inbox\n⋯\nINVITATION\nQ1 roadmap review\nWednesday, 13 January 2027\n15:00 – 16:00 (CET)\nVIDEO CALL\nmeet.example.com/qvx-rfbt-kpw\nGUESTS\n6 people\nORGANIZER\npriya.nair@example.com\nYes\nMaybe\nNo\n\nHi team,\n\nAgenda: Q1 goals, staffing, and the launch dates for March and April. Please add your notes to the doc beforehand.\n\nThanks, Priya",
+  "events": [
+    {
+      "title": ["Q1 roadmap review", "Roadmap review", "Q1 roadmap"],
+      "date": "2027-01-13",
+      "start": "15:00",
+      "end": "16:00",
+      "place": null
+    }
+  ]
+}

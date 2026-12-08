@@ -136,6 +136,32 @@ export const loadCaptureCases = (dir: string): ReadonlyArray<CaptureCase> => {
 };
 
 /**
+ * The cases MODEL_BENCH_CASES names (`value`, comma-separated): a language
+ * ("de", "en"), a tag ("#span"), or a part of an id. A selection names
+ * open cases only, unless the blind ones are shown: a run of a few cases
+ * would give a blind one's outcome away.
+ */
+export const selectCaptureCases = (
+  cases: ReadonlyArray<CaptureCase>,
+  value: string | undefined,
+  { showBlind }: { readonly showBlind: boolean },
+): ReadonlyArray<CaptureCase> => {
+  const terms = (value ?? '')
+    .split(',')
+    .map((term) => term.trim())
+    .filter(Boolean);
+  const named = (each: CaptureCase, term: string): boolean => {
+    if (term === 'de' || term === 'en') {
+      return each.lang === term;
+    }
+    return term.startsWith('#') ? each.tags.includes(term.slice(1)) : each.id.includes(term);
+  };
+  return terms.length === 0
+    ? cases
+    : cases.filter((each) => (showBlind || !each.blind) && terms.some((term) => named(each, term)));
+};
+
+/**
  * How the model is asked: the Assistant's model's own prompt (`tuned`),
  * or the teacher's (`teacher`, `train/captureLabel.ts`: the job spelled
  * out, for a model not trained on it).

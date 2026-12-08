@@ -1,0 +1,29 @@
+{
+  "lang": "en",
+  "tags": ["image", "photo", "letter", "several", "deadline"],
+  "today": "2026-12-07",
+  "text": "Hillcrest Primary School\n7 December 2026\n\nDear Parents and Carers,\n\nOur Year 2 Nativity play will take place on Wednesday 16 December at 2pm in the school hall. Families are very welcome!\n\nPlease return the reply slip below by Friday 11 December so that we can plan the seating.\n\nKind regards,\n\nMrs Ellis, Year 2 teacher\n\nReply slip – Nativity play\nName of child: ______________________________\nNumber of guests: _________\nSigned: ______________________________",
+  "events": [
+    {
+      "title": [
+        "Return reply slip",
+        "Return the reply slip",
+        "Reply slip",
+        "Reply slip due",
+        "Reply slip – Nativity play",
+        "Nativity play reply slip",
+        "Return reply slip for Nativity play",
+        "Return Nativity play reply slip"
+      ],
+      "date": "2026-12-11",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["Nativity play", "Year 2 Nativity play", "Nativity"],
+      "date": "2026-12-16",
+      "start": "14:00",
+      "place": ["school hall"]
+    }
+  ]
+}

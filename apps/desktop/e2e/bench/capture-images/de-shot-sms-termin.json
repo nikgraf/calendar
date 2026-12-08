@@ -1,0 +1,23 @@
+{
+  "lang": "de",
+  "tags": ["image", "screenshot", "sms", "relative"],
+  "today": "2026-12-07",
+  "text": "10:09\n‹\nL\nLockenpracht\nTextnachricht\nHeute 10:05\nHallo! Erinnerung an Ihren Termin morgen, Di 08.12., um 16:30 bei Lockenpracht, Neubaugasse 12. Absagen bitte bis heute 18 Uhr. Antworten Sie nicht auf diese SMS.\n+\nTextnachricht",
+  "events": [
+    {
+      "title": [
+        "Termin bei Lockenpracht",
+        "Termin Lockenpracht",
+        "Lockenpracht",
+        "Friseur",
+        "Friseurtermin",
+        "Friseur Lockenpracht",
+        "Friseurtermin Lockenpracht",
+        "Friseurtermin bei Lockenpracht"
+      ],
+      "date": "2026-12-08",
+      "start": "16:30",
+      "place": ["Lockenpracht", "Neubaugasse 12"]
+    }
+  ]
+}

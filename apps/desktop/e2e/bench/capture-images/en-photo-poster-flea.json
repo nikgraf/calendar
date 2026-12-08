@@ -1,0 +1,21 @@
+{
+  "lang": "en",
+  "tags": ["image", "photo", "poster"],
+  "today": "2026-12-07",
+  "text": "FLEA MARKET\n& BAKE SALE\nSUNDAY 10 JANUARY\n9 AM – 2 PM\nSt. Anne's Parish Hall\nTables €10 – book by 3 January: stalls@example.org",
+  "events": [
+    {
+      "title": [
+        "Flea market",
+        "Flea market & bake sale",
+        "Flea market and bake sale",
+        "Flea market at St. Anne's",
+        "Flea market & bake sale at St. Anne's"
+      ],
+      "date": "2027-01-10",
+      "start": "09:00",
+      "end": "14:00",
+      "place": ["St. Anne's Parish Hall", "St. Anne's"]
+    }
+  ]
+}
