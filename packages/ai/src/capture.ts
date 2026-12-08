@@ -155,18 +155,72 @@ export const captureNotes = (raw: string): string => {
 /** How far in the past a date may lie before an unstated year is read as "next year". */
 export const PAST_GRACE_DAYS = 30;
 
+/** How many words before a year a date's day may stand: "7 de diciembre de 2026". */
+const DATE_WORDS_BEFORE_YEAR = 4;
+/** A number that may be a day of the month: one or two digits of their own, never a clock's ("09:12"). */
+const DAY_NUMBER = /(?<![\d:])\d{1,2}(?![\d:])/gu;
+
+const dayNumbers = (text: string): ReadonlyArray<number> =>
+  Array.from(text.matchAll(DAY_NUMBER), ([digits]) => Number(digits)).filter(
+    (day) => day >= 1 && day <= 31,
+  );
+
+/**
+ * Whether one line gives a date its year (`textGivesYear`): a word holds
+ * the year as a number of its own and either names no day at all or
+ * names that date — in the word itself with its day and month
+ * ("14.03.2026", "2026-03-14"), or among the few words before it on the
+ * line with its day ("14 March 2026", "March 14, 2026").
+ */
+const lineGivesYear = (
+  line: string,
+  { day, month, year }: { readonly day: number; readonly month: number; readonly year: RegExp },
+): boolean => {
+  const words = line.split(/\s+/u);
+  return words.some((word, index) => {
+    if (!year.test(word)) {
+      return false;
+    }
+    const inWord = dayNumbers(word);
+    if (inWord.length > 0) {
+      return inWord.includes(day) && inWord.includes(month);
+    }
+    const before = dayNumbers(
+      words.slice(Math.max(0, index - DATE_WORDS_BEFORE_YEAR), index).join(' '),
+    );
+    return before.length === 0 || before.includes(day);
+  });
+};
+
+/**
+ * Whether the text gives `isoDate` its year: the year, as a number of its
+ * own, is written somewhere with no other day — alone ("Pi day 2026",
+ * "Festival 2026") or with that date (`lineGivesYear`). A year written
+ * only with other days dates something else, such as the mail's sent
+ * line ("7 December 2026"). A date is read on its line: a year that
+ * starts one stands alone. Only numbers are compared, so a sent line on
+ * the same day of another month, its month written as a word, still
+ * counts.
+ */
+export const textGivesYear = (isoDate: string, text: string): boolean => {
+  const { day, month, year } = Temporal.PlainDate.from(isoDate);
+  const yearWord = new RegExp(`(?<!\\d)${String(year)}(?!\\d)`, 'u');
+  return text.split('\n').some((line) => lineGivesYear(line, { day, month, year: yearWord }));
+};
+
 /**
  * "Oct 14" written in September means next month, but a small model given
  * today's year writes it into the year it knows; written in November it
- * means next year. Only a year the text spells out is trusted — otherwise a
- * date well in the past moves forward one year.
+ * means next year. Only a year the text gives that date is trusted
+ * (`textGivesYear`) — otherwise a date well in the past moves forward one
+ * year.
  */
 export const resolveUnstatedYear = (
   isoDate: string,
   { referenceDate, sourceText }: { referenceDate: string; sourceText: string },
 ): string => {
   const parsed = Temporal.PlainDate.from(isoDate);
-  if (sourceText.includes(String(parsed.year))) {
+  if (textGivesYear(isoDate, sourceText)) {
     return isoDate;
   }
   const daysPast = Temporal.PlainDate.from(referenceDate).since(parsed).total({ unit: 'days' });

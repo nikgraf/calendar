@@ -3,6 +3,7 @@ import {
   CAPTURE_TEXT_MARKER,
   capturedDay,
   saidDate,
+  textGivesYear,
   tunedCaptureAnswer,
   tunedCaptureDrafts,
 } from '@calendar/ai';
@@ -103,7 +104,8 @@ const dayInText = (day: string, text: string): boolean => {
 
 /**
  * A day as the model writes it: whole where it is one of the days the
- * prompt lists or the text gives its year, else its month and day — but
+ * prompt lists or the text gives its year (`textGivesYear`, as the app
+ * reads a whole day), else its month and day — but
  * only where that reads back as the same day (`read`), and, for a first
  * day (`numbered`), where the text has the day's number at all: a day it
  * counts to ("in three weeks") is left to no label. Undefined for a day
@@ -127,7 +129,7 @@ const saidDay = (
     return undefined;
   }
   const listed = day >= referenceDate && day <= lastUpcomingDay(referenceDate);
-  if (listed || text.includes(day.slice(0, 4))) {
+  if (listed || textGivesYear(day, text)) {
     return day;
   }
   const monthDay = day.slice(5);

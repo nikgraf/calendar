@@ -155,6 +155,43 @@ describe('resolveUnstatedYear', () => {
     expect(resolveUnstatedYear('2026-03-14', at('2026-09-20', 'Pi day 2026'))).toBe('2026-03-14');
   });
 
+  it('keeps a year written with the date, however the date is written', () => {
+    for (const text of [
+      'Reunion on Saturday, 14 March 2026',
+      'Reunion March 14, 2026, 18:00',
+      'Reunion 14.03.2026',
+      'Reunion 2026-03-14T18:00',
+      'Reunion: el 14 de marzo de 2026',
+      'Festival 14–16 March 2026',
+      'FESTIVAL 2026\nSat 14 March',
+      // The sent line names another day of the year, the reunion its own.
+      '7 December 2026\nReunion on 14 March 2026',
+    ]) {
+      expect(resolveUnstatedYear('2026-03-14', at('2026-09-20', text)), text).toBe('2026-03-14');
+    }
+  });
+
+  it('moves a date whose year the text writes only with another day', () => {
+    // A mail's sent line dates the mail, not the kickoff it announces.
+    for (const sent of [
+      '7 December 2026',
+      'Sent: Mon, 7 Dec 2026 12:30',
+      'Date: 2026-12-07T09:12:00+01:00',
+      // The day of the kickoff is the month of the mail.
+      'Gesendet: 07.12.2026',
+    ]) {
+      const mail = `${sent}\nSave the date: the January kickoff on Tuesday 12 January, 10:00`;
+      expect(resolveUnstatedYear('2026-01-12', at('2026-12-07', mail)), sent).toBe('2027-01-12');
+    }
+    // A date is written on one line: the kickoff's day above lends the sent line none.
+    const signed = 'Save the date: the kickoff on Tuesday 12 January\n7 Dec 2026';
+    expect(resolveUnstatedYear('2026-01-12', at('2026-12-07', signed))).toBe('2027-01-12');
+    // A longer number is no year: a phone number holds the digits by chance.
+    expect(resolveUnstatedYear('2026-03-14', at('2026-09-20', 'Call +43 1 20265'))).toBe(
+      '2027-03-14',
+    );
+  });
+
   it('keeps a recent past date (the mail is a week old)', () => {
     expect(resolveUnstatedYear('2026-09-01', at('2026-09-20'))).toBe('2026-09-01');
   });

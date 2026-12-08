@@ -196,7 +196,9 @@ training row's text), asked without a schema. The answer is
 day as the text gives it, a last day for a stretch), and the draft's own
 code reads each as a first phrase's answer (`tunedCaptureDrafts`): an
 event without a day is dropped, a date without its year counts from 30
-days back (last week's mail stays in this year), a place is kept only
+days back (last week's mail stays in this year), as does a whole date
+whose year the text writes only with other days (`textGivesYear`: the
+year of a mail's sent line is not its kickoff's), a place is kept only
 where the text has its words, eight events at most. Without the model a
 paste or a share ends in the model's notice, and is pasted or shared
 again once it is here. The capture bench (`captureBench.e2e.ts`,
