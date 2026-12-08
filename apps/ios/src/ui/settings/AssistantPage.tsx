@@ -1,5 +1,5 @@
 import {
-  FLOW_DOWNLOADS,
+  flowDownloads,
   FLOW_MODELS,
   type FlowModelStatus,
   flowPromise,
@@ -126,8 +126,8 @@ export function AssistantPage() {
         <Section
           footer={
             speech === undefined
-              ? FLOW_DOWNLOADS
-              : `${FLOW_DOWNLOADS} The speech model’s switch and Delete are in Dictation.`
+              ? flowDownloads(!own)
+              : `${flowDownloads(!own)} The speech model’s switch and Delete are in Dictation.`
           }
           header="Models on This iPhone"
         >

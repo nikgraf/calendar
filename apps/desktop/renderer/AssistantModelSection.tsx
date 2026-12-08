@@ -1,5 +1,5 @@
 import {
-  FLOW_DOWNLOADS,
+  flowDownloads,
   FLOW_MODELS,
   type FlowModel,
   type FlowModelStatus,
@@ -140,7 +140,7 @@ export function AssistantModelSection() {
             )}
           </ul>
           <p className="mt-2 text-xs text-ink-secondary">
-            {FLOW_DOWNLOADS}
+            {flowDownloads(choice !== undefined && !own)}
             {speech === undefined ? null : (
               <>
                 {' '}

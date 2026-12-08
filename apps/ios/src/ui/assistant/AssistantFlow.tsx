@@ -1,4 +1,4 @@
-import { FLOW_DOWNLOADS, FLOW_MODELS, type FlowModel, flowSteps, sizeLabel } from '@calendar/ai';
+import { FLOW_MODELS, type FlowModel, flowDownloads, flowSteps, sizeLabel } from '@calendar/ai';
 import { StyleSheet, Text, View } from 'react-native';
 import { useModelChoice } from '../../modelChoice.ts';
 import { type ThemeColors, useStyles } from '../theme.ts';
@@ -21,7 +21,8 @@ export function AssistantFlow({
 }) {
   const styles = useStyles(makeStyles);
   const choice = useModelChoice();
-  const steps = flowSteps('iPhone', choice.kind === 'own' ? undefined : choice.baseUrl);
+  const server = choice.kind === 'own' ? undefined : choice.baseUrl;
+  const steps = flowSteps('iPhone', server);
   return (
     <View accessibilityRole="list" testID="assistant-flow">
       {steps.map((step, index) => {
@@ -59,7 +60,9 @@ export function AssistantFlow({
         );
       })}
       {compact ? (
-        <Text style={[styles.text, styles.textCompact, styles.note]}>{FLOW_DOWNLOADS}</Text>
+        <Text style={[styles.text, styles.textCompact, styles.note]}>
+          {flowDownloads(server !== undefined)}
+        </Text>
       ) : null}
     </View>
   );

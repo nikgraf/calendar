@@ -132,7 +132,7 @@ export type AssistantDevice = 'iPhone' | 'Mac';
  * The Assistant's promise, first in the Create lesson and in Settings:
  * it reads with models on the device only, never an AI in the cloud. Not
  * that nothing leaves the device: a place it names is looked up in Apple
- * Maps (`FLOW_DOWNLOADS` says so), as the location field's typeahead is.
+ * Maps (`flowDownloads` says so), as the location field's typeahead is.
  */
 export const flowPromise = (device: AssistantDevice): string =>
   `The Assistant reads what you say only with models on this ${device}, never with an AI in the cloud.`;

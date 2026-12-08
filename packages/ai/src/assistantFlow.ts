@@ -82,9 +82,15 @@ export const flowSteps = (device: AssistantDevice, server?: string): ReadonlyArr
   },
 ];
 
-/** Where the two downloads come from, and the one lookup that leaves the device. */
-export const FLOW_DOWNLOADS =
-  'The models download once: the phrases model from GitHub, the speech model from Hugging Face. A place you name is looked up in Apple Maps.';
+/**
+ * Where the downloads come from, and the one lookup that leaves the
+ * device: with a model server chosen, the speech model alone (the
+ * phrases model is not asked for then).
+ */
+export const flowDownloads = (server: boolean): string =>
+  server
+    ? 'The speech model downloads once, from Hugging Face. A place you name is looked up in Apple Maps.'
+    : 'The models download once: the phrases model from GitHub, the speech model from Hugging Face. A place you name is looked up in Apple Maps.';
 
 /** One model's row in Settings: where it stands, its progress, and the one action it offers. */
 export interface FlowModelStatus {

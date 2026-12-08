@@ -1,4 +1,4 @@
-import { FLOW_DOWNLOADS, FLOW_MODELS, type FlowModel, flowSteps, sizeLabel } from '@calendar/ai';
+import { FLOW_MODELS, type FlowModel, flowDownloads, flowSteps, sizeLabel } from '@calendar/ai';
 import { useModelChoice } from '../../ai/assistantModel.ts';
 
 /**
@@ -19,10 +19,8 @@ export function AssistantFlow({
   readonly sizes: Readonly<Record<FlowModel, number>>;
 }) {
   const choice = useModelChoice();
-  const steps = flowSteps(
-    'Mac',
-    choice === undefined || choice.kind === 'own' ? undefined : choice.baseUrl,
-  );
+  const server = choice === undefined || choice.kind === 'own' ? undefined : choice.baseUrl;
+  const steps = flowSteps('Mac', server);
   return (
     <div data-testid="assistant-flow">
       <ol>
@@ -64,7 +62,9 @@ export function AssistantFlow({
           );
         })}
       </ol>
-      {compact ? <p className="mt-2 text-xs text-ink-secondary">{FLOW_DOWNLOADS}</p> : null}
+      {compact ? (
+        <p className="mt-2 text-xs text-ink-secondary">{flowDownloads(server !== undefined)}</p>
+      ) : null}
     </div>
   );
 }

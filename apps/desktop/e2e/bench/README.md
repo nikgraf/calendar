@@ -88,7 +88,7 @@ MODEL_BENCH=1 E2E=1 MODEL_BENCH_PIPELINE=plain MODEL_BENCH_OPENAI_URL=http://127
 ```
 
 `MODEL_BENCH_OLLAMA` asks Ollama the way the app's own setting does: the
-request `electron/servedRequest.ts` builds, the strict schema as
+request `ollamaChatRequest` (`served.ts` in `@calendar/ai`) builds, the strict schema as
 `format` and `think: false`, except find a time's sentences, which go
 without the switch so a model that can reason does (the finder bench
 measures them that way). Ollama's `/v1` hands the command above the
