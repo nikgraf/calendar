@@ -1,0 +1,31 @@
+{
+  "lang": "en",
+  "tags": ["mail", "deadline", "span"],
+  "today": "2026-12-07",
+  "text": "Dear colleagues,\n\na quick reminder that abstract submission for the Urban Data Summit closes on 15 January. The summit itself takes place 22–24 April in Rotterdam.\n\nBest regards,\nThe programme committee",
+  "events": [
+    {
+      "title": [
+        "Abstract submission",
+        "Abstract submission deadline",
+        "Urban Data Summit abstract submission",
+        "Urban Data Summit abstract deadline",
+        "Abstract deadline",
+        "Submit abstract",
+        "Submit abstract for Urban Data Summit",
+        "Urban Data Summit: abstract submission closes",
+        "Abstract submission closes"
+      ],
+      "date": "2027-01-15",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["Urban Data Summit"],
+      "date": "2027-04-22",
+      "endDate": "2027-04-24",
+      "start": null,
+      "place": ["Rotterdam"]
+    }
+  ]
+}

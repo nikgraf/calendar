@@ -1,0 +1,14 @@
+{
+  "lang": "en",
+  "tags": ["holiday", "flow", "date"],
+  "turns": [
+    {
+      "input": { "text": "Family dinner Saturday at 7pm" },
+      "expect": { "title": "family dinner", "weekday": 6, "startTime": "19:00", "endTime": "20:00" }
+    },
+    {
+      "input": { "text": "move it to Christmas Eve" },
+      "expect": { "month": 12, "dayOfMonth": 24, "startTime": "19:00", "endTime": "20:00" }
+    }
+  ]
+}

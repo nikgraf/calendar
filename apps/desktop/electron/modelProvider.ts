@@ -1,12 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BrowserWindow, safeStorage } from 'electron';
-import {
-  ollamaChatRequest,
-  openAiChatRequest,
-  SERVED_CONTEXT_TOKENS,
-  servedAnswer,
-} from './servedRequest.ts';
+import { ollamaChatRequest, openAiChatRequest, servedAnswer } from './servedRequest.ts';
 
 /**
  * Which model answers the renderer's `model:generate`: Apple's on-device
@@ -397,19 +392,6 @@ export const providerStatus = async (
 
 /** The active provider is a served model, not the helper. */
 export const servedModelActive = (): boolean => stored.kind !== 'apple';
-
-/**
- * What the renderer reports as the model behind the seam. Ollama is asked
- * for the context per call, so that is known; a custom endpoint's is not
- * (the server loaded the model with whatever it has), so none is claimed
- * and capture keeps to the small budget.
- */
-export const providerInfo = (): { contextTokens?: number; name: string } =>
-  stored.kind === 'apple'
-    ? { contextTokens: 4096, name: 'Apple Intelligence' }
-    : stored.kind === 'ollama'
-      ? { contextTokens: SERVED_CONTEXT_TOKENS, name: stored.model }
-      : { name: stored.model };
 
 /** An answer's text; `null` (a server that wrote only reasoning) is no text. */
 const contentOf = (value: unknown): string => {

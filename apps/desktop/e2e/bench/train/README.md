@@ -24,12 +24,107 @@ with Claude, before this rule: the models trained on them were never
 published or shipped, and their data and runs were removed from
 `output/bench/finetune/` on 2026-11-13.
 
+## Running a round
+
+A round makes the next version of the model (v7 after v6). `round.sh`
+here runs each of its steps the way v6's ran; `ROUND` names the version
+it makes, and its files go to `output/bench/finetune/data-$ROUND` and
+`output/bench/finetune/$ROUND`, which git ignores. It needs a Mac with
+Apple silicon and 48 GB, on power with its lid open while it trains.
+
+Before the first step:
+
+- **What the round teaches is settled with Nik**: the next-round list of
+  the last round's section below and of `todo.md`, as briefs in
+  `phrases.ts`, `captureTexts.ts`, `finderLabel.ts` or `askLabel.ts`, and
+  bench cases for each new thing before any data is made (the blind ones
+  by a separate session that is told only the areas).
+- **calendar-models beside this checkout**, pulled:
+  `git clone https://github.com/nikgraf/calendar-models ../calendar-models`
+  (or `MODELS_REPO=<its folder>`). A round starts from the last version's
+  published data, so it runs the same on any Mac.
+- **Once per Mac**, `apps/desktop/e2e/bench/train/round.sh setup`: a
+  venv with `requirements.txt` (Homebrew's Python 3.15), Qwen3.5 0.8B
+  at the revision every version so far was trained on, and llama.cpp's
+  `llama-server` and `llama-quantize` at the commit `llama.rn` vendors
+  (the app's own `build:llama`). It says whether DeepSeek's API key is in
+  the Keychain; Nik has the key, and
+  `security add-generic-password -a "$USER" -s deepseek-api-key -w` asks
+  for it and stores it. The scripts read it from there: it is never
+  printed, committed or written on a command line.
+
+Then, with `export ROUND=v7 FROM=v6`, in this order:
+
+1. **The data**: `round.sh data <steps>`, the steps of section 1 that
+   the round needs, `export` last (all of them for a round that adds
+   phrases, finder sentences, questions and texts). The first run copies
+   calendar-models' `data/$FROM/` into `data-$ROUND`; every step picks up
+   where a run before it stopped, so a step that failed is run again. Try
+   a new brief with `TRAIN_LIMIT=1` before the whole step. A run costs a
+   few US dollars, its token counts in `usage.jsonl`. Every answer has
+   its email addresses moved under example.com in code before it is
+   written (`addresses.ts`): the data is public, and the generator does
+   not keep to `first.last@example.com` when told. Look at `data.log`'s
+   counts, `stats.json` (rows by job and language; `addresses`, the ones
+   the export still moved, is 0 for data made since v6) and some new rows
+   by eye, then write the round's section below.
+2. **The rows' lengths**: `round.sh lengths` exits 1 when a row is longer
+   than `max_seq_length` in `lora.yaml`, which would train a cut answer.
+3. **The run**: `round.sh train`, three passes in a Terminal window of
+   its own (v6: 16,854 iterations in four and a half hours). It sets the
+   learning rate's decay for the round's row count in its own copy of
+   `lora.yaml` and saves the adapter every 200 iterations.
+4. **The checkpoint**: `round.sh agree <iteration>` for the last adapter
+   (`last`) and the saved ones from about 60 % of the run on, one at a
+   time (about twelve minutes each). Pick by the held-back agreement of
+   all the jobs (section 3), never by the bench, and write the table
+   into section 2.
+5. **The file and the bench**: `round.sh gguf <picked>`. Every version
+   since v5 is read as of 2026-11-25 (`BENCH_TODAY=2026-11-25`). First
+   the last version's file, from its release:
+   `round.sh bench <its file> $FROM`; then the new one against those
+   four reports: `round.sh bench <the file> $ROUND <assistant> <finder> <ask> <capture>`,
+   the reports of `$ROUND/bench-$FROM/`. A report published in
+   calendar-models names no blind case, so the comparison is made with
+   the run of the same day. The numbers go into `../README.md` and the
+   round's section here.
+6. **Nik decides** on the numbers whether the version is released.
+7. **The release**: `round.sh release <picked>` writes the model file
+   and the adapter's zip (the config without this Mac's paths) and
+   prints their bytes and SHA-256. The notes follow the last release's
+   (`gh release view $FROM --repo nikgraf/calendar-models`); with Nik's
+   yes, `gh release create $ROUND --repo nikgraf/calendar-models <the two files> --notes-file <notes>`.
+8. **The switch**: `PUBLISHED_MODEL` (`packages/ai/src/assistantModel.ts`:
+   bytes, SHA-256, URL, version) and `TUNED_PROMPT_RELEASE`
+   (`packages/ai/src/tuned.ts`) move together, with their test. The
+   Assistant's guide (`packages/ai/src/assistantGuide.ts`) shows only
+   open bench cases the shipped version passed: look each example's case
+   up in the new reports, and one it fails leaves the guide.
+9. **The data, published**: put the reports into `$ROUND/reports/`,
+   named as the last version's in calendar-models' `reports/$FROM/`
+   (`bench-`, `finder-bench-`, `ask-bench-` and `capture-bench-<day>-<commit>.json`,
+   the last version's same-day runs with its name after the kind, and
+   `held-back-answers.jsonl`, the picked adapter's `agree-<picked>.jsonl`).
+   `round.sh publish` copies the round's files into calendar-models'
+   `data/$ROUND/` and the reports into its `reports/$ROUND/`, any address
+   still outside the example domains moved under example.com and a
+   blind case cut to whether it passed (`../published.ts`). Its README
+   (the files, the training data, how well it does) is written by hand
+   as the last version's is; with Nik's yes, one commit pushed.
+
 ## 1. The data
 
 ```bash
-TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 \
-  pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
+ROUND=v7 FROM=v6 apps/desktop/e2e/bench/train/round.sh data \
+  names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,captureGenerate,captureLabel,export
 ```
+
+`round.sh data` runs `dataset.e2e.ts` with the steps it is given
+(`TRAIN_DATA`), the round's folder (`TRAIN_DIR`), DeepSeek's key from the
+Keychain (`TRAIN_OPENAI_KEY`), three answers a label (`TRAIN_VOTES=3`),
+twelve at once (`TRAIN_CONCURRENCY=12`) and the thinking switch below
+(`TRAIN_GENERATOR_EXTRA`, `TRAIN_TEACHER_EXTRA`); the other variables
+are in the head of `dataset.e2e.ts` and pass through.
 
 - `names`: DeepSeek V4-Pro writes the people and places the phrases may
   name (60 and 40); anyone the bench's books hold is left out.
@@ -94,15 +189,39 @@ TRAIN_OPENAI_KEY=… TRAIN_DATA=names,containers,generate,label,said,finderGener
   question before it and its plan as the app keeps it: held to the
   words, its calendar looked up (`askReadingOf`), on a today of its own
   (`askDateOf`).
+- `captureGenerate`: V4-Pro writes texts for capture, a batch for each
+  of 240 capture briefs (`captureTexts.ts`: ten kinds of text, from
+  invitations and bookings to what text recognition reads off a poster
+  or a screenshot, and texts with no event; two languages; short,
+  middle-length and long, 15, 10 and 4 texts a brief; four rounds, each
+  drawing other names, another today and three other things to cover),
+  about 2,300 texts. It is shown no case of the capture bench.
+- `captureLabel`: V4-Flash lists each text's events through the
+  teacher's capture prompt (`captureLabel.ts`: the job and its readings
+  spelled out), on the text as the app's prompt holds it
+  (`prepareCaptureText` at `TUNED_CAPTURE_TEXT_CHARS`) and on the
+  brief's today (`captureDateOf`). `TRAIN_VOTES` answers are compared on
+  the drafts the app would make of each (`captureVoteKey`: how many,
+  their days, times and places; not their titles). A text that reads
+  like a case of the capture bench, the blind ones too, is left out.
 - `export`: every labelled turn as a chat (`train.jsonl`, `valid.jsonl`),
   the prompt and the answer built by `tunedExample`, the function the arm
   itself asks with, every finder sentence on the finder's own prompt
   (`buildTunedFinderPrompt`, `tunedFinderAnswer`) and every question on
-  the ask job's (`buildTunedAskPrompt`, `tunedAskAnswer`). The keep rules
-  of `label`, `finderLabel` and `askLabel` run again here, against the benches and the
+  the ask job's (`buildTunedAskPrompt`, `tunedAskAnswer`), and every
+  capture text on the capture job's (`captureExample`: its days written
+  as the text says them, `capturedLabel`). The keep rules
+  of `label`, `finderLabel`, `askLabel` and `captureLabel` run again here, against the benches and the
   briefs as they are now, so a phrase labelled before a case near it was
   written is left out (`left` in `stats.json`): labels made for an
-  earlier version can be exported again without holding the test.
+  earlier version can be exported again without holding the test. No
+  row holds an email address outside the example domains: one a file
+  still has is moved under example.com, and `stats.json` counts them
+  (`addresses`).
+- `publish`: the files calendar-models keeps of a version (not the logs,
+  `usage.jsonl` or the container probe) copied to `TRAIN_PUBLISH_DIR`,
+  each address outside the example domains moved under example.com
+  (`round.sh publish`).
 
 Both run with brief thinking (`{"thinking":{"type":"enabled"},
 "reasoning_effort":"low"}` in `TRAIN_*_EXTRA`). On the bench's plain arm
@@ -328,14 +447,74 @@ threads that say one; and add bench cases for both, and for a holiday
 said by its name, which the model also writes as a whole date (six of
 thirteen right when probed).
 
+### The seventh round (model v6)
+
+v6 takes a fourth job, capture, and the sixth round's list. Its data is
+v5's rows with these beside them (2026-12-07):
+
+- **Capture** (`captureGenerate`, `captureLabel`): 2,312 texts from 238
+  of the 240 briefs (two timed out at the API twice and wrote none),
+  three answers a text, 430 of them with answers apart. 65 texts have no
+  row: their days come from a repeat the text never writes out ("guided
+  tours every Saturday at 11", "every Thursday from October 7"), which no
+  label can write as the text says it. That leaves 2,247 rows (1,113
+  English, 1,134 German) with 3,625 events, and 546 texts with none.
+  Before any text was labelled, the teacher was scored on the capture
+  bench's open cases, and Nik settled the three readings its misses
+  showed: a single time proposed to the person is an event at that
+  time; a date a poster sets for others (sellers signing up) is none; a
+  place said from the writer's side ("bei uns"), or an online meeting's,
+  is no place. With them it gets 52 of the 53 open cases (42 before).
+- **A copy that waits on today** (`copyAfter`, `copyFromToday`,
+  `copyOnDay`, 12 briefs each): a plain entry, then one or two follow-ups
+  said to a copy of it, which the thread puts on today as the app does
+  (`turnDraftOf`). The next one's day is a stretch from the entry
+  ("two weeks after that", written `draft+2w`), from today ("another one
+  in three weeks", `+3w`), or a weekday or date. 838 rows.
+- **An entry moved by a stretch from its own day** (`stretch`, 12
+  briefs): "push it back two weeks", "zehn Tage früher". 347 rows; of all
+  later turns, 113 write the day as a stretch from the draft and 146 as
+  one from today.
+- **A holiday on a fixed date said by its name** (`holidays`, 12 briefs),
+  written as its month and day ("12-24"). 271 rows.
+- **No label the app would turn down**: a later turn whose answer works
+  out a day the words give as an amount (`worksOutDay`) is left out, the
+  earlier rounds' too. That takes 71 turns out, among them v5's `again`
+  rows, which taught whole dates.
+- **Email addresses**: told to write `first.last@example.com`, V4-Pro
+  still wrote 225 addresses at other domains into the capture texts,
+  most at made-up firms, some at real companies' and cities' domains,
+  two shaped like a person's. v6 was trained on them. Its published
+  data has every one moved under example.com
+  (`bookings@austrianairlines.example.com`), so its rows differ from
+  what v6 was trained on in those domains alone; since then code moves
+  them in every answer before it is written (`addresses.ts`).
+
+In numbers: 23,658 rows, 22,471 to train on (10,504 first phrases, 5,291
+later turns, 2,212 finder sentences, 2,329 questions, 2,135 captures)
+and 1,187 held back (559, 279, 117, 120, 112); 12,039 English and 11,619
+German. The longest capture row is 1,929 tokens of the 2,048 a row may
+now have (median 366, 99th percentile 1,323); the other jobs' longest is
+429, as in v5. The round's answers: 298 from V4-Pro (2.1 million tokens
+written) and 12,829 from V4-Flash (7.0 million written, 13.3 of its 17.1
+million prompt tokens read from the cache), `usage.jsonl` in
+`data-v6/`.
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install mlx-lm
-.venv/bin/mlx_lm.lora -c apps/desktop/e2e/bench/train/lora.yaml \
+.venv/bin/python apps/desktop/e2e/bench/train/chunked_lora.py --check
+.venv/bin/python apps/desktop/e2e/bench/train/chunked_lora.py \
+  -c apps/desktop/e2e/bench/train/lora.yaml \
   --model <model dir> --train --data <data dir> \
   --iters <three passes> --adapter-path <adapter dir>
 ```
+
+`chunked_lora.py` is `mlx_lm.lora` with its arguments, with Qwen3.5's
+recurrent layers trained in chunks (below); `--check` holds the chunks
+to mlx-lm's own loop and exits 1 where they differ. v1 to v5 were
+trained with `mlx_lm.lora` itself, which reads the same arguments.
 
 `<model dir>` is a model in Hugging Face format (`Qwen/Qwen3.5-0.8B`,
 `Qwen/Qwen3.5-2B`). Three passes over `train.jsonl` in batches of four
@@ -344,18 +523,42 @@ half of them (the `arguments` of `lr_schedule` in `lora.yaml`): v1 ran
 4,496 over 5,994 rows, v2 8,328 over 11,103 (about 12 hours on an M5
 Pro, the adapter saved every 200), v3 10,360 over 13,812 (about 18
 hours), v4 12,867 over 17,154 (about 24 hours), v5 14,252 over 19,002
-(about 22 hours, and five and a half more asleep). The run waits while
+(about 22 hours, and five and a half more asleep), v6 16,854 over 22,471
+with `chunked_lora.py` (4 hours 33 minutes). The run waits while
 the Mac sleeps, and a closed lid on battery puts it to sleep whatever
 `caffeinate` holds: keep it open and on power. Things that cost time to
 find out:
 
-- **Qwen3.5 trains slowly in MLX.** Three of four layers are recurrent
-  (gated delta rule). MLX computes them with a Metal kernel that has no
-  gradient, so training falls back to a loop over the tokens that keeps a
-  megabyte of state per token, layer and example: 38 GB for four short
-  examples. `grad_checkpoint` brings that down to one layer at a time, at
-  about five seconds a step for batches of four. Batches of 16 run out of
-  memory on a 48 GB Mac.
+- **Qwen3.5's recurrent layers are trained in chunks.** Three of four
+  layers run the gated delta rule. MLX computes them with a Metal kernel
+  that has no gradient, so `mlx_lm.lora` trains them with a loop over the
+  tokens that keeps about five megabytes per token and layer for the
+  backward pass, even with `grad_checkpoint`: rows of 1,024 tokens take
+  29 GB, rows of 1,536 take 50 GB, more than a 48 GB Mac holds, and a
+  capture row (a text of up to 4,000 characters and its answer) needs
+  2,048. `chunked_lora.py` runs the same recurrence 64 tokens at a time
+  (the WY form of the delta rule): the state is kept between chunks only,
+  and within one the work is matrix products. The inverse each chunk
+  needs is built by doubling blocks; the shorter product of powers is
+  wrong in float32 as soon as a chunk's keys point the same way, which
+  random test keys never do and trained ones often do (its first runs
+  trained to NaN at the first step), so `--check` draws such keys too.
+  The losses of the first twelve steps match the loop's to the third
+  decimal. Measured on the M5 Pro (48 GB), twelve steps each, a step's
+  seconds and the run's peak memory:
+
+  | Rows         | Batch | `mlx_lm.lora` (loop)  | `chunked_lora.py` |
+  | ------------ | ----- | --------------------- | ----------------- |
+  | 320 tokens   | 4     | 5.3 s, 15.8 GB        | 0.7 s, 5.7 GB     |
+  | 1,024 tokens | 1     | 15 s, 29.4 GB         | 0.75 s, 5.8 GB    |
+  | 1,536 tokens | 1     | 31 s, 50.5 GB (swaps) | 1.2 s, 8.0 GB     |
+  | 2,048 tokens | 1     | not run               | 1.8 s, 9.4 GB     |
+  | 2,048 tokens | 4     | not run               | 6.8 s, 25.0 GB    |
+
+  mlx-lm batches rows of like length, so the long rows train together
+  and the short ones as fast as before. Generation keeps the kernel, and
+  an adapter trained so loads and fuses like any other.
+
 - **The prompt a model is asked with must read like its training
   examples.** The chat template renders an assistant turn without
   reasoning with an empty thinking block, so the model has to be asked
@@ -426,6 +629,35 @@ find out:
   and one question short of the most. Of its turns asked with calendars
   or lists in the prompt 476 of 594 agree, of those without 129 of 180.
 
+  v6's on its 1,187 held-back rows, the captures counted apart: a text
+  agrees when its events, read as the app reads them, have the same
+  days, last days, times, places and titles (as written), and the
+  event count is the texts whose answer has as many events as the
+  teacher's:
+
+  | Adapter       | Turns (838) | Find a time (117) | Questions (120) | Captures (112) | Event count (112) |
+  | ------------- | ----------- | ----------------- | --------------- | -------------- | ----------------- |
+  | 10,000        | 656         | 90                | 79              | 52             | 88                |
+  | 11,000        | 652         | 92                | 90              | 52             | 89                |
+  | 12,000        | 659         | 96                | 93              | 53             | 88                |
+  | 13,000        | 651         | 98                | 90              | 53             | 87                |
+  | 14,000        | 656         | 94                | 88              | 52             | 87                |
+  | 15,000        | 660         | 94                | 91              | 55             | 89                |
+  | 16,000        | 669         | 96                | 89              | 55             | 92                |
+  | 16,600        | 662         | 95                | 92              | 55             | 90                |
+  | 16,854 (last) | 664         | 96                | 92              | 57             | 89                |
+
+  v6 is the adapter of 16,000. It ties with the last on the sum (909),
+  with the most turns and the most event counts right, four questions
+  short of the most (12,000's 93); the last has three more questions and
+  two more whole captures, and once answered a short German letter with
+  a loop that ran to the token cap (11,000 and 14,000 did so once each;
+  16,000 and the adapters beside it never). On capture's parts 16,000
+  is ahead: days 89 and 86 of 112, times 90 and 86, titles level at 63
+  (the teacher's wording is seldom met word for word). Of its turns asked with
+  calendars or lists in the prompt 521 of 643 agree, of those without
+  148 of 195.
+
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
   the time and two and a half times the size.
@@ -464,6 +696,12 @@ written: neither has anything to work out. An Assistant turn's two answers are w
 model trained on whole dates and one trained on days as said can be held
 against the same turns (`TRAIN_AGREE_ANSWERS`, `TRAIN_AGREE_ROWS`: see
 the file's head).
+
+Two runs of one adapter are not the same row for row: v6's adapter of
+16,000, asked again on 2026-12-08 with `round.sh agree`, answered 10 of
+the 1,187 rows otherwise, with the same totals for turns and texts and
+one find-a-time sentence fewer. Checkpoints a row or two apart are
+level.
 
 ## 4. A file for llama.cpp (the iPhone's runtime)
 

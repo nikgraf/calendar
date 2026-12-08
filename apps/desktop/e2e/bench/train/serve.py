@@ -27,7 +27,8 @@ def main() -> None:
     parser.add_argument("--model", required=True)
     parser.add_argument("--adapter-path")
     parser.add_argument("--port", type=int, default=8089)
-    parser.add_argument("--max-tokens", type=int, default=300)
+    # A capture answer of eight events is about 500 tokens: room for that, as the app gives it.
+    parser.add_argument("--max-tokens", type=int, default=768)
     args = parser.parse_args()
 
     model, tokenizer = load(args.model, adapter_path=args.adapter_path)

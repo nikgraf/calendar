@@ -1,9 +1,20 @@
-import { CAPTURE_MODEL_UNAVAILABLE, type CaptureState } from '@calendar/app-state';
+import type { CaptureState } from '@calendar/app-state';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { type ThemeColors, useStyles } from './theme.ts';
+import {
+  assistantDownload,
+  runAssistantModelAction,
+  useAssistantModelState,
+} from '../assistantRuntime.ts';
+import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
+import { BOX_FONT_SCALE, type ThemeColors, useStyles } from './theme.ts';
 import { announce, NOTICE_GAP } from './Toast.tsx';
+
+const MODEL_LEAD =
+  'Events are found in a share by the Assistant’s model, which is not on this iPhone.';
+const READY_LEAD =
+  'The Assistant’s model is on this iPhone now. Share the text or image again to find its events.';
 
 /**
  * Progress and errors of a capture, as a banner rather than a sheet: a
@@ -28,21 +39,22 @@ export function CaptureBanner({
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const message =
-    state.kind === 'idle' || state.kind === 'review'
+    state.kind === 'idle' || state.kind === 'review' || state.kind === 'unavailable'
       ? null
       : state.kind === 'reading'
         ? 'Reading the image…'
         : state.kind === 'extracting'
           ? 'Looking for events…'
-          : state.message === CAPTURE_MODEL_UNAVAILABLE
-            ? 'The on-device model is unavailable — Solunivo’s AI features need Apple Intelligence.'
-            : state.message;
+          : state.message;
   const error = state.kind === 'error';
   useEffect(() => {
     if (message !== null) {
       announce(error ? `${message} Tap to dismiss.` : message);
     }
   }, [error, message]);
+  if (state.kind === 'unavailable') {
+    return <ModelCard onDismiss={onDismiss} top={insets.top + NOTICE_GAP} />;
+  }
   if (message === null) {
     return null;
   }
@@ -60,8 +72,88 @@ export function CaptureBanner({
   );
 }
 
+/**
+ * The Assistant's model is not on this iPhone: its notice, as Ask your
+ * calendar shows it (the download, its progress, a retry), under a line
+ * saying why, with Close. The share is not kept: once the download
+ * lands the line says so and asks for it again.
+ */
+function ModelCard({ onDismiss, top }: { readonly onDismiss: () => void; readonly top: number }) {
+  const styles = useStyles(makeStyles);
+  const state = useAssistantModelState();
+  const download = assistantDownload();
+  const ready = state.kind === 'ready';
+  const lead = ready ? READY_LEAD : MODEL_LEAD;
+  useEffect(() => {
+    announce(lead);
+  }, [lead]);
+  return (
+    <View style={[styles.card, { top }]} testID="capture-model-notice">
+      <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.cardLead}>
+        {lead}
+      </Text>
+      {ready ? null : (
+        <AssistantModelNotice
+          network={download.network()}
+          onAction={runAssistantModelAction}
+          size={download.size()}
+          state={state}
+        />
+      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={onDismiss}
+        style={styles.close}
+        testID="capture-model-close"
+      >
+        <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.closeLabel}>
+          Close
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    // The notice's own card sits inside this one, on the canvas: one raised
+    // sheet at the top. In light mode the two are the same white, so the
+    // lead and Close take the notice's inset (8 + 16) and line up with its text.
+    card: {
+      alignSelf: 'center',
+      backgroundColor: colors.canvas,
+      borderRadius: 16,
+      elevation: 4,
+      gap: 4,
+      maxWidth: 420,
+      padding: 8,
+      position: 'absolute',
+      shadowColor: '#000000',
+      shadowOffset: { height: 2, width: 0 },
+      shadowOpacity: 0.25,
+      shadowRadius: 8,
+      width: '92%',
+      zIndex: 40,
+    },
+    cardLead: {
+      color: colors.text,
+      fontSize: 15,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+    },
+    close: {
+      alignItems: 'center',
+      alignSelf: 'flex-end',
+      borderRadius: 22,
+      justifyContent: 'center',
+      minHeight: 44,
+      paddingHorizontal: 16,
+    },
+    closeLabel: {
+      color: colors.primary,
+      fontSize: 17,
+      fontWeight: '600',
+    },
     detail: {
       fontSize: 11,
       marginTop: 2,

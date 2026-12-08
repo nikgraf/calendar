@@ -156,9 +156,9 @@ export function ModelSection() {
   return (
     <section className="rounded-popover bg-surface-subtle p-4" data-testid="model-section">
       <p className="text-sm text-ink-secondary">
-        What turns a paste or an image into events, and finds a time until the phrases model is on
-        this Mac. Apple Intelligence runs on this Mac with nothing to set up; Ollama or another
-        server on this Mac can run a larger model, such as Gemma 4.
+        What finds a time until the phrases model is on this Mac. Apple Intelligence runs on this
+        Mac with nothing to set up; Ollama or another server on this Mac can run a larger model,
+        such as Gemma 4.
       </p>
       <SegmentedControl
         className="mt-3 w-full"
@@ -240,8 +240,7 @@ export function ModelSection() {
               className="rounded-control bg-fill p-2 text-xs text-ink"
               data-testid="model-remote-notice"
             >
-              This server is not on this Mac: what you type into the AI fields, and the text of what
-              you paste, is sent to it.
+              This server is not on this Mac: what you type into find a time is sent to it.
             </p>
           ) : null}
           <div className="flex items-center gap-2">

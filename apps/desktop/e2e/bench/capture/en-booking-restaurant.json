@@ -1,0 +1,22 @@
+{
+  "lang": "en",
+  "tags": ["booking"],
+  "today": "2026-12-07",
+  "text": "Your table is booked\n\nRestaurant Mraz & Sohn\nFriday 18 December 2026, 19:00\n4 people\nWallensteinstraße 59, 1200 Wien\n\nWe hold your table for 15 minutes.",
+  "events": [
+    {
+      "title": [
+        "Mraz & Sohn",
+        "Restaurant Mraz & Sohn",
+        "Dinner at Mraz & Sohn",
+        "Dinner at Restaurant Mraz & Sohn",
+        "Table at Mraz & Sohn",
+        "Dinner",
+        "Table at Restaurant Mraz & Sohn"
+      ],
+      "date": "2026-12-18",
+      "start": "19:00",
+      "place": ["Mraz & Sohn", "Wallensteinstraße 59"]
+    }
+  ]
+}

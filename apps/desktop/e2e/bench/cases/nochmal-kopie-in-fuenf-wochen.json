@@ -1,0 +1,17 @@
+{
+  "blind": true,
+  "lang": "de",
+  "saved": true,
+  "copy": true,
+  "tags": ["again", "copy", "offset", "flow", "de"],
+  "turns": [
+    {
+      "input": { "text": "Zahnreinigung Montag um 8:15" },
+      "expect": { "title": "zahnreinigung", "weekday": 1, "startTime": "08:15", "endTime": "09:15" }
+    },
+    {
+      "input": { "text": "den Folgetermin bitte in fünf Wochen" },
+      "expect": { "dayOffset": 35, "startTime": "08:15", "endTime": "09:15" }
+    }
+  ]
+}

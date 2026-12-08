@@ -77,6 +77,8 @@ import { movedFrom, noChangeLines, shownMarks } from './threadSteps.ts';
  * events, or the copy of an entry an Ask answer found (`askActOpening`).
  */
 export interface ThreadSeed {
+  /** The day of the entry a copy was made of (`StartOptions.copyOf`). */
+  readonly copyOf?: string | undefined;
   /** What the first draft holds beyond its item: where a copy goes. */
   readonly extras?: DraftExtras | undefined;
   readonly items: ReadonlyArray<QuickAddItem>;
@@ -631,11 +633,13 @@ export const useThreadEditor = ({
   const { start } = thread;
   useEffect(() => {
     if (seed.thread) {
-      const { extras, items, origin, source, utterance } = seed.thread;
+      const { copyOf, extras, items, origin, source, utterance } = seed.thread;
       start(
         items,
         utterance,
-        origin === 'answer' ? { ...(extras ? { extras } : {}), origin, unsaid: true } : { source },
+        origin === 'answer'
+          ? { copyOf, ...(extras ? { extras } : {}), origin, unsaid: true }
+          : { source },
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor is keyed per opening; the seed is read once

@@ -14,9 +14,9 @@ import { desktopLanguageModel } from './desktopModel.ts';
  * The Assistant's own model as this window sees it (electron/assistantModel/):
  * where it stands, followed over `onAssistantModel`, and the
  * `LanguageModel` the Assistant's tuned reader asks. Find a time asks it
- * too once it is here (`useFinder`), and Ask your calendar only it
- * (`useAskMode`); Apple's model and a served one stay
- * `desktopLanguageModel` (capture, and find a time until then).
+ * too once it is here (`useFinder`), and Ask your calendar (`useAskMode`)
+ * and capture (`CalendarApp`) only it; Apple's model and a served one stay
+ * `desktopLanguageModel`, for find a time until then.
  */
 
 let state: AssistantModelState | undefined;
@@ -74,7 +74,6 @@ export const desktopAssistantModel: LanguageModel = {
     const result = await window.calendarBridge.assistantGenerate(prompt);
     return JSON.parse(result.json) as unknown;
   },
-  info: async () => ({ contextTokens: 4096, name: 'Solunivo Assistant' }),
   status: async () => {
     follow();
     const current = state ?? (await window.calendarBridge.assistantState());

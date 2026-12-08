@@ -1,49 +1,14 @@
 import { Temporal } from '@calendar/core';
-import { normalizeQuickAdd, type QuickAddPrefill } from './normalizeQuickAdd.ts';
-import { QUICK_ADD_JSON_SCHEMA, type QuickAddParse } from './quickAdd.ts';
-import { realDate, upcomingDays } from './shared.ts';
+import type { QuickAddPrefill } from './normalizeQuickAdd.ts';
 
 /**
  * Capture: a pasted email or the text read off a screenshot in, every event
- * it describes out. The quick-add item shape is reused minus recurrence —
- * a poster lists dates, it rarely states a repeat rule, and a small model
- * invents one readily.
+ * it describes out. What every way of reading it shares: the text tidied
+ * and cut for the model (`prepareCaptureText`), the notes kept of it
+ * (`captureNotes`), the year a date without one falls in, and the drafts
+ * in order. The Assistant's model reads the events (`tunedCapture.ts`).
  */
 
-/** One extracted event; the quick-add fields without a repeat. */
-export type CaptureItemParse = Omit<QuickAddParse, 'recurrence'>;
-
-/** What the model is asked to extract from a text. */
-export interface CaptureParse {
-  readonly events?: ReadonlyArray<CaptureItemParse>;
-}
-
-/**
- * Characters of source text the model is given. The OS 26 on-device model
- * has a ~4k-token context that prompt, text and answer share; 6000 chars of
- * prose is roughly 1500 tokens, which leaves room for eight events. A
- * provider with a larger context (`ModelInfo.contextTokens`) gets more
- * (`captureTextBudget`), up to a cap — a poster is never a book.
- */
-export const MAX_CAPTURE_TEXT_CHARS = 6000;
-/** The most text any model is given: beyond it the paste is a document, not a schedule. */
-const MAX_CAPTURE_TEXT_CHARS_LARGE = 60_000;
-/** Tokens kept for the prompt's own words and the answer. */
-const CAPTURE_RESERVED_TOKENS = 1500;
-/** Characters of prose per token, roughly. */
-const CHARS_PER_TOKEN = 3;
-
-/** How much source text fits a model's context, chars: the default for a small or unknown one. */
-export const captureTextBudget = (contextTokens: number | undefined): number =>
-  contextTokens === undefined
-    ? MAX_CAPTURE_TEXT_CHARS
-    : Math.min(
-        Math.max(
-          (contextTokens - CAPTURE_RESERVED_TOKENS) * CHARS_PER_TOKEN,
-          MAX_CAPTURE_TEXT_CHARS,
-        ),
-        MAX_CAPTURE_TEXT_CHARS_LARGE,
-      );
 /** Events per capture; more than this is a schedule, not an email. */
 export const MAX_CAPTURE_EVENTS = 8;
 /** Longest token kept whole; tracking URLs and base64 junk are clipped. */
@@ -56,27 +21,6 @@ const MAX_TOKEN_CHARS = 60;
 const CLIPPABLE_TOKEN = /^(?:https?:\/\/|www\.)|[A-Za-z0-9+/=_%&?.~:#-]{60,}/;
 /** The line the source text follows in the prompt; the fixture model keys on it. */
 export const CAPTURE_TEXT_MARKER = 'Text:\n';
-
-const { date, endTime, isAllDay, location, startTime, title } = QUICK_ADD_JSON_SCHEMA.properties;
-
-/** Guided-generation schema; kept in sync with CaptureParse by hand. */
-export const CAPTURE_JSON_SCHEMA = {
-  additionalProperties: false,
-  properties: {
-    events: {
-      items: {
-        additionalProperties: false,
-        properties: { date, endTime, isAllDay, location, startTime, title },
-        required: ['date', 'title'],
-        type: 'object',
-      },
-      maxItems: MAX_CAPTURE_EVENTS,
-      type: 'array',
-    },
-  },
-  required: ['events'],
-  type: 'object',
-} as const;
 
 /**
  * Where a quoted reply starts. Everything from the first such line on is
@@ -140,7 +84,7 @@ const tidyCaptureText = (raw: string, words: 'clipped' | 'whole'): string => {
  */
 export const prepareCaptureText = (
   raw: string,
-  maxChars: number = MAX_CAPTURE_TEXT_CHARS,
+  maxChars: number,
 ): { text: string; truncated: boolean } => {
   const text = tidyCaptureText(raw, 'clipped');
   if (text.length <= maxChars) {
@@ -152,11 +96,11 @@ export const prepareCaptureText = (
 };
 
 /**
- * The most a draft's notes keep of the text it was read from: what a
- * small model is given of it (`MAX_CAPTURE_TEXT_CHARS`; a served one with
- * a large context reads on, the notes do not), and well under the 8192
- * characters Google holds as a description (core `mirror/transform.ts`),
- * so what the user writes beside it still fits.
+ * The most a draft's notes keep of the text it was read from: more than
+ * the model is given of it (`TUNED_CAPTURE_TEXT_CHARS`), so an event read
+ * near the cut still has its text, and well under the 8192 characters
+ * Google holds as a description (core `mirror/transform.ts`), so what the
+ * user writes beside it still fits.
  */
 export const MAX_CAPTURE_NOTES_CHARS = 6000;
 /** What notes cut short end in, on a line of its own. */
@@ -208,34 +152,8 @@ export const captureNotes = (raw: string): string => {
   return `${kept.trimEnd()}${NOTES_CUT_MARK}`;
 };
 
-export const buildCapturePrompt = ({
-  referenceDate,
-  text,
-  timeZone,
-}: {
-  /** `YYYY-MM-DD` — "today" from the user's point of view. */
-  referenceDate: string;
-  text: string;
-  timeZone: string;
-}): string =>
-  [
-    'List every calendar event the text describes — a meeting, a show, a',
-    'deadline, a trip. Skip events that already happened and are only being',
-    'referred to.',
-    `Today is ${referenceDate} in time zone ${timeZone}.`,
-    'Each event needs a title and a date as YYYY-MM-DD. Write dates the text',
-    'states; a date without a year is the next time it occurs. Resolve',
-    'relative words ("tomorrow", "next Tuesday") by picking from this list,',
-    `never by computing: ${upcomingDays(referenceDate)}.`,
-    'Use 24-hour HH:MM times: 1pm is 13:00, 12pm is 12:00, midnight is 00:00.',
-    'Omit fields the text does not state — never invent a location or a time,',
-    'and never write placeholders like "unknown". The title is only what the',
-    'event is, without its date, time or place, in the original language.',
-    `${CAPTURE_TEXT_MARKER}${text}`,
-  ].join('\n');
-
 /** How far in the past a date may lie before an unstated year is read as "next year". */
-const PAST_GRACE_DAYS = 30;
+export const PAST_GRACE_DAYS = 30;
 
 /**
  * "Oct 14" written in September means next month, but a small model given
@@ -256,49 +174,28 @@ export const resolveUnstatedYear = (
 };
 
 /**
- * Validates every extracted item the way quick-add validates its one, then
- * drops undated items (a date is what makes a capture an event — nothing
- * is placed on today by default), duplicates and anything past the cap.
+ * A capture's drafts as the user is shown them: each event once (the same
+ * title, day and start is one event however often the text names it), by
+ * day, start and title, and no more than a capture makes.
  */
-export const normalizeCapture = (
-  parse: CaptureParse,
-  {
-    referenceDate,
-    sourceText,
-    timeZone,
-  }: { referenceDate: string; sourceText: string; timeZone: string },
+export const orderedCaptureDrafts = (
+  drafts: ReadonlyArray<QuickAddPrefill>,
 ): ReadonlyArray<QuickAddPrefill> => {
-  const items = Array.isArray(parse.events) ? parse.events : [];
   const seen = new Set<string>();
-  const drafts: Array<QuickAddPrefill> = [];
-  for (const item of items) {
-    if (typeof item !== 'object' || item === null) {
-      continue;
-    }
-    const itemDate = realDate(typeof item.date === 'string' ? item.date.trim() : undefined);
-    if (!itemDate) {
-      continue;
-    }
-    const result = normalizeQuickAdd(
-      { ...item, date: resolveUnstatedYear(itemDate, { referenceDate, sourceText }) },
-      { referenceDate, timeZone },
-    );
-    if (result.kind !== 'parsed') {
-      continue;
-    }
-    const { prefill } = result;
-    const key = `${prefill.title.toLowerCase()}|${prefill.date}|${prefill.startTime}`;
+  // A fresh array, sorted in place: Hermes has no toSorted.
+  const once = drafts.filter((draft) => {
+    const key = `${draft.title.toLowerCase()}|${draft.date}|${draft.startTime}`;
     if (seen.has(key)) {
-      continue;
+      return false;
     }
     seen.add(key);
-    drafts.push(prefill);
-  }
-  drafts.sort(
+    return true;
+  });
+  once.sort(
     (left, right) =>
       Temporal.PlainDate.compare(left.date, right.date) ||
       left.startTime.localeCompare(right.startTime) ||
       left.title.localeCompare(right.title),
   );
-  return drafts.slice(0, MAX_CAPTURE_EVENTS);
+  return once.slice(0, MAX_CAPTURE_EVENTS);
 };

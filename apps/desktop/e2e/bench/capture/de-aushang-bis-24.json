@@ -1,0 +1,22 @@
+{
+  "lang": "de",
+  "tags": ["poster", "midnight"],
+  "today": "2026-12-07",
+  "text": "Hofflohmarkt & Glühwein\nim Innenhof der Kulturgarage\nSa 12.12. · 16 bis 24 Uhr\nStandanmeldung bis Mi unter flohmarkt@example.com",
+  "events": [
+    {
+      "title": [
+        "Hofflohmarkt & Glühwein",
+        "Hofflohmarkt",
+        "Hofflohmarkt und Glühwein",
+        "Flohmarkt",
+        "Hofflohmarkt in der Kulturgarage"
+      ],
+      "date": "2026-12-12",
+      "endDate": "2026-12-13",
+      "start": "16:00",
+      "end": "00:00",
+      "place": ["Kulturgarage", "Innenhof der Kulturgarage"]
+    }
+  ]
+}

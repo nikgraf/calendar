@@ -1,0 +1,50 @@
+{
+  "lang": "de",
+  "tags": ["booking", "trip", "several"],
+  "today": "2026-12-07",
+  "text": "Ihre Buchung – Flug nach Hamburg\nBuchungscode: K7M2QX\n\nHinflug: Do, 21.01.2027\nOS 171  Wien 07:05 – Hamburg 08:40\n\nRückflug: So, 24.01.2027\nOS 176  Hamburg 18:50 – Wien 20:25\n\nFreigepäck: 1 × 23 kg",
+  "events": [
+    {
+      "title": [
+        "Flug nach Hamburg",
+        "OS 171",
+        "OS 171 Wien – Hamburg",
+        "Flug OS 171",
+        "Hinflug Hamburg",
+        "Hinflug OS 171",
+        "Hinflug Wien – Hamburg",
+        "Flug Wien – Hamburg",
+        "OS 171 Wien nach Hamburg",
+        "Flug OS 171 nach Hamburg",
+        "Hinflug nach Hamburg",
+        "Flug OS 171 Wien – Hamburg",
+        "Hinflug"
+      ],
+      "date": "2027-01-21",
+      "start": "07:05",
+      "end": "08:40",
+      "place": ["Wien"]
+    },
+    {
+      "title": [
+        "Flug nach Wien",
+        "OS 176",
+        "OS 176 Hamburg – Wien",
+        "Flug OS 176",
+        "Rückflug Wien",
+        "Rückflug OS 176",
+        "Rückflug Hamburg – Wien",
+        "Flug Hamburg – Wien",
+        "OS 176 Hamburg nach Wien",
+        "Flug OS 176 nach Wien",
+        "Rückflug nach Wien",
+        "Flug OS 176 Hamburg – Wien",
+        "Rückflug"
+      ],
+      "date": "2027-01-24",
+      "start": "18:50",
+      "end": "20:25",
+      "place": ["Hamburg"]
+    }
+  ]
+}

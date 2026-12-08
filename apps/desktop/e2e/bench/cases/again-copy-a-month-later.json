@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "saved": true,
+  "copy": true,
+  "tags": ["again", "copy", "stretch", "flow"],
+  "turns": [
+    {
+      "input": { "text": "Book club on the 12th at 7pm" },
+      "expect": { "title": "book club", "dayOfMonth": 12, "startTime": "19:00", "endTime": "20:00" }
+    },
+    {
+      "input": { "text": "plan the next one a month later" },
+      "expect": { "afterEntry": "1m", "startTime": "19:00", "endTime": "20:00" }
+    }
+  ]
+}

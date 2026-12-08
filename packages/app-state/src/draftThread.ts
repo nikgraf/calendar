@@ -1,3 +1,4 @@
+import { copyAfterTurn, type CopyWait } from './copyWait.ts';
 import {
   isFinderPhrase,
   type FinderReader,
@@ -132,6 +133,12 @@ export interface Draft {
    * once the first was answered. Absent with nothing to ask.
    */
   readonly asked?: Asked | undefined;
+  /**
+   * A copy of an entry an answer found, while it waits on today for a
+   * day of its own (`CopyWait`): a turn that gives it one ends the wait
+   * (`copyAfterTurn`).
+   */
+  readonly copyOf?: CopyWait | undefined;
   /**
    * Set once the form held the draft, a turn gave it guests or a capture
    * its notes; absent for a draft the form never showed.
@@ -571,6 +578,8 @@ const withSlots = (summary: string, slots: ReadonlyArray<FreeSlot> | undefined):
 export interface StartOptions {
   /** The calendar or list the phrase named: where the first draft goes. */
   readonly container?: ContainerChange | undefined;
+  /** The day of the entry the first draft is a copy of (`Draft.copyOf`). */
+  readonly copyOf?: string | undefined;
   /** What the form already held: the first draft's. */
   readonly extras?: DraftExtras | undefined;
   /** Whom the phrase invited: the first draft's guests. */
@@ -618,6 +627,7 @@ export const startThread = (
   utterance: string,
   {
     container,
+    copyOf,
     extras,
     guests,
     id = nextDraftId,
@@ -633,6 +643,9 @@ export const startThread = (
   const drafts = items.map((item, index) => {
     const draft = withSource(
       {
+        ...(index === 0 && copyOf !== undefined
+          ? { copyOf: { day: copyOf, waits: item.prefill.date } }
+          : {}),
         ...(extras ? { extras } : {}),
         id: id(),
         item,
@@ -705,6 +718,33 @@ export const turnsOf = (state: DraftThreadState, draftId: string): ReadonlyArray
 
 /** The draft without the slots a turn found for it. */
 const withoutSlots = ({ slots: _slots, ...draft }: Draft): Draft => draft;
+
+/**
+ * The draft as a turn or an edit by hand leaves its copy's wait
+ * (`copyAfterTurn`): the same draft where the wait goes on, or where
+ * there is none.
+ */
+const waitAfter = (
+  draft: Draft,
+  day: { readonly date: string; readonly saidDay: boolean } | undefined,
+): Draft => {
+  if (draft.copyOf === undefined || day === undefined) {
+    return draft;
+  }
+  if (copyAfterTurn(draft.copyOf, day) !== undefined) {
+    return draft;
+  }
+  const { copyOf: _ended, ...rest } = draft;
+  return rest;
+};
+
+/** The day a turn's change gives its draft, as `waitAfter` reads it. */
+const dayOf = (
+  change: DraftChange | undefined,
+): { readonly date: string; readonly saidDay: boolean } | undefined =>
+  change === undefined
+    ? undefined
+    : { date: change.item.prefill.date, saidDay: change.saidDay === true };
 
 /**
  * A to-do the form held undated, as a turn that gave it a day or a time
@@ -814,7 +854,7 @@ export const refineThread = (
     }
     const placed = withPlace(
       {
-        ...withoutSlots(draft),
+        ...waitAfter(withoutSlots(draft), dayOf(change)),
         ...(change.extras ? { extras: change.extras } : datedBy(draft, change)),
         item: change.item,
         ...(change.slots ? { slots: change.slots } : {}),
@@ -858,9 +898,12 @@ export const refineThread = (
       );
     })
   ) {
+    // "today" said to a copy shown on today changes no field and ends its wait.
+    const waited = state.drafts.map((draft) => waitAfter(draft, dayOf(changed.get(draft.id))));
     return {
       ...state,
       ahead: [],
+      drafts: waited.every((draft, index) => draft === state.drafts[index]) ? state.drafts : waited,
       noChange: [
         ...kept,
         {
@@ -1305,7 +1348,12 @@ export const updateDraft = (
     : {
         ...state,
         drafts: state.drafts.map((draft, at) =>
-          at === index ? { ...draft, ...(extras ? { extras } : {}), item } : draft,
+          at === index
+            ? waitAfter(
+                { ...draft, ...(extras ? { extras } : {}), item },
+                { date: item.prefill.date, saidDay: false },
+              )
+            : draft,
         ),
       };
 
@@ -1357,8 +1405,12 @@ export const foldForm = (
   ) {
     return state;
   }
+  // A day set by hand ends a copy's wait, as one said does.
   const next = withoutChoice(
-    { ...draft, ...(form.extras ? { extras: form.extras } : {}), item: form.item },
+    waitAfter(
+      { ...draft, ...(form.extras ? { extras: form.extras } : {}), item: form.item },
+      { date: form.item.prefill.date, saidDay: false },
+    ),
     how,
   );
   const drafts = state.drafts.map((each, at) => (at === state.focused ? next : each));
@@ -1706,7 +1758,9 @@ const popupMinutesOf = (
  * A draft as a reader's turn sees it (`TurnDraft`): the item as the event
  * it would be, the addresses already invited, its notes and notifications
  * — the calendar's default ones (`defaults`) where an event keeps to them;
- * a to-do's notifications are its own alerts, and it has no default.
+ * a to-do's notifications are its own alerts, and it has no default. A
+ * copy still waiting on its day counts a stretch said of the entry from
+ * the entry's day.
  */
 export const turnDraftOf = (
   draft: Draft,
@@ -1718,10 +1772,12 @@ export const turnDraftOf = (
   const reminders = task
     ? alertMinutesOf(draft.extras?.reminder?.alarms)
     : popupMinutesOf(draft.extras?.reminders);
+  const { copyOf } = draft;
   return {
     ...(!task && reminders === undefined && defaults !== undefined
       ? { defaultReminders: defaults }
       : {}),
+    ...(copyOf !== undefined && prefill.date === copyOf.waits ? { entryDate: copyOf.day } : {}),
     guests: (draft.extras?.attendees ?? []).map((attendee) => attendee.email),
     kind: draft.item.kind,
     notes: notes?.trim() ? notes : undefined,

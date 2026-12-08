@@ -1,0 +1,14 @@
+{
+  "lang": "de",
+  "tags": ["mail", "relative"],
+  "today": "2026-12-07",
+  "text": "Hi Lisa,\n\nkönnen wir das Feedbackgespräch auf übermorgen um 14 Uhr legen? Der Raum Donau ist frei.\n\nDanke dir!\nMarkus",
+  "events": [
+    {
+      "title": ["Feedbackgespräch", "Feedbackgespräch mit Lisa", "Feedbackgespräch mit Markus"],
+      "date": "2026-12-09",
+      "start": "14:00",
+      "place": ["Raum Donau", "Donau"]
+    }
+  ]
+}

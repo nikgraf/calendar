@@ -16,9 +16,9 @@ import { type AssistantStore, createAssistantStore } from './store.ts';
  * the iPhone's too): downloaded into the profile once the person asks for
  * it (the Create lesson's banner, the Assistant's notice, Settings),
  * run by the bundled `llama-server`, asked over `assistant:generate` by the
- * renderer's tuned reader. Apple's model and a served one keep answering
- * capture, and find a time until this one is here (`model:*`,
- * modelHelper.ts).
+ * renderer's tuned reader, find a time, Ask and capture. Apple's model and
+ * a served one keep answering find a time until this one is here
+ * (`model:*`, modelHelper.ts).
  *
  * Switches: CALENDAR_MODEL=fixture answers with the deterministic model
  * from @calendar/ai and reports ready (the e2e harness);
@@ -30,7 +30,7 @@ import { type AssistantStore, createAssistantStore } from './store.ts';
  * in for the built llama-server (a spec on a build without one).
  */
 
-/** Room for the tuned prompt: the day list, a draft with short notes, six earlier turns. */
+/** Room for the tuned prompts: a draft with short notes and six earlier turns, or a capture's 4,000 characters of text. */
 const MAX_PROMPT_CHARS = 20_000;
 
 const fixture =

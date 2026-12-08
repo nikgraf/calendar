@@ -1,0 +1,21 @@
+{
+  "lang": "en",
+  "tags": ["booking", "span"],
+  "today": "2026-12-07",
+  "text": "Your booking is confirmed!\n\nHotel Alpenrose\nCheck-in: Friday, 22 January 2027 (from 15:00)\nCheck-out: Sunday, 24 January 2027 (until 11:00)\nGuests: 2 adults\nBooking number: 4821-3977\nAddress: Dorfstraße 12, 6370 Kitzbühel, Austria\n\nFree cancellation until 15 January 2027.\nManage your booking: https://example.com/b/4821-3977?ref=mail",
+  "events": [
+    {
+      "title": [
+        "Hotel Alpenrose",
+        "Hotel Alpenrose stay",
+        "Stay at Hotel Alpenrose",
+        "Hotel Alpenrose, Kitzbühel",
+        "Hotel Alpenrose Kitzbühel"
+      ],
+      "date": "2027-01-22",
+      "endDate": "2027-01-24",
+      "start": null,
+      "place": ["Hotel Alpenrose", "Dorfstraße 12"]
+    }
+  ]
+}

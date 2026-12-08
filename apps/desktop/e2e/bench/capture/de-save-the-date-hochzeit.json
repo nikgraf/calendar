@@ -1,0 +1,22 @@
+{
+  "lang": "de",
+  "tags": ["year"],
+  "today": "2026-12-07",
+  "text": "Save the Date 💍\nWir heiraten!\n14. August 2027 · Schloss Hof\nEinladung folgt.\nLena & Malik",
+  "events": [
+    {
+      "title": [
+        "Hochzeit",
+        "Wir heiraten",
+        "Hochzeit Lena & Malik",
+        "Hochzeit von Lena & Malik",
+        "Hochzeit Lena und Malik",
+        "Hochzeit von Lena und Malik",
+        "Hochzeit Schloss Hof"
+      ],
+      "date": "2027-08-14",
+      "start": null,
+      "place": ["Schloss Hof"]
+    }
+  ]
+}

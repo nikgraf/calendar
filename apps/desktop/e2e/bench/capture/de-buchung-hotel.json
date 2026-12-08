@@ -1,0 +1,24 @@
+{
+  "lang": "de",
+  "tags": ["booking", "span", "year"],
+  "today": "2026-12-07",
+  "text": "Buchungsbestätigung\n\nGasthof Post ****\nAnreise: Sonntag, 27.12.2026 ab 15 Uhr\nAbreise: Samstag, 2.1.2027 bis 10 Uhr\n2 Erwachsene, 1 Kind · Halbpension\nDorfplatz 1, 5753 Saalbach\n\nStornierung bis 13.12. kostenlos.",
+  "events": [
+    {
+      "title": [
+        "Gasthof Post",
+        "Urlaub Saalbach",
+        "Gasthof Post Saalbach",
+        "Aufenthalt Gasthof Post",
+        "Hotel Gasthof Post",
+        "Saalbach",
+        "Urlaub im Gasthof Post",
+        "Urlaub in Saalbach"
+      ],
+      "date": "2026-12-27",
+      "endDate": "2027-01-02",
+      "start": null,
+      "place": ["Gasthof Post", "Dorfplatz 1"]
+    }
+  ]
+}

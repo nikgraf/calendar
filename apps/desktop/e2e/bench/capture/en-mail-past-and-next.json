@@ -1,0 +1,21 @@
+{
+  "lang": "en",
+  "tags": ["mail", "past"],
+  "today": "2026-12-07",
+  "text": "Hi everyone,\n\nthanks again for coming to the workshop last Thursday (3 Dec)! As promised, here are the slides.\n\nOur next session is on Tuesday 12 January, same place (Impact Hub, Lindengasse 56), 17:00–19:00.\n\nSee you then,\nNoor",
+  "events": [
+    {
+      "title": [
+        "Workshop",
+        "Workshop session",
+        "Next workshop session",
+        "Next session",
+        "Workshop: next session"
+      ],
+      "date": "2027-01-12",
+      "start": "17:00",
+      "end": "19:00",
+      "place": ["Impact Hub", "Lindengasse 56"]
+    }
+  ]
+}

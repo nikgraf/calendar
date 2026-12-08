@@ -1,0 +1,20 @@
+{
+  "lang": "en",
+  "tags": ["mail"],
+  "today": "2026-12-07",
+  "text": "Hi Sam,\n\nwe're finally having a few people over for dinner on Friday the 11th, around 7:30. Our new place is Lindengasse 14, 3rd floor (ring at Okafor).\n\nBring nothing but yourself!\n\nCheers,\nLea",
+  "events": [
+    {
+      "title": [
+        "Dinner",
+        "Dinner at Lea's",
+        "Dinner with Lea",
+        "Dinner party",
+        "Dinner at Lea and Okafor's"
+      ],
+      "date": "2026-12-11",
+      "start": "19:30",
+      "place": ["Lindengasse 14"]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "lang": "en",
+  "tags": ["booking", "trip", "several"],
+  "today": "2027-06-21",
+  "text": "Aurelia Airways – Booking confirmation\nBooking code: K7T9QM\nPassenger: MS LAURA PEMBERTON\n\nYOUR FLIGHTS\nWed 14 Jul 2027 | AU 731 | Vienna (VIE) 06:45 → Lisbon (LIS) 09:20 | Terminal 3\nSat 24 Jul 2027 | AU 736 | Lisbon (LIS) 10:05 → Vienna (VIE) 14:50 | Terminal 1\n\nFare: Light (cabin bag only) · Seats 17C / 21A\nOnline check-in opens 24 h before departure and closes 2 h before.\nBag drop closes 45 minutes before departure.\nChanges are possible until 7 July 2027 for a fee of EUR 60.\nTotal paid: EUR 312.48 on 21 Jun 2027\nManage your booking: https://example.com/manage/K7T9QM",
+  "events": [
+    {
+      "title": [
+        "Flight to Lisbon",
+        "AU 731",
+        "Flight AU 731",
+        "AU 731 to Lisbon",
+        "Flight AU 731 to Lisbon",
+        "AU 731 Vienna to Lisbon",
+        "AU 731 Vienna → Lisbon",
+        "AU 731 VIE → LIS",
+        "Flight AU 731 Vienna to Lisbon",
+        "Flight AU 731 Vienna → Lisbon",
+        "Flight Vienna to Lisbon",
+        "Flight Vienna → Lisbon",
+        "Flight VIE → LIS",
+        "Vienna to Lisbon",
+        "Vienna → Lisbon",
+        "VIE → LIS",
+        "Outbound flight to Lisbon",
+        "Outbound flight",
+        "Outbound AU 731",
+        "Aurelia Airways AU 731",
+        "Aurelia Airways flight to Lisbon"
+      ],
+      "date": "2027-07-14",
+      "start": "06:45",
+      "end": "09:20",
+      "place": ["Vienna", "VIE"]
+    },
+    {
+      "title": [
+        "Flight to Vienna",
+        "AU 736",
+        "Flight AU 736",
+        "AU 736 to Vienna",
+        "Flight AU 736 to Vienna",
+        "AU 736 Lisbon to Vienna",
+        "AU 736 Lisbon → Vienna",
+        "AU 736 LIS → VIE",
+        "Flight AU 736 Lisbon to Vienna",
+        "Flight AU 736 Lisbon → Vienna",
+        "Flight Lisbon to Vienna",
+        "Flight Lisbon → Vienna",
+        "Flight LIS → VIE",
+        "Lisbon to Vienna",
+        "Lisbon → Vienna",
+        "LIS → VIE",
+        "Return flight to Vienna",
+        "Return flight",
+        "Return AU 736",
+        "Flight home",
+        "Aurelia Airways AU 736",
+        "Aurelia Airways flight to Vienna"
+      ],
+      "date": "2027-07-24",
+      "start": "10:05",
+      "end": "14:50",
+      "place": ["Lisbon", "LIS"]
+    }
+  ]
+}

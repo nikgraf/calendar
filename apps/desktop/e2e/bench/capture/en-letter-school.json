@@ -1,0 +1,35 @@
+{
+  "lang": "en",
+  "tags": ["letter", "several", "span"],
+  "today": "2026-12-07",
+  "text": "Dear parents,\n\nplease note the following dates for the spring term:\n\n– Parents' evening: Tuesday 19 January, 18:00–20:00, school hall\n– Ski week: 1–5 February\n– Photo day: Thursday 18 February\n– Easter holidays: 29 March – 9 April\n\nKind regards,\nMs Huber, Class 3b",
+  "events": [
+    {
+      "title": ["Parents' evening", "Parents evening", "Parents' evening 3b"],
+      "date": "2027-01-19",
+      "start": "18:00",
+      "end": "20:00",
+      "place": ["school hall"]
+    },
+    {
+      "title": ["Ski week"],
+      "date": "2027-02-01",
+      "endDate": "2027-02-05",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["Photo day"],
+      "date": "2027-02-18",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["Easter holidays"],
+      "date": "2027-03-29",
+      "endDate": "2027-04-09",
+      "start": null,
+      "place": null
+    }
+  ]
+}

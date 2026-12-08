@@ -10,6 +10,7 @@ import {
   type InviteeChoice,
   resolveInvitees,
 } from '@calendar/app-state/draftInvitees';
+import { copyAfterTurn, type CopyWait } from '@calendar/app-state/copyWait';
 import { convertQuickAddItem, type QuickAddItem } from '@calendar/app-state/quickAddItem';
 import {
   type AttendeeInput,
@@ -35,6 +36,13 @@ export interface BenchDraft {
   /** The calendar the words put an event in, by its name as the prompt listed it: none said, none. */
   readonly calendar?: string | undefined;
   readonly choices: ReadonlyArray<InviteeChoice>;
+  /**
+   * A copy of an entry, as Ask hands it over (`Draft.copyOf` in
+   * app-state): the entry's day and the day the copy waits on, until a
+   * turn gives it a day (`copyAfterTurn`). While it waits, a stretch said
+   * of the entry counts from the entry's day (`turnDraftOf` in `plain.ts`).
+   */
+  readonly copyOf?: CopyWait | undefined;
   readonly guests: ReadonlyArray<AttendeeInput>;
   readonly item: QuickAddItem;
   /** The to-do list the words put a to-do on, by its name as the prompt listed it. */
@@ -159,10 +167,16 @@ export const applyResult = async (
     result.notes === undefined
       ? previous?.notes
       : applyNotesChange(previous?.notes ?? '', result.notes);
+  // A turn that gives a copy its day ends its wait, as the thread's does.
+  const copyOf = copyAfterTurn(previous?.copyOf, {
+    date: result.prefill.date,
+    saidDay: result.kind === 'parsed' && result.saidDay === true,
+  });
   if (result.kind === 'task') {
     return {
       draft: {
         choices: [],
+        copyOf,
         guests: [],
         item: { kind: 'task', prefill: result.prefill },
         list: result.list,
@@ -202,6 +216,7 @@ export const applyResult = async (
     draft: {
       calendar: result.calendar ?? previous?.calendar,
       choices,
+      copyOf,
       guests,
       item,
       list: result.list ?? previous?.list,
@@ -209,6 +224,52 @@ export const applyResult = async (
       reminders,
     },
     kind: 'draft',
+  };
+};
+
+/**
+ * The entry as Ask hands on a copy of it (`askActCopy` in app-state):
+ * on `today`, its days, times, place and calendar kept, and none of its
+ * guests, notes, notifications or repeat; an all-day entry's times are
+ * the form's own. It remembers the entry's day, which a stretch said of
+ * the entry counts from while the copy waits. `check.test.ts` holds it
+ * equal to the app's copy.
+ */
+export const askCopy = (entry: BenchDraft, today: string): BenchDraft => {
+  const { item } = entry;
+  const day = item.prefill.date;
+  let copied: QuickAddItem;
+  if (item.kind === 'task') {
+    const { time, title } = item.prefill;
+    copied = {
+      kind: 'task',
+      prefill: { date: today, ...(time === undefined ? {} : { time }), title },
+    };
+  } else {
+    const { endDate, endTime, isAllDay, location, startTime, title } = item.prefill;
+    const span = endDate === undefined ? 0 : Temporal.PlainDate.from(day).until(endDate).days;
+    copied = {
+      kind: 'event',
+      prefill: {
+        date: today,
+        ...(span > 0
+          ? { endDate: Temporal.PlainDate.from(today).add({ days: span }).toString() }
+          : {}),
+        endTime: isAllDay ? '10:00' : endTime,
+        isAllDay,
+        ...(location ? { location } : {}),
+        startTime: isAllDay ? '09:00' : startTime,
+        title,
+      },
+    };
+  }
+  return {
+    calendar: entry.calendar,
+    choices: [],
+    copyOf: { day, waits: today },
+    guests: [],
+    item: copied,
+    list: entry.list,
   };
 };
 
@@ -314,7 +375,11 @@ const ABOUT: ReadonlyArray<{
 }> = [
   { field: 'kind', keys: ['kind'], view: 'kind' },
   { field: 'title', keys: ['title', 'titleIncludes'], view: 'title' },
-  { field: 'date', keys: ['weekday', 'dayOffset', 'dayOfMonth', 'month'], view: 'date' },
+  {
+    field: 'date',
+    keys: ['weekday', 'dayOffset', 'dayOfMonth', 'month', 'afterEntry'],
+    view: 'date',
+  },
   {
     field: 'time',
     keys: ['startTime', 'endTime', 'endWeekday', 'assumedTime', 'spanDays'],
@@ -407,12 +472,36 @@ const nextSuchDays = (
   return days;
 };
 
+const UNITS = { d: 'days', m: 'months', w: 'weeks', y: 'years' } as const;
+
+/**
+ * The day a stretch said of the entry lands on: from the day of the
+ * draft a turn changes, or of the entry a copy still waits for. None
+ * without a draft.
+ */
+const afterEntryDay = (stretch: string, previous: BenchDraft | undefined): string | undefined => {
+  const match = /^(-?\d+)([dwmy])$/u.exec(stretch);
+  if (match === null || previous === undefined) {
+    return undefined;
+  }
+  const { copyOf } = previous;
+  const from =
+    copyOf !== undefined && previous.item.prefill.date === copyOf.waits
+      ? copyOf.day
+      : previous.item.prefill.date;
+  const unit = UNITS[match[2] as keyof typeof UNITS];
+  return Temporal.PlainDate.from(from)
+    .add({ [unit]: Number(match[1]) })
+    .toString();
+};
+
 /**
  * Whether the date falls on the expected weekday, that many days after
- * today, and on the day of the month and in the month that were said: a
- * date said by its number is the next such day, never one that has
- * passed and never the same day a month or a year on. `previous` is the
- * draft a later turn changes, whose month such a turn may keep.
+ * today, that far from the entry's day, and on the day of the month and
+ * in the month that were said: a date said by its number is the next
+ * such day, never one that has passed and never the same day a month or
+ * a year on. `previous` is the draft a later turn changes, whose month
+ * such a turn may keep.
  */
 const checkDate = (
   expectation: Expectation,
@@ -429,6 +518,12 @@ const checkDate = (
     Temporal.PlainDate.from(today).until(date).days !== expectation.dayOffset
   ) {
     fail('date', `day=${item.prefill.date}`);
+  }
+  if (
+    expectation.afterEntry !== undefined &&
+    afterEntryDay(expectation.afterEntry, previous) !== item.prefill.date
+  ) {
+    fail('date', `day=${item.prefill.date} (${expectation.afterEntry} after the entry)`);
   }
   if (expectation.dayOfMonth === undefined && expectation.month === undefined) {
     return;

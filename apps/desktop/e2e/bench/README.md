@@ -47,8 +47,9 @@ A model is one half of a result; what runs around it is the other.
   write a draft short, and the strict schema would have a server write
   every field. A day it cannot look up in the days it is shown, and a
   repeat with a weekday ruled out, it writes as they were said ("14",
-  "03-14", "+2w"; `except` beside the rule), and code that reads no
-  phrase works them out (`said.ts`). An answer may also write the last
+  "03-14", "+2w"; "draft+2w" for a stretch counted from the entry a
+  later turn is said to, "two weeks later"; `except` beside the rule),
+  and code that reads no phrase works them out (`said.ts`). An answer may also write the last
   day of several (`endDate`, a whole date or as it was said, counted
   from the first day); v2 was never trained to, the next version is. A
   model that was not trained for it has nothing to go by. Data, training and serving: `train/README.md`.
@@ -145,7 +146,10 @@ thread does. The report keeps the raw model answers per turn.
   today); `dayOfMonth` and `month` for a date said by its number ("the
   23rd", "Oct 20"), which is also held to the next such day from today
   on (a later turn may keep the month of the draft it changes instead,
-  as the app does); `startTime`/`endTime` as `HH:MM` (a task has only a start);
+  as the app does); `afterEntry` for a day said as a stretch of the
+  entry ("two weeks later", "push it back a month": `2w`, `1m`, `-3d`),
+  counted from the day of the draft the turn changes, or of the entry a
+  copy waits for; `startTime`/`endTime` as `HH:MM` (a task has only a start);
   `spanDays` (the days it runs past its first: 1 for an end after
   midnight) or `endWeekday` (the ISO weekday of its last day, for an end
   said by its weekday: "until Friday" is a span that moves with the day
@@ -181,7 +185,12 @@ thread does. The report keeps the raw model answers per turn.
   before the thread (a saved event or to-do opened again, or the copy
   Ask your calendar hands the editor), not words said in it. The turn
   after it is asked with `Said before: []`, as the app asks it, and a
-  saved case needs such a turn.
+  saved case needs such a turn. `copy: true` beside it hands the entry
+  on as Ask's copy does (`askCopy` in `check.ts`): on today, without
+  its guests, notes, notifications or repeat, remembering its own day,
+  which a stretch said of it counts from ("two weeks after that") while
+  the copy still waits on today, until a turn gives it a day
+  (`copyAfterTurn`); "in two weeks" counts from today.
 - The first turn is also held to the **unsaid rule**: a place, a repeat,
   guests, a note, a notification, a calendar or a list is in the draft
   only where the expectation names one. A model taken at its word can invent these,
@@ -265,6 +274,10 @@ rules that keep them so:
   for the same reason, a rescore counts the ones it left alone instead
   of naming them, and the iPhone's measurement page, which shows every
   phrase with its answer, is given the open cases only.
+- A review round neither opens nor quotes a blind case (a file under
+  `blind/`, or a case with the flag), even when a commit under review
+  adds it: the author reads its findings and writes the next briefs.
+  The gate's loader tests check their shape.
 
 What they cannot do: they were written by the person who writes the
 briefs, so they share that person's idea of what people say. Phrases
@@ -489,6 +502,50 @@ v3 reads none. Model v5 (2026-12-07) reads 106 of the 111, 58 of 61 in
 English and 48 of 50 in German, where v4 reads 87: the first 86 stay at
 83, and of the 25 added for the acts it reads 23.
 
+## Capture bench
+
+Capture turns a text a person pastes or shares (a mail, a chat, a
+booking, what the recogniser reads off a poster or a screenshot) into
+the drafts of every event in it. `captureBench.e2e.ts` runs the cases
+under `capture/` (one file each, English and German) through the
+Assistant's model's own prompt (`buildTunedCapturePrompt`, no schema)
+on the models the MODEL_BENCH_* variables name, makes drafts of each
+answer as the app does (`tunedCaptureDrafts`: an event without a day
+dropped, a place kept only where the text has its words) and holds them
+against the events a person would put in the calendar:
+
+```bash
+MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/captureBench.e2e.ts
+```
+
+`MODEL_BENCH_PIPELINE=teacher` asks the teacher's prompt
+(`train/captureLabel.ts`) instead, for a model not trained on the job.
+Before capture moved to the Assistant's model it asked Apple's model with
+a prompt and schema of its own; that run (2026-12-07, `current` in its
+report) is the baseline a new model is compared with
+(`MODEL_BENCH_COMPARE`); the code that made its drafts is gone, so
+`MODEL_BENCH_RESCORE` reads them back from its report lines. A case names its own
+day (`today`: a text holds its dates written out, and "next Friday"
+moves with the day), the text, and every event with every part
+(`capture.ts` says how): the titles a person would accept, the day and a
+last day, the start (`null` all day) and an end where the text states
+one (else an hour after the start, at 23:59 at the latest, as the app
+makes it), the places a
+person would accept or `null`; `"events": []` is a text with no event.
+The drafts are matched with the events, each with the draft on its day
+and start, else on its day, else with its title (the title also settles
+two drafts on one day and start), and scored part by
+part: found, title (it holds the words of one accepted title in order,
+with at most five more beside them), day, last day, times, place (it
+holds the words of one accepted place). An event no draft stands for is
+missed, a draft no event wants is made up, and a case is right only
+with every event right and nothing made up. The table adds each tag
+(`MODEL_BENCH_CASES=#span` runs one). Blind cases live in
+`capture/blind/`, so the open ones can be read without them;
+`MODEL_BENCH_RESCORE`, `MODEL_BENCH_COMPARE` and `MODEL_BENCH_BLIND`
+work as for the other benches. The report is
+`output/bench/capture/capture-<yyyymmdd-hhmm>-<sha>-<provider>-<pipeline>.json`.
+
 ## Where the models stand
 
 The bench as it grew on 2026-11-15 (305 cases and 504 turns for the
@@ -643,6 +700,51 @@ The bench since calendars, lists and the acts (509 cases and 769 turns,
   Christmas Eve"): the model writes it as a whole date as well, and had
   six of thirteen right (v4 five). A whole date before today is not
   held ("the last Friday of January" came back a year early on both).
+
+The bench since the copy, the stretch and capture (529 cases and 806
+turns, 98 cases blind; 140 sentences for find a time, 30 blind; 111
+questions, 6 blind; 78 capture texts, 25 blind), read as of Wednesday
+2026-11-25:
+
+| Model        | At         | Cases   | Turns   | Open    | Blind |
+| ------------ | ---------- | ------- | ------- | ------- | ----- |
+| Assistant v5 | `d57e3c41` | 471/529 | 748/806 | 390/431 | 81/98 |
+| Assistant v6 | `65c8f7eb` | 497/529 | 773/806 | 409/431 | 88/98 |
+
+- The counts are as the two ran. One blind case was read by mistake on
+  2026-12-08 and has been open since (`flow-shift-barbecue-new-start`):
+  97 cases blind now.
+- v5 to v6: 36 cases fixed, 10 broke, more than chance (p < 0.001). By
+  tag, v5 then v6: stretch 1 and 8 of 9, copy 0 and 5 of 5, again 8 and
+  15 of 16, holiday 2 and 4 of 4, German 119 and 128 of 135. By part:
+  date 538 and 554 of 561, title 537 and 544 of 550; notes and the
+  calendar or list stay level.
+- The seven open cases v6 broke: a calendar said as a lead-in left out,
+  an unlisted calendar and an unlisted list answered with a listed one,
+  two long phrases' notes left out, a German place left out, and a
+  dinner's title that keeps who it is with.
+- Find a time, v5 then v6: 124 and 127 of 140 without the word rules,
+  131 and 136 with; neither is told apart from chance (6 fixed and 3
+  broke, p = 0.51; 6 and 1, p = 0.13).
+- Ask your calendar, v5 then v6: 106 and 108 of 111 (three fixed, one
+  broke).
+
+Capture, the same day for every model (each case reads on its own
+`today`):
+
+| Model                       | Cases | Open  | Blind | Found   | Times   | Place   | Made up |
+| --------------------------- | ----- | ----- | ----- | ------- | ------- | ------- | ------- |
+| The teacher                 | 73/78 | 52/53 | 21/25 | 120/120 | 120/120 | 116/120 | 4       |
+| Assistant v6                | 56/78 | 43/53 | 13/25 | 113/120 | 105/120 | 107/120 | 11      |
+| Apple's model, old prompt   | 1/77  |       |       | 94/119  | 18/119  | 19/119  | 19      |
+| Assistant v5 (never taught) | 0/78  |       |       | 0/120   | 0/120   | 0/120   | 0       |
+
+- Apple's model was read before the last case was written, with the
+  prompt and schema capture had until v6, and scored again from its
+  lines (`MODEL_BENCH_RESCORE`): every event it finds is all day.
+- v6's weak kinds of text: posters 7 of 14, texts with several events
+  13 of 22, recognised images 8 of 13, doors before a start 2 of 4. Ten
+  of its eleven made-up events are in English texts.
 
 A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:

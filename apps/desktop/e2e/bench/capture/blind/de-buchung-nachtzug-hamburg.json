@@ -1,0 +1,39 @@
+{
+  "lang": "de",
+  "tags": ["booking", "trip", "midnight"],
+  "today": "2027-01-18",
+  "text": "Ihre Reservierung ist bestätigt\n\nBuchungsnummer: 4471 9302 8815\nReisende: Katharina Moser\n\nNachtzug NZ 491\nWien Hbf → Hamburg-Altona\n\nAbfahrt: Fr, 05.02.2027, 20:12 Uhr, Wien Hbf, Bahnsteig 11\nAnkunft: Sa, 06.02.2027, 09:47 Uhr, Hamburg-Altona\n\nLiegewagen, 4er-Abteil, Wagen 264, Platz 54 (unten)\nFrühstück am Platz inklusive\n\nBitte seien Sie spätestens 15 Minuten vor Abfahrt am Bahnsteig.\nStornierung bis 3 Tage vor Reiseantritt gegen eine Gebühr von 10 € möglich.\nGesamtpreis: 129,80 € – bezahlt am 18.01.2027 per Kreditkarte",
+  "events": [
+    {
+      "title": [
+        "Nachtzug nach Hamburg",
+        "Nachtzug nach Hamburg-Altona",
+        "Nachtzug NZ 491",
+        "Nachtzug NZ 491 nach Hamburg",
+        "Nachtzug NZ 491 nach Hamburg-Altona",
+        "Nachtzug Wien – Hamburg",
+        "Nachtzug Wien – Hamburg-Altona",
+        "Nachtzug Wien Hbf → Hamburg-Altona",
+        "Nachtzug Wien Hamburg",
+        "NZ 491",
+        "NZ 491 nach Hamburg",
+        "NZ 491 nach Hamburg-Altona",
+        "NZ 491 Wien Hbf → Hamburg-Altona",
+        "NZ 491 Wien → Hamburg",
+        "Wien Hbf → Hamburg-Altona",
+        "Wien → Hamburg",
+        "Zug nach Hamburg",
+        "Zug nach Hamburg-Altona",
+        "Zug Wien – Hamburg",
+        "Zugfahrt nach Hamburg",
+        "Fahrt nach Hamburg",
+        "Reise nach Hamburg"
+      ],
+      "date": "2027-02-05",
+      "endDate": "2027-02-06",
+      "start": "20:12",
+      "end": "09:47",
+      "place": ["Wien Hbf"]
+    }
+  ]
+}

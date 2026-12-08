@@ -19,7 +19,7 @@ import { strictSchema, withoutNulls } from './strictSchema.ts';
  * served model thinks only to find a time".
  */
 
-/** The context a served model is asked to keep (Ollama's `num_ctx`); capture sizes its text by it. */
+/** The context a served model is asked to keep (Ollama's `num_ctx`). */
 export const SERVED_CONTEXT_TOKENS = 16_384;
 /** Ollama keeps the model loaded this long after a call, so a thread's turns do not each reload it. */
 const KEEP_ALIVE = '10m';

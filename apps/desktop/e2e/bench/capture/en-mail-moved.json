@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "tags": ["mail", "moved"],
+  "today": "2026-12-07",
+  "text": "Subject: Re: Design review\n\nHi team,\n\nsmall change: the design review moves from Wednesday 9 Dec to Thursday 10 Dec, same time (14:00–15:00), room Orion.\n\nSorry for the shuffle!\nPriya",
+  "events": [
+    {
+      "title": ["Design review"],
+      "date": "2026-12-10",
+      "start": "14:00",
+      "end": "15:00",
+      "place": ["Orion", "room Orion"]
+    }
+  ]
+}

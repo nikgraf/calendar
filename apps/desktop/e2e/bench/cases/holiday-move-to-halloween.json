@@ -1,0 +1,20 @@
+{
+  "blind": true,
+  "lang": "en",
+  "tags": ["holiday", "flow", "date"],
+  "turns": [
+    {
+      "input": { "text": "Pumpkin carving with the kids Sunday at 3pm" },
+      "expect": {
+        "title": ["pumpkin carving with the kids", "pumpkin carving"],
+        "weekday": 7,
+        "startTime": "15:00",
+        "endTime": "16:00"
+      }
+    },
+    {
+      "input": { "text": "let's do that on Halloween instead" },
+      "expect": { "month": 10, "dayOfMonth": 31, "startTime": "15:00", "endTime": "16:00" }
+    }
+  ]
+}

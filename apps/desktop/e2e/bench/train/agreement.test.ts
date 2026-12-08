@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { buildTunedAskPrompt, buildTunedFinderPrompt } from '@calendar/ai';
+import { buildTunedAskPrompt, buildTunedCapturePrompt, buildTunedFinderPrompt } from '@calendar/ai';
 import { buildTunedPrompt, buildTunedRefinePrompt } from '../tuned.ts';
-import { promptDates, rowAgreement, showsContainers, totalsOf } from './agreement.ts';
+import {
+  isCapturePrompt,
+  promptDates,
+  rowAgreement,
+  showsContainers,
+  totalsOf,
+} from './agreement.ts';
 
 // A Thursday; the tests only ever compare against it.
 const TODAY = '2026-11-12';
@@ -328,5 +334,52 @@ describe('totalsOf', () => {
       sameWorked: 1,
       writtenAsSaid: { rows: 2, sameWorked: 1 },
     });
+  });
+});
+
+describe('rowAgreement — capture', () => {
+  const text =
+    'Dinner at Café Mira on Friday the 13th at 7:30, the summit on 15 January in Rotterdam.';
+  const prompt = buildTunedCapturePrompt({ referenceDate: TODAY, text });
+
+  it('holds the events as the app reads them, so a day written two ways agrees', () => {
+    expect(isCapturePrompt(prompt)).toBe(true);
+    expect(isCapturePrompt(first)).toBe(false);
+    const want = {
+      events: [
+        { date: '11-13', location: 'Café Mira', startTime: '19:30', title: 'Dinner' },
+        { date: '01-15', location: 'Rotterdam', title: 'Summit' },
+      ],
+    };
+    const got = {
+      events: [
+        { date: '2026-11-13', location: 'Café Mira', startTime: '19:30', title: 'Dinner' },
+        { date: '2027-01-15', location: 'Rotterdam', title: 'Summit' },
+      ],
+    };
+    expect(rowAgreement(prompt, want, got)).toEqual({
+      parts: {
+        date: true,
+        endDate: true,
+        events: true,
+        location: true,
+        times: true,
+        title: true,
+      },
+      same: false,
+      sameWorked: true,
+      span: 'none',
+      writtenAsSaid: false,
+    });
+  });
+
+  it('counts an event missed, and a place the text does not hold is none', () => {
+    const want = { events: [{ date: '01-15', location: 'Rotterdam', title: 'Summit' }] };
+    const row = rowAgreement(prompt, want, {
+      events: [{ date: '01-15', location: 'Amsterdam', title: 'Summit' }, { title: 'Dinner' }],
+    });
+    // The second has no day and is no event; Amsterdam is nowhere in the text.
+    expect(row?.parts).toMatchObject({ events: true, location: false });
+    expect(rowAgreement(prompt, want, { events: [] })?.parts).toMatchObject({ events: false });
   });
 });

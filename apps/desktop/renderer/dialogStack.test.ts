@@ -20,12 +20,15 @@ describe('makeDialogStack', () => {
       closeEditor();
     });
 
+    expect(dialogs.count()).toBe(2);
     window.dispatchEvent(key('Escape'));
     expect(closed).toEqual(['approval']);
     expect(dialogs.isOpen()).toBe(true);
+    expect(dialogs.count()).toBe(1);
     window.dispatchEvent(key('Escape'));
     expect(closed).toEqual(['approval', 'editor']);
     expect(dialogs.isOpen()).toBe(false);
+    expect(dialogs.count()).toBe(0);
   });
 
   it('the highest zIndex is on top whatever the order, then the last opened', () => {

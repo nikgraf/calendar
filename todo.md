@@ -25,12 +25,7 @@ was written; re-verify before starting one.
 
 ## Tier 1 — AI features
 
-- [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — capture
-      still needs Apple's model (data and a tuned prompt, in a later
-      version's one training run); it has no bench yet (its schema
-      leaves the time and place optional,
-      and Apple's model filled no optional field on any quick-add phrase
-      in the bench, 2026-11-11, unmeasured for capture). v3 (#395) reads
+- [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — v3 (#395) reads
       407 of 436 bench cases (v2 360; the bench since the recordings and
       the conventions of #390, each model on its own prompt) and misses
       among the open ones, heaviest first: a long phrase's note,
@@ -48,22 +43,27 @@ was written; re-verify before starting one.
       reads 466 of the 509 cases there are now (v4 442) and 106 of 111
       questions (v4 87), but 403 of the 436 older cases (v4 410: 12
       fixed, 19 broke, four of them a weekday kept in the title, "Flight
-      Sunday"). Its weak spot is a stretch of time said after the first
-      phrase ("push it back two weeks", "another one in a month"): it
-      writes a whole date it worked out, the same wrong one nearly
-      every time, where v4 had the months right and the weeks wrong.
-      The app holds such an answer and asks for a date (`worksOutDay`),
-      a holiday said by its name with them. The next round needs
-      threads written as a copy waits (on today), a written form for a
-      stretch counted from the draft's day ("two weeks later":
-      `said.ts` has none) and bench cases for both and for a holiday by
-      name; a whole date before today that the model works out is not
-      held ("the last Friday of January" came back a year early). Find
-      a time (v5: 124 of 140 without the word rules, 131 with, every
-      title right) still ends "the next two weeks" on next week's
-      Sunday without the rules and "the next 14 days" with them, and
-      misreads days left out ("any day but the weekend", "an einem
-      Werktag, nur nicht mittwochs").
+      Sunday"). v6 (#421) reads 497 of the 529 cases there are now
+      (v5 471 on the same day: 36 fixed, 10 broke): a stretch said after
+      the first phrase 8 of 9 (written `draft+2w` or `+2w`, the day
+      worked out by code), a copy 5 of 5, a holiday by name 4 of 4. Of
+      the open cases it lost: two calendar picks and a list (an unlisted
+      name answered with a listed one), two long phrases' notes, a
+      German place, a dinner's title that keeps who it is with. The app
+      still holds a later turn whose whole date the model worked out
+      (`worksOutDay`), which v6 no longer writes for a stretch; a whole
+      date before today is not held ("the last Friday of January" came
+      back a year early on v5). Find a time (v6: 127 of 140 without the
+      word rules, 136 with, every title right) still ends "the next two
+      weeks" on next week's Sunday without the rules (seven sentences)
+      and "the next 14 days" with them, and keeps Sunday in "jeden Tag
+      außer Sonntag". Capture on v6 reads 56 of 78 texts (the teacher
+      73): it misses most on posters (7 of 14), texts with several
+      events (13 of 22) and text recognised off an image (8 of 13), and
+      ten of its eleven made-up events are in English texts. A capture
+      answer can loop until the token cap and read nothing: three of the
+      run's adapters did once on the held-back texts, v6's did not.
+      Capture's iPhone time on a long text is not measured on a device.
       The hour without a part of the day is the teacher's: it wavers
       where both hours are plausible ("Zug nach Linz am Freitag um
       sechs" is 18:00 in 18 of 26 answers, "David am Praterstern
@@ -176,13 +176,15 @@ was written; re-verify before starting one.
       EventKit-aware exclusion; timed reminders do not count as busy;
       guests' free/busy is not fetched (Google freeBusy), which is where
       "when everyone is free" would go.
-- [ ] Capture follow-ups (shipped 2026-10-04, OCR-first; see
-      docs/decisions.md) — shared web URLs (the activation rule leaves
-      them out — nothing fetches a page); multi-day events (capture's
-      schema has no end day); a File-menu entry if ⌘V proves
-      undiscoverable. What only Apple's model would gain (native image
-      input, its own context size) is left: capture moves to the app's
-      model first (above).
+- [ ] Capture follow-ups (shipped 2026-10-04, OCR-first, on the
+      Assistant's model since #421; see docs/decisions.md) — shared web
+      URLs (the activation rule leaves them out — nothing fetches a
+      page); to-dos and repeats from a capture (it writes events only);
+      a text past 4,000 characters (read in windows, with a merge); a
+      paste or share kept across the model's download (made again now);
+      captures kept in the Assistant's sessions; iPhones under 8 GB,
+      which have no capture until a smaller model exists; a File-menu
+      entry if ⌘V proves undiscoverable.
 - [ ] Assistant view follow-ups (the editor's two views shipped,
       `docs/decisions.md` → AI): haptics on the iPhone's
       bar and on the switch between the views (a native build);
@@ -193,14 +195,12 @@ was written; re-verify before starting one.
       guests; deleting or completing what an answer found is a tap on
       its row, not words.
 - [ ] Served-model follow-ups (shipped in #184, #405 and #408,
-      `docs/decisions.md` → AI) — a served model now answers only
-      capture, and find a time until the Assistant's model is here;
-      capture has no bench (#405 measured it with a throwaway probe).
-      Then: the model's own context from Ollama's `/api/show` instead of
-      the fixed `num_ctx`; image input for a served model (Gemma 4 takes
-      images, so capture could skip OCR); the `ModelInfo` capability
-      record beyond the context (modalities, guided JSON) once a feature
-      reads it.
+      `docs/decisions.md` → AI) — a served model now answers only find
+      a time until the Assistant's model is here (capture moved to that
+      model in #421). Then: removing Apple's model and the served one
+      altogether once find a time no longer needs them; until then, the
+      model's own context from Ollama's `/api/show` instead of the fixed
+      `num_ctx`.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.

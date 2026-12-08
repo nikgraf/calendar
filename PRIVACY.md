@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 Solunivo is a calendar and task app for macOS and iOS. It has no server
 of its own: the app talks directly from your device to Google and Apple,
@@ -57,18 +57,19 @@ Calendar, Apple Reminders and your address book, for the same purposes.
   copies carry an opaque marker so the app can find them again; it names
   nothing about the original.
 - **Stays on your device, too:** the Assistant reads what you type or say
-  with a model of its own that runs on your iPhone or Mac, and find a time
-  and Ask your calendar read your sentence or question with it too; for
-  dictation, reading events out of a pasted text or a shared screenshot,
-  and find a time until the Assistant's model is downloaded, the app uses
-  Apple's on-device models and text recognition by default. Search uses no
+  with a model of its own that runs on your iPhone or Mac, and find a time,
+  Ask your calendar and reading events out of a pasted text or a shared
+  screenshot use it too; for dictation, text recognition, and find a time
+  until the Assistant's model is downloaded, the app uses Apple's
+  on-device models by default. Search uses no
   model: it looks your words up in an index the app keeps in memory on the
   device. Dictation also reads each phrase
   with Parakeet, a speech model that runs on your device, once you
   downloaded it; it listens for the names of the people and places in your
   calendar and contacts, which it reads there and never sends anywhere.
-  Your voice and images never leave the device for this, and the text is
-  sent only to a model server you choose on the Mac (next point). The
+  Your voice, images and pasted text never leave the device for this; the
+  sentence you type into find a time goes only to a model server you
+  choose on the Mac (next point). The
   text read from a paste, a share or a screenshot is put into the notes
   of the events it becomes, where you can change or delete it; saved with
   an event, it goes where that event goes: to your Google or Apple
@@ -95,13 +96,11 @@ Calendar, Apple Reminders and your address book, for the same purposes.
   not your data. Settings › Dictation switches it off or deletes it.
 - **Goes to a model server you choose (Mac only).** Under Settings → AI
   Model you can pick Ollama or any OpenAI-compatible server instead of
-  Apple's models for capture, and for find a time until the Assistant's
-  model is downloaded. That server then receives what those features
-  work on: the sentence you type, the text read from a paste or a
-  screenshot, today's date and your time zone. It is off your Mac only if
-  you point it there. The Assistant and Ask your calendar never use it.
-  Dictation and text recognition themselves stay on the device either
-  way.
+  Apple's models for find a time until the Assistant's model is
+  downloaded. That server then receives the sentence you type into find a
+  time, today's date and your time zone. It is off your Mac only if you
+  point it there. The Assistant, capture and Ask your calendar never use
+  it. Dictation and text recognition stay on the device either way.
 - **Goes where you send it.** Settings can be exported as a file, and the
   Mac can keep a settings file in your home folder. That file lists your
   connected accounts' email addresses and calendar names, never passwords

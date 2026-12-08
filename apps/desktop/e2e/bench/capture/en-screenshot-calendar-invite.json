@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "tags": ["image", "mail"],
+  "today": "2026-12-07",
+  "text": "10:02\nInbox\nYoga in the park\nSaturday, Dec 12\n9:00 – 10:15 AM\nStadtpark, near the Kursalon\nAccept   Maybe   Decline\nBring your own mat. If it rains we move to the studio.",
+  "events": [
+    {
+      "title": ["Yoga in the park", "Yoga"],
+      "date": "2026-12-12",
+      "start": "09:00",
+      "end": "10:15",
+      "place": ["Stadtpark", "Kursalon"]
+    }
+  ]
+}

@@ -1,10 +1,13 @@
 import { Temporal } from '@calendar/core';
 import {
+  CAPTURE_TEXT_MARKER,
   type DraftTimes,
   LENGTH_KEY,
   TUNED_ASK_LINE,
+  TUNED_CAPTURE_LINE,
   TUNED_FINDER_LINE,
   timesOf,
+  tunedCaptureDrafts,
   worked,
   workedTimes,
 } from '@calendar/ai';
@@ -46,6 +49,35 @@ export const isFinderPrompt = (prompt: string): boolean => prompt.startsWith(TUN
  * has nothing to work out, the code reads the days from the words.
  */
 export const isAskPrompt = (prompt: string): boolean => prompt.startsWith(TUNED_ASK_LINE);
+
+/** A capture prompt (`tunedCapture.ts`): its answer is a list of events, held as the app reads it. */
+export const isCapturePrompt = (prompt: string): boolean => prompt.startsWith(TUNED_CAPTURE_LINE);
+
+/**
+ * A capture answer as the app reads it (`tunedCaptureDrafts`): the parts
+ * of its drafts, each a list in the drafts' order, so two answers agree
+ * on a part when every event does. An answer that is no list of events
+ * stays as written.
+ */
+const capturedParts = (answer: unknown, prompt: string, referenceDate: string): unknown => {
+  const at = prompt.indexOf(CAPTURE_TEXT_MARKER);
+  const sourceText = at < 0 ? '' : prompt.slice(at + CAPTURE_TEXT_MARKER.length);
+  const drafts = tunedCaptureDrafts(answer, {
+    referenceDate,
+    sourceText,
+    timeZone: 'Europe/Vienna',
+  });
+  return drafts === undefined
+    ? answer
+    : {
+        date: drafts.map((draft) => draft.date),
+        endDate: drafts.map((draft) => draft.endDate ?? null),
+        events: drafts.length,
+        location: drafts.map((draft) => draft.location ?? null),
+        times: drafts.map((draft) => (draft.isAllDay ? null : [draft.startTime, draft.endTime])),
+        title: drafts.map((draft) => draft.title),
+      };
+};
 
 /**
  * A draft prompt that lists the person's calendars or to-do lists
@@ -206,9 +238,16 @@ export const rowAgreement = (
   if (dates === undefined && !ask) {
     return undefined;
   }
+  const capture = dates !== undefined && isCapturePrompt(prompt);
   const asWritten = ask || isFinderPrompt(prompt) || dates === undefined;
-  const wanted = asWritten ? want : workedOut(want, dates);
-  const given = asWritten ? got : workedOut(got, dates);
+  const read = (answer: unknown): unknown =>
+    asWritten
+      ? answer
+      : capture
+        ? capturedParts(answer, prompt, dates.referenceDate)
+        : workedOut(answer, dates);
+  const wanted = read(want);
+  const given = read(got);
   const wantedParts = isRecord(wanted) ? wanted : {};
   const givenParts = isRecord(given) ? given : {};
   const parts = Object.fromEntries(
@@ -220,9 +259,11 @@ export const rowAgreement = (
     parts,
     same: textOf(want) === textOf(got),
     sameWorked: isRecord(given) && textOf(wanted) === textOf(given),
-    span: dates === undefined ? 'none' : spanOf(wantedParts['date'], dates.referenceDate),
+    span:
+      dates === undefined || capture ? 'none' : spanOf(wantedParts['date'], dates.referenceDate),
     // A part it wrote that is another value once worked out, not one the working out added.
     writtenAsSaid:
+      !capture &&
       isRecord(want) &&
       Object.keys(want).some(
         (key) => key in wantedParts && textOf(want[key]) !== textOf(wantedParts[key]),

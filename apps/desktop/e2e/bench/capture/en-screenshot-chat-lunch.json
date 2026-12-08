@@ -1,0 +1,19 @@
+{
+  "lang": "en",
+  "tags": ["image", "chat", "relative"],
+  "today": "2026-12-07",
+  "text": "9:41\n< 3\nAnna\niMessage\nToday 09:12\nAre you free for lunch tomorrow?\nSure! 12:30?\nPerfect, let's do Café Prückel\nDelivered\niMessage",
+  "events": [
+    {
+      "title": [
+        "Lunch",
+        "Lunch with Anna",
+        "Lunch at Café Prückel",
+        "Lunch with Anna at Café Prückel"
+      ],
+      "date": "2026-12-08",
+      "start": "12:30",
+      "place": ["Café Prückel", "Prückel"]
+    }
+  ]
+}

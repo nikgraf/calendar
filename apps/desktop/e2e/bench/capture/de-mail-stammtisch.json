@@ -1,0 +1,14 @@
+{
+  "lang": "de",
+  "tags": ["mail", "past"],
+  "today": "2026-12-07",
+  "text": "Danke nochmal fürs Kommen zum Stammtisch letzten Mittwoch! Der nächste ist am 13. Jänner, wieder ab 19 Uhr im Café Anzengruber.\n\nLG, Bernd",
+  "events": [
+    {
+      "title": ["Stammtisch", "Nächster Stammtisch"],
+      "date": "2027-01-13",
+      "start": "19:00",
+      "place": ["Café Anzengruber"]
+    }
+  ]
+}

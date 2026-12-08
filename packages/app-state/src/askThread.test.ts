@@ -405,6 +405,8 @@ describe('an act asked of an answer', () => {
           initialDate: Temporal.PlainDate.from('2026-12-04'),
           said: 'new: | +7',
           thread: {
+            // The lunch's own day: a stretch said of it counts from there.
+            copyOf: '2026-11-14',
             extras: { attendees: [], description: '', reminders: undefined },
             items: [
               {

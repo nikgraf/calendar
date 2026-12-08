@@ -1,5 +1,4 @@
 import { APPLE_REASON_STATUS, type LanguageModel, type ModelStatus } from '@calendar/ai';
-import type { ModelStatusReply } from '../backend.ts';
 
 /**
  * The helper's `detail` when the model is unavailable: Foundation Models'
@@ -22,15 +21,6 @@ export const modelStatusOf = (result: { detail?: string; status: string }): Mode
     ? 'ready'
     : (STATUS_BY_DETAIL.get(result.detail ?? '') ?? 'unavailable');
 
-let lastReply: ModelStatusReply | null = null;
-
-/**
- * The last status reply in full — who answered and, for a served model,
- * where — so the AI entry points can say which provider is unavailable
- * (`modelUnavailableCopy`) without a second round trip.
- */
-export const lastModelStatusReply = (): ModelStatusReply | null => lastReply;
-
 /**
  * The desktop LanguageModel: the active provider in the main process —
  * Apple's on-device Foundation Models through the bundled Swift helper,
@@ -45,14 +35,10 @@ export const desktopLanguageModel: LanguageModel = {
     const result = await window.calendarBridge.modelGenerate(jsonSchema, prompt, think === true);
     return JSON.parse(result.json) as unknown;
   },
-  info: () => window.calendarBridge.modelInfo(),
   status: async (): Promise<ModelStatus> => {
     try {
-      const reply = await window.calendarBridge.modelStatus();
-      lastReply = reply;
-      return modelStatusOf(reply);
+      return modelStatusOf(await window.calendarBridge.modelStatus());
     } catch {
-      lastReply = null;
       return 'unavailable';
     }
   },

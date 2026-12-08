@@ -251,12 +251,34 @@ const V5_FOCUSES = {
     'which to-do list it goes on. The person has a few to-do lists of their own; you write them for each thread (below). Half the first phrases put something on one of them, in every wording ("… on my Packing list", "add … to Garden", "… auf die Baumarktliste", "… in die Liste Schule"), the name said as people say one: in lower case, as one word of a longer name, in a compound, now and then in the person\'s other language; most are a thing to get or to do with no day, some have a day. A quarter of the threads say the list in a follow-up instead ("that belongs on Packing", "setz das auf die Baumarktliste") or move the to-do to another list. In the rest a list\'s name occurs only in what is to do or no list is said at all, and a few name a list the person does not have',
 } as const;
 
+/** What a copy's first phrase is: the entry as it stands in the calendar. */
+const COPY_ENTRY =
+  "another one like an entry, planned from a copy of it. In this batch every thread's first phrase is a plain appointment or to-do with a day (most with a clock time, some with a place): the entry as it is in the calendar. Its one or two follow-ups are said to a copy of that entry, which the app made to plan the next one and which waits for its day.";
+
+/**
+ * What model v6's round adds to the draft job (beside capture): a copy
+ * of an entry as Ask hands it on, on today, with the next one's day said
+ * from the entry, from today or another way; an entry moved by a
+ * stretch of time; a holiday on a fixed date said by its name. Their
+ * briefs come after v5's.
+ */
+const V6_FOCUSES = {
+  copyAfter: `${COPY_ENTRY} Most follow-ups say the next one's day as a stretch counted from the entry, in days, weeks or months ("two weeks after that", "the same a month later", "zwei Wochen danach", "eine Woche danach noch einmal", "three days after it"); some also change its time or its place`,
+  copyFromToday: `${COPY_ENTRY} Most follow-ups say the next one's day as a stretch counted from today, in days, weeks or months ("another one in three weeks", "in einem Monat nochmal", "same again in ten days", "in zwei Wochen wieder"); some also change its time or its place`,
+  copyOnDay: `${COPY_ENTRY} Most follow-ups say the next one's day by its weekday or by its date ("next Thursday", "on the 14th", "am 3. März", "Friday week", "next month on the 2nd"); a few say no day and change only its time, its place or its length`,
+  holidays:
+    'a holiday on a fixed date, said by its name. Half the threads\' first phrases put an event or a to-do on such a holiday ("brunch on New Year\'s Day", "Weihnachtsfeier am Heiligabend", "costume party on Halloween", "Ausflug am Nationalfeiertag", "dinner on Valentine\'s Day", "am Stefanitag zur Oma", "barbecue on the Fourth of July", "an Allerheiligen zum Friedhof"); the other half move an event to one in a follow-up ("let\'s do it on Christmas Eve instead", "mach das lieber am Silvesterabend", "make it Boxing Day instead"). Only holidays that fall on the same date every year: never Easter, Whitsun, Thanksgiving, Mother\'s Day or another one whose date moves',
+  stretch:
+    'an entry moved by a stretch of time from its own day. In this batch every thread has one or two follow-ups to a first phrase with a day (most of them more than two weeks ahead) that move it by days, weeks or months, later or earlier ("delay it by two weeks", "shift it a month later", "bring it forward by a week", "schieb es um drei Wochen nach hinten", "zehn Tage früher", "one week later"), now and then with a new time too; a few say the new day as a stretch from today instead ("make it in three weeks from now", "lieber in zwei Wochen")',
+} as const;
+
 const FOCUS_TEXT: Readonly<Record<Brief['focus'], string>> = {
   ...FOCUSES,
   ...LATER_FOCUSES,
   ...V2_FOCUSES,
   ...V3_FOCUSES,
   ...V5_FOCUSES,
+  ...V6_FOCUSES,
 };
 
 const REGISTER_TEXT: Readonly<Record<Brief['register'], string>> = {
@@ -270,13 +292,15 @@ export interface Brief {
     | keyof typeof LATER_FOCUSES
     | keyof typeof V2_FOCUSES
     | keyof typeof V3_FOCUSES
-    | keyof typeof V5_FOCUSES;
+    | keyof typeof V5_FOCUSES
+    | keyof typeof V6_FOCUSES;
   readonly language: Language;
   readonly register: keyof typeof REGISTERS | keyof typeof V3_REGISTERS;
 }
 
-const sortedKeys = <Key extends string>(record: Readonly<Record<Key, unknown>>): Array<Key> =>
-  (Object.keys(record) as Array<Key>).sort();
+export const sortedKeys = <Key extends string>(
+  record: Readonly<Record<Key, unknown>>,
+): Array<Key> => (Object.keys(record) as Array<Key>).sort();
 
 const briefsOf = (
   focuses: ReadonlyArray<Brief['focus']>,
@@ -308,6 +332,9 @@ const isTyped = ({ focus, register }: Brief): boolean =>
 /** How many briefs the first four rounds have: the threads of models v3 and v4. */
 export const V3_BRIEFS = V2_BRIEFS + 2 * 22 + 2 * 6 * 9 - 2 * 2;
 
+/** How many briefs the rounds up to v5 have: v6's come after them. */
+export const V5_BRIEFS = V3_BRIEFS + 2 * 6 * 3 - 2;
+
 /** Every way of writing: the first rounds' five, and the recogniser's. */
 const ALL_REGISTERS: ReadonlyArray<Brief['register']> = [
   ...sortedKeys(REGISTERS),
@@ -322,7 +349,7 @@ const hasItsKind = ({ focus, register }: Brief): boolean =>
  * Every language, way of writing and focus once, each round's briefs
  * after the one before. The fourth round (v3) is every earlier focus as
  * a recogniser writes it, then its own focuses in every way of writing;
- * v5's are its own three in every way of writing.
+ * v5's are its own three in every way of writing, v6's its own five.
  */
 export const BRIEFS: ReadonlyArray<Brief> = [
   ...briefsOf(sortedKeys(FOCUSES)),
@@ -331,6 +358,7 @@ export const BRIEFS: ReadonlyArray<Brief> = [
   ...briefsOf(EARLIER_FOCUSES, sortedKeys(V3_REGISTERS)),
   ...briefsOf(sortedKeys(V3_FOCUSES), ALL_REGISTERS).filter(isTyped),
   ...briefsOf(sortedKeys(V5_FOCUSES), ALL_REGISTERS).filter(hasItsKind),
+  ...briefsOf(sortedKeys(V6_FOCUSES), ALL_REGISTERS),
 ];
 
 /**
@@ -342,11 +370,20 @@ export const ownsContainers = (brief: Pick<Brief, 'focus'>): boolean =>
   brief.focus === 'calendars' || brief.focus === 'lists';
 
 /**
+ * Whether a brief's first phrase stands for an entry Ask hands on a copy
+ * of (`askCopy`): the copy waits on today, and a stretch said of the
+ * entry counts from the entry's day.
+ */
+export const startsCopied = (brief: Pick<Brief, 'focus'>): boolean =>
+  brief.focus === 'copyAfter' || brief.focus === 'copyFromToday' || brief.focus === 'copyOnDay';
+
+/**
  * Whether a brief's first phrase stands for an entry saved before: the
  * turn after it is asked with nothing said before, as the app asks
  * about a saved entry or a copy of one.
  */
-export const startsSaved = (brief: Pick<Brief, 'focus'>): boolean => brief.focus === 'again';
+export const startsSaved = (brief: Pick<Brief, 'focus'>): boolean =>
+  brief.focus === 'again' || startsCopied(brief);
 
 /**
  * Find a time's sentences (model v2): one sentence each, the free time a
@@ -480,7 +517,7 @@ export const ASK_BRIEFS: ReadonlyArray<AskBrief> = [
 ];
 
 /** A small seeded generator: the same brief draws the same names on every run. */
-const seeded = (seed: number): (() => number) => {
+export const seeded = (seed: number): (() => number) => {
   let state = (seed + 1) * 0x9e_37_79_b1;
   return () => {
     state = Math.imul(state ^ (state >>> 15), 0x2c_1b_3c_6d);
@@ -490,7 +527,7 @@ const seeded = (seed: number): (() => number) => {
   };
 };
 
-const drawn = <Item>(
+export const drawn = <Item>(
   items: ReadonlyArray<Item>,
   count: number,
   random: () => number,

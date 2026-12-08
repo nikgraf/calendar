@@ -1,0 +1,97 @@
+{
+  "lang": "en",
+  "tags": ["mail", "deadline", "span", "several"],
+  "today": "2027-02-08",
+  "text": "Subject: RLC 2027 – your session and next steps\n\nHi Dana,\n\nGreat news – your proposal was accepted! Here's what's coming up:\n\n• Please send your final slides and a short speaker bio by 3/19.\n• Speaker orientation call: Thursday 3/4 at 11:00 AM (link to follow).\n• The Regional Librarians Conference runs 4/14–4/16 at the Lakeshore Convention Center in Milwaukee.\n• Your session, \"Small Libraries, Big Data,\" is on Thursday 4/15 from 2:30 to 3:15 PM in Ballroom C.\n\nHotel and travel details are on the speaker page of our website. Let me know if anything changes on your end.\n\nThanks,\nMarcus Bell\nProgram Committee, RLC 2027",
+  "events": [
+    {
+      "title": [
+        "Speaker orientation call",
+        "Speaker orientation",
+        "Orientation call",
+        "Speaker call",
+        "RLC speaker orientation call",
+        "RLC 2027 speaker orientation call",
+        "RLC 2027 speaker orientation",
+        "RLC 2027: speaker orientation call"
+      ],
+      "date": "2027-03-04",
+      "start": "11:00",
+      "place": null
+    },
+    {
+      "title": [
+        "Send final slides and speaker bio",
+        "Send final slides and a short speaker bio",
+        "Send final slides and short speaker bio",
+        "Send final slides and bio",
+        "Send slides and speaker bio",
+        "Send slides and bio",
+        "Send final slides",
+        "Submit final slides and speaker bio",
+        "Submit slides and bio",
+        "Final slides and speaker bio due",
+        "Final slides and short speaker bio due",
+        "Final slides and bio due",
+        "Final slides and speaker bio",
+        "Slides and speaker bio due",
+        "Slides and bio due",
+        "Speaker slides and bio due",
+        "Final slides due",
+        "Slides due",
+        "Slides and bio deadline",
+        "Final slides and bio deadline",
+        "Deadline: final slides and speaker bio",
+        "Deadline final slides and speaker bio",
+        "RLC 2027: final slides and speaker bio due",
+        "RLC slides and bio due"
+      ],
+      "date": "2027-03-19",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": [
+        "Regional Librarians Conference",
+        "Regional Librarians Conference 2027",
+        "Regional Librarians Conference (RLC 2027)",
+        "RLC 2027",
+        "RLC",
+        "RLC 2027 – Regional Librarians Conference",
+        "RLC 2027: Regional Librarians Conference",
+        "Librarians Conference",
+        "Conference"
+      ],
+      "date": "2027-04-14",
+      "endDate": "2027-04-16",
+      "start": null,
+      "place": ["Lakeshore Convention Center", "Milwaukee"]
+    },
+    {
+      "title": [
+        "Small Libraries, Big Data",
+        "Session: Small Libraries, Big Data",
+        "My session: Small Libraries, Big Data",
+        "Small Libraries, Big Data session",
+        "Small Libraries, Big Data (session)",
+        "Talk: Small Libraries, Big Data",
+        "Presentation: Small Libraries, Big Data",
+        "Speaking: Small Libraries, Big Data",
+        "RLC session: Small Libraries, Big Data",
+        "RLC 2027 session: Small Libraries, Big Data",
+        "RLC 2027: Small Libraries, Big Data",
+        "Session",
+        "My session",
+        "My RLC session",
+        "Conference session",
+        "Session at RLC 2027",
+        "My talk",
+        "Presentation"
+      ],
+      "date": "2027-04-15",
+      "start": "14:30",
+      "end": "15:15",
+      "place": ["Ballroom C"]
+    }
+  ]
+}

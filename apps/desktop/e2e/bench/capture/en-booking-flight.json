@@ -1,0 +1,47 @@
+{
+  "lang": "en",
+  "tags": ["booking", "trip", "several"],
+  "today": "2026-12-07",
+  "text": "Your trip to Berlin\nBooking reference: QX7P2L\n\nOutbound: Thu 17 Dec 2026\nOS 211  Vienna (VIE) 07:10 → Berlin (BER) 08:25\n\nReturn: Sun 20 Dec 2026\nOS 218  Berlin (BER) 19:05 → Vienna (VIE) 20:20\n\nBaggage: 1 × 23 kg\nOnline check-in opens 30 hours before departure.",
+  "events": [
+    {
+      "title": [
+        "Flight to Berlin",
+        "OS 211",
+        "Flight OS 211",
+        "OS 211 Vienna to Berlin",
+        "OS 211 Vienna → Berlin",
+        "Flight OS 211 to Berlin",
+        "Flight Vienna to Berlin",
+        "Outbound flight to Berlin",
+        "Outbound OS 211",
+        "OS 211 VIE → BER",
+        "Flight OS 211 Vienna to Berlin"
+      ],
+      "date": "2026-12-17",
+      "start": "07:10",
+      "end": "08:25",
+      "place": ["Vienna", "VIE"]
+    },
+    {
+      "title": [
+        "Flight to Vienna",
+        "OS 218",
+        "Flight OS 218",
+        "OS 218 Berlin to Vienna",
+        "OS 218 Berlin → Vienna",
+        "Flight OS 218 to Vienna",
+        "Flight Berlin to Vienna",
+        "Return flight to Vienna",
+        "Return OS 218",
+        "OS 218 BER → VIE",
+        "Flight OS 218 Berlin to Vienna",
+        "Return flight"
+      ],
+      "date": "2026-12-20",
+      "start": "19:05",
+      "end": "20:20",
+      "place": ["Berlin", "BER"]
+    }
+  ]
+}

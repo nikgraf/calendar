@@ -28,11 +28,13 @@ import {
   referenceDateOf,
   repeatsExample,
   sentencesOf,
+  startsCopied,
   startsSaved,
   threadsOf,
   V1_BRIEFS,
   V2_BRIEFS,
   V3_BRIEFS,
+  V5_BRIEFS,
   V4_ASK_BRIEFS,
   V4_FINDER_BRIEFS,
   wordsKey,
@@ -81,7 +83,8 @@ describe('the generator briefs', () => {
     // of writing, but for a slip of the keys spoken (dictated, recognised).
     expect(V3_BRIEFS).toBe(2 * 5 * 22 + 2 * 22 + 2 * 6 * 9 - 2 * 2);
     // v5: its own three in all six ways of writing, but for a calendar said as a to-do.
-    expect(BRIEFS).toHaveLength(V3_BRIEFS + 2 * 6 * 3 - 2);
+    expect(V5_BRIEFS).toBe(V3_BRIEFS + 2 * 6 * 3 - 2);
+    expect(BRIEFS).toHaveLength(V5_BRIEFS + 2 * 6 * 5);
     // Find a time and Ask each gained one focus with v5, in every way of writing.
     expect(FINDER_BRIEFS).toHaveLength(2 * 5 * 8 + 2 * 5);
     expect(new Set(FINDER_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(90);
@@ -151,10 +154,28 @@ describe('the generator briefs', () => {
     );
   });
 
+  it('keep v5’s briefs where they were, v6’s after them in every way of writing', () => {
+    expect(BRIEFS[V5_BRIEFS - 1]).toEqual({
+      focus: 'lists',
+      language: 'de',
+      register: 'recognised',
+    });
+    const v6 = BRIEFS.slice(V5_BRIEFS);
+    expect(v6[0]).toEqual({ focus: 'copyAfter', language: 'en', register: 'command' });
+    expect([...new Set(v6.map((brief) => brief.focus))].sort()).toEqual([
+      'copyAfter',
+      'copyFromToday',
+      'copyOnDay',
+      'holidays',
+      'stretch',
+    ]);
+    expect(v6).toHaveLength(2 * 6 * 5);
+  });
+
   it('keep v3’s briefs where they were, v5’s after them', () => {
     expect(V3_BRIEFS).toBe(368);
     expect(BRIEFS[367]).toEqual({ focus: 'todoPlaces', language: 'de', register: 'recognised' });
-    const v5 = BRIEFS.slice(V3_BRIEFS);
+    const v5 = BRIEFS.slice(V3_BRIEFS, V5_BRIEFS);
     expect(v5[0]).toEqual({ focus: 'again', language: 'en', register: 'command' });
     expect([...new Set(v5.map((brief) => brief.focus))].sort()).toEqual([
       'again',
@@ -176,9 +197,12 @@ describe('the generator briefs', () => {
       'With each thread write the calendars and the to-do lists its person has',
     );
     expect(buildGeneratorPrompt(BRIEFS[0]!, 0, 25, NAMES)).not.toContain('to-do lists its person');
-    // An entry saved before is what the `again` briefs start from, and no other.
+    // An entry saved before is what the `again` briefs start from, and v6's copies.
     expect(new Set(BRIEFS.filter(startsSaved).map((brief) => brief.focus))).toEqual(
-      new Set(['again']),
+      new Set(['again', 'copyAfter', 'copyFromToday', 'copyOnDay']),
+    );
+    expect(new Set(BRIEFS.filter(startsCopied).map((brief) => brief.focus))).toEqual(
+      new Set(['copyAfter', 'copyFromToday', 'copyOnDay']),
     );
     // Find a time's and Ask's earlier briefs stay where they were too.
     expect(FINDER_BRIEFS.slice(0, V4_FINDER_BRIEFS).some((brief) => brief.focus === 'bare')).toBe(

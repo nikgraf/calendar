@@ -390,10 +390,13 @@ describe('turnsOf', () => {
     // An entry an Ask answer found, copied as a draft under the question that found it.
     const id = ids();
     const copied = startThread([dinner], 'When did I last have dinner with Teo?', {
+      copyOf: '2026-08-14',
       extras: { attendees: [], calendarKey: 'acc:work', description: '', reminders: undefined },
       id,
       unsaid: true,
     });
+    // The entry's own day goes with the copy, beside the day the copy waits on.
+    expect(copied.drafts[0]?.copyOf).toEqual({ day: '2026-08-14', waits: '2026-08-28' });
     // The question heads the thread as its first step, with the draft it stands over.
     expect(phraseSteps(copied)).toMatchObject([
       {
@@ -406,6 +409,32 @@ describe('turnsOf', () => {
     // What is said to it from then on is its own.
     const moved = refineThread(copied, 'another one at 8', [{ id: 'd1', item: later }], id);
     expect(turnsOf(moved, 'd1')).toEqual(['another one at 8']);
+    expect(moved.drafts[0]?.copyOf).toEqual({ day: '2026-08-14', waits: '2026-08-28' });
+    // Codex round 1: a day said ends the wait, the one it waits on too,
+    // and moving back to that day does not start it again.
+    const today = refineThread(moved, 'today', [{ id: 'd1', item: later, saidDay: true }], id);
+    expect(today.drafts[0]).not.toHaveProperty('copyOf');
+    const away = refineThread(
+      moved,
+      'on Monday',
+      [{ id: 'd1', item: { ...later, prefill: { ...later.prefill, date: '2026-08-31' } } }],
+      id,
+    );
+    expect(away.drafts[0]).not.toHaveProperty('copyOf');
+    const back = refineThread(away, 'back to the 28th', [{ id: 'd1', item: later }], id);
+    expect(back.drafts[0]).not.toHaveProperty('copyOf');
+    // Codex round 2: the same for a day set in the form, and moved back there.
+    const monday: QuickAddItem = { ...dinner, prefill: { ...dinner.prefill, date: '2026-08-31' } };
+    const byHand = foldForm(copied, { item: monday }, { kind: 'edit' }, id);
+    expect(byHand.drafts[0]).not.toHaveProperty('copyOf');
+    expect(foldForm(byHand, { item: dinner }, { kind: 'edit' }, id).drafts[0]).not.toHaveProperty(
+      'copyOf',
+    );
+    expect(updateDraft(copied, 0, monday).drafts[0]).not.toHaveProperty('copyOf');
+    expect(updateDraft(copied, 0, dinner).drafts[0]?.copyOf).toEqual({
+      day: '2026-08-14',
+      waits: '2026-08-28',
+    });
     // Undone to the copy, and once more to nothing, as any first step.
     expect(undoTurn(moved).drafts).toEqual(copied.drafts);
     expect(undoTurn(undoTurn(moved)).drafts).toEqual([]);
@@ -2184,6 +2213,22 @@ describe('turnDraftOf', () => {
     ).toMatchObject({ defaultReminders: [10], reminders: undefined });
     expect(turnDraftOf({ id: 'd6', item: { kind: 'event', prefill } }, prefill)).not.toHaveProperty(
       'defaultReminders',
+    );
+  });
+  it('counts from the entry a copy was made of while the copy still waits on its day', () => {
+    const copy = {
+      copyOf: { day: '2026-10-30', waits: '2026-11-13' },
+      id: 'd7',
+      item: { kind: 'event' as const, prefill },
+    };
+    expect(turnDraftOf(copy, prefill)).toMatchObject({ entryDate: '2026-10-30' });
+    // Given a day of its own, the copy is its own entry: a stretch counts from that day.
+    const moved = { ...prefill, date: '2026-11-20' };
+    expect(
+      turnDraftOf({ ...copy, item: { kind: 'event', prefill: moved } }, moved),
+    ).not.toHaveProperty('entryDate');
+    expect(turnDraftOf({ id: 'd8', item: { kind: 'event', prefill } }, prefill)).not.toHaveProperty(
+      'entryDate',
     );
   });
 });

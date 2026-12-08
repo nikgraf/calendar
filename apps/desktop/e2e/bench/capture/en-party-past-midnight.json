@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "tags": ["chat", "midnight"],
+  "today": "2026-12-07",
+  "text": "New Year's Eve party at ours! 🎉\n31 December from 21:00 till 2am\nDress code: sparkly\nAddress: Gumpendorfer Str. 88, top floor",
+  "events": [
+    {
+      "title": ["New Year's Eve party", "NYE party", "Party", "New Year's Eve"],
+      "date": "2026-12-31",
+      "endDate": "2027-01-01",
+      "start": "21:00",
+      "end": "02:00",
+      "place": ["Gumpendorfer Str. 88", "Gumpendorfer Straße 88"]
+    }
+  ]
+}

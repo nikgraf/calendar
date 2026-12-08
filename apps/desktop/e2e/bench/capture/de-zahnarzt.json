@@ -1,0 +1,24 @@
+{
+  "lang": "de",
+  "tags": ["booking"],
+  "today": "2026-12-07",
+  "text": "Terminerinnerung\n\nSehr geehrte Frau Berger,\nwir erinnern Sie an Ihren Termin am Mittwoch, 16.12.2026 um 07:45 Uhr in unserer Ordination.\n\nZahnarztpraxis Dr. Leitner\nNeubaugasse 21, 1070 Wien\n\nBitte bringen Sie Ihre e-card mit.",
+  "events": [
+    {
+      "title": [
+        "Zahnarzt",
+        "Zahnarzttermin",
+        "Zahnarzt Dr. Leitner",
+        "Termin Dr. Leitner",
+        "Zahnarztpraxis Dr. Leitner",
+        "Termin Zahnarztpraxis Dr. Leitner",
+        "Zahnarzttermin Dr. Leitner",
+        "Termin beim Zahnarzt",
+        "Termin in der Zahnarztpraxis Dr. Leitner"
+      ],
+      "date": "2026-12-16",
+      "start": "07:45",
+      "place": ["Zahnarztpraxis Dr. Leitner", "Neubaugasse 21", "Dr. Leitner"]
+    }
+  ]
+}

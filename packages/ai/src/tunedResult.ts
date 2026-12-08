@@ -25,6 +25,13 @@ export interface TurnDraft {
    * off. A to-do has none: a list has no default alerts.
    */
   readonly defaultReminders?: ReadonlyArray<number> | undefined;
+  /**
+   * The day a stretch said of the entry counts from ("two weeks after
+   * that", written `draft+2w`: `said.ts`) where it is not the draft's own:
+   * the day of the entry a copy was made of, while the copy waits on
+   * today (`askActCopy` in app-state).
+   */
+  readonly entryDate?: string | undefined;
   readonly guests: ReadonlyArray<string>;
   readonly kind: 'event' | 'task';
   readonly notes?: string | undefined;
@@ -447,6 +454,27 @@ const lastDayFrom = (
         .add({ days: Temporal.PlainDate.from(said).until(starts).days })
         .toString();
 
+/**
+ * The end an answer wrote and its last day. "24:00" (a poster's "bis 24
+ * Uhr") ends its day: 00:00 on the next, after a start (a day with no
+ * time has no end to move).
+ */
+const endOf = (
+  answer: Readonly<Record<string, unknown>>,
+  { said, start }: { readonly said: string; readonly start: string | undefined },
+): { readonly end: string | undefined; readonly endDay: string | undefined } => {
+  const endDay = dateOf(answer['endDate']);
+  if (start === undefined || textOf(answer['endTime']) !== '24:00') {
+    return { end: timeOf(answer['endTime']), endDay };
+  }
+  return {
+    end: '00:00',
+    endDay: Temporal.PlainDate.from(endDay ?? said)
+      .add({ days: 1 })
+      .toString(),
+  };
+};
+
 const REFUSED = "That couldn't be read — try rephrasing.";
 
 /**
@@ -521,14 +549,14 @@ export const answerResult = (
       ...(reminders === undefined ? {} : { reminders }),
     };
   }
-  const end = timeOf(answer['endTime']);
+  const { end, endDay } = endOf(answer, { said, start });
   const startTime = start ?? '00:00';
   const { date, recurrence } = repeatOf(answer['repeat'], said);
   const length = answer[LENGTH_KEY];
   const { endDate, endTime } = timesOf(before, {
     date,
     end,
-    endDay: lastDayFrom(dateOf(answer['endDate']), { said, starts: date }),
+    endDay: lastDayFrom(endDay, { said, starts: date }),
     length: typeof length === 'number' ? length : undefined,
     start,
   });

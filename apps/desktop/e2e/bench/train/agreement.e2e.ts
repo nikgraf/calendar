@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { openAiModel } from '../providers.ts';
 import {
   isAskPrompt,
+  isCapturePrompt,
   isFinderPrompt,
   type RowAgreement,
   rowAgreement,
@@ -99,6 +100,7 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
     const later: Array<RowAgreement> = [];
     const finder: Array<RowAgreement> = [];
     const asked: Array<RowAgreement> = [];
+    const captured: Array<RowAgreement> = [];
     const named: Array<RowAgreement> = [];
     for (const { got, prompt, want } of answered) {
       const row = rowAgreement(prompt, want, got);
@@ -107,6 +109,8 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
       }
       if (isAskPrompt(prompt)) {
         asked.push(row);
+      } else if (isCapturePrompt(prompt)) {
+        captured.push(row);
       } else if (isFinderPrompt(prompt)) {
         finder.push(row);
       } else {
@@ -120,6 +124,7 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
     const withNames = totalsOf(named);
     const found = totalsOf(finder);
     const questions = totalsOf(asked);
+    const texts = totalsOf(captured);
     const byPart = (totals: ReturnType<typeof totalsOf>): ReadonlyArray<string> =>
       Object.entries(totals.byPart)
         .sort(([, a], [, b]) => b.rows - a.rows)
@@ -143,6 +148,12 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
         : [
             `ask your calendar: ${String(questions.same)}/${String(questions.rows)} questions the same`,
             ...byPart(questions),
+          ]),
+      ...(captured.length === 0
+        ? []
+        : [
+            `capture: ${String(texts.sameWorked)}/${String(texts.rows)} texts the same once read as the app reads them`,
+            ...byPart(texts),
           ]),
     ];
     process.stdout.write(`${lines.join('\n')}\n`);

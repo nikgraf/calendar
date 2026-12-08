@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Account, CalendarInfo } from '@calendar/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, localIsoDaysAgo, localIsoOf, readEvents } from './harness.ts';
@@ -5,9 +8,11 @@ import type { PageKit } from './page.ts';
 
 // Capture: a paste on the calendar (or into the ⌘K bar) becomes drafts to
 // review — one thread in the editor, a hatched block per event on the
-// grid. The model is the deterministic fixture, so the "email" is written
-// in its grammar — `Title | +N | HH:MM-HH:MM | Location`, days relative to
-// today — and nothing here depends on the date or on Apple Intelligence.
+// grid. The model is the deterministic fixture answering the Assistant's
+// capture prompt, so the "email" is written in its grammar — `Title | +N |
+// HH:MM-HH:MM | Location`, days relative to today, a stretch as `+N..+M` —
+// and nothing here depends on the date or on a model's download. Without
+// the Assistant's model a paste ends in its notice (the last describe).
 const seed = {
   accounts: [
     new Account({
@@ -163,6 +168,39 @@ describe('Capture from a paste', () => {
     );
   });
 
+  it('opens a stretch of days as one all-day draft with its last day', async () => {
+    const { cdp } = app;
+    const field = ($: PageKit, label: string) => $.value(`input[aria-label="${label}"]`);
+    await cdp.evaluate(paste, { text: 'Team offsite | +1..+3 | | Hotel Post\nSee you there' });
+    await cdp.waitUntil(titleIs, TITLE, 'Team offsite');
+    expect(await cdp.evaluate(position)).toBe('');
+    expect(await cdp.evaluate(field, 'Date')).toBe(localIsoDaysAgo(-1));
+    expect(await cdp.evaluate(field, 'End date')).toBe(localIsoDaysAgo(-3));
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    // Stored as Google holds a span: its end is the day after the last.
+    await expect
+      .poll(async () => {
+        const saved = (await readEvents(app.userDataDir)).find(
+          (event) => event.title === 'Team offsite',
+        );
+        return saved === undefined
+          ? undefined
+          : {
+              endDate: saved.endDate,
+              isAllDay: saved.isAllDay,
+              location: saved.location,
+              startDate: saved.startDate,
+            };
+      })
+      .toEqual({
+        endDate: localIsoDaysAgo(-4),
+        isAllDay: true,
+        location: 'Hotel Post',
+        startDate: localIsoDaysAgo(-1),
+      });
+  });
+
   it('reads a pasted image through text recognition', async () => {
     const { cdp } = app;
     await cdp.evaluate(paste, {
@@ -276,5 +314,91 @@ describe('Capture from a paste', () => {
     await cdp.waitUntil(($) => $.text('[data-testid="draft-position"]') === '1 of 2');
     await cdp.waitUntil(titleIs, TITLE, 'Standup');
     await cdp.discardEditor();
+  });
+});
+
+describe('Capture before the Assistant’s model is here', () => {
+  let app: App;
+  // The model not asked for yet: a manifest nothing fetches unless
+  // Download is pressed (not here), with a stand-in for llama-server,
+  // which CI's build has none of.
+  const manifest = JSON.stringify({
+    bytes: 10,
+    file: 'e2e.gguf',
+    sha256: '0'.repeat(64),
+    url: 'http://127.0.0.1:9/e2e.gguf',
+    version: 'e2e-1',
+  });
+  beforeAll(async () => {
+    app = await launchApp(seed, { assistantModel: { llamaServer: '/usr/bin/true', manifest } });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  it('shows the model’s notice with its download, opens no editor and writes nothing', async () => {
+    const { cdp } = app;
+    await cdp.evaluate(paste, { text: MAIL });
+    await cdp.waitUntil(
+      ($) => $.el('[data-capture-state]')?.dataset.captureState === 'unavailable',
+    );
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-model-notice"]'));
+    expect(await cdp.evaluate(($) => $.text('[data-testid="assistant-model-download"]'))).toBe(
+      'Download (834 MB)',
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="editor"]'))).toBe(false);
+    await cdp.clickButtonWithText('Close');
+    await cdp.waitUntil(($) => !$.has('[role="dialog"]'));
+    expect(await readEvents(app.userDataDir)).toEqual([]);
+  });
+});
+
+describe('Capture’s notice once the model’s download lands', () => {
+  let app: App;
+  let server: Server;
+  // A stand-in for the model: the download checks only its size and SHA-256.
+  const file = Buffer.from('solunivo e2e model');
+  beforeAll(async () => {
+    server = createServer((_request, response) => {
+      response.writeHead(200, { 'content-length': String(file.length) });
+      response.end(file);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const manifest = JSON.stringify({
+      bytes: file.length,
+      file: 'e2e.gguf',
+      sha256: createHash('sha256').update(file).digest('hex'),
+      url: `http://127.0.0.1:${String(port)}/e2e.gguf`,
+      version: 'e2e-1',
+    });
+    app = await launchApp(seed, { assistantModel: { llamaServer: '/usr/bin/true', manifest } });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+    server.close();
+  });
+
+  it('says the model is here and takes the paste it asks for, the download offered no more', async () => {
+    // Review: the line said "not on this Mac" after the download had landed.
+    const { cdp } = app;
+    await cdp.evaluate(paste, { text: MAIL });
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-model-download"]'));
+    await cdp.clickTestId('assistant-model-download');
+    await cdp.waitUntil(($) =>
+      $.text('[data-testid="capture-model-lead"]').includes('on this Mac now'),
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="assistant-model-notice"]'))).toBe(false);
+    // Review round 2: the line asks for the paste again, and the notice
+    // takes it (the calendar's paste stood back behind any dialog). The
+    // stand-in model answers nothing, so the read ends in its error.
+    await cdp.evaluate(paste, { text: MAIL });
+    await cdp.waitUntil(($) => {
+      const state = $.el('[data-capture-state]')?.dataset.captureState;
+      return state !== undefined && state !== 'unavailable';
+    });
+    await cdp.clickButtonWithText('Close');
+    await cdp.waitUntil(($) => !$.has('[role="dialog"]'));
+    expect(await readEvents(app.userDataDir)).toEqual([]);
   });
 });

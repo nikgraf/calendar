@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "tags": ["holiday", "date"],
+  "turns": [
+    {
+      "input": { "text": "New Year's Day brunch at 11" },
+      "expect": {
+        "title": ["brunch", "new year's day brunch", "new years day brunch"],
+        "month": 1,
+        "dayOfMonth": 1,
+        "startTime": "11:00",
+        "endTime": "12:00"
+      }
+    }
+  ]
+}

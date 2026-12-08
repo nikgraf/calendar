@@ -1,0 +1,14 @@
+{
+  "lang": "en",
+  "tags": ["chat", "relative"],
+  "today": "2026-12-07",
+  "text": "Hey! Are we still on for climbing this week?\nI could do Tuesday after 6 or Wednesday morning\nTuesday works! 18:30 at Boulderbar Hannovergasse?\nPerfect 👍 see you there",
+  "events": [
+    {
+      "title": ["Climbing", "Bouldering", "Climbing at Boulderbar", "Bouldering at Boulderbar"],
+      "date": "2026-12-08",
+      "start": "18:30",
+      "place": ["Boulderbar Hannovergasse", "Boulderbar"]
+    }
+  ]
+}

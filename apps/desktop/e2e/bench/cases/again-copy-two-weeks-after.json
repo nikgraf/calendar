@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "saved": true,
+  "copy": true,
+  "tags": ["again", "copy", "stretch", "flow"],
+  "turns": [
+    {
+      "input": { "text": "Haircut Friday at 2pm" },
+      "expect": { "title": "haircut", "weekday": 5, "startTime": "14:00", "endTime": "15:00" }
+    },
+    {
+      "input": { "text": "another one two weeks after that" },
+      "expect": { "afterEntry": "2w", "startTime": "14:00", "endTime": "15:00" }
+    }
+  ]
+}

@@ -138,6 +138,7 @@ describe('askActCopy', () => {
       context,
     );
     expect(copy).toEqual({
+      day: '2026-11-14',
       extras: {
         attendees: [],
         calendarKey: 'acc:family',
@@ -172,6 +173,7 @@ describe('askActCopy', () => {
       }),
       context,
     );
+    expect(copy.day).toBe('2026-11-14');
     expect(copy.extras).toEqual({ attendees: [], description: '', reminders: undefined });
     expect(copy.item.prefill).toEqual({
       date: '2026-12-05',
@@ -185,6 +187,7 @@ describe('askActCopy', () => {
 
   it('copies a to-do into its list: its time with a due day, no day without one', () => {
     expect(askActCopy(taskRow({ dueDate: '2026-11-20', dueTime: '08:00' }), context)).toEqual({
+      day: '2026-11-20',
       extras: {
         attendees: [],
         description: '',
@@ -194,6 +197,7 @@ describe('askActCopy', () => {
       item: { kind: 'task', prefill: { date: '2026-12-05', time: '08:00', title: 'Buy stamps' } },
     });
     expect(askActCopy(taskRow({ listId: 'shared', notes: 'Ten of them' }), context)).toEqual({
+      day: undefined,
       extras: { attendees: [], description: '', reminders: undefined, undated: true },
       item: { kind: 'task', prefill: { date: '2026-12-05', title: 'Buy stamps' } },
     });
@@ -211,9 +215,21 @@ describe('askActOpening', () => {
       seed: {
         initialDate: Temporal.PlainDate.from('2026-12-05'),
         said: 'another one next Friday',
-        thread: { extras, items: [item], origin: 'answer', utterance: found },
+        // The entry's own day, which "two weeks after that" counts from.
+        thread: {
+          copyOf: '2026-11-14',
+          extras,
+          items: [item],
+          origin: 'answer',
+          utterance: found,
+        },
       },
     });
+  });
+
+  it('gives a copy of a to-do without a due day no day to count from', () => {
+    const opening = askActOpening({ act: 'new', found, row: taskRow() }, 'again Friday', context);
+    expect(opening.seed.thread).not.toHaveProperty('copyOf');
   });
 
   it('opens the entry itself for words that change it', () => {

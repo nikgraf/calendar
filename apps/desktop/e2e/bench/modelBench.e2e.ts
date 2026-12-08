@@ -29,6 +29,7 @@ import {
 } from './cases.ts';
 import {
   applyResult,
+  askCopy,
   type BenchDraft,
   check,
   checkWithoutDraft,
@@ -422,7 +423,9 @@ const runCase = async (
       said,
     });
     if (outcome.kind === 'draft') {
-      draft = outcome.draft;
+      // A copy case's entry is handed on as Ask's copy, on today.
+      draft =
+        index === 0 && benchCase.copy === true ? askCopy(outcome.draft, today) : outcome.draft;
       // A turn that was refused left no words in the thread, and neither did the words that made
       // an entry saved before the thread began.
       if (staysSaid(benchCase, index)) {

@@ -1,0 +1,22 @@
+{
+  "lang": "de",
+  "tags": ["poster", "midnight"],
+  "today": "2026-12-07",
+  "text": "SILVESTER IM FLEX\n31.12. · 22 BIS 4 UHR\nDJS: NOVA, KAI ROTH, LUMEN\nVVK € 25 · AK € 30",
+  "events": [
+    {
+      "title": [
+        "Silvester im Flex",
+        "Silvester",
+        "Silvesterparty",
+        "Silvesterparty im Flex",
+        "Silvester Flex"
+      ],
+      "date": "2026-12-31",
+      "endDate": "2027-01-01",
+      "start": "22:00",
+      "end": "04:00",
+      "place": ["Flex"]
+    }
+  ]
+}

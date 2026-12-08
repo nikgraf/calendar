@@ -352,9 +352,21 @@ describe('tunedTurn', () => {
       referenceDate: TODAY,
       text: 'make it 8',
     });
-    expect(result).toEqual(plainResult(answer, { draft: dinner, referenceDate: TODAY }));
+    // A later answer that writes a day says so, as the app's reader does (Codex round 2).
+    expect(result).toEqual({
+      ...plainResult(answer, { draft: dinner, referenceDate: TODAY }),
+      saidDay: true,
+    });
     expect(result.kind === 'parsed' && result.prefill.startTime).toBe('20:00');
     expect(prompts[0]).toContain('Now: make it 8');
+    const { date: _unsaid, ...dayless } = answer;
+    const timeOnly = await tunedTurn(modelAnswering(dayless).model, {
+      draft: dinner,
+      earlier: ['Dinner with Teo Friday'],
+      referenceDate: TODAY,
+      text: 'make it 8',
+    });
+    expect(timeOnly).not.toHaveProperty('saidDay');
   });
 
   it('works out a day and a repeat written as said before the plain arm’s code', async () => {

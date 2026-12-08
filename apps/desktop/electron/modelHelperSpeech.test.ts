@@ -50,7 +50,6 @@ vi.mock('./helperProcess.ts', () => ({
 vi.mock('./modelProvider.ts', () => ({
   getModelProvider: () => undefined,
   providerGenerate: async () => ({}),
-  providerInfo: () => ({}),
   providerStatus: async () => ({}),
   servedModelActive: () => false,
   setModelProvider: async () => ({}),

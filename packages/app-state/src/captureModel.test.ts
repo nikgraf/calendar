@@ -2,7 +2,6 @@ import type { LanguageModel, TextRecognizer } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   applyCaptureEvent,
-  CAPTURE_MODEL_UNAVAILABLE,
   markCaptureRowAdded,
   runCapture,
   type CaptureEvent,
@@ -67,7 +66,7 @@ describe('runCapture', () => {
     });
   });
 
-  it('turns a rejection and an unavailable model into errors', async () => {
+  it('turns a rejection into an error, and a missing model into its own end', async () => {
     expect(await eventsOf(modelAnswering([]))).toEqual([
       { kind: 'phase', phase: 'extracting' },
       { kind: 'error', message: 'No dated events were found.' },
@@ -76,9 +75,8 @@ describe('runCapture', () => {
       generateJson: async () => ({}),
       status: async () => 'unavailable',
     };
-    expect(await eventsOf(unavailable)).toEqual([
-      { kind: 'error', message: CAPTURE_MODEL_UNAVAILABLE },
-    ]);
+    // The Assistant's model is not here: the caller shows its notice, no OCR ran.
+    expect(await eventsOf(unavailable)).toEqual([{ kind: 'unavailable' }]);
   });
 });
 
@@ -104,6 +102,7 @@ describe('capture state', () => {
 
   it('maps the other events and leaves non-review states alone', () => {
     expect(applyCaptureEvent({ kind: 'phase', phase: 'reading' })).toEqual({ kind: 'reading' });
+    expect(applyCaptureEvent({ kind: 'unavailable' })).toEqual({ kind: 'unavailable' });
     expect(applyCaptureEvent({ kind: 'error', message: 'x' })).toEqual({
       kind: 'error',
       message: 'x',

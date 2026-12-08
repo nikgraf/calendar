@@ -63,10 +63,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { desktopLanguageModel } from '../ai/desktopModel.ts';
 import { backend } from '../backend.ts';
+import { desktopAssistantModel } from '../ai/assistantModel.ts';
 import { desktopTextRecognizer } from '../ai/desktopTextRecognizer.ts';
-import { Dialog, isDialogOpen } from '../Dialog.tsx';
+import { Dialog, isDialogOpen, openDialogCount } from '../Dialog.tsx';
 import { NoticeStack } from '../NoticeStack.tsx';
 import { parseLessonId } from '../onboarding/lessons.ts';
 import { requestSetup } from '../onboarding/setupRequests.ts';
@@ -371,7 +371,7 @@ function CalendarBody({
   // Several events found: the same thread, with a draft each (the review
   // list the dialog used to show), and its warning when the text was cut.
   const capture = useCaptureModel({
-    model: desktopLanguageModel,
+    model: desktopAssistantModel,
     onMany: (prefills, truncated, notes) =>
       openThread(
         prefills.map((prefill) => ({ kind: 'event', prefill })),
@@ -641,9 +641,14 @@ function CalendarBody({
   // review; a settings code (the iPhone's, through Universal Clipboard)
   // opens the import preview instead. Not while a dialog is open or a field has focus — those pastes
   // are theirs. The stock Edit › Paste menu role fires the same event.
+  // Capture's notice of the Assistant's model is the one dialog that takes
+  // a paste, while nothing is over it: once the download lands it asks for
+  // the paste again.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (dialogOpen || isDialogOpen() || isTyping(event.target)) {
+      const noticeAlone =
+        capture.state.kind === 'unavailable' && viewBirthday === null && openDialogCount() === 1;
+      if ((!noticeAlone && (dialogOpen || isDialogOpen())) || isTyping(event.target)) {
         return;
       }
       const pasted = readPaste(event.clipboardData);
@@ -665,7 +670,7 @@ function CalendarBody({
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [capture, dialogOpen]);
+  }, [capture, dialogOpen, viewBirthday]);
 
   // An editor closes itself — Save and Delete once the write's reply is
   // back — only while the panel still holds its opening: a reply landing

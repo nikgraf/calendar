@@ -1,0 +1,22 @@
+{
+  "lang": "en",
+  "tags": ["image", "poster", "doors"],
+  "today": "2026-12-07",
+  "text": "THE NIGHT OWLS\nLIVE IN CONCERT\nSAT\n19.12.\nDOORS 19:00\nSHOW 20:00\nFLUCC WANNE\nPRATERSTERN 5\nTICKETS €18 / €22 AT THE DOOR\nflucc.at",
+  "events": [
+    {
+      "title": [
+        "The Night Owls",
+        "The Night Owls live",
+        "The Night Owls concert",
+        "The Night Owls live in concert",
+        "Concert: The Night Owls",
+        "The Night Owls – live in concert",
+        "Night Owls concert"
+      ],
+      "date": "2026-12-19",
+      "start": "20:00",
+      "place": ["Flucc Wanne", "Flucc", "Praterstern 5"]
+    }
+  ]
+}

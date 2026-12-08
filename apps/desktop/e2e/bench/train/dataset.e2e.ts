@@ -1,4 +1,11 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -9,17 +16,24 @@ import {
   type AskTurn,
   buildTunedAskPrompt,
   buildTunedFinderPrompt,
+  type LanguageModel,
+  prepareCaptureText,
   tunedAskAnswer,
+  tunedCaptureAnswer,
+  TUNED_CAPTURE_TEXT_CHARS,
   type TunedContainers,
   tunedFinderAnswer,
+  worksOutDay,
 } from '@calendar/ai';
 import { CalendarInfo } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import { loadAskCases } from '../ask.ts';
+import { loadCaptureCases } from '../capture.ts';
 import { loadCases, loadContacts } from '../cases.ts';
-import { applyResult, type BenchDraft } from '../check.ts';
+import { applyResult, askCopy, type BenchDraft } from '../check.ts';
 import { loadFinderCases } from '../finder.ts';
-import { plainState, plainTurn } from '../plain.ts';
+import { plainState, plainTurn, turnDraftOf } from '../plain.ts';
+import { publishedReport } from '../published.ts';
 import {
   openAiExtra,
   openAiJsonMode,
@@ -28,6 +42,7 @@ import {
   recording,
 } from '../providers.ts';
 import { tunedAnswer, tunedExample, type TunedExample } from '../tuned.ts';
+import { exampleAddresses, realAddresses, withExampleAddresses } from './addresses.ts';
 import {
   asSaid,
   buildSaidPrompt,
@@ -37,6 +52,15 @@ import {
   saidOf,
 } from './asSaid.ts';
 import { buildAskLabelPrompt } from './askLabel.ts';
+import { buildCaptureLabelPrompt, captureExample, captureVoteKey } from './captureLabel.ts';
+import {
+  buildCaptureGeneratorPrompt,
+  type CaptureBrief,
+  CAPTURE_BRIEFS,
+  CAPTURE_GENERATOR_SCHEMA,
+  captureDateOf,
+  captureTextsOf,
+} from './captureTexts.ts';
 import { buildFinderLabelPrompt, FINDER_LABEL_SCHEMA } from './finderLabel.ts';
 import {
   type AskBrief,
@@ -71,6 +95,7 @@ import {
   referenceDateOf,
   repeatsExample,
   sentencesOf,
+  startsCopied,
   startsSaved,
   threadsOf,
   wordsKey,
@@ -113,6 +138,11 @@ import { agreedAnswer } from './votes.ts';
  *             (`askLabel.ts`), a follow-up shown the plan before it as
  *             the app keeps it; asked TRAIN_VOTES times like a turn
  *                                                     → askLabelled.jsonl
+ *   captureGenerate  the generator writes texts for capture, one batch
+ *             per capture brief (`captureTexts.ts`)   → captureTexts.jsonl
+ *   captureLabel  the teacher lists each text's events on the teacher's
+ *             capture prompt (`captureLabel.ts`), TRAIN_VOTES times
+ *                                                 → captureLabelled.jsonl
  *   export    each labelled turn as a chat a model is trained on, its
  *             days, times and repeat written as said where the two
  *             answers agree, each finder sentence on the finder's own
@@ -124,8 +154,17 @@ import { agreedAnswer } from './votes.ts';
  *             some drawn from the pool, or none (`drawnContainers`); the
  *             threads and sentences split into training and validation
  *                                             → train.jsonl, valid.jsonl
+ *   publish   the files calendar-models keeps of a version, copied to
+ *             TRAIN_PUBLISH_DIR (its `data/<version>/`)
  *
- *   TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,export E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
+ * Every answer of either model has its email addresses moved under
+ * example.com before it is written (`addresses.ts`), and the export and
+ * the copy that is published move any a file still holds.
+ *
+ *   TRAIN_DATA=names,containers,generate,label,said,finderGenerate,finderLabel,askGenerate,askLabel,captureGenerate,captureLabel,export E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/train/dataset.e2e.ts
+ *
+ * `round.sh data` beside this file runs it as a round does (README.md,
+ * "Running a round").
  *
  * Both models are served behind an OpenAI-compatible endpoint and only
  * models whose licence and whose API's terms allow training other models
@@ -179,7 +218,7 @@ const trainingModel = (role: Role, dir: string, step: string) => {
     total.hit += usage.prompt_cache_hit_tokens ?? 0;
     total.miss += usage.prompt_cache_miss_tokens ?? 0;
   };
-  const model = openAiModel(
+  const served = openAiModel(
     process.env['TRAIN_OPENAI_URL'] ?? 'https://api.deepseek.com',
     name,
     process.env['TRAIN_OPENAI_KEY'],
@@ -188,6 +227,11 @@ const trainingModel = (role: Role, dir: string, step: string) => {
     ),
     { jsonMode: openAiJsonMode(process.env['TRAIN_OPENAI_JSON'] ?? 'object'), onUsage },
   );
+  // No address outside the example domains reaches a file, whatever the brief told the model.
+  const model: LanguageModel = {
+    ...served,
+    generateJson: async (request) => withExampleAddresses(await served.generateJson(request)),
+  };
   return {
     model,
     name,
@@ -541,7 +585,11 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
       const { result } = kept;
       const outcome = await applyResult(draft, result, book);
       if (outcome.kind === 'draft') {
-        draft = outcome.draft;
+        // A copy of an entry Ask found: the app puts it on today until it is given a day of its own.
+        draft =
+          index === 0 && startsCopied(thread)
+            ? askCopy(outcome.draft, referenceDate)
+            : outcome.draft;
         // An entry saved before the thread: the words that made it are not said before the next.
         if (!(index === 0 && startsSaved(thread))) {
           earlier.push(text);
@@ -696,7 +744,11 @@ const said = async (dir: string, log: (line: string) => void): Promise<void> => 
         turns.push(
           await teacher.generateJson({
             jsonSchema: SAID_SCHEMA,
-            prompt: buildSaidPrompt({ earlier: turn.earlier, text: turn.text }),
+            prompt: buildSaidPrompt({
+              earlier: turn.earlier,
+              text: turn.text,
+              toDraft: turn.draft !== undefined,
+            }),
           }),
         );
         asked += 1;
@@ -1093,6 +1145,181 @@ const askExamples = (
   return { count, examples };
 };
 
+/** A text the generator wrote for a capture brief. */
+interface CaptureText extends CaptureBrief {
+  readonly briefIndex: number;
+  readonly text: string;
+}
+
+/** A capture text with the teacher's answer: the text as the prompt holds it. */
+interface CaptureLabelled extends CaptureBrief {
+  readonly agreed?: number;
+  readonly answer: unknown;
+  readonly briefIndex: number;
+  readonly id: number;
+  readonly referenceDate: string;
+  readonly text: string;
+  readonly votes?: ReadonlyArray<unknown>;
+}
+
+const CAPTURE_CASES = fileURLToPath(new URL('../capture', import.meta.url));
+
+const captureGenerate = async (dir: string, log: (line: string) => void): Promise<void> => {
+  const path = join(dir, 'captureTexts.jsonl');
+  const done = new Set(readLines<CaptureText>(path).map((text) => text.briefIndex));
+  const writer = trainingModel('generator', dir, 'captureGenerate');
+  const listed = readNames(dir);
+  const todo = CAPTURE_BRIEFS.map((brief, briefIndex) => ({ brief, briefIndex }))
+    .filter(({ briefIndex }) => !done.has(briefIndex))
+    .slice(0, numberOf('TRAIN_LIMIT', CAPTURE_BRIEFS.length));
+  let written = 0;
+  let failed = 0;
+  await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async ({ brief, briefIndex }) => {
+    let answer: unknown;
+    try {
+      answer = await writer.model.generateJson({
+        jsonSchema: CAPTURE_GENERATOR_SCHEMA,
+        prompt: buildCaptureGeneratorPrompt(brief, briefIndex, listed),
+      });
+    } catch (error) {
+      failed += 1;
+      log(
+        `captureGenerate: brief ${String(briefIndex)} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return;
+    }
+    const texts = captureTextsOf(answer);
+    appendFileSync(
+      path,
+      texts
+        .map((text) => `${JSON.stringify({ ...brief, briefIndex, text } satisfies CaptureText)}\n`)
+        .join(''),
+    );
+    written += texts.length;
+  });
+  log(
+    `captureGenerate: ${String(todo.length - failed)} of ${String(todo.length)} briefs with ${writer.name}, ${String(written)} texts written, ${String(done.size)} briefs were there already; ${usageLine(writer.settle())}`,
+  );
+};
+
+/**
+ * The generated texts worth labelling, each with its line as its id:
+ * none that reads like a case of the capture bench, the blind ones
+ * included, as the phrases are held against the Assistant's.
+ */
+const captureTextsToLabel = (
+  dir: string,
+  log: (line: string) => void,
+  step: string,
+): ReadonlyArray<CaptureText & { readonly id: number }> => {
+  const bench = loadCaptureCases(CAPTURE_CASES).map((benchCase) => benchCase.text);
+  const all = readLines<CaptureText>(join(dir, 'captureTexts.jsonl')).map((text, id) => ({
+    ...text,
+    id,
+  }));
+  const kept = all.filter((text) => !nearBench(text.text, bench));
+  log(
+    `${step}: ${String(kept.length)} of ${String(all.length)} capture texts, ${String(all.length - kept.length)} left out as near the capture bench`,
+  );
+  return kept;
+};
+
+const captureLabel = async (dir: string, log: (line: string) => void): Promise<void> => {
+  const path = join(dir, 'captureLabelled.jsonl');
+  const votes = numberOf('TRAIN_VOTES', 1);
+  const done = new Set(readLines<CaptureLabelled>(path).map((text) => text.id));
+  const labeller = trainingModel('teacher', dir, 'captureLabel');
+  const todo = captureTextsToLabel(dir, log, 'captureLabel')
+    .filter((text) => !done.has(text.id))
+    .slice(0, numberOf('TRAIN_LIMIT', Number.MAX_SAFE_INTEGER));
+  let failed = 0;
+  let apart = 0;
+  await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (written) => {
+    const { briefIndex, id, text: generated, ...brief } = written;
+    const referenceDate = captureDateOf(briefIndex);
+    // What the app's prompt would hold of it: the label is made on that.
+    const { text } = prepareCaptureText(generated, TUNED_CAPTURE_TEXT_CHARS);
+    const prompt = buildCaptureLabelPrompt({ referenceDate, text });
+    const answerOnce = async (): Promise<unknown> => {
+      try {
+        const answer = await labeller.model.generateJson({ jsonSchema: undefined, prompt });
+        return tunedCaptureAnswer(answer) === undefined ? undefined : answer;
+      } catch {
+        return undefined;
+      }
+    };
+    // The first alone, so the others read the prompt from the provider's cache.
+    const first = await answerOnce();
+    const answered = [
+      first,
+      ...(await Promise.all(Array.from({ length: votes - 1 }, answerOnce))),
+    ].filter((answer) => answer !== undefined);
+    const pick = agreedAnswer(
+      answered.map((answer) => captureVoteKey(answer, { referenceDate, text })),
+    );
+    const answer = pick === undefined ? undefined : answered[pick.index];
+    if (pick === undefined || answer === undefined) {
+      // Not written: the text is asked again by the next run, so an outage costs no text.
+      failed += 1;
+      return;
+    }
+    apart += pick.agreed < answered.length ? 1 : 0;
+    appendFileSync(
+      path,
+      `${JSON.stringify({
+        ...brief,
+        ...(votes > 1 ? { agreed: pick.agreed } : {}),
+        answer,
+        briefIndex,
+        id,
+        referenceDate,
+        text,
+        ...(votes > 1 ? { votes: answered } : {}),
+      } satisfies CaptureLabelled)}\n`,
+    );
+  });
+  log(
+    `captureLabel: ${String(todo.length - failed)} of ${String(todo.length)} texts with ${labeller.name}, ${String(votes)} answers a text, ${String(apart)} with answers apart, ${String(failed)} left for the next run, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
+  );
+};
+
+/** Each labelled capture text as a training row on the capture job's own prompt. */
+const captureExamples = (
+  dir: string,
+  log: (line: string) => void,
+): {
+  readonly count: Readonly<Record<'events' | 'left' | 'none' | 'texts' | 'unlabelled', number>>;
+  readonly examples: ReadonlyArray<{
+    readonly example: TunedExample;
+    readonly id: number;
+    readonly language: Language;
+  }>;
+} => {
+  const kept = new Set(captureTextsToLabel(dir, log, 'export').map((text) => text.id));
+  const count = { events: 0, left: 0, none: 0, texts: 0, unlabelled: 0 };
+  const examples = readLines<CaptureLabelled>(join(dir, 'captureLabelled.jsonl')).flatMap(
+    (labelled) => {
+      if (!kept.has(labelled.id)) {
+        count.left += 1;
+        return [];
+      }
+      const example = captureExample(labelled);
+      if (example === undefined) {
+        count.unlabelled += 1;
+        return [];
+      }
+      const { events } = JSON.parse(example.messages[1].content) as {
+        readonly events: ReadonlyArray<unknown>;
+      };
+      count.texts += 1;
+      count.events += events.length;
+      count.none += events.length === 0 ? 1 : 0;
+      return [{ example, id: labelled.id, language: labelled.language }];
+    },
+  );
+  return { count, examples };
+};
+
 /** One thread (or finder sentence) in twenty is held back to watch the training by. */
 const isValidation = (id: number): boolean => id % 20 === 7;
 
@@ -1152,7 +1379,12 @@ const turnExample = (
   turn: LabelledTurn,
   what: Said | undefined,
   shown: TunedContainers,
-): { readonly example: TunedExample | undefined; readonly forms: ReadonlyArray<SaidForm> } => {
+): {
+  readonly example: TunedExample | undefined;
+  readonly forms: ReadonlyArray<SaidForm>;
+  /** A later turn's label the app would hold (`worksOutDay`): left out. */
+  readonly held: boolean;
+} => {
   const state = turn.draft === undefined ? undefined : plainState(turn.draft);
   const written = isRecord(turn.answer)
     ? asSaid(turn.answer, what, {
@@ -1161,11 +1393,19 @@ const turnExample = (
           state?.startTime === undefined || state.endTime === undefined
             ? undefined
             : { endTime: state.endTime, startTime: state.startTime },
+        entryDate: turn.draft === undefined ? undefined : turnDraftOf(turn.draft)?.entryDate,
         referenceDate: thread.referenceDate,
       })
     : undefined;
+  const held =
+    state !== undefined &&
+    worksOutDay(written?.answer ?? turn.answer, {
+      draftDate: state.date,
+      referenceDate: thread.referenceDate,
+      utterance: turn.text,
+    });
   const example =
-    turn.error === undefined
+    turn.error === undefined && !held
       ? tunedExample(
           {
             ...shown,
@@ -1177,7 +1417,7 @@ const turnExample = (
           written?.answer ?? turn.answer,
         )
       : undefined;
-  return { example, forms: written?.forms ?? [] };
+  return { example, forms: written?.forms ?? [], held };
 };
 
 /** What the export counts of the calendars and lists in the draft job's rows. */
@@ -1227,7 +1467,7 @@ const unfitOf = (what: Said | undefined, forms: ReadonlyArray<SaidForm>): Readon
   const timeSaid = what.start?.how === 'shift' || (what.end?.how ?? 'other') !== 'other';
   const lastSaid = what.last?.how === 'number' || what.last?.how === 'length';
   const unfit: Array<Unfit> = [];
-  if (what.day.how !== 'other' && !wrote('day', 'monthDay', 'noDay', 'offset')) {
+  if (what.day.how !== 'other' && !wrote('day', 'monthDay', 'noDay', 'offset', 'stretch')) {
     unfit.push('unfit');
   }
   if (timeSaid && !wrote('shift', 'length')) {
@@ -1247,15 +1487,16 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   const pools = readContainers(dir);
   const train: Array<string> = [];
   const valid: Array<string> = [];
-  const count = { first: 0, later: 0, nothing: 0, skipped: 0 };
+  const count = { first: 0, held: 0, later: 0, nothing: 0, skipped: 0 };
   const containerCount: ContainerCount = {
     lines: { both: 0, calendars: 0, lists: 0, none: 0 },
     named: { calendar: 0, list: 0, lost: 0 },
     savedTurns: 0,
   };
   const byFocus: Record<string, number> = {};
-  const byJob: Record<'ask' | 'draft' | 'finder', Record<string, number>> = {
+  const byJob: Record<'ask' | 'capture' | 'draft' | 'finder', Record<string, number>> = {
     ask: {},
+    capture: {},
     draft: {},
     finder: {},
   };
@@ -1277,6 +1518,7 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     noDay: 0,
     offset: 0,
     shift: 0,
+    stretch: 0,
     timeUnfit: 0,
     unfit: 0,
   };
@@ -1285,9 +1527,9 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     const shown = containersFor(thread, pools);
     for (const [index, turn] of thread.turns.entries()) {
       const what = saidOf(second.get(thread.id)?.[index]);
-      const { example, forms } = turnExample(thread, turn, what, shown);
+      const { example, forms, held } = turnExample(thread, turn, what, shown);
       if (example === undefined) {
-        count.skipped += 1;
+        count[held ? 'held' : 'skipped'] += 1;
         continue;
       }
       (isValidation(thread.id) ? valid : train).push(JSON.stringify(example));
@@ -1324,14 +1566,24 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     (isValidation(id) ? valid : train).push(JSON.stringify(example));
     counted('ask', language);
   }
-  writeFileSync(join(dir, 'train.jsonl'), `${train.join('\n')}\n`);
-  writeFileSync(join(dir, 'valid.jsonl'), `${valid.join('\n')}\n`);
+  const capture = captureExamples(dir, log);
+  for (const { example, id, language } of capture.examples) {
+    (isValidation(id) ? valid : train).push(JSON.stringify(example));
+    counted('capture', language);
+  }
+  // Files written before the answers' addresses were rewritten (v6's capture texts) still hold
+  // some: no row is trained on one.
+  const addresses = [...train, ...valid].reduce((sum, row) => sum + realAddresses(row), 0);
+  writeFileSync(join(dir, 'train.jsonl'), `${train.map(exampleAddresses).join('\n')}\n`);
+  writeFileSync(join(dir, 'valid.jsonl'), `${valid.map(exampleAddresses).join('\n')}\n`);
   const stats = {
+    addresses,
     ask: ask.count,
     asSaid: asSaidCount,
     byFocus,
     byJob,
     byLanguage,
+    capture: capture.count,
     containers: containerCount,
     ...count,
     finder,
@@ -1343,6 +1595,96 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   };
   writeFileSync(join(dir, 'stats.json'), `${JSON.stringify(stats, null, 2)}\n`);
   log(`export: ${JSON.stringify(stats)}`);
+};
+
+/**
+ * The files calendar-models keeps of a version (`data/<version>/`): not the
+ * logs, the token counts (`usage.jsonl`) or the container probe.
+ */
+const PUBLISHED_FILES = [
+  'askLabelled.jsonl',
+  'askThreads.jsonl',
+  'captureLabelled.jsonl',
+  'captureTexts.jsonl',
+  'containers.json',
+  'finder.jsonl',
+  'finderLabelled.jsonl',
+  'labelled.jsonl',
+  'names.json',
+  'said.jsonl',
+  'stats.json',
+  'threads.jsonl',
+  'train.jsonl',
+  'valid.jsonl',
+] as const;
+
+/** A bench report with its blind cases cut to their verdicts (`publishedReport`); other text as it is. */
+const publishedText = (
+  file: string,
+  text: string,
+): { readonly blind: number; readonly text: string } => {
+  if (!file.endsWith('.json')) {
+    return { blind: 0, text };
+  }
+  const parsed: unknown = JSON.parse(text);
+  const published = publishedReport(parsed);
+  if (published === parsed) {
+    return { blind: 0, text };
+  }
+  const { cases } = published as { readonly cases: ReadonlyArray<{ readonly blind?: unknown }> };
+  return {
+    blind: cases.filter((each) => each.blind === true).length,
+    text: `${JSON.stringify(published, null, 2)}\n`,
+  };
+};
+
+/**
+ * Files copied from one folder to another, each address outside the
+ * example domains moved under example.com and a bench report's blind
+ * cases cut to whether they passed.
+ */
+const copyPublished = (
+  from: string,
+  to: string,
+  files: ReadonlyArray<string>,
+  log: (line: string) => void,
+): void => {
+  mkdirSync(to, { recursive: true });
+  for (const file of files) {
+    const path = join(from, file);
+    if (!existsSync(path)) {
+      log(`publish: ${file} is not there`);
+      continue;
+    }
+    const { blind, text } = publishedText(file, readFileSync(path, 'utf8'));
+    const moved = realAddresses(text);
+    writeFileSync(join(to, file), exampleAddresses(text));
+    log(
+      `publish: ${file}, ${String(moved)} addresses moved under example.com${blind > 0 ? `, ${String(blind)} blind cases cut to their verdict` : ''}`,
+    );
+  }
+};
+
+/**
+ * The round's files as they are published, each address outside the
+ * example domains moved under example.com. The rows of a round made
+ * before the generator's answers were rewritten (v6) then differ from
+ * what its model was trained on in those domains alone. The reports a
+ * round publishes (the benches' and the held-back answers, which hold
+ * held-back texts) go the same way: every file of TRAIN_PUBLISH_REPORTS,
+ * named as published, to TRAIN_PUBLISH_REPORTS_DIR.
+ */
+const publish = (dir: string, log: (line: string) => void): void => {
+  const to = process.env['TRAIN_PUBLISH_DIR'];
+  if (to === undefined || to.trim() === '') {
+    throw new Error('publish: TRAIN_PUBLISH_DIR names the folder, calendar-models/data/<version>');
+  }
+  copyPublished(dir, to, PUBLISHED_FILES, log);
+  const reports = process.env['TRAIN_PUBLISH_REPORTS'];
+  const reportsTo = process.env['TRAIN_PUBLISH_REPORTS_DIR'];
+  if (reports !== undefined && reportsTo !== undefined && existsSync(reports)) {
+    copyPublished(reports, reportsTo, readdirSync(reports).toSorted(), log);
+  }
 };
 
 describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', () => {
@@ -1361,7 +1703,10 @@ describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', (
           'finderLabel',
           'askGenerate',
           'askLabel',
+          'captureGenerate',
+          'captureLabel',
           'export',
+          'publish',
         ].includes(step),
     );
     expect(unknown).toEqual([]);
@@ -1402,8 +1747,17 @@ describe.skipIf(!process.env['TRAIN_DATA'])('training data for the tuned arm', (
       if (steps.includes('askLabel')) {
         await askLabel(dir, log);
       }
+      if (steps.includes('captureGenerate')) {
+        await captureGenerate(dir, log);
+      }
+      if (steps.includes('captureLabel')) {
+        await captureLabel(dir, log);
+      }
       if (steps.includes('export')) {
         exportData(dir, log);
+      }
+      if (steps.includes('publish')) {
+        publish(dir, log);
       }
     } finally {
       process.stdout.write(`${lines.join('\n')}\n`);

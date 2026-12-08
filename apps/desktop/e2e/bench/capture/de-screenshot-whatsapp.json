@@ -1,0 +1,20 @@
+{
+  "lang": "de",
+  "tags": ["image", "chat", "relative"],
+  "today": "2026-12-07",
+  "text": "10:24\nMama\nonline\nKommt ihr am Sonntag zum Mittagessen? Um 12 bei uns\n10:31\nJa, gerne! Wir bringen Nachtisch mit 🍰\n10:32 ✓✓",
+  "events": [
+    {
+      "title": [
+        "Mittagessen bei Mama",
+        "Mittagessen",
+        "Mittagessen mit Mama",
+        "Sonntagsessen bei Mama",
+        "Mittagessen bei den Eltern"
+      ],
+      "date": "2026-12-13",
+      "start": "12:00",
+      "place": null
+    }
+  ]
+}

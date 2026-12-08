@@ -1,0 +1,19 @@
+{
+  "lang": "en",
+  "tags": ["year"],
+  "today": "2026-12-07",
+  "text": "Save the date!\nOur 10-year class reunion is on Saturday, 5 June 2027 at the Old Mill, Riverside Road.\nMore details to follow.",
+  "events": [
+    {
+      "title": [
+        "Class reunion",
+        "10-year class reunion",
+        "Class reunion (10 years)",
+        "10 year class reunion"
+      ],
+      "date": "2027-06-05",
+      "start": null,
+      "place": ["Old Mill", "Riverside Road"]
+    }
+  ]
+}

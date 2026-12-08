@@ -12,6 +12,9 @@ const dialogs = makeDialogStack(window);
  */
 export const isDialogOpen = (): boolean => dialogs.isOpen();
 
+/** How many dialogs are open in this window: a dialog that takes a paste checks it is alone. */
+export const openDialogCount = (): number => dialogs.count();
+
 /**
  * Registers a lighter surface (a popover) with the same stack, so only
  * the topmost one answers Escape and the calendar's keys stand back

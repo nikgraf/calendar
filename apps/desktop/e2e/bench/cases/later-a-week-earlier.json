@@ -1,0 +1,14 @@
+{
+  "lang": "en",
+  "tags": ["stretch", "flow", "date"],
+  "turns": [
+    {
+      "input": { "text": "Workshop in four weeks at 9" },
+      "expect": { "title": "workshop", "dayOffset": 28, "startTime": "09:00", "endTime": "10:00" }
+    },
+    {
+      "input": { "text": "make it a week earlier" },
+      "expect": { "afterEntry": "-1w", "startTime": "09:00", "endTime": "10:00" }
+    }
+  ]
+}

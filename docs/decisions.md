@@ -1503,6 +1503,26 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **Capture on the Assistant's model only, over several days**
+  (2026-12-08, #421) — a pasted, shared or recognised text is a fourth
+  job of the app's own model: one call over 4,000 characters, events
+  written as the draft job writes them (a last day too) and read by its
+  code. Without the model capture offers the download (Nik, 2026-12-07).
+  Readings (Nik): a deadline for the person and one proposed time are
+  events, a date set for others and a choice nobody picked are not; a
+  meeting's link and the writer's own place are no place. Rejected:
+  Apple's or a served model as fallback, reading in windows. Open:
+  to-dos and repeats, longer texts.
+- **Model v6: capture, a stretch from the entry, the copy that waits**
+  (2026-12-08, #421) — one run on 22,471 rows (`chunked_lora.py`: rows
+  of 2,048 tokens fit, 4.5 h), the adapter of 16,000 by held-back
+  agreement (level with the last, which looped once). A later turn's
+  stretch is written `draft+2w` or `+2w` and worked out by code, a fixed
+  holiday by name `MM-DD`. On v5's day: 497 of 529 cases (471), find a
+  time 136 of 140, Ask 108 of 111, capture 56 of 78 (the teacher 73).
+  Nik chose to publish it (2026-12-08); v5's hold (`worksOutDay`) stays.
+  Rejected: mlx-lm's loop (2,048-token rows need over 48 GB). Open:
+  capture's posters, several events and images; the iPhone's time.
 - **What can be said, shown where it is said** (2026-12-07, #418) — a new
   item's empty Assistant offers three examples and "What can I say?", a
   guide in the conversation's place: the calendar and list names the
@@ -1690,8 +1710,7 @@ was cut (pruned 2026-11-17).
   with the rules (an empty answer scores 8), 0/40 without, 13 unanswered
   (10 ran out of context, about 170 s each); every field required 20/40;
   DeepSeek V4 Flash 39/40 either way. Rejected: scoring the slots found
-  (they depend on a calendar), window and weekdays apart. Open: capture
-  has no bench.
+  (they depend on a calendar), window and weekdays apart.
 - **The editor's two views: Assistant and Form** (2026-11-12, #308) —
   the assistant is its own view, a conversation whose answers are the
   item as a card with what changed marked, and the form a second view of
@@ -1805,8 +1824,7 @@ was cut (pruned 2026-11-17).
   OpenAI shape is free), an iOS endpoint over the LAN (another privacy
   posture; left out). The bench runs a phrase set through the models side
   by side — the evidence a Gemma download on iOS would need. Open: a
-  per-model context from `/api/show`, image input for a served model,
-  the `ModelInfo` capability record beyond the context.
+  per-model context from `/api/show`.
 - **A served model thinks only to find a time** (2026-12-04, #405,
   #408) — both routes ask for every field (the strict schema) and send
   `think: false` / `reasoning_effort: "none"`, but for find a time's
@@ -1815,8 +1833,7 @@ was cut (pruned 2026-11-17).
   arm, phrases 116 of 436, not 106, at 2.3 s a turn, not 11, though it
   fills more fields nobody said; find a time 70 of 124 at 12.5 s with
   thinking, 38 at 1.4 s without (an empty answer scores 33). Rejected:
-  thinking for all (capture gains nothing at 7× the time), a capture
-  bench now (image input will change what capture reads).
+  thinking for all (capture gains nothing at 7× the time).
 - **A page that measures an open model on the iPhone** (2026-11-11, #307; it now measures the tuned models only)
   — the development variant can load a GGUF model into the app (llama.rn,
   compiled from the sources its npm package ships, linked into that variant
@@ -1969,18 +1986,18 @@ was cut (pruned 2026-11-17).
   iOS included. Open: the answers on a physical iPhone in each state,
   checked only on the simulator.
 - **Capture from text or photo** (2026-10-04, #107) — OCR first, not
-  image input: Vision reads the image on-device and the text goes through
-  the existing `generateJson`; native image input exists only on OS 27 and
+  image input: Vision reads the image on-device and the text goes to the
+  model; native image input exists only on OS 27 and
   `@react-native-ai/apple` is text-only, so `TextRecognizer` is its own
   seam (the permanent OS 26 path) rather than an image field on
-  `LanguageModel`. An undated item is dropped, never placed on today; a
-  past date without a stated year rolls forward. Its events open in the
+  `LanguageModel`. An undated item is dropped, never placed on today. Its
+  events open in the
   editor as drafts (a review list until #183), so "never an auto-save"
   holds. Desktop
   entry is ⌘V (a menu item and a main-process clipboard read were not
   worth it); iOS uses `expo-sharing`'s receive support with a wrapped
   plugin. Open: the real share sheet on a device (both variants), HEIC
-  from Photos, whether 6000 chars / 8 events fit the context.
+  from Photos.
 - **Capture keeps its text as notes** (2026-12-06, #415) — the text a
   capture read is the notes of every draft it makes, in the form from the
   start: nothing is added at save, a draft's own notes stay above it, and
@@ -1989,8 +2006,8 @@ was cut (pruned 2026-11-17).
   kept, links whole; 6000 characters at most (Google holds 8192), cut at a
   word's end and marked `…`. Notes only added to read as the addition on
   a card and a version's row. Rejected: the text on the first draft only,
-  a split by the model, a cap per provider. Open: a served model reads
-  past the notes' cap; no warning when guests get a pasted mail.
+  a split by the model, a cap per provider. Open: no warning when guests
+  get a pasted mail.
 
 - **The model bench** (2026-10-25, #254) — `apps/desktop/e2e/bench/`
   grows the #184 phrase table into cases with turns (a phrase, then the

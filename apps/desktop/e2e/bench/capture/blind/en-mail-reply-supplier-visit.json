@@ -1,0 +1,35 @@
+{
+  "lang": "en",
+  "tags": ["mail", "reply", "moved", "long"],
+  "today": "2027-04-12",
+  "text": "Subject: RE: Supplier visit – new date?\n\nHi Daniel,\n\nTuesday works for us – so it's 20 April, 10:00 to 12:00 at your plant then. I'll come with Ruth from quality, and I'll bring the updated drawings for the housing so we can go through them on site.\n\nCould you let the gate know our names in advance? Thanks!\n\nBest regards,\nSabine\n\nSabine Gruber\nHead of Purchasing\nHollerbach Feinmechanik GmbH\nGewerbepark 3 · 4600 Wels\nT +43 7242 000 00 · M +43 664 000 00 00\nsabine.gruber@example.com · www.example.com\nOffice hours: Mon–Thu 7:30–16:30, Fri 7:30–12:00\n\nThis e-mail and any attachments are confidential and intended solely for the addressee. If you have received it in error, please notify the sender immediately and delete it from your system. Any unauthorised copying, disclosure or distribution of its contents is prohibited. Hollerbach Feinmechanik GmbH · Commercial register FN 000000a, Regional Court Wels · VAT ATU00000000\nPlease consider the environment before printing this e-mail.\n\nFrom: Daniel Okafor <daniel.okafor@example.com>\nSent: Friday, 9 April 2027 16:42\nTo: Sabine Gruber <sabine.gruber@example.com>\nSubject: Supplier visit – new date?\n\nHi Sabine,\n\nunfortunately our quality lead has to be at a customer audit on Thursday 15 April, so we have to move your visit. Would Tuesday 20 April, same time (10:00–12:00), suit you? Address as before: Halle 3, Industriestraße 40, Steyr – please report to the gate on arrival.\n\nKind regards,\nDaniel\n\nFrom: Sabine Gruber <sabine.gruber@example.com>\nSent: Tuesday, 30 March 2027 09:15\nTo: Daniel Okafor <daniel.okafor@example.com>\nSubject: Supplier visit\n\nHi Daniel,\n\nas discussed on the phone, we'd like to visit your plant on Thursday 15 April from 10:00 to 12:00 to look at the new casting line. Two of us will come.\n\nBest,\nSabine",
+  "events": [
+    {
+      "title": [
+        "Supplier visit",
+        "Supplier visit Steyr",
+        "Supplier visit in Steyr",
+        "Supplier visit at the plant",
+        "Supplier visit with Daniel",
+        "Supplier visit with Daniel Okafor",
+        "Plant visit",
+        "Plant visit Steyr",
+        "Plant visit in Steyr",
+        "Plant visit with Daniel",
+        "Visit",
+        "Visit to the plant",
+        "Visit at the plant",
+        "Visit to Daniel's plant",
+        "Visit to the Steyr plant",
+        "Visit to Steyr plant",
+        "Visit with Daniel",
+        "Factory visit",
+        "Factory visit Steyr"
+      ],
+      "date": "2027-04-20",
+      "start": "10:00",
+      "end": "12:00",
+      "place": ["Industriestraße 40", "Halle 3"]
+    }
+  ]
+}

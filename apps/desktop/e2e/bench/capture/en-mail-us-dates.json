@@ -1,0 +1,20 @@
+{
+  "lang": "en",
+  "tags": ["mail"],
+  "today": "2026-12-07",
+  "text": "Hi folks,\n\nthe next JavaScript meetup is on Thursday, January 14 at 6:30 PM at WeWork, 1 Main Street. Pizza is on us. The one after that is planned for February 11, same time and place.\n\nHappy holidays!",
+  "events": [
+    {
+      "title": ["JavaScript meetup", "JS meetup", "Meetup"],
+      "date": "2027-01-14",
+      "start": "18:30",
+      "place": ["WeWork", "1 Main Street"]
+    },
+    {
+      "title": ["JavaScript meetup", "JS meetup", "Meetup"],
+      "date": "2027-02-11",
+      "start": "18:30",
+      "place": ["WeWork", "1 Main Street"]
+    }
+  ]
+}

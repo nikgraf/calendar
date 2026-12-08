@@ -10,7 +10,6 @@ import { fixtureLanguages, fixtureListening, microphoneFixture } from './microph
 import {
   getModelProvider,
   providerGenerate,
-  providerInfo,
   providerStatus,
   servedModelActive,
   setModelProvider,
@@ -32,8 +31,8 @@ import {
  * unbounded audio payload — straight onto the helper's stdin.
  */
 const MAX_SCHEMA_CHARS = 64_000;
-/** Room for capture's largest budget (60k characters of a paste) plus the prompt's own words. */
-const MAX_PROMPT_CHARS = 80_000;
+/** Room for find a time's prompt, the one asked here, many times over. */
+const MAX_PROMPT_CHARS = 20_000;
 /** One block of the microphone: the renderer sends 100 ms (3,200 bytes); a second is plenty. */
 const MAX_AUDIO_BLOCK_BYTES = 32_000;
 /** ~18 MB of image: a full Retina screenshot as PNG is a few. */
@@ -76,9 +75,6 @@ export const registerModelHelper = (): void => {
     }
     return providerStatus(appleStatus);
   });
-  ipcMain.handle('model:info', () =>
-    fixture ? { contextTokens: 4096, name: 'Fixture model' } : providerInfo(),
-  );
   // The helper itself, whatever provider answers generation: dictation and
   // text recognition are its alone, so their support is read here. The
   // reply is only whether the binary answered: SpeechAnalyzer needs the

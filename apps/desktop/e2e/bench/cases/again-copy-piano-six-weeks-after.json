@@ -1,0 +1,17 @@
+{
+  "blind": true,
+  "lang": "en",
+  "saved": true,
+  "copy": true,
+  "tags": ["again", "copy", "stretch", "flow"],
+  "turns": [
+    {
+      "input": { "text": "Piano lesson Thursday at 4:30pm" },
+      "expect": { "title": "piano lesson", "weekday": 4, "startTime": "16:30", "endTime": "17:30" }
+    },
+    {
+      "input": { "text": "book me in again six weeks after that one" },
+      "expect": { "afterEntry": "6w", "startTime": "16:30", "endTime": "17:30" }
+    }
+  ]
+}

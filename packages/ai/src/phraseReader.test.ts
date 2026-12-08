@@ -38,6 +38,13 @@ const dinner: TurnDraft = {
   reminders: [30],
 };
 
+/** A first phrase's answer for a party on 13 November, with `answer`'s times. */
+const partyOn13th = (answer: Readonly<Record<string, unknown>>) =>
+  answerResult(
+    { date: '2026-11-13', kind: 'event', title: 'Party', ...answer },
+    { draft: undefined, referenceDate: TODAY },
+  );
+
 describe('tunedReader, a change, with calendars to choose from', () => {
   it('lists them, and moves the draft to the one the answer names', async () => {
     const { model, prompts } = modelOf({
@@ -101,6 +108,27 @@ describe('tunedReader, a first phrase', () => {
         timeZone: ZONE,
       }),
     ).resolves.toMatchObject({ prefill: { date: '2026-11-13' } });
+  });
+
+  it('asks for the day where the answer counts from an entry a first phrase has none of', async () => {
+    // "draft+2w" needs an entry's day; put on today, it would be a day nobody said.
+    for (const answer of [
+      { date: 'draft+2w', kind: 'event', startTime: '10:00', title: 'Haircut' },
+      { date: '2026-11-20', endDate: 'draft+3d', kind: 'event', title: 'Fair' },
+    ]) {
+      const { model } = modelOf(answer);
+      await expect(
+        tunedReader(model).first({
+          fallbackDate: '2026-11-20',
+          phrase: 'Haircut two weeks later',
+          referenceDate: TODAY,
+          timeZone: ZONE,
+        }),
+      ).resolves.toEqual({
+        kind: 'rejected',
+        reason: 'Which day? Say a date, like “on the 21st”.',
+      });
+    }
   });
   it('lists the calendars and lists it is given, and takes the one the answer names', async () => {
     const { model, prompts } = modelOf({ calendar: 'Family', kind: 'event', title: 'Dinner' });
@@ -236,6 +264,24 @@ describe('tunedReader, a later turn', () => {
     await expect(
       tunedReader(said.model).change({ ...input, utterance: 'another one in two weeks' }),
     ).resolves.toMatchObject({ prefill: { date: '2026-11-26' }, saidDay: true });
+  });
+
+  it('counts a stretch said of the entry from the day of the entry a copy waits for', async () => {
+    // A copy of an entry on 6 November waits on today: "two weeks after that" is the 20th,
+    // where today's two weeks would be the 26th.
+    const copy: TurnDraft = {
+      ...dinner,
+      entryDate: '2026-11-06',
+      prefill: { ...dinner.prefill, date: TODAY },
+    };
+    const stretch = modelOf({ ...undated, date: 'draft+2w', kind: 'event' });
+    await expect(
+      tunedReader(stretch.model).change({
+        ...input,
+        draft: copy,
+        utterance: 'two weeks after that',
+      }),
+    ).resolves.toMatchObject({ prefill: { date: '2026-11-20' }, saidDay: true });
   });
 
   it('takes a whole date that is shown, or the draft’s own, however far off', async () => {
@@ -501,6 +547,25 @@ describe('answerResult', () => {
     );
     expect(same).toMatchObject({ prefill: { endTime: '10:00' } });
     expect(same).not.toHaveProperty('prefill.endDate');
+  });
+
+  it('reads an end at 24:00 as the end of its day, of the last day where there are several', () => {
+    // Review: "20 bis 24 Uhr" was read as one hour, from 20:00 to 21:00.
+    expect(partyOn13th({ endTime: '24:00', startTime: '20:00' })).toMatchObject({
+      prefill: { date: '2026-11-13', endDate: '2026-11-14', endTime: '00:00', startTime: '20:00' },
+    });
+    expect(partyOn13th({ endTime: '24:00', startTime: '00:00' })).toMatchObject({
+      prefill: { endDate: '2026-11-14', endTime: '00:00', isAllDay: false, startTime: '00:00' },
+    });
+    expect(
+      partyOn13th({ endDate: '2026-11-15', endTime: '24:00', startTime: '20:00' }),
+    ).toMatchObject({
+      prefill: { endDate: '2026-11-16', endTime: '00:00' },
+    });
+    // A day with no time stays one day.
+    const allDay = partyOn13th({ endTime: '24:00' });
+    expect(allDay).toMatchObject({ prefill: { isAllDay: true } });
+    expect(allDay).not.toHaveProperty('prefill.endDate');
   });
 
   it('keeps a draft’s length when only its start moves, across midnight too', () => {

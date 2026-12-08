@@ -1,0 +1,33 @@
+{
+  "lang": "en",
+  "tags": ["booking"],
+  "today": "2027-01-25",
+  "text": "Appointment confirmed ✔\n\nHi Martin,\n\nyour appointment at Riverside Physio has been booked.\n\nTreatment: Sports massage (45 min)\nWith: Hannah Kowalczyk\nWhen: Thursday 4 February 2027, 17:15\nWhere: Riverside Physio, 2nd floor, 18 Quayside Walk\n\nPlease arrive 10 minutes early to fill in the intake form.\nFree cancellation up to 24 hours before your appointment; later cancellations are charged in full.\n\nManage booking: https://example.com/bookings/8f3k2\nRiverside Physio · Mon–Fri 7:00–20:00 · Sat 9:00–13:00",
+  "events": [
+    {
+      "title": [
+        "Sports massage",
+        "Sports massage at Riverside Physio",
+        "Sports massage (Riverside Physio)",
+        "Sports massage with Hannah Kowalczyk",
+        "Sports massage with Hannah",
+        "Sports massage, Hannah Kowalczyk",
+        "Sports massage (45 min)",
+        "Sports massage appointment",
+        "Riverside Physio",
+        "Riverside Physio: sports massage",
+        "Riverside Physio appointment",
+        "Appointment at Riverside Physio",
+        "Physio",
+        "Physio appointment",
+        "Physio: sports massage",
+        "Massage",
+        "Massage appointment"
+      ],
+      "date": "2027-02-04",
+      "start": "17:15",
+      "end": "18:00",
+      "place": ["Riverside Physio", "18 Quayside Walk"]
+    }
+  ]
+}

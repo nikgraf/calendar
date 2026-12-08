@@ -4,13 +4,11 @@ import {
   daysBetweenPlainDates,
   type RecurrenceFrequency,
   Temporal,
-  validateEventDraft,
   type Weekday,
   WEEKDAYS_MONDAY_FIRST,
 } from '@calendar/core';
 import type { NotesChange, ReminderChange } from './extras.ts';
-import type { QuickAddParse } from './quickAdd.ts';
-import { meaningfulText, realDate, realTime } from './shared.ts';
+import { realDate } from './shared.ts';
 
 /** Editor prefill: exactly the fields the shared editor model seeds from. */
 export interface QuickAddPrefill {
@@ -114,6 +112,15 @@ export type RefineResult = Exclude<QuickAddResult, { readonly kind: 'task' }>;
 
 const FREQUENCIES = new Set<RecurrenceFrequency>(['daily', 'monthly', 'weekly', 'yearly']);
 
+/** A repeat as the model writes it, each part still to be checked (`recurrenceFromModel`). */
+interface ModelRecurrence {
+  readonly count?: number | undefined;
+  readonly freq?: RecurrenceFrequency | undefined;
+  readonly interval?: number | undefined;
+  /** `YYYY-MM-DD`. */
+  readonly untilDate?: string | undefined;
+}
+
 /**
  * A repeat end before the first day reads as next year's: "every Monday
  * until March", said in October, means the coming March, and models
@@ -131,7 +138,7 @@ const untilOnOrAfter = (until: string | undefined, start: string): string | unde
 const positiveInt = (value: number | undefined): number | undefined =>
   value !== undefined && Number.isInteger(value) && value >= 1 ? value : undefined;
 
-const modelFreq = (parsed: QuickAddParse['recurrence']): RecurrenceFrequency | undefined =>
+const modelFreq = (parsed: ModelRecurrence | undefined): RecurrenceFrequency | undefined =>
   parsed?.freq !== undefined && FREQUENCIES.has(parsed.freq) ? parsed.freq : undefined;
 
 /** The first day on or after `date` that is a `weekday`. */
@@ -203,9 +210,9 @@ export const firstDayOn = (
   return date;
 };
 
-/** The model's rule as validated, "repeats once" being none (capture, the tuned path). */
+/** The model's rule as validated, "repeats once" being none (the tuned path). */
 export const recurrenceFromModel = (
-  parsed: QuickAddParse['recurrence'],
+  parsed: ModelRecurrence | undefined,
   firstDay: string,
 ): QuickAddPrefill['recurrence'] => {
   const freq = parsed?.count === 1 ? undefined : modelFreq(parsed);
@@ -245,83 +252,4 @@ export const addHour = (time: string): string => {
   return hour >= 23
     ? '23:59'
     : `${String(hour + 1).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-};
-
-/**
- * A captured item's answer as a prefill the editor can open, or why not.
- * The model is trusted only for extraction: every value is re-checked
- * here, because a schema-shaped answer can still be nonsense (23:70, a
- * title of whitespace, an end before its start). The Assistant's tuned
- * path has its own after-code (`tunedResult.ts`).
- */
-export const normalizeQuickAdd = (
-  parse: QuickAddParse,
-  {
-    fallbackDate,
-    referenceDate,
-    timeZone,
-  }: {
-    /** Used when the answer names no date: the day the user is looking at. */
-    fallbackDate?: string | undefined;
-    referenceDate: string;
-    timeZone: string;
-  },
-): QuickAddResult => {
-  const title = meaningfulText(parse.title);
-  if (!title) {
-    return { kind: 'rejected', reason: 'No event title was recognised.' };
-  }
-  const resolvedDate = realDate(parse.date?.trim()) ?? realDate(fallbackDate) ?? referenceDate;
-  if (!realDate(resolvedDate)) {
-    return { kind: 'rejected', reason: 'That date could not be understood.' };
-  }
-  const startTime = realTime(parse.startTime);
-  const endTime = realTime(parse.endTime);
-  // No usable time at all, or the model saying so, is a whole day.
-  const isAllDay = !startTime || parse.isAllDay === true;
-  const resolvedStart = isAllDay ? '00:00' : startTime;
-  // A missing or backwards end becomes a one-hour event rather than an
-  // error: "lunch at 1" is a complete thought.
-  const resolvedEnd =
-    !isAllDay && endTime && endTime > resolvedStart ? endTime : addHour(resolvedStart);
-  if (!isAllDay && resolvedEnd <= resolvedStart) {
-    // Only reachable in the final minute of the day: the editor puts start
-    // and end on one date, so nothing after 23:59 can be expressed.
-    return {
-      kind: 'rejected',
-      reason: 'That would end after midnight — pick an earlier time.',
-    };
-  }
-  const invalid = validateEventDraft(
-    {
-      calendarKey: 'placeholder:placeholder',
-      date: resolvedDate,
-      endTime: resolvedEnd,
-      isAllDay,
-      startTime: resolvedStart,
-      title,
-    },
-    timeZone,
-  );
-  if (invalid) {
-    return { kind: 'rejected', reason: invalid };
-  }
-  const location = meaningfulText(parse.location);
-  // The repeat on the first of its days ("every weekday" read on a Saturday starts on Monday).
-  const { date, recurrence } = startOnRule(
-    resolvedDate,
-    recurrenceFromModel(parse.recurrence, resolvedDate),
-  );
-  return {
-    kind: 'parsed',
-    prefill: {
-      date,
-      endTime: resolvedEnd,
-      isAllDay,
-      ...(location ? { location } : {}),
-      ...(recurrence ? { recurrence } : {}),
-      startTime: resolvedStart,
-      title,
-    },
-  };
 };

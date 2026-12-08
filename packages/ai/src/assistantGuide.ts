@@ -7,7 +7,7 @@ import { type NameReading, nameReadings, type TunedContainers } from './containe
  * say?") and the empty conversation's examples show it, on both apps.
  *
  * Every example is a bench case's words, to the letter, that the
- * Assistant's model reads right: the cases model v5 passed on its bench
+ * Assistant's model reads right: the cases model v6 passed on its bench
  * (`apps/desktop/e2e/bench`, the reports in `calendar-models`), never a
  * blind one, never words written for the guide. `guide.test.ts` beside
  * the bench holds each to its case; a new model release checks them

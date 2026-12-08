@@ -19,11 +19,12 @@ map, the commands and the rules; the deep docs are listed at its end.
   delivered as local notifications on both platforms.
 - On-device AI, no cloud: the editor's Assistant reads what you type or
   say with a model of the app's own (downloaded once, when asked for),
-  which also finds a time and plans the questions you ask your calendar
+  which also finds a time, plans the questions you ask your calendar
   ("when did I last have lunch with Sarah?", answered by code from what
-  it finds); Apple's on-device models do dictation, capture of events
-  from a pasted email (⌘V on the Mac) or a shared screenshot (the iOS
-  share sheet), and find a time until the app's model is there.
+  it finds) and captures the events in a pasted email (⌘V on the Mac) or
+  a shared screenshot (the iOS share sheet); Apple's on-device models do
+  dictation, text recognition, and find a time until the app's model is
+  there.
 - Search across every stored event and task, ranked, forgiving a typo,
   with filters suggested from your own data (⌘F on the Mac, the Search
   tab on iOS); settings export/import and a watched settings file on the
@@ -56,7 +57,7 @@ there is no native-module rebuild step.
 Optional, for the desktop AI features and the Apple bridges (Reminders,
 Calendar, Contacts, Maps): build the Swift helper once (requires Xcode 27,
 for the macOS 27 SDK, and it fetches FluidAudio from GitHub for Parakeet;
-capture and find a time's fallback need Apple Silicon
+find a time's fallback needs Apple Silicon
 with Apple Intelligence enabled at runtime),
 and `llama-server` for the Assistant's own model (needs CMake, e.g.
 `brew install cmake`; the script fetches llama.cpp from GitHub):

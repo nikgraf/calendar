@@ -1,0 +1,52 @@
+{
+  "lang": "de",
+  "tags": ["booking", "trip", "several"],
+  "today": "2026-12-07",
+  "text": "ÖBB Ticket\nVerbindung: Wien Hbf → Graz Hbf\n\nHinfahrt: Fr, 18.12.2026\nab 14:25 Wien Hbf Bahnsteig 9\nan 17:02 Graz Hbf\nRJ 655, Wagen 23, Platz 64\n\nRückfahrt: So, 20.12.2026\nab 16:58 Graz Hbf\nan 19:35 Wien Hbf\nRJ 658, Wagen 27, Platz 12",
+  "events": [
+    {
+      "title": [
+        "Zug nach Graz",
+        "RJ 655",
+        "RJ 655 Wien Hbf → Graz Hbf",
+        "Wien Hbf → Graz Hbf",
+        "Zugfahrt nach Graz",
+        "Hinfahrt Graz",
+        "Hinfahrt Wien Hbf → Graz Hbf",
+        "Fahrt nach Graz",
+        "Hinfahrt nach Graz",
+        "Zug RJ 655 nach Graz",
+        "Hinfahrt RJ 655",
+        "Zug Wien – Graz",
+        "Zug nach Graz Hbf",
+        "Hinfahrt"
+      ],
+      "date": "2026-12-18",
+      "start": "14:25",
+      "end": "17:02",
+      "place": ["Wien Hbf"]
+    },
+    {
+      "title": [
+        "Zug nach Wien",
+        "RJ 658",
+        "RJ 658 Graz Hbf → Wien Hbf",
+        "Graz Hbf → Wien Hbf",
+        "Zugfahrt nach Wien",
+        "Rückfahrt Wien",
+        "Rückfahrt Graz Hbf → Wien Hbf",
+        "Fahrt nach Wien",
+        "Rückfahrt nach Wien",
+        "Zug RJ 658 nach Wien",
+        "Rückfahrt RJ 658",
+        "Zug Graz – Wien",
+        "Zug nach Wien Hbf",
+        "Rückfahrt"
+      ],
+      "date": "2026-12-20",
+      "start": "16:58",
+      "end": "19:35",
+      "place": ["Graz Hbf"]
+    }
+  ]
+}

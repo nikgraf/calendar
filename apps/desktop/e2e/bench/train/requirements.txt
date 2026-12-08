@@ -1,0 +1,16 @@
+# What a round needs in Python (`round.sh setup` installs it): mlx-lm for
+# training, serving and fusing, PyTorch for llama.cpp's converter. The
+# versions v6 was trained, fused and converted with (Python 3.15).
+huggingface_hub==2.6.0
+Jinja2==3.1.6
+mlx==0.32.5
+mlx-lm==0.32.2
+mlx-metal==0.32.5
+numpy==2.5.5
+protobuf==7.36.2
+PyYAML==6.0.4
+safetensors==0.8.0
+sentencepiece==0.2.3
+tokenizers==0.23.3
+torch==2.15.0
+transformers==5.26.0

@@ -1,0 +1,29 @@
+{
+  "lang": "en",
+  "tags": ["several", "poster"],
+  "today": "2027-01-20",
+  "text": "Beginner pottery course — spring\n\nThree evenings: Monday 8 March, Monday 15 March and Monday 22 March, 18:00–20:30\nStudio Lehm, Kirchengasse 3\n\nPlease bring an apron. Max. 8 people.",
+  "events": [
+    {
+      "title": ["Pottery course", "Beginner pottery course", "Pottery"],
+      "date": "2027-03-08",
+      "start": "18:00",
+      "end": "20:30",
+      "place": ["Studio Lehm", "Kirchengasse 3"]
+    },
+    {
+      "title": ["Pottery course", "Beginner pottery course", "Pottery"],
+      "date": "2027-03-15",
+      "start": "18:00",
+      "end": "20:30",
+      "place": ["Studio Lehm", "Kirchengasse 3"]
+    },
+    {
+      "title": ["Pottery course", "Beginner pottery course", "Pottery"],
+      "date": "2027-03-22",
+      "start": "18:00",
+      "end": "20:30",
+      "place": ["Studio Lehm", "Kirchengasse 3"]
+    }
+  ]
+}

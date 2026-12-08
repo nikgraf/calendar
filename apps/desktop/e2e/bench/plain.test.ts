@@ -543,6 +543,12 @@ describe('the plain prompts', () => {
     expect(buildPlainRefinePrompt({ ...turn, earlier: ['Dinner'] })).not.toContain(
       'Nothing was said before',
     );
+    // A copy waiting on today names the entry's day, which a stretch counts from.
+    expect(again).not.toContain('The draft is a copy of an entry on');
+    const copy = buildPlainRefinePrompt({ ...turn, earlier: [], entryDate: '2026-11-03' });
+    expect(copy).toContain(
+      '- The draft is a copy of an entry on 2026-11-03, put on today until it is given a day of its own: a stretch said of the entry ("two weeks after that", "a month later") counts from 2026-11-03.',
+    );
   });
 
   it('ask for a calendar or a list among the names shown, and for neither without them', () => {
