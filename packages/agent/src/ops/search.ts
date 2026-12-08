@@ -69,11 +69,11 @@ export const search = (directory: Directory, input: ToolInput<'search'>) =>
     ) {
       return yield* invalid('toDate must not be before fromDate.');
     }
-    // A matching series is walked from now to the query's last day: with one
-    // far off, fifty weekly series took four seconds on the main thread. Up
-    // to the search window's end the walk is the app's own search's. Without
-    // a last day a series is looked for up to that end, so a first day past
-    // it would answer without any repeating event: refused too.
+    // Days stop at the search window's end. The cap on a last day dates from
+    // a walk from now to it (fifty weekly series far off took four seconds);
+    // since #411 a walk goes only as far as its answer. Without a last day a
+    // series is looked for up to that end, so a first day past it would
+    // answer without any repeating event: refused too.
     const zone = engineZoneId(timeZone);
     const windowEnd = searchWindow(yield* Clock.currentTimeMillis, zone).endUtc;
     for (const day of [input.fromDate, input.toDate]) {

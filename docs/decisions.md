@@ -640,10 +640,11 @@ was cut (pruned 2026-11-17).
   column, the longest event others start inside moves to a rail at the
   left edge (two fifths at most, a stripe without words below 80 pt), and
   what still does not fit lies over the earlier blocks a step in. The day
-  view keeps plain columns. Rejected: a design per view (a day rearranged
-  on every switch or resize), a count for what does not fit, lanes with a
-  label per event, overlap alone. Open: what a tap on an iPhone week's
-  stripe should open (the event, or the day).
+  view keeps plain columns (on an iPhone, up to four abreast). Rejected: a
+  design per view (a day rearranged on every switch or resize), a count
+  for what does not fit, lanes with a label per event, overlap alone.
+  Open: what a tap on an iPhone week's stripe should open (the event, or
+  the day).
 - **iOS chevrons only where nothing else pages** (2026-11-30, #391) —
   Day, 2 Days and Week page by swiping, so their header drops ‹ › and
   keeps Today, which Nik found useful in every view; Month and Agenda
@@ -1681,7 +1682,7 @@ was cut (pruned 2026-11-17).
   iPhone sheet is full height, mic first. Reverses the header thread
   (#190, #191), the fleeting flash for a lasting mark, #188's half sheet
   and drafts behind it. Rejected: read-back, tracked changes, editing on
-  the calendar. Open: the follow-ups in todo.md (Tier 3).
+  the calendar. Open: the follow-ups in todo.md.
 - **The form rises out of the card; one question at a time** (2026-11-13,
   #313) — switching views, the form's title starts on the newest card's
   and rides up (Web Animations on the Mac; one shared value on the
@@ -1981,7 +1982,7 @@ was cut (pruned 2026-11-17).
   JSON report to diff two commits by. Measured, never gated. Rejected:
   exact-JSON snapshots (wording and dates drift), prompt variants as a
   parameter (two runs on two commits do), a CI gate (no model there).
-  Open: the gaps the baseline shows, listed in todo.md (Tier 3).
+  Open: the gaps the baseline shows, listed in todo.md.
 - **Notes and notifications from the words** (2026-10-26,
   `todo/quick-add-notes-notifications`; the Assistant's part superseded by #307, a finder phrase keeps it) — `extras.ts` reads the offsets
   ("remind me 30 minutes before", "eine Stunde vorher", "the day before",
@@ -2140,8 +2141,8 @@ was cut (pruned 2026-11-17).
   spelling is tried only for a word nothing in the whole index holds, a
   yes or no about hidden calendars; `near` and `suggestions` stay out
   for the same reason. Rejected: filtering the hits afterwards, an index
-  per grant. A query needs a word; its days reach two years ahead.
-  Open: no typo tolerance for agents; the cost of days in the past.
+  per grant. A query needs a word. Open: no typo tolerance for agents;
+  a last day kept within two years, for a cost #411 removed.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)
 

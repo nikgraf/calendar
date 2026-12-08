@@ -149,13 +149,13 @@ would tell an agent about text it may not read:
 
 A query needs at least one word (with the grant as its only filter, none
 would list everything) and takes 200 characters. `fromDate` and `toDate`
-reach at most the search window's two years ahead. A matching series is
-walked from now to the last day asked for, and fifty weekly series
-walked to a day far off took four seconds on the main thread; without a
-last day it is looked for up to the window's end, so a first day past
-that would answer without any repeating event and is refused instead.
-Days in the past cost what they cost the app's own search (todo.md →
-Search follow-ups).
+reach at most the search window's two years ahead. The cap on a last day
+was set when a series was walked from now to it (four seconds for fifty
+weekly ones far off); since #411 a series is walked only as far as its
+answer, as in the app's own search, so far days cost what near ones do.
+Without a last day a series is looked for up to the window's end, so a
+first day past that would answer without any repeating event and is
+refused instead.
 
 ### Resolving the real container
 

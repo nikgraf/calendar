@@ -1,4 +1,4 @@
-# Backlog (reviewed 2026-11-20)
+# Backlog (reviewed 2026-12-06)
 
 How to read: tiers are ordered by impact, top item first within a tier.
 Each item is one `todo/<slug>` PR unless it says otherwise. When an item
@@ -8,204 +8,23 @@ was written; re-verify before starting one.
 
 ## Tier 0 — bugs
 
-- [ ] File an Expo issue (worked around here; not filed yet): under SDK
-      58's scene life cycle a background launch that connects no scene
-      starts no React Native, so expo-task-manager tasks
-      (expo-background-task, background fetch) never run after the app
-      was terminated. Code path: `ExpoAppSceneDelegate.swift:66`,
-      `EXTaskService.m` `_loadAppWithId` (its `react-native-experience`
-      app loader is Expo Go's, and it is consulted only with an app URL,
-      which a bare app never stores). Our workaround to point at:
-      `apps/ios/modules/solunivo-background-launch`.
-- [ ] File an Expo issue (worked around here; not filed yet): @expo/ui
-      58's community `MenuView` sizes its host by Yoga and bounds the
-      trigger by it, taking the trigger's own margin off the trigger's
-      width, so the content is clipped (the view menu's "▾"; SDK 57's
-      `matchContents` host ignored the margin instead).
-- [ ] File an effect issue (worked around here; not filed yet): in 4.1.4
-      the atom `Atom.withReactivity` makes stops listening as soon as
-      nothing reads it, while the atom beneath keeps its value for the
-      registry's idle time, so an invalidation in that time is lost and a
-      read soon after returns the value from before it, with no refetch
-      (`withReactivity` in `effect/src/reactivity/Atom.ts`; the repro is
-      the "missed while unread" test in `packages/app-state/src/atoms.test.ts`).
-      Our workaround to point at: `reactive` in
-      `packages/app-state/src/atoms.ts`.
+- [ ] An alert change turns a reminder's location alarm into an "At
+      time" alert (it sat among the Reminders follow-ups; a field dropped
+      silently is a bug). The bridge reads every alarm without an
+      absolute date as an offset, so a location alarm (offset 0) shows as
+      "At time", and a write that carries `alarms` (the form's or the
+      Assistant's alert change) keeps only the absolute alarms and makes
+      the rest from the offsets (`RemindersBridge.swift`: `reminderDTO`,
+      `apply`): the place is gone. A reminder made again after Google
+      turned its copy down (`restoreSource`) comes back the same way, its
+      snapshot holding only the offsets, and a conversion to an event
+      carries the alarm as an alert at the time. Read from the code, never
+      seen on EventKit: probe it first (`ios-simulator` skill). Keep
+      location alarms through the write and out of the offsets. Swift in
+      both native hosts: the iOS fingerprint moves.
 
-## Tier 1 — CI and distribution
+## Tier 1 — AI features
 
-- [ ] PR videos (designed, not built; screenshots are the proof a PR owes
-      since #337) — a short recording for a PR whose change is a motion:
-      `gh pr comment --attach` (`gh` ≥ 2.99.0; 10 MB on Free plans, so
-      ≤ 20 s at 720p), iOS through `simctl io recordVideo` around a
-      Maestro flow, the desktop through CDP `Page.startScreencast` (OS
-      capture is blanked while screen privacy is on) and a pinned ffmpeg.
-- [ ] Live suite follow-ups (review of #88/#90, 2026-09-26; the findings
-      themselves shipped in `todo/review-findings`, the sweep's account
-      check and the split test's occurrences in `todo/live-sweep-guard`).
-      The people test passes on an empty address book and the RSVP test
-      only exercises the organizer guard — decide whether a known contact
-      fixture and a second live account for guest-side RSVPs are worth
-      their upkeep. A carried text's queued instance ops keep their
-      payload: rewrite it on restore if the pull-converges gap ever shows
-      up.
-
-## Tier 2 — features (near-term, well-scoped)
-
-- [ ] Per-calendar "keep only N years" switch — only should storage ever
-      matter (2026-10-04: 303 events in 380 KB; the RDATE and COUNT
-      follow-ups shipped, see `docs/decisions.md`). Google calendars only
-      (Apple events are never stored). A `timeMin` token cannot be widened
-      later, so turning the switch on/off or changing N drops the
-      calendar's `events:<id>` `sync_state` row and re-lists; the windowed
-      full list plus `deleteStale` removes the old rows. Events still age
-      past the window afterwards, so a periodic local prune is needed too —
-      keeping pending rows, endless masters (`recurrence_end_utc IS NULL`)
-      and masters still in the window together with their overrides. A
-      `calendars` column left out of `upsertMany`'s `ON CONFLICT`, like
-      `is_visible`; a field on `GoogleCalendarPref` in `SettingsDocument`
-      (the import's visibility-specific parking in `importedVisibility.ts`
-      widens with it); the "History complete" label says what is kept.
-- [ ] Calendar mirrors follow-ups — a merged "busy day" block for all-day
-      availability is keyed by its dates, so a window edge sliding past
-      one leaves a stale copy behind (harmless, past); a copy someone with
-      write access edited is not reverted until its source changes; the
-      Apple bridge does not read availability, so "marked free" is Google
-      only; definitions could sync through iCloud key-value storage
-      instead of the settings file (a new entitlement in every build).
-- [ ] Reminders follow-ups — subtasks/flags/tags; location alarms (the
-      bridge reads one as offset 0, "At time", and any alert write keeps
-      only absolute alarms, so it is replaced: `RemindersBridge.swift`'s
-      DTO and `apply`); multiple editable alarms in the form (`alarms` is
-      `number[]` end to end, and the Assistant changes every one since
-      #315, but the picker only the first); an alert said for an undated
-      reminder (a relative alarm with no due date never fires); yearly
-      positional rules, several rules, day-of-month lists and
-      a monthly rule on a plain weekday without an ordinal still
-      round-trip as `{unsupported:true}` (weekly by-day and monthly
-      ordinals ship since 2026-09-20); creating/deleting Reminders lists
-      (`REMINDERS_METHODS` has neither); moving an undated task to
-      another list asks for a due day first (`moveTask` takes a
-      `TaskDraft`, whose `dueDate` is required; only Reminders →
-      Reminders re-homes in place and keeps it undated).
-
-- [ ] Task drag follow-up — shrink `WEEK_SWIPE_BUFFER` once day-by-day
-      paging has proven itself on device (seven columns each side is
-      more than a flick reveals).
-
-- [ ] Agent gateway follow-ups (shipped 2026-10-01, docs/agent-gateway.md)
-      — a login item and a menu-bar item, so agents work without anyone
-      having opened the app (today: it keeps running after the last
-      window closes, and the relay launches it with `--background`, Dock
-      icon included); undo for an agent's write from the activity list;
-      grants on calendars hidden in the app (range reads filter on
-      `is_visible`, so today hidden = `none`); an Apple event
-      marked free still counts as busy in free/busy and slots (Google's
-      are skipped since #197; the Apple bridge does not read EventKit's
-      `availability`, one fix with the mirrors entry; the app's own
-      find-a-time counts them the same way);
-      a Swift relay in place of the TS one so the RunAsNode fuse can be
-      flipped (`@electron/fuses`); moves and conversions as tools;
-      MCP `subscriptions/listen` fed by the invalidation bus; access from
-      another machine (needs real transport auth — out of scope so far).
-      Manual checks still open: a real Hermes/OpenClaw session, the relay
-      under the notarized build from `/Applications`, relay auto-launch,
-      a real guest invitation at "ask".
-
-- [ ] Search follow-ups (the text index and tokens shipped in #407,
-      `docs/decisions.md`) — measure on a phone with a large calendar: the
-      index is built on the JS thread on iOS, on the first search after
-      every change, and each word scans the whole vocabulary. A list left
-      open moves an event from Upcoming to Past only when the next change
-      re-runs the search. Days in the past walk each matching series back
-      from now to the last day asked for (`seriesSearchOccurrences`; fifty
-      daily series eight years old: 1.8 s against 0.5 s without days), in
-      the app's search and the agents' `search` alike.
-
-## Tier 3 — AI features
-
-- [ ] Assistant view follow-ups (the editor's two views shipped,
-      `docs/decisions.md` → AI): haptics on the iPhone's
-      bar and on the switch between the views (a native build);
-      answering the Assistant's question by voice ("the first one", a
-      model task with bench cases, not a word list).
-- [ ] Served-model follow-ups (shipped in #184, #405 and #408,
-      `docs/decisions.md` → AI) — a served model now answers only
-      capture, and find a time until the Assistant's model is here;
-      capture has no bench (#405 measured it with a throwaway probe).
-      Then: the model's own context from Ollama's `/api/show` instead of
-      the fixed `num_ctx`; image input for a served model (Gemma 4 takes
-      images, so capture could skip OCR); the `ModelInfo` capability
-      record beyond the context (modalities, guided JSON) once a feature
-      reads it.
-- [ ] A to-do's repeat from the Assistant — "water the plants every
-      Monday" as a to-do: its result keeps only the day, time and title
-      (`answerResult`, `convertQuickAddItem`), so a repeat said for it is
-      lost. A to-do's repeat is a Reminders field (`ReminderFields.repeat`,
-      kept only on a Reminders list), as its alerts are since #315. Probe
-      first whether the current model writes one for a to-do.
-- [ ] Dictated place names (two iPhone recordings, 2026-11-06,
-      `docs/decisions.md` → "Calendar: editing, gestures, views",
-      "Places nearby first", "A misheard place is looked for as its other
-      readings"; each its own PR, in this order) — a name dictation
-      mishears and the user has never been to finds nothing (MapKit's
-      search reads a doubled letter, not "Cafe Meek" for Kaffemik, and
-      the Assistant's model keeps the name as heard). The final reading's
-      alternatives are searched too since #324, and the phrase as the
-      user's other language reads it (place bench, Nik's recordings).
-      Since #378 Parakeet reads each phrase with the calendar's people
-      and places as its vocabulary, once downloaded. Left: the venues
-      and surnames neither language has as a word that the calendar has
-      never named (Kaffemik before the first event there) and street
-      addresses; Parakeet's wrong replacements from a real list
-      (a first name said alone no longer takes the next word into a
-      full name since people's names ask 0.65, #385; with the voice
-      cases' places listed, `MODEL_BENCH_PLACE_NAMES=cases`, places make
-      their own: "nach acht" → "Naschmarkt", "Lunch" → "Munich",
-      "Coffee with" → "Coffee Hawelka", 14 judged wrong of 69, at
-      FluidAudio's floor, since one 0.65 for all lost more right place
-      readings than wrong ones; with forty made-up address books a full
-      name said in full can still become another with the same first
-      name, "Tom Baker" → "Tom Bauer"; recordings of names said alone,
-      short, hyphenated and split ones would test the threshold).
-      MapKit's structured city/region/country fields in a native build.
-      The voice cases say what a change does to the whole way
-      (`apps/desktop/e2e/bench/README.md` → Recordings): on an English
-      phone with Parakeet, 27 of the 83 places asked are missed and 20
-      are only offered (2026-11-27, #385). A list of the area's names
-      is not the way, nor its spike's likeness score over the user's
-      own places (`docs/decisions.md` → "No list of an area's place
-      names", "No likeness score over the user's own places"). One
-      more thing that spike turned up, to measure before it is fixed:
-      the places the lookup takes unasked that are not the place meant
-      (12 of 46 in the spike's run of 2026-11-29, "Bölton" took Bolton;
-      six of the twelve are MapKit matches by words alone, a kind that
-      was right once and wrong six times on the heard texts, unchecked
-      on the written ones).
-- [ ] Dictation follow-ups (`docs/decisions.md` → AI, "Dictation ends
-      on its words, and shows them"; measured on synthetic phrases
-      only) — the pauses (900 / 1,200 ms), Reduce Background Noise and
-      Mic Mode's Voice Isolation (Settings › Dictation) measured on a
-      phone in real rooms (a café, a street); iOS's Mic Mode picker
-      offered from the bar while it listens
-      (`AVCaptureDevice.showSystemUserInterface`; Settings only shows the
-      mode, since iOS offers the modes while recording, #325);
-      real-room recordings in the bench (it hears a recording through
-      the session since #385; what ends a phrase is not replayed, and
-      the recordings so far are read aloud in a quiet room), replayed
-      through the rule too (and whether a quick recogniser that goes
-      deaf one word behind the accurate one ever cuts a phrase short:
-      the rule ends on the quick words then, a case constructed in
-      review but never seen in the recordings, where both cures cost
-      more than they saved, #322); a phrase said in the other language
-      altogether (it is read in it, but only its place is used); a
-      person talking nearby (their
-      words count: Voice Isolation measured first, then a speaker
-      match learned from phrases already said); Siri as a way in (an
-      App Shortcut that asks for the phrase; iOS 27's calendar schema
-      where Siri AI is available, not in the EU nor in German as of
-      2026-10); keep listening and hold to talk on an iPhone (#377: the live
-      reading beside the listening, a sheet's pan taking a hold).
 - [ ] The Assistant's own model, follow-ups (#307, v2 in #321) — capture
       still needs Apple's model (data and a tuned prompt, in a later
       version's one training run); it has no bench yet (its schema
@@ -282,14 +101,81 @@ was written; re-verify before starting one.
       abholen, morgen um halb sechs" read as a to-do at 05:30 without
       its place (the English sentence is an event at 17:30), "Drinks …
       um neun" at 09:00, and "from Friday to Sunday" as one day.
-
+- [ ] A to-do's repeat from the Assistant — "water the plants every
+      Monday" as a to-do: its result keeps only the day, time and title
+      (`answerResult`, `convertQuickAddItem`), so a repeat said for it is
+      lost. A to-do's repeat is a Reminders field (`ReminderFields.repeat`,
+      kept only on a Reminders list), as its alerts are since #315. Probe
+      first whether the current model writes one for a to-do.
+- [ ] Dictation follow-ups (`docs/decisions.md` → AI, "Dictation ends
+      on its words, and shows them"; measured on synthetic phrases
+      only) — the pauses (900 / 1,200 ms), Reduce Background Noise and
+      Mic Mode's Voice Isolation (Settings › Dictation) measured on a
+      phone in real rooms (a café, a street); iOS's Mic Mode picker
+      offered from the bar while it listens
+      (`AVCaptureDevice.showSystemUserInterface`; Settings only shows the
+      mode, since iOS offers the modes while recording, #325);
+      real-room recordings in the bench (it hears a recording through
+      the session since #385; what ends a phrase is not replayed, and
+      the recordings so far are read aloud in a quiet room), replayed
+      through the rule too (and whether a quick recogniser that goes
+      deaf one word behind the accurate one ever cuts a phrase short:
+      the rule ends on the quick words then, a case constructed in
+      review but never seen in the recordings, where both cures cost
+      more than they saved, #322); a phrase said in the other language
+      altogether (it is read in it, but only its place is used); a
+      person talking nearby (their
+      words count: Voice Isolation measured first, then a speaker
+      match learned from phrases already said); Siri as a way in (an
+      App Shortcut that asks for the phrase; iOS 27's calendar schema
+      where Siri AI is available, not in the EU nor in German as of
+      2026-10); hold to talk on an iPhone, where a sheet's pan may take
+      the hold (#377; its other iPhone gap, a reading beside the live
+      recognisers, #381 closed).
+- [ ] Dictated place names (two iPhone recordings, 2026-11-06,
+      `docs/decisions.md` → "Calendar: editing, gestures, views",
+      "Places nearby first", "A misheard place is looked for as its other
+      readings"; each its own PR, in this order) — a name dictation
+      mishears and the user has never been to finds nothing (MapKit's
+      search reads a doubled letter, not "Cafe Meek" for Kaffemik, and
+      the Assistant's model keeps the name as heard). The final reading's
+      alternatives are searched too since #324, and the phrase as the
+      user's other language reads it (place bench, Nik's recordings).
+      Since #378 Parakeet reads each phrase with the calendar's people
+      and places as its vocabulary, once downloaded. Left: the venues
+      and surnames neither language has as a word that the calendar has
+      never named (Kaffemik before the first event there) and street
+      addresses; Parakeet's wrong replacements from a real list
+      (a first name said alone no longer takes the next word into a
+      full name since people's names ask 0.65, #385; with the voice
+      cases' places listed, `MODEL_BENCH_PLACE_NAMES=cases`, places make
+      their own: "nach acht" → "Naschmarkt", "Lunch" → "Munich",
+      "Coffee with" → "Coffee Hawelka", 14 judged wrong of 69, at
+      FluidAudio's floor, since one 0.65 for all lost more right place
+      readings than wrong ones; with forty made-up address books a full
+      name said in full can still become another with the same first
+      name, "Tom Baker" → "Tom Bauer"; recordings of names said alone,
+      short, hyphenated and split ones would test the threshold).
+      MapKit's structured city/region/country fields in a native build.
+      The voice cases say what a change does to the whole way
+      (`apps/desktop/e2e/bench/README.md` → Recordings): on an English
+      phone with Parakeet, 27 of the 83 places asked are missed and 20
+      are only offered (2026-11-27, #385). A list of the area's names
+      is not the way, nor its spike's likeness score over the user's
+      own places (`docs/decisions.md` → "No list of an area's place
+      names", "No likeness score over the user's own places"). One
+      more thing that spike turned up, to measure before it is fixed:
+      the places the lookup takes unasked that are not the place meant
+      (12 of 46 in the spike's run of 2026-11-29, "Bölton" took Bolton;
+      six of the twelve are MapKit matches by words alone, a kind that
+      was right once and wrong six times on the heard texts, unchecked
+      on the written ones).
 - [ ] Find-a-time follow-ups — the finder keeps a whole Apple series
       busy through a series edit (its rows are read through EventKit, no
       master to read, detached occurrences not told apart): an
       EventKit-aware exclusion; timed reminders do not count as busy;
       guests' free/busy is not fetched (Google freeBusy), which is where
       "when everyone is free" would go.
-
 - [ ] Capture follow-ups (shipped 2026-10-04, OCR-first; see
       docs/decisions.md) — shared web URLs (the activation rule leaves
       them out — nothing fetches a page); multi-day events (capture's
@@ -297,19 +183,154 @@ was written; re-verify before starting one.
       undiscoverable. What only Apple's model would gain (native image
       input, its own context size) is left: capture moves to the app's
       model first (above).
-- [ ] Day briefing (iOS-first) — a short generated summary of the day
-      (its scope: the morning, evening and week notes under Later); a
-      widget or Live Activity candidate once it earns its place.
+- [ ] Assistant view follow-ups (the editor's two views shipped,
+      `docs/decisions.md` → AI): haptics on the iPhone's
+      bar and on the switch between the views (a native build);
+      answering the Assistant's question by voice ("the first one", a
+      model task with bench cases, not a word list).
 - [ ] Ask your calendar follow-ups (shipped in #407 and #416,
       `docs/decisions.md` → AI) — a copy made from an answer takes no
       guests; deleting or completing what an answer found is a tap on
       its row, not words.
+- [ ] Served-model follow-ups (shipped in #184, #405 and #408,
+      `docs/decisions.md` → AI) — a served model now answers only
+      capture, and find a time until the Assistant's model is here;
+      capture has no bench (#405 measured it with a throwaway probe).
+      Then: the model's own context from Ollama's `/api/show` instead of
+      the fixed `num_ctx`; image input for a served model (Gemma 4 takes
+      images, so capture could skip OCR); the `ModelInfo` capability
+      record beyond the context (modalities, guided JSON) once a feature
+      reads it.
+- [ ] Day briefing (iOS-first) — a short generated summary of the day
+      (its scope: the morning, evening and week notes under Later); a
+      widget or Live Activity candidate once it earns its place.
 - [ ] Week planning / rescheduling assistant (desktop) — "make room for 3h
       of deep work" proposes a _diff_ of moves to approve, executed through
       the op queue so it stays inspectable and undoable. Weakest fit for a
       small model: keep the solving deterministic (`findFreeSlots` exists).
 - [ ] Invite triage (desktop) — summarize a backlog of invitations, suggest
       accept/decline (per-event RSVP exists; no inbox view).
+
+## Tier 2 — features (near-term, well-scoped)
+
+- [ ] Search follow-ups (the text index and tokens shipped in #407,
+      `docs/decisions.md`) — measure on a phone with a large calendar: the
+      index is built on the JS thread on iOS, on the first search after
+      every change, and each word scans the whole vocabulary. A list left
+      open moves an event from Upcoming to Past only when the next change
+      re-runs the search.
+- [ ] Reminders follow-ups — subtasks/flags/tags; location alarms shown
+      and set in the form (the Tier 0 fix only keeps them through a
+      write); multiple editable alarms in the form (`alarms` is `number[]`
+      end to end, and the Assistant changes every one since #315, but the
+      picker only the first); an alert said for an undated reminder (a
+      relative alarm with no due date never fires); yearly positional
+      rules, several rules, day-of-month lists and a monthly rule on a
+      plain weekday without an ordinal still round-trip as
+      `{unsupported:true}` (weekly by-day and monthly ordinals ship since
+      2026-09-20); creating/deleting Reminders lists (`REMINDERS_METHODS`
+      has neither); moving an undated task to another list asks for a due
+      day first (`moveTask` takes a `TaskDraft`, whose `dueDate` is
+      required; only Reminders → Reminders re-homes in place and keeps it
+      undated).
+- [ ] Crowded day on the iPhone (left by #400, `docs/decisions.md` → "A
+      crowded day: rails, then overlap") — in Week and 2 Days, and in Day
+      once enough lie abreast (five on a 393-pt iPhone), a block whose end
+      a later one covers cannot be resized from the grid: the hold on its bottom edge moves the block
+      on top (the editor still changes its times). iOS has no
+      selected block to bring forward as the desktop has, so it needs a
+      way in first: a resize handle on the opened event, or a block
+      brought forward by its first hold. With it, what a tap on a week's
+      stripe opens (the event, or the day).
+- [ ] Agent gateway follow-ups (shipped 2026-10-01, docs/agent-gateway.md)
+      — a login item and a menu-bar item, so agents work without anyone
+      having opened the app (today: it keeps running after the last
+      window closes, and the relay launches it with `--background`, Dock
+      icon included); undo for an agent's write from the activity list;
+      grants on calendars hidden in the app (range reads filter on
+      `is_visible`, so today hidden = `none`); an Apple event
+      marked free still counts as busy in free/busy and slots (Google's
+      are skipped since #197; the Apple bridge does not read EventKit's
+      `availability`, one fix with the mirrors entry; the app's own
+      find-a-time counts them the same way);
+      a Swift relay in place of the TS one so the RunAsNode fuse can be
+      flipped (`@electron/fuses`); moves and conversions as tools;
+      `search` days past the window's end (a last day capped there for a
+      cost #411 removed); MCP `subscriptions/listen` fed by the invalidation bus; access from
+      another machine (needs real transport auth — out of scope so far).
+      Manual checks still open: a real Hermes/OpenClaw session, the relay
+      under the notarized build from `/Applications`, relay auto-launch,
+      a real guest invitation at "ask".
+- [ ] Calendar mirrors follow-ups — a merged "busy day" block for all-day
+      availability is keyed by its dates, so a window edge sliding past
+      one leaves a stale copy behind (harmless, past); a copy someone with
+      write access edited is not reverted until its source changes; the
+      Apple bridge does not read availability, so "marked free" is Google
+      only; definitions could sync through iCloud key-value storage
+      instead of the settings file (a new entitlement in every build).
+- [ ] Task drag follow-up — shrink `WEEK_SWIPE_BUFFER` once day-by-day
+      paging has proven itself on device (seven columns each side is
+      more than a flick reveals).
+- [ ] Per-calendar "keep only N years" switch — only should storage ever
+      matter (2026-10-04: 303 events in 380 KB; the RDATE and COUNT
+      follow-ups shipped, see `docs/decisions.md`). It would also narrow
+      what search and Ask find, which read the whole stored history since
+      #407. Google calendars only (Apple events are never stored). A
+      `timeMin` token cannot be widened later, so turning the switch
+      on/off or changing N drops the calendar's `events:<id>` `sync_state`
+      row and re-lists; the windowed full list plus `deleteStale` removes
+      the old rows. Events still age past the window afterwards, so a
+      periodic local prune is needed too — keeping pending rows, endless
+      masters (`recurrence_end_utc IS NULL`) and masters still in the
+      window together with their overrides. A `calendars` column left out
+      of `upsertMany`'s `ON CONFLICT`, like `is_visible`; a field on
+      `GoogleCalendarPref` in `SettingsDocument` (the import's
+      visibility-specific parking in `importedVisibility.ts` widens with
+      it); the "History complete" label says what is kept.
+
+## Tier 3 — CI and distribution
+
+- [ ] PR videos (designed, not built; screenshots are the proof a PR owes
+      since #337) — a short recording for a PR whose change is a motion:
+      `gh pr comment --attach` (`gh` ≥ 2.99.0; 10 MB on Free plans, so
+      ≤ 20 s at 720p), iOS through `simctl io recordVideo` around a
+      Maestro flow, the desktop through CDP `Page.startScreencast` (OS
+      capture is blanked while screen privacy is on) and a pinned ffmpeg.
+- [ ] Live suite follow-ups (review of #88/#90, 2026-09-26; the findings
+      themselves shipped in `todo/review-findings`, the sweep's account
+      check and the split test's occurrences in `todo/live-sweep-guard`).
+      The people test passes on an empty address book and the RSVP test
+      only exercises the organizer guard — decide whether a known contact
+      fixture and a second live account for guest-side RSVPs are worth
+      their upkeep. A carried text's queued instance ops keep their
+      payload: rewrite it on restore if the pull-converges gap ever shows
+      up.
+
+## Upstream issues to file (unranked)
+
+- [ ] File an Expo issue (worked around here; not filed yet): under SDK
+      58's scene life cycle a background launch that connects no scene
+      starts no React Native, so expo-task-manager tasks
+      (expo-background-task, background fetch) never run after the app
+      was terminated. Code path: `ExpoAppSceneDelegate.swift:66`,
+      `EXTaskService.m` `_loadAppWithId` (its `react-native-experience`
+      app loader is Expo Go's, and it is consulted only with an app URL,
+      which a bare app never stores). Our workaround to point at:
+      `apps/ios/modules/solunivo-background-launch`.
+- [ ] File an Expo issue (worked around here; not filed yet): @expo/ui
+      58's community `MenuView` sizes its host by Yoga and bounds the
+      trigger by it, taking the trigger's own margin off the trigger's
+      width, so the content is clipped (the view menu's "▾"; SDK 57's
+      `matchContents` host ignored the margin instead).
+- [ ] File an effect issue (worked around here; not filed yet): in 4.1.4
+      the atom `Atom.withReactivity` makes stops listening as soon as
+      nothing reads it, while the atom beneath keeps its value for the
+      registry's idle time, so an invalidation in that time is lost and a
+      read soon after returns the value from before it, with no refetch
+      (`withReactivity` in `effect/src/reactivity/Atom.ts`; the repro is
+      the "missed while unread" test in `packages/app-state/src/atoms.test.ts`).
+      Our workaround to point at: `reactive` in
+      `packages/app-state/src/atoms.ts`.
 
 ## Later / ideas (unranked)
 
