@@ -10,8 +10,8 @@ import type { PageKit } from './page.ts';
 // text is taken at once, text and pin, and the rest wait as chips under
 // the field, the taken one pressed; a text nobody knows stays as said.
 // A dictated name is looked for as the recogniser's other readings of it
-// have it too, when it names nothing nearby itself: what they find is
-// offered, never taken unasked.
+// have it too, beside the name as written: what they find is offered
+// after a place the name took, never taken unasked.
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const CENTRAL = new GeoLocation({

@@ -1096,8 +1096,18 @@ describe('dictation’s other readings', () => {
     // The words as written may take the wrong place ("all garden" took a
     // garden centre, its reading "Augarten" named the park): the right
     // one is then the first offered beside it, never taken unasked.
+    // Second, not after the words' other hits, which would push it off a full list.
     const { calls, client } = mapkit({
-      found: { Figlmüller: [figlmueller], Kaffemik: [kaffemik] },
+      found: {
+        Figlmüller: [
+          figlmueller,
+          nearCafe('Hawelka', 1),
+          nearCafe('Landtmann', 2),
+          nearCafe('Prückel', 3),
+          nearCafe('Sperl', 4),
+        ],
+        Kaffemik: [kaffemik],
+      },
     });
     return Effect.gen(function* () {
       yield* inVienna;
@@ -1108,9 +1118,38 @@ describe('dictation’s other readings', () => {
       expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
         ['Figlmüller', undefined],
         ['Kaffemik', 'Kaffemik'],
+        ['Hawelka', undefined],
+        ['Landtmann', undefined],
+        ['Prückel', undefined],
       ]);
       expect(preselectedPlace(candidates)?.geo.name).toBe('Figlmüller');
       expect(calls).toContain('resolve:Kaffemik');
+    }).pipe(Effect.provide(setup(client)));
+  });
+
+  it.effect('offers three readings after a place the words took, and one of its own', () => {
+    const { client } = mapkit({
+      found: {
+        Figlmüller: [figlmueller, nearCafe('Sperl', 4)],
+        Hawelka: [nearCafe('Hawelka', 1)],
+        Kaffemik: [kaffemik],
+        Landtmann: [nearCafe('Landtmann', 2)],
+        Prückel: [nearCafe('Prückel', 3)],
+      },
+    });
+    return Effect.gen(function* () {
+      yield* inVienna;
+      const candidates = yield* locationHandlers.placeCandidates({
+        alternatives: ['Hawelka', 'Landtmann', 'Prückel', 'Kaffemik'],
+        location: 'Figlmüller',
+      });
+      expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
+        ['Figlmüller', undefined],
+        ['Hawelka', 'Hawelka'],
+        ['Landtmann', 'Landtmann'],
+        ['Prückel', 'Prückel'],
+        ['Sperl', undefined],
+      ]);
     }).pipe(Effect.provide(setup(client)));
   });
 
