@@ -155,10 +155,16 @@ export const captureNotes = (raw: string): string => {
 /** How far in the past a date may lie before an unstated year is read as "next year". */
 export const PAST_GRACE_DAYS = 30;
 
-/** How many words after a year a date written year first may stand in: "2026. december 7.". */
-const DATE_WORDS_AFTER_YEAR = 3;
+/** How many words from its year the rest of a date may stand: "7 December 2026", "2026. december 7.". */
+const DATE_WORDS = 2;
 /** A number that may be a day of the month: one or two digits of their own, never a clock's ("09:12"). */
 const DAY_NUMBER = /(?<![\d:])\d{1,2}(?![\d:])/gu;
+/** A word that is one number of a date written in numbers: the "7." and "12." of "7. 12. 2026". */
+const NUMBER_WORD = /^\d{1,2}[./]?$/u;
+/** A word of no letter or digit ("–", "·", "|"): what stands beyond it is no part of the year's date. */
+const MARK_WORD = /^[^\p{L}\p{N}]+$/u;
+/** The mark of a copyright notice, whose year dates the text and no event in it. */
+const COPYRIGHT = /^(?:©|\(c\)|copyright)$/iu;
 
 const dayNumbers = (words: ReadonlyArray<string>): ReadonlyArray<number> =>
   Array.from(words.join(' ').matchAll(DAY_NUMBER), ([digits]) => Number(digits)).filter(
@@ -178,34 +184,63 @@ interface DayOfYear {
 const namesDate = (numbers: ReadonlyArray<number>, { day, month }: DayOfYear): boolean =>
   numbers.includes(day) && (numbers.length < 2 || numbers.includes(month));
 
+/** The words beside `words[at]` that may be its date's: up to `DATE_WORDS` one way, never past a mark word. */
+const dateWordsBeside = (
+  words: ReadonlyArray<string>,
+  at: number,
+  step: -1 | 1,
+): ReadonlyArray<string> => {
+  const beside: Array<string> = [];
+  for (let index = at + step; beside.length < DATE_WORDS; index += step) {
+    const word = words[index];
+    if (word === undefined || MARK_WORD.test(word)) {
+      break;
+    }
+    beside.push(word);
+  }
+  return beside;
+};
+
+/** Where the run of number words just before `words[at]` starts: `at` itself when there is none. */
+const numberRunStart = (words: ReadonlyArray<string>, at: number): number => {
+  let start = at;
+  while (start > 0 && NUMBER_WORD.test(words[start - 1] ?? '')) {
+    start -= 1;
+  }
+  return start;
+};
+
 /**
  * Whether the year in `words[at]` is given to the date (`textGivesYear`).
- * The line before it may hold the date's day: "14 March 2026", "March 14,
- * 2026", "28 February – 2 March 2026", "12, 19 and 26 March 2026". Else
- * the word itself may be the date ("14.03.2026", "2026-03-14"). Else a day
- * before it is another day's ("7 December 2026"). With none, the date may
- * follow it, written year first ("2026. december 7."). With no day around
- * it at all the year stands alone and is given ("Pi day 2026"), but not
- * after "©": a copyright year dates the text, not an event in it.
+ * Written in numbers ("14.03.2026", "2026-12-07", "7. 12. 2026"), its
+ * date must be that day and month. Else the line before it may hold the
+ * date's day: "14 March 2026", "March 14, 2026", and the first days of a
+ * range or a list, "28 February – 2 March 2026", "12, 19 and 26 March
+ * 2026" (with a date in numbers too: "14.03. – 16.03.2026"). Else a day
+ * just before it is another day's ("7 December 2026"); one just after it
+ * is the date's written year first ("2026. december 7."). With no day
+ * beside it the year stands alone and is given ("Pi day 2026",
+ * "10th Annual Festival 2026"), but not after a copyright mark: it dates
+ * the text, not an event in it.
  */
 const yearGiven = (words: ReadonlyArray<string>, at: number, date: DayOfYear): boolean => {
-  const word = words[at] ?? '';
-  const before = dayNumbers(words.slice(0, at));
-  if (before.includes(date.day)) {
+  const start = numberRunStart(words, at);
+  const inNumbers = dayNumbers(words.slice(start, at + 1));
+  if (inNumbers.length >= 2) {
+    return namesDate(inNumbers, date) || dayNumbers(words.slice(0, start)).includes(date.day);
+  }
+  if (dayNumbers(words.slice(0, at)).includes(date.day)) {
     return true;
   }
-  const inWord = dayNumbers([word]);
-  if (inWord.length > 0) {
-    return namesDate(inWord, date);
-  }
-  if (before.length > 0) {
+  if (dayNumbers(dateWordsBeside(words, at, -1)).length > 0) {
     return false;
   }
-  const after = dayNumbers(words.slice(at + 1, at + 1 + DATE_WORDS_AFTER_YEAR));
+  const after = dayNumbers(dateWordsBeside(words, at, 1));
   if (after.length > 0) {
     return namesDate(after, date);
   }
-  return !word.startsWith('©') && words[at - 1] !== '©';
+  const marked = words.slice(Math.max(0, at - DATE_WORDS), at).some((word) => COPYRIGHT.test(word));
+  return !marked && !(words[at] ?? '').startsWith('©');
 };
 
 /** Whether one line gives a date its year (`yearGiven`), at any place the year is written on it. */
@@ -216,13 +251,14 @@ const lineGivesYear = (line: string, date: DayOfYear & { readonly year: RegExp }
 
 /**
  * Whether the text gives `isoDate` its year: the year, as a number of its
- * own, is written somewhere with that date or with no day at all
+ * own, is written somewhere with that date or with no day beside it
  * (`yearGiven`). A year written only with other days dates something
  * else, such as the mail's sent line ("7 December 2026"). A date is read
- * on its line, so a sent line on a line of its own never takes the day
- * of the event above it. Only numbers are compared: a month written as a
- * word is not read ("December 2026" in a heading stands alone, and a sent
- * line on the same day of another month still counts).
+ * on its line, so a sent line on a line of its own never takes the day of
+ * the event above it. Only numbers near the year are read: a month
+ * written as a word is not ("December 2026" in a heading stands alone,
+ * and a sent line on the same day of another month still counts), nor a
+ * day further than `DATE_WORDS` from its year ("7 de diciembre de 2026").
  */
 export const textGivesYear = (isoDate: string, text: string): boolean => {
   const { day, month, year } = Temporal.PlainDate.from(isoDate);

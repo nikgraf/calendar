@@ -160,6 +160,7 @@ describe('resolveUnstatedYear', () => {
       'Reunion on Saturday, 14 March 2026',
       'Reunion March 14, 2026, 18:00',
       'Reunion 14.03.2026',
+      'Reunion March 14. 2026',
       'Reunion 2026-03-14T18:00',
       'Reunion: el 14 de marzo de 2026',
       'Festival 14–16 March 2026',
@@ -181,6 +182,17 @@ describe('resolveUnstatedYear', () => {
     }
   });
 
+  it('keeps a year whose line holds numbers of no date', () => {
+    for (const text of [
+      '10th Annual Festival 2026\nSat 14 March',
+      'FESTIVAL 2026 · 3 DAYS\nSat 14 March',
+      'SAT 14 MARCH\n2026 · 8 PM',
+      'Season 2026/27\nSat 14 March',
+    ]) {
+      expect(resolveUnstatedYear('2026-03-14', at('2026-12-07', text)), text).toBe('2026-03-14');
+    }
+  });
+
   it('moves a date whose year the text writes only with another day', () => {
     // A mail's sent line dates the mail, not the kickoff it announces.
     for (const sent of [
@@ -195,6 +207,11 @@ describe('resolveUnstatedYear', () => {
       // A copyright year dates the text, not an event in it.
       '© 2026 Office Team GmbH',
       '©2026 Office Team GmbH',
+      '© Copyright 2026 Office Team GmbH',
+      'Copyright 2026 Office Team GmbH',
+      '(c) 2026 Office Team GmbH',
+      // A date in separate numbers: the 12 is the mail's month, not the kickoff's day.
+      'Odesláno: 7. 12. 2026',
     ]) {
       const mail = `${sent}\nSave the date: the January kickoff on Tuesday 12 January, 10:00`;
       expect(resolveUnstatedYear('2026-01-12', at('2026-12-07', mail)), sent).toBe('2027-01-12');
