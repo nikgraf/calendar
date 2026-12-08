@@ -1,0 +1,21 @@
+{
+  "lang": "en",
+  "tags": ["image", "screenshot", "mac", "mail", "several", "layout"],
+  "today": "2026-12-07",
+  "text": "Inbox – 3 messages\nFAVOURITES\nInbox\nSent\nDrafts\nArchive\nOffice Team\n09:14\nHoliday party + January kickoff\nHi all, our holiday party is on…\nFacilities\nYesterday\nLift maintenance on Thursday\nThe lift in building B will be out…\nPayroll\nFri\nYour December payslip\nYour payslip is ready to view…\nHoliday party + January kickoff\nFrom: Office Team <office@example.com>\nTo: All staff\n7 December 2026 at 09:14\n\nHi all,\n\nour holiday party is on Friday 18 December from 6pm at Brauhaus Nordlicht, Neubaugasse 40. Partners are welcome!\n\nAnd please save the date for the January kickoff: Tuesday 12 January, 10:00–11:00 in the Atrium.\n\nSee you there,\nthe Office Team",
+  "events": [
+    {
+      "title": ["Holiday party", "Office holiday party", "Christmas party", "Team holiday party"],
+      "date": "2026-12-18",
+      "start": "18:00",
+      "place": ["Brauhaus Nordlicht", "Neubaugasse 40"]
+    },
+    {
+      "title": ["January kickoff", "Kickoff", "January kick-off", "Kick-off"],
+      "date": "2027-01-12",
+      "start": "10:00",
+      "end": "11:00",
+      "place": ["Atrium"]
+    }
+  ]
+}

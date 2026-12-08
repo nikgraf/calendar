@@ -1,0 +1,613 @@
+/*
+ * The looks the capture image cases are drawn with: an iPhone screen (a
+ * chat, a mail, a card), a Mac window, and a photo of paper on a wall or a
+ * table. Made-up apps in the shapes people screenshot, not anyone's own
+ * design. Each case's HTML says in `<meta name="capture-frame">` how big it
+ * is shot (`renderCaptureImages.mjs`).
+ */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  width: 100%;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+}
+
+/* An iPhone screen, 393 × 852 points. */
+
+.phone {
+  background: #fff;
+  color: #000;
+  display: flex;
+  flex-direction: column;
+  height: 852px;
+  position: relative;
+  width: 393px;
+}
+
+.phone.dark {
+  background: #000;
+  color: #fff;
+}
+
+.phone.grouped {
+  background: #f2f2f7;
+}
+
+.status {
+  align-items: center;
+  display: flex;
+  flex: none;
+  font-size: 17px;
+  font-weight: 600;
+  height: 54px;
+  justify-content: space-between;
+  padding: 16px 30px 0 52px;
+}
+
+.status .icons {
+  align-items: flex-end;
+  display: flex;
+  gap: 6px;
+}
+
+.status .bar {
+  background: currentColor;
+  border-radius: 1px;
+  display: inline-block;
+  width: 3px;
+}
+
+.status .battery {
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  display: inline-block;
+  height: 12px;
+  margin-left: 4px;
+  opacity: 0.9;
+  padding: 1.5px;
+  width: 25px;
+}
+
+.status .battery::after {
+  background: currentColor;
+  border-radius: 1.5px;
+  content: '';
+  display: block;
+  height: 100%;
+  width: 70%;
+}
+
+.home {
+  background: currentColor;
+  border-radius: 3px;
+  bottom: 8px;
+  height: 5px;
+  left: 50%;
+  position: absolute;
+  transform: translateX(-50%);
+  width: 134px;
+}
+
+/* A chat: the other side on the left, mine on the right. */
+
+.chat-head {
+  align-items: center;
+  background: #f6f6f6;
+  border-bottom: 0.5px solid #d1d1d6;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding: 2px 16px 8px;
+  position: relative;
+}
+
+.dark .chat-head {
+  background: #1c1c1e;
+  border-color: #38383a;
+}
+
+.chat-head .back {
+  color: #0a84ff;
+  font-size: 30px;
+  left: 14px;
+  position: absolute;
+  top: 6px;
+}
+
+.avatar {
+  align-items: center;
+  background: linear-gradient(#a8adb7, #868b95);
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  font-size: 19px;
+  font-weight: 600;
+  height: 46px;
+  justify-content: center;
+  width: 46px;
+}
+
+.chat-head .name {
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.thread {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-size: 17px;
+  gap: 3px;
+  line-height: 1.3;
+  padding: 10px 14px;
+}
+
+.stamp {
+  align-self: center;
+  color: #8e8e93;
+  font-size: 12px;
+  margin: 12px 0 6px;
+}
+
+.b {
+  border-radius: 18px;
+  max-width: 76%;
+  padding: 7px 12px;
+}
+
+.in {
+  align-self: flex-start;
+  background: #e9e9eb;
+  color: #000;
+}
+
+.out {
+  align-self: flex-end;
+  background: #0b84ff;
+  color: #fff;
+}
+
+.dark .in {
+  background: #262628;
+  color: #fff;
+}
+
+.receipt {
+  align-self: flex-end;
+  color: #8e8e93;
+  font-size: 11px;
+  margin-right: 4px;
+}
+
+.composer {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 8px 12px 40px;
+}
+
+.composer .plus {
+  align-items: center;
+  background: #e9e9eb;
+  border-radius: 50%;
+  color: #8e8e93;
+  display: flex;
+  font-size: 22px;
+  height: 34px;
+  justify-content: center;
+  width: 34px;
+}
+
+.dark .composer .plus {
+  background: #262628;
+}
+
+.composer .field {
+  border: 1px solid #c7c7cc;
+  border-radius: 18px;
+  color: #c7c7cc;
+  flex: 1;
+  font-size: 17px;
+  padding: 6px 14px;
+}
+
+.dark .composer .field {
+  border-color: #3a3a3c;
+  color: #5a5a5e;
+}
+
+/* A messenger with paper-coloured walls and a time in every bubble. */
+
+.wa {
+  background: #efe7de;
+}
+
+.wa .chat-head {
+  align-items: center;
+  flex-direction: row;
+  gap: 10px;
+  padding: 4px 12px 8px 40px;
+}
+
+.wa .chat-head .back {
+  top: 2px;
+}
+
+.wa .chat-head .avatar {
+  font-size: 15px;
+  height: 36px;
+  width: 36px;
+}
+
+.wa .chat-head .title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.wa .chat-head .sub {
+  color: #667781;
+  font-size: 12px;
+}
+
+.wa .b {
+  border-radius: 8px;
+  box-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.13);
+  font-size: 16px;
+  max-width: 82%;
+  padding: 5px 8px 4px;
+}
+
+.wa .in {
+  background: #fff;
+}
+
+.wa .out {
+  background: #d9fdd3;
+  color: #111b21;
+}
+
+.wa .who {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wa .t {
+  color: #667781;
+  float: right;
+  font-size: 11px;
+  margin: 7px 0 0 10px;
+}
+
+.wa .day {
+  align-self: center;
+  background: #fff;
+  border-radius: 7px;
+  color: #54656f;
+  font-size: 12px;
+  margin: 8px 0;
+  padding: 4px 10px;
+}
+
+/* A mail as the phone shows it. */
+
+.nav-row {
+  align-items: center;
+  color: #007aff;
+  display: flex;
+  flex: none;
+  font-size: 17px;
+  justify-content: space-between;
+  padding: 6px 16px 10px;
+}
+
+.mail-head {
+  border-bottom: 0.5px solid #d1d1d6;
+  display: grid;
+  gap: 2px 10px;
+  grid-template-columns: 40px 1fr auto;
+  padding: 6px 16px 12px;
+}
+
+.mail-head .avatar {
+  font-size: 15px;
+  grid-row: span 2;
+  height: 40px;
+  width: 40px;
+}
+
+.mail-head .from {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.mail-head .when,
+.mail-head .to {
+  color: #8e8e93;
+  font-size: 14px;
+}
+
+.mail-head .subject {
+  font-size: 21px;
+  font-weight: 700;
+  grid-column: 1 / -1;
+  margin-top: 10px;
+}
+
+.mail-body {
+  flex: 1;
+  font-size: 16px;
+  line-height: 1.45;
+  padding: 14px 16px;
+}
+
+.mail-body p {
+  margin-bottom: 12px;
+}
+
+.toolbar {
+  border-top: 0.5px solid #d1d1d6;
+  display: flex;
+  flex: none;
+  height: 84px;
+  justify-content: space-around;
+  padding-top: 12px;
+}
+
+.toolbar i {
+  border: 2px solid #007aff;
+  border-radius: 5px;
+  display: block;
+  height: 20px;
+  width: 22px;
+}
+
+/* A card on a grouped page: an invite, a ticket, a pass. */
+
+.card {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  margin: 10px 16px;
+  padding: 16px;
+}
+
+.label {
+  color: #8e8e93;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.value {
+  font-size: 17px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.grid2 {
+  display: grid;
+  gap: 14px 16px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.grid3 {
+  display: grid;
+  gap: 14px 12px;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.button-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.button-row span {
+  background: #e5e5ea;
+  border-radius: 10px;
+  color: #007aff;
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 9px 0;
+  text-align: center;
+}
+
+.barcode {
+  background: repeating-linear-gradient(
+    90deg,
+    #000 0 2px,
+    #fff 2px 4px,
+    #000 4px 5px,
+    #fff 5px 8px,
+    #000 8px 11px,
+    #fff 11px 12px
+  );
+  height: 70px;
+  margin: 18px auto 0;
+  width: 260px;
+}
+
+/* A web page in the phone's browser. */
+
+.url-bar {
+  background: #f2f2f7;
+  border-radius: 12px;
+  color: #3c3c43;
+  font-size: 15px;
+  margin: 4px 12px 8px;
+  padding: 9px 12px;
+  text-align: center;
+}
+
+.page {
+  flex: 1;
+  padding: 8px 18px;
+}
+
+.page h1 {
+  font-size: 26px;
+  line-height: 1.15;
+  margin: 10px 0 8px;
+}
+
+.page p {
+  font-size: 15px;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+
+table.plan {
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 10px 0 14px;
+  width: 100%;
+}
+
+table.plan th {
+  background: #eef1f5;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 6px;
+  text-align: left;
+}
+
+table.plan td {
+  border-bottom: 1px solid #e3e6ea;
+  padding: 9px 6px;
+  vertical-align: top;
+}
+
+/* A Mac window, drawn at its own points (shot at 2×). */
+
+.mac {
+  background: #ececec;
+  height: 100%;
+  padding: 18px;
+}
+
+.window {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.25),
+    0 12px 30px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.titlebar {
+  align-items: center;
+  background: #f6f6f6;
+  border-bottom: 1px solid #dcdcdc;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+}
+
+.titlebar i {
+  border-radius: 50%;
+  display: block;
+  height: 12px;
+  width: 12px;
+}
+
+.titlebar i:nth-child(1) {
+  background: #ff5f57;
+}
+
+.titlebar i:nth-child(2) {
+  background: #febc2e;
+}
+
+.titlebar i:nth-child(3) {
+  background: #28c840;
+}
+
+/* A photo: paper on a wall or a table, at an angle, in uneven light. */
+
+.scene {
+  align-items: center;
+  display: flex;
+  height: 100%;
+  justify-content: center;
+  overflow: hidden;
+  perspective: 1700px;
+  position: relative;
+  width: 100%;
+}
+
+.scene::before {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.45'/></svg>");
+  content: '';
+  inset: 0;
+  mix-blend-mode: multiply;
+  position: absolute;
+}
+
+.scene::after {
+  background:
+    radial-gradient(ellipse at 28% 18%, rgba(255, 250, 235, 0.28), transparent 55%),
+    linear-gradient(125deg, transparent 55%, rgba(0, 0, 0, 0.3));
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+.scene.wall {
+  background: #b9b2a6;
+}
+
+.scene.board {
+  background: #a5764c;
+}
+
+.scene.table {
+  background: #6f5a48;
+}
+
+.scene.fridge {
+  background: #e4e6e8;
+}
+
+.sheet {
+  background: #fbfaf6;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+  filter: blur(0.55px) contrast(0.96);
+  position: relative;
+  z-index: 1;
+}
+
+.sheet::before {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23p)' opacity='0.18'/></svg>");
+  content: '';
+  inset: 0;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  position: absolute;
+}
+
+.hand {
+  font-family: Noteworthy, 'Bradley Hand', 'Marker Felt', cursive;
+}

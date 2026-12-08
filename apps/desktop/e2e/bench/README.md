@@ -546,6 +546,108 @@ with every event right and nothing made up. The table adds each tag
 work as for the other benches. The report is
 `output/bench/capture/capture-<yyyymmdd-hhmm>-<sha>-<provider>-<pipeline>.json`.
 
+### Capture image bench
+
+The app reads an image as text first: Vision recognises it
+(`ocr.recognizeText`), and that text goes through capture's prompt.
+`captureImageBench.e2e.ts` holds that way against the model looking at
+the image itself. It asks the served model four ways (the arms,
+`MODEL_BENCH_ARMS`, all by default):
+
+| Arm     | The model is given                                                             |
+| ------- | ------------------------------------------------------------------------------ |
+| `text`  | the image's own words (the page's text) in capture's prompt: a perfect reading |
+| `ocr`   | what Vision reads off the image in capture's prompt: the app's way             |
+| `image` | capture's prompt with no text, and the image where the text goes               |
+| `both`  | the image, then capture's prompt with what Vision reads                        |
+
+Every answer becomes drafts as the app makes them, held to a text as the
+app holds them (a place is kept only where the text has its words): the
+page's words for `text`, Vision's reading for the other three. Where
+Vision reads nothing, `ocr` stops as the app does, with no drafts and no
+model. It is scored as the capture bench scores. It prints a table per arm, the arms
+side by side (with the median prompt in tokens and the median time) and
+what each arm changed against `ocr`. It writes a report per arm,
+`output/bench/capture-images/capture-image-<yyyymmdd-hhmmss>-<sha>-<provider>-<arm>.json`,
+where each case also keeps what Vision read. Vision is the desktop
+helper's (`build:helper`). `MODEL_BENCH_OPENAI` names the one served model;
+`MODEL_BENCH_CASES`, `MODEL_BENCH_BLIND` and `MODEL_BENCH_OUT` work as for
+the other benches.
+
+A case under `capture-images/` is three files:
+
+- the page that draws it (`<id>.html`, with the shared `style.css`): a
+  chat, a mail, a ticket, a post or a web page on an iPhone screen; a Mac
+  mail window; or a photo of a poster, a note or a letter, with paper
+  grain and a slight blur;
+- its image (`.png` for a screenshot, `.jpg` for a photo);
+- the capture case (`<id>.json`).
+
+The page's `capture-frame` meta names the frame: `393x852@3 png` is an
+iPhone screen, `1000x640@2 png` a Mac window and `1008x1344@1.5 jpeg` a
+photo. To draw a page again, and to fill the case's `text` with its words:
+
+```bash
+pnpm --filter @calendar/desktop bench:capture-images [<id> …]
+```
+
+The images are committed. Look at every one you draw: names are made up
+and addresses are `@example.*`, never a real person's. A case is written
+as the capture bench's are, on its own `today`.
+
+The image arms need a server that sees. The app's file holds only the
+language model, and the tuning trains nothing else, so the vision tower is
+Qwen3.5 0.8B's own. llama.cpp's converter writes it as a projector file,
+with the venv and the base model from `train/round.sh setup`:
+
+```bash
+F=output/bench/finetune
+HF_HUB_OFFLINE=1 $F/venv/bin/python -I -c "import runpy, sys; src = sys.argv[1]; sys.path.insert(0, src); sys.argv = ['convert_hf_to_gguf.py', *sys.argv[2:]]; runpy.run_path(src + '/convert_hf_to_gguf.py', run_name='__main__')" \
+  apps/desktop/llama/.build/src $F/Qwen3.5-0.8B --mmproj \
+  --outfile output/bench/models/mmproj-qwen3.5-0.8b-f16.gguf --outtype f16
+apps/desktop/llama/.build/llama-server -m <the app's file, v6> \
+  --mmproj output/bench/models/mmproj-qwen3.5-0.8b-f16.gguf --image-max-tokens 1024 \
+  -c 4096 -np 1 -ngl 99 --port 8091 --offline --reasoning off
+MODEL_BENCH=1 E2E=1 MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8091/v1 MODEL_BENCH_OPENAI=assistant-v6 \
+  pnpm exec vp test run apps/desktop/e2e/bench/captureImageBench.e2e.ts
+```
+
+The projector is 205 MB beside the app's 834 MB. Each 32 by 32 pixels of
+an image is one token: a full iPhone screenshot is about 3,000, and
+`--image-max-tokens` shrinks the image to fit. Time the arms on a freshly
+started server: one that has read an image before answers it again from
+its cache (0.3 s at 2,048 tokens instead of 1.4).
+
+On v6, 2026-12-08, 22 images (12 English, 10 German; 14 iPhone
+screenshots, 2 Mac windows, 6 photos), 29 events, images at 1,024
+tokens, on an M5 Pro:
+
+| Arm     | Cases | Found | Title | Day   | Times | Place | Made up | Tokens | Time  |
+| ------- | ----- | ----- | ----- | ----- | ----- | ----- | ------- | ------ | ----- |
+| `text`  | 14/22 | 28/29 | 27/29 | 24/29 | 26/29 | 26/29 | 0       | 309    | 0.3 s |
+| `ocr`   | 17/22 | 28/29 | 28/29 | 23/29 | 26/29 | 28/29 | 1       | 309    | 0.3 s |
+| `image` | 10/22 | 26/29 | 24/29 | 21/29 | 23/29 | 22/29 | 1       | 1,198  | 0.6 s |
+| `both`  | 12/22 | 27/29 | 26/29 | 20/29 | 23/29 | 25/29 | 3       | 1,293  | 0.6 s |
+
+- Vision loses nothing these images hold. The page's own words do no
+  better than its reading: 0 cases fixed, 3 broken, p = 0.25.
+- The image alone fixes 2 cases and breaks 9 (p = 0.065). The two it
+  fixes are carried by the layout: dates in two columns, and a time
+  struck through and moved. It breaks German most: 2 of 10 right,
+  against 9 with Vision. The model misreads words ("Lockenprakt"),
+  dates ("11.01." as 1 November) and roles (boarding at 06:20 taken
+  for the departure).
+- Both together fix 1 case and break 6 (p = 0.13): the image pulls the
+  model off a good reading.
+- At 2,048 tokens an image reads the same (image 10/22, both 12/22) at
+  twice the prompt (2,191 and 2,297) and 1.4 to 1.5 s.
+
+So capture keeps Vision first. The images are clean renders, the cases
+are the author's and none is blind, and neither the tower nor the model
+was ever trained on a capture from an image. A round that teaches images
+would need blind image cases written by a session that does not tune, and
+real photos, where Vision is likelier to fail.
+
 ## Where the models stand
 
 The bench as it grew on 2026-11-15 (305 cases and 504 turns for the

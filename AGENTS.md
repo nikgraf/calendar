@@ -204,7 +204,11 @@ commits by staging deliberately.
   `finderBench.e2e.ts` beside it scores find a time's sentences
   (`finder.json`) on the same models, with the word rules and without;
   `askBench.e2e.ts` scores Ask your calendar's questions (`ask.json`)
-  part by part, as the app reads each plan.
+  part by part, as the app reads each plan. `captureBench.e2e.ts`
+  scores capture's texts (`capture/`), and `captureImageBench.e2e.ts`
+  its images (`capture-images/`, drawn by `bench:capture-images`):
+  Vision's reading, the app's way, against the model looking at the
+  image itself.
   `apps/desktop/e2e/bench/train/round.sh` makes the next version of
   that model, step by step (data on DeepSeek V4, the run, the
   checkpoint, the file, the bench, the release, the published data):

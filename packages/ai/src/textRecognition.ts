@@ -11,9 +11,10 @@ export type ImageInput =
 
 /**
  * On-device OCR: an image in, its text in reading order out. Its own seam
- * rather than an image field on `LanguageModel`, because it stays the path
- * for OS 26 even once the model reads images itself on OS 27, and because a
- * fake recognizer keeps the capture pipeline testable end to end.
+ * rather than an image field on `LanguageModel`, because capture reads an
+ * image as text first (the Assistant's model given the image itself read
+ * fewer captures: the capture image bench, apps/desktop/e2e/bench/README.md),
+ * and because a fake recognizer keeps the capture pipeline testable end to end.
  */
 export interface TextRecognizer {
   readonly recognizeText: (image: ImageInput) => Promise<string>;

@@ -1,0 +1,24 @@
+{
+  "lang": "de",
+  "tags": ["image", "screenshot", "mail"],
+  "today": "2026-12-07",
+  "text": "8:52\n‹ Posteingang\n⌃ ⌄\nOW\nOrdination Dr. Weiss\nHeute, 08:47\nAn: Ich\nTerminbestätigung\n\nSehr geehrte Patientin, sehr geehrter Patient,\n\nwir bestätigen Ihren Termin am Dienstag, 15.12.2026 um 08:40 Uhr.\n\nBitte kommen Sie 10 Minuten früher und bringen Sie Ihre e-card mit. Sollten Sie verhindert sein, sagen Sie bitte bis spätestens 24 Stunden vorher ab.\n\nMit freundlichen Grüßen\nIhr Ordinationsteam\n\nOrdination Dr. Weiss · Praterstraße 31/4 · 1020 Wien",
+  "events": [
+    {
+      "title": [
+        "Termin bei Dr. Weiss",
+        "Termin Dr. Weiss",
+        "Arzttermin",
+        "Arzttermin Dr. Weiss",
+        "Arzttermin bei Dr. Weiss",
+        "Dr. Weiss",
+        "Ordination Dr. Weiss",
+        "Termin in der Ordination Dr. Weiss",
+        "Arzt"
+      ],
+      "date": "2026-12-15",
+      "start": "08:40",
+      "place": ["Praterstraße 31", "Ordination Dr. Weiss"]
+    }
+  ]
+}

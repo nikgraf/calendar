@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "tags": ["image", "screenshot", "moved", "layout"],
+  "today": "2026-12-07",
+  "text": "13:37\n‹ Notes\nDone\nTeam offsite 🌲\nThursday 14 January\nFriday 15 January, 9:00–17:00\nGlashaus, Seestadt\nBring: laptop, warm jacket\nLunch is provided",
+  "events": [
+    {
+      "title": ["Team offsite", "Offsite"],
+      "date": "2027-01-15",
+      "start": "09:00",
+      "end": "17:00",
+      "place": ["Glashaus", "Seestadt"]
+    }
+  ]
+}
