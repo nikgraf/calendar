@@ -1,6 +1,6 @@
 # Solunivo brand assets
 
-The selected identity is **A1 soft ivory, with 24 in Inter Bold**: a near-white paper face, mint curl and continuous blush backing. A1 retains the original numeral size and position; the centered studies are not part of the selected identity. The horizontal logo uses **Inter SemiBold**, with the icon at **115% of the lettering’s visible height**. The interface palette in `tokens/tokens.json` is the one palette both apps draw with (light and dark follow the OS appearance); the dark icon is the iOS dev variant's.
+The **soft ivory icon** pairs an optically centered **24 in Inter Bold** with a mint curl and continuous blush backing. On the 1024 × 1024 master, the visible numerals span 493 × 305 px and center on (494, 486). The offset of 18 px left and 26 px up balances the folded corner. The horizontal logo uses **Inter SemiBold**, with the icon at **115% of the lettering’s visible height**. The interface palette in `tokens/tokens.json` is the one palette both apps draw with (light and dark follow the OS appearance); the dark icon is the iOS dev variant's.
 
 ## Where files live
 
