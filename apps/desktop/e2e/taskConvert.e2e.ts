@@ -219,7 +219,7 @@ describe('Converting tasks between Google Tasks and Reminders', () => {
       ),
     ).toBe(`${APPLE_REMINDERS_ACCOUNT_ID}:ek-list-1`);
     await cdp.evaluate(($) => {
-      $.el('input[aria-label="At a time"]')!.click();
+      $.el<HTMLButtonElement>('[data-testid="task-due-time"]')!.click();
     });
     await cdp.clickButtonWithText('Save');
     await expect

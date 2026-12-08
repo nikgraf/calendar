@@ -433,7 +433,7 @@ describe('Apple Reminders UI', () => {
           listEnabled: !$.el<HTMLSelectElement>('select[aria-label="Task list"]')?.disabled,
           priorityHigh: $.el('[aria-label="Priority"] [role="radio"][aria-checked="true"]')
             ?.textContent,
-          timed: $.el<HTMLInputElement>('input[aria-label="At a time"]')?.checked,
+          timed: $.el('[data-testid="task-due-time"]')?.getAttribute('aria-checked') === 'true',
           timeValue: $.el<HTMLInputElement>('input[aria-label="Due time"]')?.value,
         }),
       );
@@ -445,6 +445,50 @@ describe('Apple Reminders UI', () => {
       });
     } finally {
       await cdp.clickButtonWithText('Cancel');
+    }
+  });
+
+  it('switches the Due mode between None, Date and Date & time, drawing only its fields', async () => {
+    const { cdp } = app;
+    await cdp.clickTaskChip('[data-testid="timed-task-ek-rem-1"]');
+    try {
+      await cdp.waitUntil(() => document.body.textContent.includes('Edit reminder'));
+      const due = async () =>
+        JSON.parse(
+          await cdp.evaluate(($) =>
+            JSON.stringify({
+              chosen: $.el('[aria-label="Due"] [role="radio"][aria-checked="true"]')?.textContent,
+              date: $.has('input[aria-label="Due date"]'),
+              none: $.has('[data-testid="task-no-due-date"]'),
+              time: $.el<HTMLInputElement>('input[aria-label="Due time"]')?.value ?? null,
+            }),
+          ),
+        ) as unknown;
+      expect(await due()).toEqual({
+        chosen: 'Date & time',
+        date: true,
+        none: false,
+        time: '14:00',
+      });
+      // Date alone: the time field goes rather than sitting there disabled.
+      await cdp.clickTestId('task-due-date');
+      await cdp.waitUntil(($) => !$.has('input[aria-label="Due time"]'));
+      expect(await due()).toEqual({ chosen: 'Date', date: true, none: false, time: null });
+      // None: no fields, and where the reminder shows instead.
+      await cdp.clickTestId('task-due-none');
+      await cdp.waitUntil(($) => $.has('[data-testid="task-no-due-date"]'));
+      expect(await due()).toEqual({ chosen: 'None', date: false, none: true, time: null });
+      // Back to Date & time: the time the form held comes back with it.
+      await cdp.clickTestId('task-due-time');
+      await cdp.waitUntil(($) => $.has('input[aria-label="Due time"]'));
+      expect(await due()).toEqual({
+        chosen: 'Date & time',
+        date: true,
+        none: false,
+        time: '14:00',
+      });
+    } finally {
+      await cdp.discardEditor();
     }
   });
 
@@ -704,7 +748,7 @@ describe('Reminder repeat rules with weekdays', () => {
     // Monthly since the test above.
     await openChip('ek-rem-milk');
     await cdp.waitUntil(($) => $.has('select[aria-label="Repeat"]'));
-    await cdp.clickTestId('task-remove-due-date');
+    await cdp.clickTestId('task-due-none');
     await cdp.waitUntil(($) => $.has('[data-testid="task-no-due-date"]'));
     // Only a reminder with a due day repeats: the rule's row goes too.
     expect(await cdp.evaluate(($) => $.has('select[aria-label="Repeat"]'))).toBe(false);
@@ -726,7 +770,7 @@ describe('Reminder repeat rules with weekdays', () => {
       );
       expect(await cdp.evaluate(($) => $.has('select[aria-label="Repeat"]'))).toBe(false);
       // Nor can its day go: EventKit wants one for the rule, and the rule stays.
-      expect(await cdp.evaluate(($) => $.has('[data-testid="task-remove-due-date"]'))).toBe(false);
+      expect(await cdp.evaluate(($) => $.has('[data-testid="task-due-none"]'))).toBe(false);
     } finally {
       await cdp.clickButtonWithText('Cancel');
     }

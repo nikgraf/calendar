@@ -1968,7 +1968,7 @@ describe('calendar desktop e2e', () => {
     }
   });
 
-  it('adds an undated task through New › Task › No due date', async () => {
+  it('adds an undated task through New › Task › Due: None', async () => {
     const { cdp } = app;
     await cdp.showRail();
     const add = await cdp.locate('button[aria-label="New event"]');
@@ -1977,7 +1977,7 @@ describe('calendar desktop e2e', () => {
     await cdp.showEditorView('form');
     await cdp.clickButtonWithText('Task');
     await cdp.waitUntil(() => document.body.textContent.includes('New task'));
-    await cdp.clickTestId('task-remove-due-date');
+    await cdp.clickTestId('task-due-none');
     await cdp.waitUntil(($) => $.has('[data-testid="task-no-due-date"]'));
     await cdp.evaluate(($) => $.setValue('input[placeholder="Title"]', 'Sharpen the pencils'));
     await cdp.clickButtonWithText('Save');
@@ -2012,7 +2012,7 @@ describe('calendar desktop e2e', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="editor"]'))).toBe(false);
   });
 
-  it('takes a due day away again: the task goes back to "No due date"', async () => {
+  it('takes a due day away again: the task goes back to Due: None', async () => {
     const { cdp } = app;
     // Opened from its rail row, which keeps its width: with the rail open
     // at CI's 1024 px a lane chip is narrower than the offset past its
@@ -2023,8 +2023,8 @@ describe('calendar desktop e2e', () => {
     };
     // Dated today by the drag above.
     await openFromRail();
-    await cdp.waitUntil(($) => $.has('[data-testid="task-remove-due-date"]'));
-    await cdp.clickTestId('task-remove-due-date');
+    await cdp.waitUntil(($) => $.has('[data-testid="task-due-none"]'));
+    await cdp.clickTestId('task-due-none');
     await cdp.waitUntil(($) => $.has('[data-testid="task-no-due-date"]'));
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));

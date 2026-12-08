@@ -155,7 +155,7 @@ describe('the calendar after creating an item', () => {
     await app.cdp.showEditorView('form');
     await app.cdp.clickTestId('mode-task');
     await app.cdp.evaluate(($) => $.setValue('input[placeholder="Title"]', 'Undated task'));
-    await app.cdp.clickTestId('task-remove-due-date');
+    await app.cdp.clickTestId('task-due-none');
     await save();
     await expectDay(day);
     expect(
