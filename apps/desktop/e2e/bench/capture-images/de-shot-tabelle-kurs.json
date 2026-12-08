@@ -1,0 +1,50 @@
+{
+  "lang": "de",
+  "tags": ["image", "screenshot", "table", "several", "layout"],
+  "today": "2026-12-07",
+  "text": "19:44\nbz-margareten.example.at\nKurse › Gesundheit\nErste Hilfe – Grundkurs\n\nKursnummer EH-27-03 · Leitung: Mag. Sandra Pichler\n\nTermin Datum Uhrzeit Raum\n1 Mo 11.01. 18:00–20:00 Raum 3\n2 Mo 18.01. 18:00–20:00 Raum 3\n3 Mo 25.01. 17:30–20:30 Raum 5\n\nOrt: Bildungszentrum Margareten, Schönbrunner Straße 38\n\nKursbeitrag: € 65 (inkl. Unterlagen)\n\nBitte bequeme Kleidung mitbringen.",
+  "events": [
+    {
+      "title": [
+        "Erste Hilfe – Grundkurs",
+        "Erste Hilfe Grundkurs",
+        "Erste-Hilfe-Grundkurs",
+        "Erste-Hilfe-Kurs",
+        "Erste Hilfe Kurs",
+        "Erste Hilfe"
+      ],
+      "date": "2027-01-11",
+      "start": "18:00",
+      "end": "20:00",
+      "place": ["Raum 3", "Bildungszentrum Margareten", "Schönbrunner Straße 38"]
+    },
+    {
+      "title": [
+        "Erste Hilfe – Grundkurs",
+        "Erste Hilfe Grundkurs",
+        "Erste-Hilfe-Grundkurs",
+        "Erste-Hilfe-Kurs",
+        "Erste Hilfe Kurs",
+        "Erste Hilfe"
+      ],
+      "date": "2027-01-18",
+      "start": "18:00",
+      "end": "20:00",
+      "place": ["Raum 3", "Bildungszentrum Margareten", "Schönbrunner Straße 38"]
+    },
+    {
+      "title": [
+        "Erste Hilfe – Grundkurs",
+        "Erste Hilfe Grundkurs",
+        "Erste-Hilfe-Grundkurs",
+        "Erste-Hilfe-Kurs",
+        "Erste Hilfe Kurs",
+        "Erste Hilfe"
+      ],
+      "date": "2027-01-25",
+      "start": "17:30",
+      "end": "20:30",
+      "place": ["Raum 5", "Bildungszentrum Margareten", "Schönbrunner Straße 38"]
+    }
+  ]
+}

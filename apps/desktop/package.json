@@ -6,6 +6,7 @@
   "main": "dist-electron/main.mjs",
   "scripts": {
     "build": "vp build && vp pack",
+    "bench:capture-images": "electron e2e/bench/renderCaptureImages.mjs",
     "build:helper": "swift build -c release --package-path helper",
     "build:llama": "bash scripts/build-llama-server.sh",
     "dev": "vp dev --host 127.0.0.1",

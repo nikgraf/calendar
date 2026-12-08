@@ -1,0 +1,38 @@
+{
+  "lang": "en",
+  "tags": ["image", "screenshot", "letter", "several", "layout"],
+  "today": "2026-12-07",
+  "text": "21:05\nhillcrest-primary.example.org\nHILLCREST PRIMARY · NEWSLETTER\nDates for your diary\nTue 15 Dec\nWinter concert, 6pm, school hall\nFri 18 Dec\nLast day of term\nMon 4 Jan\nINSET day – school closed\nTue 5 Jan\nSpring term starts\n\nThank you to everyone who came to the autumn fair – we raised more than €1,400 for the library!\n\nQuestions? Contact the school office, Mon–Fri 8:30–15:30.",
+  "events": [
+    {
+      "title": ["Winter concert", "School winter concert"],
+      "date": "2026-12-15",
+      "start": "18:00",
+      "place": ["school hall"]
+    },
+    {
+      "title": ["Last day of term", "End of term"],
+      "date": "2026-12-18",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["INSET day", "INSET day – school closed", "School closed"],
+      "date": "2027-01-04",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": [
+        "Spring term starts",
+        "Spring term begins",
+        "Spring term",
+        "Start of spring term",
+        "First day of spring term"
+      ],
+      "date": "2027-01-05",
+      "start": null,
+      "place": null
+    }
+  ]
+}

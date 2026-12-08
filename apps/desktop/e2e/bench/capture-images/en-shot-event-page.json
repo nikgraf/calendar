@@ -1,0 +1,21 @@
+{
+  "lang": "en",
+  "tags": ["image", "screenshot", "ticket"],
+  "today": "2026-12-07",
+  "text": "22:31\ntickets.example.com\nSTAND-UP NIGHT\nSat, Jan 9 · 7:30 PM – 10:00 PM CET\nStand-up Night: New Voices\n\nThe Loft · Kaiserstraße 9, Vienna\n\nFrom €12\n\nSales end Jan 8 · Refunds up to 7 days before the event\n\nGet tickets\n\nSix new comedians, ten minutes each, hosted by Tom Ferris. In English. 18+.",
+  "events": [
+    {
+      "title": [
+        "Stand-up Night: New Voices",
+        "Stand-up Night New Voices",
+        "Stand-up Night",
+        "New Voices",
+        "Stand-up"
+      ],
+      "date": "2027-01-09",
+      "start": "19:30",
+      "end": "22:00",
+      "place": ["The Loft", "Kaiserstraße 9"]
+    }
+  ]
+}

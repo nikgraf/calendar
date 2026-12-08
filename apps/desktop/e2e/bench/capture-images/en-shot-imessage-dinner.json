@@ -1,0 +1,22 @@
+{
+  "lang": "en",
+  "tags": ["image", "screenshot", "chat", "relative"],
+  "today": "2026-12-07",
+  "text": "9:41\n‹\nJK\nJonas\nYesterday 19:02\nDinner this week? Thursday or Friday?\nFriday works! 7:30?\nPerfect. Let's try Ramen Tei on Lindengasse\nToday 08:15\nBooked a table for two 👍\nDelivered\n+\niMessage",
+  "events": [
+    {
+      "title": [
+        "Dinner",
+        "Dinner with Jonas",
+        "Dinner at Ramen Tei",
+        "Dinner with Jonas at Ramen Tei",
+        "Ramen Tei",
+        "Ramen with Jonas",
+        "Ramen"
+      ],
+      "date": "2026-12-11",
+      "start": "19:30",
+      "place": ["Ramen Tei", "Lindengasse"]
+    }
+  ]
+}
