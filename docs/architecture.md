@@ -2055,8 +2055,10 @@ gateway carries all of it. Details, limits and the threat model:
   model name in `userData/model-provider.json`, an API key only as
   safeStorage ciphertext, every window hears `model:providerChanged`),
   `settingsFile:*`, `auth:cancel`, `notifications:take`, `rpc:document`
-  (a reload re-registers the page as an rpc client) and `agents:*`
-  (device-local, never rpc, never exported). The window-open handler sends
+  (a reload re-registers the page as an rpc client), `update:*` (the
+  app's update of itself, `electron/updater/`: its state, every window
+  hears `update:changed`, and Restart) and `agents:*` (device-local,
+  never rpc, never exported). The window-open handler sends
   Join-meeting links to the system browser.
 - **Main process.** Single-instance per profile
   (`requestSingleInstanceLock`, taken after the `CALENDAR_USERDATA`
