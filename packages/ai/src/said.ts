@@ -23,6 +23,13 @@ const OFFSET = /^\+(\d{1,3})([dmwy])$/u;
 /** A stretch counted from the entry's own day: "draft+2w" for "two weeks later", "draft-3d" for "three days earlier". */
 const FROM_ENTRY = /^draft([+-])(\d{1,3})([dmwy])$/u;
 
+/**
+ * Whether a model wrote a day as a stretch from the entry ("draft+2w"):
+ * only a turn said to an entry has the day it counts from.
+ */
+export const countsFromEntry = (value: unknown): boolean =>
+  typeof value === 'string' && FROM_ENTRY.test(value.trim());
+
 /** How far ahead a date without its year is looked for: a 29 February is at most eight years off. */
 const YEARS_AHEAD = 8;
 const MONTHS_AHEAD = 12;

@@ -2,7 +2,7 @@ import { validateEventDraft } from '@calendar/core';
 import type { TunedContainers } from './containerNames.ts';
 import { type LanguageModel, ModelUnavailableError } from './model.ts';
 import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
-import { saidDate } from './said.ts';
+import { countsFromEntry, saidDate } from './said.ts';
 import { lastUpcomingDay } from './shared.ts';
 import { type TunedExchange, tunedTurn } from './tuned.ts';
 import type { TurnDraft } from './tunedResult.ts';
@@ -111,7 +111,11 @@ const writesLastDay = (answer: unknown, referenceDate: string): boolean => {
 
 const WHOLE_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
-/** What a later turn is told when the day it wrote is one the model worked out. */
+/**
+ * What a turn is told when the day it wrote is one nobody said: a later
+ * turn's that the model worked out, or a first phrase's counted from an
+ * entry it has none of.
+ */
 const DAY_WORKED_OUT = 'Which day? Say a date, like “on the 21st”.';
 
 /**
@@ -216,16 +220,20 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
     timeZone,
   }) => {
     await unavailable(model);
+    // A day counted from an entry ("draft+2w"): a first phrase has none, so nobody said the day.
+    let fromEntry = false;
     // No day written: the day on show, not today. Set before the result
     // is made, so a repeat starts and a night ends from that day.
-    const onShow = (answer: unknown): unknown =>
-      fallbackDate === undefined ||
-      typeof answer !== 'object' ||
-      answer === null ||
-      writesDay(answer) ||
-      writesLastDay(answer, referenceDate)
+    const onShow = (answer: unknown): unknown => {
+      if (typeof answer !== 'object' || answer === null) {
+        return answer;
+      }
+      const { date, endDate } = answer as { readonly date?: unknown; readonly endDate?: unknown };
+      fromEntry = countsFromEntry(date) || countsFromEntry(endDate);
+      return fallbackDate === undefined || writesDay(answer) || writesLastDay(answer, referenceDate)
         ? answer
         : { ...answer, date: fallbackDate };
+    };
     const result = await tunedTurn(
       model,
       { calendars, draft: undefined, earlier: [], lists, referenceDate, text: phrase },
@@ -233,6 +241,9 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
     );
     if (result.kind === 'rejected') {
       return result;
+    }
+    if (fromEntry) {
+      return { kind: 'rejected', reason: DAY_WORKED_OUT };
     }
     const invalid = invalidIn(result, timeZone);
     return invalid === undefined ? result : { kind: 'rejected', reason: invalid };

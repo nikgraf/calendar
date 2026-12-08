@@ -48,7 +48,8 @@ words; the answer is the whole draft, a far day, a
 ruled-out weekday and a time said as an amount ("+30m" for "half an
 hour later", "45m" for "for 45 minutes") written as said and worked out
 by code (`said.ts`; a stretch from today is "+2w", one from the draft's
-day "draft+2w", refused without a draft), and `answerResult` (`tunedResult.ts`) checks shapes
+day "draft+2w", which a first phrase answers with "Which day?": it has
+no entry to count from), and `answerResult` (`tunedResult.ts`) checks shapes
 and fills a form's defaults without reading the words. The answer has a
 day only where the words gave one: a first phrase without one lands on
 the day on show, a later turn keeps the draft's. A later turn whose
