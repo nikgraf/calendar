@@ -157,8 +157,8 @@ export const PAST_GRACE_DAYS = 30;
 
 /** How many words from its year the rest of a date may stand: "7 December 2026", "2026. december 7.". */
 const DATE_WORDS = 2;
-/** A number that may be a day of the month: one or two digits of their own, never a clock's ("09:12"). */
-const DAY_NUMBER = /(?<![\d:])\d{1,2}(?![\d:])/gu;
+/** A number that may be a day of the month: one or two digits of their own, never a clock's ("09:12", "8 PM", "19 Uhr"). */
+const DAY_NUMBER = /(?<![\d:])\d{1,2}(?![\d:])(?!\s*(?:[ap]\.?m|uhr)\b)/giu;
 /** A word that is one number of a date written in numbers: the "7." and "12." of "7. 12. 2026". */
 const NUMBER_WORD = /^\d{1,2}[./]?$/u;
 /** A word of no letter or digit ("–", "·", "|"): what stands beyond it is no part of the year's date. */
@@ -174,6 +174,11 @@ const dayNumbers = (words: ReadonlyArray<string>): ReadonlyArray<number> =>
 interface DayOfYear {
   readonly day: number;
   readonly month: number;
+}
+
+interface YearDate extends DayOfYear {
+  /** The year as a number of its own. */
+  readonly year: RegExp;
 }
 
 /**
@@ -216,14 +221,16 @@ const numberRunStart = (words: ReadonlyArray<string>, at: number): number => {
  * date must be that day and month. Else the line before it may hold the
  * date's day: "14 March 2026", "March 14, 2026", and the first days of a
  * range or a list, "28 February – 2 March 2026", "12, 19 and 26 March
- * 2026" (with a date in numbers too: "14.03. – 16.03.2026"). Else a day
- * just before it is another day's ("7 December 2026"); one just after it
- * is the date's written year first ("2026. december 7."). With no day
- * beside it the year stands alone and is given ("Pi day 2026",
+ * 2026" (with a date in numbers too: "14.03. – 16.03.2026"). Else a day in
+ * its own word ("14-Mar-2026") or just before it ("7 December 2026") is
+ * its date, the date's or another day's. Else its date may follow it,
+ * written year first: a day or a range in one word ("2026: 14–16 March",
+ * "2026. december 7."), a month and a day in two ("2026년 12월 7일"). With
+ * no day beside it the year stands alone and is given ("Pi day 2026",
  * "10th Annual Festival 2026"), but not after a copyright mark: it dates
  * the text, not an event in it.
  */
-const yearGiven = (words: ReadonlyArray<string>, at: number, date: DayOfYear): boolean => {
+const yearGiven = (words: ReadonlyArray<string>, at: number, date: YearDate): boolean => {
   const start = numberRunStart(words, at);
   const inNumbers = dayNumbers(words.slice(start, at + 1));
   if (inNumbers.length >= 2) {
@@ -232,19 +239,26 @@ const yearGiven = (words: ReadonlyArray<string>, at: number, date: DayOfYear): b
   if (dayNumbers(words.slice(0, at)).includes(date.day)) {
     return true;
   }
+  const word = words[at] ?? '';
+  const inWord = dayNumbers([word.slice(0, word.search(date.year))]);
+  if (inWord.length > 0) {
+    return inWord.includes(date.day);
+  }
   if (dayNumbers(dateWordsBeside(words, at, -1)).length > 0) {
     return false;
   }
-  const after = dayNumbers(dateWordsBeside(words, at, 1));
+  const afterWords = dateWordsBeside(words, at, 1);
+  const after = dayNumbers(afterWords);
   if (after.length > 0) {
-    return namesDate(after, date);
+    const oneWord = afterWords.filter((each) => dayNumbers([each]).length > 0).length < 2;
+    return oneWord ? after.includes(date.day) : namesDate(after, date);
   }
-  const marked = words.slice(Math.max(0, at - DATE_WORDS), at).some((word) => COPYRIGHT.test(word));
-  return !marked && !(words[at] ?? '').startsWith('©');
+  const marked = words.slice(Math.max(0, at - DATE_WORDS), at).some((each) => COPYRIGHT.test(each));
+  return !marked && !word.startsWith('©');
 };
 
 /** Whether one line gives a date its year (`yearGiven`), at any place the year is written on it. */
-const lineGivesYear = (line: string, date: DayOfYear & { readonly year: RegExp }): boolean => {
+const lineGivesYear = (line: string, date: YearDate): boolean => {
   const words = line.split(/\s+/u);
   return words.some((word, at) => date.year.test(word) && yearGiven(words, at, date));
 };
