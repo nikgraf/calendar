@@ -1460,6 +1460,14 @@ was cut (pruned 2026-11-17).
   of it, that no row here holds, is adopted (never the user's twin).
   Rejected: sending the create again, then the delete (a task made only
   to be removed). Open: a landed copy a pull already brought in stays.
+- **Due as one control** (2026-12-08, #422) — the desktop task forms set
+  the due row with a segmented None · Date · Date & time (None · Date on
+  a Google task) and draw only that mode's fields; None stays offered
+  while the task has no day, even where the day cannot be cleared.
+  Rejected: a checkbox gating a disabled time field (read as off), a
+  dashed "Add time" slot with an ✕ per field (None hidden in the ✕),
+  switch rows (tallest) and a summary field with a popover (values behind
+  a click). Open: iOS keeps its native switch row.
 
 ## Apple Calendar
 
