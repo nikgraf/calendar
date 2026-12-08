@@ -680,9 +680,12 @@ jobs:
           zip=$(node scripts/desktop-release.ts zip-name "$SOLUNIVO_VARIANT" "$version")
           app_name=$(jq -er ".$SOLUNIVO_VARIANT.productName" apps/desktop/electron/variants.json)
           bundle_id=$(jq -er ".$SOLUNIVO_VARIANT.bundleId" apps/desktop/electron/variants.json)
+          # Not ZIP: Info-ZIP's zip reads $ZIP as options, so Forge's zip maker
+          # would write the archive under that name beside the app, exit 0,
+          # and leave out/make empty.
           {
             echo "VERSION=$version"
-            echo "ZIP=$zip"
+            echo "RELEASE_ZIP=$zip"
             echo "APP_NAME=$app_name"
             echo "BUNDLE_ID=$bundle_id"
           } >> "$GITHUB_ENV"
@@ -719,16 +722,17 @@ jobs:
           archives=(apps/desktop/out/make/zip/darwin/arm64/*.zip)
           if [ "${#archives[@]}" -ne 1 ]; then
             echo "::error::expected exactly one macOS ZIP, found ${#archives[@]}"
+            find apps/desktop/out -maxdepth 4 -name '*.zip' >&2 || true
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/release"
-          cp "${archives[0]}" "$RUNNER_TEMP/release/$ZIP"
+          cp "${archives[0]}" "$RUNNER_TEMP/release/$RELEASE_ZIP"
           echo "$VERSION" > "$RUNNER_TEMP/release/version"
       - name: Verify the app extracted from the ZIP
         run: |
           set -euo pipefail
           EXTRACT_DIR=$(mktemp -d "$RUNNER_TEMP/solunivo-verify.XXXXXX")
-          ditto -x -k "$RUNNER_TEMP/release/$ZIP" "$EXTRACT_DIR"
+          ditto -x -k "$RUNNER_TEMP/release/$RELEASE_ZIP" "$EXTRACT_DIR"
           APP="$EXTRACT_DIR/$APP_NAME.app"
           # The variant and version the updater compares (Squirrel reads
           # CFBundleShortVersionString; CFBundleVersion is the commit).

@@ -599,6 +599,11 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   that matches nothing exits 1 and aborts the step. Use `set -o
   pipefail`, `jq -e` and `|| true`, and test workflow scripts under `bash
   -e`, not zsh.
+- **`zip` reads `$ZIP` as options.** A `ZIP=<name>` in a job's env (a
+  step wrote it to `$GITHUB_ENV`) made Forge's zip maker, which runs
+  Info-ZIP's `zip`, write its archive as `<name>` beside the app and exit
+  0, leaving `out/make` empty for the next step (#423). Name such a
+  variable anything else (`RELEASE_ZIP`); `ZIPOPT` is read too.
 - **Running repo TypeScript outside vitest**:
   `node_modules/.bin/jiti <script.ts>`. Plain Node fails on extensionless
   ESM imports in dependencies (jsonc-parser, `@calendar/core`).
