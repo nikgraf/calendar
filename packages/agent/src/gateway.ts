@@ -12,7 +12,9 @@ import type {
   DeviceContacts,
   EventMutations,
   SearchIndex,
+  SyncEngine,
 } from '@calendar/sync';
+import type { GoogleCalendarClient, TokenStore } from '@calendar/google';
 import { Clock, Effect, Schema } from 'effect';
 import { isToolName, isWriteTool, type ToolInput, type ToolName, TOOLS } from './contract.ts';
 import {
@@ -27,6 +29,7 @@ import {
   AgentPermissionDeniedError,
   toAgentError,
 } from './errors.ts';
+import { planCreateCalendar } from './ops/calendars.ts';
 import {
   planCreateEvent,
   planDeleteEvent,
@@ -68,8 +71,12 @@ export type GatewayBackend =
   | DeviceSettingsRepo
   | EventMutations
   | EventRepo
+  // Making a calendar (create_calendar): the client, the sign-in it needs, the sync that lists it.
+  | GoogleCalendarClient
   | SearchIndex
-  | TaskRepo;
+  | SyncEngine
+  | TaskRepo
+  | TokenStore;
 
 export type GatewayServices = AgentRepo | AgentRequestRepo | AgentSignals | GatewayBackend;
 
@@ -119,10 +126,13 @@ const planWrite = (
   agent: AgentRecord,
   name: ToolName,
   input: unknown,
-): Effect.Effect<WritePlan<GatewayBackend>, unknown, GatewayBackend> =>
+): Effect.Effect<WritePlan<GatewayServices>, unknown, GatewayBackend> =>
   Effect.gen(function* () {
     const directory = yield* loadDirectory(agent.policy);
     switch (name) {
+      case 'create_calendar': {
+        return yield* planCreateCalendar(agent, directory, input as ToolInput<'create_calendar'>);
+      }
       case 'create_event': {
         return yield* planCreateEvent(agent.policy, directory, input as ToolInput<'create_event'>);
       }
@@ -158,8 +168,8 @@ const planWrite = (
 
 /** Runs a planned write; a defect is a failure of this write, not of the gateway. */
 const runPlan = (
-  plan: WritePlan<GatewayBackend>,
-): Effect.Effect<WriteResult, AgentError, GatewayBackend> =>
+  plan: WritePlan<GatewayServices>,
+): Effect.Effect<WriteResult, AgentError, GatewayServices> =>
   plan.run.pipe(
     Effect.mapError(toAgentError),
     Effect.catchDefect((defect) =>

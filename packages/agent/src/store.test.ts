@@ -92,6 +92,34 @@ describe('agents', () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect('a calendar grant joins the saved policy, in place of one for the same calendar', () =>
+    Effect.gen(function* () {
+      const repo = yield* AgentRepo;
+      const { agent } = yield* createAgent('Hermes', {
+        ...EMPTY_POLICY,
+        calendarDefault: 'ask',
+        calendars: [
+          { accountId: 'acc-1', calendarId: 'work', level: 'read' },
+          { accountId: 'acc-1', calendarId: 'new', level: 'none' },
+        ],
+      });
+      const grant = { accountId: 'acc-1', calendarId: 'new', level: 'write' } as const;
+      expect(yield* repo.addCalendarGrant(agent.id, grant)).toBe(true);
+      expect((yield* repo.get(agent.id))?.policy).toEqual({
+        ...EMPTY_POLICY,
+        calendarDefault: 'ask',
+        calendars: [{ accountId: 'acc-1', calendarId: 'work', level: 'read' }, grant],
+      });
+      expect(yield* repo.addCalendarGrant('gone', grant)).toBe(false);
+
+      // An unreadable policy grants nothing, and stays that way.
+      const sql = yield* SqlClient;
+      yield* sql`UPDATE agents SET policy = '{"calendarDefault":"admin"}' WHERE id = ${agent.id}`;
+      expect(yield* repo.addCalendarGrant(agent.id, grant)).toBe(false);
+      expect((yield* repo.get(agent.id))?.policy).toEqual(EMPTY_POLICY);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect('removing an agent expires what it had waiting', () =>
     Effect.gen(function* () {
       const { agent } = yield* createAgent('Hermes');

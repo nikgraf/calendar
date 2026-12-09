@@ -27,7 +27,14 @@ import {
   runMigrations,
   TaskRepo,
 } from '@calendar/db';
-import { GoogleCalendarClient, GoogleTasksClient } from '@calendar/google';
+import { TokenSet } from '@calendar/core/types';
+import {
+  CALENDAR_CREATE_SCOPE,
+  type GcalCalendar,
+  GoogleCalendarClient,
+  GoogleTasksClient,
+  TokenStore,
+} from '@calendar/google';
 import {
   makeFakeRemindersClient,
   mapReminder,
@@ -40,6 +47,7 @@ import {
   DeviceContacts,
   EventMutations,
   SearchIndex,
+  SyncEngine,
 } from '@calendar/sync';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { Effect, Layer } from 'effect';
@@ -323,8 +331,21 @@ export const appleDailySeries: FakeEventSeed = {
   recurrence: ['RRULE:FREQ=DAILY;COUNT=5'],
 };
 
+/** Tokens of the Google account, signed in with these scopes. */
+export const googleTokens = (scopes: ReadonlyArray<string> = [CALENDAR_CREATE_SCOPE]) =>
+  new TokenSet({
+    accessToken: 'access',
+    expiresAt: 0,
+    refreshToken: 'refresh',
+    scopes: [...scopes],
+  });
+
 export const makeWorld = (
-  options: { readonly appleEvents?: ReadonlyArray<FakeEventSeed> } = {},
+  options: {
+    readonly appleEvents?: ReadonlyArray<FakeEventSeed>;
+    /** The Google account's tokens; it has none (as in a seeded profile) when left out. */
+    readonly googleTokens?: TokenSet;
+  } = {},
 ) => {
   const apple = makeFakeAppleCalendarClient({
     calendars: APPLE_CALENDARS,
@@ -335,8 +356,36 @@ export const makeWorld = (
     ],
   });
   const reminders = makeFakeRemindersClient({ lists: REMINDER_LISTS, reminders: REMINDERS });
+  /** Calendars calendars.insert made, in order; a sync pass lists them. */
+  const googleCalendars: Array<GcalCalendar> = [];
+  /** What else happens while calendars.insert is on its way: the user editing a grant. */
+  const during: { insertCalendar: Effect.Effect<void, unknown> } = { insertCalendar: Effect.void };
+
+  // A sync pass lists the calendars that exist now: those Google made and
+  // the Apple fake's. Nothing else is pulled.
+  const syncEngine = Layer.effect(SyncEngine)(
+    Effect.gen(function* () {
+      const repo = yield* CalendarRepo;
+      const pass = Effect.gen(function* () {
+        const appleCalendars = yield* apple.client.listCalendars();
+        yield* repo.upsertMany([
+          ...googleCalendars.map((calendar) => googleCalendar(calendar.id, calendar.summary ?? '')),
+          ...appleCalendars.map((calendar) =>
+            mapAppleCalendar(calendar, { deviceTimeZone: 'UTC' }),
+          ),
+        ]);
+      }).pipe(Effect.orDie);
+      return {
+        exclusive: (effect) => effect,
+        start: () => Effect.void,
+        syncAll: () => pass,
+        syncNow: () => pass,
+      };
+    }),
+  );
 
   const backend = EventMutations.layer.pipe(
+    Layer.provideMerge(syncEngine),
     Layer.provideMerge(SearchIndex.layer),
     Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
     Layer.provideMerge(
@@ -357,7 +406,15 @@ export const makeWorld = (
         deleteEvent: never,
         getColors: () => Effect.succeed({ calendar: {} }),
         getEvent: never,
-        insertCalendar: never,
+        insertCalendar: ({ summary }) =>
+          Effect.suspend(() => during.insertCalendar).pipe(
+            Effect.orDie,
+            Effect.as({
+              id: `created-${String(googleCalendars.length + 1)}@group.calendar.google.com`,
+              summary,
+            }),
+            Effect.tap((calendar) => Effect.sync(() => googleCalendars.push(calendar))),
+          ),
         insertEvent: never,
         listCalendars: () => Effect.succeed({ items: [] }),
         listEvents: () => Effect.succeed({ items: [] }),
@@ -366,6 +423,11 @@ export const makeWorld = (
         patchEvent: never,
         replaceEvent: never,
       }),
+    ),
+    Layer.provideMerge(
+      TokenStore.layerMemoryWith(
+        options.googleTokens === undefined ? [] : [[ACCOUNT, options.googleTokens]],
+      ),
     ),
     Layer.provideMerge(
       Layer.succeed(GoogleTasksClient, {
@@ -383,7 +445,7 @@ export const makeWorld = (
     agentStoreLayer.pipe(Layer.provide(SqliteClient.layer({ filename: ':memory:' }))),
     AgentSignals.layer,
   );
-  return { apple, layer: Layer.mergeAll(backend, agents), reminders };
+  return { apple, during, googleCalendars, layer: Layer.mergeAll(backend, agents), reminders };
 };
 
 let nextAgent = 0;

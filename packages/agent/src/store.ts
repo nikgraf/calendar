@@ -4,7 +4,7 @@ import type { ResolvedMigration } from 'effect/sql/Migrator';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import type { AgentErrorJson } from './errors.ts';
-import { AgentPolicy, EMPTY_POLICY } from './policy.ts';
+import { AgentPolicy, type CalendarGrant, EMPTY_POLICY } from './policy.ts';
 
 /**
  * The agent store: who may connect, and what they asked for. It lives in
@@ -177,6 +177,14 @@ const requestFromRow = (row: RequestRow): AgentRequestRecord => {
 };
 
 export interface AgentRepoShape {
+  /**
+   * Adds `grant` to an agent's policy, in place of any entry for that
+   * calendar. The read and the write are one transaction, so the grant
+   * lands on whatever the user saved last, never on an older copy of it.
+   * False when the agent is gone, or holds a policy this build cannot read
+   * (it grants nothing, and stays as it is).
+   */
+  readonly addCalendarGrant: (id: string, grant: CalendarGrant) => Effect.Effect<boolean, SqlError>;
   readonly count: () => Effect.Effect<number, SqlError>;
   readonly findByTokenHash: (tokenHash: string) => Effect.Effect<AgentRecord | undefined, SqlError>;
   readonly get: (id: string) => Effect.Effect<AgentRecord | undefined, SqlError>;
@@ -201,6 +209,28 @@ const encodePolicy = (policy: AgentPolicy): string => JSON.stringify(policy);
 const makeAgentRepo: Effect.Effect<AgentRepoShape, never, SqlClient> = Effect.gen(function* () {
   const sql = yield* SqlClient;
   return {
+    addCalendarGrant: (id, grant) =>
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const rows = yield* sql<{
+            readonly policy: string;
+          }>`SELECT policy FROM agents WHERE id = ${id}`;
+          const current =
+            rows[0] === undefined ? Option.none() : decodePolicy(parseJson(rows[0].policy));
+          if (Option.isNone(current)) {
+            return false;
+          }
+          const calendars = [
+            ...current.value.calendars.filter(
+              (entry) =>
+                entry.accountId !== grant.accountId || entry.calendarId !== grant.calendarId,
+            ),
+            grant,
+          ];
+          yield* sql`UPDATE agents SET policy = ${encodePolicy({ ...current.value, calendars })} WHERE id = ${id}`;
+          return true;
+        }),
+      ),
     count: () =>
       Effect.map(
         sql<{ readonly total: number }>`SELECT COUNT(*) AS total FROM agents`,
