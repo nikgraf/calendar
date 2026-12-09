@@ -7,8 +7,27 @@ const SLIDE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 /** How long past its length a slide may run before its ghost goes anyway (a window drawing no frames). */
 const GRACE_MS = 120;
 
-/** What a ghost keeps of its content: nothing a spec or a lookup could take for the live column. */
-const UNMARKED = ['data-testid', 'data-panel-kind'] as const;
+/**
+ * The page's own rules, for a ghost drawn in a shadow root, which the
+ * page's stylesheets don't reach. The theme's variables need none: they
+ * are inherited through the host.
+ */
+const pageRules = (): CSSStyleSheet => {
+  const rules: Array<string> = [];
+  for (const source of document.styleSheets) {
+    try {
+      for (const rule of source.cssRules) {
+        rules.push(rule.cssText);
+      }
+    } catch {
+      // A sheet from another origin (a web font's) keeps its rules to itself.
+      continue;
+    }
+  }
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(rules.join('\n'));
+  return sheet;
+};
 
 /**
  * A column at the window's edge that slides open and shut: the sidebar on
@@ -21,10 +40,11 @@ const UNMARKED = ['data-testid', 'data-panel-kind'] as const;
  * The content is mounted only while the column is open, as it was before
  * the slide: closing unmounts it at once, so its effects (an editor's
  * drafts on the grid among them) and its test ids go at the click. What
- * slides out is its last DOM, kept as a ghost (inert, hidden from
- * assistive tech, its test ids taken off) until the slide ends, or just
- * past its length should the window draw no frames. Under Reduce Motion
- * the column opens and shuts at once.
+ * slides out is its last DOM, kept as a ghost until the slide ends, or
+ * just past its length should the window draw no frames: inert, hidden
+ * from assistive tech, and in a shadow root, so no lookup of the page
+ * (a spec's, a button found by its text) takes it for the live column.
+ * Under Reduce Motion the column opens and shuts at once.
  */
 export function SlidingColumn({
   children,
@@ -48,7 +68,7 @@ export function SlidingColumn({
 
   const dropGhost = () => {
     clearTimeout(timer.current);
-    ghost.current?.replaceChildren();
+    ghost.current?.shadowRoot?.replaceChildren();
   };
 
   // Before paint, in the commit that took the content away: no frame without it.
@@ -61,15 +81,13 @@ export function SlidingColumn({
       return;
     }
     content.current = null;
-    if (reduced) {
+    const host = ghost.current;
+    if (reduced || host === null) {
       return;
     }
-    for (const element of [last, ...last.querySelectorAll(UNMARKED.map((a) => `[${a}]`).join())]) {
-      for (const attribute of UNMARKED) {
-        element.removeAttribute(attribute);
-      }
-    }
-    ghost.current?.replaceChildren(last);
+    const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+    root.adoptedStyleSheets = [pageRules()];
+    root.replaceChildren(last);
     timer.current = setTimeout(dropGhost, SLIDE_MS + GRACE_MS);
   }, [open, reduced]);
   useEffect(() => () => clearTimeout(timer.current), []);
