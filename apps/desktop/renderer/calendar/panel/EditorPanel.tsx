@@ -17,6 +17,7 @@ import {
   openingWords,
   stepName,
   stepSource,
+  useLatched,
   useMarkLesson,
   useMoveConfirmation,
   useThreadEditor,
@@ -381,17 +382,12 @@ export function EditorPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the first answer only
   }, [availability.status]);
   // The demo went on until the model came: the banner says it is here.
-  const [demoed, setDemoed] = useState(demo);
-  useEffect(() => {
-    if (demo) {
-      setDemoed(true);
-    }
-  }, [demo]);
+  const demoed = useLatched(demo);
   // The Create lesson's frame, over either view.
   const lessonBanner = lesson ? (
     <LessonFrame
       id={lesson}
-      model={demo || demoed ? modelState : undefined}
+      model={demoed ? modelState : undefined}
       onSkip={lessonOpen ? onCancel : undefined}
     />
   ) : null;

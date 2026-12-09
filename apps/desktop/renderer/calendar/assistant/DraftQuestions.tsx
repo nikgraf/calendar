@@ -57,9 +57,14 @@ export function DraftQuestions({
   // A lone place taken, and names nobody has: told, not asked.
   const lonePlace = placeChoice && !isPlaceQuestion(placeChoice) ? placeChoice : undefined;
   const notes = inviteeChoices.filter((choice) => !isGuestQuestion(choice));
-  if (
-    !(threadNote || threadSlots || scoped || editor.questions.current || lonePlace || notes.length)
-  ) {
+  if (!(
+    threadNote ||
+    threadSlots ||
+    scoped ||
+    editor.questions.current ||
+    lonePlace ||
+    notes.length
+  )) {
     return null;
   }
   return (
