@@ -9,7 +9,7 @@ import { DeviceContacts } from './deviceContacts.ts';
 import { loadDictationVocabulary } from './dictationVocabulary.ts';
 
 const contact = (displayName: string) =>
-  new Contact({
+  Contact.make({
     displayName,
     email: `${displayName}@example.com`,
     id: displayName,
@@ -21,7 +21,7 @@ const setup = () => {
   const state = { appleFailing: true, contactReads: 0 };
   const layer = Layer.mergeAll(
     Layer.succeed(AccountRepo, {
-      list: () => Effect.succeed([]),
+      list: Effect.succeed([]),
     } as unknown as AccountRepo['Service']),
     Layer.succeed(CalendarRepo, {
       list: () => Effect.succeed([]),
@@ -32,7 +32,7 @@ const setup = () => {
           masters: [],
           overrides: [],
           singles: [
-            new EventRecord({
+            EventRecord.make({
               accountId: 'acc',
               calendarId: 'cal',
               endUtc: -3_600_000,
@@ -53,19 +53,19 @@ const setup = () => {
     Layer.succeed(AppleCalendarEvents, {
       eventsInRangeOrFail: () =>
         state.appleFailing
-          ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+          ? Effect.fail(AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }))
           : Effect.succeed([]),
     } as unknown as AppleCalendarEvents['Service']),
     Layer.succeed(ContactRepo, {
-      listAll: () => Effect.succeed([]),
+      listAll: Effect.succeed([]),
     } as unknown as ContactRepo['Service']),
     Layer.succeed(DeviceContacts, {
-      birthdays: () => Effect.succeed([]),
-      list: () => {
+      birthdays: Effect.succeed([]),
+      list: Effect.sync(() => {
         state.contactReads += 1;
-        return Effect.succeed([contact('Emily Carter')]);
-      },
-      refresh: () => Effect.void,
+        return [contact('Emily Carter')];
+      }),
+      refresh: Effect.void,
     } as unknown as DeviceContacts['Service']),
   );
   return { layer, state };

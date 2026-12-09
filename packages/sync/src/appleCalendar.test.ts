@@ -158,7 +158,7 @@ const fakeWith = () =>
     ],
   });
 
-const appleAccount = new Account({
+const appleAccount = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   displayName: 'Apple Calendar',
@@ -173,7 +173,7 @@ const connected = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(appleAccount);
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -183,7 +183,7 @@ const connected = Effect.gen(function* () {
       tasksEnabled: false,
     }),
   );
-  yield* (yield* SyncEngine).syncAll();
+  yield* (yield* SyncEngine).syncAll;
 });
 
 const eventsInWindow = Effect.gen(function* () {
@@ -222,7 +222,7 @@ describe('Apple Calendar mirror and read-through', () => {
       const repo = yield* CalendarRepo;
       yield* repo.setVisible(APPLE_CALENDAR_ACCOUNT_ID, 'ek-work', false);
       fake.state.calendars.delete('ek-holidays');
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mirrored = new Map(
         (yield* repo.list(APPLE_CALENDAR_ACCOUNT_ID)).map((entry) => [entry.id, entry]),
       );
@@ -321,7 +321,7 @@ describe('Apple Calendar mirror and read-through', () => {
       expect(yield* eventsInWindow).toEqual([]);
       expect(yield* accountStatus).toBe('reauth_required');
       fake.state.authorization = 'fullAccess';
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       expect(yield* accountStatus).toBe('ok');
       expect((yield* eventsInWindow).length).toBeGreaterThan(0);
     }).pipe(Effect.provide(testLayer(fake)));
@@ -336,7 +336,9 @@ describe('Apple Calendar mirror and read-through', () => {
         ...fake.client,
         events: (params) =>
           failing
-            ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+            ? Effect.fail(
+                AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }),
+              )
             : fake.client.events(params),
       };
       return Effect.gen(function* () {
@@ -456,7 +458,7 @@ describe('Apple Calendar mutations', () => {
         mutations.updateEvent({
           accountId: APPLE_CALENDAR_ACCOUNT_ID,
           calendarId: 'ek-home',
-          changes: { reminders: new EventReminders({ overrides: [], useDefault: true }) },
+          changes: { reminders: EventReminders.make({ overrides: [], useDefault: true }) },
           eventId: 'ek-single',
         }),
       );
@@ -464,8 +466,8 @@ describe('Apple Calendar mutations', () => {
       const email = yield* Effect.flip(
         mutations.createEvent({
           ...base,
-          reminders: new EventReminders({
-            overrides: [new ReminderOverride({ method: 'email', minutes: 30 })],
+          reminders: EventReminders.make({
+            overrides: [ReminderOverride.make({ method: 'email', minutes: 30 })],
             useDefault: false,
           }),
         }),

@@ -16,7 +16,7 @@ import {
 } from './taskTiming.ts';
 
 const task = (overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'account-a',
     dueDate: '2026-03-28',
     id: 'task-a',

@@ -5,14 +5,14 @@ import { planTaskReminders } from './taskReminders.ts';
 
 const utc = (iso: string): number => Date.parse(iso);
 
-const inbox = new TaskListInfo({
+const inbox = TaskListInfo.make({
   accountId: 'acc',
   id: 'inbox',
   isVisible: true,
   provider: 'google',
   title: 'Inbox',
 });
-const errands = new TaskListInfo({
+const errands = TaskListInfo.make({
   accountId: APPLE_REMINDERS_ACCOUNT_ID,
   id: 'ek-errands',
   isVisible: true,
@@ -21,7 +21,7 @@ const errands = new TaskListInfo({
 });
 
 const task = (overrides: Partial<TaskRecord> = {}): TaskRecord =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc',
     dueDate: '2026-03-04',
     id: 't1',

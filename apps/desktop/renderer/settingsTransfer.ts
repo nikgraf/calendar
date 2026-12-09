@@ -46,9 +46,8 @@ export const pickSettingsFile = async (mutations: Mutations): Promise<PendingImp
   }
   const document = await Effect.runPromise(
     parseSettingsDocument(opened.text).pipe(
-      Effect.mapError(
-        (error) =>
-          new SettingsParseError({ message: `${shortPath(opened.path)}: ${error.message}` }),
+      Effect.mapError((error) =>
+        SettingsParseError.make({ message: `${shortPath(opened.path)}: ${error.message}` }),
       ),
     ),
   );

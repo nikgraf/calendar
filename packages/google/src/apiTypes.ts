@@ -43,7 +43,7 @@ export const GcalReminders = Schema.Struct({
   ),
   useDefault: Schema.Boolean,
 });
-export type GcalReminders = Schema.Schema.Type<typeof GcalReminders>;
+export type GcalReminders = typeof GcalReminders.Type;
 
 export const GcalEvent = Schema.Struct({
   attendees: Schema.optional(Schema.Array(GcalAttendee)),
@@ -75,7 +75,7 @@ export const GcalEvent = Schema.Struct({
   /** 'private' | 'confidential' | 'public'; absent means the calendar's default. */
   visibility: Schema.optional(Schema.String),
 });
-export type GcalEvent = Schema.Schema.Type<typeof GcalEvent>;
+export type GcalEvent = typeof GcalEvent.Type;
 
 export const GcalEventsPage = Schema.Struct({
   items: Schema.optional(Schema.Array(GcalEvent)),
@@ -83,7 +83,7 @@ export const GcalEventsPage = Schema.Struct({
   nextSyncToken: Schema.optional(Schema.String),
   timeZone: Schema.optional(Schema.String),
 });
-export type GcalEventsPage = Schema.Schema.Type<typeof GcalEventsPage>;
+export type GcalEventsPage = typeof GcalEventsPage.Type;
 
 export const GcalCalendarListEntry = Schema.Struct({
   accessRole: Schema.optional(Schema.String),
@@ -101,14 +101,14 @@ export const GcalCalendarListEntry = Schema.Struct({
   summaryOverride: Schema.optional(Schema.String),
   timeZone: Schema.optional(Schema.String),
 });
-export type GcalCalendarListEntry = Schema.Schema.Type<typeof GcalCalendarListEntry>;
+export type GcalCalendarListEntry = typeof GcalCalendarListEntry.Type;
 
 export const GcalCalendarListPage = Schema.Struct({
   items: Schema.optional(Schema.Array(GcalCalendarListEntry)),
   nextPageToken: Schema.optional(Schema.String),
   nextSyncToken: Schema.optional(Schema.String),
 });
-export type GcalCalendarListPage = Schema.Schema.Type<typeof GcalCalendarListPage>;
+export type GcalCalendarListPage = typeof GcalCalendarListPage.Type;
 
 export const GcalColors = Schema.Struct({
   calendar: Schema.optional(
@@ -121,7 +121,7 @@ export const GcalColors = Schema.Struct({
     ),
   ),
 });
-export type GcalColors = Schema.Schema.Type<typeof GcalColors>;
+export type GcalColors = typeof GcalColors.Type;
 
 /** Fields we send on events.insert / events.patch. */
 export interface GcalEventInput {
@@ -177,7 +177,7 @@ export const GcalCalendar = Schema.Struct({
   summary: Schema.optional(Schema.String),
   timeZone: Schema.optional(Schema.String),
 });
-export type GcalCalendar = Schema.Schema.Type<typeof GcalCalendar>;
+export type GcalCalendar = typeof GcalCalendar.Type;
 
 /** start/end in a PATCH: Google merges the fields into the stored time; null removes one. */
 export interface GcalTimePatch {
@@ -197,13 +197,13 @@ export const GcalTaskList = Schema.Struct({
   title: Schema.optional(Schema.String),
   updated: Schema.optional(Schema.String),
 });
-export type GcalTaskList = Schema.Schema.Type<typeof GcalTaskList>;
+export type GcalTaskList = typeof GcalTaskList.Type;
 
 export const GcalTaskListsPage = Schema.Struct({
   items: Schema.optional(Schema.Array(GcalTaskList)),
   nextPageToken: Schema.optional(Schema.String),
 });
-export type GcalTaskListsPage = Schema.Schema.Type<typeof GcalTaskListsPage>;
+export type GcalTaskListsPage = typeof GcalTaskListsPage.Type;
 
 export const GcalTask = Schema.Struct({
   completed: Schema.optional(Schema.String),
@@ -219,13 +219,13 @@ export const GcalTask = Schema.Struct({
   updated: Schema.optional(Schema.String),
   webViewLink: Schema.optional(Schema.String),
 });
-export type GcalTask = Schema.Schema.Type<typeof GcalTask>;
+export type GcalTask = typeof GcalTask.Type;
 
 export const GcalTasksPage = Schema.Struct({
   items: Schema.optional(Schema.Array(GcalTask)),
   nextPageToken: Schema.optional(Schema.String),
 });
-export type GcalTasksPage = Schema.Schema.Type<typeof GcalTasksPage>;
+export type GcalTasksPage = typeof GcalTasksPage.Type;
 
 /** People API person, trimmed to the fields the contacts cache reads. */
 export const GcalPerson = Schema.Struct({
@@ -266,7 +266,7 @@ export const GcalPerson = Schema.Struct({
   ),
   resourceName: Schema.String,
 });
-export type GcalPerson = Schema.Schema.Type<typeof GcalPerson>;
+export type GcalPerson = typeof GcalPerson.Type;
 
 /** people.connections.list (`connections`) and otherContacts.list (`otherContacts`) share paging. */
 export const GcalPeoplePage = Schema.Struct({
@@ -275,4 +275,4 @@ export const GcalPeoplePage = Schema.Struct({
   nextSyncToken: Schema.optional(Schema.String),
   otherContacts: Schema.optional(Schema.Array(GcalPerson)),
 });
-export type GcalPeoplePage = Schema.Schema.Type<typeof GcalPeoplePage>;
+export type GcalPeoplePage = typeof GcalPeoplePage.Type;

@@ -1,5 +1,5 @@
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from 'effect/http';
 import { describe } from 'vite-plus/test';
 import { TokenManager, type TokenManagerShape } from './oauth/tokenManager.ts';
@@ -25,13 +25,16 @@ const clientLayer = (
       Layer.succeed(
         HttpClient.HttpClient,
         HttpClient.make((request) =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
             recorded.push(request);
             const next = responses.shift() ?? { status: 500 };
             const status = next.status ?? 200;
+            const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+              next.body ?? {},
+            ).pipe(Effect.orDie);
             return HttpClientResponse.fromWeb(
               request,
-              new Response(status === 204 ? null : JSON.stringify(next.body ?? {}), {
+              new Response(status === 204 ? null : text, {
                 headers: { 'content-type': 'application/json' },
                 status,
               }),

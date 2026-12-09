@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { eventReadout } from './eventReadout.ts';
 
 const event = (overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: Date.parse('2026-03-05T00:15:00Z'),
@@ -55,8 +55,8 @@ describe('eventReadout', () => {
   });
 
   it('carries the notes, the place and the guests, leaving rooms out', () => {
-    const ana = new Attendee({ email: 'ana@example.com', responseStatus: 'accepted' });
-    const room = new Attendee({
+    const ana = Attendee.make({ email: 'ana@example.com', responseStatus: 'accepted' });
+    const room = Attendee.make({
       displayName: 'Room 4B',
       email: 'room-4b@resource.calendar.google.com',
       isResource: true,

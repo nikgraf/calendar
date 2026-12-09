@@ -16,7 +16,7 @@ import { type App, launchApp } from './harness.ts';
 // and nothing depends on the date.
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -27,7 +27,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',

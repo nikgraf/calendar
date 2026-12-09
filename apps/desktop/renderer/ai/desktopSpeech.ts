@@ -78,10 +78,10 @@ let preparedFor: string | undefined;
 const prepareIn = async (locale: string, second: string) => {
   const result = await window.calendarBridge.modelPrepareSpeech(locale, second);
   if (result.denied) {
-    throw new MicrophoneDeniedError({ message: 'Microphone access was declined.' });
+    throw MicrophoneDeniedError.make({ message: 'Microphone access was declined.' });
   }
   if (!result.prepared) {
-    throw new SpeechUnsupportedError({ message: 'Dictation assets are unavailable.' });
+    throw SpeechUnsupportedError.make({ message: 'Dictation assets are unavailable.' });
   }
   preparedFor = `${locale} ${second}`;
 };
@@ -181,7 +181,7 @@ export const desktopSpeech: SpeechToText = {
         },
       });
     } catch {
-      throw new MicrophoneDeniedError({ message: 'Microphone access was declined.' });
+      throw MicrophoneDeniedError.make({ message: 'Microphone access was declined.' });
     }
     let context: AudioContext | undefined;
     let started: { readonly session: number; readonly sources: SpeechStart['sources'] } | undefined;

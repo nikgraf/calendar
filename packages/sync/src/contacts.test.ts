@@ -71,10 +71,10 @@ const peopleClient = (
       return Effect.succeed({});
     }
     if (page === 'expired') {
-      return Effect.fail(new SyncTokenExpiredError({ calendarId: '' }));
+      return Effect.fail(SyncTokenExpiredError.make({ calendarId: '' }));
     }
     if (page === 'scope') {
-      return Effect.fail(new InsufficientScopeError({ message: 'scope' }));
+      return Effect.fail(InsufficientScopeError.make({ message: 'scope' }));
     }
     return Effect.succeed(page);
   };
@@ -102,7 +102,7 @@ const seedAccount = (contactsEnabled: boolean) =>
   Effect.gen(function* () {
     const accounts = yield* AccountRepo;
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled,
         createdAt: 1,
         email: 'nik@example.com',
@@ -148,7 +148,7 @@ describe('contacts sync', () => {
     );
     return Effect.gen(function* () {
       yield* seedAccount(true);
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const rows = yield* (yield* ContactRepo).listByAccount('acc-1');
       expect(emails(rows).sort()).toEqual([
         'alice@example.com',
@@ -190,8 +190,8 @@ describe('contacts sync', () => {
     return Effect.gen(function* () {
       yield* seedAccount(true);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
-      yield* engine.syncAll();
+      yield* engine.syncAll;
+      yield* engine.syncAll;
       const rows = yield* (yield* ContactRepo).listByAccount('acc-1');
       // Bob is gone; Alice's old address went with her re-sent person.
       expect(emails(rows)).toEqual(['alice@new.example']);
@@ -221,8 +221,8 @@ describe('contacts sync', () => {
     return Effect.gen(function* () {
       yield* seedAccount(true);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
-      yield* engine.syncAll();
+      yield* engine.syncAll;
+      yield* engine.syncAll;
       expect(yield* (yield* ContactRepo).listByAccount('acc-1')).toEqual([]);
       expect((yield* (yield* SyncStateRepo).get('acc-1', 'contacts:connections'))?.syncToken).toBe(
         'conn-2',
@@ -242,8 +242,8 @@ describe('contacts sync', () => {
     return Effect.gen(function* () {
       yield* seedAccount(true);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
-      yield* engine.syncAll();
+      yield* engine.syncAll;
+      yield* engine.syncAll;
       expect(emails(yield* (yield* ContactRepo).listByAccount('acc-1'))).toEqual([
         'fresh@example.com',
       ]);
@@ -288,8 +288,8 @@ describe('contacts sync', () => {
       });
       return Effect.gen(function* () {
         yield* seedAccount(true);
-        yield* (yield* SyncEngine).syncAll();
-        const rows = yield* (yield* BirthdayRepo).listAll();
+        yield* (yield* SyncEngine).syncAll;
+        const rows = yield* (yield* BirthdayRepo).listAll;
         expect(rows.map((row) => [row.resourceName, row.displayName, row.year])).toEqual([
           ['people/c1', 'No Email', 1994],
           ['people/c2', 'Bob', undefined],
@@ -327,9 +327,9 @@ describe('contacts sync', () => {
       return Effect.gen(function* () {
         yield* seedAccount(true);
         const engine = yield* SyncEngine;
-        yield* engine.syncAll();
-        yield* engine.syncAll();
-        const rows = yield* (yield* BirthdayRepo).listAll();
+        yield* engine.syncAll;
+        yield* engine.syncAll;
+        const rows = yield* (yield* BirthdayRepo).listAll;
         expect(rows.map((row) => row.resourceName)).toEqual(['people/c3']);
       }).pipe(Effect.provide(testLayer(client)));
     },
@@ -339,8 +339,8 @@ describe('contacts sync', () => {
     const client = peopleClient({ connections: ['scope'], other: [] });
     return Effect.gen(function* () {
       yield* seedAccount(true);
-      yield* (yield* SyncEngine).syncAll();
-      const [account] = yield* (yield* AccountRepo).list();
+      yield* (yield* SyncEngine).syncAll;
+      const [account] = yield* (yield* AccountRepo).list;
       expect(account?.contactsEnabled).toBe(false);
       expect(account?.status).toBe('ok');
     }).pipe(Effect.provide(testLayer(client)));
@@ -351,7 +351,7 @@ describe('contacts sync', () => {
     const client = peopleClient({ connections: [], other: [] }, calls);
     return Effect.gen(function* () {
       yield* seedAccount(false);
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       expect(calls).toEqual([]);
     }).pipe(Effect.provide(testLayer(client)));
   });

@@ -1,6 +1,6 @@
 import { BirthdayRepo, ContactRepo, SyncStateRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Config, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
   LIVE_ACCOUNT_ID,
@@ -34,9 +34,11 @@ describe('live Google: People', () => {
         expect(contact.email).toBe(contact.email.toLowerCase());
         expect(contact.source).toBe('google');
       }
-      const birthdayName = process.env['GOOGLE_LIVE_BIRTHDAY_NAME'];
+      const birthdayName = yield* Config.String('GOOGLE_LIVE_BIRTHDAY_NAME').pipe(
+        Config.withDefault(''),
+      );
       if (birthdayName) {
-        const birthdays = yield* (yield* BirthdayRepo).listAll();
+        const birthdays = yield* (yield* BirthdayRepo).listAll;
         expect(birthdays.map((row) => row.displayName)).toContain(birthdayName);
       }
     }).pipe(Effect.provide(liveEngineLayer(config))),

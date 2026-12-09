@@ -24,7 +24,7 @@ const event = (
   start: readonly [number, number],
   end: readonly [number, number],
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId,
     endUtc: todayAt(...end),
@@ -41,7 +41,7 @@ const event = (
   });
 
 const calendar = (id: string, summary: string, colorHex: string, isPrimary = false) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc-e2e',
     colorHex,
@@ -74,7 +74,7 @@ const events = [
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',

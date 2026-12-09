@@ -13,7 +13,7 @@ import {
 } from '@calendar/google';
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
-import { Context, Data, Effect, Layer, ManagedRuntime } from 'effect';
+import { Context, Effect, Layer, ManagedRuntime, Schema } from 'effect';
 import { liveCredentials } from './liveCredentials.ts';
 import { LIVE_ACCOUNT_ID, liveWireLayer } from './liveWire.ts';
 import type { HttpClient } from 'effect/http';
@@ -128,10 +128,13 @@ export const liveGoogleLayer = (
 export const scratchName = (config: Pick<LiveGoogleConfig, 'runTag'>, suffix?: string): string =>
   scratchNameFor(config.runTag, suffix);
 
-export class LiveGoogleError extends Data.TaggedError('LiveGoogleError')<{
-  readonly cause: unknown;
-  readonly message: string;
-}> {}
+export class LiveGoogleError extends Schema.TaggedError<
+  LiveGoogleError,
+  { readonly brand: unique symbol }
+>()('LiveGoogleError', {
+  cause: Schema.Defect(),
+  message: Schema.String,
+}) {}
 
 type ScratchError = LiveGoogleError | ReauthRequiredError | TokenRefreshError;
 
@@ -223,7 +226,7 @@ const makeLiveScratch = (accountId: string): Effect.Effect<LiveScratchShape, nev
         const token = yield* tokenManager.getAccessToken(accountId);
         return yield* Effect.tryPromise({
           catch: (cause) =>
-            new LiveGoogleError({
+            LiveGoogleError.make({
               cause,
               message: cause instanceof Error ? cause.message : String(cause),
             }),
@@ -262,7 +265,7 @@ const makeLiveScratch = (accountId: string): Effect.Effect<LiveScratchShape, nev
   });
 
 export class LiveScratch extends Context.Service<LiveScratch, LiveScratchShape>()(
-  'sync/testing/LiveScratch',
+  '@calendar/sync/testing/liveGoogle/LiveScratch',
 ) {
   static readonly layer: Layer.Layer<LiveScratch, never, TokenManager> = Layer.effect(LiveScratch)(
     makeLiveScratch(LIVE_ACCOUNT_ID),

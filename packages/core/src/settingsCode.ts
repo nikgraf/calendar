@@ -189,7 +189,7 @@ export const encodeSettingsCode = (document: SettingsDocument): string => {
   return `${SETTINGS_CODE_PREFIX}:${SETTINGS_CODE_VERSION}:${base32Encode(packed)}`;
 };
 
-const fail = (message: string) => Effect.fail(new SettingsCodeError({ message }));
+const fail = (message: string) => Effect.fail(SettingsCodeError.make({ message }));
 
 /**
  * Text that holds a code → the document it carries, through the same
@@ -225,14 +225,14 @@ export const decodeSettingsCode = (
     const out = new Uint8Array(MAX_INFLATED_BYTES + 1);
     const inflated = yield* Effect.try({
       catch: () =>
-        new SettingsCodeError({ message: 'The code is damaged or incomplete; read it again.' }),
+        SettingsCodeError.make({ message: 'The code is damaged or incomplete; read it again.' }),
       try: () => inflateSync(packed, { out }),
     });
     if (inflated.length > MAX_INFLATED_BYTES) {
       return yield* fail('The code expands to more than a settings document can be.');
     }
     return yield* parseSettingsDocument(strFromU8(inflated), options).pipe(
-      Effect.mapError((error) => new SettingsCodeError({ message: error.message })),
+      Effect.mapError((error) => SettingsCodeError.make({ message: error.message })),
     );
   });
 
@@ -251,7 +251,7 @@ export const settingsCodeQr = (
   code: string,
 ): Effect.Effect<SettingsQr, SettingsCodeTooLargeError> =>
   Effect.try({
-    catch: () => new SettingsCodeTooLargeError({ length: code.length }),
+    catch: () => SettingsCodeTooLargeError.make({ length: code.length }),
     try: () => {
       const modules = encodeQR(code, 'raw', { border: QUIET_ZONE, ecc: 'medium' });
       // A version-v symbol is 17 + 4v modules a side, before the quiet zone.

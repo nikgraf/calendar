@@ -56,7 +56,7 @@ const {
 const TZ = 'Europe/Vienna';
 
 const event = (title: string) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     endUtc: Date.parse('2026-09-22T08:00:00Z'),

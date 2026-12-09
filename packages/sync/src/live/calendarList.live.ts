@@ -1,7 +1,7 @@
 import { eventsScope } from '@calendar/core';
 import { CalendarRepo, EventRepo, SyncStateRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
   LIVE_ACCOUNT_ID,
@@ -34,7 +34,7 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
         expect((yield* calendars.list(LIVE_ACCOUNT_ID)).some((entry) => entry.id === id)).toBe(
           false,
         );
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const row = (yield* calendars.list(LIVE_ACCOUNT_ID)).find((entry) => entry.id === id);
         expect(row?.accessRole).toBe('owner');
 
@@ -53,7 +53,7 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
         expect((yield* state.get(LIVE_ACCOUNT_ID, eventsScope(id)))?.syncToken).toBeTruthy();
 
         yield* scratch.deleteCalendar(id);
-        const deletedAt = Date.now();
+        const deletedAt = yield* Clock.currentTimeMillis;
         const purged = Effect.map(
           calendars.list(LIVE_ACCOUNT_ID),
           (rows) => !rows.some((entry) => entry.id === id),
@@ -66,8 +66,8 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
         // Google's to decide: past three minutes on three nightlies, five
         // to six in a probe. Poll for six.
         let removed = false;
-        while (!removed && Date.now() < deletedAt + 360_000) {
-          yield* engine.syncAll();
+        while (!removed && (yield* Clock.currentTimeMillis) < deletedAt + 360_000) {
+          yield* engine.syncAll;
           removed = yield* purged;
           if (!removed) {
             yield* Effect.sleep('10 seconds');
@@ -85,14 +85,14 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
           );
           const served = (yield* deletedStatus(scratch, id, record.id)) === 'confirmed';
           if (listed || served) {
-            const seconds = Math.round((Date.now() - deletedAt) / 1000);
+            const seconds = Math.round(((yield* Clock.currentTimeMillis) - deletedAt) / 1000);
             ctx.skip(
               `Google still ${listed ? 'lists the calendar' : 'serves its event'} ${seconds} s after deleting it`,
             );
           }
           // Gone on Google: one pass may only meet the 404, the next relists.
           for (let pass = 0; pass < 2 && !removed; pass++) {
-            yield* engine.syncAll();
+            yield* engine.syncAll;
             removed = yield* purged;
           }
         }

@@ -1,10 +1,11 @@
 import { type SyncState } from '@calendar/core';
-import { Context, Effect, Layer } from 'effect';
+import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SYNC_STATE_KEY } from './keys.ts';
-import { syncStateFromRow, type SyncStateRow } from './rows.ts';
+import { syncStateFromRow, SyncStateRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 import { accountGuard } from './repoShared.ts';
 
 /** Per account: how many event calendars are still on their first full list. */
@@ -24,13 +25,10 @@ export interface SyncStateRepoShape {
    * still exist count — a leftover row cannot pin the line forever. Feeds
    * the Settings "Importing history…" line.
    */
-  readonly summarizeEvents: () => Effect.Effect<ReadonlyArray<EventsSyncSummary>, SqlError>;
+  readonly summarizeEvents: Effect.Effect<ReadonlyArray<EventsSyncSummary>, SqlError>;
 }
 
-interface SummaryRow {
-  readonly account_id: string;
-  readonly importing: number;
-}
+const SummaryRow = Schema.Struct({ account_id: Schema.String, importing: Schema.Finite });
 
 const makeSyncStateRepo: Effect.Effect<SyncStateRepoShape, never, Reactivity | SqlClient> =
   Effect.gen(function* () {
@@ -39,8 +37,8 @@ const makeSyncStateRepo: Effect.Effect<SyncStateRepoShape, never, Reactivity | S
     return {
       get: (accountId, scope) =>
         Effect.map(
-          sql<SyncStateRow>`SELECT * FROM sync_state
-            WHERE account_id = ${accountId} AND scope = ${scope}`,
+          sql`SELECT * FROM sync_state
+            WHERE account_id = ${accountId} AND scope = ${scope}`.pipe(rowsOf(SyncStateRow)),
           (rows) => (rows[0] ? syncStateFromRow(rows[0]) : null),
         ),
       remove: (accountId, scope) =>
@@ -66,21 +64,20 @@ const makeSyncStateRepo: Effect.Effect<SyncStateRepoShape, never, Reactivity | S
               status = excluded.status
           `),
         ),
-      summarizeEvents: () =>
-        Effect.map(
-          sql<SummaryRow>`
+      summarizeEvents: Effect.map(
+        sql`
             SELECT s.account_id,
                    SUM(s.sync_token IS NULL OR s.status = 'syncing') AS importing
             FROM sync_state s
             JOIN calendars c ON c.account_id = s.account_id AND s.scope = 'events:' || c.id
-            GROUP BY s.account_id ORDER BY s.account_id`,
-          (rows) => rows.map((row) => ({ accountId: row.account_id, importing: row.importing })),
-        ),
+            GROUP BY s.account_id ORDER BY s.account_id`.pipe(rowsOf(SummaryRow)),
+        (rows) => rows.map((row) => ({ accountId: row.account_id, importing: row.importing })),
+      ),
     };
   });
 
 export class SyncStateRepo extends Context.Service<SyncStateRepo, SyncStateRepoShape>()(
-  'db/SyncStateRepo',
+  '@calendar/db/syncStateRepo',
 ) {
   static readonly layer: Layer.Layer<SyncStateRepo, never, Reactivity | SqlClient> =
     Layer.effect(SyncStateRepo)(makeSyncStateRepo);

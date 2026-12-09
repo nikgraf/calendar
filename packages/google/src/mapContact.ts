@@ -26,7 +26,7 @@ export const mapPersonContacts = (
     }
     seen.add(key);
     out.push(
-      new GoogleContact({
+      GoogleContact.make({
         accountId: context.accountId,
         displayName,
         email,
@@ -69,7 +69,7 @@ export const mapPersonBirthday = (
   if (!displayName) {
     return undefined;
   }
-  return new GoogleBirthday({
+  return GoogleBirthday.make({
     accountId: context.accountId,
     day: date.day,
     displayName,

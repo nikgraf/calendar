@@ -177,7 +177,7 @@ export const taskValuesToEventValues = (
   const times = slotTimes({ endMinute: startMinute + 60, startMinute });
   const popups = values.alarms
     .filter((offset) => offset <= 0)
-    .map((offset) => new ReminderOverride({ method: 'popup', minutes: -offset }));
+    .map((offset) => ReminderOverride.make({ method: 'popup', minutes: -offset }));
   const description = nonEmpty(values.notes);
   return {
     attendees: [],
@@ -189,7 +189,7 @@ export const taskValuesToEventValues = (
     // No alarms: the same reminders a new event gets (its calendar's
     // defaults on Google, none on Apple).
     reminders: canonicalReminders(
-      new EventReminders({
+      EventReminders.make({
         overrides: popups,
         useDefault: popups.length === 0 && target === 'google',
       }),

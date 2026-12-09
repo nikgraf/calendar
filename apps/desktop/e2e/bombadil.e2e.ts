@@ -34,7 +34,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
       today.add({ days: 1 }).toString(),
       today.add({ months: 1 }).toString(),
     ];
-    const original = new EventRecord({
+    const original = EventRecord.make({
       accountId: 'acc-bombadil',
       calendarId: 'cal-bombadil',
       endUtc: at(dates[0]!, '11:00'),
@@ -52,7 +52,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
     const app = await launchApp(
       {
         accounts: [
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: 'bombadil@example.com',
@@ -63,7 +63,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
           }),
         ],
         calendars: [
-          new CalendarInfo({
+          CalendarInfo.make({
             accessRole: 'owner',
             accountId: 'acc-bombadil',
             colorHex: '#3b82f6',

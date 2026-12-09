@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { type KeychainStorage, makeKeychainTokenStore } from './tokenStore.ts';
 
 const tokens = (accessToken: string) =>
-  new TokenSet({ accessToken, expiresAt: 1, refreshToken: 'refresh-1', scopes: ['calendar'] });
+  TokenSet.make({ accessToken, expiresAt: 1, refreshToken: 'refresh-1', scopes: ['calendar'] });
 const raw = (set: TokenSet) => JSON.stringify(Schema.encodeSync(TokenSet)(set));
 
 /** An in-memory Keychain whose writes can be made to fail. */

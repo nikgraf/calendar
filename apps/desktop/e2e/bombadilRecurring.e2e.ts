@@ -183,7 +183,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
     // From two weeks before today (8 to 14 days before the visible week),
     // so a split or a rename has occurrences outside it to leave alone or reach.
     const firstDay = day(today, -14);
-    const seedSeries = new EventRecord({
+    const seedSeries = EventRecord.make({
       accountId: 'acc-bombadil-recurring',
       calendarId: 'cal-bombadil-recurring',
       endUtc: at(firstDay, '09:30'),
@@ -203,7 +203,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
     const app = await launchApp(
       {
         accounts: [
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: 'bombadil@example.com',
@@ -214,7 +214,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
           }),
         ],
         calendars: [
-          new CalendarInfo({
+          CalendarInfo.make({
             accessRole: 'owner',
             accountId: 'acc-bombadil-recurring',
             colorHex: '#3b82f6',

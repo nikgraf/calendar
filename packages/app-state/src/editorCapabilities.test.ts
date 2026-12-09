@@ -8,7 +8,7 @@ import {
 } from './editorModel.ts';
 
 const calendar = (provider: 'apple' | 'google', accessRole: CalendarInfo['accessRole'] = 'owner') =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole,
     accountId: provider === 'apple' ? 'apple-calendar' : 'acc-1',
     colorHex: '#1badf8',

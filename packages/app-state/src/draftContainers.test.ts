@@ -13,7 +13,7 @@ const calendar = (
   summary: string,
   accessRole: CalendarInfo['accessRole'] = 'owner',
 ) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole,
     accountId,
     colorHex: '#123456',
@@ -25,7 +25,7 @@ const calendar = (
     timeZone: 'Europe/Vienna',
   });
 const list = (accountId: string, id: string, title: string, readOnly = false) =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId,
     id,
     isVisible: true,

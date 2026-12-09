@@ -1,4 +1,4 @@
-import { Data } from 'effect';
+import { Schema } from 'effect';
 import type { WordsSource } from './phraseEnd.ts';
 
 /** One recognised span of speech, with the other readings the recogniser weighed for it. */
@@ -45,14 +45,20 @@ export interface PhraseRead {
 }
 
 /** The device or locale cannot transcribe at all — stop offering it. */
-export class SpeechUnsupportedError extends Data.TaggedError('SpeechUnsupportedError')<{
-  readonly message: string;
-}> {}
+export class SpeechUnsupportedError extends Schema.TaggedError<
+  SpeechUnsupportedError,
+  { readonly brand: unique symbol }
+>()('SpeechUnsupportedError', {
+  message: Schema.String,
+}) {}
 
 /** The user declined the microphone; typing still works. */
-export class MicrophoneDeniedError extends Data.TaggedError('MicrophoneDeniedError')<{
-  readonly message: string;
-}> {}
+export class MicrophoneDeniedError extends Schema.TaggedError<
+  MicrophoneDeniedError,
+  { readonly brand: unique symbol }
+>()('MicrophoneDeniedError', {
+  message: Schema.String,
+}) {}
 
 /**
  * On-device speech-to-text, one listening at a time, the same shape on

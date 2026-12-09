@@ -15,7 +15,7 @@ export const MAX_GUESTS = 100;
 export const MAX_RECURRENCE_LINES = 10;
 export const MAX_RECURRENCE_LINE = 500;
 
-export const invalid = (message: string) => Effect.fail(new AgentInvalidInputError({ message }));
+export const invalid = (message: string) => Effect.fail(AgentInvalidInputError.make({ message }));
 
 /** Control characters other than line breaks and tabs, and code points that draw as nothing. */
 const HIDDEN = /(?![\t\n\r])[\p{Cc}\p{Default_Ignorable_Code_Point}]/u;

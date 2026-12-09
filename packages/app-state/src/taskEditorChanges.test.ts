@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { offeredTaskLists, taskEditorChanges, type TaskEditorValues } from './taskEditorChanges.ts';
 
 const listInfo = (overrides: Partial<TaskListInfo>) =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: 'apple-reminders',
     id: 'l',
     isVisible: true,
@@ -19,7 +19,7 @@ const lists = [
 ];
 
 const reminderIn = (listId: string) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'apple-reminders',
     id: 'r',
     listId,

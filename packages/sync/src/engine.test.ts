@@ -43,6 +43,7 @@ import { Deferred, Effect, Fiber, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
+import type { SqlError } from 'effect/sql/SqlError';
 import { describe } from 'vite-plus/test';
 import { SyncEngine } from './engine.ts';
 import { EventMutations } from './mutations.ts';
@@ -87,13 +88,13 @@ const stubClient = (
       return Effect.succeed({ items: [] });
     }
     if (next === 'sync-token-expired') {
-      return Effect.fail(new SyncTokenExpiredError({ calendarId: 'cal-1' }));
+      return Effect.fail(SyncTokenExpiredError.make({ calendarId: 'cal-1' }));
     }
     if (next === 'reauth') {
-      return Effect.fail(new ReauthRequiredError({ accountId: 'acc-1' }));
+      return Effect.fail(ReauthRequiredError.make({ accountId: 'acc-1' }));
     }
     if (next === 'not-found') {
-      return Effect.fail(new NotFoundError({ resource: 'cal-1' }));
+      return Effect.fail(NotFoundError.make({ resource: 'cal-1' }));
     }
     return Effect.succeed(next);
   },
@@ -158,7 +159,7 @@ const engineLayer = (
 const seedAccount = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -217,13 +218,13 @@ const deleteDuringPass = (pass: ReturnType<typeof heldPass>) =>
     yield* seedAccount;
     const engine = yield* SyncEngine;
     const mutations = yield* EventMutations;
-    yield* engine.syncAll();
-    const syncing = yield* Effect.forkChild(engine.syncAll());
+    yield* engine.syncAll;
+    const syncing = yield* Effect.forkChild(engine.syncAll);
     yield* Deferred.await(pass.requested);
     yield* mutations.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: 'evt-1' });
     // The drain the delete kicked: free to land the delete ahead of the
     // page unless the pass holds the queue.
-    const draining = yield* Effect.forkChild(mutations.processPendingOps());
+    const draining = yield* Effect.forkChild(mutations.processPendingOps);
     for (let turn = 0; turn < 50; turn += 1) {
       yield* Effect.yieldNow;
     }
@@ -259,7 +260,7 @@ const invitedOccurrence = (summary: string, etag: string, response: string) => (
 const parkedThen = (then: () => ReturnType<GoogleCalendarClientShape['deleteEvent']>) => {
   let attempts = 0;
   return ({ calendarId, eventId }: { calendarId: string; eventId: string }) =>
-    attempts++ === 0 ? Effect.fail(new ConflictError({ calendarId, eventId })) : then();
+    attempts++ === 0 ? Effect.fail(ConflictError.make({ calendarId, eventId })) : then();
 };
 
 /** A series' rows nothing would ever settle: pending, with no op of theirs queued. */
@@ -285,7 +286,7 @@ const straysOf = (masterId: string) =>
 /** The queued op of one kind for an event. */
 const opOf = (eventId: string, kind: string) =>
   Effect.gen(function* () {
-    const ops = yield* (yield* PendingOpRepo).listAll();
+    const ops = yield* (yield* PendingOpRepo).listAll;
     return ops.find((op) => op.eventId === eventId && op.kind === kind);
   });
 
@@ -294,7 +295,7 @@ const deleting = (online: () => boolean) => {
   const deleted: Array<string> = [];
   const deleteEvent: GoogleCalendarClientShape['deleteEvent'] = ({ eventId }) => {
     if (!online()) {
-      return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+      return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
     }
     deleted.push(eventId);
     return Effect.void;
@@ -303,11 +304,11 @@ const deleting = (online: () => boolean) => {
 };
 
 /** Google's answer to a request made offline. */
-const offline = () => Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+const offline = () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
 
 /** Google's answer to an If-Match that no longer matches. */
 const conflict = ({ calendarId, eventId }: { calendarId: string; eventId: string }) =>
-  Effect.fail(new ConflictError({ calendarId, eventId }));
+  Effect.fail(ConflictError.make({ calendarId, eventId }));
 
 /** Google's copy of an event it inserted. */
 const insertedCopy = (event: GcalEventInput): GcalEvent => ({
@@ -325,7 +326,7 @@ const inserting = (online: () => boolean) => {
   const inserted: Array<string | undefined> = [];
   const insertEvent: GoogleCalendarClientShape['insertEvent'] = ({ event }) => {
     if (!online()) {
-      return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+      return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
     }
     inserted.push(event.summary);
     return Effect.succeed(insertedCopy(event));
@@ -362,8 +363,8 @@ describe('SyncEngine', () => {
         ]),
         patchEvent: () =>
           patchOutcome === 'transient'
-            ? Effect.fail(new ApiUnavailableError({ cause: 'offline' }))
-            : Effect.fail(new GoogleApiError({ message: 'Invalid value', status: 400 })),
+            ? Effect.fail(ApiUnavailableError.make({ cause: 'offline' }))
+            : Effect.fail(GoogleApiError.make({ message: 'Invalid value', status: 400 })),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
@@ -375,7 +376,7 @@ describe('SyncEngine', () => {
           event?.description,
           event?.syncStatus,
         ]);
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const original = (yield* row)[0];
 
         yield* mutations.updateEvent({
@@ -387,11 +388,11 @@ describe('SyncEngine', () => {
         // The push fails transiently: the op stays queued. The next pull
         // carries Google's newer version: the edit still on its way out
         // stays, and what the other device changed shows with it.
-        yield* mutations.processPendingOps();
-        yield* engine.syncAll();
+        yield* mutations.processPendingOps;
+        yield* engine.syncAll;
         expect(yield* row).toEqual(['Local title', 'From elsewhere', 'pending']);
         const ops = yield* PendingOpRepo;
-        const [queued] = yield* ops.listAll();
+        const [queued] = yield* ops.listAll;
         // Nobody is asked: the two changed different things. The edit goes
         // on Google's version now, and that is what it replaces.
         expect(queued).toMatchObject({ baseEtag: '"evt-1-2"', kind: 'update' });
@@ -402,11 +403,11 @@ describe('SyncEngine', () => {
         // Google rejects the edit for good: the row is Google's version, the
         // one the pull brought, at once.
         patchOutcome = 'rejected';
-        for (const op of yield* ops.listAll()) {
+        for (const op of yield* ops.listAll) {
           yield* ops.markFailed(op.id, op.attempts, 0, 'test');
         }
-        yield* mutations.processPendingOps();
-        expect(yield* ops.listAll()).toHaveLength(0);
+        yield* mutations.processPendingOps;
+        expect(yield* ops.listAll).toHaveLength(0);
         expect(yield* row).toEqual([original, 'From elsewhere', 'synced']);
       }).pipe(Effect.provide(engineLayer(client)));
     },
@@ -419,27 +420,27 @@ describe('SyncEngine', () => {
         { items: [timedItem('evt-1', 10)], nextSyncToken: 's1' },
         { items: [serverCopy], nextSyncToken: 's2' },
       ]),
-      patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     };
     return Effect.gen(function* () {
       yield* seedAccount;
       const engine = yield* SyncEngine;
       const mutations = yield* EventMutations;
       const events = yield* EventRepo;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       yield* mutations.updateEvent({
         accountId: 'acc-1',
         calendarId: 'cal-1',
         changes: { title: 'Local title' },
         eventId: 'evt-1',
       });
-      yield* mutations.processPendingOps();
-      yield* engine.syncAll();
+      yield* mutations.processPendingOps;
+      yield* engine.syncAll;
       // The user's version stays on screen, and the edit is parked with
       // Google's for them to choose.
       expect((yield* events.getById('acc-1', 'cal-1', 'evt-1'))?.title).toBe('Local title');
       const ops = yield* PendingOpRepo;
-      const [parked] = yield* ops.listAll();
+      const [parked] = yield* ops.listAll;
       expect(parked?.conflictAt).toBeDefined();
       expect(parked?.beforePayload?.title).toBe('Server title');
       // Discarded, it leaves Google's version, not the one from before the pull.
@@ -460,20 +461,20 @@ describe('SyncEngine', () => {
         // Deleted on Google by another client while the local delete waited.
         { items: [{ id: 'evt-1', status: 'cancelled' }], nextSyncToken: 's2' },
       ]),
-      deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     };
     return Effect.gen(function* () {
       yield* seedAccount;
       const engine = yield* SyncEngine;
       const mutations = yield* EventMutations;
       const events = yield* EventRepo;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       yield* mutations.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: 'evt-1' });
       const ops = yield* PendingOpRepo;
-      expect((yield* ops.listAll())[0]?.beforePayload?.title).toBe('Event evt-1');
+      expect((yield* ops.listAll)[0]?.beforePayload?.title).toBe('Event evt-1');
 
-      yield* engine.syncAll();
-      const [op] = yield* ops.listAll();
+      yield* engine.syncAll;
+      const [op] = yield* ops.listAll;
       expect(op?.kind).toBe('delete');
       expect(op?.beforePayload).toBeNull();
       // Discarding it now must not bring back an event Google removed: the
@@ -504,14 +505,14 @@ describe('SyncEngine', () => {
             nextSyncToken: 's2',
           },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
         const engine = yield* SyncEngine;
         const mutations = yield* EventMutations;
         const events = yield* EventRepo;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         yield* mutations.deleteRecurring({
           accountId: 'acc-1',
           calendarId: 'cal-1',
@@ -520,10 +521,10 @@ describe('SyncEngine', () => {
           scope: 'instance',
         });
         const ops = yield* PendingOpRepo;
-        expect((yield* ops.listAll())[0]?.beforePayload).toBeNull();
+        expect((yield* ops.listAll)[0]?.beforePayload).toBeNull();
 
-        yield* engine.syncAll();
-        const [op] = yield* ops.listAll();
+        yield* engine.syncAll;
+        const [op] = yield* ops.listAll;
         // Google's copy of the occurrence is its cancellation now.
         expect(op?.beforePayload?.status).toBe('cancelled');
         yield* mutations.discardPendingOp(op!.id);
@@ -554,14 +555,14 @@ describe('SyncEngine', () => {
           // Another client renamed the exception meanwhile.
           { items: [exception('Moved again', '"x-2"')], nextSyncToken: 's2' },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
         const engine = yield* SyncEngine;
         const mutations = yield* EventMutations;
         const events = yield* EventRepo;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         yield* mutations.deleteRecurring({
           accountId: 'acc-1',
           calendarId: 'cal-1',
@@ -570,12 +571,12 @@ describe('SyncEngine', () => {
           scope: 'instance',
         });
         const ops = yield* PendingOpRepo;
-        expect((yield* ops.listAll())[0]?.beforePayload?.title).toBe('Moved');
+        expect((yield* ops.listAll)[0]?.beforePayload?.title).toBe('Moved');
 
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         // The pull leaves the tombstone, the user's own, as it is.
         expect((yield* events.getById('acc-1', 'cal-1', instanceId))?.status).toBe('cancelled');
-        const [op] = yield* ops.listAll();
+        const [op] = yield* ops.listAll;
         expect(op?.beforePayload?.title).toBe('Moved again');
         // Still sent on the etag the user deleted: Google's change parks it.
         expect(op?.baseEtag).toBe('"x-1"');
@@ -602,16 +603,16 @@ describe('SyncEngine', () => {
         // delete's If-Match would have parked it.
         expect(deleted).toEqual([]);
         const ops = yield* PendingOpRepo;
-        const [parked] = yield* ops.listAll();
+        const [parked] = yield* ops.listAll;
         expect(parked).toMatchObject({ kind: 'delete' });
         expect(parked?.conflictAt).toBeDefined();
         expect(parked?.beforePayload?.title).toBe('All day');
         // Kept, the delete goes.
         const mutations = yield* EventMutations;
         yield* mutations.resolveConflict({ choice: 'mine', opId: parked!.id });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(deleted).toEqual(['evt-1']);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         expect(yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-1')).toBeNull();
       }).pipe(Effect.provide(engineLayer(pass.client)));
     });
@@ -620,7 +621,7 @@ describe('SyncEngine', () => {
       const pass = heldPass(() => Effect.void);
       return Effect.gen(function* () {
         expect(yield* deleteDuringPass(pass)).toBeNull();
-        const [parked] = yield* (yield* PendingOpRepo).listAll();
+        const [parked] = yield* (yield* PendingOpRepo).listAll;
         yield* (yield* EventMutations).discardPendingOp(parked!.id);
         const row = yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-1');
         expect([row?.title, row?.syncStatus, row?.etag]).toEqual([
@@ -628,7 +629,7 @@ describe('SyncEngine', () => {
           'synced',
           '"evt-1-2"',
         ]);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(Effect.provide(engineLayer(pass.client)));
     });
 
@@ -641,7 +642,7 @@ describe('SyncEngine', () => {
       return Effect.gen(function* () {
         expect(yield* deleteDuringPass(pass)).toBeNull();
         expect(deleted).toEqual(['evt-1']);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-1')).toBeNull();
       }).pipe(Effect.provide(engineLayer(pass.client)));
     });
@@ -681,7 +682,7 @@ describe('SyncEngine', () => {
     /** The first pass, then the series delete, which meets `deleteEvent` on the next push. */
     const syncThenDelete = Effect.gen(function* () {
       yield* seedAccount;
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       yield* (yield* EventMutations).deleteRecurring({
         accountId: 'acc-1',
         calendarId: 'cal-1',
@@ -692,7 +693,7 @@ describe('SyncEngine', () => {
       expect(yield* shown).toEqual([]);
     });
     const seriesDelete = Effect.gen(function* () {
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       return ops.find((op) => op.eventId === 'evt-r' && op.kind === 'delete');
     });
     const july3 = 'evt-r_20260703T100000Z';
@@ -715,13 +716,13 @@ describe('SyncEngine', () => {
     /** Keeps every change Google's newer version parked, and sends what is queued. */
     const keepAllMine = Effect.gen(function* () {
       const mutations = yield* EventMutations;
-      for (const op of yield* (yield* PendingOpRepo).listAll()) {
+      for (const op of yield* (yield* PendingOpRepo).listAll) {
         if (op.conflictAt !== undefined) {
           yield* mutations.resolveConflict({ choice: 'mine', opId: op.id });
         }
       }
-      yield* mutations.retryPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.retryPendingOps;
+      yield* mutations.processPendingOps;
     });
 
     it.effect('a pull that sends the master again leaves the series deleted, and asks', () => {
@@ -733,11 +734,11 @@ describe('SyncEngine', () => {
       // waits for the user, as the 412 of its If-Match would have it.
       const client: GoogleCalendarClientShape = {
         ...stubClient([firstPage, { items: [renamed], nextSyncToken: 's2' }]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* shown).toEqual([]);
         const op = yield* seriesDelete;
         expect(op?.conflictAt).toBeDefined();
@@ -751,7 +752,7 @@ describe('SyncEngine', () => {
         // Discarded, the series is back as Google has it now.
         yield* (yield* EventMutations).discardPendingOp(op!.id);
         expect(yield* shown).toEqual(googleSeries);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* strays).toEqual([]);
       }).pipe(Effect.provide(engineLayer(client)));
     });
@@ -761,16 +762,16 @@ describe('SyncEngine', () => {
       const client: GoogleCalendarClientShape = {
         ...stubClient([firstPage, { items: [renamed], nextSyncToken: 's2' }]),
         deleteEvent: () =>
-          online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* shown).toEqual([]);
 
         online = true;
         yield* keepAllMine;
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* shown).toEqual([]);
       }).pipe(Effect.provide(engineLayer(client)));
     });
@@ -782,15 +783,15 @@ describe('SyncEngine', () => {
           { items: [renamed], nextSyncToken: 's2' },
           { items: [{ id: 'evt-r', status: 'cancelled' }], nextSyncToken: 's3' },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
         const engine = yield* SyncEngine;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* shown).toEqual([]);
         // The delete waits for the user meanwhile.
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* shown).toEqual([]);
         // Google has it no more: discarded, the delete puts nothing back.
         const op = yield* seriesDelete;
@@ -811,13 +812,13 @@ describe('SyncEngine', () => {
             { items: [renamed], nextSyncToken: 's3' },
           ]),
           deleteEvent: () =>
-            online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
           const mutations = yield* EventMutations;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           // "July 3 and following" queues July 3's own delete; the series
           // delete after it no longer finds that row to take.
           const cut = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
@@ -831,14 +832,14 @@ describe('SyncEngine', () => {
             originalStartUtc: Date.parse('2026-07-02T10:00:00Z'),
             scope: 'series',
           });
-          yield* engine.syncAll();
-          yield* engine.syncAll();
+          yield* engine.syncAll;
+          yield* engine.syncAll;
           // Nothing comes back while the deletes wait.
           expect(yield* shown).toEqual([]);
 
           online = true;
           yield* keepAllMine;
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(yield* shown).toEqual([]);
         }).pipe(Effect.provide(engineLayer(client)));
       },
@@ -859,17 +860,17 @@ describe('SyncEngine', () => {
           { items: [renamed], nextSyncToken: 's3' },
         ]),
         deleteEvent: () =>
-          online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         patchEvent: () =>
           online
             ? Effect.succeed(invitedOccurrence('Moved again', '"x-3"', 'accepted'))
-            : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
         const engine = yield* SyncEngine;
         const mutations = yield* EventMutations;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const cut = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
         yield* mutations.respondToEvent({
           accountId: 'acc-1',
@@ -887,13 +888,13 @@ describe('SyncEngine', () => {
           originalStartUtc: Date.parse('2026-07-02T10:00:00Z'),
           scope: 'series',
         });
-        yield* engine.syncAll();
-        yield* engine.syncAll();
+        yield* engine.syncAll;
+        yield* engine.syncAll;
         expect(yield* shown).toEqual([]);
 
         online = true;
         yield* keepAllMine;
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* shown).toEqual([]);
       }).pipe(Effect.provide(engineLayer(client)));
     });
@@ -904,7 +905,7 @@ describe('SyncEngine', () => {
           firstPage,
           { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
@@ -913,7 +914,7 @@ describe('SyncEngine', () => {
         const taken = (yield* seriesDelete)!.beforeOverrides!.find((row) => row.id === july3);
         yield* (yield* EventRepo).upsertMany([taken!]);
 
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         yield* (yield* EventMutations).discardPendingOp((yield* seriesDelete)!.id);
         const row = yield* (yield* EventRepo).getById('acc-1', 'cal-1', july3);
         // Held in the delete instead, the row kept its stale title for good.
@@ -929,13 +930,13 @@ describe('SyncEngine', () => {
             firstPage,
             { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
           ]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
           const mutations = yield* EventMutations;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           const cut = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
           yield* mutations.deleteRecurring({
             ...cut,
@@ -947,9 +948,9 @@ describe('SyncEngine', () => {
             originalStartUtc: Date.parse('2026-07-02T10:00:00Z'),
             scope: 'series',
           });
-          yield* engine.syncAll();
+          yield* engine.syncAll;
 
-          expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.eventId)).toEqual([
+          expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.eventId)).toEqual([
             'evt-r',
           ]);
           yield* discardAsUntried((yield* seriesDelete)!.id);
@@ -971,9 +972,9 @@ describe('SyncEngine', () => {
         deleteEvent: ({ calendarId, eventId }) => {
           if (eventId === 'evt-r' && !parked) {
             parked = true;
-            return Effect.fail(new ConflictError({ calendarId, eventId }));
+            return Effect.fail(ConflictError.make({ calendarId, eventId }));
           }
-          return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
         },
         getEvent: () => Effect.succeed(renamed),
       };
@@ -981,7 +982,7 @@ describe('SyncEngine', () => {
         yield* seedAccount;
         const engine = yield* SyncEngine;
         const mutations = yield* EventMutations;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const cut = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
         yield* mutations.deleteRecurring({
           ...cut,
@@ -993,7 +994,7 @@ describe('SyncEngine', () => {
           originalStartUtc: Date.parse('2026-07-02T10:00:00Z'),
           scope: 'series',
         });
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         yield* mutations.resolveConflict({ choice: 'mine', opId: (yield* seriesDelete)!.id });
 
         yield* mutations.discardPendingOp((yield* seriesDelete)!.id);
@@ -1021,11 +1022,11 @@ describe('SyncEngine', () => {
             nextSyncToken: 's2',
           },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* shown).toEqual([]);
 
         // A discard brings it back as Google sent it.
@@ -1045,13 +1046,13 @@ describe('SyncEngine', () => {
           { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
           { items: [renamed], nextSyncToken: 's3' },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
         const engine = yield* SyncEngine;
-        yield* engine.syncAll();
-        yield* engine.syncAll();
+        yield* engine.syncAll;
+        yield* engine.syncAll;
         // The master Google re-sent is its copy now; nothing shows until
         // the delete is discarded.
         expect(yield* shown).toEqual([]);
@@ -1073,20 +1074,22 @@ describe('SyncEngine', () => {
       () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [renamed], nextSyncToken: 's2' }]),
-          deleteEvent: parkedThen(() => Effect.fail(new ApiUnavailableError({ cause: 'offline' }))),
+          deleteEvent: parkedThen(() =>
+            Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          ),
           getEvent: () => Effect.succeed(renamed),
         };
         return Effect.gen(function* () {
           yield* syncThenDelete;
           // The push parks the delete; the pull's master goes beside it.
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const parked = yield* seriesDelete;
           expect(parked?.conflictAt).toBeDefined();
           expect(yield* shown).toEqual([]);
 
           const mutations = yield* EventMutations;
           yield* mutations.resolveConflict({ choice: 'mine', opId: parked!.id });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           expect(yield* shown).toEqual([]);
 
           // Discarded while it waits: the series comes back as Google has it.
@@ -1103,12 +1106,12 @@ describe('SyncEngine', () => {
         deleteEvent: parkedThen(() => Effect.die('unexpected delete')),
         getEvent: () =>
           deletedOnGoogle
-            ? Effect.fail(new NotFoundError({ resource: 'evt-r' }))
+            ? Effect.fail(NotFoundError.make({ resource: 'evt-r' }))
             : Effect.succeed(renamed),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* shown).toEqual([]);
 
         deletedOnGoogle = true;
@@ -1116,7 +1119,7 @@ describe('SyncEngine', () => {
           choice: 'theirs',
           opId: (yield* seriesDelete)!.id,
         });
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* shown).toEqual([]);
       }).pipe(Effect.provide(engineLayer(client)));
     });
@@ -1135,14 +1138,14 @@ describe('SyncEngine', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [renamed], nextSyncToken: 's2' }]),
           deleteEvent: () =>
-            online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           yield* cutThenDelete;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           // Put back on the table, the master showed July 3 at its slot and
           // the cancelled July 4 again. It is Google's copy beside the
           // delete now, and nothing shows.
@@ -1151,7 +1154,7 @@ describe('SyncEngine', () => {
 
           online = true;
           yield* keepAllMine;
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(yield* shown).toEqual([]);
           expect(yield* (yield* EventRepo).listOverrides('acc-1', 'cal-1', 'evt-r')).toEqual([]);
         }).pipe(Effect.provide(engineLayer(client)));
@@ -1160,11 +1163,11 @@ describe('SyncEngine', () => {
       it.effect('so does a discard of the series delete', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           yield* cutThenDelete;
           const mutations = yield* EventMutations;
           yield* mutations.discardPendingOp((yield* seriesDelete)!.id);
@@ -1181,12 +1184,12 @@ describe('SyncEngine', () => {
       it.effect('a discarded cut shows them as on Google, and an edit starts from one', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           const at = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
           yield* mutations.deleteRecurring({
@@ -1223,12 +1226,12 @@ describe('SyncEngine', () => {
               items: [series, invitedOccurrence('Moved', '"x-1"', 'needsAction'), cancelled],
             },
           ]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* mutations.respondToEvent({
             accountId: 'acc-1',
@@ -1251,7 +1254,7 @@ describe('SyncEngine', () => {
           // The cut's delete went with it, and the answer owns the row again:
           // left as Google's copy, it showed Google's answer until it landed.
           expect(yield* answer).toBe('accepted');
-          expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.kind)).toEqual(['rsvp']);
+          expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.kind)).toEqual(['rsvp']);
           expect(yield* strays).toEqual([]);
           yield* mutations.discardPendingOp((yield* opOf(july3, 'rsvp'))!.id);
           expect(yield* answer).toBe('needsAction');
@@ -1262,14 +1265,14 @@ describe('SyncEngine', () => {
       it.effect('keep-theirs on the cut’s parked update shows them as on Google too', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           getEvent: () => Effect.succeed(renamed),
           patchEvent: ({ calendarId, eventId }) =>
-            Effect.fail(new ConflictError({ calendarId, eventId })),
+            Effect.fail(ConflictError.make({ calendarId, eventId })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* mutations.deleteRecurring({
             accountId: 'acc-1',
@@ -1278,7 +1281,7 @@ describe('SyncEngine', () => {
             originalStartUtc: Date.parse('2026-07-03T10:00:00Z'),
             scope: 'following',
           });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           const truncation = yield* opOf('evt-r', 'update');
           expect(truncation?.conflictAt).toBeDefined();
 
@@ -1295,14 +1298,14 @@ describe('SyncEngine', () => {
             firstPage,
             { items: [{ id: 'evt-r', status: 'cancelled' }], nextSyncToken: 's2' },
           ]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
           const mutations = yield* EventMutations;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           yield* mutations.deleteRecurring({
             accountId: 'acc-1',
             calendarId: 'cal-1',
@@ -1310,7 +1313,7 @@ describe('SyncEngine', () => {
             originalStartUtc: Date.parse('2026-07-03T10:00:00Z'),
             scope: 'following',
           });
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           yield* mutations.discardPendingOp((yield* opOf('evt-r', 'update'))!.id);
           // Written back, July 3 showed without its series for good.
           expect(yield* shown).toEqual([]);
@@ -1323,14 +1326,14 @@ describe('SyncEngine', () => {
         const ended = { ...renamed, recurrence: ['RRULE:FREQ=DAILY;COUNT=1'] };
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           getEvent: () => Effect.succeed(ended),
           patchEvent: ({ calendarId, eventId }) =>
-            Effect.fail(new ConflictError({ calendarId, eventId })),
+            Effect.fail(ConflictError.make({ calendarId, eventId })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* mutations.deleteRecurring({
             accountId: 'acc-1',
@@ -1339,7 +1342,7 @@ describe('SyncEngine', () => {
             originalStartUtc: Date.parse('2026-07-03T10:00:00Z'),
             scope: 'following',
           });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           yield* mutations.resolveConflict({
             choice: 'theirs',
             opId: (yield* opOf('evt-r', 'update'))!.id,
@@ -1365,28 +1368,28 @@ describe('SyncEngine', () => {
         };
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [longer], nextSyncToken: 's2' }]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: () => Effect.succeed(truncated),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
           const mutations = yield* EventMutations;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           const at = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
           yield* mutations.deleteRecurring({
             ...at,
             originalStartUtc: Date.parse('2026-07-03T10:00:00Z'),
             scope: 'following',
           });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           expect(yield* opOf('evt-r', 'update')).toBeUndefined();
           yield* mutations.deleteRecurring({
             ...at,
             originalStartUtc: Date.parse('2026-07-02T10:00:00Z'),
             scope: 'series',
           });
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(yield* shown).toEqual([]);
           // Discarded, the delete gives back the longer series, plain: the
           // moved July 3 used to come back over it.
@@ -1405,8 +1408,8 @@ describe('SyncEngine', () => {
 
       const drain = Effect.gen(function* () {
         const mutations = yield* EventMutations;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
       });
 
       describe('abandoned, it leaves nothing queued for the exceptions it dropped', () => {
@@ -1428,14 +1431,14 @@ describe('SyncEngine', () => {
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage]),
             deleteEvent: google.deleteEvent,
-            patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* cutJuly3;
             yield* (yield* EventMutations).discardPendingOp((yield* opOf('evt-r', 'update'))!.id);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             online = true;
             yield* drain;
             expect(google.deleted).toEqual([]);
@@ -1452,19 +1455,19 @@ describe('SyncEngine', () => {
             deleteEvent: google.deleteEvent,
             getEvent: () => Effect.succeed(renamed),
             patchEvent: ({ calendarId, eventId }) =>
-              Effect.fail(new ConflictError({ calendarId, eventId })),
+              Effect.fail(ConflictError.make({ calendarId, eventId })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* cutJuly3;
             const mutations = yield* EventMutations;
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             yield* mutations.resolveConflict({
               choice: 'theirs',
               opId: (yield* opOf('evt-r', 'update'))!.id,
             });
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             online = true;
             yield* drain;
             expect(google.deleted).toEqual([]);
@@ -1482,18 +1485,18 @@ describe('SyncEngine', () => {
             patchEvent: () =>
               online
                 ? Effect.fail(
-                    new GoogleApiError({ message: 'forbiddenForNonOrganizer', status: 403 }),
+                    GoogleApiError.make({ message: 'forbiddenForNonOrganizer', status: 403 }),
                   )
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* cutJuly3;
             online = true;
             yield* drain;
             yield* drain;
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(google.deleted).toEqual([]);
             expect(yield* shown).toEqual(firstSeries);
             expect(yield* strays).toEqual([]);
@@ -1509,11 +1512,11 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* cutThenDelete;
             // The series comes back as Google has it, uncut.
             yield* (yield* EventMutations).discardPendingOp((yield* seriesDelete)!.id);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             online = true;
             yield* drain;
             expect(google.deleted).toEqual([]);
@@ -1528,11 +1531,11 @@ describe('SyncEngine', () => {
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage]),
             deleteEvent: google.deleteEvent,
-            patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             const mutations = yield* EventMutations;
             const at = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
             // The moved July 3, and the plain July 5.
@@ -1555,7 +1558,7 @@ describe('SyncEngine', () => {
             online = true;
             yield* drain;
             expect(google.deleted.sort()).toEqual([july3, 'evt-r_20260705T100000Z']);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(['07-02T10:00 Event evt-r', '07-06T10:00 Event evt-r']);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
@@ -1584,7 +1587,7 @@ describe('SyncEngine', () => {
           expect(yield* shown).toEqual(['07-02T10:00 Event evt-r', ...yoga]);
         });
         const newSeries = Effect.gen(function* () {
-          const ops = yield* (yield* PendingOpRepo).listAll();
+          const ops = yield* (yield* PendingOpRepo).listAll;
           return ops.find((op) => op.kind === 'create');
         });
         /** Google's copy once the cut landed: the series ends on July 2. */
@@ -1620,7 +1623,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             yield* (yield* EventMutations).discardPendingOp((yield* opOf('evt-r', 'update'))!.id);
             // Its days go now; it asks Google whether the cut is there
@@ -1629,7 +1632,7 @@ describe('SyncEngine', () => {
             expect((yield* newSeries)?.splitCheck).toBe(true);
             online = true;
             yield* drain;
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(insertion.inserted).toEqual([]);
             expect(removal.deleted).toEqual([]);
             expect(yield* shown).toEqual(firstSeries);
@@ -1652,12 +1655,12 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             yield* (yield* EventMutations).discardPendingOp((yield* opOf('evt-r', 'update'))!.id);
             online = true;
             yield* drain;
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(insertion.inserted).toEqual([]);
             const master = yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-r');
             expect([master?.title, master?.etag, master?.syncStatus]).toEqual([
@@ -1681,10 +1684,10 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const mutations = yield* EventMutations;
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             const truncation = yield* opOf('evt-r', 'update');
             expect(truncation?.conflictAt).toBeDefined();
             // Sent while the cut waited for the user, it stayed on Google
@@ -1692,7 +1695,7 @@ describe('SyncEngine', () => {
             expect(insertion.inserted).toEqual([]);
 
             yield* mutations.resolveConflict({ choice: 'theirs', opId: truncation!.id });
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             yield* drain;
             expect(insertion.inserted).toEqual([]);
             expect(removal.deleted).toEqual([]);
@@ -1713,18 +1716,18 @@ describe('SyncEngine', () => {
             patchEvent: () =>
               online
                 ? Effect.fail(
-                    new GoogleApiError({ message: 'forbiddenForNonOrganizer', status: 403 }),
+                    GoogleApiError.make({ message: 'forbiddenForNonOrganizer', status: 403 }),
                   )
                 : offline(),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             online = true;
             yield* drain;
             yield* drain;
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(insertion.inserted).toEqual([]);
             expect(removal.deleted).toEqual([]);
             expect(yield* shown).toEqual(firstSeries);
@@ -1745,7 +1748,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const mutations = yield* EventMutations;
             yield* mutations.deleteRecurring({
@@ -1760,7 +1763,7 @@ describe('SyncEngine', () => {
             expect(yield* shown).toEqual(firstSeries);
             online = true;
             yield* drain;
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(insertion.inserted).toEqual([]);
             expect(removal.deleted).toEqual([]);
             expect(yield* shown).toEqual(firstSeries);
@@ -1779,7 +1782,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const mutations = yield* EventMutations;
             yield* mutations.deleteRecurring({
@@ -1789,13 +1792,13 @@ describe('SyncEngine', () => {
               originalStartUtc: Date.parse('2026-07-02T10:00:00Z'),
               scope: 'series',
             });
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             const remove = yield* seriesDelete;
             expect(remove?.conflictAt).toBeDefined();
             expect(insertion.inserted).toEqual([]);
 
             yield* mutations.resolveConflict({ choice: 'theirs', opId: remove!.id });
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             yield* drain;
             expect(insertion.inserted).toEqual([]);
             expect(yield* shown).toEqual(googleSeries);
@@ -1821,7 +1824,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const mutations = yield* EventMutations;
             const created = (yield* newSeries)!;
@@ -1859,7 +1862,7 @@ describe('SyncEngine', () => {
             ).toEqual([]);
             online = true;
             yield* drain;
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(insertion.inserted).toEqual([]);
             expect(patched).toEqual([]);
             expect(yield* strays).toEqual([]);
@@ -1879,18 +1882,18 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const created = (yield* newSeries)!;
             const mutations = yield* EventMutations;
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             yield* mutations.resolveConflict({
               choice: 'theirs',
               opId: (yield* opOf('evt-r', 'update'))!.id,
             });
             yield* drain;
             expect(insertion.inserted).toEqual(['Yoga']);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(['07-02T10:00 Daily (Google)', ...yoga]);
             expect(yield* strays).toEqual([]);
             expect(yield* straysOf(created.eventId)).toEqual([]);
@@ -1916,11 +1919,11 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const created = (yield* newSeries)!;
             const mutations = yield* EventMutations;
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             expect(yield* opOf('evt-r', 'update')).toBeUndefined();
             yield* mutations.deleteRecurring({
               accountId: 'acc-1',
@@ -1932,7 +1935,7 @@ describe('SyncEngine', () => {
             yield* mutations.discardPendingOp((yield* seriesDelete)!.id);
             yield* drain;
             expect(insertion.inserted).toEqual(['Yoga']);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(['07-02T10:00 Event evt-r', ...yoga]);
             expect(yield* strays).toEqual([]);
             expect(yield* straysOf(created.eventId)).toEqual([]);
@@ -1968,13 +1971,13 @@ describe('SyncEngine', () => {
             };
             return Effect.gen(function* () {
               yield* seedAccount;
-              yield* (yield* SyncEngine).syncAll();
+              yield* (yield* SyncEngine).syncAll;
               yield* editJuly3On;
-              yield* (yield* EventMutations).processPendingOps();
+              yield* (yield* EventMutations).processPendingOps;
               expect(landed).toEqual([]);
               yield* drain;
               expect(landed).toEqual(['evt-r', 'Yoga']);
-              expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+              expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
               expect(yield* shown).toEqual(['07-02T10:00 Event evt-r', ...yoga]);
               expect(yield* strays).toEqual([]);
             }).pipe(Effect.provide(engineLayer(client)));
@@ -1995,22 +1998,22 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const mutations = yield* EventMutations;
             const cut = (yield* opOf('evt-r', 'update'))!;
-            let discarding: Fiber.Fiber<void, unknown> | undefined;
+            let discarding: Fiber.Fiber<void, SqlError> | undefined;
             whileSent = Effect.gen(function* () {
               discarding = yield* Effect.forkDetach(mutations.discardPendingOp(cut.id));
               for (let turn = 0; turn < 50; turn += 1) {
                 yield* Effect.yieldNow;
               }
             });
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             yield* Fiber.join(discarding!);
             yield* drain;
             expect(insertion.inserted).toEqual(['Yoga']);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(['07-02T10:00 Event evt-r', ...yoga]);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
@@ -2032,20 +2035,20 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const created = (yield* newSeries)!;
             const mutations = yield* EventMutations;
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             expect(insertion.inserted).toEqual([]);
 
             yield* mutations.discardPendingOp((yield* opOf('evt-r', 'update'))!.id);
             yield* drain;
             expect(insertion.inserted).toEqual(['Yoga']);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             // The series shows as the discard left it until a pull says what
             // Google has.
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             expect(yield* shown).toEqual(['07-02T10:00 Event evt-r', ...yoga]);
             expect(yield* strays).toEqual([]);
             expect(yield* straysOf(created.eventId)).toEqual([]);
@@ -2070,7 +2073,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const created = (yield* newSeries)!;
             const mutations = yield* EventMutations;
@@ -2088,14 +2091,14 @@ describe('SyncEngine', () => {
               '07-06T10:00 Yoga',
             ];
             expect(yield* shown).toEqual(edited);
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
 
             yield* mutations.discardPendingOp((yield* opOf('evt-r', 'update'))!.id);
             yield* drain;
             expect(insertion.inserted).toEqual(['Yoga']);
             expect(removal.deleted).toEqual([`${created.eventId}_20260704T100000Z`]);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
-            yield* (yield* SyncEngine).syncAll();
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+            yield* (yield* SyncEngine).syncAll;
             expect(yield* shown).toEqual(edited);
             expect(yield* strays).toEqual([]);
             expect(yield* straysOf(created.eventId)).toEqual([]);
@@ -2125,12 +2128,12 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const master = (yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-r'))!;
-            const elsewhere = new EventRecord({ ...master, calendarId: 'cal-2' });
+            const elsewhere = EventRecord.make({ ...master, calendarId: 'cal-2' });
             yield* (yield* PendingOpRepo).enqueue(
-              new PendingOp({
+              PendingOp.make({
                 accountId: 'acc-1',
                 attempts: 0,
                 beforePayload: elsewhere,
@@ -2145,17 +2148,17 @@ describe('SyncEngine', () => {
               }),
             );
             const mutations = yield* EventMutations;
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             const cut = (yield* opOf('evt-r', 'update'))!;
             expect(cut.conflictAt).toBeDefined();
 
             yield* mutations.resolveConflict({ choice: 'theirs', opId: 'elsewhere' });
             expect(yield* newSeries).toBeDefined();
             yield* mutations.resolveConflict({ choice: 'mine', opId: cut.id });
-            yield* mutations.processPendingOps();
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
+            yield* mutations.processPendingOps;
             expect(insertion.inserted).toEqual(['Yoga']);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
         });
@@ -2171,7 +2174,7 @@ describe('SyncEngine', () => {
             getEvent: ({ calendarId }) =>
               calendarId === 'cal-1'
                 ? Effect.succeed(series)
-                : Effect.fail(new NotFoundError({ resource: 'evt-r' })),
+                : Effect.fail(NotFoundError.make({ resource: 'evt-r' })),
             insertEvent: insertion.insertEvent,
             listCalendars: () =>
               Effect.succeed({
@@ -2190,7 +2193,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const mutations = yield* EventMutations;
             yield* mutations.moveEvent({
@@ -2211,7 +2214,7 @@ describe('SyncEngine', () => {
             yield* mutations.discardPendingOp((yield* opOf('evt-r', 'move'))!.id);
             yield* drain;
             expect(insertion.inserted).toEqual([]);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(firstSeries);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
@@ -2231,7 +2234,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const created = (yield* newSeries)!;
             const mutations = yield* EventMutations;
@@ -2247,7 +2250,7 @@ describe('SyncEngine', () => {
               originalStartUtc: Date.parse('2026-07-03T10:00:00Z'),
               scope: 'series',
             });
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             // The cut waits for the user over Google's rename, which its
             // row shows: the cut changed the rule, not the title.
             expect(yield* shown).toEqual([
@@ -2261,7 +2264,7 @@ describe('SyncEngine', () => {
               choice: 'theirs',
               opId: (yield* opOf('evt-r', 'update'))!.id,
             });
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             yield* drain;
             expect(insertion.inserted).toEqual([]);
             expect(yield* shown).toEqual(googleSeries);
@@ -2292,7 +2295,7 @@ describe('SyncEngine', () => {
             };
             return Effect.gen(function* () {
               yield* seedAccount;
-              yield* (yield* SyncEngine).syncAll();
+              yield* (yield* SyncEngine).syncAll;
               yield* editJuly3On;
               const mutations = yield* EventMutations;
               yield* drain;
@@ -2304,10 +2307,10 @@ describe('SyncEngine', () => {
                 choice: 'mine',
                 opId: (yield* opOf('evt-r', 'update'))!.id,
               });
-              yield* mutations.processPendingOps();
-              yield* mutations.processPendingOps();
+              yield* mutations.processPendingOps;
+              yield* mutations.processPendingOps;
               expect(insertion.inserted).toEqual(['Yoga']);
-              expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+              expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
               expect(yield* shown).toEqual(['07-02T10:00 Event evt-r', ...yoga]);
             }).pipe(Effect.provide(engineLayer(client)));
           },
@@ -2331,7 +2334,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             const mutations = yield* EventMutations;
             const holding = yield* Deferred.make<void>();
             const release = yield* Deferred.make<void>();
@@ -2342,7 +2345,7 @@ describe('SyncEngine', () => {
             );
             yield* Deferred.await(holding);
             yield* editJuly3On;
-            const waiting = yield* Effect.forkChild(mutations.processPendingOps());
+            const waiting = yield* Effect.forkChild(mutations.processPendingOps);
             const discarding = yield* Effect.forkChild(
               mutations.discardPendingOp((yield* opOf('evt-r', 'update'))!.id),
             );
@@ -2356,7 +2359,7 @@ describe('SyncEngine', () => {
             yield* drain;
             expect(patched).toEqual([]);
             expect(insertion.inserted).toEqual([]);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(firstSeries);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
@@ -2377,7 +2380,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             const mutations = yield* EventMutations;
             yield* mutations.updateRecurring({
               accountId: 'acc-1',
@@ -2406,12 +2409,12 @@ describe('SyncEngine', () => {
               '07-05T14:00 Run',
               '07-06T14:00 Run',
             ]);
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             yield* mutations.resolveConflict({
               choice: 'theirs',
               opId: (yield* opOf('evt-r', 'update'))!.id,
             });
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             yield* drain;
             expect(insertion.inserted).toEqual([]);
             expect(yield* shown).toEqual([
@@ -2439,10 +2442,10 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const mutations = yield* EventMutations;
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
             expect((yield* newSeries)?.dispatchedAt).toBeDefined();
             yield* mutations.deleteRecurring({
               accountId: 'acc-1',
@@ -2474,7 +2477,7 @@ describe('SyncEngine', () => {
                 return Effect.void;
               }
               july3Deletes += 1;
-              return Effect.fail(new ConflictError({ calendarId, eventId }));
+              return Effect.fail(ConflictError.make({ calendarId, eventId }));
             },
             getEvent: () => Effect.succeed(movedOccurrence('Moved again', '"x-2"')),
             patchEvent: () =>
@@ -2486,7 +2489,7 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             const mutations = yield* EventMutations;
             const at = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
             yield* mutations.deleteRecurring({
@@ -2499,10 +2502,10 @@ describe('SyncEngine', () => {
               originalStartUtc: Date.parse('2026-07-03T10:00:00Z'),
               scope: 'following',
             });
-            yield* mutations.processPendingOps();
-            yield* mutations.processPendingOps();
+            yield* mutations.processPendingOps;
+            yield* mutations.processPendingOps;
             expect(july3Deletes).toBe(0);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(['07-02T10:00 Event evt-r']);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
@@ -2525,8 +2528,8 @@ describe('SyncEngine', () => {
         });
         const drain = Effect.gen(function* () {
           const mutations = yield* EventMutations;
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
         });
 
         it.effect('a rename: keep-theirs on it takes the deletes along unsent', () => {
@@ -2538,12 +2541,12 @@ describe('SyncEngine', () => {
             getEvent: () => Effect.succeed(renamed),
             patchEvent: ({ calendarId, eventId }) =>
               online
-                ? Effect.fail(new ConflictError({ calendarId, eventId }))
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                ? Effect.fail(ConflictError.make({ calendarId, eventId }))
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* (yield* EventMutations).deleteRecurring({
               ...at,
               originalStartUtc: july3At,
@@ -2557,7 +2560,7 @@ describe('SyncEngine', () => {
               choice: 'theirs',
               opId: (yield* opOf('evt-r', 'update'))!.id,
             });
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(googleSeries);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
@@ -2572,11 +2575,11 @@ describe('SyncEngine', () => {
             ...stubClient([firstPage]),
             deleteEvent: ({ calendarId, eventId }) => {
               if (!online) {
-                return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+                return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
               }
               july3Deletes += eventId === july3 ? 1 : 0;
               return eventId === july3
-                ? Effect.fail(new ConflictError({ calendarId, eventId }))
+                ? Effect.fail(ConflictError.make({ calendarId, eventId }))
                 : Effect.void;
             },
             getEvent: () => Effect.succeed(movedOccurrence('Moved again', '"x-2"')),
@@ -2588,11 +2591,11 @@ describe('SyncEngine', () => {
                     recurrence: ['RRULE:FREQ=DAILY;COUNT=1'],
                     summary: 'Renamed',
                   })
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             const mutations = yield* EventMutations;
             yield* mutations.deleteRecurring({
               ...at,
@@ -2609,7 +2612,7 @@ describe('SyncEngine', () => {
             yield* drain;
             yield* drain;
             expect(july3Deletes).toBe(0);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(['07-02T10:00 Renamed']);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
@@ -2624,8 +2627,8 @@ describe('SyncEngine', () => {
           ...stubClient([firstPage]),
           deleteEvent: ({ calendarId, eventId }) =>
             online
-              ? Effect.fail(new ConflictError({ calendarId, eventId }))
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              ? Effect.fail(ConflictError.make({ calendarId, eventId }))
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           getEvent: () => Effect.succeed(movedOccurrence('Moved again', '"x-2"')),
           patchEvent: () =>
             online
@@ -2634,16 +2637,16 @@ describe('SyncEngine', () => {
                   etag: '"evt-r-t"',
                   recurrence: ['RRULE:FREQ=DAILY;COUNT=1'],
                 })
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           const at = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
           const july3At = Date.parse('2026-07-03T10:00:00Z');
           yield* mutations.deleteRecurring({ ...at, originalStartUtc: july3At, scope: 'instance' });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           expect((yield* opOf(july3, 'delete'))?.conflictAt).toBeDefined();
           online = false;
           yield* mutations.deleteRecurring({
@@ -2653,9 +2656,9 @@ describe('SyncEngine', () => {
           });
           expect((yield* opOf(july3, 'delete'))?.conflictAt).toBeUndefined();
           online = true;
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(yield* shown).toEqual(['07-02T10:00 Event evt-r']);
           expect(yield* strays).toEqual([]);
         }).pipe(Effect.provide(engineLayer(client)));
@@ -2681,7 +2684,7 @@ describe('SyncEngine', () => {
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage, movedAgain]),
             deleteEvent: () =>
-              online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
             patchEvent: () =>
               online
                 ? Effect.succeed({
@@ -2689,14 +2692,14 @@ describe('SyncEngine', () => {
                     etag: '"evt-r-t"',
                     recurrence: ['RRULE:FREQ=DAILY;COUNT=1'],
                   })
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
             const engine = yield* SyncEngine;
-            yield* engine.syncAll();
+            yield* engine.syncAll;
             yield* cutJuly3;
-            yield* engine.syncAll();
+            yield* engine.syncAll;
             // Written as a row, July 3 showed past the series' new end on its own.
             expect(yield* shown).toEqual(['07-02T10:00 Event evt-r']);
             expect(
@@ -2706,9 +2709,9 @@ describe('SyncEngine', () => {
 
             online = true;
             const mutations = yield* EventMutations;
-            yield* mutations.retryPendingOps();
-            yield* mutations.processPendingOps();
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            yield* mutations.retryPendingOps;
+            yield* mutations.processPendingOps;
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* shown).toEqual(['07-02T10:00 Event evt-r']);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
@@ -2717,15 +2720,15 @@ describe('SyncEngine', () => {
         it.effect('and a discarded cut shows it as Google has it now', () => {
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage, movedAgain]),
-            deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-            patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+            patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
             const engine = yield* SyncEngine;
-            yield* engine.syncAll();
+            yield* engine.syncAll;
             yield* cutJuly3;
-            yield* engine.syncAll();
+            yield* engine.syncAll;
             yield* discardAsUntried((yield* opOf('evt-r', 'update'))!.id);
             expect(yield* shown).toEqual([
               '07-02T10:00 Event evt-r',
@@ -2748,14 +2751,14 @@ describe('SyncEngine', () => {
         ...stubClient([firstPage]),
         deleteEvent: ({ calendarId, eventId }) => {
           deletes++;
-          return Effect.fail(new ConflictError({ calendarId, eventId }));
+          return Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
         getEvent: () => Effect.succeed({ ...cancelled, etag: '"c-t"' }),
         patchEvent: () => Effect.succeed(truncated),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* mutations.deleteRecurring({
           accountId: 'acc-1',
@@ -2764,8 +2767,8 @@ describe('SyncEngine', () => {
           originalStartUtc: Date.parse('2026-07-03T10:00:00Z'),
           scope: 'following',
         });
-        yield* mutations.processPendingOps();
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        yield* mutations.processPendingOps;
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(deletes).toBe(0);
         expect(yield* shown).toEqual(['07-02T10:00 Event evt-r']);
         expect(yield* strays).toEqual([]);
@@ -2808,7 +2811,7 @@ describe('SyncEngine', () => {
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           const at = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
           yield* mutations.deleteRecurring({
@@ -2816,7 +2819,7 @@ describe('SyncEngine', () => {
             originalStartUtc: Date.parse('2026-07-03T10:00:00Z'),
             scope: 'following',
           });
-          const sending = yield* Effect.forkChild(mutations.processPendingOps());
+          const sending = yield* Effect.forkChild(mutations.processPendingOps);
           yield* Deferred.await(requested);
           yield* mutations.updateRecurring({
             ...at,
@@ -2832,10 +2835,10 @@ describe('SyncEngine', () => {
           });
           yield* Deferred.succeed(release, undefined);
           yield* Fiber.join(sending);
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
-          yield* mutations.processPendingOps();
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
+          yield* mutations.processPendingOps;
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(deletes).toContain(july5);
           expect(yield* shown).not.toContain('07-05T10:00 Event evt-r');
         }).pipe(Effect.provide(engineLayer(client)));
@@ -2858,7 +2861,7 @@ describe('SyncEngine', () => {
         patchEvent: () =>
           online
             ? Effect.succeed(twelve)
-            : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       const grown = [
         '07-02T10:00 Event evt-r',
@@ -2869,7 +2872,7 @@ describe('SyncEngine', () => {
       ];
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         const at = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'evt-r' } as const;
         yield* mutations.deleteRecurring({
@@ -2885,9 +2888,9 @@ describe('SyncEngine', () => {
         });
         expect(yield* shown).toEqual(grown);
         online = true;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(deletes).toEqual([]);
         expect(yield* shown).toEqual(grown);
         expect(yield* strays).toEqual([]);
@@ -2927,8 +2930,8 @@ describe('SyncEngine', () => {
       /** Lands what is due now, and what failed before once `online` lets it. */
       const drain = Effect.gen(function* () {
         const mutations = yield* EventMutations;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
       });
       /** The twelve days as Google draws them: July 3 moved, July 4 cancelled. */
       const kept = [
@@ -2965,14 +2968,14 @@ describe('SyncEngine', () => {
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           yield* changeRule;
           expect(yield* shown).toEqual(kept);
           yield* drain;
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(deletes).toEqual([]);
           expect(yield* shown).toEqual(kept);
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(yield* shown).toEqual(kept);
           expect(yield* strays).toEqual([]);
         }).pipe(Effect.provide(engineLayer(client)));
@@ -2990,16 +2993,16 @@ describe('SyncEngine', () => {
           ...stubClient([firstPage]),
           deleteEvent: ({ calendarId, eventId }) => {
             deletes++;
-            return Effect.fail(new ConflictError({ calendarId, eventId }));
+            return Effect.fail(ConflictError.make({ calendarId, eventId }));
           },
           patchEvent: () =>
             online
               ? Effect.succeed({ ...renamed, etag: '"evt-r-2d"', recurrence: everyOther })
-              : Effect.fail(new ApiUnavailableError({ cause: '503' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: '503' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           yield* (yield* EventMutations).updateRecurring({
             ...at,
             changes: { recurrence: everyOther, title: 'Daily (Google)' },
@@ -3009,7 +3012,7 @@ describe('SyncEngine', () => {
           yield* drain;
           online = true;
           yield* drain;
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(deletes).toBe(0);
           expect(yield* shown).toEqual([
             '07-02T10:00 Daily (Google)',
@@ -3022,23 +3025,23 @@ describe('SyncEngine', () => {
       it.effect('once it reached Google, the exceptions it keeps stay', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [extended], nextSyncToken: 's2' }]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: ({ eventId }) =>
             eventId === 'evt-r'
               ? Effect.succeed(extended)
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
           const mutations = yield* EventMutations;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           yield* changeRule;
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           expect(yield* opOf('evt-r', 'update')).toBeUndefined();
 
           // A pull re-sends the master, and a series edit is discarded since.
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(yield* shown).toEqual(kept);
           yield* mutations.updateRecurring({
             ...at,
@@ -3057,16 +3060,16 @@ describe('SyncEngine', () => {
         const renamedRule = { ...extended, summary: 'Renamed' };
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [renamedRule], nextSyncToken: 's2' }]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: ({ eventId }) =>
             online && eventId === 'evt-r'
               ? Effect.succeed(renamedRule)
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           yield* changeRule;
           yield* (yield* EventMutations).updateRecurring({
             ...at,
@@ -3077,7 +3080,7 @@ describe('SyncEngine', () => {
           online = true;
           yield* drain;
           expect(yield* opOf('evt-r', 'update')).toBeUndefined();
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(yield* shown).toEqual(
             kept.map((line) => line.replace('Daily (Google)', 'Renamed')),
           );
@@ -3088,23 +3091,23 @@ describe('SyncEngine', () => {
         let patches = 0;
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [extended], nextSyncToken: 's2' }]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           getEvent: () => Effect.succeed(extended),
           // The first attempt lands, its answer lost; the retry's If-Match is stale.
           patchEvent: ({ calendarId, eventId }) =>
             patches++ === 0
-              ? Effect.fail(new ApiUnavailableError({ cause: 'lost' }))
-              : Effect.fail(new ConflictError({ calendarId, eventId })),
+              ? Effect.fail(ApiUnavailableError.make({ cause: 'lost' }))
+              : Effect.fail(ConflictError.make({ calendarId, eventId })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           yield* changeRule;
           yield* drain;
           yield* drain;
           expect(yield* opOf('evt-r', 'update')).toBeUndefined();
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(yield* shown).toEqual(kept);
         }).pipe(Effect.provide(engineLayer(client)));
       });
@@ -3128,20 +3131,20 @@ describe('SyncEngine', () => {
           };
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage]),
-            deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
             getEvent: () => Effect.succeed(extended),
             patchEvent: ({ calendarId, eventId }) => {
               if (eventId === july3) {
                 return Effect.succeed(edited);
               }
               return patches++ === 0
-                ? Effect.fail(new ApiUnavailableError({ cause: 'lost' }))
-                : Effect.fail(new ConflictError({ calendarId, eventId }));
+                ? Effect.fail(ApiUnavailableError.make({ cause: 'lost' }))
+                : Effect.fail(ConflictError.make({ calendarId, eventId }));
             },
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* changeRule;
             yield* editJuly3;
             yield* drain;
@@ -3168,18 +3171,18 @@ describe('SyncEngine', () => {
               if (online) {
                 tried.add(eventId);
               }
-              return Effect.fail(new ApiUnavailableError({ cause: '503' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: '503' }));
             }
-            return Effect.fail(new ConflictError({ calendarId, eventId }));
+            return Effect.fail(ConflictError.make({ calendarId, eventId }));
           },
           patchEvent: () =>
             online
               ? Effect.succeed({ ...renamed, etag: '"evt-r-1"', recurrence: [], summary: 'Once' })
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* mutations.updateRecurring({
             ...at,
@@ -3196,7 +3199,7 @@ describe('SyncEngine', () => {
           online = true;
           yield* drain;
           yield* drain;
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(yield* strays).toEqual([]);
         }).pipe(Effect.provide(engineLayer(client)));
       });
@@ -3237,12 +3240,12 @@ describe('SyncEngine', () => {
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
-          yield* engine.syncAll();
-          yield* engine.syncAll();
+          yield* engine.syncAll;
+          yield* engine.syncAll;
           yield* changeRule;
           expect(yield* shown).toEqual(plain);
           yield* drain;
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(deletes).toEqual([]);
           expect(yield* shown).toEqual(plain);
           expect(yield* strays).toEqual([]);
@@ -3263,16 +3266,16 @@ describe('SyncEngine', () => {
               deletes.push(eventId);
               return online
                 ? Effect.void
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             },
             patchEvent: () =>
               online
                 ? Effect.succeed(extended)
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* changeRuleTo(everyThird);
             yield* changeRule;
             expect(yield* shown).toEqual(kept);
@@ -3280,7 +3283,7 @@ describe('SyncEngine', () => {
             deletes.length = 0;
             yield* drain;
             yield* drain;
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(deletes).toEqual([]);
             expect(yield* shown).toEqual(kept);
             expect(yield* strays).toEqual([]);
@@ -3318,11 +3321,11 @@ describe('SyncEngine', () => {
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             const mutations = yield* EventMutations;
             yield* changeRuleTo(everyThird);
             // July 3's and July 4's deletes went first; the rule is out.
-            const sending = yield* Effect.forkChild(mutations.processPendingOps());
+            const sending = yield* Effect.forkChild(mutations.processPendingOps);
             yield* Deferred.await(requested);
             deletes.length = 0;
             yield* changeRule;
@@ -3335,7 +3338,7 @@ describe('SyncEngine', () => {
             yield* Fiber.join(sending);
             yield* drain;
             yield* drain;
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(deletes).toEqual([july3]);
             expect(yield* shown).not.toContain('07-03T10:00 Daily (Google)');
             expect(yield* shown).toContain('07-04T10:00 Daily (Google)');
@@ -3363,7 +3366,7 @@ describe('SyncEngine', () => {
         };
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: ({ eventId }) => {
             if (eventId === july3) {
               return Effect.succeed(edited);
@@ -3380,10 +3383,10 @@ describe('SyncEngine', () => {
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* changeRule;
-          const sending = yield* Effect.forkChild(mutations.processPendingOps());
+          const sending = yield* Effect.forkChild(mutations.processPendingOps);
           yield* Deferred.await(requested);
           yield* editJuly3;
           yield* mutations.updateRecurring({
@@ -3415,10 +3418,10 @@ describe('SyncEngine', () => {
         let ruleSent = false;
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: () => {
             if (ruleSent) {
-              return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             }
             ruleSent = true;
             return Deferred.succeed(requested, undefined).pipe(
@@ -3429,10 +3432,10 @@ describe('SyncEngine', () => {
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* changeRule;
-          const sending = yield* Effect.forkChild(mutations.processPendingOps());
+          const sending = yield* Effect.forkChild(mutations.processPendingOps);
           yield* Deferred.await(requested);
           yield* mutations.updateRecurring({
             ...at,
@@ -3458,12 +3461,12 @@ describe('SyncEngine', () => {
         // edit's discard shows it again, not the slot.
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           yield* changeRule;
           yield* editJuly3;
           const mutations = yield* EventMutations;
@@ -3485,15 +3488,15 @@ describe('SyncEngine', () => {
           let online = false;
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage]),
-            deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
             patchEvent: ({ eventId }) =>
               online && eventId === 'evt-r'
                 ? Effect.succeed(extended)
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
-            yield* (yield* SyncEngine).syncAll();
+            yield* (yield* SyncEngine).syncAll;
             yield* changeRule;
             yield* editJuly3;
             online = true;
@@ -3515,15 +3518,15 @@ describe('SyncEngine', () => {
               firstPage,
               { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
             ]),
-            deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-            patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+            patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
             const engine = yield* SyncEngine;
-            yield* engine.syncAll();
+            yield* engine.syncAll;
             yield* changeRuleTo(everyThird);
-            yield* engine.syncAll();
+            yield* engine.syncAll;
             // Written as a row, the old rule's July 3 showed on its own.
             expect(yield* shown).toEqual(skipped);
             expect(yield* strays).toEqual([]);
@@ -3535,7 +3538,7 @@ describe('SyncEngine', () => {
               '07-05T10:00 Event evt-r',
               '07-06T10:00 Event evt-r',
             ]);
-            expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+            expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
             expect(yield* strays).toEqual([]);
           }).pipe(Effect.provide(engineLayer(client)));
         },
@@ -3551,21 +3554,21 @@ describe('SyncEngine', () => {
             { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
           ]),
           deleteEvent: () =>
-            online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: () =>
             online
               ? Effect.succeed(skipping)
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
           const engine = yield* SyncEngine;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           yield* changeRuleTo(everyThird);
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           online = true;
           yield* drain;
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(yield* shown).toEqual(skipped);
           expect(yield* strays).toEqual([]);
         }).pipe(Effect.provide(engineLayer(client)));
@@ -3617,9 +3620,9 @@ describe('SyncEngine', () => {
     return Effect.gen(function* () {
       yield* seedAccount;
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       seeded = true;
-      const syncing = yield* Effect.forkChild(engine.syncAll());
+      const syncing = yield* Effect.forkChild(engine.syncAll);
       yield* Deferred.await(requested);
       yield* (yield* EventMutations).deleteEvent({
         accountId: 'acc-1',
@@ -3642,7 +3645,7 @@ describe('SyncEngine', () => {
     ]);
     return Effect.gen(function* () {
       yield* seedAccount;
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const window = yield* (yield* EventRepo).getWindow(0, plainDateToUtcMs('2030-01-01'));
       const zones = Object.fromEntries(
         window.singles.map((event) => [event.id, event.startTimeZone]),
@@ -3664,7 +3667,7 @@ describe('SyncEngine', () => {
       listCalendars: (params) => {
         calls.push(params.syncToken ?? 'full');
         if (params.syncToken && tokenExpired) {
-          return Effect.fail(new SyncTokenExpiredError({ calendarId: '' }));
+          return Effect.fail(SyncTokenExpiredError.make({ calendarId: '' }));
         }
         return Effect.succeed(
           params.syncToken
@@ -3682,12 +3685,12 @@ describe('SyncEngine', () => {
       const ids = Effect.map((yield* CalendarRepo).list('acc-1'), (rows) =>
         rows.map((row) => row.id).sort(),
       );
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* ids).toEqual(['cal-1', 'cal-old']);
 
       listsOld = false;
       tokenExpired = true;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(calls).toEqual(['full', 'cal-sync-1', 'full']);
       expect(yield* ids).toEqual(['cal-1']);
     }).pipe(Effect.provide(engineLayer(client)));
@@ -3716,7 +3719,7 @@ describe('SyncEngine', () => {
             return Effect.succeed({ items: [], nextSyncToken: 'cal-sync-1' });
           }
           return params.pageToken
-            ? Effect.fail(new SyncTokenExpiredError({ calendarId: '' }))
+            ? Effect.fail(SyncTokenExpiredError.make({ calendarId: '' }))
             : Effect.succeed({ items: [added], nextPageToken: 'page-2' });
         },
       };
@@ -3726,9 +3729,9 @@ describe('SyncEngine', () => {
         const ids = Effect.map((yield* CalendarRepo).list('acc-1'), (rows) =>
           rows.map((row) => row.id).sort(),
         );
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         deltaExpires = true;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* ids).toEqual(['cal-1']);
       }).pipe(Effect.provide(engineLayer(client)));
     },
@@ -3737,7 +3740,7 @@ describe('SyncEngine', () => {
   it.effect('offline, a pass gives up after one retry; a 503 still gets five', () => {
     // An unreached request (no status) used to be retried five times, about
     // half a minute per account with the sync gate held.
-    let failure = new ApiUnavailableError({ cause: 'offline' });
+    let failure = ApiUnavailableError.make({ cause: 'offline' });
     let colorCalls = 0;
     const client: GoogleCalendarClientShape = {
       ...stubClient([]),
@@ -3753,13 +3756,13 @@ describe('SyncEngine', () => {
       const run = () =>
         Effect.gen(function* () {
           colorCalls = 0;
-          const fiber = yield* Effect.forkChild(Effect.ignore(engine.syncAll()));
+          const fiber = yield* Effect.forkChild(Effect.ignore(engine.syncAll));
           yield* TestClock.adjust('5 minutes');
           yield* Fiber.join(fiber);
           return colorCalls;
         });
       expect(yield* run()).toBe(2);
-      failure = new ApiUnavailableError({ cause: 'http 503', status: 503 });
+      failure = ApiUnavailableError.make({ cause: 'http 503', status: 503 });
       expect(yield* run()).toBe(6);
     }).pipe(Effect.provide(engineLayer(client)));
   });
@@ -3808,12 +3811,12 @@ describe('SyncEngine', () => {
           calls.push(`delete ${baseEtag}`);
           return baseEtag === july3OnGoogle.etag
             ? Effect.void
-            : Effect.fail(new ConflictError({ calendarId, eventId }));
+            : Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
         getEvent: ({ eventId }) => Effect.succeed(eventId === july3 ? july3OnGoogle : renamed),
         patchEvent: ({ baseEtag, calendarId, eventId }) => {
           if (!online) {
-            return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+            return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
           }
           calls.push(`${eventId === july3 ? 'july3' : 'series'} ${baseEtag}`);
           if (eventId !== july3) {
@@ -3821,7 +3824,7 @@ describe('SyncEngine', () => {
           }
           return baseEtag === july3OnGoogle.etag
             ? Effect.succeed({ ...july3OnGoogle, etag: '"x-3"', location: 'Room 4' })
-            : Effect.fail(new ConflictError({ calendarId, eventId }));
+            : Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
       };
       return { calls, client, goOnline: () => (online = true) };
@@ -3831,7 +3834,7 @@ describe('SyncEngine', () => {
       const google = reetagged(movedOccurrence('Renamed', '"x-2"'));
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* rename;
         yield* mutations.updateRecurring({
@@ -3840,9 +3843,9 @@ describe('SyncEngine', () => {
           scope: 'instance',
         });
         google.goOnline();
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(google.calls).toEqual(['series "evt-r"', 'july3 "x-1"', 'july3 "x-2"']);
         expect(yield* july3Shown).toEqual(['12:00 Renamed @ Room 4']);
       }).pipe(Effect.provide(engineLayer(google.client)));
@@ -3854,14 +3857,14 @@ describe('SyncEngine', () => {
       const google = reetagged(movedOccurrence('Renamed', '"x-2"'));
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* rename;
         yield* mutations.deleteRecurring({ ...july3At, scope: 'instance' });
         google.goOnline();
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        const [parked] = yield* (yield* PendingOpRepo).listAll();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        const [parked] = yield* (yield* PendingOpRepo).listAll;
         expect(parked?.kind).toBe('delete');
         expect(parked?.conflictAt).toBeDefined();
         expect(google.calls).toEqual(['series "evt-r"', 'delete "x-1"']);
@@ -3884,7 +3887,7 @@ describe('SyncEngine', () => {
       };
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* rename;
         yield* mutations.updateRecurring({
@@ -3893,14 +3896,14 @@ describe('SyncEngine', () => {
           scope: 'instance',
         });
         google.goOnline();
-        yield* mutations.retryPendingOps();
-        const sending = yield* Effect.forkChild(mutations.processPendingOps());
+        yield* mutations.retryPendingOps;
+        const sending = yield* Effect.forkChild(mutations.processPendingOps);
         yield* Deferred.await(asked);
-        const queued = yield* (yield* PendingOpRepo).listAll();
+        const queued = yield* (yield* PendingOpRepo).listAll;
         yield* mutations.discardPendingOp(queued.find((op) => op.eventId === july3)!.id);
         yield* Deferred.succeed(answer, undefined);
         yield* Fiber.join(sending);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(google.calls).toEqual(['series "evt-r"', 'july3 "x-1"']);
         // What Google answered is kept: thrown away with the change, the
         // row showed the version from before until the next pull.
@@ -3921,7 +3924,7 @@ describe('SyncEngine', () => {
         getEvent: ({ eventId }) => Effect.succeed(eventId === july3 ? july3OnGoogle : twelve),
         patchEvent: ({ baseEtag, calendarId, eventId }) => {
           if (!online) {
-            return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+            return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
           }
           calls.push(`${eventId === july3 ? 'july3' : 'series'} ${baseEtag}`);
           if (eventId !== july3) {
@@ -3929,12 +3932,12 @@ describe('SyncEngine', () => {
           }
           return baseEtag === '"x-2"'
             ? Effect.succeed({ ...july3OnGoogle, etag: '"x-3"', location: 'Room 4' })
-            : Effect.fail(new ConflictError({ calendarId, eventId }));
+            : Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
       };
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* mutations.updateRecurring({
           ...at,
@@ -3948,9 +3951,9 @@ describe('SyncEngine', () => {
           scope: 'instance',
         });
         online = true;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(calls).toEqual(['series "evt-r"', 'july3 "x-1"', 'july3 "x-2"']);
         expect(yield* july3Shown).toEqual(['12:00 Moved @ Room 4']);
       }).pipe(Effect.provide(engineLayer(client)));
@@ -3961,7 +3964,7 @@ describe('SyncEngine', () => {
       const google = reetagged(movedOccurrence('Theirs', '"x-2"'));
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* rename;
         yield* mutations.updateRecurring({
@@ -3970,9 +3973,9 @@ describe('SyncEngine', () => {
           scope: 'instance',
         });
         google.goOnline();
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        const [parked] = yield* (yield* PendingOpRepo).listAll();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        const [parked] = yield* (yield* PendingOpRepo).listAll;
         expect(parked?.eventId).toBe(july3);
         expect(parked?.conflictAt).toBeDefined();
         expect(parked?.beforePayload?.title).toBe('Theirs');
@@ -3985,7 +3988,7 @@ describe('SyncEngine', () => {
       const google = reetagged({ ...movedOccurrence('Renamed', '"x-2"'), location: 'Room 9' });
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* rename;
         yield* mutations.updateRecurring({
@@ -3994,11 +3997,11 @@ describe('SyncEngine', () => {
           scope: 'instance',
         });
         google.goOnline();
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
         // Laid over Google's version and sent again on its etag.
         expect(google.calls).toEqual(['series "evt-r"', 'july3 "x-1"', 'july3 "x-2"']);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(Effect.provide(engineLayer(google.client)));
     });
 
@@ -4012,14 +4015,14 @@ describe('SyncEngine', () => {
       });
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* rename;
         yield* mutations.deleteRecurring({ ...july3At, scope: 'instance' });
         google.goOnline();
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        const [parked] = yield* (yield* PendingOpRepo).listAll();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        const [parked] = yield* (yield* PendingOpRepo).listAll;
         expect(parked?.kind).toBe('delete');
         expect(parked?.conflictAt).toBeDefined();
         expect(google.calls).toEqual(['series "evt-r"', 'delete "x-1"']);
@@ -4041,14 +4044,14 @@ describe('SyncEngine', () => {
         getEvent: ({ eventId }) => Effect.succeed(eventId === july3 ? current : renamed),
         patchEvent: ({ baseEtag, calendarId, event, eventId }) => {
           if (!online) {
-            return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+            return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
           }
           calls.push(`${eventId === july3 ? 'july3' : 'series'} ${baseEtag}`);
           if (eventId !== july3) {
             return Effect.succeed(renamed);
           }
           if (baseEtag !== current.etag) {
-            return Effect.fail(new ConflictError({ calendarId, eventId }));
+            return Effect.fail(ConflictError.make({ calendarId, eventId }));
           }
           const next = {
             ...current,
@@ -4069,7 +4072,7 @@ describe('SyncEngine', () => {
       };
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* rename;
         yield* mutations.updateRecurring({
@@ -4078,8 +4081,8 @@ describe('SyncEngine', () => {
           scope: 'instance',
         });
         online = true;
-        yield* mutations.retryPendingOps();
-        const sending = yield* Effect.forkChild(mutations.processPendingOps());
+        yield* mutations.retryPendingOps;
+        const sending = yield* Effect.forkChild(mutations.processPendingOps);
         yield* Deferred.await(requested);
         yield* mutations.updateRecurring({
           ...july3At,
@@ -4088,8 +4091,8 @@ describe('SyncEngine', () => {
         });
         yield* Deferred.succeed(release, undefined);
         yield* Fiber.join(sending);
-        yield* mutations.processPendingOps();
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        yield* mutations.processPendingOps;
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(calls).toEqual(['series "evt-r"', 'july3 "x-1"', 'july3 "x-2"', 'july3 "x-3"']);
         expect(yield* july3Shown).toEqual(['12:00 Renamed @ Room 5']);
       }).pipe(Effect.provide(engineLayer(client)));
@@ -4110,16 +4113,16 @@ describe('SyncEngine', () => {
           getEvent: ({ eventId }) => Effect.succeed(eventId === july3 ? july3OnGoogle : renamed),
           patchEvent: ({ baseEtag, calendarId, event, eventId }) => {
             if (!online) {
-              return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             }
             if (eventId !== july3) {
               return Effect.succeed(renamed);
             }
             if (july3Tries++ === 0) {
-              return Effect.fail(new ApiUnavailableError({ cause: '503' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: '503' }));
             }
             if (baseEtag !== '"x-2"') {
-              return Effect.fail(new ConflictError({ calendarId, eventId }));
+              return Effect.fail(ConflictError.make({ calendarId, eventId }));
             }
             sent.push(`${event.summary ?? '(title not named)'} @ ${event.location}`);
             return Effect.succeed({
@@ -4132,7 +4135,7 @@ describe('SyncEngine', () => {
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* mutations.updateRecurring({
             ...july3At,
@@ -4141,11 +4144,11 @@ describe('SyncEngine', () => {
           });
           yield* rename;
           online = true;
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           // The PATCH names what the edit changed, and no title at all.
           expect(sent).toEqual(['(title not named) @ Room 4']);
           expect(yield* july3Shown).toEqual(['12:00 Renamed @ Room 4']);
@@ -4172,17 +4175,17 @@ describe('SyncEngine', () => {
           patchEvent: ({ baseEtag, calendarId, event, eventId }) =>
             Effect.suspend((): ReturnType<GoogleCalendarClientShape['patchEvent']> => {
               if (!online) {
-                return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+                return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
               }
               if (eventId !== july3) {
                 if (seriesTries++ === 0) {
-                  return Effect.fail(new ApiUnavailableError({ cause: '503' }));
+                  return Effect.fail(ApiUnavailableError.make({ cause: '503' }));
                 }
                 july3OnGoogle = { ...july3OnGoogle, etag: `"x-${++tick}"`, summary: 'Renamed' };
                 return Effect.succeed(renamed);
               }
               if (baseEtag !== july3OnGoogle.etag) {
-                return Effect.fail(new ConflictError({ calendarId, eventId }));
+                return Effect.fail(ConflictError.make({ calendarId, eventId }));
               }
               sent.push(`${event.summary ?? '(title not named)'} @ ${event.location}`);
               july3OnGoogle = {
@@ -4196,7 +4199,7 @@ describe('SyncEngine', () => {
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* mutations.updateRecurring({
             ...july3At,
@@ -4205,8 +4208,8 @@ describe('SyncEngine', () => {
           });
           yield* rename;
           online = true;
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
           online = false;
           yield* mutations.updateRecurring({
             ...july3At,
@@ -4214,10 +4217,10 @@ describe('SyncEngine', () => {
             scope: 'instance',
           });
           online = true;
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
-          yield* mutations.processPendingOps();
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
+          yield* mutations.processPendingOps;
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(sent.at(-1)).toBe('(title not named) @ Room 5');
           expect(july3OnGoogle.summary).toBe('Renamed');
           expect(yield* july3Shown).toEqual(['12:00 Renamed @ Room 5']);
@@ -4241,12 +4244,12 @@ describe('SyncEngine', () => {
           calls.push(`${eventId} ${baseEtag}`);
           return baseEtag === '"evt-g-2"'
             ? Effect.succeed({ ...invite, etag: '"evt-g-3"' })
-            : Effect.fail(new ConflictError({ calendarId, eventId }));
+            : Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
       };
       return Effect.gen(function* () {
         yield* seedAccount;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         yield* mutations.updateEvent({
           accountId: 'acc-1',
@@ -4254,8 +4257,8 @@ describe('SyncEngine', () => {
           changes: { attendees: [{ email: 'guest@example.com' }, { email: 'new@example.com' }] },
           eventId: 'evt-g',
         });
-        yield* mutations.processPendingOps();
-        const [parked] = yield* (yield* PendingOpRepo).listAll();
+        yield* mutations.processPendingOps;
+        const [parked] = yield* (yield* PendingOpRepo).listAll;
         expect(parked?.conflictAt).toBeDefined();
         expect(calls).toEqual(['evt-g "evt-g"']);
       }).pipe(Effect.provide(engineLayer(client)));
@@ -4273,7 +4276,7 @@ describe('SyncEngine', () => {
           getEvent: () => Effect.succeed({ ...series, etag: '"evt-r-x"' }),
           patchEvent: ({ baseEtag, calendarId, eventId }) => {
             if (!online) {
-              return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             }
             calls.push(`${eventId === july3 ? 'july3' : 'series'} ${baseEtag}`);
             if (eventId === july3) {
@@ -4281,12 +4284,12 @@ describe('SyncEngine', () => {
             }
             return baseEtag === '"evt-r-x"'
               ? Effect.succeed(renamed)
-              : Effect.fail(new ConflictError({ calendarId, eventId }));
+              : Effect.fail(ConflictError.make({ calendarId, eventId }));
           },
         };
         return Effect.gen(function* () {
           yield* seedAccount;
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           const mutations = yield* EventMutations;
           yield* mutations.updateRecurring({
             ...july3At,
@@ -4295,9 +4298,9 @@ describe('SyncEngine', () => {
           });
           yield* rename;
           online = true;
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(calls).toEqual(['july3 "x-1"', 'series "evt-r"', 'series "evt-r-x"']);
         }).pipe(Effect.provide(engineLayer(client)));
       },
@@ -4313,7 +4316,7 @@ describe('SyncEngine', () => {
     };
     const tasksEnabledAccount = Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: 'nik@example.com',
@@ -4341,7 +4344,7 @@ describe('SyncEngine', () => {
           ),
           listEvents: ({ calendarId }) =>
             calendarId === 'cal-gone'
-              ? Effect.fail(new NotFoundError({ resource: calendarId }))
+              ? Effect.fail(NotFoundError.make({ resource: calendarId }))
               : Effect.succeed({ items: [timedItem('evt-1', 10)], nextSyncToken: 'evt-sync-1' }),
         };
         const tasksClient: GoogleTasksClientShape = {
@@ -4357,7 +4360,7 @@ describe('SyncEngine', () => {
           const state = yield* SyncStateRepo;
           const ids = Effect.map(calendars.list('acc-1'), (rows) => rows.map((row) => row.id));
 
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(yield* ids).toEqual(['cal-gone', 'cal-1']);
           expect((yield* state.get('acc-1', eventsScope('cal-1')))?.syncToken).toBe('evt-sync-1');
           expect(yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-1')).not.toBeNull();
@@ -4366,16 +4369,16 @@ describe('SyncEngine', () => {
           ]);
 
           // Still listed: the full relist keeps it, and it 404s again.
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(yield* ids).toEqual(['cal-gone', 'cal-1']);
 
           googleListsIt = false;
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(yield* ids).toEqual(['cal-1']);
           expect(yield* state.get('acc-1', eventsScope('cal-gone'))).toBeNull();
           // Each pass after a 404 lists in full; a delta would never say.
           expect(calls).toEqual(['full', 'full', 'full']);
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           expect(calls.at(-1)).toBe('cal-sync-1');
         }).pipe(Effect.provide(engineLayer(client, tasksClient)));
       },
@@ -4395,8 +4398,8 @@ describe('SyncEngine', () => {
         yield* seedAccount;
         const engine = yield* SyncEngine;
         const events = yield* EventRepo;
-        yield* engine.syncAll();
-        yield* engine.syncAll();
+        yield* engine.syncAll;
+        yield* engine.syncAll;
         // The 404 pass keeps what it had…
         expect((yield* (yield* CalendarRepo).list('acc-1')).map((row) => row.id)).toEqual([
           'cal-1',
@@ -4404,7 +4407,7 @@ describe('SyncEngine', () => {
         expect(yield* events.getById('acc-1', 'cal-1', 'evt-1')).not.toBeNull();
         // …and the next one relists calendars in full (a delta would omit
         // the unchanged calendar) and resumes its events on the old token.
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(calls).toEqual(['full', 'cal-sync-1', 'full']);
         expect(yield* events.getById('acc-1', 'cal-1', 'evt-2')).not.toBeNull();
         const state = yield* (yield* SyncStateRepo).get('acc-1', eventsScope('cal-1'));
@@ -4418,9 +4421,9 @@ describe('SyncEngine', () => {
     return Effect.gen(function* () {
       yield* seedAccount;
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
 
-      const accounts = yield* (yield* AccountRepo).list();
+      const accounts = yield* (yield* AccountRepo).list;
       expect(accounts[0]!.status).toBe('reauth_required');
     }).pipe(Effect.provide(engineLayer(client)));
   });

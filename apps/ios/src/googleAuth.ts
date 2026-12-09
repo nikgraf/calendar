@@ -55,7 +55,7 @@ export const signInWithGoogle = async (
     result.type === 'dismiss' ||
     (result.type === 'error' && result.params['error'] === 'access_denied')
   ) {
-    throw new SignInCancelledError({ message: `sign-in ${result.type}` });
+    throw SignInCancelledError.make({ message: `sign-in ${result.type}` });
   }
   if (result.type !== 'success') {
     throw new Error(`sign-in ${result.type}`);

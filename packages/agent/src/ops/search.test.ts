@@ -10,11 +10,11 @@ import {
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, EventRepo, TaskRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
 import { callTool } from '../gateway.ts';
-import { failureOf } from '../testing/calls.ts';
+import { failureOf, jsonText } from '../testing/calls.ts';
 import {
   ACCOUNT,
   agentWith,
@@ -68,18 +68,17 @@ const seedEverywhere = (word: string) =>
       ),
     );
     yield* (yield* TaskRepo).upsertTasks(
-      ['list-a', 'list-b'].map(
-        (list) =>
-          new TaskRecord({
-            accountId: APPLE_REMINDERS_ACCOUNT_ID,
-            dueDate: baseDate,
-            id: `${word}-${list}`,
-            listId: list,
-            provider: 'apple',
-            status: 'needsAction',
-            title: `${word} in ${list}`,
-            updatedAt: 1,
-          }),
+      ['list-a', 'list-b'].map((list) =>
+        TaskRecord.make({
+          accountId: APPLE_REMINDERS_ACCOUNT_ID,
+          dueDate: baseDate,
+          id: `${word}-${list}`,
+          listId: list,
+          provider: 'apple',
+          status: 'needsAction',
+          title: `${word} in ${list}`,
+          updatedAt: 1,
+        }),
       ),
       1,
     );
@@ -100,17 +99,16 @@ const seedMany = (word: string, calendar: string, list: string) =>
       ),
     );
     yield* (yield* TaskRepo).upsertTasks(
-      many.map(
-        (index) =>
-          new TaskRecord({
-            accountId: APPLE_REMINDERS_ACCOUNT_ID,
-            id: `${word}-${list}-${index}`,
-            listId: list,
-            provider: 'apple',
-            status: 'needsAction',
-            title: `${word} ${index}`,
-            updatedAt: 1,
-          }),
+      many.map((index) =>
+        TaskRecord.make({
+          accountId: APPLE_REMINDERS_ACCOUNT_ID,
+          id: `${word}-${list}-${index}`,
+          listId: list,
+          provider: 'apple',
+          status: 'needsAction',
+          title: `${word} ${index}`,
+          updatedAt: 1,
+        }),
       ),
       1,
     );
@@ -118,7 +116,7 @@ const seedMany = (word: string, calendar: string, list: string) =>
 
 /** A visible Google calendar of any account. */
 const calendarOf = (accountId: string, id: string) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId,
     colorHex: '#3b82f6',
@@ -211,7 +209,7 @@ describe('search', () => {
         expect(yield* searchAs(agent, { query })).toEqual(NOTHING);
       }
       // A write grant on a calendar hidden in the app reads nothing either.
-      expect(JSON.stringify(budget)).not.toMatch(/private|team|hidden|list-b/u);
+      expect(yield* jsonText(budget)).not.toMatch(/private|team|hidden|list-b/u);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -347,7 +345,7 @@ describe('search', () => {
         yield* TestClock.setTime(NOW);
         // "acc-1" + "a:b" and "acc-1:a" + "b" are one text key, "acc-1:a:b".
         yield* (yield* AccountRepo).upsert(
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: 'other@example.com',
@@ -386,7 +384,7 @@ describe('search', () => {
         ]);
         yield* (yield* TaskRepo).upsertTasks(
           [
-            new TaskRecord({
+            TaskRecord.make({
               accountId: ACCOUNT,
               id: 'undated',
               listId: 'tl-1',
@@ -411,7 +409,7 @@ describe('search', () => {
           'Call mom',
           'Call with vendor',
         ]);
-        const dayBefore = new Date(base - DAY).toISOString().slice(0, 10);
+        const dayBefore = DateTime.formatIsoDateUtc(DateTime.makeUnsafe(base - DAY));
         expect(yield* found({ toDate: dayBefore })).toEqual([]);
         // Days are read in the zone asked for: 03:00 UTC is still the day before in New York.
         expect(yield* found({ timeZone: 'America/New_York', toDate: dayBefore })).toEqual([

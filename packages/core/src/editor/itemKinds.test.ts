@@ -9,7 +9,7 @@ import {
 } from './itemKinds.ts';
 
 const list = (accountId: string, id: string, overrides: Partial<TaskListInfo> = {}) =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId,
     id,
     isVisible: true,
@@ -19,7 +19,7 @@ const list = (accountId: string, id: string, overrides: Partial<TaskListInfo> = 
   });
 
 const calendar = (id: string, accessRole: CalendarInfo['accessRole']) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole,
     accountId: 'google-a',
     colorHex: '#ff0000',

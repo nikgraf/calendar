@@ -11,7 +11,7 @@ import {
 import { TaskRecord } from './types.ts';
 
 const task = (id: string, overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc',
     id,
     listId: 'list',

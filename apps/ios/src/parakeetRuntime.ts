@@ -107,7 +107,7 @@ const devicePort = (): ParakeetPort | undefined => {
         await native.parakeetDownload(wifiOnly);
       } catch (error) {
         throw (error as { code?: unknown }).code === 'ParakeetNeedsWifi'
-          ? new ParakeetNeedsWifi()
+          ? ParakeetNeedsWifi.make({})
           : error;
       } finally {
         listening.remove();

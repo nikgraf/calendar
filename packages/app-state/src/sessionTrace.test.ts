@@ -55,7 +55,7 @@ const ABOUT: SessionAbout = { app: { platform: 'iPhone', version: '0.1.0 (60)' }
 const AT = Date.UTC(2026, 7, 27, 9, 0, 0);
 
 const candidate = (name: string, match: PlaceCandidate['match']): PlaceCandidate => ({
-  geo: new GeoLocation({ lat: 48.2, lng: 16.37, name, source: name }),
+  geo: GeoLocation.make({ lat: 48.2, lng: 16.37, name, source: name }),
   match,
   source: 'mapkit',
 });

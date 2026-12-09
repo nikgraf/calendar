@@ -15,14 +15,17 @@ import { DeviceContacts } from './deviceContacts.ts';
 const alice = { contactId: 'c1', displayName: 'Alice', email: 'alice@example.com' };
 
 /** Gives every other runnable fiber a turn. */
-const settle = Effect.forEach(Array.from({ length: 5 }), () => Effect.yieldNow, { discard: true });
+const settle = Effect.forEach(Array.from({ length: 5 }), () => Effect.yieldNow, {
+  concurrency: 1,
+  discard: true,
+});
 
 describe('DeviceContacts', () => {
   it.effect('a burst of lookups against a stale cache takes one snapshot', () => {
     const { client, state } = makeFakeContactsClient({ contacts: [alice] });
     return Effect.gen(function* () {
       const contacts = yield* DeviceContacts;
-      const results = yield* Effect.all([contacts.list(), contacts.list(), contacts.list()], {
+      const results = yield* Effect.all([contacts.list, contacts.list, contacts.list], {
         concurrency: 'unbounded',
       });
       for (const result of results) {
@@ -44,29 +47,28 @@ describe('DeviceContacts', () => {
     let failing = false;
     const flaky: ContactsClientShape = {
       ...client,
-      snapshot: () =>
+      snapshot: Effect.suspend(() =>
         failing
-          ? Effect.fail(new ContactsRequestError({ message: 'bridge died', method: 'snapshot' }))
-          : client.snapshot(),
+          ? Effect.fail(ContactsRequestError.make({ message: 'bridge died', method: 'snapshot' }))
+          : client.snapshot,
+      ),
     };
     return Effect.gen(function* () {
       const contacts = yield* DeviceContacts;
-      expect(yield* contacts.list()).toHaveLength(1);
+      expect(yield* contacts.list).toHaveLength(1);
 
       // The bridge fails on the stale refetch: the old list stays, and
       // the failure is not cached as a fresh empty snapshot.
       failing = true;
       state.contacts.push({ contactId: 'c2', displayName: 'Bob', email: 'bob@example.com' });
       yield* TestClock.adjust('6 minutes');
-      expect((yield* contacts.list()).map((contact) => contact.email)).toEqual([
-        'alice@example.com',
-      ]);
+      expect((yield* contacts.list).map((contact) => contact.email)).toEqual(['alice@example.com']);
 
       // 31 s later the next lookup tries again instead of waiting five
       // minutes, and picks up the change.
       failing = false;
       yield* TestClock.adjust('31 seconds');
-      expect((yield* contacts.list()).map((contact) => contact.email)).toEqual([
+      expect((yield* contacts.list).map((contact) => contact.email)).toEqual([
         'alice@example.com',
         'bob@example.com',
       ]);
@@ -93,32 +95,33 @@ describe('DeviceContacts', () => {
       let legacy = false;
       const bridge: ContactsClientShape = {
         ...client,
-        birthdays: () =>
+        birthdays: Effect.suspend(() =>
           legacy
             ? Effect.fail(
-                new ContactsRequestError({
+                ContactsRequestError.make({
                   message: 'unknown contacts method: contacts.birthdays',
                   method: 'birthdays',
                 }),
               )
-            : client.birthdays(),
+            : client.birthdays,
+        ),
       };
       return Effect.gen(function* () {
         const contacts = yield* DeviceContacts;
-        const birthdays = yield* contacts.birthdays();
+        const birthdays = yield* contacts.birthdays;
         // One bridge round trip serves both lists; a nameless row is skipped.
         expect(birthdays.map((record) => [record.id, record.displayName, record.year])).toEqual([
           ['device:c1', 'Alice', 1994],
         ]);
         expect(state.calls.filter((call) => call === 'snapshot')).toHaveLength(1);
         expect(state.calls.filter((call) => call === 'birthdays')).toHaveLength(1);
-        expect(yield* contacts.list()).toHaveLength(1);
+        expect(yield* contacts.list).toHaveLength(1);
         expect(state.calls.filter((call) => call === 'snapshot')).toHaveLength(1);
 
         legacy = true;
         yield* TestClock.adjust('6 minutes');
-        expect((yield* contacts.birthdays()).map((record) => record.id)).toEqual(['device:c1']);
-        expect(yield* contacts.list()).toHaveLength(1);
+        expect((yield* contacts.birthdays).map((record) => record.id)).toEqual(['device:c1']);
+        expect(yield* contacts.list).toHaveLength(1);
       }).pipe(
         Effect.provide(
           DeviceContacts.layer.pipe(
@@ -142,14 +145,14 @@ describe('DeviceContacts', () => {
       reactivity.registerUnsafe([BIRTHDAYS_KEY], () => {
         invalidations += 1;
       });
-      yield* contacts.birthdays();
+      yield* contacts.birthdays;
       expect(invalidations).toBe(1);
       state.birthdays[0] = { ...state.birthdays[0]!, displayName: 'Alicia' };
       yield* TestClock.adjust('6 minutes');
-      expect((yield* contacts.birthdays())[0]!.displayName).toBe('Alicia');
+      expect((yield* contacts.birthdays)[0]!.displayName).toBe('Alicia');
       expect(invalidations).toBe(2);
       yield* TestClock.adjust('6 minutes');
-      yield* contacts.birthdays();
+      yield* contacts.birthdays;
       expect(invalidations).toBe(2);
     }).pipe(
       Effect.provide(
@@ -165,7 +168,7 @@ describe('DeviceContacts', () => {
     const { client, state } = makeFakeContactsClient({ contacts: [alice] });
     return Effect.gen(function* () {
       const contacts = yield* DeviceContacts;
-      expect(yield* contacts.birthdays()).toEqual([]);
+      expect(yield* contacts.birthdays).toEqual([]);
       state.birthdays.push({ contactId: 'c1', day: 4, displayName: 'Alice', month: 3 });
       // The change stream is consumed on a forked fiber: let it subscribe
       // before the notification fires, let it take the element before the
@@ -175,7 +178,7 @@ describe('DeviceContacts', () => {
       yield* settle;
       yield* TestClock.adjust('3 seconds');
       yield* settle;
-      expect((yield* contacts.birthdays()).map((record) => record.displayName)).toEqual(['Alice']);
+      expect((yield* contacts.birthdays).map((record) => record.displayName)).toEqual(['Alice']);
     }).pipe(
       Effect.provide(
         DeviceContacts.layer.pipe(

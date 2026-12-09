@@ -18,7 +18,7 @@ const past = (
   name?: string,
   at = { lat: 48.2, lng: 16.37 },
 ) => ({
-  geo: new GeoLocation({ ...at, name, source }),
+  geo: GeoLocation.make({ ...at, name, source }),
   lastUsedUtc,
 });
 
@@ -73,17 +73,17 @@ describe('rankPastPlaces', () => {
 
 /** A past place as the text it was written as, with MapKit's name for it. */
 const written = (source: string, name?: string) =>
-  new GeoLocation({ lat: 48.2, lng: 16.35, name, source });
+  GeoLocation.make({ lat: 48.2, lng: 16.35, name, source });
 
 describe('pastPlaceMatch', () => {
   // A picked place is written "name, address".
-  const yard = new GeoLocation({
+  const yard = GeoLocation.make({
     lat: 48.23,
     lng: 16.31,
     name: 'Mistplatz Hernals',
     source: 'Mistplatz Hernals, Richthausenstraße 2, 1170 Vienna, Austria',
   });
-  const kaffemik = new GeoLocation({
+  const kaffemik = GeoLocation.make({
     lat: 48.2003,
     lng: 16.3497,
     name: 'Kaffemik',
@@ -99,7 +99,7 @@ describe('pastPlaceMatch', () => {
     expect(pastPlaceMatch('Cafe Meek, Vienna', kaffemik)).toBe('phonetic');
     expect(pastPlaceMatch('Cafe Meek, Graz', kaffemik)).toBeUndefined();
     // A place written as the city itself is that text.
-    const city = new GeoLocation({
+    const city = GeoLocation.make({
       lat: 48.2,
       lng: 16.37,
       name: 'Vienna',
@@ -147,7 +147,7 @@ describe('pastPlaceMatch', () => {
 
   it('reads a typed address beside MapKit’s name for it', () => {
     // Review: the text was cut at its comma, and the street left MapKit's name.
-    const cathedral = new GeoLocation({
+    const cathedral = GeoLocation.make({
       lat: 48.2084,
       lng: 16.3735,
       name: "St. Stephen's Cathedral",
@@ -162,7 +162,7 @@ describe('pastPlaceMatch', () => {
 
   it('reads the whole text as written whatever its accents and spaces', () => {
     // Review: an exact text with a comma came back as words.
-    const central = new GeoLocation({
+    const central = GeoLocation.make({
       lat: 48.2105,
       lng: 16.3655,
       name: 'Café Central',
@@ -181,7 +181,7 @@ describe('pastPlaceMatch', () => {
     expect(pastPlaceMatch('Cafe Meek', kaffemik)).toBe('phonetic');
     expect(pastPlaceMatch('coffee Nick', kaffemik)).toBe('phonetic');
     // A text without a name of its own, written by hand: all of it is its name.
-    const office = new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Büro Wien' });
+    const office = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Büro Wien' });
     expect(pastPlaceMatch('Büro', office)).toBe('words');
   });
 });
@@ -445,7 +445,7 @@ const mapkit = (
   address?: string,
 ): PlaceCandidate => ({
   ...(address ? { address } : {}),
-  geo: new GeoLocation({ ...at, name: source, source }),
+  geo: GeoLocation.make({ ...at, name: source, source }),
   match: 'words',
   source: 'mapkit',
 });
@@ -484,12 +484,12 @@ describe('mergePlaceCandidates', () => {
 });
 
 const history = (source: string, match: PlaceCandidate['match']): PlaceCandidate => ({
-  geo: new GeoLocation({ lat: 48.2, lng: 16.37, source }),
+  geo: GeoLocation.make({ lat: 48.2, lng: 16.37, source }),
   match,
   source: 'history',
 });
 const found = (source: string, match: PlaceCandidate['match']): PlaceCandidate => ({
-  geo: new GeoLocation({ lat: 48.2, lng: 16.37, name: source, source }),
+  geo: GeoLocation.make({ lat: 48.2, lng: 16.37, name: source, source }),
   match,
   source: 'mapkit',
 });
@@ -525,7 +525,7 @@ describe('placeCandidateLabel', () => {
   it('names a past place by its text and a search hit by name and address', () => {
     expect(
       placeCandidateLabel({
-        geo: new GeoLocation({
+        geo: GeoLocation.make({
           lat: 0,
           lng: 0,
           name: 'Figlmüller Wollzeile',
@@ -538,7 +538,7 @@ describe('placeCandidateLabel', () => {
     expect(
       placeCandidateLabel({
         address: 'Wollzeile 5, 1010 Vienna',
-        geo: new GeoLocation({
+        geo: GeoLocation.make({
           lat: 0,
           lng: 0,
           name: 'Figlmüller',

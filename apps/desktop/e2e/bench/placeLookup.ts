@@ -85,12 +85,12 @@ const layerFor = (near: string, client: ReturnType<typeof geoClientFrom>) => {
     throw new Error(`no city "${near}": ${Object.keys(CITIES).join(', ')}`);
   }
   const placed = (id: string, daysAgo: number) =>
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc',
       calendarId: 'cal',
       endUtc: Date.now() - daysAgo * 86_400_000 + 3_600_000,
       etag: `"${id}"`,
-      geo: new GeoLocation({ lat: city.lat, lng: city.lng, source: id }),
+      geo: GeoLocation.make({ lat: city.lat, lng: city.lng, source: id }),
       id,
       isAllDay: false,
       location: id,
@@ -105,7 +105,7 @@ const layerFor = (near: string, client: ReturnType<typeof geoClientFrom>) => {
   const seed = Effect.gen(function* () {
     yield* writeTimeZoneSettings({ primary: city.timeZone, zones: [DEVICE_ZONE, city.timeZone] });
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: 'bench@example.com',
@@ -116,7 +116,7 @@ const layerFor = (near: string, client: ReturnType<typeof geoClientFrom>) => {
       }),
     );
     yield* (yield* CalendarRepo).upsertMany([
-      new CalendarInfo({
+      CalendarInfo.make({
         accessRole: 'owner',
         accountId: 'acc',
         colorHex: '#4285f4',

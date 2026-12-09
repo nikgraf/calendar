@@ -130,11 +130,12 @@ const AudioInput = Schema.Struct({
   transcript: Schema.String,
 });
 
-export type TurnInput = typeof TextInput.Type | typeof AudioInput.Type;
+const TurnInput = Schema.Union([TextInput, AudioInput]);
+export type TurnInput = typeof TurnInput.Type;
 
 const Turn = Schema.Struct({
   expect: Expectation,
-  input: Schema.Union([TextInput, AudioInput]),
+  input: TurnInput,
 });
 
 export type BenchTurn = typeof Turn.Type;
@@ -382,14 +383,13 @@ export const loadContacts = (path: string): Readonly<Record<string, ReadonlyArra
   return Object.fromEntries(
     Object.entries(books).map(([name, people]) => [
       name,
-      people.map(
-        (person, index) =>
-          new Contact({
-            ...(person.displayName === undefined ? {} : { displayName: person.displayName }),
-            email: person.email,
-            id: `device:${String(index)}:${person.email}`,
-            source: 'device',
-          }),
+      people.map((person, index) =>
+        Contact.make({
+          ...(person.displayName === undefined ? {} : { displayName: person.displayName }),
+          email: person.email,
+          id: `device:${String(index)}:${person.email}`,
+          source: 'device',
+        }),
       ),
     ]),
   );

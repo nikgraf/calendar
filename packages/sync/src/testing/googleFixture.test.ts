@@ -14,7 +14,7 @@ import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Clock, Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
@@ -100,7 +100,7 @@ describe('googleFixtureLayer', () => {
     Effect.gen(function* () {
       yield* seedFixtureAccounts(fixture);
       yield* seedFixtureAccounts(fixture); // idempotent
-      const accounts = yield* (yield* AccountRepo).list();
+      const accounts = yield* (yield* AccountRepo).list;
       // In the fixture's order, stamped apart rather than tied on one
       // millisecond; the signed-out one waits for a sign-in.
       expect(accounts.map((account) => [account.id, account.status])).toEqual([
@@ -110,7 +110,7 @@ describe('googleFixtureLayer', () => {
       expect(accounts[1]!.createdAt).toBeGreaterThan(accounts[0]!.createdAt);
       expect(yield* (yield* TokenStore).get('fixture-google')).not.toBeNull();
       expect(yield* (yield* TokenStore).get('signed-out')).toBeNull();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const repo = yield* TaskRepo;
       expect((yield* repo.listLists('fixture-google')).map((list) => list.title)).toEqual([
         'Mock Tasks',
@@ -126,10 +126,11 @@ describe('googleFixtureLayer', () => {
     }).pipe(Effect.provide(appLayer)),
   );
 
-  it.effect('a created task pushes and comes back with a server id stamped now', () =>
+  // Live: the fake stamps by the wall clock, and so must the check.
+  it.live('a created task pushes and comes back with a server id stamped now', () =>
     Effect.gen(function* () {
       yield* seedFixtureAccounts(fixture);
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       const local = yield* mutations.createTask({
         accountId: 'fixture-google',
@@ -138,7 +139,7 @@ describe('googleFixtureLayer', () => {
         title: 'Pushed task',
       });
       expect(local.id.startsWith('local-')).toBe(true);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const repo = yield* TaskRepo;
       const pushed = (yield* repo.getWindow('2030-01-01', '2030-01-03')).find(
         (task) => task.title === 'Pushed task',
@@ -146,14 +147,14 @@ describe('googleFixtureLayer', () => {
       expect(pushed?.id.startsWith('local-')).toBe(false);
       // Live stamps: the fake's `updated` is wall-clock, so an incremental
       // pull with a device-time watermark still sees it.
-      expect(pushed?.updatedAt).toBeGreaterThan(Date.now() - 60_000);
+      expect(pushed?.updatedAt).toBeGreaterThan((yield* Clock.currentTimeMillis) - 60_000);
     }).pipe(Effect.provide(appLayer)),
   );
 
-  it.effect('a completion comes back stamped with when it was done, as from Google', () =>
+  it.live('a completion comes back stamped with when it was done, as from Google', () =>
     Effect.gen(function* () {
       yield* seedFixtureAccounts(fixture);
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       yield* mutations.completeTask({
         accountId: 'fixture-google',
@@ -161,12 +162,12 @@ describe('googleFixtureLayer', () => {
         taskId: 'task-seeded',
         taskListId: 'mock-list',
       });
-      yield* mutations.processPendingOps();
-      yield* (yield* SyncEngine).syncAll();
+      yield* mutations.processPendingOps;
+      yield* (yield* SyncEngine).syncAll;
       const done = yield* (yield* TaskRepo).get('fixture-google', 'mock-list', 'task-seeded');
       // Without it a late completion has no day to sit on and drops off the calendar.
       expect(done?.status).toBe('completed');
-      expect(done?.completedAt).toBeGreaterThan(Date.now() - 60_000);
+      expect(done?.completedAt).toBeGreaterThan((yield* Clock.currentTimeMillis) - 60_000);
     }).pipe(Effect.provide(appLayer)),
   );
 
@@ -179,7 +180,7 @@ describe('googleFixtureLayer', () => {
     const launch = <A, E>(day: string, visit: Effect.Effect<A, E, EventMutations | EventRepo>) =>
       Effect.gen(function* () {
         yield* seedFixtureAccounts(seriesFixture(day));
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         return yield* visit;
       }).pipe(Effect.provide(launchLayer(seriesFixture(day), join(directory, 'calendar.db'))));
     return Effect.gen(function* () {
@@ -197,7 +198,7 @@ describe('googleFixtureLayer', () => {
             startUtc: Date.parse('2030-01-03T15:00:00Z'),
             title: 'Made in the app',
           });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           return made.id;
         }),
       );

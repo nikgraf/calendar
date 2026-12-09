@@ -18,7 +18,7 @@ const calendar = (
   provider: 'apple' | 'google' = 'google',
   accessRole: CalendarInfo['accessRole'] = 'owner',
 ) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole,
     accountId,
     colorHex: '#123456',
@@ -36,7 +36,7 @@ const calendars = [
   calendar('acc', 'holidays', 'google', 'reader'),
 ];
 const list = (accountId: string, id: string, readOnly = false) =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId,
     id,
     isVisible: true,

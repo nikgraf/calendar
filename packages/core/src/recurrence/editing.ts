@@ -323,7 +323,7 @@ export const projectInstance = (master: EventRecord, originalStartUtc: number, n
     master.isAllDay && master.startDate && master.endDate
       ? Math.round((Date.parse(master.endDate) - Date.parse(master.startDate)) / DAY)
       : 0;
-  return new EventRecord({
+  return EventRecord.make({
     ...master,
     endDate: master.isAllDay ? isoDay(originalStartUtc + durationDays * DAY) : undefined,
     endUtc:

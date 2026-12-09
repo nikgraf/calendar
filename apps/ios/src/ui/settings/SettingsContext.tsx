@@ -78,13 +78,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const version = ++refreshVersion.current;
     const [contactsStatus, remindersStatus, calendarStatus] = await Promise.all([
       Effect.runPromise(
-        iosContactsClient.status().pipe(Effect.orElseSucceed(() => 'Could not check access.')),
+        iosContactsClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
       ),
       Effect.runPromise(
-        iosRemindersClient.status().pipe(Effect.orElseSucceed(() => 'Could not check access.')),
+        iosRemindersClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
       ),
       Effect.runPromise(
-        iosAppleCalendarClient.status().pipe(Effect.orElseSucceed(() => 'Could not check access.')),
+        iosAppleCalendarClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
       ),
     ]);
     if (version === refreshVersion.current) {

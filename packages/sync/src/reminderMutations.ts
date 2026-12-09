@@ -55,7 +55,7 @@ const refuseBadByDay = (
   const invalid = recurrence ? byDayError(recurrence) : undefined;
   return invalid === undefined
     ? Effect.void
-    : Effect.fail(new RemindersRequestError({ message: `badRequest: ${invalid}`, method }));
+    : Effect.fail(RemindersRequestError.make({ message: `badRequest: ${invalid}`, method }));
 };
 
 /**
@@ -69,7 +69,7 @@ const refuseUndatedRepeat = (
 ): Effect.Effect<void, RemindersRequestError> =>
   after.repeats && !after.dated
     ? Effect.fail(
-        new RemindersRequestError({
+        RemindersRequestError.make({
           message: 'badRequest: a repeating reminder needs a due date',
           method,
         }),

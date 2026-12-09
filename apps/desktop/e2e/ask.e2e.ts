@@ -22,7 +22,7 @@ const dayAt = (days: number, hour: number): number => {
 const utcDay = (days: number): string => new Date(dayAt(days, 12)).toISOString().slice(0, 10);
 
 const event = (id: string, title: string, start: number, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-work',
     endUtc: start + HOUR_MS,
@@ -41,7 +41,7 @@ const event = (id: string, title: string, start: number, overrides: Partial<Even
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -52,7 +52,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',
@@ -69,7 +69,7 @@ const seed = {
     event('evt-standup', 'Harbour standup', dayAt(-20, 9), { recurrence: ['RRULE:FREQ=WEEKLY'] }),
     event('evt-lunch-anna', 'Lunch with Anna', dayAt(-9, 12), {
       attendees: [
-        new Attendee({
+        Attendee.make({
           displayName: 'Anna Example',
           email: 'anna@example.com',
           responseStatus: 'accepted',

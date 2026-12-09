@@ -374,10 +374,18 @@ was cut (pruned 2026-11-17).
   unread); this replaces #326's rejection of `@effect/tsgo`. The
   `prepare` patch (Oxlint and tsrs) takes only some versions, so it is
   pinned exactly and moves with vite-plus, by hand (#436; the pair in
-  `AGENTS.md`). `lazy-effect` (seam members stay calls) and
-  `unstable-api-usage` (rpc/sql by design) are off.
+  `AGENTS.md`). `unstable-api-usage` (rpc/sql by design) is off.
   Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
   past 0.76.0). Open: the Effect language-service plugin for editors.
+- **Effect's rules beyond the preset** (2026-12-09, #438) — the rules of
+  Effect's other presets that hold Effect code to Effect's tools come on
+  as errors, `lazy-effect` too (members without arguments are Effect
+  values; #433 kept them calls). Rows are decoded by `rowsOf`, a failure
+  a defect; errors are branded `Schema.TaggedError`s. Rejected: the
+  rules that put Effect into plain code (Effect's Array/String, no
+  `async`, Date/JSON/timers outside an Effect), `strict-boolean-expressions`,
+  `SqlSchema` per query (a Request schema each). Open:
+  `strict-effect-provide` and `yield-in-call-argument` are off in tests.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review

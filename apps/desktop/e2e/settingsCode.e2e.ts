@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, readAccounts, readDeviceSetting } from './harness.ts';
 import type { PageKit } from './page.ts';
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'e2e@example.com',
@@ -14,7 +14,7 @@ const account = new Account({
   status: 'ok',
   tasksEnabled: false,
 });
-const work = new CalendarInfo({
+const work = CalendarInfo.make({
   accessRole: 'owner',
   accountId: 'acc-e2e',
   colorHex: '#3b82f6',
@@ -25,7 +25,7 @@ const work = new CalendarInfo({
   summary: 'Work',
   timeZone: 'UTC',
 });
-const holidays = new CalendarInfo({
+const holidays = CalendarInfo.make({
   accessRole: 'reader',
   accountId: 'acc-e2e',
   colorHex: '#16a34a',

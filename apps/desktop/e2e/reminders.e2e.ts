@@ -22,7 +22,7 @@ const isoYesterday = localIsoDaysAgo(1);
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Reminders',
@@ -36,7 +36,7 @@ const seed = {
   calendars: [],
   events: [],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#ff0000',
       id: 'ek-list-1',
@@ -44,7 +44,7 @@ const seed = {
       provider: 'apple',
       title: 'Reminders',
     }),
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#0000ff',
       id: 'ek-list-ro',
@@ -55,7 +55,7 @@ const seed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       alarms: [-15],
       dueDate: isoToday,
@@ -71,7 +71,7 @@ const seed = {
     }),
     // Yesterday is always inside the rendered strip (two buffer days precede
     // the week), so a stale timed block on its own day would be in the DOM.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: isoYesterday,
       dueTime: '09:00',
@@ -83,7 +83,7 @@ const seed = {
       updatedAt: 1,
     }),
     // EventKit's "Weekends": a weekly rule on Saturday and Sunday.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: isoToday,
       id: 'ek-rem-weekends',
@@ -96,7 +96,7 @@ const seed = {
     }),
     // A yearly positional rule the app cannot express: mirrored as
     // recurrenceUnsupported, it must still read as repeating.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: isoToday,
       id: 'ek-rem-yearly',
@@ -107,7 +107,7 @@ const seed = {
       title: 'Tax return',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: isoToday,
       id: 'ek-rem-allday',
@@ -117,7 +117,7 @@ const seed = {
       title: 'Water plants',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: isoToday,
       id: 'ek-rem-milk',
@@ -127,7 +127,7 @@ const seed = {
       title: 'Buy milk',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: isoToday,
       id: 'ek-rem-ro',
@@ -137,7 +137,7 @@ const seed = {
       title: 'Bin day',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: isoToday,
       dueTime: '11:00',

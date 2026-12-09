@@ -3,7 +3,7 @@ import { EventRepo } from '@calendar/db';
 import { GoogleCalendarClient } from '@calendar/google';
 import type { EventMutationsShape } from '../mutationTypes.ts';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
   LIVE_ACCOUNT_ID,
@@ -80,7 +80,7 @@ describe('live Google: recurring series', () => {
       const server = yield* google.getEvent(calendar(), master.id);
       expect(server.recurrence?.some((line) => line.includes('FREQ=WEEKLY'))).toBe(true);
       expect(server.recurrence?.some((line) => line.includes('COUNT=6'))).toBe(true);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const events = yield* EventRepo;
       const row = yield* events.getById(LIVE_ACCOUNT_ID, calendar(), master.id);
       expect(row?.recurrence?.length).toBe(1);
@@ -106,7 +106,7 @@ describe('live Google: recurring series', () => {
       expect(exception.summary).toBe(`${master.title} (second)`);
       expect(yield* pendingOps).toEqual([]);
       // The pull agrees with what the editor wrote.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const overrides = yield* (yield* EventRepo).listOverrides(
         LIVE_ACCOUNT_ID,
         calendar(),
@@ -160,7 +160,7 @@ describe('live Google: recurring series', () => {
       yield* drain(mutations);
       const instanceId = googleInstanceId(master.id, third, false);
       expect((yield* google.getEvent(calendar(), instanceId)).status).toBe('cancelled');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const events = yield* EventRepo;
       const row = yield* events.getById(LIVE_ACCOUNT_ID, calendar(), instanceId);
       expect(row === null || row.status === 'cancelled').toBe(true);
@@ -205,7 +205,7 @@ describe('live Google: recurring series', () => {
       expect(yield* instanceStarts(google, master.id)).toEqual(weeks(0, 1, 2));
       expect(yield* instanceStarts(google, tailRow!.id)).toEqual(weeks(3, 4, 5));
       // Both masters come back as the editor left them.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect((yield* events.getById(LIVE_ACCOUNT_ID, calendar(), master.id))?.recurrence).toEqual(
         truncated.recurrence,
       );
@@ -257,7 +257,7 @@ describe('live Google: recurring series', () => {
       expect(first.recurringEventId).toBe(master.id);
       // After a pull the calendar draws the edited first occurrence and
       // both dates — Google's ids, our expansion.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const events = yield* EventRepo;
       const from = start - HOUR;
       const to = start + 3 * WEEK;
@@ -274,7 +274,7 @@ describe('live Google: recurring series', () => {
       const start = hoursFromNow(2);
       // The rule's one weekday is two days after the start's.
       const ruleDay = start + 2 * DAY;
-      const weekday = WEEKDAYS[new Date(ruleDay).getUTCDay()]!;
+      const weekday = WEEKDAYS[DateTime.getPartUtc(DateTime.makeUnsafe(ruleDay), 'weekDay')]!;
       const master = yield* mutations.createEvent({
         accountId: LIVE_ACCOUNT_ID,
         calendarId: calendar(),
@@ -288,7 +288,7 @@ describe('live Google: recurring series', () => {
       yield* drain(mutations);
       const series = [start, ruleDay, ruleDay + WEEK];
       expect(yield* instanceStarts(google, master.id)).toEqual(series);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const events = yield* EventRepo;
       const from = start - HOUR;
       const to = start + 3 * WEEK;
@@ -336,7 +336,7 @@ describe('live Google: recurring series', () => {
         expect((yield* google.getEvent(calendar(), master.id)).summary).toBe(master.title);
         expect(yield* instanceStarts(google, master.id)).toEqual(series);
         // …and the calendar still draws Google's expansion after a pull.
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const events = yield* EventRepo;
         const from = start - HOUR;
         const to = start + 4 * WEEK;
@@ -362,7 +362,7 @@ describe('live Google: recurring series', () => {
       yield* drain(mutations);
       // Materialising the exception may have bumped the master's etag on
       // Google: refresh it so the rename is not a 412.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       yield* mutations.updateRecurring({
         ...target(master.id, master.startUtc),
         changes: { title: `${master.title} (series)` },
@@ -384,7 +384,7 @@ describe('live Google: recurring series', () => {
       expect((yield* events.getById(LIVE_ACCOUNT_ID, calendar(), instanceId))?.title).toBe(
         `${master.title} (series)`,
       );
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect((yield* events.getById(LIVE_ACCOUNT_ID, calendar(), instanceId))?.title).toBe(
         `${master.title} (series)`,
       );
@@ -436,7 +436,7 @@ const seriesWithExceptions = (google: LiveScratchShape, name: string) =>
 
 /** The same series made in the app, synced and pulled back. */
 const appSeriesWithExceptions = (
-  engine: { readonly syncAll: () => Effect.Effect<void> },
+  engine: { readonly syncAll: Effect.Effect<void> },
   mutations: Pick<
     EventMutationsShape,
     'createEvent' | 'deleteRecurring' | 'processPendingOps' | 'updateRecurring'
@@ -465,7 +465,7 @@ const appSeriesWithExceptions = (
     yield* mutations.deleteRecurring({ ...target(master.id, cancelledSlot), scope: 'instance' });
     yield* drain(mutations);
     // The exceptions' etags, which the rule change's deletes would carry.
-    yield* engine.syncAll();
+    yield* engine.syncAll;
     const series: Series = {
       cancelled: googleInstanceId(master.id, cancelledSlot, false),
       masterId: master.id,
@@ -485,10 +485,13 @@ const stateOf = (google: LiveScratchShape, id: string) =>
 
 /** Each exception as Google has it. */
 const onGoogle = (google: LiveScratchShape, series: Series) =>
-  Effect.all({
-    cancelled: stateOf(google, series.cancelled),
-    moved: stateOf(google, series.moved),
-  });
+  Effect.all(
+    {
+      cancelled: stateOf(google, series.cancelled),
+      moved: stateOf(google, series.moved),
+    },
+    { concurrency: 1 },
+  );
 
 /** Where Google draws the series. */
 const drawnOnGoogle = (google: LiveScratchShape, series: Series) =>
@@ -549,7 +552,7 @@ describe('live Google: a new rule and the series’ exceptions', () => {
       expect(yield* etagOf(google, series.moved)).not.toBe(staleEtag);
       expect(yield* queueDelete(series.moved, staleEtag)).toBe('412');
       // The pull draws what Google draws.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const drawn = yield* drawnOnGoogle(google, series);
       expect(drawn).toContain(series.movedSlot + 3 * HOUR);
       expect(drawn).toHaveLength(11);
@@ -561,14 +564,14 @@ describe('live Google: a new rule and the series’ exceptions', () => {
     Effect.gen(function* () {
       const { engine, scratch: google } = yield* bootstrap(config);
       const series = yield* seriesWithExceptions(google, 'rule-skips');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       yield* google.patchEvent(calendar(), series.masterId, {
         recurrence: ['RRULE:FREQ=WEEKLY;INTERVAL=3;COUNT=3'],
       });
       const skipped = yield* onGoogle(google, series);
       expect(skipped.moved.startsWith('cancelled')).toBe(true);
       expect(skipped.cancelled.startsWith('cancelled')).toBe(true);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* drawnHere(series)).toEqual(yield* drawnOnGoogle(google, series));
       // Drawn again, both are plain occurrences at their slots: the move
       // and the cancellation are gone.
@@ -579,7 +582,7 @@ describe('live Google: a new rule and the series’ exceptions', () => {
         `confirmed ${iso(series.movedSlot).replace('.000', '')}`,
       );
       expect((yield* onGoogle(google, series)).cancelled.startsWith('confirmed')).toBe(true);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const drawn = yield* drawnOnGoogle(google, series);
       expect(drawn).toEqual([0, 1, 2, 3, 4].map((week) => series.start + week * WEEK));
       expect(yield* drawnHere(series)).toEqual(drawn);
@@ -629,7 +632,7 @@ describe('live Google: a new rule and the series’ exceptions', () => {
       const window = drawn.filter((at) => at < series.start + 8 * WEEK);
       expect(window.slice(0, shownBefore.length)).toEqual(shownBefore);
       expect(yield* drawnHere(series)).toEqual(window);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* drawnHere(series)).toEqual(window);
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -651,7 +654,7 @@ describe('live Google: a new rule and the series’ exceptions', () => {
       const drawn = yield* drawnOnGoogle(google, series);
       expect(drawn).toEqual([0, 3, 6].map((week) => series.start + week * WEEK));
       expect(yield* drawnHere(series)).toEqual(drawn);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* drawnHere(series)).toEqual(drawn);
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -683,7 +686,7 @@ describe('live Google: a new rule and the series’ exceptions', () => {
         google.patchEvent(calendar(), series.moved, { summary: 'under its old id' }),
       );
       expect(old._tag).toBe('Failure');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* drawnHere(series)).toEqual(drawn);
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -705,7 +708,7 @@ describe('live Google: a new rule and the series’ exceptions', () => {
       const drawn = yield* drawnOnGoogle(google, series);
       expect(drawn).toEqual([0, 1, 2, 3, 4].map((week) => series.start + week * WEEK + HOUR));
       expect(yield* drawnHere(series)).toEqual(drawn);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* drawnHere(series)).toEqual(drawn);
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -727,7 +730,7 @@ describe('live Google: a new rule and the series’ exceptions', () => {
       expect(state.cancelled.startsWith('cancelled')).toBe(true);
       expect(yield* drawnOnGoogle(google, series)).toEqual([series.start]);
       expect(yield* drawnHere(series)).toEqual([series.start]);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* drawnHere(series)).toEqual([series.start]);
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -735,7 +738,7 @@ describe('live Google: a new rule and the series’ exceptions', () => {
 
 /** A weekly series with its second occurrence moved, synced and pulled back. */
 const seriesWithMoved = (
-  engine: { readonly syncAll: () => Effect.Effect<void> },
+  engine: { readonly syncAll: Effect.Effect<void> },
   mutations: Pick<EventMutationsShape, 'createEvent' | 'processPendingOps' | 'updateRecurring'>,
   name: string,
 ) =>
@@ -749,7 +752,7 @@ const seriesWithMoved = (
       scope: 'instance',
     });
     yield* drain(mutations);
-    yield* engine.syncAll();
+    yield* engine.syncAll;
     return { master, second };
   });
 

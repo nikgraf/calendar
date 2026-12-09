@@ -403,7 +403,7 @@ export const tunedAsk = async (
     return { kind: 'failed', reason: 'Ask a question about your calendar.' };
   }
   if ((await model.status()) !== 'ready') {
-    throw new ModelUnavailableError({ message: "The Assistant's model is not ready." });
+    throw ModelUnavailableError.make({ message: "The Assistant's model is not ready." });
   }
   let answer: unknown;
   try {

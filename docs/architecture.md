@@ -2515,7 +2515,7 @@ gateway carries all of it. Details, limits and the threat model:
   bucketed with `groupByDate`.
 - **Birthdays** are a third all-day kind, not events: `getBirthdaysInRange`
   merges the Google People cache and the device snapshot
-  (`DeviceContacts.birthdays()`) by folded name + MM-DD
+  (`DeviceContacts.birthdays`) by folded name + MM-DD
   (`mergeBirthdays`, `birthdayMergeKey`), expands occurrences per day
   (Feb 29 lands on Feb 28 in common years), and both lanes draw a neutral
   chip with a fixed pink accent (`birthdayChipLabel`). The detail view

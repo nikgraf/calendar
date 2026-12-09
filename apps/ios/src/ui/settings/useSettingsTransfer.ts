@@ -126,8 +126,8 @@ export const useSettingsTransfer = (): SettingsTransfer => {
       const text = await new native.files.File(asset.uri).text();
       const document = await Effect.runPromise(
         parseSettingsDocument(text).pipe(
-          Effect.mapError(
-            (error) => new SettingsParseError({ message: `${asset.name}: ${error.message}` }),
+          Effect.mapError((error) =>
+            SettingsParseError.make({ message: `${asset.name}: ${error.message}` }),
           ),
         ),
       );

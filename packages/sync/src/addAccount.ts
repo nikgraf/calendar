@@ -1,7 +1,7 @@
 import { Account, type TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
 import { grantsContacts, TASKS_SCOPE, TokenStore } from '@calendar/google';
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SyncEngine } from './engine.ts';
 
@@ -34,13 +34,14 @@ export const finishAddAccount = (
     // Case-insensitive: a settings import may have created the row from a
     // file that spelled the address differently.
     const email = result.profile.email.toLowerCase();
-    const existing = (yield* accountRepo.list()).find(
+    const existing = (yield* accountRepo.list).find(
       (candidate) => candidate.provider === 'google' && candidate.email.toLowerCase() === email,
     );
-    const account = new Account({
+    const createdAt = yield* Clock.currentTimeMillis;
+    const account = Account.make({
       avatarUrl: result.profile.avatarUrl,
       contactsEnabled: grantsContacts(result.tokens.scopes),
-      createdAt: Date.now(),
+      createdAt,
       displayName: result.profile.displayName,
       email: result.profile.email,
       id: existing?.id ?? generateId(),
@@ -52,6 +53,6 @@ export const finishAddAccount = (
     yield* accountRepo.upsert(account);
     // A reconnect: what the expired session queued has been backing off
     // (toward 30 minutes) — it goes out with this first pass.
-    yield* Effect.forkDetach(existing ? engine.syncNow() : engine.syncAll());
+    yield* Effect.forkDetach(existing ? engine.syncNow : engine.syncAll);
     return account;
   });

@@ -7,7 +7,7 @@ import {
 } from '@calendar/core';
 import { CalendarRepo, EventRepo, SyncStateRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
   LIVE_ACCOUNT_ID,
@@ -50,8 +50,8 @@ const timed = (name: string, hour: number, extra: Record<string, unknown> = {}) 
 
 /** `useDefault: false` with one popup — the shape the editor writes. */
 const popup = (minutes: number) =>
-  new EventReminders({
-    overrides: [new ReminderOverride({ method: 'popup', minutes })],
+  EventReminders.make({
+    overrides: [ReminderOverride.make({ method: 'popup', minutes })],
     useDefault: false,
   });
 
@@ -91,9 +91,9 @@ describe('live Google: events', () => {
       yield* drain(mutations);
       const outcome = yield* google
         .insertEvent(calendar(), {
-          end: { dateTime: new Date(record.endUtc).toISOString() },
+          end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(record.endUtc)) },
           id: record.id,
-          start: { dateTime: new Date(record.startUtc).toISOString() },
+          start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(record.startUtc)) },
           summary: record.title,
         })
         .pipe(
@@ -116,7 +116,7 @@ describe('live Google: events', () => {
       // Another device renames one and deletes the other.
       yield* google.patchEvent(calendar(), kept.id, { summary: `${kept.title} (renamed)` });
       yield* google.deleteEvent(calendar(), gone.id);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
 
       const events = yield* EventRepo;
       const keptRow = yield* events.getById(LIVE_ACCOUNT_ID, calendar(), kept.id);
@@ -163,7 +163,7 @@ describe('live Google: events', () => {
       expect(yield* pendingOps).toEqual([]);
       expect(GONE.has(yield* deletedStatus(google, calendar(), record.id))).toBe(true);
       // The next pass carries the tombstone and does not resurrect the row.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* (yield* EventRepo).getById(LIVE_ACCOUNT_ID, calendar(), record.id)).toBeNull();
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -172,7 +172,7 @@ describe('live Google: events', () => {
     Effect.gen(function* () {
       const { engine, mutations, scratch: google } = yield* bootstrap(config);
       const location = 'Naschmarkt, Vienna, Austria';
-      const geo = new GeoLocation({
+      const geo = GeoLocation.make({
         lat: 48.1977,
         lng: 16.3616,
         name: 'Naschmarkt',
@@ -187,7 +187,7 @@ describe('live Google: events', () => {
       });
 
       // Another device reads them back.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const events = yield* EventRepo;
       expect((yield* events.getById(LIVE_ACCOUNT_ID, calendar(), record.id))?.geo).toEqual(geo);
 
@@ -265,7 +265,7 @@ describe('live Google: events', () => {
       expect((yield* google.getCalendarListEntry(calendar())).backgroundColor?.toLowerCase()).toBe(
         '#0b8043',
       );
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const calendars = yield* (yield* CalendarRepo).list(LIVE_ACCOUNT_ID);
       expect(calendars.find((entry) => entry.id === calendar())?.colorHex).toBe('#0b8043');
     }).pipe(Effect.provide(liveEngineLayer(config))),

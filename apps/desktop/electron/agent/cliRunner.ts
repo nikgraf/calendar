@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import { isToolName, TOOL_NAMES, toolInputJsonSchema, type ToolName, TOOLS } from '@calendar/agent';
 import type { ToolCaller } from './mcp.ts';
 import type { AgentCliReply } from './protocol.ts';
@@ -57,13 +58,17 @@ const kindOf = (schema: PropertySchema): { readonly nullable: boolean; readonly 
 const camel = (flag: string): string =>
   flag.replaceAll(/-([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
 
-class UsageError extends Error {}
+/** A command line the tool cannot take; the runner answers it with the usage. */
+class UsageError extends Schema.TaggedError<UsageError, { readonly brand: unique symbol }>()(
+  'UsageError',
+  { message: Schema.String },
+) {}
 
 const parseJson = (flag: string, text: string): unknown => {
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    throw new UsageError(`--${flag} expects JSON, got: ${text}`);
+    throw UsageError.make({ message: `--${flag} expects JSON, got: ${text}` });
   }
 };
 
@@ -78,7 +83,9 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
   while (queue.length > 0) {
     const token = queue.shift()!;
     if (!token.startsWith('--')) {
-      throw new UsageError(`Unexpected argument "${token}"; inputs are passed as --flag value.`);
+      throw UsageError.make({
+        message: `Unexpected argument "${token}"; inputs are passed as --flag value.`,
+      });
     }
     const equals = token.indexOf('=');
     const rawFlag = equals === -1 ? token.slice(2) : token.slice(2, equals);
@@ -86,7 +93,7 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
     if (rawFlag === 'args') {
       const value = parseJson('args', inline ?? queue.shift() ?? '');
       if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-        throw new UsageError('--args expects a JSON object.');
+        throw UsageError.make({ message: '--args expects a JSON object.' });
       }
       Object.assign(input, value);
       continue;
@@ -95,11 +102,11 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
     const schema = properties[key];
     if (!schema) {
       const known = Object.keys(properties);
-      throw new UsageError(
-        `${name} has no input "${rawFlag}". ${
+      throw UsageError.make({
+        message: `${name} has no input "${rawFlag}". ${
           known.length > 0 ? `It takes: ${known.join(', ')}.` : 'It takes no inputs.'
         }`,
-      );
+      });
     }
     const { nullable, type } = kindOf(schema);
     // A boolean flag may stand alone; everything else needs a value.
@@ -107,7 +114,7 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
     const standsAlone = type === 'boolean' && (next === undefined || next.startsWith('--'));
     const text = inline ?? (standsAlone ? 'true' : queue.shift());
     if (text === undefined) {
-      throw new UsageError(`--${rawFlag} needs a value.`);
+      throw UsageError.make({ message: `--${rawFlag} needs a value.` });
     }
     if (nullable && text === 'null') {
       input[key] = null;
@@ -116,7 +123,7 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
     switch (type) {
       case 'boolean': {
         if (text !== 'true' && text !== 'false') {
-          throw new UsageError(`--${rawFlag} expects true or false.`);
+          throw UsageError.make({ message: `--${rawFlag} expects true or false.` });
         }
         input[key] = text === 'true';
         break;
@@ -125,7 +132,7 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
       case 'integer': {
         const value = Number(text);
         if (text.trim() === '' || !Number.isFinite(value)) {
-          throw new UsageError(`--${rawFlag} expects a number.`);
+          throw UsageError.make({ message: `--${rawFlag} expects a number.` });
         }
         input[key] = value;
         break;
@@ -181,7 +188,7 @@ export const runCli = async (
   try {
     input = parseToolArgs(name, rest);
   } catch (error) {
-    if (error instanceof UsageError) {
+    if (Schema.is(UsageError)(error)) {
       return usageError(error.message, cliName);
     }
     throw error;

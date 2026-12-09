@@ -22,7 +22,7 @@ const at = (hour: number): number =>
     .epochMilliseconds;
 
 const stored = (id: string, title: string, hour: number, extra: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-e2e',
     endUtc: at(hour + 1),
@@ -41,7 +41,7 @@ const stored = (id: string, title: string, hour: number, extra: Partial<EventRec
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -52,7 +52,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#4285f4',
@@ -71,7 +71,7 @@ const seed = {
     stored('evt-daily', 'Daily sync', 15, { recurrence: ['RRULE:FREQ=DAILY;COUNT=14'] }),
   ],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
@@ -80,7 +80,7 @@ const seed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       dueDate: today.toString(),
       id: 'task-water',

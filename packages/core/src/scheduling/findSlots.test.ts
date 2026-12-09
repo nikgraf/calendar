@@ -5,7 +5,7 @@ import { findFreeSlots } from './findSlots.ts';
 const TZ = 'Europe/Vienna';
 
 const event = (startIso: string, endIso: string, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     endUtc: Date.parse(endIso),
@@ -66,12 +66,12 @@ describe('findFreeSlots', () => {
       event('2026-08-25T06:00:00Z', '2026-08-25T10:00:00Z', { transparency: 'transparent' }),
       event('2026-08-25T10:00:00Z', '2026-08-25T14:00:00Z', {
         attendees: [
-          new Attendee({ email: 'me@example.com', isSelf: true, responseStatus: 'declined' }),
+          Attendee.make({ email: 'me@example.com', isSelf: true, responseStatus: 'declined' }),
         ],
       }),
       // No `isSelf` on the guest list: the account's email finds the user's entry.
       event('2026-08-25T14:00:00Z', '2026-08-25T18:00:00Z', {
-        attendees: [new Attendee({ email: 'ME@example.com', responseStatus: 'declined' })],
+        attendees: [Attendee.make({ email: 'ME@example.com', responseStatus: 'declined' })],
       }),
     ];
     const slots = findFreeSlots(
@@ -85,7 +85,7 @@ describe('findFreeSlots', () => {
   it('a declined guest list without `isSelf` blocks time when the account is unknown', () => {
     const busy = [
       event('2026-08-25T06:00:00Z', '2026-08-25T18:00:00Z', {
-        attendees: [new Attendee({ email: 'me@example.com', responseStatus: 'declined' })],
+        attendees: [Attendee.make({ email: 'me@example.com', responseStatus: 'declined' })],
       }),
     ];
     expect(findFreeSlots(busy, { durationMinutes: 60, ...week }, context)).toEqual([]);

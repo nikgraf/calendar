@@ -93,16 +93,16 @@ const makeLayer = (sent: Array<Sent>, overrides: Partial<GoogleCalendarClientSha
     Layer.provideMerge(Layer.succeed(GoogleTasksClient, stubTasksClient)),
   );
 
-const meeting = new EventRecord({
+const meeting = EventRecord.make({
   accountId: 'acc-1',
   attendees: [
-    new Attendee({
+    Attendee.make({
       email: 'nik@example.com',
       isOrganizer: true,
       isSelf: true,
       responseStatus: 'accepted',
     }),
-    new Attendee({
+    Attendee.make({
       displayName: 'Alice',
       email: 'alice@example.com',
       responseStatus: 'tentative',
@@ -122,12 +122,12 @@ const meeting = new EventRecord({
   updatedAt: 1,
 });
 
-const solo = new EventRecord({ ...meeting, attendees: undefined, etag: '"s-1"', id: 'evt-solo' });
+const solo = EventRecord.make({ ...meeting, attendees: undefined, etag: '"s-1"', id: 'evt-solo' });
 
 const seed = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -139,7 +139,7 @@ const seed = Effect.gen(function* () {
   );
   const calendars = yield* CalendarRepo;
   yield* calendars.upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -175,14 +175,14 @@ describe('EventMutations attendees', () => {
         title: 'Kickoff',
       });
       expect(record.attendees).toEqual([
-        new Attendee({
+        Attendee.make({
           displayName: 'Bob',
           email: 'bob@example.com',
           responseStatus: 'needsAction',
         }),
       ]);
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toHaveLength(1);
       expect(sent[0]!.kind).toBe('insert');
       expect(sent[0]!.sendUpdates).toBe('all');
@@ -205,7 +205,7 @@ describe('EventMutations attendees', () => {
         startUtc: Date.parse('2026-07-09T10:00:00Z'),
         title: 'Focus',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent[0]!.sendUpdates).toBeUndefined();
       expect('attendees' in sent[0]!.event && sent[0]!.event.attendees !== undefined).toBe(false);
     }).pipe(noYield, Effect.provide(makeLayer(sent)));
@@ -238,7 +238,7 @@ describe('EventMutations attendees', () => {
       expect(alice).toMatchObject({ displayName: 'Alice', responseStatus: 'tentative' });
       expect(row!.attendees![0]).toMatchObject({ isOrganizer: true, responseStatus: 'accepted' });
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toHaveLength(1);
       expect(sent[0]!.kind).toBe('patch');
       expect(sent[0]!.sendUpdates).toBe('all');
@@ -260,7 +260,7 @@ describe('EventMutations attendees', () => {
         changes: { attendees: [] },
         eventId: 'evt-meeting',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent[0]!.event.attendees).toEqual([]);
       expect(sent[0]!.sendUpdates).toBe('all');
     }).pipe(noYield, Effect.provide(makeLayer(sent)));
@@ -284,7 +284,7 @@ describe('EventMutations attendees', () => {
           changes: { title: 'Solo v2' },
           eventId: 'evt-solo',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         // Google replaces the whole array: a title patch must not carry it,
         // or a room (never in our copy's editor view) would be dropped.
         expect('attendees' in byTitle('Planning v2').event).toBe(false);
@@ -303,11 +303,11 @@ describe('EventMutations attendees', () => {
         yield* seed;
         const events = yield* EventRepo;
         yield* events.upsertMany([
-          new EventRecord({
+          EventRecord.make({
             ...meeting,
             attendees: [
               ...meeting.attendees!,
-              new Attendee({
+              Attendee.make({
                 email: 'room@resource.calendar.google.com',
                 isResource: true,
                 responseStatus: 'accepted',
@@ -328,11 +328,11 @@ describe('EventMutations attendees', () => {
           changes: { title: 'Roomy' },
           eventId: 'evt-room',
         });
-        const ops = yield* (yield* PendingOpRepo).listAll();
+        const ops = yield* (yield* PendingOpRepo).listAll;
         expect(ops).toHaveLength(1);
         expect(ops[0]!.attendeesChanged).toBe(true);
 
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(sent).toHaveLength(1);
         expect(sent[0]!.event.summary).toBe('Roomy');
         expect(emails(sent[0]!.event.attendees)).toEqual([
@@ -366,7 +366,7 @@ describe('EventMutations attendees', () => {
         changes: { attendees: [{ email: 'bob@example.com' }] },
         eventId: record.id,
       });
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops.map((op) => op.kind)).toEqual(['create']);
       expect(emails(ops[0]!.payload?.attendees)).toEqual(['bob@example.com']);
     }).pipe(

@@ -130,7 +130,7 @@ describe('importSettings', () => {
     const { layer } = makeSettingsTestLayer({
       sink: {
         dismissDelivered: () => Effect.void,
-        ensurePermission: () => Effect.sync(() => ++asked > 0),
+        ensurePermission: Effect.sync(() => ++asked > 0),
         kind: 'scheduled',
         replaceSchedule: () => Effect.void,
       },
@@ -353,8 +353,10 @@ describe('importSettings', () => {
       const { layer } = makeSettingsTestLayer({
         sink: {
           dismissDelivered: () => Effect.void,
-          ensurePermission: () =>
-            Effect.andThen(Deferred.succeed(asked, undefined), Deferred.await(answer)),
+          ensurePermission: Effect.andThen(
+            Deferred.succeed(asked, undefined),
+            Deferred.await(answer),
+          ),
           kind: 'scheduled',
           replaceSchedule: () => Effect.void,
         },
@@ -426,10 +428,10 @@ describe('importSettings', () => {
         const preview = yield* previewSettingsImport(document);
         expect(preview.googleAccountsToAdd).toEqual(['new@example.com']);
         expect(preview.visibilityPending).toBe(2);
-        expect(yield* Effect.flatMap(AccountRepo, (repo) => repo.list())).toEqual([]);
+        expect(yield* Effect.flatMap(AccountRepo, (repo) => repo.list)).toEqual([]);
 
         expect(yield* importSettings(document)).toEqual(preview);
-        const accounts = yield* Effect.flatMap(AccountRepo, (repo) => repo.list());
+        const accounts = yield* Effect.flatMap(AccountRepo, (repo) => repo.list);
         expect(accounts).toHaveLength(1);
         expect(accounts[0]).toMatchObject({
           email: 'new@example.com',
@@ -495,7 +497,7 @@ describe('importSettings', () => {
         '1 entry for nik@example.com not found here yet — applied once they sync.',
       ]);
       expect(yield* visibility('acc-1')).toEqual({ home: false, work: false });
-      const accounts = yield* Effect.flatMap(AccountRepo, (repo) => repo.list());
+      const accounts = yield* Effect.flatMap(AccountRepo, (repo) => repo.list);
       expect(accounts).toEqual([account]);
       expect(yield* readPendingVisibility).toEqual({
         google: {
@@ -527,7 +529,7 @@ describe('importSettings', () => {
         { kind: 'apple-reminders', pendingCount: 1 },
       ]);
       expect(summary.visibilityPending).toBe(2);
-      expect(yield* Effect.flatMap(AccountRepo, (repo) => repo.list())).toEqual([]);
+      expect(yield* Effect.flatMap(AccountRepo, (repo) => repo.list)).toEqual([]);
 
       // Connected later: the first sync matches by source + title / title.
       yield* seed({
@@ -584,7 +586,7 @@ describe('importSettings', () => {
           },
         },
       });
-      expect(yield* Effect.flatMap(AccountRepo, (repo) => repo.list())).toHaveLength(2);
+      expect(yield* Effect.flatMap(AccountRepo, (repo) => repo.list)).toHaveLength(2);
     }).pipe(Effect.provide(layer));
   });
 });
@@ -612,7 +614,7 @@ describe('clearPendingVisibility', () => {
         ],
         version: 1,
       });
-      const accounts = yield* Effect.flatMap(AccountRepo, (repo) => repo.list());
+      const accounts = yield* Effect.flatMap(AccountRepo, (repo) => repo.list);
       const gone = accounts.find((account) => account.email === 'gone@example.com')!;
       yield* Effect.flatMap(AccountRepo, (repo) => repo.remove(gone.id));
       yield* clearPendingVisibility(gone);

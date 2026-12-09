@@ -70,6 +70,10 @@ export interface RequestCore {
   ) => Effect.Effect<A, GoogleRequestError>;
 }
 
+/** A parsed response body back as JSON text; it came from JSON, so it always encodes. */
+const jsonText = (body: unknown): Effect.Effect<string> =>
+  Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(body).pipe(Effect.orDie);
+
 /** Maps a failed Google response to its typed error. */
 const failForStatus: RequestCore['failForStatus'] = (response, context) =>
   Effect.gen(function* () {
@@ -80,27 +84,27 @@ const failForStatus: RequestCore['failForStatus'] = (response, context) =>
       yield* Effect.ignore(response.text);
     }
     if (status === 410) {
-      return yield* new SyncTokenExpiredError({ calendarId: context.calendarId ?? '' });
+      return yield* SyncTokenExpiredError.make({ calendarId: context.calendarId ?? '' });
     }
     if (status === 404) {
-      return yield* new NotFoundError({
+      return yield* NotFoundError.make({
         resource: context.eventId ?? context.calendarId ?? 'resource',
       });
     }
     if (status === 412) {
-      return yield* new ConflictError({
+      return yield* ConflictError.make({
         calendarId: context.calendarId ?? '',
         eventId: context.eventId ?? '',
       });
     }
     if (status === 429) {
-      return yield* new RateLimitedError({ retryAfterMs: retryAfterMs(response) });
+      return yield* RateLimitedError.make({ retryAfterMs: retryAfterMs(response) });
     }
     const body = yield* response.json.pipe(Effect.catchCause(() => Effect.succeed(null)));
     if (status === 403) {
-      const text = JSON.stringify(body ?? '');
+      const text = yield* jsonText(body ?? '');
       if (text.includes('ateLimitExceeded')) {
-        return yield* new RateLimitedError({ retryAfterMs: retryAfterMs(response) });
+        return yield* RateLimitedError.make({ retryAfterMs: retryAfterMs(response) });
       }
       // A token that never carried the needed scope: refreshing cannot
       // fix it, only re-consent can.
@@ -108,16 +112,14 @@ const failForStatus: RequestCore['failForStatus'] = (response, context) =>
         text.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT') ||
         text.includes('insufficientPermissions')
       ) {
-        return yield* new InsufficientScopeError({ message: text });
+        return yield* InsufficientScopeError.make({ message: text });
       }
     }
     if (status >= 500) {
-      return yield* new ApiUnavailableError({ cause: `http ${status}`, status });
+      return yield* ApiUnavailableError.make({ cause: `http ${status}`, status });
     }
-    return yield* new GoogleApiError({
-      message: JSON.stringify(body ?? 'unknown error'),
-      status,
-    });
+    const message = yield* jsonText(body ?? 'unknown error');
+    return yield* GoogleApiError.make({ message, status });
   });
 
 /**
@@ -142,7 +144,7 @@ export const makeRequestCore: Effect.Effect<
         .execute(HttpClientRequest.setHeader(request, 'authorization', `Bearer ${token}`))
         .pipe(
           Effect.catchCause((cause) =>
-            Effect.fail(new ApiUnavailableError({ cause: String(cause) })),
+            Effect.fail(ApiUnavailableError.make({ cause: String(cause) })),
           ),
         );
 
@@ -157,7 +159,7 @@ export const makeRequestCore: Effect.Effect<
       const freshToken = yield* tokens.getAccessToken(accountId);
       const retried = yield* send(freshToken);
       if (retried.status === 401) {
-        return yield* new ReauthRequiredError({ accountId });
+        return yield* ReauthRequiredError.make({ accountId });
       }
       return retried;
     });
@@ -172,7 +174,7 @@ export const makeRequestCore: Effect.Effect<
       const body = yield* response.json.pipe(
         Effect.catchCause(() =>
           Effect.fail(
-            new GoogleApiError({
+            GoogleApiError.make({
               message: 'non-JSON response body',
               status: response.status,
             }),
@@ -182,7 +184,7 @@ export const makeRequestCore: Effect.Effect<
       return yield* Schema.decodeUnknownEffect(schema)(body).pipe(
         Effect.catchCause((cause) =>
           Effect.fail(
-            new GoogleApiError({
+            GoogleApiError.make({
               message: `unexpected payload: ${String(cause)}`,
               status: response.status,
             }),

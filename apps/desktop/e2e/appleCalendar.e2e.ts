@@ -81,7 +81,7 @@ const fixture: AppleCalendarFixture = {
 };
 
 const calendar = (overrides: Partial<CalendarInfo>) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc-e2e',
     colorHex: '#4285f4',
@@ -96,7 +96,7 @@ const calendar = (overrides: Partial<CalendarInfo>) =>
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -105,7 +105,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: false,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Calendar',
@@ -132,16 +132,16 @@ const seed = {
     ),
   ],
   events: [
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: 'e2e@example.com',
           isOrganizer: true,
           isSelf: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'guest@example.com', responseStatus: 'needsAction' }),
+        Attendee.make({ email: 'guest@example.com', responseStatus: 'needsAction' }),
       ],
       calendarId: 'cal-work',
       endUtc: at(16),

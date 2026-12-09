@@ -36,7 +36,7 @@ const todayAt = (hour: number, minute = 0): number => {
 const iso = (epochMs: number): string => new Date(epochMs).toISOString();
 const today = { from: iso(todayAt(0)), to: iso(todayAt(24)) };
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'e2e@example.com',
@@ -47,7 +47,7 @@ const account = new Account({
 });
 
 const calendar = (id: string, summary: string, accessRole: CalendarInfo['accessRole'] = 'owner') =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole,
     accountId: ACCOUNT,
     colorHex: '#3b82f6',
@@ -66,7 +66,7 @@ const event = (
   startUtc: number,
   extra: Partial<ConstructorParameters<typeof EventRecord>[0]> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: ACCOUNT,
     calendarId,
     endUtc: startUtc + HOUR,
@@ -96,13 +96,13 @@ const seed = {
     event('evt-standup', 'cal-work', 'Standup meeting', todayAt(9)),
     event('evt-lunch', 'cal-work', 'Lunch with Ana', todayAt(12), {
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: 'e2e@example.com',
           isOrganizer: true,
           isSelf: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'ana@example.com', responseStatus: 'accepted' }),
+        Attendee.make({ email: 'ana@example.com', responseStatus: 'accepted' }),
       ],
       organizerEmail: 'e2e@example.com',
     }),

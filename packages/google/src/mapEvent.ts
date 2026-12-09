@@ -23,9 +23,8 @@ import type {
   GcalTime,
   GcalTimePatch,
 } from './apiTypes.ts';
-import { Schema } from 'effect';
 
-type GcalTimeValue = Schema.Schema.Type<typeof GcalTime>;
+type GcalTimeValue = typeof GcalTime.Type;
 
 /**
  * RFC 3339 → epoch ms, or undefined when the string does not parse.
@@ -64,19 +63,18 @@ const toReminderOverrides = (
 ): Array<ReminderOverride> =>
   (overrides ?? [])
     .filter((override) => REMINDER_METHODS.has(override.method))
-    .map(
-      (override) =>
-        new ReminderOverride({
-          method: override.method as ReminderOverride['method'],
-          minutes: override.minutes,
-        }),
+    .map((override) =>
+      ReminderOverride.make({
+        method: override.method as ReminderOverride['method'],
+        minutes: override.minutes,
+      }),
     );
 
 const toEventReminders = (reminders: GcalReminders | undefined): EventReminders | undefined =>
   reminders === undefined
     ? undefined
     : canonicalReminders(
-        new EventReminders({
+        EventReminders.make({
           overrides: toReminderOverrides(reminders.overrides),
           useDefault: reminders.useDefault,
         }),
@@ -112,25 +110,24 @@ export const mapGcalEvent = (
   // the UI hides them.
   const attendees = event.attendees
     ?.filter((attendee) => attendee.email)
-    .map(
-      (attendee) =>
-        new Attendee({
-          displayName: attendee.displayName,
-          email: attendee.email ?? '',
-          isOrganizer: attendee.organizer,
-          isResource: attendee.resource,
-          isSelf: attendee.self,
-          responseStatus: RESPONSE_STATUSES.has(attendee.responseStatus ?? '')
-            ? (attendee.responseStatus as 'accepted' | 'declined' | 'needsAction' | 'tentative')
-            : 'needsAction',
-        }),
+    .map((attendee) =>
+      Attendee.make({
+        displayName: attendee.displayName,
+        email: attendee.email ?? '',
+        isOrganizer: attendee.organizer,
+        isResource: attendee.resource,
+        isSelf: attendee.self,
+        responseStatus: RESPONSE_STATUSES.has(attendee.responseStatus ?? '')
+          ? (attendee.responseStatus as 'accepted' | 'declined' | 'needsAction' | 'tentative')
+          : 'needsAction',
+      }),
     );
 
   const videoEntry = event.conferenceData?.entryPoints?.find(
     (entry) => entry.entryPointType === 'video' && entry.uri,
   );
 
-  return new EventRecord({
+  return EventRecord.make({
     accountId: context.accountId,
     attendees: attendees && attendees.length > 0 ? attendees : undefined,
     calendarId: context.calendarId,
@@ -188,7 +185,7 @@ export const mapGcalCalendar = (
     readonly previousVisibility?: boolean | undefined;
   },
 ): CalendarInfo =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: ACCESS_ROLES.has(entry.accessRole ?? '')
       ? (entry.accessRole as 'freeBusyReader' | 'owner' | 'reader' | 'writer')
       : 'reader',
@@ -201,7 +198,7 @@ export const mapGcalCalendar = (
       entry.defaultReminders === undefined
         ? undefined
         : canonicalReminders(
-            new EventReminders({
+            EventReminders.make({
               overrides: toReminderOverrides(entry.defaultReminders),
               useDefault: false,
             }),

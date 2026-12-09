@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CarriedText, EventReminders, GeoLocation, ReminderOverride } from '@calendar/core';
-import { eventPayloadJson } from './repoShared.ts';
+import { eventPayloadColumn } from './repoShared.ts';
 import {
   eventFromRow,
   type EventRow,
@@ -142,16 +142,16 @@ describe('row decoders tolerate what the DB may hold', () => {
   it('eventFromRow round-trips geo and drops an unreadable value', () => {
     const geo = { lat: 48.2, lng: 16.37, name: 'Stephansdom', source: 'Stephansplatz 3, Wien' };
     const event = eventFromRow(eventRow({ geo: JSON.stringify(geo), location: geo.source }));
-    expect(event.geo).toEqual(new GeoLocation(geo));
+    expect(event.geo).toEqual(GeoLocation.make(geo));
     expect(eventToRow(event).geo).toBe(JSON.stringify(geo));
     expect(eventFromRow(eventRow({ geo: '{"lat":"north"}' })).geo).toBeUndefined();
   });
 
   it('eventFromRow round-trips reminders, keeps "none" apart from absent and drops junk', () => {
-    const none = new EventReminders({ overrides: [], useDefault: false });
+    const none = EventReminders.make({ overrides: [], useDefault: false });
     expect(eventFromRow(eventRow({ reminders: JSON.stringify(none) })).reminders).toEqual(none);
-    const custom = new EventReminders({
-      overrides: [new ReminderOverride({ method: 'popup', minutes: 30 })],
+    const custom = EventReminders.make({
+      overrides: [ReminderOverride.make({ method: 'popup', minutes: 30 })],
       useDefault: false,
     });
     const event = eventFromRow(eventRow({ reminders: eventToRow(eventRow2(custom)).reminders }));
@@ -174,7 +174,7 @@ describe('row decoders tolerate what the DB may hold', () => {
       ],
     };
     expect(pendingOpFromRow(opRow({ carried_text: JSON.stringify(carried) }))?.carriedText).toEqual(
-      new CarriedText(carried),
+      CarriedText.make(carried),
     );
     expect(pendingOpFromRow(opRow({ carried_text: '{"base":1}' }))?.carriedText).toBeUndefined();
     expect(pendingOpFromRow(opRow())?.carriedText).toBeUndefined();
@@ -185,7 +185,7 @@ describe('row decoders tolerate what the DB may hold', () => {
     // the change materialized, an event a pull saw removed).
     expect(pendingOpFromRow(opRow())?.beforePayload).toBeNull();
     const before = eventFromRow(eventRow({ title: 'Before' }));
-    const copy = JSON.stringify(eventPayloadJson(before));
+    const copy = eventPayloadColumn(before);
     expect(pendingOpFromRow(opRow({ copy_payload: copy }))?.beforePayload?.title).toBe('Before');
     // A kind that replaces nothing reads none.
     expect(

@@ -123,7 +123,7 @@ describe('seedDueTiming', () => {
   });
 
   it("keeps an existing task's own timing, ignoring the slot", () => {
-    const existing = new TaskRecord({
+    const existing = TaskRecord.make({
       accountId: 'acc',
       dueDate: '2026-09-16',
       id: 'task',

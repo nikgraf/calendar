@@ -69,7 +69,7 @@ const googleAccount = (
 ): Effect.Effect<Resolved<Account>, SqlError, AccountRepo> =>
   Effect.gen(function* () {
     const wanted = email.toLowerCase();
-    const account = (yield* (yield* AccountRepo).list()).find(
+    const account = (yield* (yield* AccountRepo).list).find(
       (candidate) => candidate.provider === 'google' && candidate.email.toLowerCase() === wanted,
     );
     if (account === undefined) {
@@ -173,9 +173,9 @@ export const resolveMirrorDestination = (
     }
     if (destination.value.provider === 'apple') {
       // The stored row does not keep EventKit's source type; ask the store.
-      const listed = yield* (yield* AppleCalendarClient)
-        .listCalendars()
-        .pipe(Effect.orElseSucceed(() => undefined));
+      const listed = yield* (yield* AppleCalendarClient).listCalendars.pipe(
+        Effect.orElseSucceed(() => undefined),
+      );
       if (listed === undefined) {
         return block('appleUnavailable', 'Apple Calendar');
       }
