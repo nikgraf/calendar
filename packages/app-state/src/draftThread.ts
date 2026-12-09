@@ -1745,9 +1745,7 @@ const NO_PLACE: PlaceChange = { candidates: [], text: '' };
  * summary lists only what the words changed.
  */
 /** The popup notifications a draft holds, in minutes before; none while it keeps the calendar's default. */
-const popupMinutesOf = (
-  reminders: EventReminders | undefined,
-): ReadonlyArray<number> | undefined =>
+const popupMinutesOf = (reminders: EventReminders | undefined): ReadonlyArray<number> | undefined =>
   reminders === undefined || reminders.useDefault
     ? undefined
     : reminders.overrides

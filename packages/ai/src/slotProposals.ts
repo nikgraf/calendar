@@ -32,9 +32,7 @@ const LAST_MINUTE = 23 * 60 + 59;
 
 /** Lower-case, accent-free text with straight apostrophes: what the cues are matched against. */
 const words = (phrase: string): string =>
-  foldSearchText(phrase)
-    .replaceAll(/[‘’`]/g, "'")
-    .replaceAll('ß', 'ss');
+  foldSearchText(phrase).replaceAll(/[‘’`]/g, "'").replaceAll('ß', 'ss');
 
 /**
  * The ways English and German ask for free time rather than name an

@@ -56,6 +56,7 @@ import { editorQuestions } from './draftQuestions.ts';
 import { editorDiscard, formReading, useFormChanged } from './editorUnsaved.ts';
 import { rescheduledEventExclusion } from './findTimeModel.ts';
 import { useBackendMutations } from './hooks.ts';
+import { useLatest } from './latest.ts';
 import { useOneWrite } from './oneWrite.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 import { type TaskEditorSeed, useTaskEditorModel } from './taskEditorModel.ts';
@@ -433,6 +434,26 @@ const defaultMinutesOf = (
     ?.defaultReminders?.filter((override) => override.method === 'popup')
     .map((override) => override.minutes);
 
+/**
+ * The form's edits by hand, counted, and the step the ones the thread has
+ * not read yet make: `take` hands it over once. A pick and the edits it
+ * makes are one step: the pick's.
+ */
+const useHandEdits = () => {
+  const [count, setCount] = useState(0);
+  const unread = useRef<HandStep | undefined>(undefined);
+  const edited = (how: HandStep = { kind: 'edit' }) => {
+    unread.current = unread.current?.kind === 'pick' ? unread.current : how;
+    setCount((edits) => edits + 1);
+  };
+  const take = (): HandStep | undefined => {
+    const how = unread.current;
+    unread.current = undefined;
+    return how;
+  };
+  return { count, edited, take };
+};
+
 export const useThreadEditor = ({
   backend,
   calendars,
@@ -494,8 +515,7 @@ export const useThreadEditor = ({
   // An older step is on show (`stepTo`): the thread is a preview until
   // that step is kept or the newest is shown again.
   const previewing = thread.state.ahead.length > 0;
-  const threadRef = useRef(thread.state);
-  threadRef.current = thread.state;
+  const threadRef = useLatest(thread.state);
   const reveal = useRevealDraftDay();
   const revealCreated = useRevealCreatedItem();
   const setPreviews = useSetDraftPreviews();
@@ -566,7 +586,9 @@ export const useThreadEditor = ({
     seed: { ...seed, convertFromTask: task },
     timeZone,
   });
-  formCalendar.current = eventModel.calendarKey;
+  useLayoutEffect(() => {
+    formCalendar.current = eventModel.calendarKey;
+  });
   const kinds = useEditorKinds({
     calendars,
     confirm: askFirst,
@@ -621,8 +643,7 @@ export const useThreadEditor = ({
   // moved, the form shows the draft that left until it has taken the
   // other in.
   const [formOf, setFormOf] = useState<string | undefined>(undefined);
-  const latest = useRef({ extras: currentExtras, item: currentItem, shown: formOf });
-  latest.current = { extras: currentExtras, item: currentItem, shown: formOf };
+  const latest = useLatest({ extras: currentExtras, item: currentItem, shown: formOf });
   const readForm = (): FormSnapshot => ({
     extras: latest.current.extras(),
     item: latest.current.item(),
@@ -803,6 +824,7 @@ export const useThreadEditor = ({
     if (focusedDraft) {
       const another = shown.current !== undefined && shown.current !== focusedDraft.id;
       shown.current = focusedDraft.id;
+      // eslint-disable-next-line react/set-state-in-effect -- with the fields applyDraft sets, in the take-in's own commit (above)
       setFormOf(focusedDraft.id);
       if (another || restored) {
         showDraft(focusedDraft);
@@ -850,13 +872,7 @@ export const useThreadEditor = ({
   // taken one in, the form's own reading of that draft is kept as the
   // draft (no step): the next edit by hand is told from it exactly, and
   // not from how the thread happened to write the same values.
-  const [userEdits, setUserEdits] = useState(0);
-  const unread = useRef<HandStep | undefined>(undefined);
-  const edited = (how: HandStep = { kind: 'edit' }) => {
-    // A pick and the edits it makes are one step: the pick's.
-    unread.current = unread.current?.kind === 'pick' ? unread.current : how;
-    setUserEdits((count) => count + 1);
-  };
+  const { count: userEdits, edited, take: takeUnread } = useHandEdits();
   const applying = seenVersion !== version || openApplies > 0;
   const { record, update } = thread;
   const wasApplying = useRef(false);
@@ -868,8 +884,7 @@ export const useThreadEditor = ({
     if (applying) {
       return;
     }
-    const how = unread.current;
-    unread.current = undefined;
+    const how = takeUnread();
     // An older step on show is locked: there is nothing by hand to read,
     // and what it holds stays as the thread kept it.
     if (previewing || threadRef.current.drafts.length === 0) {
@@ -888,6 +903,8 @@ export const useThreadEditor = ({
   // keeps the one on show and lets the later ones go. Not while a write
   // runs, a phrase is being read or the form is still taking a step in.
   const stepsLocked = thread.busy || writing || applying;
+  // Every step, oldest first: the steps below and the saved item's first drafts read it.
+  const line = threadLine(thread.state);
   // Which draft the form shows, and how many there are, stays as it is
   // while the form is between two states of one: the pager, Remove and
   // "Add all" wait for a write, an older step on show and an apply —
@@ -919,7 +936,7 @@ export const useThreadEditor = ({
       }
     },
     /** Every step, oldest first, the ones stepped back over dimmed. */
-    line: threadLine(thread.state),
+    line,
     locked: stepsLocked,
     /** Words that changed nothing, by the position of the step they follow (`noChangeLines`). */
     noChange: noChangeLines(thread.state),
@@ -1263,7 +1280,7 @@ export const useThreadEditor = ({
         ? {
             instance: eventModel.isRecurring && eventModel.scope === 'instance',
             // The item as saved: the drafts before the first step, else the one there is.
-            opened: steps.line[0]?.before.drafts[0] ?? drafts[0],
+            opened: line[0]?.before.drafts[0] ?? drafts[0],
           }
         : undefined,
     taskLists,

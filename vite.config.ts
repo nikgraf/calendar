@@ -3,8 +3,9 @@ import nkzw from '@nkzw/oxlint-config';
 import { defineConfig } from 'vite-plus';
 
 // Effect's recommended rules (@effect/tsgo, which `prepare` patches into the
-// Oxlint and tsgolint that vite-plus bundles), every one an error: the
-// preset makes most of them warnings, and `vp check` passes on warnings.
+// Oxlint and the type-aware linter, tsrs, that vite-plus bundles), every one
+// an error: the preset makes most of them warnings, and `vp check` passes on
+// warnings.
 const effect = {
   ...recommended,
   rules: Object.fromEntries(
@@ -50,8 +51,8 @@ export default defineConfig({
       'apps/ios/ios/',
       'vite.config.ts.timestamp-*',
     ],
-    // Type-aware rules (tsgolint, on the same TypeScript 7 compiler as
-    // `pnpm typecheck`) for what the type checker accepts but is still
+    // Type-aware rules (tsrs, vite-plus's Rust port of the TypeScript 7
+    // compiler `pnpm typecheck` runs) for what the type checker accepts but is still
     // wrong: a promise nobody waits for, `[object Object]` in a message.
     options: { typeAware: true },
     overrides: [

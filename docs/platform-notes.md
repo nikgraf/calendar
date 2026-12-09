@@ -554,9 +554,9 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 - **TypeScript 7 has no JS compiler API**, so the tools built on it do
   not run: dependency-cruiser's tsc mode, typescript-eslint,
   `@effect/language-service` (it points at `@effect/tsgo`) and
-  ts-prune-style tools. knip 6 (oxc), oxlint's type-aware mode (tsgolint)
-  and `@effect/tsgo` work; dependency-cruiser runs only with `parser:
-  'swc'` and `@swc/core`.
+  ts-prune-style tools. knip 6 (oxc), oxlint's type-aware mode
+  (tsgolint, tsrs since vite-plus 1.7) and `@effect/tsgo` work;
+  dependency-cruiser runs only with `parser: 'swc'` and `@swc/core`.
 - **knip misses a member read through a dynamic import** (`const m =
   await import(…); m.X`) and calls it unused. Its vite-plus plugin also
   ignores `pack` entries and the env-gated `test.include` globs, which is

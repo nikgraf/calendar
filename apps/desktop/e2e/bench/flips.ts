@@ -68,11 +68,7 @@ export const namedCases = (
   ].join(' · ');
 };
 
-const named = (
-  label: string,
-  flips: ReadonlyArray<Flip>,
-  showBlind: boolean,
-): string | undefined =>
+const named = (label: string, flips: ReadonlyArray<Flip>, showBlind: boolean): string | undefined =>
   flips.length === 0 ? undefined : `   ${label}: ${namedCases(flips, { showBlind })}`;
 
 /** The flips as a comparison prints them: the open ones by name, the blind ones counted, then the test. */
