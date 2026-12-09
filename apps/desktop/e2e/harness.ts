@@ -1071,6 +1071,29 @@ export class Cdp {
     await this.waitUntil(($) => $.has('[data-panel-kind="rail"]'));
   }
 
+  /**
+   * The page's motion preference, emulated: a spec that watches motion asks
+   * for it first (`no-preference`), since the machine's own setting may ask
+   * for less (CI's macOS runner does), and for `reduce` to see what replaces
+   * it. Resolves once the page reports it. Without a value the machine's
+   * own setting is back: a spec gives it back when it is done watching.
+   */
+  async reducedMotion(value?: 'no-preference' | 'reduce'): Promise<void> {
+    if (value === undefined) {
+      await this.send('Emulation.setEmulatedMedia', { features: [] });
+      return;
+    }
+    await this.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value }],
+    });
+    // Draw a fresh frame to apply emulated media before the assertion.
+    await this.send('Page.captureScreenshot');
+    await this.waitUntil(
+      (_: PageKit, wanted: string) => matchMedia(`(prefers-reduced-motion: ${wanted})`).matches,
+      value,
+    );
+  }
+
   /** Clicks the element carrying a `data-testid`, scrolled into view and hit-tested. */
   async clickTestId(id: string): Promise<void> {
     const target = await this.locate(`[data-testid=${JSON.stringify(id)}]`);
@@ -1276,6 +1299,11 @@ export interface LaunchOptions {
    */
   readonly microphone?: {
     /**
+     * The microphone gives no sound at all: digital silence, as a muted
+     * input does. Nothing is ever said into it.
+     */
+    readonly dead?: boolean;
+    /**
      * The loop as stretches in ms, quiet first, then tone, quiet, tone…:
      * `DICTATION_LOOP_MS` by default. Each tone says the next phrase;
      * tones are `DICTATION_TONE_MS` long (the fixture spreads a phrase's
@@ -1360,6 +1388,7 @@ export const DICTATION_TONE_MS = DICTATION_LOOP_MS.phrase;
  * dBFS), then each tone (about -23 dBFS) over it and the room again, as
  * `loop` lays them out (by default one tone, then the room for longer than
  * the pause that ends a phrase). Deterministic: the same samples every run.
+ * `dead`: not even the room, every sample zero.
  */
 const dictationAudio = (
   loop: ReadonlyArray<number> = [
@@ -1367,9 +1396,13 @@ const dictationAudio = (
     DICTATION_LOOP_MS.phrase,
     DICTATION_LOOP_MS.quietAfter,
   ],
+  dead = false,
 ): Float32Array => {
   const total = loop.reduce((sum, ms) => sum + ms, 0);
   const samples = new Float32Array(sampleAt(total));
+  if (dead) {
+    return samples;
+  }
   // Where each tone plays, in samples.
   const tones: Array<readonly [number, number]> = [];
   let at = 0;
@@ -1658,7 +1691,9 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
       await cdp.evaluate(
         fakeMicrophone,
         DICTATION_SAMPLE_RATE,
-        Buffer.from(dictationAudio(options.microphone.loop).buffer).toString('base64'),
+        Buffer.from(
+          dictationAudio(options.microphone.loop, options.microphone.dead).buffer,
+        ).toString('base64'),
       );
     }
     if (options.camera) {

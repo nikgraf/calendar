@@ -115,7 +115,11 @@ export interface SpeechToText {
    * words so far whenever they change; `onLost`, that the phrase is gone
    * (the recognisers went away with their process) and nothing will
    * finish it. Resolves with the recognisers that listen, or nothing when
-   * given up.
+   * given up. `onLevel` gets the microphone's level while it is open, in
+   * dBFS (`levelOf`), ten times a second or more: what a meter shows
+   * (`meterOf`), and how a microphone that picks nothing up is told
+   * (`watchSound`). A listening may report none (an iPhone binary built
+   * before its module measured it).
    *
    * A call whose `signal` is aborted before it finishes stops whatever it
    * opened and resolves without becoming the current phrase. A caller
@@ -124,6 +128,7 @@ export interface SpeechToText {
    * belong to a newer caller.
    */
   readonly start: (options: {
+    readonly onLevel?: ((db: number) => void) | undefined;
     readonly onLost?: (() => void) | undefined;
     readonly onWords: (source: WordsSource, text: string) => void;
     readonly signal?: AbortSignal | undefined;

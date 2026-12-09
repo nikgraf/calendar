@@ -433,22 +433,11 @@ describe('The editor’s Assistant and Form views', () => {
     };
     const switches = () => (window as Watched).__switches;
     const settled = ($: PageKit) => !$.el('[data-testid="editor"]')!.hasAttribute('data-switching');
-    const reducedMotion = async (value: 'no-preference' | 'reduce') => {
-      await cdp.send('Emulation.setEmulatedMedia', {
-        features: [{ name: 'prefers-reduced-motion', value }],
-      });
-      // Draw a fresh frame to apply emulated media before the assertion.
-      await cdp.send('Page.captureScreenshot');
-      await cdp.waitUntil(
-        (_: PageKit, wanted: string) => matchMedia(`(prefers-reduced-motion: ${wanted})`).matches,
-        value,
-      );
-    };
 
     try {
       // The machine's own setting may ask for reduced motion (CI's macOS
       // runner does): the motion is asked for here, as in flows.e2e.ts.
-      await reducedMotion('no-preference');
+      await cdp.reducedMotion('no-preference');
       await cdp.evaluate(commandN);
       await cdp.waitUntil(headingIs, 'New event');
       await cdp.say('Coffee | +1 | 10:00-11:00');
@@ -493,7 +482,7 @@ describe('The editor’s Assistant and Form views', () => {
       expect(await cdp.evaluate(view)).toBe('assistant');
 
       // Under Reduce Motion nothing moves: a crossfade.
-      await reducedMotion('reduce');
+      await cdp.reducedMotion('reduce');
       await cdp.evaluate(() => {
         (window as Watched).__switches = [];
       });
@@ -502,7 +491,7 @@ describe('The editor’s Assistant and Form views', () => {
       expect((await cdp.evaluate(switches))[0]?.start).toBe('translateY(0px)');
     } finally {
       // Release the media override before this attempt's app is closed.
-      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await cdp.reducedMotion();
     }
   });
 

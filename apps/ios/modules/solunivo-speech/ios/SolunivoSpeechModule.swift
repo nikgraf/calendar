@@ -1,13 +1,15 @@
 import AVFoundation
+import Accelerate
 import ExpoModulesCore
 import Foundation
 
 /// Dictation on the iPhone: the microphone (AVAudioEngine) streamed into
 /// the shared speech session (SpeechBridge.swift), whose recognisers'
-/// words go to JS as `onWords` while the phrase is said. JS decides when
-/// a phrase ended (packages/ai `listenForPhrase`) and asks for it read
-/// whole: `read` with the microphone left open (hands-free), `finish` as
-/// it closes. Nothing is written to disk.
+/// words go to JS as `onWords` while the phrase is said, the microphone's
+/// level beside them as `onLevel` (what the bar's meter shows). JS decides
+/// when a phrase ended (packages/ai `listenForPhrase`) and asks for it
+/// read whole: `read` with the microphone left open (hands-free), `finish`
+/// as it closes. Nothing is written to disk.
 ///
 /// The session's steps are queued as the calls arrive, on Expo's serial
 /// queue for async functions, so they run in the order JS made them.
@@ -24,8 +26,7 @@ public class SolunivoSpeechModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SolunivoSpeech")
 
-    Events("onWords", "onParakeetProgress")
-
+    Events("onWords", "onLevel", "onParakeetProgress")
 
     // JS reloaded (or the app's host went away) mid-phrase: nothing is
     // left to finish it, so the microphone closes and the phrase goes, and
@@ -100,7 +101,9 @@ public class SolunivoSpeechModule: Module {
         },
         open: {
           guard alive.value else { throw SpeechBridgeError.failed("torn down") }
-          try Microphone.shared.open(session: session, voiceProcessing: voiceProcessing)
+          try Microphone.shared.open(session: session, voiceProcessing: voiceProcessing) { level in
+            module.value?.sendEvent("onLevel", ["session": session, "level": level])
+          }
         },
         close: { Microphone.shared.close() })
       Task {
@@ -255,15 +258,18 @@ public class SolunivoSpeechModule: Module {
 }
 
 /// The microphone, for one phrase at a time: its audio goes to that
-/// phrase's session as it is recorded. Opened and closed inside the
-/// session's own steps, so it follows their order.
+/// phrase's session as it is recorded, and each buffer's level to
+/// `onLevel` (about ten a second). Opened and closed inside the session's
+/// own steps, so it follows their order.
 private final class Microphone: @unchecked Sendable {
   static let shared = Microphone()
 
   private let lock = NSLock()
   private var engine: AVAudioEngine?
 
-  func open(session: Int, voiceProcessing: Bool) throws {
+  func open(
+    session: Int, voiceProcessing: Bool, onLevel: @escaping @Sendable (Double) -> Void
+  ) throws {
     close()
     let audio = AVAudioSession.sharedInstance()
     try audio.setCategory(
@@ -284,6 +290,9 @@ private final class Microphone: @unchecked Sendable {
       }
       input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
         SpeechSessions.shared.append(id: session, buffer)
+        if let level = Microphone.level(of: buffer) {
+          onLevel(level)
+        }
       }
       tapped = true
       engine.prepare()
@@ -297,6 +306,24 @@ private final class Microphone: @unchecked Sendable {
       throw error
     }
     lock.withLock { self.engine = engine }
+  }
+
+  /// A buffer's level in dBFS: the RMS of its loudest channel, -160 for
+  /// digital silence (JS takes no infinity). Every channel counts, since
+  /// the recogniser hears them mixed down: an audio interface may carry
+  /// the voice on its second input and nothing on its first. Nil for an
+  /// empty buffer, and for samples that are not floats, which the input
+  /// node never gives.
+  private static func level(of buffer: AVAudioPCMBuffer) -> Double? {
+    let count = Int(buffer.frameLength)
+    guard count > 0, let channels = buffer.floatChannelData else { return nil }
+    var loudest: Float = 0
+    for channel in 0..<Int(buffer.format.channelCount) {
+      var rms: Float = 0
+      vDSP_rmsqv(channels[channel], buffer.stride, &rms, vDSP_Length(count))
+      loudest = max(loudest, rms)
+    }
+    return loudest > 0 ? max(-160, 20 * log10(Double(loudest))) : -160
   }
 
   /// Stops recording and gives the audio session back: music another app

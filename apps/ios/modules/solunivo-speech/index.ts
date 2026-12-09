@@ -7,6 +7,16 @@ export interface SpeechWordsEvent {
   readonly text: string;
 }
 
+/**
+ * The microphone's level for one phrase's listening, about ten times a
+ * second while it is open: dBFS, -160 for digital silence. Never sent by
+ * a binary built before the module measured it.
+ */
+export interface SpeechLevelEvent {
+  readonly level: number;
+  readonly session: number;
+}
+
 /** iOS's Mic Mode for the app, as the user picked it in Control Center. */
 export type MicrophoneMode = 'standard' | 'voiceIsolation' | 'wideSpectrum';
 
@@ -83,10 +93,10 @@ export interface SolunivoParakeetNative {
 }
 
 export interface SolunivoSpeechNative {
-  readonly addListener: (
-    name: 'onWords',
-    listener: (event: SpeechWordsEvent) => void,
-  ) => { readonly remove: () => void };
+  readonly addListener: {
+    (name: 'onLevel', listener: (event: SpeechLevelEvent) => void): { readonly remove: () => void };
+    (name: 'onWords', listener: (event: SpeechWordsEvent) => void): { readonly remove: () => void };
+  };
   /** Drops the phrase and closes the microphone; nothing when `session` is not the current one. */
   readonly cancel: (session: number) => Promise<void>;
   /** The phrase read up to `mark` landed: its audio goes, and the next reading begins after it. */

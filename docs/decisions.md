@@ -1528,6 +1528,16 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **The microphone shows what it hears: a halo, a stop square, "no
+  sound"** (2026-12-09, #435) — listening, the red disc carries a stop
+  square and two rings that swell with the level, which comes through
+  the speech seam beside the words (the Mac measures its worklet's
+  samples, the iPhone each tapped buffer: a native event). No signal at
+  all for 3 s (under −120 dBFS, counted only between levels) says "No
+  sound is arriving". Rejected: a ring that pulses by itself, a waveform
+  bar and a tide along the sheet (the canvas's other two), a second
+  audio tap, a quiet-room threshold. Open: the level under Voice
+  Isolation on a phone; the iPhone's event has not run on a device.
 - **Capture reads an image as text first, measured** (2026-12-08,
   #424) — Vision's reading goes to the model, not the image: on v6 with
   Qwen3.5 0.8B's own vision tower, 22 drawn images read 17 right through

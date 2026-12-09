@@ -128,6 +128,22 @@ button:focus-visible > .task-check {
   outline-offset: 2px;
 }
 
+/* The microphone's halo: two rings behind the disc (MicButton), sized and
+   weighted a frame at a time by what the microphone picks up. */
+.mic-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--danger);
+  pointer-events: none;
+}
+
+/* The microphone is open and no sound arrives: one still, dashed ring. */
+.mic-halo[data-sound='none'] {
+  border: 2px dashed var(--danger);
+  background: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .task-check,
   .task-check svg {
