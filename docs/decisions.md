@@ -1123,15 +1123,16 @@ was cut (pruned 2026-11-17).
   Rejected: `regionPriority = .required` (nothing at all), asking the
   model to respell. Open: MapKit's structured city/region/country fields
   in place of the heuristics (a native change), exonyms.
-- **A misheard place is looked for as its other readings** (2026-11-15,
-  #324) — a dictated place that names nothing nearby is searched as the
-  recogniser's other readings of its words have it too (`alternativesFor`:
-  the words found among the phrase's, each segment's alternatives lined
-  up with it word by word); what they find comes first, marked, never
-  taken unasked. Place bench, 34 `say` cases of six Vienna places: offered
-  5 → 7 (Figlmüller twice), Kaffemik in none. Rejected: asking the readings
-  always or through the completer (MapKit's budget), a word list. Open:
-  the readings for the model, MapKit's structured fields.
+- **A misheard place is looked for as its other readings, always**
+  (2026-12-08, #430; first #324, only when the words took nothing) — a
+  dictated place is searched as the recogniser's other readings have it
+  (`readingsFor`) beside the words, whatever they find, every MapKit ask
+  within 4 s of the lookup; what they find is offered first, or right
+  after a place the words took, never taken unasked. Place bench, 123
+  cases: offered 63 → 65, three right places second behind a wrong take,
+  taken 34 both, two more questions; up to four more searches a turn.
+  Rejected: a reading outranking the words' take (unmeasured), the
+  completer for readings, a word list. Open: the readings for the model.
 - **A dictated place is read in the user's other language too**
   (2026-11-23, #375) — a finished phrase is read again by the recogniser
   of the other language (the device's languages, its keyboards on iOS,
@@ -1141,7 +1142,7 @@ was cut (pruned 2026-11-17).
   counts. Place bench, Nik's forty English sentences: offered 2 → 20.
   Rejected: an own speech model for now, the second reading for the
   model. Open: names neither language has as a
-  word, street addresses, the lookup's time budget, an iPhone check.
+  word, street addresses, an iPhone check.
 - **No list of an area's place names** (2026-12-02, #394) — a dictated
   place the user has never been to, misheard, finds nothing. A spike
   (#389, closed unmerged) measured a list: OpenStreetMap's 95,452 names
@@ -1161,7 +1162,8 @@ was cut (pruned 2026-11-17).
   broken: below the five phrases set beforehand, so Nik dropped it
   (bench arm: `a8ca8b8a` on `todo/place-index`). Open: phones without
   Parakeet: Apple's recogniser alone passes 29 against 20, three of the
-  nine by the app's own matching on readings it skips after a take.
+  nine by its matching on readings, which the app offers after a take
+  (#430) but never takes.
 - **Places on a map** (2026-11-16, #334) — "which place?" shows its
   places on one map, numbered like the rows; a pin takes its place. The map
   fits the places within 150 km of each other: pins that would cover

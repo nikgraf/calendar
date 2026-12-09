@@ -1910,8 +1910,8 @@ export const useDraftThread = ({
    * lookup is none found — the text stays as said, and the draft's
    * title and times never wait on a search (the handler bounds MapKit
    * itself; this bounds the call as a whole). A dictated turn's text
-   * goes with the other readings of its words (`heard`), asked only when
-   * the text itself names nothing nearby.
+   * goes with the other readings of its words (`heard`), asked beside the
+   * text and offered after a place it took, never taken unasked.
    */
   const placesOf = async (
     location: string | undefined,

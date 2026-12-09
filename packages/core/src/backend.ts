@@ -771,9 +771,10 @@ export class AppBackendRpcs extends RpcGroup.make(
    * resembles it; without a bridge the past places alone.
    * `alternatives`: the text as dictation's other readings of the words
    * have it, the likeliest first (`readingsFor`: the recogniser's
-   * likeliest own, then the other language's, then the rest). Asked only when the
-   * text itself names nothing nearby, the places they name come first,
-   * each marked with its reading and never taken unasked.
+   * likeliest own, then the other language's, then the rest). Asked beside
+   * the text itself; the places they name come first, or right after the
+   * place the text took, each marked with its reading and never taken
+   * unasked.
    */
   Rpc.make('placeCandidates', {
     error: BackendError,
