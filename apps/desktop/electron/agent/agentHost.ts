@@ -307,9 +307,14 @@ export const startAgentHost = (backend: BackendHost): void => {
   });
   ipcMain.handle('agents:update', async (event, id: unknown, changes: unknown) => {
     trusted(event);
-    const { name, policy } = (changes ?? {}) as { name?: unknown; policy?: unknown };
+    const { base, name, policy } = (changes ?? {}) as {
+      base?: unknown;
+      name?: unknown;
+      policy?: unknown;
+    };
     return run(
       updateAgent(text(id, 'id'), {
+        ...(base === undefined ? {} : { base: decodePolicy(base) }),
         ...(name === undefined ? {} : { name: text(name, 'name') }),
         ...(policy === undefined ? {} : { policy: decodePolicy(policy) }),
       }),

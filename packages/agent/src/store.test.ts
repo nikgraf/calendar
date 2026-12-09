@@ -11,7 +11,8 @@ import {
   rotateAgentToken,
   updateAgent,
 } from './manage.ts';
-import { EMPTY_POLICY } from './policy.ts';
+import { type AgentPolicy, EMPTY_POLICY } from './policy.ts';
+import { withCalendarLevel } from './policyEdit.ts';
 import { AgentSignals } from './signals.ts';
 import { AgentRepo, AgentRequestRepo, type AgentRequestRecord, agentStoreLayer } from './store.ts';
 import { hashToken, isTokenShaped } from './tokens.ts';
@@ -92,7 +93,7 @@ describe('agents', () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect('a calendar grant joins the saved policy, in place of one for the same calendar', () =>
+  it.effect('a policy change works on the saved policy, in one transaction', () =>
     Effect.gen(function* () {
       const repo = yield* AgentRepo;
       const { agent } = yield* createAgent('Hermes', {
@@ -103,20 +104,44 @@ describe('agents', () => {
           { accountId: 'acc-1', calendarId: 'new', level: 'none' },
         ],
       });
-      const grant = { accountId: 'acc-1', calendarId: 'new', level: 'write' } as const;
-      expect(yield* repo.addCalendarGrant(agent.id, grant)).toBe(true);
+      const target = { accountId: 'acc-1', calendarId: 'new' };
+      const grant = (policy: AgentPolicy) => withCalendarLevel(policy, target, 'write');
+      expect(yield* repo.changePolicy(agent.id, grant)).toBe(true);
       expect((yield* repo.get(agent.id))?.policy).toEqual({
         ...EMPTY_POLICY,
         calendarDefault: 'ask',
-        calendars: [{ accountId: 'acc-1', calendarId: 'work', level: 'read' }, grant],
+        calendars: [
+          { accountId: 'acc-1', calendarId: 'work', level: 'read' },
+          { ...target, level: 'write' },
+        ],
       });
-      expect(yield* repo.addCalendarGrant('gone', grant)).toBe(false);
+      expect(yield* repo.changePolicy('gone', grant)).toBe(false);
 
-      // An unreadable policy grants nothing, and stays that way.
+      // An unreadable policy is changed by nothing, and stays that way.
       const sql = yield* SqlClient;
       yield* sql`UPDATE agents SET policy = '{"calendarDefault":"admin"}' WHERE id = ${agent.id}`;
-      expect(yield* repo.addCalendarGrant(agent.id, grant)).toBe(false);
+      expect(yield* repo.changePolicy(agent.id, grant)).toBe(false);
       expect((yield* repo.get(agent.id))?.policy).toEqual(EMPTY_POLICY);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect('an edit in Settings made from an older copy keeps what an approval granted', () =>
+    Effect.gen(function* () {
+      const repo = yield* AgentRepo;
+      const asked = { ...EMPTY_POLICY, calendarDefault: 'ask' as const };
+      const { agent } = yield* createAgent('Hermes', asked);
+      const trip = { accountId: 'acc-1', calendarId: 'trip' };
+      // The approval lands while the editor still holds `asked`.
+      yield* repo.changePolicy(agent.id, (policy) => withCalendarLevel(policy, trip, 'write'));
+      yield* updateAgent(agent.id, { base: asked, policy: { ...asked, contacts: true } });
+      expect((yield* repo.get(agent.id))?.policy).toEqual({
+        ...asked,
+        calendars: [{ ...trip, level: 'write' }],
+        contacts: true,
+      });
+      // Without the copy it was made from, a policy replaces what is saved.
+      yield* updateAgent(agent.id, { policy: asked });
+      expect((yield* repo.get(agent.id))?.policy).toEqual(asked);
     }).pipe(Effect.provide(layer)),
   );
 

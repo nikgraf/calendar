@@ -9,6 +9,7 @@ import {
   type CliResult,
   launchApp,
   readAgentRequests,
+  readAgents,
   readCalendars,
   readEvents,
   runAgentCli,
@@ -17,7 +18,8 @@ import {
 // An agent makes a calendar of its own and fills it: the request waits for
 // the approval dialog, Approve makes the calendar in the Google account
 // and gives the agent write access to it, and the events that follow go in
-// without another question. Against the fake Google API, whose account is
+// without another question, also after a change in the grant editor that
+// was open meanwhile. Against the fake Google API, whose account is
 // signed in: the tokenless seed of agentGateway.e2e.ts could make none.
 const POLL = { timeout: 15_000 };
 const HERMES = agentToken('hermes');
@@ -96,6 +98,11 @@ describe('agent gateway: an agent creates a calendar of its own (fake Google)', 
         POLL,
       )
       .toContain('Work');
+    // Settings › Agents is open on Hermes's grant while the request comes in.
+    const settings = await app.openSettings('agents');
+    await settings.waitUntil(($) => $.has('[data-testid="agent-edit"]'));
+    await click(settings, '[data-testid="agent-edit"]');
+    await settings.waitUntil(($) => $.has('[data-testid="agent-grant"]'));
 
     const created = runAgentCli(app, HERMES, [
       'create_calendar',
@@ -133,6 +140,21 @@ describe('agent gateway: an agent creates a calendar of its own (fake Google)', 
     );
     expect(calendar?.id).toMatch(/^created-/u);
     await cdp.waitUntil(($) => !$.has('[data-testid="agent-approval"]'));
+
+    // The open editor shows the new access, and a change made there after
+    // the approval keeps it: the editor's own copy of the grant predates it.
+    await settings.waitUntil(
+      ($, id: string) =>
+        $.el<HTMLSelectElement>(`[data-testid="agent-calendar-${id}"]`)?.value === 'write',
+      calendar!.id,
+    );
+    await click(settings, '[data-testid="agent-contacts"]');
+    await expect
+      .poll(async () => (await readAgents(app.userDataDir))[0]?.policy.contacts, POLL)
+      .toBe(true);
+    expect((await readAgents(app.userDataDir))[0]?.policy.calendars).toEqual([
+      { accountId: 'acc-e2e', calendarId: calendar!.id, level: 'write' },
+    ]);
 
     // The first session goes in at once: a question would hold the call 25 s
     // and answer pending_approval instead.

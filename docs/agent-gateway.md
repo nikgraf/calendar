@@ -274,11 +274,13 @@ fill it:
 - **A sure failure is not asked.** A Google account that is signed out,
   or was signed in before the app asked to create calendars, fails with
   what the user has to do (`NeedsSignIn`) before any dialog.
-- **The grant lands on the saved policy.** `AgentRepo.addCalendarGrant`
-  reads and writes the policy in one transaction, so it joins whatever
-  the user saved last, never an older copy (a narrowing made while the
-  request waited would otherwise be undone). The approval re-plans like
-  any other, so a grant narrowed to reading meanwhile stops it.
+- **The grant lands on the saved policy.** `AgentRepo.changePolicy`
+  reads and writes the policy in one transaction, so the new entry joins
+  whatever the user saved last, never an older copy (a narrowing made
+  while the request waited would otherwise be undone). The approval
+  re-plans like any other, so a grant narrowed to reading meanwhile
+  stops it. The Settings grant editor, open meanwhile, takes the entry
+  in (Storage, below).
 - The calendar is listed by a sync pass before the call answers, and the
   answer carries its `ref` for `create_event`. Its time zone is the
   account's default: events carry their own (`timeZone` on
@@ -371,7 +373,14 @@ grants must not travel with anything that syncs or exports.
 
 Grants are managed over plain preload IPC (`agents:*`), never the rpc
 seam, and are never part of `SettingsDocument`: the watched settings file
-cannot create an agent or widen one.
+cannot create an agent or widen one. The Settings grant editor sends
+each change with the copy it was made from (`agents:update` with
+`base`), and main makes only that change on the saved grant
+(`rebasePolicy` in `policyEdit.ts`, inside `changePolicy`'s
+transaction); the editor likewise takes a grant changed elsewhere in
+under its own edits. An approved `create_calendar`, the one writer
+besides Settings, is therefore never undone by an editor that was open
+before it.
 
 ## Threat model
 

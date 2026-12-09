@@ -12,7 +12,7 @@ import {
 import { Effect } from 'effect';
 import type { ToolInput } from '../contract.ts';
 import { AgentFailedError, AgentNotFoundError } from '../errors.ts';
-import { LEVEL_LABEL } from '../policyEdit.ts';
+import { LEVEL_LABEL, withCalendarLevel } from '../policyEdit.ts';
 import { encodeRef } from '../refs.ts';
 import type { Directory } from '../resolve.ts';
 import { AgentRepo, type AgentRecord } from '../store.ts';
@@ -89,11 +89,13 @@ export const planCreateCalendar = (
           calendarId: calendar.calendarId,
           kind: 'calendar',
         });
-        const granted = yield* (yield* AgentRepo).addCalendarGrant(agent.id, {
-          accountId: calendar.accountId,
-          calendarId: calendar.calendarId,
-          level: 'write',
-        });
+        const granted = yield* (yield* AgentRepo).changePolicy(agent.id, (policy) =>
+          withCalendarLevel(
+            policy,
+            { accountId: calendar.accountId, calendarId: calendar.calendarId },
+            'write',
+          ),
+        );
         if (!granted) {
           return yield* Effect.fail(
             new AgentFailedError({
