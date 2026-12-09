@@ -43,6 +43,14 @@ const schedule = [
 const rowsOf = (piece: string): ReadonlyArray<string> =>
   (piece.split(`\n${PIECE_GAP}\n`).at(-1) ?? '').split('\n');
 
+/** Fourteen half-hourly talks of one day, marked with the day. */
+const talks = (day: string) =>
+  Array.from(
+    { length: 14 },
+    (_, index) =>
+      `${String(9 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 === 0 ? '00' : '30'} Talk ${String(index + 1)} (${day})`,
+  );
+
 describe('isSlotLine', () => {
   it('takes a clock time at the start of a line, or a dated row', () => {
     for (const line of [
@@ -52,13 +60,25 @@ describe('isSlotLine', () => {
       '18 Uhr Messe',
       '18h',
       'Sa 14.08. 17:00 Uhr SV Lindenau – FC Hollerbach',
+      '9–10 Uhr Frühstück',
+      '8–9:30pm Yoga',
+      '10-11h Workshop',
+      '9-11am Hike',
     ]) {
       expect(isSlotLine(line), line).toBe(true);
     }
   });
 
   it('leaves dates, counts and years alone', () => {
-    for (const line of ['14.06. Heimspiel', '2027-05-14', '3 Tage Kurs', '1. Advent', 'Room 12']) {
+    for (const line of [
+      '14.06. Heimspiel',
+      '2027-05-14',
+      '3 Tage Kurs',
+      '1. Advent',
+      'Room 12',
+      '14–15 May 2027',
+      '3–4 Personen',
+    ]) {
       expect(isSlotLine(line), line).toBe(false);
     }
   });
@@ -73,6 +93,9 @@ describe('isDayLine', () => {
       'Sa 14.06.',
       'Dec 10',
       'Day 2 (Saturday)',
+      'Day 1',
+      'Tag 2',
+      '2. Tag',
     ]) {
       expect(isDayLine(line), line).toBe(true);
     }
@@ -123,6 +146,37 @@ describe('capturePieces', () => {
     // A piece's rows are under the day it names.
     const secondDay = later.filter((piece) => piece.includes('(day 2)'));
     expect(secondDay.every((piece) => piece.includes('Day 2 · Saturday, 15 May 2027'))).toBe(true);
+  });
+
+  it('carries the heading of the day a piece is in, a heading with a time or no date too', () => {
+    const cases = [
+      { first: 'Friday 14 May', second: 'Saturday 15 May · doors 8:30' },
+      { first: 'Friday 14 May (9:00–18:00)', second: 'Saturday 15 May (9:00–17:00)' },
+      { first: 'Day 1', second: 'Day 2' },
+      { first: 'Tag 1', second: 'Tag 2' },
+    ];
+    for (const { first, second } of cases) {
+      const text = [
+        'Harbour Conf 2027',
+        'Trieste',
+        '',
+        first,
+        ...talks('one'),
+        '',
+        second,
+        ...talks('two'),
+      ].join('\n');
+      const pieces = capturePieces(text);
+      expect(pieces.length, first).toBeGreaterThan(2);
+      for (const piece of pieces.slice(1)) {
+        const lines = piece.split('\n');
+        // The head is the text's title and place, never the first day's heading.
+        expect(lines.slice(0, 3), first).toEqual(['Harbour Conf 2027', 'Trieste', PIECE_GAP]);
+        // The heading of the day its first row is on.
+        const firstRow = lines.find((line) => line.includes(' Talk ')) ?? '';
+        expect(lines[3], piece).toBe(firstRow.includes('(two)') ? second : first);
+      }
+    }
   });
 
   it('passes over a paragraph in the head, and keeps the line with the place', () => {
@@ -183,6 +237,18 @@ describe('capturePieces', () => {
       expect(rowsOf(piece).filter(isDayLine).length).toBeLessThanOrEqual(PIECE_SLOTS);
     }
     expect(pieces[1]?.startsWith(`FC Lindenau – Fixtures\n${PIECE_GAP}\nMatchday 11`)).toBe(true);
+  });
+
+  it('carries no dated row as a day: a row with its own lines after it heads nothing', () => {
+    const text = [
+      'Harbour Conf 2027',
+      'Fr 14.05. 18:00 Welcome dinner at the harbour',
+      'Bring your badge.',
+      ...talks('one'),
+    ].join('\n');
+    const [, second] = capturePieces(text);
+    expect(second?.split('\n').slice(0, 2)).toEqual(['Harbour Conf 2027', PIECE_GAP]);
+    expect(second?.split('\n')[2]).toMatch(/^\d\d:\d\d Talk /u);
   });
 
   it('carries no head and no gap when the text starts with its first row', () => {

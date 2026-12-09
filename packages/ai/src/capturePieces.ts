@@ -27,10 +27,11 @@ const PARAGRAPH_CHARS = 120;
 
 /**
  * A row's start: a clock time at the start of its line ("09:30", "9.30",
- * "7 pm", "18 Uhr", "18h"), never a date ("14.06.").
+ * "7 pm", "18 Uhr", "18h"), or a range of hours with its unit after the
+ * second ("9–10 Uhr", "8–9:30pm", "10-11h"); never a date ("14.06.").
  */
 const CLOCK_START =
-  /^(?:[01]?\d|2[0-3])(?:[:.][0-5]\d(?![.\d])|\s?(?:[ap]\.?m\.?|uhr|h)(?![a-zäöü]))/iu;
+  /^(?:(?:[01]?\d|2[0-3])(?:[:.][0-5]\d(?![.\d])|\s?(?:[ap]\.?m\.?|uhr|h)(?![a-zäöü]))|(?:[01]?\d|2[0-3])\s?[–-]\s?(?:[01]?\d|2[0-3])(?:[:.][0-5]\d)?\s?(?:[ap]\.?m\.?|uhr|h)(?![a-zäöü]))/iu;
 
 const MONTHS =
   'jan(?:uary|uar)?|jänner|jän|feb(?:ruary|ruar)?|mar(?:ch)?|märz|mär|apr(?:il)?|may|mai|june?|juni|july?|juli|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|dez(?:ember)?';
@@ -53,6 +54,9 @@ const DATE_IN_LINE = new RegExp(
     String.raw`(?<![a-zäöü])(?:${WEEKDAYS})(?![a-zäöü])`,
     // Wed 9, Do 10.12.
     String.raw`(?<![a-zäöü])(?:${SHORT_WEEKDAYS})\.?,?\s+\d{1,2}(?!\d)`,
+    // A festival's or a congress's own days: Day 2, Tag 2, 2. Tag
+    String.raw`(?<![a-zäöü])(?:day|tag)\s+\d{1,2}(?!\d)`,
+    String.raw`(?<![\d.])\d{1,2}\.\s*tag(?![a-zäöü])`,
   ].join('|'),
   'iu',
 );
@@ -83,6 +87,31 @@ export const isDayLine = (line: string): boolean => {
     DATE_IN_LINE.test(trimmed) &&
     !CLOCK_IN_LINE.test(trimmed)
   );
+};
+
+/**
+ * Whether the line at `index` heads the rows after it: a day heading
+ * (`isDayLine`), or a short line with a date that holds a time but does
+ * not start with one, right before a row that does ("Saturday 15 May ·
+ * doors 8:30", then "09:00 Registration"). A dated row among dated rows
+ * stays a row.
+ */
+const headsDay = (lines: ReadonlyArray<string>, index: number): boolean => {
+  const line = lines[index] ?? '';
+  if (isDayLine(line)) {
+    return true;
+  }
+  const trimmed = line.trim();
+  if (trimmed.length > HEADING_CHARS || CLOCK_START.test(trimmed) || !DATE_IN_LINE.test(trimmed)) {
+    return false;
+  }
+  for (let at = index + 1; at < lines.length; at += 1) {
+    const next = (lines[at] ?? '').trim();
+    if (next !== '') {
+      return CLOCK_START.test(next);
+    }
+  }
+  return false;
 };
 
 /** Lines that stay together in a piece: a row and the lines after it, a heading, a paragraph. */
@@ -183,7 +212,8 @@ const headOf = (
     }
     kept.push({ index, line: line.trim() });
   }
-  if (kept.length > 1 && isDayLine(kept.at(-1)?.line ?? '')) {
+  const last = kept.at(-1);
+  if (kept.length > 1 && last !== undefined && headsDay(lines, last.index)) {
     kept.pop();
   }
   return { end: kept.at(-1)?.index ?? -1, head: kept.map((each) => each.line) };
@@ -230,9 +260,9 @@ export const capturePieces = (text: string): ReadonlyArray<string> => {
       return [body];
     }
     const first = group[0]?.first ?? 0;
-    const dayAt = isDayLine(lines[first] ?? '')
+    const dayAt = headsDay(lines, first)
       ? -1
-      : lines.slice(0, first).findLastIndex((line) => isDayLine(line));
+      : lines.slice(0, first).findLastIndex((_, at) => headsDay(lines, at));
     const day = dayAt > headEnd ? [lines[dayAt]?.trim() ?? ''] : [];
     // A text whose first line is already a row has no head to carry, and no gap to mark.
     return [[...(head.length > 0 ? [...head, PIECE_GAP] : []), ...day, body].join('\n')];

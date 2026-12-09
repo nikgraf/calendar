@@ -92,7 +92,7 @@ describe('runCapture', () => {
     expect(captureMissingNote('unread')).toBe(
       "Part of the text couldn't be read — some events may be missing.",
     );
-    expect(captureMissingNote('capped')).toContain('only the first 60');
+    expect(captureMissingNote('capped')).toContain('some may be missing');
   });
 
   it('turns a rejection into an error, and a missing model into its own end', async () => {

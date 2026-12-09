@@ -193,19 +193,23 @@ first line ("Events from a text as JSON."), the day list and the text,
 asked without a schema. A text of up to `TUNED_CAPTURE_TEXT_CHARS`
 (4,000 characters) with ten schedule rows at most is one prompt; a
 longer one, or a longer schedule, is asked a piece at a time
-(`capturePieces`: a row is a line starting with a clock time, a short
-line with a date and one, or a day heading, which heads an event of its
-own on a fixtures list; up to ten rows or 1,500 characters a piece,
-lines kept together, an over-long line cut). A piece after the first
-starts with the text's first lines, a line `…` and the day heading its
-rows fall under, so each row keeps its title, place, year and day (a
-text that starts with a row has no first lines to carry); a piece the
+(`capturePieces`: a row is a line starting with a clock time or a range
+of hours ("9–10 Uhr"), a short line with a date and one, or a day
+heading (a date, a weekday or "Day 2"), which heads an event of its own
+on a fixtures list; up to ten rows or 1,500 characters a piece, lines
+kept together, an over-long line cut). A piece after the first starts
+with the text's first lines, a line `…` and the heading of the day its
+first row falls on (a dated line before a run of rows counts, a time in
+it or not), so each row keeps its title, place, year and day (a text
+that starts with a row has no first lines to carry); a piece the
 model fails on is skipped, and a dismissed capture asks no further
 piece. A capture reads at most `MAX_CAPTURE_CHARS` (24,000) and keeps
 `MAX_CAPTURE_EVENTS` (60), each answer `MAX_ANSWER_EVENTS` (16) in up to
-1,024 tokens. When a piece was not read, the text was cut or the cap
-left events out, the drafts open as a thread with a note that says so
-(`CaptureMissing`, `captureMissingNote`), never as the text's one event. The answer is
+1,024 tokens. When a piece was not read, the text was cut, or more
+events were read than a capture keeps or an answer listed its 16 (its
+piece may hold more), the drafts open as a thread with a note that says
+so (`CaptureMissing`, `captureMissingNote`), never as the text's one
+event; on iOS the progress banner stops the capture. The answer is
 `{"events":[…]}`, each event in the draft's keys and written forms (its
 day as the text gives it, a last day for a stretch), and the draft's own
 code reads each as a first phrase's answer (`tunedCaptureDrafts`): an

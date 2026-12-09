@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { MAX_CAPTURE_CHARS, MAX_CAPTURE_NOTES_CHARS } from './capture.ts';
+import {
+  MAX_ANSWER_EVENTS,
+  MAX_CAPTURE_CHARS,
+  MAX_CAPTURE_EVENTS,
+  MAX_CAPTURE_NOTES_CHARS,
+} from './capture.ts';
 import { PIECE_GAP } from './capturePieces.ts';
 import { fixtureTextRecognizer, makeFixtureLanguageModel } from './fixtureModel.ts';
 import type { LanguageModel, ModelStatus } from './model.ts';
 import { ModelUnavailableError } from './model.ts';
 import { parseCapture, type CapturePhase } from './parseCapture.ts';
 import { buildTunedCapturePrompt, TUNED_CAPTURE_TEXT_CHARS } from './tunedCapture.ts';
-import { MAX_CAPTURE_EVENTS } from './capture.ts';
 import type { TextRecognizer } from './textRecognition.ts';
 
 const CONTEXT = { referenceDate: '2026-09-20', timeZone: 'Europe/Vienna' };
@@ -51,6 +55,16 @@ const answering = (fails: (call: number) => boolean, answer: CaptureAnswer) => {
   };
   return model;
 };
+
+/** A model answering `count` sessions on one day, three an hour. */
+const listing = (count: number) =>
+  fakeModel({
+    events: Array.from({ length: count }, (_, index) => ({
+      date: '2026-10-01',
+      startTime: `${String(8 + Math.floor(index / 3)).padStart(2, '0')}:00`,
+      title: `Session ${String(index)}`,
+    })),
+  });
 
 describe('parseCapture', () => {
   it('turns a pasted mail into drafts and reports the phases', async () => {
@@ -255,6 +269,23 @@ describe('parseCapture', () => {
     );
     expect(result).toMatchObject({ kind: 'parsed', missing: 'capped' });
     expect(result.kind === 'parsed' && result.drafts).toHaveLength(MAX_CAPTURE_EVENTS);
+  });
+
+  it('says when an answer lists as many events as one gets: its piece may hold more', async () => {
+    // A day plan with three rooms a row: ten rows, thirty events, one piece.
+    const text = 'Thursday: rooms A, B and C, every hour from 8 to 18';
+    const full = await parseCapture(
+      { model: listing(MAX_ANSWER_EVENTS), recognizer: recognizing('') },
+      { kind: 'text', text },
+      CONTEXT,
+    );
+    expect(full).toMatchObject({ kind: 'parsed', missing: 'capped' });
+    const fewer = await parseCapture(
+      { model: listing(MAX_ANSWER_EVENTS - 1), recognizer: recognizing('') },
+      { kind: 'text', text },
+      CONTEXT,
+    );
+    expect(fewer).toMatchObject({ kind: 'parsed', missing: undefined });
   });
 
   it('asks nothing more once its run is stopped', async () => {

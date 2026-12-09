@@ -1,5 +1,4 @@
 import {
-  MAX_CAPTURE_EVENTS,
   ModelUnavailableError,
   parseCapture,
   type CaptureMissing,
@@ -57,7 +56,7 @@ const IDLE: CaptureState = { kind: 'idle' };
 export const captureMissingNote = (missing: CaptureMissing): string => {
   switch (missing) {
     case 'capped':
-      return `The text held more events than one capture takes — only the first ${String(MAX_CAPTURE_EVENTS)} are here.`;
+      return 'The text may have more events than one capture takes — some may be missing.';
     case 'cut':
       return 'The text was long, so only its beginning was read — later events may be missing.';
     case 'unread':

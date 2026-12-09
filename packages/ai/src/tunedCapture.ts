@@ -222,20 +222,26 @@ const SLOT_GAP_MINUTES = 120;
  * next later start that day, when that is at most two hours on;
  * otherwise, and for the day's last, it keeps the hour after its start
  * the reading gave it. Two rows at one time (two rooms) both end at the
- * next later start.
+ * next later start. An event read from two pieces (the text's first
+ * lines, which every piece carries) counts once.
  */
 export const slotEnds = (events: ReadonlyArray<CapturedEvent>): ReadonlyArray<QuickAddPrefill> => {
   const timed = (event: CapturedEvent): boolean =>
     !event.draft.isAllDay && event.draft.endDate === undefined;
   const startsByDay = new Map<string, Array<number>>();
+  const eventsByDay = new Map<string, Set<string>>();
   for (const event of events.filter(timed)) {
     const starts = startsByDay.get(event.draft.date) ?? [];
     starts.push(minutesOf(event.draft.startTime));
     startsByDay.set(event.draft.date, starts);
+    const day = eventsByDay.get(event.draft.date) ?? new Set();
+    day.add(`${event.draft.title.toLowerCase()}|${event.draft.startTime}`);
+    eventsByDay.set(event.draft.date, day);
   }
   return events.map((event) => {
     const starts = startsByDay.get(event.draft.date) ?? [];
-    if (event.endSaid || !timed(event) || starts.length < SCHEDULE_DAY_EVENTS) {
+    const count = eventsByDay.get(event.draft.date)?.size ?? 0;
+    if (event.endSaid || !timed(event) || count < SCHEDULE_DAY_EVENTS) {
       return event.draft;
     }
     const start = minutesOf(event.draft.startTime);
@@ -250,7 +256,12 @@ export const slotEnds = (events: ReadonlyArray<CapturedEvent>): ReadonlyArray<Qu
 
 /** What the tuned model made of a text's pieces (`tunedPiecesReading`). */
 export interface PiecesReading {
-  /** More events were read than a capture makes (`MAX_CAPTURE_EVENTS`): the latest were left out. */
+  /**
+   * The text may hold more events than were kept: more were read than a
+   * capture makes (`MAX_CAPTURE_EVENTS`, the latest left out), or an
+   * answer listed as many as one lists (`MAX_ANSWER_EVENTS`), where the
+   * model stops whether or not its piece held more.
+   */
   readonly capped: boolean;
   /** The drafts, each once, in order, at most `MAX_CAPTURE_EVENTS`. */
   readonly drafts: ReadonlyArray<QuickAddPrefill>;
@@ -297,8 +308,9 @@ export const tunedPiecesReading = (
     ];
   });
   const all = orderedCaptureDrafts(slotEnds(read.flat()));
+  const full = readings.some(({ answer }) => (eventsOf(answer)?.length ?? 0) >= MAX_ANSWER_EVENTS);
   return {
-    capped: all.length > MAX_CAPTURE_EVENTS,
+    capped: full || all.length > MAX_CAPTURE_EVENTS,
     drafts: all.slice(0, MAX_CAPTURE_EVENTS),
     unread: readings.length - read.length,
   };

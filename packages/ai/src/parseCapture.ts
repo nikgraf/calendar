@@ -16,8 +16,9 @@ export type CapturePhase = 'extracting' | 'reading';
 /**
  * Why some of a text's events may be missing from its drafts: a piece the
  * model failed on (`unread`), a text longer than a capture reads (`cut`,
- * `MAX_CAPTURE_CHARS`), or more events than a capture makes (`capped`,
- * `MAX_CAPTURE_EVENTS`: the latest were left out). The first that holds.
+ * `MAX_CAPTURE_CHARS`), or more events than were kept (`capped`: more
+ * than a capture makes, or an answer as long as one gets). The first
+ * that holds.
  */
 export type CaptureMissing = 'capped' | 'cut' | 'unread';
 
@@ -25,13 +26,13 @@ export type CaptureResult =
   | {
       readonly drafts: ReadonlyArray<QuickAddPrefill>;
       readonly kind: 'parsed';
+      /** Why some events may be missing; undefined when the whole text was read. */
+      readonly missing: CaptureMissing | undefined;
       /**
        * The text the drafts were read from, pasted or recognised, as their
        * notes (`captureNotes`): the editor shows it in each draft's notes
        * field, to change or delete before anything is saved.
        */
-      /** Why some events may be missing; undefined when the whole text was read. */
-      readonly missing: CaptureMissing | undefined;
       readonly notes: string;
     }
   | { readonly kind: 'rejected'; readonly reason: string };

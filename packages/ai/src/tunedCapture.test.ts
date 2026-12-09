@@ -337,6 +337,25 @@ describe('slotEnds', () => {
     ).toEqual(['09:00–10:00 Dentist', '14:00–15:00 Meeting', '15:00–16:00 Review']);
   });
 
+  it('counts an event read from two pieces once', () => {
+    // The ceremony stands in the text's first lines, which every piece carries.
+    const ceremony = { date: '12-11', startTime: '14:00', title: 'Ceremony' };
+    const drafts = tunedPiecesDrafts(
+      [
+        { answer: { events: [ceremony] }, text: 'Ceremony' },
+        {
+          answer: { events: [ceremony, { date: '12-11', startTime: '15:30', title: 'Reception' }] },
+          text: 'Ceremony Reception',
+        },
+      ],
+      { referenceDate: TODAY, timeZone: ZONE },
+    );
+    expect(drafts?.map((draft) => `${draft.startTime}–${draft.endTime} ${draft.title}`)).toEqual([
+      '14:00–15:00 Ceremony',
+      '15:30–16:30 Reception',
+    ]);
+  });
+
   it('reads the pieces of a text together: a row ends at the first one of the next piece', () => {
     const drafts = tunedPiecesDrafts(
       [
