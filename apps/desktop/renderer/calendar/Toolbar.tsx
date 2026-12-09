@@ -2,9 +2,9 @@ import type { CalendarViewKind } from '@calendar/app-state';
 import { Button } from '../ui/Button.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import {
-  CheckCircleIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ListCheckIcon,
   PlusIcon,
   SearchIcon,
   SidebarIcon,
@@ -19,9 +19,12 @@ const VIEWS: ReadonlyArray<{ label: string; value: 'day' | 'month' | 'week' }> =
 
 /**
  * The window's one toolbar: the drag region under the traffic lights,
- * the period title, navigation, the view switcher, search (⌘F, in the
- * side panel) and New (⌘N, or ⌘K straight into its quick-add field).
- * Everything else lives in the sidebar or the side panel.
+ * the sidebar's toggle at its left end, the period title, navigation,
+ * the view switcher, search (⌘F, in the side panel), New (⌘N, or ⌘K
+ * straight into its quick-add field) and Today's toggle at its right end,
+ * over the column it moves. Both toggles show their state by the column
+ * itself, not a pressed fill. Everything else lives in the sidebar, the
+ * side panel or Today.
  */
 export function Toolbar({
   onNew,
@@ -29,12 +32,12 @@ export function Toolbar({
   onStep,
   onSwitchView,
   onToday,
-  onTogglePanel,
   onToggleSidebar,
-  panelShown,
+  onToggleToday,
   searchActive,
   sidebarCollapsed,
   title,
+  todayShown,
   view,
 }: {
   onNew: () => void;
@@ -43,14 +46,14 @@ export function Toolbar({
   onStep: (direction: 1 | -1) => void;
   onSwitchView: (view: 'day' | 'month' | 'week') => void;
   onToday: () => void;
-  /** The Today rail, shown or hidden (it hides by itself on a narrow window). */
-  onTogglePanel: () => void;
   onToggleSidebar: () => void;
-  panelShown: boolean;
+  /** Today, shown or hidden, whatever the side panel holds (`todayColumn.ts`). */
+  onToggleToday: () => void;
   /** The panel shows search or a result opened from it. */
   searchActive: boolean;
   sidebarCollapsed: boolean;
   title: string;
+  todayShown: boolean;
   view: CalendarViewKind;
 }) {
   const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties;
@@ -61,7 +64,6 @@ export function Toolbar({
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
     >
       <IconButton
-        active={!sidebarCollapsed}
         data-testid="sidebar-toggle"
         label={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
         onClick={onToggleSidebar}
@@ -119,15 +121,6 @@ export function Toolbar({
       >
         <SearchIcon />
       </IconButton>
-      <IconButton
-        active={panelShown}
-        data-testid="panel-toggle"
-        label={panelShown ? 'Hide Today panel' : 'Show Today panel'}
-        onClick={onTogglePanel}
-        style={noDrag}
-      >
-        <CheckCircleIcon />
-      </IconButton>
       <Button
         aria-label="New event"
         data-testid="new-event"
@@ -138,6 +131,14 @@ export function Toolbar({
         <PlusIcon />
         New
       </Button>
+      <IconButton
+        data-testid="panel-toggle"
+        label={todayShown ? 'Hide Today' : 'Show Today'}
+        onClick={onToggleToday}
+        style={noDrag}
+      >
+        <ListCheckIcon />
+      </IconButton>
     </header>
   );
 }

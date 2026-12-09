@@ -70,6 +70,7 @@ import { Dialog, isDialogOpen, openDialogCount } from '../Dialog.tsx';
 import { NoticeStack } from '../NoticeStack.tsx';
 import { parseLessonId } from '../onboarding/lessons.ts';
 import { requestSetup } from '../onboarding/setupRequests.ts';
+import { SlidingColumn } from '../ui/SlidingColumn.tsx';
 import { useMediaQuery } from '../useMediaQuery.ts';
 import { BirthdayDetail } from './BirthdayDetail.tsx';
 import { CaptureDialog } from './CaptureDialog.tsx';
@@ -83,6 +84,7 @@ import { EditorPanel } from './panel/EditorPanel.tsx';
 import { EventInspector } from './panel/EventInspector.tsx';
 import { LessonPanel, type PanelLessonId } from './panel/LessonPanel.tsx';
 import { SearchOrAsk, useAskMode } from './panel/SearchOrAsk.tsx';
+import { type TodayColumnInputs, todayScope, todayShown } from './panel/todayColumn.ts';
 import { TodayRail } from './panel/TodayRail.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
@@ -91,17 +93,22 @@ import { HOUR_HEIGHT, useWeekStrip, WeekView } from './WeekView.tsx';
 
 type MainView = 'day' | 'month' | 'week';
 
+/** The sidebar's width and each right-hand column's, in px (`w-58`, `w-[360px]`). */
+const SIDEBAR_WIDTH = 232;
+const PANEL_WIDTH = 360;
+
 /**
- * What the side panel shows: the Today rail at rest, search (⌘F), an
- * event's inspector after a click on the grid or a search result, an
- * inline editor (Edit, a slot, New, a task chip or result), or a Getting
- * started lesson around a settings section. A panel opened from a search
+ * What the side panel shows: nothing (closed, the grid gets its width),
+ * search (⌘F), an event's inspector after a click on the grid or a search
+ * result, an inline editor (Edit, a slot, New, a task chip or result), or
+ * a Getting started lesson around a settings section. Today is a column
+ * of its own beside it (`todayColumn.ts`). A panel opened from a search
  * result goes back to the results when it closes (`fromSearch`). The
  * inspector's `event` is kept current (see CalendarBody); an editor's
  * seed is the draft's start and stays put.
  */
 type PanelState =
-  | { readonly kind: 'rail' }
+  | { readonly kind: 'closed' }
   | {
       readonly kind: 'search';
       /**
@@ -144,14 +151,14 @@ type PanelState =
       readonly task: TaskRecord;
     };
 
-const RAIL: PanelState = { kind: 'rail' };
+const CLOSED: PanelState = { kind: 'closed' };
 /** Back from a search result: the same results, the text left as it was. */
 const RESULTS: PanelState = { kind: 'search', selectText: false };
 
 /** Whether the panel is search or something opened from its results. */
 const isSearching = (panel: PanelState): boolean =>
   panel.kind === 'search' ||
-  (panel.kind !== 'rail' && panel.kind !== 'lesson' && panel.fromSearch === true);
+  (panel.kind !== 'closed' && panel.kind !== 'lesson' && panel.fromSearch === true);
 
 /**
  * The longest an editor's close after its write waits for the grid: a
@@ -160,9 +167,9 @@ const isSearching = (panel: PanelState): boolean =>
  */
 const CLOSE_WAIT_MS = 1000;
 
-/** Where closing a panel leads: from a search result back to the results, else the rail. */
+/** Where closing a panel leads: from a search result back to the results, else closed. */
 const backFrom = (panel: PanelState): PanelState =>
-  panel.kind !== 'search' && isSearching(panel) ? RESULTS : RAIL;
+  panel.kind !== 'search' && isSearching(panel) ? RESULTS : CLOSED;
 
 let openings = 0;
 /** A fresh identity for an editor opening; the panel is keyed by it. */
@@ -241,18 +248,35 @@ function CalendarBody({
   const prefs = useViewPreferences();
   const updatePrefs = useUpdateViewPreferences();
   const sidebarCollapsed = prefs?.sidebarCollapsed ?? false;
-  // The Today rail yields on a narrow window (a 1024px laptop window with
-  // the sidebar open leaves the week ~50px a column with it) unless asked
-  // for; the inspector and the editors always get the panel.
-  const wide = useMediaQuery('(min-width: 1180px)');
-  const [railOpen, setRailOpen] = useState<boolean | null>(null);
-  const railShown = railOpen ?? wide;
+  // Today yields on a narrow window (a 1024px laptop window with the
+  // sidebar open leaves the week ~50px a column with it), and steps aside
+  // for the panel where the grid would be left too little beside both,
+  // until the toolbar button asks for it (`todayColumn.ts`). The grid
+  // keeps ~85px a day: the sidebar, 360 px for each column and the week.
+  const roomForToday = useMediaQuery('(min-width: 1180px)');
+  const roomForBoth = useMediaQuery(`(min-width: ${sidebarCollapsed ? '1308px' : '1540px'})`);
+  const [todayAtRest, setTodayAtRest] = useState<boolean | null>(null);
+  const [todayBeside, setTodayBeside] = useState<boolean | null>(null);
   const changeView = (next: MainView) => {
     switchView(next);
     updatePrefs({ lastView: next });
   };
 
-  const [panel, showPanel] = useState<PanelState>(RAIL);
+  const [panel, showPanel] = useState<PanelState>(CLOSED);
+  // Today beside the panel is asked for per opening: forgotten once it closes.
+  if (panel.kind === 'closed' && todayBeside !== null) {
+    setTodayBeside(null);
+  }
+  const todayInputs: TodayColumnInputs = {
+    atRest: todayAtRest,
+    beside: todayBeside,
+    panelOpen: panel.kind !== 'closed',
+    roomForBoth,
+    roomForToday,
+  };
+  const todayIsShown = todayShown(todayInputs);
+  const toggleToday = () =>
+    (todayScope(todayInputs) === 'beside' ? setTodayBeside : setTodayAtRest)(!todayIsShown);
   // The panel as last committed, for a way out asked for later (a click, a key, a reply).
   const panelNow = useRef(panel);
   useLayoutEffect(() => {
@@ -585,7 +609,7 @@ function CalendarBody({
           setSearchFocus((count) => count + 1);
           return;
         }
-        if (!anyDialog && panel.kind !== 'rail') {
+        if (!anyDialog && panel.kind !== 'closed') {
           setPanel(backFrom(panel));
         }
         return;
@@ -837,21 +861,21 @@ function CalendarBody({
     <div className="flex h-screen flex-col bg-canvas text-ink">
       <Toolbar
         onNew={openNew}
-        onSearch={() => (panel.kind === 'search' ? setPanel(RAIL) : openSearch())}
+        onSearch={() => (panel.kind === 'search' ? setPanel(CLOSED) : openSearch())}
         onStep={step}
         onSwitchView={changeView}
         onToday={goToday}
-        onTogglePanel={() => setRailOpen(!railShown)}
         onToggleSidebar={() => updatePrefs({ sidebarCollapsed: !sidebarCollapsed })}
-        panelShown={railShown}
+        onToggleToday={toggleToday}
         searchActive={searching}
         sidebarCollapsed={sidebarCollapsed}
         title={title}
+        todayShown={todayIsShown}
         view={view}
       />
 
       <div className="flex min-h-0 flex-1">
-        {sidebarCollapsed ? null : (
+        <SlidingColumn edge="left" open={!sidebarCollapsed} width={SIDEBAR_WIDTH}>
           <Sidebar
             accounts={accounts}
             calendars={calendars}
@@ -863,7 +887,7 @@ function CalendarBody({
             today={Temporal.PlainDate.from(today)}
             visible={view === 'month' ? null : { end: days.at(-1)!, start: days[0]! }}
           />
-        )}
+        </SlidingColumn>
 
         {/* Positioned for the notice stack: toasts and the conflict banner
             stay over the grid, clear of the sidebar and the panel. */}
@@ -926,108 +950,120 @@ function CalendarBody({
           <NoticeStack conflicts dropped placement="column" />
         </div>
 
-        {panel.kind === 'rail' && !railShown ? null : (
+        {/* The panel (search, an inspector, an editor, a lesson) and Today:
+            two columns, so whatever the panel holds, Today stays where the
+            toolbar button left it. */}
+        <SlidingColumn edge="right" open={panel.kind !== 'closed'} width={PANEL_WIDTH}>
+          {panel.kind === 'closed' ? null : (
+            <aside
+              className="flex w-[360px] shrink-0 flex-col border-l border-hairline bg-surface-subtle"
+              data-panel-kind={panel.kind}
+              data-testid="panel"
+              key={panelKey}
+            >
+              {panel.kind === 'search' ? (
+                <SearchOrAsk
+                  ask={ask}
+                  calendars={calendars}
+                  field={searchField}
+                  focusSignal={searchFocus}
+                  lesson={panel.lesson}
+                  onClose={() => setPanel(CLOSED)}
+                  onFocusSearch={() => setSearchFocus((count) => count + 1)}
+                  onLessonEnd={() =>
+                    setPanel((current) =>
+                      current.kind === 'search' ? { ...current, lesson: undefined } : current,
+                    )
+                  }
+                  onOpenEvent={openSearchEvent}
+                  onOpenTask={(task) =>
+                    setPanel({ fromSearch: true, kind: 'editTask', opening: nextOpening(), task })
+                  }
+                  readScrollTop={readSearchScroll}
+                  saveScrollTop={saveSearchScroll}
+                  search={search}
+                  selectText={panel.selectText}
+                  taskLists={taskLists}
+                  timeZone={timeZone}
+                />
+              ) : panel.kind === 'inspector' ? (
+                <EventInspector
+                  calendars={calendars}
+                  event={panel.event}
+                  onBack={panel.fromSearch ? () => setPanel(RESULTS) : undefined}
+                  onClose={() => setPanel(CLOSED)}
+                  onConvert={(scope) =>
+                    setPanel({
+                      fromSearch: panel.fromSearch,
+                      kind: 'editEvent',
+                      mode: defaultTodoKind(taskLists),
+                      opening: nextOpening(),
+                      seed: { event: panel.event, initialDate: focused, initialScope: scope },
+                    })
+                  }
+                  onDeleted={closeDeleted(panel.event)}
+                  onEdit={() =>
+                    setPanel({
+                      fromSearch: panel.fromSearch,
+                      kind: 'editEvent',
+                      opening: nextOpening(),
+                      seed: { event: panel.event, initialDate: focused },
+                    })
+                  }
+                  timeZone={timeZone}
+                />
+              ) : panel.kind === 'lesson' ? (
+                <LessonPanel id={panel.id} onClose={() => setPanel(CLOSED)} />
+              ) : panel.kind === 'editEvent' ? (
+                <EditorPanel
+                  asked={asked}
+                  calendars={calendars}
+                  initialKind={panel.mode}
+                  onAnswer={answerLeaving}
+                  onCancel={cancelEditor(panel.opening)}
+                  onCapture={capture.start}
+                  onClose={closeEditor(panel.opening)}
+                  onUnsaved={reportUnsaved(panel.opening)}
+                  opensOn={panel.opensOn}
+                  quickAddFocus={quickAddFocus}
+                  seed={panel.seed}
+                  taskLists={taskLists}
+                  timeZone={timeZone}
+                />
+              ) : (
+                <EditorPanel
+                  asked={asked}
+                  calendars={calendars}
+                  onAnswer={answerLeaving}
+                  onCancel={cancelEditor(panel.opening)}
+                  onCapture={capture.start}
+                  onClose={closeEditor(panel.opening)}
+                  onUnsaved={reportUnsaved(panel.opening)}
+                  opensOn={panel.opensOn}
+                  quickAddFocus={quickAddFocus}
+                  seed={{ initialDate: focused, said: panel.said }}
+                  task={panel.task}
+                  taskLists={taskLists}
+                  timeZone={timeZone}
+                />
+              )}
+            </aside>
+          )}
+        </SlidingColumn>
+        <SlidingColumn edge="right" open={todayIsShown} width={PANEL_WIDTH}>
           <aside
             className="flex w-[360px] shrink-0 flex-col border-l border-hairline bg-surface-subtle"
-            data-panel-kind={panel.kind}
-            data-testid="panel"
-            key={panelKey}
+            data-panel-kind="rail"
+            data-testid="today-panel"
           >
-            {panel.kind === 'rail' ? (
-              <TodayRail
-                drag={drag}
-                onEditTask={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
-                onOpenEvent={(event) => setPanel({ event, kind: 'inspector' })}
-                timeZone={timeZone}
-              />
-            ) : panel.kind === 'search' ? (
-              <SearchOrAsk
-                ask={ask}
-                calendars={calendars}
-                field={searchField}
-                focusSignal={searchFocus}
-                lesson={panel.lesson}
-                onClose={() => setPanel(RAIL)}
-                onFocusSearch={() => setSearchFocus((count) => count + 1)}
-                onLessonEnd={() =>
-                  setPanel((current) =>
-                    current.kind === 'search' ? { ...current, lesson: undefined } : current,
-                  )
-                }
-                onOpenEvent={openSearchEvent}
-                onOpenTask={(task) =>
-                  setPanel({ fromSearch: true, kind: 'editTask', opening: nextOpening(), task })
-                }
-                readScrollTop={readSearchScroll}
-                saveScrollTop={saveSearchScroll}
-                search={search}
-                selectText={panel.selectText}
-                taskLists={taskLists}
-                timeZone={timeZone}
-              />
-            ) : panel.kind === 'inspector' ? (
-              <EventInspector
-                calendars={calendars}
-                event={panel.event}
-                onBack={panel.fromSearch ? () => setPanel(RESULTS) : undefined}
-                onClose={() => setPanel(RAIL)}
-                onConvert={(scope) =>
-                  setPanel({
-                    fromSearch: panel.fromSearch,
-                    kind: 'editEvent',
-                    mode: defaultTodoKind(taskLists),
-                    opening: nextOpening(),
-                    seed: { event: panel.event, initialDate: focused, initialScope: scope },
-                  })
-                }
-                onDeleted={closeDeleted(panel.event)}
-                onEdit={() =>
-                  setPanel({
-                    fromSearch: panel.fromSearch,
-                    kind: 'editEvent',
-                    opening: nextOpening(),
-                    seed: { event: panel.event, initialDate: focused },
-                  })
-                }
-                timeZone={timeZone}
-              />
-            ) : panel.kind === 'lesson' ? (
-              <LessonPanel id={panel.id} onClose={() => setPanel(RAIL)} />
-            ) : panel.kind === 'editEvent' ? (
-              <EditorPanel
-                asked={asked}
-                calendars={calendars}
-                initialKind={panel.mode}
-                onAnswer={answerLeaving}
-                onCancel={cancelEditor(panel.opening)}
-                onCapture={capture.start}
-                onClose={closeEditor(panel.opening)}
-                onUnsaved={reportUnsaved(panel.opening)}
-                opensOn={panel.opensOn}
-                quickAddFocus={quickAddFocus}
-                seed={panel.seed}
-                taskLists={taskLists}
-                timeZone={timeZone}
-              />
-            ) : (
-              <EditorPanel
-                asked={asked}
-                calendars={calendars}
-                onAnswer={answerLeaving}
-                onCancel={cancelEditor(panel.opening)}
-                onCapture={capture.start}
-                onClose={closeEditor(panel.opening)}
-                onUnsaved={reportUnsaved(panel.opening)}
-                opensOn={panel.opensOn}
-                quickAddFocus={quickAddFocus}
-                seed={{ initialDate: focused, said: panel.said }}
-                task={panel.task}
-                taskLists={taskLists}
-                timeZone={timeZone}
-              />
-            )}
+            <TodayRail
+              drag={drag}
+              onEditTask={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
+              onOpenEvent={(event) => setPanel({ event, kind: 'inspector' })}
+              timeZone={timeZone}
+            />
           </aside>
-        )}
+        </SlidingColumn>
       </div>
 
       <DragGhost drag={drag} />

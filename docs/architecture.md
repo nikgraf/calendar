@@ -2139,14 +2139,23 @@ gateway carries all of it. Details, limits and the threat model:
   `actionText(colors)` (`src/ui/theme.ts`), with Cancel / Close in
   secondary text.
 - **Desktop shell** (`renderer/calendar/`): a toolbar (`Toolbar.tsx`:
-  sidebar toggle, title, ‹ Today ›, Day/Week/Month, Search, the Today
-  panel toggle, New), a collapsible sidebar (mini month, calendars and
+  sidebar toggle, title, ‹ Today ›, Day/Week/Month, Search, New, the
+  Today toggle), a collapsible sidebar (mini month, calendars and
   lists per account — a click anywhere on a row shows or hides it, and
   a calendar's color changes in Settings › Accounts — the sync footer
-  with the unsynced changes), the
-  grid, and a side panel (`panel/`, 360 px whatever it shows) that is
-  one `PanelState` in `CalendarApp.tsx`: the Today rail at rest
-  (`UpNextCard` + `TaskInbox`),
+  with the unsynced changes), the grid, and two 360 px columns on the
+  right. Today (`TodayRail`: `UpNextCard` + `TaskInbox`) is the outer
+  one, shown or hidden by its toggle whatever the panel holds
+  (`panel/todayColumn.ts`): shown at rest on a window 1180 px wide or
+  more; beside an open panel where the grid keeps ~85 px a day with
+  both (1540 px, 1308 px with the sidebar hidden), else stepping aside
+  until the toggle asks for it, for that opening only. The sidebar and
+  both columns slide open and shut (`ui/SlidingColumn.tsx`: the width
+  moves, the content keeps its width; closing unmounts the content at
+  once and slides out its last DOM as an inert ghost without test ids;
+  none under Reduce Motion), and neither toggle draws a pressed fill.
+  Between the grid and Today, the side panel (`panel/`) is one
+  `PanelState` in `CalendarApp.tsx`: closed (the grid takes its width),
   search (⌘F; Ask your calendar takes its place as a mode of it,
   `SearchOrAsk.tsx`), an event's read-first inspector after a grid click
   or a search result (`EventInspector.tsx`), or the inline editor

@@ -8,7 +8,7 @@ describe("An editor's close after its write", () => {
     expect(closeWaits(5, 5)).toBe(true);
     // A late reply: another editor was opened while the write ran.
     expect(closeWaits(6, 5)).toBe(false);
-    // Or the panel went back to the rail.
+    // Or the panel closed.
     expect(closeWaits(undefined, 5)).toBe(false);
   });
 
