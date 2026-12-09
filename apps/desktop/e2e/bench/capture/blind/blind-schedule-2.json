@@ -1,0 +1,90 @@
+{
+  "lang": "de",
+  "tags": ["schedule", "long", "several"],
+  "today": "2027-05-03",
+  "text": "Wiesenklang Open Air 2027\n18.–20. Juni · Auwiese Kleinmarkt\n\nTimetable\n\nFreitag, 18. Juni 2027\nHauptbühne\n\n17:00\nEröffnung: Stadtkapelle Kleinmarkt\nBlasmusik\n\n17:45\nDie Kreidefelsen\nIndie-Pop\n\n18:45\nHanna & die Nachtfalter\nLiedermacherin\n\n21:00\nBlechwerk Ost\nBrass-Funk\n\n22:30\nAftershow: DJ Kalinka\nBalkan Beats\n\nSamstag, 19. Juni 2027\nHauptbühne\n\n14:00 – 14:45\nKinderkonzert: Die Rasselbande\n\n15:30 – 16:30\nLumen Drift\nElektro-Pop\n\n17:00 – 18:15\nSandra Vogt Trio\nJazz\n\n19:00 – 20:30\nKapelle Sternschnuppe\nAustropop\n\n21:15 – 22:45\nBlaue Stunde\nHeadliner\n\nZeltbühne\n\n16:00 – 16:45\nPoetry Slam mit Jana Reiter\nABGESAGT\n\n18:30 – 19:30\nFennek\nFolk\n\n20:45 – 21:45\nMoorlicht\nPost-Rock\n\nSonntag, 20. Juni 2027\nProgramm folgt in Kürze\n\nTickets & Anreise\nFestivalpass 49 €, Tageskarte 29 €. Shuttlebus ab Bahnhof Kleinmarkt alle 20 Minuten.",
+  "events": [
+    {
+      "title": ["Stadtkapelle Kleinmarkt", "Eröffnung"],
+      "date": "2027-06-18",
+      "start": "17:00",
+      "end": "17:45",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["Die Kreidefelsen", "Kreidefelsen"],
+      "date": "2027-06-18",
+      "start": "17:45",
+      "end": "18:45",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["Hanna & die Nachtfalter", "Nachtfalter"],
+      "date": "2027-06-18",
+      "start": "18:45",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["Blechwerk Ost", "Blechwerk"],
+      "date": "2027-06-18",
+      "start": "21:00",
+      "end": "22:30",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["DJ Kalinka", "Kalinka", "Aftershow"],
+      "date": "2027-06-18",
+      "start": "22:30",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["Die Rasselbande", "Rasselbande", "Kinderkonzert"],
+      "date": "2027-06-19",
+      "start": "14:00",
+      "end": "14:45",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["Lumen Drift"],
+      "date": "2027-06-19",
+      "start": "15:30",
+      "end": "16:30",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["Sandra Vogt Trio", "Sandra Vogt"],
+      "date": "2027-06-19",
+      "start": "17:00",
+      "end": "18:15",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["Fennek"],
+      "date": "2027-06-19",
+      "start": "18:30",
+      "end": "19:30",
+      "place": ["Zeltbühne"]
+    },
+    {
+      "title": ["Kapelle Sternschnuppe", "Sternschnuppe"],
+      "date": "2027-06-19",
+      "start": "19:00",
+      "end": "20:30",
+      "place": ["Hauptbühne"]
+    },
+    {
+      "title": ["Moorlicht"],
+      "date": "2027-06-19",
+      "start": "20:45",
+      "end": "21:45",
+      "place": ["Zeltbühne"]
+    },
+    {
+      "title": ["Blaue Stunde"],
+      "date": "2027-06-19",
+      "start": "21:15",
+      "end": "22:45",
+      "place": ["Hauptbühne"]
+    }
+  ]
+}
