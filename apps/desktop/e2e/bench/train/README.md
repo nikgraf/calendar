@@ -517,7 +517,7 @@ v6 left. Its data is v6's rows with these beside them (2026-12-09):
 - **Schedules** (`captureGenerate`, `captureLabel`): 540 texts from 180
   schedule briefs (270 English, 270 German), asked as the app asks them,
   a piece at a time: 1,624 pieces, each labelled on its own with every
-  row that has a time (12,464 events). Before any was labelled, the
+  row that has a time (12,465 events). Before any was labelled, the
   teacher got all ten open schedule cases of the capture bench with the
   v7 prompt; v6 got none of them.
 - **v6's captures labelled again**: an answer may now hold 16 events,
@@ -527,7 +527,10 @@ v6 left. Its data is v6's rows with these beside them (2026-12-09):
   were those now cut (189 are read in pieces). Counting a day heading as
   a row (a fixtures list puts each match under its own day, with no time
   at the start of a line) changed 432 texts' pieces, which were labelled
-  again too; `captureLabel` now does that on its own. 36 answers stop at the cap of 16: whole texts
+  again too; `captureLabel` now does that on its own, and did for the
+  15 pieces the review's last changes to the cut moved (a range of hours
+  as a row, "Day 2" as a day, the heading a piece carries). 36 answers
+  stop at the cap of 16: whole texts
   with more events than that, where the model learns to stop as the app
   does. The two v6 briefs that had timed out were written this time
   (`TRAIN_TIMEOUT_SECONDS`, 600 s for the long batches).
@@ -550,14 +553,14 @@ v6 left. Its data is v6's rows with these beside them (2026-12-09):
   Saturday", read without the word rules. The prompt lists 14 days, so
   no brief asks for more.
 
-In numbers: 26,491 rows, 25,166 to train on (11,148 first phrases,
-5,512 later turns, 2,485 finder sentences, 2,329 questions, 3,692
+In numbers: 26,492 rows, 25,167 to train on (11,148 first phrases,
+5,512 later turns, 2,485 finder sentences, 2,329 questions, 3,693
 captures) and 1,325 held back (595, 288, 132, 120, 190); 13,440 English
-and 13,051 German. The longest capture row is 1,896 tokens (median 506,
+and 13,052 German. The longest capture row is 1,896 tokens (median 506,
 99th percentile 1,295), after the cut's change brought one of 2,353
 under the limit; the other jobs' longest is 429, as in v6. The round's
-calls: 225 to V4-Pro (1.7 million tokens written) and 13,085 to V4-Flash
-(20.4 million written, 15.2 of its 19.2 million prompt tokens read from
+calls: 225 to V4-Pro (1.7 million tokens written) and 13,130 to V4-Flash
+(20.5 million written, 15.2 of its 19.3 million prompt tokens read from
 the cache), `usage.jsonl` in `data-v7/`.
 
 ## 2. Training (Apple silicon, MLX)
