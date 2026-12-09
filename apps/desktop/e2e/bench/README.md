@@ -69,7 +69,7 @@ The Assistant's file runs on the `llama-server` the Mac app bundles
 asks it:
 
 ```bash
-apps/desktop/llama/.build/llama-server -m solunivo-assistant-q8_0.gguf -c 4096 -np 1 -ngl 99 --port 8090 --offline --reasoning off
+apps/desktop/llama/.build/llama-server -m solunivo-assistant-q8_0.gguf -c 4096 -n 1024 -np 1 -ngl 99 --port 8090 --offline --reasoning off
 MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v1 pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 
@@ -611,7 +611,7 @@ HF_HUB_OFFLINE=1 $F/venv/bin/python -I -c "import runpy, sys; src = sys.argv[1];
   --outfile output/bench/models/mmproj-qwen3.5-0.8b-f16.gguf --outtype f16
 apps/desktop/llama/.build/llama-server -m <the app's file, v6> \
   --mmproj output/bench/models/mmproj-qwen3.5-0.8b-f16.gguf --image-max-tokens 1024 \
-  -c 4096 -np 1 -ngl 99 --port 8091 --offline --reasoning off
+  -c 4096 -n 1024 -np 1 -ngl 99 --port 8091 --offline --reasoning off
 MODEL_BENCH=1 E2E=1 MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8091/v1 MODEL_BENCH_OPENAI=assistant-v6 \
   pnpm exec vp test run apps/desktop/e2e/bench/captureImageBench.e2e.ts
 ```

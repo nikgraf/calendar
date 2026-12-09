@@ -778,7 +778,7 @@ or the build fetches a web UI.
   --adapter-path <adapter dir> --save-path <fused dir> [--check <mlx_lm.fuse's dir>]
 .venv/bin/python llama.cpp/convert_hf_to_gguf.py <fused dir> --outfile tuned-bf16.gguf --outtype bf16
 llama.cpp/build/bin/llama-quantize tuned-bf16.gguf tuned-Q4_K_M.gguf Q4_K_M
-llama.cpp/build/bin/llama-server -m tuned-Q4_K_M.gguf -c 4096 -np 1 --port 8090 --offline --reasoning off
+llama.cpp/build/bin/llama-server -m tuned-Q4_K_M.gguf -c 4096 -n 1024 -np 1 --port 8090 --offline --reasoning off
 ```
 
 Q8_0 is close to lossless against MLX at full precision (62 of 70,

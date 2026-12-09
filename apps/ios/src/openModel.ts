@@ -13,12 +13,14 @@ import { type LanguageModel, strictSchema, withoutNulls } from '@calendar/ai';
  */
 
 /**
- * The most an answer may run to. A draft is under 200 tokens, a capture of
- * eight events about 500; constrained output has no length limit of its
- * own, and a model that goes on writing inside a text field would hold the
- * phone for minutes.
+ * The most an answer may run to. A draft is under 200 tokens, a capture
+ * answer of sixteen events (`MAX_ANSWER_EVENTS`) up to about 750 (v7's
+ * longest training answer is 740); constrained output has no length limit
+ * of its own, and a model that goes on writing inside a text field would
+ * hold the phone for minutes. With the longest prompt (about 1,600 tokens)
+ * it fits the context. The Mac's server and the bench's give the same.
  */
-export const MAX_ANSWER_TOKENS = 768;
+export const MAX_ANSWER_TOKENS = 1024;
 
 /** Room for the app's longest prompt and its answer. */
 const CONTEXT_TOKENS = 4096;
