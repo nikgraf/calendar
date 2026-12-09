@@ -1,7 +1,14 @@
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import type { PluginOption } from 'vite';
 import { defineConfig } from 'vite-plus';
+
+// @rolldown/plugin-babel types its plugin with the standalone rolldown, and
+// vite-plus 1.9 bundles its own copy of the same rolldown (1.3.4): TypeScript
+// runs out of stack comparing the two `Plugin` types (TS2321). They are one
+// plugin at runtime.
+const reactCompiler = babel({ presets: [reactCompilerPreset()] }) as unknown as PluginOption;
 
 export default defineConfig({
   base: './',
@@ -40,11 +47,5 @@ export default defineConfig({
       platform: 'node',
     },
   ],
-  plugins: [
-    babel({
-      presets: [reactCompilerPreset()],
-    }),
-    tailwindcss(),
-    react(),
-  ],
+  plugins: [reactCompiler, tailwindcss(), react()],
 });

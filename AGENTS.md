@@ -160,7 +160,10 @@ new pair it can tell by its names and lists the ones found so far.
 Transitions with three or more events, or worth a test, are a pure
 function beside the hook (`actionReducer`, `voiceLoop.ts`), since nothing
 here renders hooks in a test. One independent value stays a plain
-`useState`.
+`useState`. A value a handler or an await reads from the latest render
+is `useLatest` (`packages/app-state/src/latest.ts`), never
+`ref.current = value` during render, which Oxlint's React Compiler rules
+fail on.
 
 ## Commands
 
@@ -299,18 +302,20 @@ commits by staging deliberately.
   `vite.config.ts`, not on the command line: `vp lint` given several
   `--deny` flags prints nothing and exits 0. The root's own TypeScript
   (`vite.config.ts`, `knip.config.ts`, `scripts/`) is in the root
-  `tsconfig.json`: outside a tsconfig, tsgolint would lint with
-  TypeScript's non-strict defaults and call a needed `!` unnecessary.
+  `tsconfig.json`: outside a tsconfig, the type-aware linter would lint
+  with TypeScript's non-strict defaults and call a needed `!` unnecessary.
 - Oxlint runs Effect's recommended rules (`@effect/tsgo`'s preset in
   `vite.config.ts`, every one an error; `lazy-effect` and
   `unstable-api-usage` are off, with the reasons beside them). They work
-  only once `effect-tsgo patch --oxlint` (the root `prepare`, run by
-  `pnpm install`) has patched the Oxlint and tsgolint that vite-plus
-  bundles: an unpatched tree fails `vp check` with "Unknown plugin:
-  'effecttsgo'". Each `@effect/tsgo` release patches only some Oxlint and
-  tsgolint versions (its README, "Supported Package Versions"), so it moves
-  with vite-plus, by hand: 0.67.7 is the last that takes vite-plus 1.4's
-  Oxlint 1.89. Schema classes carry a brand
+  only once `effect-tsgo patch --oxlint --tsrs` (the root `prepare`, run by
+  `pnpm install`) has patched the Oxlint that vite-plus bundles and tsrs,
+  its type-aware linter since vite-plus 1.7: an unpatched Oxlint fails
+  `vp check` with "Unknown plugin: 'effecttsgo'", an unpatched tsrs with
+  "unknown rule: effecttsgo/…". Each `@effect/tsgo` release patches only
+  some Oxlint and tsrs versions (its README, "Supported Package
+  Versions"), so it moves with vite-plus, by hand: 0.76.0 takes vite-plus
+  1.9's Oxlint 1.96 and tsrs 7.1.0-beta.tsrs7, and Oxlint 1.97 (vite-plus
+  1.10) waits for a release that names it. Schema classes carry a brand
   (`Schema.Class<X, { readonly brand: unique symbol }>`): build one with
   `new X(...)`, never an object literal or a spread.
 - `pnpm knip` (`knip.config.ts`) fails on a file nothing reaches, an export

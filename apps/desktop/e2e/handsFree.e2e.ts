@@ -458,5 +458,21 @@ describe('A microphone that picks nothing up', () => {
     await cdp.waitUntil(micOff);
     await cdp.waitUntil(($) => $.text('[data-testid="quick-add-status"]') === '');
     expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic-halo"]'))).toBe(false);
+
+    // Opened again, it starts over: listening first, and the line only
+    // after another three seconds of nothing.
+    await cdp.clickTestId('quick-add-mic');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') === 'Listening… pause to send, click to stop',
+    );
+    await cdp.waitUntil(
+      { timeoutMs: 10_000 },
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'No sound is arriving. Check the microphone.',
+    );
+    await cdp.clickTestId('quick-add-mic');
+    await cdp.waitUntil(micOff);
   }, 60_000);
 });

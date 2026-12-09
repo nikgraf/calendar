@@ -14,9 +14,7 @@ import { namedWeekdays } from './grounding.ts';
 
 /** Lower-case, accent-free text with straight apostrophes and "ss" for ß. */
 const words = (phrase: string): string =>
-  foldSearchText(phrase)
-    .replaceAll(/[‘’`]/g, "'")
-    .replaceAll('ß', 'ss');
+  foldSearchText(phrase).replaceAll(/[‘’`]/g, "'").replaceAll('ß', 'ss');
 
 export interface SearchWindow {
   readonly from: string;

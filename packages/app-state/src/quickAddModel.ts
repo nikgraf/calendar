@@ -11,7 +11,7 @@ import {
   watchSound,
   type WordsSource,
 } from '@calendar/ai';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createMicLevel } from './micLevel.ts';
 import {
   grewSince,
@@ -31,6 +31,7 @@ import {
   type WordCounts,
   wordCount,
 } from './voiceLoop.ts';
+import { useLatest } from './latest.ts';
 
 /** A phrase that never pauses is sent this long after its first word rather than recorded until the app dies. */
 const MAX_RECORDING_MS = 60_000;
@@ -133,8 +134,16 @@ export const useQuickAddModel = ({
   const [live, setLive] = useState('');
   /** The microphone's meter while it is open: the halo draws it, outside React (`MicLevel`). */
   const [level] = useState(createMicLevel);
-  /** The microphone is open and picks nothing up (`noSoundArrives`). */
-  const [noSound, setNoSound] = useState(false);
+  /** The listening's levels were silence for long enough (`noSoundArrives`): `noSound` while it lasts. */
+  const [soundless, setSoundless] = useState(false);
+  // The microphone closed: nothing more is said of its sound. Taken back
+  // while rendering, not in an effect: the render that closes it already
+  // says nothing, and the next listening starts without it.
+  if (soundless && voice !== 'recording') {
+    setSoundless(false);
+  }
+  /** The microphone is open and picks nothing up. */
+  const noSound = soundless && voice === 'recording';
   /** What the listening's levels said of its microphone so far. */
   const sound = useRef<SoundWatch | undefined>(undefined);
   // Read after awaits: a phrase that finishes reading must know whether
@@ -145,8 +154,7 @@ export const useQuickAddModel = ({
     setHandsFree(on);
   };
   // A reading takes seconds: the words go to the latest render's thread.
-  const phraseRef = useRef(onPhrase);
-  phraseRef.current = onPhrase;
+  const phraseRef = useLatest(onPhrase);
 
   useEffect(() => {
     let cancelled = false;
@@ -228,8 +236,7 @@ export const useQuickAddModel = ({
   /** The recognisers that listen, as the start answered: every phrase's ear is told. */
   const sources = useRef<ReadonlyArray<WordsSource>>(['accurate', 'quick']);
   // The editor applying the last phrase: the next one waits to be sent.
-  const holdRef = useRef(hold);
-  holdRef.current = hold;
+  const holdRef = useLatest(hold);
   const holdWaiters = useRef<Array<() => void>>([]);
   useEffect(() => {
     if (!hold) {
@@ -244,8 +251,7 @@ export const useQuickAddModel = ({
           holdWaiters.current.push(resume);
         })
       : Promise.resolve();
-  const dropRef = useRef(dropPhrase);
-  dropRef.current = dropPhrase;
+  const dropRef = useLatest(dropPhrase);
 
   const counts = (): WordCounts => ({
     accurate: wordCount(texts.current.accurate),
@@ -444,7 +450,9 @@ export const useQuickAddModel = ({
     }
   };
   const pauseRef = useRef(onPause);
-  pauseRef.current = onPause;
+  useLayoutEffect(() => {
+    pauseRef.current = onPause;
+  });
 
   /**
    * Stopping applies the transcript at once: no second tap after the
@@ -488,8 +496,7 @@ export const useQuickAddModel = ({
       setVoice('idle');
     }
   };
-  const stopRef = useRef(stopRecording);
-  stopRef.current = stopRecording;
+  const stopRef = useLatest(stopRecording);
 
   /** A recogniser's words (all of them since the listening began), handled by the latest render. */
   const onWords = (source: WordsSource, text: string) => {
@@ -517,8 +524,7 @@ export const useQuickAddModel = ({
     }
     setLive(listening.text());
   };
-  const wordsRef = useRef(onWords);
-  wordsRef.current = onWords;
+  const wordsRef = useLatest(onWords);
 
   /** The microphone's level, many times a second: the meter moves, and silence is counted. */
   const onLevel = (db: number) => {
@@ -526,7 +532,7 @@ export const useQuickAddModel = ({
     const watch = watchSound(sound.current, db, Date.now());
     const silent = noSoundArrives(watch);
     if (silent !== noSoundArrives(sound.current)) {
-      setNoSound(silent);
+      setSoundless(silent);
     }
     sound.current = watch;
   };
@@ -540,8 +546,7 @@ export const useQuickAddModel = ({
     void speech.cancel();
     failed('Dictation stopped — try again.');
   };
-  const lostRef = useRef(onLost);
-  lostRef.current = onLost;
+  const lostRef = useLatest(onLost);
 
   const listen = async () => {
     const controller = new AbortController();
@@ -662,8 +667,7 @@ export const useQuickAddModel = ({
       setVoice(orphanFlight() ? 'transcribing' : 'idle');
     }
   };
-  const endRef = useRef(endVoice);
-  endRef.current = endVoice;
+  const endRef = useLatest(endVoice);
 
   /**
    * "That's all": what was said is sent, and nothing more is listened
@@ -777,8 +781,7 @@ export const useQuickAddModel = ({
       openEar({ primed: true });
     }
   };
-  const holdRefFn = useRef(beginHold);
-  holdRefFn.current = beginHold;
+  const holdRefFn = useLatest(beginHold);
 
   /** The microphone pressed down: off, it listens at once (`micDown`). */
   const micDownPress = () => {
@@ -800,6 +803,7 @@ export const useQuickAddModel = ({
   /** The microphone let go of (`micUp`): a hold sends, a tap is a press. */
   const micUpPress = () => {
     // Also a press ended under the finger (sent, or dictation ended): its click is not another.
+    // eslint-disable-next-line react/purity -- the release handler, never run during render
     lastUp.current = Date.now();
     const was = down.current;
     if (!was) {
@@ -878,14 +882,14 @@ export const useQuickAddModel = ({
     }
   };
 
-  // The microphone closed: the meter rests, and nothing more is said of its sound.
+  // The microphone closed: the meter rests, and the count of its silence
+  // starts over (`noSound` itself is taken back while rendering, above).
   useEffect(() => {
     if (voice === 'recording') {
       return;
     }
     sound.current = undefined;
     level.emit(0);
-    setNoSound(false);
   }, [level, voice]);
 
   // Hands-free listens whenever it is idle: the first press, and again
