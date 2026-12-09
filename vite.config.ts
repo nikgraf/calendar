@@ -6,14 +6,49 @@ import { defineConfig } from 'vite-plus';
 // Oxlint and the type-aware linter, tsrs, that vite-plus bundles), every one
 // an error: the preset makes most of them warnings, and `vp check` passes on
 // warnings.
+//
+// Beyond the preset, the rules of Effect's other presets that hold Effect
+// code to Effect's own tools, also errors. Left off: the ones that would
+// put Effect into plain code, which stays plain TypeScript here (Effect's
+// Array/String/Record/Number over the built-ins, no `async`, no `new
+// Promise`, Date/JSON/timers/console/fetch/random/uuid/`process.env` or a
+// Node built-in outside an Effect, `schema-sync`, a pipeable overload on
+// every exported helper), `strict-boolean-expressions` (a truthiness check
+// is fine in plain code), `missed-pipeable-opportunity` (a nested schema
+// constructor reads well as it is), `api-stability-leak` (the same unstable
+// modules as `unstable-api-usage`, below), `prefer-barrel-import` and
+// `prefer-namespace-import` (no package list: `import { Effect } from
+// 'effect'` is the style) and the deprecated `prefer-schema-over-json`.
+const effectBeyondPreset = [
+  // Effect code: the failure a caller can name, the error type, concurrency.
+  // Inside an Effect, its own services: Clock and DateTime, Schema's JSON,
+  // Random, Effect.sleep, Effect.log, Config, the HTTP client.
+  'effecttsgo/global-fetch-in-effect',
+  'effecttsgo/global-random-in-effect',
+  'effecttsgo/promise-all-in-effect',
+  'effecttsgo/promise-race-in-effect',
+  // Services, layers and errors.
+  'effecttsgo/missing-effect-service-dependency',
+  'effecttsgo/service-not-as-class',
+  // Schema and sql.
+  'effecttsgo/schema-union-of-literals',
+  // Generators and pipes.
+  'effecttsgo/effect-do-notation',
+  'effecttsgo/for-loop-push-to-for-each',
+  'effecttsgo/map-map-error-to-map-both',
+  'effecttsgo/nested-effect-gen-yield',
+];
 const effect = {
   ...recommended,
-  rules: Object.fromEntries(
-    Object.entries(recommended.rules ?? {}).map(([rule, level]) => [
-      rule,
-      level === 'warn' ? 'error' : level,
-    ]),
-  ),
+  rules: {
+    ...Object.fromEntries(
+      Object.entries(recommended.rules ?? {}).map(([rule, level]) => [
+        rule,
+        level === 'warn' ? 'error' : level,
+      ]),
+    ),
+    ...Object.fromEntries(effectBeyondPreset.map((rule) => [rule, 'error' as const])),
+  },
 };
 
 export default defineConfig({
@@ -119,6 +154,15 @@ export default defineConfig({
         files: ['scripts/*.mjs', 'scripts/*.ts'],
         rules: {
           'no-console': 'off',
+        },
+      },
+      {
+        // A test is its own entry point: it provides the layers it runs on,
+        // and `expect(yield* effect)` is how it reads a result.
+        files: ['**/*.test.{ts,tsx}', '**/*.e2e.ts', '**/*.live.ts', 'apps/desktop/e2e/**'],
+        rules: {
+          'effecttsgo/strict-effect-provide': 'off',
+          'effecttsgo/yield-in-call-argument': 'off',
         },
       },
     ],
