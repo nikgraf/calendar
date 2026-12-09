@@ -509,10 +509,13 @@ booking, what the recogniser reads off a poster or a screenshot) into
 the drafts of every event in it. `captureBench.e2e.ts` runs the cases
 under `capture/` (one file each, English and German) through the
 Assistant's model's own prompt (`buildTunedCapturePrompt`, no schema)
-on the models the MODEL_BENCH_* variables name, makes drafts of each
-answer as the app does (`tunedCaptureDrafts`: an event without a day
-dropped, a place kept only where the text has its words) and holds them
-against the events a person would put in the calendar:
+on the models the MODEL_BENCH_* variables name, a long text or a
+schedule a piece at a time as the app asks it (`capturePieces`; the
+report keeps each piece's prompt and answer), makes drafts of the
+answers as the app does (`tunedPiecesDrafts`: an event without a day
+dropped, a place kept only where the text has its words, a busy day's
+row ended at the next one) and holds them against the events a person
+would put in the calendar:
 
 ```bash
 MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/captureBench.e2e.ts
@@ -529,8 +532,9 @@ day (`today`: a text holds its dates written out, and "next Friday"
 moves with the day), the text, and every event with every part
 (`capture.ts` says how): the titles a person would accept, the day and a
 last day, the start (`null` all day) and an end where the text states
-one (else an hour after the start, at 23:59 at the latest, as the app
-makes it), the places a
+one (else at the next row of a schedule, two hours on at most, or an
+hour after the start, at 23:59 at the latest, as the app makes it;
+`schedule` cases: every listed row is an event), the places a
 person would accept or `null`; `"events": []` is a text with no event.
 The drafts are matched with the events, each with the draft on its day
 and start, else on its day, else with its title (the title also settles

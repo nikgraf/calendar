@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { MAX_CAPTURE_NOTES_CHARS } from './capture.ts';
+import { MAX_CAPTURE_CHARS, MAX_CAPTURE_NOTES_CHARS } from './capture.ts';
+import { PIECE_GAP } from './capturePieces.ts';
 import { fixtureTextRecognizer, makeFixtureLanguageModel } from './fixtureModel.ts';
 import type { LanguageModel, ModelStatus } from './model.ts';
 import { ModelUnavailableError } from './model.ts';
@@ -164,24 +165,34 @@ describe('parseCapture', () => {
     ).rejects.toBeInstanceOf(ModelUnavailableError);
   });
 
-  it('flags truncation', async () => {
+  it('reads a long text in pieces and flags what it cut', async () => {
     const model = fakeModel({ events: [{ date: '2026-09-22', title: 'Planning' }] });
     const result = await parseCapture(
       { model, recognizer: recognizing('') },
-      { kind: 'text', text: 'Planning Tuesday\n'.repeat(1000) },
+      {
+        kind: 'text',
+        text: `Team notes\n${'Planning on Tuesday with the whole team\n'.repeat(700)}`,
+      },
       CONTEXT,
     );
     expect(result).toMatchObject({ kind: 'parsed', truncated: true });
-    // The model reads what its training rows held, cut at the end of a line.
-    const read = model.prompts[0]?.split('\nText:\n')[1] ?? '';
-    expect(read.length).toBeLessThanOrEqual(TUNED_CAPTURE_TEXT_CHARS);
-    expect(read.length).toBeGreaterThan(TUNED_CAPTURE_TEXT_CHARS - 20);
-    expect(read.endsWith('Planning Tuesday')).toBe(true);
+    // A piece at a time, each no longer than a training row's text, the
+    // later ones after the text's first lines; together no more than a
+    // capture reads, cut at the end of a line.
+    const read = model.prompts.map((prompt) => prompt.split('\nText:\n')[1] ?? '');
+    expect(read.length).toBeGreaterThan(1);
+    expect(read.every((piece) => piece.length <= TUNED_CAPTURE_TEXT_CHARS)).toBe(true);
+    expect(read[1]?.split('\n').includes(PIECE_GAP)).toBe(true);
+    const rows = read.map((piece) => piece.split(`\n${PIECE_GAP}\n`).at(-1) ?? '');
+    const total = rows.join('\n').length;
+    expect(total).toBeLessThanOrEqual(MAX_CAPTURE_CHARS);
+    expect(total).toBeGreaterThan(MAX_CAPTURE_CHARS - 41);
+    expect(read.at(-1)?.endsWith('Planning on Tuesday with the whole team')).toBe(true);
     // The notes have their own cap, and end in the mark of a cut.
     const notes = result.kind === 'parsed' ? result.notes : '';
     expect(notes.length).toBeLessThanOrEqual(MAX_CAPTURE_NOTES_CHARS);
-    expect(notes.startsWith('Planning Tuesday\nPlanning Tuesday\n')).toBe(true);
-    expect(notes.endsWith('\nPlanning\n…')).toBe(true);
+    expect(notes.startsWith('Team notes\nPlanning on Tuesday with the whole team\n')).toBe(true);
+    expect(notes.endsWith('\n…')).toBe(true);
   });
 
   it('runs end to end on the fixture model and recognizer', async () => {

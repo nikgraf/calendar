@@ -1,0 +1,235 @@
+import { TUNED_CAPTURE_TEXT_CHARS } from './tunedCapture.ts';
+
+/**
+ * A schedule, or any text too long for one prompt, read in pieces: the
+ * Assistant's model writes a few events well and a page of them badly
+ * (a conference page: 3 of 28 sessions on v6, read whole or by day), so
+ * the code cuts the text where a row starts and asks the model once a
+ * piece. Every piece after the first starts with the text's first lines
+ * (its title, its place, its year) and the day heading its rows fall
+ * under, so each can be read on its own. Where to cut is read off the
+ * text's shape and its dates and times, closed vocabularies; what a row
+ * means is the model's.
+ */
+
+/** Rows a piece holds at most: about what one answer lists well. */
+export const PIECE_SLOTS = 10;
+/** Characters of rows a piece holds at most, beside its head and its day. */
+export const PIECE_CHARS = 1500;
+/** The text's first lines a later piece starts with. */
+const HEAD_CHARS = 200;
+/** The line between a later piece's head and its rows: the text was cut there. */
+export const PIECE_GAP = '…';
+/** A line longer than this is no heading. */
+const HEADING_CHARS = 80;
+/** A line longer than this is a paragraph, which the head passes over. */
+const PARAGRAPH_CHARS = 120;
+
+/**
+ * A row's start: a clock time at the start of its line ("09:30", "9.30",
+ * "7 pm", "18 Uhr", "18h"), never a date ("14.06.").
+ */
+const CLOCK_START =
+  /^(?:[01]?\d|2[0-3])(?:[:.][0-5]\d(?![.\d])|\s?(?:[ap]\.?m\.?|uhr|h)(?![a-zäöü]))/iu;
+
+const MONTHS =
+  'jan(?:uary|uar)?|jänner|jän|feb(?:ruary|ruar)?|mar(?:ch)?|märz|mär|apr(?:il)?|may|mai|june?|juni|july?|juli|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|dez(?:ember)?';
+const WEEKDAYS =
+  'monday|tuesday|wednesday|thursday|friday|saturday|sunday|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag';
+const SHORT_WEEKDAYS = 'mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|mo|di|mi|do|fr|sa|so';
+
+/** A date in a line, in any of the ways a schedule heads a day. */
+const DATE_IN_LINE = new RegExp(
+  [
+    // 10 Dec, 10. Dezember, 10th of December
+    String.raw`(?<![\d.])\d{1,2}(?:st|nd|rd|th)?\.?\s*(?:of\s+)?(?:${MONTHS})(?![a-zäöü])`,
+    // Dec 10, December 10th
+    String.raw`(?<![a-zäöü])(?:${MONTHS})\.?\s+\d{1,2}(?!\d)`,
+    // 10.12., 10.12.2026, 2026-12-10, 12/10
+    String.raw`(?<![\d.])\d{1,2}\.\s?\d{1,2}\.`,
+    String.raw`(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)`,
+    String.raw`(?<![\d/])\d{1,2}/\d{1,2}(?:/\d{2,4})?(?![\d/])`,
+    // Thursday, Donnerstag
+    String.raw`(?<![a-zäöü])(?:${WEEKDAYS})(?![a-zäöü])`,
+    // Wed 9, Do 10.12.
+    String.raw`(?<![a-zäöü])(?:${SHORT_WEEKDAYS})\.?,?\s+\d{1,2}(?!\d)`,
+  ].join('|'),
+  'iu',
+);
+
+/** A clock time anywhere in a line, never a date ("14.06."). */
+const CLOCK_IN_LINE =
+  /(?<![\d.:])(?:[01]?\d|2[0-3])(?:[:.][0-5]\d(?![.\d])|\s?(?:[ap]\.?m\.?|uhr|h)(?![a-zäöü]))/iu;
+
+/**
+ * Whether a line starts a row of a schedule: a clock time at its start,
+ * or a short line with a date and a clock time (a fixture's "Sa 14.08.
+ * 17:00 SV Lindenau – FC Hollerbach").
+ */
+export const isSlotLine = (line: string): boolean => {
+  const trimmed = line.trim();
+  return (
+    CLOCK_START.test(trimmed) ||
+    (trimmed.length <= PARAGRAPH_CHARS && DATE_IN_LINE.test(trimmed) && CLOCK_IN_LINE.test(trimmed))
+  );
+};
+
+/** Whether a line heads a day: short, a date in it, and no clock time. */
+export const isDayLine = (line: string): boolean => {
+  const trimmed = line.trim();
+  return (
+    trimmed.length > 0 &&
+    trimmed.length <= HEADING_CHARS &&
+    DATE_IN_LINE.test(trimmed) &&
+    !CLOCK_IN_LINE.test(trimmed)
+  );
+};
+
+/** Lines that stay together in a piece: a row and the lines after it, a heading, a paragraph. */
+interface Block {
+  readonly first: number;
+  readonly lines: ReadonlyArray<string>;
+  readonly rows: number;
+}
+
+const charsOf = (lines: ReadonlyArray<string>): number =>
+  lines.reduce((sum, line) => sum + line.length + 1, 0);
+
+/**
+ * How many of a schedule's rows a line is: a row with its time, or a day
+ * heading, which is a row where each event has its own ("Saturday 26
+ * September", then the teams and "Kick-off: 15:30" below it).
+ */
+const rowsOf = (line: string): number => (isSlotLine(line) || isDayLine(line) ? 1 : 0);
+
+/** A line longer than a piece, cut at spaces into lines that fit one. */
+const fitted = (line: string): ReadonlyArray<string> => {
+  if (line.length <= PIECE_CHARS) {
+    return [line];
+  }
+  const parts: Array<string> = [];
+  let rest = line;
+  while (rest.length > PIECE_CHARS) {
+    const space = rest.lastIndexOf(' ', PIECE_CHARS);
+    const cut = space > PIECE_CHARS / 2 ? space : PIECE_CHARS;
+    parts.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  return rest.length > 0 ? [...parts, rest] : parts;
+};
+
+/**
+ * The text's lines as blocks: a new one at a row, at a day heading and
+ * after a blank line. A block longer than a piece is one block a line.
+ */
+const blocksOf = (lines: ReadonlyArray<string>): ReadonlyArray<Block> => {
+  const blocks: Array<{ first: number; lines: Array<string>; rows: number }> = [];
+  for (const [index, line] of lines.entries()) {
+    const current = blocks.at(-1);
+    const opens =
+      current === undefined ||
+      isSlotLine(line) ||
+      isDayLine(line) ||
+      (line.trim() !== '' && lines[index - 1]?.trim() === '');
+    if (opens) {
+      blocks.push({ first: index, lines: [line], rows: rowsOf(line) });
+    } else {
+      current.lines.push(line);
+    }
+  }
+  return blocks.flatMap((block) =>
+    charsOf(block.lines) <= PIECE_CHARS
+      ? [block]
+      : block.lines.map((line, offset) => ({
+          first: block.first + offset,
+          lines: fitted(line),
+          rows: rowsOf(line),
+        })),
+  );
+};
+
+/**
+ * The text's first lines, before its rows and at most `HEAD_CHARS`
+ * of them (at least its first line, cut at a space): its title, its place
+ * and its days, not a paragraph about them (a line past `PARAGRAPH_CHARS`
+ * is passed over), and not the day heading at their end, which heads the
+ * rows. With the index of the last line they hold.
+ */
+const headOf = (
+  lines: ReadonlyArray<string>,
+): { readonly end: number; readonly head: ReadonlyArray<string> } => {
+  const kept: Array<{ readonly index: number; readonly line: string }> = [];
+  // The rows start at the first line with its time, or, where no line has one, at the first day
+  // heading: each heads its own event.
+  const startsRows = lines.some(isSlotLine) ? isSlotLine : isDayLine;
+  for (const [index, line] of lines.entries()) {
+    if (startsRows(line)) {
+      break;
+    }
+    if (line.trim() === '' || (kept.length > 0 && line.trim().length > PARAGRAPH_CHARS)) {
+      continue;
+    }
+    if (charsOf([...kept.map((each) => each.line), line]) > HEAD_CHARS) {
+      if (kept.length === 0) {
+        const space = line.lastIndexOf(' ', HEAD_CHARS);
+        kept.push({ index, line: line.slice(0, space > 0 ? space : HEAD_CHARS).trim() });
+      }
+      break;
+    }
+    kept.push({ index, line: line.trim() });
+  }
+  if (kept.length > 1 && isDayLine(kept.at(-1)?.line ?? '')) {
+    kept.pop();
+  }
+  return { end: kept.at(-1)?.index ?? -1, head: kept.map((each) => each.line) };
+};
+
+/**
+ * The texts the model is asked, one prompt each: the text itself where
+ * it fits one prompt and holds at most `PIECE_SLOTS` rows (`rowsOf`: a
+ * line with its time, a day heading), as every capture was read before;
+ * else pieces of whole blocks, each at most `PIECE_SLOTS` rows and
+ * `PIECE_CHARS` characters of them, and every
+ * piece after the first starting with the text's head, `PIECE_GAP` and
+ * the last day heading before its rows.
+ */
+export const capturePieces = (text: string): ReadonlyArray<string> => {
+  const lines = text.split('\n');
+  const rows = lines.reduce((sum, line) => sum + rowsOf(line), 0);
+  if (text.length <= TUNED_CAPTURE_TEXT_CHARS && rows <= PIECE_SLOTS) {
+    return [text];
+  }
+  const groups: Array<Array<Block>> = [];
+  for (const block of blocksOf(lines)) {
+    const group = groups.at(-1);
+    const fits =
+      group !== undefined &&
+      charsOf(group.flatMap((each) => each.lines)) + charsOf(block.lines) <= PIECE_CHARS &&
+      group.reduce((sum, each) => sum + each.rows, 0) + block.rows <= PIECE_SLOTS;
+    if (fits) {
+      group.push(block);
+    } else {
+      groups.push([block]);
+    }
+  }
+  const { end: headEnd, head } = headOf(lines);
+  return groups.flatMap((group, index) => {
+    const body = group
+      .flatMap((block) => block.lines)
+      .join('\n')
+      .trim();
+    if (body === '') {
+      return [];
+    }
+    if (index === 0) {
+      return [body];
+    }
+    const first = group[0]?.first ?? 0;
+    const dayAt = isDayLine(lines[first] ?? '')
+      ? -1
+      : lines.slice(0, first).findLastIndex((line) => isDayLine(line));
+    const day = dayAt > headEnd ? [lines[dayAt]?.trim() ?? ''] : [];
+    // A text whose first line is already a row has no head to carry, and no gap to mark.
+    return [[...(head.length > 0 ? [...head, PIECE_GAP] : []), ...day, body].join('\n')];
+  });
+};

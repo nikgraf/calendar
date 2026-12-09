@@ -1,12 +1,9 @@
-import { captureNotes, prepareCaptureText } from './capture.ts';
+import { captureNotes, MAX_CAPTURE_CHARS, prepareCaptureText } from './capture.ts';
+import { capturePieces } from './capturePieces.ts';
 import { ModelUnavailableError, type LanguageModel } from './model.ts';
 import type { QuickAddPrefill } from './normalizeQuickAdd.ts';
 import type { ImageInput, TextRecognizer } from './textRecognition.ts';
-import {
-  buildTunedCapturePrompt,
-  TUNED_CAPTURE_TEXT_CHARS,
-  tunedCaptureDrafts,
-} from './tunedCapture.ts';
+import { buildTunedCapturePrompt, tunedPiecesDrafts } from './tunedCapture.ts';
 
 /** What the user pasted or shared. */
 export type CaptureSource =
@@ -26,7 +23,7 @@ export type CaptureResult =
        * field, to change or delete before anything is saved.
        */
       readonly notes: string;
-      /** The source was longer than the model can take; the tail was dropped. */
+      /** The source was longer than a capture reads (`MAX_CAPTURE_CHARS`); the tail was dropped. */
       readonly truncated: boolean;
     }
   | { readonly kind: 'rejected'; readonly reason: string };
@@ -73,23 +70,27 @@ export const parseCapture = async (
     raw = source.text;
   }
 
-  // The model reads as much text as its training rows held, on every device.
-  const { text, truncated } = prepareCaptureText(raw, TUNED_CAPTURE_TEXT_CHARS);
+  // A long text or a schedule is read a piece at a time, each as long as a training row's text.
+  const { text, truncated } = prepareCaptureText(raw, MAX_CAPTURE_CHARS);
   if (!text) {
     return { kind: 'rejected', reason: 'There was nothing to read.' };
   }
 
   onPhase?.('extracting');
-  let parsed: unknown;
-  try {
-    parsed = await model.generateJson({
-      jsonSchema: undefined,
-      prompt: buildTunedCapturePrompt({ referenceDate, text }),
-    });
-  } catch {
-    return { kind: 'rejected', reason: UNREADABLE };
+  const readings: Array<{ readonly answer: unknown; readonly text: string }> = [];
+  for (const piece of capturePieces(text)) {
+    try {
+      // One at a time: both runtimes answer one prompt at once.
+      const answer = await model.generateJson({
+        jsonSchema: undefined,
+        prompt: buildTunedCapturePrompt({ referenceDate, text: piece }),
+      });
+      readings.push({ answer, text: piece });
+    } catch {
+      // A piece the model failed on is left out; the others still count.
+    }
   }
-  const drafts = tunedCaptureDrafts(parsed, { referenceDate, sourceText: text, timeZone });
+  const drafts = tunedPiecesDrafts(readings, { referenceDate, timeZone });
   if (drafts === undefined) {
     return { kind: 'rejected', reason: UNREADABLE };
   }

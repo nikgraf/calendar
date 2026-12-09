@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { Temporal } from '@calendar/core';
+import { MAX_ANSWER_EVENTS, MAX_CAPTURE_EVENTS } from './capture.ts';
 import { makeFixtureLanguageModel } from './fixtureModel.ts';
 import {
   buildTunedCapturePrompt,
@@ -6,6 +8,7 @@ import {
   TUNED_CAPTURE_LINE,
   tunedCaptureAnswer,
   tunedCaptureDrafts,
+  tunedPiecesDrafts,
 } from './tunedCapture.ts';
 
 // A Monday; every date below is relative to it.
@@ -58,12 +61,14 @@ describe('tunedCaptureAnswer', () => {
     );
   });
 
-  it('keeps no more events than a capture makes and drops what is no event', () => {
-    const events = Array.from({ length: 10 }, (_, index) => ({
+  it('keeps no more events than an answer lists and drops what is no event', () => {
+    const events = Array.from({ length: MAX_ANSWER_EVENTS + 2 }, (_, index) => ({
       date: `12-${String(10 + index)}`,
       title: `Talk ${String(index)}`,
     }));
-    expect(tunedCaptureAnswer({ events: ['junk', ...events] })?.events).toHaveLength(8);
+    expect(tunedCaptureAnswer({ events: ['junk', ...events] })?.events).toHaveLength(
+      MAX_ANSWER_EVENTS,
+    );
     expect(tunedCaptureAnswer({ events: [] })).toEqual({ events: [] });
     expect(tunedCaptureAnswer({ title: 'Dinner' })).toBeUndefined();
   });
@@ -225,21 +230,17 @@ describe('tunedCaptureDrafts', () => {
         { date: '12-12', startTime: '10:00', title: 'Talk' },
         { date: '12-11', startTime: '10:00', title: 'Talk' },
         { date: '12-11', startTime: '10:00', title: 'talk' },
-        ...Array.from({ length: 8 }, (_, index) => ({
-          date: `12-${String(13 + index)}`,
+        ...Array.from({ length: MAX_CAPTURE_EVENTS }, (_, index) => ({
+          date: Temporal.PlainDate.from('2026-12-13').add({ days: index }).toString(),
           title: `Day ${String(index)}`,
         })),
       ],
     });
-    expect(drafts?.map((draft) => draft.date)).toEqual([
+    expect(drafts).toHaveLength(MAX_CAPTURE_EVENTS);
+    expect(drafts?.slice(0, 3).map((draft) => draft.date)).toEqual([
       '2026-12-11',
       '2026-12-12',
       '2026-12-13',
-      '2026-12-14',
-      '2026-12-15',
-      '2026-12-16',
-      '2026-12-17',
-      '2026-12-18',
     ]);
   });
 
@@ -292,5 +293,80 @@ describe('the fixture model on the capture prompt', () => {
         title: 'Offsite',
       },
     ]);
+  });
+});
+
+const ends = (events: ReadonlyArray<Record<string, string>>) =>
+  read({ events: events.map((event) => ({ date: '12-11', ...event })) })?.map(
+    (draft) => `${draft.startTime}–${draft.endTime} ${draft.title}`,
+  );
+
+describe('slotEnds', () => {
+  it("ends a schedule's rows where the next one starts, the last an hour on", () => {
+    expect(
+      ends([
+        { startTime: '09:00', title: 'Keynote' },
+        { startTime: '09:45', title: 'Talk' },
+        { endTime: '10:30', startTime: '10:15', title: 'Lightning' },
+        { startTime: '10:15', title: 'Workshop' },
+        { startTime: '11:00', title: 'Lunch' },
+      ]),
+    ).toEqual([
+      '09:00–09:45 Keynote',
+      '09:45–10:15 Talk',
+      // A said end stays; two rows at one time end at the next later start.
+      '10:15–10:30 Lightning',
+      '10:15–11:00 Workshop',
+      '11:00–12:00 Lunch',
+    ]);
+  });
+
+  it('leaves a day of one or two events, and a row the next one is hours after, an hour long', () => {
+    expect(
+      ends([
+        { startTime: '09:00', title: 'Dentist' },
+        { startTime: '10:00', title: 'Call' },
+      ]),
+    ).toEqual(['09:00–10:00 Dentist', '10:00–11:00 Call']);
+    expect(
+      ends([
+        { startTime: '09:00', title: 'Dentist' },
+        { startTime: '14:00', title: 'Meeting' },
+        { startTime: '15:00', title: 'Review' },
+      ]),
+    ).toEqual(['09:00–10:00 Dentist', '14:00–15:00 Meeting', '15:00–16:00 Review']);
+  });
+
+  it('reads the pieces of a text together: a row ends at the first one of the next piece', () => {
+    const drafts = tunedPiecesDrafts(
+      [
+        {
+          answer: {
+            events: [
+              { date: '12-11', startTime: '09:00', title: 'Keynote' },
+              { date: '12-11', startTime: '09:30', title: 'Talk' },
+            ],
+          },
+          text: 'Keynote Talk',
+        },
+        { answer: 'no reading', text: 'Panel' },
+        {
+          answer: { events: [{ date: '12-11', startTime: '10:00', title: 'Panel' }] },
+          text: 'Panel',
+        },
+      ],
+      { referenceDate: TODAY, timeZone: ZONE },
+    );
+    expect(drafts?.map((draft) => `${draft.startTime}–${draft.endTime}`)).toEqual([
+      '09:00–09:30',
+      '09:30–10:00',
+      '10:00–11:00',
+    ]);
+    expect(
+      tunedPiecesDrafts([{ answer: 'no reading', text: '' }], {
+        referenceDate: TODAY,
+        timeZone: ZONE,
+      }),
+    ).toBeUndefined();
   });
 });
