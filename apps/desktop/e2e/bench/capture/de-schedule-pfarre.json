@@ -1,0 +1,57 @@
+{
+  "lang": "de",
+  "tags": ["schedule", "services"],
+  "today": "2027-12-10",
+  "text": "Pfarre St. Leonhard\nGottesdienste zu Weihnachten und zum Jahreswechsel\n\nFreitag, 24. Dezember – Heiliger Abend\n15.00 Uhr Kindermette (Pfarrkirche)\n22.00 Uhr Christmette (Pfarrkirche)\nSamstag, 25. Dezember – Christtag\n9.30 Uhr Festmesse mit Kirchenchor (Pfarrkirche)\n18.00 Uhr Weihnachtsvesper (Kapelle Maria Schnee)\nSonntag, 26. Dezember – Stefanitag\n9.30 Uhr Pfarrmesse (Pfarrkirche)\nFreitag, 31. Dezember – Silvester\n17.00 Uhr Jahresschlussandacht (Pfarrkirche)\nSamstag, 1. Jänner 2028 – Neujahr\n10.00 Uhr Neujahrsmesse (Pfarrkirche)\n\nBeichtgelegenheit am 23. Dezember von 17 bis 19 Uhr in der Sakristei.\nGesegnete Weihnachten!",
+  "events": [
+    {
+      "title": ["Beichtgelegenheit", "Beichte"],
+      "date": "2027-12-23",
+      "start": "17:00",
+      "end": "19:00",
+      "place": ["Sakristei"]
+    },
+    {
+      "title": ["Kindermette"],
+      "date": "2027-12-24",
+      "start": "15:00",
+      "place": ["Pfarrkirche"]
+    },
+    {
+      "title": ["Christmette"],
+      "date": "2027-12-24",
+      "start": "22:00",
+      "place": ["Pfarrkirche"]
+    },
+    {
+      "title": ["Festmesse"],
+      "date": "2027-12-25",
+      "start": "09:30",
+      "place": ["Pfarrkirche"]
+    },
+    {
+      "title": ["Weihnachtsvesper"],
+      "date": "2027-12-25",
+      "start": "18:00",
+      "place": ["Kapelle Maria Schnee"]
+    },
+    {
+      "title": ["Pfarrmesse"],
+      "date": "2027-12-26",
+      "start": "09:30",
+      "place": ["Pfarrkirche"]
+    },
+    {
+      "title": ["Jahresschlussandacht"],
+      "date": "2027-12-31",
+      "start": "17:00",
+      "place": ["Pfarrkirche"]
+    },
+    {
+      "title": ["Neujahrsmesse"],
+      "date": "2028-01-01",
+      "start": "10:00",
+      "place": ["Pfarrkirche"]
+    }
+  ]
+}

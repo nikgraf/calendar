@@ -1,0 +1,99 @@
+{
+  "lang": "en",
+  "tags": ["schedule", "lineup"],
+  "today": "2027-06-01",
+  "text": "RIVERSIDE WEEKENDER 2027\n24 + 25 July · Riverside Park\nTimetable\n\nSATURDAY 24 JULY\n15:00 – 15:45 · Tent Stage · Moss & Marrow\n16:00 – 16:50 · Main Stage · The Paper Kites Club\n17:00 – 17:45 · Tent Stage · Juniper Fields\n18:00 – 19:00 · Main Stage · Harbour Lights\n19:15 – 20:00 · Tent Stage · Velvet Static\n20:30 – 22:00 · Main Stage · Northern Echo\n22:15 – 23:30 · Tent Stage · DJ Lumen\n\nSUNDAY 25 JULY\n13:00 – 13:45 · Tent Stage · Little Orchard\n14:00 – 14:50 · Main Stage · Copper Sky\n15:00 – 15:45 · Tent Stage · The Quiet Hours\n16:00 – 17:00 · Main Stage · Salt & Cedar\n17:15 – 18:00 · Tent Stage · Blue Ferns\n18:30 – 20:00 · Main Stage · Glass Animals Society\n\nGates open 1 hour before the first act. No glass on site.",
+  "events": [
+    {
+      "title": ["Moss & Marrow"],
+      "date": "2027-07-24",
+      "start": "15:00",
+      "end": "15:45",
+      "place": ["Tent Stage", "Riverside Park"]
+    },
+    {
+      "title": ["The Paper Kites Club"],
+      "date": "2027-07-24",
+      "start": "16:00",
+      "end": "16:50",
+      "place": ["Main Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Juniper Fields"],
+      "date": "2027-07-24",
+      "start": "17:00",
+      "end": "17:45",
+      "place": ["Tent Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Harbour Lights"],
+      "date": "2027-07-24",
+      "start": "18:00",
+      "end": "19:00",
+      "place": ["Main Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Velvet Static"],
+      "date": "2027-07-24",
+      "start": "19:15",
+      "end": "20:00",
+      "place": ["Tent Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Northern Echo"],
+      "date": "2027-07-24",
+      "start": "20:30",
+      "end": "22:00",
+      "place": ["Main Stage", "Riverside Park"]
+    },
+    {
+      "title": ["DJ Lumen"],
+      "date": "2027-07-24",
+      "start": "22:15",
+      "end": "23:30",
+      "place": ["Tent Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Little Orchard"],
+      "date": "2027-07-25",
+      "start": "13:00",
+      "end": "13:45",
+      "place": ["Tent Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Copper Sky"],
+      "date": "2027-07-25",
+      "start": "14:00",
+      "end": "14:50",
+      "place": ["Main Stage", "Riverside Park"]
+    },
+    {
+      "title": ["The Quiet Hours"],
+      "date": "2027-07-25",
+      "start": "15:00",
+      "end": "15:45",
+      "place": ["Tent Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Salt & Cedar"],
+      "date": "2027-07-25",
+      "start": "16:00",
+      "end": "17:00",
+      "place": ["Main Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Blue Ferns"],
+      "date": "2027-07-25",
+      "start": "17:15",
+      "end": "18:00",
+      "place": ["Tent Stage", "Riverside Park"]
+    },
+    {
+      "title": ["Glass Animals Society"],
+      "date": "2027-07-25",
+      "start": "18:30",
+      "end": "20:00",
+      "place": ["Main Stage", "Riverside Park"]
+    }
+  ]
+}
