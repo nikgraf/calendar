@@ -80,33 +80,27 @@ const failForStatus: RequestCore['failForStatus'] = (response, context) =>
       yield* Effect.ignore(response.text);
     }
     if (status === 410) {
-      return yield* Effect.fail(
-        new SyncTokenExpiredError({ calendarId: context.calendarId ?? '' }),
-      );
+      return yield* new SyncTokenExpiredError({ calendarId: context.calendarId ?? '' });
     }
     if (status === 404) {
-      return yield* Effect.fail(
-        new NotFoundError({
-          resource: context.eventId ?? context.calendarId ?? 'resource',
-        }),
-      );
+      return yield* new NotFoundError({
+        resource: context.eventId ?? context.calendarId ?? 'resource',
+      });
     }
     if (status === 412) {
-      return yield* Effect.fail(
-        new ConflictError({
-          calendarId: context.calendarId ?? '',
-          eventId: context.eventId ?? '',
-        }),
-      );
+      return yield* new ConflictError({
+        calendarId: context.calendarId ?? '',
+        eventId: context.eventId ?? '',
+      });
     }
     if (status === 429) {
-      return yield* Effect.fail(new RateLimitedError({ retryAfterMs: retryAfterMs(response) }));
+      return yield* new RateLimitedError({ retryAfterMs: retryAfterMs(response) });
     }
     const body = yield* response.json.pipe(Effect.catchCause(() => Effect.succeed(null)));
     if (status === 403) {
       const text = JSON.stringify(body ?? '');
       if (text.includes('ateLimitExceeded')) {
-        return yield* Effect.fail(new RateLimitedError({ retryAfterMs: retryAfterMs(response) }));
+        return yield* new RateLimitedError({ retryAfterMs: retryAfterMs(response) });
       }
       // A token that never carried the needed scope: refreshing cannot
       // fix it, only re-consent can.
@@ -114,18 +108,16 @@ const failForStatus: RequestCore['failForStatus'] = (response, context) =>
         text.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT') ||
         text.includes('insufficientPermissions')
       ) {
-        return yield* Effect.fail(new InsufficientScopeError({ message: text }));
+        return yield* new InsufficientScopeError({ message: text });
       }
     }
     if (status >= 500) {
-      return yield* Effect.fail(new ApiUnavailableError({ cause: `http ${status}`, status }));
+      return yield* new ApiUnavailableError({ cause: `http ${status}`, status });
     }
-    return yield* Effect.fail(
-      new GoogleApiError({
-        message: JSON.stringify(body ?? 'unknown error'),
-        status,
-      }),
-    );
+    return yield* new GoogleApiError({
+      message: JSON.stringify(body ?? 'unknown error'),
+      status,
+    });
   });
 
 /**
@@ -165,7 +157,7 @@ export const makeRequestCore: Effect.Effect<
       const freshToken = yield* tokens.getAccessToken(accountId);
       const retried = yield* send(freshToken);
       if (retried.status === 401) {
-        return yield* Effect.fail(new ReauthRequiredError({ accountId }));
+        return yield* new ReauthRequiredError({ accountId });
       }
       return retried;
     });

@@ -261,13 +261,11 @@ export const listTasks = (directory: Directory, input: ToolInput<'list_tasks'>) 
 export const searchContacts = (policy: AgentPolicy, input: ToolInput<'search_contacts'>) =>
   Effect.gen(function* () {
     if (!policy.contacts) {
-      return yield* Effect.fail(
-        new AgentPermissionDeniedError({
-          message:
-            'This agent has no access to contacts. The user can allow it in Solunivo → Settings → Agents.',
-          reason: 'contacts',
-        }),
-      );
+      return yield* new AgentPermissionDeniedError({
+        message:
+          'This agent has no access to contacts. The user can allow it in Solunivo → Settings → Agents.',
+        reason: 'contacts',
+      });
     }
     const take = Math.min(25, Math.max(1, Math.floor(input.limit ?? 8)));
     // The address books only, in their own order: the app's own lookups

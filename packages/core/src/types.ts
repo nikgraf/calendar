@@ -17,9 +17,9 @@ export type TaskPriority = typeof TaskPriority.Type;
 export const TaskRecurrence = Schema.Struct({
   /** Weekly: the weekdays ("weekends"); monthly: one "Nth weekday". Absent = on the due day's weekday/day. */
   byDay: Schema.optional(Schema.Array(ByDay)),
-  count: Schema.optional(Schema.Number),
+  count: Schema.optional(Schema.Finite),
   freq: Schema.Literals(['daily', 'monthly', 'weekly', 'yearly']),
-  interval: Schema.Number,
+  interval: Schema.Finite,
   untilDate: Schema.optional(Schema.String),
 });
 export type TaskRecurrence = typeof TaskRecurrence.Type;
@@ -28,7 +28,7 @@ export const APPLE_REMINDERS_ACCOUNT_ID = 'apple-reminders';
 /** The one synthetic account that owns the device's Calendar app calendars (EventKit events). */
 export const APPLE_CALENDAR_ACCOUNT_ID = 'apple-calendar';
 
-export class Account extends Schema.Class<Account>('Account')({
+export class Account extends Schema.Class<Account, { readonly brand: unique symbol }>('Account')({
   avatarUrl: Schema.optional(Schema.String),
   /**
    * Whether this account's token was granted the People API contacts
@@ -37,7 +37,7 @@ export class Account extends Schema.Class<Account>('Account')({
    * upgraded in place by re-running "Add Google Account".
    */
   contactsEnabled: Schema.Boolean,
-  createdAt: Schema.Number,
+  createdAt: Schema.Finite,
   displayName: Schema.optional(Schema.String),
   email: Schema.String,
   /** Stable local UUID — never the Google account id. */
@@ -74,7 +74,7 @@ export const ContactSource = Schema.Literals(['calendar', 'device', 'google']);
 export type ContactSource = typeof ContactSource.Type;
 
 /** One suggestion for the invitee typeahead: a person + one email address. */
-export class Contact extends Schema.Class<Contact>('Contact')({
+export class Contact extends Schema.Class<Contact, { readonly brand: unique symbol }>('Contact')({
   /** Google contacts only: the account whose address book holds it. */
   accountId: Schema.optional(Schema.String),
   displayName: Schema.optional(Schema.String),
@@ -90,7 +90,9 @@ export class Contact extends Schema.Class<Contact>('Contact')({
 }) {}
 
 /** A People API contact as cached in SQLite, one row per email address. */
-export class GoogleContact extends Schema.Class<GoogleContact>('GoogleContact')({
+export class GoogleContact extends Schema.Class<GoogleContact, { readonly brand: unique symbol }>(
+  'GoogleContact',
+)({
   accountId: Schema.String,
   displayName: Schema.optional(Schema.String),
   email: Schema.String,
@@ -103,7 +105,10 @@ export class GoogleContact extends Schema.Class<GoogleContact>('GoogleContact')(
 export const BirthdaySource = Schema.Literals(['device', 'google']);
 export type BirthdaySource = typeof BirthdaySource.Type;
 
-export class BirthdaySourceRef extends Schema.Class<BirthdaySourceRef>('BirthdaySourceRef')({
+export class BirthdaySourceRef extends Schema.Class<
+  BirthdaySourceRef,
+  { readonly brand: unique symbol }
+>('BirthdaySourceRef')({
   /** Google only: the account whose address book holds the contact. */
   accountEmail: Schema.optional(Schema.String),
   accountId: Schema.optional(Schema.String),
@@ -117,57 +122,69 @@ export class BirthdaySourceRef extends Schema.Class<BirthdaySourceRef>('Birthday
  * calendar, no time and no write path — the all-day lane renders it next
  * to tasks and the detail view names its sources.
  */
-export class BirthdayRecord extends Schema.Class<BirthdayRecord>('BirthdayRecord')({
-  day: Schema.Number,
+export class BirthdayRecord extends Schema.Class<BirthdayRecord, { readonly brand: unique symbol }>(
+  'BirthdayRecord',
+)({
+  day: Schema.Finite,
   displayName: Schema.String,
   /** The first source's id — the Google one when present, so it survives device re-syncs. */
   id: Schema.String,
-  month: Schema.Number,
+  month: Schema.Finite,
   sources: Schema.Array(BirthdaySourceRef),
   /** Absent for year-less birthdays (the common case in address books). */
-  year: Schema.optional(Schema.Number),
+  year: Schema.optional(Schema.Finite),
 }) {}
 
 /** A birthday on one calendar day — what the range query returns. */
-export class BirthdayOccurrence extends Schema.Class<BirthdayOccurrence>('BirthdayOccurrence')({
+export class BirthdayOccurrence extends Schema.Class<
+  BirthdayOccurrence,
+  { readonly brand: unique symbol }
+>('BirthdayOccurrence')({
   /** The age turned on `date`, when the birth year is known. */
-  age: Schema.optional(Schema.Number),
+  age: Schema.optional(Schema.Finite),
   /** 'YYYY-MM-DD'. */
   date: Schema.String,
   record: BirthdayRecord,
 }) {}
 
 /** A People API birthday as cached in SQLite, one row per contact. */
-export class GoogleBirthday extends Schema.Class<GoogleBirthday>('GoogleBirthday')({
+export class GoogleBirthday extends Schema.Class<GoogleBirthday, { readonly brand: unique symbol }>(
+  'GoogleBirthday',
+)({
   accountId: Schema.String,
-  day: Schema.Number,
+  day: Schema.Finite,
   displayName: Schema.String,
-  month: Schema.Number,
+  month: Schema.Finite,
   /** `people/c…` — the People API's stable id. */
   resourceName: Schema.String,
-  year: Schema.optional(Schema.Number),
+  year: Schema.optional(Schema.Finite),
 }) {}
 
 /** Lives ONLY in the platform TokenStore (Keychain/safeStorage), never in SQLite. */
-export class TokenSet extends Schema.Class<TokenSet>('TokenSet')({
-  accessToken: Schema.String,
-  /** Epoch ms after which accessToken is considered expired. */
-  expiresAt: Schema.Number,
-  refreshToken: Schema.String,
-  scopes: Schema.Array(Schema.String),
-}) {}
+export class TokenSet extends Schema.Class<TokenSet, { readonly brand: unique symbol }>('TokenSet')(
+  {
+    accessToken: Schema.String,
+    /** Epoch ms after which accessToken is considered expired. */
+    expiresAt: Schema.Finite,
+    refreshToken: Schema.String,
+    scopes: Schema.Array(Schema.String),
+  },
+) {}
 
 export const ReminderMethod = Schema.Literals(['email', 'popup']);
 export type ReminderMethod = Schema.Schema.Type<typeof ReminderMethod>;
 
 /** One reminder as Google models it. Only `popup` ones notify locally; `email` is Google's to send. */
-export class ReminderOverride extends Schema.Class<ReminderOverride>('ReminderOverride')({
+export class ReminderOverride extends Schema.Class<
+  ReminderOverride,
+  { readonly brand: unique symbol }
+>('ReminderOverride')({
   method: ReminderMethod,
   /**
    * Minutes before the start (0..40320). For an all-day event: before
    * local midnight of the start day — Google and EventKit agree on that.
    */
-  minutes: Schema.Number,
+  minutes: Schema.Finite,
 }) {}
 
 /**
@@ -176,13 +193,17 @@ export class ReminderOverride extends Schema.Class<ReminderOverride>('ReminderOv
  * overrides means "no reminders" and is distinct from the field being
  * absent (a row synced before reminders were modelled).
  */
-export class EventReminders extends Schema.Class<EventReminders>('EventReminders')({
+export class EventReminders extends Schema.Class<EventReminders, { readonly brand: unique symbol }>(
+  'EventReminders',
+)({
   overrides: Schema.Array(ReminderOverride),
   /** Google: fall back to the calendar's `defaultReminders`. Never true on Apple events. */
   useDefault: Schema.Boolean,
 }) {}
 
-export class CalendarInfo extends Schema.Class<CalendarInfo>('CalendarInfo')({
+export class CalendarInfo extends Schema.Class<CalendarInfo, { readonly brand: unique symbol }>(
+  'CalendarInfo',
+)({
   /** Apple calendars: 'owner' when EventKit allows writes, 'reader' otherwise. */
   accessRole: AccessRole,
   accountId: Schema.String,
@@ -203,7 +224,9 @@ export class CalendarInfo extends Schema.Class<CalendarInfo>('CalendarInfo')({
   timeZone: Schema.String,
 }) {}
 
-export class TaskListInfo extends Schema.Class<TaskListInfo>('TaskListInfo')({
+export class TaskListInfo extends Schema.Class<TaskListInfo, { readonly brand: unique symbol }>(
+  'TaskListInfo',
+)({
   accountId: Schema.String,
   /** Reminders lists carry a color; Google lists do not. */
   colorHex: Schema.optional(Schema.String),
@@ -217,12 +240,14 @@ export class TaskListInfo extends Schema.Class<TaskListInfo>('TaskListInfo')({
   title: Schema.String,
 }) {}
 
-export class TaskRecord extends Schema.Class<TaskRecord>('TaskRecord')({
+export class TaskRecord extends Schema.Class<TaskRecord, { readonly brand: unique symbol }>(
+  'TaskRecord',
+)({
   accountId: Schema.String,
   /** Reminders only: alarm offsets in minutes relative to the due time (≤ 0 = before/at). */
-  alarms: Schema.optional(Schema.Array(Schema.Number)),
+  alarms: Schema.optional(Schema.Array(Schema.Finite)),
   /** Epoch ms of completion; absent while the task is open. */
-  completedAt: Schema.optional(Schema.Number),
+  completedAt: Schema.optional(Schema.Finite),
   /**
    * Due day as 'YYYY-MM-DD'. Google Tasks are date-only by construction;
    * Reminders may add `dueTime`. Absent for undated tasks.
@@ -235,7 +260,7 @@ export class TaskRecord extends Schema.Class<TaskRecord>('TaskRecord')({
    * of its own. `dueTime` is how this device reads it; this is the same on
    * every device (a calendar mirror places a timed reminder by it).
    */
-  dueUtc: Schema.optional(Schema.Number),
+  dueUtc: Schema.optional(Schema.Finite),
   /**
    * Reminders only: EventKit's external identifier — unlike `id`, the same
    * on every device the reminder syncs to. A calendar mirror keys by it.
@@ -261,21 +286,23 @@ export class TaskRecord extends Schema.Class<TaskRecord>('TaskRecord')({
   recurrenceUnsupported: Schema.optional(Schema.Literal(true)),
   status: TaskStatus,
   title: Schema.String,
-  updatedAt: Schema.Number,
+  updatedAt: Schema.Finite,
   /** Reminders only. */
   url: Schema.optional(Schema.String),
   webViewLink: Schema.optional(Schema.String),
 }) {}
 
-export class Attendee extends Schema.Class<Attendee>('Attendee')({
-  displayName: Schema.optional(Schema.String),
-  email: Schema.String,
-  isOrganizer: Schema.optional(Schema.Boolean),
-  /** A room/equipment booking. Never shown as a guest, always written back. */
-  isResource: Schema.optional(Schema.Boolean),
-  isSelf: Schema.optional(Schema.Boolean),
-  responseStatus: ResponseStatus,
-}) {}
+export class Attendee extends Schema.Class<Attendee, { readonly brand: unique symbol }>('Attendee')(
+  {
+    displayName: Schema.optional(Schema.String),
+    email: Schema.String,
+    isOrganizer: Schema.optional(Schema.Boolean),
+    /** A room/equipment booking. Never shown as a guest, always written back. */
+    isResource: Schema.optional(Schema.Boolean),
+    isSelf: Schema.optional(Schema.Boolean),
+    responseStatus: ResponseStatus,
+  },
+) {}
 
 /**
  * Coordinates for an event's free-form `location`. Google stores only the
@@ -284,9 +311,11 @@ export class Attendee extends Schema.Class<Attendee>('Attendee')({
  * they were derived from: once the text changes (here or in any other
  * client) the coordinates are stale and discarded.
  */
-export class GeoLocation extends Schema.Class<GeoLocation>('GeoLocation')({
-  lat: Schema.Number,
-  lng: Schema.Number,
+export class GeoLocation extends Schema.Class<GeoLocation, { readonly brand: unique symbol }>(
+  'GeoLocation',
+)({
+  lat: Schema.Finite,
+  lng: Schema.Finite,
   /** Place name MapKit returned (e.g. "Blue Bottle Coffee"), for the map pin. */
   name: Schema.optional(Schema.String),
   source: Schema.String,
@@ -298,14 +327,16 @@ export type EventTransparency = typeof EventTransparency.Type;
 export const EventVisibility = Schema.Literals(['confidential', 'default', 'private', 'public']);
 export type EventVisibility = typeof EventVisibility.Type;
 
-export class EventRecord extends Schema.Class<EventRecord>('EventRecord')({
+export class EventRecord extends Schema.Class<EventRecord, { readonly brand: unique symbol }>(
+  'EventRecord',
+)({
   accountId: Schema.String,
   attendees: Schema.optional(Schema.Array(Attendee)),
   calendarId: Schema.String,
   description: Schema.optional(Schema.String),
   /** All-day end, exclusive, 'YYYY-MM-DD' — never derived via UTC conversion. */
   endDate: Schema.optional(Schema.String),
-  endUtc: Schema.Number,
+  endUtc: Schema.Finite,
   etag: Schema.NullOr(Schema.String),
   /** Coordinates for `location`, only while they still match it (see GeoLocation). */
   geo: Schema.optional(GeoLocation),
@@ -323,7 +354,7 @@ export class EventRecord extends Schema.Class<EventRecord>('EventRecord')({
   mirror: Schema.optional(Schema.String),
   organizerEmail: Schema.optional(Schema.String),
   /** Identifies an override's slot in its series (from originalStartTime). */
-  originalStartUtc: Schema.optional(Schema.Number),
+  originalStartUtc: Schema.optional(Schema.Finite),
   /** Raw RFC 5545 lines (RRULE/EXRULE/RDATE/EXDATE) — set only on masters. */
   recurrence: Schema.optional(Schema.Array(Schema.String)),
   /** Set only on override instances: id of the recurring master. */
@@ -333,14 +364,14 @@ export class EventRecord extends Schema.Class<EventRecord>('EventRecord')({
   startDate: Schema.optional(Schema.String),
   /** IANA zone; drives recurrence expansion and cross-DST rendering. */
   startTimeZone: Schema.optional(Schema.String),
-  startUtc: Schema.Number,
+  startUtc: Schema.Finite,
   status: EventStatus,
-  syncedAt: Schema.Number,
+  syncedAt: Schema.Finite,
   syncStatus: SyncStatus,
   title: Schema.String,
   /** Google only: 'transparent' = marked free. Absent on rows synced before it was modelled. */
   transparency: Schema.optional(EventTransparency),
-  updatedAt: Schema.Number,
+  updatedAt: Schema.Finite,
   /**
    * Google only. Absent on rows synced before it was modelled — a mirror
    * treats those as private until the re-list fills it in.
@@ -354,7 +385,9 @@ export class EventRecord extends Schema.Class<EventRecord>('EventRecord')({
  * location onto every exception and leaves a field whose value did not
  * change; the edit shows that at once and records what it replaced.
  */
-export class CarriedText extends Schema.Class<CarriedText>('CarriedText')({
+export class CarriedText extends Schema.Class<CarriedText, { readonly brand: unique symbol }>(
+  'CarriedText',
+)({
   /**
    * The master's text as Google had it when the op was queued. What
    * "changed" is measured against Google's copy the op holds
@@ -404,9 +437,11 @@ export const CopySource = Schema.Union([
 ]);
 export type CopySource = Schema.Schema.Type<typeof CopySource>;
 
-export class PendingOp extends Schema.Class<PendingOp>('PendingOp')({
+export class PendingOp extends Schema.Class<PendingOp, { readonly brand: unique symbol }>(
+  'PendingOp',
+)({
   accountId: Schema.String,
-  attempts: Schema.Number,
+  attempts: Schema.Finite,
   /**
    * Set on an update whose edit touched the guest list. Only then does the
    * patch carry `attendees` — Google replaces the whole array, and a
@@ -469,10 +504,10 @@ export class PendingOp extends Schema.Class<PendingOp>('PendingOp')({
    * Set when a 412 parked the op (update/delete): the drain skips it until
    * the user keeps their version or takes Google's.
    */
-  conflictAt: Schema.optional(Schema.Number),
+  conflictAt: Schema.optional(Schema.Finite),
   /** Kind 'create'/'createTask', the copy of a move or a conversion: what it was copied from. */
   copySource: Schema.optional(CopySource),
-  createdAt: Schema.Number,
+  createdAt: Schema.Finite,
   /**
    * The user gave the change up after it was tried, and Google has still
    * to say whether it had landed: it is never sent again. A move (an
@@ -495,7 +530,7 @@ export class PendingOp extends Schema.Class<PendingOp>('PendingOp')({
    * — the first request may have landed even though we never saw the
    * response.
    */
-  dispatchedAt: Schema.optional(Schema.Number),
+  dispatchedAt: Schema.optional(Schema.Finite),
   /**
    * Set on a series update that drops exceptions on Google: the earliest
    * original start it drops them from — a this-and-following cut's
@@ -505,7 +540,7 @@ export class PendingOp extends Schema.Class<PendingOp>('PendingOp')({
    * lands, the copies of those exceptions are Google's no more; until
    * then they are.
    */
-  dropsFrom: Schema.optional(Schema.Number),
+  dropsFrom: Schema.optional(Schema.Finite),
   eventId: Schema.String,
   /**
    * Set on an update whose edit dropped the event's coordinates (its
@@ -530,7 +565,7 @@ export class PendingOp extends Schema.Class<PendingOp>('PendingOp')({
     'updateTask',
   ]),
   lastError: Schema.optional(Schema.String),
-  nextAttemptAt: Schema.Number,
+  nextAttemptAt: Schema.Finite,
   /**
    * The user's version of the event. For an update or an answer of an
    * event Google has a copy of it is not stored: the repo keeps only what
@@ -566,7 +601,7 @@ export class PendingOp extends Schema.Class<PendingOp>('PendingOp')({
    * that series before it goes: if it still draws from `splitAt` on, the
    * cut was undone and the create goes with it.
    */
-  splitAt: Schema.optional(Schema.Number),
+  splitAt: Schema.optional(Schema.Finite),
   splitCheck: Schema.optional(Schema.Boolean),
   splitIn: Schema.optional(Schema.String),
   splitOf: Schema.optional(Schema.String),
@@ -597,10 +632,12 @@ export class PendingOp extends Schema.Class<PendingOp>('PendingOp')({
   targetTaskListId: Schema.optional(Schema.String),
 }) {}
 
-export class SyncState extends Schema.Class<SyncState>('SyncState')({
+export class SyncState extends Schema.Class<SyncState, { readonly brand: unique symbol }>(
+  'SyncState',
+)({
   accountId: Schema.String,
-  lastFullSyncAt: Schema.NullOr(Schema.Number),
-  lastSyncAt: Schema.NullOr(Schema.Number),
+  lastFullSyncAt: Schema.NullOr(Schema.Finite),
+  lastSyncAt: Schema.NullOr(Schema.Finite),
   /** 'calendarList' or 'events:<calendarId>'. */
   scope: Schema.String,
   status: Schema.Literals(['error', 'full_resync_needed', 'idle', 'syncing']),

@@ -18,7 +18,7 @@ export const PlaceSuggestion = Schema.Struct({
    * Where the place is, on a row the search found: picking it needs no
    * second lookup. A completer row has none and resolves on a pick.
    */
-  coordinates: Schema.optional(Schema.Struct({ lat: Schema.Number, lng: Schema.Number })),
+  coordinates: Schema.optional(Schema.Struct({ lat: Schema.Finite, lng: Schema.Finite })),
   subtitle: Schema.optional(Schema.String),
   title: Schema.String,
 });

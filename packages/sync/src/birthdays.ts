@@ -1,4 +1,4 @@
-import { BirthdayRecord, mergeBirthdays } from '@calendar/core';
+import { BirthdayRecord, BirthdaySourceRef, mergeBirthdays } from '@calendar/core';
 import { AccountRepo, BirthdayRepo } from '@calendar/db';
 import { Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
@@ -25,12 +25,12 @@ export const loadMergedBirthdays: Effect.Effect<
       id,
       month: row.month,
       sources: [
-        {
+        new BirthdaySourceRef({
           accountEmail: emailOf.get(row.accountId),
           accountId: row.accountId,
           id,
           source: 'google',
-        },
+        }),
       ],
       year: row.year,
     });

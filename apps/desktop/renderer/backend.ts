@@ -220,11 +220,7 @@ const runtime = ManagedRuntime.make(
   ),
 );
 
-const rpcClient = await runtime.runPromise(
-  Effect.gen(function* () {
-    return yield* RpcBackend;
-  }),
-);
+const rpcClient = await runtime.runPromise(RpcBackend);
 
 /** The request/response surface the atoms consume. */
 export const backend: BackendClient = rpcClient;

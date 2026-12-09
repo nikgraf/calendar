@@ -200,14 +200,14 @@ describe('birthday reminder settings', () => {
       // The schema before each reminder had its own time reads both.
       const OldSettings = Schema.Struct({
         enabled: Schema.Boolean,
-        leadDays: Schema.Array(Schema.Number),
+        leadDays: Schema.Array(Schema.Finite),
         time: Schema.String,
       });
       const OldOverride = Schema.Struct({
-        day: Schema.Number,
+        day: Schema.Finite,
         displayName: Schema.String,
-        leadDays: Schema.Array(Schema.Number),
-        month: Schema.Number,
+        leadDays: Schema.Array(Schema.Finite),
+        month: Schema.Finite,
       });
       expect(
         yield* Schema.decodeUnknownEffect(OldSettings)(yield* repo.get(BIRTHDAY_REMINDERS_KEY)),

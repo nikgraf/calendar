@@ -6,6 +6,7 @@ import {
   Account,
   APPLE_CALENDAR_ACCOUNT_ID,
   APPLE_REMINDERS_ACCOUNT_ID,
+  CalendarInfo,
   encodeMirrorUrl,
   MIRROR_PRESETS,
   MIRROR_PROPERTY_KEY,
@@ -528,17 +529,17 @@ describe('calendar mirrors', () => {
   it.effect('an Apple write that is refused stays pending instead of counting as done', () =>
     scenario((world) =>
       Effect.gen(function* () {
-        const calendar = {
-          accessRole: 'owner' as const,
+        const calendar = new CalendarInfo({
+          accessRole: 'owner',
           accountId: APPLE_CALENDAR_ACCOUNT_ID,
           colorHex: '#000000',
           id: 'ek-nope',
           isPrimary: false,
           isVisible: true,
-          provider: 'apple' as const,
+          provider: 'apple',
           summary: 'Gone',
           timeZone: 'UTC',
-        };
+        });
         const destination = appleMirrorDestination(world.apple.client, calendar);
         const copy = {
           allDay: false,

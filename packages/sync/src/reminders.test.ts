@@ -1,6 +1,12 @@
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
-import { Account, APPLE_REMINDERS_ACCOUNT_ID, Temporal } from '@calendar/core';
+import {
+  Account,
+  APPLE_REMINDERS_ACCOUNT_ID,
+  TaskListInfo,
+  TaskRecord,
+  Temporal,
+} from '@calendar/core';
 import {
   AccountRepo,
   PendingOpRepo,
@@ -268,7 +274,7 @@ describe('reminders sync', () => {
       const stale = (id: string, syncedAt: number) =>
         taskRepo.upsertTasks(
           [
-            {
+            new TaskRecord({
               accountId: APPLE_REMINDERS_ACCOUNT_ID,
               dueDate: tomorrow,
               id,
@@ -277,7 +283,7 @@ describe('reminders sync', () => {
               status: 'needsAction',
               title: id,
               updatedAt: 1,
-            },
+            }),
           ],
           syncedAt,
         );
@@ -732,13 +738,13 @@ describe('reminder mutations', () => {
       const taskRepo = yield* TaskRepo;
       yield* taskRepo.upsertLists(
         [
-          {
+          new TaskListInfo({
             accountId: 'acc-google',
             id: 'glist',
             isVisible: true,
             provider: 'google',
             title: 'My Tasks',
-          },
+          }),
         ],
         1,
       );

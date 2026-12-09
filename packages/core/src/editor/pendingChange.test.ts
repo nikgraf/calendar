@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { Attendee, EventRecord, EventReminders, PendingOp, TaskRecord } from '../types.ts';
+import {
+  Attendee,
+  EventRecord,
+  EventReminders,
+  PendingOp,
+  ReminderOverride,
+  TaskRecord,
+} from '../types.ts';
 import { pendingOpDiff, type PendingOpDiffContext } from './pendingChange.ts';
 
 const TZ = 'Europe/Vienna';
@@ -149,7 +156,7 @@ describe('pendingOpDiff', () => {
         payload: event({
           recurrence: ['RRULE:FREQ=DAILY;COUNT=3'],
           reminders: new EventReminders({
-            overrides: [{ method: 'popup', minutes: 10 }],
+            overrides: [new ReminderOverride({ method: 'popup', minutes: 10 })],
             useDefault: false,
           }),
           transparency: 'transparent',

@@ -1257,8 +1257,8 @@ describe('completeTask', () => {
     // The answer still names it (changed elsewhere, or re-sent inside the
     // watermark's minute); applied after the local delete it put the row
     // back until a later pass.
-    const requested = Effect.runSync(Deferred.make<void>());
-    const release = Effect.runSync(Deferred.make<void>());
+    const requested = Deferred.makeUnsafe<void>();
+    const release = Deferred.makeUnsafe<void>();
     const deleted: Array<string> = [];
     const client: GoogleTasksClientShape = tasksClient({
       deleteTask: ({ taskId }) => {
@@ -1294,14 +1294,14 @@ describe('completeTask', () => {
       const client: GoogleTasksClientShape = tasksClient({
         patchTask: ({ changes, taskId }) =>
           patches++ === 0
-            ? Effect.flatMap(
+            ? Effect.map(
                 Effect.promise(
                   () =>
                     new Promise<void>((resolve) => {
                       release = resolve;
                     }),
                 ),
-                () => Effect.succeed({ id: taskId, status: 'needsAction', title: changes.title }),
+                () => ({ id: taskId, status: 'needsAction', title: changes.title }),
               )
             : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
       });

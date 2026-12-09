@@ -9,7 +9,7 @@
     "fix": "vp check --fix",
     "ios": "pnpm --filter @calendar/ios ios",
     "knip": "knip",
-    "prepare": "vp config --no-agent",
+    "prepare": "vp config --no-agent && effect-tsgo patch --oxlint",
     "reset:local": "bash scripts/reset-local-data.sh",
     "test": "vp test",
     "typecheck": "pnpm --recursive --parallel --include-workspace-root exec tsc --noEmit",
@@ -20,6 +20,7 @@
     "brand:check": "node scripts/brand/build.mjs --check"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.67.7",
     "@nkzw/oxlint-config": "^2.0.1",
     "@types/node": "^26.6.11",
     "fflate": "0.8.3",

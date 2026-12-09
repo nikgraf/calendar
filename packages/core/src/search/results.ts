@@ -24,7 +24,9 @@ export const SEARCH_BEST_LIMIT = 3;
 /** …when a search finds more than this many: a short list is read whole anyway. */
 const SEARCH_BEST_FROM = 6;
 
-export class EventSearchHit extends Schema.Class<EventSearchHit>('EventSearchHit')({
+export class EventSearchHit extends Schema.Class<EventSearchHit, { readonly brand: unique symbol }>(
+  'EventSearchHit',
+)({
   /** The occurrence to show and open: for a series, its next one, else its latest past one. */
   event: EventRecord,
   /** The event repeats: `event` stands for every matching occurrence of its series. */
@@ -34,14 +36,14 @@ export class EventSearchHit extends Schema.Class<EventSearchHit>('EventSearchHit
 export const EventSearchGroup = Schema.Struct({
   hits: Schema.Array(EventSearchHit),
   /** Matches before the cap: more than `hits.length` when the group was cut short. */
-  total: Schema.Number,
+  total: Schema.Finite,
 });
 export type EventSearchGroup = typeof EventSearchGroup.Type;
 
 export const TaskSearchGroup = Schema.Struct({
   tasks: Schema.Array(TaskRecord),
   /** Matches before the cap: more than `tasks.length` when the group was cut short. */
-  total: Schema.Number,
+  total: Schema.Finite,
 });
 export type TaskSearchGroup = typeof TaskSearchGroup.Type;
 
@@ -55,13 +57,13 @@ export type SearchBestHit = typeof SearchBestHit.Type;
 /** A person or place the last words typed start, offered as a filter. */
 export const SearchSuggestion = Schema.Struct({
   /** How many items hold it. */
-  count: Schema.Number,
+  count: Schema.Finite,
   kind: Schema.Literals(['person', 'place']),
   label: Schema.String,
   /** What the filter looks for: a guest's address, a place's text. */
   value: Schema.String,
   /** How many of the last words typed it stands for: taking it removes them. */
-  words: Schema.Number,
+  words: Schema.Finite,
 });
 export type SearchSuggestion = typeof SearchSuggestion.Type;
 

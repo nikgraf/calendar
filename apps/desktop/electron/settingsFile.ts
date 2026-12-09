@@ -17,7 +17,7 @@ import {
 } from './settingsFileSync.ts';
 import { APP_VARIANT } from './variant.ts';
 
-const AppliedRow = Schema.Struct({ appliedAt: Schema.Number, hash: Schema.String });
+const AppliedRow = Schema.Struct({ appliedAt: Schema.Finite, hash: Schema.String });
 const decodeApplied = Schema.decodeUnknownOption(AppliedRow);
 
 const broadcast = (status: SettingsFileStatus) => {

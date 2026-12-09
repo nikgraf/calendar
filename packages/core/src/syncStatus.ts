@@ -1,10 +1,13 @@
 import { Schema } from 'effect';
 
 /** Per account: how far the events history import has come. */
-export class AccountSyncStatus extends Schema.Class<AccountSyncStatus>('AccountSyncStatus')({
+export class AccountSyncStatus extends Schema.Class<
+  AccountSyncStatus,
+  { readonly brand: unique symbol }
+>('AccountSyncStatus')({
   accountId: Schema.String,
   /** Rows in the events table for this account (all calendars). */
-  eventCount: Schema.Number,
+  eventCount: Schema.Finite,
   /** At least one calendar is still on its first full list (or a resync). */
   importing: Schema.Boolean,
 }) {}

@@ -310,11 +310,11 @@ export const resolveEvent = (
   Effect.gen(function* () {
     const ref = decodeEventRef(refText);
     if (!ref) {
-      return yield* Effect.fail(notAnEventRef);
+      return yield* notAnEventRef;
     }
     const granted = findCalendar(directory, ref);
     if (!granted || !canSeeDetails(granted.level)) {
-      return yield* Effect.fail(eventNotFound);
+      return yield* eventNotFound;
     }
     const id = ref.kind === 'event' ? ref.eventId : ref.masterId;
 
@@ -329,7 +329,7 @@ export const resolveEvent = (
       const seriesId = ref.kind === 'event' ? id : appleSeriesId(id);
       const series = yield* client.series({ id: seriesId }).pipe(Effect.mapError(appleFailure));
       if (series.first.calendarId !== ref.calendarId) {
-        return yield* Effect.fail(eventNotFound);
+        return yield* eventNotFound;
       }
       const context = { deviceTimeZone: deviceTimeZone(), now: yield* Clock.currentTimeMillis };
       const first = mapAppleEvent(series.first, context);
@@ -356,7 +356,7 @@ export const resolveEvent = (
         reached ??
         (scope === 'series' ? nearby.find((event) => isAppleOccurrence(event, slot)) : undefined);
       if (!found || found.calendarId !== ref.calendarId) {
-        return yield* Effect.fail(eventNotFound);
+        return yield* eventNotFound;
       }
       const occurrence = mapAppleEvent(found, context);
       const changed = nearby.filter(
@@ -384,13 +384,13 @@ export const resolveEvent = (
     const events = yield* EventRepo;
     const stored = yield* events.getById(ref.accountId, ref.calendarId, id);
     if (!stored || stored.status === 'cancelled') {
-      return yield* Effect.fail(eventNotFound);
+      return yield* eventNotFound;
     }
     if (ref.kind === 'event') {
       return { base: ownTimes(stored), granted, record: stored, ref };
     }
     if (!stored.recurrence || stored.recurrence.length === 0) {
-      return yield* Effect.fail(eventNotFound);
+      return yield* eventNotFound;
     }
     const overrides = yield* events.listOverrides(ref.accountId, ref.calendarId, id);
     const exception = overrides.find(
@@ -401,7 +401,7 @@ export const resolveEvent = (
     if (
       exception ? exception.status === 'cancelled' : !ruleProduces(stored, ref.originalStartUtc)
     ) {
-      return yield* Effect.fail(eventNotFound);
+      return yield* eventNotFound;
     }
     return {
       base: exception ? ownTimes(exception) : slotTimes(stored, ref.originalStartUtc),
@@ -434,15 +434,15 @@ export const resolveTask = (
   Effect.gen(function* () {
     const ref = decodeTaskRef(refText);
     if (!ref) {
-      return yield* Effect.fail(notATaskRef);
+      return yield* notATaskRef;
     }
     const granted = findTaskList(directory, ref);
     if (!granted || !canSeeDetails(granted.level)) {
-      return yield* Effect.fail(taskNotFound);
+      return yield* taskNotFound;
     }
     const task = yield* (yield* TaskRepo).get(ref.accountId, ref.taskListId, ref.taskId);
     if (!task) {
-      return yield* Effect.fail(taskNotFound);
+      return yield* taskNotFound;
     }
     return { granted, ref, task };
   });

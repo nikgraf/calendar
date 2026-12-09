@@ -39,7 +39,7 @@ const GcalExtendedProperties = Schema.Struct({
 /** Google's per-event reminders; `overrides` is absent when `useDefault` is true. */
 export const GcalReminders = Schema.Struct({
   overrides: Schema.optional(
-    Schema.Array(Schema.Struct({ method: Schema.String, minutes: Schema.Number })),
+    Schema.Array(Schema.Struct({ method: Schema.String, minutes: Schema.Finite })),
   ),
   useDefault: Schema.Boolean,
 });
@@ -91,7 +91,7 @@ export const GcalCalendarListEntry = Schema.Struct({
   colorId: Schema.optional(Schema.String),
   /** What an event's `reminders.useDefault` resolves to. */
   defaultReminders: Schema.optional(
-    Schema.Array(Schema.Struct({ method: Schema.String, minutes: Schema.Number })),
+    Schema.Array(Schema.Struct({ method: Schema.String, minutes: Schema.Finite })),
   ),
   deleted: Schema.optional(Schema.Boolean),
   id: Schema.String,
@@ -235,9 +235,9 @@ export const GcalPerson = Schema.Struct({
       Schema.Struct({
         date: Schema.optional(
           Schema.Struct({
-            day: Schema.optional(Schema.Number),
-            month: Schema.optional(Schema.Number),
-            year: Schema.optional(Schema.Number),
+            day: Schema.optional(Schema.Finite),
+            month: Schema.optional(Schema.Finite),
+            year: Schema.optional(Schema.Finite),
           }),
         ),
         metadata: Schema.optional(Schema.Struct({ primary: Schema.optional(Schema.Boolean) })),
