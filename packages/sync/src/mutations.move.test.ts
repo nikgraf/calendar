@@ -240,7 +240,7 @@ const rowAt = (accountId: string, calendarId: string, eventId: string) =>
   });
 
 const queued = Effect.gen(function* () {
-  return yield* (yield* PendingOpRepo).listAll();
+  return yield* (yield* PendingOpRepo).listAll;
 });
 
 const move = (from: [string, string, string], to: [string, string]) => ({
@@ -277,10 +277,10 @@ describe('moveEvent inside one Google account', () => {
       expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
       expect((yield* rowAt('acc-1', 'cal-2', 'evt-a'))?.title).toBe('Planning (edited)');
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The first drain may already have run from the kicks; either way the
       // server saw the move first, then the edit against the destination.
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
         'move:cal-1',
         'patch:cal-2',
@@ -330,7 +330,7 @@ describe('moveEvent inside one Google account', () => {
         startUtc: HOUR,
         title: 'New',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', created.id], ['acc-1', 'cal-2']));
       yield* mutations.moveEvent(move(['acc-1', 'cal-2', created.id], ['acc-1', 'cal-1']));
       expect((yield* rowAt('acc-1', 'cal-1', created.id))?.title).toBe('New');
@@ -390,8 +390,8 @@ describe('moveEvent inside one Google account', () => {
         changes: { title: 'After the move' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
       expect(calls.some((call) => call.kind === 'patch')).toBe(false);
       const ops = yield* queued;
       expect(ops.map((op) => op.kind)).toEqual(['move', 'update']);
@@ -442,7 +442,7 @@ describe('moveEvent inside one Google account', () => {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* rowAt('acc-1', 'cal-2', 'evt-a')).toBeNull();
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.syncStatus).toBe('synced');
       expect(yield* queued).toEqual([]);
@@ -478,7 +478,7 @@ describe('moveEvent inside one Google account', () => {
         startUtc: base,
         title: 'Fresh',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect((yield* queued)[0]?.dispatchedAt).toBeDefined();
 
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', created.id], ['acc-1', 'cal-2']));
@@ -489,8 +489,8 @@ describe('moveEvent inside one Google account', () => {
       for (const op of yield* queued) {
         yield* pending.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
         'insert:cal-1',
@@ -532,13 +532,13 @@ describe('moveEvent inside one Google account', () => {
         startUtc: base,
         title: 'Refused',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', created.id], ['acc-1', 'cal-2']));
       for (const op of yield* queued) {
         yield* pending.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
         'insert:cal-1',
@@ -565,7 +565,7 @@ describe('moveEvent inside one Google account', () => {
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'ser'], ['acc-1', 'cal-2']));
       expect(yield* rowAt('acc-1', 'cal-2', override.id)).not.toBeNull();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => call.kind)).toEqual(['move']);
       expect((yield* rowAt('acc-1', 'cal-2', override.id))?.syncStatus).toBe('synced');
     }).pipe(Effect.provide(testLayer(recordingGoogle(calls), appleFake())));
@@ -611,15 +611,15 @@ describe('moveEvent inside one Google account', () => {
         originalStartUtc: base + DAY,
         scope: 'following',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect((yield* queued).map((op) => op.kind)).toEqual(['update']);
       yield* (yield* EventRepo).upsertMany([override], { mode: 'pull' });
 
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'ser'], ['acc-1', 'cal-2']));
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       // The cut's patch cancels the exception on Google: its row goes with it.
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
@@ -740,7 +740,7 @@ describe('moveEvent across accounts and providers', () => {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // A 404 may be the destination calendar: the event is still where the
       // server last had it, and an incremental pull would never resend it.
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.syncStatus).toBe('synced');
@@ -777,11 +777,11 @@ describe('moveEvent across accounts and providers', () => {
       serverUp = true;
       const pending = yield* PendingOpRepo;
       // Both moves are due now (the failed first one is in backoff).
-      for (const op of yield* pending.listAll()) {
+      for (const op of yield* pending.listAll) {
         yield* pending.markFailed(op.id, 0, 0, '');
       }
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
       expect(calls.filter((call) => call.kind === 'move').map((call) => call.detail)).toEqual([
         'cal-2',
         'cal-2b',
@@ -968,7 +968,7 @@ const refusing = (calls: Array<Call>) =>
 describe('a copy toward Google that does not land', () => {
   const makeDue = Effect.gen(function* () {
     const ops = yield* PendingOpRepo;
-    for (const op of yield* ops.listAll()) {
+    for (const op of yield* ops.listAll) {
       yield* ops.markFailed(op.id, op.attempts, 0, 'test');
     }
   });
@@ -984,7 +984,7 @@ describe('a copy toward Google that does not land', () => {
       );
       expect(apple.state.series.has('ek-single')).toBe(false);
       expect((yield* queued)[0]?.copySource?.kind).toBe('appleEvent');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect(yield* queued).toEqual([]);
       expect(yield* rowAt('acc-1', 'cal-2', 'ek-single')).toBeNull();
@@ -1029,7 +1029,7 @@ describe('a copy toward Google that does not land', () => {
         calendarId: 'cal-2',
         eventId: copy!.eventId,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* queued).toEqual([]);
       expect(
         [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist'),
@@ -1052,7 +1052,7 @@ describe('a copy toward Google that does not land', () => {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The copy did not go, so neither does the delete of the source.
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect((yield* queued).find((op) => op.kind === 'delete')?.lastError).toBe(
@@ -1060,7 +1060,7 @@ describe('a copy toward Google that does not land', () => {
       );
       up = true;
       yield* makeDue;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
         'insert:cal-3',
         'insert:cal-3',
@@ -1077,9 +1077,9 @@ describe('a copy toward Google that does not land', () => {
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
       expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* makeDue;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Never deleted on Google, and back here as Google has it.
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect(yield* queued).toEqual([]);
@@ -1108,9 +1108,9 @@ describe('a copy toward Google that does not land', () => {
         kind: 'held',
         opIds: [sourceDelete.id],
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* makeDue;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.title).toBe('Planning');
     }).pipe(noYield, Effect.provide(testLayer(refusing(calls), appleFake())));
@@ -1128,7 +1128,7 @@ describe('a copy toward Google that does not land', () => {
         calendarId: 'cal-3',
         eventId: copy.eventId,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual(['delete:cal-1']);
       expect(yield* queued).toEqual([]);
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle(calls), appleFake())));
@@ -1172,7 +1172,7 @@ describe('discarding a move that replaced a queued delete', () => {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: 'evt-a' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // A page answered before the delete reached Google put the event back.
       yield* (yield* EventRepo).upsertMany([googleEvent()], { mode: 'pull' });
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
@@ -1231,8 +1231,8 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-1:Renamed',
@@ -1270,7 +1270,7 @@ describe('a move Google never makes', () => {
         originalStartUtc: base + DAY,
         scope: 'following',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* (yield* EventRepo).upsertMany([exception], { mode: 'pull' });
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'ser'], ['acc-1', 'cal-2']));
       expect((yield* queued).map((op) => `${op.kind}:${op.calendarId}`)).toEqual([
@@ -1279,8 +1279,8 @@ describe('a move Google never makes', () => {
       ]);
       online = true;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       // Back in the source, the cut lands there and takes the exception along.
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual(['patch:cal-1']);
@@ -1331,7 +1331,7 @@ describe('a move Google never makes', () => {
       expect(yield* rowAt('acc-1', 'cal-2', exception.id)).not.toBeNull();
       online = true;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => call.kind)).toEqual(['move']);
       expect(yield* queued).toEqual([]);
     }).pipe(Effect.provide(testLayer(google, appleFake())));
@@ -1384,7 +1384,7 @@ describe('a move Google never makes', () => {
       expect(yield* queued).toEqual([]);
       expect(yield* rowAt('acc-1', 'cal-2', 'evt-a')).toBeNull();
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.syncStatus).toBe('synced');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls).toEqual([]);
     }).pipe(noYield, Effect.provide(testLayer(sourceOnly(calls, refused), appleFake())));
   });
@@ -1529,10 +1529,10 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-2:Renamed',
@@ -1561,8 +1561,8 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-2:Renamed',
@@ -1600,9 +1600,9 @@ describe('a move Google never makes', () => {
       });
       const moving = (yield* queued).find((op) => op.kind === 'move');
       duringMove = Effect.orDie(mutations.discardPendingOp(moving!.id));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* Fiber.join(discarding!);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'move:cal-1:cal-2',
@@ -1649,9 +1649,9 @@ describe('a move Google never makes', () => {
       });
       const moving = (yield* queued).find((op) => op.kind === 'move');
       duringPatch = Effect.orDie(mutations.discardPendingOp(moving!.id));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* Fiber.join(discarding!);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-1:Other (edited)',
@@ -1700,11 +1700,11 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const moving = (yield* queued).find((op) => op.kind === 'move');
       yield* mutations.discardPendingOp(moving!.id);
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-2:Renamed',
@@ -1740,7 +1740,7 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const moving = (yield* queued).find((op) => op.kind === 'move');
       yield* mutations.discardPendingOp(moving!.id);
 
@@ -1754,8 +1754,8 @@ describe('a move Google never makes', () => {
       online = true;
       calls.length = 0;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual(['patch:cal-1']);
       expect(yield* queued).toEqual([]);
       expect(yield* rowAt('acc-1', 'cal-2', 'evt-a')).toBeNull();
@@ -1777,8 +1777,8 @@ describe('a move Google never makes', () => {
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
       yield* mutations.moveEvent(move(['acc-1', 'cal-2', 'evt-a'], ['acc-1', 'cal-2b']));
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'move:cal-1:cal-2b',

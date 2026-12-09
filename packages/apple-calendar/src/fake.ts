@@ -580,7 +580,7 @@ export const makeFakeAppleCalendarClient = (
           .flatMap((series) => occurrencesOf(series, startUtc, endUtc))
           .sort((a, b) => a.startUtc - b.startUtc),
       ),
-    listCalendars: () => guard('listCalendars', () => [...state.calendars.values()]),
+    listCalendars: guard('listCalendars', () => [...state.calendars.values()]),
     move: ({ calendarId, id }) =>
       guard('move', () => {
         const destination = state.calendars.get(calendarId) ?? notFound(`calendar ${calendarId}`);
@@ -598,14 +598,13 @@ export const makeFakeAppleCalendarClient = (
           (found.slot === undefined ? undefined : series.detached.get(found.slot)) ?? series.event
         );
       }),
-    requestAccess: () =>
-      Effect.sync(() => {
-        state.calls.push('requestAccess');
-        if (state.authorization === 'notDetermined') {
-          state.authorization = 'fullAccess';
-        }
-        return state.authorization === 'fullAccess';
-      }),
+    requestAccess: Effect.sync(() => {
+      state.calls.push('requestAccess');
+      if (state.authorization === 'notDetermined') {
+        state.authorization = 'fullAccess';
+      }
+      return state.authorization === 'fullAccess';
+    }),
     series: ({ id }) =>
       guard('series', () => {
         const found = byId(id) ?? notFound(`event ${id}`);
@@ -625,11 +624,10 @@ export const makeFakeAppleCalendarClient = (
         }
         state.calendars.set(calendarId, { ...calendar, colorHex });
       }),
-    status: () =>
-      Effect.sync(() => {
-        state.calls.push('status');
-        return state.authorization;
-      }),
+    status: Effect.sync(() => {
+      state.calls.push('status');
+      return state.authorization;
+    }),
     update: ({ changes, ref, span }) =>
       guard('update', () => {
         const at = target(ref);

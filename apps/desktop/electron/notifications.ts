@@ -23,25 +23,24 @@ const PERMISSION_WAIT = '60 seconds';
  * (and turning notifications back on) posts a confirmation, which
  * doubles as the permission ask.
  */
-const ensurePermission = () =>
-  Effect.callback<boolean>((resume) => {
-    if (!Notification.isSupported()) {
-      resume(Effect.succeed(false));
-      return;
-    }
-    const notification = new Notification({
-      body: "You'll get reminders for events, tasks and birthdays while Solunivo is running.",
-      title: 'Notifications are on',
-    });
-    notification.on('click', showMainWindow);
-    notification.on('show', () => resume(Effect.succeed(true)));
-    notification.on('failed', (_event, error) =>
-      resume(
-        Effect.as(Effect.logWarning('notifications: permission check failed', { error }), false),
-      ),
-    );
-    notification.show();
-  }).pipe(Effect.timeoutOrElse({ duration: PERMISSION_WAIT, orElse: () => Effect.succeed(true) }));
+const ensurePermission = Effect.callback<boolean>((resume) => {
+  if (!Notification.isSupported()) {
+    resume(Effect.succeed(false));
+    return;
+  }
+  const notification = new Notification({
+    body: "You'll get reminders for events, tasks and birthdays while Solunivo is running.",
+    title: 'Notifications are on',
+  });
+  notification.on('click', showMainWindow);
+  notification.on('show', () => resume(Effect.succeed(true)));
+  notification.on('failed', (_event, error) =>
+    resume(
+      Effect.as(Effect.logWarning('notifications: permission check failed', { error }), false),
+    ),
+  );
+  notification.show();
+}).pipe(Effect.timeoutOrElse({ duration: PERMISSION_WAIT, orElse: () => Effect.succeed(true) }));
 
 const targets = makeNotificationTargets({
   push: () => mainWindowContents()?.send('notifications:open'),

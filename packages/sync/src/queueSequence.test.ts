@@ -1061,7 +1061,7 @@ const readSnapshot = Effect.gen(function* () {
   const copies = yield* sql<Snapshot['copies'][number]>`SELECT id, list_id,
     json_extract(payload, '$.parentId') AS parent FROM task_copies
     WHERE account_id = ${ACCOUNT_ID} ORDER BY list_id, id`;
-  const ops = yield* (yield* PendingOpRepo).listAll();
+  const ops = yield* (yield* PendingOpRepo).listAll;
   return { copies, events, ops, tasks } satisfies Snapshot;
 }).pipe(Effect.orDie);
 
@@ -2233,7 +2233,7 @@ const worldActions = (
         world.nextWrites.push(fault);
       }
       return Effect.ensuring(
-        mutations.processPendingOps(),
+        mutations.processPendingOps,
         Effect.sync(() => {
           world.nextWrites.length = 0;
         }),
@@ -2400,11 +2400,11 @@ const worldActions = (
     },
     pull: () => ({
       label: `sync pass: push, then pull (network ${world.network.name})`,
-      run: engine.syncAll(),
+      run: engine.syncAll,
     }),
     syncNow: () => ({
       label: `the app comes back: retry now, push, pull (network ${world.network.name})`,
-      run: engine.syncNow(),
+      run: engine.syncNow,
     }),
     wait: () => {
       const minutes = 1 + Math.floor(random() * 45);
@@ -2524,7 +2524,7 @@ const runSequence = (seed: number) => {
     });
 
     world.trace.push('#0 first sync pass');
-    yield* engine.syncAll();
+    yield* engine.syncAll;
     let snapshot = yield* settleAndCheck;
 
     for (let step = 1; step <= STEPS; step += 1) {
@@ -2550,8 +2550,8 @@ const runSequence = (seed: number) => {
     world.trace.push(`#${world.step} the network recovers; drain, settle conflicts, pull`);
     for (let round = 0; round < 8 && snapshot.ops.length > 0; round += 1) {
       world.stepLog = [];
-      yield* mutations.retryPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.retryPendingOps;
+      yield* mutations.processPendingOps;
       snapshot = yield* settleAndCheck;
       for (const op of snapshot.ops.filter((entry) => entry.conflictAt !== undefined)) {
         const choice = world.random() < 0.5 ? 'mine' : 'theirs';
@@ -2562,7 +2562,7 @@ const runSequence = (seed: number) => {
         }
       }
       yield* tick(world, 31 * MINUTE);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       snapshot = yield* settleAndCheck;
       if (VERBOSE) {
         world.trace.push(...world.stepLog.map((line) => `      ${line}`));
@@ -2571,7 +2571,7 @@ const runSequence = (seed: number) => {
     for (let round = 0; round < 2; round += 1) {
       world.stepLog = [];
       yield* tick(world, 2 * MINUTE);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       snapshot = yield* settleAndCheck;
     }
     const views = viewsOf(world.google, snapshot.events);
@@ -2636,7 +2636,7 @@ const scripted = <A, E>(
         tasksEnabled: true,
       }),
     );
-    yield* (yield* SyncEngine).syncAll();
+    yield* (yield* SyncEngine).syncAll;
     return yield* body;
   }).pipe(noYield, Effect.provide(layerFor(google)));
 
@@ -2691,18 +2691,18 @@ describe('pending-op queue: what the sequences found', () => {
         // The subtask there and back.
         yield* move('s1', 'Pack', 'list-1', 'list-2');
         yield* move('s1', 'Pack', 'list-2', 'list-1');
-        yield* mutations.discardPendingOp((yield* ops.listAll())[0]!.id);
-        expect(yield* ops.listAll()).toEqual([]);
+        yield* mutations.discardPendingOp((yield* ops.listAll)[0]!.id);
+        expect(yield* ops.listAll).toEqual([]);
         expect(yield* rows()).toEqual(asGoogleHasThem);
         // The parent there, the subtask back alone.
         yield* move('p', 'Trip', 'list-1', 'list-2');
         yield* move('s1', 'Pack', 'list-2', 'list-1');
-        yield* mutations.discardPendingOp((yield* ops.listAll())[0]!.id);
-        expect(yield* ops.listAll()).toEqual([]);
+        yield* mutations.discardPendingOp((yield* ops.listAll)[0]!.id);
+        expect(yield* ops.listAll).toEqual([]);
         expect(yield* rows()).toEqual(asGoogleHasThem);
         network.down = false;
         google.requests.length = 0;
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(writes(google)).toEqual([]);
       }),
     );
@@ -2737,8 +2737,8 @@ describe('pending-op queue: what the sequences found', () => {
           changes: { description: 'Agenda' },
           eventId: 'e2',
         });
-        yield* mutations.processPendingOps();
-        for (const move of (yield* ops.listAll()).filter((op) => op.kind === 'move')) {
+        yield* mutations.processPendingOps;
+        for (const move of (yield* ops.listAll).filter((op) => op.kind === 'move')) {
           yield* mutations.discardPendingOp(move.id);
         }
         for (const eventId of ['e1', 'e2']) {
@@ -2754,15 +2754,15 @@ describe('pending-op queue: what the sequences found', () => {
           eventId: 'e1',
         });
         network.down = false;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
         for (const eventId of ['e1', 'e2']) {
           expect(google.eventOf('cal-1', eventId)).toMatchObject({
             description: 'Agenda',
             summary: 'Renamed elsewhere',
           });
         }
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
       }),
     );
   });
@@ -2787,16 +2787,16 @@ describe('pending-op queue: what the sequences found', () => {
           changes: { title: 'Renamed here' },
           eventId: 'e1',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* mutations.moveEvent({
           accountId: ACCOUNT_ID,
           calendarId: 'cal-1',
           eventId: 'e1',
           target: { accountId: ACCOUNT_ID, calendarId: 'cal-2' },
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(google.eventOf('cal-2', 'e1')?.summary).toBe('Renamed elsewhere');
-        const [parked] = yield* (yield* PendingOpRepo).listAll();
+        const [parked] = yield* (yield* PendingOpRepo).listAll;
         expect(parked?.conflictAt).toBeDefined();
         yield* mutations.discardPendingOp(parked!.id);
         const [row] = yield* (yield* SqlClient)<{
@@ -2832,14 +2832,14 @@ describe('pending-op queue: what the sequences found', () => {
         yield* mutations.updateEvent({ ...ref, changes: { description: 'Agenda' } });
         // The move lands; the edit meets a 503.
         google.fault = (call) => (call.method === 'PATCH' ? 'refused' : undefined);
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
         expect(google.eventOf('cal-2', 'e1')).toBeDefined();
         yield* mutations.updateEvent({ ...ref, changes: { location: 'Room 4' } });
         google.fault = undefined;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(google.eventOf('cal-2', 'e1')).toMatchObject({
           description: 'Agenda',
           location: 'Room 4',
@@ -2869,7 +2869,7 @@ describe('pending-op queue: what the sequences found', () => {
           startUtc: START + 9 * DAY + 10 * HOUR,
           title: 'Dentist',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         for (const [from, to] of [
           ['cal-1', 'cal-2'],
           ['cal-2', 'cal-3'],
@@ -2881,9 +2881,9 @@ describe('pending-op queue: what the sequences found', () => {
             target: { accountId: ACCOUNT_ID, calendarId: to },
           });
         }
-        const create = (yield* ops.listAll()).find((op) => op.kind === 'create')!;
+        const create = (yield* ops.listAll).find((op) => op.kind === 'create')!;
         yield* mutations.discardPendingOp(create.id);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         expect(
           yield* (yield* SqlClient)`SELECT calendar_id FROM events WHERE id = ${created.id}`,
         ).toEqual([]);
@@ -2913,12 +2913,12 @@ describe('pending-op queue: what the sequences found', () => {
         network.down = true;
         yield* move('list-2', 'list-1');
         yield* move('list-1', 'list-2');
-        const [first] = yield* ops.listAll();
+        const [first] = yield* ops.listAll;
         yield* mutations.discardPendingOp(first!.id);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         network.down = false;
         google.requests.length = 0;
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(writes(google)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly list_id: string;
@@ -2954,8 +2954,8 @@ describe('pending-op queue: what the sequences found', () => {
         network.down = false;
         google.requests.length = 0;
         for (let round = 0; round < 3; round += 1) {
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
         }
         expect(writes(google)).toEqual([
           'POST lists/list-2/tasks/t2/move → list-1',
@@ -2963,7 +2963,7 @@ describe('pending-op queue: what the sequences found', () => {
           'DELETE lists/list-2/tasks/t2',
         ]);
         expect(google.taskOf('list-2', 't2')?.deleted).toBe(true);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -2991,7 +2991,7 @@ describe('pending-op queue: what the sequences found', () => {
           startUtc: START + 9 * DAY + 10 * HOUR,
           title: 'Dentist',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const ref = { accountId: ACCOUNT_ID, calendarId: 'cal-1', eventId: created.id };
         yield* mutations.updateEvent({ ...ref, changes: { title: 'Dentist (moved)' } });
         yield* mutations.deleteEvent(ref);
@@ -3005,26 +3005,26 @@ describe('pending-op queue: what the sequences found', () => {
           startUtc: START + 10 * DAY + 10 * HOUR,
           title: 'Haircut',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const otherRef = { accountId: ACCOUNT_ID, calendarId: 'cal-1', eventId: other.id };
         yield* mutations.updateEvent({ ...otherRef, changes: { location: 'Salon' } });
         yield* mutations.moveEvent({
           ...otherRef,
           target: { accountId: ACCOUNT_ID, calendarId: 'cal-2' },
         });
-        const otherCreate = (yield* ops.listAll()).find(
+        const otherCreate = (yield* ops.listAll).find(
           (op) => op.kind === 'create' && op.eventId === other.id,
         )!;
         yield* mutations.discardPendingOp(otherCreate.id);
-        const create = (yield* ops.listAll()).find(
+        const create = (yield* ops.listAll).find(
           (op) => op.kind === 'create' && op.eventId === created.id,
         )!;
         expect(create.dispatchedAt).toBeDefined();
         yield* mutations.discardPendingOp(create.id);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         network.down = false;
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncNow();
+        yield* engine.syncNow;
         expect(
           yield* (yield* SqlClient)`SELECT id FROM events WHERE id IN (${created.id}, ${other.id})`,
         ).toEqual([]);
@@ -3052,17 +3052,17 @@ describe('pending-op queue: what the sequences found', () => {
           taskListId: 'list-1',
           title: 'Groceries',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* mutations.updateTask({
           accountId: ACCOUNT_ID,
           changes: { title: 'Groceries and wine' },
           taskId: created.id,
           taskListId: 'list-1',
         });
-        const create = (yield* ops.listAll()).find((op) => op.kind === 'createTask')!;
+        const create = (yield* ops.listAll).find((op) => op.kind === 'createTask')!;
         expect(create.dispatchedAt).toBeDefined();
         yield* mutations.discardPendingOp(create.id);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
       }),
     );
   });
@@ -3096,16 +3096,16 @@ describe('pending-op queue: what the sequences found', () => {
           }
           return undefined;
         };
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
         expect(google.taskOf('list-2', 's2')).toMatchObject({ title: 'Book' });
         expect(google.taskOf('list-2', 's2')?.deleted).toBeUndefined();
         expect(google.taskOf('list-1', 'p')?.deleted).toBe(true);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -3132,15 +3132,15 @@ describe('pending-op queue: what the sequences found', () => {
         network.down = true;
         yield* move('list-2', 'list-1');
         yield* move('list-1', 'list-2');
-        const ops = yield* (yield* PendingOpRepo).listAll();
+        const ops = yield* (yield* PendingOpRepo).listAll;
         yield* mutations.discardPendingOp(ops.at(-1)!.id);
         network.down = false;
         google.requests.length = 0;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
         expect(writes(google)).toEqual(['POST lists/list-2/tasks/t2/move → list-1']);
         expect(google.taskOf('list-1', 't2')?.title).toBe('Call');
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -3167,7 +3167,7 @@ describe('pending-op queue: what the sequences found', () => {
         yield* mutations.deleteTask({ accountId: ACCOUNT_ID, taskId: 'p', taskListId: 'list-1' });
         google.now += MINUTE;
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* shown).toEqual([]);
         // Nothing is there to move, either.
         const moved = yield* Effect.result(
@@ -3182,12 +3182,12 @@ describe('pending-op queue: what the sequences found', () => {
         expect(Result.isFailure(moved)).toBe(true);
         network.down = false;
         for (let round = 0; round < 3; round += 1) {
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
         }
         expect(google.taskOf('list-1', 't1')?.deleted).toBe(true);
         expect(google.taskOf('list-1', 'p')?.deleted).toBe(true);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* shown).toEqual([]);
         // Google's copies went with the deletes that held them.
         expect(yield* sql`SELECT id FROM task_copies`).toEqual([]);
@@ -3214,7 +3214,7 @@ describe('pending-op queue: what the sequences found', () => {
           changes: { title: 'Lunch with Ana' },
           eventId: 'e2',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         network.down = true;
         yield* mutations.moveEvent({
           accountId: ACCOUNT_ID,
@@ -3223,7 +3223,7 @@ describe('pending-op queue: what the sequences found', () => {
           target: { accountId: ACCOUNT_ID, calendarId: 'cal-2' },
         });
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const sql = yield* SqlClient;
         const where = () =>
           Effect.map(
@@ -3233,10 +3233,10 @@ describe('pending-op queue: what the sequences found', () => {
         expect(yield* where()).toEqual(['cal-2']);
         network.down = false;
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncNow();
+        yield* engine.syncNow;
         expect(yield* where()).toEqual(['cal-2']);
         expect(google.eventOf('cal-2', 'e2')?.summary).toBe('Lunch with Ana');
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -3268,12 +3268,12 @@ describe('pending-op queue: what the sequences found', () => {
           eventId: 'e1',
         });
         yield* mutations.deleteEvent({ accountId: ACCOUNT_ID, calendarId: 'cal-2', eventId: 'e2' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         network.down = false;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        yield* mutations.processPendingOps();
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        yield* mutations.processPendingOps;
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(google.eventOf('cal-2', 'e1')?.summary).toBe('Moved standup');
         expect(google.eventOf('cal-2', 'e2')?.status).toBe('cancelled');
       }),
@@ -3304,19 +3304,19 @@ describe('pending-op queue: what the sequences found', () => {
           yield* move('cal-1', 'cal-2');
           yield* move('cal-2', 'cal-1');
           yield* move('cal-1', 'cal-2');
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           network.down = false;
           google.requests.length = 0;
-          yield* mutations.retryPendingOps();
-          yield* mutations.processPendingOps();
-          yield* mutations.processPendingOps();
+          yield* mutations.retryPendingOps;
+          yield* mutations.processPendingOps;
+          yield* mutations.processPendingOps;
           expect(writes(google)).toEqual([
             'POST calendars/cal-1/events/e1/move → cal-2',
             'POST calendars/cal-2/events/e1/move → cal-1',
             'POST calendars/cal-1/events/e1/move → cal-2',
           ]);
           expect(google.eventOf('cal-2', 'e1')?.status).toBe('confirmed');
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         }),
       );
     },
@@ -3356,8 +3356,8 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           google.moveTaskServerSide('list-1', 't1', { destination: 'list-2' });
           google.now += MINUTE;
           yield* TestClock.adjust('2 minutes');
-          yield* (yield* SyncEngine).syncAll();
-          const [op] = yield* (yield* PendingOpRepo).listAll();
+          yield* (yield* SyncEngine).syncAll;
+          const [op] = yield* (yield* PendingOpRepo).listAll;
           yield* mutations.discardPendingOp(op!.id);
           expect(yield* rows).toEqual(['list-2 synced']);
           expect(yield* sql`SELECT id FROM task_copies`).toEqual([]);
@@ -3389,7 +3389,7 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           google.moveTaskServerSide('list-1', 't1', { destination: 'list-2' });
           google.now += MINUTE;
           yield* TestClock.adjust('2 minutes');
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           network.down = false;
           yield* drainAll(mutations);
           expect(
@@ -3426,7 +3426,7 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           google.moveTaskServerSide('list-1', 't1', { destination: 'list-2' });
           google.now += MINUTE;
           yield* TestClock.adjust('2 minutes');
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           yield* mutations.completeTask({
             accountId: ACCOUNT_ID,
             status: 'completed',
@@ -3436,7 +3436,7 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           expect(yield* sql`SELECT list_id FROM task_copies WHERE id = 't1'`).toEqual([
             { list_id: 'list-2' },
           ]);
-          const tick = (yield* (yield* PendingOpRepo).listAll()).find(
+          const tick = (yield* (yield* PendingOpRepo).listAll).find(
             (op) => op.kind === 'completeTask',
           );
           yield* mutations.discardPendingOp(tick!.id);
@@ -3487,10 +3487,10 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           taskListId: 'list-1',
         });
         expect(yield* state(created.id)).toEqual(['Groceries completed ticked pending']);
-        const tick = (yield* ops.listAll()).find((op) => op.kind === 'completeTask');
+        const tick = (yield* ops.listAll).find((op) => op.kind === 'completeTask');
         yield* mutations.discardPendingOp(tick!.id);
         expect(yield* state(created.id)).toEqual(['Groceries needsAction open pending']);
-        expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['createTask']);
+        expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['createTask']);
       }),
     );
   });
@@ -3511,7 +3511,7 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           taskListId: 'list-1',
           title: 'Groceries',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         // Renamed while the create is out: the change waits behind it.
         yield* mutations.updateTask({
           accountId: ACCOUNT_ID,
@@ -3520,12 +3520,12 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           taskListId: 'list-1',
         });
         // The pull comes before the create's retry is due.
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const theirs = google.tasksIn('list-1').find((task) => task.title === 'Groceries');
         expect(
           yield* sql`SELECT id, notes, sync_status FROM tasks WHERE title = 'Groceries'`,
         ).toEqual([{ id: theirs?.id, notes: 'Oat milk', sync_status: 'pending' }]);
-        expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.kind)).toEqual([
+        expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.kind)).toEqual([
           'updateTask',
         ]);
       }),
@@ -3555,12 +3555,12 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           taskListId: 'list-1',
         });
         yield* mutations.createTask(milk);
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         network.down = false;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         yield* drainAll(mutations);
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         const theirs = google.tasksIn('list-1').filter((task) => task.title === 'Milk');
         expect(theirs.map((task) => task.id === first.id)).toEqual([false]);
         expect(yield* (yield* SqlClient)`SELECT id FROM tasks WHERE title = 'Milk'`).toEqual([
@@ -3586,7 +3586,7 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           taskListId: 'list-1',
           title: 'Milk',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* mutations.deleteTask({
           accountId: ACCOUNT_ID,
           taskId: created.id,
@@ -3598,14 +3598,14 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           title: 'Milk',
           updated: new Date(google.now).toISOString(),
         });
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         google.fault = undefined;
         yield* drainAll(mutations);
         // Neither is taken for the create's, so the delete removes neither:
         // which of the two the create made is not for the app to guess.
         expect(google.taskOf('list-1', 'their-milk')?.deleted).toBeUndefined();
         expect(google.tasksIn('list-1').filter((task) => task.title === 'Milk')).toHaveLength(2);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
       }),
     );
   });
@@ -3641,14 +3641,14 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
         google.putTask('list-1', { ...google.taskOf('list-1', 't1')!, notes: 'Before noon' });
         google.now += MINUTE;
         yield* TestClock.adjust('2 minutes');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         // Both hold: the rename made here, the notes made elsewhere.
         expect(yield* row).toEqual({
           notes: 'Before noon',
           sync_status: 'pending',
           title: 'Call the bank',
         });
-        const [op] = yield* (yield* PendingOpRepo).listAll();
+        const [op] = yield* (yield* PendingOpRepo).listAll;
         yield* mutations.discardPendingOp(op!.id);
         const theirs = google.taskOf('list-1', 't1')!;
         expect(yield* row).toEqual({
@@ -3680,15 +3680,15 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
         google.putTask('list-1', { ...google.taskOf('list-1', 't1')!, notes: 'Before noon' });
         google.now += MINUTE;
         yield* TestClock.adjust('2 minutes');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         network.down = false;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
         expect(google.taskOf('list-1', 't1')).toMatchObject({
           notes: 'Before noon',
           title: 'Call the bank',
         });
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         const sql = yield* SqlClient;
         expect(yield* sql`SELECT notes, sync_status, title FROM tasks WHERE id = 't1'`).toEqual([
           { notes: 'Before noon', sync_status: 'synced', title: 'Call the bank' },
@@ -3715,8 +3715,8 @@ const moveOf = (
 const drainAll = (mutations: EventMutationsShape) =>
   Effect.gen(function* () {
     for (let round = 0; round < 3; round += 1) {
-      yield* mutations.retryPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.retryPendingOps;
+      yield* mutations.processPendingOps;
     }
   });
 /** The first move lands with its answer lost; writes are refused from then on, until `up`. */
@@ -3762,14 +3762,14 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
       Effect.gen(function* () {
         const mutations = yield* EventMutations;
         yield* moveOf(mutations, TRIP, 'list-1', 'list-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(yield* placed).toEqual(['list-2/p', 'list-2/s1/p', 'list-2/s2/p']);
         network.down = true;
         yield* moveOf(mutations, TRIP, 'list-2', 'list-1');
         yield* moveOf(mutations, TRIP, 'list-1', 'list-2');
         google.now += MINUTE;
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* placed).toEqual(['list-2/p', 'list-2/s1/p', 'list-2/s2/p']);
       }),
     );
@@ -3800,7 +3800,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
           }),
         );
         const engine = yield* SyncEngine;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const mutations = yield* EventMutations;
         network.down = true;
         yield* mutations.updateTask({
@@ -3809,7 +3809,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
           taskId: 't1',
           taskListId: 'list-1',
         });
-        const [edit] = yield* (yield* PendingOpRepo).listAll();
+        const [edit] = yield* (yield* PendingOpRepo).listAll;
         google.putTask('list-1', { ...google.taskOf('list-1', 't1')!, title: 'Theirs' });
         google.now += MINUTE;
         yield* TestClock.adjust('1 minute');
@@ -3825,9 +3825,9 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         const discard = yield* Effect.forkChild(
           Effect.andThen(Deferred.await(reading), mutations.discardPendingOp(edit!.id)),
         );
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         yield* Fiber.join(discard);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly sync_status: string;
           readonly title: string;
@@ -3856,10 +3856,10 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
           google.moveTaskServerSide('list-1', 's2', {});
           google.now += MINUTE;
           yield* TestClock.adjust('1 minute');
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           network.down = false;
           yield* drainAll(mutations);
-          expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+          expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
           expect(yield* placed).toEqual(['list-2/p', 'list-2/s1/p', 'list-1/s2']);
         }),
       );
@@ -3891,7 +3891,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         });
         google.now += MINUTE;
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* placed).toEqual(['list-1/p', 'list-1/s1/p', 'list-1/s2']);
         yield* moveOf(mutations, TRIP, 'list-1', 'list-2');
         expect(yield* placed).toEqual(['list-2/p', 'list-2/s1/p', 'list-1/s2']);
@@ -3913,9 +3913,9 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
           const mutations = yield* EventMutations;
           network.down = true;
           yield* moveOf(mutations, PACK, 'list-1', 'list-2');
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           yield* moveOf(mutations, TRIP, 'list-1', 'list-2');
-          const [own] = yield* (yield* PendingOpRepo).listAll();
+          const [own] = yield* (yield* PendingOpRepo).listAll;
           expect(own).toMatchObject({ eventId: 's1', kind: 'moveTask' });
           yield* mutations.discardPendingOp(own!.id);
           expect(yield* placed).toEqual(['list-2/p', 'list-2/s1/p', 'list-2/s2/p']);
@@ -3927,7 +3927,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
               .map((task) => task.id)
               .sort(),
           ).toEqual(['p', 's1', 's2', 't2']);
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
           expect(yield* copies).toEqual([]);
         }),
       );
@@ -3953,7 +3953,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         network.down = false;
         yield* drainAll(mutations);
         expect(google.taskOf('list-1', 'p')?.deleted).toBe(true);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -4003,7 +4003,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         yield* moveOf(mutations, TRIP, 'list-1', 'list-2');
         yield* TestClock.adjust('1 second');
         yield* moveOf(mutations, PACK, 'list-2', 'list-1');
-        const parentMove = (yield* (yield* PendingOpRepo).listAll()).find(
+        const parentMove = (yield* (yield* PendingOpRepo).listAll).find(
           (op) => op.kind === 'moveTask' && op.eventId === 'p',
         );
         yield* mutations.discardPendingOp(parentMove!.id);
@@ -4039,7 +4039,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         yield* place({ parentId: 'p', previousId: 's2' });
         yield* place({});
         yield* mutations.deleteTask({ accountId: ACCOUNT_ID, taskId: 'p', taskListId: 'list-1' });
-        const outdent = (yield* (yield* PendingOpRepo).listAll()).findLast(
+        const outdent = (yield* (yield* PendingOpRepo).listAll).findLast(
           (op) => op.kind === 'reorderTask' && op.eventId === 's1',
         );
         yield* mutations.discardPendingOp(outdent!.id);
@@ -4064,9 +4064,9 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         const mutations = yield* EventMutations;
         network.down = true;
         yield* moveOf(mutations, PACK, 'list-1', 'list-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* mutations.deleteTask({ accountId: ACCOUNT_ID, taskId: 'p', taskListId: 'list-1' });
-        const [own] = yield* (yield* PendingOpRepo).listAll();
+        const [own] = yield* (yield* PendingOpRepo).listAll;
         yield* mutations.discardPendingOp(own!.id);
         expect(yield* placed).toEqual(['list-1/p', 'list-1/s1/p']);
         network.down = false;
@@ -4075,7 +4075,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         expect(google.taskOf('list-1', 's1')?.deleted).toBeUndefined();
         // The subtask deleted with the parent stays deleted.
         expect(google.taskOf('list-1', 's2')?.deleted).toBe(true);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -4096,10 +4096,10 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
           const mutations = yield* EventMutations;
           network.down = true;
           yield* moveOf(mutations, PACK, 'list-1', 'list-2');
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           yield* moveOf(mutations, PACK, 'list-2', 'list-1');
           yield* mutations.deleteTask({ accountId: ACCOUNT_ID, taskId: 'p', taskListId: 'list-1' });
-          const [own] = yield* (yield* PendingOpRepo).listAll();
+          const [own] = yield* (yield* PendingOpRepo).listAll;
           yield* mutations.discardPendingOp(own!.id);
           expect(yield* placed).toEqual(['list-1/p', 'list-1/s1/p']);
           network.down = false;
@@ -4107,7 +4107,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
           expect(google.taskOf('list-1', 'p')?.deleted).toBeUndefined();
           expect(google.taskOf('list-1', 's1')?.deleted).toBeUndefined();
           expect(google.taskOf('list-1', 's2')?.deleted).toBe(true);
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         }),
       );
     },
@@ -4127,14 +4127,14 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         Effect.gen(function* () {
           const mutations = yield* EventMutations;
           yield* moveOf(mutations, TRIP, 'list-1', 'list-2');
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           for (const id of ['s1', 's2', 'p']) {
             google.deleteTaskServerSide('list-2', id);
           }
           yield* moveOf(mutations, TRIP, 'list-2', 'list-1');
           network.down = false;
           yield* drainAll(mutations);
-          expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+          expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
           expect(
             yield* (yield* SqlClient)`SELECT id, list_id, sync_status FROM tasks WHERE id IN ('p', 's1', 's2') AND sync_status = 'pending'`,
           ).toEqual([]);
@@ -4154,18 +4154,18 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
       Effect.gen(function* () {
         const mutations = yield* EventMutations;
         yield* moveOf(mutations, TRIP, 'list-1', 'list-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(google.taskOf('list-2', 'p')).toBeDefined();
         yield* mutations.deleteTask({ accountId: ACCOUNT_ID, taskId: 'p', taskListId: 'list-2' });
         google.now += MINUTE;
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* placed).toEqual([]);
         network.down = false;
         yield* drainAll(mutations);
         expect(google.tasksIn('list-2').map((task) => task.id)).toEqual(['t2']);
         expect(yield* placed).toEqual([]);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* copies).toEqual([]);
       }),
     );
@@ -4187,12 +4187,12 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         google.deleteTaskServerSide('list-1', 's2');
         google.now += MINUTE;
         yield* TestClock.adjust('2 minutes');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* placed).toEqual(['list-2/p', 'list-2/s1/p']);
         network.down = false;
         yield* drainAll(mutations);
         expect(yield* placed).toEqual(['list-2/p', 'list-2/s1/p']);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* copies).toEqual([]);
       }),
     );
@@ -4209,7 +4209,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
       Effect.gen(function* () {
         const mutations = yield* EventMutations;
         yield* moveOf(mutations, TRIP, 'list-1', 'list-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         // The subtask moved back on its own since, its move still queued.
         yield* moveOf(mutations, PACK, 'list-2', 'list-1');
         google.now += MINUTE;
@@ -4219,7 +4219,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         network.down = false;
         yield* drainAll(mutations);
         expect(yield* placed).toEqual([]);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* copies).toEqual([]);
       }),
     );
@@ -4256,13 +4256,13 @@ describe('pending-op queue: open gaps the sequences found', () => {
           description: 'Agenda from another device',
         });
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
-        const [op] = yield* (yield* PendingOpRepo).listAll();
+        yield* engine.syncAll;
+        const [op] = yield* (yield* PendingOpRepo).listAll;
         yield* mutations.discardPendingOp(op!.id);
         network.down = false;
         for (let round = 0; round < 2; round += 1) {
           yield* TestClock.adjust('2 minutes');
-          yield* engine.syncAll();
+          yield* engine.syncAll;
         }
         const [row] = yield* (yield* SqlClient)<{
           readonly description: string | null;
@@ -4305,20 +4305,20 @@ describe('pending-op queue: open gaps the sequences found', () => {
           taskId: 't2',
           taskListId: 'list-2',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(google.taskOf('list-1', 't2')).toBeDefined();
         // A pull while the move waits: the moved row is held, the copy in
         // list-1 skipped, and the watermark moves past it.
         google.now += 2 * MINUTE;
         yield* TestClock.adjust('2 minutes');
-        yield* engine.syncAll();
-        const [op] = yield* (yield* PendingOpRepo).listAll();
+        yield* engine.syncAll;
+        const [op] = yield* (yield* PendingOpRepo).listAll;
         yield* mutations.discardPendingOp(op!.id);
         down = false;
         for (let round = 0; round < 2; round += 1) {
           google.now += 2 * MINUTE;
           yield* TestClock.adjust('2 minutes');
-          yield* engine.syncAll();
+          yield* engine.syncAll;
         }
         const rows = yield* (yield* SqlClient)<{
           readonly list_id: string;
@@ -4346,7 +4346,7 @@ describe('pending-op queue: open gaps the sequences found', () => {
         yield* mutations.deleteTask({ accountId: ACCOUNT_ID, taskId: 'p', taskListId: 'list-1' });
         google.now += MINUTE;
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const edited = yield* Effect.result(
           mutations.updateTask({
             accountId: ACCOUNT_ID,
@@ -4359,11 +4359,11 @@ describe('pending-op queue: open gaps the sequences found', () => {
           _tag: 'TaskNotFoundError',
         });
         network.down = false;
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
         expect(google.taskOf('list-1', 'p')?.deleted).toBe(true);
         expect(google.taskOf('list-1', 's1')?.deleted).toBe(true);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -4398,7 +4398,7 @@ const shownAt = (eventId: string) =>
 /** Discards whatever is still queued. */
 const discardAll = (mutations: EventMutationsShape) =>
   Effect.gen(function* () {
-    for (const op of yield* (yield* PendingOpRepo).listAll()) {
+    for (const op of yield* (yield* PendingOpRepo).listAll) {
       yield* mutations.discardPendingOp(op.id);
     }
   });
@@ -4445,10 +4445,10 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
           startUtc: START + 9 * DAY + 10 * HOUR,
           title: 'Dentist',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         yield* discardAll(mutations);
         expect(yield* shownAt(created.id)).toEqual(['cal-1 synced']);
         expect(google.eventOf('cal-1', created.id)?.summary).toBe('Dentist');
@@ -4477,7 +4477,7 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
         google.deleteEventServerSide('cal-1', 'e1');
         google.expireSyncTokens('cal-1');
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         yield* discardAll(mutations);
         expect(yield* shownAt('e1')).toEqual([]);
       }),
@@ -4513,8 +4513,8 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
           summary: 'Standup (theirs)',
         });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* ops.listAll()).map((op) => op.id)).toEqual(['unsent-move']);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* ops.listAll).map((op) => op.id)).toEqual(['unsent-move']);
       }),
     );
   });
@@ -4533,10 +4533,10 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
       Effect.gen(function* () {
         const mutations = yield* EventMutations;
         yield* moveE1(mutations, 'cal-1', 'cal-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         yield* discardAll(mutations);
         expect(yield* shownAt('e1')).toEqual(['cal-2 synced']);
       }),
@@ -4558,10 +4558,10 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
         yield* moveE1(mutations, 'cal-1', 'cal-2');
         google.deleteEventServerSide('cal-1', 'e1');
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         network.down = false;
         yield* drainAll(mutations);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(yield* shownAt('e1')).toEqual([]);
       }),
     );
@@ -4579,15 +4579,15 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
       Effect.gen(function* () {
         const mutations = yield* EventMutations;
         yield* moveE1(mutations, 'cal-1', 'cal-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         network.down = true;
         yield* moveE1(mutations, 'cal-2', 'cal-1');
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* shownAt('e1')).toEqual(['cal-1 pending']);
         network.down = false;
         yield* drainAll(mutations);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(yield* shownAt('e1')).toEqual(['cal-1 synced']);
         expect(google.eventOf('cal-1', 'e1')?.summary).toBe('Standup');
       }),
@@ -4622,7 +4622,7 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
           target: { accountId: ACCOUNT_ID, calendarId: 'cal-1' },
         });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         // Where its rows are: in the calendar the move takes it to.
         expect(yield* titles).toEqual(['cal-1 pending Review (moved room)']);
         // Never sent, the move goes back at once.
@@ -4670,7 +4670,7 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
         google.patchEventServerSide('cal-1', third, { summary: 'Yoga (outside)' });
         google.deleteEventServerSide('cal-1', fourth);
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         // With the series' rows, where the move takes them.
         expect(yield* exceptions).toEqual([
           'third cal-2 pending Yoga (outside)',
@@ -4703,11 +4703,11 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
           eventId: 'r2',
           target: { accountId: ACCOUNT_ID, calendarId: 'cal-1' },
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         google.patchEventServerSide('cal-1', 'r2', { summary: 'Sprint review' });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly calendar_id: string;
           readonly sync_status: string;
@@ -4759,13 +4759,13 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
         yield* editE1(mutations, { title: 'Standup (mine)' });
         google.patchEventServerSide('cal-1', 'e1', { summary: 'Standup (theirs)' });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* ops.listAll()).map((op) => op.conflictAt !== undefined)).toEqual([true]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* ops.listAll).map((op) => op.conflictAt !== undefined)).toEqual([true]);
         yield* editE1(mutations, { description: 'Bring the numbers' });
         network.down = false;
         yield* drainAll(mutations);
         expect(google.eventOf('cal-1', 'e1')?.summary).toBe('Standup (theirs)');
-        const [parked] = yield* ops.listAll();
+        const [parked] = yield* ops.listAll;
         expect(parked?.conflictAt).toBeDefined();
         expect(parked?.payload?.title).toBe('Standup (mine)');
         expect(parked?.payload?.description).toBe('Bring the numbers');
@@ -4799,8 +4799,8 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           });
           google.expireSyncTokens('cal-1');
           yield* TestClock.adjust('1 minute');
-          yield* (yield* SyncEngine).syncAll();
-          const [queued] = yield* (yield* PendingOpRepo).listAll();
+          yield* (yield* SyncEngine).syncAll;
+          const [queued] = yield* (yield* PendingOpRepo).listAll;
           expect(queued?.kind).toBe('update');
           expect(queued?.conflictAt).toBeUndefined();
         }),
@@ -4842,7 +4842,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
         expect(yield* selfResponse('invite')).toBe('accepted');
         google.patchEventServerSide('cal-1', 'invite', { description: 'Agenda attached' });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* selfResponse('invite')).toBe('accepted');
       }),
     );
@@ -4887,7 +4887,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           google.patchEventServerSide('cal-1', 'invite', { description: 'Agenda attached' });
           network.down = false;
           yield* drainAll(mutations);
-          expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+          expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
           const theirs = google.eventOf('cal-1', 'invite');
           expect(theirs?.summary).toBe('Planning (mine)');
           expect(theirs?.description).toBe('Agenda attached');
@@ -4920,7 +4920,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
         google.patchEventServerSide('cal-1', 'e1', { description: 'Dial-in 456' });
         network.down = false;
         yield* drainAll(mutations);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         const theirs = google.eventOf('cal-2', 'e1');
         expect(theirs?.summary).toBe('Standup (mine)');
         expect(theirs?.description).toBe('Dial-in 456');
@@ -4951,7 +4951,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
             tasksEnabled: true,
           }),
         );
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const mutations = yield* EventMutations;
         network.down = true;
         yield* moveE1(mutations, 'cal-1', 'cal-2');
@@ -4979,16 +4979,16 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
             mutations.deleteEvent({ accountId: ACCOUNT_ID, calendarId: 'cal-2', eventId: 'e1' }),
           ),
         );
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* Fiber.join(deleting);
         yield* drainAll(mutations);
-        for (const op of yield* (yield* PendingOpRepo).listAll()) {
+        for (const op of yield* (yield* PendingOpRepo).listAll) {
           if (op.conflictAt !== undefined) {
             yield* mutations.resolveConflict({ choice: 'mine', opId: op.id });
           }
         }
         yield* drainAll(mutations);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(
           yield* sql`SELECT calendar_id, sync_status FROM events WHERE id = 'e1' AND status != 'cancelled'`,
         ).toEqual([]);
@@ -5017,7 +5017,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           startUtc: START + 9 * DAY + 10 * HOUR,
           title: 'Dentist',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         google.patchEventServerSide('cal-1', created.id, { description: 'Bring both forms' });
         yield* mutations.updateEvent({
           accountId: ACCOUNT_ID,
@@ -5026,10 +5026,10 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           eventId: created.id,
         });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         google.fault = undefined;
         yield* drainAll(mutations);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         const theirs = google.eventOf('cal-1', created.id);
         expect(theirs?.summary).toBe('Dentist (moved)');
         expect(theirs?.description).toBe('Bring both forms');
@@ -5061,8 +5061,8 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           start: { dateTime: iso(start + HOUR) },
         });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        const [parked] = yield* (yield* PendingOpRepo).listAll();
+        yield* (yield* SyncEngine).syncAll;
+        const [parked] = yield* (yield* PendingOpRepo).listAll;
         expect(parked?.conflictAt).toBeDefined();
         expect([parked?.payload?.startUtc, parked?.payload?.endUtc]).toEqual([
           start,
@@ -5085,16 +5085,16 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
       Effect.gen(function* () {
         const mutations = yield* EventMutations;
         yield* moveE1(mutations, 'cal-1', 'cal-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* mutations.deleteEvent({ accountId: ACCOUNT_ID, calendarId: 'cal-2', eventId: 'e1' });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(
-          (yield* (yield* PendingOpRepo).listAll()).map((op) => [op.kind, op.conflictAt]),
+          (yield* (yield* PendingOpRepo).listAll).map((op) => [op.kind, op.conflictAt]),
         ).toEqual([['delete', undefined]]);
         google.fault = undefined;
         yield* drainAll(mutations);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(google.eventOf('cal-2', 'e1')?.status).toBe('cancelled');
       }),
     );
@@ -5138,17 +5138,17 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
         });
         google.patchEventServerSide('cal-1', 'invite', { description: 'Agenda attached' });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        const [parked] = yield* ops.listAll();
+        yield* (yield* SyncEngine).syncAll;
+        const [parked] = yield* ops.listAll;
         expect(parked?.conflictAt).toBeDefined();
         yield* mutations.resolveConflict({ choice: 'mine', opId: parked!.id });
-        yield* mutations.processPendingOps();
-        expect((yield* ops.listAll()).map((op) => op.conflictAt)).toEqual([undefined]);
+        yield* mutations.processPendingOps;
+        expect((yield* ops.listAll).map((op) => op.conflictAt)).toEqual([undefined]);
         // The same version again: a full list after an expired token.
         google.expireSyncTokens('cal-1');
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* ops.listAll()).map((op) => op.conflictAt)).toEqual([undefined]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* ops.listAll).map((op) => op.conflictAt)).toEqual([undefined]);
       }),
     );
   });
@@ -5197,12 +5197,12 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           ),
         );
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         yield* Fiber.join(moving);
         // The move came in while the list was still paging.
         expect(pagesWhenMoved).toBeGreaterThanOrEqual(2);
         expect(pagesWhenMoved).toBeLessThan(pages);
-        const [move] = yield* (yield* PendingOpRepo).listAll();
+        const [move] = yield* (yield* PendingOpRepo).listAll;
         expect(move?.kind).toBe('move');
         expect(move?.sourceGone).toBeUndefined();
       }),
@@ -5225,13 +5225,13 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
         yield* mutations.deleteRecurring({ ...R2, originalStartUtc: R2_START, scope: 'series' });
         google.patchEventServerSide('cal-2', 'r2', { summary: 'Sprint (renamed)' });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const rows = yield* (yield* SqlClient)<{
           readonly id: string;
         }>`SELECT id FROM events WHERE id LIKE 'r2%' ORDER BY id`;
         expect(rows).toEqual([]);
         // The delete asks, and what it would put back is Google's version.
-        const [remove] = yield* (yield* PendingOpRepo).listAll();
+        const [remove] = yield* (yield* PendingOpRepo).listAll;
         expect(remove?.conflictAt).toBeDefined();
         expect(remove?.beforePayload?.title).toBe('Sprint (renamed)');
         expect(remove?.beforeOverrides?.map((row) => row.title)).toContain('Sprint (renamed)');
@@ -5259,7 +5259,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           originalStartUtc: fourth,
           scope: 'instance',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         network.down = true;
         yield* mutations.deleteRecurring({
           ...R2,
@@ -5268,7 +5268,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
         });
         google.deleteEventServerSide('cal-2', 'r2');
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const rows = yield* (yield* SqlClient)<{
           readonly id: string;
           readonly sync_status: string;
@@ -5327,9 +5327,9 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
             ],
           });
           yield* TestClock.adjust('1 minute');
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           expect(
-            (yield* (yield* PendingOpRepo).listAll()).map((op) => op.conflictAt !== undefined),
+            (yield* (yield* PendingOpRepo).listAll).map((op) => op.conflictAt !== undefined),
           ).toEqual([true]);
           yield* mutations.respondToEvent({
             accountId: ACCOUNT_ID,
@@ -5345,7 +5345,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
               ?.responseStatus,
           ).toBe('accepted');
           expect(
-            (yield* (yield* PendingOpRepo).listAll()).map((op) => [
+            (yield* (yield* PendingOpRepo).listAll).map((op) => [
               op.kind,
               op.conflictAt !== undefined,
             ]),
@@ -5374,19 +5374,19 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           startUtc: START + 9 * DAY + 10 * HOUR,
           title: 'Dentist',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* mutations.deleteEvent({
           accountId: ACCOUNT_ID,
           calendarId: 'cal-1',
           eventId: created.id,
         });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* shownAt(created.id)).toEqual([]);
-        expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.kind)).toEqual(['delete']);
+        expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.kind)).toEqual(['delete']);
         google.fault = undefined;
         yield* drainAll(mutations);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(yield* shownAt(created.id)).toEqual([]);
       }),
     );
@@ -5559,7 +5559,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
         yield* mutations.updateRecurring({ ...series, changes: { title: 'Sprint review' } });
         // One update of the series, where the first stood; the occurrence
         // shows the series' new title and keeps its own place.
-        expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.eventId)).toEqual([
+        expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.eventId)).toEqual([
           'r2',
           googleInstanceId('r2', moved, false),
         ]);
@@ -5589,7 +5589,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
           location: 'Room 2',
           summary: 'Sprint review',
         });
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -5618,14 +5618,14 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
         // A place for all once more: Google copies it onto every
         // exception, so the occurrence shows it too.
         yield* mutations.updateRecurring({ ...series, changes: { location: 'Room 3' } });
-        const queued = yield* ops.listAll();
+        const queued = yield* ops.listAll;
         expect(queued.map((op) => [op.eventId, op.payload?.location])).toEqual([
           ['r2', 'Room 3'],
           [googleInstanceId('r2', R2_START + DAY, false), 'Room 3'],
         ]);
-        yield* mutations.discardPendingOp((yield* ops.listAll())[0]!.id);
+        yield* mutations.discardPendingOp((yield* ops.listAll)[0]!.id);
         // The occurrence's own change is its own, and stays.
-        expect((yield* ops.listAll()).map((op) => op.eventId)).toEqual([
+        expect((yield* ops.listAll).map((op) => op.eventId)).toEqual([
           googleInstanceId('r2', R2_START + DAY, false),
         ]);
         const rows = yield* (yield* SqlClient)<{
@@ -5686,7 +5686,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
         expect(google.eventOf('cal-2', googleInstanceId('r1', second, false))?.summary).toBe(
           'Yoga (second)',
         );
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -5740,7 +5740,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
           description: 'For all',
           location: 'Room 2',
         });
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -5786,7 +5786,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
             .map((call) => Object.keys(call.body ?? {}).join(',')),
         ).toEqual(['end,recurrence,start']);
         expect(google.unverified).toEqual([]);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -5852,7 +5852,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
           'POST calendars/cal-1/events/r1/move → cal-2',
           'PATCH calendars/cal-2/events/r1',
         ]);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(google.eventOf('cal-2', 'r1')).toMatchObject({
           location: 'location 37',
           summary: 'title 8',
@@ -5887,7 +5887,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
             changes: { recurrence: ['RRULE:FREQ=DAILY;COUNT=8'] },
           });
           expect(
-            (yield* (yield* PendingOpRepo).listAll()).map((op) => `${op.kind} ${op.eventId}`),
+            (yield* (yield* PendingOpRepo).listAll).map((op) => `${op.kind} ${op.eventId}`),
           ).toEqual(['update r1', `delete ${googleInstanceId('r1', deleted, false)}`]);
           network.down = false;
           google.requests.length = 0;
@@ -5933,9 +5933,9 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
         yield* mutations.updateRecurring({ ...series, changes: { location: 'Room 2' } });
         yield* mutations.updateRecurring({ ...occurrence, changes: { location: 'Room 3' } });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(
-          (yield* (yield* PendingOpRepo).listAll()).map(
+          (yield* (yield* PendingOpRepo).listAll).map(
             (op) =>
               `${op.eventId === 'r1' ? 'series' : 'occurrence'} ${op.payload?.location} ${op.conflictAt === undefined ? 'waits' : 'asks'}`,
           ),
@@ -5946,7 +5946,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
         expect(google.eventOf('cal-1', googleInstanceId('r1', second, false))?.location).toBe(
           'Room 3',
         );
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -5995,7 +5995,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
           ).toEqual(['location']);
           expect(google.unverified).toEqual([]);
           expect(drawnOnGoogle(google, 'cal-2', 'r2')).toEqual(before);
-          expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+          expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         }),
       );
     },
@@ -6039,7 +6039,7 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
           'Weekly',
           [],
         ]);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -6084,9 +6084,9 @@ describe('pending-op queue: a changed occurrence Google has no exception for', (
         const mutations = yield* EventMutations;
         yield* placedOffline(mutations, network);
         google.patchEventServerSide('cal-1', 'r1', { summary: 'Pilates' });
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* rowOf(secondId)).toEqual(['Pilates @ Room 2 (pending)']);
-        const [op] = yield* (yield* PendingOpRepo).listAll();
+        const [op] = yield* (yield* PendingOpRepo).listAll;
         expect(op?.payload?.title).toBe('Pilates');
         expect(op?.conflictAt).toBeUndefined();
 
@@ -6133,9 +6133,9 @@ describe('pending-op queue: a changed occurrence Google has no exception for', (
         const mutations = yield* EventMutations;
         yield* placedOffline(mutations, network);
         google.patchEventServerSide('cal-1', secondId, { summary: 'Yoga (bring a mat)' });
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(yield* rowOf(secondId)).toEqual(['Yoga (bring a mat) @ Room 2 (pending)']);
-        const [op] = yield* (yield* PendingOpRepo).listAll();
+        const [op] = yield* (yield* PendingOpRepo).listAll;
         expect(op?.conflictAt).toBeUndefined();
         expect(op?.beforePayload?.title).toBe('Yoga (bring a mat)');
 
@@ -6143,7 +6143,7 @@ describe('pending-op queue: a changed occurrence Google has no exception for', (
         yield* drainAll(mutations);
         const theirs = google.eventOf('cal-1', secondId);
         expect([theirs?.summary, theirs?.location]).toEqual(['Yoga (bring a mat)', 'Room 2']);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });
@@ -6157,8 +6157,8 @@ describe('pending-op queue: a changed occurrence Google has no exception for', (
         const mutations = yield* EventMutations;
         yield* placedOffline(mutations, network);
         google.patchEventServerSide('cal-1', secondId, { location: 'Room 9' });
-        yield* (yield* SyncEngine).syncAll();
-        const [op] = yield* (yield* PendingOpRepo).listAll();
+        yield* (yield* SyncEngine).syncAll;
+        const [op] = yield* (yield* PendingOpRepo).listAll;
         expect(op?.conflictAt).toBeDefined();
         expect(op?.beforePayload?.location).toBe('Room 9');
         expect(yield* rowOf(secondId)).toEqual(['Yoga @ Room 2 (pending)']);
@@ -6204,9 +6204,9 @@ describe("pending-op queue: a series' create that is discarded", () => {
           originalStartUtc: created.startUtc + DAY,
           scope: 'instance',
         });
-        const create = (yield* ops.listAll()).find((op) => op.kind === 'create')!;
+        const create = (yield* ops.listAll).find((op) => op.kind === 'create')!;
         yield* mutations.discardPendingOp(create.id);
-        expect((yield* ops.listAll()).map(describeOp)).toEqual([]);
+        expect((yield* ops.listAll).map(describeOp)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly id: string;
         }>`SELECT id FROM events WHERE id LIKE ${`${created.id}%`}`;
@@ -6245,10 +6245,10 @@ describe('pending-op queue: a delete of an occurrence that a pull confirmed', ()
           const mutations = yield* EventMutations;
           const second = R1_START + DAY;
           yield* mutations.deleteRecurring({ ...R1, originalStartUtc: second, scope: 'instance' });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           yield* TestClock.adjust('1 minute');
-          yield* (yield* SyncEngine).syncAll();
-          const [op] = yield* (yield* PendingOpRepo).listAll();
+          yield* (yield* SyncEngine).syncAll;
+          const [op] = yield* (yield* PendingOpRepo).listAll;
           yield* mutations.discardPendingOp(op!.id);
           const rows = yield* (yield* SqlClient)<{
             readonly status: string;
@@ -6297,7 +6297,7 @@ describe('pending-op queue: what goes with a change of a series', () => {
           originalStartUtc: added,
           scope: 'instance',
         });
-        const rule = (yield* ops.listAll()).find((op) => op.eventId === 'r1')!;
+        const rule = (yield* ops.listAll).find((op) => op.eventId === 'r1')!;
         yield* mutations.discardPendingOp(rule.id);
         network.down = false;
         google.requests.length = 0;
@@ -6339,7 +6339,7 @@ describe('pending-op queue: what goes with a change of a series', () => {
         google.fault = (call) =>
           call.method === 'DELETE' && call.url.endsWith('/events/r2') ? 'refused' : undefined;
         yield* drainAll(mutations);
-        const remove = (yield* ops.listAll()).find((op) => op.eventId === 'r2')!;
+        const remove = (yield* ops.listAll).find((op) => op.eventId === 'r2')!;
         yield* mutations.discardPendingOp(remove.id);
         expect(google.eventOf('cal-2', googleInstanceId('r2', R2_START + DAY, false))?.status).toBe(
           'confirmed',
@@ -6375,10 +6375,10 @@ describe('pending-op queue: a delete whose answer was lost', () => {
         yield* drainAll(mutations);
         lostThenRefused(google, (call) => call.method === 'DELETE');
         yield* mutations.deleteRecurring({ ...at, scope: 'instance' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         google.fault = undefined;
         yield* drainAll(mutations);
-        expect((yield* ops.listAll()).map(describeOp)).toEqual([]);
+        expect((yield* ops.listAll).map(describeOp)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly status: string;
           readonly sync_status: string;
@@ -6416,15 +6416,15 @@ describe('pending-op queue: keep-mine on an occurrence Google has cancelled', ()
         google.deleteEventServerSide('cal-1', id);
         network.down = false;
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         yield* drainAll(mutations);
-        const parked = (yield* ops.listAll()).find((op) => op.eventId === id);
+        const parked = (yield* ops.listAll).find((op) => op.eventId === id);
         expect(parked?.conflictAt).toBeDefined();
         yield* mutations.resolveConflict({ choice: 'mine', opId: parked!.id });
         yield* drainAll(mutations);
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* ops.listAll()).map(describeOp)).toEqual([]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* ops.listAll).map(describeOp)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly status: string;
           readonly sync_status: string;
@@ -6462,12 +6462,12 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           originalStartUtc: R1_START + 2 * DAY,
           scope: 'following',
         });
-        yield* mutations.processPendingOps();
-        expect((yield* ops.listAll()).map((op) => [op.kind, op.attempts])).toEqual([['update', 1]]);
+        yield* mutations.processPendingOps;
+        expect((yield* ops.listAll).map((op) => [op.kind, op.attempts])).toEqual([['update', 1]]);
         google.fault = undefined;
         google.requests.length = 0;
         yield* discardAll(mutations);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         // Asked, not sent again; the series ends where Google ends it.
         expect(writes(google)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
@@ -6504,9 +6504,9 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           return 'refused';
         };
         yield* mutations.deleteEvent({ accountId: ACCOUNT_ID, calendarId: 'cal-1', eventId: 'e1' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* discardAll(mutations);
-        expect((yield* ops.listAll()).map((op) => [op.kind, op.discarded])).toEqual([
+        expect((yield* ops.listAll).map((op) => [op.kind, op.discarded])).toEqual([
           ['delete', true],
         ]);
         expect(yield* shownAt('e1')).toEqual([]);
@@ -6517,7 +6517,7 @@ describe('pending-op queue: discarding a change that was tried before', () => {
         google.fault = undefined;
         yield* drainAll(mutations);
         expect(writes(google)).toEqual([]);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         expect(yield* shownAt('e1')).toEqual([]);
       }),
     );
@@ -6540,15 +6540,15 @@ describe('pending-op queue: discarding a change that was tried before', () => {
             calendarId: 'cal-1',
             eventId: 'e1',
           });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           yield* discardAll(mutations);
-          expect((yield* ops.listAll()).map((op) => op.discarded)).toEqual([true]);
+          expect((yield* ops.listAll).map((op) => op.discarded)).toEqual([true]);
           expect(yield* shownAt('e1')).toEqual([]);
           network.down = false;
           google.requests.length = 0;
           yield* drainAll(mutations);
           expect(writes(google)).toEqual([]);
-          expect(yield* ops.listAll()).toEqual([]);
+          expect(yield* ops.listAll).toEqual([]);
           expect(yield* shownAt('e1')).toEqual(['cal-1 synced']);
           expect(google.eventOf('cal-1', 'e1')?.status).not.toBe('cancelled');
         }),
@@ -6564,10 +6564,10 @@ describe('pending-op queue: discarding a change that was tried before', () => {
         const mutations = yield* EventMutations;
         lostThenRefused(google, (call) => call.method === 'DELETE');
         yield* mutations.deleteEvent({ accountId: ACCOUNT_ID, calendarId: 'cal-1', eventId: 'e1' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         google.fault = undefined;
         yield* discardAll(mutations);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* shownAt('e1')).toEqual([]);
       }),
     );
@@ -6591,12 +6591,12 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           originalStartUtc: R1_START + DAY,
           scope: 'instance',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         network.down = false;
         google.requests.length = 0;
         yield* discardAll(mutations);
         expect(google.requests).toEqual([]);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* shownAt(id)).toEqual([]);
       }),
     );
@@ -6623,9 +6623,9 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           originalStartUtc: R1_START,
           scope: 'series',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* discardAll(mutations);
-        expect((yield* ops.listAll()).map((op) => [op.kind, op.discarded])).toEqual([
+        expect((yield* ops.listAll).map((op) => [op.kind, op.discarded])).toEqual([
           ['update', true],
         ]);
         yield* mutations.updateRecurring({
@@ -6634,10 +6634,10 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           originalStartUtc: R1_START + DAY + HOUR,
           scope: 'instance',
         });
-        expect((yield* ops.listAll()).map((op) => op.discarded)).toEqual([undefined, undefined]);
+        expect((yield* ops.listAll).map((op) => op.discarded)).toEqual([undefined, undefined]);
         network.down = false;
         yield* drainAll(mutations);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         expect(drawnOnGoogle(google, 'cal-1', 'r1')[0]).toBe(R1_START + HOUR);
         expect(
           google
@@ -6676,7 +6676,7 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           startUtc,
           title: 'Standup',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const series = {
           accountId: ACCOUNT_ID,
           calendarId: 'cal-1',
@@ -6686,13 +6686,13 @@ describe('pending-op queue: discarding a change that was tried before', () => {
         };
         yield* mutations.updateRecurring({ ...series, changes: { location: 'Room 1' } });
         yield* mutations.updateRecurring({ ...series, changes: { title: 'Daily' } });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* mutations.updateRecurring({ ...series, changes: { recurrence: EVERY_OTHER_DAY } });
         google.expireSyncTokens('cal-1');
         google.now += MINUTE;
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        const edit = (yield* ops.listAll()).find((op) => op.kind === 'update');
+        yield* (yield* SyncEngine).syncAll;
+        const edit = (yield* ops.listAll).find((op) => op.kind === 'update');
         yield* mutations.discardPendingOp(edit!.id);
         expect(
           yield* sql`SELECT title, location, recurrence FROM events WHERE id = ${created.id}`,
@@ -6702,8 +6702,8 @@ describe('pending-op queue: discarding a change that was tried before', () => {
         yield* mutations.updateRecurring({ ...series, changes: { location: 'Room 2' } });
         network.down = false;
         yield* drainAll(mutations);
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* ops.listAll()).map(describeOp)).toEqual([]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* ops.listAll).map(describeOp)).toEqual([]);
         const theirs = google.eventOf('cal-1', created.id);
         expect([theirs?.summary, theirs?.location]).toEqual(['Standup', 'Room 2']);
       }),
@@ -6732,9 +6732,9 @@ describe('pending-op queue: discarding a change that was tried before', () => {
             originalStartUtc: R1_START,
             scope: 'series',
           });
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           yield* discardAll(mutations);
-          expect((yield* ops.listAll()).map((op) => op.discarded)).toEqual([true]);
+          expect((yield* ops.listAll).map((op) => op.discarded)).toEqual([true]);
           yield* mutations.convertEventToTask({
             accountId: ACCOUNT_ID,
             calendarId: 'cal-1',
@@ -6743,10 +6743,10 @@ describe('pending-op queue: discarding a change that was tried before', () => {
             occurrence: { originalStartUtc: R1_START + DAY + HOUR },
             target: { accountId: ACCOUNT_ID, taskListId: 'list-1' },
           });
-          expect((yield* ops.listAll()).some((op) => op.discarded === true)).toBe(false);
+          expect((yield* ops.listAll).some((op) => op.discarded === true)).toBe(false);
           network.down = false;
           yield* drainAll(mutations);
-          expect(yield* ops.listAll()).toEqual([]);
+          expect(yield* ops.listAll).toEqual([]);
           // The series at the new times, less the day that became a to-do.
           const drawn = drawnOnGoogle(google, 'cal-1', 'r1');
           expect(drawn[0]).toBe(R1_START + HOUR);
@@ -6779,7 +6779,7 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           originalStartUtc: R1_START,
           scope: 'series',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* discardAll(mutations);
         yield* mutations.updateRecurring({
           ...R1,
@@ -6787,13 +6787,13 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           originalStartUtc: R1_START + DAY,
           scope: 'instance',
         });
-        expect((yield* ops.listAll()).map((op) => [op.eventId === 'r1', op.discarded])).toEqual([
+        expect((yield* ops.listAll).map((op) => [op.eventId === 'r1', op.discarded])).toEqual([
           [true, true],
           [false, undefined],
         ]);
         network.down = false;
         yield* drainAll(mutations);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         // The series as long as it was, with the one occurrence renamed.
         expect(drawnOnGoogle(google, 'cal-1', 'r1')).toEqual(before);
         expect(
@@ -6824,18 +6824,18 @@ describe('pending-op queue: discarding a change that was tried before', () => {
         const mutations = yield* EventMutations;
         const ops = yield* PendingOpRepo;
         yield* mutations.deleteEvent({ accountId: ACCOUNT_ID, calendarId: 'cal-1', eventId: 'e1' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* discardAll(mutations);
         google.patchEventServerSide('cal-1', 'e1', { summary: 'Renamed elsewhere' });
         google.now += MINUTE;
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* ops.listAll()).map((op) => [op.kind, op.discarded, op.conflictAt])).toEqual([
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* ops.listAll).map((op) => [op.kind, op.discarded, op.conflictAt])).toEqual([
           ['delete', true, undefined],
         ]);
         network.down = false;
         yield* drainAll(mutations);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         expect(yield* shownAt('e1')).toEqual(['cal-1 synced']);
       }),
     );
@@ -6856,9 +6856,9 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           changes: { title: 'Renamed' },
           eventId: 'e1',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* discardAll(mutations);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         expect(yield* shownAt('e1')).toEqual(['cal-1 synced']);
       }),
     );
@@ -6881,14 +6881,14 @@ describe('pending-op queue: discarding a change that was tried before', () => {
           changes: { title: 'Renamed' },
           eventId: 'e1',
         });
-        yield* mutations.processPendingOps();
-        const [op] = yield* ops.listAll();
+        yield* mutations.processPendingOps;
+        const [op] = yield* ops.listAll;
         yield* ops.markDiscarded(op!.id, 'discarded');
         network.down = false;
         google.requests.length = 0;
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(writes(google)).toEqual([]);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
         expect(yield* shownAt('e1')).toEqual(['cal-1 synced']);
         expect(google.eventOf('cal-1', 'e1')?.summary).not.toBe('Renamed');
       }),
@@ -6935,12 +6935,12 @@ describe("pending-op queue: a subtask's move undone under its parent's waiting m
         yield* TestClock.adjust('1 second');
         yield* move('s1', 'Pack the bags', 'list-2', 'list-1');
         yield* TestClock.adjust('1 second');
-        yield* mutations.discardPendingOp((yield* ops.listAll())[0]!.id);
+        yield* mutations.discardPendingOp((yield* ops.listAll)[0]!.id);
         network.down = false;
         yield* drainAll(mutations);
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* ops.listAll()).map(describeOp)).toEqual([]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* ops.listAll).map(describeOp)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly list_id: string;
           readonly parent_id: string | null;
@@ -6993,14 +6993,14 @@ describe('pending-op queue: what review round 11 found', () => {
           });
           yield* moveTask('p', 'Trip', 'list-1', 'list-2');
           yield* mutations.deleteTask({ accountId: ACCOUNT_ID, taskId: 'p', taskListId: 'list-2' });
-          const subtaskDelete = (yield* ops.listAll()).find(
+          const subtaskDelete = (yield* ops.listAll).find(
             (op) => op.kind === 'deleteTask' && op.eventId === 's2',
           );
           yield* mutations.discardPendingOp(subtaskDelete!.id);
           // The parent's delete goes; the other subtask's own, queued with
           // the parent's, stays.
           expect(
-            (yield* ops.listAll()).filter((op) => op.kind === 'deleteTask').map((op) => op.eventId),
+            (yield* ops.listAll).filter((op) => op.kind === 'deleteTask').map((op) => op.eventId),
           ).toEqual(['s1']);
           network.down = false;
           yield* drainAll(mutations);
@@ -7031,7 +7031,7 @@ describe('pending-op queue: what review round 11 found', () => {
         });
         google.moveTaskServerSide('list-1', 't1', { destination: 'list-2' });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         yield* mutations.completeTask({
           accountId: ACCOUNT_ID,
           status: 'completed',
@@ -7042,7 +7042,7 @@ describe('pending-op queue: what review round 11 found', () => {
         google.fault = (call) =>
           call.method !== 'GET' && call.url.includes('/lists/list-2/') ? 'refused' : undefined;
         yield* drainAll(mutations);
-        const tick = (yield* ops.listAll()).find((op) => op.kind === 'completeTask');
+        const tick = (yield* ops.listAll).find((op) => op.kind === 'completeTask');
         yield* mutations.discardPendingOp(tick!.id);
         const rows = yield* (yield* SqlClient)<{
           readonly list_id: string;
@@ -7072,15 +7072,15 @@ describe('pending-op queue: what review round 11 found', () => {
           network.down = true;
           yield* moveE1(mutations, 'cal-1', 'cal-2');
           yield* TestClock.adjust('1 minute');
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           yield* moveE1(mutations, 'cal-2', 'cal-1');
           yield* moveE1(mutations, 'cal-1', 'cal-2');
           yield* moveE1(mutations, 'cal-2', 'cal-1');
           network.down = false;
           yield* drainAll(mutations);
           yield* TestClock.adjust('1 minute');
-          yield* (yield* SyncEngine).syncAll();
-          expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+          yield* (yield* SyncEngine).syncAll;
+          expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
           expect(yield* shownAt('e1')).toEqual([]);
         }),
       );
@@ -7101,8 +7101,8 @@ describe('pending-op queue: what review round 11 found', () => {
             ? 'refused'
             : undefined;
         yield* moveE1(mutations, 'cal-1', 'cal-2');
-        yield* mutations.processPendingOps();
-        const [move] = yield* ops.listAll();
+        yield* mutations.processPendingOps;
+        const [move] = yield* ops.listAll;
         expect([move?.dispatchedAt !== undefined, move?.discarded]).toEqual([true, undefined]);
         // While something else holds the gate, as a running drain does.
         const seen = yield* mutations.whileQueueHeld(
@@ -7136,7 +7136,7 @@ describe('pending-op queue: what review round 11 found', () => {
           const id = googleInstanceId('r1', slot, false);
           google.patchEventServerSide('cal-1', id, { location: 'Studio 2' });
           yield* TestClock.adjust('1 minute');
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           network.down = true;
           yield* mutations.deleteRecurring({
             ...R1,
@@ -7151,9 +7151,9 @@ describe('pending-op queue: what review round 11 found', () => {
           });
           google.patchEventServerSide('cal-1', id, { location: 'Studio 3' });
           yield* TestClock.adjust('1 minute');
-          yield* (yield* SyncEngine).syncAll();
+          yield* (yield* SyncEngine).syncAll;
           expect(yield* shownAt(id)).toEqual([]);
-          const cut = (yield* ops.listAll()).find(
+          const cut = (yield* ops.listAll).find(
             (op) => op.kind === 'update' && op.eventId === 'r1',
           );
           expect(cut?.beforeOverrides?.map((copy) => [copy.id, copy.location])).toEqual([
@@ -7190,7 +7190,7 @@ describe('pending-op queue: deleting an event that repeats no more here', () => 
         });
         yield* mutations.updateRecurring({ ...series, changes: { recurrence: null } });
         yield* mutations.deleteEvent({ accountId: ACCOUNT_ID, calendarId: 'cal-1', eventId: 'r1' });
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([
           'delete r1 in cal-1',
         ]);
         network.down = false;
@@ -7217,7 +7217,7 @@ describe('pending-op queue: a move that landed after the event moved on', () => 
         const mutations = yield* EventMutations;
         lostThenRefused(google, (call) => call.url.includes('/move'));
         yield* moveE1(mutations, 'cal-1', 'cal-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* moveE1(mutations, 'cal-2', 'cal-1');
         google.patchEventServerSide('cal-2', 'e1', { summary: 'Renamed elsewhere' });
         // The first move's retry finds the event in its destination.
@@ -7226,7 +7226,7 @@ describe('pending-op queue: a move that landed after the event moved on', () => 
         // The move back never reached Google: given up, the event is in
         // cal-2 again, as Google has it.
         yield* discardAll(mutations);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly calendar_id: string;
           readonly sync_status: string;
@@ -7258,7 +7258,7 @@ describe('pending-op queue: a delete made after a move there and back', () => {
         yield* mutations.deleteEvent({ accountId: ACCOUNT_ID, calendarId: 'cal-1', eventId: 'e1' });
         network.down = false;
         yield* drainAll(mutations);
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         expect(google.eventOf('cal-1', 'e1')?.status).toBe('cancelled');
       }),
     );
@@ -7283,7 +7283,7 @@ describe('pending-op queue: a pull of the calendar a moving series leaves', () =
         const id = googleInstanceId('r1', slot, false);
         google.patchEventServerSide('cal-1', id, { location: 'Studio 2' });
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         network.down = true;
         yield* mutations.deleteRecurring({ ...R1, originalStartUtc: slot, scope: 'instance' });
         yield* mutations.moveEvent({
@@ -7294,14 +7294,14 @@ describe('pending-op queue: a pull of the calendar a moving series leaves', () =
         });
         google.expireSyncTokens('cal-1');
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* ops.listAll()).map((op) => [op.kind, op.baseEtag])).toEqual([
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* ops.listAll).map((op) => [op.kind, op.baseEtag])).toEqual([
           ['move', undefined],
           ['delete', undefined],
         ]);
         network.down = false;
         yield* drainAll(mutations);
-        expect((yield* ops.listAll()).map(describeOp)).toEqual([]);
+        expect((yield* ops.listAll).map(describeOp)).toEqual([]);
         expect(google.eventOf('cal-2', id)?.status).toBe('cancelled');
       }),
     );
@@ -7331,9 +7331,9 @@ describe('pending-op queue: a move given up after it was sent', () => {
           taskId: 's2',
           taskListId: 'list-1',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* discardAll(mutations);
-        expect((yield* ops.listAll()).map((op) => [op.kind, op.discarded])).toEqual([
+        expect((yield* ops.listAll).map((op) => [op.kind, op.discarded])).toEqual([
           ['moveTask', true],
         ]);
         yield* mutations.updateTask({
@@ -7348,7 +7348,7 @@ describe('pending-op queue: a move given up after it was sent', () => {
         // Never sent again: found in its destination, and the rename after it.
         expect(writes(google)).toEqual(['PATCH lists/list-2/tasks/s2']);
         expect(google.taskOf('list-2', 's2')?.title).toBe('Pack the bags');
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
       }),
     );
   });
@@ -7381,7 +7381,7 @@ describe('pending-op queue: gaps the sequences found in series, closed since', (
         google.fault = (call) =>
           call.method === 'DELETE' && call.url.endsWith('/events/r2') ? 'refused' : undefined;
         yield* drainAll(mutations);
-        const remove = (yield* ops.listAll()).find((op) => op.eventId === 'r2')!;
+        const remove = (yield* ops.listAll).find((op) => op.eventId === 'r2')!;
         yield* mutations.discardPendingOp(remove.id);
         expect(google.eventOf('cal-2', googleInstanceId('r2', R2_START + DAY, false))?.status).toBe(
           'confirmed',
@@ -7425,8 +7425,8 @@ describe('pending-op queue: gaps the sequences found in series, closed since', (
         network.down = false;
         yield* drainAll(mutations);
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
-        expect((yield* (yield* PendingOpRepo).listAll()).map(describeOp)).toEqual([]);
+        yield* (yield* SyncEngine).syncAll;
+        expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
         const rows = yield* (yield* SqlClient)<{
           readonly calendar_id: string;
           readonly id: string;
@@ -7456,7 +7456,7 @@ describe('pending-op queue: gaps the sequences found in series, closed since', (
       Effect.gen(function* () {
         const mutations = yield* EventMutations;
         yield* moveE1(mutations, 'cal-1', 'cal-2');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* discardAll(mutations);
         google.fault = undefined;
         yield* mutations.updateEvent({
@@ -7467,9 +7467,9 @@ describe('pending-op queue: gaps the sequences found in series, closed since', (
         });
         yield* drainAll(mutations);
         yield* TestClock.adjust('1 minute');
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         expect(google.eventOf('cal-2', 'e1')?.summary).toBe('Standup (new room)');
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }),
     );
   });

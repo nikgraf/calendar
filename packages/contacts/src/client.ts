@@ -47,7 +47,7 @@ export const contactsReadable = (authorization: ContactsAuthorization): boolean 
 
 export interface ContactsClientShape {
   /** Every contact with a birthday, email or not. */
-  readonly birthdays: () => Effect.Effect<ReadonlyArray<DeviceBirthdayJson>, ContactsError>;
+  readonly birthdays: Effect.Effect<ReadonlyArray<DeviceBirthdayJson>, ContactsError>;
   /**
    * Fires whenever the device address book changed (any app) — a hint
    * to refetch the snapshot, not a correctness mechanism. Empty where
@@ -55,10 +55,10 @@ export interface ContactsClientShape {
    */
   readonly changes: Stream.Stream<void>;
   /** Triggers the OS prompt when undetermined; resolves to the outcome. */
-  readonly requestAccess: () => Effect.Effect<boolean, ContactsError>;
+  readonly requestAccess: Effect.Effect<boolean, ContactsError>;
   /** Every contact with an email, one row per address. */
-  readonly snapshot: () => Effect.Effect<ReadonlyArray<DeviceContactJson>, ContactsError>;
-  readonly status: () => Effect.Effect<ContactsAuthorization, ContactsError>;
+  readonly snapshot: Effect.Effect<ReadonlyArray<DeviceContactJson>, ContactsError>;
+  readonly status: Effect.Effect<ContactsAuthorization, ContactsError>;
 }
 
 export class ContactsClient extends Context.Service<ContactsClient, ContactsClientShape>()(
@@ -107,13 +107,14 @@ export const makeContactsClient = (
     );
 
   return {
-    birthdays: () =>
-      Effect.map(call(CONTACTS_METHODS.birthdays, BirthdaysResult), (r) => r.birthdays),
+    birthdays: Effect.map(call(CONTACTS_METHODS.birthdays, BirthdaysResult), (r) => r.birthdays),
     changes,
-    requestAccess: () =>
-      Effect.map(call(CONTACTS_METHODS.requestAccess, RequestAccessResult), (r) => r.granted),
-    snapshot: () => Effect.map(call(CONTACTS_METHODS.snapshot, SnapshotResult), (r) => r.contacts),
-    status: () => Effect.map(call(CONTACTS_METHODS.status, StatusResult), (r) => r.authorization),
+    requestAccess: Effect.map(
+      call(CONTACTS_METHODS.requestAccess, RequestAccessResult),
+      (r) => r.granted,
+    ),
+    snapshot: Effect.map(call(CONTACTS_METHODS.snapshot, SnapshotResult), (r) => r.contacts),
+    status: Effect.map(call(CONTACTS_METHODS.status, StatusResult), (r) => r.authorization),
   };
 };
 
@@ -126,11 +127,11 @@ export const unavailableContactsClient = (reason: string): ContactsClientShape =
   const fail = <A>(): Effect.Effect<A, ContactsError> =>
     Effect.fail(new ContactsUnavailableError({ message: reason }));
   return {
-    birthdays: () => fail(),
+    birthdays: fail(),
     changes: Stream.empty,
-    requestAccess: () => fail(),
-    snapshot: () => fail(),
-    status: () => Effect.succeed('unavailable' as const),
+    requestAccess: fail(),
+    snapshot: fail(),
+    status: Effect.succeed('unavailable' as const),
   };
 };
 

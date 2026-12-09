@@ -177,7 +177,7 @@ const requestFromRow = (row: RequestRow): AgentRequestRecord => {
 };
 
 export interface AgentRepoShape {
-  readonly count: () => Effect.Effect<number, SqlError>;
+  readonly count: Effect.Effect<number, SqlError>;
   readonly findByTokenHash: (tokenHash: string) => Effect.Effect<AgentRecord | undefined, SqlError>;
   readonly get: (id: string) => Effect.Effect<AgentRecord | undefined, SqlError>;
   readonly insert: (agent: {
@@ -187,7 +187,7 @@ export interface AgentRepoShape {
     readonly policy: AgentPolicy;
     readonly tokenHash: string;
   }) => Effect.Effect<void, SqlError>;
-  readonly list: () => Effect.Effect<ReadonlyArray<AgentRecord>, SqlError>;
+  readonly list: Effect.Effect<ReadonlyArray<AgentRecord>, SqlError>;
   readonly remove: (id: string) => Effect.Effect<void, SqlError>;
   readonly setName: (id: string, name: string) => Effect.Effect<void, SqlError>;
   readonly setPolicy: (id: string, policy: AgentPolicy) => Effect.Effect<void, SqlError>;
@@ -201,11 +201,10 @@ const encodePolicy = (policy: AgentPolicy): string => JSON.stringify(policy);
 const makeAgentRepo: Effect.Effect<AgentRepoShape, never, SqlClient> = Effect.gen(function* () {
   const sql = yield* SqlClient;
   return {
-    count: () =>
-      Effect.map(
-        sql<{ readonly total: number }>`SELECT COUNT(*) AS total FROM agents`,
-        (rows) => rows[0]?.total ?? 0,
-      ),
+    count: Effect.map(
+      sql<{ readonly total: number }>`SELECT COUNT(*) AS total FROM agents`,
+      (rows) => rows[0]?.total ?? 0,
+    ),
     findByTokenHash: (tokenHash) =>
       Effect.map(sql<AgentRow>`SELECT * FROM agents WHERE token_hash = ${tokenHash}`, (rows) =>
         rows[0] ? agentFromRow(rows[0]) : undefined,
@@ -217,10 +216,9 @@ const makeAgentRepo: Effect.Effect<AgentRepoShape, never, SqlClient> = Effect.ge
     insert: (agent) =>
       Effect.asVoid(sql`INSERT INTO agents (id, name, token_hash, policy, created_at)
         VALUES (${agent.id}, ${agent.name}, ${agent.tokenHash}, ${encodePolicy(agent.policy)}, ${agent.createdAt})`),
-    list: () =>
-      Effect.map(sql<AgentRow>`SELECT * FROM agents ORDER BY created_at, id`, (rows) =>
-        rows.map(agentFromRow),
-      ),
+    list: Effect.map(sql<AgentRow>`SELECT * FROM agents ORDER BY created_at, id`, (rows) =>
+      rows.map(agentFromRow),
+    ),
     remove: (id) => Effect.asVoid(sql`DELETE FROM agents WHERE id = ${id}`),
     setName: (id, name) => Effect.asVoid(sql`UPDATE agents SET name = ${name} WHERE id = ${id}`),
     setPolicy: (id, policy) =>
@@ -259,7 +257,7 @@ export interface AgentRequestRepoShape {
     request: AgentRequestRecord & { readonly dedupeKey: string },
   ) => Effect.Effect<void, SqlError>;
   readonly list: (limit: number) => Effect.Effect<ReadonlyArray<AgentRequestRecord>, SqlError>;
-  readonly listPending: () => Effect.Effect<ReadonlyArray<AgentRequestRecord>, SqlError>;
+  readonly listPending: Effect.Effect<ReadonlyArray<AgentRequestRecord>, SqlError>;
   /**
    * Bounds the log: the newest `keep` finished writes and, counted apart,
    * the newest `keepBlocked` refusals — so an agent hammering at a closed
@@ -345,12 +343,11 @@ const makeAgentRequestRepo: Effect.Effect<AgentRequestRepoShape, never, SqlClien
             ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
           (rows) => rows.map(requestFromRow),
         ),
-      listPending: () =>
-        Effect.map(
-          sql<RequestRow>`SELECT * FROM agent_requests WHERE status = 'pending'
+      listPending: Effect.map(
+        sql<RequestRow>`SELECT * FROM agent_requests WHERE status = 'pending'
             ORDER BY created_at, id`,
-          (rows) => rows.map(requestFromRow),
-        ),
+        (rows) => rows.map(requestFromRow),
+      ),
       prune: (keep, keepBlocked) =>
         Effect.gen(function* () {
           yield* sql`DELETE FROM agent_requests

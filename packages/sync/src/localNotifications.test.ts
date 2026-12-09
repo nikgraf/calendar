@@ -60,11 +60,10 @@ const immediateSink = () => {
   const shown: Array<string> = [];
   let asked = 0;
   const sink: NotificationSinkShape = {
-    ensurePermission: () =>
-      Effect.sync(() => {
-        asked += 1;
-        return true;
-      }),
+    ensurePermission: Effect.sync(() => {
+      asked += 1;
+      return true;
+    }),
     kind: 'immediate',
     show: (planned) => Effect.sync(() => void shown.push(planned.key)),
   };
@@ -104,11 +103,10 @@ const scheduledSink = (
         }),
       );
     },
-    ensurePermission: () =>
-      Effect.sync(() => {
-        asked += 1;
-        return granted;
-      }),
+    ensurePermission: Effect.sync(() => {
+      asked += 1;
+      return granted;
+    }),
     kind: 'scheduled',
     replaceSchedule: (planned) => {
       calls.push('replace');
@@ -296,11 +294,11 @@ describe('LocalNotifications', () => {
       yield* enableBirthdays;
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-03T10:00:00Z');
-      yield* notifications.run();
-      yield* notifications.run();
+      yield* notifications.run;
+      yield* notifications.run;
       expect(shown).toEqual(['birthday:device:a:2026-03-04:1']);
       yield* TestClock.adjust('24 hours');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual(['birthday:device:a:2026-03-04:1', 'birthday:device:a:2026-03-04:0']);
     }).pipe(Effect.provide(testLayer(sink)));
   });
@@ -317,9 +315,9 @@ describe('LocalNotifications', () => {
       ]);
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-03T10:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       yield* TestClock.adjust('24 hours');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual(['birthday:device:a:2026-03-04:1']);
     }).pipe(Effect.provide(testLayer(sink)));
   });
@@ -330,7 +328,7 @@ describe('LocalNotifications', () => {
       yield* enableBirthdays;
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules.at(-1)?.map((plan) => plan.key)).toEqual([
         'birthday:device:a:2026-03-04:1',
         'birthday:device:a:2026-03-04:0',
@@ -338,7 +336,7 @@ describe('LocalNotifications', () => {
       yield* writeBirthdayReminderOverrides([
         { day: 4, displayName: 'Alice', month: 3, reminders: [] },
       ]);
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules.at(-1)).toEqual([]);
     }).pipe(Effect.provide(testLayer(scheduled.sink)));
   });
@@ -349,8 +347,8 @@ describe('LocalNotifications', () => {
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-01T12:00:00Z');
       // Event notifications are on by default: nothing else needs enabling.
-      yield* notifications.run();
-      yield* notifications.run();
+      yield* notifications.run;
+      yield* notifications.run;
       expect(asked()).toBe(1);
       expect(yield* (yield* DeviceSettingsRepo).get('localNotifications.permissionAsked')).toBe(
         true,
@@ -367,7 +365,7 @@ describe('LocalNotifications', () => {
         includeAppleReminders: true,
         time: '09:00',
       });
-      yield* (yield* LocalNotifications).run();
+      yield* (yield* LocalNotifications).run;
       expect(asked()).toBe(0);
     }).pipe(Effect.provide(testLayer(sink)));
   });
@@ -376,7 +374,7 @@ describe('LocalNotifications', () => {
     const { asked, sink } = immediateSink();
     return Effect.gen(function* () {
       yield* writeEventNotificationSettings({ enabled: false, includeAppleCalendar: false });
-      yield* (yield* LocalNotifications).run();
+      yield* (yield* LocalNotifications).run;
       expect(asked()).toBe(1);
     }).pipe(Effect.provide(testLayer(sink)));
   });
@@ -388,7 +386,7 @@ describe('LocalNotifications', () => {
       const notifications = yield* LocalNotifications;
       // 09:00 on the 4th is 2 h old (fires); 09:00 on the 3rd is 26 h old (dropped).
       yield* setClock('2026-03-04T11:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual(['birthday:device:a:2026-03-04:0']);
     }).pipe(Effect.provide(testLayer(sink)));
   });
@@ -399,11 +397,11 @@ describe('LocalNotifications', () => {
       yield* seedGoogle(standup);
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-03T08:40:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([]);
       yield* TestClock.adjust('10 minutes');
-      yield* notifications.run();
-      yield* notifications.run();
+      yield* notifications.run;
+      yield* notifications.run;
       expect(shown).toEqual([STANDUP_KEY]);
 
       // Seen first 20 minutes into the event: "In 10 minutes" would be noise.
@@ -415,7 +413,7 @@ describe('LocalNotifications', () => {
       });
       yield* (yield* EventRepo).upsertMany([late]);
       yield* TestClock.adjust('80 minutes');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([STANDUP_KEY]);
     }).pipe(Effect.provide(testLayer(sink)));
   });
@@ -425,7 +423,7 @@ describe('LocalNotifications', () => {
     return Effect.gen(function* () {
       yield* seedGoogle(new EventRecord({ ...standup, id: 'plain', reminders: undefined }));
       yield* setClock('2026-03-03T08:30:00Z');
-      yield* (yield* LocalNotifications).run();
+      yield* (yield* LocalNotifications).run;
       expect(shown).toEqual([`event:acc-1/cal-1/plain:${String(standup.startUtc)}:30`]);
     }).pipe(Effect.provide(testLayer(sink)));
   });
@@ -439,8 +437,8 @@ describe('LocalNotifications', () => {
         yield* seedGoogle(standup);
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-01T12:00:00Z');
-        yield* notifications.run();
-        yield* notifications.run();
+        yield* notifications.run;
+        yield* notifications.run;
         expect(scheduled.schedules).toHaveLength(1);
         expect(scheduled.schedules[0]!.map((plan) => plan.key)).toEqual([
           STANDUP_KEY,
@@ -450,7 +448,7 @@ describe('LocalNotifications', () => {
         expect(scheduled.asked()).toBe(1);
 
         yield* writeEventNotificationSettings({ enabled: false, includeAppleCalendar: false });
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.schedules).toHaveLength(2);
         expect(scheduled.schedules[1]!.map((plan) => plan.key)).toEqual([
           'birthday:device:a:2026-03-04:1',
@@ -464,8 +462,8 @@ describe('LocalNotifications', () => {
             { leadDays: 1, time: '09:00' },
           ],
         });
-        yield* notifications.run();
-        yield* notifications.run();
+        yield* notifications.run;
+        yield* notifications.run;
         expect(scheduled.schedules).toHaveLength(3);
         expect(scheduled.schedules[2]).toEqual([]);
       }).pipe(Effect.provide(testLayer(scheduled.sink)));
@@ -481,15 +479,15 @@ describe('LocalNotifications', () => {
         yield* seedGoogle(standup);
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-01T12:00:00Z');
-        yield* notifications.run();
-        yield* notifications.run();
+        yield* notifications.run;
+        yield* notifications.run;
         expect(scheduled.schedules).toHaveLength(1);
         // Asked both times, nothing over yet.
         expect(scheduled.dismissed).toEqual([]);
         // The hand-over first, so a slow dismissal never delays it.
         expect(scheduled.calls).toEqual(['replace', 'dismiss', 'dismiss']);
         yield* TestClock.adjust('3 days');
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([STANDUP_KEY]);
       }).pipe(Effect.provide(testLayer(scheduled.sink)));
     },
@@ -505,14 +503,14 @@ describe('LocalNotifications', () => {
       yield* seedGoogle(standup);
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules).toHaveLength(1);
       expect(scheduled.dismissed).toEqual([]);
       expect(yield* (yield* DeviceSettingsRepo).get('localNotifications.scheduled')).toContain(
         STANDUP_KEY,
       );
       yield* TestClock.adjust('1 minute');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.dismissed).toEqual([STANDUP_KEY]);
     }).pipe(Effect.provide(testLayer(scheduled.sink)));
   });
@@ -531,7 +529,7 @@ describe('LocalNotifications', () => {
         });
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-01T12:00:00Z');
-        yield* notifications.run();
+        yield* notifications.run;
         // Still scheduled with its deadline, so switching back on works at once.
         expect(scheduled.schedules[0]![0]!.dismissAt).toBe(standup.endUtc);
         expect(scheduled.dismissed).toEqual([]);
@@ -541,7 +539,7 @@ describe('LocalNotifications', () => {
           includeAppleCalendar: false,
         });
         yield* TestClock.adjust('1 minute');
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([STANDUP_KEY]);
         expect(scheduled.schedules).toHaveLength(1);
       }).pipe(Effect.provide(testLayer(scheduled.sink)));
@@ -555,7 +553,7 @@ describe('LocalNotifications', () => {
       yield* seedGoogle(standup);
       yield* writeEventNotificationSettings({ enabled: false, includeAppleCalendar: false });
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* (yield* LocalNotifications).run();
+      yield* (yield* LocalNotifications).run;
       // Nothing new is planned, yet "Remove When Over" (unset: on) still applies.
       expect(scheduled.schedules).toEqual([[]]);
       expect(scheduled.dismissed).toEqual([STANDUP_KEY]);
@@ -568,7 +566,7 @@ describe('LocalNotifications', () => {
     return Effect.gen(function* () {
       yield* seedGoogle(standup);
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* (yield* LocalNotifications).run();
+      yield* (yield* LocalNotifications).run;
       expect(scheduled.schedules).toEqual([]);
       expect(scheduled.dismissed).toEqual([STANDUP_KEY]);
       expect(yield* (yield* DeviceSettingsRepo).get('localNotifications.scheduled')).toBeNull();
@@ -581,11 +579,11 @@ describe('LocalNotifications', () => {
       yield* seedGoogle(standup);
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules[0]![0]!.dismissAt).toBe(standup.endUtc);
       const longer = new EventRecord({ ...standup, endUtc: standup.endUtc + 3_600_000 });
       yield* (yield* EventRepo).upsertMany([longer]);
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules).toHaveLength(2);
       expect(scheduled.schedules[1]![0]!.dismissAt).toBe(longer.endUtc);
     }).pipe(Effect.provide(testLayer(scheduled.sink)));
@@ -600,7 +598,7 @@ describe('LocalNotifications', () => {
         yield* seedTasks(rent, callBank);
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-01T12:00:00Z');
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.schedules[0]!.map((plan) => [plan.key, plan.fireAt])).toEqual([
           [STANDUP_KEY, Date.parse('2026-03-03T08:50:00Z')],
           [RENT_KEY, Date.parse('2026-03-03T09:00:00Z')],
@@ -623,7 +621,7 @@ describe('LocalNotifications', () => {
           includeAppleReminders: false,
           time: '07:30',
         });
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.schedules[1]!.map((plan) => [plan.key, plan.fireAt])).toEqual([
           [RENT_KEY, Date.parse('2026-03-03T07:30:00Z')],
           [STANDUP_KEY, Date.parse('2026-03-03T08:50:00Z')],
@@ -638,7 +636,7 @@ describe('LocalNotifications', () => {
       yield* seedTasks(rent);
       yield* setClock('2026-03-01T12:00:00Z');
       const notifications = yield* LocalNotifications;
-      yield* notifications.start();
+      yield* notifications.start;
       yield* TestClock.adjust('1 second');
       expect(scheduled.schedules.map((plans) => plans.map((plan) => plan.key))).toEqual([
         [RENT_KEY],
@@ -661,7 +659,7 @@ describe('LocalNotifications', () => {
         yield* seedTasks(rent, callBank);
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-03T15:00:00Z');
-        yield* notifications.run();
+        yield* notifications.run;
         // Both still open: both stay.
         expect(scheduled.dismissed).toEqual([]);
         yield* done(rent);
@@ -672,7 +670,7 @@ describe('LocalNotifications', () => {
           includeAppleReminders: true,
           time: '09:00',
         });
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([RENT_KEY]);
         yield* writeTaskNotificationSettings({
           dismissRemindersWhenDone: true,
@@ -680,7 +678,7 @@ describe('LocalNotifications', () => {
           includeAppleReminders: true,
           time: '09:00',
         });
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([RENT_KEY, BANK_KEY]);
       }).pipe(Effect.provide(testLayer(scheduled.sink)));
     },
@@ -702,7 +700,7 @@ describe('LocalNotifications', () => {
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-03T15:00:00Z');
         yield* (yield* TaskRepo).removeTask('acc-1', 'inbox', 'rent');
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([]);
         yield* writeTaskNotificationSettings({
           enabled: false,
@@ -711,10 +709,10 @@ describe('LocalNotifications', () => {
         });
         // Gone for a moment is not gone: a move from another device lands
         // list by list. Gone for a minute is.
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([]);
         yield* TestClock.adjust('1 minute');
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([RENT_KEY]);
       }).pipe(Effect.provide(testLayer(scheduled.sink)));
     },
@@ -731,13 +729,13 @@ describe('LocalNotifications', () => {
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-03T15:00:00Z');
         yield* taskRepo.upsertTasks([new TaskRecord({ ...callBank, dueDate: '2026-03-04' })], 1);
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([]);
         yield* taskRepo.upsertTasks(
           [new TaskRecord({ ...callBank, dueUtc: Date.parse('2026-03-04T14:00:00Z') })],
           1,
         );
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([BANK_KEY]);
       }).pipe(Effect.provide(testLayer(scheduled.sink)));
     },
@@ -751,7 +749,7 @@ describe('LocalNotifications', () => {
       yield* taskRepo.upsertLists([home], 1);
       yield* taskRepo.upsertTasks([new TaskRecord({ ...rent, listId: 'home' })], 1);
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* (yield* LocalNotifications).run();
+      yield* (yield* LocalNotifications).run;
       expect(scheduled.schedules.map((plans) => plans.map((plan) => plan.key))).toEqual([
         [RENT_KEY],
       ]);
@@ -772,14 +770,14 @@ describe('LocalNotifications', () => {
         // Moved: the same id on another list, the inbox row gone.
         yield* taskRepo.removeTask('acc-1', 'inbox', 'rent');
         yield* taskRepo.upsertTasks([new TaskRecord({ ...rent, listId: 'home' })], 1);
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([]);
         // Re-dated: the notification spoke of the 3rd.
         yield* taskRepo.upsertTasks(
           [new TaskRecord({ ...rent, dueDate: '2026-03-04', listId: 'home' })],
           1,
         );
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.dismissed).toEqual([RENT_KEY]);
       }).pipe(Effect.provide(testLayer(scheduled.sink)));
     },
@@ -793,11 +791,11 @@ describe('LocalNotifications', () => {
         yield* seedTasks(rent);
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-03T08:00:00Z');
-        yield* notifications.run();
+        yield* notifications.run;
         expect(shown).toEqual([]);
         // 09:00 fell between two passes: a Mac asleep through it catches up.
         yield* TestClock.adjust('2 hours');
-        yield* notifications.run();
+        yield* notifications.run;
         expect(shown).toEqual([RENT_KEY]);
         // Created at 10:00 and due today: its 09:00 was never missed.
         yield* (yield* TaskRepo).upsertTasks(
@@ -811,7 +809,7 @@ describe('LocalNotifications', () => {
           ],
           1,
         );
-        yield* notifications.run();
+        yield* notifications.run;
         expect(shown).toEqual([RENT_KEY]);
         // Nor is a notify time moved to earlier than now.
         yield* writeTaskNotificationSettings({
@@ -819,7 +817,7 @@ describe('LocalNotifications', () => {
           includeAppleReminders: true,
           time: '09:30',
         });
-        yield* notifications.run();
+        yield* notifications.run;
         expect(shown).toEqual([RENT_KEY]);
       }).pipe(Effect.provide(testLayer(sink)));
     },
@@ -834,16 +832,16 @@ describe('LocalNotifications', () => {
         const notifications = yield* LocalNotifications;
         // Task notifications first planned the day before; today's pass runs before the pull.
         yield* setClock('2026-03-02T10:00:00Z');
-        yield* notifications.run();
+        yield* notifications.run;
         yield* TestClock.adjust('24 hours');
-        yield* notifications.run();
+        yield* notifications.run;
         expect(shown).toEqual([]);
         // Created on the phone last night and pulled now: its 09:00 was real.
         yield* (yield* TaskRepo).upsertTasks(
           [new TaskRecord({ ...rent, updatedAt: Date.parse('2026-03-02T22:00:00Z') })],
           1,
         );
-        yield* notifications.run();
+        yield* notifications.run;
         expect(shown).toEqual([RENT_KEY]);
         // Created on the phone just now and due today: nothing was missed.
         yield* (yield* TaskRepo).upsertTasks(
@@ -857,7 +855,7 @@ describe('LocalNotifications', () => {
           ],
           1,
         );
-        yield* notifications.run();
+        yield* notifications.run;
         expect(shown).toEqual([RENT_KEY]);
       }).pipe(Effect.provide(testLayer(sink)));
     },
@@ -869,9 +867,9 @@ describe('LocalNotifications', () => {
       yield* seedTasks();
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-02T10:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       yield* TestClock.adjust('24 hours');
-      yield* notifications.run();
+      yield* notifications.run;
       // Re-dated here at 10:00: the row keeps the server's old stamp until
       // the push lands; the queued op dates the edit.
       yield* (yield* TaskRepo).upsertTasks([rent], 1);
@@ -888,14 +886,14 @@ describe('LocalNotifications', () => {
           taskListId: 'inbox',
         }),
       );
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([]);
       yield* (yield* PendingOpRepo).remove('op-rent');
       yield* (yield* TaskRepo).upsertTasks(
         [new TaskRecord({ ...rent, updatedAt: Date.parse('2026-03-03T10:00:00Z') })],
         1,
       );
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([]);
     }).pipe(Effect.provide(testLayer(sink)));
   });
@@ -906,9 +904,9 @@ describe('LocalNotifications', () => {
       yield* seedTasks(callBank);
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-03T08:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       yield* TestClock.adjust(Duration.minutes(361));
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([BANK_KEY]);
       yield* (yield* TaskRepo).upsertTasks(
         [
@@ -920,10 +918,10 @@ describe('LocalNotifications', () => {
         ],
         1,
       );
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([BANK_KEY]);
       yield* TestClock.adjust('2 hours');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([
         BANK_KEY,
         `task:${APPLE_REMINDERS_ACCOUNT_ID}/bank@${String(Date.parse('2026-03-03T16:00:00Z'))}`,
@@ -994,12 +992,12 @@ describe('LocalNotifications', () => {
       // setting leaves Apple Calendar out, planned once it includes it, and
       // shown when its moment comes.
       yield* setClock('2026-03-03T08:30:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       yield* writeEventNotificationSettings({ enabled: true, includeAppleCalendar: true });
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([]);
       yield* TestClock.adjust('16 minutes');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(shown).toEqual([
         `event:${APPLE_CALENDAR_ACCOUNT_ID}/ek-home/ek-dentist:${String(dentist.startUtc)}:15`,
       ]);
@@ -1021,9 +1019,9 @@ describe('LocalNotifications', () => {
       yield* enableBirthdays;
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules).toHaveLength(0);
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules).toHaveLength(1);
       // Same keys, later delivery time: the OS must hear about it.
       yield* writeBirthdayReminderSettings({
@@ -1033,7 +1031,7 @@ describe('LocalNotifications', () => {
           { leadDays: 1, time: '15:00' },
         ],
       });
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules).toHaveLength(2);
       expect(scheduled.schedules[1]![0]!.fireAt).toBe(Date.parse('2026-03-03T15:00:00Z'));
     }).pipe(Effect.provide(testLayer(scheduled.sink)));
@@ -1046,10 +1044,10 @@ describe('LocalNotifications', () => {
       yield* enableBirthdays;
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       // Landed in Tokyo with the app still running.
       zone = 'Asia/Tokyo';
-      yield* notifications.run();
+      yield* notifications.run;
       const [before, after] = scheduled.schedules.map((schedule) =>
         schedule.map((planned) => planned.fireAt),
       );
@@ -1074,11 +1072,11 @@ describe('LocalNotifications', () => {
           primary: 'Europe/Vienna',
           zones: ['device', 'Europe/Vienna'],
         });
-        yield* notifications.run();
+        yield* notifications.run;
         // The device entry as primary is whatever zone the pass reads: no second clock.
         yield* writeTimeZoneSettings({ primary: 'device', zones: ['device', 'Europe/Vienna'] });
         zone = 'Asia/Tokyo';
-        yield* notifications.run();
+        yield* notifications.run;
         expect(scheduled.schedules.map((schedule) => schedule.map((plan) => plan.body))).toEqual([
           ['In 10 minutes · 9:00 AM (10:00 AM Vienna)'],
           ['In 10 minutes · 6:00 PM'],
@@ -1109,7 +1107,7 @@ describe('LocalNotifications', () => {
         yield* enableBirthdays;
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-01T12:00:00Z');
-        const slow = yield* Effect.forkChild(notifications.run());
+        const slow = yield* Effect.forkChild(notifications.run);
         yield* Effect.yieldNow;
         yield* writeBirthdayReminderSettings({
           enabled: false,
@@ -1118,7 +1116,7 @@ describe('LocalNotifications', () => {
             { leadDays: 1, time: '09:00' },
           ],
         });
-        const disabling = yield* Effect.forkChild(notifications.run());
+        const disabling = yield* Effect.forkChild(notifications.run);
         yield* Effect.yieldNow;
         yield* Deferred.succeed(release, undefined);
         yield* Effect.all([Fiber.join(slow), Fiber.join(disabling)], { discard: true });
@@ -1147,13 +1145,13 @@ describe('LocalNotifications', () => {
       yield* seedGoogle(...events);
       const notifications = yield* LocalNotifications;
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules[0]!.map((plan) => plan.key)).toEqual(
         Array.from({ length: 60 }, (_, i) => key(i)),
       );
       // Ten of them delivered: the freed slots take the next ten.
       yield* TestClock.adjust('10 hours');
-      yield* notifications.run();
+      yield* notifications.run;
       expect(scheduled.schedules[1]!.map((plan) => plan.key)).toEqual(
         Array.from({ length: 60 }, (_, i) => key(i + 10)),
       );
@@ -1165,7 +1163,7 @@ describe('LocalNotifications', () => {
     return Effect.gen(function* () {
       yield* enableBirthdays;
       yield* setClock('2026-03-01T12:00:00Z');
-      yield* (yield* LocalNotifications).run();
+      yield* (yield* LocalNotifications).run;
       expect(scheduled.schedules).toEqual([]);
       expect(yield* (yield* DeviceSettingsRepo).get('localNotifications.scheduled')).toBeNull();
     }).pipe(Effect.provide(testLayer(scheduled.sink)));
@@ -1177,9 +1175,9 @@ const stubEngine = (syncAll: Effect.Effect<void, unknown, EventRepo>) =>
   Layer.effect(SyncEngine)(
     Effect.map(Effect.context<EventRepo>(), (context) => ({
       exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
-      start: () => Effect.void,
-      syncAll: () => Effect.orDie(Effect.provide(syncAll, context)),
-      syncNow: () => Effect.orDie(Effect.provide(syncAll, context)),
+      start: Effect.void,
+      syncAll: Effect.orDie(Effect.provide(syncAll, context)),
+      syncNow: Effect.orDie(Effect.provide(syncAll, context)),
     })),
   );
 
@@ -1187,13 +1185,13 @@ const stubEngine = (syncAll: Effect.Effect<void, unknown, EventRepo>) =>
 const stubMirrors = (passes: Array<unknown>) =>
   Layer.succeed(Mirrors, {
     createCalendar: () => Effect.die('not used'),
-    list: () => Effect.succeed([]),
+    list: Effect.succeed([]),
     preview: () => Effect.die('not used'),
     remove: () => Effect.void,
     run: (options) => Effect.sync(() => void passes.push(options?.budget)),
     save: () => Effect.die('not used'),
     setEnabled: () => Effect.void,
-    start: () => Effect.void,
+    start: Effect.void,
   });
 
 describe('backgroundRefresh', () => {

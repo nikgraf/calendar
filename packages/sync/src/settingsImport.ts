@@ -263,7 +263,7 @@ const planAccountVisibility = (document: SettingsDocument) =>
     // Accounts: the file's per-account section replaces what an earlier
     // import parked for that account; accounts the file does not mention
     // keep theirs.
-    const accounts = yield* accountRepo.list();
+    const accounts = yield* accountRepo.list;
     const existingPending = yield* readPendingVisibility;
     const google: Record<string, GooglePendingVisibility> = { ...existingPending.google };
     let appleCalendar: ReadonlyArray<AppleCalendarPref> | undefined = existingPending.appleCalendar;
@@ -447,7 +447,7 @@ export const importSettings = (
         yield* updateBirthdayReminderOverrides((current) =>
           joinOverrides(current, incomingOverrides),
         );
-        yield* Effect.forkDetach((yield* LocalNotifications).run());
+        yield* Effect.forkDetach((yield* LocalNotifications).run);
       }
       if (plan.screenPrivacy) {
         yield* platform.apply({ screenPrivacy: plan.screenPrivacy });

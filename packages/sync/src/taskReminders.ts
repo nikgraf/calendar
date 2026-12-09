@@ -56,7 +56,7 @@ export const loadTaskPlans = (
     // A queued task op dates the local edit the row carries under the
     // server's older stamp.
     const localEdits = new Map<string, number>();
-    for (const op of yield* (yield* PendingOpRepo).listAll()) {
+    for (const op of yield* (yield* PendingOpRepo).listAll) {
       if (op.taskListId !== undefined) {
         const key = `${op.accountId}/${op.eventId}`;
         localEdits.set(key, Math.max(localEdits.get(key) ?? 0, op.createdAt));

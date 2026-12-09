@@ -260,7 +260,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         }
         const subtasks = yield* taskRepo.listSubtasks(accountId, taskListId, taskId);
         const ids = new Set([taskId, ...subtasks.map((subtask) => subtask.id)]);
-        const all = yield* pendingOpRepo.listAll();
+        const all = yield* pendingOpRepo.listAll;
         // The tasks Google has under it: a queued reorder may have taken one out.
         const nested = new Set(
           (yield* taskRepo.listCopies(accountId))
@@ -376,7 +376,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         // placed by is not settled yet: undoing it could not reach this row.
         const involved = new Set([taskId, task.parentId, parentId, previousId]);
         if (
-          (yield* pendingOpRepo.listAll()).some(
+          (yield* pendingOpRepo.listAll).some(
             (op) =>
               op.kind === 'moveTask' && op.accountId === accountId && involved.has(op.eventId),
           )

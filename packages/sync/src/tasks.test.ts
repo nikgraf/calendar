@@ -197,16 +197,16 @@ describe('tasks sync', () => {
       const taskIds = Effect.map(repo.getWindow('2026-08-24', '2026-08-31'), (rows) =>
         rows.map((row) => row.id).sort(),
       );
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* taskIds).toEqual(['t-gone', 't1']);
       // The 404 pass: list-gone keeps its cached task, list-1 (sorted
       // after it) still syncs.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* listIds).toEqual(['list-gone', 'list-1']);
       expect(yield* taskIds).toEqual(['t-gone', 't1', 't2']);
       // Once Google stops naming it, the full list pass removes it.
       googleListsIt = false;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* listIds).toEqual(['list-1']);
       expect(yield* taskIds).toEqual(['t1', 't2']);
     }).pipe(noYield, Effect.provide(testLayer(client)));
@@ -221,7 +221,7 @@ describe('tasks sync', () => {
     return Effect.gen(function* () {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
 
@@ -234,9 +234,9 @@ describe('tasks sync', () => {
     return Effect.gen(function* () {
       yield* seedAccount(true);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const accounts = yield* AccountRepo;
-      const [account] = yield* accounts.list();
+      const [account] = yield* accounts.list;
       expect(account?.tasksEnabled).toBe(false);
       // Calendar sync keeps working: status is untouched.
       expect(account?.status).toBe('ok');
@@ -303,7 +303,7 @@ describe('completeTask', () => {
         taskId: 't1',
         taskListId: 'list-1',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(patches).toEqual(['t1:completed']);
       const repo = yield* TaskRepo;
       const [row] = yield* repo.getWindow('2026-08-24', '2026-08-31');
@@ -311,7 +311,7 @@ describe('completeTask', () => {
       expect(row?.title).toBe('Pay rent (server copy)');
       expect(row?.status).toBe('completed');
       const ops = yield* PendingOpRepo;
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
 
@@ -353,18 +353,18 @@ describe('completeTask', () => {
         taskId: 't1',
         taskListId: 'list-1',
       });
-      yield* mutations.processPendingOps();
-      yield* engine.syncAll();
+      yield* mutations.processPendingOps;
+      yield* engine.syncAll;
       expect(yield* status()).toBe('completed');
 
       patchOutcome = 'rejected';
       const ops = yield* PendingOpRepo;
-      for (const op of yield* ops.listAll()) {
+      for (const op of yield* ops.listAll) {
         yield* ops.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
-      expect(yield* ops.listAll()).toHaveLength(0);
-      yield* engine.syncAll();
+      yield* mutations.processPendingOps;
+      expect(yield* ops.listAll).toHaveLength(0);
+      yield* engine.syncAll;
       expect(yield* status()).toBe('needsAction');
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
@@ -386,7 +386,7 @@ describe('completeTask', () => {
         mutations.completeTask({ accountId: 'acc-1', status, taskId: 't1', taskListId: 'list-1' });
       yield* toggle('completed');
       yield* toggle('needsAction');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Only the last state reached Google.
       expect(patches).toEqual(['t1:needsAction']);
     }).pipe(noYield, Effect.provide(testLayer(client)));
@@ -407,11 +407,11 @@ describe('completeTask', () => {
         taskId: 't1',
         taskListId: 'list-1',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const repo = yield* TaskRepo;
       expect(yield* repo.getWindow('2026-08-24', '2026-08-31')).toHaveLength(0);
       const ops = yield* PendingOpRepo;
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
 
@@ -430,12 +430,12 @@ describe('completeTask', () => {
         taskId: 't1',
         taskListId: 'list-1',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Not retried forever: the op is gone and the account is flagged.
       const ops = yield* PendingOpRepo;
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
       const accounts = yield* AccountRepo;
-      const [account] = yield* accounts.list();
+      const [account] = yield* accounts.list;
       expect(account?.tasksEnabled).toBe(false);
       // And the row is handed back to sync: left pending, pulls would skip
       // it for good once tasks are connected again.
@@ -489,10 +489,10 @@ describe('completeTask', () => {
         taskId: temp.id,
         taskListId: 'list-1',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The create ran first, then the completion — against the SERVER id.
       expect(calls).toEqual(['insert:Buy milk', 'patch:server-1:completed']);
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
       const repo = yield* TaskRepo;
       const current = yield* commonBackendHandlers.getTask({
         accountId: 'acc-1',
@@ -578,7 +578,7 @@ describe('completeTask', () => {
         ],
         200,
       );
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(inserts).toBe(1);
       const window = yield* repo.getWindow('2026-08-24', '2026-08-31');
       const ids = window.map((row) => row.id);
@@ -625,15 +625,15 @@ describe('completeTask', () => {
         title: 'Pay insurance',
       });
       // First drain: dispatch stamped, insert "fails" after landing.
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const ops = yield* PendingOpRepo;
-      const [pending] = yield* ops.listAll();
+      const [pending] = yield* ops.listAll;
       expect(pending?.dispatchedAt).toBeDefined();
       // Backoff would delay the retry; force it due and drain again.
       yield* ops.markFailed(pending!.id, pending!.attempts, 0, 'test');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(attempts).toBe(1);
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
       const repo = yield* TaskRepo;
       const window = yield* repo.getWindow('2026-08-24', '2026-08-31');
       expect(window.some((row) => row.id === 'server-landed')).toBe(true);
@@ -666,13 +666,13 @@ describe('completeTask', () => {
         taskListId: 'list-1',
         title: 'Pay insurance',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const ops = yield* PendingOpRepo;
-      const [pending] = yield* ops.listAll();
+      const [pending] = yield* ops.listAll;
       yield* ops.markFailed(pending!.id, pending!.attempts, 0, 'test');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(attempts).toBe(2);
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
 
@@ -719,7 +719,7 @@ describe('completeTask', () => {
         taskListId: 'list-1',
         title: 'Pay insurance',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Edited while the create sits in backoff: the create must keep the
       // fields it was dispatched with, or the adopt check misses and a
       // second insert duplicates the task.
@@ -730,14 +730,14 @@ describe('completeTask', () => {
         taskListId: 'list-1',
       });
       const ops = yield* PendingOpRepo;
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['createTask', 'updateTask']);
-      for (const op of yield* ops.listAll()) {
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['createTask', 'updateTask']);
+      for (const op of yield* ops.listAll) {
         yield* ops.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(attempts).toBe(1);
       expect(patches).toEqual(['server-landed|Pay insurance now']);
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
 
@@ -751,19 +751,19 @@ describe('completeTask', () => {
       taskListId: 'list-1',
       title: 'Pay insurance',
     });
-    yield* mutations.processPendingOps();
+    yield* mutations.processPendingOps;
     const ops = yield* PendingOpRepo;
-    expect((yield* ops.listAll())[0]?.dispatchedAt).toBeDefined();
+    expect((yield* ops.listAll)[0]?.dispatchedAt).toBeDefined();
     return temp;
   });
 
   /** Makes every queued op due and drains. */
   const drainNow = Effect.gen(function* () {
     const ops = yield* PendingOpRepo;
-    for (const op of yield* ops.listAll()) {
+    for (const op of yield* ops.listAll) {
       yield* ops.markFailed(op.id, op.attempts, 0, 'test');
     }
-    yield* (yield* EventMutations).processPendingOps();
+    yield* (yield* EventMutations).processPendingOps;
   });
 
   it.effect('a delete after a lost insert that landed deletes the task Google made', () => {
@@ -774,10 +774,10 @@ describe('completeTask', () => {
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: temp.id, taskListId: 'list-1' });
       const ops = yield* PendingOpRepo;
       // The sent create stays, the delete waits behind it.
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['createTask', 'deleteTask']);
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['createTask', 'deleteTask']);
       yield* drainNow;
       expect(calls).toEqual(['insert', 'delete:server-landed']);
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
       const window = yield* (yield* TaskRepo).getWindow('2026-08-24', '2026-08-31');
       // Only the seeded task is left: neither the temp row nor Google's copy.
       expect(window.map((row) => row.id)).toEqual(['t1']);
@@ -810,11 +810,11 @@ describe('completeTask', () => {
         taskListId: 'list-1',
         title: 'Pay rent',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: temp.id, taskListId: 'list-1' });
       yield* drainNow;
       expect(calls).toEqual(['insert']);
-      expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       const window = yield* (yield* TaskRepo).getWindow('2026-08-24', '2026-08-31');
       expect(window.map((row) => row.id)).toEqual(['t1']);
     }).pipe(noYield, Effect.provide(testLayer(client)));
@@ -850,7 +850,7 @@ describe('completeTask', () => {
         yield* mutations.deleteTask({ accountId: 'acc-1', taskId: temp.id, taskListId: 'list-1' });
         yield* drainNow;
         expect(calls).toEqual(['insert']);
-        expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+        expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       }).pipe(noYield, Effect.provide(testLayer(client)));
     });
   }
@@ -864,7 +864,7 @@ describe('completeTask', () => {
       yield* drainNow;
       // No insert to make a task only for the delete to remove.
       expect(calls).toEqual(['insert']);
-      expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       const window = yield* (yield* TaskRepo).getWindow('2026-08-24', '2026-08-31');
       // Only the seeded task is left: neither the temp row nor Google's copy.
       expect(window.map((row) => row.id)).toEqual(['t1']);
@@ -878,10 +878,10 @@ describe('completeTask', () => {
       const mutations = yield* EventMutations;
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: temp.id, taskListId: 'list-1' });
       const ops = yield* PendingOpRepo;
-      const create = (yield* ops.listAll()).find((op) => op.kind === 'createTask');
+      const create = (yield* ops.listAll).find((op) => op.kind === 'createTask');
       yield* mutations.discardPendingOp(create!.id);
       // Nothing waits forever for an id the create will never swap in.
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
       expect(calls).toEqual(['insert']);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
@@ -954,7 +954,7 @@ describe('completeTask', () => {
         taskListId: 'list-1',
         title: 'Draft',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.updateTask({
         accountId: 'acc-1',
         changes: { title: 'Final' },
@@ -963,17 +963,17 @@ describe('completeTask', () => {
       });
       // The edit is due now, the create is not: the patch must not run
       // against the temp id (Google would 404 and the row would be dropped).
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(patches).toEqual([]);
       const ops = yield* PendingOpRepo;
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['createTask', 'updateTask']);
-      for (const op of yield* ops.listAll()) {
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['createTask', 'updateTask']);
+      for (const op of yield* ops.listAll) {
         yield* ops.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(attempts).toBe(2);
       expect(patches).toEqual(['server-fresh|Final']);
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
 
@@ -991,8 +991,8 @@ describe('completeTask', () => {
         taskListId: 'list-1',
         title: 'Rejected',
       });
-      yield* mutations.processPendingOps();
-      expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+      yield* mutations.processPendingOps;
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       // The temp row was `pending`, which deleteStale never touches: it
       // used to render forever as a task Google never had.
       const window = yield* (yield* TaskRepo).getWindow('2026-08-24', '2026-08-31');
@@ -1023,7 +1023,7 @@ describe('completeTask', () => {
         taskId: temp.id,
         taskListId: 'list-1',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // One insert carrying the merged fields; no patch was ever queued.
       expect(inserts).toEqual(['Buy milk|remember the oat one']);
     }).pipe(noYield, Effect.provide(testLayer(client)));
@@ -1049,7 +1049,7 @@ describe('completeTask', () => {
         });
       yield* edit('First');
       yield* edit('Second');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(patches).toEqual(['t1:Second']);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
@@ -1084,8 +1084,8 @@ describe('completeTask', () => {
         taskListId: 'list-1',
       });
       const ops = yield* PendingOpRepo;
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['updateTask']);
-      yield* mutations.processPendingOps();
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['updateTask']);
+      yield* mutations.processPendingOps;
       // One patch with both fields: the response used to overwrite the
       // local row with the old title.
       expect(patches).toEqual(['t1|Renamed|2026-08-31T00:00:00.000Z']);
@@ -1112,7 +1112,7 @@ describe('completeTask', () => {
         taskListId: 'list-1',
       });
       const ops = yield* PendingOpRepo;
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
       const repo = yield* TaskRepo;
       const window = yield* repo.getWindow('2026-08-24', '2026-08-31');
       expect(window.some((row) => row.id === temp.id)).toBe(false);
@@ -1127,9 +1127,9 @@ describe('completeTask', () => {
       yield* seedTasks;
       const mutations = yield* EventMutations;
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 't1', taskListId: 'list-1' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const ops = yield* PendingOpRepo;
-      expect(yield* ops.listAll()).toHaveLength(0);
+      expect(yield* ops.listAll).toHaveLength(0);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
 
@@ -1144,7 +1144,7 @@ describe('completeTask', () => {
         taskListId: 'list-1',
       });
       const ops = yield* PendingOpRepo;
-      const [op] = yield* ops.listAll();
+      const [op] = yield* ops.listAll;
       // Google's copy stays beside the row the toggle took.
       expect((yield* (yield* TaskRepo).findCopy('acc-1', 't1'))?.status).toBe('needsAction');
 
@@ -1153,7 +1153,7 @@ describe('completeTask', () => {
       expect(row?.status).toBe('needsAction');
       expect(row?.completedAt).toBeUndefined();
       expect(row?.syncStatus).toBe('synced');
-      expect(yield* ops.listAll()).toEqual([]);
+      expect(yield* ops.listAll).toEqual([]);
     }).pipe(noYield, Effect.provide(testLayer(tasksClient({})))),
   );
 
@@ -1174,7 +1174,7 @@ describe('completeTask', () => {
         taskListId: 'list-1',
       });
       const ops = yield* PendingOpRepo;
-      const rename = (yield* ops.listAll()).find((op) => op.kind === 'updateTask');
+      const rename = (yield* ops.listAll).find((op) => op.kind === 'updateTask');
       expect((yield* (yield* TaskRepo).findCopy('acc-1', 't1'))?.title).toBe('Pay rent');
 
       yield* mutations.discardPendingOp(rename!.id);
@@ -1183,7 +1183,7 @@ describe('completeTask', () => {
       expect(afterRename?.status).toBe('completed');
       expect(afterRename?.syncStatus).toBe('pending');
 
-      const completion = (yield* ops.listAll()).find((op) => op.kind === 'completeTask');
+      const completion = (yield* ops.listAll).find((op) => op.kind === 'completeTask');
       yield* mutations.discardPendingOp(completion!.id);
       const afterBoth = yield* taskRow('t1');
       expect(afterBoth?.status).toBe('needsAction');
@@ -1214,7 +1214,7 @@ describe('completeTask', () => {
       yield* rename('Pay rent (C)');
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 't1', taskListId: 'list-1' });
       const ops = yield* PendingOpRepo;
-      const [op] = yield* ops.listAll();
+      const [op] = yield* ops.listAll;
       expect(op?.kind).toBe('deleteTask');
 
       yield* mutations.discardPendingOp(op!.id);
@@ -1241,9 +1241,9 @@ describe('completeTask', () => {
         yield* seedTasks;
         const mutations = yield* EventMutations;
         yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 't1', taskListId: 'list-1' });
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const ops = yield* PendingOpRepo;
-        const [op] = yield* ops.listAll();
+        const [op] = yield* ops.listAll;
         expect(op?.kind).toBe('deleteTask');
         // Google has it no more: nothing is kept to put back.
         expect(yield* (yield* TaskRepo).findCopy('acc-1', 't1')).toBeUndefined();
@@ -1275,12 +1275,12 @@ describe('completeTask', () => {
     return Effect.gen(function* () {
       yield* seedTasks;
       const mutations = yield* EventMutations;
-      const syncing = yield* Effect.forkChild((yield* SyncEngine).syncAll());
+      const syncing = yield* Effect.forkChild((yield* SyncEngine).syncAll);
       yield* Deferred.await(requested);
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 't1', taskListId: 'list-1' });
       yield* Deferred.succeed(release, undefined);
       yield* Fiber.join(syncing);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* taskRow('t1')).toBeUndefined();
       expect(deleted).toEqual(['t1']);
     }).pipe(Effect.provide(testLayer(client)));
@@ -1316,7 +1316,7 @@ describe('completeTask', () => {
             taskListId: 'list-1',
           });
         yield* rename('Pay rent (B)');
-        const drain = yield* Effect.forkChild(mutations.processPendingOps());
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
         while (release === undefined) {
           yield* Effect.yieldNow;
         }
@@ -1324,7 +1324,7 @@ describe('completeTask', () => {
         release();
         yield* Fiber.join(drain);
 
-        const [op] = yield* (yield* PendingOpRepo).listAll();
+        const [op] = yield* (yield* PendingOpRepo).listAll;
         expect(op?.taskTitle).toBe('Pay rent (C)');
         // What landed is Google's copy now: what the queued rename replaces.
         expect((yield* (yield* TaskRepo).findCopy('acc-1', 't1'))?.title).toBe('Pay rent (B)');
@@ -1341,7 +1341,7 @@ describe('completeTask', () => {
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 't1', taskListId: 'list-1' });
       expect(yield* taskRow('t1')).toBeUndefined();
       const ops = yield* PendingOpRepo;
-      const [op] = yield* ops.listAll();
+      const [op] = yield* ops.listAll;
       expect((yield* (yield* TaskRepo).findCopy('acc-1', 't1'))?.title).toBe('Pay rent');
 
       yield* mutations.discardPendingOp(op!.id);
@@ -1372,16 +1372,16 @@ describe('completeTask', () => {
       });
       // Undated at once, before the push: drawn on today with the inbox.
       const repo = yield* TaskRepo;
-      expect((yield* repo.getUndatedOpen()).map((task) => task.id)).toEqual(['t1']);
+      expect((yield* repo.getUndatedOpen).map((task) => task.id)).toEqual(['t1']);
       const ops = yield* PendingOpRepo;
-      expect((yield* ops.listAll()).map((op) => op.taskDue)).toEqual([null]);
+      expect((yield* ops.listAll).map((op) => op.taskDue)).toEqual([null]);
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(patches).toEqual([{ due: null }]);
       const row = yield* taskRow('t1');
       expect(row?.dueDate).toBeUndefined();
       expect(row?.syncStatus).toBe('synced');
-      expect(yield* ops.listAll()).toEqual([]);
+      expect(yield* ops.listAll).toEqual([]);
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
 
@@ -1392,7 +1392,7 @@ describe('completeTask', () => {
       const edit = (changes: { dueDate?: string | null; title?: string }) =>
         mutations.updateTask({ accountId: 'acc-1', changes, taskId: 't1', taskListId: 'list-1' });
       const ops = yield* PendingOpRepo;
-      const queued = Effect.map(ops.listAll(), (all) =>
+      const queued = Effect.map(ops.listAll, (all) =>
         all.map((op) => ({ taskDue: op.taskDue, taskTitle: op.taskTitle })),
       );
       yield* edit({ title: 'Renamed' });
@@ -1429,10 +1429,10 @@ describe('completeTask', () => {
         taskId: temp.id,
         taskListId: 'list-1',
       });
-      const [create] = yield* (yield* PendingOpRepo).listAll();
+      const [create] = yield* (yield* PendingOpRepo).listAll;
       expect(create?.kind).toBe('createTask');
       expect(create?.taskDue).toBeUndefined();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(bodies).toEqual([{ title: 'Someday' }]);
       expect((yield* taskRow('server-3'))?.dueDate).toBeUndefined();
     }).pipe(noYield, Effect.provide(testLayer(client)));
@@ -1449,7 +1449,7 @@ describe('completeTask', () => {
         taskListId: 'list-1',
       });
       const ops = yield* PendingOpRepo;
-      const [op] = yield* ops.listAll();
+      const [op] = yield* ops.listAll;
       expect((yield* (yield* TaskRepo).findCopy('acc-1', 't1'))?.dueDate).toBe('2026-08-30');
       yield* mutations.discardPendingOp(op!.id);
       const row = yield* taskRow('t1');
@@ -1510,13 +1510,13 @@ describe('tasks without a due day', () => {
         title: 'Someday',
       });
       expect(temp.dueDate).toBeUndefined();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(bodies).toHaveLength(1);
       expect(bodies[0]!['title']).toBe('Someday');
       expect(bodies[0]!['due']).toBeUndefined();
       const repo = yield* TaskRepo;
       // Undated tasks are read apart from any window (and drawn on today).
-      const undated = yield* repo.getUndatedOpen();
+      const undated = yield* repo.getUndatedOpen;
       expect(undated.map((task) => task.id)).toEqual(['server-undated']);
       expect(undated[0]!.dueDate).toBeUndefined();
     }).pipe(noYield, Effect.provide(testLayer(client)));

@@ -93,7 +93,7 @@ const REMINDERS_CHANGE_DEBOUNCE = '1 second';
 const WATERMARK_LAG_MS = 60_000;
 export const SYNC_INTERVAL = '90 seconds';
 /**
- * How often `start()` polls. A reference rather than a constant so the
+ * How often `start` polls. A reference rather than a constant so the
  * live e2e suites (desktop `CALENDAR_SYNC_INTERVAL_MS`, iOS
  * `EXPO_PUBLIC_CALENDAR_SYNC_INTERVAL_MS`) can watch a pull land within
  * a test's timeout; nothing else overrides it.
@@ -157,16 +157,16 @@ export interface SyncEngineShape {
    */
   readonly exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   /** Starts the polling scheduler (initial pass + every 90s) in the scope. */
-  readonly start: () => Effect.Effect<void, never, never>;
+  readonly start: Effect.Effect<void, never, never>;
   /** Full pass over every account; failures are logged, not thrown. */
-  readonly syncAll: () => Effect.Effect<void>;
+  readonly syncAll: Effect.Effect<void>;
   /**
    * A pass the user caused — the app came back, the machine woke, an
    * account reconnected: queued changes waiting out a backoff (up to 30
    * minutes) are tried in it rather than sat out. The timed poll keeps
    * the backoff.
    */
-  readonly syncNow: () => Effect.Effect<void>;
+  readonly syncNow: Effect.Effect<void>;
 }
 
 const make: Effect.Effect<
@@ -341,7 +341,7 @@ const make: Effect.Effect<
    * or after it landed — never of a move queued behind it.
    */
   const nextMoves = (accountId: string) =>
-    Effect.map(pendingOpRepo.listAll(), (ops) => {
+    Effect.map(pendingOpRepo.listAll, (ops) => {
       const next = new Map<string, PendingOp>();
       for (const op of ops) {
         if (op.kind === 'move' && op.accountId === accountId && !next.has(op.eventId)) {
@@ -353,7 +353,7 @@ const make: Effect.Effect<
 
   const movesOutOf = (accountId: string, calendarId: string) =>
     Effect.map(
-      pendingOpRepo.listAll(),
+      pendingOpRepo.listAll,
       (ops) =>
         new Set(
           ops
@@ -431,7 +431,7 @@ const make: Effect.Effect<
       // event here when it began: after a full list, one of those the list
       // no longer names is gone on Google (below).
       const listed = new Set<string>();
-      const heldBefore = (yield* pendingOpRepo.listAll()).filter(
+      const heldBefore = (yield* pendingOpRepo.listAll).filter(
         (op) => op.accountId === account.id && op.calendarId === calendarId && op.beforePayload,
       );
       const movesBefore = new Set(
@@ -481,7 +481,7 @@ const make: Effect.Effect<
                 // its answer was lost. Settled with the page's record once the
                 // page is in (`landedInPull`); left queued, a discard took back
                 // what Google has, for good — the token has moved past it.
-                const queued = (yield* pendingOpRepo.listAll()).filter(
+                const queued = (yield* pendingOpRepo.listAll).filter(
                   (op) => op.accountId === account.id,
                 );
                 const next = yield* nextMoves(account.id);
@@ -725,11 +725,11 @@ const make: Effect.Effect<
         // brings here is listed where it still is, and one whose create
         // is still queued is listed nowhere yet: its copy is what that
         // create sends, which an edit discarded behind it goes back to.
-        const still = new Set((yield* pendingOpRepo.listAll()).map((op) => op.id));
+        const still = new Set((yield* pendingOpRepo.listAll).map((op) => op.id));
         // (every queued move, not each event's next: at the end of a chain
         // of moves Google has the event in the first calendar still).
         const arriving = new Set(
-          (yield* pendingOpRepo.listAll())
+          (yield* pendingOpRepo.listAll)
             .filter(
               (op) =>
                 op.accountId === account.id &&
@@ -868,7 +868,7 @@ const make: Effect.Effect<
       // Read after each answer; the pass holds the drain (below), so a
       // move cannot land between a request and its rows.
       const leavingNow = Effect.map(
-        pendingOpRepo.listAll(),
+        pendingOpRepo.listAll,
         (ops) =>
           new Set(
             ops
@@ -888,7 +888,7 @@ const make: Effect.Effect<
       // would bring back a task the user deleted since. One deleted in
       // another list with no move of ours was moved here on another
       // device: its delete meets a 404 there, and here is where it is.
-      const deletingNow = Effect.map(pendingOpRepo.listAll(), (ops) => {
+      const deletingNow = Effect.map(pendingOpRepo.listAll, (ops) => {
         const own = ops.filter((op) => op.accountId === account.id);
         const moving = new Set(own.filter((op) => op.kind === 'moveTask').map((op) => op.eventId));
         return new Set(
@@ -1019,7 +1019,7 @@ const make: Effect.Effect<
    * the account (a first full sync, a 503's backoff).
    */
   const holdingQueue = <E>(pass: Effect.Effect<void, E>): Effect.Effect<void, E> =>
-    Effect.andThen(mutations.whileQueueHeld(pass), mutations.processPendingOps());
+    Effect.andThen(mutations.whileQueueHeld(pass), mutations.processPendingOps);
 
   const syncAccountTasks = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
@@ -1194,9 +1194,9 @@ const make: Effect.Effect<
    */
   const syncReminders = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
-      const authorization = yield* remindersClient
-        .status()
-        .pipe(Effect.orElseSucceed(() => 'unavailable' as const));
+      const authorization = yield* remindersClient.status.pipe(
+        Effect.orElseSucceed(() => 'unavailable' as const),
+      );
       if (authorization === 'unavailable') {
         // No bridge (helper missing/crashed, old dev client, e2e's
         // CALENDAR_REMINDERS=off): nothing to say about the TCC grant, so
@@ -1218,7 +1218,7 @@ const make: Effect.Effect<
       // Stamped before the fetch: anything a concurrent mutation mirrors
       // meanwhile is newer and survives reconciliation.
       const passStartedAt = yield* Clock.currentTimeMillis;
-      const lists = (yield* remindersClient.listLists()).map((list) =>
+      const lists = (yield* remindersClient.listLists).map((list) =>
         mapReminderList(list, account.id),
       );
       const pass = (changedSince: number | undefined) =>
@@ -1292,9 +1292,9 @@ const make: Effect.Effect<
    */
   const syncAppleCalendar = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
-      const authorization = yield* appleCalendarClient
-        .status()
-        .pipe(Effect.orElseSucceed(() => 'unavailable' as const));
+      const authorization = yield* appleCalendarClient.status.pipe(
+        Effect.orElseSucceed(() => 'unavailable' as const),
+      );
       if (authorization === 'unavailable') {
         yield* Effect.logDebug('calendar bridge unavailable; skipping pass');
         return;
@@ -1311,7 +1311,7 @@ const make: Effect.Effect<
       }
       const now = yield* Clock.currentTimeMillis;
       const googleEmails = new Set(
-        (yield* accountRepo.list())
+        (yield* accountRepo.list)
           .filter((other) => other.provider === 'google')
           .map((other) => other.email.toLowerCase()),
       );
@@ -1319,7 +1319,7 @@ const make: Effect.Effect<
         (yield* calendarRepo.list(account.id)).map((calendar) => [calendar.id, calendar]),
       );
       const zone = deviceTimeZone();
-      const kept = (yield* appleCalendarClient.listCalendars())
+      const kept = (yield* appleCalendarClient.listCalendars)
         .filter(
           (calendar) =>
             calendar.type !== 'birthday' && !googleEmails.has(calendar.sourceTitle.toLowerCase()),
@@ -1401,50 +1401,47 @@ const make: Effect.Effect<
       }
     });
 
-  const syncAll = (): Effect.Effect<void> =>
-    gate
-      .withPermits(1)(
-        Effect.gen(function* () {
-          // Push local edits first to minimise conflicts with the pull below.
-          yield* mutations.processPendingOps();
-          const accounts = yield* accountRepo.list();
-          for (const account of accounts) {
-            if (account.provider === 'apple') {
-              // Always attempted: the status check is what heals a
-              // revoked-then-restored grant, so a flagged account must
-              // not be skipped.
-              yield* syncApple(account).pipe(
-                Effect.catchCause((cause) =>
-                  Effect.logWarning('apple sync failed', {
-                    accountId: account.id,
-                    cause: String(cause),
-                  }),
-                ),
-              );
-              continue;
-            }
-            if (account.status !== 'ok') {
-              continue;
-            }
-            yield* syncAccount(account).pipe(
-              Effect.catchTag('ReauthRequiredError', () =>
-                accountRepo.setStatus(account.id, 'reauth_required'),
-              ),
+  const syncAll: Effect.Effect<void> = gate
+    .withPermits(1)(
+      Effect.gen(function* () {
+        // Push local edits first to minimise conflicts with the pull below.
+        yield* mutations.processPendingOps;
+        const accounts = yield* accountRepo.list;
+        for (const account of accounts) {
+          if (account.provider === 'apple') {
+            // Always attempted: the status check is what heals a
+            // revoked-then-restored grant, so a flagged account must
+            // not be skipped.
+            yield* syncApple(account).pipe(
               Effect.catchCause((cause) =>
-                Effect.logWarning('account sync failed', {
+                Effect.logWarning('apple sync failed', {
                   accountId: account.id,
                   cause: String(cause),
                 }),
               ),
             );
+            continue;
           }
-        }),
-      )
-      .pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning('sync pass failed', { cause: String(cause) }),
-        ),
-      );
+          if (account.status !== 'ok') {
+            continue;
+          }
+          yield* syncAccount(account).pipe(
+            Effect.catchTag('ReauthRequiredError', () =>
+              accountRepo.setStatus(account.id, 'reauth_required'),
+            ),
+            Effect.catchCause((cause) =>
+              Effect.logWarning('account sync failed', {
+                accountId: account.id,
+                cause: String(cause),
+              }),
+            ),
+          );
+        }
+      }),
+    )
+    .pipe(
+      Effect.catchCause((cause) => Effect.logWarning('sync pass failed', { cause: String(cause) })),
+    );
 
   /**
    * Reminders-only pass for change notifications. Same gate as syncAll:
@@ -1456,7 +1453,7 @@ const make: Effect.Effect<
     gate
       .withPermits(1)(
         Effect.gen(function* () {
-          const accounts = yield* accountRepo.list();
+          const accounts = yield* accountRepo.list;
           for (const account of accounts) {
             if (isAppleRemindersAccount(account)) {
               // Per account, like syncAll: one failing account must not
@@ -1488,7 +1485,7 @@ const make: Effect.Effect<
     gate
       .withPermits(1)(
         Effect.gen(function* () {
-          for (const account of yield* accountRepo.list()) {
+          for (const account of yield* accountRepo.list) {
             if (isAppleCalendarAccount(account)) {
               yield* syncAppleCalendar(account);
             }
@@ -1501,29 +1498,28 @@ const make: Effect.Effect<
         ),
       );
 
-  const start = (): Effect.Effect<void> =>
-    Effect.gen(function* () {
-      const interval = yield* SyncInterval;
-      yield* Effect.forkDetach(Effect.repeat(syncAll(), Schedule.spaced(interval)));
-      yield* Effect.forkDetach(
-        appleCalendarClient.changes.pipe(
-          Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
-          Stream.runForEach(() => syncAppleCalendarOnly()),
-        ),
-      );
-      yield* Effect.forkDetach(
-        remindersClient.changes.pipe(
-          Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
-          Stream.runForEach(() => syncRemindersOnly()),
-        ),
-      );
-    });
+  const start: Effect.Effect<void> = Effect.gen(function* () {
+    const interval = yield* SyncInterval;
+    yield* Effect.forkDetach(Effect.repeat(syncAll, Schedule.spaced(interval)));
+    yield* Effect.forkDetach(
+      appleCalendarClient.changes.pipe(
+        Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
+        Stream.runForEach(() => syncAppleCalendarOnly()),
+      ),
+    );
+    yield* Effect.forkDetach(
+      remindersClient.changes.pipe(
+        Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
+        Stream.runForEach(() => syncRemindersOnly()),
+      ),
+    );
+  });
 
   return {
     exclusive: (effect) => gate.withPermits(1)(effect),
     start,
     syncAll,
-    syncNow: () => Effect.andThen(mutations.retryPendingOps(), syncAll()),
+    syncNow: Effect.andThen(mutations.retryPendingOps, syncAll),
   };
 });
 

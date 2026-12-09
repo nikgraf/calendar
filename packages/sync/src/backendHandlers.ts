@@ -90,8 +90,8 @@ const DEFAULT_SEARCH_LIMIT = 8;
  * an alphabetical page of candidates would drop the person met most.
  */
 const guestCandidates = Effect.gen(function* () {
-  const google = yield* (yield* ContactRepo).listAll();
-  const device = yield* (yield* DeviceContacts).list();
+  const google = yield* (yield* ContactRepo).listAll;
+  const device = yield* (yield* DeviceContacts).list;
   const { met } = yield* loadRecentEvents;
   return { candidates: withPeopleMet([...google, ...device], met), met };
 });
@@ -148,7 +148,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   deleteMirror: ({ id, removeCopies }) =>
     Effect.flatMap(Mirrors, (mirrors) => mirrors.remove(id, removeCopies)),
 
-  listMirrors: () => Effect.flatMap(Mirrors, (mirrors) => mirrors.list()),
+  listMirrors: () => Effect.flatMap(Mirrors, (mirrors) => mirrors.list),
 
   previewMirror: ({ definition }) =>
     Effect.flatMap(Mirrors, (mirrors) => mirrors.preview(definition)),
@@ -168,9 +168,9 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
     Effect.gen(function* () {
       const contactsClient = yield* ContactsClient;
       const granted =
-        contactsReadable(yield* contactsClient.status()) || (yield* contactsClient.requestAccess());
+        contactsReadable(yield* contactsClient.status) || (yield* contactsClient.requestAccess);
       if (granted) {
-        yield* (yield* DeviceContacts).refresh();
+        yield* (yield* DeviceContacts).refresh;
       }
       return { granted };
     }),
@@ -183,7 +183,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       const client = yield* AppleCalendarClient;
       // An existing grant does not prompt again; the bridge resets its
       // store after a grant made in Settings.
-      const granted = yield* client.requestAccess();
+      const granted = yield* client.requestAccess;
       if (!granted) {
         return { granted: false };
       }
@@ -202,7 +202,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
         }),
       );
       const engine = yield* SyncEngine;
-      yield* Effect.forkDetach(engine.syncAll());
+      yield* Effect.forkDetach(engine.syncAll);
       return { granted: true };
     }),
 
@@ -214,12 +214,12 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       const remindersClient = yield* RemindersClient;
       // An existing grant does not prompt again. Keep this call: the native
       // bridge resets EventKit's store after a grant made in Settings.
-      const granted = yield* remindersClient.requestAccess();
+      const granted = yield* remindersClient.requestAccess;
       if (!granted) {
         return { granted: false };
       }
       const accountRepo = yield* AccountRepo;
-      const existing = (yield* accountRepo.list()).find(
+      const existing = (yield* accountRepo.list).find(
         (account) => account.id === APPLE_REMINDERS_ACCOUNT_ID,
       );
       yield* accountRepo.upsert(
@@ -235,7 +235,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
         }),
       );
       const engine = yield* SyncEngine;
-      yield* Effect.forkDetach(engine.syncAll());
+      yield* Effect.forkDetach(engine.syncAll);
       return { granted: true };
     }),
 
@@ -353,7 +353,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       // (`taskCalendarDate`); partitionCalendarTasks drops the doubles.
       const [due, undated, completed] = yield* Effect.all([
         taskRepo.getWindow(startDate, endDate),
-        taskRepo.getUndatedOpen(),
+        taskRepo.getUndatedOpen,
         taskRepo.getCompletedBetween(
           plainDateToUtcMs(addDaysToPlainDate(startDate, -1)),
           plainDateToUtcMs(addDaysToPlainDate(endDate, 2)),
@@ -371,7 +371,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   listAccounts: () =>
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
-      return yield* accountRepo.list();
+      return yield* accountRepo.list;
     }),
 
   listCalendars: ({ accountId }) =>
@@ -384,7 +384,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
     Effect.gen(function* () {
       const pendingOps = yield* PendingOpRepo;
       const taskRepo = yield* TaskRepo;
-      const ops = yield* pendingOps.listAll();
+      const ops = yield* pendingOps.listAll;
       // A task op carries no payload: its subject is the title it sets, or
       // the local row's — for a queued move, the row already in the target.
       // Without one the list showed Google's task id.
@@ -470,9 +470,9 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
 
   listSyncStatus: () =>
     Effect.gen(function* () {
-      const accounts = yield* (yield* AccountRepo).list();
-      const summaries = yield* (yield* SyncStateRepo).summarizeEvents();
-      const counts = yield* (yield* EventRepo).countByAccount();
+      const accounts = yield* (yield* AccountRepo).list;
+      const summaries = yield* (yield* SyncStateRepo).summarizeEvents;
+      const counts = yield* (yield* EventRepo).countByAccount;
       const importing = new Map(summaries.map((row) => [row.accountId, row.importing]));
       const eventCount = new Map(counts.map((row) => [row.accountId, row.eventCount]));
       return accounts.map(
@@ -544,7 +544,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   removeAccount: ({ accountId }) =>
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
-      const account = (yield* accountRepo.list()).find((candidate) => candidate.id === accountId);
+      const account = (yield* accountRepo.list).find((candidate) => candidate.id === accountId);
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
         const tokenStore = yield* TokenStore;
@@ -628,7 +628,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   syncNow: () =>
     Effect.gen(function* () {
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
     }),
 
   updateEvent: (params) =>

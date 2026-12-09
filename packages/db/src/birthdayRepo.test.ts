@@ -58,7 +58,7 @@ describe('BirthdayRepo', () => {
         ],
         1,
       );
-      const rows = yield* repo.listAll();
+      const rows = yield* repo.listAll;
       expect(names(rows)).toEqual(['people/c1', 'people/c9']);
       expect(rows[0]!.displayName).toBe('Alice E.');
       expect(rows[0]!.year).toBeUndefined();
@@ -81,7 +81,7 @@ describe('BirthdayRepo', () => {
         birthdays: [birthday({ resourceName: 'people/c2' })],
         syncedAt: 2,
       });
-      expect(names(yield* repo.listAll())).toEqual(['people/c2', 'people/c9']);
+      expect(names(yield* repo.listAll)).toEqual(['people/c2', 'people/c9']);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -90,7 +90,7 @@ describe('BirthdayRepo', () => {
       const repo = yield* BirthdayRepo;
       yield* repo.upsertMany([birthday(), birthday({ resourceName: 'people/c2' })], 1);
       yield* repo.deleteByResourceNames('acc-1', ['people/c1', 'people/none']);
-      expect(names(yield* repo.listAll())).toEqual(['people/c2']);
+      expect(names(yield* repo.listAll)).toEqual(['people/c2']);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -99,9 +99,9 @@ describe('BirthdayRepo', () => {
       const repo = yield* BirthdayRepo;
       const accounts = yield* AccountRepo;
       yield* repo.upsertMany([birthday(), birthday({ accountId: 'ghost' })], 1);
-      expect(names(yield* repo.listAll())).toEqual(['people/c1']);
+      expect(names(yield* repo.listAll)).toEqual(['people/c1']);
       yield* accounts.remove('acc-1');
-      expect(yield* repo.listAll()).toEqual([]);
+      expect(yield* repo.listAll).toEqual([]);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 });

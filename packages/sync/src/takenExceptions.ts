@@ -207,7 +207,7 @@ export const forgetDropped = (
     })).flatMap((op) =>
       op.kind === 'update' && op.id !== landedId && op.payload ? [op.payload] : [],
     );
-    for (const op of yield* pendingOpRepo.listAll()) {
+    for (const op of yield* pendingOpRepo.listAll) {
       if (op.accountId !== accountId || op.calendarId !== calendarId) {
         continue;
       }

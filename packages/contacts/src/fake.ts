@@ -38,39 +38,35 @@ export const makeFakeContactsClient = (
   };
 
   const client: ContactsClientShape = {
-    birthdays: () =>
-      Effect.suspend(() => {
-        state.calls.push('birthdays');
-        return contactsReadable(state.authorization)
-          ? Effect.succeed([...state.birthdays])
-          : Effect.fail(new ContactsAccessError({ authorization: state.authorization }));
-      }),
+    birthdays: Effect.suspend(() => {
+      state.calls.push('birthdays');
+      return contactsReadable(state.authorization)
+        ? Effect.succeed([...state.birthdays])
+        : Effect.fail(new ContactsAccessError({ authorization: state.authorization }));
+    }),
     changes: changesFromSubscription((listener) => {
       changeListeners.add(listener);
       return () => {
         changeListeners.delete(listener);
       };
     }),
-    requestAccess: () =>
-      Effect.sync(() => {
-        state.calls.push('requestAccess');
-        if (state.authorization === 'notDetermined') {
-          state.authorization = 'authorized';
-        }
-        return contactsReadable(state.authorization);
-      }),
-    snapshot: () =>
-      Effect.suspend(() => {
-        state.calls.push('snapshot');
-        return contactsReadable(state.authorization)
-          ? Effect.succeed([...state.contacts])
-          : Effect.fail(new ContactsAccessError({ authorization: state.authorization }));
-      }),
-    status: () =>
-      Effect.sync(() => {
-        state.calls.push('status');
-        return state.authorization;
-      }),
+    requestAccess: Effect.sync(() => {
+      state.calls.push('requestAccess');
+      if (state.authorization === 'notDetermined') {
+        state.authorization = 'authorized';
+      }
+      return contactsReadable(state.authorization);
+    }),
+    snapshot: Effect.suspend(() => {
+      state.calls.push('snapshot');
+      return contactsReadable(state.authorization)
+        ? Effect.succeed([...state.contacts])
+        : Effect.fail(new ContactsAccessError({ authorization: state.authorization }));
+    }),
+    status: Effect.sync(() => {
+      state.calls.push('status');
+      return state.authorization;
+    }),
   };
 
   return { client, state };

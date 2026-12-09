@@ -97,12 +97,12 @@ const seed = (google: FakeGoogle) =>
         tasksEnabled: true,
       }),
     );
-    yield* (yield* SyncEngine).syncAll();
+    yield* (yield* SyncEngine).syncAll;
     google.now = (yield* Clock.currentTimeMillis) + MINUTE;
   });
 
 const poll = Effect.gen(function* () {
-  yield* (yield* SyncEngine).syncAll();
+  yield* (yield* SyncEngine).syncAll;
 });
 
 /** One sibling group, in the order the inbox draws it (`parent` absent: the top level). */
@@ -129,7 +129,7 @@ const orderReads = (google: FakeGoogle) =>
   ).length;
 
 const ops = Effect.gen(function* () {
-  return yield* (yield* PendingOpRepo).listAll();
+  return yield* (yield* PendingOpRepo).listAll;
 });
 
 describe('task order made elsewhere (Google)', () => {
@@ -229,7 +229,7 @@ describe('task order made elsewhere (Google)', () => {
       expect((yield* (yield* TaskRepo).findCopy('acc-1', 'visa'))?.position).toBe(at(3));
 
       yield* TestClock.adjust('1 hour');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* ops).toEqual([]);
       expect(yield* group('trip')).toEqual(['tickets', 'pack', 'visa', 'book']);
       expect(google.taskOf('list-1', 'visa')?.position).toBe(at(2));
@@ -269,7 +269,7 @@ describe('task order made elsewhere (Google)', () => {
           taskTitle: 'tickets',
         }),
       );
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       const [created] = (yield* group('trip')).filter((id) => id.startsWith('task-'));
       expect(google.taskOf('list-1', created!)?.position).toBe(at(0));
       // Pack still holds Google's old "…00" here, yet the new one sorts first.
@@ -346,7 +346,7 @@ describe('task order made elsewhere (Google)', () => {
       expect(yield* idsIn('list-2')).toEqual(['book', 'pack', 'trip', 'visa']);
 
       yield* TestClock.adjust('1 hour');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* ops).toEqual([]);
       yield* poll;
       const [tickets] = (yield* idsIn('list-1')).filter((id) => id.startsWith('task-'));

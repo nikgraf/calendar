@@ -44,7 +44,7 @@ describe('LocationGeoRepo', () => {
     Effect.gen(function* () {
       const repo = yield* LocationGeoRepo;
       yield* repo.set('naschmarkt', geo, 10);
-      yield* repo.clear();
+      yield* repo.clear;
       expect(yield* repo.get('naschmarkt')).toBeNull();
     }).pipe(Effect.provide(freshDbLayer())),
   );

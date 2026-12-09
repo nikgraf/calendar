@@ -336,7 +336,7 @@ const eventAt = (accountId: string, calendarId: string, eventId: string) =>
 const taskAt = (accountId: string, listId: string, taskId: string) =>
   Effect.flatMap(TaskRepo, (repo) => repo.get(accountId, listId, taskId));
 const queued = Effect.map(
-  Effect.flatMap(PendingOpRepo, (ops) => ops.listAll()),
+  Effect.flatMap(PendingOpRepo, (ops) => ops.listAll),
   (ops) => ops.map((op) => `${op.kind} ${op.accountId}/${op.calendarId}/${op.eventId}`),
 );
 
@@ -607,7 +607,7 @@ describe('convertEventToTask', () => {
           title: 'Standup (retro)',
         });
         expect(yield* eventAt('acc-1', 'cal-1', 'evt-series')).not.toBeNull();
-        const ops = yield* (yield* PendingOpRepo).listAll();
+        const ops = yield* (yield* PendingOpRepo).listAll;
         expect(ops.map((op) => `${op.kind} ${op.eventId}`)).toEqual([
           `createTask ${created.id}`,
           `delete ${standupId(3)}`,

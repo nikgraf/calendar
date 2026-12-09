@@ -45,7 +45,7 @@ export interface EventRepoShape {
     page: EventPage,
   ) => Effect.Effect<void, SqlError>;
   /** Rows per account, for the Settings history line. */
-  readonly countByAccount: () => Effect.Effect<
+  readonly countByAccount: Effect.Effect<
     ReadonlyArray<{ readonly accountId: string; readonly eventCount: number }>,
     SqlError
   >;
@@ -212,14 +212,13 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
             }),
           ),
         ),
-      countByAccount: () =>
-        Effect.map(
-          sql<{ readonly account_id: string; readonly event_count: number }>`
+      countByAccount: Effect.map(
+        sql<{ readonly account_id: string; readonly event_count: number }>`
             SELECT account_id, COUNT(*) AS event_count FROM events
             WHERE status != 'cancelled'
             GROUP BY account_id ORDER BY account_id`,
-          (rows) => rows.map((row) => ({ accountId: row.account_id, eventCount: row.event_count })),
-        ),
+        (rows) => rows.map((row) => ({ accountId: row.account_id, eventCount: row.event_count })),
+      ),
       countOrdinary: (accountId, calendarId, rangeStartUtc, rangeEndUtc) =>
         Effect.map(
           sql<{ readonly count: number }>`

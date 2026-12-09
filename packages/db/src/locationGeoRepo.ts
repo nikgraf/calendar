@@ -20,7 +20,7 @@ export interface LocationGeoEntry {
 
 export interface LocationGeoRepoShape {
   /** Wipes the cache; every place is looked up afresh from then on. */
-  readonly clear: () => Effect.Effect<void, SqlError>;
+  readonly clear: Effect.Effect<void, SqlError>;
   readonly get: (locationKey: string) => Effect.Effect<LocationGeoEntry | null, SqlError>;
   /**
    * Drops misses recorded before `missesBefore` and, past `keep` rows, the
@@ -42,8 +42,7 @@ const makeLocationGeoRepo: Effect.Effect<LocationGeoRepoShape, never, Reactivity
     const sql = yield* SqlClient;
     const reactivity = yield* Reactivity;
     return {
-      clear: () =>
-        reactivity.mutation([LOCATION_GEO_KEY], Effect.asVoid(sql`DELETE FROM location_geo`)),
+      clear: reactivity.mutation([LOCATION_GEO_KEY], Effect.asVoid(sql`DELETE FROM location_geo`)),
       get: (locationKey) =>
         Effect.map(
           sql<LocationGeoRow>`SELECT * FROM location_geo WHERE location_key = ${locationKey}`,

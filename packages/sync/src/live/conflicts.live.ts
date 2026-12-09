@@ -76,7 +76,7 @@ const parkedEdit = (name: string) =>
     expect(op?.beforePayload?.title).toBe(`${record.title} server 2`);
 
     // A pull while parked leaves the user's version alone.
-    yield* engine.syncAll();
+    yield* engine.syncAll;
     expect(yield* titleOf(record.id)).toBe(`${record.title} local 2`);
     return { engine, google, mutations, opId: op!.id, record };
   });
@@ -88,7 +88,7 @@ describe('live Google: 412 conflicts', () => {
       yield* mutations.resolveConflict({ choice: 'theirs', opId });
       expect(yield* titleOf(record.id)).toBe(`${record.title} server 2`);
       expect(yield* pendingOps).toEqual([]);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBe(`${record.title} server 2`);
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -102,7 +102,7 @@ describe('live Google: 412 conflicts', () => {
         `${record.title} local 2`,
       );
       expect(yield* pendingOps).toEqual([]);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBe(`${record.title} local 2`);
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -127,7 +127,7 @@ describe('live Google: 412 conflicts', () => {
       expect(theirs.summary).toBe(`${record.title} server`);
       expect(theirs.location).toBe('Room 4');
       expect(yield* titleOf(record.id)).toBe(`${record.title} server`);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBe(`${record.title} server`);
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -151,7 +151,7 @@ describe('live Google: 412 conflicts', () => {
 
       // A pull writes no row for an event whose delete waits: Google's
       // version is the copy the delete holds, which the banner shows.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBeNull();
       const [parked] = yield* pendingOps;
       expect(parked?.beforePayload?.title).toBe(`${record.title} server 2`);
@@ -160,7 +160,7 @@ describe('live Google: 412 conflicts', () => {
       expect(yield* titleOf(record.id)).toBeNull();
       yield* drain(mutations);
       expect(GONE.has(yield* deletedStatus(google, calendar(), record.id))).toBe(true);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBeNull();
       expect(yield* pendingOps).toEqual([]);
     }).pipe(Effect.provide(liveEngineLayer(config))),
@@ -199,7 +199,7 @@ describe('live Google: 412 conflicts', () => {
       const restored = yield* google.getEvent(calendar(), restoredRow!.id);
       expect(restored.summary).toBe(`${record.title} (mine)`);
       expect(restored.status).not.toBe('cancelled');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBeNull();
       expect(yield* titleOf(restoredRow!.id)).toBe(`${record.title} (mine)`);
       expect(yield* pendingOps).toEqual([]);

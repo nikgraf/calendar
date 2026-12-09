@@ -205,7 +205,7 @@ describe('EventMutations.respondToEvent', () => {
           .responseStatus,
       ).toBe('accepted');
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(patches).toHaveLength(1);
       // Attendees-only body — no times/summary that could clobber the server copy.
       expect(Object.keys(patches[0]!)).toEqual(['attendees']);
@@ -214,7 +214,7 @@ describe('EventMutations.respondToEvent', () => {
         { email: 'nik@example.com', responseStatus: 'accepted' },
       ]);
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(0);
     }).pipe(Effect.provide(layer));
   });
@@ -227,7 +227,7 @@ describe('EventMutations.respondToEvent', () => {
       yield* mutations.respondToEvent({ ...respond, response: 'tentative' });
       yield* mutations.updateEvent({ ...respond, changes: { title: 'Planning v2' } });
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       // The two RSVPs collapse to one; the update op sits alongside it.
       expect(ops.map((op) => op.kind).sort()).toEqual(['rsvp', 'update']);
       const rsvpOp = ops.find((op) => op.kind === 'rsvp');
@@ -245,8 +245,8 @@ describe('EventMutations.respondToEvent', () => {
       const mutations = yield* EventMutations;
       yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
       yield* mutations.updateEvent({ ...respond, changes: { title: 'Planning v2' } });
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       // The RSVP's If-Match held, so the edit went out on the etag it
       // produced instead of meeting a 412 against the user's own RSVP.
@@ -254,7 +254,7 @@ describe('EventMutations.respondToEvent', () => {
         'attendees If-Match "inv-1" → "w1"',
         'summary If-Match "w1" → "w2"',
       ]);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(makeLayer(google.client)));
   });
 
@@ -271,15 +271,15 @@ describe('EventMutations.respondToEvent', () => {
         const mutations = yield* EventMutations;
         yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
         yield* mutations.updateEvent({ ...respond, changes: { title: 'Planning v2' } });
-        yield* mutations.processPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
+        yield* mutations.processPendingOps;
 
         expect(google.sent).toEqual([
           'attendees If-Match "inv-1" → 412',
           'attendees unchecked → "w1"',
           'summary If-Match "w1" → "w2"',
         ]);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(Effect.provide(makeLayer(google.client)));
     },
   );
@@ -303,18 +303,18 @@ describe('EventMutations.respondToEvent', () => {
       });
       yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
       // The edit goes offline into backoff; the RSVP lands meanwhile.
-      yield* mutations.processPendingOps();
-      for (const op of yield* pending.listAll()) {
+      yield* mutations.processPendingOps;
+      for (const op of yield* pending.listAll) {
         yield* pending.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       expect(google.sent).toEqual([
         'summary If-Match "inv-1" → offline',
         'attendees If-Match "inv-1" → "w1"',
         'summary If-Match "inv-1" → 412',
       ]);
-      const [parked] = yield* pending.listAll();
+      const [parked] = yield* pending.listAll;
       expect(parked?.kind).toBe('update');
       expect(parked?.conflictAt).toBeDefined();
     }).pipe(Effect.provide(makeLayer(google.client)));
@@ -344,7 +344,7 @@ describe('discarding an edit of an invitation', () => {
       yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
       yield* mutations.updateEvent({ ...respond, changes: { title: 'Planning v2' } });
       const queue = yield* PendingOpRepo;
-      const edit = (yield* queue.listAll()).find((op) => op.kind === 'update');
+      const edit = (yield* queue.listAll).find((op) => op.kind === 'update');
       expect(edit?.beforePayload?.title).toBe('Planning');
 
       yield* mutations.discardPendingOp(edit!.id);
@@ -354,7 +354,7 @@ describe('discarding an edit of an invitation', () => {
       expect(own?.responseStatus).toBe('accepted');
       // The RSVP still owns the row: pulls must keep skipping it.
       expect(row?.syncStatus).toBe('pending');
-      expect((yield* queue.listAll()).map((op) => op.kind)).toEqual(['rsvp']);
+      expect((yield* queue.listAll).map((op) => op.kind)).toEqual(['rsvp']);
     }).pipe(
       Effect.provide(
         makeLayer({ patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })) }),
@@ -379,7 +379,7 @@ describe('discarding a rename and an RSVP made offline, in either order', () => 
       const mutations = yield* EventMutations;
       const queue = yield* PendingOpRepo;
       const opOf = (kind: 'rsvp' | 'update') =>
-        Effect.map(queue.listAll(), (ops) => ops.find((op) => op.kind === kind)!.id);
+        Effect.map(queue.listAll, (ops) => ops.find((op) => op.kind === kind)!.id);
       // Rename, then RSVP: the RSVP's snapshot carries the new title.
       yield* mutations.updateEvent({ ...respond, changes: { title: 'Planning v2' } });
       yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
@@ -395,7 +395,7 @@ describe('discarding a rename and an RSVP made offline, in either order', () => 
         syncStatus: 'synced',
         title: 'Planning',
       });
-      expect(yield* queue.listAll()).toEqual([]);
+      expect(yield* queue.listAll).toEqual([]);
 
       // RSVP, then rename: the rename's snapshot carries the answer.
       yield* mutations.respondToEvent({ ...respond, response: 'tentative' });
@@ -412,7 +412,7 @@ describe('discarding a rename and an RSVP made offline, in either order', () => 
         syncStatus: 'synced',
         title: 'Planning',
       });
-      expect(yield* queue.listAll()).toEqual([]);
+      expect(yield* queue.listAll).toEqual([]);
     }).pipe(Effect.provide(offline)),
   );
 });
@@ -420,7 +420,7 @@ describe('discarding a rename and an RSVP made offline, in either order', () => 
 /** The id of the queued op of this kind (one at most: they coalesce). */
 const queuedOpOf = (kind: 'rsvp' | 'update') =>
   Effect.map(
-    Effect.flatMap(PendingOpRepo, (queue) => queue.listAll()),
+    Effect.flatMap(PendingOpRepo, (queue) => queue.listAll),
     (ops) => ops.find((op) => op.kind === kind)!.id,
   );
 
@@ -487,9 +487,9 @@ describe('an RSVP discarded after a delete took the row', () => {
       yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
       yield* mutations.deleteEvent(respond);
       const queue = yield* PendingOpRepo;
-      const rsvp = (yield* queue.listAll()).find((op) => op.kind === 'rsvp');
+      const rsvp = (yield* queue.listAll).find((op) => op.kind === 'rsvp');
       yield* mutations.discardPendingOp(rsvp!.id);
-      const remove = (yield* queue.listAll()).find((op) => op.kind === 'delete');
+      const remove = (yield* queue.listAll).find((op) => op.kind === 'delete');
       const own = remove?.beforePayload?.attendees?.find(
         (attendee) => attendee.email === 'nik@example.com',
       );
@@ -545,9 +545,9 @@ describe('a discarded change leaves what the other queued op sends', () => {
         },
       });
       const queue = yield* PendingOpRepo;
-      const rsvp = (yield* queue.listAll()).find((op) => op.kind === 'rsvp');
+      const rsvp = (yield* queue.listAll).find((op) => op.kind === 'rsvp');
       yield* mutations.discardPendingOp(rsvp!.id);
-      const edit = (yield* queue.listAll()).find((op) => op.kind === 'update');
+      const edit = (yield* queue.listAll).find((op) => op.kind === 'update');
       expect(edit?.attendeesChanged).toBe(true);
       expect(ownResponseOf(edit?.payload)).toBe('needsAction');
       expect(
@@ -580,10 +580,10 @@ describe('a discarded change leaves what the other queued op sends', () => {
         // Replaces the guest-list edit where it waits, ahead of the answer.
         yield* mutations.updateEvent({ ...respond, changes: { title: 'Planning v2' } });
         const queue = yield* PendingOpRepo;
-        expect((yield* queue.listAll()).map((op) => op.kind)).toEqual(['update', 'rsvp']);
-        const rsvp = (yield* queue.listAll()).find((op) => op.kind === 'rsvp');
+        expect((yield* queue.listAll).map((op) => op.kind)).toEqual(['update', 'rsvp']);
+        const rsvp = (yield* queue.listAll).find((op) => op.kind === 'rsvp');
         yield* mutations.discardPendingOp(rsvp!.id);
-        const edit = (yield* queue.listAll()).find((op) => op.kind === 'update');
+        const edit = (yield* queue.listAll).find((op) => op.kind === 'update');
         expect(ownResponseOf(edit?.payload)).toBe('needsAction');
         expect(edit?.payload?.title).toBe('Planning v2');
         const row = yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-invite');
@@ -611,9 +611,9 @@ describe('a discarded change leaves what the other queued op sends', () => {
       });
       yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
       const queue = yield* PendingOpRepo;
-      const edit = (yield* queue.listAll()).find((op) => op.kind === 'update');
+      const edit = (yield* queue.listAll).find((op) => op.kind === 'update');
       yield* mutations.discardPendingOp(edit!.id);
-      const rsvp = (yield* queue.listAll()).find((op) => op.kind === 'rsvp');
+      const rsvp = (yield* queue.listAll).find((op) => op.kind === 'rsvp');
       expect(ownResponseOf(rsvp?.payload)).toBe('accepted');
       expect(
         rsvp?.payload?.attendees?.some((attendee) => attendee.email === 'ann@example.com'),
@@ -685,17 +685,17 @@ describe('an answer waiting under a newer rename', () => {
         yield* rename('B');
         yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
         // Both back off.
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* rename('D');
         offline = false;
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const row = yield* events.getById('acc-1', 'cal-1', 'evt-invite');
         expect([row?.title, summary]).toEqual(['D', 'D']);
         // The user then edits the description of what they see.
         yield* mutations.updateEvent({ ...respond, changes: { description: 'Agenda' } });
         yield* ops.retryNow();
-        yield* mutations.processPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
+        yield* mutations.processPendingOps;
         const final = yield* events.getById('acc-1', 'cal-1', 'evt-invite');
         expect([final?.title, final?.description, final?.syncStatus]).toEqual([
           'D',
@@ -704,7 +704,7 @@ describe('an answer waiting under a newer rename', () => {
         ]);
         expect([summary, description]).toEqual(['D', 'Agenda']);
         expect(sent).toEqual(['summary', 'attendees', 'description']);
-        expect(yield* ops.listAll()).toEqual([]);
+        expect(yield* ops.listAll).toEqual([]);
       }).pipe(Effect.provide(layer));
     },
   );
@@ -753,13 +753,13 @@ describe('an answer given while an earlier one is out', () => {
       yield* seed;
       const mutations = yield* EventMutations;
       yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.respondToEvent({ ...respond, response: 'declined' });
       duringNext = mutations.respondToEvent({ ...respond, response: 'accepted' });
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
       expect(sent).toEqual(['accepted', 'declined', 'accepted']);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       const row = yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-invite');
       expect(
         row?.attendees?.find((guest) => guest.email === 'nik@example.com')?.responseStatus,
@@ -802,14 +802,14 @@ describe('an answer to an occurrence changed here first', () => {
           originalStartUtc: second,
           scope: 'instance',
         });
-        const [rename] = yield* (yield* PendingOpRepo).listAll();
+        const [rename] = yield* (yield* PendingOpRepo).listAll;
         yield* mutations.respondToEvent({
           accountId: 'acc-1',
           calendarId: 'cal-1',
           eventId: rename!.eventId,
           response: 'accepted',
         });
-        const queued = yield* (yield* PendingOpRepo).listAll();
+        const queued = yield* (yield* PendingOpRepo).listAll;
         expect(
           queued.map((op) => `${op.kind} ${op.beforePayload === null ? 'no copy' : 'copy'}`),
         ).toEqual(['update no copy', 'rsvp no copy']);
@@ -817,7 +817,7 @@ describe('an answer to an occurrence changed here first', () => {
         expect(queued[0]?.basePayload?.title).toBe('Planning');
         sent.length = 0;
         yield* (yield* PendingOpRepo).retryNow();
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(sent).toEqual(['summary', 'attendees']);
       }).pipe(Effect.provide(layer));
     },

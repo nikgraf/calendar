@@ -144,7 +144,7 @@ export interface PendingOpRepoShape {
     readonly calendarId: string;
     readonly eventId: string;
   }) => Effect.Effect<void, SqlError>;
-  readonly listAll: () => Effect.Effect<ReadonlyArray<PendingOp>, SqlError>;
+  readonly listAll: Effect.Effect<ReadonlyArray<PendingOp>, SqlError>;
   /**
    * The deletes queued in one calendar of one account: few wait at a
    * time, so a pull page is matched against them rather than asking
@@ -688,8 +688,10 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
           Effect.flatMap(sql<PendingOpRow>`${selectOps} WHERE p.id = ${opId}`, decoded),
           (ops) => ops[0],
         ),
-      listAll: () =>
-        Effect.flatMap(sql<PendingOpRow>`${selectOps} ORDER BY p.created_at, p.rowid`, decoded),
+      listAll: Effect.flatMap(
+        sql<PendingOpRow>`${selectOps} ORDER BY p.created_at, p.rowid`,
+        decoded,
+      ),
       listDeletes: (accountId, calendarId) =>
         Effect.flatMap(
           sql<PendingOpRow>`${selectOps}

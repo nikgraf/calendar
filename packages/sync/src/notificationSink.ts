@@ -22,7 +22,7 @@ export interface DeliveredNotification {
  */
 export type NotificationSinkShape =
   | {
-      readonly ensurePermission: () => Effect.Effect<boolean>;
+      readonly ensurePermission: Effect.Effect<boolean>;
       readonly kind: 'immediate';
       readonly show: (notification: PlannedNotification) => Effect.Effect<void>;
     }
@@ -37,7 +37,7 @@ export type NotificationSinkShape =
       readonly dismissDelivered: (
         shouldDismiss: (delivered: DeliveredNotification) => Effect.Effect<boolean, unknown>,
       ) => Effect.Effect<void, unknown>;
-      readonly ensurePermission: () => Effect.Effect<boolean>;
+      readonly ensurePermission: Effect.Effect<boolean>;
       readonly kind: 'scheduled';
       /**
        * Replaces every pending notification with these. Must fail when the
@@ -55,7 +55,7 @@ export class NotificationSink extends Context.Service<NotificationSink, Notifica
 
 /** Tests, e2e and builds without a notification path. */
 export const noopNotificationSink: NotificationSinkShape = {
-  ensurePermission: () => Effect.succeed(true),
+  ensurePermission: Effect.succeed(true),
   kind: 'immediate',
   show: () => Effect.void,
 };

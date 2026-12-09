@@ -189,7 +189,7 @@ describe('the approval summary is the whole write', () => {
         }),
       );
       expect(task).toMatchObject({ _tag: 'InvalidInput' });
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -300,7 +300,7 @@ describe('the approval summary is the whole write', () => {
       ]) {
         expect((yield* failureOf(callTool(agent, 'create_event', bad)))._tag).toBe('InvalidInput');
       }
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(world.layer));
   });
 });
@@ -344,7 +344,7 @@ describe('recurring events', () => {
         });
       }
       expect(yield* master).toEqual(record);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(yield* activity).toEqual([]);
     }).pipe(Effect.provide(world.layer));
   });
@@ -410,7 +410,7 @@ describe('recurring events', () => {
           message: expect.stringMatching(/one occurrence at a time/u),
         });
       }
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       // Non-time fields still apply series-wide, and one occurrence can move.
       yield* callTool(agent, 'update_event', { ref, scope: 'series', title: 'Review day' });
       yield* callTool(agent, 'update_event', { ref, startDate: '2030-01-01' });
@@ -438,7 +438,7 @@ describe('recurring events', () => {
         expect((yield* failureOf(callTool(agent, 'delete_event', { ref })))._tag).toBe('NotFound');
       }
       expect(yield* events.listOverrides(ACCOUNT, 'work', 'weekly')).toEqual([]);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
 
       // A deleted occurrence is gone for good.
       yield* callTool(agent, 'delete_event', { ref: weeklyRef });
@@ -709,7 +709,7 @@ describe('a zero-duration series', () => {
       expect(yield* events.listOverrides(ACCOUNT, 'work', 'weekly')).toMatchObject([
         { originalStartUtc: cancelledSlot, status: 'cancelled' },
       ]);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
 
       // A deleted occurrence is gone for good.
       yield* callTool(agent, 'delete_event', { ref: weeklyRef });
@@ -750,7 +750,7 @@ describe('guests across a series', () => {
           reason: 'guests',
         });
       }
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(
         (yield* events.listOverrides(ACCOUNT, 'work', 'weekly')).map((row) => row.status),
       ).toEqual(['confirmed']);
@@ -840,7 +840,7 @@ describe('guests across a series', () => {
       expect(yield* decideRequest(request.id, 'approve')).toMatchObject({ status: 'failed' });
       expect((yield* Fiber.join(call)).message).toMatch(/changed after it was asked/u);
       expect((yield* events.getById(ACCOUNT, 'work', 'lunch'))?.title).toBe('Lunch with Ana');
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
 
       // A delete names them too.
       yield* Effect.forkChild(
@@ -958,7 +958,7 @@ describe('grants, again', () => {
       expect(event?.attendees?.find((attendee) => attendee.isSelf)?.responseStatus).toBe(
         'accepted',
       );
-      expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.kind)).toEqual(['rsvp']);
+      expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.kind)).toEqual(['rsvp']);
 
       // Not on the guest list; read-only grant; Apple has no RSVP.
       expect(
@@ -1005,7 +1005,7 @@ describe('requests', () => {
       const request = yield* untilAsked(asked);
       yield* TestClock.adjust('25 hours');
       expect(yield* decideRequest(request.id, 'approve')).toMatchObject({ status: 'expired' });
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       // The agent learns it from get_request.
       expect(yield* callTool(agent, 'get_request', { requestId: request.id })).toMatchObject({
         status: 'expired',
@@ -1038,7 +1038,7 @@ describe('requests', () => {
         });
         // The waiting call was woken, not left hanging.
         expect((yield* Fiber.join(call))._tag).toBe('Failed');
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(Effect.provide(world.layer));
     },
   );

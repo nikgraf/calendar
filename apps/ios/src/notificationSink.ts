@@ -81,17 +81,16 @@ export const makeIosNotificationSink = (
           }
         }
       }),
-    ensurePermission: () =>
-      Effect.tryPromise(async () => {
-        const current = await notifications.getPermissionsAsync();
-        if (current.granted) {
-          return true;
-        }
-        if (!current.canAskAgain) {
-          return false;
-        }
-        return (await notifications.requestPermissionsAsync()).granted;
-      }).pipe(Effect.orElseSucceed(() => false)),
+    ensurePermission: Effect.tryPromise(async () => {
+      const current = await notifications.getPermissionsAsync();
+      if (current.granted) {
+        return true;
+      }
+      if (!current.canAskAgain) {
+        return false;
+      }
+      return (await notifications.requestPermissionsAsync()).granted;
+    }).pipe(Effect.orElseSucceed(() => false)),
     kind: 'scheduled',
     // A failure propagates: the scheduler must not remember a schedule
     // the OS never accepted. Identifiers are stable, so a retry after a

@@ -249,7 +249,7 @@ export const locationHandlers: Pick<
   >,
   LocationMethods
 > = {
-  clearLocationCache: () => Effect.flatMap(LocationGeoRepo, (cache) => cache.clear()),
+  clearLocationCache: () => Effect.flatMap(LocationGeoRepo, (cache) => cache.clear),
 
   mapSnapshot: ({ appearance, height, lat, lng, rect, scale, width }) =>
     Effect.gen(function* () {

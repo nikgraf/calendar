@@ -57,9 +57,9 @@ export interface RemindersClientShape {
     readonly reminder: ReminderWrite;
   }) => Effect.Effect<ReminderJson, RemindersError>;
   readonly delete: (params: { readonly id: string }) => Effect.Effect<void, RemindersError>;
-  readonly listLists: () => Effect.Effect<ReadonlyArray<ReminderListJson>, RemindersError>;
+  readonly listLists: Effect.Effect<ReadonlyArray<ReminderListJson>, RemindersError>;
   /** Triggers the OS prompt when undetermined; resolves to the outcome. */
-  readonly requestAccess: () => Effect.Effect<boolean, RemindersError>;
+  readonly requestAccess: Effect.Effect<boolean, RemindersError>;
   readonly setCompleted: (params: {
     readonly completed: boolean;
     readonly id: string;
@@ -71,7 +71,7 @@ export interface RemindersClientShape {
   readonly snapshot: (params: {
     readonly changedSince?: number | undefined;
   }) => Effect.Effect<SnapshotResult, RemindersError>;
-  readonly status: () => Effect.Effect<RemindersAuthorization, RemindersError>;
+  readonly status: Effect.Effect<RemindersAuthorization, RemindersError>;
   readonly update: (params: {
     readonly changes: ReminderWrite & { readonly listId?: string | undefined };
     readonly id: string;
@@ -158,12 +158,11 @@ export const makeRemindersClient = (
         (r) => r.reminder,
       ),
     delete: ({ id }) => Effect.asVoid(call(REMINDERS_METHODS.delete, Schema.Unknown, { id })),
-    listLists: () => Effect.map(call(REMINDERS_METHODS.listLists, ListListsResult), (r) => r.lists),
-    requestAccess: () =>
-      Effect.map(call(REMINDERS_METHODS.requestAccess, RequestAccessResult), (r) => {
-        answered = r.granted ? 'fullAccess' : 'denied';
-        return r.granted;
-      }),
+    listLists: Effect.map(call(REMINDERS_METHODS.listLists, ListListsResult), (r) => r.lists),
+    requestAccess: Effect.map(call(REMINDERS_METHODS.requestAccess, RequestAccessResult), (r) => {
+      answered = r.granted ? 'fullAccess' : 'denied';
+      return r.granted;
+    }),
     setCompleted: ({ completed, id }) =>
       Effect.map(
         call(REMINDERS_METHODS.setCompleted, ReminderResult, { completed, id }),
@@ -175,8 +174,9 @@ export const makeRemindersClient = (
         SnapshotResult,
         changedSince === undefined ? {} : { changedSince },
       ),
-    status: () =>
-      Effect.map(call(REMINDERS_METHODS.status, StatusResult), (r) => settled(r.authorization)),
+    status: Effect.map(call(REMINDERS_METHODS.status, StatusResult), (r) =>
+      settled(r.authorization),
+    ),
     update: ({ changes, id }) =>
       Effect.map(
         call(REMINDERS_METHODS.update, ReminderResult, { changes, id }),
@@ -197,11 +197,11 @@ export const unavailableRemindersClient = (reason: string): RemindersClientShape
     changes: Stream.empty,
     create: () => fail(),
     delete: () => fail(),
-    listLists: () => fail(),
-    requestAccess: () => fail(),
+    listLists: fail(),
+    requestAccess: fail(),
     setCompleted: () => fail(),
     snapshot: () => fail(),
-    status: () => Effect.succeed('unavailable' as const),
+    status: Effect.succeed('unavailable' as const),
     update: () => fail(),
   };
 };

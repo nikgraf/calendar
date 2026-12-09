@@ -272,7 +272,7 @@ export const searchContacts = (policy: AgentPolicy, input: ToolInput<'search_con
     // also offer and rank the people on the user's events, which come from
     // calendars this agent's grant may hide.
     const google = yield* (yield* ContactRepo).search(input.query, take * 4);
-    const device = yield* (yield* DeviceContacts).list();
+    const device = yield* (yield* DeviceContacts).list;
     const result: { readonly contacts: ReadonlyArray<ContactDto> } = {
       contacts: rankContacts(input.query, [...google, ...device], take).map(toContactDto),
     };

@@ -29,6 +29,7 @@ const effectBeyondPreset = [
   'effecttsgo/promise-race-in-effect',
   // Services, layers and errors.
   'effecttsgo/missing-effect-service-dependency',
+  'effecttsgo/lazy-effect',
   'effecttsgo/service-not-as-class',
   // Schema and sql.
   'effecttsgo/schema-union-of-literals',
@@ -171,10 +172,6 @@ export default defineConfig({
       // `scripts/complexityCap.test.ts` fails on a directive that names the
       // rule, and `unicorn/no-abusive-eslint-disable` on one that names none.
       complexity: ['error', { max: 40 }],
-      // A seam's members stay calls (`client.listLists()`): the bridge, its
-      // fake and every caller share that one shape, and turning a thunk into
-      // a value would run an implementation's eager work at construction.
-      'effecttsgo/lazy-effect': 'off',
       // The rpc, sql and reactivity modules are `@stability unstable` by
       // design; Effect is pinned exactly so a minor cannot move them.
       'effecttsgo/unstable-api-usage': 'off',

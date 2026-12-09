@@ -50,7 +50,7 @@ export const makeSettingsTestLayer = (
     ),
     platform,
     Layer.succeed(NotificationSink, options.sink ?? noopNotificationSink),
-    Layer.succeed(LocalNotifications, { run: () => Effect.void, start: () => Effect.void }),
+    Layer.succeed(LocalNotifications, { run: Effect.void, start: Effect.void }),
   );
   return { applied, layer };
 };

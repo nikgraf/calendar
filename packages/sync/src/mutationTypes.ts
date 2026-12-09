@@ -379,7 +379,7 @@ export interface EventMutationsShape {
     params: TaskAddressParams,
   ) => Effect.Effect<TaskToEventLoss, SqlError | TaskNotFoundError>;
   /** Drains due pending ops (serialized); safe to call concurrently. */
-  readonly processPendingOps: () => Effect.Effect<void>;
+  readonly processPendingOps: Effect.Effect<void>;
   /**
    * Before an account is removed, which takes its queued ops with it: a
    * copy a move or a conversion queued there will never land, so what it
@@ -425,7 +425,7 @@ export interface EventMutationsShape {
    * PendingOpRepo.retryNow): the user did something that is a reason to
    * try again — reconnected, came back to the app, woke the machine.
    */
-  readonly retryPendingOps: () => Effect.Effect<void>;
+  readonly retryPendingOps: Effect.Effect<void>;
   /** Recolors a calendar locally and writes it back to Google. */
   readonly setCalendarColor: (params: {
     readonly accountId: string;

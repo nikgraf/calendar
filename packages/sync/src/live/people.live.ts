@@ -36,7 +36,7 @@ describe('live Google: People', () => {
       }
       const birthdayName = process.env['GOOGLE_LIVE_BIRTHDAY_NAME'];
       if (birthdayName) {
-        const birthdays = yield* (yield* BirthdayRepo).listAll();
+        const birthdays = yield* (yield* BirthdayRepo).listAll;
         expect(birthdays.map((row) => row.displayName)).toContain(birthdayName);
       }
     }).pipe(Effect.provide(liveEngineLayer(config))),

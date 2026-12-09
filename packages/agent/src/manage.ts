@@ -24,7 +24,7 @@ export const listAgents: Effect.Effect<
   ReadonlyArray<AgentRecord>,
   SqlError,
   AgentRepo
-> = Effect.flatMap(AgentRepo, (repo) => repo.list());
+> = Effect.flatMap(AgentRepo, (repo) => repo.list);
 
 /** Creates an agent that can do nothing yet; the token is returned once and never again. */
 export const createAgent = (
@@ -106,7 +106,7 @@ export const listPendingRequests: Effect.Effect<
   ReadonlyArray<AgentRequestRecord>,
   SqlError,
   AgentRequestRepo
-> = Effect.flatMap(AgentRequestRepo, (repo) => repo.listPending());
+> = Effect.flatMap(AgentRequestRepo, (repo) => repo.listPending);
 
 /**
  * The agent a token belongs to, read fresh on every call so a changed

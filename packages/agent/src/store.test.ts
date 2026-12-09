@@ -99,7 +99,7 @@ describe('agents', () => {
       yield* requests.insert(request({ agentId: agent.id }));
       yield* removeAgent(agent.id);
       expect((yield* requests.get('req-1'))?.status).toBe('expired');
-      expect(yield* (yield* AgentRepo).count()).toBe(0);
+      expect(yield* (yield* AgentRepo).count).toBe(0);
     }).pipe(Effect.provide(layer)),
   );
 });
@@ -152,7 +152,7 @@ describe('requests', () => {
       expect(yield* requests.expireOlderThan(500, 1000)).toEqual(['old']);
       expect((yield* requests.get('old'))?.status).toBe('expired');
       expect(yield* requests.countPending('agent-1')).toBe(1);
-      expect((yield* requests.listPending()).map((row) => row.id)).toEqual(['fresh', 'theirs']);
+      expect((yield* requests.listPending).map((row) => row.id)).toEqual(['fresh', 'theirs']);
     }).pipe(Effect.provide(layer)),
   );
 

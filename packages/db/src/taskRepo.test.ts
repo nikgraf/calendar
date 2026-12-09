@@ -172,7 +172,7 @@ describe('TaskRepo', () => {
         100,
       );
       yield* repo.setListVisible('acc-1', 'list-hidden', false);
-      expect((yield* repo.getUndatedOpen()).map((row) => row.id)).toEqual(['loose-a', 'loose-b']);
+      expect((yield* repo.getUndatedOpen).map((row) => row.id)).toEqual(['loose-a', 'loose-b']);
       // The end bound is exclusive.
       expect((yield* repo.getCompletedBetween(500, 1000)).map((row) => row.id)).toEqual([
         'done-loose',

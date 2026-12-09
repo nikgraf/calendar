@@ -106,7 +106,7 @@ describe('fake EventKit batches and calendars', () => {
       sourceType: 'calDAV',
       title: 'Availability',
     });
-    const listed = await run(client.listCalendars());
+    const listed = await run(client.listCalendars);
     expect(listed.map((calendar) => calendar.title)).toContain('Availability');
   });
 });

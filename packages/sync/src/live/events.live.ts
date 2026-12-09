@@ -116,7 +116,7 @@ describe('live Google: events', () => {
       // Another device renames one and deletes the other.
       yield* google.patchEvent(calendar(), kept.id, { summary: `${kept.title} (renamed)` });
       yield* google.deleteEvent(calendar(), gone.id);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
 
       const events = yield* EventRepo;
       const keptRow = yield* events.getById(LIVE_ACCOUNT_ID, calendar(), kept.id);
@@ -163,7 +163,7 @@ describe('live Google: events', () => {
       expect(yield* pendingOps).toEqual([]);
       expect(GONE.has(yield* deletedStatus(google, calendar(), record.id))).toBe(true);
       // The next pass carries the tombstone and does not resurrect the row.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* (yield* EventRepo).getById(LIVE_ACCOUNT_ID, calendar(), record.id)).toBeNull();
     }).pipe(Effect.provide(liveEngineLayer(config))),
   );
@@ -187,7 +187,7 @@ describe('live Google: events', () => {
       });
 
       // Another device reads them back.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const events = yield* EventRepo;
       expect((yield* events.getById(LIVE_ACCOUNT_ID, calendar(), record.id))?.geo).toEqual(geo);
 
@@ -265,7 +265,7 @@ describe('live Google: events', () => {
       expect((yield* google.getCalendarListEntry(calendar())).backgroundColor?.toLowerCase()).toBe(
         '#0b8043',
       );
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const calendars = yield* (yield* CalendarRepo).list(LIVE_ACCOUNT_ID);
       expect(calendars.find((entry) => entry.id === calendar())?.colorHex).toBe('#0b8043');
     }).pipe(Effect.provide(liveEngineLayer(config))),

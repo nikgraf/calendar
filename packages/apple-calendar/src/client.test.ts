@@ -23,7 +23,7 @@ const lagging = (granted: boolean) =>
 
 describe('makeAppleCalendarClient', () => {
   it('maps the bridge access prefix to the typed access error', async () => {
-    const exit = await Effect.runPromiseExit(failing('accessDenied: writeOnly').listCalendars());
+    const exit = await Effect.runPromiseExit(failing('accessDenied: writeOnly').listCalendars);
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {
       expect(JSON.stringify(exit.cause)).toContain('AppleCalendarAccessError');
@@ -70,24 +70,24 @@ describe('makeAppleCalendarClient', () => {
           : { authorization: 'notDetermined' },
       ),
     );
-    expect(await Effect.runPromise(client.requestAccess())).toBe(false);
-    expect(await Effect.runPromise(client.status())).toBe('denied');
+    expect(await Effect.runPromise(client.requestAccess)).toBe(false);
+    expect(await Effect.runPromise(client.status)).toBe('denied');
   });
 
   it('reads a refusal over that stale status after a granted prompt as a failed call, not lost access', async () => {
     // Never asked in this process: the refusal is what it says.
-    const unasked = await Effect.runPromise(Effect.flip(lagging(true).listCalendars()));
+    const unasked = await Effect.runPromise(Effect.flip(lagging(true).listCalendars));
     expect(unasked._tag).toBe('AppleCalendarAccessError');
 
     const granted = lagging(true);
-    await Effect.runPromise(granted.requestAccess());
-    const lag = await Effect.runPromise(Effect.flip(granted.listCalendars()));
+    await Effect.runPromise(granted.requestAccess);
+    const lag = await Effect.runPromise(Effect.flip(granted.listCalendars));
     expect(lag._tag).toBe('AppleCalendarRequestError');
     expect(isNotFound(lag)).toBe(false);
 
     const denied = lagging(false);
-    await Effect.runPromise(denied.requestAccess());
-    const refused = await Effect.runPromise(Effect.flip(denied.listCalendars()));
+    await Effect.runPromise(denied.requestAccess);
+    const refused = await Effect.runPromise(Effect.flip(denied.listCalendars));
     expect(refused._tag).toBe('AppleCalendarAccessError');
   });
 
@@ -104,14 +104,14 @@ describe('makeAppleCalendarClient', () => {
         ? Promise.resolve({ calendars: [] })
         : Promise.reject(new Error(`accessDenied: ${status}`));
     });
-    await Effect.runPromise(client.requestAccess());
+    await Effect.runPromise(client.requestAccess);
     // The system caught up …
     status = 'fullAccess';
-    expect(await Effect.runPromise(client.status())).toBe('fullAccess');
+    expect(await Effect.runPromise(client.status)).toBe('fullAccess');
     // … then access was reset with the app running (`tccutil reset` on a Mac).
     status = 'notDetermined';
-    expect(await Effect.runPromise(client.status())).toBe('notDetermined');
-    const reset = await Effect.runPromise(Effect.flip(client.listCalendars()));
+    expect(await Effect.runPromise(client.status)).toBe('notDetermined');
+    const reset = await Effect.runPromise(Effect.flip(client.listCalendars));
     expect(reset._tag).toBe('AppleCalendarAccessError');
   });
 });

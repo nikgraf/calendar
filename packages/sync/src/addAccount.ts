@@ -34,7 +34,7 @@ export const finishAddAccount = (
     // Case-insensitive: a settings import may have created the row from a
     // file that spelled the address differently.
     const email = result.profile.email.toLowerCase();
-    const existing = (yield* accountRepo.list()).find(
+    const existing = (yield* accountRepo.list).find(
       (candidate) => candidate.provider === 'google' && candidate.email.toLowerCase() === email,
     );
     const account = new Account({
@@ -52,6 +52,6 @@ export const finishAddAccount = (
     yield* accountRepo.upsert(account);
     // A reconnect: what the expired session queued has been backing off
     // (toward 30 minutes) — it goes out with this first pass.
-    yield* Effect.forkDetach(existing ? engine.syncNow() : engine.syncAll());
+    yield* Effect.forkDetach(existing ? engine.syncNow : engine.syncAll);
     return account;
   });

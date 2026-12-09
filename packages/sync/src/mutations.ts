@@ -643,7 +643,7 @@ const make: Effect.Effect<
       if (!replaced) {
         return { behind: [], replaced };
       }
-      const all = yield* pendingOpRepo.listAll();
+      const all = yield* pendingOpRepo.listAll;
       const behind = all
         .slice(all.findIndex((op) => op.id === replaced.id) + 1)
         .filter(
@@ -784,7 +784,7 @@ const make: Effect.Effect<
       );
     });
 
-  const kick = Effect.suspend(() => Effect.forkDetach(processPendingOps()));
+  const kick = Effect.suspend(() => Effect.forkDetach(processPendingOps));
   /**
    * A mutation's local write and its queue changes (coalesce old ops,
    * enqueue the new one) commit together: a crash between the two used
@@ -796,10 +796,10 @@ const make: Effect.Effect<
     body: Effect.Effect<A, E, R>,
   ): Effect.Effect<A, E | SqlError, R> => Effect.tap(sql.withTransaction(body), () => kick);
 
-  const queuedIds = Effect.map(pendingOpRepo.listAll(), (ops) => new Set(ops.map((op) => op.id)));
+  const queuedIds = Effect.map(pendingOpRepo.listAll, (ops) => new Set(ops.map((op) => op.id)));
   /** The ops of `kinds` queued since `before` was read, in queue order. */
   const queuedSince = (before: ReadonlySet<string>, kinds: ReadonlySet<PendingOp['kind']>) =>
-    Effect.map(pendingOpRepo.listAll(), (ops) =>
+    Effect.map(pendingOpRepo.listAll, (ops) =>
       ops.filter((op) => !before.has(op.id) && kinds.has(op.kind)),
     );
 
@@ -1077,54 +1077,53 @@ const make: Effect.Effect<
       ),
     );
 
-  const processPendingOps = (): Effect.Effect<void> =>
-    gate
-      .withPermits(1)(
-        Effect.gen(function* () {
-          const now = yield* Clock.currentTimeMillis;
-          const due = yield* pendingOpRepo.listDue(now);
-          for (const queuedOp of due) {
-            // Re-read: an earlier op in this drain may have rewritten this
-            // one (createTask swaps a temp task id into queued followers) —
-            // or the user may have discarded it, in which case skip rather
-            // than send what they took back.
-            const op = yield* pendingOpRepo.getById(queuedOp.id);
-            if (!op) {
-              continue;
-            }
-            // Given up, and its discard still to finish (it waits for this
-            // gate, or the app stopped before it could): never sent.
-            if (op.discarded === true && op.kind !== 'move' && op.kind !== 'moveTask') {
-              yield* finishDiscard(op.id);
-              continue;
-            }
-            const outcome = yield* applyOp(op);
-            if (outcome === 'done') {
-              yield* finish(op);
-            } else if ('conflict' in outcome) {
-              // Parked until the user chooses (resolveConflict), with the
-              // user's version on screen. Google's is the event's copy
-              // from here on; none, when Google has the event no more.
-              yield* pendingOpRepo.setBefore(op.id, outcome.conflict);
-              yield* pendingOpRepo.markConflict(op.id, now);
-            } else {
-              // The reason lands in pending_ops.last_error, which the
-              // unsynced-changes panel shows next to the retry count.
-              yield* pendingOpRepo.markFailed(
-                op.id,
-                op.attempts + 1,
-                now + retryDelayMs(op.attempts),
-                outcome.retry,
-              );
-            }
+  const processPendingOps: Effect.Effect<void> = gate
+    .withPermits(1)(
+      Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        const due = yield* pendingOpRepo.listDue(now);
+        for (const queuedOp of due) {
+          // Re-read: an earlier op in this drain may have rewritten this
+          // one (createTask swaps a temp task id into queued followers) —
+          // or the user may have discarded it, in which case skip rather
+          // than send what they took back.
+          const op = yield* pendingOpRepo.getById(queuedOp.id);
+          if (!op) {
+            continue;
           }
-        }),
-      )
-      .pipe(
-        Effect.catchCause((cause) =>
-          Effect.logError('pending-op drain failed', { cause: String(Cause.squash(cause)) }),
-        ),
-      );
+          // Given up, and its discard still to finish (it waits for this
+          // gate, or the app stopped before it could): never sent.
+          if (op.discarded === true && op.kind !== 'move' && op.kind !== 'moveTask') {
+            yield* finishDiscard(op.id);
+            continue;
+          }
+          const outcome = yield* applyOp(op);
+          if (outcome === 'done') {
+            yield* finish(op);
+          } else if ('conflict' in outcome) {
+            // Parked until the user chooses (resolveConflict), with the
+            // user's version on screen. Google's is the event's copy
+            // from here on; none, when Google has the event no more.
+            yield* pendingOpRepo.setBefore(op.id, outcome.conflict);
+            yield* pendingOpRepo.markConflict(op.id, now);
+          } else {
+            // The reason lands in pending_ops.last_error, which the
+            // unsynced-changes panel shows next to the retry count.
+            yield* pendingOpRepo.markFailed(
+              op.id,
+              op.attempts + 1,
+              now + retryDelayMs(op.attempts),
+              outcome.retry,
+            );
+          }
+        }
+      }),
+    )
+    .pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError('pending-op drain failed', { cause: String(Cause.squash(cause)) }),
+      ),
+    );
 
   /**
    * Whether the discard of this change asks Google first: an event's
@@ -1726,7 +1725,7 @@ const make: Effect.Effect<
         // series' text still wins over an occurrence's own where this
         // edit sets it, as it does once the series is there: the queued
         // changes of its occurrences take it, and their rows show it.
-        const waiting = (yield* pendingOpRepo.listAll()).filter(
+        const waiting = (yield* pendingOpRepo.listAll).filter(
           (op) =>
             op.accountId === accountId &&
             op.calendarId === calendarId &&
@@ -2184,7 +2183,7 @@ const make: Effect.Effect<
         if (!existing) {
           return yield* new EventNotFoundError({ eventId });
         }
-        const accounts = yield* accountRepo.list();
+        const accounts = yield* accountRepo.list;
         const ownEmail = accounts.find((account) => account.id === accountId)?.email.toLowerCase();
         const isOwn = (attendee: Attendee) =>
           attendee.isSelf === true || attendee.email.toLowerCase() === ownEmail;
@@ -2241,14 +2240,13 @@ const make: Effect.Effect<
         );
       }),
 
-    retryPendingOps: () =>
-      pendingOpRepo
-        .retryNow()
-        .pipe(
-          Effect.catchCause((cause) =>
-            Effect.logWarning('could not make queued changes due', { cause: String(cause) }),
-          ),
+    retryPendingOps: pendingOpRepo
+      .retryNow()
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning('could not make queued changes due', { cause: String(cause) }),
         ),
+      ),
 
     setCalendarColor: ({ accountId, calendarId, colorHex }) =>
       Effect.gen(function* () {
@@ -2646,7 +2644,7 @@ const make: Effect.Effect<
       // And another event of the id that is moving between other calendars:
       // what a page brings for a moving event finds its rows by its id.
       const there = { accountId, calendarId: target.calendarId, eventId };
-      const moves = (yield* pendingOpRepo.listAll()).filter(
+      const moves = (yield* pendingOpRepo.listAll).filter(
         (op) => op.kind === 'move' && op.accountId === accountId && op.eventId === eventId,
       );
       // This event's own way here: the calendars its queued moves took it
@@ -2683,7 +2681,7 @@ const make: Effect.Effect<
       // its delete, and left in the source it stayed pending for good.
       const overrides = yield* eventRepo.listOverrides(accountId, calendarId, eventId);
       const seriesIds = new Set([master.id, ...overrides.map((row) => row.id)]);
-      const inSeries = (yield* pendingOpRepo.listAll()).filter(
+      const inSeries = (yield* pendingOpRepo.listAll).filter(
         (op) =>
           op.accountId === accountId &&
           op.calendarId === calendarId &&

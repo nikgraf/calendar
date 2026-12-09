@@ -341,7 +341,7 @@ export const makeHeldEvents = (deps: HeldEventDeps): HeldEvents => {
       }
       // Few events are held at a time: their ops are read once per page.
       const queued = new Map<string, Array<PendingOp>>();
-      for (const op of yield* pendingOpRepo.listAll()) {
+      for (const op of yield* pendingOpRepo.listAll) {
         if (op.accountId === accountId && op.calendarId === calendarId) {
           queued.set(op.eventId, [...(queued.get(op.eventId) ?? []), op]);
         }

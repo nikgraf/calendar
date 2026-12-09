@@ -34,7 +34,7 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
         expect((yield* calendars.list(LIVE_ACCOUNT_ID)).some((entry) => entry.id === id)).toBe(
           false,
         );
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const row = (yield* calendars.list(LIVE_ACCOUNT_ID)).find((entry) => entry.id === id);
         expect(row?.accessRole).toBe('owner');
 
@@ -67,7 +67,7 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
         // to six in a probe. Poll for six.
         let removed = false;
         while (!removed && Date.now() < deletedAt + 360_000) {
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           removed = yield* purged;
           if (!removed) {
             yield* Effect.sleep('10 seconds');
@@ -92,7 +92,7 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
           }
           // Gone on Google: one pass may only meet the 404, the next relists.
           for (let pass = 0; pass < 2 && !removed; pass++) {
-            yield* engine.syncAll();
+            yield* engine.syncAll;
             removed = yield* purged;
           }
         }

@@ -24,7 +24,7 @@ export interface SyncStateRepoShape {
    * still exist count — a leftover row cannot pin the line forever. Feeds
    * the Settings "Importing history…" line.
    */
-  readonly summarizeEvents: () => Effect.Effect<ReadonlyArray<EventsSyncSummary>, SqlError>;
+  readonly summarizeEvents: Effect.Effect<ReadonlyArray<EventsSyncSummary>, SqlError>;
 }
 
 interface SummaryRow {
@@ -66,16 +66,15 @@ const makeSyncStateRepo: Effect.Effect<SyncStateRepoShape, never, Reactivity | S
               status = excluded.status
           `),
         ),
-      summarizeEvents: () =>
-        Effect.map(
-          sql<SummaryRow>`
+      summarizeEvents: Effect.map(
+        sql<SummaryRow>`
             SELECT s.account_id,
                    SUM(s.sync_token IS NULL OR s.status = 'syncing') AS importing
             FROM sync_state s
             JOIN calendars c ON c.account_id = s.account_id AND s.scope = 'events:' || c.id
             GROUP BY s.account_id ORDER BY s.account_id`,
-          (rows) => rows.map((row) => ({ accountId: row.account_id, importing: row.importing })),
-        ),
+        (rows) => rows.map((row) => ({ accountId: row.account_id, importing: row.importing })),
+      ),
     };
   });
 

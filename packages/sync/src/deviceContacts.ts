@@ -13,11 +13,11 @@ const CHANGE_DEBOUNCE = '2 seconds';
 
 export interface DeviceContactsShape {
   /** Birthdays from the same snapshot (empty without access); refreshes when stale. */
-  readonly birthdays: () => Effect.Effect<ReadonlyArray<BirthdayRecord>>;
+  readonly birthdays: Effect.Effect<ReadonlyArray<BirthdayRecord>>;
   /** The cached address book (empty without access); refreshes when stale. */
-  readonly list: () => Effect.Effect<ReadonlyArray<Contact>>;
+  readonly list: Effect.Effect<ReadonlyArray<Contact>>;
   /** Refetches now — after a grant, or a change notification. Never fails. */
-  readonly refresh: () => Effect.Effect<void>;
+  readonly refresh: Effect.Effect<void>;
 }
 
 interface Snapshot {
@@ -84,14 +84,14 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
 
     const fetchSnapshot = Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      const authorization = yield* client
-        .status()
-        .pipe(Effect.orElseSucceed(() => 'unavailable' as const));
+      const authorization = yield* client.status.pipe(
+        Effect.orElseSucceed(() => 'unavailable' as const),
+      );
       if (!contactsReadable(authorization)) {
         yield* setSnapshot({ birthdays: [], contacts: [], loadedAt: now });
         return;
       }
-      const fetched = yield* Effect.result(client.snapshot());
+      const fetched = yield* Effect.result(client.snapshot);
       const previous = yield* Ref.get(state);
       if (fetched._tag === 'Failure') {
         // Keep what we had and retry soon — a failure used to cache an
@@ -117,14 +117,14 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
       // A bridge built before `contacts.birthdays` existed rejects the
       // method: keep the previous birthdays rather than fail the snapshot
       // the typeahead needs.
-      const birthdays = yield* client.birthdays().pipe(
+      const birthdays = yield* client.birthdays.pipe(
         Effect.map((rows) => rows.flatMap((row) => birthdayRecord(row) ?? [])),
         Effect.orElseSucceed(() => previous.birthdays),
       );
       yield* setSnapshot({ birthdays, contacts, loadedAt: now });
     });
 
-    const refresh = (): Effect.Effect<void> => inFlight.withPermits(1)(fetchSnapshot);
+    const refresh: Effect.Effect<void> = inFlight.withPermits(1)(fetchSnapshot);
 
     const ensureFresh = (): Effect.Effect<Snapshot> =>
       Effect.gen(function* () {
@@ -146,13 +146,13 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
     yield* Effect.forkDetach(
       client.changes.pipe(
         Stream.debounce(CHANGE_DEBOUNCE),
-        Stream.runForEach(() => refresh()),
+        Stream.runForEach(() => refresh),
       ),
     );
 
     return {
-      birthdays: () => Effect.map(ensureFresh(), (snapshot) => snapshot.birthdays),
-      list: () => Effect.map(ensureFresh(), (snapshot) => snapshot.contacts),
+      birthdays: Effect.map(ensureFresh(), (snapshot) => snapshot.birthdays),
+      list: Effect.map(ensureFresh(), (snapshot) => snapshot.contacts),
       refresh,
     };
   },

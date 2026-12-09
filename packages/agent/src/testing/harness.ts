@@ -341,9 +341,9 @@ export const makeWorld = (
     Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
     Layer.provideMerge(
       Layer.succeed(DeviceContacts, {
-        birthdays: () => Effect.succeed([]),
-        list: () => Effect.succeed([]),
-        refresh: () => Effect.void,
+        birthdays: Effect.succeed([]),
+        list: Effect.succeed([]),
+        refresh: Effect.void,
       }),
     ),
     Layer.provideMerge(Layer.effectDiscard(seed)),

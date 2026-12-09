@@ -13,7 +13,7 @@ export interface BirthdayRepoShape {
     accountId: string,
     resourceNames: ReadonlyArray<string>,
   ) => Effect.Effect<void, SqlError>;
-  readonly listAll: () => Effect.Effect<ReadonlyArray<GoogleBirthday>, SqlError>;
+  readonly listAll: Effect.Effect<ReadonlyArray<GoogleBirthday>, SqlError>;
   /** Full pass: one transaction swaps the account's rows. */
   readonly replaceForAccount: (params: {
     readonly accountId: string;
@@ -60,12 +60,11 @@ const makeBirthdayRepo: Effect.Effect<BirthdayRepoShape, never, Reactivity | Sql
                 { discard: true },
               ),
             ),
-      listAll: () =>
-        Effect.map(
-          sql<ContactBirthdayRow>`SELECT * FROM contact_birthdays
+      listAll: Effect.map(
+        sql<ContactBirthdayRow>`SELECT * FROM contact_birthdays
                                   ORDER BY account_id, resource_name`,
-          (rows) => rows.map(googleBirthdayFromRow),
-        ),
+        (rows) => rows.map(googleBirthdayFromRow),
+      ),
       replaceForAccount: ({ accountId, birthdays, syncedAt }) =>
         mutation(
           sql.withTransaction(

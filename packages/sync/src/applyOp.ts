@@ -742,7 +742,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (cameBack.size === 0) {
         return;
       }
-      const queued = (yield* pendingOpRepo.listAll()).filter(
+      const queued = (yield* pendingOpRepo.listAll).filter(
         (other) => other.id !== op.id && other.accountId === op.accountId,
       );
       for (const [id, place] of cameBack) {
@@ -830,7 +830,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // now leaves from the source, or, back to the source, has nothing left
         // to move and goes — re-keyed, it was a move into its own list, whose
         // answer took the task's row away.
-        const all = yield* pendingOpRepo.listAll();
+        const all = yield* pendingOpRepo.listAll;
         const at = all.findIndex((queued) => queued.id === op.id);
         // The parent Google has each of them under: a subtask deleted since
         // the move has no row, and its delete is found by it.
@@ -1158,7 +1158,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           .filter((copy) => copy.parentId === op.eventId)
           .map((copy) => [copy.id, copy.listId]),
       );
-      for (const queued of yield* pendingOpRepo.listAll()) {
+      for (const queued of yield* pendingOpRepo.listAll) {
         const listId = nested.get(queued.eventId);
         if (
           queued.kind === 'deleteTask' &&
@@ -1233,7 +1233,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         }
         // A series: the changes queued for its occurrences name ids of
         // their own (`<id>_<start>`), and go with the rows they made.
-        for (const queued of yield* pendingOpRepo.listAll()) {
+        for (const queued of yield* pendingOpRepo.listAll) {
           if (
             queued.accountId === op.accountId &&
             queued.calendarId === calendarId &&
@@ -1411,7 +1411,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           .map((other) => other.id),
       );
       const taken = new Set<string>();
-      for (const holder of yield* pendingOpRepo.listAll()) {
+      for (const holder of yield* pendingOpRepo.listAll) {
         const held = holder.copySource;
         if (held?.kind !== 'held' || !held.opIds.some((opId) => behind.has(opId))) {
           continue;
@@ -1467,7 +1467,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const releaseAccountCopies = (accountId: string): Effect.Effect<void, SqlError> =>
     Effect.gen(function* () {
-      const copies = (yield* pendingOpRepo.listAll()).filter(
+      const copies = (yield* pendingOpRepo.listAll).filter(
         (op) =>
           op.accountId === accountId &&
           (op.kind === 'create' || op.kind === 'createTask') &&
@@ -1491,7 +1491,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
   const copyGate = (op: PendingOp): Effect.Effect<ApplyOutcome | undefined, SqlError> =>
     op.kind !== 'delete' && op.kind !== 'deleteTask'
       ? Effect.undefined
-      : Effect.map(pendingOpRepo.listAll(), (queued) =>
+      : Effect.map(pendingOpRepo.listAll, (queued) =>
           queued.some(
             (other) => other.copySource?.kind === 'held' && other.copySource.opIds.includes(op.id),
           )
@@ -1535,7 +1535,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       const inSeries = (eventId: string) =>
         eventId === masterId ||
         (eventId.startsWith(`${masterId}_`) && /\d/.test(eventId.charAt(masterId.length + 1)));
-      const all = yield* pendingOpRepo.listAll();
+      const all = yield* pendingOpRepo.listAll;
       const at = all.findIndex((queued) => queued.id === op.id);
       if (at === -1) {
         return;
@@ -1565,7 +1565,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // The series split off it point back at it there (splitSeries.ts).
         yield* pendingOpRepo.moveSplits(accountId, masterId, destination, source);
       }
-      const others = (yield* pendingOpRepo.listAll()).filter(
+      const others = (yield* pendingOpRepo.listAll).filter(
         (queued) => queued.id !== op.id && queued.accountId === accountId,
       );
       if (op.sourceGone === true) {
@@ -1694,7 +1694,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const tellMovedOn = (op: PendingOp, destination: string, synced: EventRecord) =>
     Effect.gen(function* () {
-      const onward = (yield* pendingOpRepo.listAll()).findLast(
+      const onward = (yield* pendingOpRepo.listAll).findLast(
         (queued) =>
           queued.id !== op.id &&
           queued.kind === 'move' &&
@@ -1781,7 +1781,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           yield* advancePastMove(op, destination, produced);
         }
         const queuedIds = new Set(
-          (yield* pendingOpRepo.listAll())
+          (yield* pendingOpRepo.listAll)
             .filter((queued) => queued.id !== op.id && queued.accountId === op.accountId)
             .map((queued) => queued.eventId),
         );
@@ -1848,7 +1848,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!master) {
         return;
       }
-      for (const queued of yield* pendingOpRepo.listAll()) {
+      for (const queued of yield* pendingOpRepo.listAll) {
         if (
           queued.accountId === op.accountId &&
           queued.calendarId === op.calendarId &&
@@ -2388,14 +2388,14 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       ) {
         return undefined;
       }
-      const held = Effect.map(pendingOpRepo.listAll(), (queued) =>
+      const held = Effect.map(pendingOpRepo.listAll, (queued) =>
         queued.some((entry) => ofSplitSeries(op, entry) && holdsSplit(entry)),
       );
       if (yield* held) {
         return retry('waiting for the series it was split from');
       }
       if (op.splitCheck === true) {
-        const moving = (yield* pendingOpRepo.listAll()).some(
+        const moving = (yield* pendingOpRepo.listAll).some(
           (entry) =>
             entry.kind === 'move' &&
             entry.accountId === accountId &&
@@ -3370,7 +3370,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
   ): Effect.Effect<ReadonlyArray<PendingOp>> =>
     Effect.gen(function* () {
       const settled: Array<PendingOp> = [];
-      const creates = yield* Effect.orElseSucceed(pendingOpRepo.listAll(), () => []);
+      const creates = yield* Effect.orElseSucceed(pendingOpRepo.listAll, () => []);
       for (const queued of creates) {
         if (
           queued.kind === 'createTask' &&

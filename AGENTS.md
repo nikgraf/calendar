@@ -305,8 +305,11 @@ commits by staging deliberately.
   `tsconfig.json`: outside a tsconfig, the type-aware linter would lint
   with TypeScript's non-strict defaults and call a needed `!` unnecessary.
 - Oxlint runs Effect's recommended rules (`@effect/tsgo`'s preset in
-  `vite.config.ts`, every one an error; `lazy-effect` and
-  `unstable-api-usage` are off, with the reasons beside them). They work
+  `vite.config.ts`, every one an error, with the rules beyond it that
+  fit and why the rest stay off). A service member that takes no
+  argument is an Effect value, not a thunk (`lazy-effect`): a fake reads
+  its state inside the Effect (`Effect.sync`), never when it is built,
+  and an implementation does no work outside it (`Effect.suspend`). They work
   only once `effect-tsgo patch --oxlint --tsrs` (the root `prepare`, run by
   `pnpm install`) has patched the Oxlint that vite-plus bundles and tsrs,
   its type-aware linter since vite-plus 1.7: an unpatched Oxlint fails

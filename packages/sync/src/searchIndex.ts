@@ -127,7 +127,7 @@ const appleEvents = Effect.fn('SearchIndex.appleEvents')(function* (nowMs: numbe
 const build = Effect.fn('SearchIndex.build')(function* (nowMs: number) {
   const stored = yield* (yield* EventRepo).getWindow(EARLIEST_UTC, LATEST_UTC);
   const apple = yield* appleEvents(nowMs);
-  const tasks = yield* (yield* TaskRepo).getVisible();
+  const tasks = yield* (yield* TaskRepo).getVisible;
   const events = [...stored.singles, ...stored.masters, ...apple.events];
   const corpus: SearchCorpus = {
     events,

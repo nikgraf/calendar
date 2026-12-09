@@ -135,7 +135,7 @@ describe('EventMutations.setCalendarColor', () => {
       yield* calendars.upsertMany([workCalendar('acc-1')]);
       expect(yield* colorOf('acc-1')).toBe('#3b82f6');
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(patches).toEqual([
         { backgroundColor: '#16a765', calendarId: 'cal-1', foregroundColor: '#ffffff' },
       ]);
@@ -145,7 +145,7 @@ describe('EventMutations.setCalendarColor', () => {
       const [calendar] = yield* calendars.list('acc-1');
       expect(calendar!.isVisible).toBe(false);
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(0);
     }).pipe(noYield, Effect.provide(layer));
   });
@@ -170,7 +170,7 @@ describe('EventMutations.setCalendarColor', () => {
         colorHex: '#4986e7',
       });
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(2);
       expect(ops.every((op) => op.eventId === CALENDAR_COLOR_EVENT_ID)).toBe(true);
       const byAccount = new Map(ops.map((op) => [op.accountId, op.colorHex]));
@@ -192,7 +192,7 @@ describe('EventMutations.setCalendarColor', () => {
         }),
       );
       expect(exit._tag).toBe('Failure');
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(0);
       expect(yield* colorOf('acc-1')).toBe('#3b82f6');
     }).pipe(Effect.provide(makeLayer({}))),
@@ -209,13 +209,13 @@ describe('discarding a color change', () => {
       yield* paint('#16a765');
       yield* paint('#4986e7');
       const queue = yield* PendingOpRepo;
-      const [op] = yield* queue.listAll();
+      const [op] = yield* queue.listAll;
       expect(op?.beforeColorHex).toBe('#3b82f6');
       expect(yield* colorOf('acc-1')).toBe('#4986e7');
 
       yield* mutations.discardPendingOp(op!.id);
       expect(yield* colorOf('acc-1')).toBe('#3b82f6');
-      expect(yield* queue.listAll()).toEqual([]);
+      expect(yield* queue.listAll).toEqual([]);
     }).pipe(noYield, Effect.provide(makeLayer({}))),
   );
 });
@@ -234,7 +234,7 @@ describe('discarding a color change after a pull changed the color', () => {
       yield* (yield* CalendarRepo).upsertMany([
         new CalendarInfo({ ...workCalendar('acc-1'), colorHex: '#7bd148' }),
       ]);
-      const [op] = yield* (yield* PendingOpRepo).listAll();
+      const [op] = yield* (yield* PendingOpRepo).listAll;
       yield* mutations.discardPendingOp(op!.id);
       expect(yield* colorOf('acc-1')).toBe('#7bd148');
     }).pipe(noYield, Effect.provide(makeLayer({}))),
@@ -254,7 +254,7 @@ describe('a color change queued over a pulled color', () => {
         new CalendarInfo({ ...workCalendar('acc-1'), colorHex: '#7bd148' }),
       ]);
       yield* paint('#4986e7');
-      const [op] = yield* (yield* PendingOpRepo).listAll();
+      const [op] = yield* (yield* PendingOpRepo).listAll;
       expect(op?.beforeColorHex).toBe('#7bd148');
       yield* mutations.discardPendingOp(op!.id);
       expect(yield* colorOf('acc-1')).toBe('#7bd148');

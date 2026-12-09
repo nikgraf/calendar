@@ -115,7 +115,7 @@ const parkedEdit = (google: FakeGoogle) =>
     yield* seedAccount(false);
     const engine = yield* SyncEngine;
     const mutations = yield* EventMutations;
-    yield* engine.syncAll();
+    yield* engine.syncAll;
 
     // Edit 1 lands: PATCH with the etag we hold.
     yield* mutations.updateEvent({
@@ -124,9 +124,9 @@ const parkedEdit = (google: FakeGoogle) =>
       changes: { title: 'Local 1' },
       eventId: 'a',
     });
-    yield* mutations.processPendingOps();
+    yield* mutations.processPendingOps;
     expect(google.eventOf('cal-1', 'a')?.summary).toBe('Local 1');
-    expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+    expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
 
     // The server moves on behind our back; our next edit carries the
     // old etag → 412 → parked with Google's version for the user.
@@ -137,15 +137,15 @@ const parkedEdit = (google: FakeGoogle) =>
       changes: { title: 'Local 2' },
       eventId: 'a',
     });
-    yield* mutations.processPendingOps();
+    yield* mutations.processPendingOps;
     expect(google.eventOf('cal-1', 'a')?.summary).toBe('Server 2');
-    const [op] = yield* (yield* PendingOpRepo).listAll();
+    const [op] = yield* (yield* PendingOpRepo).listAll;
     expect(op?.conflictAt).toBeDefined();
     expect(op?.beforePayload?.title).toBe('Server 2');
 
     // A pull while parked leaves the user's version alone.
     yield* TestClock.adjust('1 minute');
-    yield* engine.syncAll();
+    yield* engine.syncAll;
     expect(yield* eventTitles).toEqual(['a:Local 2']);
     return { engine, mutations, opId: op!.id };
   });
@@ -165,20 +165,20 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     return Effect.gen(function* () {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       yield* (yield* EventMutations).moveEvent({
         accountId: 'acc-1',
         calendarId: 'cal-1',
         eventId: 'mv',
         target: { accountId: 'acc-1', calendarId: 'cal-2' },
       });
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(google.eventOf('cal-2', 'mv')?.summary).toBe('Planning');
       expect(google.eventOf('cal-1', 'mv')?.status).toBe('cancelled');
       const events = yield* EventRepo;
       expect(yield* events.getById('acc-1', 'cal-1', 'mv')).toBeNull();
       expect((yield* events.getById('acc-1', 'cal-2', 'mv'))?.syncStatus).toBe('synced');
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(engineLayer(google)));
   });
 
@@ -201,7 +201,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       return Effect.gen(function* () {
         yield* seedAccount(false);
         const engine = yield* SyncEngine;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const mutations = yield* EventMutations;
         // The editor's Save: the edit first, then the move. events.move bumps
         // the etag, so the re-queued edit must not carry its pre-move If-Match.
@@ -217,11 +217,11 @@ describe('SyncEngine over HTTP (fake Google)', () => {
           eventId: 'mv',
           target: { accountId: 'acc-1', calendarId: 'cal-2' },
         });
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(google.eventOf('cal-2', 'mv')?.summary).toBe('Planned');
         const events = yield* EventRepo;
         expect((yield* events.getById('acc-1', 'cal-2', 'mv'))?.title).toBe('Planned');
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(noYield, Effect.provide(engineLayer(google)));
     },
   );
@@ -242,13 +242,13 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     });
     return Effect.gen(function* () {
       yield* seedAccount(false, true);
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const calendars = yield* (yield* CalendarRepo).list('acc-1');
       expect(calendars.map((calendar) => calendar.id)).toEqual(['cal-1']);
       expect(
         google.requests.some((request) => request.url.includes('addressbook%23contacts')),
       ).toBe(false);
-      const birthdays = yield* (yield* BirthdayRepo).listAll();
+      const birthdays = yield* (yield* BirthdayRepo).listAll;
       expect(birthdays.map((row) => [row.displayName, row.month, row.day, row.year])).toEqual([
         ['Alice Example', 3, 4, 1994],
       ]);
@@ -266,7 +266,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     return Effect.gen(function* () {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* eventTitles).toEqual(['a:Event a', 'b:Event b']);
 
       // Server-side edit + delete: the second pass sends the sync token
@@ -274,7 +274,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       google.putEvent('cal-1', timed('a', 9, 'Renamed a'));
       google.cancelEvent('cal-1', 'b');
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* eventTitles).toEqual(['a:Renamed a']);
       const listCalls = google.requests.filter(
         (call) => call.method === 'GET' && call.url.includes('/calendars/cal-1/events'),
@@ -299,7 +299,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
       const mutations = yield* EventMutations;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
 
       // Picked in the editor: the insert carries the coordinates.
       const created = yield* mutations.createEvent({
@@ -313,7 +313,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         startUtc: Date.parse('2026-07-02T12:00:00Z'),
         title: 'Lunch',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(google.eventOf('cal-1', created.id)?.extendedProperties?.private).toEqual({
         [GEO_PROPERTY_KEYS.coordinates]: '48.1977,16.3616',
         [GEO_PROPERTY_KEYS.name]: 'Naschmarkt',
@@ -322,7 +322,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
 
       // Another device reads them back.
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const events = yield* EventRepo;
       expect((yield* events.getById('acc-1', 'cal-1', created.id))?.geo).toEqual(geo);
 
@@ -333,7 +333,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         changes: { title: 'Lunch (late)' },
         eventId: created.id,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(google.eventOf('cal-1', created.id)?.extendedProperties?.private).toMatchObject({
         [GEO_PROPERTY_KEYS.source]: location,
       });
@@ -345,7 +345,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         changes: { location: 'Office' },
         eventId: created.id,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(google.eventOf('cal-1', created.id)?.extendedProperties).toBeUndefined();
       expect(google.eventOf('cal-1', created.id)?.location).toBe('Office');
 
@@ -363,7 +363,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         location: 'Elsewhere',
       });
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect((yield* events.getById('acc-1', 'cal-1', created.id))?.geo).toBeUndefined();
     }).pipe(noYield, Effect.provide(engineLayer(google)));
   });
@@ -391,7 +391,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     return Effect.gen(function* () {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* eventTitles).toEqual([
         'a:Event a',
         'ancient:Offsite 2019',
@@ -408,7 +408,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       const state = yield* (yield* SyncStateRepo).get('acc-1', eventsScope('cal-1'));
       expect(state?.syncToken).toBe('cal-1:5');
       expect(state?.status).toBe('idle');
-      expect(yield* (yield* SyncStateRepo).summarizeEvents()).toEqual([
+      expect(yield* (yield* SyncStateRepo).summarizeEvents).toEqual([
         { accountId: 'acc-1', importing: 0 },
       ]);
     }).pipe(noYield, Effect.provide(engineLayer(google)));
@@ -420,7 +420,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     return Effect.gen(function* () {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       // A crash between the deletes of an old removal: calendar row and
       // events gone, the events token left behind.
       yield* (yield* EventRepo).deleteByCalendar('acc-1', 'cal-1');
@@ -430,7 +430,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       );
       // Upstream still has the calendar: it comes back as new to us.
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* eventTitles).toEqual(['a:Event a']);
       const listCalls = google.requests.filter(
         (call) => call.method === 'GET' && call.url.includes('/calendars/cal-1/events'),
@@ -447,14 +447,14 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     return Effect.gen(function* () {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
-      expect(yield* (yield* EventRepo).countByAccount()).toEqual([
+      yield* engine.syncAll;
+      expect(yield* (yield* EventRepo).countByAccount).toEqual([
         { accountId: 'acc-1', eventCount: 1 },
       ]);
       google.removeCalendar('cal-1');
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
-      expect(yield* (yield* EventRepo).countByAccount()).toEqual([]);
+      yield* engine.syncAll;
+      expect(yield* (yield* EventRepo).countByAccount).toEqual([]);
       // Its sync state goes too: a calendar that comes back lists its
       // history again instead of resuming a token onto an empty table.
       expect(yield* (yield* SyncStateRepo).get('acc-1', eventsScope('cal-1'))).toBeNull();
@@ -468,7 +468,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     return Effect.gen(function* () {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
 
       // While our token was expiring, b was deleted and its tombstone
       // aged out: a full pass must notice b is gone without ever seeing
@@ -477,7 +477,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       google.cancelEvent('cal-1', 'b');
       // passStartedAt must move on for deleteStale to see b as untouched.
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* eventTitles).toEqual(['a:Event a']);
       const statuses = google.requests
         .filter((call) => call.method === 'GET' && call.url.includes('/events'))
@@ -498,10 +498,10 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       const { engine, mutations, opId } = yield* parkedEdit(google);
       yield* mutations.resolveConflict({ choice: 'theirs', opId });
       expect(yield* eventTitles).toEqual(['a:Server 2']);
-      expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       // Back in sync: the next pass changes nothing.
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* eventTitles).toEqual(['a:Server 2']);
     }).pipe(noYield, Effect.provide(engineLayer(google)));
   });
@@ -512,11 +512,11 @@ describe('SyncEngine over HTTP (fake Google)', () => {
     return Effect.gen(function* () {
       const { engine, mutations, opId } = yield* parkedEdit(google);
       yield* mutations.resolveConflict({ choice: 'mine', opId });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(google.eventOf('cal-1', 'a')?.summary).toBe('Local 2');
-      expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* eventTitles).toEqual(['a:Local 2']);
     }).pipe(noYield, Effect.provide(engineLayer(google)));
   });
@@ -530,27 +530,27 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         yield* seedAccount(false);
         const engine = yield* SyncEngine;
         const mutations = yield* EventMutations;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
 
         google.putEvent('cal-1', timed('a', 9, 'Server 2'));
         yield* mutations.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: 'a' });
-        yield* mutations.processPendingOps();
-        const [op] = yield* (yield* PendingOpRepo).listAll();
+        yield* mutations.processPendingOps;
+        const [op] = yield* (yield* PendingOpRepo).listAll;
         expect(op?.kind).toBe('delete');
         expect(op?.conflictAt).toBeDefined();
         expect(op?.payload?.title).toBe('Event a');
 
         // The pull's copy goes beside the row the delete took: nothing comes back.
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* eventTitles).toEqual([]);
 
         yield* mutations.resolveConflict({ choice: 'mine', opId: op!.id });
         expect(yield* eventTitles).toEqual([]);
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(google.eventOf('cal-1', 'a')?.status).toBe('cancelled');
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* eventTitles).toEqual([]);
       }).pipe(noYield, Effect.provide(engineLayer(google)));
     },
@@ -567,7 +567,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
       const mutations = yield* EventMutations;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
 
       yield* mutations.updateEvent({
         accountId: 'acc-1',
@@ -575,8 +575,8 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         changes: { endDate: '2026-07-03', isAllDay: true, startDate: '2026-07-02' },
         eventId: 'a',
       });
-      yield* mutations.processPendingOps();
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      yield* mutations.processPendingOps;
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(google.eventOf('cal-1', 'a')?.start).toEqual({ date: '2026-07-02' });
       expect(google.eventOf('cal-1', 'a')?.end).toEqual({ date: '2026-07-03' });
 
@@ -590,8 +590,8 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         },
         eventId: 'a',
       });
-      yield* mutations.processPendingOps();
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      yield* mutations.processPendingOps;
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(google.eventOf('cal-1', 'a')?.start?.date).toBeUndefined();
       expect(google.eventOf('cal-1', 'a')?.start?.dateTime).toBe('2026-07-02T10:00:00Z');
     }).pipe(noYield, Effect.provide(engineLayer(google)));
@@ -660,13 +660,13 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       yield* seedAccount(false);
       const client = yield* GoogleCalendarClient;
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const created = yield* client.insertCalendar({
         accountId: 'acc-1',
         summary: 'Availability',
         timeZone: 'Europe/Vienna',
       });
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const stored = (yield* (yield* CalendarRepo).list('acc-1')).find(
         (calendar) => calendar.id === created.id,
       );
@@ -720,7 +720,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
           Effect.map(repo.getMirrorSource('acc-1', [listId]), (tasks) =>
             tasks.map((task) => `${task.id}<${task.parentId ?? ''}`).sort(),
           );
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* rows('list-1')).toEqual(['c1<p', 'c2<p', 'p<']);
 
         // The first attempt meets a 503: the move waits in backoff, while
@@ -734,21 +734,21 @@ describe('SyncEngine over HTTP (fake Google)', () => {
           taskId: 'p',
           taskListId: 'list-1',
         });
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(google.taskOf('list-1', 'p')).toBeDefined();
         expect(yield* rows('list-1')).toEqual([]);
         expect(yield* rows('list-2')).toEqual(['c1<p', 'c2<p', 'p<']);
         yield* TestClock.adjust('5 minutes');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(google.taskOf('list-2', 'c1')?.parent).toBe('p');
         expect(google.taskOf('list-1', 'p')).toBeUndefined();
 
         google.now += 60_000;
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* rows('list-1')).toEqual([]);
         expect(yield* rows('list-2')).toEqual(['c1<p', 'c2<p', 'p<']);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(noYield, Effect.provide(engineLayer(google)));
     },
   );
@@ -771,7 +771,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       yield* seedAccount(false);
       const engine = yield* SyncEngine;
       const mutations = yield* EventMutations;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const series = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'daily' };
       yield* mutations.updateRecurring({
         ...series,
@@ -789,7 +789,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         scope: 'series',
       });
       for (let round = 0; round < 6; round += 1) {
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* TestClock.adjust('5 minutes');
       }
       expect(
@@ -803,7 +803,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
       ]);
       const masters = (yield* (yield* EventRepo).getWindow(0, Number.MAX_SAFE_INTEGER)).masters;
       expect(masters.map((master) => master.title).sort()).toEqual(['Daily', 'Talks']);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(noYield, Effect.provide(engineLayer(google)));
   });
 
@@ -819,13 +819,13 @@ describe('SyncEngine over HTTP (fake Google)', () => {
         Effect.map(repo.getWindow('2026-08-01', '2026-09-30'), (rows) =>
           rows.map((row) => row.id).sort(),
         );
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* ids()).toEqual(['t1', 't2']);
 
       google.now += 60_000;
       google.deleteTaskServerSide('list-1', 't2');
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* ids()).toEqual(['t1']);
       const listCalls = google.requests.filter(
         (call) => call.method === 'GET' && call.url.includes('/lists/list-1/tasks'),
@@ -1179,7 +1179,7 @@ describe('the fake Google: repeating events', () => {
       return Effect.gen(function* () {
         yield* seedAccount(false);
         const engine = yield* SyncEngine;
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* drawnHere).toEqual([0, 1, 2, 3, 4]);
         // Another device moves the second occurrence and cancels the third.
         google.patchEventServerSide('cal-1', occurrenceId(1), {
@@ -1188,14 +1188,14 @@ describe('the fake Google: repeating events', () => {
         });
         google.deleteEventServerSide('cal-1', occurrenceId(2));
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* drawnHere).toEqual([0, 1.125, 3, 4]);
         expect(drawnOnGoogle(google)).toEqual([0, 1.125, 3, 4]);
         // A rename reaches the exception, a rule that skips it cancels it:
         // the delta sends both with their new etags.
         google.patchEventServerSide('cal-1', 'series', { summary: 'Daily' });
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         const events = yield* EventRepo;
         const moved = yield* events.getById('acc-1', 'cal-1', occurrenceId(1));
         expect(moved?.title).toBe('Daily');
@@ -1204,14 +1204,14 @@ describe('the fake Google: repeating events', () => {
           recurrence: ['RRULE:FREQ=DAILY;INTERVAL=2;COUNT=4'],
         });
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(drawnOnGoogle(google)).toEqual([0, 4, 6]);
         expect(yield* drawnHere).toEqual([0, 4, 6]);
         // A full list names the cancelled occurrences too: after an expired
         // token the third stays hidden.
         google.expireSyncTokens('cal-1');
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* drawnHere).toEqual([0, 4, 6]);
         expect(
           (yield* events.listOverrides('acc-1', 'cal-1', 'series')).map((row) => row.status),
@@ -1219,7 +1219,7 @@ describe('the fake Google: repeating events', () => {
         // Deleted on Google, the series goes with its exceptions.
         google.deleteEventServerSide('cal-1', 'series');
         yield* TestClock.adjust('1 minute');
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         expect(yield* drawnHere).toEqual([]);
         expect(yield* events.getById('acc-1', 'cal-1', 'series')).toBeNull();
         expect(google.unverified).toEqual([]);

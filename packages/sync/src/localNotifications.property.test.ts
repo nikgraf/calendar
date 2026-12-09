@@ -563,7 +563,7 @@ const leavesNow = (
 const makeImmediateSink = () => {
   const shown: Array<PlannedNotification> = [];
   const sink: NotificationSinkShape = {
-    ensurePermission: () => Effect.succeed(true),
+    ensurePermission: Effect.succeed(true),
     kind: 'immediate',
     show: (plan) => Effect.sync(() => void shown.push(plan)),
   };
@@ -597,7 +597,7 @@ const makeScheduledSink = () => {
           }
         }
       }),
-    ensurePermission: () => Effect.succeed(true),
+    ensurePermission: Effect.succeed(true),
     kind: 'scheduled',
     replaceSchedule: (plans) =>
       Effect.sync(() => {
@@ -958,7 +958,7 @@ const scenario = (kind: SinkKind, setup: Setup, commands: ReadonlyArray<Command>
     const shownBefore = immediate.shown.length;
     const dismissedBefore = scheduled.os.dismissed.length;
     const presentedBefore = [...scheduled.os.presented.values()];
-    yield* notifications.run();
+    yield* notifications.run;
     if (model.firstTaskPass === undefined && model.settings.tasks) {
       model.firstTaskPass = now;
     }

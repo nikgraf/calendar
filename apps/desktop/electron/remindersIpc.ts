@@ -11,7 +11,7 @@ import { desktopRemindersClient } from './remindersClient.ts';
 export const registerRemindersIpc = (): void => {
   ipcMain.handle('reminders:status', () =>
     Effect.runPromise(
-      desktopRemindersClient.status().pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
+      desktopRemindersClient.status.pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
     ),
   );
 };

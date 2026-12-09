@@ -115,7 +115,7 @@ describe('repos', () => {
       const repo = yield* AccountRepo;
       yield* repo.upsert(account);
       yield* repo.setStatus('acc-1', 'reauth_required');
-      const listed = (yield* repo.list()).find((candidate) => candidate.id === 'acc-1');
+      const listed = (yield* repo.list).find((candidate) => candidate.id === 'acc-1');
       expect(listed?.email).toBe('nik@example.com');
       expect(listed?.status).toBe('reauth_required');
     }).pipe(Effect.provide(freshDbLayer())),
@@ -490,9 +490,9 @@ describe('repos', () => {
         timedEvent({ calendarId: 'cal-2', id: 'b' }),
         timedEvent({ calendarId: 'cal-2', id: 'c' }),
       ]);
-      expect(yield* events.countByAccount()).toEqual([{ accountId: 'acc-1', eventCount: 3 }]);
+      expect(yield* events.countByAccount).toEqual([{ accountId: 'acc-1', eventCount: 3 }]);
       yield* events.deleteByCalendar('acc-1', 'cal-2');
-      expect(yield* events.countByAccount()).toEqual([{ accountId: 'acc-1', eventCount: 1 }]);
+      expect(yield* events.countByAccount).toEqual([{ accountId: 'acc-1', eventCount: 1 }]);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -510,7 +510,7 @@ describe('repos', () => {
       yield* states.set(syncState('events:cal-2', 'tok', 'idle'));
       yield* calendars.purge('acc-1', ['cal-1']);
       expect((yield* calendars.list('acc-1')).map((row) => row.id)).toEqual(['cal-2']);
-      expect(yield* events.countByAccount()).toEqual([{ accountId: 'acc-1', eventCount: 1 }]);
+      expect(yield* events.countByAccount).toEqual([{ accountId: 'acc-1', eventCount: 1 }]);
       expect(yield* states.get('acc-1', 'events:cal-1')).toBeNull();
       expect((yield* states.get('acc-1', 'events:cal-2'))?.syncToken).toBe('tok');
     }).pipe(Effect.provide(freshDbLayer())),
@@ -530,9 +530,9 @@ describe('repos', () => {
       yield* states.set(syncState('events:cal-3', 'tok', 'syncing'));
       // A row for a calendar that no longer exists must not count.
       yield* states.set(syncState('events:gone', null, 'idle'));
-      expect(yield* states.summarizeEvents()).toEqual([{ accountId: 'acc-1', importing: 2 }]);
+      expect(yield* states.summarizeEvents).toEqual([{ accountId: 'acc-1', importing: 2 }]);
       yield* states.remove('acc-1', 'events:cal-2');
-      expect(yield* states.summarizeEvents()).toEqual([{ accountId: 'acc-1', importing: 1 }]);
+      expect(yield* states.summarizeEvents).toEqual([{ accountId: 'acc-1', importing: 1 }]);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 });

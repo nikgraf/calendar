@@ -15,9 +15,9 @@ export const loadMergedBirthdays: Effect.Effect<
   SqlError,
   AccountRepo | BirthdayRepo | DeviceContacts
 > = Effect.gen(function* () {
-  const accounts = yield* (yield* AccountRepo).list();
+  const accounts = yield* (yield* AccountRepo).list;
   const emailOf = new Map(accounts.map((account) => [account.id, account.email]));
-  const google = (yield* (yield* BirthdayRepo).listAll()).map((row) => {
+  const google = (yield* (yield* BirthdayRepo).listAll).map((row) => {
     const id = `google:${row.accountId}:${row.resourceName}`;
     return new BirthdayRecord({
       day: row.day,
@@ -35,6 +35,6 @@ export const loadMergedBirthdays: Effect.Effect<
       year: row.year,
     });
   });
-  const device = yield* (yield* DeviceContacts).birthdays();
+  const device = yield* (yield* DeviceContacts).birthdays;
   return mergeBirthdays([...google, ...device]);
 });

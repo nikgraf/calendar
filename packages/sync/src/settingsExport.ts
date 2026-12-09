@@ -105,7 +105,7 @@ export const buildSettingsDocument: Effect.Effect<
   let sawAppleCalendar = false;
   let sawAppleReminders = false;
   const seenGoogle = new Set<string>();
-  for (const account of yield* accountRepo.list()) {
+  for (const account of yield* accountRepo.list) {
     if (isAppleCalendarAccount(account)) {
       sawAppleCalendar = true;
       const calendars = (yield* calendarRepo.list(account.id)).map((calendar) => ({

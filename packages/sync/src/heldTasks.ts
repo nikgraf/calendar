@@ -170,7 +170,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
         return yield* pendingOpRepo.listForTask(accountId, taskId);
       }
       // Both at once, so the two keep their order in the queue.
-      return (yield* pendingOpRepo.listAll()).filter(
+      return (yield* pendingOpRepo.listAll).filter(
         (op) =>
           op.accountId === accountId &&
           op.taskListId !== undefined &&
@@ -194,7 +194,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
       if (!copy) {
         return undefined;
       }
-      const all = yield* pendingOpRepo.listAll();
+      const all = yield* pendingOpRepo.listAll;
       const at = all.findIndex((op) => op.id === before);
       return placeAfter(
         copy,

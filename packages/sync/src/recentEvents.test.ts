@@ -49,18 +49,17 @@ const setup = () => {
   const state = { appleDenied: false, appleFailing: false, windowMs: 0, windowReads: 0 };
   const layer = Layer.mergeAll(
     Layer.succeed(AccountRepo, {
-      list: () =>
-        Effect.succeed([
-          new Account({
-            contactsEnabled: true,
-            createdAt: 0,
-            email: 'Me@Work.example',
-            id: 'acc-work',
-            provider: 'google',
-            status: 'ok',
-            tasksEnabled: false,
-          }),
-        ]),
+      list: Effect.succeed([
+        new Account({
+          contactsEnabled: true,
+          createdAt: 0,
+          email: 'Me@Work.example',
+          id: 'acc-work',
+          provider: 'google',
+          status: 'ok',
+          tasksEnabled: false,
+        }),
+      ]),
     } as unknown as AccountRepo['Service']),
     Layer.succeed(CalendarRepo, {
       list: () =>
@@ -110,24 +109,23 @@ const setup = () => {
             : Effect.succeed([]),
     } as unknown as AppleCalendarEvents['Service']),
     Layer.succeed(ContactRepo, {
-      listAll: () =>
-        Effect.succeed([
-          new Contact({
-            displayName: 'Dan Saved',
-            email: 'dan@example.com',
-            id: 'google:dan',
-            source: 'google',
-          }),
-          new Contact({
-            email: 'gil@example.com',
-            id: 'google:gil',
-            isOtherContact: true,
-            source: 'google',
-          }),
-        ]),
+      listAll: Effect.succeed([
+        new Contact({
+          displayName: 'Dan Saved',
+          email: 'dan@example.com',
+          id: 'google:dan',
+          source: 'google',
+        }),
+        new Contact({
+          email: 'gil@example.com',
+          id: 'google:gil',
+          isOtherContact: true,
+          source: 'google',
+        }),
+      ]),
     } as unknown as ContactRepo['Service']),
     Layer.succeed(DeviceContacts, {
-      list: () => Effect.succeed([]),
+      list: Effect.succeed([]),
     } as unknown as DeviceContacts['Service']),
   );
   return { layer, state };

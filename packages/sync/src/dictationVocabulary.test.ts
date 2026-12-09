@@ -21,7 +21,7 @@ const setup = () => {
   const state = { appleFailing: true, contactReads: 0 };
   const layer = Layer.mergeAll(
     Layer.succeed(AccountRepo, {
-      list: () => Effect.succeed([]),
+      list: Effect.succeed([]),
     } as unknown as AccountRepo['Service']),
     Layer.succeed(CalendarRepo, {
       list: () => Effect.succeed([]),
@@ -57,15 +57,15 @@ const setup = () => {
           : Effect.succeed([]),
     } as unknown as AppleCalendarEvents['Service']),
     Layer.succeed(ContactRepo, {
-      listAll: () => Effect.succeed([]),
+      listAll: Effect.succeed([]),
     } as unknown as ContactRepo['Service']),
     Layer.succeed(DeviceContacts, {
-      birthdays: () => Effect.succeed([]),
-      list: () => {
+      birthdays: Effect.succeed([]),
+      list: Effect.sync(() => {
         state.contactReads += 1;
-        return Effect.succeed([contact('Emily Carter')]);
-      },
-      refresh: () => Effect.void,
+        return [contact('Emily Carter')];
+      }),
+      refresh: Effect.void,
     } as unknown as DeviceContacts['Service']),
   );
   return { layer, state };

@@ -127,15 +127,14 @@ export const makeFakeRemindersClient = (
         find(id);
         state.reminders.delete(id);
       }),
-    listLists: () => guard('listLists', () => [...state.lists.values()]),
-    requestAccess: () =>
-      Effect.sync(() => {
-        state.calls.push('requestAccess');
-        if (state.authorization === 'notDetermined') {
-          state.authorization = 'fullAccess';
-        }
-        return state.authorization === 'fullAccess';
-      }),
+    listLists: guard('listLists', () => [...state.lists.values()]),
+    requestAccess: Effect.sync(() => {
+      state.calls.push('requestAccess');
+      if (state.authorization === 'notDetermined') {
+        state.authorization = 'fullAccess';
+      }
+      return state.authorization === 'fullAccess';
+    }),
     setCompleted: ({ completed, id }) =>
       guard('setCompleted', () => {
         const now = Date.now();
@@ -160,11 +159,10 @@ export const makeFakeRemindersClient = (
           ids: all.map((r) => ({ id: r.id, listId: r.listId })),
         };
       }),
-    status: () =>
-      Effect.sync(() => {
-        state.calls.push('status');
-        return state.authorization;
-      }),
+    status: Effect.sync(() => {
+      state.calls.push('status');
+      return state.authorization;
+    }),
     update: ({ changes, id }) =>
       guard('update', () => {
         const next = apply(find(id), changes as Record<string, unknown>, Date.now());

@@ -84,7 +84,7 @@ export const bootstrap = (
     const engine = yield* SyncEngine;
     const mutations = yield* EventMutations;
     const scratch = yield* LiveScratch;
-    yield* engine.syncAll();
+    yield* engine.syncAll;
     const account = yield* (yield* AccountRepo).get(LIVE_ACCOUNT_ID);
     if (account?.status !== 'ok') {
       return yield* Effect.die(
@@ -97,7 +97,7 @@ export const bootstrap = (
     return { engine, mutations, scratch };
   });
 
-export const pendingOps = Effect.flatMap(PendingOpRepo, (repo) => repo.listAll());
+export const pendingOps = Effect.flatMap(PendingOpRepo, (repo) => repo.listAll);
 
 /**
  * Drains the queue the way the app eventually does: Google answers a
@@ -106,10 +106,10 @@ export const pendingOps = Effect.flatMap(PendingOpRepo, (repo) => repo.listAll()
  * parked ops (412s waiting for a choice) are left; after two minutes it
  * fails with what never landed and why.
  */
-export const drain = (mutations: { readonly processPendingOps: () => Effect.Effect<void> }) =>
+export const drain = (mutations: { readonly processPendingOps: Effect.Effect<void> }) =>
   Effect.gen(function* () {
     const deadline = Date.now() + 120_000;
-    yield* mutations.processPendingOps();
+    yield* mutations.processPendingOps;
     for (;;) {
       const waiting = (yield* pendingOps).filter((op) => op.conflictAt === undefined);
       if (waiting.length === 0) {
@@ -128,7 +128,7 @@ export const drain = (mutations: { readonly processPendingOps: () => Effect.Effe
         );
       }
       yield* Effect.sleep('5 seconds');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
     }
   });
 
@@ -137,13 +137,13 @@ export const drain = (mutations: { readonly processPendingOps: () => Effect.Effe
  * the write that set them, and the tasks watermark filters on them.
  */
 export const syncUntil = <E, R>(
-  engine: { readonly syncAll: () => Effect.Effect<void> },
+  engine: { readonly syncAll: Effect.Effect<void> },
   check: Effect.Effect<boolean, E, R>,
   tries = 4,
 ): Effect.Effect<boolean, E, R> =>
   Effect.gen(function* () {
     for (let attempt = 0; attempt < tries; attempt++) {
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       if (yield* check) {
         return true;
       }

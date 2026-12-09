@@ -195,7 +195,7 @@ export const readPendingOps = async (userDataDir: string) => {
   );
   return Effect.runPromise(
     Effect.gen(function* () {
-      return yield* (yield* PendingOpRepo).listAll();
+      return yield* (yield* PendingOpRepo).listAll;
     }).pipe(Effect.provide(dbLayer)),
   );
 };
@@ -218,7 +218,7 @@ export const readPendingOpsCount = async (userDataDir: string): Promise<number> 
   );
   return Effect.runPromise(
     Effect.gen(function* () {
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       return ops.length;
     }).pipe(Effect.provide(dbLayer)),
   );
@@ -231,7 +231,7 @@ export const readAccounts = async (userDataDir: string): Promise<ReadonlyArray<A
   );
   return Effect.runPromise(
     Effect.gen(function* () {
-      return yield* (yield* AccountRepo).list();
+      return yield* (yield* AccountRepo).list;
     }).pipe(Effect.provide(dbLayer)),
   );
 };
@@ -259,7 +259,7 @@ export const readTasks = async (userDataDir: string): Promise<ReadonlyArray<Task
       // Every dated task, plus the open ones without a due day.
       return [
         ...(yield* tasks.getWindow('0000-01-01', '9999-12-31')),
-        ...(yield* tasks.getUndatedOpen()),
+        ...(yield* tasks.getUndatedOpen),
       ];
     }).pipe(Effect.provide(dbLayer)),
   );

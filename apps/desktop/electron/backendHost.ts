@@ -174,9 +174,9 @@ export const startBackendHost = (): BackendHost => {
     Effect.gen(function* () {
       yield* seedDesktopGoogleAccounts;
       const engine = yield* SyncEngine;
-      yield* engine.start();
-      yield* (yield* LocalNotifications).start();
-      yield* (yield* Mirrors).start();
+      yield* engine.start;
+      yield* (yield* LocalNotifications).start;
+      yield* (yield* Mirrors).start;
       console.log('[backend] runtime ready, rpc server + scheduler started');
     }),
   );
@@ -188,7 +188,7 @@ export const startBackendHost = (): BackendHost => {
   // right after wake, unlock, or refocusing the window. Queued changes
   // backing off go out with it too (syncNow).
   const kickSync = makeSyncKicker(() =>
-    runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow())),
+    runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow)),
   );
   powerMonitor.on('resume', kickSync);
   powerMonitor.on('unlock-screen', kickSync);

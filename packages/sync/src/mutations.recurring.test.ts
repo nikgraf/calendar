@@ -152,7 +152,7 @@ const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
 const listOps = Effect.gen(function* () {
-  return yield* (yield* PendingOpRepo).listAll();
+  return yield* (yield* PendingOpRepo).listAll;
 });
 
 const rowOf = (id: string) =>
@@ -254,7 +254,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const mutations = yield* EventMutations;
       yield* mutations.deleteRecurring({ ...target, scope: 'instance' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // 410: already deleted there (an earlier attempt landed, its
       // response lost). The tombstone is what keeps the occurrence away.
       expect(yield* listOps).toEqual([]);
@@ -1014,7 +1014,7 @@ describe('a discard that asks Google while the user goes on', () => {
           ...series,
           changes: { endUtc: master.endUtc + HOUR, startUtc: master.startUtc + HOUR },
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const [retime] = yield* listOps;
         expect(retime?.attempts).toBeGreaterThan(0);
         const discard = yield* Effect.forkChild(mutations.discardPendingOp(retime!.id));
@@ -1096,13 +1096,13 @@ describe('an occurrence edited again while its first edit is out', () => {
           const edit = (changes: { endUtc?: number; startUtc?: number; title?: string }) =>
             mutations.updateRecurring({ ...target, changes, scope: 'instance' });
           yield* edit(firstEdit);
-          const drain = yield* Effect.forkChild(mutations.processPendingOps());
+          const drain = yield* Effect.forkChild(mutations.processPendingOps);
           yield* Deferred.await(sent);
           yield* edit(secondEdit);
           yield* Deferred.succeed(answer, undefined);
           yield* Fiber.join(drain);
           // Not parked: the second edit goes out too, and is what stays.
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           expect((yield* listOps).map((op) => [op.kind, op.conflictAt])).toEqual([]);
           expect(writes).toBe(2);
           const row = yield* rowOf(instanceId);
@@ -1377,7 +1377,7 @@ describe('discarding a change of a series', () => {
         eventId: instanceId,
         response: 'accepted',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const [edit] = yield* listOps;
       expect(edit?.kind).toBe('update');
       // What Google acknowledged is what the edit replaces now, no longer "nothing".
@@ -1429,7 +1429,7 @@ describe('discarding a change of a series', () => {
           scope: 'instance',
         });
         // Only the series patch lands; the occurrence edit stays offline.
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const [edit] = yield* listOps;
         expect(edit?.eventId).toBe(instanceId);
         // Google carried the rename onto the exception: that is what the edit replaces now.
@@ -1766,7 +1766,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
         expect((yield* listOps).map((op) => op.eventId)).toEqual([instanceId]);
         expect((yield* rowOf(instanceId))?.status).toBe('cancelled');
 
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(yield* listOps).toEqual([]);
         expect((yield* rowOf(instanceId))?.status).toBe('cancelled');
       }).pipe(noYield, Effect.provide(occurrenceLands)),
@@ -1777,7 +1777,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
         yield* deleteThenPull(pulled, moved);
         const mutations = yield* EventMutations;
         yield* mutations.deleteRecurring({ ...target, scope: 'instance' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect((yield* listOps).map((op) => op.eventId)).toEqual(['master1']);
 
         yield* mutations.discardPendingOp((yield* seriesDelete)!.id);
@@ -1835,7 +1835,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
         expect((yield* rowOf(instanceId))?.syncStatus).toBe('synced');
 
         // Without its master the exception would show as an event of its own.
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(yield* listOps).toEqual([]);
         expect(yield* rowOf('master1')).toBeNull();
         expect(yield* rowOf(instanceId)).toBeNull();
@@ -1860,7 +1860,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
         yield* deleteThenPull(pulled, moved);
         const mutations = yield* EventMutations;
         yield* mutations.deleteRecurring({ ...target, scope: 'instance' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const [remove] = yield* listOps;
         expect(remove?.eventId).toBe(instanceId);
 
@@ -1879,7 +1879,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
           changes: { location: 'Room 4' },
           scope: 'instance',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const [edit] = yield* listOps;
         expect(edit?.eventId).toBe(instanceId);
 
@@ -1962,7 +1962,7 @@ describe('an exception of a series whose delete waits', () => {
       });
       // The answer survives the series delete and lands while it waits.
       yield* mutations.deleteRecurring({ ...target, scope: 'series' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const [remove] = yield* listOps;
       expect(remove?.kind).toBe('delete');
       // Written back, the exception showed as an event without its series.
@@ -2034,7 +2034,7 @@ describe('an exception of a series whose delete waits', () => {
         etag: '"o-2"',
       });
       const queue = yield* PendingOpRepo;
-      const waiting = (yield* queue.listAll()).find((op) => op.kind === 'delete');
+      const waiting = (yield* queue.listAll).find((op) => op.kind === 'delete');
       yield* queue.setBefore(waiting!.id, google);
       yield* mutations.deleteRecurring({ ...target, scope: 'series' });
 
@@ -2071,7 +2071,7 @@ describe('an exception of a series whose delete waits', () => {
       yield* (yield* EventRepo).upsertMany([invited, cancelled]);
       const mutations = yield* EventMutations;
       yield* mutations.deleteRecurring({ ...target, scope: 'series' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const [parked] = yield* listOps;
       expect(parked?.conflictAt).toBeDefined();
 
@@ -2281,7 +2281,7 @@ describe('EventMutations: a series Google has not seen yet', () => {
         scope: 'instance',
       });
       // The stub insert fails, so the create stays queued ahead of it.
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const instance = (yield* listOps).find((op) => op.eventId !== created.id);
       expect(instance?.kind).toBe('update');
       expect(instance?.lastError).toBe('waiting for the create ahead of it');
@@ -2296,7 +2296,7 @@ describe('EventMutations: a series Google has not seen yet', () => {
     Effect.gen(function* () {
       const created = yield* createSeries;
       const ops = yield* PendingOpRepo;
-      const [create] = yield* ops.listAll();
+      const [create] = yield* ops.listAll;
       // The insert went out; its response never came back.
       yield* ops.markDispatched(create!.id, 1);
       const mutations = yield* EventMutations;
@@ -2306,18 +2306,18 @@ describe('EventMutations: a series Google has not seen yet', () => {
         masterId: created.id,
         scope: 'series',
       });
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['create', 'update']);
-      expect((yield* ops.listAll())[0]!.payload?.title).toBe('Fresh');
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['create', 'update']);
+      expect((yield* ops.listAll)[0]!.payload?.title).toBe('Fresh');
 
       yield* mutations.deleteRecurring({ ...target, masterId: created.id, scope: 'following' });
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['create', 'update']);
-      expect((yield* ops.listAll())[1]!.payload?.recurrence).toEqual([
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['create', 'update']);
+      expect((yield* ops.listAll)[1]!.payload?.recurrence).toEqual([
         'RRULE:FREQ=DAILY;UNTIL=20260704T085959Z',
       ]);
 
       yield* mutations.deleteRecurring({ ...target, masterId: created.id, scope: 'series' });
       // The delete is sent after the create, whatever Google made of it.
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['create', 'delete']);
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['create', 'delete']);
     }).pipe(noYield, Effect.provide(testLayer)),
   );
 });

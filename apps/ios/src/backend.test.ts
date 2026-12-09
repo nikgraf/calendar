@@ -29,15 +29,14 @@ vi.mock('./appleCalendarClient.ts', async () => {
     await import('@calendar/apple-calendar');
   const client = {
     ...makeFakeAppleCalendarClient().client,
-    requestAccess: () =>
-      Effect.tryPromise({
-        catch: (error) =>
-          new AppleCalendarRequestError({
-            message: String(error),
-            method: 'calendar.requestAccess',
-          }),
-        try: () => native.calendar(),
-      }),
+    requestAccess: Effect.tryPromise({
+      catch: (error) =>
+        new AppleCalendarRequestError({
+          message: String(error),
+          method: 'calendar.requestAccess',
+        }),
+      try: () => native.calendar(),
+    }),
   };
   return {
     iosAppleCalendarClient: client,
@@ -49,12 +48,11 @@ vi.mock('./contactsClient.ts', async () => {
     await import('@calendar/contacts');
   const client = {
     ...makeFakeContactsClient().client,
-    requestAccess: () =>
-      Effect.tryPromise({
-        catch: (error) =>
-          new ContactsRequestError({ message: String(error), method: 'contacts.requestAccess' }),
-        try: () => native.contacts(),
-      }),
+    requestAccess: Effect.tryPromise({
+      catch: (error) =>
+        new ContactsRequestError({ message: String(error), method: 'contacts.requestAccess' }),
+      try: () => native.contacts(),
+    }),
   };
   return { iosContactsClient: client, iosContactsLayer: Layer.succeed(ContactsClient, client) };
 });
@@ -67,12 +65,11 @@ vi.mock('./remindersClient.ts', async () => {
     await import('@calendar/reminders');
   const client = {
     ...makeFakeRemindersClient().client,
-    requestAccess: () =>
-      Effect.tryPromise({
-        catch: (error) =>
-          new RemindersRequestError({ message: String(error), method: 'reminders.requestAccess' }),
-        try: () => native.reminders(),
-      }),
+    requestAccess: Effect.tryPromise({
+      catch: (error) =>
+        new RemindersRequestError({ message: String(error), method: 'reminders.requestAccess' }),
+      try: () => native.reminders(),
+    }),
   };
   return { iosRemindersClient: client, iosRemindersLayer: Layer.succeed(RemindersClient, client) };
 });

@@ -98,14 +98,14 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('later', { createdAt: 5, eventId: 'evt-2' }));
       // Queued now, it would sort last; it takes the first one's place.
       yield* repo.enqueue(op('second', { createdAt: 9, eventId: 'evt-1' }), 'first');
-      expect((yield* repo.listAll()).map((one) => `${one.id} ${one.createdAt}`)).toEqual([
+      expect((yield* repo.listAll).map((one) => `${one.id} ${one.createdAt}`)).toEqual([
         'second 1',
         'behind 1',
         'later 5',
       ]);
       // Naming an op that left meanwhile: queued at the end, as ever.
       yield* repo.enqueue(op('third', { createdAt: 9, eventId: 'evt-1' }), 'first');
-      expect((yield* repo.listAll()).map((one) => one.id)).toEqual([
+      expect((yield* repo.listAll).map((one) => one.id)).toEqual([
         'second',
         'behind',
         'later',
@@ -180,7 +180,7 @@ describe('PendingOpRepo', () => {
         }),
       );
 
-      const [stored] = yield* repo.listAll();
+      const [stored] = yield* repo.listAll;
       expect(stored?.baseEtag).toBe('"server"');
       expect(stored?.remindersChanged).toBe(true);
       expect(stored?.colorHex).toBe('#ff0000');
@@ -209,7 +209,7 @@ describe('PendingOpRepo', () => {
         yield* repo.enqueue(op('none', { beforePayload: null }));
         yield* repo.enqueue(op('made', { kind: 'create' }));
         const stored = Object.fromEntries(
-          (yield* repo.listAll()).map((entry) => [entry.id, entry.beforePayload]),
+          (yield* repo.listAll).map((entry) => [entry.id, entry.beforePayload]),
         );
         expect(stored['edit']?.title).toBe('A');
         expect(stored['answer']?.title).toBe('A');
@@ -233,7 +233,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('dated', { ...task, taskDue: '2026-08-30' }));
       yield* repo.enqueue(op('untouched', { ...task, taskTitle: 'Renamed' }));
       const stored = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.taskDue]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.taskDue]),
       );
       expect(stored['cleared']).toBeNull();
       expect(stored['dated']).toBe('2026-08-30');
@@ -256,7 +256,7 @@ describe('PendingOpRepo', () => {
       );
       yield* repo.advanceBefore(event, eventRow('B'), { id: 'landed' });
       const titles = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.beforePayload?.title]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.beforePayload?.title]),
       );
       // One copy per event: every op of it replaces what landed now.
       expect(titles).toEqual({ after: 'B', landed: 'B', other: 'A' });
@@ -271,7 +271,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('other', { beforePayload: eventRow('A'), eventId: 'evt-2' }));
       yield* repo.setBefore('event', eventRow('C'));
       const titles = () =>
-        Effect.map(repo.listAll(), (ops) =>
+        Effect.map(repo.listAll, (ops) =>
           Object.fromEntries(ops.map((entry) => [entry.id, entry.beforePayload?.title ?? null])),
         );
       expect(yield* titles()).toEqual({ event: 'C', other: 'A', same: 'C' });
@@ -307,7 +307,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('other', { beforePayload: before, eventId: 'evt-2', kind: 'delete' }));
       yield* repo.forgetDeleted('acc-1', 'cal-1', ['evt-1']);
       const kept = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.beforePayload !== null]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.beforePayload !== null]),
       );
       expect(kept).toEqual({ del: false, other: true, upd: false });
     }).pipe(Effect.provide(freshDbLayer())),
@@ -327,7 +327,7 @@ describe('PendingOpRepo', () => {
       yield* queue('elsewhere', 'm1_20260704T090000Z', 'cal-2');
       yield* repo.forgetSeries('acc-1', 'cal-1', 'm1');
       const stored = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.beforePayload?.title ?? null]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.beforePayload?.title ?? null]),
       );
       expect(stored).toEqual({
         allDay: null,
@@ -652,7 +652,7 @@ describe('PendingOpRepo', () => {
       ]) {
         yield* repo.enqueue(queued);
       }
-      const givenUp = Effect.map(repo.listAll(), (ops) =>
+      const givenUp = Effect.map(repo.listAll, (ops) =>
         ops.filter((queued) => queued.discarded === true).map((queued) => queued.id),
       );
       // A series split off in Google's own UI is no occurrence of its source.
@@ -814,7 +814,7 @@ describe('PendingOpRepo', () => {
         'waiting',
       ]);
       // listAll ignores scheduling entirely.
-      expect(yield* repo.listAll()).toHaveLength(2);
+      expect(yield* repo.listAll).toHaveLength(2);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -827,7 +827,7 @@ describe('PendingOpRepo', () => {
       );
       yield* repo.removeForEvent('acc-1', 'cal-1', 'evt-m');
 
-      const remaining = yield* repo.listAll();
+      const remaining = yield* repo.listAll;
       expect(remaining.map((entry) => entry.kind)).toEqual(['move']);
       expect(remaining[0]?.targetCalendarId).toBe('cal-2');
     }).pipe(Effect.provide(freshDbLayer())),
@@ -849,7 +849,7 @@ describe('PendingOpRepo', () => {
       );
       yield* repo.enqueue(op('b', { kind: 'move', targetCalendarId: 'cal-2' }));
       yield* repo.enqueue(op('c', { beforePayload: null, calendarId: 'cal-2' }));
-      const [a, , c] = yield* repo.listAll();
+      const [a, , c] = yield* repo.listAll;
       yield* repo.retarget(
         new PendingOp({
           ...a!,
@@ -863,7 +863,7 @@ describe('PendingOpRepo', () => {
       );
       yield* repo.retarget(new PendingOp({ ...c!, calendarId: 'cal-1' }));
 
-      const ops = yield* repo.listAll();
+      const ops = yield* repo.listAll;
       expect(ops.map((entry) => `${entry.id}:${entry.calendarId}`)).toEqual([
         'a:cal-1',
         'b:cal-1',
@@ -907,7 +907,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('op-1'));
       yield* repo.markFailed('op-1', 3, 60_000, 'rate limited');
 
-      const [stored] = yield* repo.listAll();
+      const [stored] = yield* repo.listAll;
       expect(stored?.attempts).toBe(3);
       expect(stored?.nextAttemptAt).toBe(60_000);
       expect(stored?.lastError).toBe('rate limited');
@@ -924,10 +924,10 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('c', { eventId: 'evt-2' }));
 
       yield* repo.remove('a');
-      expect((yield* repo.listAll()).map((entry) => entry.id).sort()).toEqual(['b', 'c']);
+      expect((yield* repo.listAll).map((entry) => entry.id).sort()).toEqual(['b', 'c']);
 
       yield* repo.removeForEvent('acc-1', 'cal-1', 'evt-1');
-      expect((yield* repo.listAll()).map((entry) => entry.id)).toEqual(['c']);
+      expect((yield* repo.listAll).map((entry) => entry.id)).toEqual(['c']);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -937,7 +937,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('mine', { eventId: 'evt-1' }));
       yield* repo.enqueue(op('theirs', { accountId: 'acc-2', eventId: 'evt-1' }));
       yield* repo.removeForEvent('acc-1', 'cal-1', 'evt-1');
-      expect((yield* repo.listAll()).map((entry) => entry.id)).toEqual(['theirs']);
+      expect((yield* repo.listAll).map((entry) => entry.id)).toEqual(['theirs']);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -961,7 +961,7 @@ describe('PendingOpRepo', () => {
         { createdAt: 1, id: 'landed' },
       );
       const etags = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.baseEtag]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.baseEtag]),
       );
       expect(etags).toEqual({
         elsewhere: '"v1"',

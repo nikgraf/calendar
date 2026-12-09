@@ -93,7 +93,7 @@ export const loadDirectory = (
 ): Effect.Effect<Directory, SqlError, AccountRepo | CalendarRepo | DeviceSettingsRepo | TaskRepo> =>
   Effect.gen(function* () {
     const accounts = new Map(
-      (yield* (yield* AccountRepo).list()).map((account) => [account.id, account]),
+      (yield* (yield* AccountRepo).list).map((account) => [account.id, account]),
     );
     const calendars = (yield* (yield* CalendarRepo).list())
       .filter((calendar) => calendar.isVisible)

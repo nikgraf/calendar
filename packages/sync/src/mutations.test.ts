@@ -221,15 +221,15 @@ const parkEdit = Effect.gen(function* () {
   yield* seedCalendar;
   const mutations = yield* EventMutations;
   const record = yield* mutations.createEvent(draft);
-  yield* mutations.processPendingOps();
+  yield* mutations.processPendingOps;
   yield* mutations.updateEvent({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     changes: { title: 'Conflicting edit' },
     eventId: record.id,
   });
-  yield* mutations.processPendingOps();
-  const ops = yield* (yield* PendingOpRepo).listAll();
+  yield* mutations.processPendingOps;
+  const ops = yield* (yield* PendingOpRepo).listAll;
   return { mutations, op: ops[0]!, ops, record };
 });
 
@@ -246,8 +246,8 @@ const attempt = (status: number) =>
       ...draft,
       title: `evt-${status}`,
     });
-    yield* mutations.processPendingOps();
-    const remaining = (yield* (yield* PendingOpRepo).listAll()).filter(
+    yield* mutations.processPendingOps;
+    const remaining = (yield* (yield* PendingOpRepo).listAll).filter(
       (op) => op.eventId === record.id,
     );
     return remaining;
@@ -301,13 +301,13 @@ describe('EventMutations', () => {
         originalStartUtc: Date.parse('2026-07-05T10:00:00Z'),
         scope: 'following',
       });
-      const queued = yield* (yield* PendingOpRepo).listAll();
+      const queued = yield* (yield* PendingOpRepo).listAll;
       const updateIndex = queued.findIndex((op) => op.kind === 'update');
       expect(updateIndex).toBeGreaterThanOrEqual(0);
       expect(updateIndex).toBeLessThan(
         queued.findIndex((op) => op.kind === 'create' && op.eventId === created.id),
       );
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(patched).toEqual([]);
     }).pipe(noYield, Effect.provide(mutationsLayer(client)));
   });
@@ -333,7 +333,7 @@ describe('EventMutations', () => {
       const record = yield* mutations.createEvent(draft);
       expect(record.syncStatus).toBe('pending');
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       const singles = yield* eventsNow;
       expect(singles).toHaveLength(1);
@@ -341,7 +341,7 @@ describe('EventMutations', () => {
       expect(singles[0]!.etag).toBe('"server-1"');
       expect(inserted).toEqual([record.id]);
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(0);
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
@@ -354,9 +354,9 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(1);
       expect(ops[0]!.attempts).toBe(1);
       expect(ops[0]!.nextAttemptAt).toBeGreaterThan(0);
@@ -379,7 +379,7 @@ describe('EventMutations', () => {
         eventId: record.id,
       });
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(1);
       expect(ops[0]!.kind).toBe('create');
       expect(ops[0]!.payload?.title).toBe('Renamed');
@@ -416,8 +416,8 @@ describe('EventMutations', () => {
       const mutations = yield* EventMutations;
       const ops = yield* PendingOpRepo;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
-      expect((yield* ops.listAll())[0]!.dispatchedAt).toBeDefined();
+      yield* mutations.processPendingOps;
+      expect((yield* ops.listAll)[0]!.dispatchedAt).toBeDefined();
 
       yield* mutations.updateEvent({
         accountId: 'acc-1',
@@ -425,27 +425,27 @@ describe('EventMutations', () => {
         changes: { title: 'Renamed' },
         eventId: record.id,
       });
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['create', 'update']);
-      for (const op of yield* ops.listAll()) {
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['create', 'update']);
+      for (const op of yield* ops.listAll) {
         yield* ops.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The rename reaches Google after the create's 409, instead of
       // riding in an insert Google ignores.
       expect(sent).toEqual(['insert:New event', 'insert:New event', 'patch:Renamed']);
-      expect(yield* ops.listAll()).toEqual([]);
+      expect(yield* ops.listAll).toEqual([]);
       expect((yield* rowOf(record.id))?.title).toBe('Renamed');
 
       // And a delete of a sent create is sent too.
       const second = yield* mutations.createEvent({ ...draft, title: 'Second' });
       sent.length = 0;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: second.id });
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['create', 'delete']);
-      for (const op of yield* ops.listAll()) {
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['create', 'delete']);
+      for (const op of yield* ops.listAll) {
         yield* ops.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toEqual(['insert:Second', 'insert:Second', `delete:${second.id}`]);
       expect(yield* rowOf(second.id)).toBeNull();
     }).pipe(noYield, Effect.provide(mutationsLayer(client)));
@@ -462,15 +462,15 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.updateEvent({
         accountId: 'acc-1',
         calendarId: 'cal-1',
         changes: { title: 'Too late' },
         eventId: record.id,
       });
-      yield* mutations.processPendingOps();
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      yield* mutations.processPendingOps;
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       // It used to stay, pending: pulls skip pending rows, so the deletion
       // never showed.
       expect(yield* rowOf(record.id)).toBeNull();
@@ -507,7 +507,7 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent({ ...draft, location: 'Room 1' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       // Undefined means "unchanged" — the location must survive.
       yield* mutations.updateEvent({
@@ -527,7 +527,7 @@ describe('EventMutations', () => {
       });
       expect((yield* eventsNow)[0]!.location).toBe('');
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(patched.at(-1)?.location).toBe('');
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
@@ -564,11 +564,11 @@ describe('EventMutations', () => {
 
       const record = yield* mutations.createEvent({ ...draft, geo, location: 'Naschmarkt' });
       expect(record.geo).toEqual(geo);
-      const queued = (yield* pendingOps.listAll()).find((op) => op.eventId === record.id);
+      const queued = (yield* pendingOps.listAll).find((op) => op.eventId === record.id);
       expect(queued?.payload?.geo).toEqual(geo);
       // Synced, so the edits below queue as updates (a queued create
       // absorbs edits and needs no delete flag: it sends no keys).
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       const update = (changes: Parameters<typeof mutations.updateEvent>[0]['changes']) =>
         mutations.updateEvent({
@@ -580,7 +580,7 @@ describe('EventMutations', () => {
       const current = Effect.map(eventsNow, (events) => events.find((e) => e.id === record.id));
 
       const queuedFlag = Effect.map(
-        pendingOps.listAll(),
+        pendingOps.listAll,
         (ops) => ops.find((op) => op.eventId === record.id)?.geoCleared,
       );
 
@@ -621,7 +621,7 @@ describe('EventMutations', () => {
 
         // Parked ops are not retried.
         const before = sent.length;
-        yield* pending.mutations.processPendingOps();
+        yield* pending.mutations.processPendingOps;
         expect(sent.length).toBe(before);
       }).pipe(Effect.provide(mutationsLayer(conflictingGoogle(server, sent))));
     });
@@ -666,10 +666,10 @@ describe('EventMutations', () => {
         yield* (yield* PendingOpRepo).setBefore(op.id, record);
         yield* (yield* PendingOpRepo).markConflict(op.id, 1);
         yield* mutations.resolveConflict({ choice: 'mine', opId: op.id });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
 
         expect(sent.at(-1)).toEqual({ baseEtag: undefined, kind: 'patch' });
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         const row = yield* rowOf(record.id);
         expect(row?.title).toBe('Conflicting edit');
         expect(row?.syncStatus).toBe('synced');
@@ -701,7 +701,7 @@ describe('EventMutations', () => {
         yield* seedCalendar;
         const mutations = yield* EventMutations;
         const record = yield* mutations.createEvent({ ...draft, title: 'Draft' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect((yield* rowOf(record.id))?.title).toBe('Draft');
         // The user clears the title while someone renames the event on
         // Google: both changed the title, so the edit waits for a choice.
@@ -712,13 +712,13 @@ describe('EventMutations', () => {
           eventId: record.id,
         });
         server = { ...server!, etag: '"v2"', summary: 'Lunch' };
-        yield* mutations.processPendingOps();
-        const [parked] = yield* (yield* PendingOpRepo).listAll();
+        yield* mutations.processPendingOps;
+        const [parked] = yield* (yield* PendingOpRepo).listAll;
         expect(parked?.conflictAt).toBeDefined();
         // The user keeps the untitled version: Google's title is cleared,
         // not kept and written over the local row.
         yield* mutations.resolveConflict({ choice: 'mine', opId: parked!.id });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(server?.summary).toBe('');
         expect((yield* rowOf(record.id))?.title).toBe('(no title)');
       }).pipe(noYield, Effect.provide(mutationsLayer(client)));
@@ -732,13 +732,13 @@ describe('EventMutations', () => {
         // Google has it no more: no copy is left.
         expect(op.beforePayload).toBeNull();
         yield* mutations.resolveConflict({ choice: 'mine', opId: op.id });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
 
         expect(sent.at(-1)?.kind).toBe('insert');
         expect(yield* rowOf(record.id)).toBeNull();
         const titles = (yield* eventsNow).map((event) => event.title);
         expect(titles).toEqual(['Conflicting edit']);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(Effect.provide(mutationsLayer(conflictingGoogle(server, sent))));
     });
 
@@ -762,7 +762,7 @@ describe('EventMutations', () => {
         expect(row?.title).toBe('Server title, later');
         expect(row?.etag).toBe('"server-4"');
         expect(row?.syncStatus).toBe('synced');
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         // Resolving twice (the banner raced the queue) is a no-op.
         yield* mutations.resolveConflict({ choice: 'theirs', opId: op.id });
       }).pipe(Effect.provide(mutationsLayer(conflictingGoogle(server, sent))));
@@ -775,7 +775,7 @@ describe('EventMutations', () => {
         const { mutations, op, record } = yield* parkEdit;
         yield* mutations.resolveConflict({ choice: 'theirs', opId: op.id });
         expect(yield* rowOf(record.id)).toBeNull();
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(Effect.provide(mutationsLayer(conflictingGoogle(server, sent))));
     });
 
@@ -790,8 +790,8 @@ describe('EventMutations', () => {
           changes: { title: 'Second edit' },
           eventId: record.id,
         });
-        yield* mutations.processPendingOps();
-        const ops = yield* (yield* PendingOpRepo).listAll();
+        yield* mutations.processPendingOps;
+        const ops = yield* (yield* PendingOpRepo).listAll;
         expect(ops).toHaveLength(1);
         expect(ops[0]?.conflictAt).toBeDefined();
         expect(ops[0]?.payload?.title).toBe('Second edit');
@@ -813,7 +813,7 @@ describe('EventMutations', () => {
       return Effect.gen(function* () {
         const { mutations, op, record } = yield* parkEdit;
         yield* mutations.discardPendingOp(op.id);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         const row = yield* rowOf(record.id);
         expect(row?.syncStatus).toBe('synced');
         expect(row?.title).toBe('Conflicting title');
@@ -827,7 +827,7 @@ describe('EventMutations', () => {
       return Effect.gen(function* () {
         const { mutations, op, record } = yield* parkEdit;
         yield* mutations.discardPendingOp(op.id);
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
         // Put back as it was before the edit, it stayed for good: Google's
         // list had already told of the delete, or tells it to a row that
         // is not there.
@@ -855,7 +855,7 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       yield* mutations.updateEvent({
         accountId: 'acc-1',
@@ -863,11 +863,11 @@ describe('EventMutations', () => {
         changes: { title: 'Rejected edit' },
         eventId: record.id,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       // Dropped, not pinned in the queue — and the UI hears about it,
       // where it used to vanish without a trace.
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(0);
       expect(seen).toContain(DROPPED_NOTICE_KEY);
       // The row shows what Google has, not the edit it refused.
@@ -905,16 +905,16 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.updateEvent({
         accountId: 'acc-1',
         calendarId: 'cal-1',
         changes: { title: 'Landed edit' },
         eventId: record.id,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
-      expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       // Google has the edit: putting the old title back would lie until the next pull.
       const row = yield* rowOf(record.id);
       expect(row?.title).toBe('Landed edit');
@@ -931,9 +931,9 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
-      expect(yield* (yield* PendingOpRepo).listAll()).toHaveLength(0);
+      expect(yield* (yield* PendingOpRepo).listAll).toHaveLength(0);
       const events = yield* EventRepo;
       expect(yield* events.getById('acc-1', 'cal-1', record.id)).toBeNull();
     }).pipe(Effect.provide(mutationsLayer(client)));
@@ -955,7 +955,7 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       // Break the queue between the local write and the enqueue: the
       // row must not stay behind as a pending edit no op will ever push.
@@ -985,9 +985,9 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
-      const [op] = yield* (yield* PendingOpRepo).listAll();
+      const [op] = yield* (yield* PendingOpRepo).listAll;
       expect(op?.attempts).toBe(1);
       expect(op?.lastError).toContain('connection reset');
     }).pipe(Effect.provide(mutationsLayer(client)));
@@ -1001,11 +1001,11 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
-      const accounts = yield* (yield* AccountRepo).list();
+      const accounts = yield* (yield* AccountRepo).list;
       expect(accounts[0]!.status).toBe('reauth_required');
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(1);
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
@@ -1085,7 +1085,7 @@ describe('EventMutations', () => {
       for (const refusal of refusals) {
         expect((yield* Effect.flip(refusal))._tag).toBe('CalendarNotWritableError');
       }
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(yield* events.getById('acc-1', 'shared', 'shared-1')).toEqual(stored);
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
@@ -1102,7 +1102,7 @@ describe('EventMutations', () => {
         eventId: record.id,
       });
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(0);
       const singles = yield* eventsNow;
       expect(singles).toHaveLength(0);
@@ -1114,7 +1114,7 @@ describe('EventMutations', () => {
     yield* seedCalendar;
     const mutations = yield* EventMutations;
     const record = yield* mutations.createEvent(draft);
-    yield* mutations.processPendingOps();
+    yield* mutations.processPendingOps;
     return record;
   });
   const insertAtV1: Partial<GoogleCalendarClientShape> = {
@@ -1153,15 +1153,15 @@ describe('EventMutations', () => {
         });
       yield* move('First drag');
       duringFirstPatch = move('Second drag');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The first response did not paint over the second drag…
       expect((yield* rowOf(record.id))?.title).toBe('Second drag');
       // …and the second drag now sends the etag the first one produced.
-      const [queued] = yield* (yield* PendingOpRepo).listAll();
+      const [queued] = yield* (yield* PendingOpRepo).listAll;
       expect(queued?.baseEtag).toBe('"v2"');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toEqual(['"v1"', '"v2"']);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(yield* rowOf(record.id)).toMatchObject({
         etag: '"v3"',
         syncStatus: 'synced',
@@ -1201,13 +1201,13 @@ describe('EventMutations', () => {
         });
       yield* move('First drag');
       duringPatch = move('Second drag');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Replaces the second drag's op: it must start from v2 too, which
       // only the row (still pending) can tell it.
       yield* move('Third drag');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toEqual(['"v1"', '"v2"']);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(yield* rowOf(record.id)).toMatchObject({
         etag: '"v3"',
         syncStatus: 'synced',
@@ -1248,7 +1248,7 @@ describe('EventMutations', () => {
         changes: { title: 'Edited while fetching' },
         eventId: record.id,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* rowOf(record.id)).toMatchObject({
         syncStatus: 'pending',
         title: 'Edited while fetching',
@@ -1301,7 +1301,7 @@ describe('EventMutations', () => {
           changes: { title: 'Renamed' },
           eventId: record.id,
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         // Another client changes a field the rename did not touch.
         server = { ...server!, etag: '"v3"', reminders: popupMinutes(5) };
         // A reminders edit queued while the retry's 412 is being checked.
@@ -1316,12 +1316,12 @@ describe('EventMutations', () => {
           },
           eventId: record.id,
         });
-        yield* mutations.retryPendingOps();
-        yield* mutations.processPendingOps();
-        yield* mutations.processPendingOps();
+        yield* mutations.retryPendingOps;
+        yield* mutations.processPendingOps;
+        yield* mutations.processPendingOps;
         // The other client's reminder survives; the user is asked.
         expect(server?.reminders?.overrides?.[0]?.minutes).toBe(5);
-        const queued = yield* (yield* PendingOpRepo).listAll();
+        const queued = yield* (yield* PendingOpRepo).listAll;
         expect(queued).toHaveLength(1);
         expect(queued[0]?.conflictAt).toBeDefined();
       }).pipe(noYield, Effect.provide(mutationsLayer(client)));
@@ -1355,12 +1355,12 @@ describe('EventMutations', () => {
         changes: { title: 'Renamed' },
         eventId: record.id,
       });
-      yield* mutations.processPendingOps();
-      for (const op of yield* ops.listAll()) {
+      yield* mutations.processPendingOps;
+      for (const op of yield* ops.listAll) {
         yield* ops.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
-      expect(yield* ops.listAll()).toEqual([]);
+      yield* mutations.processPendingOps;
+      expect(yield* ops.listAll).toEqual([]);
       expect(yield* rowOf(record.id)).toMatchObject({
         etag: '"v2"',
         syncStatus: 'synced',
@@ -1383,8 +1383,8 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      yield* mutations.processPendingOps;
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       // Pulls skip pending rows: left pending, it would never see a
       // remote edit again.
       expect(yield* rowOf(record.id)).toMatchObject({ etag: '"landed"', syncStatus: 'synced' });
@@ -1451,7 +1451,7 @@ describe('EventMutations', () => {
         });
       yield* rename('acc-1', 'Mine');
       yield* rename('acc-2', 'Theirs');
-      const queued = (yield* (yield* PendingOpRepo).listAll()).map(
+      const queued = (yield* (yield* PendingOpRepo).listAll).map(
         (op) => `${op.accountId}:${op.payload?.title}`,
       );
       expect(queued.sort()).toEqual(['acc-1:Mine', 'acc-2:Theirs']);
@@ -1478,12 +1478,12 @@ describe('EventMutations', () => {
         eventId: record.id,
       });
       // Failed while signed out: due again only half an hour from now.
-      const [op] = yield* ops.listAll();
+      const [op] = yield* ops.listAll;
       yield* ops.markFailed(op!.id, 6, Date.now() + 30 * 60_000, 'signed out');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toEqual([]);
-      yield* mutations.retryPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.retryPendingOps;
+      yield* mutations.processPendingOps;
       expect(sent).toEqual(['Offline edit']);
     }).pipe(noYield, Effect.provide(mutationsLayer(client)));
   });
@@ -1509,14 +1509,14 @@ describe('EventMutations', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       yield* mutations.deleteEvent({
         accountId: 'acc-1',
         calendarId: 'cal-1',
         eventId: record.id,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       expect(deletes).toEqual(['"server-9"']);
       const singles = yield* eventsNow;
@@ -1551,12 +1551,12 @@ describe('discarding a change puts the row back', () => {
     yield* seedCalendar;
     const mutations = yield* EventMutations;
     const record = yield* mutations.createEvent(draft);
-    yield* mutations.processPendingOps();
+    yield* mutations.processPendingOps;
     return { mutations, record };
   });
 
   const ops = Effect.gen(function* () {
-    return yield* (yield* PendingOpRepo).listAll();
+    return yield* (yield* PendingOpRepo).listAll;
   });
 
   it.effect('an edit: the row shows what Google acknowledged, with its etag', () =>
@@ -1760,7 +1760,7 @@ describe('discarding a change puts the row back', () => {
         return Effect.gen(function* () {
           const mutations = yield* answerDeleteThenPull;
           online = true;
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           expect((yield* ops).map((op) => op.kind)).toEqual(['delete']);
           // What landed is newer than the pull's copy: the copy takes it.
           expect(yield* ownAnswer).toBe('accepted');
@@ -1829,7 +1829,7 @@ describe('a snapshot follows what lands', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const edit = (title: string) =>
         mutations.updateEvent({
           accountId: 'acc-1',
@@ -1838,7 +1838,7 @@ describe('a snapshot follows what lands', () => {
           eventId: record.id,
         });
       yield* edit('First');
-      const drain = yield* Effect.forkChild(mutations.processPendingOps());
+      const drain = yield* Effect.forkChild(mutations.processPendingOps);
       while (release === undefined) {
         yield* Effect.yieldNow;
       }
@@ -1847,7 +1847,7 @@ describe('a snapshot follows what lands', () => {
       release();
       yield* Fiber.join(drain);
 
-      const [second] = yield* (yield* PendingOpRepo).listAll();
+      const [second] = yield* (yield* PendingOpRepo).listAll;
       expect(second?.payload?.title).toBe('Second');
       // What landed is what the second edit replaces now.
       expect(second?.beforePayload?.title).toBe('First');
@@ -1886,7 +1886,7 @@ describe('a rejection of an edit replaced while in flight', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const edit = (title: string) =>
         mutations.updateEvent({
           accountId: 'acc-1',
@@ -1895,7 +1895,7 @@ describe('a rejection of an edit replaced while in flight', () => {
           eventId: record.id,
         });
       yield* edit('First');
-      const drain = yield* Effect.forkChild(mutations.processPendingOps());
+      const drain = yield* Effect.forkChild(mutations.processPendingOps);
       while (release === undefined) {
         yield* Effect.yieldNow;
       }
@@ -1903,7 +1903,7 @@ describe('a rejection of an edit replaced while in flight', () => {
       release();
       yield* Fiber.join(drain);
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops.map((op) => op.payload?.title)).toEqual(['Second']);
       const row = yield* rowOf(record.id);
       expect(row?.title).toBe('Second');
@@ -1937,7 +1937,7 @@ describe('an edit made while an earlier one of the event is out', () => {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent({ ...draft, title: 'Original' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const rename = (title: string) =>
         mutations.updateEvent({
           accountId: 'acc-1',
@@ -1947,8 +1947,8 @@ describe('an edit made while an earlier one of the event is out', () => {
         });
       yield* rename('Renamed');
       duringFirstPatch = rename('Original');
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
       expect(sent.map((body) => body['summary'])).toEqual(['Renamed', 'Original']);
       const final = yield* rowOf(record.id);
       expect([final?.title, final?.syncStatus]).toEqual(['Original', 'synced']);
