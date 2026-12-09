@@ -103,9 +103,12 @@ export const agentErrorFromJson = (json: AgentErrorJson): AgentError => {
     }
     case 'Failed':
     case 'NotFound':
-    case 'Unsupported': {
+    case 'Unsupported':
+    default: {
       // NotFound and Unsupported render their own message from fields the
       // stored form no longer has; keep the stored text verbatim instead.
+      // `default` takes a code a newer build stored: the store checks only
+      // that it is a string.
       return AgentFailedError.make({ message: json.message, tag: json.code });
     }
   }
