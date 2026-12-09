@@ -71,6 +71,11 @@ describe('haloLook', () => {
     );
   });
 
+  it('stays inside the room the Ask panel leaves around its button', () => {
+    // A 36 px button 12 px from the window's edge: a ring may be 60 px across.
+    expect(haloLook('far', 'button', 1, false).scale).toBeLessThanOrEqual(60 / 36);
+  });
+
   it('keeps one size under Reduce Motion and grows stronger instead', () => {
     const quiet = haloLook('near', 'thumb', 0, true);
     const loud = haloLook('near', 'thumb', 1, true);

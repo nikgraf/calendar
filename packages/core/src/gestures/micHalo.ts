@@ -51,8 +51,10 @@ export interface HaloLook {
 /**
  * How a ring is drawn at `level` (its own, from `haloStep`). The small
  * button's rings reach further for their size: a few points of swell on
- * 40 would not be seen. `still`: Reduce Motion, where a ring keeps one
- * size and grows stronger instead.
+ * 40 would not be seen. Not past 1.66 of it, though: the Ask panel's
+ * 36 px button sits 12 px from the window's edge, which would cut a
+ * wider ring. `still`: Reduce Motion, where a ring keeps one size and
+ * grows stronger instead.
  */
 export const haloLook = (
   ring: keyof HaloState,
@@ -63,7 +65,7 @@ export const haloLook = (
   'worklet';
   const near = ring === 'near';
   const rest = disc === 'thumb' ? (near ? 1.1 : 1.12) : near ? 1.14 : 1.16;
-  const reach = disc === 'thumb' ? (near ? 0.32 : 0.5) : near ? 0.36 : 0.6;
+  const reach = disc === 'thumb' ? (near ? 0.32 : 0.5) : near ? 0.36 : 0.5;
   if (still) {
     return {
       opacity: near ? 0.1 + level * 0.3 : 0.04 + level * 0.16,
