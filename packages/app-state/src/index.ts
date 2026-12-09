@@ -24,6 +24,7 @@ export * from './eventReadout.ts';
 export * from './hooks.ts';
 export * from './inviteeField.ts';
 export * from './lessonTried.ts';
+export * from './micLevel.ts';
 export * from './locationField.ts';
 export * from './defaultCalendar.ts';
 export * from './editorModel.ts';

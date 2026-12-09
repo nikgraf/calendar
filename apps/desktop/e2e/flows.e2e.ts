@@ -588,20 +588,9 @@ describe('calendar desktop e2e', () => {
       );
       return cdp.evaluate(() => (window as Watched).__offsets);
     };
-    const reducedMotion = async (value: 'no-preference' | 'reduce') => {
-      await cdp.send('Emulation.setEmulatedMedia', {
-        features: [{ name: 'prefers-reduced-motion', value }],
-      });
-      // Draw a fresh frame to apply emulated media before the assertion.
-      await cdp.send('Page.captureScreenshot');
-      await cdp.waitUntil(
-        (_: PageKit, motion: string) => matchMedia(`(prefers-reduced-motion: ${motion})`).matches,
-        value,
-      );
-    };
 
     try {
-      await reducedMotion('no-preference');
+      await cdp.reducedMotion('no-preference');
       await cdp.clickButtonWithText('Today');
       await cdp.waitUntil(($, title: string) => $.text('h1') === title, weekTitle(monday));
       await expectHighlight(monday);
@@ -734,11 +723,11 @@ describe('calendar desktop e2e', () => {
       );
 
       // Reduced motion: the picked day leads at once, nothing slides.
-      await reducedMotion('reduce');
+      await cdp.reducedMotion('reduce');
       const still = await pick(monday.add({ days: 2 }));
       expect(still.every((offset) => offset === 0)).toBe(true);
     } finally {
-      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await cdp.reducedMotion();
       await cdp.clickButtonWithText('Today');
       await cdp.clickTestId('view-week');
       await cdp.waitUntil(($) => $.has('[title^="Standup meeting"]')).catch(() => undefined);

@@ -1,13 +1,18 @@
 import {
   type Heard,
   listenForPhrase,
+  meterOf,
   MicrophoneDeniedError,
+  noSoundArrives,
   type PhraseListener,
+  type SoundWatch,
   SpeechUnsupportedError,
   type SpeechToText,
+  watchSound,
   type WordsSource,
 } from '@calendar/ai';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createMicLevel } from './micLevel.ts';
 import {
   grewSince,
   HOLD_MS,
@@ -126,6 +131,12 @@ export const useQuickAddModel = ({
   const [heard, setHeard] = useState(false);
   /** The words of the phrase being spoken, as the recognisers write them. */
   const [live, setLive] = useState('');
+  /** The microphone's meter while it is open: the halo draws it, outside React (`MicLevel`). */
+  const [level] = useState(createMicLevel);
+  /** The microphone is open and picks nothing up (`noSoundArrives`). */
+  const [noSound, setNoSound] = useState(false);
+  /** What the listening's levels said of its microphone so far. */
+  const sound = useRef<SoundWatch | undefined>(undefined);
   // Read after awaits: a phrase that finishes reading must know whether
   // hands-free ended meanwhile.
   const handsFreeRef = useRef(false);
@@ -509,6 +520,17 @@ export const useQuickAddModel = ({
   const wordsRef = useRef(onWords);
   wordsRef.current = onWords;
 
+  /** The microphone's level, many times a second: the meter moves, and silence is counted. */
+  const onLevel = (db: number) => {
+    level.emit(meterOf(db));
+    const watch = watchSound(sound.current, db, Date.now());
+    const silent = noSoundArrives(watch);
+    if (silent !== noSoundArrives(sound.current)) {
+      setNoSound(silent);
+    }
+    sound.current = watch;
+  };
+
   /** The phrase went with its recognisers: nothing will end it, so it ends here. */
   const onLost = () => {
     if (!open.current) {
@@ -573,6 +595,12 @@ export const useQuickAddModel = ({
       };
       try {
         const started = await speech.start({
+          onLevel: (db) => {
+            // Only this listening's microphone: one that ended moves no meter.
+            if (starting.current === controller && !controller.signal.aborted) {
+              onLevel(db);
+            }
+          },
           onLost: () => {
             if (starting.current === controller && !controller.signal.aborted) {
               lostRef.current();
@@ -850,6 +878,16 @@ export const useQuickAddModel = ({
     }
   };
 
+  // The microphone closed: the meter rests, and nothing more is said of its sound.
+  useEffect(() => {
+    if (voice === 'recording') {
+      return;
+    }
+    sound.current = undefined;
+    level.emit(0);
+    setNoSound(false);
+  }, [level, voice]);
+
   // Hands-free listens whenever it is idle: the first press, and again
   // after each phrase once the form has taken it in.
   useEffect(() => {
@@ -955,6 +993,13 @@ export const useQuickAddModel = ({
     heard,
     /** The microphone is held down: it listens through any pause until let go of. */
     holding,
+    /** The microphone's meter while it is open, for what draws it (`MicLevel`). */
+    level,
+    /**
+     * The microphone is open and no sound arrives: muted, or not the one
+     * being spoken into. Never while it merely hears a quiet room.
+     */
+    noSound,
     /**
      * Words typed or dictated into the field and not sent yet: closing
      * the editor would lose them (`editorUnsaved`).

@@ -1,5 +1,6 @@
 import {
   type AskThreadTurn,
+  NO_SOUND_LINE,
   type useAskThread,
   useMarkLesson,
   useQuickAddModel,
@@ -22,8 +23,9 @@ import { desktopSpeech } from '../../ai/desktopSpeech.ts';
 import { LessonBanner } from '../../onboarding/LessonBanner.tsx';
 import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
 import { IconButton } from '../../ui/IconButton.tsx';
-import { ArrowUpIcon, ChevronLeftIcon, MicIcon, SpinnerIcon, XIcon } from '../../ui/icons.tsx';
+import { ArrowUpIcon, ChevronLeftIcon, SpinnerIcon, XIcon } from '../../ui/icons.tsx';
 import { AssistantModelNotice } from '../assistant/AssistantModelNotice.tsx';
+import { MicButton } from '../assistant/MicButton.tsx';
 import { EventResultRow, ROW_CLASS, TaskResultRow } from './SearchRows.tsx';
 
 /** What was asked, as the thread shows it: on the right, in the ink of an action. */
@@ -219,7 +221,7 @@ export function AskPanel({
     onPhrase: thread.ask,
     speech: desktopSpeech,
   });
-  const { endVoice, handsFree, heard, holding, micDown, micUp, phrase, setPhrase, submit } = quick;
+  const { endVoice, handsFree, noSound, phrase, setPhrase, submit } = quick;
   // The Ask row's question is on its way without the field: a follow-up
   // waits for it, as for the field's own, to read the turn before it.
   const busy = quick.busy || thread.pending !== null;
@@ -363,7 +365,8 @@ export function AskPanel({
             <input
               aria-label="Type a question"
               autoComplete="off"
-              className="min-w-0 flex-1 rounded-full bg-fill px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-secondary focus-visible:ring-2 focus-visible:ring-focus"
+              // Over the microphone's halo, which reaches past its button.
+              className="relative z-1 min-w-0 flex-1 rounded-full bg-fill px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-secondary focus-visible:ring-2 focus-visible:ring-focus"
               data-testid="ask-input"
               disabled={!ready}
               onChange={(input) => {
@@ -399,40 +402,15 @@ export function AskPanel({
               </IconButton>
             ) : null}
             {quick.voiceAvailable && ready ? (
-              <button
-                aria-label={handsFree ? 'Stop dictating' : 'Dictate'}
-                aria-pressed={handsFree}
-                className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-default disabled:opacity-40 ${
-                  handsFree
-                    ? 'bg-danger text-on-danger'
-                    : 'bg-primary text-on-primary hover:bg-primary-hover'
-                }`}
-                data-holding={holding ? 'true' : undefined}
-                data-testid="ask-mic"
-                disabled={!handsFree && busy}
-                onClick={quick.toggleVoice}
-                onPointerCancel={micUp}
-                onPointerDown={(pointer) => {
-                  if (pointer.button !== 0 || pointer.currentTarget.disabled) {
-                    return;
-                  }
-                  pointer.currentTarget.setPointerCapture(pointer.pointerId);
-                  micDown();
-                }}
-                onPointerUp={micUp}
-                title={handsFree ? 'Stop dictating — hold to talk' : 'Dictate — hold to talk'}
-                type="button"
-              >
-                <MicIcon className={heard ? 'motion-safe:animate-pulse' : ''} size={16} />
-              </button>
+              <MicButton disabled={busy} quick={quick} size="panel" testId="ask-mic" />
             ) : null}
           </div>
         ) : (
           <AssistantModelNotice state={modelState} />
         )}
-        {quick.error ? (
-          <p className="pt-1 text-xs text-danger" role="status">
-            {quick.error}
+        {noSound || quick.error ? (
+          <p className="relative z-1 pt-1 text-xs text-danger" role="status">
+            {noSound ? NO_SOUND_LINE : quick.error}
           </p>
         ) : null}
       </div>
