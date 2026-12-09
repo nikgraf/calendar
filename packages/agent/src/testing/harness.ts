@@ -1,4 +1,5 @@
 import {
+  type AppleCalendarClientShape,
   type AppleCalendarJson,
   type AppleEventJson,
   type FakeEventSeed,
@@ -324,7 +325,11 @@ export const appleDailySeries: FakeEventSeed = {
 };
 
 export const makeWorld = (
-  options: { readonly appleEvents?: ReadonlyArray<FakeEventSeed> } = {},
+  options: {
+    /** Wraps the Apple Calendar fake, e.g. into a bridge that does not answer. */
+    readonly appleClient?: (client: AppleCalendarClientShape) => AppleCalendarClientShape;
+    readonly appleEvents?: ReadonlyArray<FakeEventSeed>;
+  } = {},
 ) => {
   const apple = makeFakeAppleCalendarClient({
     calendars: APPLE_CALENDARS,
@@ -338,7 +343,9 @@ export const makeWorld = (
 
   const backend = EventMutations.layer.pipe(
     Layer.provideMerge(SearchIndex.layer),
-    Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
+    Layer.provideMerge(
+      appleCalendarServicesLayer(options.appleClient?.(apple.client) ?? apple.client),
+    ),
     Layer.provideMerge(
       Layer.succeed(DeviceContacts, {
         birthdays: () => Effect.succeed([]),

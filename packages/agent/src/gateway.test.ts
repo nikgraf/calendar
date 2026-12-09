@@ -1,5 +1,6 @@
+import { AppleCalendarUnavailableError } from '@calendar/apple-calendar';
 import { APPLE_CALENDAR_ACCOUNT_ID, APPLE_REMINDERS_ACCOUNT_ID, TaskRecord } from '@calendar/core';
-import { EventRepo, PendingOpRepo, TaskRepo } from '@calendar/db';
+import { AccountRepo, EventRepo, PendingOpRepo, TaskRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
 import { Effect, Fiber } from 'effect';
 import { TestClock } from 'effect/testing';
@@ -36,6 +37,21 @@ const titles = (result: unknown): Array<string> =>
 
 const eventsOf = (result: unknown): ReadonlyArray<EventDto> =>
   (result as { events: ReadonlyArray<EventDto> }).events;
+
+const taskTitles = (result: unknown): Array<string> =>
+  (result as { tasks: ReadonlyArray<TaskDto> }).tasks.map((task) => task.title);
+
+/** A reminder with no due day. */
+const undated = (id: string, listId: string, title: string, completed = false) =>
+  new TaskRecord({
+    accountId: APPLE_REMINDERS_ACCOUNT_ID,
+    id,
+    listId,
+    provider: 'apple',
+    status: completed ? 'completed' : 'needsAction',
+    title,
+    updatedAt: 1,
+  });
 
 const reader = () =>
   agentWith({
@@ -197,6 +213,115 @@ describe('reads', () => {
         toDate: baseDate,
       })) as { slots: ReadonlyArray<{ start: string }> };
       expect(result.slots.map((slot) => slot.start.slice(11, 16))).toEqual(['13:00']);
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('an Apple calendar EventKit cannot read fails the read, never answers free', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      // Calendar access turned off in System Settings: the 08:00 Dentist is out of sight.
+      world.apple.state.authorization = 'denied';
+      const agent = reader();
+
+      // Calendars it can read answer when the agent names only those, without asking EventKit.
+      // First, while the account is not yet flagged: a read that asked would reach the bridge.
+      const google = yield* callTool(agent, 'get_free_busy', {
+        ...range,
+        calendars: [refs.calendar('work')],
+      });
+      expect(google).toMatchObject({
+        busy: [
+          { end: at(11), start: at(10) },
+          { end: at(13), start: at(12) },
+          { end: at(16), start: at(15) },
+        ],
+      });
+      expect(world.apple.state.calls).not.toContain('events');
+
+      for (const call of [
+        callTool(agent, 'get_free_busy', range),
+        callTool(agent, 'find_free_slots', {
+          durationMinutes: 60,
+          earliestTime: '08:00',
+          fromDate: baseDate,
+          latestTime: '09:00',
+          toDate: baseDate,
+        }),
+        callTool(agent, 'list_events', range),
+      ]) {
+        const failure = yield* failureOf(call);
+        expect(failure).toMatchObject({ _tag: 'Failed', tag: 'AppleCalendarAccessError' });
+        expect(failure).toHaveProperty('message', expect.stringContaining('“Home”'));
+      }
+
+      // Access back before the next sync pass clears the account's flag: the read answers.
+      world.apple.state.authorization = 'fullAccess';
+      expect((yield* (yield* AccountRepo).get(APPLE_CALENDAR_ACCOUNT_ID))?.status).toBe(
+        'reauth_required',
+      );
+      const back = (yield* callTool(agent, 'get_free_busy', range)) as {
+        busy: ReadonlyArray<{ end: string; start: string }>;
+      };
+      expect(back.busy[0]).toEqual({ end: at(9), start: at(8) });
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('a bridge that does not answer fails the read the same way', () => {
+    const world = makeWorld({
+      appleClient: (client) => ({
+        ...client,
+        events: () =>
+          Effect.fail(new AppleCalendarUnavailableError({ message: 'helper unavailable' })),
+      }),
+    });
+    return Effect.gen(function* () {
+      const failure = yield* failureOf(callTool(reader(), 'get_free_busy', range));
+      expect(failure).toMatchObject({ _tag: 'Failed', tag: 'AppleCalendarUnavailableError' });
+      expect(failure).toHaveProperty(
+        'message',
+        expect.stringMatching(
+          /^Apple Calendar did not answer, so the events of “Home” are unknown/u,
+        ),
+      );
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('undated tasks are listed when asked for, from the granted lists only', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      yield* (yield* TaskRepo).upsertTasks(
+        [
+          undated('rem-u', 'list-a', 'Paint the shed'),
+          undated('rem-done', 'list-a', 'Fix the gate', true),
+          undated('rem-v', 'list-b', 'Private someday'),
+        ],
+        1,
+      );
+      const agent = agentWith({ taskLists: [grantList('list-a', 'read')] });
+      expect(taskTitles(yield* callTool(agent, 'list_tasks', { fromDate: baseDate }))).toEqual([
+        'Call mom',
+      ]);
+      const withUndated = (yield* callTool(agent, 'list_tasks', {
+        fromDate: baseDate,
+        includeUndated: true,
+      })) as { tasks: ReadonlyArray<TaskDto> };
+      // Open ones only, and nothing from a list the grant leaves out.
+      expect(taskTitles(withUndated)).toEqual(['Call mom', 'Paint the shed']);
+      expect(withUndated.tasks[1]).not.toHaveProperty('dueDate');
+      expect(withUndated.tasks[1]?.ref).toBe(refs.task('list-a', 'rem-u'));
+
+      const both = agentWith({
+        taskLists: [grantList('list-a', 'read'), grantList('list-b', 'read')],
+      });
+      expect(
+        taskTitles(
+          yield* callTool(both, 'list_tasks', {
+            fromDate: baseDate,
+            includeUndated: true,
+            lists: [refs.reminderList('list-b')],
+          }),
+        ),
+      ).toEqual(['Private errand', 'Private someday']);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -529,6 +654,40 @@ describe('writes', () => {
         title: 'Buy flowers',
       })) as { task: TaskDto };
       expect(created.task).toMatchObject({ priority: 'high', title: 'Buy flowers' });
+
+      // A task without a due day, as the app makes one: on Reminders and on Google.
+      const someday = (yield* callTool(agent, 'create_task', {
+        list: refs.reminderList('list-a'),
+        title: 'Paint the shed',
+      })) as { task: TaskDto };
+      expect(someday.task).toMatchObject({ title: 'Paint the shed' });
+      expect(someday.task).not.toHaveProperty('dueDate');
+      expect(
+        [...world.reminders.state.reminders.values()].find(
+          (item) => item.title === 'Paint the shed',
+        )?.dueDate,
+      ).toBeUndefined();
+      // Its ref changes once Google has it: the note says how to find it again.
+      expect(
+        yield* callTool(agent, 'create_task', { list: refs.googleList, title: 'Inbox zero' }),
+      ).toHaveProperty('note', expect.stringContaining('list_tasks with includeUndated: true'));
+      const queued = (yield* (yield* PendingOpRepo).listAll()).find(
+        (op) => op.kind === 'createTask',
+      );
+      expect(queued?.taskDue).toBeUndefined();
+      expect((yield* activity).map((row) => row.summary)).toContainEqual({
+        lines: ['List: Reminders (Apple Reminders)', 'Due: (none)'],
+        title: 'Create task “Paint the shed”',
+      });
+      expect(
+        yield* failureOf(
+          callTool(agent, 'create_task', {
+            dueTime: '09:00',
+            list: refs.reminderList('list-a'),
+            title: 'Timed, no day',
+          }),
+        ),
+      ).toMatchObject({ _tag: 'InvalidInput' });
       expect(
         yield* (yield* TaskRepo).get(APPLE_REMINDERS_ACCOUNT_ID, 'list-a', 'rem-a'),
       ).toMatchObject({ status: 'completed' });
@@ -539,7 +698,11 @@ describe('writes', () => {
         ref: refs.task('tl-1', 'gtask-1', ACCOUNT),
       });
       expect((yield* (yield* TaskRepo).get(ACCOUNT, 'tl-1', 'gtask-1'))?.dueDate).toBeUndefined();
-      expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.taskDue)).toEqual([null]);
+      expect(
+        (yield* (yield* PendingOpRepo).listAll())
+          .filter((op) => op.kind === 'updateTask')
+          .map((op) => op.taskDue),
+      ).toEqual([null]);
       expect((yield* activity).map((row) => row.summary.lines)).toContainEqual(
         expect.arrayContaining([`Due: ${baseDate} → (none)`]),
       );

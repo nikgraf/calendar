@@ -1,16 +1,18 @@
+import type { AppleCalendarError } from '@calendar/apple-calendar';
 import {
   addDaysToPlainDate,
   blocksTime,
   daysBetweenPlainDates,
   type EventRecord,
   findFreeSlots,
+  isAppleCalendarAccount,
   isValidTimeZone,
   plainDateToUtcMs,
   rankContacts,
   Temporal,
 } from '@calendar/core';
 import { ContactRepo, TaskRepo } from '@calendar/db';
-import { DeviceContacts, loadEventsInRange } from '@calendar/sync';
+import { DeviceContacts, loadEventsInRange, loadEventsInRangeOrFail } from '@calendar/sync';
 import { Clock, Effect } from 'effect';
 import type { ToolInput } from '../contract.ts';
 import {
@@ -28,7 +30,7 @@ import {
   toTaskDto,
   toTaskListDto,
 } from '../dto.ts';
-import { AgentInvalidInputError, AgentPermissionDeniedError } from '../errors.ts';
+import { AgentFailedError, AgentInvalidInputError, AgentPermissionDeniedError } from '../errors.ts';
 import { type AgentPolicy, canSeeDetails } from '../policy.ts';
 import {
   type Directory,
@@ -76,6 +78,44 @@ const keyOf = (accountId: string, calendarId: string): string => `${accountId}\u
 const index = (calendars: ReadonlyArray<GrantedCalendar>): Map<string, GrantedCalendar> =>
   new Map(calendars.map((entry) => [keyOf(entry.calendar.accountId, entry.calendar.id), entry]));
 
+/** Why the call fails when EventKit does not answer: no Apple events would read as free time. */
+const appleUnreadable = (
+  apple: ReadonlyArray<GrantedCalendar>,
+  error: AppleCalendarError,
+): AgentFailedError => {
+  const names = apple.map((entry) => `“${entry.calendar.summary}”`).join(', ');
+  const cause =
+    error._tag === 'AppleCalendarAccessError'
+      ? 'Solunivo has no access to Calendars (System Settings › Privacy & Security › Calendars)'
+      : 'Apple Calendar did not answer';
+  return new AgentFailedError({
+    message: `${cause}, so the events of ${names} are unknown. Name the other calendars in \`calendars\` to answer without them.`,
+    tag: error._tag,
+  });
+};
+
+/**
+ * The events of [start, end) for these calendars. EventKit is asked only
+ * when one of them is an Apple calendar, and then a read it cannot answer
+ * fails the call: an empty answer would pass for a free day.
+ */
+const eventsFor = (calendars: ReadonlyArray<GrantedCalendar>, startUtc: number, endUtc: number) => {
+  const apple = calendars.filter((entry) =>
+    isAppleCalendarAccount({ id: entry.calendar.accountId }),
+  );
+  if (apple.length === 0) {
+    return loadEventsInRange(startUtc, endUtc, { apple: false });
+  }
+  const unreadable = (error: AppleCalendarError) => Effect.fail(appleUnreadable(apple, error));
+  return loadEventsInRangeOrFail(startUtc, endUtc).pipe(
+    Effect.catchTags({
+      AppleCalendarAccessError: unreadable,
+      AppleCalendarRequestError: unreadable,
+      AppleCalendarUnavailableError: unreadable,
+    }),
+  );
+};
+
 const matchesQuery = (event: EventRecord, needle: string): boolean =>
   [
     event.title,
@@ -109,13 +149,12 @@ export const listEvents = (directory: Directory, input: ToolInput<'list_events'>
       Math.max(1, Math.floor(input.limit ?? DEFAULT_EVENT_LIMIT)),
     );
     // Free/busy-only calendars never yield details, even when named in the filter.
-    const readable = index(
-      (yield* resolveCalendarFilter(directory, input.calendars)).filter((entry) =>
-        canSeeDetails(entry.level),
-      ),
+    const granted = (yield* resolveCalendarFilter(directory, input.calendars)).filter((entry) =>
+      canSeeDetails(entry.level),
     );
+    const readable = index(granted);
     const needle = input.query?.trim().toLowerCase();
-    const events = (yield* loadEventsInRange(range.startUtc, range.endUtc)).filter(
+    const events = (yield* eventsFor(granted, range.startUtc, range.endUtc)).filter(
       (event) =>
         event.status !== 'cancelled' &&
         readable.has(keyOf(event.accountId, event.calendarId)) &&
@@ -142,7 +181,7 @@ const busyEvents = (
 ) =>
   Effect.gen(function* () {
     const visible = index(calendars);
-    return (yield* loadEventsInRange(startUtc, endUtc)).filter((event) => {
+    return (yield* eventsFor(calendars, startUtc, endUtc)).filter((event) => {
       const entry = visible.get(keyOf(event.accountId, event.calendarId));
       return entry !== undefined && blocksTime(event, entry.account?.email);
     });
@@ -250,8 +289,9 @@ export const listTasks = (directory: Directory, input: ToolInput<'list_tasks'>) 
     const repo = yield* TaskRepo;
     const due = yield* repo.getWindow(fromDate, toDate);
     const overdue = input.includeOverdue === false ? [] : yield* repo.getOverdue(fromDate);
+    const undated = input.includeUndated === true ? yield* repo.getUndatedOpen() : [];
     const result: { readonly tasks: ReadonlyArray<TaskDto> } = {
-      tasks: [...overdue, ...due]
+      tasks: [...overdue, ...due, ...undated]
         .filter((task) => lists.has(keyOf(task.accountId, task.listId)))
         .map(toTaskDto),
     };

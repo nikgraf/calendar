@@ -59,6 +59,11 @@ describe('tool contract', () => {
     );
     expect(JSON.stringify(create)).not.toContain('"null"');
 
+    // A task may be made without a due day.
+    expect(
+      (toolInputJsonSchema('create_task') as { required: ReadonlyArray<string> }).required,
+    ).toEqual(['list', 'title']);
+
     const update = toolInputJsonSchema('update_task') as {
       properties: Record<string, unknown>;
     };
