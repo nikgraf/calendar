@@ -15,6 +15,31 @@ export interface AgentsLoad {
 }
 
 /**
+ * Numbers the reads and keeps only the newest answer: two quick saves
+ * start two reads, which can answer out of order, and an older state must
+ * not replace a newer one on screen (the grant editor takes it in).
+ */
+export const newestAnswers = () => {
+  let issued = 0;
+  let applied = 0;
+  return {
+    /** A number for a read about to start. */
+    issue: (): number => {
+      issued += 1;
+      return issued;
+    },
+    /** Whether read `ticket` answered later than any applied; if so, it is applied now. */
+    take: (ticket: number): boolean => {
+      if (ticket <= applied) {
+        return false;
+      }
+      applied = ticket;
+      return true;
+    },
+  };
+};
+
+/**
  * The agent gateway's state as the main process reports it, refetched on
  * every `agents:changed` push. Agents are a window-level concern (plain
  * preload IPC, like the settings file): grants never cross the rpc seam.
@@ -25,16 +50,18 @@ export const useAgentsLoad = (): AgentsLoad => {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let mounted = true;
+    const order = newestAnswers();
     const load = () => {
+      const ticket = order.issue();
       void window.calendarBridge.agentsState().then(
         (next) => {
-          if (mounted) {
+          if (mounted && order.take(ticket)) {
             setState(next);
             setError(null);
           }
         },
         (error: unknown) => {
-          if (mounted) {
+          if (mounted && order.take(ticket)) {
             setError(agentsErrorMessage(error));
           }
         },

@@ -335,8 +335,9 @@ function RequestRow({ request }: { request: AgentRequestView }) {
 
 /**
  * Settings → Agents: who may reach the calendar from outside the app, and
- * with what. Grants exist only here — nothing an agent can call, and
- * nothing in the settings file, creates an agent or widens one.
+ * with what. Grants are made here — nothing an agent can call, and
+ * nothing in the settings file, creates an agent or changes its grant,
+ * bar the write entry an approved create_calendar adds for its calendar.
  */
 export function AgentsSection() {
   const { error, retry, state } = useAgentsLoad();
