@@ -97,7 +97,7 @@ describe('live Google: events', () => {
           summary: record.title,
         })
         .pipe(
-          Effect.map(() => 'inserted'),
+          Effect.as('inserted'),
           Effect.catchTag('LiveGoogleError', (error) =>
             Effect.succeed(`http ${httpStatus(error)}`),
           ),

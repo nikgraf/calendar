@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { plainDateToUtcMs } from '../time/convert.ts';
 import { Temporal } from '../time/temporal.ts';
-import { EventRecord, TaskRecord } from '../types.ts';
+import { Attendee, EventRecord, GeoLocation, TaskRecord } from '../types.ts';
 import {
   cleanSearchQuery,
   EMPTY_SEARCH_QUERY,
@@ -155,12 +155,16 @@ describe('eventMatchesFilters', () => {
     expect(eventMatchesFilters(placed, { location: 'cafe central', terms: [] }, VIENNA)).toBe(true);
     expect(eventMatchesFilters(placed, { location: 'Graz', terms: [] }, VIENNA)).toBe(false);
     const named = event({
-      geo: { lat: 0, lng: 0, name: 'Hafen Wien', source: 'x' },
+      geo: new GeoLocation({ lat: 0, lng: 0, name: 'Hafen Wien', source: 'x' }),
     });
     expect(eventMatchesFilters(named, { location: 'hafen', terms: [] }, VIENNA)).toBe(true);
     const guests = event({
       attendees: [
-        { displayName: 'Anna Ëxample', email: 'anna@example.com', responseStatus: 'accepted' },
+        new Attendee({
+          displayName: 'Anna Ëxample',
+          email: 'anna@example.com',
+          responseStatus: 'accepted',
+        }),
       ],
       organizerEmail: 'boss@example.com',
     });

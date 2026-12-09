@@ -63,7 +63,7 @@ export const withSeriesIdentity = (
         // `calendar.series` reads one event by exactly this identifier.
         const answer = yield* bridge.series({ id }).pipe(
           Effect.map((series): AppleEventJson | undefined => series.first),
-          Effect.catchIf(isNotFound, () => Effect.succeed(undefined)),
+          Effect.catchIf(isNotFound, () => Effect.undefined),
         );
         if (answer !== undefined && isChangedAt(answer, seriesId, slot)) {
           return answer;

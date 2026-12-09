@@ -281,7 +281,10 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
         .reduce(withTaskChange, new TaskRecord({ ...copy, listId }));
       // The row keeps the place it is shown at; one that is missing takes
       // the place the queued moves give it.
-      const place = row ?? { parentId, position: copy.position };
+      const place: Pick<TaskRecord, 'parentId' | 'position'> = row ?? {
+        parentId,
+        position: copy.position,
+      };
       yield* taskRepo.upsertTasks([placedTask(content, place)], now);
       yield* taskRepo.markPending(accountId, listId, taskId);
     });

@@ -139,8 +139,9 @@ was written; re-verify before starting one.
       mishears and the user has never been to finds nothing (MapKit's
       search reads a doubled letter, not "Cafe Meek" for Kaffemik, and
       the Assistant's model keeps the name as heard). The final reading's
-      alternatives are searched too since #324, and the phrase as the
-      user's other language reads it (place bench, Nik's recordings).
+      alternatives are searched too since #324 (beside the words,
+      whatever they find, since #430), and the phrase as the user's
+      other language reads it (place bench, Nik's recordings).
       Since #378 Parakeet reads each phrase with the calendar's people
       and places as its vocabulary, once downloaded. Left: the venues
       and surnames neither language has as a word that the calendar has

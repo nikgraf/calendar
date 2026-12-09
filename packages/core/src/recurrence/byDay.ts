@@ -12,7 +12,7 @@ export type Weekday = typeof Weekday.Type;
 
 export const ByDay = Schema.Struct({
   /** Week number for monthly/yearly rules (1…53, -1 = last); absent on weekly rules. */
-  ordinal: Schema.optional(Schema.Number),
+  ordinal: Schema.optional(Schema.Finite),
   weekday: Weekday,
 });
 export type ByDay = typeof ByDay.Type;

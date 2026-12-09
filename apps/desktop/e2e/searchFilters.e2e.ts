@@ -1,5 +1,6 @@
 import {
   Account,
+  Attendee,
   CalendarInfo,
   EventRecord,
   searchDateLabel,
@@ -93,7 +94,11 @@ const seed = {
     event('evt-retro', 'Harbour retro', dayAt(-10, 10)),
     event('evt-walk', 'Harbour walk', dayAt(3, 12), {
       attendees: [
-        { displayName: 'Anna Example', email: 'anna@example.com', responseStatus: 'accepted' },
+        new Attendee({
+          displayName: 'Anna Example',
+          email: 'anna@example.com',
+          responseStatus: 'accepted',
+        }),
       ],
       calendarId: 'cal-family',
     }),

@@ -5,7 +5,7 @@ import {
   Temporal,
   type BackendClient,
 } from '@calendar/core';
-import { Effect } from 'effect';
+import { Data, Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { findSlotsFor } from './findTimePipeline.ts';
 
@@ -21,6 +21,8 @@ const dayAfter = tomorrow.add({ days: 1 });
 const atWallClock = (date: Temporal.PlainDate, hour: number): number =>
   date.toZonedDateTime({ plainTime: new Temporal.PlainTime(hour, 0), timeZone: TZ }).toInstant()
     .epochMilliseconds;
+
+class DbLocked extends Data.TaggedError('DbLocked') {}
 
 // Only getEventsInRange and listAccounts are consulted; the rest of the
 // client is irrelevant to the pipeline.
@@ -88,7 +90,7 @@ describe('findSlotsFor', () => {
 
   it('maps a backend failure to a human reason, not a crash', async () => {
     const found = await findSlotsFor(
-      backendWith(() => Effect.fail(new Error('db locked')) as never),
+      backendWith(() => Effect.fail(new DbLocked()) as never),
       window(tomorrow, tomorrow),
       TZ,
     );

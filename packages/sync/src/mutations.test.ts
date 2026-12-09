@@ -687,7 +687,7 @@ describe('EventMutations', () => {
         patchEvent: ({ baseEtag, event, eventId }) =>
           Effect.gen(function* () {
             if (baseEtag !== undefined && baseEtag !== server!.etag) {
-              return yield* Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }));
+              return yield* new ConflictError({ calendarId: 'cal-1', eventId });
             }
             server = {
               ...server!,
@@ -1131,7 +1131,7 @@ describe('EventMutations', () => {
           sent.push(baseEtag);
           // Google accepts only the etag it holds.
           if (baseEtag !== `"v${sent.length}"`) {
-            return yield* Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }));
+            return yield* new ConflictError({ calendarId: 'cal-1', eventId });
           }
           const during = duringFirstPatch;
           duringFirstPatch = undefined;
@@ -1179,7 +1179,7 @@ describe('EventMutations', () => {
         Effect.gen(function* () {
           sent.push(baseEtag);
           if (baseEtag !== `"v${sent.length}"`) {
-            return yield* Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }));
+            return yield* new ConflictError({ calendarId: 'cal-1', eventId });
           }
           const during = duringPatch;
           duringPatch = undefined;
@@ -1279,7 +1279,7 @@ describe('EventMutations', () => {
         patchEvent: ({ baseEtag, event, eventId }) =>
           Effect.gen(function* () {
             if (baseEtag !== server?.etag) {
-              return yield* Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }));
+              return yield* new ConflictError({ calendarId: 'cal-1', eventId });
             }
             patches += 1;
             server = {
@@ -1287,7 +1287,7 @@ describe('EventMutations', () => {
               reminders: event.reminders ?? server?.reminders,
             };
             if (patches === 1) {
-              return yield* Effect.fail(new ApiUnavailableError({ cause: 'response lost' }));
+              return yield* new ApiUnavailableError({ cause: 'response lost' });
             }
             return server;
           }),
@@ -1338,11 +1338,11 @@ describe('EventMutations', () => {
           if (server === undefined) {
             // The patch lands; its response is lost on the way back.
             server = echo(event, eventId, '"v2"');
-            return yield* Effect.fail(new ApiUnavailableError({ cause: 'response lost' }));
+            return yield* new ApiUnavailableError({ cause: 'response lost' });
           }
           return baseEtag === server.etag
             ? server
-            : yield* Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }));
+            : yield* new ConflictError({ calendarId: 'cal-1', eventId });
         }),
     });
     return Effect.gen(function* () {

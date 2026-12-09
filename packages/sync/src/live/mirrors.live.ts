@@ -43,7 +43,7 @@ const outcome = <A, E extends { readonly _tag: string }>(
   effect: Effect.Effect<A, E | LiveGoogleError>,
 ): Effect.Effect<string> =>
   effect.pipe(
-    Effect.map(() => 'ok'),
+    Effect.as('ok'),
     Effect.catch((error) =>
       Effect.succeed(
         error._tag === 'LiveGoogleError'

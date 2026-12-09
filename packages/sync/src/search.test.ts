@@ -9,6 +9,7 @@ import {
   Account,
   APPLE_CALENDAR_ACCOUNT_ID,
   APPLE_REMINDERS_ACCOUNT_ID,
+  Attendee,
   CalendarInfo,
   EMPTY_SEARCH_RESULTS,
   EventRecord,
@@ -453,7 +454,11 @@ describe('search handler', () => {
       yield* (yield* EventRepo).upsertMany([
         event('Harbour walk', at('2026-10-30T15:00'), {
           attendees: [
-            { displayName: 'Ana Ëxample', email: 'ana@example.com', responseStatus: 'accepted' },
+            new Attendee({
+              displayName: 'Ana Ëxample',
+              email: 'ana@example.com',
+              responseStatus: 'accepted',
+            }),
           ],
           calendarId: 'family',
           organizerEmail: 'teo@example.com',
@@ -685,11 +690,11 @@ describe('search handler', () => {
       yield* TestClock.setTime(NOW);
       yield* seed;
       const anna = [
-        {
+        new Attendee({
           displayName: 'Anna Berg',
           email: 'anna@example.com',
-          responseStatus: 'accepted' as const,
-        },
+          responseStatus: 'accepted',
+        }),
       ];
       yield* (yield* EventRepo).upsertMany(
         ['Review', 'Planning', 'Retro', 'Budget', 'Kickoff', 'Demo'].map((title, day) =>
@@ -710,11 +715,11 @@ describe('search handler', () => {
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
       yield* seed;
-      const sarah = {
+      const sarah = new Attendee({
         displayName: 'Sarah Keller',
         email: 'sarah.keller@example.com',
-        responseStatus: 'accepted' as const,
-      };
+        responseStatus: 'accepted',
+      });
       yield* (yield* EventRepo).upsertMany([
         event('Lunch at Figlmüller', at('2026-11-03T12:00'), {
           attendees: [sarah],

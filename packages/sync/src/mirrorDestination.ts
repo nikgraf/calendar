@@ -193,7 +193,7 @@ export const googleMirrorDestination = (
         const taken: Effect.Effect<Outcome, GoogleRequestError> = Effect.gen(function* () {
           const existing = yield* client
             .getEvent({ ...target, eventId })
-            .pipe(Effect.catchTag('NotFoundError', () => Effect.succeed(undefined)));
+            .pipe(Effect.catchTag('NotFoundError', () => Effect.undefined));
           const live = existing !== undefined && existing.status !== 'cancelled';
           const marker = parseMirrorProperty(
             existing?.extendedProperties?.private?.[MIRROR_PROPERTY_KEY],
@@ -241,10 +241,10 @@ export const googleMirrorDestination = (
           })
           .pipe(
             Effect.map((response) => written(response, now)),
-            Effect.catchTag('ConflictError', () => Effect.succeed<Outcome>({ kind: 'skipped' })),
-            Effect.catchTag('NotFoundError', () =>
-              Effect.succeed<Outcome>({ id: ref.id, kind: 'gone' }),
-            ),
+            Effect.catchTags({
+              ConflictError: () => Effect.succeed<Outcome>({ kind: 'skipped' }),
+              NotFoundError: () => Effect.succeed<Outcome>({ id: ref.id, kind: 'gone' }),
+            }),
           );
       }
       // delete, and a second event under one key (which a derived id rules out on Google).

@@ -60,7 +60,7 @@ export const EventDraft = Schema.Struct({
   description: Schema.optional(Schema.String),
   /** All-day drafts use dates; timed drafts use epochs + zone. */
   endDate: Schema.optional(Schema.String),
-  endUtc: Schema.Number,
+  endUtc: Schema.Finite,
   /** Coordinates for `location` (from the place picker); dropped unless they match it. */
   geo: Schema.optional(GeoLocation),
   isAllDay: Schema.Boolean,
@@ -71,7 +71,7 @@ export const EventDraft = Schema.Struct({
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
   startTimeZone: Schema.optional(Schema.String),
-  startUtc: Schema.Number,
+  startUtc: Schema.Finite,
   title: Schema.String,
   /**
    * Apple calendars only: the event's URL (a Google→Apple move carries the
@@ -86,7 +86,7 @@ export const UpdateEventChanges = Schema.Struct({
   attendees: Schema.optional(Schema.Array(AttendeeInput)),
   description: Schema.optional(Schema.String),
   endDate: Schema.optional(Schema.String),
-  endUtc: Schema.optional(Schema.Number),
+  endUtc: Schema.optional(Schema.Finite),
   /** Coordinates for the (new) location: null clears, undefined leaves them alone. */
   geo: Schema.optional(Schema.NullOr(GeoLocation)),
   isAllDay: Schema.optional(Schema.Boolean),
@@ -106,7 +106,7 @@ export const UpdateEventChanges = Schema.Struct({
    */
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
-  startUtc: Schema.optional(Schema.Number),
+  startUtc: Schema.optional(Schema.Finite),
   title: Schema.optional(Schema.String),
 });
 
@@ -125,7 +125,7 @@ export type RsvpResponse = Schema.Schema.Type<typeof RsvpResponse>;
  * deleted on Google).
  */
 export const PendingOpConflict = Schema.Struct({
-  at: Schema.Number,
+  at: Schema.Finite,
   mine: Schema.optional(EventRecord),
   theirs: Schema.NullOr(EventRecord),
 });
@@ -147,11 +147,11 @@ export type PendingOpDiffLine = Schema.Schema.Type<typeof PendingOpDiffLine>;
 export const PendingOpSummary = Schema.Struct({
   /** Whose queue it is: removing that account drops the change. */
   accountId: Schema.String,
-  attempts: Schema.Number,
+  attempts: Schema.Finite,
   calendarId: Schema.String,
   /** Set while a 412 has the op parked, waiting for keep-mine / take-theirs. */
   conflict: Schema.optional(PendingOpConflict),
-  createdAt: Schema.Number,
+  createdAt: Schema.Finite,
   /**
    * What the change does, field by field (`pendingOpDiff`). Absent when
    * the op has no snapshot to compare against: no details.
@@ -180,7 +180,7 @@ export const PendingOpSummary = Schema.Struct({
     'updateTask',
   ]),
   lastError: Schema.optional(Schema.String),
-  nextAttemptAt: Schema.Number,
+  nextAttemptAt: Schema.Finite,
   title: Schema.optional(Schema.String),
 });
 export type PendingOpSummary = Schema.Schema.Type<typeof PendingOpSummary>;
@@ -196,7 +196,7 @@ export type MoveEventParams = Schema.Schema.Type<typeof MoveEventParams>;
 
 /** A task as the editor submits it; the fields after `dueDate` are Reminders-only. */
 export const TaskDraft = Schema.Struct({
-  alarms: Schema.optional(Schema.Array(Schema.Number)),
+  alarms: Schema.optional(Schema.Array(Schema.Finite)),
   dueDate: Schema.String,
   dueTime: Schema.optional(Schema.String),
   notes: Schema.optional(Schema.String),
@@ -257,14 +257,14 @@ export type TaskAddressParams = Schema.Schema.Type<typeof TaskAddressParams>;
  * What a task delete takes with it: Google deletes a parent's subtasks
  * together with the parent (Reminders has none).
  */
-export const TaskDeletePreview = Schema.Struct({ subtasks: Schema.Number });
+export const TaskDeletePreview = Schema.Struct({ subtasks: Schema.Finite });
 export type TaskDeletePreview = Schema.Schema.Type<typeof TaskDeletePreview>;
 
 /**
  * One occurrence of a series, by the slot its rule drew it at: with it a
  * conversion takes that occurrence alone and the series keeps the rest.
  */
-export const ConvertOccurrence = Schema.Struct({ originalStartUtc: Schema.Number });
+export const ConvertOccurrence = Schema.Struct({ originalStartUtc: Schema.Finite });
 export type ConvertOccurrence = Schema.Schema.Type<typeof ConvertOccurrence>;
 
 /**
@@ -304,7 +304,9 @@ export const ConvertTaskToEventParams = Schema.Struct({
 export type ConvertTaskToEventParams = Schema.Schema.Type<typeof ConvertTaskToEventParams>;
 
 /** Wire format of a failed backend call. */
-export class BackendError extends Schema.Error<BackendError>('core/BackendError')({
+export class BackendError extends Schema.Error<BackendError, { readonly brand: unique symbol }>(
+  'core/BackendError',
+)({
   message: Schema.String,
   tag: Schema.String,
 }) {}
@@ -415,7 +417,7 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: {
       accountId: Schema.String,
       // The fields after `dueDate` are Reminders-only; Google lists reject them.
-      alarms: Schema.optional(Schema.Array(Schema.Number)),
+      alarms: Schema.optional(Schema.Array(Schema.Finite)),
       /** Absent = no due day: the task shows on today until it is done. */
       dueDate: Schema.optional(Schema.String),
       dueTime: Schema.optional(Schema.String),
@@ -454,7 +456,7 @@ export class AppBackendRpcs extends RpcGroup.make(
       accountId: Schema.String,
       calendarId: Schema.String,
       masterId: Schema.String,
-      originalStartUtc: Schema.Number,
+      originalStartUtc: Schema.Finite,
       scope: RecurringScope,
     },
   }),
@@ -516,8 +518,8 @@ export class AppBackendRpcs extends RpcGroup.make(
   Rpc.make('getEventsInRange', {
     error: BackendError,
     payload: {
-      rangeEndUtc: Schema.Number,
-      rangeStartUtc: Schema.Number,
+      rangeEndUtc: Schema.Finite,
+      rangeStartUtc: Schema.Finite,
       /**
        * Fail when EventKit cannot be read instead of leaving the Apple
        * events out (a grid draws the rest): for a lookup of an Apple event,
@@ -603,19 +605,19 @@ export class AppBackendRpcs extends RpcGroup.make(
     error: BackendError,
     payload: {
       appearance: Schema.Literals(['dark', 'light']),
-      height: Schema.Number,
-      lat: Schema.Number,
-      lng: Schema.Number,
+      height: Schema.Finite,
+      lat: Schema.Finite,
+      lng: Schema.Finite,
       rect: Schema.optional(
         Schema.Struct({
-          height: Schema.Number,
-          width: Schema.Number,
-          x: Schema.Number,
-          y: Schema.Number,
+          height: Schema.Finite,
+          width: Schema.Finite,
+          x: Schema.Finite,
+          y: Schema.Finite,
         }),
       ),
-      scale: Schema.Number,
-      width: Schema.Number,
+      scale: Schema.Finite,
+      width: Schema.Finite,
     },
     success: Schema.Struct({ fitted: Schema.optional(Schema.Boolean), pngBase64: Schema.String }),
   }),
@@ -729,7 +731,7 @@ export class AppBackendRpcs extends RpcGroup.make(
       calendarId: Schema.String,
       changes: UpdateEventChanges,
       masterId: Schema.String,
-      originalStartUtc: Schema.Number,
+      originalStartUtc: Schema.Finite,
       scope: RecurringScope,
     },
     success: SeriesEditLoss,
@@ -771,9 +773,10 @@ export class AppBackendRpcs extends RpcGroup.make(
    * resembles it; without a bridge the past places alone.
    * `alternatives`: the text as dictation's other readings of the words
    * have it, the likeliest first (`readingsFor`: the recogniser's
-   * likeliest own, then the other language's, then the rest). Asked only when the
-   * text itself names nothing nearby, the places they name come first,
-   * each marked with its reading and never taken unasked.
+   * likeliest own, then the other language's, then the rest). Asked beside
+   * the text itself; the places they name come first, or right after the
+   * place the text took, each marked with its reading and never taken
+   * unasked.
    */
   Rpc.make('placeCandidates', {
     error: BackendError,
@@ -861,7 +864,7 @@ export class AppBackendRpcs extends RpcGroup.make(
    */
   Rpc.make('searchContacts', {
     error: BackendError,
-    payload: { limit: Schema.optional(Schema.Number), query: Schema.String },
+    payload: { limit: Schema.optional(Schema.Finite), query: Schema.String },
     success: Schema.Array(Contact),
   }),
   /**
@@ -871,7 +874,7 @@ export class AppBackendRpcs extends RpcGroup.make(
    */
   Rpc.make('searchPlaces', {
     error: BackendError,
-    payload: { limit: Schema.optional(Schema.Number), query: Schema.String },
+    payload: { limit: Schema.optional(Schema.Finite), query: Schema.String },
     success: Schema.Array(PlaceSuggestion),
   }),
   /**
@@ -883,9 +886,9 @@ export class AppBackendRpcs extends RpcGroup.make(
   Rpc.make('setBirthdayReminderOverride', {
     error: BackendError,
     payload: {
-      day: Schema.Number,
+      day: Schema.Finite,
       displayName: Schema.String,
-      month: Schema.Number,
+      month: Schema.Finite,
       reminders: Schema.NullOr(Schema.Array(BirthdayReminder)),
     },
   }),
@@ -964,7 +967,7 @@ export class AppBackendRpcs extends RpcGroup.make(
       calendarId: Schema.String,
       changes: UpdateEventChanges,
       masterId: Schema.String,
-      originalStartUtc: Schema.Number,
+      originalStartUtc: Schema.Finite,
       scope: RecurringScope,
     },
   }),
@@ -976,7 +979,7 @@ export class AppBackendRpcs extends RpcGroup.make(
       // due date"); `moveToListId` moves the reminder to another list
       // (Google lists are fixed after create).
       changes: Schema.Struct({
-        alarms: Schema.optional(Schema.NullOr(Schema.Array(Schema.Number))),
+        alarms: Schema.optional(Schema.NullOr(Schema.Array(Schema.Finite))),
         dueDate: Schema.optional(Schema.NullOr(Schema.String)),
         dueTime: Schema.optional(Schema.NullOr(Schema.String)),
         moveToListId: Schema.optional(Schema.String),

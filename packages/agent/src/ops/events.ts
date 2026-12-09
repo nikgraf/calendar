@@ -342,7 +342,7 @@ export const planUpdateEvent = (
         try: () => canSplitRecurrence(source, ref.originalStartUtc),
       });
       if (!canSplit) {
-        return yield* Effect.fail(recurringSplitError());
+        return yield* recurringSplitError();
       }
     }
     const { attendees, times, title } = edit;

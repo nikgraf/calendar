@@ -1490,7 +1490,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const copyGate = (op: PendingOp): Effect.Effect<ApplyOutcome | undefined, SqlError> =>
     op.kind !== 'delete' && op.kind !== 'deleteTask'
-      ? Effect.succeed(undefined)
+      ? Effect.undefined
       : Effect.map(pendingOpRepo.listAll(), (queued) =>
           queued.some(
             (other) => other.copySource?.kind === 'held' && other.copySource.opIds.includes(op.id),
@@ -2237,7 +2237,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
       const item = yield* client
         .getEvent({ accountId: op.accountId, calendarId: op.calendarId, eventId: op.eventId })
-        .pipe(Effect.catchTag('NotFoundError', () => Effect.succeed(undefined)));
+        .pipe(Effect.catchTag('NotFoundError', () => Effect.undefined));
       const landed = item
         ? mapGcalEvent(item, {
             accountId: op.accountId,

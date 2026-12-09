@@ -3,6 +3,7 @@ import {
   formatSettingsDocument,
   parseSettingsDocument,
   type SettingsDocument,
+  SettingsParseError,
   type SettingsImportSummary,
 } from '@calendar/core';
 import { decodeSettingsCode } from '@calendar/core/settingsCode';
@@ -45,7 +46,10 @@ export const pickSettingsFile = async (mutations: Mutations): Promise<PendingImp
   }
   const document = await Effect.runPromise(
     parseSettingsDocument(opened.text).pipe(
-      Effect.mapError((error) => new Error(`${shortPath(opened.path)}: ${error.message}`)),
+      Effect.mapError(
+        (error) =>
+          new SettingsParseError({ message: `${shortPath(opened.path)}: ${error.message}` }),
+      ),
     ),
   );
   const summary = await mutations.previewSettingsImport({ document });
@@ -62,9 +66,7 @@ export const readSettingsCode = async (
   mutations: Mutations,
   text: string,
 ): Promise<PendingImport> => {
-  const document = await Effect.runPromise(
-    decodeSettingsCode(text).pipe(Effect.mapError((error) => new Error(error.message))),
-  );
+  const document = await Effect.runPromise(decodeSettingsCode(text));
   const summary = await mutations.previewSettingsImport({ document });
   return { document, source: 'these settings', summary };
 };

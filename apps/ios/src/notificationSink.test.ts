@@ -126,8 +126,8 @@ describe('makeIosNotificationSink', () => {
 
   it('fails when the OS will not list delivered notifications, so the scheduler can log it', async () => {
     const fake = fakeNotifications({ presentedFails: true });
-    const exit = await Effect.runPromise(
-      Effect.exit(scheduledSink(fake.module).dismissDelivered(() => Effect.succeed(true))),
+    const exit = await Effect.runPromiseExit(
+      scheduledSink(fake.module).dismissDelivered(() => Effect.succeed(true)),
     );
     expect(Exit.isFailure(exit)).toBe(true);
     expect(fake.dismissed).toEqual([]);
