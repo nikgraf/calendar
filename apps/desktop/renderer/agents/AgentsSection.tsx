@@ -7,6 +7,7 @@ import {
   GUESTS_OPTIONS,
   LEVEL_LABEL,
   mcpConfigSnippet,
+  rebasePolicy,
   TASK_LIST_LEVELS,
   taskListOverride,
   withCalendarLevel,
@@ -152,7 +153,7 @@ function GrantEditor({
   persist,
 }: {
   agent: AgentView;
-  persist: (policy: AgentPolicy) => void;
+  persist: (edit: { base: AgentPolicy; policy: AgentPolicy }) => void;
 }) {
   const accounts = useAccounts();
   const calendars = useCalendars();
@@ -160,9 +161,18 @@ function GrantEditor({
   // Edits build on the last edit, not on the last state the main process
   // sent back: two quick changes must not overwrite each other.
   const [policy, setPolicy] = useState(agent.policy);
+  // A grant changed elsewhere meanwhile (an approved create_calendar adds
+  // its calendar) is taken in under the edits made here, during render
+  // (the React-sanctioned form of adjusting state on a prop change).
+  const [known, setKnown] = useState(agent.policy);
+  if (agent.policy !== known) {
+    setKnown(agent.policy);
+    setPolicy(rebasePolicy(known, policy, agent.policy));
+  }
+  // Main makes only this edit, on the grant it holds by then.
   const save = (next: AgentPolicy) => {
     setPolicy(next);
-    persist(next);
+    persist({ base: policy, policy: next });
   };
   const accountOf = (id: string) => accounts.find((account) => account.id === id);
 
@@ -325,8 +335,9 @@ function RequestRow({ request }: { request: AgentRequestView }) {
 
 /**
  * Settings → Agents: who may reach the calendar from outside the app, and
- * with what. Grants exist only here — nothing an agent can call, and
- * nothing in the settings file, creates an agent or widens one.
+ * with what. Grants are made here — nothing an agent can call, and
+ * nothing in the settings file, creates an agent or changes its grant,
+ * bar the write entry an approved create_calendar adds for its calendar.
  */
 export function AgentsSection() {
   const { error, retry, state } = useAgentsLoad();
@@ -484,9 +495,9 @@ export function AgentsSection() {
                 <GrantEditor
                   agent={agent}
                   key={agent.id}
-                  persist={(policy) =>
+                  persist={(edit) =>
                     void attempt(async () => {
-                      await window.calendarBridge.agentsUpdate(agent.id, { policy });
+                      await window.calendarBridge.agentsUpdate(agent.id, edit);
                     })
                   }
                 />

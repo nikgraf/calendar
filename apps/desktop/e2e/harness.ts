@@ -15,6 +15,7 @@ import {
 } from '@calendar/core';
 import {
   type AgentPolicy,
+  type AgentRecord,
   AgentRepo,
   AgentRequestRepo,
   type AgentRequestRecord,
@@ -371,6 +372,14 @@ export const readAgentRequests = (
   Effect.runPromise(
     Effect.gen(function* () {
       return yield* (yield* AgentRequestRepo).list(100);
+    }).pipe(Effect.provide(agentsLayer(userDataDir))),
+  );
+
+/** The agents in the profile's agents.db, their grants included. */
+export const readAgents = (userDataDir: string): Promise<ReadonlyArray<AgentRecord>> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* AgentRepo).list();
     }).pipe(Effect.provide(agentsLayer(userDataDir))),
   );
 

@@ -2213,6 +2213,15 @@ was cut (pruned 2026-11-17).
   for the same reason. Rejected: filtering the hits afterwards, an index
   per grant. A query needs a word. Open: no typo tolerance for agents;
   a last day kept within two years, for a cost #411 removed.
+- **Agents create a calendar, asked first** (2026-12-09, #432) —
+  `create_calendar`, the one write that widens a grant: always asked in
+  the app, only in an account where the agent already writes, and the
+  approval gives it write on the new calendar so the events that follow
+  need no question each. Grant edits are changes made on the saved grant
+  in one transaction (an approval's entry, a Settings edit from an older
+  copy), never a whole copy saved over it. Rejected: a "may create
+  calendars" switch, a calendar left at the default level. Open: renaming
+  or deleting a calendar; the zone Google gives a new calendar.
 
 ## Review fixes (2026-10-04 … 2026-10-08, #110–#142)
 

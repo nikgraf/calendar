@@ -291,7 +291,7 @@ describe('agent gateway: other agents reach the app over the CLI and MCP', () =>
     try {
       expect(client.getProtocolEra()).toBe(era);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(16);
+      expect(tools).toHaveLength(17);
       expect(tools.find((tool) => tool.name === 'create_event')?.inputSchema).toMatchObject({
         required: ['calendar', 'title'],
       });

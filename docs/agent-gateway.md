@@ -43,13 +43,15 @@ enforces everything itself and is the **only** entry for agents.
 ## Tools
 
 `list_calendars`, `list_task_lists`, `list_events`, `get_free_busy`,
-`find_free_slots`, `create_event`, `update_event`, `delete_event`,
+`find_free_slots`, `create_calendar`, `create_event`, `update_event`, `delete_event`,
 `respond_to_event`, `list_tasks`, `create_task`, `update_task` (includes
 complete/reopen; `dueDate: null` leaves the task with no due date),
 `delete_task`, `search`, `search_contacts`, `get_request`.
 
 Deliberately absent: moving items between calendars or lists,
-conversions, accounts, settings, conflicts, the pending-op queue.
+conversions, accounts, settings, conflicts, the pending-op queue, and
+changing or deleting a calendar (an agent can only make one: see
+Creating a calendar).
 
 - Items are addressed by one opaque **`ref`** carrying the full key
   (calendar ids are unique only within an account; an occurrence needs its
@@ -248,6 +250,45 @@ by the hourly sweep). The dialog's buttons arm 700 ms after a request
 appears, so a double click on one request cannot approve the next. Approval is only ever given in the app —
 never through MCP elicitation, which the agent's own client could answer.
 
+### Creating a calendar
+
+`create_calendar` makes a calendar for events that belong together (a
+conference, a trip) in an account named as `list_calendars` names it
+(the Google account's email, or "Apple Calendar"), and lets the agent
+fill it:
+
+- **It always asks first**, whatever the grant: the dialog shows the
+  name, the account and the access the agent gets, and an approval is
+  the only thing that widens a grant. Approving makes the calendar
+  (`createCalendar` in `packages/sync/src/newCalendar.ts`, which the
+  mirror editor's "New calendar…" uses too: Google under the
+  `calendar.app.created` scope, Apple in the default account), then
+  adds a `write` entry for it to the agent's grant. The events that
+  follow go in without a question each, which a grant of "ask" on
+  everything would otherwise put to the user one by one, ten waiting at
+  most.
+- **Only where the agent may write already.** An account counts as there
+  only through a calendar the agent can see in it, so one it cannot see
+  is NotFound; one where it may only read (no calendar at `ask` or
+  `write`) is PermissionDenied without a question.
+- **A sure failure is not asked.** A Google account that is signed out,
+  or was signed in before the app asked to create calendars, fails with
+  what the user has to do (`NeedsSignIn`) before any dialog.
+- **The grant lands on the saved policy.** `AgentRepo.changePolicy`
+  reads and writes the policy in one transaction, so the new entry joins
+  whatever the user saved last, never an older copy (a narrowing made
+  while the request waited would otherwise be undone). The approval
+  re-plans like any other, so a grant narrowed to reading meanwhile
+  stops it. The Settings grant editor, open meanwhile, takes the entry
+  in (Storage, below).
+- The calendar is listed by a sync pass before the call answers, and the
+  answer carries its `ref` for `create_event`. A pass logs a failed pull
+  and carries on, so a calendar it missed (or that is hidden in the app)
+  fails the call with `NotListed`: made and granted, to be found with
+  `list_calendars` later, not made twice. No time zone is sent with
+  it (what Google then gives a new calendar is not verified here):
+  events carry their own (`timeZone` on `create_event`).
+
 ## Transport
 
 - Unix domain socket in `~/.solunivo/run`, named per variant
@@ -335,7 +376,14 @@ grants must not travel with anything that syncs or exports.
 
 Grants are managed over plain preload IPC (`agents:*`), never the rpc
 seam, and are never part of `SettingsDocument`: the watched settings file
-cannot create an agent or widen one.
+cannot create an agent or widen one. The Settings grant editor sends
+each change with the copy it was made from (`agents:update` with
+`base`), and main makes only that change on the saved grant
+(`rebasePolicy` in `policyEdit.ts`, inside `changePolicy`'s
+transaction); the editor likewise takes a grant changed elsewhere in
+under its own edits. An approved `create_calendar`, the one writer
+besides Settings, is therefore never undone by an editor that was open
+before it.
 
 ## Threat model
 
@@ -368,7 +416,10 @@ rather than behind safeStorage.
   Apple Calendar and Reminders fakes (forged refs, provider read-only,
   guests, occurrence routing, approvals incl. double approve, narrowed
   grant, removed agent); `ops/search.test.ts` for `search` (every level,
-  an empty grant, the near-spelling probe, keys that read alike).
+  an empty grant, the near-spelling probe, keys that read alike);
+  `ops/calendars.test.ts` for `create_calendar` (always asked, the grant
+  on approval, refusals, Apple, the sign-in check, a policy changed while
+  it waits).
 - `apps/desktop/electron/agent/*.test.ts` — socket server on a real
   socket (modes, chunking, limits, stale file), MCP against the official
   client in both eras, CLI flag parsing, and the `solunivo` command in a
@@ -377,6 +428,9 @@ rather than behind safeStorage.
 - `apps/desktop/e2e/agentGateway.e2e.ts` — the real relay spawned against
   the launched app: CLI and MCP reads, a permitted write, refusals, the
   approval dialog, and Settings → Agents (the `solunivo` command in the
-  run's temp folder included).
+  run's temp folder included). `agentCreateCalendar.e2e.ts` beside it
+  runs `create_calendar` against the fake Google API: the dialog, the
+  calendar made on Approve, and the next event written without a
+  question.
 - CI runs `solunivo-cli --version` from the packaged and from the signed
   app (the hardened-runtime check).

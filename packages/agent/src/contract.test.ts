@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vite-plus/test';
 import { isToolName, isWriteTool, TOOL_NAMES, toolInputJsonSchema, TOOLS } from './contract.ts';
 
 describe('tool contract', () => {
-  it('is the curated set — nothing that reaches accounts, settings or the queue', () => {
+  it('is the curated set — nothing that changes accounts or settings, or reaches the queue', () => {
     expect([...TOOL_NAMES].sort()).toEqual([
+      'create_calendar',
       'create_event',
       'create_task',
       'delete_event',
@@ -24,7 +25,7 @@ describe('tool contract', () => {
     ]);
     expect(isToolName('removeAccount')).toBe(false);
     expect(isToolName('toString')).toBe(false);
-    expect(TOOL_NAMES.filter(isWriteTool)).toHaveLength(7);
+    expect(TOOL_NAMES.filter(isWriteTool)).toHaveLength(8);
     for (const name of TOOL_NAMES) {
       expect(TOOLS[name].name).toBe(name);
     }

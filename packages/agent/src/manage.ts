@@ -1,6 +1,7 @@
 import { Clock, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { type AgentPolicy, EMPTY_POLICY } from './policy.ts';
+import { rebasePolicy } from './policyEdit.ts';
 import { AgentSignals } from './signals.ts';
 import { AgentRepo, type AgentRecord, AgentRequestRepo, type AgentRequestRecord } from './store.ts';
 import { generateToken, hashToken, isTokenShaped } from './tokens.ts';
@@ -8,7 +9,9 @@ import { generateToken, hashToken, isTokenShaped } from './tokens.ts';
 /**
  * What the Settings UI does to agents. Only the app calls these — there
  * is deliberately no tool, rpc or settings-file path that reaches them,
- * so an agent cannot create an agent or widen its own grant.
+ * so an agent cannot create an agent or change its grant. (The one way
+ * a grant widens outside Settings is `create_calendar`, and only once the
+ * user approved it in the app.)
  */
 
 const MAX_NAME_LENGTH = 60;
@@ -48,17 +51,29 @@ export const createAgent = (
     return { agent, token };
   });
 
+/**
+ * `policy` replaces the saved grant, unless `base` names the copy it was
+ * edited from: then only that edit is made on the saved grant
+ * (`rebasePolicy`), so a grant the editor had not seen yet stays.
+ */
 export const updateAgent = (
   id: string,
-  changes: { readonly name?: string | undefined; readonly policy?: AgentPolicy | undefined },
+  changes: {
+    readonly base?: AgentPolicy | undefined;
+    readonly name?: string | undefined;
+    readonly policy?: AgentPolicy | undefined;
+  },
 ): Effect.Effect<AgentRecord | undefined, SqlError, AgentRepo | AgentSignals> =>
   Effect.gen(function* () {
     const repo = yield* AgentRepo;
     if (changes.name !== undefined) {
       yield* repo.setName(id, cleanName(changes.name));
     }
-    if (changes.policy !== undefined) {
-      yield* repo.setPolicy(id, changes.policy);
+    const { base, policy } = changes;
+    if (policy !== undefined) {
+      yield* base === undefined
+        ? repo.setPolicy(id, policy)
+        : Effect.asVoid(repo.changePolicy(id, (saved) => rebasePolicy(base, policy, saved)));
     }
     yield* (yield* AgentSignals).publish({ type: 'agents' });
     return yield* repo.get(id);

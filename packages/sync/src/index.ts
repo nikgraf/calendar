@@ -16,6 +16,7 @@ export * from './notificationSink.ts';
 export * from './deviceContacts.ts';
 export * from './engine.ts';
 export * from './mutations.ts';
+export * from './newCalendar.ts';
 export * from './rpcDuplex.ts';
 export * from './searchIndex.ts';
 export * from './addAccount.ts';

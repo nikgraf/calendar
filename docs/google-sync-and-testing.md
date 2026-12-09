@@ -1246,7 +1246,9 @@ un-nest — a reminder shows no drop line — and ⌘]/⌘[); `convert`;
 notice stack at 1024 px and 600 px); `search`; `agentGateway` (seeded
 agents, the built relay against the run's socket: CLI + MCP reads, a
 write, refusals, the approval dialog, Settings → Agents and its
-`solunivo` command in the run's temp folder); `remindersReal`
+`solunivo` command in the run's temp folder); `agentCreateCalendar`
+(the fake Google API: an agent's new calendar asked in the dialog, made
+on Approve, then filled without a question); `remindersReal`
 and `appleCalendarReal` (CI-only real-EventKit siblings, `describe.skipIf`
 unless `CALENDAR_E2E_REMINDERS=real` / `CALENDAR_E2E_APPLE_CALENDAR=real`);
 `googleLive` (opt-in, above); `websiteShots` (the website's Mac

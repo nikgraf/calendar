@@ -76,6 +76,42 @@ export const taskListOverride = (
     (grant) => grant.accountId === target.accountId && grant.taskListId === target.taskListId,
   )?.level;
 
+/**
+ * The edit that turned `base` into `edited`, made on `onto` instead: the
+ * defaults, switches and overrides it changed take its values, and the
+ * rest keeps `onto`'s. A grant the editor never saw (one an approval
+ * added meanwhile) survives an edit made from an older copy.
+ */
+export const rebasePolicy = (
+  base: AgentPolicy,
+  edited: AgentPolicy,
+  onto: AgentPolicy,
+): AgentPolicy => {
+  const pick = <K extends 'calendarDefault' | 'contacts' | 'guests' | 'taskListDefault'>(
+    key: K,
+  ): AgentPolicy[K] => (edited[key] === base[key] ? onto[key] : edited[key]);
+  let result: AgentPolicy = {
+    ...onto,
+    calendarDefault: pick('calendarDefault'),
+    contacts: pick('contacts'),
+    guests: pick('guests'),
+    taskListDefault: pick('taskListDefault'),
+  };
+  for (const target of [...base.calendars, ...edited.calendars]) {
+    const level = calendarOverride(edited, target);
+    if (level !== calendarOverride(base, target)) {
+      result = withCalendarLevel(result, target, level);
+    }
+  }
+  for (const target of [...base.taskLists, ...edited.taskLists]) {
+    const level = taskListOverride(edited, target);
+    if (level !== taskListOverride(base, target)) {
+      result = withTaskListLevel(result, target, level);
+    }
+  }
+  return result;
+};
+
 export interface RelayCommand {
   readonly args: ReadonlyArray<string>;
   readonly command: string;

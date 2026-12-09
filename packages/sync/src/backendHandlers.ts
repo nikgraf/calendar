@@ -35,7 +35,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { GeoClient } from '@calendar/geo';
-import { TokenStore } from '@calendar/google';
+import { GoogleCalendarClient, TokenStore } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -111,6 +111,8 @@ export type CommonBackendServices =
   | EventMutations
   | EventRepo
   | GeoClient
+  // The calendar list's client, for a calendar an agent asks for (createCalendar).
+  | GoogleCalendarClient
   | LocationGeoRepo
   | NotificationSink
   | PendingOpRepo
