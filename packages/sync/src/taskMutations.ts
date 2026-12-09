@@ -87,7 +87,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
     Effect.gen(function* () {
       const lists = yield* taskRepo.listLists(accountId);
       if (!lists.some((list) => list.id === taskListId)) {
-        return yield* Effect.fail(new TaskListNotFoundError({ taskListId }));
+        return yield* new TaskListNotFoundError({ taskListId });
       }
       const now = yield* Clock.currentTimeMillis;
       // The Tasks API assigns ids server-side (no client ids like
@@ -183,8 +183,10 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
    * task's delete.
    */
   const shown = (accountId: string, taskListId: string, taskId: string) =>
-    Effect.flatMap(taskRepo.get(accountId, taskListId, taskId), (row) =>
-      row ? Effect.succeed(row) : Effect.fail(new TaskNotFoundError({ taskId })),
+    Effect.filterOrFail(
+      taskRepo.get(accountId, taskListId, taskId),
+      (row) => row !== undefined,
+      () => new TaskNotFoundError({ taskId }),
     );
 
   return {
@@ -192,7 +194,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       Effect.gen(function* () {
         const window = yield* taskRepo.listLists(accountId);
         if (!window.some((list) => list.id === taskListId)) {
-          return yield* Effect.fail(new TaskNotFoundError({ taskId }));
+          return yield* new TaskNotFoundError({ taskId });
         }
         yield* shown(accountId, taskListId, taskId);
         const now = yield* Clock.currentTimeMillis;
@@ -250,11 +252,11 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       Effect.gen(function* () {
         const source = yield* taskRepo.get(accountId, taskListId, taskId);
         if (!source) {
-          return yield* Effect.fail(new TaskNotFoundError({ taskId }));
+          return yield* new TaskNotFoundError({ taskId });
         }
         const lists = yield* taskRepo.listLists(accountId);
         if (!lists.some((list) => list.id === targetTaskListId)) {
-          return yield* Effect.fail(new TaskListNotFoundError({ taskListId: targetTaskListId }));
+          return yield* new TaskListNotFoundError({ taskListId: targetTaskListId });
         }
         const subtasks = yield* taskRepo.listSubtasks(accountId, taskListId, taskId);
         const ids = new Set([taskId, ...subtasks.map((subtask) => subtask.id)]);
@@ -277,13 +279,10 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
               (ids.has(op.eventId) || op.taskParent === taskId || nested.has(op.eventId)),
           )
         ) {
-          return yield* Effect.fail(
-            new TaskCreatePendingError({
-              message:
-                'A new order for this task is still being saved — move it again in a moment.',
-              taskId,
-            }),
-          );
+          return yield* new TaskCreatePendingError({
+            message: 'A new order for this task is still being saved — move it again in a moment.',
+            taskId,
+          });
         }
         // An earlier move out of this list (the task was here before, and
         // came back) stays as it is: it runs before this one.
@@ -297,12 +296,10 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         // A create that went out may land in the source list after the
         // move: where the task ends up is not known until Google answers.
         if (queued.some((op) => op.kind === 'createTask' && op.dispatchedAt !== undefined)) {
-          return yield* Effect.fail(
-            new TaskCreatePendingError({
-              message: 'This task is still being saved to Google — move it again in a moment.',
-              taskId,
-            }),
-          );
+          return yield* new TaskCreatePendingError({
+            message: 'This task is still being saved to Google — move it again in a moment.',
+            taskId,
+          });
         }
         const now = yield* Clock.currentTimeMillis;
         // Google has them in the source until the move lands: its copies stay there.
@@ -366,16 +363,14 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       Effect.gen(function* () {
         const task = yield* taskRepo.get(accountId, taskListId, taskId);
         if (!task) {
-          return yield* Effect.fail(new TaskNotFoundError({ taskId }));
+          return yield* new TaskNotFoundError({ taskId });
         }
         // Google has no id for these yet: nothing it could place, or place under.
         if (isTempId(taskId) || (parentId !== undefined && isTempId(parentId))) {
-          return yield* Effect.fail(
-            new TaskCreatePendingError({
-              message: 'This task is still being saved to Google — move it again in a moment.',
-              taskId,
-            }),
-          );
+          return yield* new TaskCreatePendingError({
+            message: 'This task is still being saved to Google — move it again in a moment.',
+            taskId,
+          });
         }
         // A move to another list of the task, its parent or a task it is
         // placed by is not settled yet: undoing it could not reach this row.
@@ -386,44 +381,38 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
               op.kind === 'moveTask' && op.accountId === accountId && involved.has(op.eventId),
           )
         ) {
-          return yield* Effect.fail(
-            new TaskCreatePendingError({
-              message: 'A move to another list is still being saved — place it again in a moment.',
-              taskId,
-            }),
-          );
+          return yield* new TaskCreatePendingError({
+            message: 'A move to another list is still being saved — place it again in a moment.',
+            taskId,
+          });
         }
         if (parentId !== undefined) {
           const parent = yield* taskRepo.get(accountId, taskListId, parentId);
           if (!parent) {
-            return yield* Effect.fail(new TaskNotFoundError({ taskId: parentId }));
+            return yield* new TaskNotFoundError({ taskId: parentId });
           }
           // Google takes any depth; Google Tasks draws one level.
           if (parentId === taskId || parent.parentId !== undefined) {
-            return yield* Effect.fail(
-              new TaskHierarchyError({
-                message:
-                  parentId === taskId
-                    ? 'A task cannot be its own subtask.'
-                    : 'A subtask cannot have subtasks of its own.',
-                taskId,
-              }),
-            );
+            return yield* new TaskHierarchyError({
+              message:
+                parentId === taskId
+                  ? 'A task cannot be its own subtask.'
+                  : 'A subtask cannot have subtasks of its own.',
+              taskId,
+            });
           }
           if ((yield* taskRepo.listSubtasks(accountId, taskListId, taskId)).length > 0) {
-            return yield* Effect.fail(
-              new TaskHierarchyError({
-                message: 'A task with subtasks cannot become a subtask.',
-                taskId,
-              }),
-            );
+            return yield* new TaskHierarchyError({
+              message: 'A task with subtasks cannot become a subtask.',
+              taskId,
+            });
           }
         }
         const siblings = (yield* taskRepo.listSiblings(accountId, taskListId, parentId)).filter(
           (sibling) => sibling.id !== taskId,
         );
         if (previousId !== undefined && !siblings.some((sibling) => sibling.id === previousId)) {
-          return yield* Effect.fail(new TaskNotFoundError({ taskId: previousId }));
+          return yield* new TaskNotFoundError({ taskId: previousId });
         }
         // A sibling whose create is still queued is drawn last, and Google
         // cannot place after it: the task goes after the last one Google has.

@@ -1,4 +1,4 @@
-import { Account, CalendarInfo, EventRecord, searchDateLabel } from '@calendar/core';
+import { Account, Attendee, CalendarInfo, EventRecord, searchDateLabel } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, DICTATION_LOOP_MS, launchApp, readEvents } from './harness.ts';
 import type { PageKit } from './page.ts';
@@ -69,7 +69,11 @@ const seed = {
     event('evt-standup', 'Harbour standup', dayAt(-20, 9), { recurrence: ['RRULE:FREQ=WEEKLY'] }),
     event('evt-lunch-anna', 'Lunch with Anna', dayAt(-9, 12), {
       attendees: [
-        { displayName: 'Anna Example', email: 'anna@example.com', responseStatus: 'accepted' },
+        new Attendee({
+          displayName: 'Anna Example',
+          email: 'anna@example.com',
+          responseStatus: 'accepted',
+        }),
       ],
     }),
     event('evt-lunch-pier', 'Lunch at the pier', dayAt(5, 12)),

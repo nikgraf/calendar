@@ -204,7 +204,10 @@ describe('EventMutations reminders', () => {
         ...target,
         endUtc: Date.parse('2026-07-09T11:00:00Z'),
         isAllDay: false,
-        reminders: { overrides: [email(60), popup(30), popup(30)], useDefault: false },
+        reminders: new EventReminders({
+          overrides: [email(60), popup(30), popup(30)],
+          useDefault: false,
+        }),
         startTimeZone: 'UTC',
         startUtc: Date.parse('2026-07-09T10:00:00Z'),
         title: 'Kickoff',

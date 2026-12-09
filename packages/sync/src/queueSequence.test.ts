@@ -2582,7 +2582,7 @@ const runSequence = (seed: number) => {
     }
   }).pipe(
     // Off recorded ground: judged up to there (see OFF_GROUND).
-    Effect.catch(() => Effect.void),
+    Effect.ignore,
     noYield,
     Effect.provide(layerFor(google)),
     withSeededIds(seed),

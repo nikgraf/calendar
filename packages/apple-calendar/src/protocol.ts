@@ -61,8 +61,8 @@ export const AppleCalendarJson = Schema.Struct({
 export type AppleCalendarJson = typeof AppleCalendarJson.Type;
 
 export const AppleGeoJson = Schema.Struct({
-  lat: Schema.Number,
-  lng: Schema.Number,
+  lat: Schema.Finite,
+  lng: Schema.Finite,
   name: Schema.optional(Schema.String),
 });
 export type AppleGeoJson = typeof AppleGeoJson.Type;
@@ -83,14 +83,14 @@ export const AppleEventJson = Schema.Struct({
    * and alarms after the start are neither listed nor touched, like the
    * Reminders protocol's absolute ones.
    */
-  alarms: Schema.optional(Schema.Array(Schema.Number)),
+  alarms: Schema.optional(Schema.Array(Schema.Finite)),
   /** Read-only: EventKit cannot invite or change guests. */
   attendees: Schema.optional(Schema.Array(AppleAttendeeJson)),
   calendarId: Schema.String,
   description: Schema.optional(Schema.String),
   /** All-day only, exclusive. */
   endDate: Schema.optional(Schema.String),
-  endUtc: Schema.Number,
+  endUtc: Schema.Finite,
   /**
    * EKCalendarItem.calendarItemExternalIdentifier: unlike `id`, the same on
    * every device the event syncs to. The occurrences a series draws share
@@ -110,17 +110,17 @@ export const AppleEventJson = Schema.Struct({
   isAllDay: Schema.Boolean,
   isDetached: Schema.Boolean,
   location: Schema.optional(Schema.String),
-  occurrenceStartUtc: Schema.optional(Schema.Number),
+  occurrenceStartUtc: Schema.optional(Schema.Finite),
   organizerEmail: Schema.optional(Schema.String),
   /** The current user organizes the event; the organizer is often not in `attendees`. */
   organizerIsSelf: Schema.optional(Schema.Boolean),
   /** All-day only. */
   startDate: Schema.optional(Schema.String),
-  startUtc: Schema.Number,
+  startUtc: Schema.Finite,
   status: Schema.Literals(['cancelled', 'confirmed', 'tentative']),
   timeZone: Schema.optional(Schema.String),
   title: Schema.String,
-  updatedAt: Schema.Number,
+  updatedAt: Schema.Finite,
   url: Schema.optional(Schema.String),
 });
 export type AppleEventJson = typeof AppleEventJson.Type;
@@ -190,7 +190,7 @@ export const APPLE_BATCH_MAX = 200;
 
 /** The writes that could not be made, by their index in the batch; the rest landed. */
 export const ApplyBatchResult = Schema.Struct({
-  failures: Schema.Array(Schema.Struct({ index: Schema.Number, message: Schema.String })),
+  failures: Schema.Array(Schema.Struct({ index: Schema.Finite, message: Schema.String })),
 });
 export type ApplyBatchResult = typeof ApplyBatchResult.Type;
 
@@ -210,7 +210,7 @@ export const EventResult = Schema.Struct({ event: AppleEventJson });
  * reads it (`countAppleChangedOccurrences` in packages/sync counts).
  */
 export const SeriesResult = Schema.Struct({
-  detachedCount: Schema.Number,
+  detachedCount: Schema.Finite,
   first: AppleEventJson,
   rules: Schema.Array(StructuredRule),
 });

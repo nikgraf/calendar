@@ -91,11 +91,7 @@ describe('runMigrations', () => {
       const fixed: ResolvedMigration = [
         nextId,
         'partial-failure',
-        Effect.succeed(
-          Effect.gen(function* () {
-            yield* sql`CREATE TABLE half_done (id TEXT PRIMARY KEY)`;
-          }),
-        ),
+        Effect.succeed(Effect.asVoid(sql`CREATE TABLE half_done (id TEXT PRIMARY KEY)`)),
       ];
       yield* runMigrationsWith([...migrations, fixed]);
       expect(yield* appliedIds).toEqual([...migrations.map(([id]) => id), nextId]);

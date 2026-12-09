@@ -629,11 +629,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
     mutation(name, MUTATION_REACTIVITY[name]);
 
   /** The runtime's own Reactivity — the bridge target for backend keys. */
-  const reactivityAccessor = runtime.atom(
-    Effect.gen(function* () {
-      return yield* Reactivity.Reactivity;
-    }),
-  );
+  const reactivityAccessor = runtime.atom(Reactivity.Reactivity);
 
   const bindInvalidations = (
     registry: AtomRegistry.AtomRegistry,

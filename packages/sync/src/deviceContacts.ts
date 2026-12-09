@@ -1,4 +1,4 @@
-import { BirthdayRecord, Contact } from '@calendar/core';
+import { BirthdayRecord, BirthdaySourceRef, Contact } from '@calendar/core';
 import { ContactsClient, contactsReadable, type DeviceBirthdayJson } from '@calendar/contacts';
 import { BIRTHDAYS_KEY } from '@calendar/db/keys';
 import { Clock, Context, Effect, Layer, Ref, Semaphore, Stream } from 'effect';
@@ -39,7 +39,7 @@ const birthdayRecord = (row: DeviceBirthdayJson): BirthdayRecord | undefined => 
     displayName,
     id,
     month: row.month,
-    sources: [{ id, source: 'device' }],
+    sources: [new BirthdaySourceRef({ id, source: 'device' })],
     year: row.year,
   });
 };

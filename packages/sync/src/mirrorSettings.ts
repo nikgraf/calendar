@@ -62,7 +62,7 @@ export const writeMirrors = (
 /** One mirror's device-local state. */
 export const MirrorLocal = Schema.Struct({
   /** When a run first wanted to remove a large share of the copies and held back. */
-  brakeSince: Schema.optional(Schema.Number),
+  brakeSince: Schema.optional(Schema.Finite),
   enabled: Schema.Boolean,
   /**
    * Writes of the last day, `keyHash:contentHash` (or `keyHash:x` for a
@@ -70,10 +70,10 @@ export const MirrorLocal = Schema.Struct({
    * means something keeps undoing it.
    */
   journal: Schema.optional(
-    Schema.Record(Schema.String, Schema.Tuple([Schema.Number, Schema.Number])),
+    Schema.Record(Schema.String, Schema.Tuple([Schema.Finite, Schema.Finite])),
   ),
   /** The highest definition revision ever seen on this mirror's copies. */
-  newestRev: Schema.optional(Schema.Number),
+  newestRev: Schema.optional(Schema.Finite),
   status: Schema.optional(MirrorStatus),
 });
 export type MirrorLocal = typeof MirrorLocal.Type;
@@ -115,7 +115,10 @@ export const updateMirrorLocal = (
 export const mirrorStatusOf = (local: MirrorLocal | undefined): MirrorStatus =>
   local === undefined || !local.enabled ? MIRROR_STATUS_OFF : (local.status ?? MIRROR_STATUS_OFF);
 
-export class MirrorSaveError extends Schema.Error<MirrorSaveError>('sync/MirrorSaveError')({
+export class MirrorSaveError extends Schema.Error<
+  MirrorSaveError,
+  { readonly brand: unique symbol }
+>('sync/MirrorSaveError')({
   message: Schema.String,
 }) {}
 

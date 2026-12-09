@@ -181,8 +181,8 @@ const heldPass = (
   deleteEvent: GoogleCalendarClientShape['deleteEvent'],
   version: 'changed' | 'unchanged' = 'changed',
 ) => {
-  const requested = Effect.runSync(Deferred.make<void>());
-  const release = Effect.runSync(Deferred.make<void>());
+  const requested = Deferred.makeUnsafe<void>();
+  const release = Deferred.makeUnsafe<void>();
   let calls = 0;
   const client: GoogleCalendarClientShape = {
     ...stubClient([]),
@@ -2778,8 +2778,8 @@ describe('SyncEngine', () => {
         // The cut's PATCH is out when the series becomes twelve days and
         // July 5 is deleted. The cut's landing took July 5's delete along:
         // July 5 came back on Google with the twelve days, hidden here.
-        const requested = Effect.runSync(Deferred.make<void>());
-        const release = Effect.runSync(Deferred.make<void>());
+        const requested = Deferred.makeUnsafe<void>();
+        const release = Deferred.makeUnsafe<void>();
         let cutSent = false;
         const deletes: Array<string> = [];
         const truncated = {
@@ -3295,8 +3295,8 @@ describe('SyncEngine', () => {
           // it, and July 3 is deleted under them. The first rule's landing
           // took that delete along as one of its own: July 3 came back on
           // Google with the twelve days, and stayed hidden here.
-          const requested = Effect.runSync(Deferred.make<void>());
-          const release = Effect.runSync(Deferred.make<void>());
+          const requested = Deferred.makeUnsafe<void>();
+          const release = Deferred.makeUnsafe<void>();
           let firstSent = false;
           const deletes: Array<string> = [];
           const client: GoogleCalendarClientShape = {
@@ -3348,8 +3348,8 @@ describe('SyncEngine', () => {
         // drops. Once the rule change landed, the occurrence edit queued
         // between them went first, and the rename's landing took its
         // exception away.
-        const requested = Effect.runSync(Deferred.make<void>());
-        const release = Effect.runSync(Deferred.make<void>());
+        const requested = Deferred.makeUnsafe<void>();
+        const release = Deferred.makeUnsafe<void>();
         let ruleSent = false;
         const edited = {
           end: { dateTime: '2026-07-03T11:00:00Z' },
@@ -3410,8 +3410,8 @@ describe('SyncEngine', () => {
         // of the old slots: it stopped holding July 3 and July 4, and
         // discarded, the series came back with July 3 at its plain slot
         // and the cancelled July 4 drawn again.
-        const requested = Effect.runSync(Deferred.make<void>());
-        const release = Effect.runSync(Deferred.make<void>());
+        const requested = Deferred.makeUnsafe<void>();
+        const release = Deferred.makeUnsafe<void>();
         let ruleSent = false;
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
@@ -3578,8 +3578,8 @@ describe('SyncEngine', () => {
     // back: a write waited out every calendar of the account (a first full
     // sync, a 503's backoff).
     const calls: Array<string> = [];
-    const requested = Effect.runSync(Deferred.make<void>());
-    const release = Effect.runSync(Deferred.make<void>());
+    const requested = Deferred.makeUnsafe<void>();
+    const release = Deferred.makeUnsafe<void>();
     let seeded = false;
     let held = false;
     const client: GoogleCalendarClientShape = {
@@ -3869,8 +3869,8 @@ describe('SyncEngine', () => {
     });
 
     it.effect('an edit discarded while Google is asked is not sent again', () => {
-      const asked = Effect.runSync(Deferred.make<void>());
-      const answer = Effect.runSync(Deferred.make<void>());
+      const asked = Deferred.makeUnsafe<void>();
+      const answer = Deferred.makeUnsafe<void>();
       const google = reetagged(movedOccurrence('Renamed', '"x-2"'));
       const client: GoogleCalendarClientShape = {
         ...google.client,
@@ -4030,8 +4030,8 @@ describe('SyncEngine', () => {
       // A second edit of July 3 made while its re-sent PATCH is in flight
       // kept the old etag and the row too: it met a 412 against our own
       // write and parked.
-      const requested = Effect.runSync(Deferred.make<void>());
-      const release = Effect.runSync(Deferred.make<void>());
+      const requested = Deferred.makeUnsafe<void>();
+      const release = Deferred.makeUnsafe<void>();
       const calls: Array<string> = [];
       let online = false;
       const july3OnGoogle = movedOccurrence('Renamed', '"x-2"');

@@ -365,10 +365,17 @@ was cut (pruned 2026-11-17).
   awaited. knip reports only dead code (an export its own file uses
   passes) and includes the packages' entry exports, which `"./*"` hid.
   Rejected: knip's strict exports (~110 spare `export`s), dependency-cruiser
-  (no runtime cycles, every layer rule holds), Effect diagnostics via
-  `@effect/tsgo` (0 errors), sherif, jscpd (0.14 %). Open:
+  (no runtime cycles, every layer rule holds), sherif, jscpd (0.14 %). Open:
   `no-base-to-string` skips `unknown` (~115 `String(error)` sites), 78
   `no-unnecessary-condition` hits untriaged.
+- **Effect's lint rules** (2026-12-09, #433) — `@effect/tsgo`'s
+  recommended Oxlint preset, every rule an error (warnings pass `vp check`
+  unread); this replaces #326's rejection of `@effect/tsgo`. The
+  `prepare` patch takes only some Oxlint versions, so it is pinned to
+  0.67.7 for vite-plus 1.4 and moves with vite-plus. `lazy-effect` (seam
+  members stay calls) and `unstable-api-usage` (rpc/sql by design) are off.
+  Rejected: `@enfect/oxlint`, bumping vite-plus in the same PR. Open: the
+  Effect language-service plugin for editors.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review

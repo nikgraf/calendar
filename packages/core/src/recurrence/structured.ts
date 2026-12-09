@@ -18,18 +18,18 @@ import { compactUtc, parseRuleParts } from './editing.ts';
 export const StructuredRule = Schema.Struct({
   /** BYDAY entries; `ordinal` is the week number (1…53, -1 = last) for monthly/yearly rules. */
   byDay: Schema.optional(Schema.Array(ByDay)),
-  byMonth: Schema.optional(Schema.Array(Schema.Number)),
-  byMonthDay: Schema.optional(Schema.Array(Schema.Number)),
-  bySetPos: Schema.optional(Schema.Array(Schema.Number)),
-  byWeekNo: Schema.optional(Schema.Array(Schema.Number)),
-  byYearDay: Schema.optional(Schema.Array(Schema.Number)),
-  count: Schema.optional(Schema.Number),
+  byMonth: Schema.optional(Schema.Array(Schema.Finite)),
+  byMonthDay: Schema.optional(Schema.Array(Schema.Finite)),
+  bySetPos: Schema.optional(Schema.Array(Schema.Finite)),
+  byWeekNo: Schema.optional(Schema.Array(Schema.Finite)),
+  byYearDay: Schema.optional(Schema.Array(Schema.Finite)),
+  count: Schema.optional(Schema.Finite),
   freq: Schema.Literals(['daily', 'monthly', 'weekly', 'yearly']),
-  interval: Schema.Number,
+  interval: Schema.Finite,
   /** All-day series: inclusive last day, 'YYYY-MM-DD'. */
   untilDate: Schema.optional(Schema.String),
   /** Timed series: the last occurrence may start at or before this instant. */
-  untilUtc: Schema.optional(Schema.Number),
+  untilUtc: Schema.optional(Schema.Finite),
 });
 export type StructuredRule = typeof StructuredRule.Type;
 

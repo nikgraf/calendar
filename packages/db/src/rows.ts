@@ -177,7 +177,7 @@ const decodeOr = <A>(schema: Schema.Codec<A, unknown>, value: unknown): A | unde
     return undefined;
   }
   try {
-    return Schema.decodeUnknownSync(schema)(value);
+    return Schema.decodeSync(schema)(value);
   } catch {
     return undefined;
   }

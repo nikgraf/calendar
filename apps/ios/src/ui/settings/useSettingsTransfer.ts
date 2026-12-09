@@ -4,6 +4,7 @@ import {
   formatSettingsDocument,
   parseSettingsDocument,
   type SettingsImportSummary,
+  SettingsParseError,
 } from '@calendar/core';
 import { decodeSettingsCode } from '@calendar/core/settingsCode';
 import { Effect } from 'effect';
@@ -125,7 +126,9 @@ export const useSettingsTransfer = (): SettingsTransfer => {
       const text = await new native.files.File(asset.uri).text();
       const document = await Effect.runPromise(
         parseSettingsDocument(text).pipe(
-          Effect.mapError((error) => new Error(`${asset.name}: ${error.message}`)),
+          Effect.mapError(
+            (error) => new SettingsParseError({ message: `${asset.name}: ${error.message}` }),
+          ),
         ),
       );
       const preview = await mutations.previewSettingsImport({ document });
@@ -141,9 +144,7 @@ export const useSettingsTransfer = (): SettingsTransfer => {
 
   const importCode = (text: string) =>
     run<SettingsImportSummary | null>(async () => {
-      const document = await Effect.runPromise(
-        decodeSettingsCode(text).pipe(Effect.mapError((error) => new Error(error.message))),
-      );
+      const document = await Effect.runPromise(decodeSettingsCode(text));
       const preview = await mutations.previewSettingsImport({ document });
       if (!(await confirmImport(describeImportSummary(preview)))) {
         return { notice: null, result: null };

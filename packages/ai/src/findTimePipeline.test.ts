@@ -6,7 +6,7 @@ import {
   Temporal,
   type BackendClient,
 } from '@calendar/core';
-import { Effect } from 'effect';
+import { Data, Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { findSlotsFor, makeFindSlots } from './findTimePipeline.ts';
 
@@ -31,6 +31,8 @@ const model = (parse: unknown): LanguageModel => ({
 // Only getEventsInRange and listAccounts are consulted; the rest of the
 // client is irrelevant to the pipeline (the appleModelDetail precedent for
 // partial fakes).
+class DbLocked extends Data.TaggedError('DbLocked') {}
+
 const backendWith = (
   getEventsInRange: BackendClient['getEventsInRange'],
   calls?: Array<{ rangeEndUtc: number; rangeStartUtc: number }>,
@@ -112,7 +114,7 @@ describe('makeFindSlots (shared pipeline)', () => {
   it('maps a backend failure to a human reason, not a crash', async () => {
     const find = makeFindSlots(
       model({ durationMinutes: 60 }),
-      backendWith(() => Effect.fail(new Error('db locked')) as never),
+      backendWith(() => Effect.fail(new DbLocked()) as never),
       TZ,
     );
     const result = await find('an hour');

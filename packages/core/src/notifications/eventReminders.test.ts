@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   APPLE_CALENDAR_ACCOUNT_ID,
+  Attendee,
   CalendarInfo,
   EventRecord,
   EventReminders,
@@ -389,7 +390,9 @@ describe('planEventReminders', () => {
 
   it('skips cancelled and declined events and keeps delivery inside the window', () => {
     const declined = event({
-      attendees: [{ email: 'me@example.com', isSelf: true, responseStatus: 'declined' }],
+      attendees: [
+        new Attendee({ email: 'me@example.com', isSelf: true, responseStatus: 'declined' }),
+      ],
       id: 'declined',
     });
     const cancelled = event({ id: 'cancelled', status: 'cancelled' });

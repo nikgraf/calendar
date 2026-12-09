@@ -14,10 +14,10 @@ export const EventNotificationTarget = Schema.Struct({
    * An occurrence of a series: its identity once edited, when its id
    * changes from the drawn `<series>__<start>` to Google's instance id.
    */
-  originalStartUtc: Schema.optional(Schema.Number),
+  originalStartUtc: Schema.optional(Schema.Finite),
   recurringEventId: Schema.optional(Schema.String),
   /** The occurrence's start: which instance of a series, and the day it is on. */
-  startUtc: Schema.Number,
+  startUtc: Schema.Finite,
 });
 export type EventNotificationTarget = typeof EventNotificationTarget.Type;
 
@@ -26,7 +26,7 @@ export const TaskNotificationTarget = Schema.Struct({
   accountId: Schema.String,
   dueDate: Schema.String,
   /** A reminder's own instant, when it has one: what the rule compares then, since the day moves with the zone. */
-  dueUtc: Schema.optional(Schema.Number),
+  dueUtc: Schema.optional(Schema.Finite),
   kind: Schema.Literal('task'),
   listId: Schema.String,
   taskId: Schema.String,

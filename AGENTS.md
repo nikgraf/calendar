@@ -301,6 +301,18 @@ commits by staging deliberately.
   (`vite.config.ts`, `knip.config.ts`, `scripts/`) is in the root
   `tsconfig.json`: outside a tsconfig, tsgolint would lint with
   TypeScript's non-strict defaults and call a needed `!` unnecessary.
+- Oxlint runs Effect's recommended rules (`@effect/tsgo`'s preset in
+  `vite.config.ts`, every one an error; `lazy-effect` and
+  `unstable-api-usage` are off, with the reasons beside them). They work
+  only once `effect-tsgo patch --oxlint` (the root `prepare`, run by
+  `pnpm install`) has patched the Oxlint and tsgolint that vite-plus
+  bundles: an unpatched tree fails `vp check` with "Unknown plugin:
+  'effecttsgo'". Each `@effect/tsgo` release patches only some Oxlint and
+  tsgolint versions (its README, "Supported Package Versions"), so it moves
+  with vite-plus, by hand: 0.67.7 is the last that takes vite-plus 1.4's
+  Oxlint 1.89. Schema classes carry a brand
+  (`Schema.Class<X, { readonly brand: unique symbol }>`): build one with
+  `new X(...)`, never an object literal or a spread.
 - `pnpm knip` (`knip.config.ts`) fails on a file nothing reaches, an export
   nothing reads, and a dependency nothing imports or an import nothing
   declares. Delete dead code rather than ignore it. An entry point knip

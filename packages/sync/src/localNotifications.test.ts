@@ -31,7 +31,7 @@ import {
 } from '@calendar/db';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Duration, Effect, Fiber, Layer } from 'effect';
+import { Data, Deferred, Duration, Effect, Fiber, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
@@ -70,6 +70,9 @@ const immediateSink = () => {
   };
   return { asked: () => asked, shown, sink };
 };
+
+/** The OS turning a request down, as the native module rejects. */
+class Refused extends Data.TaggedError('Refused')<{ readonly message: string }> {}
 
 const scheduledSink = (
   granted = true,
@@ -495,7 +498,7 @@ describe('LocalNotifications', () => {
   it.effect('a dismissal the OS refuses costs neither the schedule nor the next try', () => {
     let refusals = 1;
     const scheduled = scheduledSink(true, undefined, () =>
-      refusals-- > 0 ? Effect.fail(new Error('no presenter')) : Effect.void,
+      refusals-- > 0 ? Effect.fail(new Refused({ message: 'no presenter' })) : Effect.void,
     );
     scheduled.presented.push(deliveredStandup(Date.parse('2026-03-01T11:00:00Z')));
     return Effect.gen(function* () {
@@ -560,7 +563,7 @@ describe('LocalNotifications', () => {
   });
 
   it.effect('a schedule the OS refuses still clears delivered reminders', () => {
-    const scheduled = scheduledSink(true, () => Effect.fail(new Error('refused')));
+    const scheduled = scheduledSink(true, () => Effect.fail(new Refused({ message: 'refused' })));
     scheduled.presented.push(deliveredStandup(Date.parse('2026-03-01T11:00:00Z')));
     return Effect.gen(function* () {
       yield* seedGoogle(standup);
@@ -1009,7 +1012,7 @@ describe('LocalNotifications', () => {
       Effect.suspend(() => {
         if (failOnce) {
           failOnce = false;
-          return Effect.fail(new Error('UNUserNotificationCenter refused'));
+          return Effect.fail(new Refused({ message: 'UNUserNotificationCenter refused' }));
         }
         return Effect.void;
       }),
@@ -1091,7 +1094,7 @@ describe('LocalNotifications', () => {
   it.effect(
     'passes are serialized: a disabling pass is not overtaken by a slow enabled one',
     () => {
-      const release = Effect.runSync(Deferred.make<void>());
+      const release = Deferred.makeUnsafe<void>();
       let first = true;
       const scheduled = scheduledSink(true, () =>
         Effect.suspend(() => {
@@ -1211,8 +1214,12 @@ describe('backgroundRefresh', () => {
         // The background task clears delivered reminders too.
         expect(scheduled.calls).toEqual(['replace', 'dismiss']);
       }).pipe(
-        Effect.provide(stubMirrors(passes)),
-        Effect.provide(stubEngine(pulled).pipe(Layer.provideMerge(testLayer(scheduled.sink)))),
+        Effect.provide(
+          Layer.mergeAll(
+            stubMirrors(passes),
+            stubEngine(pulled).pipe(Layer.provideMerge(testLayer(scheduled.sink))),
+          ),
+        ),
       );
     },
   );
@@ -1229,8 +1236,12 @@ describe('backgroundRefresh', () => {
         [STANDUP_KEY],
       ]);
     }).pipe(
-      Effect.provide(stubMirrors([])),
-      Effect.provide(stubEngine(Effect.never).pipe(Layer.provideMerge(testLayer(scheduled.sink)))),
+      Effect.provide(
+        Layer.mergeAll(
+          stubMirrors([]),
+          stubEngine(Effect.never).pipe(Layer.provideMerge(testLayer(scheduled.sink))),
+        ),
+      ),
     );
   });
 
@@ -1242,10 +1253,12 @@ describe('backgroundRefresh', () => {
       yield* backgroundRefresh('20 seconds', '20 seconds');
       expect(scheduled.schedules).toHaveLength(1);
     }).pipe(
-      Effect.provide(stubMirrors([])),
       Effect.provide(
-        stubEngine(Effect.die(new Error('errSecInteractionNotAllowed'))).pipe(
-          Layer.provideMerge(testLayer(scheduled.sink)),
+        Layer.mergeAll(
+          stubMirrors([]),
+          stubEngine(Effect.die(new Error('errSecInteractionNotAllowed'))).pipe(
+            Layer.provideMerge(testLayer(scheduled.sink)),
+          ),
         ),
       ),
     );

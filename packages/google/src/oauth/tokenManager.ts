@@ -33,7 +33,7 @@ export class GoogleOAuthConfig extends Context.Service<
 
 const TokenResponse = Schema.Struct({
   access_token: Schema.String,
-  expires_in: Schema.Number,
+  expires_in: Schema.Finite,
   id_token: Schema.optional(Schema.String),
   refresh_token: Schema.optional(Schema.String),
   scope: Schema.optional(Schema.String),
@@ -137,7 +137,7 @@ const make: Effect.Effect<
           typeof body === 'object' && body !== null && 'error' in body
             ? String((body as { error: unknown }).error)
             : `http ${response.status}`;
-        return yield* Effect.fail(onError(errorCode));
+        return yield* onError(errorCode);
       }
       return yield* Schema.decodeUnknownEffect(TokenResponse)(body).pipe(
         Effect.catchCause(() => Effect.fail(onError('unexpected token endpoint payload'))),
@@ -190,21 +190,17 @@ const make: Effect.Effect<
           (message) => new TokenRefreshError({ accountId: 'new-account', message }),
         );
         if (!response.refresh_token) {
-          return yield* Effect.fail(
-            new TokenRefreshError({
-              accountId: 'new-account',
-              message: 'no refresh_token in code exchange response',
-            }),
-          );
+          return yield* new TokenRefreshError({
+            accountId: 'new-account',
+            message: 'no refresh_token in code exchange response',
+          });
         }
         const profile = response.id_token ? parseIdToken(response.id_token) : null;
         if (!profile) {
-          return yield* Effect.fail(
-            new TokenRefreshError({
-              accountId: 'new-account',
-              message: 'missing or unparsable id_token',
-            }),
-          );
+          return yield* new TokenRefreshError({
+            accountId: 'new-account',
+            message: 'missing or unparsable id_token',
+          });
         }
         const now = yield* Clock.currentTimeMillis;
         return {
@@ -223,7 +219,7 @@ const make: Effect.Effect<
         Effect.gen(function* () {
           const tokens = yield* store.get(accountId);
           if (!tokens) {
-            return yield* Effect.fail(new ReauthRequiredError({ accountId }));
+            return yield* new ReauthRequiredError({ accountId });
           }
           const now = yield* Clock.currentTimeMillis;
           if (tokens.expiresAt - EXPIRY_SKEW_MS > now) {

@@ -104,9 +104,10 @@ const WAITING: ReadonlySet<MirrorReason> = new Set<MirrorReason>([
   'unsyncedChanges',
 ]);
 
-export class MirrorCalendarError extends Schema.Error<MirrorCalendarError>(
-  'sync/MirrorCalendarError',
-)({
+export class MirrorCalendarError extends Schema.Error<
+  MirrorCalendarError,
+  { readonly brand: unique symbol }
+>('sync/MirrorCalendarError')({
   message: Schema.String,
   /** 'needsSignIn': the Google account was signed in before the app asked to create calendars. */
   reason: Schema.Literals(['failed', 'needsSignIn']),
