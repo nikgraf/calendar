@@ -196,11 +196,13 @@ longer one, or a longer schedule, is asked a piece at a time
 (`capturePieces`: a row is a line starting with a clock time or a range
 of hours ("9–10 Uhr"), a short line with a date and one, or a day
 heading (a date, a weekday or "Day 2"), which heads an event of its own
-on a fixtures list; up to ten rows or 1,500 characters a piece, lines
-kept together, an over-long line cut). A piece after the first starts
-with the text's first lines, a line `…` and the heading of the day its
-first row falls on (a dated line before a run of rows counts, a time in
-it or not), so each row keeps its title, place, year and day (a text
+on a fixtures list; up to ten rows or 1,500 characters a piece, a row's
+lines kept together across blank lines, an over-long line cut). A piece
+after the first starts with the text's first lines, a line `…` and the
+heading of the day its first row falls on (a dated line before a run of
+rows counts, a time in it or not; one that names its day without a date,
+"Day 2", comes after the last dated heading before it), so each row
+keeps its title, place, year and day (a text
 that starts with a row has no first lines to carry); a piece the
 model fails on is skipped, and a dismissed capture asks no further
 piece. A capture reads at most `MAX_CAPTURE_CHARS` (24,000) and keeps

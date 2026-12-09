@@ -39,27 +39,34 @@ const WEEKDAYS =
   'monday|tuesday|wednesday|thursday|friday|saturday|sunday|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag';
 const SHORT_WEEKDAYS = 'mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|mo|di|mi|do|fr|sa|so';
 
+/** A date with its day of the month, as a schedule may head a day with it. */
+const DATED = [
+  // 10 Dec, 10. Dezember, 10th of December
+  String.raw`(?<![\d.])\d{1,2}(?:st|nd|rd|th)?\.?\s*(?:of\s+)?(?:${MONTHS})(?![a-zäöü])`,
+  // Dec 10, December 10th
+  String.raw`(?<![a-zäöü])(?:${MONTHS})\.?\s+\d{1,2}(?!\d)`,
+  // 10.12., 10.12.2026, 2026-12-10, 12/10
+  String.raw`(?<![\d.])\d{1,2}\.\s?\d{1,2}\.`,
+  String.raw`(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)`,
+  String.raw`(?<![\d/])\d{1,2}/\d{1,2}(?:/\d{2,4})?(?![\d/])`,
+  // Wed 9, Do 10.12.
+  String.raw`(?<![a-zäöü])(?:${SHORT_WEEKDAYS})\.?,?\s+\d{1,2}(?!\d)`,
+];
+
+/** A day named without its date: a weekday, a festival's or a congress's own days. */
+const NAMED_DAY = [
+  // Thursday, Donnerstag
+  String.raw`(?<![a-zäöü])(?:${WEEKDAYS})(?![a-zäöü])`,
+  // Day 2, Tag 2, 2. Tag
+  String.raw`(?<![a-zäöü])(?:day|tag)\s+\d{1,2}(?!\d)`,
+  String.raw`(?<![\d.])\d{1,2}\.\s*tag(?![a-zäöü])`,
+];
+
 /** A date in a line, in any of the ways a schedule heads a day. */
-const DATE_IN_LINE = new RegExp(
-  [
-    // 10 Dec, 10. Dezember, 10th of December
-    String.raw`(?<![\d.])\d{1,2}(?:st|nd|rd|th)?\.?\s*(?:of\s+)?(?:${MONTHS})(?![a-zäöü])`,
-    // Dec 10, December 10th
-    String.raw`(?<![a-zäöü])(?:${MONTHS})\.?\s+\d{1,2}(?!\d)`,
-    // 10.12., 10.12.2026, 2026-12-10, 12/10
-    String.raw`(?<![\d.])\d{1,2}\.\s?\d{1,2}\.`,
-    String.raw`(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)`,
-    String.raw`(?<![\d/])\d{1,2}/\d{1,2}(?:/\d{2,4})?(?![\d/])`,
-    // Thursday, Donnerstag
-    String.raw`(?<![a-zäöü])(?:${WEEKDAYS})(?![a-zäöü])`,
-    // Wed 9, Do 10.12.
-    String.raw`(?<![a-zäöü])(?:${SHORT_WEEKDAYS})\.?,?\s+\d{1,2}(?!\d)`,
-    // A festival's or a congress's own days: Day 2, Tag 2, 2. Tag
-    String.raw`(?<![a-zäöü])(?:day|tag)\s+\d{1,2}(?!\d)`,
-    String.raw`(?<![\d.])\d{1,2}\.\s*tag(?![a-zäöü])`,
-  ].join('|'),
-  'iu',
-);
+const DATE_IN_LINE = new RegExp([...DATED, ...NAMED_DAY].join('|'), 'iu');
+
+/** A date in a line that says which day it is ("14 May"), not only a day's name ("Day 2"). */
+const DATED_IN_LINE = new RegExp(DATED.join('|'), 'iu');
 
 /** A clock time anywhere in a line, never a date ("14.06."). */
 const CLOCK_IN_LINE =
@@ -148,9 +155,12 @@ const fitted = (line: string): ReadonlyArray<string> => {
 };
 
 /**
- * The text's lines as blocks: a new one at a row, at a day heading and
- * after a blank line. A block longer than a piece is one block a line,
- * and a line longer than a piece one block a part of it (`fitted`).
+ * The text's lines as blocks: a new one at a row, at a day heading, and
+ * after a blank line outside a row. A row keeps its lines across blank
+ * lines up to the next row or heading, as a page reader writes them (its
+ * time, its title, its room, a blank line between each). A block longer
+ * than a piece is one block a line, and a line longer than a piece one
+ * block a part of it (`fitted`).
  */
 const blocksOf = (lines: ReadonlyArray<string>): ReadonlyArray<Block> => {
   const blocks: Array<{ first: number; lines: Array<string>; rows: number }> = [];
@@ -160,7 +170,7 @@ const blocksOf = (lines: ReadonlyArray<string>): ReadonlyArray<Block> => {
       current === undefined ||
       isSlotLine(line) ||
       isDayLine(line) ||
-      (line.trim() !== '' && lines[index - 1]?.trim() === '');
+      (current.rows === 0 && line.trim() !== '' && lines[index - 1]?.trim() === '');
     if (opens) {
       blocks.push({ first: index, lines: [line], rows: rowsOf(line) });
     } else {
@@ -260,10 +270,21 @@ export const capturePieces = (text: string): ReadonlyArray<string> => {
       return [body];
     }
     const first = group[0]?.first ?? 0;
-    const dayAt = headsDay(lines, first)
-      ? -1
+    // The heading the piece's rows fall under: its first line, or the last before it.
+    const headingAt = headsDay(lines, first)
+      ? first
       : lines.slice(0, first).findLastIndex((_, at) => headsDay(lines, at));
-    const day = dayAt > headEnd ? [lines[dayAt]?.trim() ?? ''] : [];
+    // A heading that names its day without a date ("Day 2", "Saturday") comes with the last
+    // heading before it that has one, so the piece can still tell which day it is.
+    const datedAt =
+      headingAt > headEnd && !DATED_IN_LINE.test(lines[headingAt] ?? '')
+        ? lines
+            .slice(0, headingAt)
+            .findLastIndex((line, at) => DATED_IN_LINE.test(line) && headsDay(lines, at))
+        : -1;
+    const day = [datedAt, headingAt === first ? -1 : headingAt]
+      .filter((at) => at > headEnd)
+      .map((at) => lines[at]?.trim() ?? '');
     // A text whose first line is already a row has no head to carry, and no gap to mark.
     return [[...(head.length > 0 ? [...head, PIECE_GAP] : []), ...day, body].join('\n')];
   });

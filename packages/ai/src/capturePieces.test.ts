@@ -217,6 +217,34 @@ describe('capturePieces', () => {
     }
   });
 
+  it("keeps a row's lines with its time across blank lines, as a page reader writes them", () => {
+    // Titles of several lengths, so the cut falls after a time line in some of them.
+    for (let words = 4; words <= 40; words += 3) {
+      const programme = [
+        'Spring Programme 2027',
+        '',
+        ...Array.from({ length: 12 }, (_, index) => [
+          `${String(9 + index).padStart(2, '0')}:00`,
+          '',
+          `Session ${String(index + 1)}: ${'talk '.repeat(words).trim()}`,
+          '',
+          `Room ${String.fromCharCode(65 + (index % 3))} · Speaker ${String(index + 1)}`,
+          '',
+        ]).flat(),
+      ].join('\n');
+      const pieces = capturePieces(programme);
+      expect(pieces.length, String(words)).toBeGreaterThan(1);
+      for (let session = 1; session <= 12; session += 1) {
+        const time = `${String(8 + session).padStart(2, '0')}:00`;
+        // The piece with a session's time has its title and room too.
+        const holding = pieces.filter((piece) => rowsOf(piece).includes(time));
+        expect(holding, `${time}, ${String(words)} words`).toHaveLength(1);
+        expect(holding[0], time).toContain(`Session ${String(session)}:`);
+        expect(holding[0], time).toContain(`Speaker ${String(session)}`);
+      }
+    }
+  });
+
   it('cuts fixtures whose days head their own match, no time at a line start', () => {
     const fixtures = [
       'FC Lindenau – Fixtures',
@@ -237,6 +265,32 @@ describe('capturePieces', () => {
       expect(rowsOf(piece).filter(isDayLine).length).toBeLessThanOrEqual(PIECE_SLOTS);
     }
     expect(pieces[1]?.startsWith(`FC Lindenau – Fixtures\n${PIECE_GAP}\nMatchday 11`)).toBe(true);
+  });
+
+  it('carries the dated heading a heading without a date counts from', () => {
+    for (const second of ['Day 2', 'Saturday', 'Tag 2']) {
+      const text = [
+        'Harbour Conf 2027',
+        'Friday 14 May 2027',
+        ...talks('one'),
+        second,
+        ...talks('two'),
+      ].join('\n');
+      for (const piece of capturePieces(text).filter((each) => each.includes('(two)'))) {
+        const lines = piece.split('\n');
+        const firstRow = lines.find((line) => line.includes(' Talk ')) ?? '';
+        if (!firstRow.includes('(two)')) {
+          continue;
+        }
+        // "Day 2" alone says no date: the dated heading before it comes along.
+        expect(lines.slice(0, 4), `${second}: ${piece}`).toEqual([
+          'Harbour Conf 2027',
+          PIECE_GAP,
+          'Friday 14 May 2027',
+          second,
+        ]);
+      }
+    }
   });
 
   it('carries no dated row as a day: a row with its own lines after it heads nothing', () => {
