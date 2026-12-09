@@ -166,10 +166,7 @@ export const mirrorDraftIssue = (draft: MirrorDraft): string | undefined => {
 };
 
 /** The draft as a definition, stamped for Save (the backend keeps an unchanged revision). */
-export const definitionOf = (
-  draft: MirrorDraft,
-  updatedAt: number,
-): MirrorDefinition | undefined =>
+export const definitionOf = (draft: MirrorDraft, updatedAt: number): MirrorDefinition | undefined =>
   draft.destination === undefined
     ? undefined
     : { ...draft, destination: draft.destination, updatedAt };

@@ -26,8 +26,8 @@ updates:
       - dependency-name: '@effect/*'
       # The workspace overrides vitest to the catalog, which must equal the
       # vitest vite-plus bundles: the two move together, by hand. So does
-      # @effect/tsgo (ignored above), which patches the Oxlint vite-plus
-      # bundles and supports only some of its versions.
+      # @effect/tsgo (ignored above), which patches the Oxlint and tsrs
+      # vite-plus bundles and supports only some of their versions.
       - dependency-name: 'vite-plus'
       - dependency-name: 'vitest'
       # Majors (Babel, op-sqlite — whose Effect adapter names the majors it takes — and

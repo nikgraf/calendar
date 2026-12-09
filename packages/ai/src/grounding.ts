@@ -16,9 +16,7 @@ import { finderWindowDates, foldSearchText, Temporal } from '@calendar/core';
 
 /** Lower-case, accent-free text with straight apostrophes and "ss" for ß: what every pattern here is matched against. */
 const words = (phrase: string): string =>
-  foldSearchText(phrase)
-    .replaceAll(/[‘’`]/g, "'")
-    .replaceAll('ß', 'ss');
+  foldSearchText(phrase).replaceAll(/[‘’`]/g, "'").replaceAll('ß', 'ss');
 
 /**
  * Something ruled out ("not in the morning", "any day but Tuesday",

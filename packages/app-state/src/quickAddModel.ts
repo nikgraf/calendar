@@ -7,7 +7,7 @@ import {
   type SpeechToText,
   type WordsSource,
 } from '@calendar/ai';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   grewSince,
   HOLD_MS,
@@ -26,6 +26,7 @@ import {
   type WordCounts,
   wordCount,
 } from './voiceLoop.ts';
+import { useLatest } from './latest.ts';
 
 /** A phrase that never pauses is sent this long after its first word rather than recorded until the app dies. */
 const MAX_RECORDING_MS = 60_000;
@@ -134,8 +135,7 @@ export const useQuickAddModel = ({
     setHandsFree(on);
   };
   // A reading takes seconds: the words go to the latest render's thread.
-  const phraseRef = useRef(onPhrase);
-  phraseRef.current = onPhrase;
+  const phraseRef = useLatest(onPhrase);
 
   useEffect(() => {
     let cancelled = false;
@@ -217,8 +217,7 @@ export const useQuickAddModel = ({
   /** The recognisers that listen, as the start answered: every phrase's ear is told. */
   const sources = useRef<ReadonlyArray<WordsSource>>(['accurate', 'quick']);
   // The editor applying the last phrase: the next one waits to be sent.
-  const holdRef = useRef(hold);
-  holdRef.current = hold;
+  const holdRef = useLatest(hold);
   const holdWaiters = useRef<Array<() => void>>([]);
   useEffect(() => {
     if (!hold) {
@@ -233,8 +232,7 @@ export const useQuickAddModel = ({
           holdWaiters.current.push(resume);
         })
       : Promise.resolve();
-  const dropRef = useRef(dropPhrase);
-  dropRef.current = dropPhrase;
+  const dropRef = useLatest(dropPhrase);
 
   const counts = (): WordCounts => ({
     accurate: wordCount(texts.current.accurate),
@@ -433,7 +431,9 @@ export const useQuickAddModel = ({
     }
   };
   const pauseRef = useRef(onPause);
-  pauseRef.current = onPause;
+  useLayoutEffect(() => {
+    pauseRef.current = onPause;
+  });
 
   /**
    * Stopping applies the transcript at once: no second tap after the
@@ -477,8 +477,7 @@ export const useQuickAddModel = ({
       setVoice('idle');
     }
   };
-  const stopRef = useRef(stopRecording);
-  stopRef.current = stopRecording;
+  const stopRef = useLatest(stopRecording);
 
   /** A recogniser's words (all of them since the listening began), handled by the latest render. */
   const onWords = (source: WordsSource, text: string) => {
@@ -506,8 +505,7 @@ export const useQuickAddModel = ({
     }
     setLive(listening.text());
   };
-  const wordsRef = useRef(onWords);
-  wordsRef.current = onWords;
+  const wordsRef = useLatest(onWords);
 
   /** The phrase went with its recognisers: nothing will end it, so it ends here. */
   const onLost = () => {
@@ -518,8 +516,7 @@ export const useQuickAddModel = ({
     void speech.cancel();
     failed('Dictation stopped — try again.');
   };
-  const lostRef = useRef(onLost);
-  lostRef.current = onLost;
+  const lostRef = useLatest(onLost);
 
   const listen = async () => {
     const controller = new AbortController();
@@ -634,8 +631,7 @@ export const useQuickAddModel = ({
       setVoice(orphanFlight() ? 'transcribing' : 'idle');
     }
   };
-  const endRef = useRef(endVoice);
-  endRef.current = endVoice;
+  const endRef = useLatest(endVoice);
 
   /**
    * "That's all": what was said is sent, and nothing more is listened
@@ -749,8 +745,7 @@ export const useQuickAddModel = ({
       openEar({ primed: true });
     }
   };
-  const holdRefFn = useRef(beginHold);
-  holdRefFn.current = beginHold;
+  const holdRefFn = useLatest(beginHold);
 
   /** The microphone pressed down: off, it listens at once (`micDown`). */
   const micDownPress = () => {
@@ -772,6 +767,7 @@ export const useQuickAddModel = ({
   /** The microphone let go of (`micUp`): a hold sends, a tap is a press. */
   const micUpPress = () => {
     // Also a press ended under the finger (sent, or dictation ended): its click is not another.
+    // eslint-disable-next-line react/purity -- the release handler, never run during render
     lastUp.current = Date.now();
     const was = down.current;
     if (!was) {

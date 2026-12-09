@@ -6,6 +6,7 @@ import {
   type EditorView,
   editorTitle,
   openingWords,
+  useLatched,
   useMarkLesson,
   useQuickAddModel,
   useSaidOnOpen,
@@ -749,6 +750,19 @@ const useDemoBar = ({
   return formOnly ? { kind: 'form', onForm } : { kind: 'wait' };
 };
 
+/**
+ * The Assistant's field, open in place of its bar until `shut` holds: it
+ * closes then, while rendering (no frame of it, nor a keyboard rising),
+ * and stays closed until it is opened again.
+ */
+const useTypingField = (initial: boolean, shut: boolean) => {
+  const [typing, setTyping] = useState(initial);
+  if (shut && typing) {
+    setTyping(false);
+  }
+  return [typing, setTyping] as const;
+};
+
 export function EventEditSheet({
   birthday,
   calendars,
@@ -848,10 +862,9 @@ export function EventEditSheet({
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
   const screenReader = useScreenReader();
-  // The Assistant's field, open in place of its bar; the form's pills out
-  // of the way while it is scrolled down. The capsule between the views
-  // leaves with either.
-  const [typing, setTyping] = useState(seed.quickAddText !== undefined);
+  // The form's pills out of the way while it is scrolled down. The capsule
+  // between the views leaves with them, and with the Assistant's field
+  // (`typing`, below).
   const [tucked, setTucked] = useState(false);
   const shown: EditorView = assists ? viewShown(switcher.state) : 'form';
   // The model's state known: not ready, and nothing said or typed yet, the
@@ -869,22 +882,14 @@ export function EventEditSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the first answer only
   }, [status]);
   // The demo went on until the model came: the banner says it is here.
-  const [demoed, setDemoed] = useState(demo);
-  useEffect(() => {
-    if (demo) {
-      setDemoed(true);
-    }
-  }, [demo]);
+  const demoed = useLatched(demo);
   // Nothing to say a phrase to (no model, an older step on show), or the
   // form at rest (the Assistant gone, its field with it: it comes back
   // with the bar, not a keyboard rising under the switch): the field closes.
   const barOff = (status !== null && status !== 'ready') || previewing;
   const atForm = switcher.state.kind === 'rest' && switcher.state.view === 'form';
-  useEffect(() => {
-    if (barOff || atForm) {
-      setTyping(false);
-    }
-  }, [atForm, barOff]);
+  // The Assistant's field, open in place of its bar.
+  const [typing, setTyping] = useTypingField(seed.quickAddText !== undefined, barOff || atForm);
   const download = assistantDownload();
   // The lesson's banner offers the model in the demo; the notice would say it twice.
   const notice =
@@ -896,16 +901,6 @@ export function EventEditSheet({
         state={own}
       />
     );
-
-  // The Create lesson's frame, over either view.
-  const lessonBanner = seed.lesson ? (
-    <LessonFrame
-      download={download}
-      id={seed.lesson}
-      model={demo || demoed ? own : undefined}
-      onSkip={lesson.open ? () => discard.cancel() : undefined}
-    />
-  ) : null;
 
   // What is said or typed to the Assistant. Here, above both views, so a
   // flip to the form neither drops the words nor ends the listening: an
@@ -949,6 +944,16 @@ export function EventEditSheet({
     unsaved: editor.unsaved,
     writing: editor.writing,
   });
+
+  // The Create lesson's frame, over either view.
+  const lessonBanner = seed.lesson ? (
+    <LessonFrame
+      download={download}
+      id={seed.lesson}
+      model={demoed ? own : undefined}
+      onSkip={lesson.open ? () => discard.cancel() : undefined}
+    />
+  ) : null;
 
   const { noun, verb } = editorTitle({
     kind: kinds.kind,
