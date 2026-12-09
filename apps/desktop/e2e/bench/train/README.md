@@ -505,6 +505,53 @@ written) and 12,829 from V4-Flash (7.0 million written, 13.3 of its 17.1
 million prompt tokens read from the cache), `usage.jsonl` in
 `data-v6/`.
 
+### The eighth round (model v7)
+
+v7 reads a long text or a schedule in pieces and takes the open items
+v6 left. Its data is v6's rows with these beside them (2026-12-09):
+
+- **Schedules** (`captureGenerate`, `captureLabel`): 540 texts from 180
+  schedule briefs (270 English, 270 German), asked as the app asks them,
+  a piece at a time: 1,624 pieces, each labelled on its own with every
+  row that has a time (12,464 events). Before any was labelled, the
+  teacher got all ten open schedule cases of the capture bench with the
+  v7 prompt; v6 got none of them.
+- **v6's captures labelled again**: an answer may now hold 16 events,
+  not 8, and a text past 4,000 characters or ten rows is read in pieces.
+  The v6 texts whose answer stopped at the old cap, or that are now cut,
+  were labelled again (189 are now read in pieces). Counting a day
+  heading as a row (a fixtures list puts each match under its own day,
+  with no time at the start of a line) changed 432 texts' pieces, which
+  were labelled again too. 36 answers stop at the cap of 16: whole texts
+  with more events than that, where the model learns to stop as the app
+  does. The two v6 briefs that had timed out were written this time
+  (`TRAIN_TIMEOUT_SECONDS`, 600 s for the long batches).
+- **A calendar or list the person does not have** (`unlisted`, 12
+  briefs): "in my running calendar" when no such calendar is listed. The
+  teacher sometimes filed such a draft in a listed name the words never
+  say ("the shopping list" in Groceries); the export leaves those turns
+  out (`namesUnsaid`, 12 of them). 342 rows.
+- **Phrases as the recognisers write them** (the `transcribed` register,
+  20 briefs over ten focuses): a full stop or a comma at each pause,
+  times now as words and now as digits, a name without its accents.
+  V4-Pro followed it loosely: of 421 threads, 84 first phrases are split
+  at a pause, 107 are in lower case and only a few write a time as
+  words.
+- **Find a time over the coming two weeks, or every day but some**
+  (`coming`, 300 sentences): "in den nächsten 14 Tagen", "any day but
+  Saturday", read without the word rules. The prompt lists 14 days, so
+  no brief asks for more.
+
+In numbers: 26,488 rows, 25,163 to train on (11,145 first phrases,
+5,512 later turns, 2,485 finder sentences, 2,329 questions, 3,692
+captures) and 1,325 held back (595, 288, 132, 120, 190); 13,438 English
+and 13,050 German. The longest capture row is 1,896 tokens (median 506,
+99th percentile 1,295), after the cut's change brought one of 2,353
+under the limit; the other jobs' longest is 429, as in v6. The round's
+calls: 225 to V4-Pro (1.7 million tokens written) and 13,085 to V4-Flash
+(20.4 million written, 15.2 of its 19.2 million prompt tokens read from
+the cache), `usage.jsonl` in `data-v7/`.
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
