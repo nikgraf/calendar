@@ -360,10 +360,11 @@ was cut (pruned 2026-11-17).
   (no composing), Node-side single reads (no one snapshot), PRs per batch.
   Open: the real-EventKit specs had only the static checks before CI.
 - **Type-aware lint and knip in the gate** (2026-11-15, #326) — seven
-  typed oxlint rules (tsgolint, on TypeScript 7) for what tsc accepts;
-  their first run found three Expo SDK 58 `File.write` callers nobody
-  awaited. knip reports only dead code (an export its own file uses
-  passes) and includes the packages' entry exports, which `"./*"` hid.
+  typed oxlint rules (tsgolint on TypeScript 7; tsrs since vite-plus 1.9,
+  #436) for what tsc accepts; their first run found three Expo SDK 58
+  `File.write` callers nobody awaited. knip reports only dead code (an
+  export its own file uses passes) and includes the packages' entry
+  exports, which `"./*"` hid.
   Rejected: knip's strict exports (~110 spare `export`s), dependency-cruiser
   (no runtime cycles, every layer rule holds), sherif, jscpd (0.14 %). Open:
   `no-base-to-string` skips `unknown` (~115 `String(error)` sites), 78
@@ -371,11 +372,12 @@ was cut (pruned 2026-11-17).
 - **Effect's lint rules** (2026-12-09, #433) — `@effect/tsgo`'s
   recommended Oxlint preset, every rule an error (warnings pass `vp check`
   unread); this replaces #326's rejection of `@effect/tsgo`. The
-  `prepare` patch takes only some Oxlint versions, so it is pinned to
-  0.67.7 for vite-plus 1.4 and moves with vite-plus. `lazy-effect` (seam
-  members stay calls) and `unstable-api-usage` (rpc/sql by design) are off.
-  Rejected: `@enfect/oxlint`, bumping vite-plus in the same PR. Open: the
-  Effect language-service plugin for editors.
+  `prepare` patch (Oxlint and tsrs) takes only some versions, so it is
+  pinned exactly and moves with vite-plus, by hand (#436; the pair in
+  `AGENTS.md`). `lazy-effect` (seam members stay calls) and
+  `unstable-api-usage` (rpc/sql by design) are off.
+  Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
+  past 0.76.0). Open: the Effect language-service plugin for editors.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review
