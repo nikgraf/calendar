@@ -1698,6 +1698,16 @@ matches one of these):
 - **`simctl openurl` timed out (iOS)**: an `openLink` fails with
   `NSPOSIXErrorDomain code=60` (the bootstrap's, flow 27's second one).
   Not retried; rerun.
+- **The app dies at launch in Apple's accessibility code (iOS)**: a
+  flow fails in `common/await-shell.yaml` (its wait for "View: .*" runs
+  out after a minute), and the diagnostics hold a `SolunivoDev-*.ips`
+  from seconds after that flow's launch: `EXC_BAD_ACCESS` on the
+  `AXBinaryMonitorQueue` thread, in AXCoreUtilities'
+  `-[AXBinaryMonitor _loadedImagePathsMatchingName:]`, while the main
+  thread still compiles the bundle in Hermes. Neither the app's code nor
+  the flow's: flow 24 on run 48337359744, whose build launched eleven
+  more times in that shard and three of three times locally.
+  `run-flows.ts` says "no retry". Rerun.
 - **System UI is slow or absent (iOS)**: the share sheet's "Save to
   Files" and the document picker's "Browse" get 30 s (a picker that came
   up blank was still loading); `04a`'s system Reminders prompt sometimes
