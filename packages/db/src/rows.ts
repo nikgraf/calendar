@@ -182,7 +182,7 @@ export const parseJson = (text: string | null): unknown => {
 /**
  * Tolerant decode for a JSON column: an undecodable value degrades to
  * `undefined` instead of throwing out of a row mapper. A throw here used
- * to escape `listAll()` — which runs on every mutation and behind the
+ * to escape `listAll` — which runs on every mutation and behind the
  * unsynced-changes panel — so one stale payload bricked every write and
  * the very UI that could discard it.
  */

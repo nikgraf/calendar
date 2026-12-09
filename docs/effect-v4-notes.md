@@ -123,11 +123,12 @@ resolves the same `vitest` through the workspace override.
   in place of Effect's `ResolvedMigration`, whose loader is `any`): the
   third element is a **loader whose result is the migration effect** —
   wrap with `Effect.succeed(migrationEffect)`.
-- A query's rows are decoded, never asserted: `sql\`…\`.pipe(rowsOf(Row))`
-  (`packages/db/src/sqlRows.ts`), not `sql<Row>\`…\``(Oxlint's`sql-tagged-row-type-to-sql-schema`). A row that fails its schema dies.
+- A query's rows are decoded, never asserted: ``sql`…`.pipe(rowsOf(Row))``
+  (`packages/db/src/sqlRows.ts`), not ``sql<Row>`…` `` (Oxlint's
+  `sql-tagged-row-type-to-sql-schema`). A row that fails its schema dies.
   The decode runs as Effect steps, so a test that counts on a forked fiber
   not running before it yields pins that with `Scheduler.MaxOpsBeforeYield`
-  (`noYield`in`mutations.move.test.ts`).
+  (`noYield` in `mutations.move.test.ts`).
 - iOS driver deep import: `@effect/sql-sqlite-react-native/SqliteClient`.
 
 ## Misc
