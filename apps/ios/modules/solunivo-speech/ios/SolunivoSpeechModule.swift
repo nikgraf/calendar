@@ -308,15 +308,22 @@ private final class Microphone: @unchecked Sendable {
     lock.withLock { self.engine = engine }
   }
 
-  /// A buffer's level in dBFS: the RMS of its first channel, -160 for
-  /// digital silence (JS takes no infinity). Nil for an empty buffer, and
-  /// for samples that are not floats, which the input node never gives.
+  /// A buffer's level in dBFS: the RMS of its loudest channel, -160 for
+  /// digital silence (JS takes no infinity). Every channel counts, since
+  /// the recogniser hears them mixed down: an audio interface may carry
+  /// the voice on its second input and nothing on its first. Nil for an
+  /// empty buffer, and for samples that are not floats, which the input
+  /// node never gives.
   private static func level(of buffer: AVAudioPCMBuffer) -> Double? {
     let count = Int(buffer.frameLength)
-    guard count > 0, let samples = buffer.floatChannelData?[0] else { return nil }
-    var rms: Float = 0
-    vDSP_rmsqv(samples, buffer.stride, &rms, vDSP_Length(count))
-    return rms > 0 ? max(-160, 20 * log10(Double(rms))) : -160
+    guard count > 0, let channels = buffer.floatChannelData else { return nil }
+    var loudest: Float = 0
+    for channel in 0..<Int(buffer.format.channelCount) {
+      var rms: Float = 0
+      vDSP_rmsqv(channels[channel], buffer.stride, &rms, vDSP_Length(count))
+      loudest = max(loudest, rms)
+    }
+    return loudest > 0 ? max(-160, 20 * log10(Double(loudest))) : -160
   }
 
   /// Stops recording and gives the audio session back: music another app
