@@ -282,7 +282,10 @@ fill it:
   stops it. The Settings grant editor, open meanwhile, takes the entry
   in (Storage, below).
 - The calendar is listed by a sync pass before the call answers, and the
-  answer carries its `ref` for `create_event`. No time zone is sent with
+  answer carries its `ref` for `create_event`. A pass logs a failed pull
+  and carries on, so a calendar it missed (or that is hidden in the app)
+  fails the call with `NotListed`: made and granted, to be found with
+  `list_calendars` later, not made twice. No time zone is sent with
   it (what Google then gives a new calendar is not verified here):
   events carry their own (`timeZone` on `create_event`).
 

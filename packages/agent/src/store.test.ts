@@ -117,11 +117,13 @@ describe('agents', () => {
       });
       expect(yield* repo.changePolicy('gone', grant)).toBe(false);
 
-      // An unreadable policy is changed by nothing, and stays that way.
+      // A policy this build cannot read grants nothing, as Settings shows
+      // it; a change starts from that, so Settings can repair it.
       const sql = yield* SqlClient;
       yield* sql`UPDATE agents SET policy = '{"calendarDefault":"admin"}' WHERE id = ${agent.id}`;
-      expect(yield* repo.changePolicy(agent.id, grant)).toBe(false);
       expect((yield* repo.get(agent.id))?.policy).toEqual(EMPTY_POLICY);
+      expect(yield* repo.changePolicy(agent.id, grant)).toBe(true);
+      expect((yield* repo.get(agent.id))?.policy).toEqual(grant(EMPTY_POLICY));
     }).pipe(Effect.provide(layer)),
   );
 
@@ -141,6 +143,13 @@ describe('agents', () => {
       });
       // Without the copy it was made from, a policy replaces what is saved.
       yield* updateAgent(agent.id, { policy: asked });
+      expect((yield* repo.get(agent.id))?.policy).toEqual(asked);
+
+      // An edit from Settings over a policy this build cannot read is saved,
+      // made on the empty grant Settings showed.
+      const sql = yield* SqlClient;
+      yield* sql`UPDATE agents SET policy = '{"calendarDefault":"admin"}' WHERE id = ${agent.id}`;
+      yield* updateAgent(agent.id, { base: EMPTY_POLICY, policy: asked });
       expect((yield* repo.get(agent.id))?.policy).toEqual(asked);
     }).pipe(Effect.provide(layer)),
   );

@@ -360,6 +360,8 @@ export const makeWorld = (
   const googleCalendars: Array<GcalCalendar> = [];
   /** What else happens while calendars.insert is on its way: the user editing a grant. */
   const during: { insertCalendar: Effect.Effect<void, unknown> } = { insertCalendar: Effect.void };
+  /** Whether a sync pass lists calendars; off, it is a pull that failed (the engine logs it). */
+  const syncing = { lists: true };
 
   // A sync pass lists the calendars that exist now: those Google made and
   // the Apple fake's. Nothing else is pulled.
@@ -367,6 +369,9 @@ export const makeWorld = (
     Effect.gen(function* () {
       const repo = yield* CalendarRepo;
       const pass = Effect.gen(function* () {
+        if (!syncing.lists) {
+          return;
+        }
         const appleCalendars = yield* apple.client.listCalendars();
         yield* repo.upsertMany([
           ...googleCalendars.map((calendar) => googleCalendar(calendar.id, calendar.summary ?? '')),
@@ -445,7 +450,14 @@ export const makeWorld = (
     agentStoreLayer.pipe(Layer.provide(SqliteClient.layer({ filename: ':memory:' }))),
     AgentSignals.layer,
   );
-  return { apple, during, googleCalendars, layer: Layer.mergeAll(backend, agents), reminders };
+  return {
+    apple,
+    during,
+    googleCalendars,
+    layer: Layer.mergeAll(backend, agents),
+    reminders,
+    syncing,
+  };
 };
 
 let nextAgent = 0;

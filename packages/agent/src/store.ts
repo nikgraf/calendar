@@ -181,9 +181,10 @@ export interface AgentRepoShape {
    * Changes an agent's policy with `change`, given the policy stored now.
    * The read and the write are one transaction, so the change lands on
    * whatever was saved last, never on an older copy of it: an approval's
-   * grant and an edit in Settings cannot undo each other. False when the
-   * agent is gone, or holds a policy this build cannot read (it stays as
-   * it is).
+   * grant and an edit in Settings cannot undo each other. A policy this
+   * build cannot read counts as granting nothing, as it does everywhere
+   * else (`agentFromRow`): the change is made on `EMPTY_POLICY`, so Settings
+   * can still repair it. False when the agent is gone.
    */
   readonly changePolicy: (
     id: string,
@@ -219,12 +220,14 @@ const makeAgentRepo: Effect.Effect<AgentRepoShape, never, SqlClient> = Effect.ge
           const rows = yield* sql<{
             readonly policy: string;
           }>`SELECT policy FROM agents WHERE id = ${id}`;
-          const current =
-            rows[0] === undefined ? Option.none() : decodePolicy(parseJson(rows[0].policy));
-          if (Option.isNone(current)) {
+          if (rows[0] === undefined) {
             return false;
           }
-          yield* sql`UPDATE agents SET policy = ${encodePolicy(change(current.value))} WHERE id = ${id}`;
+          const current = Option.getOrElse(
+            decodePolicy(parseJson(rows[0].policy)),
+            () => EMPTY_POLICY,
+          );
+          yield* sql`UPDATE agents SET policy = ${encodePolicy(change(current))} WHERE id = ${id}`;
           return true;
         }),
       ),

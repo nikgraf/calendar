@@ -1,6 +1,6 @@
 import type { AppleCalendarClient } from '@calendar/apple-calendar';
 import { isAppleCalendarAccount } from '@calendar/core';
-import type { AccountRepo } from '@calendar/db';
+import { type AccountRepo, CalendarRepo } from '@calendar/db';
 import type { GoogleCalendarClient, TokenStore } from '@calendar/google';
 import {
   createCalendar,
@@ -79,7 +79,13 @@ export const planCreateCalendar = (
     }
     const accountLabel = directory.accountLabel(account.id);
     const plan: WritePlan<
-      AccountRepo | AgentRepo | AppleCalendarClient | GoogleCalendarClient | SyncEngine | TokenStore
+      | AccountRepo
+      | AgentRepo
+      | AppleCalendarClient
+      | CalendarRepo
+      | GoogleCalendarClient
+      | SyncEngine
+      | TokenStore
     > = {
       decision: writes ? { _tag: 'Ask' } : { _tag: 'Denied', reason: 'level' },
       run: Effect.gen(function* () {
@@ -101,6 +107,19 @@ export const planCreateCalendar = (
             new AgentFailedError({
               message: `The calendar “${calendar.title}” was created, but this agent could not be given access to it. The user can grant it in Solunivo → Settings → Agents.`,
               tag: 'GrantFailed',
+            }),
+          );
+        }
+        // The sync pass that lists it logs a failed pull and carries on: a
+        // ref the app has no row for would answer NotFound to the next call.
+        const listed = (yield* (yield* CalendarRepo).list(calendar.accountId)).find(
+          (entry) => entry.id === calendar.calendarId && entry.isVisible,
+        );
+        if (listed === undefined) {
+          return yield* Effect.fail(
+            new AgentFailedError({
+              message: `The calendar “${calendar.title}” was created and this agent may write to it, but Solunivo does not list it yet. Call list_calendars again in a minute for its ref; do not create it again.`,
+              tag: 'NotListed',
             }),
           );
         }

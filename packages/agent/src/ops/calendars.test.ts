@@ -1,5 +1,6 @@
 import { APPLE_CALENDAR_ACCOUNT_ID } from '@calendar/core';
 import { CalendarRepo, PendingOpRepo } from '@calendar/db';
+import { SyncEngine } from '@calendar/sync';
 import { expect, it } from '@effect/vitest';
 import { Effect, Fiber } from 'effect';
 import { describe } from 'vite-plus/test';
@@ -265,6 +266,41 @@ describe('create_calendar', () => {
       expect(world.googleCalendars).toHaveLength(1);
     }).pipe(Effect.provide(world.layer));
   });
+
+  it.effect(
+    'a calendar made but missed by the pull after it is granted, said and not made twice',
+    () => {
+      const world = makeWorld({ googleTokens: googleTokens() });
+      return Effect.gen(function* () {
+        const agent = yield* storedAgent({ calendarDefault: 'ask' });
+        world.syncing.lists = false;
+        const asked = yield* watchApprovals;
+        yield* Effect.forkChild(callTool(agent, 'create_calendar', effectDays));
+        expect(yield* decideRequest((yield* untilAsked(asked)).id, 'approve')).toMatchObject({
+          error: {
+            code: 'Failed',
+            message: expect.stringMatching(/was created.*list_calendars.*not create it again/u),
+          },
+          status: 'failed',
+        });
+        expect(world.googleCalendars).toHaveLength(1);
+        const created = world.googleCalendars[0]!.id;
+        expect((yield* (yield* AgentRepo).get(agent.id))?.policy.calendars).toEqual([
+          grantCalendar(created, 'write'),
+        ]);
+
+        // The next pass lists it, and the agent finds it there with its access.
+        world.syncing.lists = true;
+        yield* (yield* SyncEngine).syncAll();
+        const stored = (yield* (yield* AgentRepo).get(agent.id))!;
+        expect(
+          calendarsOf(yield* callTool(stored, 'list_calendars', {})).find(
+            (calendar) => calendar.name === 'Effect Days',
+          )?.access,
+        ).toBe('write');
+      }).pipe(Effect.provide(world.layer));
+    },
+  );
 
   it.effect('refuses an empty or invisible title before asking', () => {
     const world = makeWorld({ googleTokens: googleTokens() });
