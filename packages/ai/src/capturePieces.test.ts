@@ -245,6 +245,74 @@ describe('capturePieces', () => {
     }
   });
 
+  it('keeps a title that names a weekday with the time above it, and never carries it as a day', () => {
+    const films = [
+      'Saturday Night Fever',
+      'Never on Sunday',
+      'Friday Night Lights',
+      'Sunday in the Park',
+    ];
+    for (let words = 2; words <= 30; words += 2) {
+      const programme = [
+        'Kino am Markt – Programm',
+        'Samstag, 15. Mai 2027',
+        '',
+        ...Array.from({ length: 12 }, (_, index) => [
+          `${String(10 + index).padStart(2, '0')}:00`,
+          films[index % films.length] ?? '',
+          `Saal ${String(1 + (index % 2))} · ${'Originalfassung '.repeat(words).trim()} ${String(index + 1)}`,
+          '',
+        ]).flat(),
+      ].join('\n');
+      const pieces = capturePieces(programme);
+      expect(pieces.length, String(words)).toBeGreaterThan(1);
+      for (let screening = 0; screening < 12; screening += 1) {
+        const time = `${String(10 + screening).padStart(2, '0')}:00`;
+        const holding = pieces.filter((piece) => rowsOf(piece).includes(time));
+        expect(holding, `${time}, ${String(words)} words`).toHaveLength(1);
+        // The film's title is the line right after its time.
+        const lines = holding[0]?.split('\n') ?? [];
+        expect(lines[lines.indexOf(time) + 1], `${time}, ${String(words)} words`).toBe(
+          films[screening % films.length],
+        );
+      }
+      for (const piece of pieces.slice(1)) {
+        // The day a later piece carries is the date, never a film.
+        expect(piece.split('\n').slice(0, 4), String(words)).toEqual([
+          'Kino am Markt – Programm',
+          PIECE_GAP,
+          'Samstag, 15. Mai 2027',
+          expect.stringMatching(/^\d\d:00$/u),
+        ]);
+      }
+    }
+  });
+
+  it('carries the lines under a day heading with it: the room that day is in', () => {
+    const text = [
+      'Harbour Conf 2027',
+      'Trieste',
+      '',
+      'Friday 14 May 2027',
+      'Room A',
+      ...talks('one'),
+      '',
+      'Saturday 15 May 2027',
+      'Room B',
+      ...talks('two'),
+    ].join('\n');
+    const later = capturePieces(text).filter((piece) => {
+      const firstRow = piece.split('\n').find((line) => line.includes(' Talk ')) ?? '';
+      return firstRow.includes('(two)') && !piece.includes('(one)');
+    });
+    expect(later.length).toBeGreaterThan(0);
+    for (const piece of later) {
+      const lines = piece.split('\n');
+      const at = lines.indexOf(PIECE_GAP);
+      expect(lines.slice(at + 1, at + 3), piece).toEqual(['Saturday 15 May 2027', 'Room B']);
+    }
+  });
+
   it('cuts fixtures whose days head their own match, no time at a line start', () => {
     const fixtures = [
       'FC Lindenau – Fixtures',

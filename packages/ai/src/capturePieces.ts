@@ -96,15 +96,34 @@ export const isDayLine = (line: string): boolean => {
   );
 };
 
+/** A row that is only its time ("13:00", "9–10 Uhr"): what it is stands on the lines after it. */
+const isTimeOnly = (line: string): boolean =>
+  isSlotLine(line) && !/\p{L}{3,}/u.test(line.replaceAll(/uhr/giu, ''));
+
+/** Whether the line before `index`, past blank lines, is a row that is only its time. */
+const afterTimeOnly = (lines: ReadonlyArray<string>, index: number): boolean => {
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const before = lines[at] ?? '';
+    if (before.trim() !== '') {
+      return isTimeOnly(before);
+    }
+  }
+  return false;
+};
+
 /**
  * Whether the line at `index` heads the rows after it: a day heading
  * (`isDayLine`), or a short line with a date that holds a time but does
  * not start with one, right before a row that does ("Saturday 15 May ·
  * doors 8:30", then "09:00 Registration"). A dated row among dated rows
- * stays a row.
+ * stays a row, and the line after a row that is only its time is that
+ * row's title ("13:00", then "Saturday Night Fever").
  */
 const headsDay = (lines: ReadonlyArray<string>, index: number): boolean => {
   const line = lines[index] ?? '';
+  if (afterTimeOnly(lines, index)) {
+    return false;
+  }
   if (isDayLine(line)) {
     return true;
   }
@@ -155,12 +174,13 @@ const fitted = (line: string): ReadonlyArray<string> => {
 };
 
 /**
- * The text's lines as blocks: a new one at a row, at a day heading, and
- * after a blank line outside a row. A row keeps its lines across blank
- * lines up to the next row or heading, as a page reader writes them (its
- * time, its title, its room, a blank line between each). A block longer
- * than a piece is one block a line, and a line longer than a piece one
- * block a part of it (`fitted`).
+ * The text's lines as blocks: a new one at a row, at a day heading (not
+ * the title of a row that is only its time), and after a blank line
+ * outside a row. A row keeps its lines across blank lines up to the next
+ * row or heading, as a page reader writes them (its time, its title, its
+ * room, a blank line between each). A block longer than a piece is one
+ * block a line, and a line longer than a piece one block a part of it
+ * (`fitted`).
  */
 const blocksOf = (lines: ReadonlyArray<string>): ReadonlyArray<Block> => {
   const blocks: Array<{ first: number; lines: Array<string>; rows: number }> = [];
@@ -169,7 +189,7 @@ const blocksOf = (lines: ReadonlyArray<string>): ReadonlyArray<Block> => {
     const opens =
       current === undefined ||
       isSlotLine(line) ||
-      isDayLine(line) ||
+      (isDayLine(line) && !afterTimeOnly(lines, index)) ||
       (current.rows === 0 && line.trim() !== '' && lines[index - 1]?.trim() === '');
     if (opens) {
       blocks.push({ first: index, lines: [line], rows: rowsOf(line) });
@@ -230,22 +250,53 @@ const headOf = (
 };
 
 /**
+ * A carried day heading with the short lines under it, up to its first
+ * row and at most `HEAD_CHARS`: the room or stage that day is in
+ * ("Saturday 15 May 2027", then "Room B").
+ */
+const headingLines = (
+  lines: ReadonlyArray<string>,
+  at: number,
+  before: number,
+): ReadonlyArray<string> => {
+  const kept = [lines[at]?.trim() ?? ''];
+  for (let next = at + 1; next < before; next += 1) {
+    const line = (lines[next] ?? '').trim();
+    if (line === '') {
+      continue;
+    }
+    if (
+      isSlotLine(line) ||
+      isDayLine(line) ||
+      line.length > PARAGRAPH_CHARS ||
+      charsOf([...kept, line]) > HEAD_CHARS
+    ) {
+      break;
+    }
+    kept.push(line);
+  }
+  return kept;
+};
+
+/**
  * The texts the model is asked, one prompt each: the text itself where
  * it fits one prompt and holds at most `PIECE_SLOTS` rows (`rowsOf`: a
  * line with its time, a day heading), as every capture was read before;
  * else pieces of whole blocks, each at most `PIECE_SLOTS` rows and
  * `PIECE_CHARS` characters of them, and every
  * piece after the first starting with the text's head, `PIECE_GAP` and
- * the last day heading before its rows.
+ * the last day heading before its rows, with the short lines under it
+ * and, where it has no date, the last dated heading before it.
  */
 export const capturePieces = (text: string): ReadonlyArray<string> => {
   const lines = text.split('\n');
-  const rows = lines.reduce((sum, line) => sum + rowsOf(line), 0);
+  const blocks = blocksOf(lines);
+  const rows = blocks.reduce((sum, block) => sum + block.rows, 0);
   if (text.length <= TUNED_CAPTURE_TEXT_CHARS && rows <= PIECE_SLOTS) {
     return [text];
   }
   const groups: Array<Array<Block>> = [];
-  for (const block of blocksOf(lines)) {
+  for (const block of blocks) {
     const group = groups.at(-1);
     const fits =
       group !== undefined &&
@@ -282,9 +333,10 @@ export const capturePieces = (text: string): ReadonlyArray<string> => {
             .slice(0, headingAt)
             .findLastIndex((line, at) => DATED_IN_LINE.test(line) && headsDay(lines, at))
         : -1;
-    const day = [datedAt, headingAt === first ? -1 : headingAt]
-      .filter((at) => at > headEnd)
-      .map((at) => lines[at]?.trim() ?? '');
+    const day = [
+      ...(datedAt > headEnd ? [lines[datedAt]?.trim() ?? ''] : []),
+      ...(headingAt > headEnd && headingAt !== first ? headingLines(lines, headingAt, first) : []),
+    ];
     // A text whose first line is already a row has no head to carry, and no gap to mark.
     return [[...(head.length > 0 ? [...head, PIECE_GAP] : []), ...day, body].join('\n')];
   });
