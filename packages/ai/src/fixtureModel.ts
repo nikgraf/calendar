@@ -434,13 +434,13 @@ export const makeFixtureLanguageModel = (): LanguageModel => ({
 export const fixtureTextRecognizer: TextRecognizer = {
   recognizeText: async (image: ImageInput) => {
     if (image.kind !== 'base64') {
-      throw new TextRecognitionError({ message: 'The fixture recognizer reads base64 only.' });
+      throw TextRecognitionError.make({ message: 'The fixture recognizer reads base64 only.' });
     }
     try {
       const bytes = Uint8Array.from(atob(image.base64), (char) => char.charCodeAt(0));
       return new TextDecoder().decode(bytes);
     } catch {
-      throw new TextRecognitionError({ message: 'Not base64.' });
+      throw TextRecognitionError.make({ message: 'Not base64.' });
     }
   },
 };

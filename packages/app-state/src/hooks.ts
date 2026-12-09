@@ -518,7 +518,10 @@ export const useBirthdayOverrideEditor = (
       return Effect.exit(AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }));
     };
     void Effect.runPromise(
-      Effect.all([reread(atoms.birthdayReminderSettings), reread(atoms.birthdayReminderOverrides)]),
+      Effect.all(
+        [reread(atoms.birthdayReminderSettings), reread(atoms.birthdayReminderOverrides)],
+        { concurrency: 1 },
+      ),
     ).then(() => {
       if (active) {
         setRefreshed(true);

@@ -22,7 +22,7 @@ const statusColor = (colors: ThemeColors): Record<Attendee['responseStatus'], st
 
 const contactsStatus = (): Promise<string> =>
   Effect.runPromise(
-    iosContactsClient.status().pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
+    iosContactsClient.status.pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
   );
 
 /**

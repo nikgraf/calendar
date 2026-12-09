@@ -97,7 +97,7 @@ export function DiagnosticsPage() {
     }
     let cancelled = false;
     void Effect.runPromise(
-      iosRemindersClient.listLists().pipe(
+      iosRemindersClient.listLists.pipe(
         Effect.map((lists) => lists.length),
         Effect.orElseSucceed(() => undefined),
       ),

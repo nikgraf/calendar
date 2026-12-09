@@ -5,7 +5,7 @@ import { type MetPerson } from './met.ts';
 import { contactsNamed, nameMatch, rankContacts } from './search.ts';
 
 const contact = (overrides: Partial<Contact> & { readonly email: string }): Contact =>
-  new Contact({
+  Contact.make({
     id: `test:${overrides.email}`,
     source: 'google',
     ...overrides,

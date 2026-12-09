@@ -211,7 +211,7 @@ const rpcClientProtocol = duplexClientProtocol({
 class RpcBackend extends Context.Service<
   RpcBackend,
   RpcClient.FromGroup<typeof AppBackendRpcs, RpcClientError>
->()('desktop/RpcBackend') {}
+>()('@calendar/desktop/renderer/backend/RpcBackend') {}
 
 const runtime = ManagedRuntime.make(
   Layer.effect(RpcBackend)(RpcClient.make(AppBackendRpcs)).pipe(

@@ -5,7 +5,7 @@ import {
   Temporal,
   type BackendClient,
 } from '@calendar/core';
-import { Data, Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { findSlotsFor } from './findTimePipeline.ts';
 
@@ -22,7 +22,10 @@ const atWallClock = (date: Temporal.PlainDate, hour: number): number =>
   date.toZonedDateTime({ plainTime: new Temporal.PlainTime(hour, 0), timeZone: TZ }).toInstant()
     .epochMilliseconds;
 
-class DbLocked extends Data.TaggedError('DbLocked') {}
+class DbLocked extends Schema.TaggedError<DbLocked, { readonly brand: unique symbol }>()(
+  'DbLocked',
+  {},
+) {}
 
 // Only getEventsInRange and listAccounts are consulted; the rest of the
 // client is irrelevant to the pipeline.
@@ -39,7 +42,7 @@ const backendWith = (
   }) as unknown as BackendClient;
 
 const busyEvent = (startUtc: number, endUtc: number) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     endUtc,
@@ -90,7 +93,7 @@ describe('findSlotsFor', () => {
 
   it('maps a backend failure to a human reason, not a crash', async () => {
     const found = await findSlotsFor(
-      backendWith(() => Effect.fail(new DbLocked()) as never),
+      backendWith(() => Effect.fail(DbLocked.make({})) as never),
       window(tomorrow, tomorrow),
       TZ,
     );
@@ -125,9 +128,9 @@ describe('findSlotsFor, what is not busy time', () => {
       windowStartDate: tomorrow.toString(),
     };
     // The guest list does not mark the user's entry: only the account's email finds it.
-    const declined = new EventRecord({
+    const declined = EventRecord.make({
       ...busyEvent(atWallClock(tomorrow, 9), atWallClock(tomorrow, 10)),
-      attendees: [new Attendee({ email: 'ME@example.com', responseStatus: 'declined' })],
+      attendees: [Attendee.make({ email: 'ME@example.com', responseStatus: 'declined' })],
     });
     expect(
       await findSlotsFor(

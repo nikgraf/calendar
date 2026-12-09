@@ -123,7 +123,7 @@ type DeviceServices = Layer.Success<ReturnType<typeof deviceLayer>>;
 type OnDevice = <A, E>(effect: Effect.Effect<A, E, DeviceServices>) => Effect.Effect<A, E>;
 
 const account = (id: string, provider: 'apple' | 'google', email = '') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email,
@@ -152,21 +152,21 @@ const makeDevice = (world: World) =>
         yield* accounts.upsert(account('acc-1', 'google', 'nik@example.com'));
         yield* accounts.upsert(account(APPLE_CALENDAR_ACCOUNT_ID, 'apple'));
         yield* accounts.upsert(account(APPLE_REMINDERS_ACCOUNT_ID, 'apple'));
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
       }),
     );
     return on;
   });
 
 /** A pass, then room for the change watchers to see what it brought. */
-const sync = Effect.flatMap(SyncEngine, (engine) => engine.syncAll()).pipe(
+const sync = Effect.flatMap(SyncEngine, (engine) => engine.syncAll).pipe(
   Effect.andThen(Effect.repeat(Effect.yieldNow, { times: 20 })),
 );
 const runMirrors = (options?: { readonly force?: boolean }) =>
   Effect.flatMap(Mirrors, (mirrors) => mirrors.run(options));
 const statusOf = (id = 'mirror-1') =>
   Effect.map(
-    Effect.flatMap(Mirrors, (mirrors) => mirrors.list()),
+    Effect.flatMap(Mirrors, (mirrors) => mirrors.list),
     (views) => {
       const view = views.find((entry) => entry.definition.id === id);
       return view === undefined
@@ -529,7 +529,7 @@ describe('calendar mirrors', () => {
   it.effect('an Apple write that is refused stays pending instead of counting as done', () =>
     scenario((world) =>
       Effect.gen(function* () {
-        const calendar = new CalendarInfo({
+        const calendar = CalendarInfo.make({
           accessRole: 'owner',
           accountId: APPLE_CALENDAR_ACCOUNT_ID,
           colorHex: '#000000',
@@ -634,7 +634,7 @@ describe('calendar mirrors', () => {
             const { PendingOpRepo } = yield* Effect.promise(() => import('@calendar/db'));
             const { PendingOp } = yield* Effect.promise(() => import('@calendar/core'));
             yield* (yield* PendingOpRepo).enqueue(
-              new PendingOp({
+              PendingOp.make({
                 accountId: 'acc-1',
                 attempts: 3,
                 calendarId: WORK,
@@ -885,7 +885,7 @@ describe('calendar mirrors', () => {
         yield* mirrors.remove('mirror-1', true);
         // Only the mirror's own copy went.
         expect(copies(world.google).map((copy) => copy.title)).toEqual(['Family dinner']);
-        expect(yield* mirrors.list()).toEqual([]);
+        expect(yield* mirrors.list).toEqual([]);
         expect(yield* mac(readMirrorLocals)).toEqual({});
       }),
     ),

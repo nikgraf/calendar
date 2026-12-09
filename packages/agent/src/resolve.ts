@@ -93,7 +93,7 @@ export const loadDirectory = (
 ): Effect.Effect<Directory, SqlError, AccountRepo | CalendarRepo | DeviceSettingsRepo | TaskRepo> =>
   Effect.gen(function* () {
     const accounts = new Map(
-      (yield* (yield* AccountRepo).list()).map((account) => [account.id, account]),
+      (yield* (yield* AccountRepo).list).map((account) => [account.id, account]),
     );
     const calendars = (yield* (yield* CalendarRepo).list())
       .filter((calendar) => calendar.isVisible)
@@ -138,16 +138,16 @@ export const findTaskList = (
     (entry) => entry.list.accountId === target.accountId && entry.list.id === target.taskListId,
   );
 
-const notACalendarRef = new AgentInvalidInputError({
+const notACalendarRef = AgentInvalidInputError.make({
   message: 'That is not a calendar ref; use a `ref` returned by list_calendars.',
 });
-const notAnEventRef = new AgentInvalidInputError({
+const notAnEventRef = AgentInvalidInputError.make({
   message: 'That is not an event ref; use a `ref` returned by list_events or search.',
 });
-const notAListRef = new AgentInvalidInputError({
+const notAListRef = AgentInvalidInputError.make({
   message: 'That is not a task list ref; use a `ref` returned by list_task_lists.',
 });
-const notATaskRef = new AgentInvalidInputError({
+const notATaskRef = AgentInvalidInputError.make({
   message: 'That is not a task ref; use a `ref` returned by list_tasks or search.',
 });
 
@@ -161,7 +161,7 @@ export const resolveCalendar = (
     return Effect.fail(notACalendarRef);
   }
   const found = findCalendar(directory, decoded);
-  return found ? Effect.succeed(found) : Effect.fail(new AgentNotFoundError({ what: 'Calendar' }));
+  return found ? Effect.succeed(found) : Effect.fail(AgentNotFoundError.make({ what: 'Calendar' }));
 };
 
 export const resolveTaskList = (
@@ -173,7 +173,9 @@ export const resolveTaskList = (
     return Effect.fail(notAListRef);
   }
   const found = findTaskList(directory, decoded);
-  return found ? Effect.succeed(found) : Effect.fail(new AgentNotFoundError({ what: 'Task list' }));
+  return found
+    ? Effect.succeed(found)
+    : Effect.fail(AgentNotFoundError.make({ what: 'Task list' }));
 };
 
 /** Sets of calendars/lists an optional filter narrows a read to. */
@@ -183,7 +185,7 @@ export const resolveCalendarFilter = (
 ): Effect.Effect<ReadonlyArray<GrantedCalendar>, AgentError> =>
   refs === undefined
     ? Effect.succeed(directory.calendars)
-    : Effect.forEach(refs, (ref) => resolveCalendar(directory, ref));
+    : Effect.forEach(refs, (ref) => resolveCalendar(directory, ref), { concurrency: 1 });
 
 export const resolveTaskListFilter = (
   directory: Directory,
@@ -191,7 +193,7 @@ export const resolveTaskListFilter = (
 ): Effect.Effect<ReadonlyArray<GrantedTaskList>, AgentError> =>
   refs === undefined
     ? Effect.succeed(directory.taskLists)
-    : Effect.forEach(refs, (ref) => resolveTaskList(directory, ref));
+    : Effect.forEach(refs, (ref) => resolveTaskList(directory, ref), { concurrency: 1 });
 
 export interface ResolvedEvent {
   /** The times a change to just this event or occurrence starts from (its own, if it was moved). */
@@ -214,7 +216,7 @@ export interface ResolvedEvent {
   readonly slotBase?: ExistingTimes;
 }
 
-const eventNotFound = new AgentNotFoundError({ what: 'Event' });
+const eventNotFound = AgentNotFoundError.make({ what: 'Event' });
 
 /**
  * How far from the slot a series-wide or "following" write looks for the
@@ -323,7 +325,7 @@ export const resolveEvent = (
       const appleFailure = (error: AppleCalendarError): AgentError =>
         isNotFound(error)
           ? eventNotFound
-          : new AgentFailedError({ message: String(error), tag: error._tag });
+          : AgentFailedError.make({ message: String(error), tag: error._tag });
       // An occurrence is named by its series: a ref made before that held
       // the identifier EventKit gives an occurrence changed on its own.
       const seriesId = ref.kind === 'event' ? id : appleSeriesId(id);
@@ -420,7 +422,7 @@ export interface ResolvedTask {
   readonly task: TaskRecord;
 }
 
-const taskNotFound = new AgentNotFoundError({ what: 'Task' });
+const taskNotFound = AgentNotFoundError.make({ what: 'Task' });
 
 /**
  * Same defence for tasks: Reminders addresses a reminder by id alone, so

@@ -22,14 +22,14 @@ export const loadDictationVocabulary = Effect.gen(function* () {
   }
   const recent = yield* loadRecentEvents;
   let whole = recent.whole;
-  const saved = yield* (yield* ContactRepo).listAll().pipe(
+  const saved = yield* (yield* ContactRepo).listAll.pipe(
     Effect.orElseSucceed(() => {
       whole = false;
       return [];
     }),
   );
   // The device's contacts never fail: the last snapshot stands in for a failed read.
-  const device = yield* (yield* DeviceContacts).list();
+  const device = yield* (yield* DeviceContacts).list;
   const vocabulary = dictationVocabulary(recent.events, [...saved, ...device]);
   if (whole) {
     read.set(store, { at: now, vocabulary });

@@ -11,7 +11,7 @@ import { desktopContactsClient } from './contactsClient.ts';
 export const registerContactsIpc = (): void => {
   ipcMain.handle('contacts:status', () =>
     Effect.runPromise(
-      desktopContactsClient.status().pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
+      desktopContactsClient.status.pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
     ),
   );
 };

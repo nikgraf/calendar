@@ -1,4 +1,5 @@
 import { Clock, Effect } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 import type { SqlError } from 'effect/sql/SqlError';
 import { type AgentPolicy, EMPTY_POLICY } from './policy.ts';
 import { AgentSignals } from './signals.ts';
@@ -15,6 +16,13 @@ const MAX_NAME_LENGTH = 60;
 /** last_used_at is a hint for the UI: one write a minute is plenty. */
 const TOUCH_INTERVAL_MS = 60_000;
 
+/**
+ * Agent ids: UUIDv4 from the platform's secure random bytes, as
+ * `crypto.randomUUID()` gave them, without asking every caller for a
+ * `SecureRandom` service.
+ */
+const secureRandom = SecureRandom.make(SecureRandom.randomBytesUnsafe);
+
 const cleanName = (name: string): string => {
   const trimmed = name.trim().replaceAll(/\s+/gu, ' ').slice(0, MAX_NAME_LENGTH);
   return trimmed === '' ? 'Agent' : trimmed;
@@ -24,7 +32,7 @@ export const listAgents: Effect.Effect<
   ReadonlyArray<AgentRecord>,
   SqlError,
   AgentRepo
-> = Effect.flatMap(AgentRepo, (repo) => repo.list());
+> = Effect.flatMap(AgentRepo, (repo) => repo.list);
 
 /** Creates an agent that can do nothing yet; the token is returned once and never again. */
 export const createAgent = (
@@ -39,11 +47,12 @@ export const createAgent = (
     const token = generateToken();
     const agent: AgentRecord = {
       createdAt: yield* Clock.currentTimeMillis,
-      id: crypto.randomUUID(),
+      id: yield* secureRandom.uuidV4(),
       name: cleanName(name),
       policy,
     };
-    yield* (yield* AgentRepo).insert({ ...agent, tokenHash: yield* hashToken(token) });
+    const tokenHash = yield* hashToken(token);
+    yield* (yield* AgentRepo).insert({ ...agent, tokenHash });
     yield* (yield* AgentSignals).publish({ type: 'agents' });
     return { agent, token };
   });
@@ -74,7 +83,8 @@ export const rotateAgentToken = (
       return undefined;
     }
     const token = generateToken();
-    yield* repo.setTokenHash(id, yield* hashToken(token));
+    const tokenHash = yield* hashToken(token);
+    yield* repo.setTokenHash(id, tokenHash);
     yield* (yield* AgentSignals).publish({ type: 'agents' });
     return token;
   });
@@ -86,10 +96,9 @@ export const removeAgent = (
   Effect.gen(function* () {
     const signals = yield* AgentSignals;
     yield* (yield* AgentRepo).remove(id);
-    const expired = yield* (yield* AgentRequestRepo).expireForAgent(
-      id,
-      yield* Clock.currentTimeMillis,
-    );
+    const requests = yield* AgentRequestRepo;
+    const now = yield* Clock.currentTimeMillis;
+    const expired = yield* requests.expireForAgent(id, now);
     for (const requestId of expired) {
       yield* signals.settle(requestId);
     }
@@ -106,7 +115,7 @@ export const listPendingRequests: Effect.Effect<
   ReadonlyArray<AgentRequestRecord>,
   SqlError,
   AgentRequestRepo
-> = Effect.flatMap(AgentRequestRepo, (repo) => repo.listPending());
+> = Effect.flatMap(AgentRequestRepo, (repo) => repo.listPending);
 
 /**
  * The agent a token belongs to, read fresh on every call so a changed
@@ -121,7 +130,8 @@ export const authenticate = (
       return undefined;
     }
     const repo = yield* AgentRepo;
-    const agent = yield* repo.findByTokenHash(yield* hashToken(token));
+    const tokenHash = yield* hashToken(token);
+    const agent = yield* repo.findByTokenHash(tokenHash);
     if (!agent) {
       return undefined;
     }

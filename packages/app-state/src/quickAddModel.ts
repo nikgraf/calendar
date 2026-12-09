@@ -1,13 +1,19 @@
+import { Schema } from 'effect';
 import {
   type Heard,
   listenForPhrase,
+  meterOf,
   MicrophoneDeniedError,
+  noSoundArrives,
   type PhraseListener,
+  type SoundWatch,
   SpeechUnsupportedError,
   type SpeechToText,
+  watchSound,
   type WordsSource,
 } from '@calendar/ai';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createMicLevel } from './micLevel.ts';
 import {
   grewSince,
   HOLD_MS,
@@ -127,6 +133,20 @@ export const useQuickAddModel = ({
   const [heard, setHeard] = useState(false);
   /** The words of the phrase being spoken, as the recognisers write them. */
   const [live, setLive] = useState('');
+  /** The microphone's meter while it is open: the halo draws it, outside React (`MicLevel`). */
+  const [level] = useState(createMicLevel);
+  /** The listening's levels were silence for long enough (`noSoundArrives`): `noSound` while it lasts. */
+  const [soundless, setSoundless] = useState(false);
+  // The microphone closed: nothing more is said of its sound. Taken back
+  // while rendering, not in an effect: the render that closes it already
+  // says nothing, and the next listening starts without it.
+  if (soundless && voice !== 'recording') {
+    setSoundless(false);
+  }
+  /** The microphone is open and picks nothing up. */
+  const noSound = soundless && voice === 'recording';
+  /** What the listening's levels said of its microphone so far. */
+  const sound = useRef<SoundWatch | undefined>(undefined);
   // Read after awaits: a phrase that finishes reading must know whether
   // hands-free ended meanwhile.
   const handsFreeRef = useRef(false);
@@ -507,6 +527,17 @@ export const useQuickAddModel = ({
   };
   const wordsRef = useLatest(onWords);
 
+  /** The microphone's level, many times a second: the meter moves, and silence is counted. */
+  const onLevel = (db: number) => {
+    level.emit(meterOf(db));
+    const watch = watchSound(sound.current, db, Date.now());
+    const silent = noSoundArrives(watch);
+    if (silent !== noSoundArrives(sound.current)) {
+      setSoundless(silent);
+    }
+    sound.current = watch;
+  };
+
   /** The phrase went with its recognisers: nothing will end it, so it ends here. */
   const onLost = () => {
     if (!open.current) {
@@ -536,10 +567,10 @@ export const useQuickAddModel = ({
           if (controller.signal.aborted) {
             return;
           }
-          if (error instanceof SpeechUnsupportedError) {
+          if (Schema.is(SpeechUnsupportedError)(error)) {
             setVoiceAvailable(false);
             failed('Dictation is unavailable on this device.');
-          } else if (error instanceof MicrophoneDeniedError) {
+          } else if (Schema.is(MicrophoneDeniedError)(error)) {
             failed('Microphone access is off — you can still type.');
           } else {
             // Installing the locale's models needs the network, so a failure
@@ -570,6 +601,12 @@ export const useQuickAddModel = ({
       };
       try {
         const started = await speech.start({
+          onLevel: (db) => {
+            // Only this listening's microphone: one that ended moves no meter.
+            if (starting.current === controller && !controller.signal.aborted) {
+              onLevel(db);
+            }
+          },
           onLost: () => {
             if (starting.current === controller && !controller.signal.aborted) {
               lostRef.current();
@@ -599,7 +636,7 @@ export const useQuickAddModel = ({
           return;
         }
         failed(
-          error instanceof MicrophoneDeniedError
+          Schema.is(MicrophoneDeniedError)(error)
             ? 'Microphone access is off — you can still type.'
             : 'Could not start recording.',
         );
@@ -846,6 +883,16 @@ export const useQuickAddModel = ({
     }
   };
 
+  // The microphone closed: the meter rests, and the count of its silence
+  // starts over (`noSound` itself is taken back while rendering, above).
+  useEffect(() => {
+    if (voice === 'recording') {
+      return;
+    }
+    sound.current = undefined;
+    level.emit(0);
+  }, [level, voice]);
+
   // Hands-free listens whenever it is idle: the first press, and again
   // after each phrase once the form has taken it in.
   useEffect(() => {
@@ -951,6 +998,13 @@ export const useQuickAddModel = ({
     heard,
     /** The microphone is held down: it listens through any pause until let go of. */
     holding,
+    /** The microphone's meter while it is open, for what draws it (`MicLevel`). */
+    level,
+    /**
+     * The microphone is open and no sound arrives: muted, or not the one
+     * being spoken into. Never while it merely hears a quiet room.
+     */
+    noSound,
     /**
      * Words typed or dictated into the field and not sent yet: closing
      * the editor would lose them (`editorUnsaved`).

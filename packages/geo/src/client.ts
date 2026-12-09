@@ -4,7 +4,7 @@ import {
   type GeoRegion,
   type PlaceSuggestion,
 } from '@calendar/core';
-import { Context, Data, Effect, Schema } from 'effect';
+import { Context, Effect, Schema } from 'effect';
 import {
   GEO_METHODS,
   type GeoPlaceJson,
@@ -17,15 +17,21 @@ import {
 } from './protocol.ts';
 
 /** No native geocoding bridge on this build/platform (helper missing, module absent, e2e off). */
-export class GeoUnavailableError extends Data.TaggedError('GeoUnavailableError')<{
-  readonly message: string;
-}> {}
+export class GeoUnavailableError extends Schema.TaggedError<
+  GeoUnavailableError,
+  { readonly brand: unique symbol }
+>()('GeoUnavailableError', {
+  message: Schema.String,
+}) {}
 
 /** The bridge answered with an error (MapKit failure, bad response, …). */
-export class GeoRequestError extends Data.TaggedError('GeoRequestError')<{
-  readonly message: string;
-  readonly method: string;
-}> {}
+export class GeoRequestError extends Schema.TaggedError<
+  GeoRequestError,
+  { readonly brand: unique symbol }
+>()('GeoRequestError', {
+  message: Schema.String,
+  method: Schema.String,
+}) {}
 
 export type GeoError = GeoRequestError | GeoUnavailableError;
 
@@ -44,7 +50,9 @@ export interface GeoClientShape {
   readonly snapshot: (params: SnapshotParams) => Effect.Effect<SnapshotResult, GeoError>;
 }
 
-export class GeoClient extends Context.Service<GeoClient, GeoClientShape>()('geo/GeoClient') {}
+export class GeoClient extends Context.Service<GeoClient, GeoClientShape>()(
+  '@calendar/geo/client/GeoClient',
+) {}
 
 /** Only what is set goes on the wire: an older native side knows no region. */
 const defined = (params: Record<string, unknown>): Record<string, unknown> =>
@@ -71,15 +79,15 @@ export const makeGeoClient = (
       catch: (error): GeoError => {
         const message = bridgeMessage(error instanceof Error ? error.message : String(error));
         return message.includes('helper unavailable')
-          ? new GeoUnavailableError({ message })
-          : new GeoRequestError({ message, method });
+          ? GeoUnavailableError.make({ message })
+          : GeoRequestError.make({ message, method });
       },
       try: () => invoke(method, params),
     }).pipe(
       Effect.flatMap((raw) =>
         Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError(
-            (error) => new GeoRequestError({ message: `bad response: ${String(error)}`, method }),
+          Effect.mapError((error) =>
+            GeoRequestError.make({ message: `bad response: ${String(error)}`, method }),
           ),
         ),
       ),
@@ -124,7 +132,7 @@ export const makeGeoClient = (
 /** Every method fails with GeoUnavailableError — builds without a bridge (tests, e2e off). */
 export const unavailableGeoClient = (reason: string): GeoClientShape => {
   const fail = <A>(): Effect.Effect<A, GeoError> =>
-    Effect.fail(new GeoUnavailableError({ message: reason }));
+    Effect.fail(GeoUnavailableError.make({ message: reason }));
   return { resolve: () => fail(), search: () => fail(), snapshot: () => fail() };
 };
 

@@ -59,7 +59,7 @@ describe('live Google: moves between calendars', () => {
       const record = yield* mutations.createEvent(draft('move'));
       yield* drain(mutations);
       yield* mutations.moveEvent(move(record.id));
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect((yield* google.getEvent(destination(), record.id)).summary).toBe(record.title);
       expect(GONE.has(yield* deletedStatus(google, source(), record.id))).toBe(true);
       const events = yield* EventRepo;
@@ -90,7 +90,7 @@ describe('live Google: moves between calendars', () => {
           yield* mutations.moveEvent(move(record.id));
         }),
       );
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect((yield* google.getEvent(destination(), record.id)).summary).toBe(
         `${record.title} (edited)`,
       );
@@ -116,7 +116,7 @@ describe('live Google: moves between calendars', () => {
       });
       yield* drain(mutations);
       yield* mutations.moveEvent(move(master.id));
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const instanceId = googleInstanceId(master.id, second, false);
       const exception = yield* google.getEvent(destination(), instanceId);
       expect(exception.recurringEventId).toBe(master.id);

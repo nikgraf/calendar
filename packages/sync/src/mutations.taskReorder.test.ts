@@ -75,7 +75,7 @@ const newGoogle = () => {
 
 const seed = Effect.gen(function* () {
   yield* (yield* AccountRepo).upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -85,7 +85,7 @@ const seed = Effect.gen(function* () {
       tasksEnabled: true,
     }),
   );
-  yield* (yield* SyncEngine).syncAll();
+  yield* (yield* SyncEngine).syncAll;
 });
 
 /** One sibling group, in the order the inbox draws it (`parent` absent: the top level). */
@@ -121,11 +121,11 @@ const reorder = (taskId: string, place: { parentId?: string; previousId?: string
 
 const drain = Effect.gen(function* () {
   yield* TestClock.adjust('1 hour');
-  yield* (yield* EventMutations).processPendingOps();
+  yield* (yield* EventMutations).processPendingOps;
 });
 
 const ops = Effect.gen(function* () {
-  return yield* (yield* PendingOpRepo).listAll();
+  return yield* (yield* PendingOpRepo).listAll;
 });
 
 describe('reorderTask (Google)', () => {
@@ -256,7 +256,7 @@ describe('reorderTask (Google)', () => {
     return Effect.gen(function* () {
       yield* seed;
       yield* (yield* AccountRepo).upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: '',
@@ -269,7 +269,7 @@ describe('reorderTask (Google)', () => {
       const tasks = yield* TaskRepo;
       yield* tasks.upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: APPLE_REMINDERS_ACCOUNT_ID,
             id: 'ek',
             isVisible: true,
@@ -280,17 +280,16 @@ describe('reorderTask (Google)', () => {
         1,
       );
       yield* tasks.upsertTasks(
-        ['a', 'b'].map(
-          (id) =>
-            new TaskRecord({
-              accountId: APPLE_REMINDERS_ACCOUNT_ID,
-              id,
-              listId: 'ek',
-              provider: 'apple',
-              status: 'needsAction',
-              title: id,
-              updatedAt: 1,
-            }),
+        ['a', 'b'].map((id) =>
+          TaskRecord.make({
+            accountId: APPLE_REMINDERS_ACCOUNT_ID,
+            id,
+            listId: 'ek',
+            provider: 'apple',
+            status: 'needsAction',
+            title: id,
+            updatedAt: 1,
+          }),
         ),
         1,
       );
@@ -401,11 +400,11 @@ describe('reorderTask (Google)', () => {
       // The move meets a 503 first and waits out its backoff.
       google.failTaskMoves = 1;
       yield* reorder('visa', { parentId: 'trip', previousId: 'pack' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect((yield* ops)[0]?.attempts).toBe(1);
       // Pack's delete would take the sibling the move names: it waits.
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 'pack', taskListId: 'list-1' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(google.taskOf('list-1', 'pack')?.deleted).toBeUndefined();
       expect((yield* ops).map((op) => op.kind)).toEqual(['reorderTask', 'deleteTask']);
       expect((yield* ops)[1]?.lastError).toBe('waiting for the reorder ahead of it');
@@ -505,7 +504,7 @@ describe('reorderTask (Google)', () => {
         taskId: 'rent',
         taskListId: 'list-1',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(google.taskOf('list-1', 'rent')?.title).toBe('Rent!');
       const second = (yield* ops).filter((op) => op.kind === 'reorderTask')[1];
       // Discarding the second puts back the first one's place, not Google's.
@@ -522,7 +521,7 @@ describe('reorderTask (Google)', () => {
       // A second list, and Trip on its way there (held back by a 503).
       yield* (yield* TaskRepo).upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: 'acc-1',
             id: 'list-2',
             isVisible: true,
@@ -540,7 +539,7 @@ describe('reorderTask (Google)', () => {
         taskId: 'trip',
         taskListId: 'list-1',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Pack went along under Trip; taking it out there waits for the move.
       const outdent = yield* Effect.flip(
         mutations.reorderTask({
@@ -599,7 +598,7 @@ describe('reorderTask (Google)', () => {
         });
         yield* reorder('book', { parentId: 'trip', previousId: 'visa' });
         expect(yield* group('trip')).toEqual(['visa', 'book', 'pack']);
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect((yield* ops).map((op) => `${op.kind}:${op.eventId}`)).toEqual([
           'updateTask:pack',
           'reorderTask:book',

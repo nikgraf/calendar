@@ -37,11 +37,12 @@ import {
   EventRepo,
   PendingOpRepo,
   reposLayer,
+  rowsOf,
   runMigrations,
   TaskRepo,
 } from '@calendar/db';
 import { SqliteClient } from '@effect/sql-sqlite-node';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import {
@@ -195,17 +196,19 @@ export const readPendingOps = async (userDataDir: string) => {
   );
   return Effect.runPromise(
     Effect.gen(function* () {
-      return yield* (yield* PendingOpRepo).listAll();
+      return yield* (yield* PendingOpRepo).listAll;
     }).pipe(Effect.provide(dbLayer)),
   );
 };
+
+const CountRow = Schema.Struct({ n: Schema.Finite });
 
 export const readLocationGeoCount = async (userDataDir: string): Promise<number> => {
   const dbLayer = SqliteClient.layer({ filename: join(userDataDir, 'calendar.db') });
   return Effect.runPromise(
     Effect.gen(function* () {
       const sql = yield* SqlClient;
-      const rows = yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM location_geo`;
+      const rows = yield* sql`SELECT COUNT(*) AS n FROM location_geo`.pipe(rowsOf(CountRow));
       return rows[0]?.n ?? 0;
     }).pipe(Effect.provide(dbLayer)),
   );
@@ -218,7 +221,7 @@ export const readPendingOpsCount = async (userDataDir: string): Promise<number> 
   );
   return Effect.runPromise(
     Effect.gen(function* () {
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       return ops.length;
     }).pipe(Effect.provide(dbLayer)),
   );
@@ -231,7 +234,7 @@ export const readAccounts = async (userDataDir: string): Promise<ReadonlyArray<A
   );
   return Effect.runPromise(
     Effect.gen(function* () {
-      return yield* (yield* AccountRepo).list();
+      return yield* (yield* AccountRepo).list;
     }).pipe(Effect.provide(dbLayer)),
   );
 };
@@ -259,7 +262,7 @@ export const readTasks = async (userDataDir: string): Promise<ReadonlyArray<Task
       // Every dated task, plus the open ones without a due day.
       return [
         ...(yield* tasks.getWindow('0000-01-01', '9999-12-31')),
-        ...(yield* tasks.getUndatedOpen()),
+        ...(yield* tasks.getUndatedOpen),
       ];
     }).pipe(Effect.provide(dbLayer)),
   );
@@ -442,15 +445,14 @@ const splitWait = (
 };
 
 /** A page function's failure, with what the page said. */
-class PageError extends Error {
-  constructor(
-    message: string,
+class PageError extends Schema.TaggedError<PageError, { readonly brand: unique symbol }>()(
+  'PageError',
+  {
+    message: Schema.String,
     /** A name the page does not have: a spec's variable the function closed over, never a passing state. */
-    readonly unknownName: boolean,
-  ) {
-    super(message);
-  }
-}
+    unknownName: Schema.Boolean,
+  },
+) {}
 
 /** What `noteWhen` noted in the page, by its key: the reading, or why it failed. */
 type NotingWindow = typeof window & {
@@ -686,7 +688,7 @@ export class Cdp {
         }
         lastError = '';
       } catch (error) {
-        if (error instanceof PageError && error.unknownName) {
+        if (Schema.is(PageError)(error) && error.unknownName) {
           throw error;
         }
         lastError = ` (last error: ${String(error).slice(0, 200)})`;
@@ -714,10 +716,10 @@ export class Cdp {
     };
     const failure = result.exceptionDetails;
     if (failure) {
-      throw new PageError(
-        `eval failed: ${failure.exception?.description ?? failure.text}`,
-        failure.exception?.className === 'ReferenceError',
-      );
+      throw PageError.make({
+        message: `eval failed: ${failure.exception?.description ?? failure.text}`,
+        unknownName: failure.exception?.className === 'ReferenceError',
+      });
     }
     return result.result.value;
   }
@@ -1071,6 +1073,29 @@ export class Cdp {
     await this.waitUntil(($) => $.has('[data-panel-kind="rail"]'));
   }
 
+  /**
+   * The page's motion preference, emulated: a spec that watches motion asks
+   * for it first (`no-preference`), since the machine's own setting may ask
+   * for less (CI's macOS runner does), and for `reduce` to see what replaces
+   * it. Resolves once the page reports it. Without a value the machine's
+   * own setting is back: a spec gives it back when it is done watching.
+   */
+  async reducedMotion(value?: 'no-preference' | 'reduce'): Promise<void> {
+    if (value === undefined) {
+      await this.send('Emulation.setEmulatedMedia', { features: [] });
+      return;
+    }
+    await this.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value }],
+    });
+    // Draw a fresh frame to apply emulated media before the assertion.
+    await this.send('Page.captureScreenshot');
+    await this.waitUntil(
+      (_: PageKit, wanted: string) => matchMedia(`(prefers-reduced-motion: ${wanted})`).matches,
+      value,
+    );
+  }
+
   /** Clicks the element carrying a `data-testid`, scrolled into view and hit-tested. */
   async clickTestId(id: string): Promise<void> {
     const target = await this.locate(`[data-testid=${JSON.stringify(id)}]`);
@@ -1276,6 +1301,11 @@ export interface LaunchOptions {
    */
   readonly microphone?: {
     /**
+     * The microphone gives no sound at all: digital silence, as a muted
+     * input does. Nothing is ever said into it.
+     */
+    readonly dead?: boolean;
+    /**
      * The loop as stretches in ms, quiet first, then tone, quiet, tone…:
      * `DICTATION_LOOP_MS` by default. Each tone says the next phrase;
      * tones are `DICTATION_TONE_MS` long (the fixture spreads a phrase's
@@ -1362,6 +1392,7 @@ export const DICTATION_TONE_MS = DICTATION_LOOP_MS.phrase;
  * dBFS), then each tone (about -23 dBFS) over it and the room again, as
  * `loop` lays them out (by default one tone, then the room for longer than
  * the pause that ends a phrase). Deterministic: the same samples every run.
+ * `dead`: not even the room, every sample zero.
  */
 const dictationAudio = (
   loop: ReadonlyArray<number> = [
@@ -1369,9 +1400,13 @@ const dictationAudio = (
     DICTATION_LOOP_MS.phrase,
     DICTATION_LOOP_MS.quietAfter,
   ],
+  dead = false,
 ): Float32Array => {
   const total = loop.reduce((sum, ms) => sum + ms, 0);
   const samples = new Float32Array(sampleAt(total));
+  if (dead) {
+    return samples;
+  }
   // Where each tone plays, in samples.
   const tones: Array<readonly [number, number]> = [];
   let at = 0;
@@ -1665,7 +1700,9 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
       await cdp.evaluate(
         fakeMicrophone,
         DICTATION_SAMPLE_RATE,
-        Buffer.from(dictationAudio(options.microphone.loop).buffer).toString('base64'),
+        Buffer.from(
+          dictationAudio(options.microphone.loop, options.microphone.dead).buffer,
+        ).toString('base64'),
       );
     }
     if (options.camera) {

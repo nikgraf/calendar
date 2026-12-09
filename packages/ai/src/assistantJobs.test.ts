@@ -60,7 +60,7 @@ const dinner: TurnDraft = {
 
 const ASK_CONTEXT = {
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc',
       colorHex: '#4285f4',

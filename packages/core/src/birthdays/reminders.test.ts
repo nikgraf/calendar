@@ -15,12 +15,12 @@ import {
 } from './reminders.ts';
 
 const record = (overrides: Partial<BirthdayRecord> = {}): BirthdayRecord =>
-  new BirthdayRecord({
+  BirthdayRecord.make({
     day: 4,
     displayName: 'Alice',
     id: 'device:a',
     month: 3,
-    sources: [new BirthdaySourceRef({ id: 'device:a', source: 'device' })],
+    sources: [BirthdaySourceRef.make({ id: 'device:a', source: 'device' })],
     year: 1994,
     ...overrides,
   });

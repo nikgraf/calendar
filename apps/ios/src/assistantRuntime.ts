@@ -242,7 +242,7 @@ const servedModel: LanguageModel = {
   generateJson: async ({ jsonSchema, prompt, think }) => {
     const chosen = modelChoice();
     if (chosen.kind === 'own') {
-      throw new ModelUnavailableError({ message: 'No model server is chosen.' });
+      throw ModelUnavailableError.make({ message: 'No model server is chosen.' });
     }
     const endpoint = { baseUrl: chosen.baseUrl, kind: chosen.kind, model: chosen.model };
     try {

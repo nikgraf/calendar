@@ -28,7 +28,7 @@ const start = Date.parse('2026-10-05T09:00:00Z');
 const day = Temporal.PlainDate.from('2026-10-05');
 
 const event = (overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'apple-calendar',
     calendarId: 'home',
     endUtc: start + HOUR,
@@ -77,7 +77,7 @@ const fromDetail = (opening: number, edited: EventRecord): RouteSheet => ({
 });
 const detail = (shown: EventRecord): RouteSheet => ({ event: shown, kind: 'detail' });
 const task = (overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'account',
     id: 'task',
     listId: 'list',
@@ -92,9 +92,15 @@ const taskDetail = (shown: TaskRecord): Extract<RouteSheet, { kind: 'task-detail
   task: shown,
 });
 const birthday: Sheet = {
-  birthday: new BirthdayOccurrence({
+  birthday: BirthdayOccurrence.make({
     date: '2026-10-05',
-    record: new BirthdayRecord({ day: 5, displayName: 'Mara', id: 'mara', month: 10, sources: [] }),
+    record: BirthdayRecord.make({
+      day: 5,
+      displayName: 'Mara',
+      id: 'mara',
+      month: 10,
+      sources: [],
+    }),
   }),
   kind: 'birthday',
 };

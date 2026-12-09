@@ -134,7 +134,7 @@ const make: Effect.Effect<
 export class AppleCalendarEvents extends Context.Service<
   AppleCalendarEvents,
   AppleCalendarEventsShape
->()('sync/AppleCalendarEvents') {
+>()('@calendar/sync/appleCalendarEvents') {
   static readonly layer: Layer.Layer<
     AppleCalendarEvents,
     never,

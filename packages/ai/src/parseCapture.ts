@@ -62,7 +62,7 @@ export const captureOn =
   ): CaptureJob =>
   async (source, { onPhase, recognizer, referenceDate, timeZone }) => {
     if ((await model.status()) !== 'ready') {
-      throw new ModelUnavailableError({ message: "The Assistant's model is not ready." });
+      throw ModelUnavailableError.make({ message: "The Assistant's model is not ready." });
     }
 
     let raw: string;

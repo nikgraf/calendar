@@ -47,9 +47,17 @@ resolves the same `vitest` through the workspace override.
 - Lives at `effect/Schema`. `Schema.Literals` takes an **array**
   (`Schema.Literals(['a', 'b'])`). Decoding via
   `Schema.decodeUnknownEffect` / `decodeUnknownSync`, encoding via
-  `Schema.encodeSync`. Error classes: `Schema.Error` / `Schema.TaggedError`;
-  plain tagged errors via `Data.TaggedError`.
-- `Schema.Class` instances spread cleanly (`new X({ ...existing, field })`)
+  `Schema.encodeSync`. Error classes: `Schema.TaggedError`, never
+  `Data.TaggedError` (Oxlint's `prefer-schema-tagged-error`), with the
+  brand like every Schema class
+  (`Schema.TaggedError<X, { readonly brand: unique symbol }>()('X', {...})`,
+  or `schema-class-missing-brand` fails), built with `X.make(...)`; a
+  `cause` field is `Schema.Defect()`.
+- JSON inside Effect code goes through Schema:
+  `Schema.fromJsonString(schema)`. `Schema.UnknownFromJsonString` is
+  internal in 4.1.4 and missing from the types; use
+  `Schema.fromJsonString(Schema.Unknown)`.
+- `Schema.Class` instances spread cleanly (`X.make({ ...existing, field })`)
   — used everywhere for record updates.
 - With `exactOptionalPropertyTypes`, building values for
   `Schema.optional(...)` fields sometimes needs conditional spreads
@@ -111,8 +119,16 @@ resolves the same `vitest` through the workspace override.
   (`__rewriteRelativeImportExtension`) that **Metro cannot parse** → the
   repo has a hand-rolled `runMigrations` (`packages/db/src/migrate.ts`)
   compatible with the same `effect_sql_migrations` table.
-- `ResolvedMigration` tuples: the third element is a **loader whose result
-  is the migration effect** — wrap with `Effect.succeed(migrationEffect)`.
+- Migration tuples (`Migration` in `packages/db/src/migrations.ts`, typed
+  in place of Effect's `ResolvedMigration`, whose loader is `any`): the
+  third element is a **loader whose result is the migration effect** —
+  wrap with `Effect.succeed(migrationEffect)`.
+- A query's rows are decoded, never asserted: ``sql`…`.pipe(rowsOf(Row))``
+  (`packages/db/src/sqlRows.ts`), not ``sql<Row>`…` `` (Oxlint's
+  `sql-tagged-row-type-to-sql-schema`). A row that fails its schema dies.
+  The decode runs as Effect steps, so a test that counts on a forked fiber
+  not running before it yields pins that with `Scheduler.MaxOpsBeforeYield`
+  (`noYield` in `mutations.move.test.ts`).
 - iOS driver deep import: `@effect/sql-sqlite-react-native/SqliteClient`.
 
 ## Misc

@@ -15,22 +15,21 @@ it.prop(
   'offered slots fit the requested duration and bounds, avoid busy time and ignore input order',
   { busy: Busy, duration: Duration },
   ({ busy, duration }) => {
-    const events = busy.map(
-      (interval, index) =>
-        new EventRecord({
-          accountId: 'account',
-          calendarId: 'calendar',
-          endUtc: midnight + (interval.start + interval.duration) * 60_000,
-          etag: null,
-          id: String(index),
-          isAllDay: false,
-          startUtc: midnight + interval.start * 60_000,
-          status: 'confirmed',
-          syncedAt: 0,
-          syncStatus: 'synced',
-          title: 'Busy',
-          updatedAt: 0,
-        }),
+    const events = busy.map((interval, index) =>
+      EventRecord.make({
+        accountId: 'account',
+        calendarId: 'calendar',
+        endUtc: midnight + (interval.start + interval.duration) * 60_000,
+        etag: null,
+        id: String(index),
+        isAllDay: false,
+        startUtc: midnight + interval.start * 60_000,
+        status: 'confirmed',
+        syncedAt: 0,
+        syncStatus: 'synced',
+        title: 'Busy',
+        updatedAt: 0,
+      }),
     );
     const constraints = {
       durationMinutes: duration,

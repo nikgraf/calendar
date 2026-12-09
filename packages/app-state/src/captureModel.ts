@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import {
   ModelUnavailableError,
   type CaptureJob,
@@ -76,7 +77,7 @@ export const runCapture = async (
     });
   } catch (error) {
     emit(
-      error instanceof ModelUnavailableError
+      Schema.is(ModelUnavailableError)(error)
         ? { kind: 'unavailable' }
         : { kind: 'error', message: "That couldn't be read — try again." },
     );

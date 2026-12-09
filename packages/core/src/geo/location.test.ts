@@ -13,7 +13,7 @@ import {
   withConsistentGeo,
 } from './location.ts';
 
-const geo = new GeoLocation({
+const geo = GeoLocation.make({
   lat: 37.7823,
   lng: -122.4076,
   name: 'Blue Bottle Coffee',
@@ -21,7 +21,7 @@ const geo = new GeoLocation({
 });
 
 const record = (fields: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     endUtc: 2,
@@ -98,12 +98,12 @@ describe('extended property codec', () => {
   });
 
   it('clears the name key on a patch when the place has no name', () => {
-    const unnamed = new GeoLocation({ lat: 1, lng: 2, source: 'Somewhere' });
+    const unnamed = GeoLocation.make({ lat: 1, lng: 2, source: 'Somewhere' });
     expect(encodeGeoProperties(unnamed, { forPatch: true })[GEO_PROPERTY_KEYS.name]).toBeNull();
   });
 
   it('refuses a source Google would truncate', () => {
-    const long = new GeoLocation({ lat: 1, lng: 2, source: 'x'.repeat(1025) });
+    const long = GeoLocation.make({ lat: 1, lng: 2, source: 'x'.repeat(1025) });
     expect(encodeGeoProperties(long, { forPatch: false })).toEqual({});
   });
 

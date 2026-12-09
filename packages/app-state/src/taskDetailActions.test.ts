@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { taskDetailAction } from './taskDetailActions.ts';
 
 const reminder = (overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'apple-reminders',
     id: 'reminder',
     listId: 'home',

@@ -374,10 +374,18 @@ was cut (pruned 2026-11-17).
   unread); this replaces #326's rejection of `@effect/tsgo`. The
   `prepare` patch (Oxlint and tsrs) takes only some versions, so it is
   pinned exactly and moves with vite-plus, by hand (#436; the pair in
-  `AGENTS.md`). `lazy-effect` (seam members stay calls) and
-  `unstable-api-usage` (rpc/sql by design) are off.
+  `AGENTS.md`). `unstable-api-usage` (rpc/sql by design) is off.
   Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
   past 0.76.0). Open: the Effect language-service plugin for editors.
+- **Effect's rules beyond the preset** (2026-12-09, #438) — the rules of
+  Effect's other presets that hold Effect code to Effect's tools come on
+  as errors, `lazy-effect` too (members without arguments are Effect
+  values; #433 kept them calls). Rows are decoded by `rowsOf`, a failure
+  a defect; errors are branded `Schema.TaggedError`s. Rejected: the
+  rules that put Effect into plain code (Effect's Array/String, no
+  `async`, Date/JSON/timers outside an Effect), `strict-boolean-expressions`,
+  `SqlSchema` per query (a Request schema each). Open:
+  `strict-effect-provide` and `yield-in-call-argument` are off in tests.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review
@@ -1528,6 +1536,16 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **The microphone shows what it hears: a halo, a stop square, "no
+  sound"** (2026-12-09, #435) — listening, the red disc carries a stop
+  square and two rings that swell with the level, which comes through
+  the speech seam beside the words (the Mac measures its worklet's
+  samples, the iPhone each tapped buffer: a native event). No signal at
+  all for 3 s (under −120 dBFS, counted only between levels) says "No
+  sound is arriving". Rejected: a ring that pulses by itself, a waveform
+  bar and a tide along the sheet (the canvas's other two), a second
+  audio tap, a quiet-room threshold. Open: the level under Voice
+  Isolation on a phone; the iPhone's event has not run on a device.
 - **Capture reads an image as text first, measured** (2026-12-08,
   #424) — Vision's reading goes to the model, not the image: on v6 with
   Qwen3.5 0.8B's own vision tower, 22 drawn images read 17 right through

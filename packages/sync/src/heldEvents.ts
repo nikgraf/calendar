@@ -83,13 +83,13 @@ export const withAnswers = (
   if (!answered || !base.attendees) {
     return base;
   }
-  return new EventRecord({
+  return EventRecord.make({
     ...base,
     attendees: base.attendees.map((attendee) => {
       const mine = responseOf(answered, attendee.email);
       return mine === undefined || mine === responseOf(old?.attendees, attendee.email)
         ? attendee
-        : new Attendee({ ...attendee, responseStatus: mine });
+        : Attendee.make({ ...attendee, responseStatus: mine });
     }),
   });
 };
@@ -163,7 +163,7 @@ export const ownVersion = (op: PendingOp): EventRecord | undefined => {
   const own = [...Object.keys(changedFields(basePayload, payload)), ...(op.changed ?? [])].filter(
     (field) => field !== 'attendees' || op.attendeesChanged === true,
   );
-  return new EventRecord({
+  return EventRecord.make({
     ...beforePayload,
     ...Object.fromEntries(own.map((field) => [field, mine[field]])),
     syncStatus: 'pending',
@@ -233,7 +233,7 @@ export const makeHeldEvents = (deps: HeldEventDeps): HeldEvents => {
         return;
       }
       if (yield* eventRepo.getById(event.accountId, event.calendarId, event.eventId)) {
-        yield* eventRepo.upsertMany([new EventRecord({ ...last.payload, syncStatus: 'pending' })]);
+        yield* eventRepo.upsertMany([EventRecord.make({ ...last.payload, syncStatus: 'pending' })]);
       }
     });
 
@@ -341,7 +341,7 @@ export const makeHeldEvents = (deps: HeldEventDeps): HeldEvents => {
       }
       // Few events are held at a time: their ops are read once per page.
       const queued = new Map<string, Array<PendingOp>>();
-      for (const op of yield* pendingOpRepo.listAll()) {
+      for (const op of yield* pendingOpRepo.listAll) {
         if (op.accountId === accountId && op.calendarId === calendarId) {
           queued.set(op.eventId, [...(queued.get(op.eventId) ?? []), op]);
         }

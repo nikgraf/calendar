@@ -1,5 +1,6 @@
 import {
   heardFromSegments,
+  levelsOf,
   MicrophoneDeniedError,
   type SpeechStart,
   SpeechUnsupportedError,
@@ -12,13 +13,16 @@ import { toPcm16 } from './pcm16.ts';
 const SAMPLE_RATE = 16_000;
 /** The audio goes to the helper in blocks this long: the worklet's 8 ms ones would flood the pipe. */
 const BLOCK_MS = 100;
+/** The microphone's level is told every 32 ms: often enough for a meter that follows the voice. */
+const LEVEL_SAMPLES = 512;
 
 /**
  * Desktop dictation: the renderer owns the microphone (getUserMedia +
  * an inline AudioWorklet collecting mono PCM) and streams it to the Swift
  * helper as it is recorded; the helper's recognisers send the words back
  * as they are said, and read each phrase whole when it ends, listening on
- * (`read`) or closing the microphone with it (`finish`). Same
+ * (`read`) or closing the microphone with it (`finish`). The microphone's
+ * level is measured here, from the samples on their way out. Same
  * seam as apps/ios/src/appleSpeech.ts: availability is decided by
  * attempting prepare, and the audio never outlives the phrase.
  */
@@ -74,10 +78,10 @@ let preparedFor: string | undefined;
 const prepareIn = async (locale: string, second: string) => {
   const result = await window.calendarBridge.modelPrepareSpeech(locale, second);
   if (result.denied) {
-    throw new MicrophoneDeniedError({ message: 'Microphone access was declined.' });
+    throw MicrophoneDeniedError.make({ message: 'Microphone access was declined.' });
   }
   if (!result.prepared) {
-    throw new SpeechUnsupportedError({ message: 'Dictation assets are unavailable.' });
+    throw SpeechUnsupportedError.make({ message: 'Dictation assets are unavailable.' });
   }
   preparedFor = `${locale} ${second}`;
 };
@@ -145,7 +149,7 @@ export const desktopSpeech: SpeechToText = {
         };
   },
 
-  start: async ({ onLost, onWords, signal }) => {
+  start: async ({ onLevel, onLost, onWords, signal }) => {
     const locale = dictationLocale();
     const second = secondLanguage.get();
     // Before the microphone opens: a language picked meanwhile may take a
@@ -175,7 +179,7 @@ export const desktopSpeech: SpeechToText = {
         },
       });
     } catch {
-      throw new MicrophoneDeniedError({ message: 'Microphone access was declined.' });
+      throw MicrophoneDeniedError.make({ message: 'Microphone access was declined.' });
     }
     let context: AudioContext | undefined;
     let started: { readonly session: number; readonly sources: SpeechStart['sources'] } | undefined;
@@ -237,7 +241,10 @@ export const desktopSpeech: SpeechToText = {
       block = [];
       blockLength = 0;
     };
+    // The level the microphone's meter shows, from the same samples.
+    const hear = onLevel === undefined ? undefined : levelsOf(LEVEL_SAMPLES, onLevel);
     collector.port.onmessage = (message: MessageEvent<Float32Array>) => {
+      hear?.(message.data);
       block.push(message.data);
       blockLength += message.data.length;
       if (blockLength >= blockSize) {

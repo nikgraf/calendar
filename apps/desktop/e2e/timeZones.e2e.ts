@@ -9,7 +9,7 @@ const todayAt = (hour: number): number => {
   return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour);
 };
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'e2e@example.com',
@@ -19,7 +19,7 @@ const account = new Account({
   tasksEnabled: false,
 });
 
-const calendar = new CalendarInfo({
+const calendar = CalendarInfo.make({
   accessRole: 'owner',
   accountId: 'acc-e2e',
   colorHex: '#3b82f6',
@@ -42,7 +42,7 @@ const seed = {
     timeZones: { primary: 'device', zones: ['device', 'Asia/Kolkata', 'Asia/Tokyo'] },
   },
   events: [
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       calendarId: 'cal-work',
       endUtc: todayAt(13),

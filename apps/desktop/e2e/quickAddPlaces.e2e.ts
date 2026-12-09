@@ -14,7 +14,7 @@ import type { PageKit } from './page.ts';
 // after a place the name took, never taken unasked.
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-const CENTRAL = new GeoLocation({
+const CENTRAL = GeoLocation.make({
   lat: 48.2105,
   lng: 16.3655,
   name: 'Café Central',
@@ -23,7 +23,7 @@ const CENTRAL = new GeoLocation({
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -34,7 +34,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',
@@ -48,7 +48,7 @@ const seed = {
   ],
   events: [
     // A coffee three weeks back, at a place with coordinates: the history.
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       calendarId: 'cal-e2e',
       endUtc: Date.now() - 21 * DAY_MS + HOUR_MS,

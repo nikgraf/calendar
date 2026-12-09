@@ -1,10 +1,10 @@
 import { type BridgeTransport, bridgeMessage, changesFromSubscription } from '@calendar/core';
-import { Context, Data, Effect, Schema, Stream } from 'effect';
+import { Context, Effect, Schema, Stream } from 'effect';
 import {
   BirthdaysResult,
   CONTACTS_CHANGED_EVENT,
   CONTACTS_METHODS,
-  type ContactsAuthorization,
+  ContactsAuthorization,
   type DeviceBirthdayJson,
   type DeviceContactJson,
   RequestAccessResult,
@@ -13,20 +13,29 @@ import {
 } from './protocol.ts';
 
 /** Contacts access is missing (denied/restricted/not asked yet). */
-export class ContactsAccessError extends Data.TaggedError('ContactsAccessError')<{
-  readonly authorization: ContactsAuthorization;
-}> {}
+export class ContactsAccessError extends Schema.TaggedError<
+  ContactsAccessError,
+  { readonly brand: unique symbol }
+>()('ContactsAccessError', {
+  authorization: ContactsAuthorization,
+}) {}
 
 /** No native Contacts bridge on this build/platform (helper missing, module absent). */
-export class ContactsUnavailableError extends Data.TaggedError('ContactsUnavailableError')<{
-  readonly message: string;
-}> {}
+export class ContactsUnavailableError extends Schema.TaggedError<
+  ContactsUnavailableError,
+  { readonly brand: unique symbol }
+>()('ContactsUnavailableError', {
+  message: Schema.String,
+}) {}
 
 /** The bridge answered with an error (fetch failure, bad response, …). */
-export class ContactsRequestError extends Data.TaggedError('ContactsRequestError')<{
-  readonly message: string;
-  readonly method: string;
-}> {}
+export class ContactsRequestError extends Schema.TaggedError<
+  ContactsRequestError,
+  { readonly brand: unique symbol }
+>()('ContactsRequestError', {
+  message: Schema.String,
+  method: Schema.String,
+}) {}
 
 export type ContactsError = ContactsAccessError | ContactsRequestError | ContactsUnavailableError;
 
@@ -47,7 +56,7 @@ export const contactsReadable = (authorization: ContactsAuthorization): boolean 
 
 export interface ContactsClientShape {
   /** Every contact with a birthday, email or not. */
-  readonly birthdays: () => Effect.Effect<ReadonlyArray<DeviceBirthdayJson>, ContactsError>;
+  readonly birthdays: Effect.Effect<ReadonlyArray<DeviceBirthdayJson>, ContactsError>;
   /**
    * Fires whenever the device address book changed (any app) — a hint
    * to refetch the snapshot, not a correctness mechanism. Empty where
@@ -55,14 +64,14 @@ export interface ContactsClientShape {
    */
   readonly changes: Stream.Stream<void>;
   /** Triggers the OS prompt when undetermined; resolves to the outcome. */
-  readonly requestAccess: () => Effect.Effect<boolean, ContactsError>;
+  readonly requestAccess: Effect.Effect<boolean, ContactsError>;
   /** Every contact with an email, one row per address. */
-  readonly snapshot: () => Effect.Effect<ReadonlyArray<DeviceContactJson>, ContactsError>;
-  readonly status: () => Effect.Effect<ContactsAuthorization, ContactsError>;
+  readonly snapshot: Effect.Effect<ReadonlyArray<DeviceContactJson>, ContactsError>;
+  readonly status: Effect.Effect<ContactsAuthorization, ContactsError>;
 }
 
 export class ContactsClient extends Context.Service<ContactsClient, ContactsClientShape>()(
-  'contacts/ContactsClient',
+  '@calendar/contacts/client/ContactsClient',
 ) {}
 
 /**
@@ -85,35 +94,35 @@ export const makeContactsClient = (
         // so they surface as the typed error callers act on.
         if (message.startsWith('accessDenied: ')) {
           const status = message.slice('accessDenied: '.length);
-          return new ContactsAccessError({
+          return ContactsAccessError.make({
             authorization: isAuthorization(status) ? status : 'denied',
           });
         }
         if (message.includes('helper unavailable')) {
-          return new ContactsUnavailableError({ message });
+          return ContactsUnavailableError.make({ message });
         }
-        return new ContactsRequestError({ message, method });
+        return ContactsRequestError.make({ message, method });
       },
       try: () => invoke(method),
     }).pipe(
       Effect.flatMap((raw) =>
         Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError(
-            (error) =>
-              new ContactsRequestError({ message: `bad response: ${String(error)}`, method }),
+          Effect.mapError((error) =>
+            ContactsRequestError.make({ message: `bad response: ${String(error)}`, method }),
           ),
         ),
       ),
     );
 
   return {
-    birthdays: () =>
-      Effect.map(call(CONTACTS_METHODS.birthdays, BirthdaysResult), (r) => r.birthdays),
+    birthdays: Effect.map(call(CONTACTS_METHODS.birthdays, BirthdaysResult), (r) => r.birthdays),
     changes,
-    requestAccess: () =>
-      Effect.map(call(CONTACTS_METHODS.requestAccess, RequestAccessResult), (r) => r.granted),
-    snapshot: () => Effect.map(call(CONTACTS_METHODS.snapshot, SnapshotResult), (r) => r.contacts),
-    status: () => Effect.map(call(CONTACTS_METHODS.status, StatusResult), (r) => r.authorization),
+    requestAccess: Effect.map(
+      call(CONTACTS_METHODS.requestAccess, RequestAccessResult),
+      (r) => r.granted,
+    ),
+    snapshot: Effect.map(call(CONTACTS_METHODS.snapshot, SnapshotResult), (r) => r.contacts),
+    status: Effect.map(call(CONTACTS_METHODS.status, StatusResult), (r) => r.authorization),
   };
 };
 
@@ -124,13 +133,13 @@ export const makeContactsClient = (
  */
 export const unavailableContactsClient = (reason: string): ContactsClientShape => {
   const fail = <A>(): Effect.Effect<A, ContactsError> =>
-    Effect.fail(new ContactsUnavailableError({ message: reason }));
+    Effect.fail(ContactsUnavailableError.make({ message: reason }));
   return {
-    birthdays: () => fail(),
+    birthdays: fail(),
     changes: Stream.empty,
-    requestAccess: () => fail(),
-    snapshot: () => fail(),
-    status: () => Effect.succeed('unavailable' as const),
+    requestAccess: fail(),
+    snapshot: fail(),
+    status: Effect.succeed('unavailable' as const),
   };
 };
 

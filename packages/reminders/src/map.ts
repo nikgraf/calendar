@@ -30,7 +30,7 @@ export const priorityToEventKit = (priority: TaskPriority | undefined | null): n
 };
 
 export const mapReminderList = (list: ReminderListJson, accountId: string): TaskListInfo =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId,
     ...(list.colorHex === undefined ? {} : { colorHex: list.colorHex }),
     id: list.id,
@@ -45,7 +45,7 @@ export const mapReminderList = (list: ReminderListJson, accountId: string): Task
 export const mapReminder = (reminder: ReminderJson, accountId: string): TaskRecord => {
   const priority = priorityFromEventKit(reminder.priority);
   const recurrence = reminder.recurrence;
-  return new TaskRecord({
+  return TaskRecord.make({
     accountId,
     ...(reminder.alarms.length > 0 ? { alarms: reminder.alarms } : {}),
     ...(reminder.completedAt === undefined ? {} : { completedAt: reminder.completedAt }),

@@ -121,6 +121,14 @@ A temporary edit, never committed:
 - A model server that does not answer: choose Ollama in Settings with
   nothing listening on its port; one without the model: a fake server
   that lists none (`apps/desktop/e2e/modelProvider.e2e.ts` has one).
+- A microphone that picks nothing up ("No sound is arriving"): on the
+  desktop the launch option `microphone: { dead: true, phrases: [] }`,
+  no edit needed; on iOS, in `apps/ios/src/fixtureSpeech.ts`, `ROOM_DB =
+  -160` and `let turn = SCRIPT.length`, then wait 4 s after the tap.
+- The microphone's halo mid-word, iOS: stills miss it. Take a burst
+  (`xcrun simctl io "$UDID" screenshot` sixteen times, 0.25 s apart, in
+  a background loop started just before the tap) and keep the frame
+  where it is widest; the fixture's voice lasts about 2 s per phrase.
 - Layout: a temporary absolute overlay with red borders shows where boxes
   sit; measure the PNG with `sharp` (a root dev dependency).
 

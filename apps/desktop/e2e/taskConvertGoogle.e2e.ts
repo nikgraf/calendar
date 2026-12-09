@@ -87,7 +87,7 @@ const googleFixture: GoogleFixture = {
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -96,7 +96,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: true,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Reminders',
@@ -110,7 +110,7 @@ const seed = {
   calendars: [],
   events: [],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#ff0000',
       id: 'ek-list-1',
@@ -120,7 +120,7 @@ const seed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: isoToday,
       dueTime: '14:00',

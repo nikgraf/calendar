@@ -1,6 +1,6 @@
 import { DeviceSettingsRepo, deviceSettingsKey, SETTINGS_DOCUMENT_KEYS } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
   BIRTHDAY_REMINDER_OVERRIDES_KEY,
@@ -118,7 +118,8 @@ describe('buildSettingsDocument', () => {
         },
         { kind: 'apple-reminders', taskLists: [{ title: 'Groceries', visible: false }] },
       ]);
-      expect(JSON.stringify(document)).not.toMatch(/token/i);
+      const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(document);
+      expect(text).not.toMatch(/token/i);
     }).pipe(Effect.provide(layer));
   });
 

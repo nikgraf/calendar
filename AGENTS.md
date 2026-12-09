@@ -314,8 +314,11 @@ commits by staging deliberately.
   `tsconfig.json`: outside a tsconfig, the type-aware linter would lint
   with TypeScript's non-strict defaults and call a needed `!` unnecessary.
 - Oxlint runs Effect's recommended rules (`@effect/tsgo`'s preset in
-  `vite.config.ts`, every one an error; `lazy-effect` and
-  `unstable-api-usage` are off, with the reasons beside them). They work
+  `vite.config.ts`, every one an error, with the rules beyond it that
+  fit and why the rest stay off). A service member that takes no
+  argument is an Effect value, not a thunk (`lazy-effect`): a fake reads
+  its state inside the Effect (`Effect.sync`), never when it is built,
+  and an implementation does no work outside it (`Effect.suspend`). They work
   only once `effect-tsgo patch --oxlint --tsrs` (the root `prepare`, run by
   `pnpm install`) has patched the Oxlint that vite-plus bundles and tsrs,
   its type-aware linter since vite-plus 1.7: an unpatched Oxlint fails
@@ -326,7 +329,9 @@ commits by staging deliberately.
   1.9's Oxlint 1.96 and tsrs 7.1.0-beta.tsrs7, and Oxlint 1.97 (vite-plus
   1.10) waits for a release that names it. Schema classes carry a brand
   (`Schema.Class<X, { readonly brand: unique symbol }>`): build one with
-  `new X(...)`, never an object literal or a spread.
+  `X.make(...)` (`new-schema-class`; it checks the fields as `new` does,
+  and hands back an instance it is given unchanged), never an object
+  literal or a spread.
 - `pnpm knip` (`knip.config.ts`) fails on a file nothing reaches, an export
   nothing reads, and a dependency nothing imports or an import nothing
   declares. Delete dead code rather than ignore it. An entry point knip

@@ -119,10 +119,10 @@ const makeLayer = (sent: Array<Sent>, overrides: Partial<GoogleCalendarClientSha
     Layer.provideMerge(Layer.succeed(GoogleTasksClient, stubTasksClient)),
   );
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
-const email = (minutes: number) => new ReminderOverride({ method: 'email', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
+const email = (minutes: number) => ReminderOverride.make({ method: 'email', minutes });
 
-const custom = new EventReminders({ overrides: [email(60), popup(30)], useDefault: false });
+const custom = EventReminders.make({ overrides: [email(60), popup(30)], useDefault: false });
 const customWire = {
   overrides: [
     { method: 'email', minutes: 60 },
@@ -131,7 +131,7 @@ const customWire = {
   useDefault: false,
 };
 
-const single = new EventRecord({
+const single = EventRecord.make({
   accountId: 'acc-1',
   calendarId: 'cal-1',
   endUtc: Date.parse('2026-07-08T11:00:00Z'),
@@ -148,7 +148,7 @@ const single = new EventRecord({
   updatedAt: 1,
 });
 
-const master = new EventRecord({
+const master = EventRecord.make({
   ...single,
   endUtc: Date.parse('2026-07-01T10:00:00Z'),
   etag: '"m-1"',
@@ -161,7 +161,7 @@ const master = new EventRecord({
 const seed = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -173,7 +173,7 @@ const seed = Effect.gen(function* () {
   );
   const calendars = yield* CalendarRepo;
   yield* calendars.upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -204,7 +204,7 @@ describe('EventMutations reminders', () => {
         ...target,
         endUtc: Date.parse('2026-07-09T11:00:00Z'),
         isAllDay: false,
-        reminders: new EventReminders({
+        reminders: EventReminders.make({
           overrides: [email(60), popup(30), popup(30)],
           useDefault: false,
         }),
@@ -213,7 +213,7 @@ describe('EventMutations reminders', () => {
         title: 'Kickoff',
       });
       expect(record.reminders).toEqual(custom);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toHaveLength(1);
       expect(sent[0]!.event.reminders).toEqual(customWire);
     }).pipe(noYield, Effect.provide(makeLayer(sent)));
@@ -234,7 +234,7 @@ describe('EventMutations reminders', () => {
           startUtc: Date.parse('2026-07-09T10:00:00Z'),
           title: 'Focus',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect('reminders' in sent[0]!.event).toBe(false);
       }).pipe(noYield, Effect.provide(makeLayer(sent)));
     },
@@ -252,19 +252,19 @@ describe('EventMutations reminders', () => {
         eventId: 'evt-single',
       });
       expect((yield* rowOf('evt-single'))?.reminders).toEqual(custom);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toHaveLength(1);
       expect('reminders' in sent[0]!.event).toBe(false);
 
       // "None" is a value of its own, distinct from the calendar default.
-      const none = new EventReminders({ overrides: [], useDefault: false });
+      const none = EventReminders.make({ overrides: [], useDefault: false });
       yield* mutations.updateEvent({
         ...target,
         changes: { reminders: none },
         eventId: 'evt-single',
       });
       expect((yield* rowOf('evt-single'))?.reminders).toEqual(none);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent[1]!.event.reminders).toEqual({ overrides: [], useDefault: false });
     }).pipe(noYield, Effect.provide(makeLayer(sent)));
   });
@@ -274,7 +274,7 @@ describe('EventMutations reminders', () => {
     return Effect.gen(function* () {
       yield* seed;
       const mutations = yield* EventMutations;
-      const reset = new EventReminders({ overrides: [], useDefault: true });
+      const reset = EventReminders.make({ overrides: [], useDefault: true });
       yield* mutations.updateEvent({
         ...target,
         changes: { reminders: reset },
@@ -285,10 +285,10 @@ describe('EventMutations reminders', () => {
         changes: { title: 'Later' },
         eventId: 'evt-single',
       });
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops).toHaveLength(1);
       expect(ops[0]!.remindersChanged).toBe(true);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(sent).toHaveLength(1);
       expect(sent[0]!.event.reminders).toEqual({ overrides: [], useDefault: true });
       expect(sent[0]!.event.summary).toBe('Later');
@@ -313,7 +313,7 @@ describe('EventMutations reminders', () => {
         changes: { reminders: custom },
         eventId: record.id,
       });
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops.map((op) => op.kind)).toEqual(['create']);
       expect(ops[0]!.remindersChanged).toBeUndefined();
       expect(ops[0]!.payload?.reminders).toEqual(custom);
@@ -341,17 +341,17 @@ describe('EventMutations reminders', () => {
           scope: 'series',
         });
         expect((yield* rowOf('master1'))?.reminders).toEqual(custom);
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(sent.at(-1)!.event.reminders).toEqual(customWire);
 
-        const none = new EventReminders({ overrides: [], useDefault: false });
+        const none = EventReminders.make({ overrides: [], useDefault: false });
         yield* mutations.updateRecurring({
           ...recurring,
           changes: { reminders: none },
           scope: 'instance',
         });
         expect((yield* rowOf('master1_20260704T090000Z'))?.reminders).toEqual(none);
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(sent.at(-1)!.event.reminders).toEqual({ overrides: [], useDefault: false });
 
         yield* mutations.updateRecurring({
@@ -359,7 +359,7 @@ describe('EventMutations reminders', () => {
           changes: { title: 'Split' },
           scope: 'following',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const inserted = sent.find((entry) => entry.kind === 'insert');
         expect(inserted?.event.reminders).toEqual(customWire);
       }).pipe(noYield, Effect.provide(makeLayer(sent)));

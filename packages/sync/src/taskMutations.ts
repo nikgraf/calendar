@@ -87,14 +87,14 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
     Effect.gen(function* () {
       const lists = yield* taskRepo.listLists(accountId);
       if (!lists.some((list) => list.id === taskListId)) {
-        return yield* new TaskListNotFoundError({ taskListId });
+        return yield* TaskListNotFoundError.make({ taskListId });
       }
       const now = yield* Clock.currentTimeMillis;
       // The Tasks API assigns ids server-side (no client ids like
       // events): a temp id keeps the optimistic row addressable until
       // the push swaps it.
       const tempId = `local-${generateEventId()}`;
-      const record = new TaskRecord({
+      const record = TaskRecord.make({
         accountId,
         ...(dueDate === undefined ? {} : { dueDate }),
         id: tempId,
@@ -108,7 +108,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       });
       yield* taskRepo.insertLocal(record);
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           calendarId: taskListId,
@@ -162,7 +162,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       }
       const now = yield* Clock.currentTimeMillis;
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           calendarId: taskListId,
@@ -186,7 +186,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
     Effect.filterOrFail(
       taskRepo.get(accountId, taskListId, taskId),
       (row) => row !== undefined,
-      () => new TaskNotFoundError({ taskId }),
+      () => TaskNotFoundError.make({ taskId }),
     );
 
   return {
@@ -194,7 +194,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       Effect.gen(function* () {
         const window = yield* taskRepo.listLists(accountId);
         if (!window.some((list) => list.id === taskListId)) {
-          return yield* new TaskNotFoundError({ taskId });
+          return yield* TaskNotFoundError.make({ taskId });
         }
         yield* shown(accountId, taskListId, taskId);
         const now = yield* Clock.currentTimeMillis;
@@ -215,7 +215,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           }
         }
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             // Op identity reuses the event columns as opaque ids, like
@@ -252,15 +252,15 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       Effect.gen(function* () {
         const source = yield* taskRepo.get(accountId, taskListId, taskId);
         if (!source) {
-          return yield* new TaskNotFoundError({ taskId });
+          return yield* TaskNotFoundError.make({ taskId });
         }
         const lists = yield* taskRepo.listLists(accountId);
         if (!lists.some((list) => list.id === targetTaskListId)) {
-          return yield* new TaskListNotFoundError({ taskListId: targetTaskListId });
+          return yield* TaskListNotFoundError.make({ taskListId: targetTaskListId });
         }
         const subtasks = yield* taskRepo.listSubtasks(accountId, taskListId, taskId);
         const ids = new Set([taskId, ...subtasks.map((subtask) => subtask.id)]);
-        const all = yield* pendingOpRepo.listAll();
+        const all = yield* pendingOpRepo.listAll;
         // The tasks Google has under it: a queued reorder may have taken one out.
         const nested = new Set(
           (yield* taskRepo.listCopies(accountId))
@@ -279,7 +279,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
               (ids.has(op.eventId) || op.taskParent === taskId || nested.has(op.eventId)),
           )
         ) {
-          return yield* new TaskCreatePendingError({
+          return yield* TaskCreatePendingError.make({
             message: 'A new order for this task is still being saved — move it again in a moment.',
             taskId,
           });
@@ -296,7 +296,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         // A create that went out may land in the source list after the
         // move: where the task ends up is not known until Google answers.
         if (queued.some((op) => op.kind === 'createTask' && op.dispatchedAt !== undefined)) {
-          return yield* new TaskCreatePendingError({
+          return yield* TaskCreatePendingError.make({
             message: 'This task is still being saved to Google — move it again in a moment.',
             taskId,
           });
@@ -309,7 +309,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           const { parentId, ...rest } = row;
           yield* taskRepo.removeTask(accountId, taskListId, row.id);
           yield* taskRepo.insertLocal(
-            new TaskRecord({
+            TaskRecord.make({
               ...rest,
               listId: targetTaskListId,
               ...(row.id === taskId || parentId === undefined ? {} : { parentId }),
@@ -323,7 +323,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         const unsentCreate = queued.some((op) => op.kind === 'createTask' && op.eventId === taskId);
         if (!unsentCreate) {
           yield* enqueue(
-            new PendingOp({
+            PendingOp.make({
               accountId,
               attempts: 0,
               calendarId: taskListId,
@@ -342,7 +342,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         // its parent); its subtasks' creates keep theirs.
         for (const op of queued) {
           yield* enqueue(
-            new PendingOp({
+            PendingOp.make({
               ...op,
               ...(op.eventId === taskId ? { taskParent: undefined } : {}),
               attempts: 0,
@@ -356,18 +356,18 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           );
         }
         const moved = yield* taskRepo.get(accountId, targetTaskListId, taskId);
-        return moved ?? new TaskRecord({ ...source, listId: targetTaskListId });
+        return moved ?? TaskRecord.make({ ...source, listId: targetTaskListId });
       }),
 
     reorderTask: ({ accountId, parentId, previousId, taskId, taskListId }) =>
       Effect.gen(function* () {
         const task = yield* taskRepo.get(accountId, taskListId, taskId);
         if (!task) {
-          return yield* new TaskNotFoundError({ taskId });
+          return yield* TaskNotFoundError.make({ taskId });
         }
         // Google has no id for these yet: nothing it could place, or place under.
         if (isTempId(taskId) || (parentId !== undefined && isTempId(parentId))) {
-          return yield* new TaskCreatePendingError({
+          return yield* TaskCreatePendingError.make({
             message: 'This task is still being saved to Google — move it again in a moment.',
             taskId,
           });
@@ -376,12 +376,12 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         // placed by is not settled yet: undoing it could not reach this row.
         const involved = new Set([taskId, task.parentId, parentId, previousId]);
         if (
-          (yield* pendingOpRepo.listAll()).some(
+          (yield* pendingOpRepo.listAll).some(
             (op) =>
               op.kind === 'moveTask' && op.accountId === accountId && involved.has(op.eventId),
           )
         ) {
-          return yield* new TaskCreatePendingError({
+          return yield* TaskCreatePendingError.make({
             message: 'A move to another list is still being saved — place it again in a moment.',
             taskId,
           });
@@ -389,11 +389,11 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         if (parentId !== undefined) {
           const parent = yield* taskRepo.get(accountId, taskListId, parentId);
           if (!parent) {
-            return yield* new TaskNotFoundError({ taskId: parentId });
+            return yield* TaskNotFoundError.make({ taskId: parentId });
           }
           // Google takes any depth; Google Tasks draws one level.
           if (parentId === taskId || parent.parentId !== undefined) {
-            return yield* new TaskHierarchyError({
+            return yield* TaskHierarchyError.make({
               message:
                 parentId === taskId
                   ? 'A task cannot be its own subtask.'
@@ -402,7 +402,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
             });
           }
           if ((yield* taskRepo.listSubtasks(accountId, taskListId, taskId)).length > 0) {
-            return yield* new TaskHierarchyError({
+            return yield* TaskHierarchyError.make({
               message: 'A task with subtasks cannot become a subtask.',
               taskId,
             });
@@ -412,7 +412,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           (sibling) => sibling.id !== taskId,
         );
         if (previousId !== undefined && !siblings.some((sibling) => sibling.id === previousId)) {
-          return yield* new TaskNotFoundError({ taskId: previousId });
+          return yield* TaskNotFoundError.make({ taskId: previousId });
         }
         // A sibling whose create is still queued is drawn last, and Google
         // cannot place after it: the task goes after the last one Google has.
@@ -453,7 +453,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           taskId,
         });
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             calendarId: taskListId,
@@ -493,7 +493,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           // an edit is a reason to try again now, not to inherit backoff.
           yield* pendingOpRepo.remove(pendingCreate.id);
           yield* enqueue(
-            new PendingOp({
+            PendingOp.make({
               ...pendingCreate,
               attempts: 0,
               id: generateEventId(),
@@ -530,7 +530,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           }),
         };
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             calendarId: taskListId,

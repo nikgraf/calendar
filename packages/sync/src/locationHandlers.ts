@@ -103,7 +103,7 @@ const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(Number.isFinite(value) ? value : min, min), max);
 
 const toGeo = (place: GeoPlaceJson, location: string): GeoLocation =>
-  new GeoLocation({ lat: place.lat, lng: place.lng, name: place.name, source: location });
+  GeoLocation.make({ lat: place.lat, lng: place.lng, name: place.name, source: location });
 
 /**
  * A place a search found, as a candidate: with the text a pick writes,
@@ -122,7 +122,7 @@ const foundCandidate =
     const name = place.name ?? text;
     return {
       ...(place.address ? { address: place.address } : {}),
-      geo: new GeoLocation({
+      geo: GeoLocation.make({
         lat: place.lat,
         lng: place.lng,
         name: place.name,
@@ -243,13 +243,8 @@ type LocationMethods =
  * limits are never in play. A missing bridge (e2e, old iOS dev client)
  * degrades to "no suggestions, no map" rather than an error.
  */
-export const locationHandlers: Pick<
-  BackendHandlers<
-    AppleCalendarEvents | DeviceSettingsRepo | EventRepo | GeoClient | LocationGeoRepo
-  >,
-  LocationMethods
-> = {
-  clearLocationCache: () => Effect.flatMap(LocationGeoRepo, (cache) => cache.clear()),
+export const locationHandlers = {
+  clearLocationCache: () => Effect.flatMap(LocationGeoRepo, (cache) => cache.clear),
 
   mapSnapshot: ({ appearance, height, lat, lng, rect, scale, width }) =>
     Effect.gen(function* () {
@@ -457,7 +452,7 @@ export const locationHandlers: Pick<
               Effect.flatMap(lookup, (place) => store(place && { ...place, remember: true })),
             );
           }
-          return new GeoLocation({ ...cached.geo, source: location });
+          return GeoLocation.make({ ...cached.geo, source: location });
         }
         if (cached && now - cached.resolvedAt < LOCATION_MISS_TTL_MS) {
           return null;
@@ -512,4 +507,9 @@ export const locationHandlers: Pick<
       );
       return withFoundSuggestions(rows, rankFoundPlaces(query, found, region), wanted);
     }),
-};
+} satisfies Pick<
+  BackendHandlers<
+    AppleCalendarEvents | DeviceSettingsRepo | EventRepo | GeoClient | LocationGeoRepo
+  >,
+  LocationMethods
+>;

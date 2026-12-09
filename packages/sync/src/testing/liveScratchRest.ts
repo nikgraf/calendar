@@ -39,6 +39,7 @@ export interface LiveOAuth {
   readonly refreshToken: string;
 }
 
+// oxlint-disable-next-line effecttsgo/extends-native-error -- this module is plain fetch, Effect-free on purpose: Node runs it as-is for the iOS sidecar (scripts/google-live-scratch.ts) and the desktop e2e, which throw and catch this by instanceof.
 export class LiveScratchError extends Error {
   readonly body: string;
   readonly status: number;

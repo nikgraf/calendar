@@ -6,7 +6,7 @@ import { FORM_DRAFT_ID, reportingEdits, threadPreviews } from './threadEditor.ts
 
 const TZ = 'Europe/Vienna';
 const calendar = (id: string, colorHex: string) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc',
     colorHex,
@@ -30,7 +30,7 @@ const todo: QuickAddItem = {
 const noExtras = { attendees: [], description: '', reminders: undefined };
 // A Reminders list keeps a time and has a color; a Google list keeps neither.
 const taskLists = [
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: 'apple-reminders',
     colorHex: '#ff9500',
     id: 'groceries',
@@ -38,7 +38,7 @@ const taskLists = [
     provider: 'apple',
     title: 'Groceries',
   }),
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: 'acc',
     id: 'errands',
     isVisible: true,

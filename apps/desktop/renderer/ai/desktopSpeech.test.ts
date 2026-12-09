@@ -405,6 +405,31 @@ describe('desktopSpeech streaming', () => {
     expect(main.finished).toEqual([1]);
   });
 
+  it('tells the microphone’s level every 512 samples, from what the worklet sent', async () => {
+    bridge();
+    const speech = await loadSpeech();
+    const levels: Array<number> = [];
+    const start = speech.start({ onLevel: (db) => levels.push(db), onWords: noWords });
+    grants[0]?.(fakeStream());
+    await start;
+    const node = nodes.at(-1);
+    // Three of the worklet's blocks are 384 samples: no level yet.
+    for (let block = 0; block < 3; block += 1) {
+      node?.port.onmessage?.({ data: new Float32Array(128).fill(0.1) });
+    }
+    expect(levels).toEqual([]);
+    // The fourth makes 512: a level of 0.1 all through is -20 dBFS.
+    node?.port.onmessage?.({ data: new Float32Array(128).fill(0.1) });
+    expect(levels).toHaveLength(1);
+    expect(levels[0]).toBeCloseTo(-20, 5);
+    // A dead microphone: every sample zero, digital silence.
+    for (let block = 0; block < 4; block += 1) {
+      node?.port.onmessage?.({ data: new Float32Array(128) });
+    }
+    expect(levels[1]).toBe(Number.NEGATIVE_INFINITY);
+    await speech.finish();
+  });
+
   it('keeps the other language’s reading of the phrase beside it', async () => {
     const main = bridge();
     main.hearOther('Lunch mit Anna');

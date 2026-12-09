@@ -362,6 +362,21 @@ from the moment the finger went down. A release acts as a tap only once
 its click comes (`micClick`; on iOS a tap under 130 ms clicks before it
 lifts): a touch that never becomes one, such as a swipe of the sheet that
 began on the microphone, undoes the listening it started (`tapNeverCame`).
+While it listens, the microphone's level comes through the seam beside
+the words (`start`'s `onLevel`, dBFS, ten times a second or more): on
+the Mac the renderer's own measure of the worklet's samples
+(`levelsOf`, every 32 ms), on iOS the module's `onLevel` event, one per
+recorded buffer. The hook turns it into two things. A meter outside
+React (`MicLevel`: `meterOf`, a quiet room rests, a voice at arm's
+length fills it), which the halo behind the microphone draws a frame at
+a time with core's `haloStep` / `haloLook` (the Mac's `MicButton`, a
+`requestAnimationFrame` loop; the iPhone's `MicHalo`, a Reanimated frame
+callback), so no render follows a level. And `noSound`: 3 s of levels
+that are all digital silence (`watchSound`; a muted input, a dead
+device), said in the status line. Silence is counted only between
+levels that arrive, so a binary without the event, a reading that
+pauses the tap or a stalled worklet never raises it; the halo then
+stays a still rim.
 
 **Native bridges** (`packages/reminders`, `packages/apple-calendar`,
 `packages/contacts`, `packages/geo`): each is one JSON protocol spoken by
@@ -2516,7 +2531,7 @@ gateway carries all of it. Details, limits and the threat model:
   bucketed with `groupByDate`.
 - **Birthdays** are a third all-day kind, not events: `getBirthdaysInRange`
   merges the Google People cache and the device snapshot
-  (`DeviceContacts.birthdays()`) by folded name + MM-DD
+  (`DeviceContacts.birthdays`) by folded name + MM-DD
   (`mergeBirthdays`, `birthdayMergeKey`), expands occurrences per day
   (Feb 29 lands on Feb 28 in common years), and both lanes draw a neutral
   chip with a fixed pink accent (`birthdayChipLabel`). The detail view

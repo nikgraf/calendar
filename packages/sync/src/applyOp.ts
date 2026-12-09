@@ -38,7 +38,7 @@ import {
   toGcalRemindersPatch,
   toGcalTimesPatch,
 } from '@calendar/google';
-import { Cause, Clock, Effect } from 'effect';
+import { Cause, Clock, DateTime, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { carryBase, restoreCarriedText } from './carriedText.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
@@ -250,7 +250,7 @@ const ownedFields = (
         const was = changed.some((guest) => guest.email === attendee.email)
           ? responseOf(before.attendees, attendee.email)
           : undefined;
-        return was === undefined ? attendee : new Attendee({ ...attendee, responseStatus: was });
+        return was === undefined ? attendee : Attendee.make({ ...attendee, responseStatus: was });
       }),
     };
   }
@@ -262,7 +262,7 @@ const ownedFields = (
     ...rest,
     attendees: before.attendees?.map((guest) => {
       const now = responseOf(current.attendees, guest.email);
-      return now === undefined ? guest : new Attendee({ ...guest, responseStatus: now });
+      return now === undefined ? guest : Attendee.make({ ...guest, responseStatus: now });
     }),
   };
 };
@@ -275,8 +275,8 @@ const ownedFields = (
  * with it.
  */
 export const retargetOp = (op: PendingOp, calendarId: string): PendingOp => {
-  const retarget = (record: EventRecord) => new EventRecord({ ...record, calendarId });
-  return new PendingOp({
+  const retarget = (record: EventRecord) => EventRecord.make({ ...record, calendarId });
+  return PendingOp.make({
     ...op,
     attempts: 0,
     beforeOverrides: op.beforeOverrides?.map((row) => retarget(row)),
@@ -416,7 +416,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const releasedStatus = (op: PendingOp): Effect.Effect<EventRecord['syncStatus'], SqlError> =>
     Effect.map(
-      Effect.all([othersQueued(op), pendingOpRepo.earlierInSeries(op)]),
+      Effect.all([othersQueued(op), pendingOpRepo.earlierInSeries(op)], { concurrency: 1 }),
       ([others, earlier]) =>
         others || earlier.some((entry) => entry.kind === 'move') ? 'pending' : 'synced',
     );
@@ -461,7 +461,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           if (other.payload && other.kind !== 'delete' && !derived) {
             yield* pendingOpRepo.setPayload(
               other.id,
-              new EventRecord({
+              EventRecord.make({
                 ...other.payload,
                 ...ownedFields(op, other.payload, before, payload),
               }),
@@ -475,7 +475,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // it puts back is Google's copy, which never held this change.
         return;
       }
-      if (isPulledCopy(yield* pendingOpRepo.listForEvent(op), current)) {
+      const eventOps = yield* pendingOpRepo.listForEvent(op);
+      if (isPulledCopy(eventOps, current)) {
         // Google's copy never held this change: nothing goes back.
         return;
       }
@@ -504,7 +505,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           other.basePayload !== undefined &&
           other.payload !== undefined,
       )?.payload;
-      const row = new EventRecord({
+      const row = EventRecord.make({
         ...(whole
           ? op.beforePayload
           : (waiting ?? {
@@ -560,7 +561,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       // A synced row here is Google's copy, put back already
       // (`restoreDropped`, keep-theirs) or never taken: it stays.
       if (!current || current.syncStatus === 'pending') {
-        const restored = new EventRecord({
+        const restored = EventRecord.make({
           ...op.beforePayload,
           calendarId: op.calendarId,
           id: op.eventId,
@@ -638,7 +639,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         if (!copy || !current) {
           return yield* held.refresh(op.accountId, op.eventId, op.id);
         }
-        yield* taskRepo.upsertTasks([placedTask(current, copy)], yield* Clock.currentTimeMillis);
+        const placedAt = yield* Clock.currentTimeMillis;
+        yield* taskRepo.upsertTasks([placedTask(current, copy)], placedAt);
         const rest = (yield* held.holders(op.accountId, op.eventId, op.id)).filter(
           (other) => other.kind === 'reorderTask' && other.calendarId === listId,
         );
@@ -742,7 +744,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (cameBack.size === 0) {
         return;
       }
-      const queued = (yield* pendingOpRepo.listAll()).filter(
+      const queued = (yield* pendingOpRepo.listAll).filter(
         (other) => other.id !== op.id && other.accountId === op.accountId,
       );
       for (const [id, place] of cameBack) {
@@ -754,7 +756,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         const subtasks = yield* taskRepo.listSubtasks(op.accountId, to, id);
         for (const moving of listId === to ? [] : row ? [row, ...subtasks] : subtasks) {
           yield* taskRepo.removeTask(op.accountId, to, moving.id);
-          yield* taskRepo.upsertTasks([new TaskRecord({ ...moving, listId })], now);
+          yield* taskRepo.upsertTasks([TaskRecord.make({ ...moving, listId })], now);
           // What its move back had re-queued for it in the source follows it.
           for (const other of yield* pendingOpRepo.listForTask(op.accountId, moving.id)) {
             if (other.id !== op.id && other.calendarId === to && other.kind !== 'moveTask') {
@@ -762,7 +764,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               // Behind the parent's move that takes it there.
               const behindAll = Math.max(...queued.map((entry) => entry.createdAt)) + 1;
               yield* pendingOpRepo.enqueue(
-                new PendingOp({
+                PendingOp.make({
                   ...other,
                   calendarId: listId,
                   createdAt: Math.max(other.createdAt, behindAll),
@@ -776,7 +778,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           const { parentId: _detached, ...rest } = row;
           yield* taskRepo.upsertTasks(
             [
-              new TaskRecord({
+              TaskRecord.make({
                 ...rest,
                 listId,
                 ...(place?.parentId === undefined ? {} : { parentId: place.parentId }),
@@ -830,7 +832,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // now leaves from the source, or, back to the source, has nothing left
         // to move and goes — re-keyed, it was a move into its own list, whose
         // answer took the task's row away.
-        const all = yield* pendingOpRepo.listAll();
+        const all = yield* pendingOpRepo.listAll;
         const at = all.findIndex((queued) => queued.id === op.id);
         // The parent Google has each of them under: a subtask deleted since
         // the move has no row, and its delete is found by it.
@@ -869,7 +871,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           const movesOn = other.kind === 'moveTask' && other.eventId === op.eventId;
           if (other.kind === 'moveTask' && other.targetTaskListId === to) {
             yield* pendingOpRepo.remove(other.id);
-            cameBack.set(other.eventId, yield* held.placeOf(op.accountId, other.eventId, op.id));
+            const place = yield* held.placeOf(op.accountId, other.eventId, op.id);
+            cameBack.set(other.eventId, place);
             if (movesOn) {
               break;
             }
@@ -893,7 +896,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         for (const other of goingBack) {
           const where = (yield* held.placeOf(op.accountId, other.eventId, op.id))?.listId ?? to;
           yield* pendingOpRepo.enqueue(
-            new PendingOp({
+            PendingOp.make({
               ...other,
               calendarId: where,
               ...(where === to ? {} : { createdAt: behindAll }),
@@ -920,7 +923,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           yield* taskRepo.removeTask(op.accountId, from, row.id);
           yield* taskRepo.upsertTasks(
             [
-              new TaskRecord({
+              TaskRecord.make({
                 ...rest,
                 listId,
                 ...(parentId === undefined ? {} : { parentId }),
@@ -970,7 +973,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               accountId: op.accountId,
               params: {
                 pageToken,
-                updatedMin: new Date(op.createdAt - 60_000).toISOString(),
+                updatedMin: DateTime.formatIso(DateTime.makeUnsafe(op.createdAt - 60_000)),
               },
               taskListId: destination,
             }),
@@ -1034,7 +1037,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             accountId: op.accountId,
             params: {
               pageToken,
-              updatedMin: new Date(op.createdAt - DELETED_LOOKBACK_MS).toISOString(),
+              updatedMin: DateTime.formatIso(
+                DateTime.makeUnsafe(op.createdAt - DELETED_LOOKBACK_MS),
+              ),
             },
             taskListId,
           }),
@@ -1125,7 +1130,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         }
         for (const copy of carried) {
           yield* taskRepo.removeCopies(op.accountId, copy.listId, [copy.id]);
-          yield* taskRepo.putCopy(new TaskRecord({ ...copy, listId: destination }));
+          yield* taskRepo.putCopy(TaskRecord.make({ ...copy, listId: destination }));
           yield* held.refresh(op.accountId, copy.id, op.id);
         }
         // A subtask's row the move took along with no copy of Google's (it
@@ -1158,7 +1163,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           .filter((copy) => copy.parentId === op.eventId)
           .map((copy) => [copy.id, copy.listId]),
       );
-      for (const queued of yield* pendingOpRepo.listAll()) {
+      for (const queued of yield* pendingOpRepo.listAll) {
         const listId = nested.get(queued.eventId);
         if (
           queued.kind === 'deleteTask' &&
@@ -1233,7 +1238,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         }
         // A series: the changes queued for its occurrences name ids of
         // their own (`<id>_<start>`), and go with the rows they made.
-        for (const queued of yield* pendingOpRepo.listAll()) {
+        for (const queued of yield* pendingOpRepo.listAll) {
           if (
             queued.accountId === op.accountId &&
             queued.calendarId === calendarId &&
@@ -1411,7 +1416,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           .map((other) => other.id),
       );
       const taken = new Set<string>();
-      for (const holder of yield* pendingOpRepo.listAll()) {
+      for (const holder of yield* pendingOpRepo.listAll) {
         const held = holder.copySource;
         if (held?.kind !== 'held' || !held.opIds.some((opId) => behind.has(opId))) {
           continue;
@@ -1467,7 +1472,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const releaseAccountCopies = (accountId: string): Effect.Effect<void, SqlError> =>
     Effect.gen(function* () {
-      const copies = (yield* pendingOpRepo.listAll()).filter(
+      const copies = (yield* pendingOpRepo.listAll).filter(
         (op) =>
           op.accountId === accountId &&
           (op.kind === 'create' || op.kind === 'createTask') &&
@@ -1491,7 +1496,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
   const copyGate = (op: PendingOp): Effect.Effect<ApplyOutcome | undefined, SqlError> =>
     op.kind !== 'delete' && op.kind !== 'deleteTask'
       ? Effect.undefined
-      : Effect.map(pendingOpRepo.listAll(), (queued) =>
+      : Effect.map(pendingOpRepo.listAll, (queued) =>
           queued.some(
             (other) => other.copySource?.kind === 'held' && other.copySource.opIds.includes(op.id),
           )
@@ -1535,7 +1540,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       const inSeries = (eventId: string) =>
         eventId === masterId ||
         (eventId.startsWith(`${masterId}_`) && /\d/.test(eventId.charAt(masterId.length + 1)));
-      const all = yield* pendingOpRepo.listAll();
+      const all = yield* pendingOpRepo.listAll;
       const at = all.findIndex((queued) => queued.id === op.id);
       if (at === -1) {
         return;
@@ -1560,12 +1565,12 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!movedOn) {
         for (const row of yield* seriesRows(accountId, destination, masterId)) {
           yield* eventRepo.deleteEvent(accountId, destination, row.id);
-          yield* eventRepo.upsertMany([new EventRecord({ ...row, calendarId: source })]);
+          yield* eventRepo.upsertMany([EventRecord.make({ ...row, calendarId: source })]);
         }
         // The series split off it point back at it there (splitSeries.ts).
         yield* pendingOpRepo.moveSplits(accountId, masterId, destination, source);
       }
-      const others = (yield* pendingOpRepo.listAll()).filter(
+      const others = (yield* pendingOpRepo.listAll).filter(
         (queued) => queued.id !== op.id && queued.accountId === accountId,
       );
       if (op.sourceGone === true) {
@@ -1694,7 +1699,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const tellMovedOn = (op: PendingOp, destination: string, synced: EventRecord) =>
     Effect.gen(function* () {
-      const onward = (yield* pendingOpRepo.listAll()).findLast(
+      const onward = (yield* pendingOpRepo.listAll).findLast(
         (queued) =>
           queued.id !== op.id &&
           queued.kind === 'move' &&
@@ -1704,7 +1709,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (onward === undefined || onward === destination) {
         return;
       }
-      const there = new EventRecord({ ...synced, calendarId: onward });
+      const there = EventRecord.make({ ...synced, calendarId: onward });
       const event = { accountId: op.accountId, calendarId: onward, eventId: op.eventId };
       if (
         (yield* pendingOpRepo.listForEvent(event)).some((queued) => queued.beforePayload != null)
@@ -1719,7 +1724,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
       const row = yield* eventRepo.getById(op.accountId, onward, op.eventId);
       if (row) {
-        yield* eventRepo.upsertMany([new EventRecord({ ...there, syncStatus: row.syncStatus })]);
+        yield* eventRepo.upsertMany([EventRecord.make({ ...there, syncStatus: row.syncStatus })]);
       }
     });
 
@@ -1781,7 +1786,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           yield* advancePastMove(op, destination, produced);
         }
         const queuedIds = new Set(
-          (yield* pendingOpRepo.listAll())
+          (yield* pendingOpRepo.listAll)
             .filter((queued) => queued.id !== op.id && queued.accountId === op.accountId)
             .map((queued) => queued.eventId),
         );
@@ -1848,7 +1853,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!master) {
         return;
       }
-      for (const queued of yield* pendingOpRepo.listAll()) {
+      for (const queued of yield* pendingOpRepo.listAll) {
         if (
           queued.accountId === op.accountId &&
           queued.calendarId === op.calendarId &&
@@ -1917,7 +1922,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               ? null
               : yield* eventRepo.getById(op.accountId, op.calendarId, row.recurringEventId);
           yield* master && drawsSlot(master, row)
-            ? eventRepo.upsertMany([new EventRecord({ ...row, status: 'cancelled' })])
+            ? eventRepo.upsertMany([EventRecord.make({ ...row, status: 'cancelled' })])
             : eventRepo.deleteEvent(op.accountId, op.calendarId, op.eventId);
         } else if (
           row?.status === 'cancelled' &&
@@ -1934,7 +1939,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           if (copy?.recurringEventId !== undefined) {
             yield* takeIntoDelete(
               taken,
-              new EventRecord({ ...copy, status: 'cancelled', syncStatus: 'synced' }),
+              EventRecord.make({ ...copy, status: 'cancelled', syncStatus: 'synced' }),
             );
           }
         }
@@ -2022,7 +2027,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     Effect.gen(function* () {
       yield* pendingOpRepo.advanceBefore(event, synced, op);
       const row = yield* eventRepo.getById(event.accountId, event.calendarId, event.eventId);
-      if (isPulledCopy(yield* pendingOpRepo.listForEvent(event), row)) {
+      const eventOps = yield* pendingOpRepo.listForEvent(event);
+      if (isPulledCopy(eventOps, row)) {
         yield* eventRepo.upsertMany([synced]);
       } else {
         yield* heldEvents.show(event, op.id);
@@ -2160,7 +2166,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             other.beforeOverrides.map((copy) =>
               copy.status === 'cancelled'
                 ? copy
-                : withConsistentGeo(new EventRecord({ ...copy, ...carried })),
+                : withConsistentGeo(EventRecord.make({ ...copy, ...carried })),
             ),
           );
         }
@@ -2176,7 +2182,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           if (other.beforePayload && other.conflictAt === undefined) {
             yield* pendingOpRepo.setBefore(
               other.id,
-              withConsistentGeo(new EventRecord({ ...other.beforePayload, ...carried })),
+              withConsistentGeo(EventRecord.make({ ...other.beforePayload, ...carried })),
             );
           }
           if (other.kind !== 'update' || !other.payload || other.conflictAt !== undefined) {
@@ -2195,7 +2201,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           if (Object.keys(taken).length > 0) {
             yield* pendingOpRepo.setPayload(
               other.id,
-              withConsistentGeo(new EventRecord({ ...payload, ...taken })),
+              withConsistentGeo(EventRecord.make({ ...payload, ...taken })),
             );
           }
         }
@@ -2388,14 +2394,14 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       ) {
         return undefined;
       }
-      const held = Effect.map(pendingOpRepo.listAll(), (queued) =>
+      const held = Effect.map(pendingOpRepo.listAll, (queued) =>
         queued.some((entry) => ofSplitSeries(op, entry) && holdsSplit(entry)),
       );
       if (yield* held) {
         return retry('waiting for the series it was split from');
       }
       if (op.splitCheck === true) {
-        const moving = (yield* pendingOpRepo.listAll()).some(
+        const moving = (yield* pendingOpRepo.listAll).some(
           (entry) =>
             entry.kind === 'move' &&
             entry.accountId === accountId &&
@@ -2687,7 +2693,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       do {
         const page = yield* tasksClient.listTasks({
           accountId: op.accountId,
-          params: { pageToken, updatedMin: new Date(dispatchedAt - 60_000).toISOString() },
+          params: {
+            pageToken,
+            updatedMin: DateTime.formatIso(DateTime.makeUnsafe(dispatchedAt - 60_000)),
+          },
           taskListId,
         });
         for (const candidate of page.items ?? []) {
@@ -2921,6 +2930,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             taskListId,
             record.parentId,
           )).filter((sibling) => sibling.id !== record.id);
+          const placedAt = yield* Clock.currentTimeMillis;
           yield* taskRepo.upsertTasks(
             [
               placedTask(record, {
@@ -2928,7 +2938,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
                 position: provisionalPosition(siblings, undefined),
               }),
             ],
-            yield* Clock.currentTimeMillis,
+            placedAt,
           );
         }),
       );
@@ -3106,7 +3116,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         Effect.gen(function* () {
           const queued = yield* pendingOpRepo.getById(op.id);
           if (queued) {
-            yield* pendingOpRepo.markDispatched(op.id, yield* Clock.currentTimeMillis);
+            const dispatchedAt = yield* Clock.currentTimeMillis;
+            yield* pendingOpRepo.markDispatched(op.id, dispatchedAt);
           }
           return queued !== undefined;
         }),
@@ -3370,7 +3381,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
   ): Effect.Effect<ReadonlyArray<PendingOp>> =>
     Effect.gen(function* () {
       const settled: Array<PendingOp> = [];
-      const creates = yield* Effect.orElseSucceed(pendingOpRepo.listAll(), () => []);
+      const creates = yield* Effect.orElseSucceed(pendingOpRepo.listAll, () => []);
       for (const queued of creates) {
         if (
           queued.kind === 'createTask' &&

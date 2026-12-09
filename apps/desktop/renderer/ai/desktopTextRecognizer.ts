@@ -9,7 +9,7 @@ import { TextRecognitionError, type TextRecognizer } from '@calendar/ai';
 export const desktopTextRecognizer: TextRecognizer = {
   recognizeText: async (image) => {
     if (image.kind !== 'base64') {
-      throw new TextRecognitionError({ message: 'The desktop reads pasted bytes only.' });
+      throw TextRecognitionError.make({ message: 'The desktop reads pasted bytes only.' });
     }
     const result = await window.calendarBridge.modelRecognizeText(image.base64);
     return result.text;

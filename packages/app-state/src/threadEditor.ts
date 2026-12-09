@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import {
   type FinderReader,
   type Heard,
@@ -1251,7 +1252,7 @@ export const useThreadEditor = ({
         refuse: refuseTurn,
       });
     } catch (error) {
-      return error instanceof ModelUnavailableError
+      return Schema.is(ModelUnavailableError)(error)
         ? 'The Assistant’s model is not available.'
         : "That couldn't be read — try rephrasing.";
     }

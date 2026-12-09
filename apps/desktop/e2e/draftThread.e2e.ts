@@ -24,7 +24,7 @@ const WORK = '#3b82f6';
 const YOGA = '#16a34a';
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -33,7 +33,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: true,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Reminders',
@@ -45,7 +45,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: WORK,
@@ -56,7 +56,7 @@ const seed = {
       summary: 'Work',
       timeZone: 'Europe/Vienna',
     }),
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: YOGA,
@@ -70,7 +70,7 @@ const seed = {
   ],
   events: [],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#ff9500',
       id: 'ek-groceries',
@@ -78,7 +78,7 @@ const seed = {
       provider: 'apple',
       title: 'Groceries',
     }),
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-errands',
       isVisible: true,

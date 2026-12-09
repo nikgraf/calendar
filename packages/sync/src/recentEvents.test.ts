@@ -13,13 +13,13 @@ import { loadRecentEvents, RECENT_TTL_MS } from './recentEvents.ts';
 const HOUR_MS = 3_600_000;
 
 const meeting = (id: string, hoursAgo: number, guests: ReadonlyArray<string>, calendarId = 'cal') =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     attendees: [
-      new Attendee({ email: 'me@example.com', isSelf: true, responseStatus: 'accepted' }),
+      Attendee.make({ email: 'me@example.com', isSelf: true, responseStatus: 'accepted' }),
       ...guests.map((guest) => {
         const [email, displayName] = guest.split('|');
-        return new Attendee({
+        return Attendee.make({
           ...(displayName === undefined ? {} : { displayName }),
           email: email ?? '',
           responseStatus: 'accepted',
@@ -49,35 +49,33 @@ const setup = () => {
   const state = { appleDenied: false, appleFailing: false, windowMs: 0, windowReads: 0 };
   const layer = Layer.mergeAll(
     Layer.succeed(AccountRepo, {
-      list: () =>
-        Effect.succeed([
-          new Account({
-            contactsEnabled: true,
-            createdAt: 0,
-            email: 'Me@Work.example',
-            id: 'acc-work',
-            provider: 'google',
-            status: 'ok',
-            tasksEnabled: false,
-          }),
-        ]),
+      list: Effect.succeed([
+        Account.make({
+          contactsEnabled: true,
+          createdAt: 0,
+          email: 'Me@Work.example',
+          id: 'acc-work',
+          provider: 'google',
+          status: 'ok',
+          tasksEnabled: false,
+        }),
+      ]),
     } as unknown as AccountRepo['Service']),
     Layer.succeed(CalendarRepo, {
       list: () =>
         Effect.succeed(
-          ['cal', 'vera-boss@example.com'].map(
-            (id) =>
-              new CalendarInfo({
-                accessRole: id === 'cal' ? 'owner' : 'reader',
-                accountId: 'acc',
-                colorHex: '#4285f4',
-                id,
-                isPrimary: id === 'cal',
-                isVisible: true,
-                provider: 'google',
-                summary: id,
-                timeZone: 'UTC',
-              }),
+          ['cal', 'vera-boss@example.com'].map((id) =>
+            CalendarInfo.make({
+              accessRole: id === 'cal' ? 'owner' : 'reader',
+              accountId: 'acc',
+              colorHex: '#4285f4',
+              id,
+              isPrimary: id === 'cal',
+              isVisible: true,
+              provider: 'google',
+              summary: id,
+              timeZone: 'UTC',
+            }),
           ),
         ),
     } as unknown as CalendarRepo['Service']),
@@ -104,54 +102,38 @@ const setup = () => {
     Layer.succeed(AppleCalendarEvents, {
       eventsInRangeOrFail: () =>
         state.appleDenied
-          ? Effect.fail(new AppleCalendarAccessError({ authorization: 'denied' }))
+          ? Effect.fail(AppleCalendarAccessError.make({ authorization: 'denied' }))
           : state.appleFailing
-            ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+            ? Effect.fail(
+                AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }),
+              )
             : Effect.succeed([]),
     } as unknown as AppleCalendarEvents['Service']),
     Layer.succeed(ContactRepo, {
-      listAll: () =>
-        Effect.succeed([
-          new Contact({
-            displayName: 'Dan Saved',
-            email: 'dan@example.com',
-            id: 'google:dan',
-            source: 'google',
-          }),
-          new Contact({
-            email: 'gil@example.com',
-            id: 'google:gil',
-            isOtherContact: true,
-            source: 'google',
-          }),
-        ]),
+      listAll: Effect.succeed([
+        Contact.make({
+          displayName: 'Dan Saved',
+          email: 'dan@example.com',
+          id: 'google:dan',
+          source: 'google',
+        }),
+        Contact.make({
+          email: 'gil@example.com',
+          id: 'google:gil',
+          isOtherContact: true,
+          source: 'google',
+        }),
+      ]),
     } as unknown as ContactRepo['Service']),
     Layer.succeed(DeviceContacts, {
-      list: () => Effect.succeed([]),
+      list: Effect.succeed([]),
     } as unknown as DeviceContacts['Service']),
   );
   return { layer, state };
 };
 
-type Services =
-  | AccountRepo
-  | AppleCalendarEvents
-  | CalendarRepo
-  | ContactRepo
-  | DeviceContacts
-  | EventRepo;
-const searchContacts = (query: string) =>
-  commonBackendHandlers.searchContacts({ query }) as Effect.Effect<
-    ReadonlyArray<Contact>,
-    unknown,
-    Services
-  >;
-const contactsNamed = (name: string) =>
-  commonBackendHandlers.contactsNamed({ name }) as Effect.Effect<
-    ReadonlyArray<Contact>,
-    unknown,
-    Services
-  >;
+const searchContacts = (query: string) => commonBackendHandlers.searchContacts({ query });
+const contactsNamed = (name: string) => commonBackendHandlers.contactsNamed({ name });
 
 describe('loadRecentEvents', () => {
   it.effect(
