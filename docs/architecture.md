@@ -2152,8 +2152,10 @@ gateway carries all of it. Details, limits and the threat model:
   until the toggle asks for it, for that opening only. The sidebar and
   both columns slide open and shut (`ui/SlidingColumn.tsx`: the width
   moves, the content keeps its width; closing unmounts the content at
-  once and slides out its last DOM as an inert ghost without test ids;
-  none under Reduce Motion), and neither toggle draws a pressed fill.
+  once and slides out its last DOM as an inert ghost in a shadow root,
+  out of reach of the page's lookups, scrolled where it was left; none
+  under Reduce Motion; `data-sliding` while it moves, which the e2e
+  harness's `locate` waits out), and neither toggle draws a pressed fill.
   Between the grid and Today, the side panel (`panel/`) is one
   `PanelState` in `CalendarApp.tsx`: closed (the grid takes its width),
   search (⌘F; Ask your calendar takes its place as a mode of it,

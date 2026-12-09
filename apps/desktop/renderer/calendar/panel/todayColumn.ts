@@ -5,7 +5,10 @@
  * button was pressed.
  */
 export interface TodayColumnInputs {
-  /** The button's last word with the panel closed (null: never pressed, the window decides). */
+  /**
+   * The button's last word with the panel closed, or open on a window with
+   * room for both (null: never pressed, the window decides).
+   */
   readonly atRest: boolean | null;
   /**
    * Its word since the panel opened on a window too narrow for the grid,
