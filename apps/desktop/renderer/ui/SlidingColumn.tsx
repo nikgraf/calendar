@@ -44,7 +44,9 @@ const pageRules = (): CSSStyleSheet => {
  * just past its length should the window draw no frames: inert, hidden
  * from assistive tech, and in a shadow root, so no lookup of the page
  * (a spec's, a button found by its text) takes it for the live column.
- * Under Reduce Motion the column opens and shuts at once.
+ * While it moves, the column carries `data-sliding`: the e2e harness's
+ * `locate` waits for none, since the grid beside it moves too. Under
+ * Reduce Motion the column opens and shuts at once.
  */
 export function SlidingColumn({
   children,
@@ -62,33 +64,39 @@ export function SlidingColumn({
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   // The content's wrapper, kept past its unmount: it is what the ghost shows.
   const content = useRef<HTMLDivElement | null>(null);
+  const column = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(open);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const dropGhost = () => {
+  /** The slide is over (or another takes its place): its ghost goes, and the column stands still. */
+  const settle = () => {
     clearTimeout(timer.current);
     ghost.current?.shadowRoot?.replaceChildren();
+    column.current?.removeAttribute('data-sliding');
   };
 
   // Before paint, in the commit that took the content away: no frame without it.
   useLayoutEffect(() => {
-    const closed = wasOpen.current && !open;
+    const changed = wasOpen.current !== open;
     wasOpen.current = open;
     const last = content.current;
-    if (open || !closed || last === null) {
-      dropGhost();
+    if (!open) {
+      content.current = null;
+    }
+    settle();
+    if (!changed || reduced) {
       return;
     }
-    content.current = null;
+    column.current?.setAttribute('data-sliding', '');
+    timer.current = setTimeout(settle, SLIDE_MS + GRACE_MS);
     const host = ghost.current;
-    if (reduced || host === null) {
+    if (open || last === null || host === null) {
       return;
     }
     const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
     root.adoptedStyleSheets = [pageRules()];
     root.replaceChildren(last);
-    timer.current = setTimeout(dropGhost, SLIDE_MS + GRACE_MS);
   }, [open, reduced]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -98,10 +106,11 @@ export function SlidingColumn({
       className={`relative flex h-full shrink-0 overflow-hidden ${edge === 'left' ? 'justify-end' : ''}`}
       data-column-open={open}
       onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget && !open) {
-          dropGhost();
+        if (event.target === event.currentTarget) {
+          settle();
         }
       }}
+      ref={column}
       style={{
         transition: reduced ? 'none' : `width ${String(SLIDE_MS)}ms ${SLIDE_EASE}`,
         width: open ? width : 0,

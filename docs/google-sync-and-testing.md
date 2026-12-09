@@ -1301,6 +1301,13 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   drops fractional positions as the OS cursor's. `Cdp.send` rounds them.
 - **`scrollIntoView` before measuring** (harness `locate`): CI runners
   land the week grid at different scroll offsets.
+- **No measuring mid-slide.** The sidebar, the panel and Today slide for
+  240 ms and the grid moves with them, so a point read then is off by the
+  time it is clicked (a fold chip clicked right after Cancel missed).
+  `locate` waits while any column carries `data-sliding`; a spec that
+  reads a box itself right after a column opens or closes goes through
+  `locate` first. CI's runner asks for Reduce Motion, so there the
+  columns don't slide: a slide-only failure shows locally first.
 - **The windows take CDP input only.** `CALENDAR_E2E_INPUT=cdp` opens
   them at the back without activating the app, ignores the OS mouse and
   drops the tracking-area enter/leave events macOS still sends;
