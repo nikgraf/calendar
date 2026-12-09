@@ -54,6 +54,7 @@ import {
 } from './asSaid.ts';
 import { buildAskLabelPrompt } from './askLabel.ts';
 import { buildCaptureLabelPrompt, captureExample, captureVoteKey } from './captureLabel.ts';
+import { namesUnsaid } from './namesSaid.ts';
 import {
   buildCaptureGeneratorPrompt,
   type CaptureBrief,
@@ -1405,6 +1406,8 @@ const turnExample = (
   readonly forms: ReadonlyArray<SaidForm>;
   /** A later turn's label the app would hold (`worksOutDay`): left out. */
   readonly held: boolean;
+  /** A label that files the draft in a calendar or list no word said names (`namesUnsaid`): left out. */
+  readonly unsaid: boolean;
 } => {
   const state = turn.draft === undefined ? undefined : plainState(turn.draft);
   const written = isRecord(turn.answer)
@@ -1425,8 +1428,9 @@ const turnExample = (
       referenceDate: thread.referenceDate,
       utterance: turn.text,
     });
+  const unsaid = namesUnsaid(written?.answer ?? turn.answer, [...turn.earlier, turn.text]);
   const example =
-    turn.error === undefined && !held
+    turn.error === undefined && !held && !unsaid
       ? tunedExample(
           {
             ...shown,
@@ -1438,7 +1442,7 @@ const turnExample = (
           written?.answer ?? turn.answer,
         )
       : undefined;
-  return { example, forms: written?.forms ?? [], held };
+  return { example, forms: written?.forms ?? [], held, unsaid };
 };
 
 /** What the export counts of the calendars and lists in the draft job's rows. */
@@ -1508,7 +1512,7 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   const pools = readContainers(dir);
   const train: Array<string> = [];
   const valid: Array<string> = [];
-  const count = { first: 0, held: 0, later: 0, nothing: 0, skipped: 0 };
+  const count = { first: 0, held: 0, later: 0, nothing: 0, skipped: 0, unsaid: 0 };
   const containerCount: ContainerCount = {
     lines: { both: 0, calendars: 0, lists: 0, none: 0 },
     named: { calendar: 0, list: 0, lost: 0 },
@@ -1548,9 +1552,9 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     const shown = containersFor(thread, pools);
     for (const [index, turn] of thread.turns.entries()) {
       const what = saidOf(second.get(thread.id)?.[index]);
-      const { example, forms, held } = turnExample(thread, turn, what, shown);
+      const { example, forms, held, unsaid } = turnExample(thread, turn, what, shown);
       if (example === undefined) {
-        count[held ? 'held' : 'skipped'] += 1;
+        count[held ? 'held' : unsaid ? 'unsaid' : 'skipped'] += 1;
         continue;
       }
       (isValidation(thread.id) ? valid : train).push(JSON.stringify(example));
