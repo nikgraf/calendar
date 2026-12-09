@@ -950,13 +950,23 @@ was cut (pruned 2026-11-17).
   understanding to-dos, `lastView` / `sidebarCollapsed` as device taste
   (never exported), an agenda view kind.
 - **Desktop redesign** (2026-10-07, #136) — one toolbar, one side panel
-  that is the Today rail, search, a read-first inspector or the inline
-  editor; the ⌘K command bar and the centered editor dialog are gone.
-  Click = inspector, Edit = editor; the panel never joins the dialog
-  stack, so a real dialog over it keeps Escape. Tasks drag from the panel
-  too. Settings became a sidebar window with search.
+  for search, a read-first inspector or the inline editor (Today became
+  its own column beside it in #441); the ⌘K command bar and the centered
+  editor dialog are gone. Click = inspector, Edit = editor; the panel
+  never joins the dialog stack, so a real dialog over it keeps Escape.
+  Tasks drag from Today too. Settings became a sidebar window with search.
   Canvas (2026-10-02): https://claude.ai/artifact/C99bC2asyDjQ9LXdV7PmLB,
   Desktop A with B's rail picked.
+- **Today beside the panel, columns that slide** (2026-12-09, #441) —
+  Today is a column of its own between the panel and the window's edge,
+  so its toggle (a list with ticks, at the toolbar's right end) shows or
+  hides it whatever the panel holds; before, the editor took its place
+  and the toggle did nothing. Where the week would keep under ~85 px a
+  day with both, Today steps aside when the panel opens, until the toggle
+  asks for it. The sidebar, the panel and Today slide. Nik picked it from
+  twelve mock-ups (tabs, a shelf, tasks in the sidebar, a floating
+  editor, a Today bar, spines, a peek, a compose card…). Left open: on a
+  window under ~1300 px, Today beside the editor squeezes the week.
 - **iOS redesign** (2026-10-08, #137) — expo-router owns the screens
   (native tabs Calendar · Tasks · Search, Settings as a modal route, never
   a tab); one editor host owns every sheet so both tabs open the same
