@@ -360,7 +360,7 @@ was cut (pruned 2026-11-17).
   (no composing), Node-side single reads (no one snapshot), PRs per batch.
   Open: the real-EventKit specs had only the static checks before CI.
 - **Type-aware lint and knip in the gate** (2026-11-15, #326) — seven
-  typed oxlint rules (tsgolint on TypeScript 7; tsrs since vite-plus 1.9,
+  typed oxlint rules (tsgolint on TypeScript 7; tsrs since vite-plus 1.7,
   #436) for what tsc accepts; their first run found three Expo SDK 58
   `File.write` callers nobody awaited. knip reports only dead code (an
   export its own file uses passes) and includes the packages' entry

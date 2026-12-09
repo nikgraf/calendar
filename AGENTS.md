@@ -309,7 +309,7 @@ commits by staging deliberately.
   `unstable-api-usage` are off, with the reasons beside them). They work
   only once `effect-tsgo patch --oxlint --tsrs` (the root `prepare`, run by
   `pnpm install`) has patched the Oxlint that vite-plus bundles and tsrs,
-  its type-aware linter since vite-plus 1.9: an unpatched Oxlint fails
+  its type-aware linter since vite-plus 1.7: an unpatched Oxlint fails
   `vp check` with "Unknown plugin: 'effecttsgo'", an unpatched tsrs with
   "unknown rule: effecttsgo/…". Each `@effect/tsgo` release patches only
   some Oxlint and tsrs versions (its README, "Supported Package

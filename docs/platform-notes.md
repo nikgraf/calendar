@@ -578,7 +578,7 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   not run: dependency-cruiser's tsc mode, typescript-eslint,
   `@effect/language-service` (it points at `@effect/tsgo`) and
   ts-prune-style tools. knip 6 (oxc), oxlint's type-aware mode
-  (tsgolint, tsrs since vite-plus 1.9) and `@effect/tsgo` work;
+  (tsgolint, tsrs since vite-plus 1.7) and `@effect/tsgo` work;
   dependency-cruiser runs only with `parser: 'swc'` and `@swc/core`.
 - **knip misses a member read through a dynamic import** (`const m =
   await import(…); m.X`) and calls it unused. Its vite-plus plugin also
