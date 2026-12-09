@@ -1,6 +1,5 @@
-import { runMigrationsWith } from '@calendar/db';
+import { type Migration, rowsOf, runMigrationsWith } from '@calendar/db';
 import { Context, Effect, Layer, Option, Schema } from 'effect';
-import type { ResolvedMigration } from 'effect/sql/Migrator';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import type { AgentErrorJson } from './errors.ts';
@@ -47,7 +46,7 @@ const baseline = Effect.gen(function* () {
   yield* sql`CREATE INDEX agent_requests_created ON agent_requests (created_at)`;
 });
 
-export const agentMigrations: ReadonlyArray<ResolvedMigration> = [
+export const agentMigrations: ReadonlyArray<Migration> = [
   [1, 'agents-baseline', Effect.succeed(baseline)],
 ];
 
@@ -96,28 +95,36 @@ export interface AgentRequestRecord {
   readonly tool: string;
 }
 
-interface AgentRow {
-  readonly created_at: number;
-  readonly id: string;
-  readonly last_used_at: number | null;
-  readonly name: string;
-  readonly policy: string;
-}
+const AgentRow = Schema.Struct({
+  created_at: Schema.Finite,
+  id: Schema.String,
+  last_used_at: Schema.NullOr(Schema.Finite),
+  name: Schema.String,
+  policy: Schema.String,
+});
+type AgentRow = typeof AgentRow.Type;
 
-interface RequestRow {
-  readonly agent_id: string;
-  readonly agent_name: string;
-  readonly created_at: number;
-  readonly decided_at: number | null;
-  readonly error: string | null;
-  readonly finished_at: number | null;
-  readonly id: string;
-  readonly input: string;
-  readonly result: string | null;
-  readonly status: string;
-  readonly summary: string;
-  readonly tool: string;
-}
+const RequestRow = Schema.Struct({
+  agent_id: Schema.String,
+  agent_name: Schema.String,
+  created_at: Schema.Finite,
+  decided_at: Schema.NullOr(Schema.Finite),
+  error: Schema.NullOr(Schema.String),
+  finished_at: Schema.NullOr(Schema.Finite),
+  id: Schema.String,
+  input: Schema.String,
+  result: Schema.NullOr(Schema.String),
+  status: Schema.String,
+  summary: Schema.String,
+  tool: Schema.String,
+});
+type RequestRow = typeof RequestRow.Type;
+
+/** A `SELECT COUNT(*) AS total` row. */
+const TotalRow = Schema.Struct({ total: Schema.Finite });
+
+/** A `RETURNING id` row. */
+const IdRow = Schema.Struct({ id: Schema.String });
 
 const parseJson = (text: string | null): unknown => {
   if (text === null) {
@@ -202,22 +209,24 @@ const makeAgentRepo: Effect.Effect<AgentRepoShape, never, SqlClient> = Effect.ge
   const sql = yield* SqlClient;
   return {
     count: Effect.map(
-      sql<{ readonly total: number }>`SELECT COUNT(*) AS total FROM agents`,
+      sql`SELECT COUNT(*) AS total FROM agents`.pipe(rowsOf(TotalRow)),
       (rows) => rows[0]?.total ?? 0,
     ),
     findByTokenHash: (tokenHash) =>
-      Effect.map(sql<AgentRow>`SELECT * FROM agents WHERE token_hash = ${tokenHash}`, (rows) =>
-        rows[0] ? agentFromRow(rows[0]) : undefined,
+      Effect.map(
+        sql`SELECT * FROM agents WHERE token_hash = ${tokenHash}`.pipe(rowsOf(AgentRow)),
+        (rows) => (rows[0] ? agentFromRow(rows[0]) : undefined),
       ),
     get: (id) =>
-      Effect.map(sql<AgentRow>`SELECT * FROM agents WHERE id = ${id}`, (rows) =>
+      Effect.map(sql`SELECT * FROM agents WHERE id = ${id}`.pipe(rowsOf(AgentRow)), (rows) =>
         rows[0] ? agentFromRow(rows[0]) : undefined,
       ),
     insert: (agent) =>
       Effect.asVoid(sql`INSERT INTO agents (id, name, token_hash, policy, created_at)
         VALUES (${agent.id}, ${agent.name}, ${agent.tokenHash}, ${encodePolicy(agent.policy)}, ${agent.createdAt})`),
-    list: Effect.map(sql<AgentRow>`SELECT * FROM agents ORDER BY created_at, id`, (rows) =>
-      rows.map(agentFromRow),
+    list: Effect.map(
+      sql`SELECT * FROM agents ORDER BY created_at, id`.pipe(rowsOf(AgentRow)),
+      (rows) => rows.map(agentFromRow),
     ),
     remove: (id) => Effect.asVoid(sql`DELETE FROM agents WHERE id = ${id}`),
     setName: (id, name) => Effect.asVoid(sql`UPDATE agents SET name = ${name} WHERE id = ${id}`),
@@ -229,7 +238,9 @@ const makeAgentRepo: Effect.Effect<AgentRepoShape, never, SqlClient> = Effect.ge
   };
 });
 
-export class AgentRepo extends Context.Service<AgentRepo, AgentRepoShape>()('agent/AgentRepo') {
+export class AgentRepo extends Context.Service<AgentRepo, AgentRepoShape>()(
+  '@calendar/agent/store/AgentRepo',
+) {
   static readonly layer: Layer.Layer<AgentRepo, never, SqlClient> =
     Layer.effect(AgentRepo)(makeAgentRepo);
 }
@@ -296,22 +307,24 @@ const makeAgentRequestRepo: Effect.Effect<AgentRequestRepoShape, never, SqlClien
     return {
       countPending: (agentId) =>
         Effect.map(
-          sql<{ readonly total: number }>`SELECT COUNT(*) AS total FROM agent_requests
-            WHERE agent_id = ${agentId} AND status = 'pending'`,
+          sql`SELECT COUNT(*) AS total FROM agent_requests
+            WHERE agent_id = ${agentId} AND status = 'pending'`.pipe(rowsOf(TotalRow)),
           (rows) => rows[0]?.total ?? 0,
         ),
       expireForAgent: (agentId, now) =>
         Effect.map(
-          sql<{ readonly id: string }>`UPDATE agent_requests
+          sql`UPDATE agent_requests
             SET status = 'expired', finished_at = ${now}, input = 'null'
-            WHERE agent_id = ${agentId} AND status = 'pending' RETURNING id`,
+            WHERE agent_id = ${agentId} AND status = 'pending' RETURNING id`.pipe(rowsOf(IdRow)),
           (rows) => rows.map((row) => row.id),
         ),
       expireOlderThan: (olderThan, now) =>
         Effect.map(
-          sql<{ readonly id: string }>`UPDATE agent_requests
+          sql`UPDATE agent_requests
             SET status = 'expired', finished_at = ${now}, input = 'null'
-            WHERE status = 'pending' AND created_at < ${olderThan} RETURNING id`,
+            WHERE status = 'pending' AND created_at < ${olderThan} RETURNING id`.pipe(
+            rowsOf(IdRow),
+          ),
           (rows) => rows.map((row) => row.id),
         ),
       failInterrupted: (now, error) =>
@@ -321,13 +334,16 @@ const makeAgentRequestRepo: Effect.Effect<AgentRequestRepoShape, never, SqlClien
           WHERE status = 'approved'`),
       findPending: (agentId, dedupeKey) =>
         Effect.map(
-          sql<RequestRow>`SELECT * FROM agent_requests
+          sql`SELECT * FROM agent_requests
             WHERE agent_id = ${agentId} AND dedupe_key = ${dedupeKey} AND status = 'pending'
-            ORDER BY created_at LIMIT 1`,
+            ORDER BY created_at LIMIT 1`.pipe(rowsOf(RequestRow)),
           first,
         ),
       get: (id) =>
-        Effect.map(sql<RequestRow>`SELECT * FROM agent_requests WHERE id = ${id}`, first),
+        Effect.map(
+          sql`SELECT * FROM agent_requests WHERE id = ${id}`.pipe(rowsOf(RequestRow)),
+          first,
+        ),
       insert: (request) =>
         Effect.asVoid(sql`INSERT INTO agent_requests
           (id, agent_id, agent_name, tool, input, dedupe_key, summary, status,
@@ -339,13 +355,13 @@ const makeAgentRequestRepo: Effect.Effect<AgentRequestRepoShape, never, SqlClien
             ${jsonOrNull(request.result)}, ${jsonOrNull(request.error)})`),
       list: (limit) =>
         Effect.map(
-          sql<RequestRow>`SELECT * FROM agent_requests
-            ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
+          sql`SELECT * FROM agent_requests
+            ORDER BY created_at DESC, id DESC LIMIT ${limit}`.pipe(rowsOf(RequestRow)),
           (rows) => rows.map(requestFromRow),
         ),
       listPending: Effect.map(
-        sql<RequestRow>`SELECT * FROM agent_requests WHERE status = 'pending'
-            ORDER BY created_at, id`,
+        sql`SELECT * FROM agent_requests WHERE status = 'pending'
+            ORDER BY created_at, id`.pipe(rowsOf(RequestRow)),
         (rows) => rows.map(requestFromRow),
       ),
       prune: (keep, keepBlocked) =>
@@ -364,14 +380,14 @@ const makeAgentRequestRepo: Effect.Effect<AgentRequestRepoShape, never, SqlClien
         }),
       transition: (id, from, to, patch) =>
         Effect.map(
-          sql<RequestRow>`UPDATE agent_requests SET
+          sql`UPDATE agent_requests SET
               status = ${to},
               input = CASE WHEN ${to} IN ('pending', 'approved') THEN input ELSE 'null' END,
               decided_at = COALESCE(${patch.decidedAt ?? null}, decided_at),
               finished_at = COALESCE(${patch.finishedAt ?? null}, finished_at),
               result = COALESCE(${jsonOrNull(patch.result)}, result),
               error = COALESCE(${jsonOrNull(patch.error)}, error)
-            WHERE id = ${id} AND status = ${from} RETURNING *`,
+            WHERE id = ${id} AND status = ${from} RETURNING *`.pipe(rowsOf(RequestRow)),
           first,
         ),
     };
@@ -379,7 +395,7 @@ const makeAgentRequestRepo: Effect.Effect<AgentRequestRepoShape, never, SqlClien
 );
 
 export class AgentRequestRepo extends Context.Service<AgentRequestRepo, AgentRequestRepoShape>()(
-  'agent/AgentRequestRepo',
+  '@calendar/agent/store/AgentRequestRepo',
 ) {
   static readonly layer: Layer.Layer<AgentRequestRepo, never, SqlClient> =
     Layer.effect(AgentRequestRepo)(makeAgentRequestRepo);

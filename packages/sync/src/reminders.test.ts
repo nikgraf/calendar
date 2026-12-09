@@ -11,6 +11,7 @@ import {
   AccountRepo,
   PendingOpRepo,
   reposLayer,
+  rowsOf,
   runMigrations,
   SyncStateRepo,
   TaskRepo,
@@ -31,7 +32,7 @@ import {
 } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Effect, Fiber, Layer } from 'effect';
+import { Clock, Deferred, Effect, Fiber, Layer, Schema } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
@@ -204,9 +205,9 @@ describe('reminders sync', () => {
       ]);
       // Undated: mirrored (for the future list view) but in no due window.
       const sql = yield* SqlClient;
-      const undated = yield* sql<{
-        n: number;
-      }>`SELECT COUNT(*) AS n FROM tasks WHERE id = 'rem-undated'`;
+      const undated = yield* sql`SELECT COUNT(*) AS n FROM tasks WHERE id = 'rem-undated'`.pipe(
+        rowsOf(Schema.Struct({ n: Schema.Finite })),
+      );
       expect(undated[0]?.n).toBe(1);
       expect(rows[1]).toMatchObject({
         alarms: [-15],
@@ -287,11 +288,11 @@ describe('reminders sync', () => {
           ],
           syncedAt,
         );
+      yield* TestClock.adjust('1 hour');
       // Mirrored long ago and no longer in EventKit → removed.
       yield* stale('gone', 1);
       // Mirrored "just now" (a concurrent create): newer than the pass → kept.
-      yield* stale('fresh', Date.now() + 10_000);
-      yield* TestClock.adjust('1 hour');
+      yield* stale('fresh', (yield* Clock.currentTimeMillis) + 10_000);
       yield* (yield* SyncEngine).syncAll;
       const ids = (yield* windowRows).map((row) => row.id);
       expect(ids).not.toContain('gone');
@@ -571,7 +572,7 @@ describe('reminder mutations', () => {
         accountId: APPLE_REMINDERS_ACCOUNT_ID,
         listId: 'list-a',
         taskId: 'rem-timed',
-      }) as Effect.Effect<unknown, unknown, TaskRepo>;
+      });
       expect(fromOldList).toMatchObject({ listId: 'list-b', title: 'Call mum' });
     }).pipe(Effect.provide(testLayer(fake)));
   });

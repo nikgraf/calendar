@@ -1,12 +1,13 @@
 import { Account, TaskListInfo, TaskRecord } from '@calendar/core';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
 import { runMigrations } from './migrate.ts';
 import { AccountRepo, reposLayer, TaskRepo } from './repos.ts';
+import { rowsOf } from './sqlRows.ts';
 
 /** Mirror rows are only written while their account exists — seed the ones tests use. */
 const seedAccounts = Effect.gen(function* () {
@@ -449,9 +450,9 @@ describe('TaskRepo', () => {
         expect(byId.has('gone-stale')).toBe(false);
         expect(byId.has('fresh')).toBe(true);
         const sql = yield* SqlClient;
-        const undated = yield* sql<{
-          n: number;
-        }>`SELECT COUNT(*) AS n FROM tasks WHERE id = 'gone-undated'`;
+        const undated = yield* sql`SELECT COUNT(*) AS n FROM tasks WHERE id = 'gone-undated'`.pipe(
+          rowsOf(Schema.Struct({ n: Schema.Finite })),
+        );
         expect(undated[0]?.n).toBe(0);
       }).pipe(Effect.provide(freshDbLayer())),
   );

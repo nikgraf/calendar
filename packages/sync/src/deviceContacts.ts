@@ -128,12 +128,15 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
     const ensureFresh = (): Effect.Effect<Snapshot> =>
       Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
-        if (isStale(yield* Ref.get(state), now)) {
+        const current = yield* Ref.get(state);
+        if (isStale(current, now)) {
           // Re-check under the permit: a burst of lookups waits for the one
           // refresh in flight instead of each starting its own.
           yield* inFlight.withPermits(1)(
             Effect.gen(function* () {
-              if (isStale(yield* Ref.get(state), yield* Clock.currentTimeMillis)) {
+              const latest = yield* Ref.get(state);
+              const checkedAt = yield* Clock.currentTimeMillis;
+              if (isStale(latest, checkedAt)) {
                 yield* fetchSnapshot;
               }
             }),
@@ -158,7 +161,7 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
 );
 
 export class DeviceContacts extends Context.Service<DeviceContacts, DeviceContactsShape>()(
-  'sync/DeviceContacts',
+  '@calendar/sync/deviceContacts',
 ) {
   static readonly layer: Layer.Layer<DeviceContacts, never, ContactsClient | Reactivity> =
     Layer.effect(DeviceContacts)(make);

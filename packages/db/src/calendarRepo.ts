@@ -4,7 +4,8 @@ import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { CALENDARS_KEY, EVENTS_KEY, SYNC_STATE_KEY } from './keys.ts';
-import { calendarFromRow, type CalendarRow, defaultRemindersJson } from './rows.ts';
+import { calendarFromRow, CalendarRow, defaultRemindersJson } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 import { accountGuard } from './repoShared.ts';
 
 export interface CalendarRepoShape {
@@ -58,12 +59,12 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
       list: (accountId) =>
         Effect.map(
           accountId === undefined
-            ? sql<CalendarRow>`SELECT c.*, a.provider AS account_provider
+            ? sql`SELECT c.*, a.provider AS account_provider
                 FROM calendars c LEFT JOIN accounts a ON a.id = c.account_id
-                ORDER BY c.account_id, c.summary`
-            : sql<CalendarRow>`SELECT c.*, a.provider AS account_provider
+                ORDER BY c.account_id, c.summary`.pipe(rowsOf(CalendarRow))
+            : sql`SELECT c.*, a.provider AS account_provider
                 FROM calendars c LEFT JOIN accounts a ON a.id = c.account_id
-                WHERE c.account_id = ${accountId} ORDER BY c.summary`,
+                WHERE c.account_id = ${accountId} ORDER BY c.summary`.pipe(rowsOf(CalendarRow)),
           (rows) => rows.map(calendarFromRow),
         ),
       purge: (accountId, ids) =>
@@ -85,7 +86,7 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
                       yield* sql`DELETE FROM calendars
                         WHERE account_id = ${accountId} AND id = ${id}`;
                     }),
-                  { discard: true },
+                  { concurrency: 1, discard: true },
                 ),
               ),
             ),
@@ -145,14 +146,14 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
                 source_title = excluded.source_title,
                 default_reminders = excluded.default_reminders
             `,
-            { discard: true },
+            { concurrency: 1, discard: true },
           ),
         ),
     };
   });
 
 export class CalendarRepo extends Context.Service<CalendarRepo, CalendarRepoShape>()(
-  'db/CalendarRepo',
+  '@calendar/db/calendarRepo',
 ) {
   static readonly layer: Layer.Layer<CalendarRepo, never, Reactivity | SqlClient> =
     Layer.effect(CalendarRepo)(makeCalendarRepo);

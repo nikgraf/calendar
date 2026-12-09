@@ -130,11 +130,12 @@ const AudioInput = Schema.Struct({
   transcript: Schema.String,
 });
 
-export type TurnInput = typeof TextInput.Type | typeof AudioInput.Type;
+const TurnInput = Schema.Union([TextInput, AudioInput]);
+export type TurnInput = typeof TurnInput.Type;
 
 const Turn = Schema.Struct({
   expect: Expectation,
-  input: Schema.Union([TextInput, AudioInput]),
+  input: TurnInput,
 });
 
 export type BenchTurn = typeof Turn.Type;

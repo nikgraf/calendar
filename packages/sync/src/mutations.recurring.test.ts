@@ -42,7 +42,7 @@ import { drawsFrom } from './splitSeries.ts';
 // forks the drain, and a delete that succeeds could be removed before the
 // test lists the queue.
 const stubClient: GoogleCalendarClientShape = {
-  deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+  deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () => Effect.die('unexpected get'),
   insertCalendar: () => Effect.die('not used'),
@@ -264,7 +264,7 @@ describe('EventMutations recurring scopes', () => {
       Effect.provide(
         testLayerWith({
           ...stubClient,
-          deleteEvent: () => Effect.fail(new SyncTokenExpiredError({ calendarId: 'cal-1' })),
+          deleteEvent: () => Effect.fail(SyncTokenExpiredError.make({ calendarId: 'cal-1' })),
         }),
       ),
     ),
@@ -1409,7 +1409,7 @@ describe('discarding a change of a series', () => {
                   status: 'confirmed',
                   summary: 'Daily',
                 })
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         }),
       ),
     ),
@@ -1459,7 +1459,7 @@ describe('discarding a change of a series', () => {
                     status: 'confirmed',
                     summary: typeof event.summary === 'string' ? event.summary : 'Daily',
                   })
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           }),
         ),
       ),
@@ -1757,7 +1757,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
       deleteEvent: ({ eventId }) =>
         eventId === instanceId
           ? Effect.void
-          : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
     const seriesDelete = Effect.map(listOps, (ops) => ops.find((op) => op.eventId === 'master1'));
 
@@ -1855,8 +1855,8 @@ describe('keeping a series a pull put back while its delete waits', () => {
       deleteEvent: ({ eventId }) =>
         eventId === 'master1'
           ? Effect.void
-          : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-      patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+      patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
 
     it.effect('a discard after the series delete landed puts nothing back', () =>
@@ -2010,7 +2010,7 @@ describe('an exception of a series whose delete waits', () => {
       Effect.provide(
         testLayerWith({
           ...stubClient,
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         }),
       ),
     ),
@@ -2053,7 +2053,7 @@ describe('an exception of a series whose delete waits', () => {
       Effect.provide(
         testLayerWith({
           ...stubClient,
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         }),
       ),
     ),
@@ -2099,7 +2099,7 @@ describe('an exception of a series whose delete waits', () => {
           ...stubClient,
           // Renamed on Google since: the delete parks.
           deleteEvent: ({ calendarId, eventId }) =>
-            Effect.fail(new ConflictError({ calendarId, eventId })),
+            Effect.fail(ConflictError.make({ calendarId, eventId })),
           getEvent: () =>
             Effect.succeed({
               end: { dateTime: '2026-07-01T10:00:00Z', timeZone: 'UTC' },

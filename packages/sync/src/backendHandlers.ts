@@ -126,7 +126,7 @@ export type CommonBackendServices =
  * The platform-independent AppBackend handlers. Platforms add `addAccount`
  * (the OAuth code-acquisition step differs) on top of these.
  */
-export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>, 'addAccount'> = {
+export const commonBackendHandlers = {
   ...locationHandlers,
 
   ask: ({ answer, query, timeZone }) => askCalendar(answer, query, timeZone),
@@ -169,8 +169,8 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   connectContacts: () =>
     Effect.gen(function* () {
       const contactsClient = yield* ContactsClient;
-      const granted =
-        contactsReadable(yield* contactsClient.status) || (yield* contactsClient.requestAccess);
+      const status = yield* contactsClient.status;
+      const granted = contactsReadable(status) || (yield* contactsClient.requestAccess);
       if (granted) {
         yield* (yield* DeviceContacts).refresh;
       }
@@ -353,14 +353,17 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       // were completed. The completion query is a day wider on both
       // sides, since the views place by their own zone
       // (`taskCalendarDate`); partitionCalendarTasks drops the doubles.
-      const [due, undated, completed] = yield* Effect.all([
-        taskRepo.getWindow(startDate, endDate),
-        taskRepo.getUndatedOpen,
-        taskRepo.getCompletedBetween(
-          plainDateToUtcMs(addDaysToPlainDate(startDate, -1)),
-          plainDateToUtcMs(addDaysToPlainDate(endDate, 2)),
-        ),
-      ]);
+      const [due, undated, completed] = yield* Effect.all(
+        [
+          taskRepo.getWindow(startDate, endDate),
+          taskRepo.getUndatedOpen,
+          taskRepo.getCompletedBetween(
+            plainDateToUtcMs(addDaysToPlainDate(startDate, -1)),
+            plainDateToUtcMs(addDaysToPlainDate(endDate, 2)),
+          ),
+        ],
+        { concurrency: 1 },
+      );
       return [...due, ...undated, ...completed];
     }),
 
@@ -390,13 +393,16 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       // A task op carries no payload: its subject is the title it sets, or
       // the local row's — for a queued move, the row already in the target.
       // Without one the list showed Google's task id.
-      const titles = yield* Effect.forEach(ops, (op) =>
-        op.payload !== undefined || op.taskTitle !== undefined || op.taskListId === undefined
-          ? Effect.succeed(op.payload?.title ?? op.taskTitle)
-          : Effect.map(
-              taskRepo.get(op.accountId, op.targetTaskListId ?? op.taskListId, op.eventId),
-              (task) => task?.title,
-            ),
+      const titles = yield* Effect.forEach(
+        ops,
+        (op) =>
+          op.payload !== undefined || op.taskTitle !== undefined || op.taskListId === undefined
+            ? Effect.succeed(op.payload?.title ?? op.taskTitle)
+            : Effect.map(
+                taskRepo.get(op.accountId, op.targetTaskListId ?? op.taskListId, op.eventId),
+                (task) => task?.title,
+              ),
+        { concurrency: 1 },
       );
       // The diff is computed here, not shipped as records: the list is
       // re-read on every drain step, and the UIs only render lines.
@@ -650,7 +656,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       const mutations = yield* EventMutations;
       yield* mutations.updateTask(params);
     }),
-};
+} satisfies Omit<BackendHandlers<CommonBackendServices>, 'addAccount'>;
 
 /**
  * Builds the AppBackend rpc handlers layer from platform pieces: the full
@@ -658,8 +664,12 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
  * Handler errors are normalized to the declared BackendError schema so they
  * cross the rpc boundary as typed failures instead of defects.
  */
-export const makeAppBackendLayer = <R>(options: {
-  readonly handlers: BackendHandlers<R>;
+export const makeAppBackendLayer = <E, R>(options: {
+  readonly handlers: {
+    readonly [M in BackendMethodName]: (
+      payload: BackendPayload<M>,
+    ) => Effect.Effect<BackendSuccess<M>, E, R>;
+  };
   readonly subscribeInvalidations: (listener: (keys: ReadonlyArray<string>) => void) => () => void;
 }) => {
   // Request/response methods are all the same shape — normalize errors and

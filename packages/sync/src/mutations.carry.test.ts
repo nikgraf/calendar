@@ -51,14 +51,14 @@ interface Google {
 }
 
 const googleClient = (google: Google): GoogleCalendarClientShape => ({
-  deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+  deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () =>
     google.server
       ? Effect.succeed(google.server)
-      : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   insertCalendar: () => Effect.die('not used'),
-  insertEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+  insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   listCalendars: () => Effect.succeed({ items: [] }),
   listEvents: () => Effect.succeed({ items: [] }),
   moveEvent: () => Effect.die('unexpected move'),
@@ -72,13 +72,13 @@ const googleClient = (google: Google): GoogleCalendarClientShape => ({
     }
     if (google.patch === 'reject-once') {
       google.patch = 'offline';
-      return Effect.fail(new GoogleApiError({ message: 'Invalid value', status: 400 }));
+      return Effect.fail(GoogleApiError.make({ message: 'Invalid value', status: 400 }));
     }
     return google.patch === 'conflict'
-      ? Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }))
+      ? Effect.fail(ConflictError.make({ calendarId: 'cal-1', eventId }))
       : google.patch === 'reject'
-        ? Effect.fail(new GoogleApiError({ message: 'Invalid value', status: 400 }))
-        : Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+        ? Effect.fail(GoogleApiError.make({ message: 'Invalid value', status: 400 }))
+        : Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
   },
   replaceEvent: () => Effect.die('not used'),
 });

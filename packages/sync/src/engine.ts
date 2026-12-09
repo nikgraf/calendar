@@ -48,7 +48,17 @@ import {
   RemindersClient,
   type RemindersError,
 } from '@calendar/reminders';
-import { Clock, Context, Duration, Effect, Layer, Schedule, Semaphore, Stream } from 'effect';
+import {
+  Clock,
+  Context,
+  DateTime,
+  Duration,
+  Effect,
+  Layer,
+  Schedule,
+  Semaphore,
+  Stream,
+} from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { AppleCalendarEvents, deviceTimeZone } from './appleCalendarEvents.ts';
@@ -296,6 +306,7 @@ const make: Effect.Effect<
       // the deletes) must not turn its first pass into an incremental one.
       const arrived = result.keptIds.filter((id) => !previousVisibility.has(id));
       yield* Effect.forEach(arrived, (id) => syncStateRepo.remove(account.id, eventsScope(id)), {
+        concurrency: 1,
         discard: true,
       });
 
@@ -832,6 +843,7 @@ const make: Effect.Effect<
         return;
       }
       yield* Effect.forEach(gone, (id) => taskRepo.removeSyncedTask(account.id, taskListId, id), {
+        concurrency: 1,
         discard: true,
       });
     });
@@ -955,6 +967,7 @@ const make: Effect.Effect<
             // is pending with no copy: a pull leaves it alone.
             yield* taskRepo.upsertTasks(upserts, passStartedAt, { mode: 'pull' });
             yield* Effect.forEach(heldNow, (record) => heldTasks.refresh(account.id, record.id), {
+              concurrency: 1,
               discard: true,
             });
             yield* taskRepo.removeTasksByIds(account.id, taskListId, deletions);
@@ -981,7 +994,7 @@ const make: Effect.Effect<
           status: 'idle',
           // Captured before the first request so nothing updated mid-pass
           // slips between watermarks; rewound to absorb clock skew.
-          syncToken: new Date(passStartedAt - WATERMARK_LAG_MS).toISOString(),
+          syncToken: DateTime.formatIso(DateTime.makeUnsafe(passStartedAt - WATERMARK_LAG_MS)),
         }),
       );
 
@@ -1042,7 +1055,7 @@ const make: Effect.Effect<
               }),
             ),
           ),
-        { discard: true },
+        { concurrency: 1, discard: true },
       );
     }).pipe(
       // The token was granted without the tasks scope after all (stale
@@ -1168,6 +1181,7 @@ const make: Effect.Effect<
 
   const syncContacts = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.forEach(CONTACT_TIERS, (tier) => syncContactTier(account, tier), {
+      concurrency: 1,
       discard: true,
     }).pipe(
       // Granted without the contacts scopes after all (stale flag, consent
@@ -1393,7 +1407,7 @@ const make: Effect.Effect<
               }),
             ),
           ),
-        { discard: true },
+        { concurrency: 1, discard: true },
       );
       if (account.tasksEnabled) {
         yield* syncAccountTasks(account);
@@ -1525,7 +1539,9 @@ const make: Effect.Effect<
   };
 });
 
-export class SyncEngine extends Context.Service<SyncEngine, SyncEngineShape>()('sync/SyncEngine') {
+export class SyncEngine extends Context.Service<SyncEngine, SyncEngineShape>()(
+  '@calendar/sync/engine/SyncEngine',
+) {
   static readonly layer: Layer.Layer<
     SyncEngine,
     never,

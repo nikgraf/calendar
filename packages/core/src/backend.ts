@@ -1,4 +1,4 @@
-import { Cause, Data, Effect, Schema } from 'effect';
+import { Cause, Effect, Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import {
@@ -328,14 +328,15 @@ export type AddAccountParams = typeof AddAccountParams.Type;
  * The user stopped a sign-in: the consent sheet was dismissed, Google
  * reported `access_denied`, or the desktop's Cancel. Not an error to show.
  */
-export class SignInCancelledError extends Data.TaggedError('SignInCancelledError')<{
-  readonly message: string;
-}> {}
+export class SignInCancelledError extends Schema.TaggedError<
+  SignInCancelledError,
+  { readonly brand: unique symbol }
+>()('SignInCancelledError', { message: Schema.String }) {}
 
 /** Whether a failed addAccount was the user cancelling (as it crosses the wire). */
 export const isSignInCancelled = (error: unknown): boolean =>
-  (error instanceof BackendError && error.tag === 'SignInCancelledError') ||
-  error instanceof SignInCancelledError;
+  (Schema.is(BackendError)(error) && error.tag === 'SignInCancelledError') ||
+  Schema.is(SignInCancelledError)(error);
 
 export class AppBackendRpcs extends RpcGroup.make(
   Rpc.make('addAccount', { error: BackendError, payload: AddAccountParams, success: Account }),
@@ -1034,20 +1035,20 @@ export type BackendClient = {
  * implementations with arbitrary error types; `mapToBackendError` normalizes
  * them to the declared BackendError before they cross the rpc boundary.
  */
-export type BackendHandlers<R = never> = {
+export type BackendHandlers<R = never, E = unknown> = {
   readonly [M in BackendMethodName]: (
     payload: BackendPayload<M>,
-  ) => Effect.Effect<BackendSuccess<M>, unknown, R>;
+  ) => Effect.Effect<BackendSuccess<M>, E, R>;
 };
 
 /** Collapses any failure cause into the wire-format BackendError. */
-export const mapToBackendError = <A, R>(
-  effect: Effect.Effect<A, unknown, R>,
+export const mapToBackendError = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, BackendError, R> =>
   Effect.catchCause(effect, (cause) => {
     const failure = cause.reasons.find((reason) => Cause.isFailReason(reason));
-    const error = failure?.error;
-    if (error instanceof BackendError) {
+    const error: unknown = failure?.error;
+    if (Schema.is(BackendError)(error)) {
       return Effect.fail(error);
     }
     const tag =
@@ -1062,20 +1063,20 @@ export const mapToBackendError = <A, R>(
  * In-process client: wraps handlers directly (no serialization hop) — used on
  * iOS where the backend runs inside the app.
  */
-export const makeDirectBackendClient = <R>(
-  handlers: BackendHandlers<R>,
+export const makeDirectBackendClient = <R, E>(
+  handlers: BackendHandlers<R, E>,
   run: <A>(effect: Effect.Effect<A, BackendError, R>) => Promise<A>,
 ): BackendClient => {
-  const method = <M extends BackendMethodName>(name: M) => {
-    return (payload: BackendPayload<M>): Effect.Effect<BackendSuccess<M>, BackendError> =>
+  const method =
+    <M extends BackendMethodName>(name: M) =>
+    (payload: BackendPayload<M>): Effect.Effect<BackendSuccess<M>, BackendError> =>
       Effect.tryPromise({
         catch: (error) =>
-          error instanceof BackendError
+          Schema.is(BackendError)(error)
             ? error
             : BackendError.make({ message: String(error), tag: 'UnknownError' }),
         try: () => run(mapToBackendError(handlers[name](payload as never))),
       });
-  };
   // Derived record: per-method types are guaranteed by `method` itself; the
   // cast only reassembles them into the mapped BackendClient shape.
   return Object.fromEntries(

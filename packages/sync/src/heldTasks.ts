@@ -309,7 +309,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
           }
           yield* taskRepo.removeCopies(accountId, copy.listId, [taskId]);
         }),
-      { discard: true },
+      { concurrency: 1, discard: true },
     );
 
   const land: HeldTasks['land'] = (landed, synced) =>

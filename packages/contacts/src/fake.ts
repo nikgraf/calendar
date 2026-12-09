@@ -42,7 +42,7 @@ export const makeFakeContactsClient = (
       state.calls.push('birthdays');
       return contactsReadable(state.authorization)
         ? Effect.succeed([...state.birthdays])
-        : Effect.fail(new ContactsAccessError({ authorization: state.authorization }));
+        : Effect.fail(ContactsAccessError.make({ authorization: state.authorization }));
     }),
     changes: changesFromSubscription((listener) => {
       changeListeners.add(listener);
@@ -61,7 +61,7 @@ export const makeFakeContactsClient = (
       state.calls.push('snapshot');
       return contactsReadable(state.authorization)
         ? Effect.succeed([...state.contacts])
-        : Effect.fail(new ContactsAccessError({ authorization: state.authorization }));
+        : Effect.fail(ContactsAccessError.make({ authorization: state.authorization }));
     }),
     status: Effect.sync(() => {
       state.calls.push('status');

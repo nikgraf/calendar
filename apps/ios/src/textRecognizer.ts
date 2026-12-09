@@ -12,7 +12,7 @@ export const iosTextRecognizer: TextRecognizer = {
   recognizeText: async (image) => {
     const native = loadOcrModule();
     if (!native) {
-      throw new TextRecognitionError({
+      throw TextRecognitionError.make({
         message: 'Text recognition is not in this build — rebuild the dev client.',
       });
     }

@@ -10,11 +10,11 @@ import {
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, EventRepo, TaskRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
 import { callTool } from '../gateway.ts';
-import { failureOf } from '../testing/calls.ts';
+import { failureOf, jsonText } from '../testing/calls.ts';
 import {
   ACCOUNT,
   agentWith,
@@ -209,7 +209,7 @@ describe('search', () => {
         expect(yield* searchAs(agent, { query })).toEqual(NOTHING);
       }
       // A write grant on a calendar hidden in the app reads nothing either.
-      expect(JSON.stringify(budget)).not.toMatch(/private|team|hidden|list-b/u);
+      expect(yield* jsonText(budget)).not.toMatch(/private|team|hidden|list-b/u);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -409,7 +409,7 @@ describe('search', () => {
           'Call mom',
           'Call with vendor',
         ]);
-        const dayBefore = new Date(base - DAY).toISOString().slice(0, 10);
+        const dayBefore = DateTime.formatIsoDateUtc(DateTime.makeUnsafe(base - DAY));
         expect(yield* found({ toDate: dayBefore })).toEqual([]);
         // Days are read in the zone asked for: 03:00 UTC is still the day before in New York.
         expect(yield* found({ timeZone: 'America/New_York', toDate: dayBefore })).toEqual([

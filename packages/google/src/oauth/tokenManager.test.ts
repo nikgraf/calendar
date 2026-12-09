@@ -1,6 +1,6 @@
 import { TokenSet } from '@calendar/core/types';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Clock, Effect, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientResponse, type HttpBody } from 'effect/http';
 import { describe } from 'vite-plus/test';
 import { GoogleOAuthConfig, TokenManager } from './tokenManager.ts';
@@ -22,15 +22,18 @@ const stubHttp = (
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         recorded.push({
           form: new URLSearchParams(requestBodyText(request.body)),
           url: request.url,
         });
         const next = responses.shift() ?? { body: {}, status: 500 };
+        const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+          next.body,
+        ).pipe(Effect.orDie);
         return HttpClientResponse.fromWeb(
           request,
-          new Response(JSON.stringify(next.body), {
+          new Response(text, {
             headers: { 'content-type': 'application/json' },
             status: next.status ?? 200,
           }),
@@ -71,7 +74,8 @@ describe('TokenManager', () => {
     return Effect.gen(function* () {
       const manager = yield* TokenManager;
       const store = yield* TokenStore;
-      yield* store.set('acc-1', storedTokens(Date.now() + 60 * 60 * 1000));
+      const now = yield* Clock.currentTimeMillis;
+      yield* store.set('acc-1', storedTokens(now + 60 * 60 * 1000));
 
       const token = yield* manager.getAccessToken('acc-1');
       expect(token).toBe('old-access');

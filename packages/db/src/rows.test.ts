@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CarriedText, EventReminders, GeoLocation, ReminderOverride } from '@calendar/core';
-import { eventPayloadJson } from './repoShared.ts';
+import { eventPayloadColumn } from './repoShared.ts';
 import {
   eventFromRow,
   type EventRow,
@@ -185,7 +185,7 @@ describe('row decoders tolerate what the DB may hold', () => {
     // the change materialized, an event a pull saw removed).
     expect(pendingOpFromRow(opRow())?.beforePayload).toBeNull();
     const before = eventFromRow(eventRow({ title: 'Before' }));
-    const copy = JSON.stringify(eventPayloadJson(before));
+    const copy = eventPayloadColumn(before);
     expect(pendingOpFromRow(opRow({ copy_payload: copy }))?.beforePayload?.title).toBe('Before');
     // A kind that replaces nothing reads none.
     expect(

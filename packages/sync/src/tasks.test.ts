@@ -2,7 +2,7 @@ import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { Account, TaskListInfo, TaskRecord } from '@calendar/core';
 import { AccountRepo, reposLayer, TaskRepo } from '@calendar/db';
-import { runMigrations } from '@calendar/db';
+import { rowsOf, runMigrations } from '@calendar/db';
 import {
   ApiUnavailableError,
   GoogleApiError,
@@ -18,7 +18,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Effect, Fiber, Layer, Scheduler } from 'effect';
+import { Deferred, Effect, Fiber, Layer, Scheduler, Schema } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
@@ -59,7 +59,7 @@ const lostInsert = (landed: boolean, overrides: Partial<GoogleTasksClientShape> 
     insertTask: () => {
       calls.push('insert');
       return calls.filter((call) => call === 'insert').length === 1
-        ? Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }))
+        ? Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }))
         : Effect.die('a second insert would duplicate the task');
     },
     // Made by the first attempt: Google stamps it when the insert lands,
@@ -149,8 +149,10 @@ const taskRow = (id: string) =>
   Effect.gen(function* () {
     const row = yield* (yield* TaskRepo).get('acc-1', 'list-1', id);
     const sql = yield* SqlClient;
-    const [status] = yield* sql<{ sync_status: string }>`SELECT sync_status FROM tasks
-      WHERE account_id = 'acc-1' AND list_id = 'list-1' AND id = ${id}`;
+    const [status] = yield* sql`SELECT sync_status FROM tasks
+      WHERE account_id = 'acc-1' AND list_id = 'list-1' AND id = ${id}`.pipe(
+      rowsOf(Schema.Struct({ sync_status: Schema.String })),
+    );
     return row ? { ...row, syncStatus: status?.sync_status } : undefined;
   });
 
@@ -178,7 +180,7 @@ describe('tasks sync', () => {
         }),
       listTasks: ({ taskListId }) =>
         taskListId === 'list-gone' && goneResponses.shift() === 'not-found'
-          ? Effect.fail(new NotFoundError({ resource: taskListId }))
+          ? Effect.fail(NotFoundError.make({ resource: taskListId }))
           : Effect.succeed({
               items:
                 taskListId === 'list-gone'
@@ -227,7 +229,7 @@ describe('tasks sync', () => {
 
   it.effect('flips tasksEnabled off when the scope turns out to be missing', () => {
     const client: GoogleTasksClientShape = tasksClient({
-      listTaskLists: () => Effect.fail(new InsufficientScopeError({ message: 'scope' })),
+      listTaskLists: () => Effect.fail(InsufficientScopeError.make({ message: 'scope' })),
       listTasks: () => Effect.die('unreachable'),
       patchTask: () => Effect.die('unreachable'),
     });
@@ -334,8 +336,8 @@ describe('completeTask', () => {
         }),
       patchTask: () =>
         patchOutcome === 'transient'
-          ? Effect.fail(new ApiUnavailableError({ cause: 'offline' }))
-          : Effect.fail(new GoogleApiError({ message: 'Invalid value', status: 400 })),
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'offline' }))
+          : Effect.fail(GoogleApiError.make({ message: 'Invalid value', status: 400 })),
     });
     return Effect.gen(function* () {
       yield* seedTasks;
@@ -396,7 +398,7 @@ describe('completeTask', () => {
     const client: GoogleTasksClientShape = tasksClient({
       listTaskLists: () => Effect.succeed(lists),
       listTasks: () => Effect.succeed({ items: [] }),
-      patchTask: () => Effect.fail(new NotFoundError({ resource: 't1' })),
+      patchTask: () => Effect.fail(NotFoundError.make({ resource: 't1' })),
     });
     return Effect.gen(function* () {
       yield* seedTasks;
@@ -419,7 +421,7 @@ describe('completeTask', () => {
     const client: GoogleTasksClientShape = tasksClient({
       listTaskLists: () => Effect.succeed(lists),
       listTasks: () => Effect.succeed({ items: [] }),
-      patchTask: () => Effect.fail(new InsufficientScopeError({ message: 'scope' })),
+      patchTask: () => Effect.fail(InsufficientScopeError.make({ message: 'scope' })),
     });
     return Effect.gen(function* () {
       yield* seedTasks;
@@ -440,9 +442,9 @@ describe('completeTask', () => {
       // And the row is handed back to sync: left pending, pulls would skip
       // it for good once tasks are connected again.
       const sql = yield* SqlClient;
-      const rows = yield* sql<{
-        readonly sync_status: string;
-      }>`SELECT sync_status FROM tasks WHERE id = 't1'`;
+      const rows = yield* sql`SELECT sync_status FROM tasks WHERE id = 't1'`.pipe(
+        rowsOf(Schema.Struct({ sync_status: Schema.String })),
+      );
       expect(rows[0]?.sync_status).toBe('synced');
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
@@ -498,7 +500,7 @@ describe('completeTask', () => {
         accountId: 'acc-1',
         listId: 'list-1',
         taskId: temp.id,
-      }) as Effect.Effect<TaskRecord | null, unknown, TaskRepo>;
+      });
       expect(current?.id).toBe('server-1');
       expect(current?.status).toBe('completed');
       const window = yield* repo.getWindow('2026-08-24', '2026-08-31');
@@ -524,7 +526,7 @@ describe('completeTask', () => {
         accountId: 'acc-1',
         listId: 'list-1',
         taskId: temp.id,
-      }) as Effect.Effect<TaskRecord | null, unknown, TaskRepo>;
+      });
       expect(deleted).toBeNull();
       // The detail has adopted the promoted row by now, so its next read
       // uses the server id rather than the original temporary id.
@@ -532,7 +534,7 @@ describe('completeTask', () => {
         accountId: 'acc-1',
         listId: 'list-1',
         taskId: current!.id,
-      }) as Effect.Effect<TaskRecord | null, unknown, TaskRepo>;
+      });
       expect(deletedPromoted).toBeNull();
     }).pipe(noYield, Effect.provide(testLayer(client)));
   });
@@ -594,7 +596,7 @@ describe('completeTask', () => {
         attempts += 1;
         // The first request "lands" on Google but the response is lost.
         return attempts === 1
-          ? Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }))
           : Effect.die('a second insert would duplicate the task');
       },
       listTasks: ({ params }) =>
@@ -646,7 +648,7 @@ describe('completeTask', () => {
       insertTask: ({ task }) => {
         attempts += 1;
         return attempts === 1
-          ? Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }))
           : Effect.succeed({
               due: task.due,
               id: 'server-fresh',
@@ -684,7 +686,7 @@ describe('completeTask', () => {
         attempts += 1;
         // The first request "lands" on Google but the response is lost.
         return attempts === 1
-          ? Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }))
           : Effect.die('a second insert would duplicate the task');
       },
       // On the verify pass the task is there — with the fields the insert
@@ -930,7 +932,7 @@ describe('completeTask', () => {
       insertTask: ({ task }) => {
         attempts += 1;
         return attempts === 1
-          ? Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }))
           : Effect.succeed({
               due: task.due,
               id: 'server-fresh',
@@ -980,7 +982,7 @@ describe('completeTask', () => {
   it.effect('a create Google rejects for good takes its optimistic row with it', () => {
     const client: GoogleTasksClientShape = tasksClient({
       insertTask: () =>
-        Effect.fail(new GoogleApiError({ message: 'Invalid value for title', status: 400 })),
+        Effect.fail(GoogleApiError.make({ message: 'Invalid value for title', status: 400 })),
     });
     return Effect.gen(function* () {
       yield* seedTasks;
@@ -1121,7 +1123,7 @@ describe('completeTask', () => {
 
   it.effect('delete tolerates the task already being gone upstream', () => {
     const client: GoogleTasksClientShape = tasksClient({
-      deleteTask: () => Effect.fail(new NotFoundError({ resource: 't1' })),
+      deleteTask: () => Effect.fail(NotFoundError.make({ resource: 't1' })),
     });
     return Effect.gen(function* () {
       yield* seedTasks;
@@ -1229,7 +1231,7 @@ describe('completeTask', () => {
     'a pull that confirms a deletion leaves a queued task delete nothing to put back',
     () => {
       const client: GoogleTasksClientShape = tasksClient({
-        deleteTask: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         listTaskLists: () => Effect.succeed(lists),
         // Deleted on Google by another client while the local delete waited.
         listTasks: () =>
@@ -1303,7 +1305,7 @@ describe('completeTask', () => {
                 ),
                 () => ({ id: taskId, status: 'needsAction', title: changes.title }),
               )
-            : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       });
       return Effect.gen(function* () {
         yield* seedTasks;

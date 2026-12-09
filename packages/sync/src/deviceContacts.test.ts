@@ -15,7 +15,10 @@ import { DeviceContacts } from './deviceContacts.ts';
 const alice = { contactId: 'c1', displayName: 'Alice', email: 'alice@example.com' };
 
 /** Gives every other runnable fiber a turn. */
-const settle = Effect.forEach(Array.from({ length: 5 }), () => Effect.yieldNow, { discard: true });
+const settle = Effect.forEach(Array.from({ length: 5 }), () => Effect.yieldNow, {
+  concurrency: 1,
+  discard: true,
+});
 
 describe('DeviceContacts', () => {
   it.effect('a burst of lookups against a stale cache takes one snapshot', () => {
@@ -46,7 +49,7 @@ describe('DeviceContacts', () => {
       ...client,
       snapshot: Effect.suspend(() =>
         failing
-          ? Effect.fail(new ContactsRequestError({ message: 'bridge died', method: 'snapshot' }))
+          ? Effect.fail(ContactsRequestError.make({ message: 'bridge died', method: 'snapshot' }))
           : client.snapshot,
       ),
     };
@@ -95,7 +98,7 @@ describe('DeviceContacts', () => {
         birthdays: Effect.suspend(() =>
           legacy
             ? Effect.fail(
-                new ContactsRequestError({
+                ContactsRequestError.make({
                   message: 'unknown contacts method: contacts.birthdays',
                   method: 'birthdays',
                 }),

@@ -52,13 +52,11 @@ const at = (wall: string): number =>
 // weekly series below cross the change.
 const NOW = at('2026-10-24T18:00');
 
-// The exported handler map widens each method to every backend service;
-// search needs only these.
 const search = (query: string | SearchQuery) =>
   commonBackendHandlers.search({
     query: typeof query === 'string' ? searchQueryFromText(query) : query,
     timeZone: VIENNA,
-  }) as Effect.Effect<SearchResults, unknown, SearchIndex>;
+  });
 
 const account = (id: string, provider: 'apple' | 'google') =>
   Account.make({
@@ -658,7 +656,7 @@ describe('search handler', () => {
       ...apple.client,
       events: (params) =>
         failing
-          ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+          ? Effect.fail(AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }))
           : apple.client.events(params),
     };
     return Effect.gen(function* () {

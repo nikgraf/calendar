@@ -8,15 +8,16 @@ import {
   type CodeExchangeResult,
 } from '@calendar/google';
 import { shell } from 'electron';
-import { Cause, Data, Effect, Exit } from 'effect';
+import { Cause, Effect, Exit, Schema } from 'effect';
 
 const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 
 import { googleScopes } from '@calendar/google';
 
-export class AuthFlowError extends Data.TaggedError('AuthFlowError')<{
-  readonly reason: string;
-}> {}
+export class AuthFlowError extends Schema.TaggedError<
+  AuthFlowError,
+  { readonly brand: unique symbol }
+>()('AuthFlowError', { reason: Schema.String }) {}
 
 const escapeHtml = (text: string): string =>
   text.replaceAll(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -38,7 +39,7 @@ const FLOW_TIMEOUT_MS = 5 * 60 * 1000;
 const isCancelled = (exit: Exit.Exit<unknown, unknown>): boolean =>
   Exit.isFailure(exit) &&
   exit.cause.reasons.some(
-    (reason) => Cause.isFailReason(reason) && reason.error instanceof SignInCancelledError,
+    (reason) => Cause.isFailReason(reason) && Schema.is(SignInCancelledError)(reason.error),
   );
 
 /** Google's answer on the loopback, held open until the outcome is known. */
@@ -88,7 +89,6 @@ export const runGoogleSignIn = (
         let settled = false;
         const close = () => {
           settled = true;
-          clearTimeout(timeout);
           server.close();
           if (cancelCurrent === cancel) {
             cancelCurrent = undefined;
@@ -101,7 +101,7 @@ export const runGoogleSignIn = (
           }
         };
         const cancel = () =>
-          finish(Effect.fail(new SignInCancelledError({ message: 'sign-in cancelled' })));
+          finish(Effect.fail(SignInCancelledError.make({ message: 'sign-in cancelled' })));
 
         const server = createServer((request, response) => {
           const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`);
@@ -119,16 +119,16 @@ export const runGoogleSignIn = (
           // State first: a callback this flow did not start reports nothing.
           if (url.searchParams.get('state') !== state) {
             answer(failed('this answer does not belong to the sign-in Solunivo started'));
-            finish(Effect.fail(new AuthFlowError({ reason: 'state mismatch — possible CSRF' })));
+            finish(Effect.fail(AuthFlowError.make({ reason: 'state mismatch — possible CSRF' })));
           } else if (error === 'access_denied') {
             answer(CANCELLED);
             cancel();
           } else if (error) {
             answer(failed(`Google returned ${error}`));
-            finish(Effect.fail(new AuthFlowError({ reason: `Google returned: ${error}` })));
+            finish(Effect.fail(AuthFlowError.make({ reason: `Google returned: ${error}` })));
           } else if (!code) {
             answer(failed('Google sent no authorization code'));
-            finish(Effect.fail(new AuthFlowError({ reason: 'missing authorization code' })));
+            finish(Effect.fail(AuthFlowError.make({ reason: 'missing authorization code' })));
           } else {
             finish(
               Effect.succeed({ answer, code, redirectUri: `http://127.0.0.1:${port}/callback` }),
@@ -136,10 +136,6 @@ export const runGoogleSignIn = (
           }
         });
 
-        const timeout = setTimeout(
-          () => finish(Effect.fail(new AuthFlowError({ reason: 'sign-in timed out' }))),
-          FLOW_TIMEOUT_MS,
-        );
         cancelCurrent = cancel;
 
         server.listen(0, '127.0.0.1', () => {
@@ -160,9 +156,15 @@ export const runGoogleSignIn = (
           }).toString();
           void shell.openExternal(authUrl.toString());
         });
-        // Interrupted (the app quitting): close the server, answer nothing.
+        // Interrupted (the app quitting, or the timeout below): close the
+        // server, answer nothing.
         return Effect.sync(close);
       },
+    ).pipe(
+      Effect.timeoutOrElse({
+        duration: FLOW_TIMEOUT_MS,
+        orElse: () => Effect.fail(AuthFlowError.make({ reason: 'sign-in timed out' })),
+      }),
     );
 
     // Cancel stays in force through the code exchange — Accounts still
@@ -181,14 +183,14 @@ export const runGoogleSignIn = (
       })
       .pipe(
         Effect.catchTag('TokenRefreshError', (error) =>
-          Effect.fail(new AuthFlowError({ reason: `code exchange failed: ${error.message}` })),
+          Effect.fail(AuthFlowError.make({ reason: `code exchange failed: ${error.message}` })),
         ),
       );
     return yield* Effect.raceFirst(
       exchange,
       Effect.andThen(
         Effect.promise(() => cancelled),
-        Effect.fail(new SignInCancelledError({ message: 'sign-in cancelled' })),
+        Effect.fail(SignInCancelledError.make({ message: 'sign-in cancelled' })),
       ),
     ).pipe(
       Effect.onExit((exit) =>

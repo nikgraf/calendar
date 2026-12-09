@@ -31,7 +31,7 @@ vi.mock('./appleCalendarClient.ts', async () => {
     ...makeFakeAppleCalendarClient().client,
     requestAccess: Effect.tryPromise({
       catch: (error) =>
-        new AppleCalendarRequestError({
+        AppleCalendarRequestError.make({
           message: String(error),
           method: 'calendar.requestAccess',
         }),
@@ -50,7 +50,7 @@ vi.mock('./contactsClient.ts', async () => {
     ...makeFakeContactsClient().client,
     requestAccess: Effect.tryPromise({
       catch: (error) =>
-        new ContactsRequestError({ message: String(error), method: 'contacts.requestAccess' }),
+        ContactsRequestError.make({ message: String(error), method: 'contacts.requestAccess' }),
       try: () => native.contacts(),
     }),
   };
@@ -67,7 +67,7 @@ vi.mock('./remindersClient.ts', async () => {
     ...makeFakeRemindersClient().client,
     requestAccess: Effect.tryPromise({
       catch: (error) =>
-        new RemindersRequestError({ message: String(error), method: 'reminders.requestAccess' }),
+        RemindersRequestError.make({ message: String(error), method: 'reminders.requestAccess' }),
       try: () => native.reminders(),
     }),
   };

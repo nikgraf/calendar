@@ -336,7 +336,9 @@ describe('Apple Calendar mirror and read-through', () => {
         ...fake.client,
         events: (params) =>
           failing
-            ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+            ? Effect.fail(
+                AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }),
+              )
             : fake.client.events(params),
       };
       return Effect.gen(function* () {

@@ -277,7 +277,7 @@ describe('createParakeetStore', () => {
       ...fake.port,
       download: async (_onProgress: (fraction: number) => void, wifiOnly: boolean) => {
         expect(wifiOnly).toBe(true);
-        throw new ParakeetNeedsWifi();
+        throw ParakeetNeedsWifi.make({});
       },
     };
     const store = createParakeetStore({ port: stopped, supported: true });

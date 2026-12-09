@@ -622,7 +622,7 @@ describe('moveTask across providers', () => {
       ...recordingTasks([]),
       // Nor is it in the destination: the move never happened.
       listTasks: () => Effect.succeed({ items: [] }),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task t1' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task t1' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -648,7 +648,7 @@ describe('moveTask across providers', () => {
       const calls: Array<string> = [];
       const flaky: GoogleTasksClientShape = {
         ...recordingTasks(calls),
-        moveTask: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
+        moveTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
       };
       return Effect.gen(function* () {
         yield* seed;
@@ -741,7 +741,7 @@ describe('moveTask across providers', () => {
                 ]
               : [],
         }),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task t1' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task t1' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -767,7 +767,7 @@ describe('moveTask across providers', () => {
       ...recordingTasks(calls),
       // A sent move's discard asks where the task is: not in the destination.
       listTasks: () => Effect.succeed({ items: [] }),
-      moveTask: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
+      moveTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -894,7 +894,7 @@ describe('moveTask across providers', () => {
     const fake = fakeWith();
     const flaky: GoogleTasksClientShape = {
       ...recordingTasks([]),
-      moveTask: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
+      moveTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -916,8 +916,8 @@ describe('moveTask across providers', () => {
     const fake = fakeWith();
     const unsure: GoogleTasksClientShape = {
       ...recordingTasks([]),
-      listTasks: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task t1' })),
+      listTasks: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task t1' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -942,7 +942,7 @@ describe('moveTask across providers', () => {
             ? { items: [{ id: 'other', title: 'Other' }], nextPageToken: 'p2' }
             : { items: [{ id: 't1', status: 'needsAction', title: 'Pay rent' }] },
         ),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task t1' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task t1' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -968,7 +968,7 @@ describe('moveTask across providers', () => {
       // The retry first checks whether the refused insert landed after all.
       insertTask: (params) =>
         params.task.title === 'Second step' && refused++ === 0
-          ? Effect.fail(new ApiUnavailableError({ cause: 'try later' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'try later' }))
           : base.insertTask(params),
       listTasks: () => Effect.succeed({ items: [] }),
     };
@@ -997,8 +997,8 @@ describe('moveTask across providers', () => {
     const fake = fakeWith();
     const goneList: GoogleTasksClientShape = {
       ...recordingTasks([]),
-      listTasks: () => Effect.fail(new NotFoundError({ resource: 'task list list-2' })),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task list list-2' })),
+      listTasks: () => Effect.fail(NotFoundError.make({ resource: 'task list list-2' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task list list-2' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1018,7 +1018,7 @@ describe('moveTask across providers', () => {
     const fake = fakeWith();
     const flaky: GoogleTasksClientShape = {
       ...recordingTasks([]),
-      moveTask: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
+      moveTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1150,7 +1150,7 @@ describe('moveTask across providers', () => {
     const failingDelete: RemindersClientShape = {
       ...fake.client,
       delete: () =>
-        Effect.fail(new RemindersRequestError({ message: 'EventKit refused', method: 'delete' })),
+        Effect.fail(RemindersRequestError.make({ message: 'EventKit refused', method: 'delete' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1178,9 +1178,9 @@ const lostThenGone = (calls: Array<string>): GoogleTasksClientShape => ({
       return recordingTasks(calls).insertTask(params);
     }
     calls.push(`insert ${params.taskListId}/${params.task.title}`);
-    return Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }));
+    return Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }));
   },
-  listTasks: () => Effect.fail(new NotFoundError({ resource: 'task list' })),
+  listTasks: () => Effect.fail(NotFoundError.make({ resource: 'task list' })),
 });
 
 /** Makes every queued op due and drains. */
@@ -1196,7 +1196,7 @@ const listGone = (calls: Array<string>): GoogleTasksClientShape => ({
   ...recordingTasks(calls),
   insertTask: ({ task, taskListId }) => {
     calls.push(`insert ${taskListId}/${task.title}`);
-    return Effect.fail(new NotFoundError({ resource: 'task list' }));
+    return Effect.fail(NotFoundError.make({ resource: 'task list' }));
   },
 });
 
@@ -1294,7 +1294,7 @@ describe('what a task copy came from, past the paths that end it', () => {
       ...recordingTasks(calls),
       insertTask: ({ task, taskListId }) => {
         calls.push(`insert ${taskListId}/${task.title}`);
-        return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+        return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
       },
     };
     return Effect.gen(function* () {
@@ -1344,9 +1344,9 @@ describe('what a task copy came from, past the paths that end it', () => {
         // list-1: the answer is lost and nothing landed; list-x is gone.
         if (taskListId === 'list-1') {
           firstInserts += 1;
-          return Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }));
         }
-        return Effect.fail(new NotFoundError({ resource: 'task list' }));
+        return Effect.fail(NotFoundError.make({ resource: 'task list' }));
       },
       listTasks: () => Effect.succeed({ items: [] }),
     };
@@ -1382,10 +1382,10 @@ describe('what a task copy came from, past the paths that end it', () => {
       ...recordingTasks(calls),
       insertTask: (params) =>
         params.taskListId === 'list-1'
-          ? Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }))
           : recordingTasks(calls).insertTask(params),
       // By the first copy's retry its list is gone.
-      listTasks: () => Effect.fail(new NotFoundError({ resource: 'task list' })),
+      listTasks: () => Effect.fail(NotFoundError.make({ resource: 'task list' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1423,7 +1423,7 @@ describe('what a task copy came from, past the paths that end it', () => {
           Effect.gen(function* () {
             yield* Deferred.succeed(sent, undefined);
             yield* Deferred.await(answer);
-            return yield* new NotFoundError({ resource: 'task list' });
+            return yield* NotFoundError.make({ resource: 'task list' });
           }),
       };
       yield* Effect.gen(function* () {
@@ -1662,7 +1662,7 @@ describe('deleting a Google parent task', () => {
       ...recording,
       deleteTask: (params) =>
         params.taskId === 's1'
-          ? Effect.fail(new ApiUnavailableError({ cause: 'try later' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'try later' }))
           : recording.deleteTask(params),
     };
     return Effect.gen(function* () {

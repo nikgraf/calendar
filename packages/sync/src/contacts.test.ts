@@ -71,10 +71,10 @@ const peopleClient = (
       return Effect.succeed({});
     }
     if (page === 'expired') {
-      return Effect.fail(new SyncTokenExpiredError({ calendarId: '' }));
+      return Effect.fail(SyncTokenExpiredError.make({ calendarId: '' }));
     }
     if (page === 'scope') {
-      return Effect.fail(new InsufficientScopeError({ message: 'scope' }));
+      return Effect.fail(InsufficientScopeError.make({ message: 'scope' }));
     }
     return Effect.succeed(page);
   };

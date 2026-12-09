@@ -195,7 +195,7 @@ const make = Effect.gen(function* () {
 });
 
 export class SearchIndex extends Context.Service<SearchIndex, SearchIndexShape>()(
-  'sync/SearchIndex',
+  '@calendar/sync/searchIndex',
 ) {
   static readonly layer: Layer.Layer<
     SearchIndex,

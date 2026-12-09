@@ -21,25 +21,45 @@ import { defineConfig } from 'vite-plus';
 // 'effect'` is the style) and the deprecated `prefer-schema-over-json`.
 const effectBeyondPreset = [
   // Effect code: the failure a caller can name, the error type, concurrency.
+  'effecttsgo/any-unknown-in-error-context',
+  'effecttsgo/effect-try-without-catch',
+  'effecttsgo/extends-native-error',
+  'effecttsgo/instance-of-schema',
+  'effecttsgo/missing-concurrency-option',
+  'effecttsgo/unsafe-effect-type-assertion',
   // Inside an Effect, its own services: Clock and DateTime, Schema's JSON,
   // Random, Effect.sleep, Effect.log, Config, the HTTP client.
+  'effecttsgo/crypto-random-uuid-in-effect',
+  'effecttsgo/global-console-in-effect',
+  'effecttsgo/global-date-in-effect',
   'effecttsgo/global-fetch-in-effect',
+  'effecttsgo/global-json-in-effect',
   'effecttsgo/global-random-in-effect',
+  'effecttsgo/global-timers-in-effect',
+  'effecttsgo/process-env-in-effect',
   'effecttsgo/promise-all-in-effect',
   'effecttsgo/promise-race-in-effect',
   // Services, layers and errors.
-  'effecttsgo/missing-effect-service-dependency',
+  'effecttsgo/deterministic-keys',
   'effecttsgo/lazy-effect',
+  'effecttsgo/missing-effect-service-dependency',
+  'effecttsgo/prefer-schema-tagged-error',
+  'effecttsgo/provide-merge-all-to-array',
   'effecttsgo/service-not-as-class',
+  'effecttsgo/strict-effect-provide',
   // Schema and sql.
   'effecttsgo/new-schema-class',
   'effecttsgo/prefer-schema-type-property',
   'effecttsgo/schema-union-of-literals',
+  'effecttsgo/sql-tagged-row-type-to-sql-schema',
+  'effecttsgo/type-union-to-schema-union',
   // Generators and pipes.
   'effecttsgo/effect-do-notation',
   'effecttsgo/for-loop-push-to-for-each',
   'effecttsgo/map-map-error-to-map-both',
   'effecttsgo/nested-effect-gen-yield',
+  'effecttsgo/unnecessary-arrow-block',
+  'effecttsgo/yield-in-call-argument',
 ];
 const effect = {
   ...recommended,

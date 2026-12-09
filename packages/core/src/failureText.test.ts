@@ -1,13 +1,15 @@
-import { Data } from 'effect';
+import { Schema } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { failureText } from './failureText.ts';
 
-class Tagged extends Data.TaggedError('Tagged')<{ readonly message: string }> {}
+class Tagged extends Schema.TaggedError<Tagged, { readonly brand: unique symbol }>()('Tagged', {
+  message: Schema.String,
+}) {}
 
 describe('failureText', () => {
   it('keeps what String() says for errors and strings', () => {
     expect(failureText(new TypeError('fetch failed'))).toBe('TypeError: fetch failed');
-    expect(failureText(new Tagged({ message: 'no token' }))).toBe('Tagged: no token');
+    expect(failureText(Tagged.make({ message: 'no token' }))).toBe('Tagged: no token');
     expect(failureText('ECONNRESET')).toBe('ECONNRESET');
     expect(failureText(3)).toBe('3');
     expect(failureText(null)).toBe('null');

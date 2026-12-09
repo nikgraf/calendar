@@ -18,7 +18,7 @@ export class GoogleOAuthConfig extends Context.Service<
     /** Overridable for tests. */
     readonly tokenEndpoint: string;
   }
->()('google/OAuthConfig') {
+>()('@calendar/google/oauth/tokenManager/GoogleOAuthConfig') {
   static readonly layer = (config: {
     clientId: string;
     clientSecret?: string;
@@ -158,11 +158,11 @@ const make: Effect.Effect<
           grant_type: 'refresh_token',
           refresh_token: tokens.refreshToken,
         }),
-        (message) => new TokenRefreshError({ accountId, message }),
+        (message) => TokenRefreshError.make({ accountId, message }),
       ).pipe(
         Effect.catchIf(
           (error): error is TokenRefreshError => error.message === 'invalid_grant',
-          () => Effect.fail(new ReauthRequiredError({ accountId })),
+          () => Effect.fail(ReauthRequiredError.make({ accountId })),
         ),
       );
       const now = yield* Clock.currentTimeMillis;
@@ -187,17 +187,17 @@ const make: Effect.Effect<
             grant_type: 'authorization_code',
             redirect_uri: redirectUri,
           }),
-          (message) => new TokenRefreshError({ accountId: 'new-account', message }),
+          (message) => TokenRefreshError.make({ accountId: 'new-account', message }),
         );
         if (!response.refresh_token) {
-          return yield* new TokenRefreshError({
+          return yield* TokenRefreshError.make({
             accountId: 'new-account',
             message: 'no refresh_token in code exchange response',
           });
         }
         const profile = response.id_token ? parseIdToken(response.id_token) : null;
         if (!profile) {
-          return yield* new TokenRefreshError({
+          return yield* TokenRefreshError.make({
             accountId: 'new-account',
             message: 'missing or unparsable id_token',
           });
@@ -219,7 +219,7 @@ const make: Effect.Effect<
         Effect.gen(function* () {
           const tokens = yield* store.get(accountId);
           if (!tokens) {
-            return yield* new ReauthRequiredError({ accountId });
+            return yield* ReauthRequiredError.make({ accountId });
           }
           const now = yield* Clock.currentTimeMillis;
           if (tokens.expiresAt - EXPIRY_SKEW_MS > now) {
@@ -243,7 +243,7 @@ const make: Effect.Effect<
 });
 
 export class TokenManager extends Context.Service<TokenManager, TokenManagerShape>()(
-  'google/TokenManager',
+  '@calendar/google/oauth/tokenManager',
 ) {
   static readonly layer: Layer.Layer<
     TokenManager,

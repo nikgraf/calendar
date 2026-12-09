@@ -4,7 +4,8 @@ import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { BIRTHDAYS_KEY } from './keys.ts';
-import { googleBirthdayFromRow, type ContactBirthdayRow } from './rows.ts';
+import { googleBirthdayFromRow, ContactBirthdayRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 import { accountGuard } from './repoShared.ts';
 
 export interface BirthdayRepoShape {
@@ -57,12 +58,14 @@ const makeBirthdayRepo: Effect.Effect<BirthdayRepoShape, never, Reactivity | Sql
                 (resourceName) =>
                   sql`DELETE FROM contact_birthdays
                       WHERE account_id = ${accountId} AND resource_name = ${resourceName}`,
-                { discard: true },
+                { concurrency: 1, discard: true },
               ),
             ),
       listAll: Effect.map(
-        sql<ContactBirthdayRow>`SELECT * FROM contact_birthdays
-                                  ORDER BY account_id, resource_name`,
+        sql`SELECT * FROM contact_birthdays
+                                  ORDER BY account_id, resource_name`.pipe(
+          rowsOf(ContactBirthdayRow),
+        ),
         (rows) => rows.map(googleBirthdayFromRow),
       ),
       replaceForAccount: ({ accountId, birthdays, syncedAt }) =>
@@ -71,6 +74,7 @@ const makeBirthdayRepo: Effect.Effect<BirthdayRepoShape, never, Reactivity | Sql
             Effect.gen(function* () {
               yield* sql`DELETE FROM contact_birthdays WHERE account_id = ${accountId}`;
               yield* Effect.forEach(birthdays, (birthday) => upsertRow(birthday, syncedAt), {
+                concurrency: 1,
                 discard: true,
               });
             }),
@@ -81,6 +85,7 @@ const makeBirthdayRepo: Effect.Effect<BirthdayRepoShape, never, Reactivity | Sql
           ? Effect.void
           : mutation(
               Effect.forEach(birthdays, (birthday) => upsertRow(birthday, syncedAt), {
+                concurrency: 1,
                 discard: true,
               }),
             ),
@@ -88,7 +93,7 @@ const makeBirthdayRepo: Effect.Effect<BirthdayRepoShape, never, Reactivity | Sql
   });
 
 export class BirthdayRepo extends Context.Service<BirthdayRepo, BirthdayRepoShape>()(
-  'db/BirthdayRepo',
+  '@calendar/db/birthdayRepo',
 ) {
   static readonly layer: Layer.Layer<BirthdayRepo, never, Reactivity | SqlClient> =
     Layer.effect(BirthdayRepo)(makeBirthdayRepo);

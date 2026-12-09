@@ -5,6 +5,8 @@ import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
+import { IdRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 import { runMigrations } from './migrate.ts';
 import { PendingOpRepo, reposLayer } from './repos.ts';
 
@@ -741,7 +743,7 @@ describe('PendingOpRepo', () => {
         const repo = yield* PendingOpRepo;
         const sql = yield* SqlClient;
         const copies = Effect.map(
-          sql<{ readonly id: string }>`SELECT id FROM event_copies ORDER BY id`,
+          sql`SELECT id FROM event_copies ORDER BY id`.pipe(rowsOf(IdRow)),
           (rows) => rows.map((row) => row.id),
         );
         const held = [exception('m1_1', 'Moved')];

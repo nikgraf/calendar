@@ -45,7 +45,7 @@ const setup = () =>
   });
 
 const missing = (id: string) =>
-  Effect.fail(new AppleCalendarRequestError({ message: `notFound: event ${id}`, method: 'x' }));
+  Effect.fail(AppleCalendarRequestError.make({ message: `notFound: event ${id}`, method: 'x' }));
 
 const slot = first + 7 * DAY;
 const bySlot = { id: 'ek-series', originalStartUtc: slot };

@@ -162,7 +162,7 @@ export const planCreateEvent = (
       ...timeFields(times.value),
       title,
     };
-    const plan: WritePlan<EventMutations> = {
+    const plan = {
       decision: decideWrite({
         guests: policy.guests,
         level: granted.level,
@@ -183,7 +183,7 @@ export const planCreateEvent = (
         draft.description !== undefined && textLine('Notes', draft.description),
       ]),
       what: 'Calendar',
-    };
+    } satisfies WritePlan<EventMutations>;
     return plan;
   });
 
@@ -356,7 +356,7 @@ export const planUpdateEvent = (
     };
     // `written` is what the mutation merges into; `reached` is who gets mail.
     const { guests: reached, written } = reachOf(resolved, scope, granted.account?.email);
-    const plan: WritePlan<EventMutations> = {
+    const plan = {
       decision: decideWrite({
         guests: policy.guests,
         level: granted.level,
@@ -384,7 +384,7 @@ export const planUpdateEvent = (
       }),
       summary: updateSummary(directory, input, { base, edit, reached, resolved, scope, written }),
       what: 'Event',
-    };
+    } satisfies WritePlan<EventMutations>;
     return plan;
   });
 
@@ -399,7 +399,7 @@ export const planDeleteEvent = (
     const { base, granted, ref } = resolved;
     const { calendar } = granted;
     const { guests, written } = reachOf(resolved, scope, granted.account?.email);
-    const plan: WritePlan<EventMutations> = {
+    const plan = {
       decision: decideWrite({
         guests: policy.guests,
         level: granted.level,
@@ -430,7 +430,7 @@ export const planDeleteEvent = (
         guests.length > 0 && peopleLine('Guests who will see it cancelled', guests),
       ]),
       what: 'Event',
-    };
+    } satisfies WritePlan<EventMutations>;
     return plan;
   });
 
@@ -444,7 +444,7 @@ export const planRespondToEvent = (
   Effect.gen(function* () {
     const { base, granted, record, ref } = yield* resolveEvent(directory, input.ref);
     const { calendar } = granted;
-    const plan: WritePlan<EventMutations> = {
+    const plan = {
       // An RSVP changes only the user's own answer: the calendar level
       // decides, the guests capability is not involved.
       decision: decideWrite({
@@ -470,6 +470,6 @@ export const planRespondToEvent = (
         ref.kind === 'occurrence' && 'Applies to: Every occurrence of the series',
       ]),
       what: 'Event',
-    };
+    } satisfies WritePlan<EventMutations>;
     return plan;
   });

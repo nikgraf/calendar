@@ -37,11 +37,12 @@ import {
   EventRepo,
   PendingOpRepo,
   reposLayer,
+  rowsOf,
   runMigrations,
   TaskRepo,
 } from '@calendar/db';
 import { SqliteClient } from '@effect/sql-sqlite-node';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import {
@@ -200,12 +201,14 @@ export const readPendingOps = async (userDataDir: string) => {
   );
 };
 
+const CountRow = Schema.Struct({ n: Schema.Finite });
+
 export const readLocationGeoCount = async (userDataDir: string): Promise<number> => {
   const dbLayer = SqliteClient.layer({ filename: join(userDataDir, 'calendar.db') });
   return Effect.runPromise(
     Effect.gen(function* () {
       const sql = yield* SqlClient;
-      const rows = yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM location_geo`;
+      const rows = yield* sql`SELECT COUNT(*) AS n FROM location_geo`.pipe(rowsOf(CountRow));
       return rows[0]?.n ?? 0;
     }).pipe(Effect.provide(dbLayer)),
   );
@@ -442,15 +445,14 @@ const splitWait = (
 };
 
 /** A page function's failure, with what the page said. */
-class PageError extends Error {
-  constructor(
-    message: string,
+class PageError extends Schema.TaggedError<PageError, { readonly brand: unique symbol }>()(
+  'PageError',
+  {
+    message: Schema.String,
     /** A name the page does not have: a spec's variable the function closed over, never a passing state. */
-    readonly unknownName: boolean,
-  ) {
-    super(message);
-  }
-}
+    unknownName: Schema.Boolean,
+  },
+) {}
 
 /** What `noteWhen` noted in the page, by its key: the reading, or why it failed. */
 type NotingWindow = typeof window & {
@@ -686,7 +688,7 @@ export class Cdp {
         }
         lastError = '';
       } catch (error) {
-        if (error instanceof PageError && error.unknownName) {
+        if (Schema.is(PageError)(error) && error.unknownName) {
           throw error;
         }
         lastError = ` (last error: ${String(error).slice(0, 200)})`;
@@ -714,10 +716,10 @@ export class Cdp {
     };
     const failure = result.exceptionDetails;
     if (failure) {
-      throw new PageError(
-        `eval failed: ${failure.exception?.description ?? failure.text}`,
-        failure.exception?.className === 'ReferenceError',
-      );
+      throw PageError.make({
+        message: `eval failed: ${failure.exception?.description ?? failure.text}`,
+        unknownName: failure.exception?.className === 'ReferenceError',
+      });
     }
     return result.result.value;
   }

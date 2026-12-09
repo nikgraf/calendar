@@ -37,7 +37,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Exit, Fiber, Layer, Scheduler } from 'effect';
+import { Clock, Effect, Exit, Fiber, Layer, Scheduler } from 'effect';
 import { layer as reactivityLayer, type Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
@@ -195,15 +195,15 @@ const conflictingGoogle = (
     deleteEvent: ({ baseEtag }) => {
       sent.push({ baseEtag, kind: 'delete' });
       return baseEtag
-        ? Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId: 'e' }))
+        ? Effect.fail(ConflictError.make({ calendarId: 'cal-1', eventId: 'e' }))
         : Effect.void;
     },
     getEvent: () =>
       server.fetchFails
-        ? Effect.fail(new ApiUnavailableError({ cause: 'offline' }))
+        ? Effect.fail(ApiUnavailableError.make({ cause: 'offline' }))
         : server.current
           ? Effect.succeed(server.current)
-          : Effect.fail(new NotFoundError({ resource: 'e' })),
+          : Effect.fail(NotFoundError.make({ resource: 'e' })),
     insertEvent: ({ event }) => {
       sent.push({ baseEtag: undefined, kind: 'insert' });
       return Effect.succeed(echo(event, event.id ?? 'x', '"server-1"'));
@@ -211,7 +211,7 @@ const conflictingGoogle = (
     patchEvent: ({ baseEtag, event, eventId }) => {
       sent.push({ baseEtag, kind: 'patch' });
       return baseEtag
-        ? Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }))
+        ? Effect.fail(ConflictError.make({ calendarId: 'cal-1', eventId }))
         : Effect.succeed(echo(event, eventId, '"server-3"'));
     },
   });
@@ -265,7 +265,7 @@ const attempt = (status: number) =>
               status: 'confirmed',
               summary: `evt-${status}`,
             }),
-          insertEvent: () => Effect.fail(new GoogleApiError({ message: 'boom', status })),
+          insertEvent: () => Effect.fail(GoogleApiError.make({ message: 'boom', status })),
         }),
       ),
     ),
@@ -275,10 +275,10 @@ describe('EventMutations', () => {
   it.effect('keeps occurrence edits behind a re-enqueued unsent series create', () => {
     const patched: Array<string> = [];
     const client = stubClient({
-      insertEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       patchEvent: ({ eventId }) => {
         patched.push(eventId);
-        return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+        return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
       },
     });
     return Effect.gen(function* () {
@@ -348,7 +348,7 @@ describe('EventMutations', () => {
 
   it.effect('keeps the op queued with backoff while the API is unavailable', () => {
     const client = stubClient({
-      insertEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -402,8 +402,8 @@ describe('EventMutations', () => {
         sent.push(`insert:${event.summary}`);
         return Effect.fail(
           sent.length === 1
-            ? new ApiUnavailableError({ cause: 'response lost' })
-            : new GoogleApiError({ message: 'duplicate', status: 409 }),
+            ? ApiUnavailableError.make({ cause: 'response lost' })
+            : GoogleApiError.make({ message: 'duplicate', status: 409 }),
         );
       },
       patchEvent: ({ event, eventId }) => {
@@ -456,7 +456,7 @@ describe('EventMutations', () => {
     // it means the event is gone.
     const client = stubClient({
       insertEvent: ({ event }) => Effect.succeed(echo(event, event.id ?? 'x', '"server-1"')),
-      patchEvent: () => Effect.fail(new SyncTokenExpiredError({ calendarId: 'cal-1' })),
+      patchEvent: () => Effect.fail(SyncTokenExpiredError.make({ calendarId: 'cal-1' })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -687,7 +687,7 @@ describe('EventMutations', () => {
         patchEvent: ({ baseEtag, event, eventId }) =>
           Effect.gen(function* () {
             if (baseEtag !== undefined && baseEtag !== server!.etag) {
-              return yield* new ConflictError({ calendarId: 'cal-1', eventId });
+              return yield* ConflictError.make({ calendarId: 'cal-1', eventId });
             }
             server = {
               ...server!,
@@ -848,7 +848,7 @@ describe('EventMutations', () => {
           summary: event.summary,
         }),
       patchEvent: () =>
-        Effect.fail(new GoogleApiError({ message: 'Invalid value for field', status: 400 })),
+        Effect.fail(GoogleApiError.make({ message: 'Invalid value for field', status: 400 })),
     });
     const seen: Array<unknown> = [];
     return Effect.gen(function* () {
@@ -899,7 +899,7 @@ describe('EventMutations', () => {
         }),
       // What the client reports for a 2xx whose body did not decode.
       patchEvent: () =>
-        Effect.fail(new GoogleApiError({ message: 'unexpected body', status: 200 })),
+        Effect.fail(GoogleApiError.make({ message: 'unexpected body', status: 200 })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -925,7 +925,7 @@ describe('EventMutations', () => {
   it.effect('a create Google rejects for good takes its optimistic event with it', () => {
     const client = stubClient({
       insertEvent: () =>
-        Effect.fail(new GoogleApiError({ message: 'Invalid value for start', status: 400 })),
+        Effect.fail(GoogleApiError.make({ message: 'Invalid value for start', status: 400 })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -979,7 +979,7 @@ describe('EventMutations', () => {
 
   it.effect('a transient failure records its reason on the queued op', () => {
     const client = stubClient({
-      insertEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'connection reset' })),
+      insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'connection reset' })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -995,7 +995,7 @@ describe('EventMutations', () => {
 
   it.effect('a 401 during an op flags the account and keeps the op queued', () => {
     const client = stubClient({
-      insertEvent: () => Effect.fail(new ReauthRequiredError({ accountId: 'acc-1' })),
+      insertEvent: () => Effect.fail(ReauthRequiredError.make({ accountId: 'acc-1' })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -1123,7 +1123,7 @@ describe('EventMutations', () => {
 
   it.effect('a second drag while the first is in flight follows it, not conflicts with it', () => {
     const sent: Array<string | undefined> = [];
-    let duringFirstPatch: Effect.Effect<unknown, unknown> | undefined;
+    let duringFirstPatch: Effect.Effect<void> | undefined;
     const client = stubClient({
       ...insertAtV1,
       patchEvent: ({ baseEtag, event, eventId }) =>
@@ -1131,12 +1131,12 @@ describe('EventMutations', () => {
           sent.push(baseEtag);
           // Google accepts only the etag it holds.
           if (baseEtag !== `"v${sent.length}"`) {
-            return yield* new ConflictError({ calendarId: 'cal-1', eventId });
+            return yield* ConflictError.make({ calendarId: 'cal-1', eventId });
           }
           const during = duringFirstPatch;
           duringFirstPatch = undefined;
           if (during) {
-            yield* Effect.orDie(during);
+            yield* during;
           }
           return echo(event, eventId, `"v${sent.length + 1}"`);
         }),
@@ -1152,7 +1152,7 @@ describe('EventMutations', () => {
           eventId: record.id,
         });
       yield* move('First drag');
-      duringFirstPatch = move('Second drag');
+      duringFirstPatch = Effect.orDie(move('Second drag'));
       yield* mutations.processPendingOps;
       // The first response did not paint over the second drag…
       expect((yield* rowOf(record.id))?.title).toBe('Second drag');
@@ -1172,19 +1172,19 @@ describe('EventMutations', () => {
 
   it.effect('a third drag keeps the etag the first one produced (review of #118)', () => {
     const sent: Array<string | undefined> = [];
-    let duringPatch: Effect.Effect<unknown, unknown> | undefined;
+    let duringPatch: Effect.Effect<void> | undefined;
     const client = stubClient({
       ...insertAtV1,
       patchEvent: ({ baseEtag, event, eventId }) =>
         Effect.gen(function* () {
           sent.push(baseEtag);
           if (baseEtag !== `"v${sent.length}"`) {
-            return yield* new ConflictError({ calendarId: 'cal-1', eventId });
+            return yield* ConflictError.make({ calendarId: 'cal-1', eventId });
           }
           const during = duringPatch;
           duringPatch = undefined;
           if (during) {
-            yield* Effect.orDie(during);
+            yield* during;
           }
           return echo(event, eventId, `"v${sent.length + 1}"`);
         }),
@@ -1200,7 +1200,7 @@ describe('EventMutations', () => {
           eventId: record.id,
         });
       yield* move('First drag');
-      duringPatch = move('Second drag');
+      duringPatch = Effect.orDie(move('Second drag'));
       yield* mutations.processPendingOps;
       // Replaces the second drag's op: it must start from v2 too, which
       // only the row (still pending) can tell it.
@@ -1217,14 +1217,14 @@ describe('EventMutations', () => {
   });
 
   it.effect('an edit made during a 409 recovery fetch keeps its row (review of #118)', () => {
-    let duringGet: Effect.Effect<unknown, unknown> | undefined;
+    let duringGet: Effect.Effect<void> | undefined;
     const client = stubClient({
       getEvent: ({ eventId }) =>
         Effect.gen(function* () {
           const during = duringGet;
           duringGet = undefined;
           if (during) {
-            yield* Effect.orDie(during);
+            yield* during;
           }
           return {
             end: { dateTime: '2026-07-03T11:00:00Z', timeZone: 'Europe/Vienna' },
@@ -1235,19 +1235,21 @@ describe('EventMutations', () => {
             summary: 'New event',
           };
         }),
-      insertEvent: () => Effect.fail(new GoogleApiError({ message: 'duplicate', status: 409 })),
-      patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      insertEvent: () => Effect.fail(GoogleApiError.make({ message: 'duplicate', status: 409 })),
+      patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
       const mutations = yield* EventMutations;
       const record = yield* mutations.createEvent(draft);
-      duringGet = mutations.updateEvent({
-        accountId: 'acc-1',
-        calendarId: 'cal-1',
-        changes: { title: 'Edited while fetching' },
-        eventId: record.id,
-      });
+      duringGet = Effect.orDie(
+        mutations.updateEvent({
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          changes: { title: 'Edited while fetching' },
+          eventId: record.id,
+        }),
+      );
       yield* mutations.processPendingOps;
       expect(yield* rowOf(record.id)).toMatchObject({
         syncStatus: 'pending',
@@ -1260,7 +1262,7 @@ describe('EventMutations', () => {
     "a 412 that matches our own write does not let a follower overwrite another client's change",
     () => {
       let server: GcalEvent | undefined;
-      let duringGet: Effect.Effect<unknown, unknown> | undefined;
+      let duringGet: Effect.Effect<void> | undefined;
       let patches = 0;
       const client = stubClient({
         getEvent: () =>
@@ -1268,7 +1270,7 @@ describe('EventMutations', () => {
             const during = duringGet;
             duringGet = undefined;
             if (during) {
-              yield* Effect.orDie(during);
+              yield* during;
             }
             return server!;
           }),
@@ -1279,7 +1281,7 @@ describe('EventMutations', () => {
         patchEvent: ({ baseEtag, event, eventId }) =>
           Effect.gen(function* () {
             if (baseEtag !== server?.etag) {
-              return yield* new ConflictError({ calendarId: 'cal-1', eventId });
+              return yield* ConflictError.make({ calendarId: 'cal-1', eventId });
             }
             patches += 1;
             server = {
@@ -1287,7 +1289,7 @@ describe('EventMutations', () => {
               reminders: event.reminders ?? server?.reminders,
             };
             if (patches === 1) {
-              return yield* new ApiUnavailableError({ cause: 'response lost' });
+              return yield* ApiUnavailableError.make({ cause: 'response lost' });
             }
             return server;
           }),
@@ -1305,17 +1307,19 @@ describe('EventMutations', () => {
         // Another client changes a field the rename did not touch.
         server = { ...server!, etag: '"v3"', reminders: popupMinutes(5) };
         // A reminders edit queued while the retry's 412 is being checked.
-        duringGet = mutations.updateEvent({
-          accountId: 'acc-1',
-          calendarId: 'cal-1',
-          changes: {
-            reminders: EventReminders.make({
-              overrides: [ReminderOverride.make({ method: 'popup', minutes: 15 })],
-              useDefault: false,
-            }),
-          },
-          eventId: record.id,
-        });
+        duringGet = Effect.orDie(
+          mutations.updateEvent({
+            accountId: 'acc-1',
+            calendarId: 'cal-1',
+            changes: {
+              reminders: EventReminders.make({
+                overrides: [ReminderOverride.make({ method: 'popup', minutes: 15 })],
+                useDefault: false,
+              }),
+            },
+            eventId: record.id,
+          }),
+        );
         yield* mutations.retryPendingOps;
         yield* mutations.processPendingOps;
         yield* mutations.processPendingOps;
@@ -1338,11 +1342,11 @@ describe('EventMutations', () => {
           if (server === undefined) {
             // The patch lands; its response is lost on the way back.
             server = echo(event, eventId, '"v2"');
-            return yield* new ApiUnavailableError({ cause: 'response lost' });
+            return yield* ApiUnavailableError.make({ cause: 'response lost' });
           }
           return baseEtag === server.etag
             ? server
-            : yield* new ConflictError({ calendarId: 'cal-1', eventId });
+            : yield* ConflictError.make({ calendarId: 'cal-1', eventId });
         }),
     });
     return Effect.gen(function* () {
@@ -1377,7 +1381,7 @@ describe('EventMutations', () => {
           end: { dateTime: '2026-07-03T11:00:00Z', timeZone: 'Europe/Vienna' },
           start: { dateTime: '2026-07-03T10:00:00Z', timeZone: 'Europe/Vienna' },
         }),
-      insertEvent: () => Effect.fail(new GoogleApiError({ message: 'duplicate', status: 409 })),
+      insertEvent: () => Effect.fail(GoogleApiError.make({ message: 'duplicate', status: 409 })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -1393,7 +1397,7 @@ describe('EventMutations', () => {
 
   it.effect("an edit as one account leaves another account's queued edit of a shared event", () => {
     const client = stubClient({
-      patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -1479,7 +1483,8 @@ describe('EventMutations', () => {
       });
       // Failed while signed out: due again only half an hour from now.
       const [op] = yield* ops.listAll;
-      yield* ops.markFailed(op!.id, 6, Date.now() + 30 * 60_000, 'signed out');
+      const failedAt = yield* Clock.currentTimeMillis;
+      yield* ops.markFailed(op!.id, 6, failedAt + 30 * 60_000, 'signed out');
       yield* mutations.processPendingOps;
       expect(sent).toEqual([]);
       yield* mutations.retryPendingOps;
@@ -1534,7 +1539,7 @@ const inviteGuests = (responseStatus: Attendee['responseStatus']) => [
 describe('discarding a change puts the row back', () => {
   // The create lands; edits and deletes stay queued (offline).
   const landing = stubClient({
-    deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+    deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     insertEvent: ({ event }) =>
       Effect.succeed({
         end: event.end,
@@ -1544,7 +1549,7 @@ describe('discarding a change puts the row back', () => {
         status: 'confirmed',
         summary: event.summary,
       }),
-    patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+    patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   });
 
   const synced = Effect.gen(function* () {
@@ -1739,7 +1744,7 @@ describe('discarding a change puts the row back', () => {
       it.effect('an answer that lands after the pull settles Google’s copy too', () => {
         let online = false;
         const client = stubClient({
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: ({ eventId }) =>
             online
               ? Effect.succeed({
@@ -1755,7 +1760,7 @@ describe('discarding a change puts the row back', () => {
                   status: 'confirmed',
                   summary: 'From Google',
                 })
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         });
         return Effect.gen(function* () {
           const mutations = yield* answerDeleteThenPull;
@@ -1823,7 +1828,7 @@ describe('a snapshot follows what lands', () => {
                   release = () => resolve(echo(event, eventId, '"server-2"'));
                 }),
             )
-          : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -1878,9 +1883,9 @@ describe('a rejection of an edit replaced while in flight', () => {
                     release = resolve;
                   }),
               ),
-              () => Effect.fail(new GoogleApiError({ message: 'Invalid value', status: 400 })),
+              () => Effect.fail(GoogleApiError.make({ message: 'Invalid value', status: 400 })),
             )
-          : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
     return Effect.gen(function* () {
       yield* seedCalendar;
@@ -1919,7 +1924,7 @@ describe('an edit made while an earlier one of the event is out', () => {
     // changed nothing, so nothing was sent, and the title the user had
     // taken back stayed on Google and on the row.
     const sent: Array<Record<string, unknown>> = [];
-    let duringFirstPatch: Effect.Effect<unknown, unknown> | undefined;
+    let duringFirstPatch: Effect.Effect<void> | undefined;
     const client = stubClient({
       insertEvent: ({ event }) => Effect.succeed(echo(event, event.id ?? 'x', '"v1"')),
       patchEvent: ({ event, eventId }) =>
@@ -1928,7 +1933,7 @@ describe('an edit made while an earlier one of the event is out', () => {
           const during = duringFirstPatch;
           duringFirstPatch = undefined;
           if (during) {
-            yield* Effect.orDie(during);
+            yield* during;
           }
           return echo(event, eventId, `"v${sent.length + 1}"`);
         }),
@@ -1946,7 +1951,7 @@ describe('an edit made while an earlier one of the event is out', () => {
           eventId: record.id,
         });
       yield* rename('Renamed');
-      duringFirstPatch = rename('Original');
+      duringFirstPatch = Effect.orDie(rename('Original'));
       yield* mutations.processPendingOps;
       yield* mutations.processPendingOps;
       expect(sent.map((body) => body['summary'])).toEqual(['Renamed', 'Original']);

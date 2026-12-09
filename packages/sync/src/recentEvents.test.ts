@@ -102,9 +102,11 @@ const setup = () => {
     Layer.succeed(AppleCalendarEvents, {
       eventsInRangeOrFail: () =>
         state.appleDenied
-          ? Effect.fail(new AppleCalendarAccessError({ authorization: 'denied' }))
+          ? Effect.fail(AppleCalendarAccessError.make({ authorization: 'denied' }))
           : state.appleFailing
-            ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+            ? Effect.fail(
+                AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }),
+              )
             : Effect.succeed([]),
     } as unknown as AppleCalendarEvents['Service']),
     Layer.succeed(ContactRepo, {
@@ -130,25 +132,8 @@ const setup = () => {
   return { layer, state };
 };
 
-type Services =
-  | AccountRepo
-  | AppleCalendarEvents
-  | CalendarRepo
-  | ContactRepo
-  | DeviceContacts
-  | EventRepo;
-const searchContacts = (query: string) =>
-  commonBackendHandlers.searchContacts({ query }) as Effect.Effect<
-    ReadonlyArray<Contact>,
-    unknown,
-    Services
-  >;
-const contactsNamed = (name: string) =>
-  commonBackendHandlers.contactsNamed({ name }) as Effect.Effect<
-    ReadonlyArray<Contact>,
-    unknown,
-    Services
-  >;
+const searchContacts = (query: string) => commonBackendHandlers.searchContacts({ query });
+const contactsNamed = (name: string) => commonBackendHandlers.contactsNamed({ name });
 
 describe('loadRecentEvents', () => {
   it.effect(

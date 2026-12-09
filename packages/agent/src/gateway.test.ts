@@ -9,7 +9,7 @@ import { callTool, decideRequest, MAX_PENDING_PER_AGENT } from './gateway.ts';
 import { createAgent, removeAgent, updateAgent } from './manage.ts';
 import { EMPTY_POLICY } from './policy.ts';
 import type { AgentRecord } from './store.ts';
-import { activity, failureOf, untilAsked, watchApprovals } from './testing/calls.ts';
+import { activity, failureOf, jsonText, untilAsked, watchApprovals } from './testing/calls.ts';
 import {
   ACCOUNT,
   agentWith,
@@ -69,7 +69,7 @@ describe('reads', () => {
         provider: 'apple',
       });
       // Hidden in the app = not there for agents, even with a write grant; "Secret" has no grant.
-      expect(JSON.stringify(result)).not.toMatch(/Hidden|Secret/u);
+      expect(yield* jsonText(result)).not.toMatch(/Hidden|Secret/u);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -98,7 +98,7 @@ describe('reads', () => {
         'Vendor pitch',
       ]);
       // Free/busy-only, ungranted and hidden calendars leak nothing.
-      expect(JSON.stringify(result)).not.toMatch(/Therapy|Secret plan|Hidden thing/u);
+      expect(yield* jsonText(result)).not.toMatch(/Therapy|Secret plan|Hidden thing/u);
       const weekly = eventsOf(result).find((event) => event.title === 'Weekly sync');
       expect(weekly).toMatchObject({
         end: iso(base + 16 * HOUR).replace('Z', '+00:00'),

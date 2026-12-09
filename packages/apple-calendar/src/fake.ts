@@ -346,11 +346,11 @@ export const makeFakeAppleCalendarClient = (
     Effect.suspend((): Effect.Effect<A, AppleCalendarAccessError | AppleCalendarRequestError> => {
       state.calls.push(method);
       if (state.authorization !== 'fullAccess') {
-        return Effect.fail(new AppleCalendarAccessError({ authorization: state.authorization }));
+        return Effect.fail(AppleCalendarAccessError.make({ authorization: state.authorization }));
       }
       return Effect.try({
         catch: (error) =>
-          new AppleCalendarRequestError({
+          AppleCalendarRequestError.make({
             message: error instanceof Error ? error.message : String(error),
             method,
           }),
@@ -485,7 +485,7 @@ export const makeFakeAppleCalendarClient = (
     applyBatch: ({ ops }) =>
       Effect.gen(function* () {
         if (ops.length > APPLE_BATCH_MAX) {
-          return yield* new AppleCalendarRequestError({
+          return yield* AppleCalendarRequestError.make({
             message: `badRequest: ops: at most ${APPLE_BATCH_MAX}`,
             method: 'applyBatch',
           });

@@ -3,7 +3,7 @@ import { EventRepo } from '@calendar/db';
 import { GoogleCalendarClient } from '@calendar/google';
 import type { EventMutationsShape } from '../mutationTypes.ts';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
   LIVE_ACCOUNT_ID,
@@ -274,7 +274,7 @@ describe('live Google: recurring series', () => {
       const start = hoursFromNow(2);
       // The rule's one weekday is two days after the start's.
       const ruleDay = start + 2 * DAY;
-      const weekday = WEEKDAYS[new Date(ruleDay).getUTCDay()]!;
+      const weekday = WEEKDAYS[DateTime.getPartUtc(DateTime.makeUnsafe(ruleDay), 'weekDay')]!;
       const master = yield* mutations.createEvent({
         accountId: LIVE_ACCOUNT_ID,
         calendarId: calendar(),
@@ -485,10 +485,13 @@ const stateOf = (google: LiveScratchShape, id: string) =>
 
 /** Each exception as Google has it. */
 const onGoogle = (google: LiveScratchShape, series: Series) =>
-  Effect.all({
-    cancelled: stateOf(google, series.cancelled),
-    moved: stateOf(google, series.moved),
-  });
+  Effect.all(
+    {
+      cancelled: stateOf(google, series.cancelled),
+      moved: stateOf(google, series.moved),
+    },
+    { concurrency: 1 },
+  );
 
 /** Where Google draws the series. */
 const drawnOnGoogle = (google: LiveScratchShape, series: Series) =>

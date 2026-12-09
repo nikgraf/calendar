@@ -3,7 +3,6 @@ import {
   Account,
   type AskAnswer,
   askAnswerSentence,
-  type AskResult,
   CalendarInfo,
   EventRecord,
   type SearchBestHit,
@@ -41,11 +40,7 @@ const at = (wall: string): number =>
 const NOW = at(`${TODAY}T15:00`);
 
 const ask = (answer: AskAnswer, query: SearchQuery) =>
-  commonBackendHandlers.ask({ answer, query, timeZone: VIENNA }) as Effect.Effect<
-    AskResult,
-    unknown,
-    SearchIndex
-  >;
+  commonBackendHandlers.ask({ answer, query, timeZone: VIENNA });
 
 const event = (id: string, start: number, overrides: Partial<EventRecord> = {}) =>
   EventRecord.make({

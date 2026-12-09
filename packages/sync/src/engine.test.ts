@@ -43,6 +43,7 @@ import { Deferred, Effect, Fiber, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
+import type { SqlError } from 'effect/sql/SqlError';
 import { describe } from 'vite-plus/test';
 import { SyncEngine } from './engine.ts';
 import { EventMutations } from './mutations.ts';
@@ -87,13 +88,13 @@ const stubClient = (
       return Effect.succeed({ items: [] });
     }
     if (next === 'sync-token-expired') {
-      return Effect.fail(new SyncTokenExpiredError({ calendarId: 'cal-1' }));
+      return Effect.fail(SyncTokenExpiredError.make({ calendarId: 'cal-1' }));
     }
     if (next === 'reauth') {
-      return Effect.fail(new ReauthRequiredError({ accountId: 'acc-1' }));
+      return Effect.fail(ReauthRequiredError.make({ accountId: 'acc-1' }));
     }
     if (next === 'not-found') {
-      return Effect.fail(new NotFoundError({ resource: 'cal-1' }));
+      return Effect.fail(NotFoundError.make({ resource: 'cal-1' }));
     }
     return Effect.succeed(next);
   },
@@ -259,7 +260,7 @@ const invitedOccurrence = (summary: string, etag: string, response: string) => (
 const parkedThen = (then: () => ReturnType<GoogleCalendarClientShape['deleteEvent']>) => {
   let attempts = 0;
   return ({ calendarId, eventId }: { calendarId: string; eventId: string }) =>
-    attempts++ === 0 ? Effect.fail(new ConflictError({ calendarId, eventId })) : then();
+    attempts++ === 0 ? Effect.fail(ConflictError.make({ calendarId, eventId })) : then();
 };
 
 /** A series' rows nothing would ever settle: pending, with no op of theirs queued. */
@@ -294,7 +295,7 @@ const deleting = (online: () => boolean) => {
   const deleted: Array<string> = [];
   const deleteEvent: GoogleCalendarClientShape['deleteEvent'] = ({ eventId }) => {
     if (!online()) {
-      return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+      return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
     }
     deleted.push(eventId);
     return Effect.void;
@@ -303,11 +304,11 @@ const deleting = (online: () => boolean) => {
 };
 
 /** Google's answer to a request made offline. */
-const offline = () => Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+const offline = () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
 
 /** Google's answer to an If-Match that no longer matches. */
 const conflict = ({ calendarId, eventId }: { calendarId: string; eventId: string }) =>
-  Effect.fail(new ConflictError({ calendarId, eventId }));
+  Effect.fail(ConflictError.make({ calendarId, eventId }));
 
 /** Google's copy of an event it inserted. */
 const insertedCopy = (event: GcalEventInput): GcalEvent => ({
@@ -325,7 +326,7 @@ const inserting = (online: () => boolean) => {
   const inserted: Array<string | undefined> = [];
   const insertEvent: GoogleCalendarClientShape['insertEvent'] = ({ event }) => {
     if (!online()) {
-      return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+      return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
     }
     inserted.push(event.summary);
     return Effect.succeed(insertedCopy(event));
@@ -362,8 +363,8 @@ describe('SyncEngine', () => {
         ]),
         patchEvent: () =>
           patchOutcome === 'transient'
-            ? Effect.fail(new ApiUnavailableError({ cause: 'offline' }))
-            : Effect.fail(new GoogleApiError({ message: 'Invalid value', status: 400 })),
+            ? Effect.fail(ApiUnavailableError.make({ cause: 'offline' }))
+            : Effect.fail(GoogleApiError.make({ message: 'Invalid value', status: 400 })),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
@@ -419,7 +420,7 @@ describe('SyncEngine', () => {
         { items: [timedItem('evt-1', 10)], nextSyncToken: 's1' },
         { items: [serverCopy], nextSyncToken: 's2' },
       ]),
-      patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     };
     return Effect.gen(function* () {
       yield* seedAccount;
@@ -460,7 +461,7 @@ describe('SyncEngine', () => {
         // Deleted on Google by another client while the local delete waited.
         { items: [{ id: 'evt-1', status: 'cancelled' }], nextSyncToken: 's2' },
       ]),
-      deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     };
     return Effect.gen(function* () {
       yield* seedAccount;
@@ -504,7 +505,7 @@ describe('SyncEngine', () => {
             nextSyncToken: 's2',
           },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
@@ -554,7 +555,7 @@ describe('SyncEngine', () => {
           // Another client renamed the exception meanwhile.
           { items: [exception('Moved again', '"x-2"')], nextSyncToken: 's2' },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
@@ -733,7 +734,7 @@ describe('SyncEngine', () => {
       // waits for the user, as the 412 of its If-Match would have it.
       const client: GoogleCalendarClientShape = {
         ...stubClient([firstPage, { items: [renamed], nextSyncToken: 's2' }]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
@@ -761,7 +762,7 @@ describe('SyncEngine', () => {
       const client: GoogleCalendarClientShape = {
         ...stubClient([firstPage, { items: [renamed], nextSyncToken: 's2' }]),
         deleteEvent: () =>
-          online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
@@ -782,7 +783,7 @@ describe('SyncEngine', () => {
           { items: [renamed], nextSyncToken: 's2' },
           { items: [{ id: 'evt-r', status: 'cancelled' }], nextSyncToken: 's3' },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
@@ -811,7 +812,7 @@ describe('SyncEngine', () => {
             { items: [renamed], nextSyncToken: 's3' },
           ]),
           deleteEvent: () =>
-            online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -859,11 +860,11 @@ describe('SyncEngine', () => {
           { items: [renamed], nextSyncToken: 's3' },
         ]),
         deleteEvent: () =>
-          online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         patchEvent: () =>
           online
             ? Effect.succeed(invitedOccurrence('Moved again', '"x-3"', 'accepted'))
-            : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* seedAccount;
@@ -904,7 +905,7 @@ describe('SyncEngine', () => {
           firstPage,
           { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
@@ -929,7 +930,7 @@ describe('SyncEngine', () => {
             firstPage,
             { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
           ]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -971,9 +972,9 @@ describe('SyncEngine', () => {
         deleteEvent: ({ calendarId, eventId }) => {
           if (eventId === 'evt-r' && !parked) {
             parked = true;
-            return Effect.fail(new ConflictError({ calendarId, eventId }));
+            return Effect.fail(ConflictError.make({ calendarId, eventId }));
           }
-          return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
         },
         getEvent: () => Effect.succeed(renamed),
       };
@@ -1021,7 +1022,7 @@ describe('SyncEngine', () => {
             nextSyncToken: 's2',
           },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
@@ -1045,7 +1046,7 @@ describe('SyncEngine', () => {
           { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
           { items: [renamed], nextSyncToken: 's3' },
         ]),
-        deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+        deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       return Effect.gen(function* () {
         yield* syncThenDelete;
@@ -1073,7 +1074,9 @@ describe('SyncEngine', () => {
       () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [renamed], nextSyncToken: 's2' }]),
-          deleteEvent: parkedThen(() => Effect.fail(new ApiUnavailableError({ cause: 'offline' }))),
+          deleteEvent: parkedThen(() =>
+            Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          ),
           getEvent: () => Effect.succeed(renamed),
         };
         return Effect.gen(function* () {
@@ -1103,7 +1106,7 @@ describe('SyncEngine', () => {
         deleteEvent: parkedThen(() => Effect.die('unexpected delete')),
         getEvent: () =>
           deletedOnGoogle
-            ? Effect.fail(new NotFoundError({ resource: 'evt-r' }))
+            ? Effect.fail(NotFoundError.make({ resource: 'evt-r' }))
             : Effect.succeed(renamed),
       };
       return Effect.gen(function* () {
@@ -1135,7 +1138,7 @@ describe('SyncEngine', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [renamed], nextSyncToken: 's2' }]),
           deleteEvent: () =>
-            online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -1160,7 +1163,7 @@ describe('SyncEngine', () => {
       it.effect('so does a discard of the series delete', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -1181,8 +1184,8 @@ describe('SyncEngine', () => {
       it.effect('a discarded cut shows them as on Google, and an edit starts from one', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -1223,8 +1226,8 @@ describe('SyncEngine', () => {
               items: [series, invitedOccurrence('Moved', '"x-1"', 'needsAction'), cancelled],
             },
           ]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -1262,10 +1265,10 @@ describe('SyncEngine', () => {
       it.effect('keep-theirs on the cut’s parked update shows them as on Google too', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           getEvent: () => Effect.succeed(renamed),
           patchEvent: ({ calendarId, eventId }) =>
-            Effect.fail(new ConflictError({ calendarId, eventId })),
+            Effect.fail(ConflictError.make({ calendarId, eventId })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -1295,8 +1298,8 @@ describe('SyncEngine', () => {
             firstPage,
             { items: [{ id: 'evt-r', status: 'cancelled' }], nextSyncToken: 's2' },
           ]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -1323,10 +1326,10 @@ describe('SyncEngine', () => {
         const ended = { ...renamed, recurrence: ['RRULE:FREQ=DAILY;COUNT=1'] };
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           getEvent: () => Effect.succeed(ended),
           patchEvent: ({ calendarId, eventId }) =>
-            Effect.fail(new ConflictError({ calendarId, eventId })),
+            Effect.fail(ConflictError.make({ calendarId, eventId })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -1365,7 +1368,7 @@ describe('SyncEngine', () => {
         };
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [longer], nextSyncToken: 's2' }]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: () => Effect.succeed(truncated),
         };
         return Effect.gen(function* () {
@@ -1428,7 +1431,7 @@ describe('SyncEngine', () => {
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage]),
             deleteEvent: google.deleteEvent,
-            patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -1452,7 +1455,7 @@ describe('SyncEngine', () => {
             deleteEvent: google.deleteEvent,
             getEvent: () => Effect.succeed(renamed),
             patchEvent: ({ calendarId, eventId }) =>
-              Effect.fail(new ConflictError({ calendarId, eventId })),
+              Effect.fail(ConflictError.make({ calendarId, eventId })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -1482,9 +1485,9 @@ describe('SyncEngine', () => {
             patchEvent: () =>
               online
                 ? Effect.fail(
-                    new GoogleApiError({ message: 'forbiddenForNonOrganizer', status: 403 }),
+                    GoogleApiError.make({ message: 'forbiddenForNonOrganizer', status: 403 }),
                   )
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -1528,7 +1531,7 @@ describe('SyncEngine', () => {
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage]),
             deleteEvent: google.deleteEvent,
-            patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -1713,7 +1716,7 @@ describe('SyncEngine', () => {
             patchEvent: () =>
               online
                 ? Effect.fail(
-                    new GoogleApiError({ message: 'forbiddenForNonOrganizer', status: 403 }),
+                    GoogleApiError.make({ message: 'forbiddenForNonOrganizer', status: 403 }),
                   )
                 : offline(),
           };
@@ -1999,7 +2002,7 @@ describe('SyncEngine', () => {
             yield* editJuly3On;
             const mutations = yield* EventMutations;
             const cut = (yield* opOf('evt-r', 'update'))!;
-            let discarding: Fiber.Fiber<void, unknown> | undefined;
+            let discarding: Fiber.Fiber<void, SqlError> | undefined;
             whileSent = Effect.gen(function* () {
               discarding = yield* Effect.forkDetach(mutations.discardPendingOp(cut.id));
               for (let turn = 0; turn < 50; turn += 1) {
@@ -2171,7 +2174,7 @@ describe('SyncEngine', () => {
             getEvent: ({ calendarId }) =>
               calendarId === 'cal-1'
                 ? Effect.succeed(series)
-                : Effect.fail(new NotFoundError({ resource: 'evt-r' })),
+                : Effect.fail(NotFoundError.make({ resource: 'evt-r' })),
             insertEvent: insertion.insertEvent,
             listCalendars: () =>
               Effect.succeed({
@@ -2474,7 +2477,7 @@ describe('SyncEngine', () => {
                 return Effect.void;
               }
               july3Deletes += 1;
-              return Effect.fail(new ConflictError({ calendarId, eventId }));
+              return Effect.fail(ConflictError.make({ calendarId, eventId }));
             },
             getEvent: () => Effect.succeed(movedOccurrence('Moved again', '"x-2"')),
             patchEvent: () =>
@@ -2538,8 +2541,8 @@ describe('SyncEngine', () => {
             getEvent: () => Effect.succeed(renamed),
             patchEvent: ({ calendarId, eventId }) =>
               online
-                ? Effect.fail(new ConflictError({ calendarId, eventId }))
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                ? Effect.fail(ConflictError.make({ calendarId, eventId }))
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -2572,11 +2575,11 @@ describe('SyncEngine', () => {
             ...stubClient([firstPage]),
             deleteEvent: ({ calendarId, eventId }) => {
               if (!online) {
-                return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+                return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
               }
               july3Deletes += eventId === july3 ? 1 : 0;
               return eventId === july3
-                ? Effect.fail(new ConflictError({ calendarId, eventId }))
+                ? Effect.fail(ConflictError.make({ calendarId, eventId }))
                 : Effect.void;
             },
             getEvent: () => Effect.succeed(movedOccurrence('Moved again', '"x-2"')),
@@ -2588,7 +2591,7 @@ describe('SyncEngine', () => {
                     recurrence: ['RRULE:FREQ=DAILY;COUNT=1'],
                     summary: 'Renamed',
                   })
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -2624,8 +2627,8 @@ describe('SyncEngine', () => {
           ...stubClient([firstPage]),
           deleteEvent: ({ calendarId, eventId }) =>
             online
-              ? Effect.fail(new ConflictError({ calendarId, eventId }))
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              ? Effect.fail(ConflictError.make({ calendarId, eventId }))
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           getEvent: () => Effect.succeed(movedOccurrence('Moved again', '"x-2"')),
           patchEvent: () =>
             online
@@ -2634,7 +2637,7 @@ describe('SyncEngine', () => {
                   etag: '"evt-r-t"',
                   recurrence: ['RRULE:FREQ=DAILY;COUNT=1'],
                 })
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -2681,7 +2684,7 @@ describe('SyncEngine', () => {
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage, movedAgain]),
             deleteEvent: () =>
-              online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
             patchEvent: () =>
               online
                 ? Effect.succeed({
@@ -2689,7 +2692,7 @@ describe('SyncEngine', () => {
                     etag: '"evt-r-t"',
                     recurrence: ['RRULE:FREQ=DAILY;COUNT=1'],
                   })
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -2717,8 +2720,8 @@ describe('SyncEngine', () => {
         it.effect('and a discarded cut shows it as Google has it now', () => {
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage, movedAgain]),
-            deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-            patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+            patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -2748,7 +2751,7 @@ describe('SyncEngine', () => {
         ...stubClient([firstPage]),
         deleteEvent: ({ calendarId, eventId }) => {
           deletes++;
-          return Effect.fail(new ConflictError({ calendarId, eventId }));
+          return Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
         getEvent: () => Effect.succeed({ ...cancelled, etag: '"c-t"' }),
         patchEvent: () => Effect.succeed(truncated),
@@ -2858,7 +2861,7 @@ describe('SyncEngine', () => {
         patchEvent: () =>
           online
             ? Effect.succeed(twelve)
-            : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
       };
       const grown = [
         '07-02T10:00 Event evt-r',
@@ -2990,12 +2993,12 @@ describe('SyncEngine', () => {
           ...stubClient([firstPage]),
           deleteEvent: ({ calendarId, eventId }) => {
             deletes++;
-            return Effect.fail(new ConflictError({ calendarId, eventId }));
+            return Effect.fail(ConflictError.make({ calendarId, eventId }));
           },
           patchEvent: () =>
             online
               ? Effect.succeed({ ...renamed, etag: '"evt-r-2d"', recurrence: everyOther })
-              : Effect.fail(new ApiUnavailableError({ cause: '503' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: '503' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -3022,11 +3025,11 @@ describe('SyncEngine', () => {
       it.effect('once it reached Google, the exceptions it keeps stay', () => {
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [extended], nextSyncToken: 's2' }]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: ({ eventId }) =>
             eventId === 'evt-r'
               ? Effect.succeed(extended)
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -3057,11 +3060,11 @@ describe('SyncEngine', () => {
         const renamedRule = { ...extended, summary: 'Renamed' };
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [renamedRule], nextSyncToken: 's2' }]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: ({ eventId }) =>
             online && eventId === 'evt-r'
               ? Effect.succeed(renamedRule)
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -3088,13 +3091,13 @@ describe('SyncEngine', () => {
         let patches = 0;
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage, { items: [extended], nextSyncToken: 's2' }]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           getEvent: () => Effect.succeed(extended),
           // The first attempt lands, its answer lost; the retry's If-Match is stale.
           patchEvent: ({ calendarId, eventId }) =>
             patches++ === 0
-              ? Effect.fail(new ApiUnavailableError({ cause: 'lost' }))
-              : Effect.fail(new ConflictError({ calendarId, eventId })),
+              ? Effect.fail(ApiUnavailableError.make({ cause: 'lost' }))
+              : Effect.fail(ConflictError.make({ calendarId, eventId })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -3128,15 +3131,15 @@ describe('SyncEngine', () => {
           };
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage]),
-            deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
             getEvent: () => Effect.succeed(extended),
             patchEvent: ({ calendarId, eventId }) => {
               if (eventId === july3) {
                 return Effect.succeed(edited);
               }
               return patches++ === 0
-                ? Effect.fail(new ApiUnavailableError({ cause: 'lost' }))
-                : Effect.fail(new ConflictError({ calendarId, eventId }));
+                ? Effect.fail(ApiUnavailableError.make({ cause: 'lost' }))
+                : Effect.fail(ConflictError.make({ calendarId, eventId }));
             },
           };
           return Effect.gen(function* () {
@@ -3168,14 +3171,14 @@ describe('SyncEngine', () => {
               if (online) {
                 tried.add(eventId);
               }
-              return Effect.fail(new ApiUnavailableError({ cause: '503' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: '503' }));
             }
-            return Effect.fail(new ConflictError({ calendarId, eventId }));
+            return Effect.fail(ConflictError.make({ calendarId, eventId }));
           },
           patchEvent: () =>
             online
               ? Effect.succeed({ ...renamed, etag: '"evt-r-1"', recurrence: [], summary: 'Once' })
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -3263,12 +3266,12 @@ describe('SyncEngine', () => {
               deletes.push(eventId);
               return online
                 ? Effect.void
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             },
             patchEvent: () =>
               online
                 ? Effect.succeed(extended)
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -3363,7 +3366,7 @@ describe('SyncEngine', () => {
         };
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: ({ eventId }) => {
             if (eventId === july3) {
               return Effect.succeed(edited);
@@ -3415,10 +3418,10 @@ describe('SyncEngine', () => {
         let ruleSent = false;
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: () => {
             if (ruleSent) {
-              return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             }
             ruleSent = true;
             return Deferred.succeed(requested, undefined).pipe(
@@ -3458,8 +3461,8 @@ describe('SyncEngine', () => {
         // edit's discard shows it again, not the slot.
         const client: GoogleCalendarClientShape = {
           ...stubClient([firstPage]),
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -3485,11 +3488,11 @@ describe('SyncEngine', () => {
           let online = false;
           const client: GoogleCalendarClientShape = {
             ...stubClient([firstPage]),
-            deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
             patchEvent: ({ eventId }) =>
               online && eventId === 'evt-r'
                 ? Effect.succeed(extended)
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -3515,8 +3518,8 @@ describe('SyncEngine', () => {
               firstPage,
               { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
             ]),
-            deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-            patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+            patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           };
           return Effect.gen(function* () {
             yield* seedAccount;
@@ -3551,11 +3554,11 @@ describe('SyncEngine', () => {
             { items: [movedOccurrence('Moved again', '"x-2"')], nextSyncToken: 's2' },
           ]),
           deleteEvent: () =>
-            online ? Effect.void : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+            online ? Effect.void : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           patchEvent: () =>
             online
               ? Effect.succeed(skipping)
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         };
         return Effect.gen(function* () {
           yield* seedAccount;
@@ -3664,7 +3667,7 @@ describe('SyncEngine', () => {
       listCalendars: (params) => {
         calls.push(params.syncToken ?? 'full');
         if (params.syncToken && tokenExpired) {
-          return Effect.fail(new SyncTokenExpiredError({ calendarId: '' }));
+          return Effect.fail(SyncTokenExpiredError.make({ calendarId: '' }));
         }
         return Effect.succeed(
           params.syncToken
@@ -3716,7 +3719,7 @@ describe('SyncEngine', () => {
             return Effect.succeed({ items: [], nextSyncToken: 'cal-sync-1' });
           }
           return params.pageToken
-            ? Effect.fail(new SyncTokenExpiredError({ calendarId: '' }))
+            ? Effect.fail(SyncTokenExpiredError.make({ calendarId: '' }))
             : Effect.succeed({ items: [added], nextPageToken: 'page-2' });
         },
       };
@@ -3737,7 +3740,7 @@ describe('SyncEngine', () => {
   it.effect('offline, a pass gives up after one retry; a 503 still gets five', () => {
     // An unreached request (no status) used to be retried five times, about
     // half a minute per account with the sync gate held.
-    let failure = new ApiUnavailableError({ cause: 'offline' });
+    let failure = ApiUnavailableError.make({ cause: 'offline' });
     let colorCalls = 0;
     const client: GoogleCalendarClientShape = {
       ...stubClient([]),
@@ -3759,7 +3762,7 @@ describe('SyncEngine', () => {
           return colorCalls;
         });
       expect(yield* run()).toBe(2);
-      failure = new ApiUnavailableError({ cause: 'http 503', status: 503 });
+      failure = ApiUnavailableError.make({ cause: 'http 503', status: 503 });
       expect(yield* run()).toBe(6);
     }).pipe(Effect.provide(engineLayer(client)));
   });
@@ -3808,12 +3811,12 @@ describe('SyncEngine', () => {
           calls.push(`delete ${baseEtag}`);
           return baseEtag === july3OnGoogle.etag
             ? Effect.void
-            : Effect.fail(new ConflictError({ calendarId, eventId }));
+            : Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
         getEvent: ({ eventId }) => Effect.succeed(eventId === july3 ? july3OnGoogle : renamed),
         patchEvent: ({ baseEtag, calendarId, eventId }) => {
           if (!online) {
-            return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+            return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
           }
           calls.push(`${eventId === july3 ? 'july3' : 'series'} ${baseEtag}`);
           if (eventId !== july3) {
@@ -3821,7 +3824,7 @@ describe('SyncEngine', () => {
           }
           return baseEtag === july3OnGoogle.etag
             ? Effect.succeed({ ...july3OnGoogle, etag: '"x-3"', location: 'Room 4' })
-            : Effect.fail(new ConflictError({ calendarId, eventId }));
+            : Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
       };
       return { calls, client, goOnline: () => (online = true) };
@@ -3921,7 +3924,7 @@ describe('SyncEngine', () => {
         getEvent: ({ eventId }) => Effect.succeed(eventId === july3 ? july3OnGoogle : twelve),
         patchEvent: ({ baseEtag, calendarId, eventId }) => {
           if (!online) {
-            return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+            return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
           }
           calls.push(`${eventId === july3 ? 'july3' : 'series'} ${baseEtag}`);
           if (eventId !== july3) {
@@ -3929,7 +3932,7 @@ describe('SyncEngine', () => {
           }
           return baseEtag === '"x-2"'
             ? Effect.succeed({ ...july3OnGoogle, etag: '"x-3"', location: 'Room 4' })
-            : Effect.fail(new ConflictError({ calendarId, eventId }));
+            : Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
       };
       return Effect.gen(function* () {
@@ -4041,14 +4044,14 @@ describe('SyncEngine', () => {
         getEvent: ({ eventId }) => Effect.succeed(eventId === july3 ? current : renamed),
         patchEvent: ({ baseEtag, calendarId, event, eventId }) => {
           if (!online) {
-            return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+            return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
           }
           calls.push(`${eventId === july3 ? 'july3' : 'series'} ${baseEtag}`);
           if (eventId !== july3) {
             return Effect.succeed(renamed);
           }
           if (baseEtag !== current.etag) {
-            return Effect.fail(new ConflictError({ calendarId, eventId }));
+            return Effect.fail(ConflictError.make({ calendarId, eventId }));
           }
           const next = {
             ...current,
@@ -4110,16 +4113,16 @@ describe('SyncEngine', () => {
           getEvent: ({ eventId }) => Effect.succeed(eventId === july3 ? july3OnGoogle : renamed),
           patchEvent: ({ baseEtag, calendarId, event, eventId }) => {
             if (!online) {
-              return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             }
             if (eventId !== july3) {
               return Effect.succeed(renamed);
             }
             if (july3Tries++ === 0) {
-              return Effect.fail(new ApiUnavailableError({ cause: '503' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: '503' }));
             }
             if (baseEtag !== '"x-2"') {
-              return Effect.fail(new ConflictError({ calendarId, eventId }));
+              return Effect.fail(ConflictError.make({ calendarId, eventId }));
             }
             sent.push(`${event.summary ?? '(title not named)'} @ ${event.location}`);
             return Effect.succeed({
@@ -4172,17 +4175,17 @@ describe('SyncEngine', () => {
           patchEvent: ({ baseEtag, calendarId, event, eventId }) =>
             Effect.suspend((): ReturnType<GoogleCalendarClientShape['patchEvent']> => {
               if (!online) {
-                return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+                return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
               }
               if (eventId !== july3) {
                 if (seriesTries++ === 0) {
-                  return Effect.fail(new ApiUnavailableError({ cause: '503' }));
+                  return Effect.fail(ApiUnavailableError.make({ cause: '503' }));
                 }
                 july3OnGoogle = { ...july3OnGoogle, etag: `"x-${++tick}"`, summary: 'Renamed' };
                 return Effect.succeed(renamed);
               }
               if (baseEtag !== july3OnGoogle.etag) {
-                return Effect.fail(new ConflictError({ calendarId, eventId }));
+                return Effect.fail(ConflictError.make({ calendarId, eventId }));
               }
               sent.push(`${event.summary ?? '(title not named)'} @ ${event.location}`);
               july3OnGoogle = {
@@ -4241,7 +4244,7 @@ describe('SyncEngine', () => {
           calls.push(`${eventId} ${baseEtag}`);
           return baseEtag === '"evt-g-2"'
             ? Effect.succeed({ ...invite, etag: '"evt-g-3"' })
-            : Effect.fail(new ConflictError({ calendarId, eventId }));
+            : Effect.fail(ConflictError.make({ calendarId, eventId }));
         },
       };
       return Effect.gen(function* () {
@@ -4273,7 +4276,7 @@ describe('SyncEngine', () => {
           getEvent: () => Effect.succeed({ ...series, etag: '"evt-r-x"' }),
           patchEvent: ({ baseEtag, calendarId, eventId }) => {
             if (!online) {
-              return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             }
             calls.push(`${eventId === july3 ? 'july3' : 'series'} ${baseEtag}`);
             if (eventId === july3) {
@@ -4281,7 +4284,7 @@ describe('SyncEngine', () => {
             }
             return baseEtag === '"evt-r-x"'
               ? Effect.succeed(renamed)
-              : Effect.fail(new ConflictError({ calendarId, eventId }));
+              : Effect.fail(ConflictError.make({ calendarId, eventId }));
           },
         };
         return Effect.gen(function* () {
@@ -4341,7 +4344,7 @@ describe('SyncEngine', () => {
           ),
           listEvents: ({ calendarId }) =>
             calendarId === 'cal-gone'
-              ? Effect.fail(new NotFoundError({ resource: calendarId }))
+              ? Effect.fail(NotFoundError.make({ resource: calendarId }))
               : Effect.succeed({ items: [timedItem('evt-1', 10)], nextSyncToken: 'evt-sync-1' }),
         };
         const tasksClient: GoogleTasksClientShape = {

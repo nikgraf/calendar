@@ -1,6 +1,6 @@
 import { TokenSet } from '@calendar/core';
 import { TokenStore } from '@calendar/google';
-import { Effect, Layer, Schema } from 'effect';
+import { Effect, Layer, Option, Schema } from 'effect';
 
 /** The slice of expo-secure-store the token store uses; faked in tests. */
 export interface KeychainStorage {
@@ -17,16 +17,11 @@ export interface KeychainStorage {
  */
 const tokenKey = (accountId: string) => `tokens.v2.${accountId}`;
 
-const decode = (raw: string | null): TokenSet | null => {
-  if (!raw) {
-    return null;
-  }
-  try {
-    return Schema.decodeUnknownSync(TokenSet)(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-};
+/** The tokens as the Keychain item holds them: their JSON text. */
+const TokenSetJson = Schema.fromJsonString(TokenSet);
+
+const decode = (raw: string | null): TokenSet | null =>
+  raw ? Option.getOrNull(Schema.decodeOption(TokenSetJson)(raw)) : null;
 
 /** iOS Keychain-backed TokenStore. */
 export const makeKeychainTokenStore = (storage: KeychainStorage): Layer.Layer<TokenStore> =>
@@ -34,10 +29,8 @@ export const makeKeychainTokenStore = (storage: KeychainStorage): Layer.Layer<To
     get: (accountId) => Effect.promise(async () => decode(await storage.get(tokenKey(accountId)))),
     remove: (accountId) => Effect.promise(() => storage.delete(tokenKey(accountId))),
     set: (accountId, tokens) =>
-      Schema.encodeEffect(TokenSet)(tokens).pipe(
+      Schema.encodeEffect(TokenSetJson)(tokens).pipe(
         Effect.orDie,
-        Effect.flatMap((encoded) =>
-          Effect.promise(() => storage.set(tokenKey(accountId), JSON.stringify(encoded))),
-        ),
+        Effect.flatMap((text) => Effect.promise(() => storage.set(tokenKey(accountId), text))),
       ),
   });

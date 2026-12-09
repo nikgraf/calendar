@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import {
   type Heard,
   listenForPhrase,
@@ -536,10 +537,10 @@ export const useQuickAddModel = ({
           if (controller.signal.aborted) {
             return;
           }
-          if (error instanceof SpeechUnsupportedError) {
+          if (Schema.is(SpeechUnsupportedError)(error)) {
             setVoiceAvailable(false);
             failed('Dictation is unavailable on this device.');
-          } else if (error instanceof MicrophoneDeniedError) {
+          } else if (Schema.is(MicrophoneDeniedError)(error)) {
             failed('Microphone access is off — you can still type.');
           } else {
             // Installing the locale's models needs the network, so a failure
@@ -599,7 +600,7 @@ export const useQuickAddModel = ({
           return;
         }
         failed(
-          error instanceof MicrophoneDeniedError
+          Schema.is(MicrophoneDeniedError)(error)
             ? 'Microphone access is off — you can still type.'
             : 'Could not start recording.',
         );

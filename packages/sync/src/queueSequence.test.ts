@@ -10,7 +10,14 @@ import {
   type RecurrenceMaster,
   recurrenceMasterOf,
 } from '@calendar/core';
-import { AccountRepo, EventRepo, PendingOpRepo, reposLayer, runMigrations } from '@calendar/db';
+import {
+  AccountRepo,
+  EventRepo,
+  PendingOpRepo,
+  reposLayer,
+  rowsOf,
+  runMigrations,
+} from '@calendar/db';
 import {
   type GcalEvent,
   type GcalTask,
@@ -23,7 +30,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
+import { DateTime, Deferred, Effect, Fiber, Layer, Result, Scheduler, Schema } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { TestClock } from 'effect/testing';
@@ -151,7 +158,8 @@ const withSeededIds =
       (spy) => Effect.sync(() => spy.mockRestore()),
     );
 
-const iso = (ms: number): string => new Date(ms).toISOString().replace('.000Z', 'Z');
+const iso = (ms: number): string =>
+  DateTime.formatIso(DateTime.makeUnsafe(ms)).replace('.000Z', 'Z');
 
 const timed = (id: string, day: number, hour: number, summary: string): GcalEvent => ({
   end: { dateTime: iso(START + day * DAY + (hour + 1) * HOUR) },
@@ -177,7 +185,7 @@ const daily = (
 });
 
 const due = (day: number): string =>
-  `${new Date(START + day * DAY).toISOString().slice(0, 10)}T00:00:00.000Z`;
+  `${DateTime.formatIso(DateTime.makeUnsafe(START + day * DAY)).slice(0, 10)}T00:00:00.000Z`;
 
 /** The fake the sequences run against; `cal-3` only for a scripted test that needs three. */
 const newFake = (
@@ -311,35 +319,44 @@ const layerFor = (google: FakeGoogle, pause: Pause = { current: Effect.void }) =
 
 // ---- what the client shows, what Google has ----
 
-interface EventRow {
-  readonly calendar_id: string;
-  readonly description: string | null;
-  readonly end_utc: number;
-  readonly etag: string | null;
-  readonly id: string;
-  readonly is_all_day: number;
-  readonly location: string | null;
-  readonly original_start_utc: number | null;
+const EventRow = Schema.Struct({
+  calendar_id: Schema.String,
+  description: Schema.NullOr(Schema.String),
+  end_utc: Schema.Finite,
+  etag: Schema.NullOr(Schema.String),
+  id: Schema.String,
+  is_all_day: Schema.Finite,
+  location: Schema.NullOr(Schema.String),
+  original_start_utc: Schema.NullOr(Schema.Finite),
   /** The rule lines, a JSON array. */
-  readonly recurrence: string | null;
-  readonly recurring_event_id: string | null;
-  readonly start_time_zone: string | null;
-  readonly start_utc: number;
-  readonly status: string;
-  readonly sync_status: string;
-  readonly title: string;
-}
+  recurrence: Schema.NullOr(Schema.String),
+  recurring_event_id: Schema.NullOr(Schema.String),
+  start_time_zone: Schema.NullOr(Schema.String),
+  start_utc: Schema.Finite,
+  status: Schema.String,
+  sync_status: Schema.String,
+  title: Schema.String,
+});
+type EventRow = typeof EventRow.Type;
 
-interface TaskRow {
-  readonly due_date: string | null;
-  readonly id: string;
-  readonly list_id: string;
-  readonly notes: string | null;
-  readonly parent_id: string | null;
-  readonly status: string;
-  readonly sync_status: string;
-  readonly title: string;
-}
+const TaskRow = Schema.Struct({
+  due_date: Schema.NullOr(Schema.String),
+  id: Schema.String,
+  list_id: Schema.String,
+  notes: Schema.NullOr(Schema.String),
+  parent_id: Schema.NullOr(Schema.String),
+  status: Schema.String,
+  sync_status: Schema.String,
+  title: Schema.String,
+});
+type TaskRow = typeof TaskRow.Type;
+
+/** Google's copy of a task a queued change holds (`task_copies`). */
+const CopyRow = Schema.Struct({
+  id: Schema.String,
+  list_id: Schema.String,
+  parent: Schema.NullOr(Schema.String),
+});
 
 /** The fields an item shows, as text: what the checks compare. */
 type Fields = Readonly<Record<string, string>>;
@@ -409,11 +426,7 @@ const showFields = (fields: Fields): string =>
 
 interface Snapshot {
   /** Google's copies of the tasks a queued change holds (`task_copies`). */
-  readonly copies: ReadonlyArray<{
-    readonly id: string;
-    readonly list_id: string;
-    readonly parent: string | null;
-  }>;
+  readonly copies: ReadonlyArray<typeof CopyRow.Type>;
   readonly events: ReadonlyArray<EventRow>;
   readonly ops: ReadonlyArray<PendingOp>;
   readonly tasks: ReadonlyArray<TaskRow>;
@@ -1052,15 +1065,17 @@ const dropIntentField = (world: World, key: string, field: string) => {
 
 const readSnapshot = Effect.gen(function* () {
   const sql = yield* SqlClient;
-  const events = yield* sql<EventRow>`SELECT calendar_id, description, end_utc, etag, id,
+  const events = yield* sql`SELECT calendar_id, description, end_utc, etag, id,
     is_all_day, location, original_start_utc, recurrence, recurring_event_id, start_time_zone,
     start_utc, status, sync_status, title
-    FROM events WHERE account_id = ${ACCOUNT_ID} ORDER BY calendar_id, id`;
-  const tasks = yield* sql<TaskRow>`SELECT due_date, id, list_id, notes, parent_id, status,
-    sync_status, title FROM tasks WHERE account_id = ${ACCOUNT_ID} ORDER BY list_id, id`;
-  const copies = yield* sql<Snapshot['copies'][number]>`SELECT id, list_id,
+    FROM events WHERE account_id = ${ACCOUNT_ID} ORDER BY calendar_id, id`.pipe(rowsOf(EventRow));
+  const tasks = yield* sql`SELECT due_date, id, list_id, notes, parent_id, status,
+    sync_status, title FROM tasks WHERE account_id = ${ACCOUNT_ID} ORDER BY list_id, id`.pipe(
+    rowsOf(TaskRow),
+  );
+  const copies = yield* sql`SELECT id, list_id,
     json_extract(payload, '$.parentId') AS parent FROM task_copies
-    WHERE account_id = ${ACCOUNT_ID} ORDER BY list_id, id`;
+    WHERE account_id = ${ACCOUNT_ID} ORDER BY list_id, id`.pipe(rowsOf(CopyRow));
   const ops = yield* (yield* PendingOpRepo).listAll;
   return { copies, events, ops, tasks } satisfies Snapshot;
 }).pipe(Effect.orDie);
@@ -2675,13 +2690,17 @@ describe('pending-op queue: what the sequences found', () => {
             taskListId: from,
           });
         const rows = () =>
-          sql<{
-            readonly id: string;
-            readonly list_id: string;
-            readonly parent_id: string | null;
-            readonly sync_status: string;
-          }>`SELECT id, list_id, parent_id, sync_status FROM tasks
-            WHERE id IN ('p', 's1', 's2') ORDER BY id`;
+          sql`SELECT id, list_id, parent_id, sync_status FROM tasks
+            WHERE id IN ('p', 's1', 's2') ORDER BY id`.pipe(
+            rowsOf(
+              Schema.Struct({
+                id: Schema.String,
+                list_id: Schema.String,
+                parent_id: Schema.NullOr(Schema.String),
+                sync_status: Schema.String,
+              }),
+            ),
+          );
         const asGoogleHasThem = [
           { id: 'p', list_id: 'list-1', parent_id: null, sync_status: 'synced' },
           { id: 's1', list_id: 'list-1', parent_id: 'p', sync_status: 'synced' },
@@ -2799,10 +2818,10 @@ describe('pending-op queue: what the sequences found', () => {
         const [parked] = yield* (yield* PendingOpRepo).listAll;
         expect(parked?.conflictAt).toBeDefined();
         yield* mutations.discardPendingOp(parked!.id);
-        const [row] = yield* (yield* SqlClient)<{
-          readonly etag: string | null;
-          readonly title: string;
-        }>`SELECT etag, title FROM events WHERE id = 'e1'`;
+        const [row] =
+          yield* (yield* SqlClient)`SELECT etag, title FROM events WHERE id = 'e1'`.pipe(
+            rowsOf(Schema.Struct({ etag: Schema.NullOr(Schema.String), title: Schema.String })),
+          );
         // At Google's etag only with Google's title.
         const theirs = google.eventOf('cal-2', 'e1')!;
         expect(row?.etag === theirs.etag && row?.title !== theirs.summary).toBe(false);
@@ -2920,10 +2939,10 @@ describe('pending-op queue: what the sequences found', () => {
         google.requests.length = 0;
         yield* mutations.processPendingOps;
         expect(writes(google)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly list_id: string;
-          readonly sync_status: string;
-        }>`SELECT list_id, sync_status FROM tasks WHERE id = 't2'`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT list_id, sync_status FROM tasks WHERE id = 't2'`.pipe(
+            rowsOf(Schema.Struct({ list_id: Schema.String, sync_status: Schema.String })),
+          );
         expect(rows).toEqual([{ list_id: 'list-2', sync_status: 'synced' }]);
       }),
     );
@@ -3159,8 +3178,10 @@ describe('pending-op queue: what the sequences found', () => {
         const mutations = yield* EventMutations;
         const engine = yield* SyncEngine;
         const sql = yield* SqlClient;
-        const shown = sql<{ readonly id: string }>`
-          SELECT id FROM tasks WHERE id IN ('t1', 'p', 's1', 's2')`;
+        const shown = sql`
+          SELECT id FROM tasks WHERE id IN ('t1', 'p', 's1', 's2')`.pipe(
+          rowsOf(Schema.Struct({ id: Schema.String })),
+        );
         network.down = true;
         yield* mutations.deleteTask({ accountId: ACCOUNT_ID, taskId: 't1', taskListId: 'list-1' });
         // A parent goes with its subtasks.
@@ -3227,7 +3248,9 @@ describe('pending-op queue: what the sequences found', () => {
         const sql = yield* SqlClient;
         const where = () =>
           Effect.map(
-            sql<{ readonly calendar_id: string }>`SELECT calendar_id FROM events WHERE id = 'e2'`,
+            sql`SELECT calendar_id FROM events WHERE id = 'e2'`.pipe(
+              rowsOf(Schema.Struct({ calendar_id: Schema.String })),
+            ),
             (rows) => rows.map((row) => row.calendar_id),
           );
         expect(yield* where()).toEqual(['cal-2']);
@@ -3339,10 +3362,9 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           const mutations = yield* EventMutations;
           const sql = yield* SqlClient;
           const rows = Effect.map(
-            sql<{
-              readonly list_id: string;
-              readonly sync_status: string;
-            }>`SELECT list_id, sync_status FROM tasks WHERE id = 't1' ORDER BY list_id`,
+            sql`SELECT list_id, sync_status FROM tasks WHERE id = 't1' ORDER BY list_id`.pipe(
+              rowsOf(Schema.Struct({ list_id: Schema.String, sync_status: Schema.String })),
+            ),
             (found) => found.map((row) => `${row.list_id} ${row.sync_status}`),
           );
           network.down = true;
@@ -3462,12 +3484,16 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
         const sql = yield* SqlClient;
         const state = (id: string) =>
           Effect.map(
-            sql<{
-              readonly completed_at: number | null;
-              readonly status: string;
-              readonly sync_status: string;
-              readonly title: string;
-            }>`SELECT title, status, completed_at, sync_status FROM tasks WHERE id = ${id}`,
+            sql`SELECT title, status, completed_at, sync_status FROM tasks WHERE id = ${id}`.pipe(
+              rowsOf(
+                Schema.Struct({
+                  completed_at: Schema.NullOr(Schema.Finite),
+                  status: Schema.String,
+                  sync_status: Schema.String,
+                  title: Schema.String,
+                }),
+              ),
+            ),
             (rows) =>
               rows.map(
                 (row) =>
@@ -3596,7 +3622,7 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
           id: 'their-milk',
           status: 'needsAction',
           title: 'Milk',
-          updated: new Date(google.now).toISOString(),
+          updated: DateTime.formatIso(DateTime.makeUnsafe(google.now)),
         });
         yield* (yield* SyncEngine).syncAll;
         google.fault = undefined;
@@ -3623,11 +3649,15 @@ describe('pending-op queue: a held task and Google’s copy of it', () => {
         const engine = yield* SyncEngine;
         const sql = yield* SqlClient;
         const row = Effect.map(
-          sql<{
-            readonly notes: string | null;
-            readonly sync_status: string;
-            readonly title: string;
-          }>`SELECT notes, sync_status, title FROM tasks WHERE id = 't1'`,
+          sql`SELECT notes, sync_status, title FROM tasks WHERE id = 't1'`.pipe(
+            rowsOf(
+              Schema.Struct({
+                notes: Schema.NullOr(Schema.String),
+                sync_status: Schema.String,
+                title: Schema.String,
+              }),
+            ),
+          ),
           (rows) => rows[0],
         );
         network.down = true;
@@ -3741,11 +3771,16 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
   const PACK = { day: 5, id: 's1', title: 'Pack' };
   /** Where the rows of the trip and its subtasks are, as `list/id` (`/parent`). */
   const placed = Effect.gen(function* () {
-    const rows = yield* (yield* SqlClient)<{
-      readonly id: string;
-      readonly list_id: string;
-      readonly parent_id: string | null;
-    }>`SELECT id, list_id, parent_id FROM tasks WHERE id IN ('p', 's1', 's2') ORDER BY id, list_id`;
+    const rows =
+      yield* (yield* SqlClient)`SELECT id, list_id, parent_id FROM tasks WHERE id IN ('p', 's1', 's2') ORDER BY id, list_id`.pipe(
+        rowsOf(
+          Schema.Struct({
+            id: Schema.String,
+            list_id: Schema.String,
+            parent_id: Schema.NullOr(Schema.String),
+          }),
+        ),
+      );
     return rows.map(
       (row) => `${row.list_id}/${row.id}${row.parent_id === null ? '' : `/${row.parent_id}`}`,
     );
@@ -3819,7 +3854,10 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
           pause.current = Effect.void;
           return Effect.andThen(
             Deferred.succeed(reading, undefined),
-            Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true }),
+            Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+              concurrency: 1,
+              discard: true,
+            }),
           );
         });
         const discard = yield* Effect.forkChild(
@@ -3828,10 +3866,10 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
         yield* engine.syncAll;
         yield* Fiber.join(discard);
         expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly sync_status: string;
-          readonly title: string;
-        }>`SELECT sync_status, title FROM tasks WHERE id = 't1'`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT sync_status, title FROM tasks WHERE id = 't1'`.pipe(
+            rowsOf(Schema.Struct({ sync_status: Schema.String, title: Schema.String })),
+          );
         expect(rows).toEqual([{ sync_status: 'synced', title: 'Theirs' }]);
       }).pipe(Effect.provide(layerFor(google, pause)));
     },
@@ -4264,9 +4302,10 @@ describe('pending-op queue: open gaps the sequences found', () => {
           yield* TestClock.adjust('2 minutes');
           yield* engine.syncAll;
         }
-        const [row] = yield* (yield* SqlClient)<{
-          readonly description: string | null;
-        }>`SELECT description FROM events WHERE id = 'e1'`;
+        const [row] =
+          yield* (yield* SqlClient)`SELECT description FROM events WHERE id = 'e1'`.pipe(
+            rowsOf(Schema.Struct({ description: Schema.NullOr(Schema.String) })),
+          );
         expect(row?.description).toBe('Agenda from another device');
       }),
     );
@@ -4320,9 +4359,9 @@ describe('pending-op queue: open gaps the sequences found', () => {
           yield* TestClock.adjust('2 minutes');
           yield* engine.syncAll;
         }
-        const rows = yield* (yield* SqlClient)<{
-          readonly list_id: string;
-        }>`SELECT list_id FROM tasks WHERE id = 't2'`;
+        const rows = yield* (yield* SqlClient)`SELECT list_id FROM tasks WHERE id = 't2'`.pipe(
+          rowsOf(Schema.Struct({ list_id: Schema.String })),
+        );
         expect(rows.map((row) => row.list_id)).toEqual(['list-1']);
       }),
     );
@@ -4388,10 +4427,10 @@ const drawnOnGoogle = (google: FakeGoogle, calendarId: string, masterId: string)
 /** Where the client shows an event: `calendar status`, one entry per row. */
 const shownAt = (eventId: string) =>
   Effect.gen(function* () {
-    const rows = yield* (yield* SqlClient)<{
-      readonly calendar_id: string;
-      readonly sync_status: string;
-    }>`SELECT calendar_id, sync_status FROM events WHERE id = ${eventId} ORDER BY calendar_id`;
+    const rows =
+      yield* (yield* SqlClient)`SELECT calendar_id, sync_status FROM events WHERE id = ${eventId} ORDER BY calendar_id`.pipe(
+        rowsOf(Schema.Struct({ calendar_id: Schema.String, sync_status: Schema.String })),
+      );
     return rows.map((row) => `${row.calendar_id} ${row.sync_status}`);
   });
 
@@ -4602,11 +4641,16 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
     const google = newFake();
     const network = writesDown(google);
     const titles = Effect.gen(function* () {
-      const rows = yield* (yield* SqlClient)<{
-        readonly calendar_id: string;
-        readonly sync_status: string;
-        readonly title: string;
-      }>`SELECT calendar_id, sync_status, title FROM events WHERE id = 'e3'`;
+      const rows =
+        yield* (yield* SqlClient)`SELECT calendar_id, sync_status, title FROM events WHERE id = 'e3'`.pipe(
+          rowsOf(
+            Schema.Struct({
+              calendar_id: Schema.String,
+              sync_status: Schema.String,
+              title: Schema.String,
+            }),
+          ),
+        );
       return rows.map((row) => `${row.calendar_id} ${row.sync_status} ${row.title}`);
     });
     return scripted(
@@ -4643,14 +4687,19 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
     const third = googleInstanceId('r1', R1_START + 2 * DAY, false);
     const fourth = googleInstanceId('r1', R1_START + 3 * DAY, false);
     const exceptions = Effect.gen(function* () {
-      const rows = yield* (yield* SqlClient)<{
-        readonly calendar_id: string;
-        readonly id: string;
-        readonly status: string;
-        readonly sync_status: string;
-        readonly title: string;
-      }>`SELECT id, calendar_id, sync_status, status, title FROM events
-        WHERE id IN (${third}, ${fourth}) ORDER BY id`;
+      const rows =
+        yield* (yield* SqlClient)`SELECT id, calendar_id, sync_status, status, title FROM events
+        WHERE id IN (${third}, ${fourth}) ORDER BY id`.pipe(
+          rowsOf(
+            Schema.Struct({
+              calendar_id: Schema.String,
+              id: Schema.String,
+              status: Schema.String,
+              sync_status: Schema.String,
+              title: Schema.String,
+            }),
+          ),
+        );
       return rows.map(
         (row) =>
           `${row.id === third ? 'third' : 'fourth'} ${row.calendar_id} ${row.sync_status} ${row.status === 'cancelled' ? 'cancelled' : row.title}`,
@@ -4708,11 +4757,16 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
         yield* TestClock.adjust('1 minute');
         yield* (yield* SyncEngine).syncAll;
         expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly calendar_id: string;
-          readonly sync_status: string;
-          readonly title: string;
-        }>`SELECT calendar_id, sync_status, title FROM events WHERE id IN ('r2', ${moved}) ORDER BY id`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT calendar_id, sync_status, title FROM events WHERE id IN ('r2', ${moved}) ORDER BY id`.pipe(
+            rowsOf(
+              Schema.Struct({
+                calendar_id: Schema.String,
+                sync_status: Schema.String,
+                title: Schema.String,
+              }),
+            ),
+          );
         expect(rows).toEqual([
           { calendar_id: 'cal-1', sync_status: 'synced', title: 'Sprint review' },
           { calendar_id: 'cal-1', sync_status: 'synced', title: 'Sprint review' },
@@ -4722,16 +4776,25 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
   });
 });
 
+/** An event row's guest list, as the app stores it. */
+const GuestsJson = Schema.fromJsonString(
+  Schema.Array(
+    Schema.Struct({
+      email: Schema.optional(Schema.String),
+      responseStatus: Schema.optional(Schema.String),
+    }),
+  ),
+);
+
 /** The account's own answer on an event's row. */
 const selfResponse = (eventId: string) =>
   Effect.gen(function* () {
-    const rows = yield* (yield* SqlClient)<{
-      readonly attendees: string | null;
-    }>`SELECT attendees FROM events WHERE id = ${eventId}`;
-    const guests = JSON.parse(rows[0]?.attendees ?? '[]') as ReadonlyArray<{
-      readonly email?: string;
-      readonly responseStatus?: string;
-    }>;
+    const rows = yield* (yield* SqlClient)`SELECT attendees FROM events WHERE id = ${eventId}`.pipe(
+      rowsOf(Schema.Struct({ attendees: Schema.NullOr(Schema.String) })),
+    );
+    const guests = yield* Schema.decodeEffect(GuestsJson)(rows[0]?.attendees ?? '[]').pipe(
+      Effect.orDie,
+    );
     return guests.find((guest) => guest.email === EMAIL)?.responseStatus;
   });
 
@@ -4970,7 +5033,10 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           pause.events = Effect.void;
           return Effect.andThen(
             Deferred.succeed(reading, undefined),
-            Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true }),
+            Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+              concurrency: 1,
+              discard: true,
+            }),
           );
         });
         const deleting = yield* Effect.forkChild(
@@ -5226,9 +5292,10 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
         google.patchEventServerSide('cal-2', 'r2', { summary: 'Sprint (renamed)' });
         yield* TestClock.adjust('1 minute');
         yield* (yield* SyncEngine).syncAll;
-        const rows = yield* (yield* SqlClient)<{
-          readonly id: string;
-        }>`SELECT id FROM events WHERE id LIKE 'r2%' ORDER BY id`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT id FROM events WHERE id LIKE 'r2%' ORDER BY id`.pipe(
+            rowsOf(Schema.Struct({ id: Schema.String })),
+          );
         expect(rows).toEqual([]);
         // The delete asks, and what it would put back is Google's version.
         const [remove] = yield* (yield* PendingOpRepo).listAll;
@@ -5269,10 +5336,10 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
         google.deleteEventServerSide('cal-2', 'r2');
         yield* TestClock.adjust('1 minute');
         yield* (yield* SyncEngine).syncAll;
-        const rows = yield* (yield* SqlClient)<{
-          readonly id: string;
-          readonly sync_status: string;
-        }>`SELECT id, sync_status FROM events WHERE id LIKE 'r2%' ORDER BY id`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT id, sync_status FROM events WHERE id LIKE 'r2%' ORDER BY id`.pipe(
+            rowsOf(Schema.Struct({ id: Schema.String, sync_status: Schema.String })),
+          );
         // The user's own delete keeps its tombstone until it is sent.
         expect(rows).toEqual([{ id: moved, sync_status: 'pending' }]);
       }),
@@ -5563,10 +5630,10 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
           'r2',
           googleInstanceId('r2', moved, false),
         ]);
-        const shown = yield* (yield* SqlClient)<{
-          readonly location: string | null;
-          readonly title: string;
-        }>`SELECT title, location FROM events WHERE id = ${googleInstanceId('r2', moved, false)}`;
+        const shown =
+          yield* (yield* SqlClient)`SELECT title, location FROM events WHERE id = ${googleInstanceId('r2', moved, false)}`.pipe(
+            rowsOf(Schema.Struct({ location: Schema.NullOr(Schema.String), title: Schema.String })),
+          );
         expect(shown).toEqual([{ location: 'Room 2', title: 'Sprint review' }]);
         network.down = false;
         google.requests.length = 0;
@@ -5628,11 +5695,16 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
         expect((yield* ops.listAll).map((op) => op.eventId)).toEqual([
           googleInstanceId('r2', R2_START + DAY, false),
         ]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly location: string | null;
-          readonly sync_status: string;
-          readonly title: string;
-        }>`SELECT title, location, sync_status FROM events WHERE id = 'r2'`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT title, location, sync_status FROM events WHERE id = 'r2'`.pipe(
+            rowsOf(
+              Schema.Struct({
+                location: Schema.NullOr(Schema.String),
+                sync_status: Schema.String,
+                title: Schema.String,
+              }),
+            ),
+          );
         expect(rows).toEqual([{ location: null, sync_status: 'synced', title: 'Sprint' }]);
         network.down = false;
         google.requests.length = 0;
@@ -5729,10 +5801,15 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
           scope: 'series',
         });
         const occurrenceId = googleInstanceId(series.id, start + DAY, false);
-        const shown = yield* (yield* SqlClient)<{
-          readonly description: string | null;
-          readonly location: string | null;
-        }>`SELECT description, location FROM events WHERE id = ${occurrenceId}`;
+        const shown =
+          yield* (yield* SqlClient)`SELECT description, location FROM events WHERE id = ${occurrenceId}`.pipe(
+            rowsOf(
+              Schema.Struct({
+                description: Schema.NullOr(Schema.String),
+                location: Schema.NullOr(Schema.String),
+              }),
+            ),
+          );
         expect(shown).toEqual([{ description: 'For all', location: 'Room 2' }]);
         network.down = false;
         yield* drainAll(mutations);
@@ -6048,12 +6125,16 @@ describe('pending-op queue: an occurrence changed under a queued change of its s
 /** The row the client shows for an event of `cal-1`: its title, place and state. */
 const rowOf = (eventId: string) =>
   Effect.gen(function* () {
-    const rows = yield* (yield* SqlClient)<{
-      readonly location: string | null;
-      readonly sync_status: string;
-      readonly title: string;
-    }>`SELECT title, location, sync_status FROM events
-      WHERE calendar_id = 'cal-1' AND id = ${eventId}`;
+    const rows = yield* (yield* SqlClient)`SELECT title, location, sync_status FROM events
+      WHERE calendar_id = 'cal-1' AND id = ${eventId}`.pipe(
+      rowsOf(
+        Schema.Struct({
+          location: Schema.NullOr(Schema.String),
+          sync_status: Schema.String,
+          title: Schema.String,
+        }),
+      ),
+    );
     return rows.map((row) => `${row.title} @ ${row.location ?? '-'} (${row.sync_status})`);
   });
 
@@ -6207,9 +6288,10 @@ describe("pending-op queue: a series' create that is discarded", () => {
         const create = (yield* ops.listAll).find((op) => op.kind === 'create')!;
         yield* mutations.discardPendingOp(create.id);
         expect((yield* ops.listAll).map(describeOp)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly id: string;
-        }>`SELECT id FROM events WHERE id LIKE ${`${created.id}%`}`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT id FROM events WHERE id LIKE ${`${created.id}%`}`.pipe(
+            rowsOf(Schema.Struct({ id: Schema.String })),
+          );
         expect(rows).toEqual([]);
         network.down = false;
         google.requests.length = 0;
@@ -6250,11 +6332,10 @@ describe('pending-op queue: a delete of an occurrence that a pull confirmed', ()
           yield* (yield* SyncEngine).syncAll;
           const [op] = yield* (yield* PendingOpRepo).listAll;
           yield* mutations.discardPendingOp(op!.id);
-          const rows = yield* (yield* SqlClient)<{
-            readonly status: string;
-            readonly sync_status: string;
-          }>`SELECT status, sync_status FROM events
-          WHERE id = ${googleInstanceId('r1', second, false)}`;
+          const rows = yield* (yield* SqlClient)`SELECT status, sync_status FROM events
+          WHERE id = ${googleInstanceId('r1', second, false)}`.pipe(
+            rowsOf(Schema.Struct({ status: Schema.String, sync_status: Schema.String })),
+          );
           expect(rows).toEqual([{ status: 'cancelled', sync_status: 'synced' }]);
         }),
       );
@@ -6303,9 +6384,10 @@ describe('pending-op queue: what goes with a change of a series', () => {
         google.requests.length = 0;
         yield* drainAll(mutations);
         expect(writes(google)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly id: string;
-        }>`SELECT id FROM events WHERE id = ${googleInstanceId('r1', added, false)}`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT id FROM events WHERE id = ${googleInstanceId('r1', added, false)}`.pipe(
+            rowsOf(Schema.Struct({ id: Schema.String })),
+          );
         expect(rows).toEqual([]);
       }),
     );
@@ -6379,10 +6461,10 @@ describe('pending-op queue: a delete whose answer was lost', () => {
         google.fault = undefined;
         yield* drainAll(mutations);
         expect((yield* ops.listAll).map(describeOp)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly status: string;
-          readonly sync_status: string;
-        }>`SELECT status, sync_status FROM events WHERE id = ${id}`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT status, sync_status FROM events WHERE id = ${id}`.pipe(
+            rowsOf(Schema.Struct({ status: Schema.String, sync_status: Schema.String })),
+          );
         expect(rows).toEqual([{ status: 'cancelled', sync_status: 'synced' }]);
         expect(google.eventOf('cal-1', id)?.status).toBe('cancelled');
       }),
@@ -6425,14 +6507,16 @@ describe('pending-op queue: keep-mine on an occurrence Google has cancelled', ()
         yield* TestClock.adjust('1 minute');
         yield* (yield* SyncEngine).syncAll;
         expect((yield* ops.listAll).map(describeOp)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly status: string;
-          readonly sync_status: string;
-        }>`SELECT status, sync_status FROM events WHERE id = ${id}`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT status, sync_status FROM events WHERE id = ${id}`.pipe(
+            rowsOf(Schema.Struct({ status: Schema.String, sync_status: Schema.String })),
+          );
         expect(rows).toEqual([{ status: 'cancelled', sync_status: 'synced' }]);
         // The copy is on Google, an event of its own.
-        const copies = yield* (yield* SqlClient)<{ readonly id: string }>`
-          SELECT id FROM events WHERE description = 'Bring the mat' AND sync_status = 'synced'`;
+        const copies = yield* (yield* SqlClient)`
+          SELECT id FROM events WHERE description = 'Bring the mat' AND sync_status = 'synced'`.pipe(
+          rowsOf(Schema.Struct({ id: Schema.String })),
+        );
         expect(copies).toHaveLength(1);
         expect(google.eventOf('cal-1', copies[0]!.id)?.recurringEventId).toBeUndefined();
       }),
@@ -6470,10 +6554,15 @@ describe('pending-op queue: discarding a change that was tried before', () => {
         expect(yield* ops.listAll).toEqual([]);
         // Asked, not sent again; the series ends where Google ends it.
         expect(writes(google)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly recurrence: string | null;
-          readonly sync_status: string;
-        }>`SELECT recurrence, sync_status FROM events WHERE id = 'r1'`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT recurrence, sync_status FROM events WHERE id = 'r1'`.pipe(
+            rowsOf(
+              Schema.Struct({
+                recurrence: Schema.NullOr(Schema.String),
+                sync_status: Schema.String,
+              }),
+            ),
+          );
         expect(rows.map((row) => [row.recurrence?.includes('UNTIL'), row.sync_status])).toEqual([
           [true, 'synced'],
         ]);
@@ -6941,12 +7030,17 @@ describe("pending-op queue: a subtask's move undone under its parent's waiting m
         yield* TestClock.adjust('1 minute');
         yield* (yield* SyncEngine).syncAll;
         expect((yield* ops.listAll).map(describeOp)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly list_id: string;
-          readonly parent_id: string | null;
-          readonly sync_status: string;
-          readonly title: string;
-        }>`SELECT list_id, parent_id, sync_status, title FROM tasks WHERE id = 's1'`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT list_id, parent_id, sync_status, title FROM tasks WHERE id = 's1'`.pipe(
+            rowsOf(
+              Schema.Struct({
+                list_id: Schema.String,
+                parent_id: Schema.NullOr(Schema.String),
+                sync_status: Schema.String,
+                title: Schema.String,
+              }),
+            ),
+          );
         expect(rows).toEqual([
           { list_id: 'list-2', parent_id: 'p', sync_status: 'synced', title: 'Pack the bags' },
         ]);
@@ -7044,11 +7138,16 @@ describe('pending-op queue: what review round 11 found', () => {
         yield* drainAll(mutations);
         const tick = (yield* ops.listAll).find((op) => op.kind === 'completeTask');
         yield* mutations.discardPendingOp(tick!.id);
-        const rows = yield* (yield* SqlClient)<{
-          readonly list_id: string;
-          readonly status: string;
-          readonly sync_status: string;
-        }>`SELECT list_id, status, sync_status FROM tasks WHERE id = 't1'`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT list_id, status, sync_status FROM tasks WHERE id = 't1'`.pipe(
+            rowsOf(
+              Schema.Struct({
+                list_id: Schema.String,
+                status: Schema.String,
+                sync_status: Schema.String,
+              }),
+            ),
+          );
         expect(rows).toEqual([{ list_id: 'list-2', status: 'needsAction', sync_status: 'synced' }]);
       }),
     );
@@ -7227,11 +7326,16 @@ describe('pending-op queue: a move that landed after the event moved on', () => 
         // cal-2 again, as Google has it.
         yield* discardAll(mutations);
         expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly calendar_id: string;
-          readonly sync_status: string;
-          readonly title: string;
-        }>`SELECT calendar_id, sync_status, title FROM events WHERE id = 'e1'`;
+        const rows =
+          yield* (yield* SqlClient)`SELECT calendar_id, sync_status, title FROM events WHERE id = 'e1'`.pipe(
+            rowsOf(
+              Schema.Struct({
+                calendar_id: Schema.String,
+                sync_status: Schema.String,
+                title: Schema.String,
+              }),
+            ),
+          );
         expect(rows).toEqual([
           { calendar_id: 'cal-2', sync_status: 'synced', title: 'Renamed elsewhere' },
         ]);
@@ -7427,12 +7531,16 @@ describe('pending-op queue: gaps the sequences found in series, closed since', (
         yield* TestClock.adjust('1 minute');
         yield* (yield* SyncEngine).syncAll;
         expect((yield* (yield* PendingOpRepo).listAll).map(describeOp)).toEqual([]);
-        const rows = yield* (yield* SqlClient)<{
-          readonly calendar_id: string;
-          readonly id: string;
-          readonly sync_status: string;
-        }>`SELECT calendar_id, id, sync_status FROM events
-          WHERE id LIKE 'r1%' AND (calendar_id = 'cal-1' OR sync_status != 'synced')`;
+        const rows = yield* (yield* SqlClient)`SELECT calendar_id, id, sync_status FROM events
+          WHERE id LIKE 'r1%' AND (calendar_id = 'cal-1' OR sync_status != 'synced')`.pipe(
+          rowsOf(
+            Schema.Struct({
+              calendar_id: Schema.String,
+              id: Schema.String,
+              sync_status: Schema.String,
+            }),
+          ),
+        );
         expect(rows).toEqual([]);
       }),
     );

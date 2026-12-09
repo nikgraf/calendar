@@ -550,7 +550,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         Effect.provide(context),
         Effect.catchIf(
           (error): error is Exclude<typeof error, MirrorCalendarError> =>
-            !(error instanceof MirrorCalendarError),
+            !Schema.is(MirrorCalendarError)(error),
           (error) =>
             Effect.fail(
               MirrorCalendarError.make({
@@ -623,7 +623,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
           Effect.provide(context),
           Effect.catchIf(
             (error): error is Exclude<typeof error, MirrorSaveError> =>
-              !(error instanceof MirrorSaveError),
+              !Schema.is(MirrorSaveError)(error),
             () =>
               Effect.fail(
                 MirrorSaveError.make({
@@ -646,7 +646,8 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         ) {
           yield* gate.withPermits(1)(removeCopiesOf(previous));
         }
-        const saved = yield* saveMirror(definition, yield* Clock.currentTimeMillis);
+        const savedAt = yield* Clock.currentTimeMillis;
+        const saved = yield* saveMirror(definition, savedAt);
         // A mirror made here runs here; one that arrives by import stays
         // off until it is switched on.
         const local = yield* updateMirrorLocal(saved.id, (current) =>
@@ -658,7 +659,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         Effect.provide(context),
         Effect.catchIf(
           (error): error is Exclude<typeof error, MirrorSaveError> =>
-            !(error instanceof MirrorSaveError),
+            !Schema.is(MirrorSaveError)(error),
           (error) => Effect.fail(MirrorSaveError.make({ message: String(error) })),
         ),
       ),
@@ -716,7 +717,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
   return service;
 });
 
-export class Mirrors extends Context.Service<Mirrors, MirrorsShape>()('sync/Mirrors') {
+export class Mirrors extends Context.Service<Mirrors, MirrorsShape>()('@calendar/sync/mirrors') {
   static readonly layer: Layer.Layer<Mirrors, never, Reactivity | Services> =
     Layer.effect(Mirrors)(make);
 }

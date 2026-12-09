@@ -1,10 +1,11 @@
 import { type EventRecord } from '@calendar/core';
-import { Context, Effect, Layer } from 'effect';
+import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { EVENTS_KEY, eventsKey } from './keys.ts';
-import { eventFromRow, eventToRow, type EventRow } from './rows.ts';
+import { eventFromRow, eventToRow, EventRow, CountRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 import { accountGuard } from './repoShared.ts';
 
 export interface EventWindow {
@@ -202,32 +203,37 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
           sql.withTransaction(
             Effect.gen(function* () {
               yield* Effect.forEach(page.upserts, (event) => upsertOne(event, page.mode), {
+                concurrency: 1,
                 discard: true,
               });
               yield* Effect.forEach(
                 page.deletions,
                 (eventId) => deleteOne(accountId, calendarId, eventId),
-                { discard: true },
+                { concurrency: 1, discard: true },
               );
             }),
           ),
         ),
       countByAccount: Effect.map(
-        sql<{ readonly account_id: string; readonly event_count: number }>`
+        sql`
             SELECT account_id, COUNT(*) AS event_count FROM events
             WHERE status != 'cancelled'
-            GROUP BY account_id ORDER BY account_id`,
+            GROUP BY account_id ORDER BY account_id`.pipe(
+          rowsOf(Schema.Struct({ account_id: Schema.String, event_count: Schema.Finite })),
+        ),
         (rows) => rows.map((row) => ({ accountId: row.account_id, eventCount: row.event_count })),
       ),
       countOrdinary: (accountId, calendarId, rangeStartUtc, rangeEndUtc) =>
         Effect.map(
-          sql<{ readonly count: number }>`
+          sql`
             SELECT COUNT(*) AS count FROM events
             WHERE account_id = ${accountId} AND calendar_id = ${calendarId}
             AND mirror IS NULL AND status != 'cancelled'
             AND start_utc < ${rangeEndUtc}
             AND (CASE WHEN recurrence IS NULL THEN end_utc > ${rangeStartUtc}
-                 ELSE recurrence_end_utc IS NULL OR recurrence_end_utc >= ${rangeStartUtc} END)`,
+                 ELSE recurrence_end_utc IS NULL OR recurrence_end_utc >= ${rangeStartUtc} END)`.pipe(
+            rowsOf(CountRow),
+          ),
           (rows) => rows[0]?.count ?? 0,
         ),
       deleteByCalendar: (accountId, calendarId) =>
@@ -259,8 +265,8 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
         ),
       getById: (accountId, calendarId, eventId) =>
         Effect.map(
-          sql<EventRow>`SELECT * FROM events WHERE account_id = ${accountId}
-            AND calendar_id = ${calendarId} AND id = ${eventId}`,
+          sql`SELECT * FROM events WHERE account_id = ${accountId}
+            AND calendar_id = ${calendarId} AND id = ${eventId}`.pipe(rowsOf(EventRow)),
           (rows) => (rows[0] ? eventFromRow(rows[0]) : null),
         ),
       getSourceWindow: (accountId, calendarIds, rangeStartUtc, rangeEndUtc) =>
@@ -268,30 +274,30 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
           if (calendarIds.length === 0) {
             return { masters: [], overrides: [], singles: [] };
           }
-          const singles = yield* sql<EventRow>`
+          const singles = yield* sql`
           SELECT e.* FROM events e
           WHERE e.account_id = ${accountId} AND e.calendar_id IN ${sql.in(calendarIds)}
           AND e.recurrence IS NULL
           AND e.start_utc < ${rangeEndUtc} AND e.end_utc > ${rangeStartUtc}
-          AND e.status != 'cancelled' AND e.mirror IS NULL`;
-          const masters = yield* sql<EventRow>`
+          AND e.status != 'cancelled' AND e.mirror IS NULL`.pipe(rowsOf(EventRow));
+          const masters = yield* sql`
           SELECT e.* FROM events e
           WHERE e.account_id = ${accountId} AND e.calendar_id IN ${sql.in(calendarIds)}
           AND e.recurrence IS NOT NULL
           AND e.start_utc < ${rangeEndUtc}
           AND (e.recurrence_end_utc IS NULL OR e.recurrence_end_utc >= ${rangeStartUtc})
-          AND e.status != 'cancelled'`;
+          AND e.status != 'cancelled'`.pipe(rowsOf(EventRow));
           const masterIds = masters.map((row) => row.id);
           const overrides =
             masterIds.length === 0
               ? []
-              : yield* sql<EventRow>`
+              : yield* sql`
                 SELECT e.* FROM events e
                 JOIN events m ON m.account_id = e.account_id
                   AND m.calendar_id = e.calendar_id AND m.id = e.recurring_event_id
                 WHERE e.account_id = ${accountId} AND e.calendar_id IN ${sql.in(calendarIds)}
                 AND m.recurrence IS NOT NULL
-                AND e.recurring_event_id IN ${sql.in(masterIds)}`;
+                AND e.recurring_event_id IN ${sql.in(masterIds)}`.pipe(rowsOf(EventRow));
           return {
             masters: masters.map(eventFromRow),
             overrides: overrides.map(eventFromRow),
@@ -300,22 +306,22 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
         }),
       getWindow: (rangeStartUtc, rangeEndUtc) =>
         Effect.gen(function* () {
-          const singles = yield* sql<EventRow>`
+          const singles = yield* sql`
           SELECT e.* FROM events e
           JOIN calendars c ON c.account_id = e.account_id AND c.id = e.calendar_id
           WHERE c.is_visible = 1 AND e.recurrence IS NULL
           AND e.start_utc < ${rangeEndUtc} AND e.end_utc > ${rangeStartUtc}
-          AND e.status != 'cancelled' AND e.mirror IS NULL`;
+          AND e.status != 'cancelled' AND e.mirror IS NULL`.pipe(rowsOf(EventRow));
 
           // Series that ended before the range are left out; an override
           // of such a series that falls in range still arrives as a single.
-          const masters = yield* sql<EventRow>`
+          const masters = yield* sql`
           SELECT e.* FROM events e
           JOIN calendars c ON c.account_id = e.account_id AND c.id = e.calendar_id
           WHERE c.is_visible = 1 AND e.recurrence IS NOT NULL
           AND e.start_utc < ${rangeEndUtc}
           AND (e.recurrence_end_utc IS NULL OR e.recurrence_end_utc >= ${rangeStartUtc})
-          AND e.status != 'cancelled' AND e.mirror IS NULL`;
+          AND e.status != 'cancelled' AND e.mirror IS NULL`.pipe(rowsOf(EventRow));
 
           const masterIds = masters.map((row) => row.id);
           // An override shadows an occurrence of the master it belongs
@@ -328,13 +334,13 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
           const overrides =
             masterIds.length === 0
               ? []
-              : yield* sql<EventRow>`
+              : yield* sql`
                 SELECT e.* FROM events e
                 JOIN events m ON m.account_id = e.account_id
                   AND m.calendar_id = e.calendar_id AND m.id = e.recurring_event_id
                 JOIN calendars c ON c.account_id = e.account_id AND c.id = e.calendar_id
                 WHERE c.is_visible = 1 AND m.recurrence IS NOT NULL
-                AND e.recurring_event_id IN ${sql.in(masterIds)}`;
+                AND e.recurring_event_id IN ${sql.in(masterIds)}`.pipe(rowsOf(EventRow));
 
           return {
             masters: masters.map(eventFromRow),
@@ -344,17 +350,19 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
         }),
       listMirrorCopies: (accountId, calendarId, rangeStartUtc, rangeEndUtc) =>
         Effect.map(
-          sql<EventRow>`SELECT * FROM events WHERE account_id = ${accountId}
+          sql`SELECT * FROM events WHERE account_id = ${accountId}
             AND calendar_id = ${calendarId} AND mirror IS NOT NULL
             AND status != 'cancelled'
             AND start_utc >= ${rangeStartUtc} AND start_utc < ${rangeEndUtc}
-            ORDER BY start_utc`,
+            ORDER BY start_utc`.pipe(rowsOf(EventRow)),
           (rows) => rows.map(eventFromRow),
         ),
       listOverrides: (accountId, calendarId, masterId) =>
         Effect.map(
-          sql<EventRow>`SELECT * FROM events WHERE account_id = ${accountId}
-            AND calendar_id = ${calendarId} AND recurring_event_id = ${masterId}`,
+          sql`SELECT * FROM events WHERE account_id = ${accountId}
+            AND calendar_id = ${calendarId} AND recurring_event_id = ${masterId}`.pipe(
+            rowsOf(EventRow),
+          ),
           (rows) => rows.map(eventFromRow),
         ),
       markSynced: (accountId, calendarId, eventId) =>
@@ -370,14 +378,19 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
         const mode = options?.mode ?? 'ack';
         return reactivity.mutation(
           keys,
-          Effect.forEach(events, (event) => upsertOne(event, mode), { discard: true }),
+          Effect.forEach(events, (event) => upsertOne(event, mode), {
+            concurrency: 1,
+            discard: true,
+          }),
         );
       },
     };
   },
 );
 
-export class EventRepo extends Context.Service<EventRepo, EventRepoShape>()('db/EventRepo') {
+export class EventRepo extends Context.Service<EventRepo, EventRepoShape>()(
+  '@calendar/db/eventRepo',
+) {
   static readonly layer: Layer.Layer<EventRepo, never, Reactivity | SqlClient> =
     Layer.effect(EventRepo)(makeEventRepo);
 }

@@ -1,7 +1,7 @@
 import { Account, TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
 import { GOOGLE_SCOPES, TokenStore } from '@calendar/google';
-import { Effect, Layer } from 'effect';
+import { Clock, Effect, Layer } from 'effect';
 import { FetchHttpClient, type HttpClient } from 'effect/http';
 import type { SqlError } from 'effect/sql/SqlError';
 import { LIVE_CALENDAR_SCOPE } from './liveScratchRest.ts';
@@ -80,10 +80,11 @@ export const seedLiveAccount = (
   Effect.gen(function* () {
     const accounts = yield* AccountRepo;
     const existing = yield* accounts.get(accountId);
+    const now = yield* Clock.currentTimeMillis;
     yield* accounts.upsert(
       Account.make({
         contactsEnabled: seed.contactsEnabled ?? false,
-        createdAt: existing?.createdAt ?? Date.now(),
+        createdAt: existing?.createdAt ?? now,
         email: seed.email,
         id: accountId,
         provider: 'google',

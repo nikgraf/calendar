@@ -1129,10 +1129,8 @@ export const useEventEditorModel = ({
       geo: vouchedGeo(geo, location.trim()),
       isAllDay,
       location: location.trim() || undefined,
-      recurrence: (() => {
-        // The draft's startTimeZone (buildEventTimes): its UNTIL ends there.
-        return spec ? [buildRecurrenceRule(spec, isAllDay, timeZone)] : undefined;
-      })(),
+      // The draft's startTimeZone (buildEventTimes): its UNTIL ends there.
+      recurrence: spec ? [buildRecurrenceRule(spec, isAllDay, timeZone)] : undefined,
       // Untouched on a Google calendar means Google's own default; an
       // Apple calendar always gets the explicit (resolved) list.
       ...(remindersTouched || !capabilities.canUseDefaultReminders

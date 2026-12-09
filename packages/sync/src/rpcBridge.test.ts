@@ -7,7 +7,7 @@ import {
 } from '@calendar/core';
 import { makeInvalidationBus } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Data, Effect, Fiber, Layer, Option, Stream } from 'effect';
+import { Effect, Fiber, Layer, Option, Schema, Stream } from 'effect';
 import { RpcClient, RpcSerialization, RpcServer } from 'effect/rpc';
 import { describe } from 'vite-plus/test';
 import { makeAppBackendLayer } from './backendHandlers.ts';
@@ -44,10 +44,14 @@ const makeFramePair = () => {
   };
 };
 
-class NotStubbed extends Data.TaggedError('NotStubbed')<{ readonly message: string }> {}
+class NotStubbed extends Schema.TaggedError<NotStubbed, { readonly brand: unique symbol }>()(
+  'NotStubbed',
+  {
+    message: Schema.String,
+  },
+) {}
 
-const notStubbed = () =>
-  Effect.fail(new NotStubbed({ message: 'not stubbed' })) as Effect.Effect<never, unknown>;
+const notStubbed = () => Effect.fail(NotStubbed.make({ message: 'not stubbed' }));
 
 const stubHandlers: BackendHandlers = {
   addAccount: notStubbed,
@@ -165,7 +169,7 @@ describe('AppBackend rpc bridge', () => {
       // Schema round-trip reconstructs the class instance.
       expect(accounts[0]).toBeInstanceOf(Account);
       expect(accounts[0]!.email).toBe('nik@example.com');
-    }).pipe(Effect.provide(Layer.mergeAll(clientLayer, serverLayer)));
+    }).pipe(Effect.provide([clientLayer, serverLayer]));
   });
 
   it.effect('normalizes handler failures to typed BackendError', () => {
@@ -174,8 +178,8 @@ describe('AppBackend rpc bridge', () => {
       const client = yield* RpcClient.make(AppBackendRpcs);
       const error = yield* client.syncNow(undefined).pipe(Effect.flip);
       expect(error).toBeInstanceOf(BackendError);
-      expect((error as BackendError).message).toContain('not stubbed');
-    }).pipe(Effect.provide(Layer.mergeAll(clientLayer, serverLayer)));
+      expect(error.message).toContain('not stubbed');
+    }).pipe(Effect.provide([clientLayer, serverLayer]));
   });
 
   it.effect('streams invalidation keys to the client', () => {
@@ -188,6 +192,6 @@ describe('AppBackend rpc bridge', () => {
       bus.publish(['accounts', 'events:cal-1']);
       const result = yield* Fiber.join(firstBatch);
       expect(Option.getOrThrow(result)).toEqual(['accounts', 'events:cal-1']);
-    }).pipe(Effect.provide(Layer.mergeAll(clientLayer, serverLayer)));
+    }).pipe(Effect.provide([clientLayer, serverLayer]));
   });
 });

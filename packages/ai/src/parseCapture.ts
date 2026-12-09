@@ -55,7 +55,7 @@ export const parseCapture = async (
   },
 ): Promise<CaptureResult> => {
   if ((await model.status()) !== 'ready') {
-    throw new ModelUnavailableError({ message: 'No on-device model is available.' });
+    throw ModelUnavailableError.make({ message: 'No on-device model is available.' });
   }
 
   let raw: string;

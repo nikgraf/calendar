@@ -26,6 +26,7 @@ import {
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, DeviceSettingsRepo, TaskRepo } from '@calendar/db';
 import { Clock, Effect } from 'effect';
+import { make as makeSecureRandom, randomBytesUnsafe } from 'effect/crypto/SecureRandom';
 import type { SqlError } from 'effect/sql/SqlError';
 import {
   readBirthdayReminderOverrides,
@@ -99,6 +100,26 @@ interface ImportPlan {
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+/**
+ * Ids of the account rows an import adds: UUIDv4 from the platform's
+ * secure random bytes (Web Crypto: native in Node and Electron,
+ * polyfilled from expo-crypto on Hermes, apps/ios/src/polyfills.ts).
+ */
+const secureRandom = makeSecureRandom(randomBytesUnsafe);
+
+/**
+ * A file's section when it differs from what `current` reads here; none
+ * when the file leaves it out (and then nothing is read) or it is the same.
+ */
+const changedFrom = <A, E, R>(
+  incoming: A | undefined,
+  current: Effect.Effect<A, E, R>,
+  isSame: (incoming: A, current: A) => boolean,
+): Effect.Effect<A | undefined, E, R> =>
+  incoming === undefined
+    ? Effect.undefined
+    : Effect.map(current, (stored) => (isSame(incoming, stored) ? undefined : incoming));
+
 /** Stored entries plus a file's; the file's wins for the same person. */
 const joinOverrides = (
   current: BirthdayReminderOverrides,
@@ -147,10 +168,7 @@ const planSettingsSections = (document: SettingsDocument) =>
 
     // Settings sections: written only when present and different, so a
     // re-apply of an unchanged file touches nothing.
-    const timeZones =
-      document.timeZones && !same(document.timeZones, yield* readTimeZoneSettings)
-        ? document.timeZones
-        : undefined;
+    const timeZones = yield* changedFrom(document.timeZones, readTimeZoneSettings, same);
     if (timeZones) {
       settingsChanged.push('timeZones');
     }
@@ -161,11 +179,11 @@ const planSettingsSections = (document: SettingsDocument) =>
     if (taskNotifications) {
       settingsChanged.push('taskNotifications');
     }
-    const birthdayReminders =
-      document.birthdayReminders &&
-      !same(document.birthdayReminders, yield* readBirthdayReminderSettings)
-        ? document.birthdayReminders
-        : undefined;
+    const birthdayReminders = yield* changedFrom(
+      document.birthdayReminders,
+      readBirthdayReminderSettings,
+      same,
+    );
     if (birthdayReminders) {
       settingsChanged.push('birthdayReminders');
     }
@@ -199,21 +217,20 @@ const planSettingsSections = (document: SettingsDocument) =>
     // The default calendar, compared by the calendar it names (a ref's
     // title is for reading only). One this device does not have is kept
     // as it is: new events start there once its account or calendar is here.
-    const newEvents =
-      document.newEvents && !sameNewEventSettings(document.newEvents, yield* readNewEventSettings)
-        ? document.newEvents
-        : undefined;
+    const newEvents = yield* changedFrom(
+      document.newEvents,
+      readNewEventSettings,
+      sameNewEventSettings,
+    );
     if (newEvents) {
       settingsChanged.push('newEvents');
     }
     // Mirrors: added or updated, never removed; an imported one is off here.
     let mirrors: ReturnType<typeof planMirrorImport> | undefined;
     if (document.mirrors !== undefined && document.mirrors.length > 0) {
-      const planned = planMirrorImport(
-        yield* readMirrors,
-        document.mirrors,
-        yield* Clock.currentTimeMillis,
-      );
+      const stored = yield* readMirrors;
+      const now = yield* Clock.currentTimeMillis;
+      const planned = planMirrorImport(stored, document.mirrors, now);
       if (planned.added.length + planned.updated.length > 0) {
         mirrors = planned;
         settingsChanged.push('mirrors');
@@ -292,14 +309,10 @@ const planAccountVisibility = (document: SettingsDocument) =>
             visibilityPending += prefs.calendars.length + prefs.taskLists.length;
             break;
           }
-          const calendars = matchGoogleCalendars(
-            yield* calendarRepo.list(account.id),
-            prefs.calendars,
-          );
-          const taskLists = matchGoogleTaskLists(
-            yield* taskRepo.listLists(account.id),
-            prefs.taskLists,
-          );
+          const calendarRows = yield* calendarRepo.list(account.id);
+          const listRows = yield* taskRepo.listLists(account.id);
+          const calendars = matchGoogleCalendars(calendarRows, prefs.calendars);
+          const taskLists = matchGoogleTaskLists(listRows, prefs.taskLists);
           flips.push({
             accountId: account.id,
             calendars: calendars.flips,
@@ -325,7 +338,8 @@ const planAccountVisibility = (document: SettingsDocument) =>
             appleAccountsPending.push({ kind: 'apple-calendar', pendingCount: prefs.length });
             break;
           }
-          const result = matchAppleCalendars(yield* calendarRepo.list(account.id), prefs);
+          const calendarRows = yield* calendarRepo.list(account.id);
+          const result = matchAppleCalendars(calendarRows, prefs);
           flips.push({ accountId: account.id, calendars: result.flips, taskLists: [] });
           visibilityChanges += result.flips.length;
           appleCalendar = result.unmatched;
@@ -346,7 +360,8 @@ const planAccountVisibility = (document: SettingsDocument) =>
             appleAccountsPending.push({ kind: 'apple-reminders', pendingCount: prefs.length });
             break;
           }
-          const result = matchAppleTaskLists(yield* taskRepo.listLists(account.id), prefs);
+          const listRows = yield* taskRepo.listLists(account.id);
+          const result = matchAppleTaskLists(listRows, prefs);
           flips.push({ accountId: account.id, calendars: [], taskLists: result.flips });
           visibilityChanges += result.flips.length;
           appleReminders = result.unmatched;
@@ -468,14 +483,13 @@ export const importSettings = (
       const now = yield* Clock.currentTimeMillis;
       for (const email of plan.googleAccountsToAdd) {
         const prefs = plan.pending.google?.[email];
+        const id = yield* secureRandom.uuidV4();
         yield* accountRepo.upsert(
           Account.make({
             contactsEnabled: false,
             createdAt: now,
             email,
-            // Web Crypto: native in Node and Electron, polyfilled from
-            // expo-crypto on Hermes (apps/ios/src/polyfills.ts).
-            id: crypto.randomUUID(),
+            id,
             provider: 'google',
             status: 'reauth_required',
             tasksEnabled: (prefs?.taskLists.length ?? 0) > 0,

@@ -132,7 +132,7 @@ export interface AppleCalendarClientShape extends Omit<AppleCalendarBridgeShape,
 export class AppleCalendarClient extends Context.Service<
   AppleCalendarClient,
   AppleCalendarClientShape
->()('apple-calendar/AppleCalendarClient') {}
+>()('@calendar/apple-calendar/client/AppleCalendarClient') {}
 
 const refParams = (ref: OccurrenceRef): Record<string, unknown> =>
   ref.originalStartUtc === undefined
@@ -179,27 +179,26 @@ export const makeAppleCalendarBridge = (
           // lost access. Fail this call only — an access error would flag
           // the account the user just connected.
           if (status === 'notDetermined' && answered === 'fullAccess') {
-            return new AppleCalendarRequestError({
+            return AppleCalendarRequestError.make({
               message: `${message} (the system has not recorded the granted access yet)`,
               method,
             });
           }
-          return new AppleCalendarAccessError({
+          return AppleCalendarAccessError.make({
             authorization: isAuthorization(status) ? status : 'denied',
           });
         }
         if (message.includes('helper unavailable')) {
-          return new AppleCalendarUnavailableError({ message });
+          return AppleCalendarUnavailableError.make({ message });
         }
-        return new AppleCalendarRequestError({ message, method });
+        return AppleCalendarRequestError.make({ message, method });
       },
       try: () => invoke(method, params),
     }).pipe(
       Effect.flatMap((raw) =>
         Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError(
-            (error) =>
-              new AppleCalendarRequestError({ message: `bad response: ${String(error)}`, method }),
+          Effect.mapError((error) =>
+            AppleCalendarRequestError.make({ message: `bad response: ${String(error)}`, method }),
           ),
         ),
       ),
@@ -284,7 +283,7 @@ export const makeAppleCalendarClient = (
  */
 export const unavailableAppleCalendarClient = (reason: string): AppleCalendarClientShape => {
   const fail = <A>(): Effect.Effect<A, AppleCalendarError> =>
-    Effect.fail(new AppleCalendarUnavailableError({ message: reason }));
+    Effect.fail(AppleCalendarUnavailableError.make({ message: reason }));
   return {
     applyBatch: () => fail(),
     changes: Stream.empty,

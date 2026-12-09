@@ -28,7 +28,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Fiber, Layer, Result, Scheduler } from 'effect';
+import { DateTime, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
@@ -68,11 +68,11 @@ const recordingGoogle = (
     Effect.sync(() => {
       calls.push({ calendarId, detail: destination, kind: 'move' });
       return {
-        end: { dateTime: new Date(base + HOUR).toISOString() },
+        end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
         etag: '"moved"',
         id: eventId,
         organizer: { email: 'nik@example.com', self: true },
-        start: { dateTime: new Date(base).toISOString() },
+        start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
         status: 'confirmed',
         summary: 'Moved',
       };
@@ -82,10 +82,10 @@ const recordingGoogle = (
     Effect.sync(() => {
       calls.push({ calendarId, detail: event.summary, kind: 'patch' });
       return {
-        end: { dateTime: new Date(base + HOUR).toISOString() },
+        end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
         etag: '"patched"',
         id: eventId,
-        start: { dateTime: new Date(base).toISOString() },
+        start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
         status: 'confirmed',
         summary: event.summary,
       };
@@ -316,8 +316,8 @@ describe('moveEvent inside one Google account', () => {
     // and back: the create queued in its calendar read as another event
     // of the id, and the move back was refused.
     const offline = recordingGoogle([], {
-      insertEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline', status: 503 })),
-      moveEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline', status: 503 })),
+      insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed();
@@ -369,7 +369,9 @@ describe('moveEvent inside one Google account', () => {
       );
       expect(Result.isFailure(result) && result.failure._tag).toBe('EventAlreadyThereError');
       expect((yield* queued).map((op) => `${op.kind} ${op.calendarId}`)).toEqual(['move cal-1']);
-    }).pipe(Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+      // The first move stays queued: the drain `kick` forks would send it
+      // once this fiber yields, and a move that landed is no longer moving.
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
   );
 
   it.effect('an edit queued behind a move waits while the move is in backoff', () => {
@@ -377,7 +379,7 @@ describe('moveEvent inside one Google account', () => {
     const google = recordingGoogle(calls, {
       moveEvent: () =>
         Effect.sync(() => calls.push({ calendarId: 'cal-1', kind: 'move-failed' })).pipe(
-          Effect.andThen(Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 }))),
+          Effect.andThen(Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 }))),
         ),
     });
     return Effect.gen(function* () {
@@ -401,7 +403,7 @@ describe('moveEvent inside one Google account', () => {
   it.effect('a parked edit stays parked behind a move; take theirs waits for the move', () => {
     const calls: Array<Call> = [];
     const google = recordingGoogle(calls, {
-      moveEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -436,7 +438,7 @@ describe('moveEvent inside one Google account', () => {
     const calls: Array<Call> = [];
     const google = recordingGoogle(calls, {
       moveEvent: () =>
-        Effect.fail(new GoogleApiError({ message: 'forbiddenForNonOrganizer', status: 403 })),
+        Effect.fail(GoogleApiError.make({ message: 'forbiddenForNonOrganizer', status: 403 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -460,8 +462,8 @@ describe('moveEvent inside one Google account', () => {
           calls.push({ calendarId, detail: event.summary, kind: 'insert' });
           return Effect.fail(
             calls.length === 1
-              ? new ApiUnavailableError({ cause: 'response lost', status: 503 })
-              : new GoogleApiError({ message: 'duplicate', status: 409 }),
+              ? ApiUnavailableError.make({ cause: 'response lost', status: 503 })
+              : GoogleApiError.make({ message: 'duplicate', status: 409 }),
           );
         }),
     });
@@ -514,8 +516,8 @@ describe('moveEvent inside one Google account', () => {
           calls.push({ calendarId, detail: event.summary, kind: 'insert' });
           return Effect.fail(
             calls.length === 1
-              ? new ApiUnavailableError({ cause: 'offline', status: 503 })
-              : new GoogleApiError({ message: 'invalid', status: 400 }),
+              ? ApiUnavailableError.make({ cause: 'offline', status: 503 })
+              : GoogleApiError.make({ message: 'invalid', status: 400 }),
           );
         }),
     });
@@ -585,7 +587,7 @@ describe('moveEvent inside one Google account', () => {
           return then;
         }
         failed.add(kind);
-        return Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 }));
+        return Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 }));
       });
     const plain = recordingGoogle(calls);
     const google = recordingGoogle(calls, {
@@ -631,8 +633,8 @@ describe('moveEvent inside one Google account', () => {
     }).pipe(Effect.provide(testLayer(google, appleFake())));
   });
 
-  it.effect('refuses guests, single occurrences and read-only targets', () => {
-    return Effect.gen(function* () {
+  it.effect('refuses guests, single occurrences and read-only targets', () =>
+    Effect.gen(function* () {
       yield* seed([
         googleEvent({ id: 'invite', organizerEmail: 'boss@example.com' }),
         googleEvent({ id: 'ser_1', originalStartUtc: base, recurringEventId: 'ser' }),
@@ -651,8 +653,8 @@ describe('moveEvent inside one Google account', () => {
         mutations.moveEvent(move(['acc-1', 'cal-1', 'own'], ['acc-1', 'cal-readonly'])),
       );
       expect(readOnly._tag).toBe('CalendarNotWritableError');
-    }).pipe(Effect.provide(testLayer(recordingGoogle([]), appleFake())));
-  });
+    }).pipe(Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+  );
 });
 
 describe('moveEvent across accounts and providers', () => {
@@ -733,8 +735,8 @@ describe('moveEvent across accounts and providers', () => {
 
   it.effect('a move the server cannot find puts the rows back instead of deleting them', () => {
     const google = recordingGoogle([], {
-      getEvent: () => Effect.fail(new NotFoundError({ resource: 'event' })),
-      moveEvent: () => Effect.fail(new NotFoundError({ resource: 'event' })),
+      getEvent: () => Effect.fail(NotFoundError.make({ resource: 'event' })),
+      moveEvent: () => Effect.fail(NotFoundError.make({ resource: 'event' })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -758,16 +760,16 @@ describe('moveEvent across accounts and providers', () => {
           ? Effect.sync(() => {
               calls.push({ calendarId, detail: destination, kind: 'move' });
               return {
-                end: { dateTime: new Date(base + HOUR).toISOString() },
+                end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
                 etag: `"moved-${destination}"`,
                 id: eventId,
                 organizer: { email: 'nik@example.com', self: true },
-                start: { dateTime: new Date(base).toISOString() },
+                start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
                 status: 'confirmed',
                 summary: 'Planning',
               };
             })
-          : Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
+          : Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -941,8 +943,8 @@ describe('moveEvent across accounts and providers', () => {
     }).pipe(Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 
-  it.effect('Google → another Google account copies and deletes through the queue', () => {
-    return Effect.gen(function* () {
+  it.effect('Google → another Google account copies and deletes through the queue', () =>
+    Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
@@ -952,8 +954,8 @@ describe('moveEvent across accounts and providers', () => {
         'acc-2:create',
       ]);
       expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
-    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake())));
-  });
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+  );
 });
 
 /** Google turns every new event down, as for a calendar it no longer lets us write. */
@@ -961,7 +963,7 @@ const refusing = (calls: Array<Call>) =>
   recordingGoogle(calls, {
     insertEvent: ({ calendarId, event }) => {
       calls.push({ calendarId, detail: event.summary, kind: 'insert' });
-      return Effect.fail(new GoogleApiError({ message: 'forbidden', status: 403 }));
+      return Effect.fail(GoogleApiError.make({ message: 'forbidden', status: 403 }));
     },
   });
 
@@ -1045,7 +1047,7 @@ describe('a copy toward Google that does not land', () => {
         calls.push({ calendarId, detail: event.summary, kind: 'insert' });
         return up
           ? Effect.succeed({ ...(event as GcalEvent), etag: '"new"', status: 'confirmed' })
-          : Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+          : Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
       },
     });
     return Effect.gen(function* () {
@@ -1166,7 +1168,7 @@ describe('discarding an edit re-queued behind a move', () => {
 describe('discarding a move that replaced a queued delete', () => {
   it.effect('leaves Google’s copy in the source, and the delete stays gone', () => {
     const google = recordingGoogle([], {
-      deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
+      deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -1189,7 +1191,7 @@ describe('discarding a move that replaced a queued delete', () => {
 
 // Google still has the event in cal-1: anything sent elsewhere is a 404.
 const notInSource = (calendarId: string) =>
-  calendarId === 'cal-1' ? Effect.void : Effect.fail(new NotFoundError({ resource: 'event' }));
+  calendarId === 'cal-1' ? Effect.void : Effect.fail(NotFoundError.make({ resource: 'event' }));
 
 const sourceOnly = (
   calls: Array<Call>,
@@ -1206,7 +1208,7 @@ const sourceOnly = (
 };
 
 const refused = () =>
-  Effect.fail(new GoogleApiError({ message: 'forbiddenForNonOrganizer', status: 403 }));
+  Effect.fail(GoogleApiError.make({ message: 'forbiddenForNonOrganizer', status: 403 }));
 
 describe('a move Google never makes', () => {
   const series = googleEvent({ id: 'ser', recurrence: ['RRULE:FREQ=DAILY;COUNT=5'] });
@@ -1249,10 +1251,10 @@ describe('a move Google never makes', () => {
     // A pull put the exception past the cut back while the cut waited: the
     // move carries the master update along, and the exception with it.
     const calls: Array<Call> = [];
-    const google = sourceOnly(calls, () => Effect.fail(new NotFoundError({ resource: 'event' })));
+    const google = sourceOnly(calls, () => Effect.fail(NotFoundError.make({ resource: 'event' })));
     const down = recordingGoogle(calls, {
-      deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
-      patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
+      deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
+      patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     let online = false;
     const switching: GoogleCalendarClientShape = {
@@ -1299,7 +1301,7 @@ describe('a move Google never makes', () => {
     const calls: Array<Call> = [];
     let online = false;
     const plain = recordingGoogle(calls);
-    const down = Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 }));
+    const down = Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 }));
     const google = recordingGoogle(calls, {
       deleteEvent: (params) => (online ? plain.deleteEvent(params) : down),
       moveEvent: (params) => (online ? plain.moveEvent(params) : down),
@@ -1391,7 +1393,7 @@ describe('a move Google never makes', () => {
 
   it.effect('rows a later move brought back into the destination stay with it', () => {
     const offline = recordingGoogle([], {
-      moveEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline', status: 503 })),
     });
     // cal-1 → cal-2 → cal-2b → cal-2 while offline, all in one millisecond
     // (the test clock stands still): the first move's discard re-keys the
@@ -1413,8 +1415,8 @@ describe('a move Google never makes', () => {
     }).pipe(noYield, Effect.provide(testLayer(offline, appleFake())));
   });
 
-  it.effect('discarding a move onwards leaves the rows pending for the move ahead', () => {
-    return Effect.gen(function* () {
+  it.effect('discarding a move onwards leaves the rows pending for the move ahead', () =>
+    Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
@@ -1427,14 +1429,14 @@ describe('a move Google never makes', () => {
       // The first move settles the row once it lands; a pull of cal-2
       // has nothing to put there before.
       expect((yield* rowAt('acc-1', 'cal-2', 'evt-a'))?.syncStatus).toBe('pending');
-    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake())));
-  });
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+  );
 
   it.effect('discarding the move back of a round trip keeps the move out', () => {
     // cal-1 → cal-2 → cal-1 while offline, renamed after; the user takes
     // back only the second move, so the event still goes to cal-2.
     const offline = recordingGoogle([], {
-      moveEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -1497,15 +1499,15 @@ describe('a move Google never makes', () => {
     let at = 'cal-1';
     let answered = false;
     const here = (calendarId: string) =>
-      calendarId === at ? Effect.void : Effect.fail(new NotFoundError({ resource: 'event' }));
+      calendarId === at ? Effect.void : Effect.fail(NotFoundError.make({ resource: 'event' }));
     const google = recordingGoogle(calls, {
       getEvent: ({ calendarId, eventId }) =>
         Effect.as(here(calendarId), {
-          end: { dateTime: new Date(base + HOUR).toISOString() },
+          end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
           etag: '"moved"',
           id: eventId,
           organizer: { email: 'nik@example.com', self: true },
-          start: { dateTime: new Date(base).toISOString() },
+          start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
           status: 'confirmed',
           summary: 'Planning',
         }),
@@ -1513,7 +1515,7 @@ describe('a move Google never makes', () => {
         if (!answered) {
           answered = true;
           at = params.destination;
-          return Effect.fail(new ApiUnavailableError({ cause: 'answer lost', status: 503 }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'answer lost', status: 503 }));
         }
         return Effect.andThen(here(params.calendarId), plain.moveEvent(params));
       },
@@ -1549,7 +1551,7 @@ describe('a move Google never makes', () => {
     // A 2xx whose body did not decode landed: the event is in cal-2.
     const calls: Array<Call> = [];
     const google = recordingGoogle(calls, {
-      moveEvent: () => Effect.fail(new GoogleApiError({ message: 'undecodable', status: 200 })),
+      moveEvent: () => Effect.fail(GoogleApiError.make({ message: 'undecodable', status: 200 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -1671,22 +1673,22 @@ describe('a move Google never makes', () => {
     const plain = recordingGoogle(calls);
     let at = 'cal-1';
     const here = (calendarId: string) =>
-      calendarId === at ? Effect.void : Effect.fail(new NotFoundError({ resource: 'event' }));
+      calendarId === at ? Effect.void : Effect.fail(NotFoundError.make({ resource: 'event' }));
     const google = recordingGoogle(calls, {
       getEvent: ({ calendarId, eventId }) =>
         Effect.as(here(calendarId), {
-          end: { dateTime: new Date(base + HOUR).toISOString() },
+          end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
           etag: '"moved"',
           id: eventId,
           organizer: { email: 'nik@example.com', self: true },
-          start: { dateTime: new Date(base).toISOString() },
+          start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
           status: 'confirmed',
           summary: 'Planning',
         }),
       moveEvent: (params) =>
         Effect.suspend(() => {
           at = params.destination;
-          return Effect.fail(new ApiUnavailableError({ cause: 'answer lost', status: 503 }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'answer lost', status: 503 }));
         }),
       patchEvent: (params) => Effect.tap(plain.patchEvent(params), here(params.calendarId)),
     });
@@ -1720,13 +1722,13 @@ describe('a move Google never makes', () => {
     // once, an event that had moved showed in its source, and a change made
     // there met a 404 and was lost. Given up, the move is never sent
     // again: it stays queued until Google says where the event is.
-    const offline = new ApiUnavailableError({ cause: 'offline', status: 503 });
+    const offline = ApiUnavailableError.make({ cause: 'offline', status: 503 });
     const calls: Array<Call> = [];
     let online = false;
     const plain = recordingGoogle(calls);
     const google = recordingGoogle(calls, {
       getEvent: (params) =>
-        online ? Effect.fail(new NotFoundError({ resource: 'event' })) : Effect.fail(offline),
+        online ? Effect.fail(NotFoundError.make({ resource: 'event' })) : Effect.fail(offline),
       moveEvent: () => Effect.fail(offline),
       patchEvent: (params) => (online ? plain.patchEvent(params) : Effect.fail(offline)),
     });
@@ -1770,7 +1772,7 @@ describe('a move Google never makes', () => {
     const google = sourceOnly(calls, (params) =>
       params.calendarId === 'cal-1' && params.destination !== 'cal-2'
         ? plain.moveEvent(params)
-        : Effect.fail(new NotFoundError({ resource: 'calendar' })),
+        : Effect.fail(NotFoundError.make({ resource: 'calendar' })),
     );
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);

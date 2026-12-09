@@ -10,7 +10,7 @@ import {
   googleScopes,
   TokenStore,
 } from '@calendar/google';
-import { Effect, Layer } from 'effect';
+import { Clock, Effect, Layer } from 'effect';
 import type { HttpClient } from 'effect/http';
 import type { SqlError } from 'effect/sql/SqlError';
 import type { SignInResult } from '../addAccount.ts';
@@ -111,7 +111,7 @@ export const seedFixtureAccounts = (
 ): Effect.Effect<void, SqlError, AccountRepo> =>
   Effect.gen(function* () {
     const accounts = yield* AccountRepo;
-    const now = Date.now();
+    const now = yield* Clock.currentTimeMillis;
     for (const [index, entry] of fixture.accounts.entries()) {
       const existing = yield* accounts.get(entry.id);
       yield* accounts.upsert(

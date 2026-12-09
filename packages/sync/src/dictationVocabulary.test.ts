@@ -53,7 +53,7 @@ const setup = () => {
     Layer.succeed(AppleCalendarEvents, {
       eventsInRangeOrFail: () =>
         state.appleFailing
-          ? Effect.fail(new AppleCalendarRequestError({ message: 'timed out', method: 'events' }))
+          ? Effect.fail(AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }))
           : Effect.succeed([]),
     } as unknown as AppleCalendarEvents['Service']),
     Layer.succeed(ContactRepo, {

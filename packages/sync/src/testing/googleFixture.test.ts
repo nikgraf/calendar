@@ -14,7 +14,7 @@ import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Clock, Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { TestClock } from 'effect/testing';
 import { describe } from 'vite-plus/test';
@@ -126,7 +126,8 @@ describe('googleFixtureLayer', () => {
     }).pipe(Effect.provide(appLayer)),
   );
 
-  it.effect('a created task pushes and comes back with a server id stamped now', () =>
+  // Live: the fake stamps by the wall clock, and so must the check.
+  it.live('a created task pushes and comes back with a server id stamped now', () =>
     Effect.gen(function* () {
       yield* seedFixtureAccounts(fixture);
       yield* (yield* SyncEngine).syncAll;
@@ -146,11 +147,11 @@ describe('googleFixtureLayer', () => {
       expect(pushed?.id.startsWith('local-')).toBe(false);
       // Live stamps: the fake's `updated` is wall-clock, so an incremental
       // pull with a device-time watermark still sees it.
-      expect(pushed?.updatedAt).toBeGreaterThan(Date.now() - 60_000);
+      expect(pushed?.updatedAt).toBeGreaterThan((yield* Clock.currentTimeMillis) - 60_000);
     }).pipe(Effect.provide(appLayer)),
   );
 
-  it.effect('a completion comes back stamped with when it was done, as from Google', () =>
+  it.live('a completion comes back stamped with when it was done, as from Google', () =>
     Effect.gen(function* () {
       yield* seedFixtureAccounts(fixture);
       yield* (yield* SyncEngine).syncAll;
@@ -166,7 +167,7 @@ describe('googleFixtureLayer', () => {
       const done = yield* (yield* TaskRepo).get('fixture-google', 'mock-list', 'task-seeded');
       // Without it a late completion has no day to sit on and drops off the calendar.
       expect(done?.status).toBe('completed');
-      expect(done?.completedAt).toBeGreaterThan(Date.now() - 60_000);
+      expect(done?.completedAt).toBeGreaterThan((yield* Clock.currentTimeMillis) - 60_000);
     }).pipe(Effect.provide(appLayer)),
   );
 

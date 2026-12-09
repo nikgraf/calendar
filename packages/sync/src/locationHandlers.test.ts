@@ -232,7 +232,10 @@ describe('resolveLocation', () => {
       const stale = yield* locationHandlers.resolveLocation({ location });
       expect(stale?.lat).toBe(37.7823);
       // Let the detached refresh run: it restamps the row with the new answer.
-      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
+      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+        concurrency: 1,
+        discard: true,
+      });
       expect(state.calls).toEqual([`resolve:${location}`, `resolve:${location}`]);
       const fresh = yield* locationHandlers.resolveLocation({ location });
       expect(fresh?.lat).toBe(37.79);
@@ -244,7 +247,7 @@ describe('resolveLocation', () => {
     const { client, state } = makeFakeGeoClient({ places });
     return Effect.gen(function* () {
       yield* locationHandlers.resolveLocation({ location });
-      yield* locationHandlers.clearLocationCache(undefined);
+      yield* locationHandlers.clearLocationCache();
       yield* locationHandlers.resolveLocation({ location });
       expect(state.calls).toEqual([`resolve:${location}`, `resolve:${location}`]);
     }).pipe(Effect.provide(setup(client)));
@@ -831,7 +834,10 @@ describe('nearby first', () => {
       expect(yield* locationHandlers.resolveLocation({ location: 'Cafe Meek' })).toMatchObject({
         name: 'Meek Café',
       });
-      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
+      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+        concurrency: 1,
+        discard: true,
+      });
       expect(yield* locationHandlers.resolveLocation({ location: 'Cafe Meek' })).toBeNull();
       expect(calls).toEqual(['resolve:Cafe Meek']);
     }).pipe(Effect.provide(setup(client)));
@@ -929,7 +935,7 @@ describe('nearby first', () => {
     const failing: GeoClientShape = {
       ...base,
       resolve: () =>
-        Effect.fail(new GeoRequestError({ message: 'throttled', method: 'geo.resolve' })),
+        Effect.fail(GeoRequestError.make({ message: 'throttled', method: 'geo.resolve' })),
     };
     return Effect.gen(function* () {
       const asked = yield* Effect.forkChild(locationHandlers.searchPlaces({ query: 'kaffeemik' }));
@@ -1006,7 +1012,7 @@ describe('nearby first', () => {
       ...client,
       search: ({ query }) => {
         calls.push(`search:${query}`);
-        return Effect.fail(new GeoRequestError({ message: 'offline', method: 'geo.search' }));
+        return Effect.fail(GeoRequestError.make({ message: 'offline', method: 'geo.search' }));
       },
     };
     return Effect.gen(function* () {

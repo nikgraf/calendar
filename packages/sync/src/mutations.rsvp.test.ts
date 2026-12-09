@@ -158,11 +158,11 @@ const ifMatchGoogle = (initialEtag: string, { firstEditFails = false } = {}) => 
         if (fields === 'summary' && editFails) {
           editFails = false;
           sent.push(`${fields} ${check} → offline`);
-          return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
         }
         if (baseEtag !== undefined && baseEtag !== etag) {
           sent.push(`${fields} ${check} → 412`);
-          return Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }));
+          return Effect.fail(ConflictError.make({ calendarId: 'cal-1', eventId }));
         }
         writes += 1;
         etag = `"w${writes}"`;
@@ -361,7 +361,9 @@ describe('discarding an edit of an invitation', () => {
       expect((yield* queue.listAll).map((op) => op.kind)).toEqual(['rsvp']);
     }).pipe(
       Effect.provide(
-        makeLayer({ patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })) }),
+        makeLayer({
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+        }),
       ),
     ),
   );
@@ -369,7 +371,7 @@ describe('discarding an edit of an invitation', () => {
 
 describe('discarding a rename and an RSVP made offline, in either order', () => {
   const offline = makeLayer({
-    patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+    patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   });
   const rowNow = Effect.gen(function* () {
     const row = yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-invite');
@@ -430,7 +432,7 @@ const queuedOpOf = (kind: 'rsvp' | 'update') =>
 
 describe('an RSVP and an edit queued around each other own different fields', () => {
   const offline = makeLayer({
-    patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+    patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   });
   const rowNow = Effect.gen(function* () {
     const row = yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-invite');
@@ -511,8 +513,8 @@ describe('an RSVP discarded after a delete took the row', () => {
       noYield,
       Effect.provide(
         makeLayer({
-          deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         }),
       ),
     ),
@@ -526,7 +528,7 @@ const ownResponseOf = (
 
 describe('a discarded change leaves what the other queued op sends', () => {
   const offline = makeLayer({
-    patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+    patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   });
 
   it.effect('a discarded RSVP is not sent along by a queued guest-list edit', () =>
@@ -661,10 +663,10 @@ describe('an answer waiting under a newer rename', () => {
           Effect.suspend((): ReturnType<GoogleCalendarClientShape['patchEvent']> => {
             const keys = Object.keys(event).join(',');
             if (offline) {
-              return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+              return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
             }
             if (baseEtag !== undefined && baseEtag !== etag) {
-              return Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }));
+              return Effect.fail(ConflictError.make({ calendarId: 'cal-1', eventId }));
             }
             summary = typeof event.summary === 'string' ? event.summary : summary;
             description = typeof event.description === 'string' ? event.description : description;
@@ -721,7 +723,7 @@ describe('an answer given while an earlier one is out', () => {
     // nothing, and what went was the copy's answer once the decline had
     // landed: declined, on Google and on the row.
     const sent: Array<string | undefined> = [];
-    let duringNext: Effect.Effect<unknown, unknown> | undefined;
+    let duringNext: Effect.Effect<void> | undefined;
     let attendees = invited.attendees!.map((attendee) => ({
       email: attendee.email,
       responseStatus: attendee.responseStatus as string,
@@ -733,7 +735,7 @@ describe('an answer given while an earlier one is out', () => {
           const during = duringNext;
           duringNext = undefined;
           if (during) {
-            yield* Effect.orDie(during);
+            yield* during;
           }
           attendees = attendees.map((guest) => ({
             ...guest,
@@ -759,7 +761,7 @@ describe('an answer given while an earlier one is out', () => {
       yield* mutations.respondToEvent({ ...respond, response: 'accepted' });
       yield* mutations.processPendingOps;
       yield* mutations.respondToEvent({ ...respond, response: 'declined' });
-      duringNext = mutations.respondToEvent({ ...respond, response: 'accepted' });
+      duringNext = Effect.orDie(mutations.respondToEvent({ ...respond, response: 'accepted' }));
       yield* mutations.processPendingOps;
       yield* mutations.processPendingOps;
       expect(sent).toEqual(['accepted', 'declined', 'accepted']);
@@ -784,7 +786,7 @@ describe('an answer to an occurrence changed here first', () => {
       const layer = makeLayer({
         patchEvent: ({ event }) => {
           sent.push(Object.keys(event).join(','));
-          return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
         },
       });
       return Effect.gen(function* () {

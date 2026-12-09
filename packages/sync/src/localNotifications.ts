@@ -14,7 +14,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { BIRTHDAYS_KEY, EVENTS_KEY, TASKLISTS_KEY, TASKS_KEY } from '@calendar/db/keys';
-import { Clock, Context, Duration, Effect, Layer, Semaphore, Stream } from 'effect';
+import { Clock, Context, Duration, Effect, Equivalence, Layer, Semaphore, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import type { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { loadBirthdayPlans } from './birthdayReminders.ts';
@@ -73,6 +73,9 @@ const firedRecord = (raw: unknown): Record<string, number> =>
         ),
       )
     : {};
+
+/** Whether two bookkeeping records hold the same keys and numbers. */
+const sameRecord = Equivalence.Record(Equivalence.Number);
 
 /**
  * One merged plan across producers, sorted by delivery, one per key: the
@@ -263,11 +266,13 @@ const make = (options: {
       sink.kind !== 'scheduled'
         ? Effect.void
         : Effect.gen(function* () {
-            const overEvents = dismissesWhenOver(yield* readEventNotificationSettings);
+            const eventSettings = yield* readEventNotificationSettings;
+            const overEvents = dismissesWhenOver(eventSettings);
             const tasks = yield* readTaskNotificationSettings;
             const taskRepo = yield* TaskRepo;
             // Stored, so a background pass counts toward the grace too.
-            const absentBefore = firedRecord(yield* settingsRepo.get(ABSENT_KEY));
+            const absentStored = yield* settingsRepo.get(ABSENT_KEY);
+            const absentBefore = firedRecord(absentStored);
             const absent: Record<string, number> = {};
             yield* sink.dismissDelivered((delivered) =>
               Effect.gen(function* () {
@@ -308,7 +313,7 @@ const make = (options: {
                 );
               }),
             );
-            if (JSON.stringify(absent) !== JSON.stringify(absentBefore)) {
+            if (!sameRecord(absent, absentBefore)) {
               yield* settingsRepo.set(ABSENT_KEY, absent);
             }
           }).pipe(
@@ -320,11 +325,10 @@ const make = (options: {
     const planAndHandOver = (now: number) =>
       Effect.gen(function* () {
         const timeZone = options.timeZone();
-        const plans = merge(
-          yield* loadBirthdayPlans(now, timeZone),
-          yield* loadEventPlans(now, timeZone),
-          yield* loadTaskPlans(now, timeZone),
-        );
+        const birthdayPlans = yield* loadBirthdayPlans(now, timeZone);
+        const eventPlans = yield* loadEventPlans(now, timeZone);
+        const taskPlans = yield* loadTaskPlans(now, timeZone);
+        const plans = merge(birthdayPlans, eventPlans, taskPlans);
         const next = yield* deliverImmediate(plans, now);
         yield* refreshSchedule(plans, now);
         return next;
@@ -381,7 +385,7 @@ const make = (options: {
       );
 
     const start: Effect.Effect<void> = Effect.asVoid(
-      Effect.all([Effect.forkDetach(loop), Effect.forkDetach(onChange)]),
+      Effect.all([Effect.forkDetach(loop), Effect.forkDetach(onChange)], { concurrency: 1 }),
     );
 
     return { run, start };
@@ -390,7 +394,7 @@ const make = (options: {
 export class LocalNotifications extends Context.Service<
   LocalNotifications,
   LocalNotificationsShape
->()('sync/LocalNotifications') {
+>()('@calendar/sync/localNotifications') {
   static readonly layer = (options: {
     /** The device's zone, read on every pass (see `make`). */
     readonly timeZone: () => string;

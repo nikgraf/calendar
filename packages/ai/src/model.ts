@@ -1,4 +1,4 @@
-import { Data } from 'effect';
+import { Schema } from 'effect';
 /**
  * Why a model can or cannot run. A boolean conflated two very different
  * situations — "this build has no model at all" and "the model is there
@@ -86,6 +86,9 @@ export interface LanguageModel {
 }
 
 /** No on-device model can run here; callers explain the gap instead of hiding the entry point. */
-export class ModelUnavailableError extends Data.TaggedError('ModelUnavailableError')<{
-  readonly message: string;
-}> {}
+export class ModelUnavailableError extends Schema.TaggedError<
+  ModelUnavailableError,
+  { readonly brand: unique symbol }
+>()('ModelUnavailableError', {
+  message: Schema.String,
+}) {}

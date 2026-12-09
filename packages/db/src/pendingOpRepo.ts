@@ -4,7 +4,7 @@ import {
   type EventRecord,
   type PendingOp,
 } from '@calendar/core';
-import { Context, Effect, Layer } from 'effect';
+import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
@@ -16,16 +16,24 @@ import {
   eventChangesFrom,
   eventChangesOf,
   eventFromRow,
-  type EventRow,
+  EventRow,
   slotOf,
   HOLDING_KINDS,
   namesOf,
   parseJson,
   pendingOpFromRow,
-  type PendingOpRow,
+  PendingOpRow,
   priorOf,
+  CountRow,
+  IdRow,
 } from './rows.ts';
-import { carriedTextJson, copySourceJson, eventPayloadJson } from './repoShared.ts';
+import { rowsOf } from './sqlRows.ts';
+import {
+  carriedTextColumn,
+  copySourceColumn,
+  eventPayloadColumn,
+  jsonColumn,
+} from './repoShared.ts';
 
 export interface PendingOpRepoShape {
   /**
@@ -334,6 +342,43 @@ const TAKING_KINDS: ReadonlySet<string> = new Set(['delete', 'update']);
 /** Ops one drain pass takes on; a larger backlog continues on the next kick. */
 const DRAIN_PAGE_SIZE = 200;
 
+/** Where a queued op's event lives. */
+const OpEventRow = Schema.Struct({
+  account_id: Schema.String,
+  calendar_id: Schema.String,
+  event_id: Schema.String,
+});
+
+/** A queued update or answer, as the chains of an event's changes read it. */
+const ChainRow = Schema.Struct({
+  account_id: Schema.String,
+  calendar_id: Schema.String,
+  carried_text: Schema.NullOr(Schema.String),
+  changes: Schema.NullOr(Schema.String),
+  event_id: Schema.String,
+  id: Schema.String,
+});
+
+/** The place of an op another one replaces. */
+const PlaceRow = Schema.Struct({ created_at: Schema.Finite, place: Schema.Finite });
+
+/** A queued event op ahead of another (`kind` is cast as before: an unknown one passes). */
+const EarlierEventOpRow = Schema.Struct({
+  drops_from: Schema.NullOr(Schema.Finite),
+  event_id: Schema.String,
+  id: Schema.String,
+  kind: Schema.String,
+});
+
+/** A queued task op ahead of another. */
+const EarlierTaskOpRow = Schema.Struct({
+  calendar_id: Schema.String,
+  event_id: Schema.String,
+  kind: Schema.String,
+  target_task_list_id: Schema.NullOr(Schema.String),
+  task_parent: Schema.NullOr(Schema.String),
+});
+
 const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | SqlClient> =
   Effect.gen(function* () {
     const sql = yield* SqlClient;
@@ -382,9 +427,9 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         if (!slot) {
           return undefined;
         }
-        const masters = yield* sql<EventRow>`SELECT * FROM events
+        const masters = yield* sql`SELECT * FROM events
           WHERE account_id = ${row.account_id} AND calendar_id = ${row.calendar_id}
-            AND id = ${slot.masterId}`;
+            AND id = ${slot.masterId}`.pipe(rowsOf(EventRow));
         return masters[0] ? eventFromRow(masters[0]) : undefined;
       });
     /**
@@ -393,15 +438,8 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
      * to its own laid over it.
      */
     const chains = Effect.map(
-      sql<{
-        readonly account_id: string;
-        readonly calendar_id: string;
-        readonly carried_text: string | null;
-        readonly changes: string | null;
-        readonly event_id: string;
-        readonly id: string;
-      }>`SELECT id, account_id, calendar_id, event_id, changes, carried_text FROM pending_ops
-        WHERE kind IN ('rsvp', 'update') ORDER BY created_at, rowid`,
+      sql`SELECT id, account_id, calendar_id, event_id, changes, carried_text FROM pending_ops
+        WHERE kind IN ('rsvp', 'update') ORDER BY created_at, rowid`.pipe(rowsOf(ChainRow)),
       (rows) => {
         const byEvent = new Map<string, Array<(typeof rows)[number] & { readonly at: number }>>();
         for (const [at, row] of rows.entries()) {
@@ -454,17 +492,20 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
     const decoded = (rows: ReadonlyArray<PendingOpRow>, without?: string) =>
       Effect.gen(function* () {
         const all = rows.some((row) => CHANGING_KINDS.has(row.kind)) ? yield* chains : noChains;
-        const ops = yield* Effect.forEach(rows, (row) =>
-          Effect.map(masterOf(row), (master) =>
-            pendingOpFromRow(row, master, earlierOf(all, row, without)),
-          ),
+        const ops = yield* Effect.forEach(
+          rows,
+          (row) =>
+            Effect.map(masterOf(row), (master) =>
+              pendingOpFromRow(row, master, earlierOf(all, row, without)),
+            ),
+          { concurrency: 1 },
         );
         return ops.flatMap((op) => (op ? [op] : []));
       });
     const putCopy = (accountId: string, calendarId: string, eventId: string, copy: EventRecord) =>
       sql`INSERT OR REPLACE INTO event_copies (account_id, calendar_id, id, payload)
         VALUES (${accountId}, ${calendarId}, ${eventId},
-                ${JSON.stringify(eventPayloadJson(copy))})`;
+                ${eventPayloadColumn(copy)})`;
     const dropCopy = (accountId: string, calendarId: string, eventId: string) =>
       sql`DELETE FROM event_copies WHERE account_id = ${accountId}
         AND calendar_id = ${calendarId} AND id = ${eventId}`;
@@ -479,7 +520,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         if (op.beforePayload && HOLDING_KINDS.has(op.kind)) {
           yield* sql`INSERT OR IGNORE INTO event_copies (account_id, calendar_id, id, payload)
             VALUES (${op.accountId}, ${op.calendarId}, ${op.eventId},
-                    ${JSON.stringify(eventPayloadJson(op.beforePayload))})`;
+                    ${eventPayloadColumn(op.beforePayload)})`;
         }
         for (const taken of TAKING_KINDS.has(op.kind) ? (op.beforeOverrides ?? []) : []) {
           yield* putCopy(op.accountId, op.calendarId, taken.id, taken);
@@ -494,10 +535,10 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         if (replaces === undefined) {
           return undefined;
         }
-        const [place] = yield* sql<{
-          readonly created_at: number;
-          readonly place: number;
-        }>`SELECT rowid AS place, created_at FROM pending_ops WHERE id = ${replaces}`;
+        const [place] =
+          yield* sql`SELECT rowid AS place, created_at FROM pending_ops WHERE id = ${replaces}`.pipe(
+            rowsOf(PlaceRow),
+          );
         if (place) {
           yield* sql`DELETE FROM pending_ops WHERE id = ${replaces}`;
         }
@@ -531,15 +572,17 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
      */
     const writeChanges = (opId: string, inherited: ReadonlyArray<string> = []) =>
       Effect.gen(function* () {
-        const rows = yield* sql<PendingOpRow>`SELECT p.*, c.payload AS copy_payload
+        const rows = yield* sql`SELECT p.*, c.payload AS copy_payload
           FROM pending_ops p LEFT JOIN event_copies c ON c.account_id = p.account_id
             AND c.calendar_id = p.calendar_id AND c.id = p.event_id
-          WHERE p.id = ${opId}`;
+          WHERE p.id = ${opId}`.pipe(rowsOf(PendingOpRow));
         const row = rows[0];
         if (!row || !CHANGING_KINDS.has(row.kind)) {
           return;
         }
-        const copy = priorOf(row, yield* masterOf(row), earlierOf(yield* chains, row));
+        const master = yield* masterOf(row);
+        const queued = yield* chains;
+        const copy = priorOf(row, master, earlierOf(queued, row));
         const payload = parseJson(row.payload);
         const changes =
           typeof copy === 'object' &&
@@ -559,7 +602,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                   [...namesOf(eventChangesFrom(row.changes)), ...inherited],
                 )
             : null;
-        yield* sql`UPDATE pending_ops SET changes = ${changes ? JSON.stringify(changes) : null}
+        yield* sql`UPDATE pending_ops SET changes = ${changes ? jsonColumn(changes) : null}
           WHERE id = ${opId}`;
       });
     /** The copies of a series' exceptions that no op of their own holds. */
@@ -586,54 +629,45 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
             : sql`(task_list_id IN ${sql.in(taskListIds)}
                 OR target_task_list_id IN ${sql.in(taskListIds)})`;
         return Effect.map(
-          sql<{ readonly count: number }>`SELECT COUNT(*) AS count FROM pending_ops
-            WHERE account_id = ${accountId} AND (${inCalendars} OR ${inLists})`,
+          sql`SELECT COUNT(*) AS count FROM pending_ops
+            WHERE account_id = ${accountId} AND (${inCalendars} OR ${inLists})`.pipe(
+            rowsOf(CountRow),
+          ),
           (rows) => rows[0]?.count ?? 0,
         );
       },
       earlierInSeries: (op) =>
         Effect.map(
-          sql<{
-            readonly drops_from: number | null;
-            readonly event_id: string;
-            readonly id: string;
-            readonly kind: PendingOp['kind'];
-          }>`SELECT id, kind, event_id, drops_from FROM pending_ops
+          sql`SELECT id, kind, event_id, drops_from FROM pending_ops
             WHERE account_id = ${op.accountId} AND id != ${op.id}
               AND (event_id = ${op.eventId}
                 OR substr(event_id, 1, length(${op.eventId}) + 1) = ${op.eventId} || '_'
                 OR substr(${op.eventId}, 1, length(event_id) + 1) = event_id || '_')
               AND (created_at < ${op.createdAt} OR (created_at = ${op.createdAt}
                 AND rowid < (SELECT rowid FROM pending_ops WHERE id = ${op.id})))
-            ORDER BY created_at, rowid`,
+            ORDER BY created_at, rowid`.pipe(rowsOf(EarlierEventOpRow)),
           (rows) =>
             rows.map((row) => ({
               eventId: row.event_id,
               id: row.id,
-              kind: row.kind,
+              kind: row.kind as PendingOp['kind'],
               ...(row.drops_from === null ? {} : { dropsFrom: row.drops_from }),
             })),
         ),
       earlierTaskOps: (op) =>
         Effect.map(
-          sql<{
-            readonly calendar_id: string;
-            readonly event_id: string;
-            readonly kind: PendingOp['kind'];
-            readonly target_task_list_id: string | null;
-            readonly task_parent: string | null;
-          }>`SELECT kind, calendar_id, event_id, target_task_list_id, task_parent FROM pending_ops
+          sql`SELECT kind, calendar_id, event_id, target_task_list_id, task_parent FROM pending_ops
             WHERE account_id = ${op.accountId} AND id != ${op.id}
               AND kind IN ('completeTask', 'createTask', 'deleteTask', 'moveTask', 'reorderTask',
                 'updateTask')
               AND (created_at < ${op.createdAt} OR (created_at = ${op.createdAt}
                 AND rowid < (SELECT rowid FROM pending_ops WHERE id = ${op.id})))
-            ORDER BY created_at, rowid`,
+            ORDER BY created_at, rowid`.pipe(rowsOf(EarlierTaskOpRow)),
           (rows) =>
             rows.map((row) => ({
               calendarId: row.calendar_id,
               eventId: row.event_id,
-              kind: row.kind,
+              kind: row.kind as PendingOp['kind'],
               ...(row.target_task_list_id === null
                 ? {}
                 : { targetTaskListId: row.target_task_list_id }),
@@ -660,7 +694,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                                    discarded)
           VALUES (${place?.place ?? null}, ${op.id}, ${op.accountId}, ${op.calendarId}, ${op.kind},
                   ${op.eventId},
-                  ${op.payload ? JSON.stringify(eventPayloadJson(op.payload)) : null},
+                  ${op.payload ? eventPayloadColumn(op.payload) : null},
                   ${op.baseEtag ?? null}, ${op.attempts}, ${op.nextAttemptAt},
                   ${op.lastError ?? null}, ${place?.created_at ?? op.createdAt},
                   ${op.colorHex ?? null},
@@ -669,14 +703,14 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                   ${op.dispatchedAt ?? null}, ${op.attendeesChanged ? 1 : 0},
                   ${op.geoCleared ? 1 : 0}, ${op.targetCalendarId ?? null},
                   ${op.remindersChanged ? 1 : 0}, ${op.conflictAt ?? null},
-                  ${op.carriedText ? JSON.stringify(carriedTextJson(op.carriedText)) : null},
+                  ${op.carriedText ? carriedTextColumn(op.carriedText) : null},
                   ${op.recurrenceCleared ? 1 : 0},
                   ${op.beforeColorHex ?? null}, ${op.targetTaskListId ?? null},
                   ${op.taskParent ?? null}, ${op.taskDue === null ? 1 : 0},
                   ${op.taskPrevious ?? null}, ${op.dropsFrom ?? null},
                   ${op.splitOf ?? null}, ${op.splitIn ?? null}, ${op.splitAt ?? null},
                   ${op.splitCheck ? 1 : 0},
-                  ${op.copySource ? JSON.stringify(copySourceJson(op.copySource)) : null},
+                  ${op.copySource ? copySourceColumn(op.copySource) : null},
                   ${op.sourceGone ? 1 : 0}, ${op.discarded ? 1 : 0})
         `;
             yield* holdCopies(op);
@@ -685,19 +719,22 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         ),
       getById: (opId) =>
         Effect.map(
-          Effect.flatMap(sql<PendingOpRow>`${selectOps} WHERE p.id = ${opId}`, decoded),
+          Effect.flatMap(
+            sql`${selectOps} WHERE p.id = ${opId}`.pipe(rowsOf(PendingOpRow)),
+            decoded,
+          ),
           (ops) => ops[0],
         ),
       listAll: Effect.flatMap(
-        sql<PendingOpRow>`${selectOps} ORDER BY p.created_at, p.rowid`,
+        sql`${selectOps} ORDER BY p.created_at, p.rowid`.pipe(rowsOf(PendingOpRow)),
         decoded,
       ),
       listDeletes: (accountId, calendarId) =>
         Effect.flatMap(
-          sql<PendingOpRow>`${selectOps}
+          sql`${selectOps}
             WHERE p.account_id = ${accountId} AND p.calendar_id = ${calendarId}
               AND p.kind = 'delete'
-            ORDER BY p.created_at, p.rowid`,
+            ORDER BY p.created_at, p.rowid`.pipe(rowsOf(PendingOpRow)),
           decoded,
         ),
       // Bounded: one drain handles a page; the next kick takes the rest.
@@ -759,26 +796,26 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         Effect.flatMap(
           // rowid breaks created_at ties in insertion order (two ops of one
           // mutation, or a fixed test clock) — order matters for moves.
-          sql<PendingOpRow>`${selectOps}
+          sql`${selectOps}
             WHERE p.next_attempt_at <= ${now} AND p.conflict_at IS NULL
-            ORDER BY p.created_at, p.rowid LIMIT ${DRAIN_PAGE_SIZE}`,
+            ORDER BY p.created_at, p.rowid LIMIT ${DRAIN_PAGE_SIZE}`.pipe(rowsOf(PendingOpRow)),
           decoded,
         ),
       listForEvent: ({ accountId, calendarId, eventId }, without) =>
         Effect.flatMap(
-          sql<PendingOpRow>`${selectOps}
+          sql`${selectOps}
             WHERE p.account_id = ${accountId} AND p.calendar_id = ${calendarId}
               AND p.event_id = ${eventId} AND p.id IS NOT ${without ?? null}
-            ORDER BY p.created_at, p.rowid`,
+            ORDER BY p.created_at, p.rowid`.pipe(rowsOf(PendingOpRow)),
           (rows) => decoded(rows, without),
         ),
       listForTask: (accountId, taskId) =>
         Effect.flatMap(
-          sql<PendingOpRow>`${selectOps}
+          sql`${selectOps}
             WHERE p.account_id = ${accountId} AND p.event_id = ${taskId}
               AND p.kind IN ('completeTask', 'createTask', 'deleteTask', 'moveTask',
                 'reorderTask', 'updateTask')
-            ORDER BY p.created_at, p.rowid`,
+            ORDER BY p.created_at, p.rowid`.pipe(rowsOf(PendingOpRow)),
           decoded,
         ),
       makeDue: (opId) =>
@@ -838,12 +875,14 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
       wakeWaiting: ({ accountId, eventId }) =>
         invalidating(
           Effect.gen(function* () {
-            const waiting = yield* sql<{ readonly id: string }>`SELECT id FROM pending_ops
+            const waiting = yield* sql`SELECT id FROM pending_ops
               WHERE account_id = ${accountId} AND conflict_at IS NULL AND next_attempt_at > 0
                 AND last_error LIKE 'waiting for %'
                 AND (event_id = ${eventId}
                   OR substr(event_id, 1, length(${eventId}) + 1) = ${eventId} || '_'
-                  OR substr(${eventId}, 1, length(event_id) + 1) = event_id || '_')`;
+                  OR substr(${eventId}, 1, length(event_id) + 1) = event_id || '_')`.pipe(
+              rowsOf(IdRow),
+            );
             if (waiting.length > 0) {
               yield* sql`UPDATE pending_ops SET next_attempt_at = 0
                 WHERE id IN ${sql.in(waiting.map((row) => row.id))}`;
@@ -868,7 +907,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         invalidating(
           Effect.gen(function* () {
             yield* sql`UPDATE pending_ops SET calendar_id = ${op.calendarId},
-                payload = ${op.payload ? JSON.stringify(eventPayloadJson(op.payload)) : null},
+                payload = ${op.payload ? eventPayloadColumn(op.payload) : null},
                 attempts = ${op.attempts}, next_attempt_at = ${op.nextAttemptAt},
                 last_error = ${op.lastError ?? null}
               WHERE id = ${op.id}`;
@@ -916,11 +955,10 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
       setBefore: (opId, before) =>
         invalidating(
           Effect.gen(function* () {
-            const rows = yield* sql<{
-              readonly account_id: string;
-              readonly calendar_id: string;
-              readonly event_id: string;
-            }>`SELECT account_id, calendar_id, event_id FROM pending_ops WHERE id = ${opId}`;
+            const rows =
+              yield* sql`SELECT account_id, calendar_id, event_id FROM pending_ops WHERE id = ${opId}`.pipe(
+                rowsOf(OpEventRow),
+              );
             const row = rows[0];
             if (row) {
               yield* before
@@ -932,11 +970,10 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
       setBeforeOverrides: (opId, overrides) =>
         invalidating(
           Effect.gen(function* () {
-            const rows = yield* sql<{
-              readonly account_id: string;
-              readonly calendar_id: string;
-              readonly event_id: string;
-            }>`SELECT account_id, calendar_id, event_id FROM pending_ops WHERE id = ${opId}`;
+            const rows =
+              yield* sql`SELECT account_id, calendar_id, event_id FROM pending_ops WHERE id = ${opId}`.pipe(
+                rowsOf(OpEventRow),
+              );
             const row = rows[0];
             if (!row) {
               return;
@@ -951,7 +988,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         invalidating(
           Effect.asVoid(
             sql`UPDATE pending_ops SET carried_text = ${
-              carriedText ? JSON.stringify(carriedTextJson(carriedText)) : null
+              carriedText ? carriedTextColumn(carriedText) : null
             } WHERE id = ${opId}`,
           ),
         ),
@@ -961,9 +998,9 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
             opIds,
             (opId) =>
               sql`UPDATE pending_ops
-                SET copy_source = ${source ? JSON.stringify(copySourceJson(source)) : null}
+                SET copy_source = ${source ? copySourceColumn(source) : null}
                 WHERE id = ${opId}`,
-            { discard: true },
+            { concurrency: 1, discard: true },
           ),
         ),
       setDropsFrom: (opId, dropsFrom) =>
@@ -975,7 +1012,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
       setPayload: (opId, payload) =>
         invalidating(
           Effect.andThen(
-            sql`UPDATE pending_ops SET payload = ${JSON.stringify(eventPayloadJson(payload))}
+            sql`UPDATE pending_ops SET payload = ${eventPayloadColumn(payload)}
               WHERE id = ${opId}`,
             writeChanges(opId),
           ),
@@ -998,7 +1035,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
   });
 
 export class PendingOpRepo extends Context.Service<PendingOpRepo, PendingOpRepoShape>()(
-  'db/PendingOpRepo',
+  '@calendar/db/pendingOpRepo',
 ) {
   static readonly layer: Layer.Layer<PendingOpRepo, never, Reactivity | SqlClient> =
     Layer.effect(PendingOpRepo)(makePendingOpRepo);

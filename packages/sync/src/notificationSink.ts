@@ -1,5 +1,5 @@
 import type { NotificationTarget, PlannedNotification } from '@calendar/core';
-import { Context, Effect } from 'effect';
+import { Context, Effect, Schema } from 'effect';
 
 /** A notification the OS has delivered and still shows, with what its payload carried. */
 export interface DeliveredNotification {
@@ -8,6 +8,12 @@ export interface DeliveredNotification {
   readonly key: string;
   readonly target?: NotificationTarget | undefined;
 }
+
+/** The OS turned a request of the sink's down (a schedule, a read of the delivered list). */
+export class NotificationSinkError extends Schema.TaggedError<
+  NotificationSinkError,
+  { readonly brand: unique symbol }
+>()('NotificationSinkError', { cause: Schema.Defect(), message: Schema.String }) {}
 
 /**
  * How a host delivers local notifications (event and birthday reminders).
@@ -34,9 +40,9 @@ export type NotificationSinkShape =
        * scheduler's. Best-effort: the scheduler logs a failure and the
        * next pass tries again.
        */
-      readonly dismissDelivered: (
-        shouldDismiss: (delivered: DeliveredNotification) => Effect.Effect<boolean, unknown>,
-      ) => Effect.Effect<void, unknown>;
+      readonly dismissDelivered: <E>(
+        shouldDismiss: (delivered: DeliveredNotification) => Effect.Effect<boolean, E>,
+      ) => Effect.Effect<void, E | NotificationSinkError>;
       readonly ensurePermission: Effect.Effect<boolean>;
       readonly kind: 'scheduled';
       /**
@@ -46,11 +52,11 @@ export type NotificationSinkShape =
        */
       readonly replaceSchedule: (
         notifications: ReadonlyArray<PlannedNotification>,
-      ) => Effect.Effect<void, unknown>;
+      ) => Effect.Effect<void, NotificationSinkError>;
     };
 
 export class NotificationSink extends Context.Service<NotificationSink, NotificationSinkShape>()(
-  'sync/NotificationSink',
+  '@calendar/sync/notificationSink',
 ) {}
 
 /** Tests, e2e and builds without a notification path. */

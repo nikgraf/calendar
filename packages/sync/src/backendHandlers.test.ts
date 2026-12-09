@@ -43,37 +43,17 @@ import { readTimeZoneSettings } from './deviceSettings.ts';
 import { SyncEngine } from './engine.ts';
 import { NotificationSink, type NotificationSinkShape } from './notificationSink.ts';
 
-// The exported handler map widens each method to all backend services.
-// These tests intentionally supply only the services these two paths use:
-// an unexpected dependency fails at runtime instead of hiding in a full app.
-const connectReminders = commonBackendHandlers.connectReminders(undefined) as Effect.Effect<
-  { readonly granted: boolean },
-  unknown,
-  AccountRepo | RemindersClient | SyncEngine
->;
-const connectContacts = commonBackendHandlers.connectContacts(undefined) as Effect.Effect<
-  { readonly granted: boolean },
-  unknown,
-  ContactsClient | DeviceContacts
->;
+// These tests supply only the services each path uses.
+const connectReminders = commonBackendHandlers.connectReminders();
+const connectContacts = commonBackendHandlers.connectContacts();
 
 const setBirthdayReminderSettings = (settings: BirthdayReminderSettings) =>
-  commonBackendHandlers.setBirthdayReminderSettings(settings) as Effect.Effect<
-    { readonly notificationsGranted: boolean },
-    unknown,
-    DeviceSettingsRepo | LocalNotifications | NotificationSink
-  >;
+  commonBackendHandlers.setBirthdayReminderSettings(settings);
 
 type OverrideInput = Parameters<typeof commonBackendHandlers.setBirthdayReminderOverride>[0];
 const setBirthdayReminderOverride = (input: OverrideInput) =>
-  commonBackendHandlers.setBirthdayReminderOverride(input) as Effect.Effect<
-    void,
-    unknown,
-    DeviceSettingsRepo | LocalNotifications
-  >;
-const getBirthdayReminderOverrides = commonBackendHandlers.getBirthdayReminderOverrides(
-  undefined,
-) as Effect.Effect<ReadonlyArray<unknown>, unknown, DeviceSettingsRepo>;
+  commonBackendHandlers.setBirthdayReminderOverride(input);
+const getBirthdayReminderOverrides = commonBackendHandlers.getBirthdayReminderOverrides();
 
 const remindersSetup = (client: RemindersClientShape) => {
   const syncAll = vi.fn();
@@ -149,7 +129,7 @@ describe('connectReminders', () => {
 
   it.effect('a native request failure remains an error and creates no account', () => {
     const { client } = makeFakeRemindersClient({ authorization: 'notDetermined' });
-    const error = new RemindersRequestError({
+    const error = RemindersRequestError.make({
       message: 'EventKit could not request permission',
       method: 'reminders.requestAccess',
     });
@@ -228,7 +208,7 @@ describe('connectContacts', () => {
 
   it.effect('a native request failure remains an error and does not read device contacts', () => {
     const { client } = makeFakeContactsClient({ authorization: 'notDetermined' });
-    const error = new ContactsRequestError({
+    const error = ContactsRequestError.make({
       message: 'Contacts could not request permission',
       method: 'contacts.requestAccess',
     });
@@ -367,11 +347,7 @@ describe('setBirthdayReminderSettings', () => {
 });
 
 const setTimeZoneSettings = (settings: TimeZoneSettings) =>
-  commonBackendHandlers.setTimeZoneSettings(settings) as Effect.Effect<
-    void,
-    unknown,
-    DeviceSettingsRepo | LocalNotifications
-  >;
+  commonBackendHandlers.setTimeZoneSettings(settings);
 
 describe('setTimeZoneSettings', () => {
   it.effect('stores the zones and re-plans the notifications, without a prompt', () => {
@@ -388,15 +364,7 @@ describe('setTimeZoneSettings', () => {
   });
 });
 
-const listPendingOps = commonBackendHandlers.listPendingOps(undefined) as Effect.Effect<
-  ReadonlyArray<{
-    readonly diff?: ReadonlyArray<PendingOpDiffLine> | undefined;
-    readonly id: string;
-    readonly title?: string | undefined;
-  }>,
-  unknown,
-  CalendarRepo | DeviceSettingsRepo | PendingOpRepo | TaskRepo
->;
+const listPendingOps = commonBackendHandlers.listPendingOps();
 
 const queueLayer = reposLayer.pipe(
   Layer.provideMerge(Layer.effectDiscard(runMigrations)),

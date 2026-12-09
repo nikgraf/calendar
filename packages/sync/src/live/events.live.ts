@@ -7,7 +7,7 @@ import {
 } from '@calendar/core';
 import { CalendarRepo, EventRepo, SyncStateRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { DateTime, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
   LIVE_ACCOUNT_ID,
@@ -91,9 +91,9 @@ describe('live Google: events', () => {
       yield* drain(mutations);
       const outcome = yield* google
         .insertEvent(calendar(), {
-          end: { dateTime: new Date(record.endUtc).toISOString() },
+          end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(record.endUtc)) },
           id: record.id,
-          start: { dateTime: new Date(record.startUtc).toISOString() },
+          start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(record.startUtc)) },
           summary: record.title,
         })
         .pipe(

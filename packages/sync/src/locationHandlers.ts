@@ -243,12 +243,7 @@ type LocationMethods =
  * limits are never in play. A missing bridge (e2e, old iOS dev client)
  * degrades to "no suggestions, no map" rather than an error.
  */
-export const locationHandlers: Pick<
-  BackendHandlers<
-    AppleCalendarEvents | DeviceSettingsRepo | EventRepo | GeoClient | LocationGeoRepo
-  >,
-  LocationMethods
-> = {
+export const locationHandlers = {
   clearLocationCache: () => Effect.flatMap(LocationGeoRepo, (cache) => cache.clear),
 
   mapSnapshot: ({ appearance, height, lat, lng, rect, scale, width }) =>
@@ -512,4 +507,9 @@ export const locationHandlers: Pick<
       );
       return withFoundSuggestions(rows, rankFoundPlaces(query, found, region), wanted);
     }),
-};
+} satisfies Pick<
+  BackendHandlers<
+    AppleCalendarEvents | DeviceSettingsRepo | EventRepo | GeoClient | LocationGeoRepo
+  >,
+  LocationMethods
+>;

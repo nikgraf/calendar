@@ -31,7 +31,7 @@ import {
 } from '@calendar/db';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Data, Deferred, Duration, Effect, Fiber, Layer } from 'effect';
+import { Deferred, Duration, Effect, Fiber, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
@@ -51,6 +51,7 @@ import { Mirrors } from './mirrors.ts';
 import {
   type DeliveredNotification,
   NotificationSink,
+  NotificationSinkError,
   type NotificationSinkShape,
 } from './notificationSink.ts';
 
@@ -71,13 +72,14 @@ const immediateSink = () => {
 };
 
 /** The OS turning a request down, as the native module rejects. */
-class Refused extends Data.TaggedError('Refused')<{ readonly message: string }> {}
+const refused = (message: string) => NotificationSinkError.make({ cause: message, message });
 
 const scheduledSink = (
   granted = true,
-  onReplace: (planned: ReadonlyArray<PlannedNotification>) => Effect.Effect<void, unknown> = () =>
-    Effect.void,
-  onDismiss: () => Effect.Effect<void, unknown> = () => Effect.void,
+  onReplace: (
+    planned: ReadonlyArray<PlannedNotification>,
+  ) => Effect.Effect<void, NotificationSinkError> = () => Effect.void,
+  onDismiss: () => Effect.Effect<void, NotificationSinkError> = () => Effect.void,
 ) => {
   const schedules: Array<ReadonlyArray<PlannedNotification>> = [];
   /** What the OS still shows; a test seeds it as delivered. A dismissed one leaves, as there. */
@@ -496,7 +498,7 @@ describe('LocalNotifications', () => {
   it.effect('a dismissal the OS refuses costs neither the schedule nor the next try', () => {
     let refusals = 1;
     const scheduled = scheduledSink(true, undefined, () =>
-      refusals-- > 0 ? Effect.fail(new Refused({ message: 'no presenter' })) : Effect.void,
+      refusals-- > 0 ? Effect.fail(refused('no presenter')) : Effect.void,
     );
     scheduled.presented.push(deliveredStandup(Date.parse('2026-03-01T11:00:00Z')));
     return Effect.gen(function* () {
@@ -561,7 +563,7 @@ describe('LocalNotifications', () => {
   });
 
   it.effect('a schedule the OS refuses still clears delivered reminders', () => {
-    const scheduled = scheduledSink(true, () => Effect.fail(new Refused({ message: 'refused' })));
+    const scheduled = scheduledSink(true, () => Effect.fail(refused('refused')));
     scheduled.presented.push(deliveredStandup(Date.parse('2026-03-01T11:00:00Z')));
     return Effect.gen(function* () {
       yield* seedGoogle(standup);
@@ -1010,7 +1012,7 @@ describe('LocalNotifications', () => {
       Effect.suspend(() => {
         if (failOnce) {
           failOnce = false;
-          return Effect.fail(new Refused({ message: 'UNUserNotificationCenter refused' }));
+          return Effect.fail(refused('UNUserNotificationCenter refused'));
         }
         return Effect.void;
       }),
@@ -1119,7 +1121,10 @@ describe('LocalNotifications', () => {
         const disabling = yield* Effect.forkChild(notifications.run);
         yield* Effect.yieldNow;
         yield* Deferred.succeed(release, undefined);
-        yield* Effect.all([Fiber.join(slow), Fiber.join(disabling)], { discard: true });
+        yield* Effect.all([Fiber.join(slow), Fiber.join(disabling)], {
+          concurrency: 1,
+          discard: true,
+        });
         expect(scheduled.schedules.map((schedule) => schedule.length)).toEqual([2, 0]);
       }).pipe(Effect.provide(testLayer(scheduled.sink)));
     },
@@ -1169,7 +1174,7 @@ describe('LocalNotifications', () => {
 });
 
 /** A SyncEngine whose one pass is `syncAll` — the pull under test. */
-const stubEngine = (syncAll: Effect.Effect<void, unknown, EventRepo>) =>
+const stubEngine = <E>(syncAll: Effect.Effect<void, E, EventRepo>) =>
   Layer.effect(SyncEngine)(
     Effect.map(Effect.context<EventRepo>(), (context) => ({
       exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
@@ -1210,12 +1215,10 @@ describe('backgroundRefresh', () => {
         // The background task clears delivered reminders too.
         expect(scheduled.calls).toEqual(['replace', 'dismiss']);
       }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            stubMirrors(passes),
-            stubEngine(pulled).pipe(Layer.provideMerge(testLayer(scheduled.sink))),
-          ),
-        ),
+        Effect.provide([
+          stubMirrors(passes),
+          stubEngine(pulled).pipe(Layer.provideMerge(testLayer(scheduled.sink))),
+        ]),
       );
     },
   );
@@ -1232,12 +1235,10 @@ describe('backgroundRefresh', () => {
         [STANDUP_KEY],
       ]);
     }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          stubMirrors([]),
-          stubEngine(Effect.never).pipe(Layer.provideMerge(testLayer(scheduled.sink))),
-        ),
-      ),
+      Effect.provide([
+        stubMirrors([]),
+        stubEngine(Effect.never).pipe(Layer.provideMerge(testLayer(scheduled.sink))),
+      ]),
     );
   });
 
@@ -1249,14 +1250,12 @@ describe('backgroundRefresh', () => {
       yield* backgroundRefresh('20 seconds', '20 seconds');
       expect(scheduled.schedules).toHaveLength(1);
     }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          stubMirrors([]),
-          stubEngine(Effect.die(new Error('errSecInteractionNotAllowed'))).pipe(
-            Layer.provideMerge(testLayer(scheduled.sink)),
-          ),
+      Effect.provide([
+        stubMirrors([]),
+        stubEngine(Effect.die(new Error('errSecInteractionNotAllowed'))).pipe(
+          Layer.provideMerge(testLayer(scheduled.sink)),
         ),
-      ),
+      ]),
     );
   });
 });

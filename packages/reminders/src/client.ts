@@ -1,10 +1,10 @@
 import { type BridgeTransport, bridgeMessage, changesFromSubscription } from '@calendar/core';
-import { Context, Data, Effect, Schema, Stream } from 'effect';
+import { Context, Effect, Schema, Stream } from 'effect';
 import {
   ListListsResult,
   type ReminderJson,
   type ReminderListJson,
-  type RemindersAuthorization,
+  RemindersAuthorization,
   ReminderResult,
   type ReminderWrite,
   REMINDERS_METHODS,
@@ -14,20 +14,29 @@ import {
 } from './protocol.ts';
 
 /** EventKit access is missing (denied/restricted/not asked yet). */
-export class RemindersAccessError extends Data.TaggedError('RemindersAccessError')<{
-  readonly authorization: RemindersAuthorization;
-}> {}
+export class RemindersAccessError extends Schema.TaggedError<
+  RemindersAccessError,
+  { readonly brand: unique symbol }
+>()('RemindersAccessError', {
+  authorization: RemindersAuthorization,
+}) {}
 
 /** No native Reminders bridge on this build/platform (helper missing, module absent). */
-export class RemindersUnavailableError extends Data.TaggedError('RemindersUnavailableError')<{
-  readonly message: string;
-}> {}
+export class RemindersUnavailableError extends Schema.TaggedError<
+  RemindersUnavailableError,
+  { readonly brand: unique symbol }
+>()('RemindersUnavailableError', {
+  message: Schema.String,
+}) {}
 
 /** The bridge answered with an error (EventKit save failure, bad id, …). */
-export class RemindersRequestError extends Data.TaggedError('RemindersRequestError')<{
-  readonly message: string;
-  readonly method: string;
-}> {}
+export class RemindersRequestError extends Schema.TaggedError<
+  RemindersRequestError,
+  { readonly brand: unique symbol }
+>()('RemindersRequestError', {
+  message: Schema.String,
+  method: Schema.String,
+}) {}
 
 export type RemindersError =
   | RemindersAccessError
@@ -79,7 +88,7 @@ export interface RemindersClientShape {
 }
 
 export class RemindersClient extends Context.Service<RemindersClient, RemindersClientShape>()(
-  'reminders/RemindersClient',
+  '@calendar/reminders/client/RemindersClient',
 ) {}
 
 /**
@@ -124,27 +133,26 @@ export const makeRemindersClient = (
           // lost access. Fail this call only — an access error would flag
           // the account the user just connected.
           if (status === 'notDetermined' && answered === 'fullAccess') {
-            return new RemindersRequestError({
+            return RemindersRequestError.make({
               message: `${message} (the system has not recorded the granted access yet)`,
               method,
             });
           }
-          return new RemindersAccessError({
+          return RemindersAccessError.make({
             authorization: isAuthorization(status) ? status : 'denied',
           });
         }
         if (message.includes('helper unavailable')) {
-          return new RemindersUnavailableError({ message });
+          return RemindersUnavailableError.make({ message });
         }
-        return new RemindersRequestError({ message, method });
+        return RemindersRequestError.make({ message, method });
       },
       try: () => invoke(method, params),
     }).pipe(
       Effect.flatMap((raw) =>
         Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError(
-            (error) =>
-              new RemindersRequestError({ message: `bad response: ${String(error)}`, method }),
+          Effect.mapError((error) =>
+            RemindersRequestError.make({ message: `bad response: ${String(error)}`, method }),
           ),
         ),
       ),
@@ -192,7 +200,7 @@ export const makeRemindersClient = (
  */
 export const unavailableRemindersClient = (reason: string): RemindersClientShape => {
   const fail = <A>(): Effect.Effect<A, RemindersError> =>
-    Effect.fail(new RemindersUnavailableError({ message: reason }));
+    Effect.fail(RemindersUnavailableError.make({ message: reason }));
   return {
     changes: Stream.empty,
     create: () => fail(),

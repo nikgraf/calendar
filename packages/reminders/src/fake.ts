@@ -71,13 +71,13 @@ export const makeFakeRemindersClient = (
     Effect.suspend((): Effect.Effect<A, RemindersAccessError | RemindersRequestError> => {
       state.calls.push(method);
       if (state.authorization !== 'fullAccess') {
-        return Effect.fail(new RemindersAccessError({ authorization: state.authorization }));
+        return Effect.fail(RemindersAccessError.make({ authorization: state.authorization }));
       }
       // A thrown bridge error (notFound, …) reaches the real client as a
       // rejected promise → RemindersRequestError; mirror that here.
       return Effect.try({
         catch: (error) =>
-          new RemindersRequestError({
+          RemindersRequestError.make({
             message: error instanceof Error ? error.message : String(error),
             method,
           }),

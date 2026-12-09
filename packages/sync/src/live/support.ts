@@ -1,5 +1,5 @@
 import { AccountRepo, PendingOpRepo } from '@calendar/db';
-import { Effect, Scheduler } from 'effect';
+import { Clock, Effect, Scheduler } from 'effect';
 import { afterAll, inject } from 'vite-plus/test';
 import { SyncEngine } from '../engine.ts';
 import { EventMutations } from '../mutations.ts';
@@ -108,15 +108,15 @@ export const pendingOps = Effect.flatMap(PendingOpRepo, (repo) => repo.listAll);
  */
 export const drain = (mutations: { readonly processPendingOps: Effect.Effect<void> }) =>
   Effect.gen(function* () {
-    const deadline = Date.now() + 120_000;
+    const deadline = (yield* Clock.currentTimeMillis) + 120_000;
     yield* mutations.processPendingOps;
     for (;;) {
       const waiting = (yield* pendingOps).filter((op) => op.conflictAt === undefined);
       if (waiting.length === 0) {
         return;
       }
-      if (Date.now() >= deadline) {
-        const now = Date.now();
+      const now = yield* Clock.currentTimeMillis;
+      if (now >= deadline) {
         const lines = waiting.map(
           (op) =>
             `  ${op.kind} ${op.eventId}: ${op.attempts} attempt(s), next in ` +

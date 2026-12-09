@@ -1,6 +1,10 @@
 import { parseNotificationTarget } from '@calendar/core';
-import type { DeliveredNotification, NotificationSinkShape } from '@calendar/sync';
-import { Effect, Predicate } from 'effect';
+import {
+  type DeliveredNotification,
+  NotificationSinkError,
+  type NotificationSinkShape,
+} from '@calendar/sync';
+import { DateTime, Effect, Predicate } from 'effect';
 import type {
   NotificationHandler,
   NotificationPermissionsStatus,
@@ -36,6 +40,12 @@ export interface NotificationsModule {
   readonly setNotificationHandler: (handler: NotificationHandler | null) => void;
 }
 
+/** A rejection of expo-notifications' as the sink's typed failure. */
+const refused =
+  (what: string) =>
+  (cause: unknown): NotificationSinkError =>
+    NotificationSinkError.make({ cause, message: `The OS did not ${what}.` });
+
 /**
  * The iOS sink: the OS delivers pre-scheduled local notifications, so
  * event and birthday reminders arrive with the app closed. The scheduler
@@ -62,11 +72,14 @@ export const makeIosNotificationSink = (
   return {
     // The OS keeps the delivered list; each payload's deadline and target
     // are read back as OS data, never trusted, and the scheduler decides.
-    dismissDelivered: (shouldDismiss) =>
+    dismissDelivered: <E>(
+      shouldDismiss: (delivered: DeliveredNotification) => Effect.Effect<boolean, E>,
+    ) =>
       Effect.gen(function* () {
-        const presented = yield* Effect.tryPromise(() =>
-          notifications.getPresentedNotificationsAsync(),
-        );
+        const presented = yield* Effect.tryPromise({
+          catch: refused('read the delivered notifications'),
+          try: () => notifications.getPresentedNotificationsAsync(),
+        });
         for (const { request } of presented) {
           const dismissAt = request.content.data?.['dismissAt'];
           const delivered: DeliveredNotification = {
@@ -75,48 +88,55 @@ export const makeIosNotificationSink = (
             target: parseNotificationTarget(request.content.data?.['target']),
           };
           if (yield* shouldDismiss(delivered)) {
-            yield* Effect.tryPromise(() =>
-              notifications.dismissNotificationAsync(request.identifier),
-            );
+            yield* Effect.tryPromise({
+              catch: refused('dismiss a delivered notification'),
+              try: () => notifications.dismissNotificationAsync(request.identifier),
+            });
           }
         }
       }),
-    ensurePermission: Effect.tryPromise(async () => {
-      const current = await notifications.getPermissionsAsync();
-      if (current.granted) {
-        return true;
-      }
-      if (!current.canAskAgain) {
-        return false;
-      }
-      return (await notifications.requestPermissionsAsync()).granted;
+    ensurePermission: Effect.tryPromise({
+      catch: refused('ask for permission'),
+      try: async () => {
+        const current = await notifications.getPermissionsAsync();
+        if (current.granted) {
+          return true;
+        }
+        if (!current.canAskAgain) {
+          return false;
+        }
+        return (await notifications.requestPermissionsAsync()).granted;
+      },
     }).pipe(Effect.orElseSucceed(() => false)),
     kind: 'scheduled',
     // A failure propagates: the scheduler must not remember a schedule
     // the OS never accepted. Identifiers are stable, so a retry after a
     // partial failure replaces rather than duplicates.
     replaceSchedule: (planned) =>
-      Effect.tryPromise(async () => {
-        await notifications.cancelAllScheduledNotificationsAsync();
-        for (const item of planned) {
-          await notifications.scheduleNotificationAsync({
-            content: {
-              body: item.body,
-              // When a delivered one is done, and what a tap opens
-              // (dismissDelivered and subscribeNotificationTaps read them back).
-              data: {
-                ...(item.dismissAt === undefined ? {} : { dismissAt: item.dismissAt }),
-                ...(item.target ? { target: item.target } : {}),
+      Effect.tryPromise({
+        catch: refused('schedule the notifications'),
+        try: async () => {
+          await notifications.cancelAllScheduledNotificationsAsync();
+          for (const item of planned) {
+            await notifications.scheduleNotificationAsync({
+              content: {
+                body: item.body,
+                // When a delivered one is done, and what a tap opens
+                // (dismissDelivered and subscribeNotificationTaps read them back).
+                data: {
+                  ...(item.dismissAt === undefined ? {} : { dismissAt: item.dismissAt }),
+                  ...(item.target ? { target: item.target } : {}),
+                },
+                title: item.title,
               },
-              title: item.title,
-            },
-            identifier: item.key,
-            trigger: {
-              date: new Date(item.fireAt),
-              type: notifications.SchedulableTriggerInputTypes.DATE,
-            },
-          });
-        }
+              identifier: item.key,
+              trigger: {
+                date: DateTime.toDateUtc(DateTime.makeUnsafe(item.fireAt)),
+                type: notifications.SchedulableTriggerInputTypes.DATE,
+              },
+            });
+          }
+        },
       }),
   };
 };

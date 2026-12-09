@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { expect } from 'vite-plus/test';
 import type { AgentError } from '../errors.ts';
 import type { GatewayServices } from '../gateway.ts';
@@ -7,12 +7,17 @@ import { AgentRequestRepo, type AgentRequestRecord } from '../store.ts';
 
 /** Shared moves of the gateway tests. */
 
+/** A value as JSON text, to look for what must not be in it. */
+export const jsonText = (value: unknown): Effect.Effect<string> =>
+  Effect.orDie(Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(value));
+
 /** The failure of a call that must fail. */
 export const failureOf = <A>(effect: Effect.Effect<A, AgentError, GatewayServices>) =>
   Effect.gen(function* () {
     const result = yield* Effect.result(effect);
     if (result._tag !== 'Failure') {
-      throw new Error(`expected a failure, got ${JSON.stringify(result.success)}`);
+      const success = yield* jsonText(result.success);
+      return yield* Effect.die(new Error(`expected a failure, got ${success}`));
     }
     return result.failure;
   });

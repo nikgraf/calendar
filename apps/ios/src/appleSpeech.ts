@@ -26,7 +26,7 @@ export const dictationLocale = (): string =>
   listenedLocale(dictationLanguage.get(), deviceLocale());
 
 const unsupported = () =>
-  new SpeechUnsupportedError({ message: 'Speech recognition is not built into this app.' });
+  SpeechUnsupportedError.make({ message: 'Speech recognition is not built into this app.' });
 
 type Native = NonNullable<ReturnType<typeof loadSpeechModule>>;
 
@@ -61,7 +61,7 @@ const prepareIn = async (native: Native) => {
     // failure must stay retryable rather than hiding dictation for good.
     const message = String(error);
     if (/not supported|unsupported|unavailable/i.test(message)) {
-      throw new SpeechUnsupportedError({ message });
+      throw SpeechUnsupportedError.make({ message });
     }
     throw error;
   }
@@ -378,7 +378,7 @@ export const appleSpeech: SpeechToText = {
       throw unsupported();
     }
     if (!(await native.requestMicrophone())) {
-      throw new MicrophoneDeniedError({ message: 'Microphone access was declined.' });
+      throw MicrophoneDeniedError.make({ message: 'Microphone access was declined.' });
     }
     const { locale, second } = languagesFor(native);
     if (preparedFor !== `${locale} ${second ?? ''}`) {

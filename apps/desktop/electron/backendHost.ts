@@ -27,7 +27,7 @@ import {
 } from '@calendar/sync';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { app, powerMonitor } from 'electron';
-import { Data, Duration, Effect, Layer, ManagedRuntime } from 'effect';
+import { Duration, Effect, Layer, ManagedRuntime, Schema } from 'effect';
 import { RpcSerialization, RpcServer } from 'effect/rpc';
 import { runGoogleSignIn } from './auth/loopbackFlow.ts';
 import { loadOAuthConfig } from './oauthConfig.ts';
@@ -44,9 +44,10 @@ import { desktopNotificationSink } from './notifications.ts';
 import { desktopRemindersLayer } from './remindersClient.ts';
 import { rpcServerProtocol } from './rpcProtocol.ts';
 
-class OAuthNotConfiguredError extends Data.TaggedError('OAuthNotConfiguredError')<{
-  readonly message: string;
-}> {}
+class OAuthNotConfiguredError extends Schema.TaggedError<
+  OAuthNotConfiguredError,
+  { readonly brand: unique symbol }
+>()('OAuthNotConfiguredError', { message: Schema.String }) {}
 
 /**
  * Hosts the backend in the main process: SQLite + repos + Google client +
@@ -129,7 +130,7 @@ export const startBackendHost = (): BackendHost => {
     oauth
       ? Effect.succeed(oauth)
       : Effect.fail(
-          new OAuthNotConfiguredError({
+          OAuthNotConfiguredError.make({
             message:
               'Google OAuth is not configured. Set GOOGLE_DESKTOP_CLIENT_ID ' +
               '(and optionally GOOGLE_DESKTOP_CLIENT_SECRET), or create ' +
@@ -177,7 +178,7 @@ export const startBackendHost = (): BackendHost => {
       yield* engine.start;
       yield* (yield* LocalNotifications).start;
       yield* (yield* Mirrors).start;
-      console.log('[backend] runtime ready, rpc server + scheduler started');
+      yield* Effect.log('[backend] runtime ready, rpc server + scheduler started');
     }),
   );
   ready.catch((error: unknown) => {

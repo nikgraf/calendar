@@ -215,12 +215,10 @@ const alertLabels = (minutes: ReadonlyArray<number>): string => minutes.map(aler
  * alerts 15 minutes before", "no alerts". Nothing for a change that took
  * no effect.
  */
-export const describeAlarmChange = (applied: AppliedAlarms): ReadonlyArray<string> => {
-  return [
-    ...(applied.cleared && applied.added.length === 0 ? ['no alerts'] : []),
-    ...(applied.added.length > 0
-      ? [`${applied.cleared ? 'alerts only' : 'alerts'} ${alertLabels(applied.added)}`]
-      : []),
-    ...(applied.removed.length > 0 ? [`no longer alerts ${alertLabels(applied.removed)}`] : []),
-  ];
-};
+export const describeAlarmChange = (applied: AppliedAlarms): ReadonlyArray<string> => [
+  ...(applied.cleared && applied.added.length === 0 ? ['no alerts'] : []),
+  ...(applied.added.length > 0
+    ? [`${applied.cleared ? 'alerts only' : 'alerts'} ${alertLabels(applied.added)}`]
+    : []),
+  ...(applied.removed.length > 0 ? [`no longer alerts ${alertLabels(applied.removed)}`] : []),
+];
