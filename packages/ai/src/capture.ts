@@ -319,7 +319,8 @@ export const resolveUnstatedYear = (
 /**
  * A capture's drafts as the user is shown them: each event once (the same
  * title, day and start is one event however often the text names it), by
- * day, start and title, and no more than a capture makes.
+ * day, start and title. The caller keeps no more than a capture makes
+ * (`MAX_CAPTURE_EVENTS`) and says when that left some out.
  */
 export const orderedCaptureDrafts = (
   drafts: ReadonlyArray<QuickAddPrefill>,
@@ -340,5 +341,5 @@ export const orderedCaptureDrafts = (
       left.startTime.localeCompare(right.startTime) ||
       left.title.localeCompare(right.title),
   );
-  return once.slice(0, MAX_CAPTURE_EVENTS);
+  return once;
 };

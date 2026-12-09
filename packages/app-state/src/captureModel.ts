@@ -1,6 +1,8 @@
 import {
+  MAX_CAPTURE_EVENTS,
   ModelUnavailableError,
   parseCapture,
+  type CaptureMissing,
   type CapturePhase,
   type CaptureResult,
   type CaptureSource,
@@ -28,11 +30,11 @@ export type CaptureState =
   | { readonly kind: 'unavailable' }
   | {
       readonly kind: 'review';
+      /** Why some events may be missing (`captureMissingNote`), where some may be. */
+      readonly missing: CaptureMissing | undefined;
       /** The text the rows were read from, for their notes. */
       readonly notes: string;
       readonly rows: ReadonlyArray<CaptureRow>;
-      /** The source was cut to fit the model; some events may be missing. */
-      readonly truncated: boolean;
     };
 
 /** What one capture run reports back, in order. */
@@ -43,13 +45,25 @@ export type CaptureEvent =
   | {
       readonly drafts: ReadonlyArray<EventEditorPrefill>;
       readonly kind: 'review';
+      readonly missing: CaptureMissing | undefined;
       /** The text the drafts were read from, for their notes. */
       readonly notes: string;
-      readonly truncated: boolean;
     }
   | { readonly kind: 'single'; readonly notes: string; readonly prefill: EventEditorPrefill };
 
 const IDLE: CaptureState = { kind: 'idle' };
+
+/** What both apps tell the user over the drafts when some events may be missing. */
+export const captureMissingNote = (missing: CaptureMissing): string => {
+  switch (missing) {
+    case 'capped':
+      return `The text held more events than one capture takes — only the first ${String(MAX_CAPTURE_EVENTS)} are here.`;
+    case 'cut':
+      return 'The text was long, so only its beginning was read — later events may be missing.';
+    case 'unread':
+      return "Part of the text couldn't be read — some events may be missing.";
+  }
+};
 
 /**
  * One capture, start to finish, as events: the phases while it runs, then
@@ -62,8 +76,15 @@ export const runCapture = async (
   {
     model,
     recognizer,
+    signal,
     timeZone,
-  }: { model: LanguageModel; recognizer: TextRecognizer; timeZone: string },
+  }: {
+    model: LanguageModel;
+    recognizer: TextRecognizer;
+    /** Aborted when the capture is dismissed or replaced: the model is asked nothing more. */
+    signal?: AbortSignal | undefined;
+    timeZone: string;
+  },
   source: CaptureSource,
   emit: (event: CaptureEvent) => void,
 ): Promise<void> => {
@@ -72,6 +93,7 @@ export const runCapture = async (
     result = await parseCapture({ model, recognizer }, source, {
       onPhase: (phase) => emit({ kind: 'phase', phase }),
       referenceDate: Temporal.Now.plainDateISO(timeZone).toString(),
+      signal,
       timeZone,
     });
   } catch (error) {
@@ -87,15 +109,16 @@ export const runCapture = async (
     return;
   }
   const [only] = result.drafts;
-  if (only && result.drafts.length === 1 && !result.truncated) {
+  // One draft is the text's one event only when nothing may be missing.
+  if (only && result.drafts.length === 1 && result.missing === undefined) {
     emit({ kind: 'single', notes: result.notes, prefill: only });
     return;
   }
   emit({
     drafts: result.drafts,
     kind: 'review',
+    missing: result.missing,
     notes: result.notes,
-    truncated: result.truncated,
   });
 };
 
@@ -109,13 +132,13 @@ export const applyCaptureEvent = (event: CaptureEvent): CaptureState => {
     case 'review':
       return {
         kind: 'review',
+        missing: event.missing,
         notes: event.notes,
         rows: event.drafts.map((prefill, index) => ({
           id: `capture-${index}`,
           prefill,
           status: 'open',
         })),
-        truncated: event.truncated,
       };
     case 'single':
       return IDLE;
@@ -149,11 +172,16 @@ export const useCaptureModel = ({
   /**
    * Takes several found events instead of the review list (both apps
    * open them as one thread of drafts); without it the state goes to
-   * `review` and the caller shows the list. `notes` is the text they
-   * were read from, for each draft's notes.
+   * `review` and the caller shows the list. `missingNote` says why some
+   * events may be missing (`captureMissingNote`), where some may be;
+   * `notes` is the text they were read from, for each draft's notes.
    */
   readonly onMany?:
-    | ((drafts: ReadonlyArray<EventEditorPrefill>, truncated: boolean, notes: string) => void)
+    | ((
+        drafts: ReadonlyArray<EventEditorPrefill>,
+        missingNote: string | undefined,
+        notes: string,
+      ) => void)
     | undefined;
   readonly onSingle: (prefill: EventEditorPrefill, notes: string) => void;
   readonly recognizer: TextRecognizer;
@@ -162,6 +190,8 @@ export const useCaptureModel = ({
   const [state, setState] = useState<CaptureState>(IDLE);
   // A dismissed or superseded run must not resurface its result later.
   const run = useRef(0);
+  // ...nor keep the model busy: its pieces still to read are never asked.
+  const running = useRef<AbortController | undefined>(undefined);
 
   /**
    * `onSettled` fires once the run has ended, whatever the outcome and
@@ -171,8 +201,11 @@ export const useCaptureModel = ({
    */
   const start = (source: CaptureSource, onSettled?: () => void) => {
     const current = ++run.current;
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
     setState({ kind: source.kind === 'image' ? 'reading' : 'extracting' });
-    void runCapture({ model, recognizer, timeZone }, source, (event) => {
+    void runCapture({ model, recognizer, signal: controller.signal, timeZone }, source, (event) => {
       if (event.kind !== 'phase') {
         onSettled?.();
       }
@@ -183,7 +216,11 @@ export const useCaptureModel = ({
         onSingle(event.prefill, event.notes);
       }
       if (event.kind === 'review' && onMany) {
-        onMany(event.drafts, event.truncated, event.notes);
+        onMany(
+          event.drafts,
+          event.missing === undefined ? undefined : captureMissingNote(event.missing),
+          event.notes,
+        );
         setState(IDLE);
         return;
       }
@@ -197,6 +234,7 @@ export const useCaptureModel = ({
 
   const dismiss = () => {
     run.current += 1;
+    running.current?.abort();
     setState(IDLE);
   };
 

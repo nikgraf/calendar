@@ -6,6 +6,7 @@ import type { LanguageModel, ModelStatus } from './model.ts';
 import { ModelUnavailableError } from './model.ts';
 import { parseCapture, type CapturePhase } from './parseCapture.ts';
 import { buildTunedCapturePrompt, TUNED_CAPTURE_TEXT_CHARS } from './tunedCapture.ts';
+import { MAX_CAPTURE_EVENTS } from './capture.ts';
 import type { TextRecognizer } from './textRecognition.ts';
 
 const CONTEXT = { referenceDate: '2026-09-20', timeZone: 'Europe/Vienna' };
@@ -34,6 +35,23 @@ const recognizing = (text: string | (() => never)): TextRecognizer => ({
 
 const toBase64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
 
+/** A model that throws on the calls `fails` picks and answers `answer` to the others. */
+const answering = (fails: (call: number) => boolean, answer: CaptureAnswer) => {
+  let calls = 0;
+  const model: LanguageModel & { calls: () => number } = {
+    calls: () => calls,
+    generateJson: async () => {
+      calls += 1;
+      if (fails(calls)) {
+        throw new Error('The app left the screen.');
+      }
+      return answer;
+    },
+    status: async () => 'ready',
+  };
+  return model;
+};
+
 describe('parseCapture', () => {
   it('turns a pasted mail into drafts and reports the phases', async () => {
     const model = fakeModel({
@@ -48,7 +66,7 @@ describe('parseCapture', () => {
       { kind: 'text', text: 'Planning Tue 10:00, offsite Thursday' },
       { ...CONTEXT, onPhase: (phase) => phases.push(phase) },
     );
-    expect(result).toMatchObject({ kind: 'parsed', truncated: false });
+    expect(result).toMatchObject({ kind: 'parsed', missing: undefined });
     expect(result.kind === 'parsed' && result.drafts.map((draft) => draft.title)).toEqual([
       'Planning',
       'Offsite',
@@ -175,7 +193,7 @@ describe('parseCapture', () => {
       },
       CONTEXT,
     );
-    expect(result).toMatchObject({ kind: 'parsed', truncated: true });
+    expect(result).toMatchObject({ kind: 'parsed', missing: 'cut' });
     // A piece at a time, each no longer than a training row's text, the
     // later ones after the text's first lines; together no more than a
     // capture reads, cut at the end of a line.
@@ -193,6 +211,71 @@ describe('parseCapture', () => {
     expect(notes.length).toBeLessThanOrEqual(MAX_CAPTURE_NOTES_CHARS);
     expect(notes.startsWith('Team notes\nPlanning on Tuesday with the whole team\n')).toBe(true);
     expect(notes.endsWith('\n…')).toBe(true);
+  });
+
+  it('says a piece the model failed on may have held events, and never takes it for none', async () => {
+    // Three pieces of ten rows; the model fails on the second, or on all but the first.
+    const schedule = Array.from(
+      { length: 30 },
+      (_, index) =>
+        `${String(8 + Math.floor(index / 4))}:${String((index % 4) * 15).padStart(2, '0')} Talk ${String(index + 1)}`,
+    ).join('\n');
+    const talk = { events: [{ date: '2026-09-22', startTime: '09:00', title: 'Talk' }] };
+    const one = await parseCapture(
+      { model: answering((call) => call === 2, talk), recognizer: recognizing('') },
+      { kind: 'text', text: schedule },
+      CONTEXT,
+    );
+    expect(one).toMatchObject({ kind: 'parsed', missing: 'unread' });
+    // One draft left, but the result says more may be missing: it is no single event.
+    expect(one.kind === 'parsed' && one.drafts).toHaveLength(1);
+    const none = await parseCapture(
+      { model: answering((call) => call > 1, { events: [] }), recognizer: recognizing('') },
+      { kind: 'text', text: schedule },
+      CONTEXT,
+    );
+    expect(none).toEqual({
+      kind: 'rejected',
+      reason: "That couldn't be read — try again or paste the text instead.",
+    });
+  });
+
+  it('says when it kept only as many events as a capture makes', async () => {
+    const model = fakeModel({
+      events: Array.from({ length: MAX_CAPTURE_EVENTS + 5 }, (_, index) => ({
+        date: `2026-10-${String((index % 28) + 1).padStart(2, '0')}`,
+        startTime: `${String(8 + Math.floor(index / 28)).padStart(2, '0')}:00`,
+        title: `Talk ${String(index)}`,
+      })),
+    });
+    const result = await parseCapture(
+      { model, recognizer: recognizing('') },
+      { kind: 'text', text: 'The autumn programme' },
+      CONTEXT,
+    );
+    expect(result).toMatchObject({ kind: 'parsed', missing: 'capped' });
+    expect(result.kind === 'parsed' && result.drafts).toHaveLength(MAX_CAPTURE_EVENTS);
+  });
+
+  it('asks nothing more once its run is stopped', async () => {
+    const controller = new AbortController();
+    const prompts: Array<string> = [];
+    // The run is stopped while its first piece is read: say, the user closed the capture.
+    const model: LanguageModel = {
+      generateJson: async ({ prompt }) => {
+        prompts.push(prompt);
+        controller.abort();
+        return { events: [{ date: '2026-09-22', title: 'Talk' }] };
+      },
+      status: async () => 'ready',
+    };
+    const result = await parseCapture(
+      { model, recognizer: recognizing('') },
+      { kind: 'text', text: 'Planning Tuesday\n'.repeat(400) },
+      { ...CONTEXT, signal: controller.signal },
+    );
+    expect(prompts).toHaveLength(1);
+    expect(result).toMatchObject({ kind: 'rejected' });
   });
 
   it('runs end to end on the fixture model and recognizer', async () => {

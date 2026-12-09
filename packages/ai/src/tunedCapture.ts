@@ -2,6 +2,7 @@ import { searchWords, Temporal, validateEventDraft } from '@calendar/core';
 import {
   CAPTURE_TEXT_MARKER,
   MAX_ANSWER_EVENTS,
+  MAX_CAPTURE_EVENTS,
   orderedCaptureDrafts,
   PAST_GRACE_DAYS,
   resolveUnstatedYear,
@@ -247,24 +248,36 @@ export const slotEnds = (events: ReadonlyArray<CapturedEvent>): ReadonlyArray<Qu
   });
 };
 
+/** What the tuned model made of a text's pieces (`tunedPiecesReading`). */
+export interface PiecesReading {
+  /** More events were read than a capture makes (`MAX_CAPTURE_EVENTS`): the latest were left out. */
+  readonly capped: boolean;
+  /** The drafts, each once, in order, at most `MAX_CAPTURE_EVENTS`. */
+  readonly drafts: ReadonlyArray<QuickAddPrefill>;
+  /** How many of the answers were no reading of their piece: they list no events at all. */
+  readonly unread: number;
+}
+
+type PieceReadings = ReadonlyArray<{
+  readonly answer: unknown;
+  /** The text the model was given: what a year and a place are held to. */
+  readonly text: string;
+}>;
+
 /**
  * The tuned model's capture answers, one a piece of the text
  * (`capturePieces`), as the editor's drafts: every event that has a
  * title and a day, each read as a first phrase's answer, with a place
  * only where its piece has the words; a schedule's rows ended at the
- * next one (`slotEnds`); then without duplicates, in order and no more
- * than a capture makes (`orderedCaptureDrafts`). An answer that lists no
- * events at all is no reading of its piece; undefined when no piece was
- * read. An empty list is a text without events.
+ * next one (`slotEnds`); then without duplicates and in order
+ * (`orderedCaptureDrafts`), no more than a capture makes. An answer that
+ * lists no events at all is no reading of its piece. With what may be
+ * missing: the cap's cut and the pieces not read.
  */
-export const tunedPiecesDrafts = (
-  readings: ReadonlyArray<{
-    readonly answer: unknown;
-    /** The text the model was given: what a year and a place are held to. */
-    readonly text: string;
-  }>,
+export const tunedPiecesReading = (
+  readings: PieceReadings,
   { referenceDate, timeZone }: { readonly referenceDate: string; readonly timeZone: string },
-): ReadonlyArray<QuickAddPrefill> | undefined => {
+): PiecesReading => {
   const read = readings.flatMap(({ answer, text }) => {
     const events = eventsOf(answer);
     if (events === undefined) {
@@ -283,7 +296,24 @@ export const tunedPiecesDrafts = (
       }),
     ];
   });
-  return read.length === 0 ? undefined : orderedCaptureDrafts(slotEnds(read.flat()));
+  const all = orderedCaptureDrafts(slotEnds(read.flat()));
+  return {
+    capped: all.length > MAX_CAPTURE_EVENTS,
+    drafts: all.slice(0, MAX_CAPTURE_EVENTS),
+    unread: readings.length - read.length,
+  };
+};
+
+/**
+ * The drafts of `tunedPiecesReading`; undefined when no piece was read.
+ * An empty list is a text without events.
+ */
+export const tunedPiecesDrafts = (
+  readings: PieceReadings,
+  context: { readonly referenceDate: string; readonly timeZone: string },
+): ReadonlyArray<QuickAddPrefill> | undefined => {
+  const reading = tunedPiecesReading(readings, context);
+  return reading.unread === readings.length ? undefined : reading.drafts;
 };
 
 /**

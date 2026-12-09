@@ -200,9 +200,12 @@ lines kept together, an over-long line cut). A piece after the first
 starts with the text's first lines, a line `…` and the day heading its
 rows fall under, so each row keeps its title, place, year and day (a
 text that starts with a row has no first lines to carry); a piece the
-model fails on is skipped. A capture reads at most
-`MAX_CAPTURE_CHARS` (24,000) and keeps `MAX_CAPTURE_EVENTS` (60), each
-answer `MAX_ANSWER_EVENTS` (16). The answer is
+model fails on is skipped, and a dismissed capture asks no further
+piece. A capture reads at most `MAX_CAPTURE_CHARS` (24,000) and keeps
+`MAX_CAPTURE_EVENTS` (60), each answer `MAX_ANSWER_EVENTS` (16) in up to
+1,024 tokens. When a piece was not read, the text was cut or the cap
+left events out, the drafts open as a thread with a note that says so
+(`CaptureMissing`, `captureMissingNote`), never as the text's one event. The answer is
 `{"events":[…]}`, each event in the draft's keys and written forms (its
 day as the text gives it, a last day for a stretch), and the draft's own
 code reads each as a first phrase's answer (`tunedCaptureDrafts`): an

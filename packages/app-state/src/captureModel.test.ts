@@ -2,6 +2,7 @@ import type { LanguageModel, TextRecognizer } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   applyCaptureEvent,
+  captureMissingNote,
   markCaptureRowAdded,
   runCapture,
   type CaptureEvent,
@@ -45,7 +46,7 @@ describe('runCapture', () => {
     );
     expect(events.map((event) => event.kind)).toEqual(['phase', 'review']);
     // The text that was read rides along, for the drafts' notes.
-    expect(events[1]).toMatchObject({ kind: 'review', notes: 'mail', truncated: false });
+    expect(events[1]).toMatchObject({ kind: 'review', missing: undefined, notes: 'mail' });
     expect(events[1]?.kind === 'review' && events[1].drafts.map((d) => d.title)).toEqual([
       'Standup',
       'Review',
@@ -64,6 +65,34 @@ describe('runCapture', () => {
       notes: 'Poster text',
       prefill: { title: 'Dinner' },
     });
+  });
+
+  it('shows one draft as a review, not as the only event, when some may be missing', async () => {
+    // Every piece after the first fails: the one draft found may not be the text's only event.
+    let calls = 0;
+    const failingLater: LanguageModel = {
+      generateJson: async () => {
+        calls += 1;
+        if (calls > 1) {
+          throw new Error('The app left the screen.');
+        }
+        return { events: [{ date: ahead(1), startTime: '09:00', title: 'Keynote' }] };
+      },
+      status: async () => 'ready',
+    };
+    const rows = Array.from(
+      { length: 24 },
+      (_, index) => `${String(8 + (index % 10))}:00 Talk ${String(index)}`,
+    );
+    const events = await eventsOf(failingLater, { kind: 'text', text: rows.join('\n') } as never);
+    expect(events.at(-1)).toMatchObject({ kind: 'review', missing: 'unread' });
+    expect(events.at(-1)?.kind === 'review' && events.at(-1)).toMatchObject({
+      drafts: [{ title: 'Keynote' }],
+    });
+    expect(captureMissingNote('unread')).toBe(
+      "Part of the text couldn't be read — some events may be missing.",
+    );
+    expect(captureMissingNote('capped')).toContain('only the first 60');
   });
 
   it('turns a rejection into an error, and a missing model into its own end', async () => {
@@ -88,10 +117,10 @@ describe('capture state', () => {
         { date: '2030-01-02', endTime: '01:00', isAllDay: true, startTime: '00:00', title: 'B' },
       ],
       kind: 'review',
+      missing: 'cut',
       notes: 'The mail',
-      truncated: true,
     });
-    expect(review).toMatchObject({ kind: 'review', notes: 'The mail', truncated: true });
+    expect(review).toMatchObject({ kind: 'review', missing: 'cut', notes: 'The mail' });
     const added = markCaptureRowAdded(review, 'capture-1');
     expect(added.kind === 'review' && added.rows.map((row) => row.status)).toEqual([
       'open',
