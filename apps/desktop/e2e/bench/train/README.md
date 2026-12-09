@@ -204,8 +204,12 @@ are in the head of `dataset.e2e.ts` and pass through.
   spelled out), on each prompt the app would ask of the text
   (`capturePieces` of it at `MAX_CAPTURE_CHARS`: the whole text, or one
   piece at a time, a row of `captureLabelled.jsonl` each with its
-  `piece`) and on the brief's today (`captureDateOf`). A text labelled
-  whole before v7 (a row without `piece`) keeps its label. `TRAIN_VOTES` answers are compared on
+  `piece`) and on the brief's today (`captureDateOf`). A label whose text
+  is no longer a prompt the app asks (`isCurrentLabel`: a change to the
+  cut) is dropped and its text asked again, and the export leaves such a
+  row out (`stale` in `stats.json`); a text labelled whole before v7 (a
+  row without `piece`) that the app still reads whole keeps its label.
+  `TRAIN_VOTES` answers are compared on
   the drafts the app would make of each (`captureVoteKey`: how many,
   their days, times and places; not their titles). A text that reads
   like a case of the capture bench, the blind ones too, is left out.
@@ -518,11 +522,12 @@ v6 left. Its data is v6's rows with these beside them (2026-12-09):
   v7 prompt; v6 got none of them.
 - **v6's captures labelled again**: an answer may now hold 16 events,
   not 8, and a text past 4,000 characters or ten rows is read in pieces.
-  The v6 texts whose answer stopped at the old cap, or that are now cut,
-  were labelled again (189 are now read in pieces). Counting a day
-  heading as a row (a fixtures list puts each match under its own day,
-  with no time at the start of a line) changed 432 texts' pieces, which
-  were labelled again too. 36 answers stop at the cap of 16: whole texts
+  The v6 texts whose answer stopped at the old cap were labelled again
+  (their rows taken out by hand before `captureLabel` ran, once), and so
+  were those now cut (189 are read in pieces). Counting a day heading as
+  a row (a fixtures list puts each match under its own day, with no time
+  at the start of a line) changed 432 texts' pieces, which were labelled
+  again too; `captureLabel` now does that on its own. 36 answers stop at the cap of 16: whole texts
   with more events than that, where the model learns to stop as the app
   does. The two v6 briefs that had timed out were written this time
   (`TRAIN_TIMEOUT_SECONDS`, 600 s for the long batches).
@@ -530,7 +535,10 @@ v6 left. Its data is v6's rows with these beside them (2026-12-09):
   briefs): "in my running calendar" when no such calendar is listed. The
   teacher sometimes filed such a draft in a listed name the words never
   say ("the shopping list" in Groceries); the export leaves those turns
-  out (`namesUnsaid`, 12 of them). 342 rows.
+  out (`leftOutForItsName`, 9 of them). It does so in these threads
+  only: the `calendars` and `lists` briefs ask for a name said now and
+  then in the person's other language ("my work calendar" for Arbeit),
+  which no word match tells from a guess. 342 rows.
 - **Phrases as the recognisers write them** (the `transcribed` register,
   20 briefs over ten focuses): a full stop or a comma at each pause,
   times now as words and now as digits, a name without its accents.
@@ -542,10 +550,10 @@ v6 left. Its data is v6's rows with these beside them (2026-12-09):
   Saturday", read without the word rules. The prompt lists 14 days, so
   no brief asks for more.
 
-In numbers: 26,488 rows, 25,163 to train on (11,145 first phrases,
+In numbers: 26,491 rows, 25,166 to train on (11,148 first phrases,
 5,512 later turns, 2,485 finder sentences, 2,329 questions, 3,692
-captures) and 1,325 held back (595, 288, 132, 120, 190); 13,438 English
-and 13,050 German. The longest capture row is 1,896 tokens (median 506,
+captures) and 1,325 held back (595, 288, 132, 120, 190); 13,440 English
+and 13,051 German. The longest capture row is 1,896 tokens (median 506,
 99th percentile 1,295), after the cut's change brought one of 2,353
 under the limit; the other jobs' longest is 429, as in v6. The round's
 calls: 225 to V4-Pro (1.7 million tokens written) and 13,085 to V4-Flash

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { namesUnsaid } from './namesSaid.ts';
+import { leftOutForItsName, namesUnsaid } from './namesSaid.ts';
 
 describe('namesUnsaid', () => {
   it('keeps a name said whole, in part, in lower case or inside a compound', () => {
@@ -54,5 +54,19 @@ describe('namesUnsaid', () => {
     expect(namesUnsaid({ calendar: null, list: null, title: 'Yoga' }, ['Yoga at 7'])).toBe(false);
     expect(namesUnsaid({ nothingToSchedule: true }, ['hm'])).toBe(false);
     expect(namesUnsaid(undefined, ['hm'])).toBe(false);
+  });
+
+  it('leaves a turn out only in a thread about a name the person does not have', () => {
+    const translated = { calendar: 'Arbeit' };
+    // Said in the person's other language: a word match cannot tell it from a guess, so it stays.
+    expect(leftOutForItsName('calendars', translated, ['Lunch Friday in my work calendar'])).toBe(
+      false,
+    );
+    expect(leftOutForItsName('unlisted', translated, ['Lunch Friday in my work calendar'])).toBe(
+      true,
+    );
+    expect(
+      leftOutForItsName('unlisted', { calendar: 'Arbeit' }, ['Mittag im Arbeitskalender']),
+    ).toBe(false);
   });
 });

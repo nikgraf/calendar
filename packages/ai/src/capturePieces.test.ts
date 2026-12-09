@@ -197,6 +197,22 @@ describe('capturePieces', () => {
     expect(pieces[1]?.startsWith('14:00 Talk 11')).toBe(true);
   });
 
+  it('cuts a line longer than a piece into pieces of their own', () => {
+    const sentence = 'The committee met again to talk about the season and its plans. ';
+    const line = sentence.repeat(Math.ceil(14_000 / sentence.length)).trim();
+    for (const text of [line, `Hi all,\n\n${line.slice(0, 6000)}\n\nSee you, Mia`]) {
+      const pieces = capturePieces(text);
+      expect(pieces.length).toBeGreaterThan(1);
+      for (const piece of pieces) {
+        expect(rowsOf(piece).join('\n').length).toBeLessThanOrEqual(PIECE_CHARS);
+      }
+      // Nothing is lost between the pieces: every word of the text is in one of them.
+      expect(pieces.flatMap(rowsOf).join(' ').split(/\s+/u).filter(Boolean).length).toBe(
+        text.split(/\s+/u).filter(Boolean).length,
+      );
+    }
+  });
+
   it('cuts a long text without rows at its paragraphs', () => {
     const paragraph = 'A long newsletter paragraph about the season. '.repeat(12).trim();
     const text = Array.from({ length: 10 }, () => paragraph).join('\n\n');

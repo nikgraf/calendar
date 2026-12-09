@@ -5,6 +5,7 @@ import {
   capturedLabel,
   captureExample,
   captureVoteKey,
+  isCurrentLabel,
 } from './captureLabel.ts';
 
 // A Monday; the days below are relative to it.
@@ -183,5 +184,22 @@ describe('captureExample', () => {
       ],
     });
     expect(captureExample({ answer: { found: [] }, referenceDate: TODAY, text })).toBeUndefined();
+  });
+});
+
+describe('isCurrentLabel', () => {
+  it('keeps a label while its text is still the prompt the app asks', () => {
+    expect(isCurrentLabel({ text: 'Lunch Friday at 12' }, ['Lunch Friday at 12'])).toBe(true);
+    expect(isCurrentLabel({ piece: 1, text: 'b' }, ['a', 'b'])).toBe(true);
+  });
+
+  it('leaves a label behind once the cut asks another prompt', () => {
+    // Labelled whole, now cut into pieces.
+    expect(isCurrentLabel({ text: 'a\nb' }, ['a', 'b'])).toBe(false);
+    // The piece at its index now holds other rows, or there is no such piece.
+    expect(isCurrentLabel({ piece: 1, text: 'b' }, ['a', 'b and c'])).toBe(false);
+    expect(isCurrentLabel({ piece: 2, text: 'c' }, ['a', 'b'])).toBe(false);
+    // Labelled a piece at a time, now read whole.
+    expect(isCurrentLabel({ piece: 0, text: 'a' }, ['a\nb'])).toBe(false);
   });
 });

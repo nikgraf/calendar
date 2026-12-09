@@ -120,7 +120,8 @@ const fitted = (line: string): ReadonlyArray<string> => {
 
 /**
  * The text's lines as blocks: a new one at a row, at a day heading and
- * after a blank line. A block longer than a piece is one block a line.
+ * after a blank line. A block longer than a piece is one block a line,
+ * and a line longer than a piece one block a part of it (`fitted`).
  */
 const blocksOf = (lines: ReadonlyArray<string>): ReadonlyArray<Block> => {
   const blocks: Array<{ first: number; lines: Array<string>; rows: number }> = [];
@@ -137,14 +138,18 @@ const blocksOf = (lines: ReadonlyArray<string>): ReadonlyArray<Block> => {
       current.lines.push(line);
     }
   }
+  // A block too long for a piece becomes a block a line, and a line too long for one a block
+  // a part: a group always takes its first block whole, so no block may be longer than a piece.
   return blocks.flatMap((block) =>
     charsOf(block.lines) <= PIECE_CHARS
       ? [block]
-      : block.lines.map((line, offset) => ({
-          first: block.first + offset,
-          lines: fitted(line),
-          rows: rowsOf(line),
-        })),
+      : block.lines.flatMap((line, offset) =>
+          fitted(line).map((part, at) => ({
+            first: block.first + offset,
+            lines: [part],
+            rows: at === 0 ? rowsOf(line) : 0,
+          })),
+        ),
   );
 };
 

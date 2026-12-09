@@ -76,3 +76,17 @@ export const namesUnsaid = (answer: unknown, phrases: ReadonlyArray<string>): bo
     .filter((name): name is string => typeof name === 'string' && name.trim() !== '')
     .some((name) => !nameSaid(name, said));
 };
+
+/**
+ * Whether the export leaves a turn out for the name it files the draft
+ * under (`namesUnsaid`): only in a thread about a calendar or list the
+ * person does not have (`unlisted`), where no listed name is the one said.
+ * The other briefs ask for a name said now and then in the person's other
+ * language ("my work calendar" for Arbeit), which no word match tells from
+ * a guess.
+ */
+export const leftOutForItsName = (
+  focus: string,
+  answer: unknown,
+  phrases: ReadonlyArray<string>,
+): boolean => focus === 'unlisted' && namesUnsaid(answer, phrases);

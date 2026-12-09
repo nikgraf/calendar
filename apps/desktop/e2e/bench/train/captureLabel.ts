@@ -254,6 +254,21 @@ export const captureVoteKey = (
 };
 
 /**
+ * Whether a stored capture label still holds a prompt the app would ask
+ * of its text (`capturePieces` of it): the piece at its index, or, for a
+ * text labelled whole, the text itself where the app does not cut it. A
+ * change to the cut leaves the others behind: `captureLabel` asks their
+ * text again, and the export leaves them out.
+ */
+export const isCurrentLabel = (
+  label: { readonly piece?: number | undefined; readonly text: string },
+  pieces: ReadonlyArray<string>,
+): boolean =>
+  label.piece === undefined
+    ? pieces.length === 1 && pieces[0] === label.text
+    : pieces[label.piece] === label.text;
+
+/**
  * A labelled text as a training row: the capture prompt the app sends,
  * and the teacher's answer written as the text says it (`capturedLabel`).
  * Undefined for an answer no label can be made of.

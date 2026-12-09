@@ -53,8 +53,13 @@ import {
   saidOf,
 } from './asSaid.ts';
 import { buildAskLabelPrompt } from './askLabel.ts';
-import { buildCaptureLabelPrompt, captureExample, captureVoteKey } from './captureLabel.ts';
-import { namesUnsaid } from './namesSaid.ts';
+import {
+  buildCaptureLabelPrompt,
+  captureExample,
+  captureVoteKey,
+  isCurrentLabel,
+} from './captureLabel.ts';
+import { leftOutForItsName } from './namesSaid.ts';
 import {
   buildCaptureGeneratorPrompt,
   type CaptureBrief,
@@ -1237,21 +1242,32 @@ const captureTextsToLabel = (
   return kept;
 };
 
+/** What the app's prompts would hold of a capture text, one a piece: the labels are made on those. */
+const piecesOfText = (text: string): ReadonlyArray<string> =>
+  capturePieces(prepareCaptureText(text, MAX_CAPTURE_CHARS).text);
+
 const captureLabel = async (dir: string, log: (line: string) => void): Promise<void> => {
   const path = join(dir, 'captureLabelled.jsonl');
   const votes = numberOf('TRAIN_VOTES', 1);
-  const labelled = readLines<CaptureLabelled>(path);
-  // A text labelled whole before the pieces stays as it was; one since is labelled a piece at a time.
+  const texts = captureTextsToLabel(dir, log, 'captureLabel');
+  const piecesOf = new Map(texts.map((written) => [written.id, piecesOfText(written.text)]));
+  // A label of a prompt the app no longer asks (the cut changed) goes, and its text is asked
+  // again; a text labelled whole that the app still reads whole stays as it was.
+  const stored = readLines<CaptureLabelled>(path);
+  const labelled = stored.filter((each) => {
+    const pieces = piecesOf.get(each.id);
+    return pieces === undefined || isCurrentLabel(each, pieces);
+  });
+  if (labelled.length < stored.length) {
+    writeFileSync(path, labelled.map((each) => `${JSON.stringify(each)}\n`).join(''));
+  }
   const whole = new Set(labelled.filter((each) => each.piece === undefined).map((each) => each.id));
   const done = new Set(labelled.map((each) => `${String(each.id)}:${String(each.piece)}`));
   const labeller = trainingModel('teacher', dir, 'captureLabel');
-  const todo = captureTextsToLabel(dir, log, 'captureLabel')
+  const todo = texts
     .filter((written) => !whole.has(written.id))
     .flatMap((written) =>
-      // What the app's prompts would hold of it, one a piece: the labels are made on those.
-      capturePieces(prepareCaptureText(written.text, MAX_CAPTURE_CHARS).text).map(
-        (text, piece) => ({ ...written, piece, text }),
-      ),
+      (piecesOf.get(written.id) ?? []).map((text, piece) => ({ ...written, piece, text })),
     )
     .filter((each) => !done.has(`${String(each.id)}:${String(each.piece)}`))
     .slice(0, numberOf('TRAIN_LIMIT', Number.MAX_SAFE_INTEGER));
@@ -1301,7 +1317,7 @@ const captureLabel = async (dir: string, log: (line: string) => void): Promise<v
     );
   });
   log(
-    `captureLabel: ${String(todo.length - failed)} of ${String(todo.length)} texts or pieces with ${labeller.name}, ${String(votes)} answers each, ${String(apart)} with answers apart, ${String(failed)} left for the next run, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
+    `captureLabel: ${String(todo.length - failed)} of ${String(todo.length)} texts or pieces with ${labeller.name}, ${String(votes)} answers each, ${String(apart)} with answers apart, ${String(failed)} left for the next run, ${String(done.size)} were there already, ${String(stored.length - labelled.length)} left behind by a change to the cut; ${usageLine(labeller.settle())}`,
   );
 };
 
@@ -1310,19 +1326,29 @@ const captureExamples = (
   dir: string,
   log: (line: string) => void,
 ): {
-  readonly count: Readonly<Record<'events' | 'left' | 'none' | 'texts' | 'unlabelled', number>>;
+  readonly count: Readonly<
+    Record<'events' | 'left' | 'none' | 'stale' | 'texts' | 'unlabelled', number>
+  >;
   readonly examples: ReadonlyArray<{
     readonly example: TunedExample;
     readonly id: number;
     readonly language: Language;
   }>;
 } => {
-  const kept = new Set(captureTextsToLabel(dir, log, 'export').map((text) => text.id));
-  const count = { events: 0, left: 0, none: 0, texts: 0, unlabelled: 0 };
+  const piecesOf = new Map(
+    captureTextsToLabel(dir, log, 'export').map((text) => [text.id, piecesOfText(text.text)]),
+  );
+  const count = { events: 0, left: 0, none: 0, stale: 0, texts: 0, unlabelled: 0 };
   const examples = readLines<CaptureLabelled>(join(dir, 'captureLabelled.jsonl')).flatMap(
     (labelled) => {
-      if (!kept.has(labelled.id)) {
+      const pieces = piecesOf.get(labelled.id);
+      if (pieces === undefined) {
         count.left += 1;
+        return [];
+      }
+      // A prompt the app no longer asks teaches nothing it will meet: captureLabel asks again.
+      if (!isCurrentLabel(labelled, pieces)) {
+        count.stale += 1;
         return [];
       }
       const example = captureExample(labelled);
@@ -1406,7 +1432,7 @@ const turnExample = (
   readonly forms: ReadonlyArray<SaidForm>;
   /** A later turn's label the app would hold (`worksOutDay`): left out. */
   readonly held: boolean;
-  /** A label that files the draft in a calendar or list no word said names (`namesUnsaid`): left out. */
+  /** A label filing the draft under a name nobody said, in an `unlisted` thread (`leftOutForItsName`). */
   readonly unsaid: boolean;
 } => {
   const state = turn.draft === undefined ? undefined : plainState(turn.draft);
@@ -1428,7 +1454,10 @@ const turnExample = (
       referenceDate: thread.referenceDate,
       utterance: turn.text,
     });
-  const unsaid = namesUnsaid(written?.answer ?? turn.answer, [...turn.earlier, turn.text]);
+  const unsaid = leftOutForItsName(thread.focus, written?.answer ?? turn.answer, [
+    ...turn.earlier,
+    turn.text,
+  ]);
   const example =
     turn.error === undefined && !held && !unsaid
       ? tunedExample(
