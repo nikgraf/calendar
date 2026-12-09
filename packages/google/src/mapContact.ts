@@ -56,7 +56,7 @@ export const mapPersonBirthday = (
     entries.find((entry) => entry.metadata?.primary && entry.date) ??
     entries.find((entry) => entry.date);
   const date = chosen?.date;
-  if (!date || date.month === undefined || date.day === undefined) {
+  if (date?.month === undefined || date.day === undefined) {
     return undefined;
   }
   if (date.month < 1 || date.month > 12 || date.day < 1 || date.day > 31) {

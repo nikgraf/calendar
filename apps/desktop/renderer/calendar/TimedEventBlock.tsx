@@ -89,10 +89,9 @@ function BlockText({
         className={`flex w-full items-start gap-1 text-xs leading-4 font-medium ${look.declined ? 'line-through' : ''}`}
       >
         <span
-          className="min-w-0 flex-1 overflow-hidden [overflow-wrap:anywhere]"
+          className="min-w-0 flex-1 overflow-hidden [-webkit-box-orient:vertical] [overflow-wrap:anywhere]"
           style={{
             display: '-webkit-box',
-            WebkitBoxOrient: 'vertical',
             WebkitLineClamp: Math.floor(room / TITLE_LINE),
           }}
         >

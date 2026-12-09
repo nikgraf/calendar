@@ -1172,7 +1172,7 @@ const make: Effect.Effect<
       const op = yield* pendingOpRepo.getById(opId);
       // Landed, or settled otherwise, while this waited: nothing to undo.
       // Or kept after all: the user built on what it left (`keepGivenUp`).
-      if (!op || op.discarded !== true) {
+      if (op?.discarded !== true) {
         return;
       }
       // Any failure but "gone" is no answer, a defect of the client's
@@ -1197,7 +1197,7 @@ const make: Effect.Effect<
       const settled = yield* sql.withTransaction(
         Effect.gen(function* () {
           const current = yield* pendingOpRepo.getById(opId);
-          if (!current || current.discarded !== true) {
+          if (current?.discarded !== true) {
             return undefined;
           }
           if (answer !== undefined) {
@@ -1433,7 +1433,7 @@ const make: Effect.Effect<
   const resolveConflict: EventMutationsShape['resolveConflict'] = ({ choice, opId }) =>
     Effect.gen(function* () {
       const op = yield* pendingOpRepo.getById(opId);
-      if (!op || op.conflictAt === undefined) {
+      if (op?.conflictAt === undefined) {
         return;
       }
       if (choice === 'mine') {

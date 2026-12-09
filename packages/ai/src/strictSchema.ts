@@ -13,9 +13,12 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** The schema with `null` as one more allowed value. */
 const nullable = (schema: Record<string, unknown>): Record<string, unknown> => {
   if (typeof schema['type'] === 'string' && schema['type'] !== 'object') {
+    const values: ReadonlyArray<unknown> | undefined = Array.isArray(schema['enum'])
+      ? schema['enum']
+      : undefined;
     return {
       ...schema,
-      ...(Array.isArray(schema['enum']) ? { enum: [...schema['enum'], null] } : {}),
+      ...(values === undefined ? {} : { enum: [...values, null] }),
       type: [schema['type'], 'null'],
     };
   }

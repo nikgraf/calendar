@@ -178,8 +178,7 @@ export const ownsUndo = (
   return (
     target === field &&
     text !== undefined &&
-    typing !== undefined &&
-    typing.last === text &&
+    typing?.last === text &&
     (redo || text !== typing.start || !typing.undone)
   );
 };

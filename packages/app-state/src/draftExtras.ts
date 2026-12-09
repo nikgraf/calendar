@@ -123,8 +123,7 @@ export const describeReminderChange = (
 ): ReadonlyArray<string> => {
   const labels = (minutes: ReadonlyArray<number>) =>
     minutes.map((offset) => offsetLabel(offset, isAllDay)).join(', ');
-  const cleared =
-    change.clear && applied.reminders !== undefined && applied.reminders.overrides.length === 0;
+  const cleared = change.clear && applied.reminders?.overrides.length === 0;
   return [
     ...(cleared && applied.added.length === 0 ? ['no notifications'] : []),
     ...(applied.added.length > 0

@@ -32,13 +32,13 @@ import {
   Alert,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { OwnSafeAreaView } from '../OwnSafeAreaView.ts';
 import { TaskCheck } from '../TaskCheck.tsx';
 import { SheetButton } from '../SheetButton.tsx';
 import { actionText, BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from '../theme.ts';
@@ -188,7 +188,7 @@ export function MirrorEditSheet({
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <SafeAreaView style={styles.sheet}>
+      <OwnSafeAreaView style={styles.sheet}>
         <View style={styles.sheetHeader}>
           <SheetButton ground="plain" label="Cancel" onPress={onClose} testID="mirror-cancel" />
           <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.sheetTitle}>
@@ -411,7 +411,7 @@ export function MirrorEditSheet({
           <Text style={styles.footer}>{MIRROR_COPY.sharing}</Text>
           <Text style={styles.footer}>{MIRROR_COPY.appleMarker}</Text>
         </ScrollView>
-      </SafeAreaView>
+      </OwnSafeAreaView>
     </Modal>
   );
 }

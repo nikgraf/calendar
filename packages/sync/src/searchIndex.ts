@@ -178,7 +178,7 @@ const make = Effect.gen(function* () {
   const corpus = Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis;
     const day = Math.floor(nowMs / DAY_MS);
-    if (built !== undefined && built.day === day) {
+    if (built?.day === day) {
       return built.corpus;
     }
     const before = changes;

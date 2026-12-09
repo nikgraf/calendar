@@ -28,7 +28,7 @@ export const recurrenceLabel = (spec: RecurrenceRuleSpec): string => {
         : ` on ${weekdays.map((weekday) => WEEKDAY_NAMES[weekday].long).join(', ')}`;
   } else if (days.length > 0 && spec.freq === 'monthly') {
     const [day] = days;
-    if (day !== undefined && day.ordinal !== undefined) {
+    if (day?.ordinal !== undefined) {
       const ordinal =
         ORDINAL_NAMES[day.ordinal as keyof typeof ORDINAL_NAMES] ?? String(day.ordinal);
       text += ` on the ${ordinal} ${WEEKDAY_NAMES[day.weekday].long}`;

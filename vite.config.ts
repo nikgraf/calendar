@@ -1,6 +1,7 @@
 import { recommended } from '@effect/tsgo/oxlint-presets';
 import nkzw from '@nkzw/oxlint-config';
 import { defineConfig } from 'vite-plus';
+import type { OxlintConfig } from 'vite-plus/lint';
 
 // Effect's recommended rules (@effect/tsgo, which `prepare` patches into the
 // Oxlint and the type-aware linter, tsrs, that vite-plus bundles), every one
@@ -74,6 +75,169 @@ const effect = {
   },
 };
 
+// Oxlint's own rules beyond @nkzw's config, which switches the correctness
+// category off and picks its rules one by one. First the ones that find
+// bugs here: a deprecated API, a switch that leaves out a case of its
+// union (every case is named, so a new one fails until each switch
+// handles it) and `any` reaching typed code (off where everything is
+// `any`, below). Then the correctness rules that find nothing today, kept
+// so nothing slips in (a focused or skipped test among them).
+//
+// Left off: the rules that would put a style on plain code
+// (`strict-boolean-expressions`; `prefer-nullish-coalescing`, since
+// `str || fallback` means '' too), that misread this code, or that fight
+// its async-free Effect style (`promise-function-async`, `require-await`,
+// `no-await-in-loop`). Misreading it:
+// - `no-unnecessary-condition` keeps a narrowing across an `await`, so it
+//   calls the check after one dead (`if (stopped)` once a request
+//   answers), and trusts the types over the runtime a polyfill probes;
+// - `react/no-array-index-key` finds only lists whose place is their
+//   identity: an append-only thread, a text's pieces, a month's slots;
+// - `no-misused-spread` flags `X.make({ ...x, field })`, how a Schema
+//   class is updated;
+// - Vitest's `valid-expect` and `no-standalone-expect` don't know
+//   `expect(value, message)` or `it.effect`'s generators;
+// - `exhaustive-effect-dependencies` flags the deliberate triggers
+//   `react/exhaustive-deps` accepts.
+const oxlintBeyondNkzw = [
+  // Find bugs here.
+  'typescript/no-deprecated',
+  'typescript/no-unsafe-argument',
+  'typescript/no-unsafe-assignment',
+  'typescript/no-unsafe-call',
+  'typescript/no-unsafe-member-access',
+  'typescript/no-unsafe-return',
+  'typescript/prefer-optional-chain',
+  'typescript/switch-exhaustiveness-check',
+  // Nothing to find today.
+  'block-scoped-var',
+  'no-caller',
+  'no-eval',
+  'no-extend-native',
+  'no-iterator',
+  'no-unassigned-vars',
+  'no-unneeded-ternary',
+  'no-useless-concat',
+  'no-useless-constructor',
+  'node/no-exports-assign',
+  ...[
+    'default',
+    'named',
+    'namespace',
+    'no-absolute-path',
+    'no-empty-named-blocks',
+    'no-named-as-default',
+    'no-self-import',
+  ].map((rule) => `import/${rule}`),
+  ...[
+    'alt-text',
+    'anchor-has-content',
+    'anchor-is-valid',
+    'aria-activedescendant-has-tabindex',
+    'aria-props',
+    'aria-proptypes',
+    'aria-role',
+    'aria-unsupported-elements',
+    'autocomplete-valid',
+    'heading-has-content',
+    'html-has-lang',
+    'iframe-has-title',
+    'img-redundant-alt',
+    'interactive-supports-focus',
+    'lang',
+    'media-has-caption',
+    'mouse-events-have-key-events',
+    'no-access-key',
+    'no-distracting-elements',
+    'no-interactive-element-to-noninteractive-role',
+    'no-noninteractive-element-interactions',
+    'no-noninteractive-element-to-interactive-role',
+    'no-redundant-roles',
+    'role-has-required-aria-props',
+    'role-supports-aria-props',
+    'scope',
+    'tabindex-no-positive',
+  ].map((rule) => `jsx-a11y/${rule}`),
+  ...[
+    'bad-array-method-on-arguments',
+    'bad-match-all-arg',
+    'erasing-op',
+    'no-async-endpoint-handlers',
+    'no-this-in-exported-function',
+    'only-used-in-recursion',
+  ].map((rule) => `oxc/${rule}`),
+  ...[
+    'no-multiple-resolved',
+    'no-new-statics',
+    'no-promise-in-callback',
+    'no-return-in-finally',
+    'valid-params',
+  ].map((rule) => `promise/${rule}`),
+  ...[
+    'capitalized-calls',
+    'forward-ref-uses-ref',
+    'hooks',
+    'iframe-missing-sandbox',
+    'memo-dependencies',
+    'no-did-mount-set-state',
+    'no-did-update-set-state',
+    'no-namespace',
+    'no-this-in-sfc',
+    'no-unsafe',
+    'no-unstable-nested-components',
+    'no-will-update-set-state',
+    'void-use-memo',
+  ].map((rule) => `react/${rule}`),
+  ...[
+    'no-array-delete',
+    'no-confusing-non-null-assertion',
+    'no-extraneous-class',
+    'no-for-in-array',
+    'no-generated-empty-object-type',
+    'no-implied-eval',
+    'no-meaningless-void-operator',
+    'no-this-alias',
+    'no-unsafe-unary-minus',
+    'no-useless-empty-export',
+  ].map((rule) => `typescript/${rule}`),
+  ...[
+    'no-accessor-recursion',
+    'no-array-fill-with-reference-type',
+    'no-await-in-promise-methods',
+    'no-confusing-array-with',
+    'no-empty-file',
+    'no-instanceof-builtins',
+    'no-invalid-remove-event-listener',
+    'no-new-array',
+    'no-single-promise-in-promise-methods',
+    'no-thenable',
+    'no-unnecessary-await',
+    'no-useless-error-capture-stack-trace',
+    'no-useless-fallback-in-spread',
+    'no-useless-iterator-to-array',
+    'no-useless-length-check',
+    'require-module-specifiers',
+  ].map((rule) => `unicorn/${rule}`),
+  ...[
+    'hoisted-apis-on-top',
+    'no-conditional-tests',
+    'no-disabled-tests',
+    'no-focused-tests',
+    'no-identical-title',
+    'prefer-snapshot-hint',
+    'require-awaited-expect-poll',
+    'require-local-test-context-for-concurrent-snapshots',
+    'valid-describe-callback',
+    'valid-expect-in-promise',
+    'valid-title',
+    'warn-todo',
+  ].map((rule) => `vitest/${rule}`),
+];
+const oxlint: OxlintConfig = {
+  plugins: ['jsx-a11y', 'node', 'promise', 'vitest'],
+  rules: Object.fromEntries(oxlintBeyondNkzw.map((rule) => [rule, 'error' as const])),
+};
+
 export default defineConfig({
   fmt: {
     ignorePatterns: [
@@ -94,7 +258,7 @@ export default defineConfig({
     singleQuote: true,
   },
   lint: {
-    extends: [nkzw, effect],
+    extends: [nkzw, effect, oxlint],
     ignorePatterns: [
       '.agents/',
       '.claude/',
@@ -177,6 +341,27 @@ export default defineConfig({
         files: ['scripts/*.mjs', 'scripts/*.ts'],
         rules: {
           'no-console': 'off',
+        },
+      },
+      {
+        // Plain JavaScript has no types: every value in it is `any`. Nor
+        // has Vitest's `expect.stringContaining` and the other asymmetric
+        // matchers, typed `any` so they fit any field.
+        files: [
+          '**/*.js',
+          '**/*.cjs',
+          '**/*.mjs',
+          '**/*.test.{ts,tsx}',
+          '**/*.e2e.ts',
+          '**/*.live.ts',
+          'apps/desktop/e2e/**',
+        ],
+        rules: {
+          'typescript/no-unsafe-argument': 'off',
+          'typescript/no-unsafe-assignment': 'off',
+          'typescript/no-unsafe-call': 'off',
+          'typescript/no-unsafe-member-access': 'off',
+          'typescript/no-unsafe-return': 'off',
         },
       },
       {

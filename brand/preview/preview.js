@@ -9,19 +9,19 @@ themeButtons.forEach((button) =>
   }),
 );
 
-const status = document.querySelector('#copy-status');
+const copyStatus = document.querySelector('#copy-status');
 let statusTimer;
 const copyColor = async (button) => {
   const color = button.dataset.color;
   try {
     await navigator.clipboard.writeText(color);
-    status.textContent = `Copied ${color}`;
+    copyStatus.textContent = `Copied ${color}`;
   } catch {
-    status.textContent = `Color: ${color} — select the hex value to copy it.`;
+    copyStatus.textContent = `Color: ${color} — select the hex value to copy it.`;
   }
-  status.classList.add('visible');
+  copyStatus.classList.add('visible');
   clearTimeout(statusTimer);
-  statusTimer = setTimeout(() => status.classList.remove('visible'), 2800);
+  statusTimer = setTimeout(() => copyStatus.classList.remove('visible'), 2800);
 };
 document
   .querySelectorAll('[data-color]')
@@ -46,7 +46,7 @@ const title = document.querySelector('#event-title');
 const start = document.querySelector('#event-start');
 const end = document.querySelector('#event-end');
 const calendar = document.querySelector('#event-calendar');
-const event = document.querySelector('#selected-event');
+const selectedEvent = document.querySelector('#selected-event');
 const editorStatus = document.querySelector('#editor-status');
 const eventLabel = document.querySelector('#event-label');
 const eventTime = document.querySelector('#event-time');
@@ -69,13 +69,13 @@ for (let minute = 540; minute <= 900; minute += 15) {
 function applyEvent(name, from, to, color) {
   eventLabel.textContent = name;
   eventTime.textContent = `${timeLabel(from)}–${timeLabel(to)}`;
-  event.className = `event ${color}-event selected-event`;
-  event.style.top = `${((from - 540) / 60) * 70}px`;
-  event.style.height = `${((to - from) / 60) * 70}px`;
-  event.setAttribute('aria-label', `Edit ${name}, ${eventTime.textContent}`);
+  selectedEvent.className = `event ${color}-event selected-event`;
+  selectedEvent.style.top = `${((from - 540) / 60) * 70}px`;
+  selectedEvent.style.height = `${((to - from) / 60) * 70}px`;
+  selectedEvent.setAttribute('aria-label', `Edit ${name}, ${eventTime.textContent}`);
   document.querySelector('.editor-dot').className = `editor-dot ${color}-dot`;
 }
-event.addEventListener('click', () => {
+selectedEvent.addEventListener('click', () => {
   title.focus();
   title.select();
 });

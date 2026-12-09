@@ -155,6 +155,7 @@ const run = (args: ReadonlyArray<string>): string => {
       const assets = readFileSync(0, 'utf8').split('\n').filter(Boolean);
       return betaZipsToDelete(assets, keep).join('\n');
     }
+    case undefined:
     default:
       throw new Error(
         `unknown command ${String(command)} (stamp, zip-name, manifest, newer, production, publish, notes, prune)`,

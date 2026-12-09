@@ -124,7 +124,9 @@ const withExtras = (
       next = { ...next, uninvite: names([remove[1], rest].filter(Boolean).join(', ')) };
       rest = '';
     } else if (remind?.[1]) {
-      const reminders = Array.isArray(next['reminders']) ? next['reminders'] : [];
+      const reminders: ReadonlyArray<unknown> = Array.isArray(next['reminders'])
+        ? next['reminders']
+        : [];
       next = { ...next, reminders: [...reminders, Number(remind[1])] };
     } else if (due?.[1]) {
       const date = tunedDay(due[1], today);
