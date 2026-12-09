@@ -105,13 +105,14 @@ describe('Hands-free dictation', () => {
     // One click: the first phrase makes the draft, the second moves it — no click between.
     await cdp.clickTestId('quick-add-mic');
     // Listening: a stop square where the microphone was, since a click now
-    // stops, and the line says so. In the quiet room the halo is a thin rim.
+    // stops, and the line says so. (The halo's rim in a quiet room is waited
+    // for after the phrase: here the tone is 800 ms away at most, too close
+    // to look once.)
     await cdp.waitUntil(
       ($) =>
         $.text('[data-testid="quick-add-status"]') === 'Listening… pause to send, click to stop',
     );
     expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic-stop"]'))).toBe(true);
-    expect(await cdp.evaluate(haloWithin, 1.1, 1.2)).toBe(true);
     // The phrase said: the halo swells with it.
     await cdp.waitUntil({ timeoutMs: 20_000 }, haloWithin, 1.3, 2);
     // Its words show in the thread while it is said, before it is sent.

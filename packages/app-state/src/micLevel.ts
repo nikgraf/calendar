@@ -12,17 +12,20 @@ export interface MicLevel {
 
 /** A meter and the way to move it (`useQuickAddModel` does, from the listening's levels). */
 export const createMicLevel = (): MicLevel & { readonly emit: (meter: number) => void } => {
-  const listeners = new Set<(meter: number) => void>();
+  // One entry per subscription, not per listener: a stop called again later
+  // must not end the same listener's newer subscription.
+  const subscriptions = new Set<{ readonly listener: (meter: number) => void }>();
   return {
     emit: (meter) => {
-      for (const listener of listeners) {
+      for (const { listener } of subscriptions) {
         listener(meter);
       }
     },
     subscribe: (listener) => {
-      listeners.add(listener);
+      const subscription = { listener };
+      subscriptions.add(subscription);
       return () => {
-        listeners.delete(listener);
+        subscriptions.delete(subscription);
       };
     },
   };

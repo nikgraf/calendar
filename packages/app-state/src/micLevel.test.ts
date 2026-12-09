@@ -15,15 +15,15 @@ describe('createMicLevel', () => {
     expect(other).toEqual([0.4, 0.9]);
   });
 
-  it('stops one listener without the other going with it', () => {
+  it('stops only its own subscription, also when the same listener listens again', () => {
     const level = createMicLevel();
     const heard: Array<number> = [];
     const listener = (meter: number) => heard.push(meter);
     const first = level.subscribe(listener);
     first();
-    // Stopping twice, as an effect torn down again does, takes nothing else away.
-    first();
     level.subscribe(listener);
+    // A stop called again, as an effect torn down twice does, takes nothing else away.
+    first();
     level.emit(1);
     expect(heard).toEqual([1]);
   });
