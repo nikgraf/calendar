@@ -195,12 +195,17 @@ are in the head of `dataset.e2e.ts` and pass through.
   or a screenshot, and texts with no event; two languages; short,
   middle-length and long, 15, 10 and 4 texts a brief; four rounds, each
   drawing other names, another today and three other things to cover),
-  about 2,300 texts. It is shown no case of the capture bench.
+  about 2,300 texts, and since v7 for 180 schedule briefs (six kinds of
+  schedule, each written as it reaches the app in five ways, from rows
+  as the page reader writes them to a mail; two languages, three rounds,
+  three texts a brief). It is shown no case of the capture bench.
 - `captureLabel`: V4-Flash lists each text's events through the
   teacher's capture prompt (`captureLabel.ts`: the job and its readings
-  spelled out), on the text as the app's prompt holds it
-  (`prepareCaptureText` at `TUNED_CAPTURE_TEXT_CHARS`) and on the
-  brief's today (`captureDateOf`). `TRAIN_VOTES` answers are compared on
+  spelled out), on each prompt the app would ask of the text
+  (`capturePieces` of it at `MAX_CAPTURE_CHARS`: the whole text, or one
+  piece at a time, a row of `captureLabelled.jsonl` each with its
+  `piece`) and on the brief's today (`captureDateOf`). A text labelled
+  whole before v7 (a row without `piece`) keeps its label. `TRAIN_VOTES` answers are compared on
   the drafts the app would make of each (`captureVoteKey`: how many,
   their days, times and places; not their titles). A text that reads
   like a case of the capture bench, the blind ones too, is left out.

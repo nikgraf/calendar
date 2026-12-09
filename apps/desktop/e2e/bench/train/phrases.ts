@@ -272,6 +272,43 @@ const V6_FOCUSES = {
     'an entry moved by a stretch of time from its own day. In this batch every thread has one or two follow-ups to a first phrase with a day (most of them more than two weeks ahead) that move it by days, weeks or months, later or earlier ("delay it by two weeks", "shift it a month later", "bring it forward by a week", "schieb es um drei Wochen nach hinten", "zehn Tage früher", "one week later"), now and then with a new time too; a few say the new day as a stretch from today instead ("make it in three weeks from now", "lieber in zwei Wochen")',
 } as const;
 
+/**
+ * What model v7's round adds to the draft job (beside schedules for
+ * capture): a calendar or a list the person does not have, which v6
+ * answered with one they have ("my fitness calendar" put in Work), told
+ * from one they have said as a lead-in or inside a longer word.
+ */
+const V7_FOCUSES = {
+  unlisted:
+    'which calendar or to-do list it goes in, by a name the person may not have. The person has a few calendars and to-do lists of their own; you write them for each thread (below). In half the threads the first phrase or a follow-up names a calendar or a list the person does not have, as people name one ("… in my running calendar", "add it to the chores list", "trag das in den Urlaubskalender ein", "kommt auf die Baumarktliste"), now and then one close to a name they have (a "Gym" calendar where they have "Sport", "Haushalt" where they have "Zuhause"). In the other half the phrase names one they have, said as a lead-in ("For the family calendar: piano lesson Monday at 4", "Kalender Arbeit: …"), inside a longer word ("in den Chorkalender" where the calendar is "Kirchenchor", "on my packing list" where the list is "Packing"), in lower case, or as one word of a longer name',
+} as const;
+
+/**
+ * The way of writing v7 adds: what the phone's recognisers write, which
+ * the voice cases (#385) showed the model reading other than the same
+ * words typed: a full stop before the time turned a concert's "um acht"
+ * from 20:00 into 08:00, and "Zurich" for "Zürich" kept a flight's
+ * destination in its title.
+ */
+const V7_REGISTERS = {
+  transcribed:
+    'written down by the phone\'s speech recogniser exactly as it writes what was said: a full stop or a comma wherever the speaker paused, so one phrase can come as two or three short sentences ("Lesung in der Stadtbücherei. Am Mittwoch um sieben.", "Brunch with Priya on Sunday. At eleven.", "Lena vom Bahnhof abholen, übermorgen um Viertel nach vier"); times and numbers now as words, now as digits ("um 8", "20 Uhr", "at 7 p.m.", "8:30", "am 3.", "on the 23rd"); a place or a name written as it sounds or without its accents and umlauts ("Zurich", "Malaga", "Cafe Landtmann", "Gruber Strasse"); now and then no capital and no full stop at all, or a filler word left in ("ähm", "uh"). Follow-ups are written the same way. What the phrase means is the same as if a person had typed it',
+} as const;
+
+/** The first focuses v7 writes as the recognisers write them: the ones the voice cases say. */
+const TRANSCRIBED_FOCUSES: ReadonlyArray<Brief['focus']> = [
+  'clock',
+  'errands',
+  'journeys',
+  'meals',
+  'outings',
+  'people',
+  'places',
+  'ranges',
+  'spans',
+  'todoPlaces',
+];
+
 const FOCUS_TEXT: Readonly<Record<Brief['focus'], string>> = {
   ...FOCUSES,
   ...LATER_FOCUSES,
@@ -279,11 +316,13 @@ const FOCUS_TEXT: Readonly<Record<Brief['focus'], string>> = {
   ...V3_FOCUSES,
   ...V5_FOCUSES,
   ...V6_FOCUSES,
+  ...V7_FOCUSES,
 };
 
 const REGISTER_TEXT: Readonly<Record<Brief['register'], string>> = {
   ...REGISTERS,
   ...V3_REGISTERS,
+  ...V7_REGISTERS,
 };
 
 export interface Brief {
@@ -293,9 +332,10 @@ export interface Brief {
     | keyof typeof V2_FOCUSES
     | keyof typeof V3_FOCUSES
     | keyof typeof V5_FOCUSES
-    | keyof typeof V6_FOCUSES;
+    | keyof typeof V6_FOCUSES
+    | keyof typeof V7_FOCUSES;
   readonly language: Language;
-  readonly register: keyof typeof REGISTERS | keyof typeof V3_REGISTERS;
+  readonly register: keyof typeof REGISTERS | keyof typeof V3_REGISTERS | keyof typeof V7_REGISTERS;
 }
 
 export const sortedKeys = <Key extends string>(
@@ -335,7 +375,10 @@ export const V3_BRIEFS = V2_BRIEFS + 2 * 22 + 2 * 6 * 9 - 2 * 2;
 /** How many briefs the rounds up to v5 have: v6's come after them. */
 export const V5_BRIEFS = V3_BRIEFS + 2 * 6 * 3 - 2;
 
-/** Every way of writing: the first rounds' five, and the recogniser's. */
+/** How many briefs the rounds up to v6 have: v7's come after them. */
+export const V6_BRIEFS = V5_BRIEFS + 2 * 6 * 5;
+
+/** Every way of writing up to v6: the first rounds' five, and the recogniser's. */
 const ALL_REGISTERS: ReadonlyArray<Brief['register']> = [
   ...sortedKeys(REGISTERS),
   ...sortedKeys(V3_REGISTERS),
@@ -349,7 +392,9 @@ const hasItsKind = ({ focus, register }: Brief): boolean =>
  * Every language, way of writing and focus once, each round's briefs
  * after the one before. The fourth round (v3) is every earlier focus as
  * a recogniser writes it, then its own focuses in every way of writing;
- * v5's are its own three in every way of writing, v6's its own five.
+ * v5's are its own three in every way of writing, v6's its own five;
+ * v7's its own one in every way of writing up to v6, then ten first
+ * focuses as the recognisers write them.
  */
 export const BRIEFS: ReadonlyArray<Brief> = [
   ...briefsOf(sortedKeys(FOCUSES)),
@@ -359,6 +404,8 @@ export const BRIEFS: ReadonlyArray<Brief> = [
   ...briefsOf(sortedKeys(V3_FOCUSES), ALL_REGISTERS).filter(isTyped),
   ...briefsOf(sortedKeys(V5_FOCUSES), ALL_REGISTERS).filter(hasItsKind),
   ...briefsOf(sortedKeys(V6_FOCUSES), ALL_REGISTERS),
+  ...briefsOf(sortedKeys(V7_FOCUSES), ALL_REGISTERS),
+  ...briefsOf(TRANSCRIBED_FOCUSES, sortedKeys(V7_REGISTERS)),
 ];
 
 /**
@@ -367,7 +414,7 @@ export const BRIEFS: ReadonlyArray<Brief> = [
  * one. Every other thread is given a set at export (`drawnContainers`).
  */
 export const ownsContainers = (brief: Pick<Brief, 'focus'>): boolean =>
-  brief.focus === 'calendars' || brief.focus === 'lists';
+  brief.focus === 'calendars' || brief.focus === 'lists' || brief.focus === 'unlisted';
 
 /**
  * Whether a brief's first phrase stands for an entry Ask hands on a copy
@@ -425,7 +472,23 @@ const V5_FINDER_FOCUSES = {
   bare: 'free time said without what it is for: only how long, when, on which days and between which hours. Every sentence in this batch is like that; none names an activity, a person, a place or an errand ("ninety minutes some time on Thursday", "wann sind am Dienstag zwei Stunden am Stück frei", "anything before ten on a working day", "irgendwann nächste Woche eine Dreiviertelstunde"). Mix a length or none, a day, a week or no window at all, days ruled out ("not on Mondays", "außer am Wochenende"), parts of the day and clock bounds',
 } as const;
 
-const FINDER_FOCUS_TEXT = { ...FINDER_FOCUSES, ...V5_FINDER_FOCUSES } as const;
+/**
+ * What model v7's round adds to find a time: a stretch of days ahead and
+ * every day but some, which v6 read short without the word rules ("the
+ * next two weeks" ending on next week's Sunday) or not at all ("jeden
+ * Tag außer Sonntag" keeping Sunday). Never past two weeks: the prompt
+ * shows 14 days to pick the window's from.
+ */
+const V7_FINDER_FOCUSES = {
+  coming:
+    'when to look said as a stretch of days ahead, or as all days but some. Every sentence in this batch has one of them: the next two weeks, a fortnight, the coming ten or 14 days, never longer than two weeks ("sometime over the next ten days", "within the coming fortnight", "in den nächsten 14 Tagen", "die kommenden zwei Wochen", "in the next week and a half"), or all days but one or two weekdays ("any day but Saturday", "Monday to Sunday apart from Wednesday", "täglich außer samstags", "alle Tage außer montags und freitags"); mixed with a length or none, a part of the day or clock bounds, and what the time is for or nothing',
+} as const;
+
+const FINDER_FOCUS_TEXT = {
+  ...FINDER_FOCUSES,
+  ...V5_FINDER_FOCUSES,
+  ...V7_FINDER_FOCUSES,
+} as const;
 
 export interface FinderBrief {
   readonly focus: keyof typeof FINDER_FOCUS_TEXT;
@@ -443,10 +506,14 @@ const finderBriefsOf = (focuses: ReadonlyArray<FinderBrief['focus']>): ReadonlyA
 /** How many finder briefs models v2 to v4 had. */
 export const V4_FINDER_BRIEFS = 2 * 5 * 8;
 
-/** Every language, way of writing and finder focus once, v5's after the earlier ones. */
+/** How many finder briefs models v5 and v6 had. */
+export const V6_FINDER_BRIEFS = V4_FINDER_BRIEFS + 2 * 5;
+
+/** Every language, way of writing and finder focus once, each round's after the earlier ones. */
 export const FINDER_BRIEFS: ReadonlyArray<FinderBrief> = [
   ...finderBriefsOf(sortedKeys(FINDER_FOCUSES)),
   ...finderBriefsOf(sortedKeys(V5_FINDER_FOCUSES)),
+  ...finderBriefsOf(sortedKeys(V7_FINDER_FOCUSES)),
 ];
 
 /**

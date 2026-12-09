@@ -16,11 +16,12 @@ import {
   type AskTurn,
   buildTunedAskPrompt,
   buildTunedFinderPrompt,
+  capturePieces,
   type LanguageModel,
   prepareCaptureText,
   tunedAskAnswer,
   tunedCaptureAnswer,
-  TUNED_CAPTURE_TEXT_CHARS,
+  MAX_CAPTURE_CHARS,
   type TunedContainers,
   tunedFinderAnswer,
   worksOutDay,
@@ -184,7 +185,8 @@ import { agreedAnswer } from './votes.ts';
  * TRAIN_LIMIT how many briefs or threads a step takes
  * (all), TRAIN_CONCURRENCY how many threads run at once (8), TRAIN_VOTES
  * how many times the teacher answers each turn (1; model v3's labels: 3),
- * TRAIN_FROM_BRIEF the first brief whose threads `label` takes (0).
+ * TRAIN_FROM_BRIEF the first brief whose threads `label` takes (0),
+ * TRAIN_TIMEOUT_SECONDS how long one answer may take (600).
  * Never part of `pnpm test`: it skips itself unless TRAIN_DATA is set.
  */
 
@@ -225,7 +227,12 @@ const trainingModel = (role: Role, dir: string, step: string) => {
     openAiExtra(
       process.env[role === 'generator' ? 'TRAIN_GENERATOR_EXTRA' : 'TRAIN_TEACHER_EXTRA'],
     ),
-    { jsonMode: openAiJsonMode(process.env['TRAIN_OPENAI_JSON'] ?? 'object'), onUsage },
+    {
+      jsonMode: openAiJsonMode(process.env['TRAIN_OPENAI_JSON'] ?? 'object'),
+      onUsage,
+      // A batch of long texts runs past the bench's two minutes.
+      timeoutMs: numberOf('TRAIN_TIMEOUT_SECONDS', 600) * 1000,
+    },
   );
   // No address outside the example domains reaches a file, whatever the brief told the model.
   const model: LanguageModel = {
@@ -1151,12 +1158,17 @@ interface CaptureText extends CaptureBrief {
   readonly text: string;
 }
 
-/** A capture text with the teacher's answer: the text as the prompt holds it. */
+/**
+ * A capture text with the teacher's answer: the text as the prompt holds
+ * it. Since v7 one row a piece (`capturePieces`), `piece` its index; a
+ * row without one is a text labelled whole before, kept as it was.
+ */
 interface CaptureLabelled extends CaptureBrief {
   readonly agreed?: number;
   readonly answer: unknown;
   readonly briefIndex: number;
   readonly id: number;
+  readonly piece?: number;
   readonly referenceDate: string;
   readonly text: string;
   readonly votes?: ReadonlyArray<unknown>;
@@ -1227,18 +1239,26 @@ const captureTextsToLabel = (
 const captureLabel = async (dir: string, log: (line: string) => void): Promise<void> => {
   const path = join(dir, 'captureLabelled.jsonl');
   const votes = numberOf('TRAIN_VOTES', 1);
-  const done = new Set(readLines<CaptureLabelled>(path).map((text) => text.id));
+  const labelled = readLines<CaptureLabelled>(path);
+  // A text labelled whole before the pieces stays as it was; one since is labelled a piece at a time.
+  const whole = new Set(labelled.filter((each) => each.piece === undefined).map((each) => each.id));
+  const done = new Set(labelled.map((each) => `${String(each.id)}:${String(each.piece)}`));
   const labeller = trainingModel('teacher', dir, 'captureLabel');
   const todo = captureTextsToLabel(dir, log, 'captureLabel')
-    .filter((text) => !done.has(text.id))
+    .filter((written) => !whole.has(written.id))
+    .flatMap((written) =>
+      // What the app's prompts would hold of it, one a piece: the labels are made on those.
+      capturePieces(prepareCaptureText(written.text, MAX_CAPTURE_CHARS).text).map(
+        (text, piece) => ({ ...written, piece, text }),
+      ),
+    )
+    .filter((each) => !done.has(`${String(each.id)}:${String(each.piece)}`))
     .slice(0, numberOf('TRAIN_LIMIT', Number.MAX_SAFE_INTEGER));
   let failed = 0;
   let apart = 0;
   await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (written) => {
-    const { briefIndex, id, text: generated, ...brief } = written;
+    const { briefIndex, id, piece, text, ...brief } = written;
     const referenceDate = captureDateOf(briefIndex);
-    // What the app's prompt would hold of it: the label is made on that.
-    const { text } = prepareCaptureText(generated, TUNED_CAPTURE_TEXT_CHARS);
     const prompt = buildCaptureLabelPrompt({ referenceDate, text });
     const answerOnce = async (): Promise<unknown> => {
       try {
@@ -1272,6 +1292,7 @@ const captureLabel = async (dir: string, log: (line: string) => void): Promise<v
         answer,
         briefIndex,
         id,
+        piece,
         referenceDate,
         text,
         ...(votes > 1 ? { votes: answered } : {}),
@@ -1279,7 +1300,7 @@ const captureLabel = async (dir: string, log: (line: string) => void): Promise<v
     );
   });
   log(
-    `captureLabel: ${String(todo.length - failed)} of ${String(todo.length)} texts with ${labeller.name}, ${String(votes)} answers a text, ${String(apart)} with answers apart, ${String(failed)} left for the next run, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
+    `captureLabel: ${String(todo.length - failed)} of ${String(todo.length)} texts or pieces with ${labeller.name}, ${String(votes)} answers each, ${String(apart)} with answers apart, ${String(failed)} left for the next run, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
   );
 };
 
