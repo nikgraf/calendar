@@ -10,9 +10,11 @@ import {
   Account,
   APPLE_CALENDAR_ACCOUNT_ID,
   encodeMirrorUrl,
+  EventReminders,
   mirrorKeyHash,
   mirrorTag,
   plainDateToUtcMs,
+  ReminderOverride,
   Temporal,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, reposLayer, runMigrations } from '@calendar/db';
@@ -454,7 +456,7 @@ describe('Apple Calendar mutations', () => {
         mutations.updateEvent({
           accountId: APPLE_CALENDAR_ACCOUNT_ID,
           calendarId: 'ek-home',
-          changes: { reminders: { overrides: [], useDefault: true } },
+          changes: { reminders: new EventReminders({ overrides: [], useDefault: true }) },
           eventId: 'ek-single',
         }),
       );
@@ -462,7 +464,10 @@ describe('Apple Calendar mutations', () => {
       const email = yield* Effect.flip(
         mutations.createEvent({
           ...base,
-          reminders: { overrides: [{ method: 'email', minutes: 30 }], useDefault: false },
+          reminders: new EventReminders({
+            overrides: [new ReminderOverride({ method: 'email', minutes: 30 })],
+            useDefault: false,
+          }),
         }),
       );
       expect(email).toMatchObject({ field: 'reminders.email', provider: 'apple' });

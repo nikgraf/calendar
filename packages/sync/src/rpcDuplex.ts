@@ -29,6 +29,8 @@ export const duplexServerProtocol = (
   Layer.effect(RpcServer.Protocol)(
     RpcServer.Protocol.make((writeRequest) =>
       Effect.gen(function* () {
+        const effectContext = yield* Effect.context<never>();
+
         const serialization = yield* RpcSerialization.RpcSerialization;
         const disconnects = yield* Queue.make<number>();
         const parsers = new Map<number, ReturnType<typeof serialization.makeUnsafe>>();
@@ -46,7 +48,7 @@ export const duplexServerProtocol = (
         transport.onFrame((clientId, data) => {
           clients.add(clientId);
           for (const message of parserFor(clientId).decode(data)) {
-            Effect.runFork(writeRequest(clientId, message as FromClientEncoded));
+            Effect.runForkWith(effectContext)(writeRequest(clientId, message as FromClientEncoded));
           }
         });
         transport.onDisconnect((clientId) => {
@@ -92,6 +94,8 @@ export const duplexClientProtocol = (
   Layer.effect(RpcClient.Protocol)(
     RpcClient.Protocol.make((writeResponse, clientIds) =>
       Effect.gen(function* () {
+        const effectContext = yield* Effect.context<never>();
+
         const serialization = yield* RpcSerialization.RpcSerialization;
         const parser = serialization.makeUnsafe();
         const requestClientMap = new Map<string, number>();
@@ -105,12 +109,12 @@ export const duplexClientProtocol = (
                 requestClientMap.delete(String(response.requestId));
               }
               if (clientId !== undefined) {
-                Effect.runFork(writeResponse(clientId, response));
+                Effect.runForkWith(effectContext)(writeResponse(clientId, response));
                 continue;
               }
             }
             for (const clientId of clientIds) {
-              Effect.runFork(writeResponse(clientId, response));
+              Effect.runForkWith(effectContext)(writeResponse(clientId, response));
             }
           }
         });

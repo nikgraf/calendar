@@ -163,7 +163,7 @@ const alternativeCandidates = (
       (reading) =>
         geo.resolve({ limit: CANDIDATE_LIMIT, query: reading, region }).pipe(
           Effect.timeout(wait ?? 0),
-          Effect.catch(() => Effect.succeed([])),
+          Effect.orElseSucceed(() => []),
           Effect.map((hits) =>
             rankFoundPlaces(reading, hits, region, { alike: true })
               .filter(({ match }) => match !== 'search')
@@ -314,7 +314,7 @@ export const locationHandlers: Pick<
           ? Effect.succeed([])
           : geo.resolve({ limit: CANDIDATE_LIMIT, query: location, region }).pipe(
               Effect.timeout(wait),
-              Effect.catch(() => Effect.succeed([])),
+              Effect.orElseSucceed(() => []),
             );
       // The rows within the same budget, each kept as it resolves: one
       // that stalls costs itself, not the ones that answered. In the
@@ -337,13 +337,13 @@ export const locationHandlers: Pick<
                             ? Effect.void
                             : Ref.update(resolved, (byRow) => new Map(byRow).set(index, place));
                         }),
-                        Effect.catch(() => Effect.void),
+                        Effect.ignore,
                       ),
                   { concurrency: 'unbounded', discard: true },
                 ),
               ),
               Effect.timeout(wait),
-              Effect.catch(() => Effect.void),
+              Effect.ignore,
               Effect.flatMap(() => Ref.get(resolved)),
               Effect.map((byRow) =>
                 [...byRow.entries()].sort(([a], [b]) => a - b).map(([, place]) => place),
@@ -480,7 +480,7 @@ export const locationHandlers: Pick<
       const wanted = clamp(limit ?? DEFAULT_PLACE_LIMIT, 1, 10);
       const rows = yield* geo
         .search({ limit: wanted, query, region })
-        .pipe(Effect.catch(() => Effect.succeed(undefined)));
+        .pipe(Effect.orElseSucceed(() => undefined));
       if (rows === undefined) {
         return [];
       }
@@ -508,7 +508,7 @@ export const locationHandlers: Pick<
       // that the text names go first.
       const found = yield* geo.resolve({ limit: CANDIDATE_LIMIT, query, region }).pipe(
         Effect.timeout(TYPEAHEAD_SEARCH_TIMEOUT),
-        Effect.catch(() => Effect.succeed([])),
+        Effect.orElseSucceed(() => []),
       );
       return withFoundSuggestions(rows, rankFoundPlaces(query, found, region), wanted);
     }),

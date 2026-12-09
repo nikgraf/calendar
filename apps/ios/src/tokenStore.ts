@@ -34,7 +34,10 @@ export const makeKeychainTokenStore = (storage: KeychainStorage): Layer.Layer<To
     get: (accountId) => Effect.promise(async () => decode(await storage.get(tokenKey(accountId)))),
     remove: (accountId) => Effect.promise(() => storage.delete(tokenKey(accountId))),
     set: (accountId, tokens) =>
-      Effect.promise(() =>
-        storage.set(tokenKey(accountId), JSON.stringify(Schema.encodeSync(TokenSet)(tokens))),
+      Schema.encodeEffect(TokenSet)(tokens).pipe(
+        Effect.orDie,
+        Effect.flatMap((encoded) =>
+          Effect.promise(() => storage.set(tokenKey(accountId), JSON.stringify(encoded))),
+        ),
       ),
   });

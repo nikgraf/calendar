@@ -52,12 +52,10 @@ const ruleWrite = (
       first.timeZone ?? deviceTimeZone(),
     );
     if (converted.unsupported.length > 0) {
-      return yield* Effect.fail(
-        new UnsupportedForProviderError({
-          field: `recurrence (${converted.unsupported.join(', ')})`,
-          provider: 'apple',
-        }),
-      );
+      return yield* new UnsupportedForProviderError({
+        field: `recurrence (${converted.unsupported.join(', ')})`,
+        provider: 'apple',
+      });
     }
     return { recurrence: converted.rules };
   });
@@ -176,19 +174,15 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
     createEvent: (draft) =>
       Effect.gen(function* () {
         if (draft.attendees !== undefined && draft.attendees.length > 0) {
-          return yield* Effect.fail(
-            new UnsupportedForProviderError({ field: 'attendees', provider: 'apple' }),
-          );
+          return yield* new UnsupportedForProviderError({ field: 'attendees', provider: 'apple' });
         }
         yield* rejectUnsupportedReminders(draft.reminders);
         const converted = draftToEventWrite(draft, deviceTimeZone());
         if (converted._tag === 'unsupported') {
-          return yield* Effect.fail(
-            new UnsupportedForProviderError({
-              field: `recurrence (${converted.parts.join(', ')})`,
-              provider: 'apple',
-            }),
-          );
+          return yield* new UnsupportedForProviderError({
+            field: `recurrence (${converted.parts.join(', ')})`,
+            provider: 'apple',
+          });
         }
         const created = yield* client.create({
           calendarId: draft.calendarId,
@@ -221,7 +215,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
             // far as the delete does; a miss is refused, whatever its reason.
             const ref = { id: masterId, originalStartUtc };
             if ((yield* findAppleOccurrence(client, ref)) === undefined) {
-              return yield* Effect.fail(new EventNotFoundError({ eventId: masterId }));
+              return yield* new EventNotFoundError({ eventId: masterId });
             }
             // Removed elsewhere since that read: nothing left to do.
             yield* goneIsDone(
@@ -243,7 +237,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
       Effect.gen(function* () {
         const normalized = normalizeHexColor(colorHex);
         if (!normalized) {
-          return yield* Effect.fail(new InvalidColorError({ colorHex }));
+          return yield* new InvalidColorError({ colorHex });
         }
         yield* client.setColor({ calendarId, colorHex: normalized });
         // The next calendar pass re-reads the color anyway; this shows it now.
@@ -256,7 +250,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
         yield* rejectUnsupportedReminders(changes.reminders);
         if (changes.recurrence !== undefined) {
           // A single event does not become a series through an update.
-          return yield* Effect.fail(new RecurringEditUnsupportedError({ eventId }));
+          return yield* new RecurringEditUnsupportedError({ eventId });
         }
         yield* client.update({
           changes: toEventWrite(changes),
@@ -271,7 +265,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
         yield* rejectUnsupportedReminders(changes.reminders);
         if (scope === 'instance' && changes.recurrence !== undefined) {
           // One occurrence cannot carry its own rule.
-          return yield* Effect.fail(new RecurringEditUnsupportedError({ eventId: masterId }));
+          return yield* new RecurringEditUnsupportedError({ eventId: masterId });
         }
         // The series keeps its kind, like a Google one (RecurringAllDaySwitchError).
         // A rule edit needs the series too: its kind and zone shape the rules.
@@ -280,7 +274,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
             ? yield* client.series({ id: appleSeriesId(masterId) })
             : undefined;
         if (changes.isAllDay !== undefined && changes.isAllDay !== series?.first.isAllDay) {
-          return yield* Effect.fail(new RecurringAllDaySwitchError({ eventId: masterId }));
+          return yield* new RecurringAllDaySwitchError({ eventId: masterId });
         }
         if (scope !== 'series' || !series) {
           const rule = series ? yield* ruleWrite(changes, series.first) : {};

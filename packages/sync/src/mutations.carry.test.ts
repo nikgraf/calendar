@@ -1,5 +1,12 @@
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
-import { Account, CalendarInfo, EventRecord, GeoLocation } from '@calendar/core';
+import {
+  Account,
+  CalendarInfo,
+  EventRecord,
+  EventReminders,
+  GeoLocation,
+  ReminderOverride,
+} from '@calendar/core';
 import {
   AccountRepo,
   CalendarRepo,
@@ -680,7 +687,12 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       const at = { accountId: 'acc-1', calendarId: 'cal-1', masterId: 'master1' };
       yield* mutations.updateRecurring({
         ...at,
-        changes: { reminders: { overrides: [{ method: 'popup', minutes: 5 }], useDefault: false } },
+        changes: {
+          reminders: new EventReminders({
+            overrides: [new ReminderOverride({ method: 'popup', minutes: 5 })],
+            useDefault: false,
+          }),
+        },
         originalStartUtc: master.startUtc,
         scope: 'series',
       });

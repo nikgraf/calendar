@@ -164,14 +164,12 @@ const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
         );
       }
       if (!iosClientId) {
-        return yield* Effect.fail(
-          new OAuthNotConfiguredError({
-            message:
-              'Google OAuth is not configured. Set the iOS OAuth client id ' +
-              '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
-              "variant's in apps/ios/app.config.js) and rebuild.",
-          }),
-        );
+        return yield* new OAuthNotConfiguredError({
+          message:
+            'Google OAuth is not configured. Set the iOS OAuth client id ' +
+            '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
+            "variant's in apps/ios/app.config.js) and rebuild.",
+        });
       }
       const tokenManager = yield* TokenManager;
       const grant = yield* Effect.tryPromise({

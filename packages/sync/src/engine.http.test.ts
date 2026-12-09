@@ -102,7 +102,7 @@ const writeStatus = <A, E extends { readonly _tag: string }>(
   effect: Effect.Effect<A, E, GoogleCalendarClient>,
 ): Effect.Effect<number, E, GoogleCalendarClient> =>
   effect.pipe(
-    Effect.map(() => 200),
+    Effect.as(200),
     Effect.catchIf(
       (error): error is E & { readonly status: number } => error._tag === 'GoogleApiError',
       (error) => Effect.succeed(error.status),
@@ -904,7 +904,7 @@ const twoCalendars = () =>
 
 const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
-    Effect.map(() => 'ok'),
+    Effect.as('ok'),
     Effect.catch((error: E) => Effect.succeed(error._tag)),
   );
 

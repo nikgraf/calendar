@@ -39,12 +39,12 @@ const Repeat = Schema.Struct({
    * part of what is checked: the first Friday is not the last one.
    */
   byDay: Schema.optional(Schema.Array(Schema.String)),
-  count: Schema.optional(Schema.Number),
+  count: Schema.optional(Schema.Finite),
   freq: Schema.Literals(['daily', 'monthly', 'weekly', 'yearly']),
   /** Absent reads as 1. */
-  interval: Schema.optional(Schema.Number),
+  interval: Schema.optional(Schema.Finite),
   /** The month (1–12) the repeat ends in: never a literal date. */
-  untilMonth: Schema.optional(Schema.Number),
+  untilMonth: Schema.optional(Schema.Finite),
 });
 
 export const Expectation = Schema.Struct({
@@ -69,9 +69,9 @@ export const Expectation = Schema.Struct({
    * next such day from today on; a later turn may keep the month of the
    * draft it changes instead.
    */
-  dayOfMonth: Schema.optional(Schema.Number),
+  dayOfMonth: Schema.optional(Schema.Finite),
   /** Days from today the draft lands on (0 today, 1 tomorrow). */
-  dayOffset: Schema.optional(Schema.Number),
+  dayOffset: Schema.optional(Schema.Finite),
   /** `HH:MM`; a task has no end. */
   endTime: Schema.optional(Schema.String),
   /**
@@ -79,7 +79,7 @@ export const Expectation = Schema.Struct({
    * said by its weekday ("until Friday"): how many days that is from the
    * start moves with the day the bench runs on, which `spanDays` cannot say.
    */
-  endWeekday: Schema.optional(Schema.Number),
+  endWeekday: Schema.optional(Schema.Finite),
   guests: Schema.optional(Guests),
   isAllDay: Schema.optional(Schema.Boolean),
   kind: Schema.optional(Schema.Literals(['event', 'task'])),
@@ -90,7 +90,7 @@ export const Expectation = Schema.Struct({
   /** The whole location, compared folded: for a turn that must not keep what was there. */
   locationIs: Schema.optional(Schema.String),
   /** The month (1–12) a date said with its month lands in: the next such month, like `dayOfMonth`. */
-  month: Schema.optional(Schema.Number),
+  month: Schema.optional(Schema.Finite),
   /** Folded text the notes must contain. */
   notes: Schema.optional(Schema.String),
   /**
@@ -104,11 +104,11 @@ export const Expectation = Schema.Struct({
   /** The turn must be refused (an empty phrase, an end before its start). */
   rejected: Schema.optional(Schema.Boolean),
   /** Notifications as minutes before the start, in any order. */
-  reminders: Schema.optional(Schema.Array(Schema.Number)),
+  reminders: Schema.optional(Schema.Array(Schema.Finite)),
   /** `null` for no repeat at all. */
   repeat: Schema.optional(Schema.NullOr(Repeat)),
   /** Days from the day it starts to the day it ends: 1 for an event that ends after midnight, 0 for one day. */
-  spanDays: Schema.optional(Schema.Number),
+  spanDays: Schema.optional(Schema.Finite),
   /** `HH:MM`; a task's own time. */
   startTime: Schema.optional(Schema.String),
   /** The whole title, compared folded (case, accents, ß); several are the titles a person would accept. */
@@ -116,7 +116,7 @@ export const Expectation = Schema.Struct({
   /** Folded text the title must contain. */
   titleIncludes: Schema.optional(Schema.String),
   /** ISO weekday (1 Monday … 7 Sunday) the draft lands on. */
-  weekday: Schema.optional(Schema.Number),
+  weekday: Schema.optional(Schema.Finite),
 });
 
 export type Expectation = typeof Expectation.Type;

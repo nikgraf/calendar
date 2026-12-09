@@ -18,8 +18,8 @@ export { type GeoRegion, PlaceSuggestion };
 /** A resolved place: coordinates plus MapKit's name and address. */
 export const GeoPlaceJson = Schema.Struct({
   address: Schema.optional(Schema.String),
-  lat: Schema.Number,
-  lng: Schema.Number,
+  lat: Schema.Finite,
+  lng: Schema.Finite,
   name: Schema.optional(Schema.String),
 });
 export type GeoPlaceJson = typeof GeoPlaceJson.Type;

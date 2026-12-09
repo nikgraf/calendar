@@ -48,9 +48,9 @@ export const DEFAULT_BIRTHDAY_REMINDER_SETTINGS: BirthdayReminderSettings = {
  * in the address book drops it.
  */
 export const BirthdayReminderOverride = Schema.Struct({
-  day: Schema.Number,
+  day: Schema.Finite,
   displayName: Schema.String,
-  month: Schema.Number,
+  month: Schema.Finite,
   reminders: Schema.Array(BirthdayReminder),
 });
 export type BirthdayReminderOverride = typeof BirthdayReminderOverride.Type;

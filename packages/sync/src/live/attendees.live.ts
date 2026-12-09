@@ -74,7 +74,7 @@ describe('live Google: attendees', () => {
           response: 'tentative',
         })
         .pipe(
-          Effect.map(() => 'responded'),
+          Effect.as('responded'),
           Effect.catchTag('NotAttendeeError', () => Effect.succeed('not an attendee')),
         );
       expect(outcome).toBe('not an attendee');

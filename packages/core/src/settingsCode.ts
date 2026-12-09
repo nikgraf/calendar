@@ -42,14 +42,18 @@ export const MAX_CODE_LENGTH = Math.ceil(((MAX_INFLATED_BYTES + 1024) * 8) / 5);
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
-export class SettingsCodeError extends Schema.Error<SettingsCodeError>('core/SettingsCodeError')({
+export class SettingsCodeError extends Schema.Error<
+  SettingsCodeError,
+  { readonly brand: unique symbol }
+>('core/SettingsCodeError')({
   message: Schema.String,
 }) {}
 
 /** The code does not fit one QR code; its text still copies. */
-export class SettingsCodeTooLargeError extends Schema.Error<SettingsCodeTooLargeError>(
-  'core/SettingsCodeTooLargeError',
-)({ length: Schema.Number }) {}
+export class SettingsCodeTooLargeError extends Schema.Error<
+  SettingsCodeTooLargeError,
+  { readonly brand: unique symbol }
+>('core/SettingsCodeTooLargeError')({ length: Schema.Finite }) {}
 
 /** RFC 4648 base32 without `=` padding. */
 export const base32Encode = (bytes: Uint8Array): string => {

@@ -166,9 +166,11 @@ export const deletedStatus = (
 ): Effect.Effect<string> =>
   scratch.getEvent(calendarId, eventId).pipe(
     Effect.map((event) => event.status ?? 'confirmed'),
-    Effect.catchTag('LiveGoogleError', (error) => Effect.succeed(`http ${httpStatus(error)}`)),
-    Effect.catchTag('ReauthRequiredError', () => Effect.succeed('reauth')),
-    Effect.catchTag('TokenRefreshError', () => Effect.succeed('reauth')),
+    Effect.catchTags({
+      LiveGoogleError: (error) => Effect.succeed(`http ${httpStatus(error)}`),
+      ReauthRequiredError: () => Effect.succeed('reauth'),
+      TokenRefreshError: () => Effect.succeed('reauth'),
+    }),
   );
 
 export const GONE = new Set(['cancelled', 'http 404', 'http 410']);

@@ -62,13 +62,14 @@ describe.skipIf(!LIVE)('Google live (real account)', { retry: 0, timeout: 120_00
     google((scratch) =>
       scratch.getEvent(calendarId, eventId).pipe(
         Effect.map((event) => event.status ?? 'confirmed'),
-        Effect.catchTag('LiveGoogleError', (error) =>
-          Effect.succeed(
-            `http ${error.cause instanceof LiveScratchError ? error.cause.status : '?'}`,
-          ),
-        ),
-        Effect.catchTag('ReauthRequiredError', () => Effect.succeed('reauth')),
-        Effect.catchTag('TokenRefreshError', () => Effect.succeed('reauth')),
+        Effect.catchTags({
+          LiveGoogleError: (error) =>
+            Effect.succeed(
+              `http ${error.cause instanceof LiveScratchError ? error.cause.status : '?'}`,
+            ),
+          ReauthRequiredError: () => Effect.succeed('reauth'),
+          TokenRefreshError: () => Effect.succeed('reauth'),
+        }),
       ),
     );
 

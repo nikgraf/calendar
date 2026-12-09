@@ -70,8 +70,11 @@ describe('moveLoss', () => {
       'Moving this event to another account drops 1 email reminder.',
     );
     expect(
-      moveLoss({ isAllDay: false, reminders: { ...reminders, useDefault: true } }, toApple, 0)
-        .emailReminders,
+      moveLoss(
+        { isAllDay: false, reminders: new EventReminders({ ...reminders, useDefault: true }) },
+        toApple,
+        0,
+      ).emailReminders,
     ).toBe(0);
     expect(
       moveLoss(

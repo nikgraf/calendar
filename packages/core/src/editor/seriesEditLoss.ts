@@ -12,9 +12,9 @@ import { Schema } from 'effect';
  */
 export const SeriesEditLoss = Schema.Struct({
   /** Occurrences edited on their own that go back to the series' plain ones. */
-  changed: Schema.Number,
+  changed: Schema.Finite,
   /** Occurrences deleted on their own that the series draws again. */
-  deleted: Schema.Number,
+  deleted: Schema.Finite,
 });
 export type SeriesEditLoss = typeof SeriesEditLoss.Type;
 

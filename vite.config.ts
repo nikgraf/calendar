@@ -1,5 +1,19 @@
+import { recommended } from '@effect/tsgo/oxlint-presets';
 import nkzw from '@nkzw/oxlint-config';
 import { defineConfig } from 'vite-plus';
+
+// Effect's recommended rules (@effect/tsgo, which `prepare` patches into the
+// Oxlint and tsgolint that vite-plus bundles), every one an error: the
+// preset makes most of them warnings, and `vp check` passes on warnings.
+const effect = {
+  ...recommended,
+  rules: Object.fromEntries(
+    Object.entries(recommended.rules ?? {}).map(([rule, level]) => [
+      rule,
+      level === 'warn' ? 'error' : level,
+    ]),
+  ),
+};
 
 export default defineConfig({
   fmt: {
@@ -21,7 +35,7 @@ export default defineConfig({
     singleQuote: true,
   },
   lint: {
-    extends: [nkzw],
+    extends: [nkzw, effect],
     ignorePatterns: [
       '.agents/',
       '.claude/',
@@ -112,6 +126,13 @@ export default defineConfig({
       // `scripts/complexityCap.test.ts` fails on a directive that names the
       // rule, and `unicorn/no-abusive-eslint-disable` on one that names none.
       complexity: ['error', { max: 40 }],
+      // A seam's members stay calls (`client.listLists()`): the bridge, its
+      // fake and every caller share that one shape, and turning a thunk into
+      // a value would run an implementation's eager work at construction.
+      'effecttsgo/lazy-effect': 'off',
+      // The rpc, sql and reactivity modules are `@stability unstable` by
+      // design; Effect is pinned exactly so a minor cannot move them.
+      'effecttsgo/unstable-api-usage': 'off',
       'typescript/await-thenable': 'error',
       'typescript/no-base-to-string': 'error',
       // A write left running: Expo SDK 58's File.write turned async and three

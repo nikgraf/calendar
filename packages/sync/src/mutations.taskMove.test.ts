@@ -1423,7 +1423,7 @@ describe('what a task copy came from, past the paths that end it', () => {
           Effect.gen(function* () {
             yield* Deferred.succeed(sent, undefined);
             yield* Deferred.await(answer);
-            return yield* Effect.fail(new NotFoundError({ resource: 'task list' }));
+            return yield* new NotFoundError({ resource: 'task list' });
           }),
       };
       yield* Effect.gen(function* () {

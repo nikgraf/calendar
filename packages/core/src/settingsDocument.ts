@@ -158,11 +158,12 @@ export const SettingsSection = Schema.Literals([
 ]);
 export type SettingsSection = typeof SettingsSection.Type;
 
-export class SettingsParseError extends Schema.Error<SettingsParseError>('core/SettingsParseError')(
-  {
-    message: Schema.String,
-  },
-) {}
+export class SettingsParseError extends Schema.Error<
+  SettingsParseError,
+  { readonly brand: unique symbol }
+>('core/SettingsParseError')({
+  message: Schema.String,
+}) {}
 
 const decodeDocument = Schema.decodeUnknownEffect(SettingsDocument);
 
@@ -362,7 +363,7 @@ export const SettingsImportSummary = Schema.Struct({
   appleAccountsPending: Schema.Array(
     Schema.Struct({
       kind: Schema.Literals(['apple-calendar', 'apple-reminders']),
-      pendingCount: Schema.Number,
+      pendingCount: Schema.Finite,
     }),
   ),
   /** Google emails the file lists that have no account here: created as "Sign in again". */
@@ -371,9 +372,9 @@ export const SettingsImportSummary = Schema.Struct({
   notes: Schema.Array(Schema.String),
   settingsChanged: Schema.Array(SettingsSection),
   /** Calendar/list rows whose visibility changes now. */
-  visibilityChanges: Schema.Number,
+  visibilityChanges: Schema.Finite,
   /** Preferences parked until the matching calendar or list syncs. */
-  visibilityPending: Schema.Number,
+  visibilityPending: Schema.Finite,
 });
 export type SettingsImportSummary = typeof SettingsImportSummary.Type;
 
