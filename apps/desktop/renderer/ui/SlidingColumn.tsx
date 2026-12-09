@@ -42,8 +42,9 @@ const pageRules = (): CSSStyleSheet => {
  * drafts on the grid among them) and its test ids go at the click. What
  * slides out is its last DOM, kept as a ghost until the slide ends, or
  * just past its length should the window draw no frames: inert, hidden
- * from assistive tech, and in a shadow root, so no lookup of the page
- * (a spec's, a button found by its text) takes it for the live column.
+ * from assistive tech, scrolled where it was left, and in a shadow root,
+ * so no lookup of the page (a spec's, a button found by its text, an
+ * `[inert]` pane) takes it for the live column.
  * While it moves, the column carries `data-sliding`: the e2e harness's
  * `locate` waits for none, since the grid beside it moves too. Under
  * Reduce Motion the column opens and shuts at once.
@@ -68,6 +69,9 @@ export function SlidingColumn({
   const ghost = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(open);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Where each scroller in the content was left: moved into the ghost, a
+  // node is laid out afresh and would show its top.
+  const scrolled = useRef(new WeakMap<Element, { readonly left: number; readonly top: number }>());
 
   /** The slide is over (or another takes its place): its ghost goes, and the column stands still. */
   const settle = () => {
@@ -94,9 +98,18 @@ export function SlidingColumn({
     if (open || last === null || host === null) {
       return;
     }
+    // Out of reach inside the shadow root, so no `[inert]` lookup of the page finds it.
+    last.inert = true;
+    last.setAttribute('aria-hidden', 'true');
     const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
     root.adoptedStyleSheets = [pageRules()];
     root.replaceChildren(last);
+    for (const element of [last, ...last.querySelectorAll('*')]) {
+      const at = scrolled.current.get(element);
+      if (at !== undefined) {
+        element.scrollTo(at.left, at.top);
+      }
+    }
   }, [open, reduced]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -119,6 +132,11 @@ export function SlidingColumn({
       {open ? (
         <div
           className="flex h-full shrink-0"
+          onScrollCapture={(event) => {
+            // Only an element inside the column scrolls through it.
+            const target = event.target as Element;
+            scrolled.current.set(target, { left: target.scrollLeft, top: target.scrollTop });
+          }}
           ref={(node) => {
             if (node !== null) {
               content.current = node;
@@ -130,9 +148,7 @@ export function SlidingColumn({
         </div>
       ) : null}
       <div
-        aria-hidden
         className="pointer-events-none absolute inset-y-0 flex"
-        inert
         ref={ghost}
         style={{ ...pinned, width }}
       />
