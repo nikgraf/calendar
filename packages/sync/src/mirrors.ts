@@ -1,6 +1,5 @@
 import { AppleCalendarClient, type AppleCalendarClientShape } from '@calendar/apple-calendar';
 import {
-  APPLE_DEFAULT_SOURCE,
   buildMirrorCopies,
   MIRROR_MAX_MONTHS,
   type MirrorCalendarRef,
@@ -34,8 +33,8 @@ import {
   TASKLISTS_KEY,
   TASKS_KEY,
 } from '@calendar/db/keys';
-import { GoogleCalendarClient, grantsCalendarCreation, TokenStore } from '@calendar/google';
-import { Clock, Context, Duration, Effect, Layer, Schema, Semaphore, Stream } from 'effect';
+import { GoogleCalendarClient, TokenStore } from '@calendar/google';
+import { Clock, Context, Duration, Effect, Layer, Semaphore, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SyncEngine } from './engine.ts';
 import {
@@ -63,6 +62,7 @@ import {
   updateMirrorLocal,
 } from './mirrorSettings.ts';
 import { loadMirrorItems } from './mirrorSources.ts';
+import { createCalendar, type NewCalendarError, type NewCalendarTarget } from './newCalendar.ts';
 
 /**
  * Keeps every mirror's destination in step with its sources. A run is a
@@ -104,21 +104,11 @@ const WAITING: ReadonlySet<MirrorReason> = new Set<MirrorReason>([
   'unsyncedChanges',
 ]);
 
-export class MirrorCalendarError extends Schema.Error<MirrorCalendarError>(
-  'sync/MirrorCalendarError',
-)({
-  message: Schema.String,
-  /** 'needsSignIn': the Google account was signed in before the app asked to create calendars. */
-  reason: Schema.Literals(['failed', 'needsSignIn']),
-}) {}
-
 export interface MirrorsShape {
   /** A new calendar to mirror into: in a Google account, or in the device's default Apple account. */
   readonly createCalendar: (
-    target:
-      | { readonly accountId: string; readonly kind: 'google'; readonly title: string }
-      | { readonly kind: 'apple'; readonly title: string },
-  ) => Effect.Effect<MirrorCalendarRef, MirrorCalendarError>;
+    target: NewCalendarTarget,
+  ) => Effect.Effect<MirrorCalendarRef, NewCalendarError>;
   readonly list: () => Effect.Effect<ReadonlyArray<MirrorView>>;
   /** What a definition would write, saved or not. Reads only. */
   readonly preview: (definition: MirrorDefinition) => Effect.Effect<MirrorPreview>;
@@ -200,9 +190,6 @@ const blockedStatus = (
 const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.gen(function* () {
   const reactivity = yield* Reactivity;
   const apple: AppleCalendarClientShape = yield* AppleCalendarClient;
-  const engine = yield* SyncEngine;
-  const google = yield* GoogleCalendarClient;
-  const tokenStore = yield* TokenStore;
   const context = yield* Effect.context<Services>();
   // One pass at a time: every trigger calls run(), and two passes over one
   // destination would each plan from the same reads and write twice.
@@ -499,68 +486,21 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
   const kick = Effect.forkDetach(run());
 
   const service: MirrorsShape = {
+    // The editor's next line picks the new calendar's row, which
+    // createCalendar syncs in before it returns.
     createCalendar: (target) =>
-      Effect.gen(function* () {
-        if (target.kind === 'apple') {
-          const created = yield* apple.createCalendar({ title: target.title });
-          // The calendar list is mirrored into SQLite; the next line of
-          // the editor picks the row, so it has to be there.
-          yield* engine.syncAll();
-          return {
-            kind: 'apple' as const,
-            source: created.sourceTitle || APPLE_DEFAULT_SOURCE,
-            title: created.title,
-          };
-        }
-        const account = yield* (yield* AccountRepo).get(target.accountId);
-        if (account === undefined || account.provider !== 'google' || account.status !== 'ok') {
-          return yield* new MirrorCalendarError({
-            message: 'Sign in to this Google account first.',
-            reason: 'needsSignIn',
-          });
-        }
-        const tokens = yield* tokenStore.get(account.id);
-        if (tokens !== null && !grantsCalendarCreation(tokens.scopes)) {
-          return yield* new MirrorCalendarError({
-            message: `${account.email} was signed in before Solunivo could create calendars. Sign in again to allow it.`,
-            reason: 'needsSignIn',
-          });
-        }
-        const created = yield* google
-          .insertCalendar({ accountId: account.id, summary: target.title })
-          .pipe(
-            Effect.catchTag('InsufficientScopeError', () =>
-              Effect.fail(
-                new MirrorCalendarError({
-                  message: `${account.email} was signed in before Solunivo could create calendars. Sign in again to allow it.`,
-                  reason: 'needsSignIn',
-                }),
-              ),
-            ),
-          );
-        yield* engine.syncAll();
-        return {
-          calendarId: created.id,
-          email: account.email,
-          kind: 'google' as const,
-          title: created.summary ?? target.title,
-        };
-      }).pipe(
-        Effect.provide(context),
-        Effect.catchIf(
-          (error): error is Exclude<typeof error, MirrorCalendarError> =>
-            !(error instanceof MirrorCalendarError),
-          (error) =>
-            Effect.fail(
-              new MirrorCalendarError({
-                message:
-                  'message' in error && typeof error.message === 'string'
-                    ? error.message
-                    : error._tag,
-                reason: 'failed',
-              }),
-            ),
+      createCalendar(target).pipe(
+        Effect.map((created): MirrorCalendarRef =>
+          created.kind === 'apple'
+            ? { kind: 'apple', source: created.source, title: created.title }
+            : {
+                calendarId: created.calendarId,
+                email: created.email,
+                kind: 'google',
+                title: created.title,
+              },
         ),
+        Effect.provide(context),
       ),
 
     list: () =>
