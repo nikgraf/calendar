@@ -382,14 +382,13 @@ export const loadContacts = (path: string): Readonly<Record<string, ReadonlyArra
   return Object.fromEntries(
     Object.entries(books).map(([name, people]) => [
       name,
-      people.map(
-        (person, index) =>
-          new Contact({
-            ...(person.displayName === undefined ? {} : { displayName: person.displayName }),
-            email: person.email,
-            id: `device:${String(index)}:${person.email}`,
-            source: 'device',
-          }),
+      people.map((person, index) =>
+        Contact.make({
+          ...(person.displayName === undefined ? {} : { displayName: person.displayName }),
+          email: person.email,
+          id: `device:${String(index)}:${person.email}`,
+          source: 'device',
+        }),
       ),
     ]),
   );

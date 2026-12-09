@@ -20,7 +20,7 @@ const testLayer = (client: ContactsClient['Service']) =>
 
 const seed = Effect.gen(function* () {
   yield* (yield* AccountRepo).upsert(
-    new Account({
+    Account.make({
       contactsEnabled: true,
       createdAt: 1,
       email: 'nik@example.com',
@@ -32,7 +32,7 @@ const seed = Effect.gen(function* () {
   );
   yield* (yield* BirthdayRepo).upsertMany(
     [
-      new GoogleBirthday({
+      GoogleBirthday.make({
         accountId: 'acc-1',
         day: 4,
         displayName: 'Alice Example',
@@ -40,7 +40,7 @@ const seed = Effect.gen(function* () {
         resourceName: 'people/c1',
         year: 1994,
       }),
-      new GoogleBirthday({
+      GoogleBirthday.make({
         accountId: 'acc-1',
         day: 20,
         displayName: 'Only Google',

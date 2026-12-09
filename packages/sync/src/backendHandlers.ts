@@ -141,7 +141,9 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
     Effect.flatMap(Mirrors, (mirrors) =>
       mirrors.createCalendar(target).pipe(
         // The tag tells the UI apart a scope that is missing from a failure.
-        Effect.mapError((error) => new BackendError({ message: error.message, tag: error.reason })),
+        Effect.mapError((error) =>
+          BackendError.make({ message: error.message, tag: error.reason }),
+        ),
       ),
     ),
 
@@ -190,7 +192,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       const accountRepo = yield* AccountRepo;
       const existing = yield* accountRepo.get(APPLE_CALENDAR_ACCOUNT_ID);
       yield* accountRepo.upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: existing?.createdAt ?? (yield* Clock.currentTimeMillis),
           displayName: 'Apple Calendar',
@@ -223,7 +225,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
         (account) => account.id === APPLE_REMINDERS_ACCOUNT_ID,
       );
       yield* accountRepo.upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: existing?.createdAt ?? (yield* Clock.currentTimeMillis),
           displayName: 'Apple Reminders',
@@ -475,13 +477,12 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       const counts = yield* (yield* EventRepo).countByAccount;
       const importing = new Map(summaries.map((row) => [row.accountId, row.importing]));
       const eventCount = new Map(counts.map((row) => [row.accountId, row.eventCount]));
-      return accounts.map(
-        (account) =>
-          new AccountSyncStatus({
-            accountId: account.id,
-            eventCount: eventCount.get(account.id) ?? 0,
-            importing: (importing.get(account.id) ?? 0) > 0,
-          }),
+      return accounts.map((account) =>
+        AccountSyncStatus.make({
+          accountId: account.id,
+          eventCount: eventCount.get(account.id) ?? 0,
+          importing: (importing.get(account.id) ?? 0) > 0,
+        }),
       );
     }),
 

@@ -38,7 +38,7 @@ const TokenResponse = Schema.Struct({
   refresh_token: Schema.optional(Schema.String),
   scope: Schema.optional(Schema.String),
 });
-type TokenResponse = Schema.Schema.Type<typeof TokenResponse>;
+type TokenResponse = typeof TokenResponse.Type;
 
 export interface GoogleProfile {
   readonly avatarUrl?: string | undefined;
@@ -166,7 +166,7 @@ const make: Effect.Effect<
         ),
       );
       const now = yield* Clock.currentTimeMillis;
-      const updated = new TokenSet({
+      const updated = TokenSet.make({
         accessToken: response.access_token,
         expiresAt: now + response.expires_in * 1000,
         refreshToken: response.refresh_token ?? tokens.refreshToken,
@@ -205,7 +205,7 @@ const make: Effect.Effect<
         const now = yield* Clock.currentTimeMillis;
         return {
           profile,
-          tokens: new TokenSet({
+          tokens: TokenSet.make({
             accessToken: response.access_token,
             expiresAt: now + response.expires_in * 1000,
             refreshToken: response.refresh_token,
@@ -234,7 +234,7 @@ const make: Effect.Effect<
       Effect.gen(function* () {
         const tokens = yield* store.get(accountId);
         if (tokens) {
-          yield* store.set(accountId, new TokenSet({ ...tokens, expiresAt: 0 }));
+          yield* store.set(accountId, TokenSet.make({ ...tokens, expiresAt: 0 }));
         }
       }),
   };

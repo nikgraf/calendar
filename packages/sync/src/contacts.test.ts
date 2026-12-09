@@ -102,7 +102,7 @@ const seedAccount = (contactsEnabled: boolean) =>
   Effect.gen(function* () {
     const accounts = yield* AccountRepo;
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled,
         createdAt: 1,
         email: 'nik@example.com',

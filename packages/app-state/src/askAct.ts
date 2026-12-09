@@ -123,7 +123,7 @@ export const askActEntryNow = async (
   const event = await findCurrentEvent(backend, row.hit.event);
   return event === null
     ? null
-    : { hit: new EventSearchHit({ event, repeating: row.hit.repeating }), kind: 'event' };
+    : { hit: EventSearchHit.make({ event, repeating: row.hit.repeating }), kind: 'event' };
 };
 
 /** What the thread says when an act's entry is not found again. */

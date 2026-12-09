@@ -2487,7 +2487,7 @@ const runSequence = (seed: number) => {
     yield* TestClock.setTime(START);
     yield* (yield* AccountRepo)
       .upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: EMAIL,
@@ -2626,7 +2626,7 @@ const scripted = <A, E>(
   Effect.gen(function* () {
     yield* TestClock.setTime(START);
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: EMAIL,
@@ -3789,7 +3789,7 @@ describe('pending-op queue: task moves and the subtasks they carry', () => {
       return Effect.gen(function* () {
         yield* TestClock.setTime(START);
         yield* (yield* AccountRepo).upsert(
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: EMAIL,
@@ -4496,7 +4496,7 @@ describe('pending-op queue: what a pull tells of a queued create or move', () =>
         const ops = yield* PendingOpRepo;
         // As a move waiting behind another change leaves it: queued, unsent.
         yield* ops.enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId: ACCOUNT_ID,
             attempts: 0,
             calendarId: 'cal-1',
@@ -4792,7 +4792,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
             calendarId: 'cal-1',
             changes: {
               attendees: [
-                new Attendee({ email: 'guest@example.com', responseStatus: 'needsAction' }),
+                Attendee.make({ email: 'guest@example.com', responseStatus: 'needsAction' }),
               ],
             },
             eventId: 'e1',
@@ -4941,7 +4941,7 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
       return Effect.gen(function* () {
         yield* TestClock.setTime(START);
         yield* (yield* AccountRepo).upsert(
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: EMAIL,
@@ -5124,14 +5124,14 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
           calendarId: 'cal-1',
           changes: {
             attendees: [
-              new Attendee({
+              Attendee.make({
                 email: EMAIL,
                 isOrganizer: true,
                 isSelf: true,
                 responseStatus: 'accepted',
               }),
-              new Attendee({ email: 'bob@example.com', responseStatus: 'needsAction' }),
-              new Attendee({ email: 'carol@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'carol@example.com', responseStatus: 'needsAction' }),
             ],
           },
           eventId: 'invite',
@@ -5308,13 +5308,13 @@ describe("pending-op queue: Google's copy and the changes laid over it", () => {
             calendarId: 'cal-1',
             changes: {
               attendees: [
-                new Attendee({ email: EMAIL, isSelf: true, responseStatus: 'needsAction' }),
-                new Attendee({
+                Attendee.make({ email: EMAIL, isSelf: true, responseStatus: 'needsAction' }),
+                Attendee.make({
                   email: 'host@example.com',
                   isOrganizer: true,
                   responseStatus: 'accepted',
                 }),
-                new Attendee({ email: 'carol@example.com', responseStatus: 'needsAction' }),
+                Attendee.make({ email: 'carol@example.com', responseStatus: 'needsAction' }),
               ],
             },
             eventId: 'invite',

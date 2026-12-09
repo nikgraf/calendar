@@ -130,7 +130,7 @@ const seedAccount = (tasksEnabled: boolean) =>
   Effect.gen(function* () {
     const accounts = yield* AccountRepo;
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: 'nik@example.com',
@@ -250,7 +250,7 @@ describe('completeTask', () => {
     const repo = yield* TaskRepo;
     yield* repo.upsertLists(
       [
-        new TaskListInfo({
+        TaskListInfo.make({
           accountId: 'acc-1',
           id: 'list-1',
           isVisible: true,
@@ -262,7 +262,7 @@ describe('completeTask', () => {
     );
     yield* repo.upsertTasks(
       [
-        new TaskRecord({
+        TaskRecord.make({
           accountId: 'acc-1',
           dueDate: '2026-08-30',
           id: 't1',
@@ -508,7 +508,7 @@ describe('completeTask', () => {
       // Google ids are list-scoped: an unrelated list may hold the same server id.
       yield* repo.upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: 'acc-1',
             id: 'other-list',
             isVisible: true,
@@ -518,7 +518,7 @@ describe('completeTask', () => {
         ],
         1,
       );
-      yield* repo.upsertTasks([new TaskRecord({ ...current!, listId: 'other-list' })], 1);
+      yield* repo.upsertTasks([TaskRecord.make({ ...current!, listId: 'other-list' })], 1);
       yield* repo.removeTask('acc-1', 'list-1', 'server-1');
       const deleted = yield* commonBackendHandlers.getTask({
         accountId: 'acc-1',
@@ -565,7 +565,7 @@ describe('completeTask', () => {
       // non-idempotent insert.
       yield* repo.upsertTasks(
         [
-          new TaskRecord({
+          TaskRecord.make({
             accountId: 'acc-1',
             dueDate: '2026-08-30',
             id: 'server-race',
@@ -1493,7 +1493,7 @@ describe('tasks without a due day', () => {
       yield* seedAccount(true);
       yield* (yield* TaskRepo).upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: 'acc-1',
             id: 'list-1',
             isVisible: true,

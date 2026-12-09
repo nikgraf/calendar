@@ -124,7 +124,7 @@ const isoDate = (epochMs: number): string => new Date(epochMs).toISOString().sli
  * the create regardless of its queue position (applyOp).
  */
 const foldIntoCreate = (create: PendingOp, payload: EventRecord) =>
-  new PendingOp({
+  PendingOp.make({
     accountId: create.accountId,
     attempts: 0,
     calendarId: create.calendarId,
@@ -235,13 +235,13 @@ const aheadOfAnswer = (
   if (!own?.length || !sent || !payload.attendees) {
     return payload;
   }
-  return new EventRecord({
+  return EventRecord.make({
     ...payload,
     attendees: payload.attendees.map((attendee) => {
       const was = own.includes(attendee.email)
         ? sent.find((other) => other.email === attendee.email)
         : undefined;
-      return was ? new Attendee({ ...attendee, responseStatus: was.responseStatus }) : attendee;
+      return was ? Attendee.make({ ...attendee, responseStatus: was.responseStatus }) : attendee;
     }),
   });
 };
@@ -516,7 +516,7 @@ const copyDraft = (
   // confirmed away). Google → Google keeps the object as it is.
   const reminders =
     targetProvider === 'apple'
-      ? new EventReminders({
+      ? EventReminders.make({
           overrides: (master.reminders === undefined || master.reminders.useDefault
             ? (source.defaultReminders ?? [])
             : master.reminders.overrides
@@ -676,7 +676,7 @@ const make: Effect.Effect<
         yield* pendingOpRepo.setPayload(
           op.id,
           withConsistentGeo(
-            new EventRecord({
+            EventRecord.make({
               ...op.payload,
               ...Object.fromEntries(mine.map((field) => [field, merged[field]])),
             }),
@@ -753,7 +753,7 @@ const make: Effect.Effect<
         queued,
       );
       yield* pendingOpRepo.enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           // What the series edit it takes over from changed still goes:
@@ -939,7 +939,7 @@ const make: Effect.Effect<
         if (remote && own && override.status === 'cancelled' && override.syncStatus === 'pending') {
           yield* pendingOpRepo.remove(own.id);
           deletes.push(
-            new PendingOp({
+            PendingOp.make({
               ...own,
               attempts: 0,
               conflictAt: undefined,
@@ -1349,7 +1349,7 @@ const make: Effect.Effect<
       }
       // A standalone copy: the series (or occurrence) it belonged to is
       // gone, so it cannot be an override of it any more.
-      const restored = new EventRecord({
+      const restored = EventRecord.make({
         ...op.payload,
         etag: null,
         id: generateEventId(),
@@ -1364,11 +1364,11 @@ const make: Effect.Effect<
       // says it is cancelled.
       const tombstone = op.beforePayload;
       yield* tombstone?.status === 'cancelled' && tombstone.recurringEventId !== undefined
-        ? eventRepo.upsertMany([new EventRecord({ ...tombstone, syncStatus: 'synced' })])
+        ? eventRepo.upsertMany([EventRecord.make({ ...tombstone, syncStatus: 'synced' })])
         : eventRepo.deleteEvent(op.accountId, op.calendarId, op.eventId);
       yield* eventRepo.upsertMany([restored]);
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId: op.accountId,
           attempts: 0,
           calendarId: op.calendarId,
@@ -1579,7 +1579,7 @@ const make: Effect.Effect<
         return yield* new RecurringAllDaySwitchError({ eventId: masterId });
       }
       const merged = withConsistentGeo(
-        new EventRecord({
+        EventRecord.make({
           ...base,
           ...definedChanges(changes, base.attendees),
           originalStartUtc,
@@ -1601,7 +1601,7 @@ const make: Effect.Effect<
       const queued = yield* opsForEvent(accountId, calendarId, instanceId);
       yield* pendingOpRepo.removeForEvent(accountId, calendarId, instanceId);
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           attendeesChanged: attendeesFlag(changes, queued),
@@ -1701,7 +1701,7 @@ const make: Effect.Effect<
             ? retimedRecurrence(recurrenceMasterOf(master), startUtc, shift)
             : master.recurrence;
       const merged = withConsistentGeo(
-        new EventRecord({
+        EventRecord.make({
           ...master,
           attendees: defined.attendees ?? master.attendees,
           description: changes.description ?? master.description,
@@ -1763,7 +1763,7 @@ const make: Effect.Effect<
       });
       yield* eventRepo.upsertMany(rows);
       yield* pendingOpRepo.enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           attendeesChanged: attendeesFlag(changes, queued),
@@ -1831,7 +1831,7 @@ const make: Effect.Effect<
         return yield* new RecurringSplitUnsupportedError({ eventId: masterId });
       }
       const newRecurrence = remainingRecurrence(source, originalStartUtc);
-      const truncated = new EventRecord({
+      const truncated = EventRecord.make({
         ...master,
         recurrence: truncateRecurrence(
           recurrence,
@@ -1894,7 +1894,7 @@ const make: Effect.Effect<
         ...untimed
       } = defined;
       const newMaster = withConsistentGeo(
-        new EventRecord({
+        EventRecord.make({
           ...projected,
           ...(master.isAllDay ? untimed : defined),
           endUtc: master.isAllDay ? projected.endUtc : startUtc + duration,
@@ -1919,7 +1919,7 @@ const make: Effect.Effect<
       const splitIn = unsentCreate ? unsentCreate.splitIn : calendarId;
       const splitAt = unsentCreate ? unsentCreate.splitAt : originalStartUtc;
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           calendarId,
@@ -1987,7 +1987,7 @@ const make: Effect.Effect<
       // A sent create stays ahead: the delete follows whatever it did.
       yield* supersedeQueued(accountId, calendarId, masterId);
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           ...inheritedPark(queued),
@@ -2026,7 +2026,7 @@ const make: Effect.Effect<
         // Every write below goes through withConsistentGeo: coordinates
         // that no longer match the location text are never stored or pushed.
         const record = withConsistentGeo(
-          new EventRecord({
+          EventRecord.make({
             accountId: draft.accountId,
             // Google adds the organizer itself; the insert response fills it in.
             attendees: draft.attendees?.length
@@ -2055,7 +2055,7 @@ const make: Effect.Effect<
         );
         yield* eventRepo.upsertMany([record]);
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId: draft.accountId,
             attempts: 0,
             calendarId: draft.calendarId,
@@ -2092,7 +2092,7 @@ const make: Effect.Effect<
           // deleting the instance id cancels it server-side.
           const instanceId = googleInstanceId(masterId, originalStartUtc, master.isAllDay);
           const existing = yield* occurrenceRow(accountId, calendarId, masterId, instanceId);
-          const tombstone = new EventRecord({
+          const tombstone = EventRecord.make({
             ...(existing ?? projectInstance(master, originalStartUtc, now)),
             status: 'cancelled',
             syncStatus: 'pending',
@@ -2103,7 +2103,7 @@ const make: Effect.Effect<
           const seriesEdits = seriesEditsOf(yield* opsForEvent(accountId, calendarId, masterId));
           yield* pendingOpRepo.removeForEvent(accountId, calendarId, instanceId);
           yield* enqueue(
-            new PendingOp({
+            PendingOp.make({
               accountId,
               attempts: 0,
               ...inheritedPark(queued),
@@ -2130,7 +2130,7 @@ const make: Effect.Effect<
         }
 
         // this-and-following: end the series just before the occurrence.
-        const truncated = new EventRecord({
+        const truncated = EventRecord.make({
           ...master,
           recurrence: truncateRecurrence(
             recurrence,
@@ -2191,10 +2191,10 @@ const make: Effect.Effect<
           return yield* new NotAttendeeError({ eventId });
         }
         const now = yield* Clock.currentTimeMillis;
-        const merged = new EventRecord({
+        const merged = EventRecord.make({
           ...existing,
           attendees: existing.attendees.map((attendee) =>
-            isOwn(attendee) ? new Attendee({ ...attendee, responseStatus: response }) : attendee,
+            isOwn(attendee) ? Attendee.make({ ...attendee, responseStatus: response }) : attendee,
           ),
           syncStatus: 'pending',
           updatedAt: now,
@@ -2216,7 +2216,7 @@ const make: Effect.Effect<
           }
         }
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             // Sent as If-Match, retried without on a 412 (applyOp): when it
@@ -2269,7 +2269,7 @@ const make: Effect.Effect<
         }
         const now = yield* Clock.currentTimeMillis;
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             // The replaced change's baseline carries over while the calendar
@@ -2302,7 +2302,7 @@ const make: Effect.Effect<
         }
         const now = yield* Clock.currentTimeMillis;
         const merged = withConsistentGeo(
-          new EventRecord({
+          EventRecord.make({
             ...existing,
             ...definedChanges(changes, existing.attendees),
             syncStatus: 'pending',
@@ -2327,7 +2327,7 @@ const make: Effect.Effect<
         // ahead of the user's own deletes of its occurrences behind it.
         const { replaced } = yield* queuedUpdate({ accountId, calendarId, eventId }, queued);
         yield* pendingOpRepo.enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             attendeesChanged: attendeesFlag(changes, queued),
@@ -2527,7 +2527,7 @@ const make: Effect.Effect<
             : 0;
         return {
           defaultReminders: undefined,
-          master: new EventRecord({
+          master: EventRecord.make({
             ...mapped,
             id: eventId,
             originalStartUtc: undefined,
@@ -2596,7 +2596,7 @@ const make: Effect.Effect<
       const calendar = yield* findCalendar(accountId, calendarId);
       return {
         defaultReminders: calendar?.defaultReminders,
-        master: new EventRecord({ ...(own ?? projected), recurrence: undefined }),
+        master: EventRecord.make({ ...(own ?? projected), recurrence: undefined }),
         modifiedOccurrences: 0,
         url: undefined,
       } satisfies MoveSource;
@@ -2696,7 +2696,7 @@ const make: Effect.Effect<
           row.id !== master.id && row.status !== 'cancelled' && deleting.has(row.id);
         yield* eventRepo.deleteEvent(accountId, calendarId, row.id);
         yield* eventRepo.upsertMany([
-          new EventRecord({
+          EventRecord.make({
             ...row,
             calendarId: target.calendarId,
             syncStatus: pulledCopy ? row.syncStatus : 'pending',
@@ -2719,7 +2719,7 @@ const make: Effect.Effect<
       // stays parked (conflictAt rides along): dropping the park with the
       // etag would silently decide the conflict for the user.
       const rekey = (op: PendingOp, createdAt: number) =>
-        new PendingOp({
+        PendingOp.make({
           ...retargetOp(op, target.calendarId),
           baseEtag: undefined,
           createdAt,
@@ -2727,7 +2727,7 @@ const make: Effect.Effect<
         });
       if (!pendingCreate || sentCreate) {
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             calendarId,
@@ -2952,7 +2952,7 @@ const make: Effect.Effect<
       yield* provider === 'apple'
         ? reminders.completeTask(complete)
         : googleTasks.completeTask(complete);
-      return new TaskRecord({ ...created, status: 'completed' });
+      return TaskRecord.make({ ...created, status: 'completed' });
     });
 
   /**

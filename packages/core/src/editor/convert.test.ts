@@ -11,8 +11,8 @@ import {
 } from './convert.ts';
 
 const popups = (...minutes: Array<number>) =>
-  new EventReminders({
-    overrides: minutes.map((m) => new ReminderOverride({ method: 'popup', minutes: m })),
+  EventReminders.make({
+    overrides: minutes.map((m) => ReminderOverride.make({ method: 'popup', minutes: m })),
     useDefault: false,
   });
 
@@ -120,7 +120,7 @@ describe('eventValuesToTaskValues', () => {
       {
         ...event,
         isAllDay: true,
-        reminders: new EventReminders({ overrides: [], useDefault: true }),
+        reminders: EventReminders.make({ overrides: [], useDefault: true }),
       },
       'UTC',
     );
@@ -184,9 +184,9 @@ describe('taskValuesToEventValues', () => {
     const values = taskValuesToEventValues({ ...task, alarms: [] }, 'google');
     expect(values.description).toBe('Bring the form');
     expect(values.url).toBe('https://example.com/form');
-    expect(values.reminders).toEqual(new EventReminders({ overrides: [], useDefault: true }));
+    expect(values.reminders).toEqual(EventReminders.make({ overrides: [], useDefault: true }));
     expect(taskValuesToEventValues({ ...task, alarms: [] }, 'apple').reminders).toEqual(
-      new EventReminders({ overrides: [], useDefault: false }),
+      EventReminders.make({ overrides: [], useDefault: false }),
     );
   });
 

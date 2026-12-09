@@ -69,7 +69,7 @@ const seedAccounts = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   for (const id of ['acc-1', 'acc-2']) {
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: `${id}@example.com`,
@@ -97,7 +97,7 @@ const testLayerWith = (client: GoogleCalendarClientShape) =>
 
 const testLayer = testLayerWith(stubClient);
 
-const master = new EventRecord({
+const master = EventRecord.make({
   accountId: 'acc-1',
   calendarId: 'cal-1',
   endUtc: Date.parse('2026-07-01T10:00:00Z'),
@@ -128,7 +128,7 @@ const target = {
 const seedMaster = Effect.gen(function* () {
   const calendars = yield* CalendarRepo;
   yield* calendars.upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -274,16 +274,16 @@ describe('EventMutations recurring scopes', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       const events = yield* EventRepo;
-      const masterWithGuests = new EventRecord({
+      const masterWithGuests = EventRecord.make({
         ...master,
-        attendees: [new Attendee({ email: 'guest@example.com', responseStatus: 'tentative' })],
+        attendees: [Attendee.make({ email: 'guest@example.com', responseStatus: 'tentative' })],
       });
       yield* events.upsertMany([
         masterWithGuests,
         // An existing override where the guest already declined this one.
-        new EventRecord({
+        EventRecord.make({
           ...masterWithGuests,
-          attendees: [new Attendee({ email: 'guest@example.com', responseStatus: 'declined' })],
+          attendees: [Attendee.make({ email: 'guest@example.com', responseStatus: 'declined' })],
           etag: '"o-1"',
           id: instanceId,
           originalStartUtc: target.originalStartUtc,
@@ -345,7 +345,7 @@ describe('EventMutations recurring scopes', () => {
       const events = yield* EventRepo;
       // 09:00:30 daily, as another client may have written it.
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           endUtc: master.endUtc + 30_000,
           startUtc: master.startUtc + 30_000,
@@ -372,7 +372,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       const mutations = yield* EventMutations;
-      const geo = new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' });
+      const geo = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' });
 
       yield* mutations.updateRecurring({
         ...target,
@@ -534,7 +534,7 @@ describe('EventMutations recurring scopes', () => {
         const events = yield* EventRepo;
         const startUtc = Date.parse(start);
         yield* events.upsertMany([
-          new EventRecord({
+          EventRecord.make({
             ...master,
             endUtc: startUtc + 1_800_000,
             startTimeZone: 'America/Los_Angeles',
@@ -637,7 +637,7 @@ describe('EventMutations recurring scopes', () => {
       const events = yield* EventRepo;
       // July 1 (DTSTART), July 4 and July 8: explicit dates, no rule.
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           recurrence: ['RDATE:20260704T090000Z,20260708T090000Z'],
         }),
@@ -674,7 +674,7 @@ describe('EventMutations recurring scopes', () => {
             const events = yield* EventRepo;
             const start = Date.parse(`2026-07-06T${allDay ? '00' : '09'}:00:00Z`);
             const split = start + 86_400_000;
-            const record = new EventRecord({
+            const record = EventRecord.make({
               ...master,
               ...(allDay ? { endDate: '2026-07-07', startDate: '2026-07-06' } : {}),
               endUtc: start + (allDay ? 86_400_000 : 3_600_000),
@@ -713,7 +713,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           recurrence: ['RRULE:FREQ=DAILY;COUNT=10', 'RDATE:20260704T140000Z'],
         }),
@@ -758,7 +758,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({ ...master, recurrence: ['RDATE:20260702T090000Z,20260704T090000Z'] }),
+        EventRecord.make({ ...master, recurrence: ['RDATE:20260702T090000Z,20260704T090000Z'] }),
       ]);
       const mutations = yield* EventMutations;
       yield* mutations.updateRecurring({
@@ -785,7 +785,7 @@ describe('EventMutations recurring scopes', () => {
       const events = yield* EventRepo;
       // A synced override on the July 5 occurrence — beyond the split.
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           endUtc: Date.parse('2026-07-05T13:00:00Z'),
           etag: '"o-1"',
@@ -818,7 +818,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           etag: '"o-1"',
           id: instanceId,
@@ -845,7 +845,7 @@ describe('EventMutations recurring scopes', () => {
 
 describe('what a save for all events takes from the changed occurrences', () => {
   const HOUR = 3_600_000;
-  const edited = new EventRecord({
+  const edited = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -856,7 +856,7 @@ describe('what a save for all events takes from the changed occurrences', () => 
     title: 'Daily (moved)',
   });
   const deletedAt = occurrence + 2 * 24 * HOUR;
-  const deleted = new EventRecord({
+  const deleted = EventRecord.make({
     ...master,
     etag: '"o-2"',
     id: 'master1_20260706T090000Z',
@@ -973,7 +973,7 @@ describe('what a save for all events takes from the changed occurrences', () => 
 
 describe('a discard that asks Google while the user goes on', () => {
   const HOUR = 3_600_000;
-  const moved = new EventRecord({
+  const moved = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -1118,7 +1118,7 @@ describe('an occurrence edited again while its first edit is out', () => {
 });
 
 describe('discarding a change of a series', () => {
-  const override = new EventRecord({
+  const override = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -1169,11 +1169,15 @@ describe('discarding a change of a series', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       const events = yield* EventRepo;
-      const invited = new EventRecord({
+      const invited = EventRecord.make({
         ...override,
         attendees: [
-          new Attendee({ email: 'acc-1@example.com', isSelf: true, responseStatus: 'needsAction' }),
-          new Attendee({
+          Attendee.make({
+            email: 'acc-1@example.com',
+            isSelf: true,
+            responseStatus: 'needsAction',
+          }),
+          Attendee.make({
             email: 'host@example.com',
             isOrganizer: true,
             responseStatus: 'accepted',
@@ -1198,7 +1202,7 @@ describe('discarding a change of a series', () => {
       expect(row?.status).toBe('cancelled');
       expect(row?.syncStatus).toBe('pending');
       // The delete still owns it: a pull's copy of the exception stays out.
-      yield* events.upsertMany([new EventRecord({ ...invited, etag: '"o-2"' })], { mode: 'pull' });
+      yield* events.upsertMany([EventRecord.make({ ...invited, etag: '"o-2"' })], { mode: 'pull' });
       expect((yield* rowOf(instanceId))?.status).toBe('cancelled');
     }).pipe(Effect.provide(testLayer)),
   );
@@ -1266,7 +1270,7 @@ describe('discarding a change of a series', () => {
         // An incremental pull re-sent the master (changed on Google) but
         // not its unchanged exception.
         yield* events.upsertMany([
-          new EventRecord({ ...master, etag: '"m-2"', title: 'Daily (Google)' }),
+          EventRecord.make({ ...master, etag: '"m-2"', title: 'Daily (Google)' }),
         ]);
         const [op] = yield* listOps;
 
@@ -1351,15 +1355,15 @@ describe('discarding a change of a series', () => {
 
   it.effect('an RSVP that lands on an occurrence keeps the override its queued edit made', () =>
     Effect.gen(function* () {
-      const invitedMaster = new EventRecord({
+      const invitedMaster = EventRecord.make({
         ...master,
         attendees: [
-          new Attendee({
+          Attendee.make({
             email: 'organizer@example.com',
             isOrganizer: true,
             responseStatus: 'accepted',
           }),
-          new Attendee({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
+          Attendee.make({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
         ],
       });
       yield* seedMaster;
@@ -1465,15 +1469,15 @@ describe('discarding a change of a series', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       yield* (yield* EventRepo).upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           attendees: [
-            new Attendee({
+            Attendee.make({
               email: 'organizer@example.com',
               isOrganizer: true,
               responseStatus: 'accepted',
             }),
-            new Attendee({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
+            Attendee.make({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
           ],
         }),
       ]);
@@ -1507,15 +1511,15 @@ describe('discarding a change of a series', () => {
         yield* seedMaster;
         const events = yield* EventRepo;
         yield* events.upsertMany([
-          new EventRecord({
+          EventRecord.make({
             ...override,
             attendees: [
-              new Attendee({
+              Attendee.make({
                 email: 'organizer@example.com',
                 isOrganizer: true,
                 responseStatus: 'accepted',
               }),
-              new Attendee({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
             ],
           }),
         ]);
@@ -1588,7 +1592,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
   // Cancelled on Google: the series delete took its tombstone along, and
   // an incremental pull re-sent only the master, which changed. Dropped
   // with the delete, the tombstone was gone for good and July 4 showed.
-  const cancelled = new EventRecord({
+  const cancelled = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -1607,7 +1611,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
       expect(yield* rowOf(instanceId)).toBeNull();
       yield* events.upsertMany([copy], { mode: 'pull' });
     });
-  const pulled = new EventRecord({ ...master, etag: '"m-2"', title: 'Daily (Google)' });
+  const pulled = EventRecord.make({ ...master, etag: '"m-2"', title: 'Daily (Google)' });
 
   it.effect('a series edit brings back the exceptions the delete took', () =>
     Effect.gen(function* () {
@@ -1627,15 +1631,15 @@ describe('keeping a series a pull put back while its delete waits', () => {
   it.effect('so does an answer', () =>
     Effect.gen(function* () {
       yield* deleteThenPull(
-        new EventRecord({
+        EventRecord.make({
           ...pulled,
           attendees: [
-            new Attendee({
+            Attendee.make({
               email: 'acc-1@example.com',
               isSelf: true,
               responseStatus: 'needsAction',
             }),
-            new Attendee({
+            Attendee.make({
               email: 'host@example.com',
               isOrganizer: true,
               responseStatus: 'accepted',
@@ -1713,7 +1717,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
     Effect.gen(function* () {
       yield* deleteThenPull(pulled);
       yield* (yield* CalendarRepo).upsertMany([
-        new CalendarInfo({
+        CalendarInfo.make({
           accessRole: 'owner',
           accountId: 'acc-1',
           colorHex: '#3b82f6',
@@ -1740,7 +1744,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
 
   describe('one occurrence of it, changed meanwhile', () => {
     // An exception on Google: two hours later, under its own title.
-    const moved = new EventRecord({
+    const moved = EventRecord.make({
       ...cancelled,
       endUtc: Date.parse('2026-07-04T12:00:00Z'),
       startUtc: Date.parse('2026-07-04T11:00:00Z'),
@@ -1917,11 +1921,11 @@ describe('an exception of a series whose delete waits', () => {
     );
   });
   // July 4 moved to 11:00, and an invitation the user answers.
-  const invited = new EventRecord({
+  const invited = EventRecord.make({
     ...master,
     attendees: [
-      new Attendee({ email: 'acc-1@example.com', isSelf: true, responseStatus: 'needsAction' }),
-      new Attendee({ email: 'host@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+      Attendee.make({ email: 'acc-1@example.com', isSelf: true, responseStatus: 'needsAction' }),
+      Attendee.make({ email: 'host@example.com', isOrganizer: true, responseStatus: 'accepted' }),
     ],
     endUtc: Date.parse('2026-07-04T12:00:00Z'),
     etag: '"o-1"',
@@ -2026,10 +2030,10 @@ describe('an exception of a series whose delete waits', () => {
       yield* mutations.deleteRecurring({ ...target, scope: 'instance' });
       // A pull leaves the tombstone: Google's copy, accepted on another
       // device, is what the occurrence delete puts back now.
-      const google = new EventRecord({
+      const google = EventRecord.make({
         ...invited,
         attendees: invited.attendees?.map((guest) =>
-          guest.isSelf ? new Attendee({ ...guest, responseStatus: 'accepted' }) : guest,
+          guest.isSelf ? Attendee.make({ ...guest, responseStatus: 'accepted' }) : guest,
         ),
         etag: '"o-2"',
       });
@@ -2059,7 +2063,7 @@ describe('an exception of a series whose delete waits', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       // July 6 cancelled on Google.
-      const cancelled = new EventRecord({
+      const cancelled = EventRecord.make({
         ...invited,
         attendees: undefined,
         id: 'master1_20260706T090000Z',
@@ -2143,7 +2147,7 @@ describe('EventMutations: a series keeps its kind', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       const events = yield* EventRepo;
-      const allDay = new EventRecord({
+      const allDay = EventRecord.make({
         ...master,
         endDate: '2026-07-02',
         endUtc: plainDateToUtcMs('2026-07-02'),
@@ -2323,7 +2327,7 @@ describe('EventMutations: a series Google has not seen yet', () => {
 });
 
 describe('EventMutations recurrence rule edits', () => {
-  const override = new EventRecord({
+  const override = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -2412,7 +2416,7 @@ describe('EventMutations recurrence rule edits', () => {
 
   it.effect('a new rule keeps the exceptions whose slots it still draws, as Google does', () =>
     Effect.gen(function* () {
-      const cancelled = new EventRecord({
+      const cancelled = EventRecord.make({
         ...override,
         etag: '"o-2"',
         id: 'master1_20260705T090000Z',
@@ -2420,7 +2424,7 @@ describe('EventMutations recurrence rule edits', () => {
         startUtc: Date.parse('2026-07-05T09:00:00Z'),
         status: 'cancelled',
       });
-      const pastTheEnd = new EventRecord({
+      const pastTheEnd = EventRecord.make({
         ...override,
         etag: '"o-3"',
         id: 'master1_20260709T090000Z',
@@ -2514,7 +2518,7 @@ describe('EventMutations recurrence rule edits', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({ ...master, id: 'single1', recurrence: undefined }),
+        EventRecord.make({ ...master, id: 'single1', recurrence: undefined }),
       ]);
       const mutations = yield* EventMutations;
       const instance = yield* Effect.flip(

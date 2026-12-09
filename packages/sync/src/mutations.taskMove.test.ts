@@ -126,7 +126,7 @@ const today = Temporal.Now.plainDateISO();
 const tomorrow = today.add({ days: 1 }).toString();
 
 const account = (id: string, provider: 'apple' | 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email: provider === 'google' ? `${id}@example.com` : '',
@@ -137,7 +137,7 @@ const account = (id: string, provider: 'apple' | 'google') =>
   });
 
 const list = (accountId: string, id: string, provider: 'apple' | 'google') =>
-  new TaskListInfo({ accountId, id, isVisible: true, provider, title: id });
+  TaskListInfo.make({ accountId, id, isVisible: true, provider, title: id });
 
 const APPLE = APPLE_REMINDERS_ACCOUNT_ID;
 const listA = { allowsModifications: true, colorHex: '#ff0000', id: 'list-a', title: 'list-a' };
@@ -196,7 +196,7 @@ const seed = Effect.gen(function* () {
   );
   yield* repo.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         dueDate: tomorrow,
         id: 't1',
@@ -208,7 +208,7 @@ const seed = Effect.gen(function* () {
         updatedAt: 100,
         webViewLink: 'https://tasks.google.com/t1',
       }),
-      new TaskRecord({
+      TaskRecord.make({
         accountId: APPLE,
         alarms: [-15],
         dueDate: tomorrow,
@@ -222,7 +222,7 @@ const seed = Effect.gen(function* () {
         updatedAt: 100,
         url: 'https://example.com',
       }),
-      new TaskRecord({
+      TaskRecord.make({
         accountId: APPLE,
         completedAt: 5,
         dueDate: tomorrow,
@@ -242,7 +242,7 @@ const seed = Effect.gen(function* () {
 const withSubtasks = Effect.flatMap(TaskRepo, (repo) =>
   repo.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         id: 's1',
         listId: 'list-1',
@@ -253,7 +253,7 @@ const withSubtasks = Effect.flatMap(TaskRepo, (repo) =>
         title: 'First step',
         updatedAt: 100,
       }),
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         completedAt: 50,
         id: 's2',
@@ -709,7 +709,7 @@ describe('moveTask across providers', () => {
       });
       const elsewhere = (yield* rowAt('acc-1', 'list-2', 't1'))!;
       yield* tasks.upsertTasks(
-        [new TaskRecord({ ...elsewhere, listId: 'list-3', updatedAt: 200 })],
+        [TaskRecord.make({ ...elsewhere, listId: 'list-3', updatedAt: 200 })],
         200,
         { mode: 'pull' },
       );
@@ -807,7 +807,7 @@ describe('moveTask across providers', () => {
       });
       yield* (yield* TaskRepo).upsertTasks(
         [
-          new TaskRecord({
+          TaskRecord.make({
             accountId: 'acc-1',
             id: 's1',
             listId: 'list-1',
@@ -1597,7 +1597,7 @@ describe('what a task copy came from, past the paths that end it', () => {
       yield* seed;
       yield* (yield* TaskRepo).upsertTasks(
         [
-          new TaskRecord({
+          TaskRecord.make({
             accountId: 'acc-1',
             id: 's-blank',
             listId: 'list-1',

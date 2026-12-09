@@ -186,7 +186,7 @@ const testLayer = (
   );
 
 const account = (id: string, email: string, provider: 'apple' | 'google' = 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email,
@@ -197,7 +197,7 @@ const account = (id: string, email: string, provider: 'apple' | 'google' = 'goog
   });
 
 const googleEvent = (overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: base + HOUR,
@@ -221,11 +221,11 @@ const seed = Effect.gen(function* () {
   yield* accounts.upsert(account(APPLE_CAL, '', 'apple'));
   yield* accounts.upsert(account(APPLE_REM, '', 'apple'));
   yield* (yield* CalendarRepo).upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
-      defaultReminders: [new ReminderOverride({ method: 'popup', minutes: 30 })],
+      defaultReminders: [ReminderOverride.make({ method: 'popup', minutes: 30 })],
       id: 'cal-1',
       isPrimary: true,
       isVisible: true,
@@ -233,7 +233,7 @@ const seed = Effect.gen(function* () {
       summary: 'cal-1',
       timeZone: 'UTC',
     }),
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: APPLE_CAL,
       colorHex: '#1badf8',
@@ -248,14 +248,14 @@ const seed = Effect.gen(function* () {
   const tasks = yield* TaskRepo;
   yield* tasks.upsertLists(
     [
-      new TaskListInfo({
+      TaskListInfo.make({
         accountId: 'acc-1',
         id: 'list-1',
         isVisible: true,
         provider: 'google',
         title: 'My Tasks',
       }),
-      new TaskListInfo({
+      TaskListInfo.make({
         accountId: APPLE_REM,
         id: 'list-a',
         isVisible: true,
@@ -267,7 +267,7 @@ const seed = Effect.gen(function* () {
   );
   yield* tasks.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         dueDate: day.toString(),
         id: 't1',
@@ -278,7 +278,7 @@ const seed = Effect.gen(function* () {
         title: 'Pay rent',
         updatedAt: 100,
       }),
-      new TaskRecord({
+      TaskRecord.make({
         accountId: APPLE_REM,
         alarms: [-15],
         dueDate: day.toString(),
@@ -298,17 +298,17 @@ const seed = Effect.gen(function* () {
   yield* (yield* EventRepo).upsertMany([
     googleEvent({
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: 'nik@example.com',
           isOrganizer: true,
           isSelf: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+        Attendee.make({ email: 'bob@example.com', responseStatus: 'needsAction' }),
       ],
       location: 'Room 4B',
-      reminders: new EventReminders({
-        overrides: [new ReminderOverride({ method: 'popup', minutes: 10 })],
+      reminders: EventReminders.make({
+        overrides: [ReminderOverride.make({ method: 'popup', minutes: 10 })],
         useDefault: false,
       }),
     }),
@@ -322,7 +322,7 @@ const seed = Effect.gen(function* () {
     }),
     googleEvent({
       attendees: [
-        new Attendee({ email: 'nik@example.com', isSelf: true, responseStatus: 'accepted' }),
+        Attendee.make({ email: 'nik@example.com', isSelf: true, responseStatus: 'accepted' }),
       ],
       id: 'evt-invite',
       organizerEmail: 'boss@example.com',
@@ -366,7 +366,7 @@ const standupId = (weeks: number) => googleInstanceId('evt-series', standupSlot(
 const withSubtask = Effect.flatMap(TaskRepo, (repo) =>
   repo.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         id: 'sub-1',
         listId: 'list-1',
@@ -563,13 +563,13 @@ describe('convertEventToTask', () => {
         yield* (yield* EventRepo).upsertMany([
           googleEvent({
             attendees: [
-              new Attendee({
+              Attendee.make({
                 email: 'nik@example.com',
                 isOrganizer: true,
                 isSelf: true,
                 responseStatus: 'accepted',
               }),
-              new Attendee({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'bob@example.com', responseStatus: 'needsAction' }),
             ],
             etag: '"o1"',
             id: standupId(3),
@@ -634,7 +634,7 @@ describe('convertEventToTask', () => {
         }),
         googleEvent({
           attendees: [
-            new Attendee({ email: 'nik@example.com', isSelf: true, responseStatus: 'accepted' }),
+            Attendee.make({ email: 'nik@example.com', isSelf: true, responseStatus: 'accepted' }),
           ],
           id: 'evt-invite-series',
           organizerEmail: 'boss@example.com',

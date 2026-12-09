@@ -17,11 +17,11 @@ import { parseNotificationTarget } from './planned.ts';
 
 const utc = (iso: string): number => Date.parse(iso);
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
-const email = (minutes: number) => new ReminderOverride({ method: 'email', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
+const email = (minutes: number) => ReminderOverride.make({ method: 'email', minutes });
 
 const calendar = (overrides: Partial<CalendarInfo> = {}): CalendarInfo =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc',
     colorHex: '#000000',
@@ -36,7 +36,7 @@ const calendar = (overrides: Partial<CalendarInfo> = {}): CalendarInfo =>
   });
 
 const event = (overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: utc('2026-03-04T10:00:00Z'),
@@ -88,7 +88,7 @@ describe('reminderLabel', () => {
 describe('canonicalReminders', () => {
   it('drops invalid offsets, dedupes, sorts by method then offset and caps at five', () => {
     const result = canonicalReminders(
-      new EventReminders({
+      EventReminders.make({
         overrides: [popup(30), popup(10.4), email(5), popup(10), popup(-1), popup(99_999)],
         useDefault: false,
       }),
@@ -99,7 +99,7 @@ describe('canonicalReminders', () => {
       ['popup', 30],
     ]);
     const many = canonicalReminders(
-      new EventReminders({ overrides: [1, 2, 3, 4, 5, 6].map(popup), useDefault: true }),
+      EventReminders.make({ overrides: [1, 2, 3, 4, 5, 6].map(popup), useDefault: true }),
     );
     expect(many.overrides).toHaveLength(5);
     expect(many.useDefault).toBe(true);
@@ -112,21 +112,21 @@ describe('effectivePopupMinutes', () => {
     expect(effectivePopupMinutes(event(), cal)).toEqual([10]);
     expect(
       effectivePopupMinutes(
-        event({ reminders: new EventReminders({ overrides: [popup(5)], useDefault: true }) }),
+        event({ reminders: EventReminders.make({ overrides: [popup(5)], useDefault: true }) }),
         cal,
       ),
     ).toEqual([10]);
     expect(
       effectivePopupMinutes(
         event({
-          reminders: new EventReminders({ overrides: [popup(30), email(5)], useDefault: false }),
+          reminders: EventReminders.make({ overrides: [popup(30), email(5)], useDefault: false }),
         }),
         cal,
       ),
     ).toEqual([30]);
     expect(
       effectivePopupMinutes(
-        event({ reminders: new EventReminders({ overrides: [], useDefault: false }) }),
+        event({ reminders: EventReminders.make({ overrides: [], useDefault: false }) }),
         cal,
       ),
     ).toEqual([]);
@@ -142,7 +142,7 @@ describe('planEventReminders', () => {
       [
         event({
           location: 'Room 4B',
-          reminders: new EventReminders({ overrides: [popup(30), popup(0)], useDefault: false }),
+          reminders: EventReminders.make({ overrides: [popup(30), popup(0)], useDefault: false }),
         }),
       ],
       window,
@@ -181,7 +181,7 @@ describe('planEventReminders', () => {
           id: `ev__${String(start)}`,
           originalStartUtc: start,
           recurringEventId: 'ev',
-          reminders: new EventReminders({ overrides: [popup(10)], useDefault: false }),
+          reminders: EventReminders.make({ overrides: [popup(10)], useDefault: false }),
         }),
       ],
       window,
@@ -201,7 +201,7 @@ describe('planEventReminders', () => {
     const plans = planEventReminders(
       [
         event({
-          reminders: new EventReminders({
+          reminders: EventReminders.make({
             overrides: [popup(30), popup(1440), popup(2880)],
             useDefault: false,
           }),
@@ -223,7 +223,7 @@ describe('planEventReminders', () => {
     const plans = planEventReminders(
       [
         event({
-          reminders: new EventReminders({ overrides: [popup(10)], useDefault: false }),
+          reminders: EventReminders.make({ overrides: [popup(10)], useDefault: false }),
           // 15:00 in Berlin, made by a colleague in New York.
           startTimeZone: 'America/New_York',
           startUtc: utc('2026-03-04T14:00:00Z'),
@@ -237,7 +237,7 @@ describe('planEventReminders', () => {
   it('adds the start on the grid when the primary zone reads another clock', () => {
     const timed = event({
       location: 'Room 4B',
-      reminders: new EventReminders({ overrides: [popup(10), popup(1440)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(10), popup(1440)], useDefault: false }),
       // 09:00 in New York, 15:00 in Vienna.
       startUtc: utc('2026-03-04T14:00:00Z'),
     });
@@ -256,7 +256,7 @@ describe('planEventReminders', () => {
     const plans = planEventReminders(
       [
         event({
-          reminders: new EventReminders({ overrides: [popup(10)], useDefault: false }),
+          reminders: EventReminders.make({ overrides: [popup(10)], useDefault: false }),
           // Wednesday 21:00 in New York is already Thursday 03:00 in Vienna.
           startUtc: utc('2026-03-05T02:00:00Z'),
         }),
@@ -270,13 +270,13 @@ describe('planEventReminders', () => {
 
   it('adds nothing when the primary reads the same clock, cannot be loaded, or the event is all day', () => {
     const timed = event({
-      reminders: new EventReminders({ overrides: [popup(10)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(10)], useDefault: false }),
     });
     const allDay = event({
       endDate: '2026-03-05',
       id: 'all-day',
       isAllDay: true,
-      reminders: new EventReminders({ overrides: [popup(0)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(0)], useDefault: false }),
       startDate: '2026-03-04',
       startTimeZone: 'UTC',
       startUtc: utc('2026-03-04T00:00:00Z'),
@@ -303,7 +303,7 @@ describe('planEventReminders', () => {
           endDate: '2026-03-05',
           id: 'unknown-zone',
           isAllDay: true,
-          reminders: new EventReminders({ overrides: [popup(0)], useDefault: false }),
+          reminders: EventReminders.make({ overrides: [popup(0)], useDefault: false }),
           startDate: '2026-03-04',
           // Counted from the device's midnight instead.
           startTimeZone: 'Mars/Olympus_Mons',
@@ -331,7 +331,7 @@ describe('planEventReminders', () => {
         event({
           endDate: '2026-03-05',
           isAllDay: true,
-          reminders: new EventReminders({ overrides: [popup(900), popup(0)], useDefault: false }),
+          reminders: EventReminders.make({ overrides: [popup(900), popup(0)], useDefault: false }),
           startDate: '2026-03-04',
           startTimeZone: undefined,
           startUtc: utc('2026-03-04T00:00:00Z'),
@@ -354,7 +354,7 @@ describe('planEventReminders', () => {
       [
         event({
           endUtc: utc('2026-03-04T09:01:00Z'),
-          reminders: new EventReminders({ overrides: [popup(0)], useDefault: false }),
+          reminders: EventReminders.make({ overrides: [popup(0)], useDefault: false }),
         }),
       ],
       window,
@@ -368,7 +368,7 @@ describe('planEventReminders', () => {
           event({
             endDate,
             isAllDay: true,
-            reminders: new EventReminders({ overrides: [popup(0)], useDefault: false }),
+            reminders: EventReminders.make({ overrides: [popup(0)], useDefault: false }),
             startDate: '2026-03-04',
             startTimeZone: undefined,
             startUtc: utc('2026-03-04T00:00:00Z'),
@@ -391,7 +391,7 @@ describe('planEventReminders', () => {
   it('skips cancelled and declined events and keeps delivery inside the window', () => {
     const declined = event({
       attendees: [
-        new Attendee({ email: 'me@example.com', isSelf: true, responseStatus: 'declined' }),
+        Attendee.make({ email: 'me@example.com', isSelf: true, responseStatus: 'declined' }),
       ],
       id: 'declined',
     });
@@ -404,7 +404,7 @@ describe('planEventReminders', () => {
     const early = event({
       endUtc: utc('2026-03-01T10:00:00Z'),
       id: 'early',
-      reminders: new EventReminders({ overrides: [popup(1440)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(1440)], useDefault: false }),
       startUtc: utc('2026-03-01T09:00:00Z'),
     });
     expect(planEventReminders([declined, cancelled, late, early], window)).toEqual([]);
@@ -414,7 +414,7 @@ describe('planEventReminders', () => {
     const apple = event({
       accountId: APPLE_CALENDAR_ACCOUNT_ID,
       calendarId: 'ek',
-      reminders: new EventReminders({ overrides: [popup(15)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(15)], useDefault: false }),
     });
     expect(planEventReminders([apple], window)).toEqual([]);
     const plans = planEventReminders([apple], { ...window, includeApple: true });

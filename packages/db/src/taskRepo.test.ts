@@ -13,7 +13,7 @@ const seedAccounts = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   for (const id of ['acc-1', 'acc-2']) {
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: `${id}@example.com`,
@@ -35,7 +35,7 @@ const freshDbLayer = () =>
   );
 
 const list = (overrides: Partial<TaskListInfo> = {}): TaskListInfo =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: 'acc-1',
     id: 'list-1',
     isVisible: true,
@@ -45,7 +45,7 @@ const list = (overrides: Partial<TaskListInfo> = {}): TaskListInfo =>
   });
 
 const task = (overrides: Partial<TaskRecord> = {}): TaskRecord =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc-1',
     dueDate: '2026-08-30',
     id: 'task-1',

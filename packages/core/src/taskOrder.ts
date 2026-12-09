@@ -78,7 +78,7 @@ export const placedTask = (
   place: Pick<TaskRecord, 'parentId' | 'position'>,
 ): TaskRecord => {
   const { parentId: _parentId, position: _position, ...rest } = task;
-  return new TaskRecord({
+  return TaskRecord.make({
     ...rest,
     ...(place.parentId === undefined ? {} : { parentId: place.parentId }),
     ...(place.position === undefined ? {} : { position: place.position }),

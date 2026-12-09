@@ -75,7 +75,7 @@ const newGoogle = () => {
 
 const seed = Effect.gen(function* () {
   yield* (yield* AccountRepo).upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -256,7 +256,7 @@ describe('reorderTask (Google)', () => {
     return Effect.gen(function* () {
       yield* seed;
       yield* (yield* AccountRepo).upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: '',
@@ -269,7 +269,7 @@ describe('reorderTask (Google)', () => {
       const tasks = yield* TaskRepo;
       yield* tasks.upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: APPLE_REMINDERS_ACCOUNT_ID,
             id: 'ek',
             isVisible: true,
@@ -280,17 +280,16 @@ describe('reorderTask (Google)', () => {
         1,
       );
       yield* tasks.upsertTasks(
-        ['a', 'b'].map(
-          (id) =>
-            new TaskRecord({
-              accountId: APPLE_REMINDERS_ACCOUNT_ID,
-              id,
-              listId: 'ek',
-              provider: 'apple',
-              status: 'needsAction',
-              title: id,
-              updatedAt: 1,
-            }),
+        ['a', 'b'].map((id) =>
+          TaskRecord.make({
+            accountId: APPLE_REMINDERS_ACCOUNT_ID,
+            id,
+            listId: 'ek',
+            provider: 'apple',
+            status: 'needsAction',
+            title: id,
+            updatedAt: 1,
+          }),
         ),
         1,
       );
@@ -522,7 +521,7 @@ describe('reorderTask (Google)', () => {
       // A second list, and Trip on its way there (held back by a 503).
       yield* (yield* TaskRepo).upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: 'acc-1',
             id: 'list-2',
             isVisible: true,

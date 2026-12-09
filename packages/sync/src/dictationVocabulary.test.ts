@@ -9,7 +9,7 @@ import { DeviceContacts } from './deviceContacts.ts';
 import { loadDictationVocabulary } from './dictationVocabulary.ts';
 
 const contact = (displayName: string) =>
-  new Contact({
+  Contact.make({
     displayName,
     email: `${displayName}@example.com`,
     id: displayName,
@@ -32,7 +32,7 @@ const setup = () => {
           masters: [],
           overrides: [],
           singles: [
-            new EventRecord({
+            EventRecord.make({
               accountId: 'acc',
               calendarId: 'cal',
               endUtc: -3_600_000,

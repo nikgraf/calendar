@@ -10,8 +10,8 @@ import {
 } from './convertLoss.ts';
 
 const reminders = (useDefault: boolean, ...overrides: Array<['email' | 'popup', number]>) =>
-  new EventReminders({
-    overrides: overrides.map(([method, minutes]) => new ReminderOverride({ method, minutes })),
+  EventReminders.make({
+    overrides: overrides.map(([method, minutes]) => ReminderOverride.make({ method, minutes })),
     useDefault,
   });
 

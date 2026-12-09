@@ -81,10 +81,10 @@ export const applyReminderChange = (
     return { added, dropped, invalid, reminders: current, removed };
   }
   const reminders = canonicalReminders(
-    new EventReminders({
+    EventReminders.make({
       overrides: [
         ...kept,
-        ...added.map((minutes) => new ReminderOverride({ method: 'popup', minutes })),
+        ...added.map((minutes) => ReminderOverride.make({ method: 'popup', minutes })),
       ],
       useDefault: false,
     }),

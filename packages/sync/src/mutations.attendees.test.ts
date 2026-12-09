@@ -93,16 +93,16 @@ const makeLayer = (sent: Array<Sent>, overrides: Partial<GoogleCalendarClientSha
     Layer.provideMerge(Layer.succeed(GoogleTasksClient, stubTasksClient)),
   );
 
-const meeting = new EventRecord({
+const meeting = EventRecord.make({
   accountId: 'acc-1',
   attendees: [
-    new Attendee({
+    Attendee.make({
       email: 'nik@example.com',
       isOrganizer: true,
       isSelf: true,
       responseStatus: 'accepted',
     }),
-    new Attendee({
+    Attendee.make({
       displayName: 'Alice',
       email: 'alice@example.com',
       responseStatus: 'tentative',
@@ -122,12 +122,12 @@ const meeting = new EventRecord({
   updatedAt: 1,
 });
 
-const solo = new EventRecord({ ...meeting, attendees: undefined, etag: '"s-1"', id: 'evt-solo' });
+const solo = EventRecord.make({ ...meeting, attendees: undefined, etag: '"s-1"', id: 'evt-solo' });
 
 const seed = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -139,7 +139,7 @@ const seed = Effect.gen(function* () {
   );
   const calendars = yield* CalendarRepo;
   yield* calendars.upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -175,7 +175,7 @@ describe('EventMutations attendees', () => {
         title: 'Kickoff',
       });
       expect(record.attendees).toEqual([
-        new Attendee({
+        Attendee.make({
           displayName: 'Bob',
           email: 'bob@example.com',
           responseStatus: 'needsAction',
@@ -303,11 +303,11 @@ describe('EventMutations attendees', () => {
         yield* seed;
         const events = yield* EventRepo;
         yield* events.upsertMany([
-          new EventRecord({
+          EventRecord.make({
             ...meeting,
             attendees: [
               ...meeting.attendees!,
-              new Attendee({
+              Attendee.make({
                 email: 'room@resource.calendar.google.com',
                 isResource: true,
                 responseStatus: 'accepted',

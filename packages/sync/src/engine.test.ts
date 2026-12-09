@@ -158,7 +158,7 @@ const engineLayer = (
 const seedAccount = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -2128,9 +2128,9 @@ describe('SyncEngine', () => {
             yield* (yield* SyncEngine).syncAll;
             yield* editJuly3On;
             const master = (yield* (yield* EventRepo).getById('acc-1', 'cal-1', 'evt-r'))!;
-            const elsewhere = new EventRecord({ ...master, calendarId: 'cal-2' });
+            const elsewhere = EventRecord.make({ ...master, calendarId: 'cal-2' });
             yield* (yield* PendingOpRepo).enqueue(
-              new PendingOp({
+              PendingOp.make({
                 accountId: 'acc-1',
                 attempts: 0,
                 beforePayload: elsewhere,
@@ -4313,7 +4313,7 @@ describe('SyncEngine', () => {
     };
     const tasksEnabledAccount = Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: 'nik@example.com',

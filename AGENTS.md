@@ -320,7 +320,9 @@ commits by staging deliberately.
   1.9's Oxlint 1.96 and tsrs 7.1.0-beta.tsrs7, and Oxlint 1.97 (vite-plus
   1.10) waits for a release that names it. Schema classes carry a brand
   (`Schema.Class<X, { readonly brand: unique symbol }>`): build one with
-  `new X(...)`, never an object literal or a spread.
+  `X.make(...)` (`new-schema-class`; it checks the fields as `new` does,
+  and hands back an instance it is given unchanged), never an object
+  literal or a spread.
 - `pnpm knip` (`knip.config.ts`) fails on a file nothing reaches, an export
   nothing reads, and a dependency nothing imports or an import nothing
   declares. Delete dead code rather than ignore it. An entry point knip

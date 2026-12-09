@@ -469,7 +469,7 @@ export const importSettings = (
       for (const email of plan.googleAccountsToAdd) {
         const prefs = plan.pending.google?.[email];
         yield* accountRepo.upsert(
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: now,
             email,

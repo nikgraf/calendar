@@ -57,7 +57,7 @@ export interface GoogleFixture {
 }
 
 /** A token the real TokenManager accepts without ever refreshing. */
-const FIXTURE_TOKENS = new TokenSet({
+const FIXTURE_TOKENS = TokenSet.make({
   accessToken: 'fixture-token',
   expiresAt: Date.UTC(2999, 0, 1),
   refreshToken: 'fixture-refresh',
@@ -115,7 +115,7 @@ export const seedFixtureAccounts = (
     for (const [index, entry] of fixture.accounts.entries()) {
       const existing = yield* accounts.get(entry.id);
       yield* accounts.upsert(
-        new Account({
+        Account.make({
           contactsEnabled: entry.contactsEnabled ?? false,
           createdAt: existing?.createdAt ?? now + index,
           email: entry.email,
@@ -151,6 +151,6 @@ export const fixtureSignIn = (
         : {}),
       email,
     },
-    tokens: new TokenSet({ ...FIXTURE_TOKENS, scopes: [...googleScopes({ tasks })] }),
+    tokens: TokenSet.make({ ...FIXTURE_TOKENS, scopes: [...googleScopes({ tasks })] }),
   };
 };

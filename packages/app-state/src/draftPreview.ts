@@ -395,11 +395,11 @@ export const eventDraftFromPrefill = (
   // Only coordinates picked for this very text reach the write, as Save does it.
   const geo =
     extras?.geo && location && geoMatches(extras.geo, location)
-      ? new GeoLocation({ ...extras.geo, source: location })
+      ? GeoLocation.make({ ...extras.geo, source: location })
       : undefined;
   const reminders =
     provider === 'apple' && !(extras?.reminders && !extras.reminders.useDefault)
-      ? new EventReminders({ overrides: [], useDefault: false })
+      ? EventReminders.make({ overrides: [], useDefault: false })
       : extras?.reminders;
   return {
     accountId,

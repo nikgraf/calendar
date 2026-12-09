@@ -158,7 +158,7 @@ const fakeWith = () =>
     ],
   });
 
-const appleAccount = new Account({
+const appleAccount = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   displayName: 'Apple Calendar',
@@ -173,7 +173,7 @@ const connected = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(appleAccount);
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -456,7 +456,7 @@ describe('Apple Calendar mutations', () => {
         mutations.updateEvent({
           accountId: APPLE_CALENDAR_ACCOUNT_ID,
           calendarId: 'ek-home',
-          changes: { reminders: new EventReminders({ overrides: [], useDefault: true }) },
+          changes: { reminders: EventReminders.make({ overrides: [], useDefault: true }) },
           eventId: 'ek-single',
         }),
       );
@@ -464,8 +464,8 @@ describe('Apple Calendar mutations', () => {
       const email = yield* Effect.flip(
         mutations.createEvent({
           ...base,
-          reminders: new EventReminders({
-            overrides: [new ReminderOverride({ method: 'email', minutes: 30 })],
+          reminders: EventReminders.make({
+            overrides: [ReminderOverride.make({ method: 'email', minutes: 30 })],
             useDefault: false,
           }),
         }),

@@ -47,7 +47,7 @@ export const liveWireLayer = (
     tokens = new Map([
       [
         accountId,
-        new TokenSet({
+        TokenSet.make({
           accessToken: '',
           expiresAt: 0,
           refreshToken: seed.refreshToken,
@@ -81,7 +81,7 @@ export const seedLiveAccount = (
     const accounts = yield* AccountRepo;
     const existing = yield* accounts.get(accountId);
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: seed.contactsEnabled ?? false,
         createdAt: existing?.createdAt ?? Date.now(),
         email: seed.email,

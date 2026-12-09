@@ -178,7 +178,7 @@ describe('connectReminders', () => {
       return Effect.gen(function* () {
         const accounts = yield* AccountRepo;
         yield* accounts.upsert(
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 123,
             email: '',
@@ -404,7 +404,7 @@ const queueLayer = reposLayer.pipe(
   Layer.provideMerge(reactivityLayer),
 );
 
-const googleAccount = new Account({
+const googleAccount = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'nik@example.com',
@@ -415,7 +415,7 @@ const googleAccount = new Account({
 });
 
 const eventRow = (title: string) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: 2,
@@ -430,7 +430,7 @@ const eventRow = (title: string) =>
     updatedAt: 1,
   });
 const taskOp = (id: string, kind: PendingOp['kind'], taskId: string, extra = {}) =>
-  new PendingOp({
+  PendingOp.make({
     accountId: 'acc-1',
     attempts: 0,
     calendarId: 'list-1',
@@ -447,7 +447,7 @@ describe('listPendingOps', () => {
   it.effect('names a task op by the title it sets, else by its row, else not at all', () =>
     Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: 'nik@nikgraf.com',
@@ -460,7 +460,7 @@ describe('listPendingOps', () => {
       const tasks = yield* TaskRepo;
       yield* tasks.upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: 'acc-1',
             id: 'list-1',
             isVisible: true,
@@ -472,7 +472,7 @@ describe('listPendingOps', () => {
       );
       yield* tasks.upsertTasks(
         [
-          new TaskRecord({
+          TaskRecord.make({
             accountId: 'acc-1',
             id: 't1',
             listId: 'list-1',
@@ -502,25 +502,24 @@ describe('listPendingOps', () => {
           [
             ['cal-1', 'Work'],
             ['cal-2', 'Home'],
-          ].map(
-            ([id, summary]) =>
-              new CalendarInfo({
-                accessRole: 'owner',
-                accountId: 'acc-1',
-                colorHex: '#3b82f6',
-                id: id ?? '',
-                isPrimary: id === 'cal-1',
-                isVisible: true,
-                provider: 'google',
-                summary: summary ?? '',
-                timeZone: 'UTC',
-              }),
+          ].map(([id, summary]) =>
+            CalendarInfo.make({
+              accessRole: 'owner',
+              accountId: 'acc-1',
+              colorHex: '#3b82f6',
+              id: id ?? '',
+              isPrimary: id === 'cal-1',
+              isVisible: true,
+              provider: 'google',
+              summary: summary ?? '',
+              timeZone: 'UTC',
+            }),
           ),
         );
         const queue = yield* PendingOpRepo;
         const base = { accountId: 'acc-1', attempts: 0, calendarId: 'cal-1', nextAttemptAt: 0 };
         yield* queue.enqueue(
-          new PendingOp({
+          PendingOp.make({
             ...base,
             beforePayload: eventRow('Standup'),
             createdAt: 1,
@@ -532,7 +531,7 @@ describe('listPendingOps', () => {
         );
         // An occurrence whose override the edit made: Google has none of it.
         yield* queue.enqueue(
-          new PendingOp({
+          PendingOp.make({
             ...base,
             beforePayload: null,
             createdAt: 2,
@@ -543,7 +542,7 @@ describe('listPendingOps', () => {
           }),
         );
         yield* queue.enqueue(
-          new PendingOp({
+          PendingOp.make({
             ...base,
             createdAt: 3,
             eventId: 'evt-1',
@@ -573,10 +572,10 @@ describe('listPendingOps', () => {
       yield* (yield* AccountRepo).upsert(googleAccount);
       const queue = yield* PendingOpRepo;
       const base = { accountId: 'acc-1', attempts: 0, calendarId: 'cal-1', nextAttemptAt: 0 };
-      const copy = new EventRecord({ ...eventRow('Standup'), syncStatus: 'synced' });
+      const copy = EventRecord.make({ ...eventRow('Standup'), syncStatus: 'synced' });
       const renamed = eventRow('Standup (renamed)');
       yield* queue.enqueue(
-        new PendingOp({
+        PendingOp.make({
           ...base,
           beforePayload: copy,
           createdAt: 1,
@@ -587,7 +586,7 @@ describe('listPendingOps', () => {
         }),
       );
       yield* queue.enqueue(
-        new PendingOp({
+        PendingOp.make({
           ...base,
           beforePayload: copy,
           conflictAt: 5,
@@ -595,7 +594,7 @@ describe('listPendingOps', () => {
           eventId: 'evt-1',
           id: 'place',
           kind: 'update',
-          payload: new EventRecord({ ...renamed, location: 'Room 4' }),
+          payload: EventRecord.make({ ...renamed, location: 'Room 4' }),
         }),
       );
       const listed = (yield* listPendingOps) as ReadonlyArray<{

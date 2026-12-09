@@ -87,7 +87,7 @@ const seed = (google: FakeGoogle) =>
   Effect.gen(function* () {
     yield* TestClock.setTime(google.now + 10 * MINUTE);
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: 'nik@example.com',
@@ -243,7 +243,7 @@ describe('task order made elsewhere (Google)', () => {
       const now = yield* Clock.currentTimeMillis;
       // What a move carrying subtasks along queues: a temp row and its create.
       yield* (yield* TaskRepo).insertLocal(
-        new TaskRecord({
+        TaskRecord.make({
           accountId: 'acc-1',
           id: 'local-tickets',
           listId: 'list-1',
@@ -255,7 +255,7 @@ describe('task order made elsewhere (Google)', () => {
         }),
       );
       yield* (yield* PendingOpRepo).enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId: 'acc-1',
           attempts: 0,
           calendarId: 'list-1',

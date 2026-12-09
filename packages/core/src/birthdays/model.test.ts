@@ -4,13 +4,13 @@ import { birthdayChipLabel } from './label.ts';
 import { birthdayMergeKey, birthdaysInRange, describeBirthday, mergeBirthdays } from './model.ts';
 
 const google = (overrides: Partial<BirthdayRecord> = {}): BirthdayRecord =>
-  new BirthdayRecord({
+  BirthdayRecord.make({
     day: 4,
     displayName: 'Zoë Müller',
     id: 'google:acc-1:people/c1',
     month: 3,
     sources: [
-      new BirthdaySourceRef({
+      BirthdaySourceRef.make({
         accountEmail: 'nik@example.com',
         accountId: 'acc-1',
         id: 'google:acc-1:people/c1',
@@ -22,12 +22,12 @@ const google = (overrides: Partial<BirthdayRecord> = {}): BirthdayRecord =>
   });
 
 const device = (overrides: Partial<BirthdayRecord> = {}): BirthdayRecord =>
-  new BirthdayRecord({
+  BirthdayRecord.make({
     day: 4,
     displayName: 'zoe  muller',
     id: 'device:ABC',
     month: 3,
-    sources: [new BirthdaySourceRef({ id: 'device:ABC', source: 'device' })],
+    sources: [BirthdaySourceRef.make({ id: 'device:ABC', source: 'device' })],
     ...overrides,
   });
 

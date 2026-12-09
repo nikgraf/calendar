@@ -50,8 +50,8 @@ const timed = (name: string, hour: number, extra: Record<string, unknown> = {}) 
 
 /** `useDefault: false` with one popup — the shape the editor writes. */
 const popup = (minutes: number) =>
-  new EventReminders({
-    overrides: [new ReminderOverride({ method: 'popup', minutes })],
+  EventReminders.make({
+    overrides: [ReminderOverride.make({ method: 'popup', minutes })],
     useDefault: false,
   });
 
@@ -172,7 +172,7 @@ describe('live Google: events', () => {
     Effect.gen(function* () {
       const { engine, mutations, scratch: google } = yield* bootstrap(config);
       const location = 'Naschmarkt, Vienna, Austria';
-      const geo = new GeoLocation({
+      const geo = GeoLocation.make({
         lat: 48.1977,
         lng: 16.3616,
         name: 'Naschmarkt',

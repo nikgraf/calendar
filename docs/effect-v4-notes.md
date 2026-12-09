@@ -49,7 +49,7 @@ resolves the same `vitest` through the workspace override.
   `Schema.decodeUnknownEffect` / `decodeUnknownSync`, encoding via
   `Schema.encodeSync`. Error classes: `Schema.Error` / `Schema.TaggedError`;
   plain tagged errors via `Data.TaggedError`.
-- `Schema.Class` instances spread cleanly (`new X({ ...existing, field })`)
+- `Schema.Class` instances spread cleanly (`X.make({ ...existing, field })`)
   — used everywhere for record updates.
 - With `exactOptionalPropertyTypes`, building values for
   `Schema.optional(...)` fields sometimes needs conditional spreads

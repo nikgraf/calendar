@@ -101,7 +101,7 @@ const mutationsLayer = (
 const seedCalendar = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -113,7 +113,7 @@ const seedCalendar = Effect.gen(function* () {
   );
   const calendars = yield* CalendarRepo;
   yield* calendars.upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -547,7 +547,7 @@ describe('EventMutations', () => {
         }),
       patchEvent: () => Effect.die('stays queued'),
     });
-    const geo = new GeoLocation({
+    const geo = GeoLocation.make({
       lat: 48.2,
       lng: 16.37,
       name: 'Naschmarkt',
@@ -1034,7 +1034,7 @@ describe('EventMutations', () => {
     return Effect.gen(function* () {
       yield* seedCalendar;
       yield* (yield* CalendarRepo).upsertMany([
-        new CalendarInfo({
+        CalendarInfo.make({
           accessRole: 'reader',
           accountId: 'acc-1',
           colorHex: '#16a765',
@@ -1046,7 +1046,7 @@ describe('EventMutations', () => {
           timeZone: 'Europe/Vienna',
         }),
       ]);
-      const stored = new EventRecord({
+      const stored = EventRecord.make({
         accountId: 'acc-1',
         calendarId: 'shared',
         endUtc: draft.endUtc,
@@ -1309,8 +1309,8 @@ describe('EventMutations', () => {
           accountId: 'acc-1',
           calendarId: 'cal-1',
           changes: {
-            reminders: new EventReminders({
-              overrides: [new ReminderOverride({ method: 'popup', minutes: 15 })],
+            reminders: EventReminders.make({
+              overrides: [ReminderOverride.make({ method: 'popup', minutes: 15 })],
               useDefault: false,
             }),
           },
@@ -1398,7 +1398,7 @@ describe('EventMutations', () => {
     return Effect.gen(function* () {
       yield* seedCalendar;
       yield* (yield* AccountRepo).upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: 'other@example.com',
@@ -1409,7 +1409,7 @@ describe('EventMutations', () => {
         }),
       );
       // One shared calendar, subscribed by both accounts: same ids.
-      const shared = new EventRecord({
+      const shared = EventRecord.make({
         accountId: 'acc-1',
         calendarId: 'cal-1',
         endUtc: draft.endUtc,
@@ -1425,7 +1425,7 @@ describe('EventMutations', () => {
         updatedAt: 1,
       });
       yield* (yield* CalendarRepo).upsertMany([
-        new CalendarInfo({
+        CalendarInfo.make({
           accessRole: 'owner',
           accountId: 'acc-2',
           colorHex: '#3b82f6',
@@ -1439,7 +1439,7 @@ describe('EventMutations', () => {
       ]);
       yield* (yield* EventRepo).upsertMany([
         shared,
-        new EventRecord({ ...shared, accountId: 'acc-2' }),
+        EventRecord.make({ ...shared, accountId: 'acc-2' }),
       ]);
       const mutations = yield* EventMutations;
       const rename = (accountId: string, title: string) =>
@@ -1527,8 +1527,8 @@ describe('EventMutations', () => {
 
 /** An invitation's guests: our own answer, and the organizer's. */
 const inviteGuests = (responseStatus: Attendee['responseStatus']) => [
-  new Attendee({ email: 'nik@example.com', isSelf: true, responseStatus }),
-  new Attendee({ email: 'host@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+  Attendee.make({ email: 'nik@example.com', isSelf: true, responseStatus }),
+  Attendee.make({ email: 'host@example.com', isOrganizer: true, responseStatus: 'accepted' }),
 ];
 
 describe('discarding a change puts the row back', () => {
@@ -1625,7 +1625,7 @@ describe('discarding a change puts the row back', () => {
       const acked = yield* rowOf(record.id);
       yield* mutations.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: record.id });
       yield* (yield* EventRepo).upsertMany(
-        [new EventRecord({ ...acked!, etag: '"server-2"', title: 'From Google' })],
+        [EventRecord.make({ ...acked!, etag: '"server-2"', title: 'From Google' })],
         { mode: 'pull' },
       );
       return { mutations, record };
@@ -1674,7 +1674,7 @@ describe('discarding a change puts the row back', () => {
     );
 
     describe('with an answer queued ahead of the delete', () => {
-      const invite = new EventRecord({
+      const invite = EventRecord.make({
         accountId: 'acc-1',
         attendees: inviteGuests('needsAction'),
         calendarId: 'cal-1',
@@ -1707,7 +1707,7 @@ describe('discarding a change puts the row back', () => {
         yield* mutations.deleteEvent(address);
         yield* events.upsertMany(
           [
-            new EventRecord({
+            EventRecord.make({
               ...invite,
               attendees: inviteGuests('declined'),
               etag: '"inv-2"',

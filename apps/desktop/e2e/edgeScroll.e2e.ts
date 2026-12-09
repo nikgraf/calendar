@@ -34,7 +34,7 @@ const todayAt = (hour: number): number => {
 };
 
 const event = (id: string, title: string, startHour: number) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-work',
     endUtc: todayAt(startHour + 1),
@@ -70,7 +70,7 @@ const reminders = [
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Reminders',
@@ -80,7 +80,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: true,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -91,7 +91,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',
@@ -110,7 +110,7 @@ const seed = {
     event('evt-edge-flick', 'Edge flick', 13),
   ],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#ff0000',
       id: 'ek-list-1',
@@ -119,19 +119,18 @@ const seed = {
       title: 'Reminders',
     }),
   ],
-  tasks: reminders.map(
-    ({ dueTime, id, title }) =>
-      new TaskRecord({
-        accountId: APPLE_REMINDERS_ACCOUNT_ID,
-        dueDate: isoToday,
-        ...(dueTime === undefined ? {} : { dueTime }),
-        id,
-        listId: 'ek-list-1',
-        provider: 'apple',
-        status: 'needsAction',
-        title,
-        updatedAt: 1,
-      }),
+  tasks: reminders.map(({ dueTime, id, title }) =>
+    TaskRecord.make({
+      accountId: APPLE_REMINDERS_ACCOUNT_ID,
+      dueDate: isoToday,
+      ...(dueTime === undefined ? {} : { dueTime }),
+      id,
+      listId: 'ek-list-1',
+      provider: 'apple',
+      status: 'needsAction',
+      title,
+      updatedAt: 1,
+    }),
   ),
 };
 

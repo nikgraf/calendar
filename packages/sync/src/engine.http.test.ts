@@ -65,7 +65,7 @@ const seedAccount = (tasksEnabled: boolean, contactsEnabled = false) =>
   Effect.gen(function* () {
     const accounts = yield* AccountRepo;
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled,
         createdAt: 1,
         email: 'nik@example.com',
@@ -289,7 +289,7 @@ describe('SyncEngine over HTTP (fake Google)', () => {
   it.effect('location coordinates round-trip through private extended properties', () => {
     const google = newFake();
     const location = 'Naschmarkt, Vienna, Austria';
-    const geo = new GeoLocation({
+    const geo = GeoLocation.make({
       lat: 48.1977,
       lng: 16.3616,
       name: 'Naschmarkt',

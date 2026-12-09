@@ -32,6 +32,8 @@ const effectBeyondPreset = [
   'effecttsgo/lazy-effect',
   'effecttsgo/service-not-as-class',
   // Schema and sql.
+  'effecttsgo/new-schema-class',
+  'effecttsgo/prefer-schema-type-property',
   'effecttsgo/schema-union-of-literals',
   // Generators and pipes.
   'effecttsgo/effect-do-notation',

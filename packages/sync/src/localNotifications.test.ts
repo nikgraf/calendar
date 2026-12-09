@@ -147,16 +147,16 @@ const enableBirthdays = writeBirthdayReminderSettings({
   ],
 });
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
 
-const standup = new EventRecord({
+const standup = EventRecord.make({
   accountId: 'acc-1',
   calendarId: 'cal-1',
   endUtc: Date.parse('2026-03-03T10:00:00Z'),
   etag: null,
   id: 'standup',
   isAllDay: false,
-  reminders: new EventReminders({ overrides: [popup(10)], useDefault: false }),
+  reminders: EventReminders.make({ overrides: [popup(10)], useDefault: false }),
   startTimeZone: 'UTC',
   startUtc: Date.parse('2026-03-03T09:00:00Z'),
   status: 'confirmed',
@@ -177,7 +177,7 @@ const deliveredStandup = (dismissAt = standup.endUtc): DeliveredNotification => 
 const seedGoogle = (...events: ReadonlyArray<EventRecord>) =>
   Effect.gen(function* () {
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: 'nik@example.com',
@@ -188,7 +188,7 @@ const seedGoogle = (...events: ReadonlyArray<EventRecord>) =>
       }),
     );
     yield* (yield* CalendarRepo).upsertMany([
-      new CalendarInfo({
+      CalendarInfo.make({
         accessRole: 'owner',
         accountId: 'acc-1',
         colorHex: '#3b82f6',
@@ -204,28 +204,28 @@ const seedGoogle = (...events: ReadonlyArray<EventRecord>) =>
     yield* (yield* EventRepo).upsertMany(events);
   });
 
-const inbox = new TaskListInfo({
+const inbox = TaskListInfo.make({
   accountId: 'acc-1',
   id: 'inbox',
   isVisible: true,
   provider: 'google',
   title: 'Inbox',
 });
-const errands = new TaskListInfo({
+const errands = TaskListInfo.make({
   accountId: APPLE_REMINDERS_ACCOUNT_ID,
   id: 'ek-errands',
   isVisible: true,
   provider: 'apple',
   title: 'Errands',
 });
-const home = new TaskListInfo({
+const home = TaskListInfo.make({
   accountId: 'acc-1',
   id: 'home',
   isVisible: true,
   provider: 'google',
   title: 'Home',
 });
-const rent = new TaskRecord({
+const rent = TaskRecord.make({
   accountId: 'acc-1',
   dueDate: '2026-03-03',
   id: 'rent',
@@ -236,7 +236,7 @@ const rent = new TaskRecord({
   updatedAt: 0,
 });
 const RENT_KEY = 'task:acc-1/rent:2026-03-03';
-const callBank = new TaskRecord({
+const callBank = TaskRecord.make({
   accountId: APPLE_REMINDERS_ACCOUNT_ID,
   dueDate: '2026-03-03',
   dueTime: '14:00',
@@ -261,7 +261,7 @@ const seedTasks = (...tasks: ReadonlyArray<TaskRecord>) =>
   Effect.gen(function* () {
     yield* seedGoogle();
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: '',
@@ -405,7 +405,7 @@ describe('LocalNotifications', () => {
       expect(shown).toEqual([STANDUP_KEY]);
 
       // Seen first 20 minutes into the event: "In 10 minutes" would be noise.
-      const late = new EventRecord({
+      const late = EventRecord.make({
         ...standup,
         endUtc: Date.parse('2026-03-03T11:00:00Z'),
         id: 'late',
@@ -421,7 +421,7 @@ describe('LocalNotifications', () => {
   it.effect('an event without its own reminders takes the calendar default', () => {
     const { shown, sink } = immediateSink();
     return Effect.gen(function* () {
-      yield* seedGoogle(new EventRecord({ ...standup, id: 'plain', reminders: undefined }));
+      yield* seedGoogle(EventRecord.make({ ...standup, id: 'plain', reminders: undefined }));
       yield* setClock('2026-03-03T08:30:00Z');
       yield* (yield* LocalNotifications).run;
       expect(shown).toEqual([`event:acc-1/cal-1/plain:${String(standup.startUtc)}:30`]);
@@ -581,7 +581,7 @@ describe('LocalNotifications', () => {
       yield* setClock('2026-03-01T12:00:00Z');
       yield* notifications.run;
       expect(scheduled.schedules[0]![0]!.dismissAt).toBe(standup.endUtc);
-      const longer = new EventRecord({ ...standup, endUtc: standup.endUtc + 3_600_000 });
+      const longer = EventRecord.make({ ...standup, endUtc: standup.endUtc + 3_600_000 });
       yield* (yield* EventRepo).upsertMany([longer]);
       yield* notifications.run;
       expect(scheduled.schedules).toHaveLength(2);
@@ -728,11 +728,11 @@ describe('LocalNotifications', () => {
         const taskRepo = yield* TaskRepo;
         const notifications = yield* LocalNotifications;
         yield* setClock('2026-03-03T15:00:00Z');
-        yield* taskRepo.upsertTasks([new TaskRecord({ ...callBank, dueDate: '2026-03-04' })], 1);
+        yield* taskRepo.upsertTasks([TaskRecord.make({ ...callBank, dueDate: '2026-03-04' })], 1);
         yield* notifications.run;
         expect(scheduled.dismissed).toEqual([]);
         yield* taskRepo.upsertTasks(
-          [new TaskRecord({ ...callBank, dueUtc: Date.parse('2026-03-04T14:00:00Z') })],
+          [TaskRecord.make({ ...callBank, dueUtc: Date.parse('2026-03-04T14:00:00Z') })],
           1,
         );
         yield* notifications.run;
@@ -747,7 +747,7 @@ describe('LocalNotifications', () => {
       yield* seedTasks(rent);
       const taskRepo = yield* TaskRepo;
       yield* taskRepo.upsertLists([home], 1);
-      yield* taskRepo.upsertTasks([new TaskRecord({ ...rent, listId: 'home' })], 1);
+      yield* taskRepo.upsertTasks([TaskRecord.make({ ...rent, listId: 'home' })], 1);
       yield* setClock('2026-03-01T12:00:00Z');
       yield* (yield* LocalNotifications).run;
       expect(scheduled.schedules.map((plans) => plans.map((plan) => plan.key))).toEqual([
@@ -769,12 +769,12 @@ describe('LocalNotifications', () => {
         yield* setClock('2026-03-03T15:00:00Z');
         // Moved: the same id on another list, the inbox row gone.
         yield* taskRepo.removeTask('acc-1', 'inbox', 'rent');
-        yield* taskRepo.upsertTasks([new TaskRecord({ ...rent, listId: 'home' })], 1);
+        yield* taskRepo.upsertTasks([TaskRecord.make({ ...rent, listId: 'home' })], 1);
         yield* notifications.run;
         expect(scheduled.dismissed).toEqual([]);
         // Re-dated: the notification spoke of the 3rd.
         yield* taskRepo.upsertTasks(
-          [new TaskRecord({ ...rent, dueDate: '2026-03-04', listId: 'home' })],
+          [TaskRecord.make({ ...rent, dueDate: '2026-03-04', listId: 'home' })],
           1,
         );
         yield* notifications.run;
@@ -800,7 +800,7 @@ describe('LocalNotifications', () => {
         // Created at 10:00 and due today: its 09:00 was never missed.
         yield* (yield* TaskRepo).upsertTasks(
           [
-            new TaskRecord({
+            TaskRecord.make({
               ...rent,
               id: 'tax',
               title: 'File the tax',
@@ -838,7 +838,7 @@ describe('LocalNotifications', () => {
         expect(shown).toEqual([]);
         // Created on the phone last night and pulled now: its 09:00 was real.
         yield* (yield* TaskRepo).upsertTasks(
-          [new TaskRecord({ ...rent, updatedAt: Date.parse('2026-03-02T22:00:00Z') })],
+          [TaskRecord.make({ ...rent, updatedAt: Date.parse('2026-03-02T22:00:00Z') })],
           1,
         );
         yield* notifications.run;
@@ -846,7 +846,7 @@ describe('LocalNotifications', () => {
         // Created on the phone just now and due today: nothing was missed.
         yield* (yield* TaskRepo).upsertTasks(
           [
-            new TaskRecord({
+            TaskRecord.make({
               ...rent,
               id: 'tax',
               title: 'File the tax',
@@ -874,7 +874,7 @@ describe('LocalNotifications', () => {
       // the push lands; the queued op dates the edit.
       yield* (yield* TaskRepo).upsertTasks([rent], 1);
       yield* (yield* PendingOpRepo).enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId: 'acc-1',
           attempts: 0,
           calendarId: 'inbox',
@@ -890,7 +890,7 @@ describe('LocalNotifications', () => {
       expect(shown).toEqual([]);
       yield* (yield* PendingOpRepo).remove('op-rent');
       yield* (yield* TaskRepo).upsertTasks(
-        [new TaskRecord({ ...rent, updatedAt: Date.parse('2026-03-03T10:00:00Z') })],
+        [TaskRecord.make({ ...rent, updatedAt: Date.parse('2026-03-03T10:00:00Z') })],
         1,
       );
       yield* notifications.run;
@@ -910,7 +910,7 @@ describe('LocalNotifications', () => {
       expect(shown).toEqual([BANK_KEY]);
       yield* (yield* TaskRepo).upsertTasks(
         [
-          new TaskRecord({
+          TaskRecord.make({
             ...callBank,
             dueUtc: Date.parse('2026-03-03T16:00:00Z'),
             updatedAt: Date.parse('2026-03-03T14:05:00Z'),
@@ -963,7 +963,7 @@ describe('LocalNotifications', () => {
     });
     return Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           displayName: 'Apple Calendar',
@@ -975,7 +975,7 @@ describe('LocalNotifications', () => {
         }),
       );
       yield* (yield* CalendarRepo).upsertMany([
-        new CalendarInfo({
+        CalendarInfo.make({
           accessRole: 'owner',
           accountId: APPLE_CALENDAR_ACCOUNT_ID,
           colorHex: '#1badf8',
@@ -1130,15 +1130,13 @@ describe('LocalNotifications', () => {
     const hour = 60 * 60 * 1000;
     const first = Date.parse('2026-03-01T13:00:00Z');
     // Hourly events, well inside the 7-day horizon: 70 plans for 60 slots.
-    const events = Array.from(
-      { length: 70 },
-      (_, i) =>
-        new EventRecord({
-          ...standup,
-          endUtc: first + i * hour + hour / 2,
-          id: `e${String(i)}`,
-          startUtc: first + i * hour,
-        }),
+    const events = Array.from({ length: 70 }, (_, i) =>
+      EventRecord.make({
+        ...standup,
+        endUtc: first + i * hour + hour / 2,
+        id: `e${String(i)}`,
+        startUtc: first + i * hour,
+      }),
     );
     const key = (i: number) => `event:acc-1/cal-1/e${String(i)}:${String(first + i * hour)}:10`;
     return Effect.gen(function* () {

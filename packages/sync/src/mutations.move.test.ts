@@ -174,7 +174,7 @@ const testLayer = (
   );
 
 const account = (id: string, email: string, provider: 'apple' | 'google' = 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email,
@@ -185,7 +185,7 @@ const account = (id: string, email: string, provider: 'apple' | 'google' = 'goog
   });
 
 const calendar = (accountId: string, id: string, provider: 'apple' | 'google' = 'google') =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: id === 'cal-readonly' ? 'reader' : 'owner',
     accountId,
     colorHex: '#3b82f6',
@@ -198,7 +198,7 @@ const calendar = (accountId: string, id: string, provider: 'apple' | 'google' = 
   });
 
 const googleEvent = (overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: base + HOUR,
@@ -662,13 +662,13 @@ describe('moveEvent across accounts and providers', () => {
       const apple = appleFake();
       const invited = googleEvent({
         attendees: [
-          new Attendee({
+          Attendee.make({
             email: 'nik@example.com',
             isOrganizer: true,
             isSelf: true,
             responseStatus: 'accepted',
           }),
-          new Attendee({ email: 'ana@example.com', responseStatus: 'accepted' }),
+          Attendee.make({ email: 'ana@example.com', responseStatus: 'accepted' }),
         ],
         hangoutLink: 'https://meet.google.com/abc-defg-hij',
       });

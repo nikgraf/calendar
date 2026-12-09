@@ -34,12 +34,12 @@ const birthdayRecord = (row: DeviceBirthdayJson): BirthdayRecord | undefined => 
     return undefined;
   }
   const id = `device:${row.contactId}`;
-  return new BirthdayRecord({
+  return BirthdayRecord.make({
     day: row.day,
     displayName,
     id,
     month: row.month,
-    sources: [new BirthdaySourceRef({ id, source: 'device' })],
+    sources: [BirthdaySourceRef.make({ id, source: 'device' })],
     year: row.year,
   });
 };
@@ -105,14 +105,13 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
         });
         return;
       }
-      const contacts = fetched.success.map(
-        (row) =>
-          new Contact({
-            displayName: row.displayName,
-            email: row.email,
-            id: `device:${row.contactId}:${row.email.toLowerCase()}`,
-            source: 'device',
-          }),
+      const contacts = fetched.success.map((row) =>
+        Contact.make({
+          displayName: row.displayName,
+          email: row.email,
+          id: `device:${row.contactId}:${row.email.toLowerCase()}`,
+          source: 'device',
+        }),
       );
       // A bridge built before `contacts.birthdays` existed rejects the
       // method: keep the previous birthdays rather than fail the snapshot

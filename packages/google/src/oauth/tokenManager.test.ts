@@ -55,7 +55,7 @@ const managerLayer = (
   );
 
 const storedTokens = (expiresAt: number): TokenSet =>
-  new TokenSet({
+  TokenSet.make({
     accessToken: 'old-access',
     expiresAt,
     refreshToken: 'refresh-1',

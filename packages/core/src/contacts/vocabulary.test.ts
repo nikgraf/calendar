@@ -3,7 +3,7 @@ import { Attendee, Contact, EventRecord, GeoLocation } from '../types.ts';
 import { dictationVocabulary } from './vocabulary.ts';
 
 const event = (id: string, at: number, overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: at + 1,
@@ -20,7 +20,7 @@ const event = (id: string, at: number, overrides: Partial<EventRecord> = {}): Ev
   });
 
 const guest = (displayName: string | undefined, more: Partial<Attendee> = {}) =>
-  new Attendee({
+  Attendee.make({
     email: `${displayName ?? 'x'}@example.com`,
     responseStatus: 'accepted',
     ...(displayName === undefined ? {} : { displayName }),
@@ -28,7 +28,7 @@ const guest = (displayName: string | undefined, more: Partial<Attendee> = {}) =>
   });
 
 const contact = (displayName: string) =>
-  new Contact({
+  Contact.make({
     displayName,
     email: `${displayName}@example.com`,
     id: displayName,
@@ -56,7 +56,7 @@ describe('dictationVocabulary', () => {
     const events = [
       event('a', 1, { location: 'Figlmüller, Wollzeile 5, 1010 Wien' }),
       event('b', 2, {
-        geo: new GeoLocation({ lat: 0, lng: 0, name: 'Café Prückel', source: 'Stubenring 24' }),
+        geo: GeoLocation.make({ lat: 0, lng: 0, name: 'Café Prückel', source: 'Stubenring 24' }),
         location: 'Stubenring 24',
       }),
       event('c', 3, { location: 'Neubaugasse 12' }),

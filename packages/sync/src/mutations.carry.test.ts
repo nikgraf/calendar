@@ -96,7 +96,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const RULE = 'RRULE:FREQ=DAILY;COUNT=10';
 
-const master = new EventRecord({
+const master = EventRecord.make({
   accountId: 'acc-1',
   calendarId: 'cal-1',
   endUtc: Date.parse('2026-07-01T10:00:00Z'),
@@ -113,11 +113,11 @@ const master = new EventRecord({
   updatedAt: 1,
 });
 
-const geo = new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' });
+const geo = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' });
 
 const exception = (day: number, fields: Partial<EventRecord>) => {
   const start = master.startUtc + day * DAY;
-  return new EventRecord({
+  return EventRecord.make({
     ...master,
     endUtc: start + HOUR,
     etag: `"o-${day}"`,
@@ -138,7 +138,7 @@ const cancelled = exception(7, { status: 'cancelled', title: 'Old' });
 
 const seed = Effect.gen(function* () {
   yield* (yield* AccountRepo).upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'acc-1@example.com',
@@ -149,7 +149,7 @@ const seed = Effect.gen(function* () {
     }),
   );
   yield* (yield* CalendarRepo).upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -367,7 +367,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       // Another device renamed the series, Google carried that onto the
       // exception, and a pull brought that version in while ours waited.
       yield* (yield* EventRepo).upsertMany(
-        [new EventRecord({ ...moved, etag: '"o-3-theirs"', title: 'Daily sync' })],
+        [EventRecord.make({ ...moved, etag: '"o-3-theirs"', title: 'Daily sync' })],
         { mode: 'pull' },
       );
       yield* mutations.resolveConflict({ choice: 'theirs', opId: op!.id });
@@ -406,8 +406,8 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       // Another device renamed the series, and named this exception itself
       // after that; a pull brings both while the location edit waits.
       const theirs = [
-        new EventRecord({ ...master, etag: '"m-2"', title: 'Daily sync' }),
-        new EventRecord({ ...plain, etag: '"o-5-theirs"', title: 'Retro' }),
+        EventRecord.make({ ...master, etag: '"m-2"', title: 'Daily sync' }),
+        EventRecord.make({ ...plain, etag: '"o-5-theirs"', title: 'Retro' }),
       ];
       const held = makeHeldEvents({ eventRepo: events, pendingOpRepo: queue });
       yield* events.upsertMany(yield* held.receive('acc-1', 'cal-1', theirs), { mode: 'pull' });
@@ -688,8 +688,8 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       yield* mutations.updateRecurring({
         ...at,
         changes: {
-          reminders: new EventReminders({
-            overrides: [new ReminderOverride({ method: 'popup', minutes: 5 })],
+          reminders: EventReminders.make({
+            overrides: [ReminderOverride.make({ method: 'popup', minutes: 5 })],
             useDefault: false,
           }),
         },

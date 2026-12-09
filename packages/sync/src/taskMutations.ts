@@ -94,7 +94,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       // events): a temp id keeps the optimistic row addressable until
       // the push swaps it.
       const tempId = `local-${generateEventId()}`;
-      const record = new TaskRecord({
+      const record = TaskRecord.make({
         accountId,
         ...(dueDate === undefined ? {} : { dueDate }),
         id: tempId,
@@ -108,7 +108,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       });
       yield* taskRepo.insertLocal(record);
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           calendarId: taskListId,
@@ -162,7 +162,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
       }
       const now = yield* Clock.currentTimeMillis;
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           calendarId: taskListId,
@@ -215,7 +215,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           }
         }
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             // Op identity reuses the event columns as opaque ids, like
@@ -309,7 +309,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           const { parentId, ...rest } = row;
           yield* taskRepo.removeTask(accountId, taskListId, row.id);
           yield* taskRepo.insertLocal(
-            new TaskRecord({
+            TaskRecord.make({
               ...rest,
               listId: targetTaskListId,
               ...(row.id === taskId || parentId === undefined ? {} : { parentId }),
@@ -323,7 +323,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         const unsentCreate = queued.some((op) => op.kind === 'createTask' && op.eventId === taskId);
         if (!unsentCreate) {
           yield* enqueue(
-            new PendingOp({
+            PendingOp.make({
               accountId,
               attempts: 0,
               calendarId: taskListId,
@@ -342,7 +342,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
         // its parent); its subtasks' creates keep theirs.
         for (const op of queued) {
           yield* enqueue(
-            new PendingOp({
+            PendingOp.make({
               ...op,
               ...(op.eventId === taskId ? { taskParent: undefined } : {}),
               attempts: 0,
@@ -356,7 +356,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           );
         }
         const moved = yield* taskRepo.get(accountId, targetTaskListId, taskId);
-        return moved ?? new TaskRecord({ ...source, listId: targetTaskListId });
+        return moved ?? TaskRecord.make({ ...source, listId: targetTaskListId });
       }),
 
     reorderTask: ({ accountId, parentId, previousId, taskId, taskListId }) =>
@@ -453,7 +453,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           taskId,
         });
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             calendarId: taskListId,
@@ -493,7 +493,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           // an edit is a reason to try again now, not to inherit backoff.
           yield* pendingOpRepo.remove(pendingCreate.id);
           yield* enqueue(
-            new PendingOp({
+            PendingOp.make({
               ...pendingCreate,
               attempts: 0,
               id: generateEventId(),
@@ -530,7 +530,7 @@ export const makeTaskMutations = (deps: TaskMutationDeps): TaskMutations => {
           }),
         };
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             calendarId: taskListId,

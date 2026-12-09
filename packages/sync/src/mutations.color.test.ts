@@ -30,7 +30,7 @@ const seedAccounts = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   for (const id of ['acc-1', 'acc-2']) {
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: `${id}@example.com`,
@@ -72,7 +72,7 @@ const makeLayer = (overrides: Partial<GoogleCalendarClientShape>) =>
   );
 
 const workCalendar = (accountId: string) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId,
     colorHex: '#3b82f6',
@@ -232,7 +232,7 @@ describe('discarding a color change after a pull changed the color', () => {
       });
       // A calendar-list pull: no pending flag keeps it off a calendar.
       yield* (yield* CalendarRepo).upsertMany([
-        new CalendarInfo({ ...workCalendar('acc-1'), colorHex: '#7bd148' }),
+        CalendarInfo.make({ ...workCalendar('acc-1'), colorHex: '#7bd148' }),
       ]);
       const [op] = yield* (yield* PendingOpRepo).listAll;
       yield* mutations.discardPendingOp(op!.id);
@@ -251,7 +251,7 @@ describe('a color change queued over a pulled color', () => {
       yield* paint('#16a765');
       // Another device chose a color; the calendar-list pull installed it.
       yield* (yield* CalendarRepo).upsertMany([
-        new CalendarInfo({ ...workCalendar('acc-1'), colorHex: '#7bd148' }),
+        CalendarInfo.make({ ...workCalendar('acc-1'), colorHex: '#7bd148' }),
       ]);
       yield* paint('#4986e7');
       const [op] = yield* (yield* PendingOpRepo).listAll;

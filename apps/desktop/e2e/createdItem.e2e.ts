@@ -15,7 +15,7 @@ const titleForDay = (day: Temporal.PlainDate) =>
   day.toLocaleString('en-US', { day: 'numeric', month: 'long', weekday: 'long', year: 'numeric' });
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -24,7 +24,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: true,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: '',
@@ -35,7 +35,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'account',
       colorHex: '#3b82f6',
@@ -49,14 +49,14 @@ const seed = {
   ],
   events: [],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       id: 'reminders',
       isVisible: true,
       provider: 'apple',
       title: 'Reminders',
     }),
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'account',
       id: 'tasks',
       isVisible: true,

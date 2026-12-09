@@ -83,7 +83,7 @@ const pinnedAt = (lat: number | undefined) => ({
   geo:
     lat === undefined
       ? undefined
-      : new GeoLocation({ lat, lng: 16.375, name: 'Figlmüller', source: 'Figlmüller' }),
+      : GeoLocation.make({ lat, lng: 16.375, name: 'Figlmüller', source: 'Figlmüller' }),
   reminders: undefined,
 });
 
@@ -1246,13 +1246,13 @@ describe('formLoss', () => {
 describe('guests from the words', () => {
   const tom = { displayName: 'Tom Baker', email: 'tom@example.com' };
   const anna = { displayName: 'Anna Lee', email: 'anna@example.com' };
-  const mia = new Contact({
+  const mia = Contact.make({
     displayName: 'Mia Ko',
     email: 'mia@example.com',
     id: 'g:mia',
     source: 'google',
   });
-  const miaToo = new Contact({
+  const miaToo = Contact.make({
     displayName: 'Mia Lu',
     email: 'lu@example.com',
     id: 'g:lu',
@@ -1465,7 +1465,7 @@ describe('guests from the words', () => {
 
 const figl = (source: string): PlaceCandidate => ({
   address: 'Wollzeile 5',
-  geo: new GeoLocation({ lat: 48.209, lng: 16.375, name: 'Figlmüller', source }),
+  geo: GeoLocation.make({ lat: 48.209, lng: 16.375, name: 'Figlmüller', source }),
   match: 'words',
   source: 'mapkit',
 });
@@ -1476,7 +1476,12 @@ const said = (location: string): QuickAddItem => ({
 
 describe('places from the words', () => {
   const central: PlaceCandidate = {
-    geo: new GeoLocation({ lat: 48.21, lng: 16.365, name: 'Café Central', source: 'Café Central' }),
+    geo: GeoLocation.make({
+      lat: 48.21,
+      lng: 16.365,
+      name: 'Café Central',
+      source: 'Café Central',
+    }),
     match: 'phonetic',
     source: 'history',
   };
@@ -1655,7 +1660,7 @@ describe('places from the words', () => {
   });
 });
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
 
 describe('notes and notifications from the words', () => {
   const typed = { attendees: [], description: 'Bring wine', reminders: undefined };
@@ -1670,7 +1675,7 @@ describe('notes and notifications from the words', () => {
     expect(state.drafts[0]?.extras).toEqual({
       attendees: [],
       description: 'Bring wine\nask about the trip',
-      reminders: new EventReminders({ overrides: [popup(30)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(30)], useDefault: false }),
     });
     expect(phraseSteps(state)[0]?.summary).toBe(
       'Dinner with Teo · Fri, Aug 28 · 19:00–20:00 · adds a note · notifies 30 minutes before',
@@ -1683,7 +1688,7 @@ describe('notes and notifications from the words', () => {
     expect(fresh.drafts[0]?.extras).toEqual({
       attendees: [],
       description: '',
-      reminders: new EventReminders({ overrides: [popup(60)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(60)], useDefault: false }),
     });
   });
 
@@ -1712,7 +1717,7 @@ describe('notes and notifications from the words', () => {
     const form = {
       extras: {
         ...typed,
-        reminders: new EventReminders({ overrides: [popup(15)], useDefault: false }),
+        reminders: EventReminders.make({ overrides: [popup(15)], useDefault: false }),
       },
       item: dinner,
     };
@@ -1733,7 +1738,7 @@ describe('notes and notifications from the words', () => {
     expect(landed.drafts[0]?.extras).toEqual({
       attendees: [],
       description: 'Bring wine\nask about the trip',
-      reminders: new EventReminders({ overrides: [popup(15), popup(60)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(15), popup(60)], useDefault: false }),
     });
     expect(phraseSteps(landed).at(-1)?.summary).toBe('→ adds a note · → notifies 1 hour before');
     const undone = undoTurn(landed);
@@ -1753,7 +1758,7 @@ describe('notes and notifications from the words', () => {
     expect(placed.drafts[0]?.extras).toEqual({
       attendees: [],
       description: 'bring the deck',
-      reminders: new EventReminders({ overrides: [popup(10)], useDefault: false }),
+      reminders: EventReminders.make({ overrides: [popup(10)], useDefault: false }),
     });
     expect(phraseSteps(placed).at(-1)?.summary).toContain('notifies 10 minutes before');
   });
@@ -2150,10 +2155,10 @@ describe('turnDraftOf', () => {
         extras: {
           attendees: [{ email: 'ben@example.com' }],
           description: 'window table',
-          reminders: new EventReminders({
+          reminders: EventReminders.make({
             overrides: [
-              new ReminderOverride({ method: 'popup', minutes: 10 }),
-              new ReminderOverride({ method: 'email', minutes: 60 }),
+              ReminderOverride.make({ method: 'popup', minutes: 10 }),
+              ReminderOverride.make({ method: 'email', minutes: 60 }),
             ],
             useDefault: false,
           }),
@@ -2178,7 +2183,7 @@ describe('turnDraftOf', () => {
         extras: {
           attendees: [],
           description: '',
-          reminders: new EventReminders({ overrides: [], useDefault: true }),
+          reminders: EventReminders.make({ overrides: [], useDefault: true }),
           taskNotes: 'the blue folder',
         },
         id: 'd2',
@@ -2199,8 +2204,8 @@ describe('turnDraftOf', () => {
       extras: {
         attendees: [],
         description: '',
-        reminders: new EventReminders({
-          overrides: [new ReminderOverride({ method: 'popup', minutes: 30 })],
+        reminders: EventReminders.make({
+          overrides: [ReminderOverride.make({ method: 'popup', minutes: 30 })],
           useDefault: false,
         }),
       },
@@ -2350,7 +2355,7 @@ describe('words that change nothing', () => {
 
   it('say what they could not do: a notification past the limit', () => {
     const id = ids();
-    const five = new EventReminders({
+    const five = EventReminders.make({
       overrides: [5, 10, 15, 30, 60].map((minutes) => popup(minutes)),
       useDefault: false,
     });

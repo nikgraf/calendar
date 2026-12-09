@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
 
 const { cancelGoogleSignIn, runGoogleSignIn } = await import('./loopbackFlow.ts');
 
-const tokens = new TokenSet({
+const tokens = TokenSet.make({
   accessToken: 'access',
   expiresAt: 0,
   refreshToken: 'refresh',

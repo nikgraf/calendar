@@ -61,7 +61,7 @@ const search = (query: string | SearchQuery) =>
   }) as Effect.Effect<SearchResults, unknown, SearchIndex>;
 
 const account = (id: string, provider: 'apple' | 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email: provider === 'google' ? `${id}@example.com` : '',
@@ -72,7 +72,7 @@ const account = (id: string, provider: 'apple' | 'google') =>
   });
 
 const calendar = (overrides: Partial<CalendarInfo>) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc',
     colorHex: '#4285f4',
@@ -86,7 +86,7 @@ const calendar = (overrides: Partial<CalendarInfo>) =>
   });
 
 const event = (id: string, start: number, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'work',
     endUtc: start + HOUR,
@@ -104,7 +104,7 @@ const event = (id: string, start: number, overrides: Partial<EventRecord> = {}) 
   });
 
 const list = (overrides: Partial<TaskListInfo>) =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: 'acc',
     id: 'inbox',
     isVisible: true,
@@ -114,7 +114,7 @@ const list = (overrides: Partial<TaskListInfo>) =>
   });
 
 const task = (id: string, overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc',
     id,
     listId: 'inbox',
@@ -454,7 +454,7 @@ describe('search handler', () => {
       yield* (yield* EventRepo).upsertMany([
         event('Harbour walk', at('2026-10-30T15:00'), {
           attendees: [
-            new Attendee({
+            Attendee.make({
               displayName: 'Ana Ëxample',
               email: 'ana@example.com',
               responseStatus: 'accepted',
@@ -690,7 +690,7 @@ describe('search handler', () => {
       yield* TestClock.setTime(NOW);
       yield* seed;
       const anna = [
-        new Attendee({
+        Attendee.make({
           displayName: 'Anna Berg',
           email: 'anna@example.com',
           responseStatus: 'accepted',
@@ -715,7 +715,7 @@ describe('search handler', () => {
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
       yield* seed;
-      const sarah = new Attendee({
+      const sarah = Attendee.make({
         displayName: 'Sarah Keller',
         email: 'sarah.keller@example.com',
         responseStatus: 'accepted',

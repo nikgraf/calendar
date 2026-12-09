@@ -37,7 +37,7 @@ export const finishAddAccount = (
     const existing = (yield* accountRepo.list).find(
       (candidate) => candidate.provider === 'google' && candidate.email.toLowerCase() === email,
     );
-    const account = new Account({
+    const account = Account.make({
       avatarUrl: result.profile.avatarUrl,
       contactsEnabled: grantsContacts(result.tokens.scopes),
       createdAt: Date.now(),

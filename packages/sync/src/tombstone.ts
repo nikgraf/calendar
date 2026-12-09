@@ -29,7 +29,7 @@ export const cancelledOverrideTombstone = (
   if (!item.recurringEventId || originalStartUtc === undefined) {
     return null;
   }
-  return new EventRecord({
+  return EventRecord.make({
     accountId: context.accountId,
     calendarId: context.calendarId,
     endUtc: originalStartUtc,

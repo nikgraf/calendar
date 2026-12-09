@@ -458,7 +458,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
     Effect.gen(function* () {
       const resolved = yield* resolveMirrorDestination(definition);
       if ('block' in resolved) {
-        return yield* new MirrorSaveError({
+        return yield* MirrorSaveError.make({
           message: `The copies in ${refName(definition.destination)} could not be removed: that calendar is not available on this device.`,
         });
       }
@@ -481,7 +481,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
           .map((actual): MirrorOp<unknown> => ({ actual, kind: 'delete' }));
         const result = yield* destination.apply(batch, stamp, Number.MAX_SAFE_INTEGER);
         if (result.applied === 0) {
-          return yield* new MirrorSaveError({
+          return yield* MirrorSaveError.make({
             message: 'The copies could not be removed right now. Try again in a moment.',
           });
         }
@@ -515,14 +515,14 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         }
         const account = yield* (yield* AccountRepo).get(target.accountId);
         if (account === undefined || account.provider !== 'google' || account.status !== 'ok') {
-          return yield* new MirrorCalendarError({
+          return yield* MirrorCalendarError.make({
             message: 'Sign in to this Google account first.',
             reason: 'needsSignIn',
           });
         }
         const tokens = yield* tokenStore.get(account.id);
         if (tokens !== null && !grantsCalendarCreation(tokens.scopes)) {
-          return yield* new MirrorCalendarError({
+          return yield* MirrorCalendarError.make({
             message: `${account.email} was signed in before Solunivo could create calendars. Sign in again to allow it.`,
             reason: 'needsSignIn',
           });
@@ -532,7 +532,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
           .pipe(
             Effect.catchTag('InsufficientScopeError', () =>
               Effect.fail(
-                new MirrorCalendarError({
+                MirrorCalendarError.make({
                   message: `${account.email} was signed in before Solunivo could create calendars. Sign in again to allow it.`,
                   reason: 'needsSignIn',
                 }),
@@ -553,7 +553,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
             !(error instanceof MirrorCalendarError),
           (error) =>
             Effect.fail(
-              new MirrorCalendarError({
+              MirrorCalendarError.make({
                 message:
                   'message' in error && typeof error.message === 'string'
                     ? error.message
@@ -626,7 +626,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
               !(error instanceof MirrorSaveError),
             () =>
               Effect.fail(
-                new MirrorSaveError({
+                MirrorSaveError.make({
                   message: 'The copies could not be removed right now. Try again in a moment.',
                 }),
               ),
@@ -659,7 +659,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         Effect.catchIf(
           (error): error is Exclude<typeof error, MirrorSaveError> =>
             !(error instanceof MirrorSaveError),
-          (error) => Effect.fail(new MirrorSaveError({ message: String(error) })),
+          (error) => Effect.fail(MirrorSaveError.make({ message: String(error) })),
         ),
       ),
 

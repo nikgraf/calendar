@@ -57,7 +57,7 @@ const ancientAt = (hour: number): number => {
   return new Date(now.getFullYear() - YEARS_BACK, now.getMonth(), 15, hour).getTime();
 };
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'e2e@example.com',
@@ -68,7 +68,7 @@ const account = new Account({
 });
 
 const calendar = (id: string, summary: string, colorHex: string) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc-e2e',
     colorHex,
@@ -88,7 +88,7 @@ const timedEvent = (
   endUtc: number,
   extra: Partial<EventRecord> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId,
     endUtc,
@@ -130,18 +130,18 @@ const seed = {
     timedEvent('evt-ancient', 'cal-work', 'Ancient offsite', ancientAt(10), ancientAt(11)),
     timedEvent('evt-review', 'cal-work', 'Design review', todayAt(13), todayAt(14), {
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: 'organizer@example.com',
           isOrganizer: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'e2e@example.com', responseStatus: 'needsAction' }),
+        Attendee.make({ email: 'e2e@example.com', responseStatus: 'needsAction' }),
       ],
       location: 'https://us02web.zoom.us/j/8881234567?pwd=e2e',
     }),
   ],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
@@ -150,7 +150,7 @@ const seed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       dueDate: todayLocalIso(),
       id: 'task-rent',
@@ -162,7 +162,7 @@ const seed = {
     }),
     // Both past days sit inside the rendered strip (two buffer days precede
     // the week), so a chip left on its own day would still be in the DOM.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       dueDate: localIsoDaysAgo(2),
       id: 'task-overdue',
@@ -172,7 +172,7 @@ const seed = {
       title: 'Old chore',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       completedAt: 1,
       dueDate: localIsoDaysAgo(1),
@@ -184,7 +184,7 @@ const seed = {
       updatedAt: 1,
     }),
     // No due day at all (made in Google Tasks): drawn on today until done.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       id: 'task-undated',
       listId: 'list-e2e',
@@ -2253,7 +2253,7 @@ describe('an event in a read-only calendar', () => {
       ...seed,
       calendars: [
         ...seed.calendars,
-        new CalendarInfo({ ...calendar('cal-shared', 'Team', '#a855f7'), accessRole: 'reader' }),
+        CalendarInfo.make({ ...calendar('cal-shared', 'Team', '#a855f7'), accessRole: 'reader' }),
       ],
       events: [timedEvent('evt-shared', 'cal-shared', 'Their review', todayAt(11), todayAt(12))],
     });
@@ -2456,7 +2456,7 @@ describe('collapsible all-day lane', () => {
       events: [],
       tasks: Array.from({ length: 5 }, (_, index) => {
         const n = index + 1;
-        return new TaskRecord({
+        return TaskRecord.make({
           accountId: 'acc-e2e',
           dueDate: todayLocalIso(),
           id: `chore-${n}`,
@@ -2535,7 +2535,7 @@ describe('collapsible all-day lane', () => {
 
 /** An open Google task in the seed's list; `undefined` leaves it undated. */
 const chore = (id: string, title: string, dueDate: string | undefined) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc-e2e',
     ...(dueDate === undefined ? {} : { dueDate }),
     id,

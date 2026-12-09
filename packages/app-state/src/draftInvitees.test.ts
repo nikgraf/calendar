@@ -9,7 +9,7 @@ import {
 } from './draftInvitees.ts';
 
 const contact = (displayName: string | undefined, email: string): Contact =>
-  new Contact({
+  Contact.make({
     ...(displayName ? { displayName } : {}),
     email,
     id: `test:${email}`,

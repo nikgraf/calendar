@@ -7,7 +7,7 @@ import { eventsOnDay } from './dayMembership.ts';
 const instant = (iso: string): number => Temporal.Instant.from(iso).epochMilliseconds;
 
 const record = (overrides: Partial<EventRecord>): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: instant('2026-07-07T10:00:00Z'),

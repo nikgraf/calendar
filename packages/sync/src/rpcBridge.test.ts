@@ -13,7 +13,7 @@ import { describe } from 'vite-plus/test';
 import { makeAppBackendLayer } from './backendHandlers.ts';
 import { duplexClientProtocol, duplexServerProtocol, type RpcFrame } from './rpcDuplex.ts';
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'nik@example.com',

@@ -6,7 +6,7 @@ const HOUR = 3_600_000;
 const T0 = Date.parse('2026-10-01T08:00:00Z');
 
 const event = (overrides: Partial<ConstructorParameters<typeof EventRecord>[0]> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: T0 + HOUR,
@@ -23,7 +23,7 @@ const event = (overrides: Partial<ConstructorParameters<typeof EventRecord>[0]> 
   });
 
 const guest = (email: string, overrides: Partial<ConstructorParameters<typeof Attendee>[0]> = {}) =>
-  new Attendee({ email, responseStatus: 'accepted', ...overrides });
+  Attendee.make({ email, responseStatus: 'accepted', ...overrides });
 
 describe('blocksTime', () => {
   it('a timed, confirmed event blocks its time', () => {

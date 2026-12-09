@@ -11,7 +11,7 @@ const seedAccounts = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   for (const id of ['acc-1', 'acc-2']) {
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: true,
         createdAt: 1,
         email: `${id}@example.com`,
@@ -33,7 +33,7 @@ const freshDbLayer = () =>
   );
 
 const birthday = (overrides: Partial<GoogleBirthday> = {}): GoogleBirthday =>
-  new GoogleBirthday({
+  GoogleBirthday.make({
     accountId: 'acc-1',
     day: 4,
     displayName: 'Alice Example',

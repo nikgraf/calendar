@@ -25,7 +25,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /** The given local hour, `days` from today. */
 const dayAt = (days: number, hour: number): number => localDayAt(days, hour);
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'e2e@example.com',
@@ -36,7 +36,7 @@ const account = new Account({
 });
 
 const calendar = (overrides: Partial<CalendarInfo>) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc-e2e',
     colorHex: '#3b82f6',
@@ -50,7 +50,7 @@ const calendar = (overrides: Partial<CalendarInfo>) =>
   });
 
 const event = (id: string, title: string, start: number, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-work',
     endUtc: start + HOUR_MS,
@@ -102,7 +102,7 @@ const appleFixture: AppleCalendarFixture = {
 const seed = {
   accounts: [
     account,
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Calendar',
@@ -145,14 +145,14 @@ const seed = {
     ),
   ],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
       provider: 'google',
       title: 'Errands',
     }),
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-hidden',
       isVisible: false,
@@ -161,7 +161,7 @@ const seed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       dueDate: localIsoDaysAgo(-1),
       id: 'task-checklist',
@@ -171,7 +171,7 @@ const seed = {
       title: 'Harbour checklist',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       completedAt: dayAt(-2, 10),
       id: 'task-receipts',
@@ -181,7 +181,7 @@ const seed = {
       title: 'Harbour receipts',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       id: 'task-hidden',
       listId: 'list-hidden',

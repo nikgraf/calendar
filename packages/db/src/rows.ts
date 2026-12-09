@@ -36,7 +36,7 @@ export interface AccountRow {
 }
 
 export const accountFromRow = (row: AccountRow): Account =>
-  new Account({
+  Account.make({
     avatarUrl: row.avatar_url ?? undefined,
     contactsEnabled: row.contacts_enabled === 1,
     createdAt: row.created_at,
@@ -59,7 +59,7 @@ export interface ContactRow {
 }
 
 export const contactFromRow = (row: ContactRow): Contact =>
-  new Contact({
+  Contact.make({
     accountId: row.account_id,
     displayName: row.display_name ?? undefined,
     email: row.email,
@@ -79,7 +79,7 @@ export interface ContactBirthdayRow {
 }
 
 export const googleBirthdayFromRow = (row: ContactBirthdayRow): GoogleBirthday =>
-  new GoogleBirthday({
+  GoogleBirthday.make({
     accountId: row.account_id,
     day: row.day,
     displayName: row.display_name,
@@ -116,7 +116,7 @@ export interface TaskListRow {
 }
 
 export const taskListFromRow = (row: TaskListRow): TaskListInfo =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: row.account_id,
     colorHex: row.color_hex ?? undefined,
     id: row.id,
@@ -217,7 +217,7 @@ export const taskFromRow = (row: TaskRow): TaskRecord => {
     | { readonly freq?: string; readonly unsupported?: boolean }
     | undefined;
   const unsupported = recurrence?.unsupported === true;
-  return new TaskRecord({
+  return TaskRecord.make({
     accountId: row.account_id,
     ...(Array.isArray(alarms) ? { alarms: alarms as ReadonlyArray<number> } : {}),
     completedAt: row.completed_at ?? undefined,
@@ -286,7 +286,7 @@ export const defaultRemindersJson = (calendar: CalendarInfo): string | null =>
     : null;
 
 export const calendarFromRow = (row: CalendarRow): CalendarInfo =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: oneOf<CalendarInfo['accessRole']>(ACCESS_ROLES, row.access_role, 'reader'),
     accountId: row.account_id,
     colorHex: row.color_hex,
@@ -351,7 +351,7 @@ const recurrenceOf = (stored: string | null): Array<string> | undefined => {
 };
 
 export const eventFromRow = (row: EventRow): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: row.account_id,
     attendees: decodeOr(attendeesJson, parseJson(row.attendees)),
     calendarId: row.calendar_id,
@@ -840,7 +840,7 @@ export const pendingOpFromRow = (
   earlier: ReadonlyArray<EventChanges> = [],
 ): PendingOp | undefined =>
   OP_KINDS.has(row.kind)
-    ? new PendingOp({
+    ? PendingOp.make({
         accountId: row.account_id,
         attempts: row.attempts,
         attendeesChanged: row.attendees_changed === 1 ? true : undefined,
@@ -899,7 +899,7 @@ export interface SyncStateRow {
 }
 
 export const syncStateFromRow = (row: SyncStateRow): SyncState =>
-  new SyncState({
+  SyncState.make({
     accountId: row.account_id,
     lastFullSyncAt: row.last_full_sync_at,
     lastSyncAt: row.last_sync_at,

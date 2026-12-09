@@ -28,7 +28,7 @@ const dayAt = (days: number, hour: number): number => {
 const utcDay = (days: number): string => new Date(dayAt(days, 12)).toISOString().slice(0, 10);
 
 const calendar = (overrides: Partial<CalendarInfo>) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc-e2e',
     colorHex: '#3b82f6',
@@ -42,7 +42,7 @@ const calendar = (overrides: Partial<CalendarInfo>) =>
   });
 
 const event = (id: string, title: string, start: number, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-work',
     endUtc: start + HOUR_MS,
@@ -60,10 +60,10 @@ const event = (id: string, title: string, start: number, overrides: Partial<Even
   });
 
 const list = (id: string, title: string) =>
-  new TaskListInfo({ accountId: 'acc-e2e', id, isVisible: true, provider: 'google', title });
+  TaskListInfo.make({ accountId: 'acc-e2e', id, isVisible: true, provider: 'google', title });
 
 const task = (id: string, title: string, listId: string, due: number) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc-e2e',
     dueDate: utcDay(due),
     id,
@@ -76,7 +76,7 @@ const task = (id: string, title: string, listId: string, due: number) =>
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -94,7 +94,7 @@ const seed = {
     event('evt-retro', 'Harbour retro', dayAt(-10, 10)),
     event('evt-walk', 'Harbour walk', dayAt(3, 12), {
       attendees: [
-        new Attendee({
+        Attendee.make({
           displayName: 'Anna Example',
           email: 'anna@example.com',
           responseStatus: 'accepted',

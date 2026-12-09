@@ -93,7 +93,7 @@ const scenario = (commands: ReadonlyArray<Command>) => {
   return Effect.gen(function* () {
     yield* TestClock.setTime(START);
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: START,
         email: 'properties@example.com',

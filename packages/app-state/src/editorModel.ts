@@ -638,7 +638,7 @@ export const useEventEditorModel = ({
   const [reminders, setReminders] = useState<EventReminders>(
     () =>
       existing?.reminders ??
-      new EventReminders({
+      EventReminders.make({
         overrides: [],
         useDefault: calendarOf(originalCalendarKey ?? calendarKey)?.provider !== 'apple',
       }),
@@ -672,14 +672,14 @@ export const useEventEditorModel = ({
    */
   const resolvedReminders: EventReminders =
     reminders.useDefault && !capabilities.canUseDefaultReminders
-      ? new EventReminders({
+      ? EventReminders.make({
           overrides: popupDefaults(calendarOf(originalCalendarKey)),
           useDefault: false,
         })
       : reminders;
   const updateReminders = (next: EventReminders) => setReminders(canonicalReminders(next));
   const setUseDefaultReminders = (useDefault: boolean) =>
-    updateReminders(new EventReminders({ ...reminders, useDefault }));
+    updateReminders(EventReminders.make({ ...reminders, useDefault }));
   /** Adds a popup reminder; false (and no change) when it is already there or at Google's maximum. */
   const addReminder = (minutes: number): boolean => {
     const current = resolvedReminders.overrides;
@@ -690,8 +690,8 @@ export const useEventEditorModel = ({
       return false;
     }
     updateReminders(
-      new EventReminders({
-        overrides: [...current, new ReminderOverride({ method: 'popup', minutes })],
+      EventReminders.make({
+        overrides: [...current, ReminderOverride.make({ method: 'popup', minutes })],
         useDefault: false,
       }),
     );
@@ -699,16 +699,16 @@ export const useEventEditorModel = ({
   };
   const setReminderMinutes = (index: number, minutes: number) =>
     updateReminders(
-      new EventReminders({
+      EventReminders.make({
         overrides: resolvedReminders.overrides.map((override, at) =>
-          at === index ? new ReminderOverride({ method: override.method, minutes }) : override,
+          at === index ? ReminderOverride.make({ method: override.method, minutes }) : override,
         ),
         useDefault: false,
       }),
     );
   const removeReminder = (index: number) =>
     updateReminders(
-      new EventReminders({
+      EventReminders.make({
         overrides: resolvedReminders.overrides.filter((_, at) => at !== index),
         useDefault: false,
       }),
@@ -880,7 +880,7 @@ export const useEventEditorModel = ({
       setReminders(
         existing
           ? opened.reminders
-          : new EventReminders({
+          : EventReminders.make({
               overrides: [],
               useDefault: calendarOf(restored)?.provider !== 'apple',
             }),

@@ -330,11 +330,11 @@ const DEFAULT_SETTINGS: ModelSettings = {
   time: '09:00',
 };
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
 
 const eventRecord = (event: ModelEvent, home: string): EventRecord => {
   const startUtc = event.allDay ? utcDay(event.date) : zonedInstant(event.date, event.time, home);
-  return new EventRecord({
+  return EventRecord.make({
     accountId: ACCOUNT,
     calendarId: CALENDAR,
     endDate: event.allDay ? addDays(event.date, 1) : undefined,
@@ -345,8 +345,8 @@ const eventRecord = (event: ModelEvent, home: string): EventRecord => {
     recurrence: event.repeat ? [`RRULE:FREQ=DAILY;COUNT=${String(SERIES_COUNT)}`] : undefined,
     reminders:
       event.reminders === 'default'
-        ? new EventReminders({ overrides: [], useDefault: true })
-        : new EventReminders({ overrides: event.reminders.map(popup), useDefault: false }),
+        ? EventReminders.make({ overrides: [], useDefault: true })
+        : EventReminders.make({ overrides: event.reminders.map(popup), useDefault: false }),
     startDate: event.allDay ? event.date : undefined,
     startTimeZone: home,
     startUtc,
@@ -359,7 +359,7 @@ const eventRecord = (event: ModelEvent, home: string): EventRecord => {
 };
 
 const taskRecord = (task: ModelTask): TaskRecord =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: task.apple ? APPLE_REMINDERS_ACCOUNT_ID : ACCOUNT,
     completedAt: task.open ? undefined : task.updatedAt,
     dueDate: task.date,
@@ -625,7 +625,7 @@ const seed = (home: string) =>
   Effect.gen(function* () {
     const accounts = yield* AccountRepo;
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: 'property@example.com',
@@ -636,7 +636,7 @@ const seed = (home: string) =>
       }),
     );
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: '',
@@ -647,7 +647,7 @@ const seed = (home: string) =>
       }),
     );
     yield* (yield* CalendarRepo).upsertMany([
-      new CalendarInfo({
+      CalendarInfo.make({
         accessRole: 'owner',
         accountId: ACCOUNT,
         colorHex: '#3b82f6',
@@ -662,14 +662,14 @@ const seed = (home: string) =>
     ]);
     yield* (yield* TaskRepo).upsertLists(
       [
-        new TaskListInfo({
+        TaskListInfo.make({
           accountId: ACCOUNT,
           id: GOOGLE_LIST,
           isVisible: true,
           provider: 'google',
           title: 'Inbox',
         }),
-        new TaskListInfo({
+        TaskListInfo.make({
           accountId: APPLE_REMINDERS_ACCOUNT_ID,
           id: APPLE_LIST,
           isVisible: true,

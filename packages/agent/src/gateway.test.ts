@@ -571,19 +571,18 @@ describe('writes', () => {
     return Effect.gen(function* () {
       const tasks = yield* TaskRepo;
       yield* tasks.upsertTasks(
-        ['Receipts', 'Mileage'].map(
-          (title, index) =>
-            new TaskRecord({
-              accountId: ACCOUNT,
-              id: `gsub-${String(index)}`,
-              listId: 'tl-1',
-              parentId: 'gtask-1',
-              position: String(index).padStart(20, '0'),
-              provider: 'google',
-              status: 'needsAction',
-              title,
-              updatedAt: 1,
-            }),
+        ['Receipts', 'Mileage'].map((title, index) =>
+          TaskRecord.make({
+            accountId: ACCOUNT,
+            id: `gsub-${String(index)}`,
+            listId: 'tl-1',
+            parentId: 'gtask-1',
+            position: String(index).padStart(20, '0'),
+            provider: 'google',
+            status: 'needsAction',
+            title,
+            updatedAt: 1,
+          }),
         ),
         1,
       );

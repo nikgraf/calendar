@@ -22,7 +22,7 @@ export const mapGcalTask = (
     : 'needsAction';
   // Malformed timestamps degrade the field, not the row (see instantMs).
   const completedAt = task.completed ? instantMs(task.completed) : undefined;
-  return new TaskRecord({
+  return TaskRecord.make({
     accountId: context.accountId,
     ...(completedAt === undefined ? {} : { completedAt }),
     ...(task.due ? { dueDate: task.due.slice(0, 10) } : {}),
@@ -44,7 +44,7 @@ export const mapGcalTaskList = (
   list: GcalTaskList,
   context: { readonly accountId: string },
 ): TaskListInfo =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: context.accountId,
     id: list.id,
     // Pull-side default; upsertLists preserves an existing local toggle.

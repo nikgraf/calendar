@@ -19,7 +19,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const todayAt = (hour: number): number => localDayAt(0, hour);
 
 const PICKED_LABEL = 'Blue Bottle Coffee, 66 Mint St, San Francisco';
-const STORED = new GeoLocation({
+const STORED = GeoLocation.make({
   lat: 48.2084,
   lng: 16.3735,
   name: "St. Stephen's Cathedral",
@@ -27,7 +27,7 @@ const STORED = new GeoLocation({
 });
 
 const event = (fields: { hour: number; id: string; title: string } & Partial<EventRecord>) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-work',
     endUtc: todayAt(fields.hour) + HOUR_MS,
@@ -44,7 +44,7 @@ const event = (fields: { hour: number; id: string; title: string } & Partial<Eve
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -55,7 +55,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#4285f4',

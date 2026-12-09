@@ -5,7 +5,7 @@ import { conflictChoiceLabels, conflictTimeLabel, describeConflict } from './con
 const TZ = 'Europe/Vienna';
 
 const event = (overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     // 09:00–10:00 Vienna (UTC+2 in September).
@@ -30,7 +30,7 @@ describe('conflictTimeLabel', () => {
   it('prints an all-day span with its last day inclusive', () => {
     const allDay = event({ endDate: '2026-09-25', isAllDay: true, startDate: '2026-09-22' });
     expect(conflictTimeLabel(allDay, TZ)).toBe('Tue, Sep 22 – Thu, Sep 24');
-    expect(conflictTimeLabel(new EventRecord({ ...allDay, endDate: '2026-09-23' }), TZ)).toBe(
+    expect(conflictTimeLabel(EventRecord.make({ ...allDay, endDate: '2026-09-23' }), TZ)).toBe(
       'Tue, Sep 22 (all day)',
     );
   });

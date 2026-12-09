@@ -62,11 +62,15 @@ const makeLayer = (overrides: Partial<GoogleCalendarClientShape>) =>
     Layer.provideMerge(Layer.succeed(GoogleTasksClient, stubTasksClient)),
   );
 
-const invited = new EventRecord({
+const invited = EventRecord.make({
   accountId: 'acc-1',
   attendees: [
-    new Attendee({ email: 'organizer@example.com', isOrganizer: true, responseStatus: 'accepted' }),
-    new Attendee({ email: 'nik@example.com', responseStatus: 'needsAction' }),
+    Attendee.make({
+      email: 'organizer@example.com',
+      isOrganizer: true,
+      responseStatus: 'accepted',
+    }),
+    Attendee.make({ email: 'nik@example.com', responseStatus: 'needsAction' }),
   ],
   calendarId: 'cal-1',
   endUtc: Date.parse('2026-07-08T11:00:00Z'),
@@ -85,7 +89,7 @@ const invited = new EventRecord({
 const seed = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -97,7 +101,7 @@ const seed = Effect.gen(function* () {
   );
   const calendars = yield* CalendarRepo;
   yield* calendars.upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -325,7 +329,7 @@ describe('EventMutations.respondToEvent', () => {
       yield* seed;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({ ...invited, attendees: undefined, id: 'evt-solo' }),
+        EventRecord.make({ ...invited, attendees: undefined, id: 'evt-solo' }),
       ]);
       const mutations = yield* EventMutations;
       const exit = yield* Effect.exit(
@@ -534,13 +538,13 @@ describe('a discarded change leaves what the other queued op sends', () => {
         ...respond,
         changes: {
           attendees: [
-            new Attendee({
+            Attendee.make({
               email: 'organizer@example.com',
               isOrganizer: true,
               responseStatus: 'accepted',
             }),
-            new Attendee({ email: 'nik@example.com', responseStatus: 'accepted' }),
-            new Attendee({ email: 'ann@example.com', responseStatus: 'needsAction' }),
+            Attendee.make({ email: 'nik@example.com', responseStatus: 'accepted' }),
+            Attendee.make({ email: 'ann@example.com', responseStatus: 'needsAction' }),
           ],
         },
       });
@@ -566,13 +570,13 @@ describe('a discarded change leaves what the other queued op sends', () => {
           ...respond,
           changes: {
             attendees: [
-              new Attendee({
+              Attendee.make({
                 email: 'organizer@example.com',
                 isOrganizer: true,
                 responseStatus: 'accepted',
               }),
-              new Attendee({ email: 'nik@example.com', responseStatus: 'needsAction' }),
-              new Attendee({ email: 'ann@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'nik@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'ann@example.com', responseStatus: 'needsAction' }),
             ],
           },
         });
@@ -599,13 +603,13 @@ describe('a discarded change leaves what the other queued op sends', () => {
         ...respond,
         changes: {
           attendees: [
-            new Attendee({
+            Attendee.make({
               email: 'organizer@example.com',
               isOrganizer: true,
               responseStatus: 'accepted',
             }),
-            new Attendee({ email: 'nik@example.com', responseStatus: 'needsAction' }),
-            new Attendee({ email: 'ann@example.com', responseStatus: 'needsAction' }),
+            Attendee.make({ email: 'nik@example.com', responseStatus: 'needsAction' }),
+            Attendee.make({ email: 'ann@example.com', responseStatus: 'needsAction' }),
           ],
         },
       });
@@ -785,7 +789,7 @@ describe('an answer to an occurrence changed here first', () => {
       });
       return Effect.gen(function* () {
         yield* seed;
-        const weekly = new EventRecord({
+        const weekly = EventRecord.make({
           ...invited,
           etag: '"series-1"',
           id: 'evt-weekly',

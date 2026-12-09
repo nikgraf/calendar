@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { defaultCalendarChoices, defaultCalendarGroups } from './defaultCalendar.ts';
 
 const account = (id: string, email: string, provider: 'apple' | 'google' = 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 0,
     email,
@@ -22,7 +22,7 @@ const calendar = (
     sourceTitle,
   }: Partial<Pick<CalendarInfo, 'accessRole' | 'sourceTitle'>> = {},
 ) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole,
     accountId,
     colorHex: '#123456',

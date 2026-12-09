@@ -95,7 +95,7 @@ const tomorrow = today.add({ days: 1 }).toString();
 const farFuture = today.add({ years: 2 }).toString();
 const longAgo = today.subtract({ years: 1 }).toString();
 
-const appleAccount = new Account({
+const appleAccount = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   displayName: 'Apple Reminders',
@@ -274,7 +274,7 @@ describe('reminders sync', () => {
       const stale = (id: string, syncedAt: number) =>
         taskRepo.upsertTasks(
           [
-            new TaskRecord({
+            TaskRecord.make({
               accountId: APPLE_REMINDERS_ACCOUNT_ID,
               dueDate: tomorrow,
               id,
@@ -514,7 +514,7 @@ describe('reminder mutations', () => {
           if (failNextUpsert) {
             failNextUpsert = false;
             return Effect.fail(
-              new SqlError({ reason: new UnknownError({ cause: new Error('SQLITE_FULL') }) }),
+              SqlError.make({ reason: UnknownError.make({ cause: new Error('SQLITE_FULL') }) }),
             );
           }
           return real.upsertTasks(tasks, syncedAt);
@@ -725,7 +725,7 @@ describe('reminder mutations', () => {
     return Effect.gen(function* () {
       const accounts = yield* AccountRepo;
       yield* accounts.upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: 'nik@example.com',
@@ -738,7 +738,7 @@ describe('reminder mutations', () => {
       const taskRepo = yield* TaskRepo;
       yield* taskRepo.upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: 'acc-google',
             id: 'glist',
             isVisible: true,

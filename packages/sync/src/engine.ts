@@ -323,7 +323,7 @@ const make: Effect.Effect<
       yield* applyPendingVisibility(account);
 
       yield* syncStateRepo.set(
-        new SyncState({
+        SyncState.make({
           accountId: account.id,
           lastFullSyncAt: fullPass ? now : (state?.lastFullSyncAt ?? now),
           lastSyncAt: now,
@@ -398,7 +398,9 @@ const make: Effect.Effect<
       for (const record of free) {
         const row = yield* eventRepo.getById(accountId, calendarId, record.id);
         if (row) {
-          yield* eventRepo.upsertMany([new EventRecord({ ...record, syncStatus: row.syncStatus })]);
+          yield* eventRepo.upsertMany([
+            EventRecord.make({ ...record, syncStatus: row.syncStatus }),
+          ]);
           continue;
         }
         const seriesId = record.recurringEventId;
@@ -408,7 +410,7 @@ const make: Effect.Effect<
           (yield* pendingOpRepo.listForEvent({ accountId, calendarId, eventId: record.id }))
             .length === 0
         ) {
-          yield* eventRepo.upsertMany([new EventRecord({ ...record, syncStatus: 'pending' })]);
+          yield* eventRepo.upsertMany([EventRecord.make({ ...record, syncStatus: 'pending' })]);
         }
       }
     });
@@ -556,7 +558,7 @@ const make: Effect.Effect<
                   const at = rowsIn.get(seriesId) ?? calendarId;
                   moving.set(at, [
                     ...(moving.get(at) ?? []),
-                    new EventRecord({ ...record, calendarId: at }),
+                    EventRecord.make({ ...record, calendarId: at }),
                   ]);
                 }
                 for (const [at, records] of moving) {
@@ -675,7 +677,7 @@ const make: Effect.Effect<
 
       const writeState = (status: SyncState['status'], syncToken: string | null, full: boolean) =>
         syncStateRepo.set(
-          new SyncState({
+          SyncState.make({
             accountId: account.id,
             lastFullSyncAt: full ? passStartedAt : (state?.lastFullSyncAt ?? null),
             lastSyncAt: status === 'idle' ? passStartedAt : (state?.lastSyncAt ?? null),
@@ -971,7 +973,7 @@ const make: Effect.Effect<
       }
 
       yield* syncStateRepo.set(
-        new SyncState({
+        SyncState.make({
           accountId: account.id,
           lastFullSyncAt: fullPass ? passStartedAt : (state?.lastFullSyncAt ?? null),
           lastSyncAt: passStartedAt,
@@ -1000,7 +1002,7 @@ const make: Effect.Effect<
         // The stamp from before the read: a change since then moves it
         // again, and the next pass reads once more.
         yield* syncStateRepo.set(
-          new SyncState({
+          SyncState.make({
             accountId: account.id,
             lastFullSyncAt: null,
             lastSyncAt: passStartedAt,
@@ -1153,7 +1155,7 @@ const make: Effect.Effect<
         }),
       );
       yield* syncStateRepo.set(
-        new SyncState({
+        SyncState.make({
           accountId: account.id,
           lastFullSyncAt: fullPass ? passStartedAt : (state?.lastFullSyncAt ?? null),
           lastSyncAt: passStartedAt,
@@ -1267,7 +1269,7 @@ const make: Effect.Effect<
       }
       yield* applyPendingVisibility(account);
       yield* syncStateRepo.set(
-        new SyncState({
+        SyncState.make({
           accountId: account.id,
           lastFullSyncAt: full ? passStartedAt : (state?.lastFullSyncAt ?? null),
           lastSyncAt: passStartedAt,
@@ -1337,7 +1339,7 @@ const make: Effect.Effect<
       // Imported visibility matches Apple calendars by source and title.
       yield* applyPendingVisibility(account);
       yield* syncStateRepo.set(
-        new SyncState({
+        SyncState.make({
           accountId: account.id,
           lastFullSyncAt: now,
           lastSyncAt: now,

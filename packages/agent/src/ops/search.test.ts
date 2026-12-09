@@ -68,18 +68,17 @@ const seedEverywhere = (word: string) =>
       ),
     );
     yield* (yield* TaskRepo).upsertTasks(
-      ['list-a', 'list-b'].map(
-        (list) =>
-          new TaskRecord({
-            accountId: APPLE_REMINDERS_ACCOUNT_ID,
-            dueDate: baseDate,
-            id: `${word}-${list}`,
-            listId: list,
-            provider: 'apple',
-            status: 'needsAction',
-            title: `${word} in ${list}`,
-            updatedAt: 1,
-          }),
+      ['list-a', 'list-b'].map((list) =>
+        TaskRecord.make({
+          accountId: APPLE_REMINDERS_ACCOUNT_ID,
+          dueDate: baseDate,
+          id: `${word}-${list}`,
+          listId: list,
+          provider: 'apple',
+          status: 'needsAction',
+          title: `${word} in ${list}`,
+          updatedAt: 1,
+        }),
       ),
       1,
     );
@@ -100,17 +99,16 @@ const seedMany = (word: string, calendar: string, list: string) =>
       ),
     );
     yield* (yield* TaskRepo).upsertTasks(
-      many.map(
-        (index) =>
-          new TaskRecord({
-            accountId: APPLE_REMINDERS_ACCOUNT_ID,
-            id: `${word}-${list}-${index}`,
-            listId: list,
-            provider: 'apple',
-            status: 'needsAction',
-            title: `${word} ${index}`,
-            updatedAt: 1,
-          }),
+      many.map((index) =>
+        TaskRecord.make({
+          accountId: APPLE_REMINDERS_ACCOUNT_ID,
+          id: `${word}-${list}-${index}`,
+          listId: list,
+          provider: 'apple',
+          status: 'needsAction',
+          title: `${word} ${index}`,
+          updatedAt: 1,
+        }),
       ),
       1,
     );
@@ -118,7 +116,7 @@ const seedMany = (word: string, calendar: string, list: string) =>
 
 /** A visible Google calendar of any account. */
 const calendarOf = (accountId: string, id: string) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId,
     colorHex: '#3b82f6',
@@ -347,7 +345,7 @@ describe('search', () => {
         yield* TestClock.setTime(NOW);
         // "acc-1" + "a:b" and "acc-1:a" + "b" are one text key, "acc-1:a:b".
         yield* (yield* AccountRepo).upsert(
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: 'other@example.com',
@@ -386,7 +384,7 @@ describe('search', () => {
         ]);
         yield* (yield* TaskRepo).upsertTasks(
           [
-            new TaskRecord({
+            TaskRecord.make({
               accountId: ACCOUNT,
               id: 'undated',
               listId: 'tl-1',

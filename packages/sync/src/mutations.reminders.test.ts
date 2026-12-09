@@ -119,10 +119,10 @@ const makeLayer = (sent: Array<Sent>, overrides: Partial<GoogleCalendarClientSha
     Layer.provideMerge(Layer.succeed(GoogleTasksClient, stubTasksClient)),
   );
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
-const email = (minutes: number) => new ReminderOverride({ method: 'email', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
+const email = (minutes: number) => ReminderOverride.make({ method: 'email', minutes });
 
-const custom = new EventReminders({ overrides: [email(60), popup(30)], useDefault: false });
+const custom = EventReminders.make({ overrides: [email(60), popup(30)], useDefault: false });
 const customWire = {
   overrides: [
     { method: 'email', minutes: 60 },
@@ -131,7 +131,7 @@ const customWire = {
   useDefault: false,
 };
 
-const single = new EventRecord({
+const single = EventRecord.make({
   accountId: 'acc-1',
   calendarId: 'cal-1',
   endUtc: Date.parse('2026-07-08T11:00:00Z'),
@@ -148,7 +148,7 @@ const single = new EventRecord({
   updatedAt: 1,
 });
 
-const master = new EventRecord({
+const master = EventRecord.make({
   ...single,
   endUtc: Date.parse('2026-07-01T10:00:00Z'),
   etag: '"m-1"',
@@ -161,7 +161,7 @@ const master = new EventRecord({
 const seed = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   yield* accounts.upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'nik@example.com',
@@ -173,7 +173,7 @@ const seed = Effect.gen(function* () {
   );
   const calendars = yield* CalendarRepo;
   yield* calendars.upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -204,7 +204,7 @@ describe('EventMutations reminders', () => {
         ...target,
         endUtc: Date.parse('2026-07-09T11:00:00Z'),
         isAllDay: false,
-        reminders: new EventReminders({
+        reminders: EventReminders.make({
           overrides: [email(60), popup(30), popup(30)],
           useDefault: false,
         }),
@@ -257,7 +257,7 @@ describe('EventMutations reminders', () => {
       expect('reminders' in sent[0]!.event).toBe(false);
 
       // "None" is a value of its own, distinct from the calendar default.
-      const none = new EventReminders({ overrides: [], useDefault: false });
+      const none = EventReminders.make({ overrides: [], useDefault: false });
       yield* mutations.updateEvent({
         ...target,
         changes: { reminders: none },
@@ -274,7 +274,7 @@ describe('EventMutations reminders', () => {
     return Effect.gen(function* () {
       yield* seed;
       const mutations = yield* EventMutations;
-      const reset = new EventReminders({ overrides: [], useDefault: true });
+      const reset = EventReminders.make({ overrides: [], useDefault: true });
       yield* mutations.updateEvent({
         ...target,
         changes: { reminders: reset },
@@ -344,7 +344,7 @@ describe('EventMutations reminders', () => {
         yield* mutations.processPendingOps;
         expect(sent.at(-1)!.event.reminders).toEqual(customWire);
 
-        const none = new EventReminders({ overrides: [], useDefault: false });
+        const none = EventReminders.make({ overrides: [], useDefault: false });
         yield* mutations.updateRecurring({
           ...recurring,
           changes: { reminders: none },

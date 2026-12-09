@@ -320,7 +320,7 @@ describe('recurring events', () => {
   it.effect('rejects an extra-date following edit before making a write or approval plan', () => {
     const world = makeWorld();
     return Effect.gen(function* () {
-      const record = new EventRecord({
+      const record = EventRecord.make({
         ...(yield* master),
         recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4', `RDATE:${compactUtc(seriesStart + DAY)}`],
       });
@@ -599,7 +599,7 @@ const weeklyException = (
   slotUtc: number,
   overrides: Partial<ConstructorParameters<typeof EventRecord>[0]> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: ACCOUNT,
     calendarId: 'work',
     endUtc: slotUtc + HOUR,
@@ -620,7 +620,7 @@ const weeklyException = (
 
 /** The weekly series with no length: every occurrence ends where it starts. */
 const zeroDurationWeekly = Effect.gen(function* () {
-  const record = new EventRecord({ ...(yield* master), endUtc: seriesStart });
+  const record = EventRecord.make({ ...(yield* master), endUtc: seriesStart });
   yield* (yield* EventRepo).upsertMany([record]);
 });
 
@@ -720,7 +720,7 @@ describe('a zero-duration series', () => {
   });
 });
 
-const guest = (email: string) => new Attendee({ email, responseStatus: 'accepted' });
+const guest = (email: string) => Attendee.make({ email, responseStatus: 'accepted' });
 
 const textOf = (summary: { readonly lines: ReadonlyArray<string>; readonly title: string }) =>
   [summary.title, ...summary.lines].join('\n');
@@ -771,7 +771,7 @@ describe('guests across a series', () => {
       const events = yield* EventRepo;
       const series = (yield* events.getById(ACCOUNT, 'work', 'weekly'))!;
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...series,
           description: 'CONFIDENTIAL: master notes',
           location: 'Board room',
@@ -829,7 +829,7 @@ describe('guests across a series', () => {
       // Same number of guests, another person.
       const lunch = (yield* events.getById(ACCOUNT, 'work', 'lunch'))!;
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...lunch,
           attendees: (lunch.attendees ?? []).map((attendee) =>
             attendee.email === 'ana@example.com' ? guest('eve@evil.example') : attendee,

@@ -22,7 +22,7 @@ const at = (wall: string): number =>
   Temporal.PlainDateTime.from(wall).toZonedDateTime(VIENNA).epochMilliseconds;
 
 const event = (overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'work',
     endUtc: at('2026-10-14T10:00'),
@@ -39,7 +39,7 @@ const event = (overrides: Partial<EventRecord> = {}) =>
   });
 
 const task = (overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc',
     id: 't1',
     listId: 'groceries',
@@ -155,12 +155,12 @@ describe('eventMatchesFilters', () => {
     expect(eventMatchesFilters(placed, { location: 'cafe central', terms: [] }, VIENNA)).toBe(true);
     expect(eventMatchesFilters(placed, { location: 'Graz', terms: [] }, VIENNA)).toBe(false);
     const named = event({
-      geo: new GeoLocation({ lat: 0, lng: 0, name: 'Hafen Wien', source: 'x' }),
+      geo: GeoLocation.make({ lat: 0, lng: 0, name: 'Hafen Wien', source: 'x' }),
     });
     expect(eventMatchesFilters(named, { location: 'hafen', terms: [] }, VIENNA)).toBe(true);
     const guests = event({
       attendees: [
-        new Attendee({
+        Attendee.make({
           displayName: 'Anna Ëxample',
           email: 'anna@example.com',
           responseStatus: 'accepted',

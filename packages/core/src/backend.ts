@@ -50,7 +50,7 @@ export const AttendeeInput = Schema.Struct({
   displayName: Schema.optional(Schema.String),
   email: Schema.String,
 });
-export type AttendeeInput = Schema.Schema.Type<typeof AttendeeInput>;
+export type AttendeeInput = typeof AttendeeInput.Type;
 
 export const EventDraft = Schema.Struct({
   accountId: Schema.String,
@@ -79,7 +79,7 @@ export const EventDraft = Schema.Struct({
    */
   url: Schema.optional(Schema.String),
 });
-export type EventDraft = Schema.Schema.Type<typeof EventDraft>;
+export type EventDraft = typeof EventDraft.Type;
 
 export const UpdateEventChanges = Schema.Struct({
   /** Full replacement guest list: undefined leaves it alone, [] removes everyone. */
@@ -111,13 +111,13 @@ export const UpdateEventChanges = Schema.Struct({
 });
 
 export const RecurringScope = Schema.Literals(['following', 'instance', 'series']);
-export type RecurringScope = Schema.Schema.Type<typeof RecurringScope>;
+export type RecurringScope = typeof RecurringScope.Type;
 
 export const ConflictChoice = Schema.Literals(['mine', 'theirs']);
-export type ConflictChoice = Schema.Schema.Type<typeof ConflictChoice>;
+export type ConflictChoice = typeof ConflictChoice.Type;
 
 export const RsvpResponse = Schema.Literals(['accepted', 'declined', 'tentative']);
-export type RsvpResponse = Schema.Schema.Type<typeof RsvpResponse>;
+export type RsvpResponse = typeof RsvpResponse.Type;
 
 /**
  * A parked 412: `mine` is the queued version (the deleted row for a
@@ -129,7 +129,7 @@ export const PendingOpConflict = Schema.Struct({
   mine: Schema.optional(EventRecord),
   theirs: Schema.NullOr(EventRecord),
 });
-export type PendingOpConflict = Schema.Schema.Type<typeof PendingOpConflict>;
+export type PendingOpConflict = typeof PendingOpConflict.Type;
 
 /**
  * One line of what a queued change does, as the unsynced-changes list
@@ -141,7 +141,7 @@ export const PendingOpDiffLine = Schema.Struct({
   before: Schema.NullOr(Schema.String),
   label: Schema.String,
 });
-export type PendingOpDiffLine = Schema.Schema.Type<typeof PendingOpDiffLine>;
+export type PendingOpDiffLine = typeof PendingOpDiffLine.Type;
 
 /** Queue entry surfaced to the UI (payload stripped; title pulled out). */
 export const PendingOpSummary = Schema.Struct({
@@ -183,7 +183,7 @@ export const PendingOpSummary = Schema.Struct({
   nextAttemptAt: Schema.Finite,
   title: Schema.optional(Schema.String),
 });
-export type PendingOpSummary = Schema.Schema.Type<typeof PendingOpSummary>;
+export type PendingOpSummary = typeof PendingOpSummary.Type;
 
 /** Source event (the master id for a series) and the calendar it moves to. */
 export const MoveEventParams = Schema.Struct({
@@ -192,7 +192,7 @@ export const MoveEventParams = Schema.Struct({
   eventId: Schema.String,
   target: Schema.Struct({ accountId: Schema.String, calendarId: Schema.String }),
 });
-export type MoveEventParams = Schema.Schema.Type<typeof MoveEventParams>;
+export type MoveEventParams = typeof MoveEventParams.Type;
 
 /** A task as the editor submits it; the fields after `dueDate` are Reminders-only. */
 export const TaskDraft = Schema.Struct({
@@ -205,7 +205,7 @@ export const TaskDraft = Schema.Struct({
   title: Schema.String,
   url: Schema.optional(Schema.String),
 });
-export type TaskDraft = Schema.Schema.Type<typeof TaskDraft>;
+export type TaskDraft = typeof TaskDraft.Type;
 
 /**
  * Source task and the list it moves to. `draft` is what the target
@@ -220,7 +220,7 @@ export const MoveTaskParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type MoveTaskParams = Schema.Schema.Type<typeof MoveTaskParams>;
+export type MoveTaskParams = typeof MoveTaskParams.Type;
 
 /** `MoveTaskParams` without the draft: what the preview needs. */
 export const PreviewMoveTaskParams = Schema.Struct({
@@ -229,7 +229,7 @@ export const PreviewMoveTaskParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type PreviewMoveTaskParams = Schema.Schema.Type<typeof PreviewMoveTaskParams>;
+export type PreviewMoveTaskParams = typeof PreviewMoveTaskParams.Type;
 
 /**
  * A Google task's new place in its own list, as `tasks.move` takes it:
@@ -243,7 +243,7 @@ export const ReorderTaskParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type ReorderTaskParams = Schema.Schema.Type<typeof ReorderTaskParams>;
+export type ReorderTaskParams = typeof ReorderTaskParams.Type;
 
 /** A task by its address: what the delete and task → event previews need. */
 export const TaskAddressParams = Schema.Struct({
@@ -251,21 +251,21 @@ export const TaskAddressParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type TaskAddressParams = Schema.Schema.Type<typeof TaskAddressParams>;
+export type TaskAddressParams = typeof TaskAddressParams.Type;
 
 /**
  * What a task delete takes with it: Google deletes a parent's subtasks
  * together with the parent (Reminders has none).
  */
 export const TaskDeletePreview = Schema.Struct({ subtasks: Schema.Finite });
-export type TaskDeletePreview = Schema.Schema.Type<typeof TaskDeletePreview>;
+export type TaskDeletePreview = typeof TaskDeletePreview.Type;
 
 /**
  * One occurrence of a series, by the slot its rule drew it at: with it a
  * conversion takes that occurrence alone and the series keeps the rest.
  */
 export const ConvertOccurrence = Schema.Struct({ originalStartUtc: Schema.Finite });
-export type ConvertOccurrence = Schema.Schema.Type<typeof ConvertOccurrence>;
+export type ConvertOccurrence = typeof ConvertOccurrence.Type;
 
 /**
  * Source event (the master id for a series) and the list the task it
@@ -282,7 +282,7 @@ export const ConvertEventToTaskParams = Schema.Struct({
   occurrence: Schema.optional(ConvertOccurrence),
   target: Schema.Struct({ accountId: Schema.String, taskListId: Schema.String }),
 });
-export type ConvertEventToTaskParams = Schema.Schema.Type<typeof ConvertEventToTaskParams>;
+export type ConvertEventToTaskParams = typeof ConvertEventToTaskParams.Type;
 
 /** `ConvertEventToTaskParams` without the draft: what the preview needs. */
 export const PreviewEventToTaskParams = Schema.Struct({
@@ -292,7 +292,7 @@ export const PreviewEventToTaskParams = Schema.Struct({
   occurrence: Schema.optional(ConvertOccurrence),
   target: Schema.Struct({ accountId: Schema.String, taskListId: Schema.String }),
 });
-export type PreviewEventToTaskParams = Schema.Schema.Type<typeof PreviewEventToTaskParams>;
+export type PreviewEventToTaskParams = typeof PreviewEventToTaskParams.Type;
 
 /** Source task and the event it becomes (`draft` names the target calendar). */
 export const ConvertTaskToEventParams = Schema.Struct({
@@ -301,7 +301,7 @@ export const ConvertTaskToEventParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type ConvertTaskToEventParams = Schema.Schema.Type<typeof ConvertTaskToEventParams>;
+export type ConvertTaskToEventParams = typeof ConvertTaskToEventParams.Type;
 
 /** Wire format of a failed backend call. */
 export class BackendError extends Schema.Error<BackendError, { readonly brand: unique symbol }>(
@@ -322,7 +322,7 @@ export const AddAccountParams = Schema.Struct({
   /** Ask for Google Tasks too (the default); false leaves the tasks scope off the consent screen. */
   tasks: Schema.optional(Schema.Boolean),
 });
-export type AddAccountParams = Schema.Schema.Type<typeof AddAccountParams>;
+export type AddAccountParams = typeof AddAccountParams.Type;
 
 /**
  * The user stopped a sign-in: the consent sheet was dismissed, Google
@@ -1055,7 +1055,7 @@ export const mapToBackendError = <A, R>(
         ? String(error._tag)
         : 'UnknownError';
     const message = error === undefined || error === null ? String(cause) : failureText(error);
-    return Effect.fail(new BackendError({ message, tag }));
+    return Effect.fail(BackendError.make({ message, tag }));
   });
 
 /**
@@ -1072,7 +1072,7 @@ export const makeDirectBackendClient = <R>(
         catch: (error) =>
           error instanceof BackendError
             ? error
-            : new BackendError({ message: String(error), tag: 'UnknownError' }),
+            : BackendError.make({ message: String(error), tag: 'UnknownError' }),
         try: () => run(mapToBackendError(handlers[name](payload as never))),
       });
   };

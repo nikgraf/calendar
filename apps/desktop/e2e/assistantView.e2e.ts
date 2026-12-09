@@ -38,7 +38,7 @@ const stored = (
   endUtc: number,
   extra: Partial<EventRecord> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-e2e',
     endUtc,
@@ -57,7 +57,7 @@ const stored = (
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: true,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -68,7 +68,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#16a34a',
@@ -81,21 +81,21 @@ const seed = {
     }),
   ],
   contacts: [
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Sarah Keller',
       email: 'sarah@example.com',
       isOther: false,
       resourceName: 'people/c1',
     }),
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Tom Brandt',
       email: 'tom.brandt@example.com',
       isOther: false,
       resourceName: 'people/c2',
     }),
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Tom Weiss',
       email: 'tom.weiss@example.com',
@@ -108,13 +108,13 @@ const seed = {
     // own notification, a guest list, a place and notes.
     stored('evt-review', 'Design review', at(15), at(16), {
       attendees: [
-        new Attendee({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
-        new Attendee({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+        Attendee.make({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+        Attendee.make({ email: 'bob@example.com', responseStatus: 'needsAction' }),
       ],
       description: 'Bring the slides',
       location: 'Room 4',
-      reminders: new EventReminders({
-        overrides: [new ReminderOverride({ method: 'popup', minutes: 45 })],
+      reminders: EventReminders.make({
+        overrides: [ReminderOverride.make({ method: 'popup', minutes: 45 })],
         useDefault: false,
       }),
     }),
@@ -130,7 +130,7 @@ const seed = {
     ),
   ],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
@@ -140,7 +140,7 @@ const seed = {
   ],
   tasks: [
     // No due day (an inbox to-do): drawn on today until it is done.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       id: 'task-loose',
       listId: 'list-e2e',

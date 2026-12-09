@@ -46,7 +46,7 @@ const backendWith = (
   }) as unknown as BackendClient;
 
 const busyEvent = (startUtc: number, endUtc: number) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     endUtc,
@@ -149,9 +149,9 @@ describe('findSlotsFor (the model-free half)', () => {
       windowStartDate: tomorrow.toString(),
     };
     // The guest list does not mark the user's entry: only the account's email finds it.
-    const declined = new EventRecord({
+    const declined = EventRecord.make({
       ...busyEvent(atWallClock(tomorrow, 9), atWallClock(tomorrow, 10)),
-      attendees: [new Attendee({ email: 'ME@example.com', responseStatus: 'declined' })],
+      attendees: [Attendee.make({ email: 'ME@example.com', responseStatus: 'declined' })],
     });
     expect(
       await findSlotsFor(
