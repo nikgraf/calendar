@@ -6,7 +6,8 @@ import {
   type PositionedBox,
 } from '@calendar/core';
 import type { DraftOccurrence } from '@calendar/app-state';
-import { useCallback, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, type CSSProperties } from 'react';
+import { pressOn } from '../ui/pressOn.ts';
 import { clearPixels, isCompact } from './blockText.ts';
 import { TaskCheckMark } from './TaskCheck.tsx';
 import { useTint } from './tint.ts';
@@ -42,14 +43,6 @@ function DraftTag({ label = 'Draft' }: { label?: 'Draft' | 'Option' }) {
 }
 
 /** Enter or Space on a draft does what its click does, and goes no further. */
-const pressOn = (pick: () => void) => (keyEvent: KeyboardEvent) => {
-  if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
-    keyEvent.preventDefault();
-    keyEvent.stopPropagation();
-    pick();
-  }
-};
-
 /** A draft's own hatched fill and dashed edge, in its tint. */
 const draftFill = (tint: EventTint): CSSProperties => ({
   backgroundColor: tint.fill,
@@ -233,7 +226,7 @@ export function DraftChip({
   const todo = occurrence.item === 'todo';
   return (
     <div
-      className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event border border-dashed text-xs leading-5 ${
+      className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event border border-dashed text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-focus ${
         todo ? 'pr-1.5' : 'px-1.5'
       } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
       data-color={occurrence.color}
@@ -246,8 +239,11 @@ export function DraftChip({
         clickEvent.stopPropagation();
         onClick(occurrence.draftId);
       }}
+      onKeyDown={pressOn(() => onClick(occurrence.draftId))}
       onPointerDown={(pointerEvent) => pointerEvent.stopPropagation()}
+      role="button"
       style={{ ...draftFill(tint), ...style }}
+      tabIndex={0}
       title={`Draft: ${occurrence.title}`}
     >
       {todo ? (

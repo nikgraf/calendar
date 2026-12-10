@@ -12,7 +12,7 @@ import {
   watchSound,
   type WordsSource,
 } from '@calendar/ai';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { createMicLevel } from './micLevel.ts';
 import {
   grewSince,
@@ -900,68 +900,74 @@ export const useQuickAddModel = ({
 
   // Hands-free listens whenever it is idle: the first press, and again
   // after each phrase once the form has taken it in.
+  const listenNow = useEffectEvent(() => void listen());
+  // These name exactly when to listen.
   useEffect(() => {
     if (shouldListen({ handsFree, hold, voice }) && !arming.current) {
-      void listen();
+      listenNow();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- these name exactly when to listen
   }, [handsFree, hold, voice]);
 
-  // The form edited by hand: the user took over.
+  const endHandsFree = useEffectEvent(() => {
+    if (handsFreeRef.current) {
+      endVoice();
+    }
+  });
+
+  // The form edited by hand: the user took over. An edit is handled
+  // once, when it arrives.
   const editSeen = useRef(editKey);
   useEffect(() => {
     if (editKey === editSeen.current) {
       return;
     }
     editSeen.current = editKey;
-    if (handsFreeRef.current) {
-      endVoice();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- an edit is handled once, when it arrives
+    endHandsFree();
   }, [editKey]);
 
-  // Nothing to say a phrase to any more: the listening ends with it.
+  // Nothing to say a phrase to any more: the listening ends with it,
+  // once, as it turns off.
   useEffect(() => {
-    if (off && handsFreeRef.current) {
-      endVoice();
+    if (off) {
+      endHandsFree();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- handled once, as it turns off
   }, [off]);
 
   // Send a phrase that never pauses (held, the hold ends with it), and
   // never leave one running when the field goes away (unmount cancels below).
+  const capPhrase = useEffectEvent(() => {
+    if (holdingRef.current) {
+      // As a hold let go of: sent, and nothing more is listened for.
+      switchHandsFree(false);
+      stopHolding();
+      void stopRef.current();
+    } else {
+      // Cut here for good: what follows is the next phrase.
+      void pauseRef.current(true);
+    }
+  });
+  // Restart the cap per phrase.
   useEffect(() => {
     if (voice !== 'recording' || !heard) {
       return;
     }
-    const timer = setTimeout(() => {
-      if (holdingRef.current) {
-        // As a hold let go of: sent, and nothing more is listened for.
-        switchHandsFree(false);
-        stopHolding();
-        void stopRef.current();
-      } else {
-        // Cut here for good: what follows is the next phrase.
-        void pauseRef.current(true);
-      }
-    }, MAX_RECORDING_MS);
+    const timer = setTimeout(() => capPhrase(), MAX_RECORDING_MS);
     return () => {
       clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart the cap per phrase
   }, [voice, heard]);
 
   // Listening to a silent room for long: hands-free gives up. Not while a
-  // phrase is read or the microphone is held.
+  // phrase is read or the microphone is held. The wait restarts per silence.
+  const giveUp = useEffectEvent(() => endVoice());
   useEffect(() => {
     if (!handsFree || voice !== 'recording' || heard || busy || holding) {
       return;
     }
-    const timer = setTimeout(endVoice, IDLE_LISTENING_MS);
+    const timer = setTimeout(() => giveUp(), IDLE_LISTENING_MS);
     return () => {
       clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart the wait per silence
   }, [handsFree, voice, heard, busy, holding]);
 
   useEffect(

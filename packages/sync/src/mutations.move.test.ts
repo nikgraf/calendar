@@ -1727,7 +1727,7 @@ describe('a move Google never makes', () => {
     let online = false;
     const plain = recordingGoogle(calls);
     const google = recordingGoogle(calls, {
-      getEvent: (params) =>
+      getEvent: () =>
         online ? Effect.fail(NotFoundError.make({ resource: 'event' })) : Effect.fail(offline),
       moveEvent: () => Effect.fail(offline),
       patchEvent: (params) => (online ? plain.patchEvent(params) : Effect.fail(offline)),

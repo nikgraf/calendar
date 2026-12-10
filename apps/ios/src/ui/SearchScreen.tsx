@@ -23,7 +23,7 @@ import {
 } from '@calendar/core';
 import { router, Stack } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
@@ -100,22 +100,24 @@ export function SearchScreen() {
   // What an answer of Ask looked for, handed back: its words and tokens here.
   const handoff = useSearchHandoff();
   const takenHandoff = useRef(handoff?.at);
-  useEffect(() => {
+  const takeHandoff = useEffectEvent(() => {
     if (handoff !== null && takenHandoff.current !== handoff.at) {
       takenHandoff.current = handoff.at;
       field.showQuery(handoff.query);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one hand-over per `at`
-  }, [handoff]);
+  });
+  // One hand-over per `at`.
+  useEffect(() => takeHandoff(), [handoff]);
 
   // A token taken or Clear: the native field takes the field's text over
   // (it is not controlled; typing never moves the version).
   const { query, text, version } = field.state;
+  const rewriteField = useEffectEvent(() => searchBar.current?.setText(text));
+  // Only a moved version rewrites the field.
   useEffect(() => {
     if (version > 0) {
-      searchBar.current?.setText(text);
+      rewriteField();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a moved version rewrites the field
   }, [version]);
 
   const suggestions = searchFieldSuggestions({

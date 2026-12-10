@@ -163,7 +163,10 @@ here renders hooks in a test. One independent value stays a plain
 `useState`. A value a handler or an await reads from the latest render
 is `useLatest` (`packages/app-state/src/latest.ts`), never
 `ref.current = value` during render, which Oxlint's React Compiler rules
-fail on.
+fail on. An effect that runs on fewer values than it reads lists only
+its trigger and reads the rest through `useEffectEvent`, never a
+dependency left out under a disable (`scripts/noExceptions.test.ts`
+fails on one).
 
 ## Commands
 
@@ -291,7 +294,7 @@ commits by staging deliberately.
   with no exceptions. When a change takes a function past it, split it
   along a seam the code already names (a gate, a step, a sub-component),
   not into numbered parts, and into pieces of 40 or less. Never switch
-  the rule off inline: `scripts/complexityCap.test.ts` fails on a
+  the rule off inline: `scripts/noExceptions.test.ts` fails on a
   directive that names it.
 - Oxlint lints with type information (`lint.options.typeAware` and the
   `typescript/*` rules in `vite.config.ts`): a promise is awaited, or

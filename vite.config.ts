@@ -87,7 +87,8 @@ const effect = {
 // can't. The `any` rules and these two are off where everything is
 // `any` or a wrong guess fails on its own (tests), below. Then the
 // correctness rules that find nothing today, kept so nothing slips in (a
-// focused or skipped test among them).
+// focused or skipped test among them, an import cycle, a mouse-only
+// handler on a plain element).
 //
 // Left off: the rules that would put a style on plain code
 // (`strict-boolean-expressions`; `prefer-nullish-coalescing`, since
@@ -104,7 +105,13 @@ const effect = {
 // - Vitest's `valid-expect` and `no-standalone-expect` don't know
 //   `expect(value, message)` or `it.effect`'s generators;
 // - `exhaustive-effect-dependencies` flags the deliberate triggers
-//   `react/exhaustive-deps` accepts.
+//   `react/exhaustive-deps` accepts;
+// - `jsx-a11y/prefer-tag-over-role` asks for a native element where a
+//   custom widget is built on ARIA as it should be (a listbox, segmented
+//   radios, an SVG image, a styled progress bar, a dialog);
+// - `react/jsx-no-constructed-context-values`: the desktop's React
+//   Compiler memoizes the value, and iOS's two are built from parts that
+//   are new each render anyway (the fix there is the compiler).
 const oxlintBeyondNkzw = [
   // Find bugs here.
   'typescript/no-deprecated',
@@ -123,16 +130,22 @@ const oxlintBeyondNkzw = [
   'no-eval',
   'no-extend-native',
   'no-iterator',
+  'no-param-reassign',
+  'no-sequences',
   'no-unassigned-vars',
   'no-unneeded-ternary',
+  'no-unreachable-loop',
+  'no-useless-assignment',
   'no-useless-concat',
   'no-useless-constructor',
   'node/no-exports-assign',
+  'radix',
   ...[
     'default',
     'named',
     'namespace',
     'no-absolute-path',
+    'no-cycle',
     'no-empty-named-blocks',
     'no-named-as-default',
     'no-self-import',
@@ -147,6 +160,8 @@ const oxlintBeyondNkzw = [
     'aria-role',
     'aria-unsupported-elements',
     'autocomplete-valid',
+    'click-events-have-key-events',
+    'control-has-associated-label',
     'heading-has-content',
     'html-has-lang',
     'iframe-has-title',
@@ -156,11 +171,14 @@ const oxlintBeyondNkzw = [
     'media-has-caption',
     'mouse-events-have-key-events',
     'no-access-key',
+    'no-aria-hidden-on-focusable',
     'no-distracting-elements',
     'no-interactive-element-to-noninteractive-role',
     'no-noninteractive-element-interactions',
     'no-noninteractive-element-to-interactive-role',
+    'no-noninteractive-tabindex',
     'no-redundant-roles',
+    'no-static-element-interactions',
     'role-has-required-aria-props',
     'role-supports-aria-props',
     'scope',
@@ -187,9 +205,12 @@ const oxlintBeyondNkzw = [
     'hooks',
     'iframe-missing-sandbox',
     'memo-dependencies',
+    'no-danger',
+    'no-deriving-state-in-effects',
     'no-did-mount-set-state',
     'no-did-update-set-state',
     'no-namespace',
+    'no-object-type-as-default-prop',
     'no-this-in-sfc',
     'no-unsafe',
     'no-unstable-nested-components',
@@ -197,16 +218,22 @@ const oxlintBeyondNkzw = [
     'void-use-memo',
   ].map((rule) => `react/${rule}`),
   ...[
+    'ban-ts-comment',
     'no-array-delete',
     'no-confusing-non-null-assertion',
+    'no-duplicate-type-constituents',
     'no-extraneous-class',
     'no-for-in-array',
     'no-generated-empty-object-type',
     'no-implied-eval',
     'no-meaningless-void-operator',
+    'no-redundant-type-constituents',
     'no-this-alias',
+    'no-unnecessary-type-arguments',
     'no-unsafe-unary-minus',
     'no-useless-empty-export',
+    'restrict-plus-operands',
+    'return-await',
   ].map((rule) => `typescript/${rule}`),
   ...[
     'no-accessor-recursion',
@@ -388,12 +415,30 @@ export default defineConfig({
     ],
     rules: {
       // A function's cyclomatic complexity stops at 40, with no exceptions:
-      // `scripts/complexityCap.test.ts` fails on a directive that names the
+      // `scripts/noExceptions.test.ts` fails on a directive that names the
       // rule, and `unicorn/no-abusive-eslint-disable` on one that names none.
       complexity: ['error', { max: 40 }],
       // The rpc, sql and reactivity modules are `@stability unstable` by
       // design; Effect is pinned exactly so a minor cannot move them.
       'effecttsgo/unstable-api-usage': 'off',
+      // A label wraps its control here, sometimes our own input component,
+      // with its text a span or two down.
+      'jsx-a11y/label-has-associated-control': [
+        'error',
+        { controlComponents: ['ReminderTimeInput'], depth: 3 },
+      ],
+      // @nkzw's options, with unused arguments checked too: a parameter
+      // nobody reads (a prop the caller passes for nothing) is flagged
+      // unless a later one is used or its name starts with `_`.
+      'no-unused-vars': [
+        'error',
+        {
+          args: 'after-used',
+          argsIgnorePattern: '^_',
+          fix: { imports: 'safe-fix', variables: 'off' },
+          varsIgnorePattern: '^_',
+        },
+      ],
       'typescript/await-thenable': 'error',
       'typescript/no-base-to-string': 'error',
       // A write left running: Expo SDK 58's File.write turned async and three
@@ -402,6 +447,9 @@ export default defineConfig({
       'typescript/no-misused-promises': 'error',
       'typescript/no-unnecessary-type-assertion': 'error',
       'typescript/only-throw-error': 'error',
+      // A caught value passed on as it came is fine, as `only-throw-error`
+      // allows rethrowing it.
+      'typescript/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
       'typescript/restrict-template-expressions': 'error',
     },
   },

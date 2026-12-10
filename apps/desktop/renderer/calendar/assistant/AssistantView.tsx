@@ -212,7 +212,6 @@ export function AssistantView({
   onPhrase,
   said,
   taskLists,
-  timeZone,
 }: {
   /** The view is the one on show: it takes the focus and follows its newest row only then. */
   readonly active: boolean;
@@ -245,7 +244,6 @@ export function AssistantView({
   /** Words the editor opened with to say (an act from an Ask answer): sent once the draft is here. */
   readonly said?: string | undefined;
   readonly taskLists: ReadonlyArray<TaskListInfo>;
-  readonly timeZone: string;
 }) {
   const { assistant, drafts, labels, previewing, steps } = editor;
   const inputRef = useRef<HTMLInputElement>(null);

@@ -230,15 +230,18 @@ export function AskScreen() {
   // lesson's demo) is here.
   const asked = useRef<string | undefined>(undefined);
   const { start } = thread;
+  const askOpening = useEffectEvent((question: string) => {
+    if (params.lesson === '1') {
+      lesson.open();
+    }
+    void start(question);
+  });
+  // One question per opening.
   useEffect(() => {
     if ((ready || demo) && q && at && asked.current !== at) {
       asked.current = at;
-      if (params.lesson === '1') {
-        lesson.open();
-      }
-      void start(q);
+      askOpening(q);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one question per opening
   }, [at, demo, q, ready]);
 
   const asking = thread.pending ?? quick.pending ?? null;

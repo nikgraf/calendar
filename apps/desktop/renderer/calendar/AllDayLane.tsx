@@ -25,6 +25,7 @@ import {
   type RefObject,
 } from 'react';
 import { ChevronDownIcon, ChevronUpIcon, ListIcon, RepeatIcon } from '../ui/icons.tsx';
+import { pressOn } from '../ui/pressOn.ts';
 import type { ColorLookup } from './colors.ts';
 import { DraftChip, DraftLaneTrace } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
@@ -453,15 +454,18 @@ export function AllDayLane({
                 return (
                   <div
                     // Birthdays carry no calendar color: the brand's blush says "not an event".
-                    className="absolute cursor-pointer truncate rounded-event bg-event-blush px-1.5 text-xs leading-5 text-on-event-blush"
+                    className="absolute cursor-pointer truncate rounded-event bg-event-blush px-1.5 text-xs leading-5 text-on-event-blush outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     data-birthday={birthday.record.id}
                     key={span.id}
                     onClick={() => onBirthdayClick(birthday)}
+                    onKeyDown={pressOn(() => onBirthdayClick(birthday))}
+                    role="button"
                     style={{
                       left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
                       top: span.row * LANE_ROW_PX + 4,
                       width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,
                     }}
+                    tabIndex={0}
                     title={label}
                   >
                     {label}
@@ -478,12 +482,14 @@ export function AllDayLane({
               const selected = selectedKey === eventIdentity(event);
               return (
                 <div
-                  className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event px-1.5 text-xs leading-5 ${
+                  className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event px-1.5 text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                     selected ? 'ring-2 ring-primary' : ''
                   } ${look.declined ? 'opacity-60' : ''}`}
                   data-color={color}
                   key={span.id}
                   onClick={() => onEventClick(event)}
+                  onKeyDown={pressOn(() => onEventClick(event))}
+                  role="button"
                   style={{
                     backgroundColor: tint.fill,
                     backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
@@ -492,6 +498,7 @@ export function AllDayLane({
                     top: span.row * LANE_ROW_PX + 4,
                     width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,
                   }}
+                  tabIndex={0}
                   title={event.title}
                 >
                   <span className={`truncate ${look.declined ? 'line-through' : ''}`}>

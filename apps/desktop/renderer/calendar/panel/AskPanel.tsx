@@ -305,6 +305,7 @@ export function AskPanel({
           onBack();
         }
       }}
+      role="presentation"
     >
       <div className="flex items-center gap-1 px-2 pt-3 pb-2">
         <IconButton data-testid="ask-back" label="Back to Search" onClick={onBack} size="sm">

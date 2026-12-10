@@ -116,6 +116,7 @@ describe('page functions', () => {
       names(() => {
         const first = () => second();
         const second = (): number => {
+          // eslint-disable-next-line no-unreachable-loop -- the block binding under test, not a loop
           for (const status of [1]) {
             return status;
           }

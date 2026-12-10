@@ -68,7 +68,7 @@ const listeningStartsWith = ($: PageKit, words: string) =>
  * button's size: a thin rim at rest (1.14), swollen with a voice.
  */
 const haloWithin = ($: PageKit, from: number, to: number) => {
-  const ring = $.el<HTMLElement>('[data-testid="quick-add-mic-halo"]');
+  const ring = $.el('[data-testid="quick-add-mic-halo"]');
   const scale = Number(/scale\(([\d.]+)\)/.exec(ring?.style.transform ?? '')?.[1] ?? 0);
   return scale > from && scale < to;
 };

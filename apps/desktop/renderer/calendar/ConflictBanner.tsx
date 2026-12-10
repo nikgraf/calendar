@@ -107,7 +107,9 @@ export function ConflictBanner() {
               </colgroup>
               <thead>
                 <tr>
-                  <td />
+                  <th scope="col">
+                    <span className="sr-only">Field</span>
+                  </th>
                   <th className="pr-3 pb-1 font-medium" scope="col">
                     Yours
                   </th>
