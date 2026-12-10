@@ -1,5 +1,6 @@
+import { failureText } from '@calendar/core/failureText';
 import { TokenSet } from '@calendar/core/types';
-import { Clock, Context, Effect, Layer, Schema, Semaphore } from 'effect';
+import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from 'effect';
 import { HttpClient, HttpClientRequest } from 'effect/http';
 import { ReauthRequiredError, TokenRefreshError } from '../errors.ts';
 import { TokenStore } from './tokenStore.ts';
@@ -72,6 +73,13 @@ export interface TokenManagerShape {
   readonly invalidateAccessToken: (accountId: string) => Effect.Effect<void>;
 }
 
+/** The id_token claims the profile reads. */
+const IdTokenClaims = Schema.Struct({
+  email: Schema.optional(Schema.String),
+  name: Schema.optional(Schema.String),
+  picture: Schema.optional(Schema.String),
+});
+
 /** Decodes the payload of a Google id_token (already trusted: fetched over TLS). */
 const parseIdToken = (idToken: string): GoogleProfile | null => {
   const payload = idToken.split('.')[1];
@@ -79,11 +87,13 @@ const parseIdToken = (idToken: string): GoogleProfile | null => {
     return null;
   }
   try {
-    const decoded = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))) as {
-      email?: string;
-      name?: string;
-      picture?: string;
-    };
+    const claims = Schema.decodeUnknownOption(IdTokenClaims)(
+      JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))),
+    );
+    if (Option.isNone(claims)) {
+      return null;
+    }
+    const decoded = claims.value;
     return decoded.email
       ? {
           avatarUrl: decoded.picture,
@@ -135,7 +145,7 @@ const make: Effect.Effect<
       if (response.status >= 400) {
         const errorCode =
           typeof body === 'object' && body !== null && 'error' in body
-            ? String((body as { error: unknown }).error)
+            ? failureText(body.error)
             : `http ${response.status}`;
         return yield* onError(errorCode);
       }

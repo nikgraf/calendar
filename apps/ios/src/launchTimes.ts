@@ -8,6 +8,7 @@
  * `launchTiming.ts`'s.
  */
 
+import { isRecord } from '@calendar/core';
 import type { TakenLaunches } from '../modules/solunivo-launch-timing/index.ts';
 
 /** The steps of a launch, in the order a launch reaches them. */
@@ -90,11 +91,11 @@ export const reachStep = (
   ];
 };
 
-const isRecord = (value: unknown): value is LaunchRecord => {
-  if (typeof value !== 'object' || value === null) {
+const isLaunchRecord = (value: unknown): value is LaunchRecord => {
+  if (!isRecord(value)) {
     return false;
   }
-  const { before, start, steps } = value as Record<string, unknown>;
+  const { before, start, steps } = value;
   return (
     (before === undefined || typeof before === 'number') &&
     typeof start === 'number' &&
@@ -107,7 +108,7 @@ const isRecord = (value: unknown): value is LaunchRecord => {
 export const parseLaunches = (text: string): ReadonlyArray<LaunchRecord> => {
   try {
     const value: unknown = JSON.parse(text);
-    return Array.isArray(value) ? value.filter(isRecord) : [];
+    return Array.isArray(value) ? value.filter(isLaunchRecord) : [];
   } catch {
     return [];
   }

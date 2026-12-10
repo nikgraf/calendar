@@ -70,10 +70,20 @@ export interface MirrorApplyResult {
 
 export type MirrorDestinationError = AppleCalendarError | GoogleRequestError | SqlError;
 
+/**
+ * What a destination needs to write a copy it read: the event's id, with
+ * Google's etag or Apple's whole event (a duplicate is compared by it).
+ */
+export interface DestinationRef {
+  readonly etag?: string | null;
+  readonly event?: AppleEventJson;
+  readonly id: string;
+}
+
 export interface MirrorDestination {
   /** Writes ops in order until `deadlineMs`. */
   readonly apply: (
-    ops: ReadonlyArray<MirrorOp<unknown>>,
+    ops: ReadonlyArray<MirrorOp<DestinationRef>>,
     stamp: MirrorStamp,
     deadlineMs: number,
   ) => Effect.Effect<MirrorApplyResult, MirrorDestinationError>;
@@ -86,7 +96,7 @@ export interface MirrorDestination {
   readonly read: (
     startUtc: number,
     endUtc: number,
-  ) => Effect.Effect<ReadonlyArray<MirrorActual<unknown>>, MirrorDestinationError>;
+  ) => Effect.Effect<ReadonlyArray<MirrorActual<DestinationRef>>, MirrorDestinationError>;
 }
 
 /**
@@ -131,12 +141,7 @@ const googleBody = (copy: MirrorCopy, stamp: MirrorStamp): GcalEventReplace => (
   summary: copy.title,
 });
 
-interface GoogleRef {
-  readonly etag: string | null;
-  readonly id: string;
-}
-
-const googleActual = (row: EventRecord): MirrorActual<GoogleRef> | undefined => {
+const googleActual = (row: EventRecord): MirrorActual<DestinationRef> | undefined => {
   const keyHash = keyHashOfMirrorEventId(row.id);
   const marker = parseMirrorProperty(row.mirror);
   return keyHash === undefined || marker === undefined
@@ -178,7 +183,7 @@ export const googleMirrorDestination = (
 
     /** One op against Google. `skipped`: this device's row is stale; the next pull sorts it out. */
     const write = (
-      op: MirrorOp<unknown>,
+      op: MirrorOp<DestinationRef>,
       stamp: MirrorStamp,
       now: number,
     ): Effect.Effect<Outcome, GoogleRequestError> => {
@@ -228,7 +233,7 @@ export const googleMirrorDestination = (
           ),
         );
       }
-      const ref = op.actual.ref as GoogleRef;
+      const { ref } = op.actual;
       const baseEtag = ref.etag ?? undefined;
       if (op.kind === 'update') {
         return client
@@ -259,7 +264,7 @@ export const googleMirrorDestination = (
     };
 
     const applyChunk = (
-      ops: ReadonlyArray<MirrorOp<unknown>>,
+      ops: ReadonlyArray<MirrorOp<DestinationRef>>,
       stamp: MirrorStamp,
       deadlineMs: number,
     ): Effect.Effect<MirrorApplyResult, MirrorDestinationError> =>
@@ -343,10 +348,6 @@ export const googleMirrorDestination = (
     };
   });
 
-interface AppleRef {
-  readonly event: AppleEventJson;
-}
-
 /**
  * The whole copy as EventKit will hold it. Every field a copy can carry
  * is sent, absent ones as an explicit null: a switched-off location must
@@ -391,11 +392,11 @@ export const appleMirrorDestination = (
       ),
     );
 
-  const batchWrite = (op: MirrorOp<unknown>, stamp: MirrorStamp): BatchWrite => {
+  const batchWrite = (op: MirrorOp<DestinationRef>, stamp: MirrorStamp): BatchWrite => {
     if (op.kind === 'create') {
       return { calendarId: calendar.id, event: appleWrite(op.copy, stamp), kind: 'create' };
     }
-    const ref = { id: (op.actual.ref as AppleRef).event.id };
+    const ref = { id: op.actual.ref.id };
     if (op.kind === 'update') {
       return { changes: appleWrite(op.copy, stamp), kind: 'update', ref };
     }
@@ -405,7 +406,9 @@ export const appleMirrorDestination = (
     // Two events under one key. When they show the same thing, two
     // devices raced and the extra one goes. When they differ, someone
     // duplicated a copy and made it theirs: it only loses the marker.
-    return sameEvent((op.actual.ref as AppleRef).event, (op.kept.ref as AppleRef).event)
+    const extra = op.actual.ref.event;
+    const kept = op.kept.ref.event;
+    return extra !== undefined && kept !== undefined && sameEvent(extra, kept)
       ? { kind: 'delete', ref }
       : { changes: { url: null }, kind: 'update', ref };
   };
@@ -450,7 +453,7 @@ export const appleMirrorDestination = (
       ),
     read: (startUtc, endUtc) =>
       Effect.map(inCalendar(startUtc, endUtc), (events) =>
-        events.flatMap((event): Array<MirrorActual<AppleRef>> => {
+        events.flatMap((event): Array<MirrorActual<DestinationRef>> => {
           const marker = parseMirrorUrl(event.url);
           // A copy is a single event. One that became a series is someone
           // else's doing; it is left exactly as it is.
@@ -466,7 +469,7 @@ export const appleMirrorDestination = (
               marker,
               // The external identifier: two devices keep the same one of a pair.
               order: event.externalId ?? event.id,
-              ref: { event },
+              ref: { event, id: event.id },
               startDate: event.startDate,
               startUtc: event.startUtc,
             },

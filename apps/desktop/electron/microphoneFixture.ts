@@ -5,6 +5,20 @@ import {
   transcriptFromSegments,
   type WordsSource,
 } from '@calendar/ai';
+import { Schema } from 'effect';
+
+const Segment = Schema.Struct({
+  alternatives: Schema.optional(Schema.Array(Schema.String)),
+  text: Schema.String,
+});
+
+/** The fixture file's shape: phrases as text, or as the segments a reading answers. */
+const MicrophoneFixture = Schema.Struct({
+  phrases: Schema.Array(
+    Schema.Union([Schema.String, Schema.Struct({ segments: Schema.Array(Segment) })]),
+  ),
+  readMs: Schema.optional(Schema.Finite),
+});
 
 /**
  * CALENDAR_MICROPHONE=fixture: dictation without the Mac's speech
@@ -31,12 +45,9 @@ const fixture = (():
   if (process.env['CALENDAR_MICROPHONE'] !== 'fixture' || !path) {
     return undefined;
   }
-  const given = JSON.parse(readFileSync(path, 'utf8')) as {
-    readonly phrases: ReadonlyArray<
-      string | { readonly segments: ReadonlyArray<TranscriptSegment> }
-    >;
-    readonly readMs?: number;
-  };
+  const given: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  // A file of another shape stops the launch, as one that is no JSON does.
+  Schema.asserts(MicrophoneFixture, given);
   return {
     phrases: given.phrases.map((phrase) =>
       typeof phrase === 'string' ? [{ text: phrase }] : phrase.segments,

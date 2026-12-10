@@ -130,7 +130,10 @@ const minutesOf = (offsets: string): ReadonlyArray<number> => {
       minutes.push(SPECIALS.find(([test]) => test.test(special))?.[1] ?? 0);
       continue;
     }
-    const quantity = amountOf(amount!);
+    if (amount === undefined) {
+      continue;
+    }
+    const quantity = amountOf(amount);
     if (!Number.isFinite(quantity)) {
       continue;
     }

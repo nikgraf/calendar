@@ -124,9 +124,10 @@ export interface SolunivoSpeechNative {
   /**
    * Installs the locale's speech assets, and on the side the second
    * language's (`other`: "auto", "off" or a language); rejects with
-   * "unsupported: …" where the locale never will.
+   * "unsupported: …" where the locale never will. A binary built before
+   * the second language takes `locale` alone, and is asked without `other`.
    */
-  readonly prepare: (locale: string, other: string) => Promise<void>;
+  readonly prepare: (locale: string, other?: string) => Promise<void>;
   /**
    * Reads the phrase so far whole, the microphone left open; `mark` is
    * where its audio ended. Null when `session` is not the current one.
@@ -134,34 +135,40 @@ export interface SolunivoSpeechNative {
   readonly read: (session: number) => Promise<(SpeechRead & { readonly mark: number }) | null>;
   /** Asks for the microphone if iOS has not yet; whether it may be used. */
   readonly requestMicrophone: () => Promise<boolean>;
-  /** Opens the microphone for a phrase; a newer start replaces it. Answers the recognisers that listen. */
+  /**
+   * Opens the microphone for a phrase; a newer start replaces it. Answers
+   * the recognisers that listen. `other` is left out like `prepare`'s.
+   */
   readonly start: (
     session: number,
     locale: string,
     voiceProcessing: boolean,
-    other: string,
+    other?: string,
   ) => Promise<{ readonly sources: ReadonlyArray<'accurate' | 'quick'> }>;
 }
+
+/** The module as a binary may have it: Parakeet's half came later. */
+type SpeechModule = SolunivoSpeechNative & Partial<SolunivoParakeetNative>;
 
 /**
  * Loaded lazily: `requireNativeModule` throws on a binary built before this
  * module existed (an OTA update on an older TestFlight build), and a static
  * call at import time would take the whole app down with it.
  */
-export const loadSpeechModule = (): SolunivoSpeechNative | undefined => {
+export const loadSpeechModule = (): SpeechModule | undefined => {
   try {
-    return requireNativeModule<SolunivoSpeechNative>('SolunivoSpeech');
+    return requireNativeModule<SpeechModule>('SolunivoSpeech');
   } catch {
     return undefined;
   }
 };
 
+/** Parakeet's functions ship together, so one of them says the binary has all. */
+const hasParakeet = (module: SpeechModule): module is SpeechModule & SolunivoParakeetNative =>
+  module.parakeetState !== undefined;
+
 /** Parakeet's functions, when this binary has them (built after #378). */
 export const loadParakeet = (): SolunivoParakeetNative | undefined => {
-  const module = loadSpeechModule() as
-    | (SolunivoSpeechNative & Partial<SolunivoParakeetNative>)
-    | undefined;
-  return module?.parakeetState === undefined
-    ? undefined
-    : (module as unknown as SolunivoParakeetNative);
+  const module = loadSpeechModule();
+  return module !== undefined && hasParakeet(module) ? module : undefined;
 };

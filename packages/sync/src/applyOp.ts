@@ -4,6 +4,7 @@ import {
   type CopySource,
   EventRecord,
   failureText,
+  isOneOf,
   normalizeHexColor,
   PendingOp,
   placedTask,
@@ -184,17 +185,26 @@ export const isPulledCopy = (
  * drawn at the slot: Google fills the rest of the new exception from it.
  * With neither (the series is not on Google yet) the whole body.
  */
-const changedBody = (op: PendingOp, record: EventRecord): ReturnType<typeof updateBody> => {
+const changedBody = (
+  op: PendingOp,
+  record: EventRecord,
+): Partial<ReturnType<typeof updateBody>> => {
   const body = updateBody(op, record);
   if (!op.basePayload) {
     return body;
   }
-  const theirs = updateBody(op, op.basePayload) as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(body).filter(
-      ([key, value]) => JSON.stringify(value) !== JSON.stringify(theirs[key]),
-    ),
-  ) as ReturnType<typeof updateBody>;
+  return differing(body, updateBody(op, op.basePayload));
+};
+
+/** The keys of `mine` whose value is not the same in `theirs`. */
+const differing = <T extends object>(mine: T, theirs: T): Partial<T> => {
+  const changed: Partial<T> = {};
+  for (const key in mine) {
+    if (JSON.stringify(mine[key]) !== JSON.stringify(theirs[key])) {
+      changed[key] = mine[key];
+    }
+  }
+  return changed;
 };
 
 /** What an update PATCHes, built the same way from the user's record and from Google's. */
@@ -216,7 +226,8 @@ const updateBody = (op: PendingOp, record: EventRecord) => ({
 });
 
 /** The text fields a series edit carries onto its exceptions. */
-type CarriedField = 'description' | 'location' | 'title';
+const CARRIED_FIELDS = ['description', 'location', 'title'] as const;
+type CarriedField = (typeof CARRIED_FIELDS)[number];
 
 /** `revert: false` keeps the row's content and only hands it back to sync. */
 export interface ReleaseOptions {
@@ -2194,8 +2205,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             : Object.fromEntries(
                 Object.entries(carried).filter(
                   ([field]) =>
-                    (payload[field as CarriedField] ?? '') ===
-                    (other.beforePayload?.[field as CarriedField] ?? ''),
+                    isOneOf(CARRIED_FIELDS, field) &&
+                    (payload[field] ?? '') === (other.beforePayload?.[field] ?? ''),
                 ),
               );
           if (Object.keys(taken).length > 0) {

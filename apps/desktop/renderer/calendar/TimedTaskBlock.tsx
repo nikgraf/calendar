@@ -49,7 +49,11 @@ export function TimedTaskBlock({
   const marker = priorityMarker(task.priority);
   const label = `${marker ? `${marker} ` : ''}${task.title}`;
   const repeats = taskRepeats(task);
-  const dueLabel = formatPlainTime(task.dueTime!);
+  // Only a to-do due at a time is laid out in a day column.
+  if (task.dueTime === undefined) {
+    return null;
+  }
+  const dueLabel = formatPlainTime(task.dueTime);
 
   return (
     <div

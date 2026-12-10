@@ -108,7 +108,7 @@ function TokenPanel({
   );
 }
 
-function LevelSelect<Level extends string>({
+function LevelSelect<Level extends CalendarLevel>({
   ariaLabel,
   defaultLevel,
   levels,
@@ -129,17 +129,16 @@ function LevelSelect<Level extends string>({
       aria-label={ariaLabel}
       className={SELECT}
       data-testid={testId}
-      onChange={(event) =>
-        onChange(event.target.value === DEFAULT ? undefined : (event.target.value as Level))
-      }
+      // "Default" is none of the levels: it picks undefined.
+      onChange={(event) => onChange(levels.find((level) => level === event.target.value))}
       value={value ?? DEFAULT}
     >
       {defaultLevel === undefined ? null : (
-        <option value={DEFAULT}>Default ({LEVEL_LABEL[defaultLevel as CalendarLevel]})</option>
+        <option value={DEFAULT}>Default ({LEVEL_LABEL[defaultLevel]})</option>
       )}
       {levels.map((level) => (
         <option key={level} value={level}>
-          {LEVEL_LABEL[level as CalendarLevel]}
+          {LEVEL_LABEL[level]}
         </option>
       ))}
     </select>
@@ -278,9 +277,12 @@ function GrantEditor({
             aria-label="Events with guests"
             className={SELECT}
             data-testid="agent-guests"
-            onChange={(event) =>
-              save({ ...policy, guests: event.target.value as AgentPolicy['guests'] })
-            }
+            onChange={(event) => {
+              const guests = GUESTS_OPTIONS.find((option) => option === event.target.value);
+              if (guests !== undefined) {
+                save({ ...policy, guests });
+              }
+            }}
             value={policy.guests}
           >
             {GUESTS_OPTIONS.map((option) => (

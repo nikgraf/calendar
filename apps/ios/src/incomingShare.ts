@@ -27,7 +27,7 @@ export interface SharingModule {
 const loadSharing = (): SharingModule | undefined => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- see above
-    return require('expo-sharing') as SharingModule;
+    return require('expo-sharing');
   } catch {
     return undefined;
   }

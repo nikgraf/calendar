@@ -50,21 +50,27 @@ const prepare = async (project: TestProject): Promise<() => Promise<void>> => {
       await deleteTaskList(last, id).catch(() => undefined);
     }
   };
+  const calendar = async (suffix: string) => {
+    const { id } = await createCalendar(first, scratchName(config, suffix));
+    created.calendars.push(id);
+    return id;
+  };
+  const list = async (suffix: string) => {
+    const { id } = await createTaskList(first, scratchName(config, suffix));
+    created.lists.push(id);
+    return id;
+  };
+  let scratch: LiveScratchIds;
   try {
-    for (const suffix of ['node', 'node-2']) {
-      created.calendars.push((await createCalendar(first, scratchName(config, suffix))).id);
-    }
-    for (const suffix of ['node-tasks', 'node-tasks-2']) {
-      created.lists.push((await createTaskList(first, scratchName(config, suffix))).id);
-    }
+    scratch = {
+      calendars: [await calendar('node'), await calendar('node-2')],
+      lists: [await list('node-tasks'), await list('node-tasks-2')],
+    };
   } catch (error) {
     await cleanUp();
     throw error;
   }
-  project.provide('liveScratch', {
-    calendars: [created.calendars[0]!, created.calendars[1]!],
-    lists: [created.lists[0]!, created.lists[1]!],
-  });
+  project.provide('liveScratch', scratch);
   return cleanUp;
 };
 

@@ -40,7 +40,7 @@ import { MutationNoticeToast } from '../../src/ui/Toast.tsx';
  * (the swipe's pan takes the touch first): those rows press through
  * gesture-handler's twin, as the Settings rows do.
  */
-const SwipePressable = GesturePressable as unknown as typeof Pressable;
+const SwipePressable = GesturePressable;
 
 /**
  * The Tasks tab: the inbox — overdue, today, no date, the next month,

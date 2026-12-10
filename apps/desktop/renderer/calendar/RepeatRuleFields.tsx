@@ -6,12 +6,7 @@ import {
   type useRepeatState,
   WEEKDAY_OPTIONS,
 } from '@calendar/app-state';
-import {
-  type MonthlyOrdinal,
-  type RecurrenceFrequency,
-  Temporal,
-  type Weekday,
-} from '@calendar/core';
+import { Temporal } from '@calendar/core';
 import { FIELD_CLASS, LABEL_CLASS } from '../ui/fieldStyles.ts';
 import { WeekdayToggles } from '../ui/WeekdayToggles.tsx';
 import { FormSection } from './FormSection.tsx';
@@ -28,6 +23,12 @@ const dayOfMonthLabel = (anchorDate: string): string => {
     return 'Day of the month';
   }
 };
+
+/** The option a select's value names: options are written as `String(value)`. */
+const picked = <Value extends number | string>(
+  options: ReadonlyArray<{ readonly value: Value }>,
+  value: string,
+): Value | undefined => options.find((option) => String(option.value) === value)?.value;
 
 /**
  * The repeat rule controls shared by the event and the reminder editor:
@@ -52,9 +53,12 @@ export function RepeatRuleFields({
           <select
             aria-label="Repeat"
             className={FIELD_CLASS}
-            onChange={(input) =>
-              state.setRepeat(input.target.value as RecurrenceFrequency | 'none')
-            }
+            onChange={(input) => {
+              const repeat = picked(REPEAT_OPTIONS, input.target.value);
+              if (repeat !== undefined) {
+                state.setRepeat(repeat);
+              }
+            }}
             ref={flash}
             value={state.repeat}
           >
@@ -94,9 +98,12 @@ export function RepeatRuleFields({
             <select
               aria-label="Monthly on"
               className={`${FIELD_CLASS} mt-1`}
-              onChange={(input) =>
-                state.setRepeatMonthly(input.target.value as 'dayOfMonth' | 'weekday')
-              }
+              onChange={(input) => {
+                const monthly = picked(MONTHLY_MODE_OPTIONS, input.target.value);
+                if (monthly !== undefined) {
+                  state.setRepeatMonthly(monthly);
+                }
+              }}
               value={state.repeatMonthly}
             >
               {MONTHLY_MODE_OPTIONS.map((option) => (
@@ -113,9 +120,12 @@ export function RepeatRuleFields({
                 <select
                   aria-label="Ordinal"
                   className={`${FIELD_CLASS} mt-1`}
-                  onChange={(input) =>
-                    state.setRepeatOrdinal(Number(input.target.value) as MonthlyOrdinal)
-                  }
+                  onChange={(input) => {
+                    const ordinal = picked(ORDINAL_OPTIONS, input.target.value);
+                    if (ordinal !== undefined) {
+                      state.setRepeatOrdinal(ordinal);
+                    }
+                  }}
                   value={String(state.repeatOrdinal)}
                 >
                   {ORDINAL_OPTIONS.map((option) => (
@@ -130,7 +140,12 @@ export function RepeatRuleFields({
                 <select
                   aria-label="Ordinal weekday"
                   className={`${FIELD_CLASS} mt-1`}
-                  onChange={(input) => state.setRepeatOrdinalWeekday(input.target.value as Weekday)}
+                  onChange={(input) => {
+                    const weekday = picked(WEEKDAY_OPTIONS, input.target.value);
+                    if (weekday !== undefined) {
+                      state.setRepeatOrdinalWeekday(weekday);
+                    }
+                  }}
                   value={state.repeatOrdinalWeekday}
                 >
                   {WEEKDAY_OPTIONS.map((option) => (
@@ -152,7 +167,10 @@ export function RepeatRuleFields({
               aria-label="Repeat ends"
               className={`${FIELD_CLASS} mt-1`}
               onChange={(input) => {
-                const value = input.target.value as 'after' | 'never' | 'on';
+                const value = picked(REPEAT_ENDS_OPTIONS, input.target.value);
+                if (value === undefined) {
+                  return;
+                }
                 state.setRepeatEnds(value);
                 if (value === 'on' && !state.repeatUntil) {
                   state.setRepeatUntil(anchorDate);

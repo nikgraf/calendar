@@ -21,8 +21,8 @@ const load = () => {
   try {
     /* eslint-disable typescript/no-require-imports -- deliberate: see above */
     return {
-      files: require('expo-file-system') as typeof import('expo-file-system'),
-      picker: require('expo-document-picker') as typeof import('expo-document-picker'),
+      files: require('expo-file-system'),
+      picker: require('expo-document-picker'),
     };
     /* eslint-enable typescript/no-require-imports */
   } catch {

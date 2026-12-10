@@ -158,9 +158,12 @@ export const planCarry = ({
       entries.push({
         etag: row.etag,
         eventId: row.id,
-        ...own,
+        ...(own.description === undefined ? {} : { description: own.description }),
+        ...(own.location === undefined ? {} : { location: own.location }),
+        // A title is never null: the row always has one.
+        ...(typeof own.title === 'string' ? { title: own.title } : {}),
         ...(ownGeo === undefined ? {} : { geo: ownGeo }),
-      } as Entry);
+      });
     }
   }
   return {

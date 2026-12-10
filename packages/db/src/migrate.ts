@@ -79,7 +79,9 @@ export const runMigrationsWith = (
     const stranger = appliedRows.find((row) => known.get(row.migration_id) !== row.name);
     if (stranger !== undefined) {
       const ours = known.get(stranger.migration_id);
-      const latest = list.at(-1)!;
+      const latest = list.at(-1);
+      const knows =
+        latest === undefined ? 'no migrations' : `up to ${String(latest[0])} "${latest[1]}"`;
       return yield* Effect.die(
         DatabaseMismatchError.make({
           madeBy:
@@ -89,9 +91,7 @@ export const runMigrationsWith = (
           message:
             `Database does not match this build: it has migration ` +
             `${String(stranger.migration_id)} "${stranger.name}", which this build ` +
-            (ours === undefined
-              ? `does not know (it knows up to ${String(latest[0])} "${latest[1]}"). `
-              : `names "${ours}". `) +
+            (ours === undefined ? `does not know (it knows ${knows}). ` : `names "${ours}". `) +
             'Update the app instead of downgrading it; a database from before the ' +
             'schema baseline is reset with `pnpm reset:local`, or on an iPhone by deleting ' +
             'the app.',
@@ -102,10 +102,9 @@ export const runMigrationsWith = (
 
     // Ids must climb: the applied set is compared by id, so an entry that
     // sorts below its predecessor would apply out of order and silently.
-    for (let index = 1; index < list.length; index += 1) {
-      const previous = list[index - 1]![0];
-      const current = list[index]![0];
-      if (current <= previous) {
+    let previous: number | undefined;
+    for (const [current] of list) {
+      if (previous !== undefined && current <= previous) {
         return yield* Effect.die(
           new Error(
             `Migration ids must be strictly increasing: ${String(current)} follows ` +
@@ -113,6 +112,7 @@ export const runMigrationsWith = (
           ),
         );
       }
+      previous = current;
     }
 
     for (const [id, name, load] of list) {

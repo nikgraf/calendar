@@ -1,3 +1,5 @@
+import { isRecord } from '@calendar/core';
+
 /** Structural equality of two plain JSON-like values, object keys in any order. */
 const sameValue = (a: unknown, b: unknown): boolean => {
   if (a === b) {
@@ -11,17 +13,13 @@ const sameValue = (a: unknown, b: unknown): boolean => {
       a.every((item, index) => sameValue(item, b[index]))
     );
   }
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+  if (!isRecord(a) || !isRecord(b)) {
     return false;
   }
   const keys = Object.keys(a);
   return (
     keys.length === Object.keys(b).length &&
-    keys.every(
-      (key) =>
-        key in b &&
-        sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
-    )
+    keys.every((key) => key in b && sameValue(a[key], b[key]))
   );
 };
 

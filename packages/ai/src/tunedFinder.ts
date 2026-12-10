@@ -1,3 +1,4 @@
+import { isRecord } from '@calendar/core';
 import {
   type FindTimeParse,
   type FindTimeResult,
@@ -63,8 +64,8 @@ const isBlank = (value: unknown): boolean =>
   (typeof value === 'string' && value.trim() === '') ||
   (Array.isArray(value) && value.length === 0);
 
-/** A length that is none: not a number above zero. */
-const noLength = (value: unknown): boolean => typeof value !== 'number' || !(value > 0);
+/** A length that is one: a number above zero. */
+const isLength = (value: unknown): value is number => typeof value === 'number' && value > 0;
 
 /**
  * A finder answer as the tuned model is trained to write it: the fields
@@ -72,15 +73,14 @@ const noLength = (value: unknown): boolean => typeof value !== 'number' || !(val
  * is no object.
  */
 export const tunedFinderAnswer = (answer: unknown): Record<string, unknown> | undefined => {
-  if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) {
+  if (!isRecord(answer)) {
     return undefined;
   }
-  const record = answer as Record<string, unknown>;
   return Object.fromEntries(
     FINDER_ORDER.flatMap((key) =>
-      isBlank(record[key]) || (key === 'durationMinutes' && noLength(record[key]))
+      isBlank(answer[key]) || (key === 'durationMinutes' && !isLength(answer[key]))
         ? []
-        : [[key, record[key]]],
+        : [[key, answer[key]]],
     ),
   );
 };
@@ -96,24 +96,22 @@ const isText = (value: unknown): value is string => typeof value === 'string';
  * finder searches its own. Undefined for an answer that is no object.
  */
 export const tunedFinderParse = (answer: unknown): FindTimeParse | undefined => {
-  if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) {
+  if (!isRecord(answer)) {
     return undefined;
   }
-  const record = answer as Record<string, unknown>;
-  const days = record['daysOfWeek'];
+  const days = answer['daysOfWeek'];
   const daysOfWeek = Array.isArray(days)
     ? days.filter((day): day is number => typeof day === 'number')
     : undefined;
+  const durationMinutes = answer['durationMinutes'];
   return {
     ...(daysOfWeek === undefined ? {} : { daysOfWeek }),
-    ...(noLength(record['durationMinutes'])
-      ? {}
-      : { durationMinutes: record['durationMinutes'] as number }),
-    ...(isText(record['earliestTime']) ? { earliestTime: record['earliestTime'] } : {}),
-    ...(isText(record['latestTime']) ? { latestTime: record['latestTime'] } : {}),
-    ...(isText(record['title']) ? { title: record['title'] } : {}),
-    ...(isText(record['windowEndDate']) ? { windowEndDate: record['windowEndDate'] } : {}),
-    ...(isText(record['windowStartDate']) ? { windowStartDate: record['windowStartDate'] } : {}),
+    ...(isLength(durationMinutes) ? { durationMinutes } : {}),
+    ...(isText(answer['earliestTime']) ? { earliestTime: answer['earliestTime'] } : {}),
+    ...(isText(answer['latestTime']) ? { latestTime: answer['latestTime'] } : {}),
+    ...(isText(answer['title']) ? { title: answer['title'] } : {}),
+    ...(isText(answer['windowEndDate']) ? { windowEndDate: answer['windowEndDate'] } : {}),
+    ...(isText(answer['windowStartDate']) ? { windowStartDate: answer['windowStartDate'] } : {}),
   };
 };
 

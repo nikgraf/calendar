@@ -18,8 +18,8 @@ const loadNative = () => {
   try {
     /* eslint-disable typescript/no-require-imports -- deliberate: see above */
     return {
-      files: require('expo-file-system') as typeof import('expo-file-system'),
-      sharing: require('expo-sharing') as typeof import('expo-sharing'),
+      files: require('expo-file-system'),
+      sharing: require('expo-sharing'),
     };
     /* eslint-enable typescript/no-require-imports */
   } catch {

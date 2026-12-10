@@ -167,7 +167,10 @@ export const buildTextIndex = (items: ReadonlyArray<IndexedText>): TextIndex => 
     for (const [word, how] of met) {
       for (const entry of postings.get(word) ?? []) {
         const position = Math.floor(entry / FIELDS.length);
-        const field = FIELDS[entry % FIELDS.length]!;
+        const field = FIELDS[entry % FIELDS.length];
+        if (field === undefined) {
+          continue;
+        }
         const score = MATCH_SCORE[how] * FIELD_WEIGHT[field];
         if ((best.get(position) ?? 0) < score) {
           best.set(position, score);
@@ -256,8 +259,10 @@ export const markMatches = (
   // The folded text, and for each folded letter the index of the letter it came from.
   let folded = '';
   const origin: Array<number> = [];
-  for (let index = 0; index < text.length; index += 1) {
-    const piece = foldSearchText(text[index]!);
+  // Code units, as `text[index]` reads them, so the indices line up with the text's.
+  const letters = text.split('');
+  for (const [index, letter] of letters.entries()) {
+    const piece = foldSearchText(letter);
     folded += piece;
     for (let count = 0; count < piece.length; count += 1) {
       origin.push(index);
@@ -269,21 +274,21 @@ export const markMatches = (
     while (from !== -1) {
       const atStart = !isLetter(folded[from - 1]);
       if (atStart || word.length >= INSIDE_FROM) {
-        for (let at = from; at < from + word.length; at += 1) {
-          marks[origin[at]!] = true;
+        for (const source of origin.slice(from, from + word.length)) {
+          marks[source] = true;
         }
       }
       from = folded.indexOf(word, from + 1);
     }
   }
   const pieces: Array<MarkedPiece> = [];
-  for (let index = 0; index < text.length; index += 1) {
-    const marked = marks[index]!;
+  for (const [index, letter] of letters.entries()) {
+    const marked = marks[index] ?? false;
     const last = pieces.at(-1);
     if (last?.marked === marked) {
-      pieces[pieces.length - 1] = { marked, text: last.text + text[index]! };
+      pieces[pieces.length - 1] = { marked, text: last.text + letter };
     } else {
-      pieces.push({ marked, text: text[index]! });
+      pieces.push({ marked, text: letter });
     }
   }
   return pieces;

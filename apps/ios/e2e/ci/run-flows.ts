@@ -115,10 +115,12 @@ const attempt = async (number: number, attemptFlows: ReadonlyArray<string>) => {
     process.stderr.write(chunk);
     copy.write(chunk);
   });
-  const [code] = (await once(child, 'close')) as [number | null];
+  // 'close' gives the exit code, or null when a signal ended the run.
+  const closed: ReadonlyArray<unknown> = await once(child, 'close');
+  const [code] = closed;
   copy.end();
   await once(copy, 'close');
-  return { dir, output, report, status: code ?? 1 };
+  return { dir, output, report, status: typeof code === 'number' ? code : 1 };
 };
 
 const summary = (line: string): void => {

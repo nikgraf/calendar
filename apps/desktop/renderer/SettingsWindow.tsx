@@ -154,7 +154,7 @@ export function SettingsWindow() {
   const hash = useSyncExternalStore(subscribeHash, readHash);
   const [fallback] = useState<SettingsPaneId>(() => storedPane() ?? 'accounts');
   const pane = paneFromHash(hash) ?? fallback;
-  const label = SETTINGS_PANES.find((entry) => entry.id === pane)!.label;
+  const label = SETTINGS_PANES.find((entry) => entry.id === pane)?.label ?? '';
   const [query, setQuery] = useState('');
   const shown = filterPanes(query);
   const stable = shown.filter((entry) => !isExperimentalPane(entry.id));
@@ -198,7 +198,7 @@ export function SettingsWindow() {
         className="flex w-52 shrink-0 flex-col border-r border-hairline bg-surface-subtle"
       >
         {/* The traffic lights sit in this strip; the page draws no title bar of its own. */}
-        <div className="h-12 shrink-0" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />
+        <div className="h-12 shrink-0" style={{ WebkitAppRegion: 'drag' }} />
         <label className="mx-3 mb-2 flex h-7 items-center gap-1.5 rounded-control bg-fill px-2 text-xs text-ink-secondary focus-within:ring-2 focus-within:ring-focus">
           <SearchIcon size={13} />
           <input
@@ -241,7 +241,7 @@ export function SettingsWindow() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           className="flex h-12 shrink-0 items-center px-8"
-          style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+          style={{ WebkitAppRegion: 'drag' }}
         >
           <h1 className="text-[15px] font-semibold" data-testid="settings-title">
             {label}

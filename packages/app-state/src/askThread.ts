@@ -68,8 +68,8 @@ export interface AskThreadTurn {
 
 /** The turn a follow-up reads: the latest question a plan answered. */
 export const askTurnBefore = (turns: ReadonlyArray<AskThreadTurn>): AskTurn | undefined => {
-  for (let index = turns.length - 1; index >= 0; index -= 1) {
-    const { plan, question } = turns[index]!;
+  // Hermes has no toReversed: reverse a copy.
+  for (const { plan, question } of [...turns].reverse()) {
     if (plan !== undefined) {
       return { plan, question };
     }

@@ -3,6 +3,7 @@ import {
   type CalendarInfo,
   calendarKey,
   cleanSearchQuery,
+  isRecord,
   type SearchQuery,
   searchWords,
   type TaskListInfo,
@@ -63,9 +64,6 @@ export type AskAct = 'change' | 'new';
 const ACTS: ReadonlyArray<AskAct> = ['change', 'new'];
 
 const actOf = (value: unknown): AskAct | undefined => ACTS.find((act) => act === value);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A value as one line of text; a list of words is joined, as a model now and then writes one. */
 const text = (value: unknown): string =>

@@ -676,6 +676,7 @@ export const makeAppBackendLayer = <E, R>(options: {
   // delegate. Derived from the group so adding an rpc means adding only its
   // handler (BackendHandlers stays exhaustively typed); the cast reassembles
   // the per-method entries into the mapped record.
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries cannot type a record keyed by a mapped union; each entry is built from the same `name`.
   const methods = Object.fromEntries(
     backendMethodNames.map((name) => [
       name,

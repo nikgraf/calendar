@@ -1,4 +1,5 @@
 import { AUTOMATIC, readLanguage, readSecondLanguage } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import { File, Paths } from 'expo-file-system';
 
 /**
@@ -25,7 +26,10 @@ const read = (): Note => {
     if (!target.exists) {
       return NONE;
     }
-    const stored = JSON.parse(target.textSync()) as { language?: unknown; second?: unknown };
+    const stored: unknown = JSON.parse(target.textSync());
+    if (!isRecord(stored)) {
+      return NONE;
+    }
     return { language: readLanguage(stored.language), second: readSecondLanguage(stored.second) };
   } catch {
     return NONE;

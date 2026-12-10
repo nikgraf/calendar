@@ -1049,17 +1049,14 @@ export const useEventEditorModel = ({
    * was changed, and only where it can move.
    */
   const calendarMove = (accountId: string, calendarId: string) => {
-    const moveTarget =
-      existing && calendarKey !== originalCalendarKey && capabilities.canMoveCalendar
-        ? (calendarKey.split(':', 2) as [string, string])
-        : undefined;
-    return existing && moveTarget
+    const [targetAccountId = '', targetCalendarId = ''] = calendarKey.split(':', 2);
+    return existing && calendarKey !== originalCalendarKey && capabilities.canMoveCalendar
       ? {
           accountId,
           calendarId,
           // A series moves as a whole: its master.
           eventId: existing.recurringEventId ?? existing.id,
-          target: { accountId: moveTarget[0], calendarId: moveTarget[1] },
+          target: { accountId: targetAccountId, calendarId: targetCalendarId },
         }
       : undefined;
   };
@@ -1151,10 +1148,7 @@ export const useEventEditorModel = ({
       return;
     }
     // Edits land where the event lives now; a move (below) follows them.
-    const [accountId, calendarId] = (originalCalendarKey ?? calendarKey).split(':', 2) as [
-      string,
-      string,
-    ];
+    const [accountId = '', calendarId = ''] = (originalCalendarKey ?? calendarKey).split(':', 2);
     const built = buildEventTimes(fields, timeZone);
     let created: CreatedItem | undefined;
     try {

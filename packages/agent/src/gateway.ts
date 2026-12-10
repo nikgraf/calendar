@@ -118,29 +118,32 @@ const planWrite = (agent: AgentRecord, name: ToolName, input: unknown) =>
     const directory = yield* loadDirectory(agent.policy);
     switch (name) {
       case 'create_event': {
-        return yield* planCreateEvent(agent.policy, directory, input as ToolInput<'create_event'>);
+        const decoded = yield* decodeInput('create_event', input);
+        return yield* planCreateEvent(agent.policy, directory, decoded);
       }
       case 'update_event': {
-        return yield* planUpdateEvent(agent.policy, directory, input as ToolInput<'update_event'>);
+        const decoded = yield* decodeInput('update_event', input);
+        return yield* planUpdateEvent(agent.policy, directory, decoded);
       }
       case 'delete_event': {
-        return yield* planDeleteEvent(agent.policy, directory, input as ToolInput<'delete_event'>);
+        const decoded = yield* decodeInput('delete_event', input);
+        return yield* planDeleteEvent(agent.policy, directory, decoded);
       }
       case 'respond_to_event': {
-        return yield* planRespondToEvent(
-          agent.policy,
-          directory,
-          input as ToolInput<'respond_to_event'>,
-        );
+        const decoded = yield* decodeInput('respond_to_event', input);
+        return yield* planRespondToEvent(agent.policy, directory, decoded);
       }
       case 'create_task': {
-        return yield* planCreateTask(agent.policy, directory, input as ToolInput<'create_task'>);
+        const decoded = yield* decodeInput('create_task', input);
+        return yield* planCreateTask(agent.policy, directory, decoded);
       }
       case 'update_task': {
-        return yield* planUpdateTask(agent.policy, directory, input as ToolInput<'update_task'>);
+        const decoded = yield* decodeInput('update_task', input);
+        return yield* planUpdateTask(agent.policy, directory, decoded);
       }
       case 'delete_task': {
-        return yield* planDeleteTask(agent.policy, directory, input as ToolInput<'delete_task'>);
+        const decoded = yield* decodeInput('delete_task', input);
+        return yield* planDeleteTask(agent.policy, directory, decoded);
       }
       case 'find_free_slots':
       case 'get_free_busy':
@@ -394,7 +397,7 @@ const executeWrite = (
 const runRead = (agent: AgentRecord, name: ToolName, input: unknown) =>
   Effect.gen(function* () {
     if (name === 'get_request') {
-      const { requestId } = input as ToolInput<'get_request'>;
+      const { requestId } = yield* decodeInput('get_request', input);
       const request = yield* (yield* AgentRequestRepo).get(requestId);
       // Another agent's request is as absent as one that never existed.
       if (!request || request.agentId !== agent.id) {
@@ -403,7 +406,8 @@ const runRead = (agent: AgentRecord, name: ToolName, input: unknown) =>
       return requestView(request);
     }
     if (name === 'search_contacts') {
-      return yield* searchContacts(agent.policy, input as ToolInput<'search_contacts'>);
+      const decoded = yield* decodeInput('search_contacts', input);
+      return yield* searchContacts(agent.policy, decoded);
     }
     const directory = yield* loadDirectory(agent.policy);
     switch (name) {
@@ -414,19 +418,24 @@ const runRead = (agent: AgentRecord, name: ToolName, input: unknown) =>
         return listTaskLists(directory);
       }
       case 'list_events': {
-        return yield* listEvents(directory, input as ToolInput<'list_events'>);
+        const decoded = yield* decodeInput('list_events', input);
+        return yield* listEvents(directory, decoded);
       }
       case 'get_free_busy': {
-        return yield* getFreeBusy(directory, input as ToolInput<'get_free_busy'>);
+        const decoded = yield* decodeInput('get_free_busy', input);
+        return yield* getFreeBusy(directory, decoded);
       }
       case 'find_free_slots': {
-        return yield* findSlots(directory, input as ToolInput<'find_free_slots'>);
+        const decoded = yield* decodeInput('find_free_slots', input);
+        return yield* findSlots(directory, decoded);
       }
       case 'list_tasks': {
-        return yield* listTasks(directory, input as ToolInput<'list_tasks'>);
+        const decoded = yield* decodeInput('list_tasks', input);
+        return yield* listTasks(directory, decoded);
       }
       case 'search': {
-        return yield* search(directory, input as ToolInput<'search'>);
+        const decoded = yield* decodeInput('search', input);
+        return yield* search(directory, decoded);
       }
       case 'create_event':
       case 'create_task':

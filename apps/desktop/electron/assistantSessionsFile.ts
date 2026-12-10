@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendSession, type AssistantSession, sessionCount } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 
 /**
  * The Mac's Assistant session log (`sessionLog.ts` in `@calendar/ai`) as
@@ -42,7 +43,8 @@ export const sessionsFile = (userDataDir: string): SessionsFile => {
   };
   const isOn = (): boolean => {
     try {
-      return (JSON.parse(readFileSync(choice, 'utf8')) as { on?: unknown }).on === true;
+      const parsed: unknown = JSON.parse(readFileSync(choice, 'utf8'));
+      return isRecord(parsed) && parsed['on'] === true;
     } catch {
       return false;
     }

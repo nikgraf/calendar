@@ -51,9 +51,7 @@ const prepareIn = async (native: Native) => {
   const { locale, second } = languagesFor(native);
   try {
     // Installs the locale's models; a no-op once present.
-    await (second === undefined
-      ? (native.prepare as (locale: string) => Promise<void>)(locale)
-      : native.prepare(locale, second));
+    await (second === undefined ? native.prepare(locale) : native.prepare(locale, second));
     preparedFor = `${locale} ${second ?? ''}`;
   } catch (error) {
     // Distinguish "this device or locale never will" from "that attempt
@@ -149,13 +147,7 @@ const openSession = async (
   };
   try {
     const { sources } = await (second === undefined
-      ? (
-          native.start as (
-            session: number,
-            locale: string,
-            voiceProcessing: boolean,
-          ) => ReturnType<Native['start']>
-        )(session, locale, voiceProcessing.get())
+      ? native.start(session, locale, voiceProcessing.get())
       : native.start(session, locale, voiceProcessing.get(), second));
     return { remove, said, session, sources };
   } catch (error) {

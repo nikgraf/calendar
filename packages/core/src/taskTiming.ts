@@ -87,7 +87,7 @@ export const partitionCalendarTasks = (
   }
   overdue.sort(
     (a, b) =>
-      a.dueDate!.localeCompare(b.dueDate!) ||
+      (a.dueDate ?? '').localeCompare(b.dueDate ?? '') ||
       (a.dueTime ?? '').localeCompare(b.dueTime ?? '') ||
       a.title.localeCompare(b.title),
   );

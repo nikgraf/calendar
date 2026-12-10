@@ -28,12 +28,23 @@ export interface ScratchApi {
 
 const EMPTY: ScratchIds = { calendars: [], lists: [] };
 
+const strings = (value: unknown): ReadonlyArray<string> => {
+  const items: ReadonlyArray<unknown> = Array.isArray(value) ? value : [];
+  return items.filter((item): item is string => typeof item === 'string');
+};
+
 export const readScratchState = (statePath: string): ScratchIds => {
   if (!existsSync(statePath)) {
     return EMPTY;
   }
-  const state = JSON.parse(readFileSync(statePath, 'utf8')) as Partial<ScratchIds>;
-  return { calendars: state.calendars ?? [], lists: state.lists ?? [] };
+  const state: unknown = JSON.parse(readFileSync(statePath, 'utf8'));
+  if (typeof state !== 'object' || state === null) {
+    return EMPTY;
+  }
+  return {
+    calendars: 'calendars' in state ? strings(state.calendars) : [],
+    lists: 'lists' in state ? strings(state.lists) : [],
+  };
 };
 
 const writeScratchState = (statePath: string, ids: ScratchIds): void => {

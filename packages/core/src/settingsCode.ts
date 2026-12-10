@@ -294,7 +294,8 @@ const CRC_TABLE = (() => {
 const crc32 = (bytes: Uint8Array): number => {
   let crc = 0xff_ff_ff_ff;
   for (const byte of bytes) {
-    crc = CRC_TABLE[(crc ^ byte) & 255]! ^ (crc >>> 8);
+    // Masked to a byte, so always inside the 256-entry table.
+    crc = (CRC_TABLE[(crc ^ byte) & 255] ?? 0) ^ (crc >>> 8);
   }
   return (crc ^ 0xff_ff_ff_ff) >>> 0;
 };
@@ -329,16 +330,18 @@ export const qrPng = (qr: SettingsQr, scale: number): string => {
   const side = qr.size * scale;
   const rowBytes = Math.ceil(side / 8);
   const raw = new Uint8Array((rowBytes + 1) * side);
-  for (let y = 0; y < side; y++) {
-    const row = qr.modules[Math.floor(y / scale)]!;
-    const offset = y * (rowBytes + 1);
-    // Filter byte 0 (none) leads each scanline; set bits are white.
-    for (let x = 0; x < side; x++) {
-      if (!row[Math.floor(x / scale)]) {
-        raw[offset + 1 + (x >> 3)]! |= 0x80 >> (x & 7);
+  qr.modules.forEach((row, moduleY) => {
+    for (let y = moduleY * scale; y < (moduleY + 1) * scale; y++) {
+      const offset = y * (rowBytes + 1);
+      // Filter byte 0 (none) leads each scanline; set bits are white.
+      for (let x = 0; x < side; x++) {
+        if (!row[Math.floor(x / scale)]) {
+          const index = offset + 1 + (x >> 3);
+          raw[index] = (raw[index] ?? 0) | (0x80 >> (x & 7));
+        }
       }
     }
-  }
+  });
   const header = new Uint8Array(13);
   const view = new DataView(header.buffer);
   view.setUint32(0, side);

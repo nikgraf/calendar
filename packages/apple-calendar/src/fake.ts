@@ -8,7 +8,7 @@ import {
   truncateRecurrence,
   toStructuredRules,
 } from '@calendar/core';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import type { AppleCalendarBridgeShape, AppleCalendarClientShape } from './client.ts';
 import { AppleCalendarAccessError, AppleCalendarRequestError } from './errors.ts';
 import { appleDetachedId, appleRecurrenceSuffix } from './identity.ts';
@@ -16,7 +16,7 @@ import {
   APPLE_BATCH_MAX,
   APPLE_WRITE_REACH_MS,
   type AppleCalendarJson,
-  type AppleEventJson,
+  AppleEventJson,
   type CalendarAuthorization,
   type EventWrite,
   type OccurrenceRef,
@@ -86,6 +86,10 @@ const notFound = (what: string): never => {
   throw new Error(`notFound: ${what}`);
 };
 
+// An event the bridge could not hold fails like its rejection: the caller's
+// guard makes it a request error.
+const readEvent = Schema.decodeUnknownSync(AppleEventJson);
+
 const applyWrite = (base: AppleEventJson, write: EventWrite, now: number): AppleEventJson => {
   const next: Record<string, unknown> = { ...base, updatedAt: now };
   for (const [key, value] of Object.entries(write)) {
@@ -119,7 +123,7 @@ const applyWrite = (base: AppleEventJson, write: EventWrite, now: number): Apple
       next['endUtc'] = plainDateToUtcMs(next['endDate']);
     }
   }
-  return next as unknown as AppleEventJson;
+  return readEvent(next);
 };
 
 const zoneOf = (event: AppleEventJson): string => event.timeZone ?? 'UTC';
@@ -282,7 +286,7 @@ const writeWhole = (series: FakeSeries, changes: EventWrite, now: number): Apple
       }
     }
     const to = slotAfter(slot, zone, before.startUtc, series.event.startUtc);
-    series.detached.set(to, atSlot(next as unknown as AppleEventJson, slot, to));
+    series.detached.set(to, atSlot(readEvent(next), slot, to));
   }
   if (series.event.startUtc !== before.startUtc) {
     series.deleted.clear();

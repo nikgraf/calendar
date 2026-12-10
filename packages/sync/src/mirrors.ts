@@ -40,6 +40,7 @@ import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SyncEngine } from './engine.ts';
 import {
   appleMirrorDestination,
+  type DestinationRef,
   googleMirrorDestination,
   type MirrorDestination,
 } from './mirrorDestination.ts';
@@ -477,7 +478,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         }
         const batch = mine
           .slice(0, WRITES_PER_PLAN)
-          .map((actual): MirrorOp<unknown> => ({ actual, kind: 'delete' }));
+          .map((actual): MirrorOp<DestinationRef> => ({ actual, kind: 'delete' }));
         const result = yield* destination.apply(batch, stamp, Number.MAX_SAFE_INTEGER);
         if (result.applied === 0) {
           return yield* MirrorSaveError.make({

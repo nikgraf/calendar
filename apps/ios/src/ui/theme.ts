@@ -51,7 +51,7 @@ export const groupedGround = (colors: ThemeColors): string =>
  * Only drawn while there is more than one zone.
  */
 export const zoneColor = (colors: ThemeColors, index: number): string =>
-  [colors.text, colors['text-secondary'], colors['text-tertiary']][Math.min(index, 2)]!;
+  index === 0 ? colors.text : index === 1 ? colors['text-secondary'] : colors['text-tertiary'];
 
 /**
  * Text that acts — Save, Undo, Open in Maps, an action row: `primary` in

@@ -50,7 +50,7 @@ export const mergeBirthdays = (
       candidates[candidates.indexOf(match)] = BirthdayRecord.make({
         day: match.day,
         displayName: match.displayName,
-        id: sources[0]!.id,
+        id: sources[0]?.id ?? match.id,
         month: match.month,
         sources,
         year: match.year ?? record.year,

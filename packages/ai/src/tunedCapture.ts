@@ -1,4 +1,4 @@
-import { searchWords, Temporal, validateEventDraft } from '@calendar/core';
+import { isRecord, searchWords, Temporal, validateEventDraft } from '@calendar/core';
 import {
   CAPTURE_TEXT_MARKER,
   MAX_CAPTURE_EVENTS,
@@ -52,9 +52,6 @@ export const buildTunedCapturePrompt = ({
 
 /** The order an event is written in: the Assistant's draft order, the parts a capture has. */
 const CAPTURE_ORDER = ['title', 'date', 'endDate', 'startTime', 'endTime', 'location'] as const;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isBlank = (value: unknown): boolean =>
   value === undefined || value === null || (typeof value === 'string' && value.trim() === '');

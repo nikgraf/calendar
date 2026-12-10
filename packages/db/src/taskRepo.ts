@@ -627,8 +627,9 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
           const key = createdKey(accountId, listId, tempId);
           createdIds.delete(key);
           createdIds.set(key, serverId);
-          if (createdIds.size > 512) {
-            createdIds.delete(createdIds.keys().next().value!);
+          const oldest = createdIds.keys().next();
+          if (createdIds.size > 512 && !oldest.done) {
+            createdIds.delete(oldest.value);
           }
         }),
 
