@@ -16,6 +16,7 @@ import {
 import { GestureDetector } from 'react-native-gesture-handler';
 import { TaskCheck } from './TaskCheck.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles } from './theme.ts';
+import { layerZ } from './timelineLayout.ts';
 import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';
 
 /** The title's line heights, before the text size setting scales them. */
@@ -97,7 +98,7 @@ export function TimedTaskBlock({
     <View
       style={[
         styles.block,
-        { height: height - 2, left, top, width, zIndex: Math.min(layer, 9) },
+        { height: height - 2, left, top, width, zIndex: layerZ(layer) },
         layerGap !== null && { borderColor: layerGap, borderWidth: 1 },
         dimmed && styles.dimmed,
       ]}

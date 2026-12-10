@@ -5,6 +5,7 @@ import {
   heldHeadWidth,
   heldHeadZ,
   HOUR_HEIGHT,
+  layerZ,
 } from './timelineLayout.ts';
 
 const minutes = (count: number) => count / (24 * 60);
@@ -58,6 +59,19 @@ describe('heldHeadZ', () => {
 
   it('puts the first lane on top, so a head leaving with its rail goes under it', () => {
     expect(heldHeadZ(0)).toBeGreaterThan(heldHeadZ(1));
+  });
+});
+
+describe('layerZ', () => {
+  it('follows the layer, and stays under a held head', () => {
+    expect(layerZ(3)).toBeGreaterThan(layerZ(2));
+    expect(layerZ(40)).toBeLessThan(heldHeadZ(12));
+  });
+
+  it("is over a rail's line even on the column itself", () => {
+    // A line is drawn at 0: a head in layer 0 that reaches across another
+    // rail's lane has to be over the line that starts there.
+    expect(layerZ(0)).toBeGreaterThan(0);
   });
 });
 

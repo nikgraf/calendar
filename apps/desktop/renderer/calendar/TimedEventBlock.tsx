@@ -378,7 +378,8 @@ export function TimedEventBlock({
         width: `calc(${box.width * 100}% - ${rail ? 2 : 3}px)`,
         // A block lies in its layer, so a rail's head can lie between two
         // of them. A rail's line has no place of its own: its head's
-        // counts in the column, not inside the line.
+        // counts in the column, not inside the line, and every head and
+        // block is over every line.
         zIndex: rail || dragging || selected ? undefined : layerZ(box.layer),
       }}
       tabIndex={0}

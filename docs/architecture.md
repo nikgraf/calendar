@@ -1916,7 +1916,9 @@ show the time only where it still fits (a wrapping flex column: a line
 without room wraps into a second, clipped column instead of being cut),
 and set a block that lies over others apart with a line in the column's
 own color. Every block and head carries its layer as its z-index, since
-a head is drawn with its rail but lies between the blocks' layers. A
+a head is drawn with its rail but lies between the blocks' layers; a
+rail's line is under all of them, so a head is over the line of a rail
+that starts while it runs. A
 rail, its head or a stripe is the same item with the same click and
 drag; a rail resizes by its line's bottom edge.
 
@@ -1924,8 +1926,10 @@ drag; a rail resizes by its line's bottom edge.
 the top of the grid until the rail ends, over everything that passes
 under it and about as wide as its words; a second lane's head is held one
 row lower. On the desktop the head is `position: sticky` inside its rail
-(which is why the strip's viewport clips with `overflow-x: clip`: a
-hidden overflow would make it the scroller the head keeps to), and a
+(which is why the strip's viewport clips with `overflow: clip`, both
+ways: a hidden overflow would make it the scroller the head keeps to,
+and clipping across only would let a block dragged past midnight make
+the grid longer), and a
 scroll listener tells it only that it is held (`headIsHeld`), for its
 stacking and width. On iOS the head is a view of its own beside the line,
 moved by the grid's scroll offset on the UI thread (`headTravel`). A

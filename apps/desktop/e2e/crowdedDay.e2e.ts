@@ -120,6 +120,11 @@ const besideEvents = [
   besideEvent('next-early', 'Breakfast briefing', [8, 30], [10, 0]),
   besideEvent('next-declined', 'Vendor fair', [9, 15], [13, 0], true),
   besideEvent('next-inside', 'Booth check', [10, 30], [11, 0]),
+  // Two long events a quarter of an hour apart: the second one's line
+  // starts under the first one's head.
+  besideEvent('next-offsite', 'Afternoon offsite', [14, 0], [18, 0]),
+  besideEvent('next-workshop', 'Hands-on workshop', [14, 15], [17, 0]),
+  besideEvent('next-meeting', 'Wrap-up', [15, 0], [16, 0]),
 ];
 
 const seed = {
@@ -346,6 +351,29 @@ describe('a crowded day', () => {
     expect(await cdp.evaluate(blockAtRightOf, head('next-declined'))).toBe(
       'timed-event-next-declined',
     );
+  });
+
+  it('keeps a head over the line of a long event that starts while it runs', async () => {
+    const { cdp } = app;
+    await cdp.locate(head('next-offsite'));
+    const words = await cdp.evaluate(boxOf, head('next-offsite'));
+    const line = await cdp.evaluate(boxOf, '[data-testid="timed-event-next-workshop"]');
+    // The later one's line starts inside the head, a line of title down.
+    expect(line.kind).toBe('rail');
+    expect(line.left).toBeGreaterThan(words.left);
+    expect(line.right).toBeLessThan(words.right);
+    expect(line.top).toBeGreaterThan(words.top);
+    expect(line.top).toBeLessThan(words.bottom);
+    // Where they meet, the head's words are on top.
+    expect(
+      await cdp.evaluate(
+        ($, x: number, y: number) =>
+          document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-testid^="event-head-"]')
+            ?.dataset.testid ?? '',
+        (line.left + line.right) / 2,
+        (line.top + words.bottom) / 2,
+      ),
+    ).toBe('event-head-next-offsite');
   });
 
   it('lays a later block over the earlier ones and leaves their heads clear', async () => {

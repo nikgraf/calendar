@@ -47,5 +47,10 @@ export const headIsHeld = (
  */
 export const heldHeadZ = (lane: number): number => 15 - Math.min(lane, 4);
 
-/** A block's place in the column's stacking: its layer, under whatever is selected or dragged. */
-export const layerZ = (layer: number): number => Math.min(layer, 9);
+/**
+ * A block's or a head's place in the column's stacking: by its layer,
+ * under whatever is selected or dragged, and from 1 up. A rail's line has
+ * no z-index of its own, so even a head on the column itself is over the
+ * line of a rail that starts while it runs.
+ */
+export const layerZ = (layer: number): number => Math.min(layer, 8) + 1;

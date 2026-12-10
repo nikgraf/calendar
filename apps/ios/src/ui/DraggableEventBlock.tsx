@@ -26,7 +26,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { BOX_FONT_SCALE, useEventTint } from './theme.ts';
-import { headTravel, heldHeadWidth, heldHeadZ, pxToMinutes, SNAP_PX } from './timelineLayout.ts';
+import {
+  headTravel,
+  heldHeadWidth,
+  heldHeadZ,
+  layerZ,
+  pxToMinutes,
+  SNAP_PX,
+} from './timelineLayout.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 
 /**
@@ -338,18 +345,20 @@ export function DraggableEventBlock({
   // What the words have: the part nothing covers, less the line a block
   // lying over this one draws around itself.
   const room = Math.min(height - 2, clearHeight - (clearHeight < height ? 1 : 0));
+  // A block lies in its layer; a rail's line under every block and head.
+  const restZ = kind === 'block' ? layerZ(layer) : 0;
   const animatedStyle = useAnimatedStyle(() => ({
     height: Math.max(height - 2 + extraHeight.value, SNAP_PX),
     shadowOpacity: lifted.value * 0.3,
     transform: [{ translateY: translateY.value }, { scale: 1 + lifted.value * 0.02 }],
-    zIndex: translateY.value !== 0 || lifted.value > 0 ? 20 : Math.min(layer, 9),
+    zIndex: translateY.value !== 0 || lifted.value > 0 ? 20 : restZ,
   }));
 
   // The head stays in view while its rail runs past: on the UI thread, with
   // the scroll. React hears only that it is held, to give it its held shape.
   const headHeight = head?.height ?? 0;
   const pin = head?.pin ?? 0;
-  const headLayer = Math.min(head?.layer ?? 0, 9);
+  const headLayer = layerZ(head?.layer ?? 0);
   const heldZ = heldHeadZ(head?.lane ?? 0);
   const travelled = useDerivedValue(() =>
     head === null ? 0 : headTravel(edgeScroll.scrollY.value, pin, { height, top }, headHeight),

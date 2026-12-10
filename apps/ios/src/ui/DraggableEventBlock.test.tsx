@@ -35,7 +35,7 @@ vi.mock('react-native-reanimated', () => ({
   useAnimatedReaction: (_prepare: unknown, react: (value: unknown, previous: unknown) => void) => {
     reactions.push(react);
   },
-  useAnimatedStyle: () => ({}),
+  useAnimatedStyle: <T,>(style: () => T) => style(),
   useDerivedValue: <T,>(derive: () => T) => ({ value: derive() }),
   useSharedValue: <T,>(value: T) => ({ value }),
   withTiming: <T,>(value: T) => value,
@@ -284,6 +284,14 @@ describe('a rail with its head', () => {
       (view) => flat(view.props.style)['borderColor'] === '#f8f7f4',
     );
     expect(flat(gap!.props.style)).toMatchObject({ borderLeftWidth: 0, left: 13 });
+  });
+
+  it('draws the head over every line, its own layer on the column included', () => {
+    // Another rail's line may start under a head that reaches across its lane.
+    const { rendered } = rail();
+    const [line, head] = elementsOf(rendered, 'Animated.View');
+    expect(flat(line!.props.style)['zIndex']).toBe(0);
+    expect(flat(head!.props.style)['zIndex']).toBeGreaterThan(0);
   });
 
   it('has no head to draw for a block', () => {

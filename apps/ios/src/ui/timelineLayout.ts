@@ -54,6 +54,17 @@ export const headTravel = (
 };
 
 /**
+ * A block's or a head's place in the column's stacking: by its layer,
+ * under a held head, and from 1 up. A rail's line is drawn at 0, so even
+ * a head on the column itself is over the line of a rail that starts
+ * while it runs.
+ */
+export const layerZ = (layer: number): number => {
+  'worklet';
+  return Math.min(layer, 8) + 1;
+};
+
+/**
  * A held head's place in the column's stacking: over every block and
  * under a drag. The first lane's is on top: a head leaving with its rail
  * slides up through the rows above it, and goes under the heads held

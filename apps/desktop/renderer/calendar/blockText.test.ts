@@ -71,9 +71,14 @@ describe('heldHeadZ', () => {
 });
 
 describe('layerZ', () => {
-  it('is the layer, and stays under a selected block', () => {
-    expect(layerZ(0)).toBe(0);
-    expect(layerZ(3)).toBe(3);
-    expect(layerZ(40)).toBe(9);
+  it('follows the layer, and stays under a selected block', () => {
+    expect(layerZ(3)).toBeGreaterThan(layerZ(2));
+    expect(layerZ(40)).toBeLessThan(10);
+  });
+
+  it("is over a rail's line even on the column itself", () => {
+    // A line has no z-index of its own: a head in layer 0 that reaches
+    // across another rail's lane has to be over the line that starts there.
+    expect(layerZ(0)).toBeGreaterThan(0);
   });
 });
