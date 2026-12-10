@@ -604,6 +604,26 @@ Oxlint's rules that fit and why the rest stay off.
   "Supported Package Versions"), so it moves with vite-plus, by hand:
   0.76.0 takes vite-plus 1.9's Oxlint 1.96 and tsrs 7.1.0-beta.tsrs7, and
   Oxlint 1.97 (vite-plus 1.10) waits for a release that names it.
+- **The Effect language service runs the lint's Effect rules** for
+  agents and editors: the `@effect/language-service` plugin in
+  `tsconfig.base.json` (repeated in `apps/ios/tsconfig.json`, which
+  extends Expo's base; a project's own `plugins` replace inherited ones)
+  turns on exactly the Effect rules the lint holds as errors, with its
+  per-file overrides, whose globs start from the declaring tsconfig's
+  folder. `scripts/effectLanguageService.test.ts` derives both blocks
+  from `vite.config.ts` and prints them on a mismatch: change a rule
+  there, then paste. Claude Code loads the server from
+  `.claude/skills/effect-language-service/` once the folder is trusted:
+  the errors after each edit, and an `LSP` tool that hovers, jumps and
+  finds references on Effect-aware types (an Effect's Success, Failure
+  and Requirements), through `scripts/effect-language-server.ts` (see
+  Shell and tooling: tsgo pushes no file diagnostics). Codex's
+  `PostToolUse` hook (`.codex/hooks.json`) runs
+  `scripts/effect-diagnostics-hook.ts` after each `apply_patch`: the
+  Effect-patched `tsc` on each project the patch touched. The
+  `@effect-diagnostics-next-line` directive is read by the lint, the
+  server and the hook; an `oxlint-disable` naming an `effecttsgo/` rule
+  hides it from the lint only, and the test fails on one.
 - **`useLatest`** (`packages/app-state/src/latest.ts`) exists because
   writing `ref.current = value` during render fails the React Compiler
   rules below.
@@ -629,6 +649,23 @@ Oxlint's rules that fit and why the rest stay off.
 
 ## Shell and tooling
 
+- **TypeScript 7's language server pushes no file diagnostics**: tsgo
+  (and @effect/tsgo on it) answers `textDocument/diagnostic` (pull) and
+  pushes only a tsconfig's, whatever the client's capabilities, and
+  Claude Code shows only pushed ones after an edit (it never asks). An
+  edit there showed nothing until `scripts/effect-language-server.ts`
+  pulled for it. A Claude Code plugin's LSP server starts only for a
+  trusted folder; `claude --plugin-dir <folder> -p …` loads one without
+  trust for a probe.
+- **Codex (0.172) has no language server, and project hooks need two
+  trusts**: `.codex/hooks.json` loads only in a trusted project, and
+  each hook only once `/hooks` approved its current hash (an edited hook
+  is skipped until approved again). A hook passed with `-c hooks…` is
+  skipped the same way; `codex exec --dangerously-bypass-hook-trust`
+  runs it for one probe without saving trust. `PostToolUse` matches
+  `apply_patch`, and `tool_input.command` is the patch's text (`*** Update
+  File: <path>` lines); only `hookSpecificOutput.additionalContext`
+  reaches the model.
 - **zsh does not word-split `$VAR`**: `env $COMMON …` passed one giant
   assignment, so `MODEL_BENCH` was not "1" and the bench skipped itself
   silently. `export` the variables instead.

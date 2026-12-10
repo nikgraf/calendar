@@ -178,6 +178,13 @@ split commits by staging deliberately.
     value, not a thunk (`lazy-effect`); a Schema class is built with
     `X.make(...)`. They need the `prepare` patch, which pins
     `@effect/tsgo` to vite-plus's Oxlint and tsrs: move them together;
+  - the Effect language service runs exactly those Effect rules for
+    agents and editors (Claude Code after each edit, Codex after each
+    patch): its block in `tsconfig.base.json` and `apps/ios/tsconfig.json`
+    comes from `vite.config.ts` (`scripts/effectLanguageService.test.ts`
+    prints it). Switch an Effect rule off with
+    `// @effect-diagnostics-next-line <rule>:off -- <reason>`, never an
+    `oxlint-disable`;
   - add rules in `vite.config.ts`, never with `--deny` flags.
 - `pnpm knip` fails on unreached files, unread exports and undeclared or
   unused dependencies. Delete dead code; an entry point knip cannot see

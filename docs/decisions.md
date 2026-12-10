@@ -385,7 +385,17 @@ was cut (pruned 2026-11-17).
   pinned exactly and moves with vite-plus, by hand (#436; the pair in
   `docs/platform-notes.md`). `unstable-api-usage` (rpc/sql by design) is off.
   Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
-  past 0.76.0). Open: the Effect language-service plugin for editors.
+  past 0.76.0).
+- **The Effect language service for agents** (2026-12-10, #446) — the
+  `@effect/language-service` plugin runs the lint's Effect rules as
+  errors, no others (a test holds it to `vite.config.ts`); Claude Code
+  gets the server as a plugin under `.claude/skills/` behind a relay
+  that pushes tsgo's pulled diagnostics, Codex a `PostToolUse` hook
+  running the patched `tsc`. Rejected: the plugin's defaults (32 of 133
+  rules); `patch --typescript` (the rules twice in `pnpm typecheck`); a
+  settings marketplace (absolute path or GitHub fetch); a warm server or
+  an MCP bridge for Codex. Open: editors (`effect-tsgo tsc --lsp
+  --stdio` as the server).
 - **Effect's rules beyond the preset** (2026-12-09, #438) — the rules of
   Effect's other presets that hold Effect code to Effect's tools come on
   as errors, `lazy-effect` too (members without arguments are Effect
