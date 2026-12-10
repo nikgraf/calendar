@@ -587,6 +587,27 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 
 ## Shell and tooling
 
+- **TypeScript 7's language server pushes no file diagnostics**: tsgo
+  (and @effect/tsgo on it) answers `textDocument/diagnostic` (pull) and
+  pushes only a tsconfig's, whatever the client's capabilities, and
+  Claude Code shows only pushed ones after an edit (it never asks). An
+  edit there showed nothing until `scripts/effect-language-server.ts`
+  pulled for it. A Claude Code plugin's LSP server starts only for a
+  trusted folder; `claude --plugin-dir <folder> -p …` loads one without
+  trust for a probe.
+- **Codex (0.172) has no language server, and project hooks need two
+  trusts**: `.codex/hooks.json` loads only in a trusted project, and
+  each hook only once `/hooks` approved its current hash (an edited hook
+  is skipped until approved again). A hook passed with `-c hooks…` is
+  skipped the same way; `codex exec --dangerously-bypass-hook-trust`
+  runs it for one probe without saving trust. `PostToolUse` matches
+  `apply_patch`, and `tool_input.command` is the patch's text (`*** Update
+  File: <path>` lines); only `hookSpecificOutput.additionalContext`
+  reaches the model.
+- **Codex reads only the first 32 KB of `AGENTS.md`** (its
+  `project_doc_max_bytes`, with a warning in `codex exec`'s log): the
+  file has been past that since before 2026-12-10, so the end of it
+  never reaches a Codex session.
 - **zsh does not word-split `$VAR`**: `env $COMMON …` passed one giant
   assignment, so `MODEL_BENCH` was not "1" and the bench skipped itself
   silently. `export` the variables instead.

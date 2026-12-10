@@ -1,0 +1,5 @@
+{
+  "description": "The Effect language service (@effect/tsgo) as Claude Code's TypeScript language server: the Effect rules `pnpm check` runs, after every edit, and the LSP tool on Effect-aware types.",
+  "name": "effect-language-service",
+  "version": "0.1.0"
+}

@@ -337,6 +337,26 @@ commits by staging deliberately.
   `X.make(...)` (`new-schema-class`; it checks the fields as `new` does,
   and hands back an instance it is given unchanged), never an object
   literal or a spread.
+- The Effect language service is the same rules as an editor's or an
+  agent's language server: the `@effect/language-service` plugin in
+  `tsconfig.base.json` turns on exactly the Effect rules the lint holds
+  as errors, with its per-file overrides (`scripts/effectLanguageService.test.ts`
+  derives the block from `vite.config.ts` and prints it on a mismatch:
+  change a rule there, then paste). Both agents see those errors, and
+  the type errors, right after an edit, once the folder is trusted.
+  Claude Code loads the server from `.claude/skills/effect-language-service/`
+  (its `LSP` tool also hovers, jumps and finds references on
+  Effect-aware types: an Effect's Success, Failure and Requirements);
+  tsgo answers a file's diagnostics only when asked, so the server runs
+  behind `scripts/effect-language-server.ts`, which asks after each edit
+  and pushes the answer. Codex has no language server: its `PostToolUse`
+  hook (`.codex/hooks.json`, approved once in `/hooks`) runs
+  `scripts/effect-diagnostics-hook.ts` after each `apply_patch`, the
+  Effect-patched `tsc` on each project the patch touched. Switch an
+  Effect rule off with
+  `// @effect-diagnostics-next-line <rule>:off -- <reason>`, which all of
+  them read; an `oxlint-disable` naming an `effecttsgo/` rule hides it
+  from the lint only, and the test fails on one.
 - `pnpm knip` (`knip.config.ts`) fails on a file nothing reaches, an export
   nothing reads, and a dependency nothing imports or an import nothing
   declares. Delete dead code rather than ignore it. An entry point knip
