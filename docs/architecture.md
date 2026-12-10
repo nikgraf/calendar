@@ -2090,8 +2090,20 @@ gateway carries all of it. Details, limits and the threat model:
   `settingsFile:*`, `auth:cancel`, `notifications:take`, `rpc:document`
   (a reload re-registers the page as an rpc client), `update:*` (the
   app's update of itself, `electron/updater/`: its state, every window
-  hears `update:changed`, and Restart) and `agents:*` (device-local,
-  never rpc, never exported). The window-open handler sends
+  hears `update:changed`, and Restart), `assistant:*` (the Assistant's
+  own model: its state, the download, a prompt), `parakeet:*`
+  (Parakeet's state, its download, the switch, and a phrase's start,
+  which main answers with the names it reads from the backend itself),
+  `sessions:*` (Keep Assistant Sessions: the switch, a finished thread
+  kept, Export, Delete All), dictation's `model:speech-*`,
+  `appleCalendar:open` (brings Calendar.app forward), `camera:ask` /
+  `camera:read-qr` (the settings-code reader: the camera's TCC status,
+  then a frame read by the helper's Vision), `onboarding:enabled`,
+  `lesson:open` / `lesson:take` (a lesson Settings opened, kept in main
+  until the calendar window takes it) and `agents:*` (device-local,
+  never rpc, never exported). `notifications:take` hands over the
+  notification clicked last as a ref, whose event or task the page then
+  reads over rpc. The window-open handler sends
   Join-meeting links to the system browser.
 - **Main process.** Single-instance per profile
   (`requestSingleInstanceLock`, taken after the `CALENDAR_USERDATA`

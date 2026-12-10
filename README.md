@@ -78,7 +78,7 @@ is in the repo (`AGENTS.md`, `docs/`, the skills in `.agents/skills/`); the
 machine needs the tools for the PR workflow (the `ship-pr` skill):
 
 - Xcode 27 with an iOS simulator runtime, Maestro and a JDK (see
-  `AGENTS.md` → Commands), for the iOS e2e flows and screenshots.
+  `docs/google-sync-and-testing.md` → iOS e2e), for the iOS e2e flows and screenshots.
 - `gh` signed in to GitHub (PRs, the `pr-screenshots` branch).
 - The `claude` and `codex` CLIs signed in: `scripts/review.sh` runs the
   review rounds with them.
@@ -150,7 +150,7 @@ pnpm test && pnpm check && pnpm knip && pnpm typecheck
 # Desktop e2e (build first)
 pnpm --filter @calendar/desktop build && pnpm test:e2e
 
-# iOS e2e (Maestro + a JDK, dev client + Metro running — see AGENTS.md)
+# iOS e2e (Maestro + a JDK, dev client + Metro running — see docs/google-sync-and-testing.md → iOS e2e)
 pnpm test:e2e:ios
 ```
 
