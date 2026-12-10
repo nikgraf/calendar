@@ -33,7 +33,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isRecord } from '../packages/core/src/guards.ts';
+import { isRecord } from './isRecord.ts';
 import {
   betaCommitCount,
   betaVersion,

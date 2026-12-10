@@ -8,7 +8,7 @@
  * `launchTiming.ts`'s.
  */
 
-import { isRecord } from '@calendar/core';
+import { isRecord } from '@calendar/core/guards';
 import type { TakenLaunches } from '../modules/solunivo-launch-timing/index.ts';
 
 /** The steps of a launch, in the order a launch reaches them. */

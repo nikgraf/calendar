@@ -17,7 +17,7 @@
  * stay on the commit. GITHUB_REPOSITORY defaults to nikgraf/calendar.
  */
 import { appendFileSync } from 'node:fs';
-import { isRecord } from '../packages/core/src/guards.ts';
+import { isRecord } from './isRecord.ts';
 import {
   type CompleteStatus,
   completeStatus,
