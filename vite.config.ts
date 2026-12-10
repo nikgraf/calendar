@@ -84,9 +84,10 @@ const effect = {
 // (`no-non-null-assertion`). Source checks instead: a Schema decode at the
 // boundary, a guard (`isRecord`, `isOneOf`, `NonEmpty` in core's
 // `guards.ts`), or a type that proves it; a disable says why the types
-// can't. All four are off where everything is `any` or a wrong guess
-// fails on its own (tests), below. Then the correctness rules that find nothing today, kept
-// so nothing slips in (a focused or skipped test among them).
+// can't. The `any` rules and these two are off where everything is
+// `any` or a wrong guess fails on its own (tests), below. Then the
+// correctness rules that find nothing today, kept so nothing slips in (a
+// focused or skipped test among them).
 //
 // Left off: the rules that would put a style on plain code
 // (`strict-boolean-expressions`; `prefer-nullish-coalescing`, since
