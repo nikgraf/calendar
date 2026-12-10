@@ -1,0 +1,21 @@
+{
+  "blind": true,
+  "calendars": ["Work", "Family", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping", "Home"],
+  "tags": ["calendar"],
+  "turns": [
+    {
+      "input": {
+        "text": "Vet appointment Thursday 8am, add it to the pets calendar"
+      },
+      "expect": {
+        "title": ["vet appointment", "vet"],
+        "weekday": 4,
+        "startTime": "08:00",
+        "endTime": "09:00",
+        "calendar": null
+      }
+    }
+  ]
+}

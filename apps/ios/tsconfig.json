@@ -4,6 +4,7 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "noUncheckedIndexedAccess": true,
+    "noUncheckedSideEffectImports": true,
     // Expo's base is the one extended here, so the Effect language
     // service's block from tsconfig.base.json is repeated (a project's own
     // plugins replace inherited ones); scripts/effectLanguageService.test.ts

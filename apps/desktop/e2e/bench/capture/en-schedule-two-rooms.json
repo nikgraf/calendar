@@ -1,0 +1,105 @@
+{
+  "lang": "en",
+  "tags": ["schedule", "rows", "tracks"],
+  "today": "2027-03-01",
+  "text": "DevRiver Meetup Day\nSaturday, March 20 · Werkhalle Süd, Linz\n\nTime · Room · Talk\n09:30 · Registration\n10:00 · Room A · Shipping a CLI in Rust\n10:00 · Room B · Accessible forms\n10:45 · Room A · SQLite everywhere\n10:45 · Room B · Design tokens that last\n11:30 · Coffee\n12:00 · Room A · Local-first sync\n12:00 · Room B · Writing docs people read\n12:45 · Lunch\n14:00 · Room A · Profiling the browser\n14:00 · Room B · Hiring your first engineer\n14:45 · Room A · Open source maintenance\n14:45 · Room B · Tiny ML on phones\n15:30 · Closing and drinks\n\nFree entry, register at devriver.example.com",
+  "events": [
+    {
+      "title": ["Registration"],
+      "date": "2027-03-20",
+      "start": "09:30",
+      "place": ["Werkhalle Süd"],
+      "end": "10:00"
+    },
+    {
+      "title": ["Shipping a CLI in Rust"],
+      "date": "2027-03-20",
+      "start": "10:00",
+      "place": ["Room A", "Werkhalle Süd"],
+      "end": "10:45"
+    },
+    {
+      "title": ["Accessible forms"],
+      "date": "2027-03-20",
+      "start": "10:00",
+      "place": ["Room B", "Werkhalle Süd"],
+      "end": "10:45"
+    },
+    {
+      "title": ["SQLite everywhere"],
+      "date": "2027-03-20",
+      "start": "10:45",
+      "place": ["Room A", "Werkhalle Süd"],
+      "end": "11:30"
+    },
+    {
+      "title": ["Design tokens that last"],
+      "date": "2027-03-20",
+      "start": "10:45",
+      "place": ["Room B", "Werkhalle Süd"],
+      "end": "11:30"
+    },
+    {
+      "title": ["Coffee"],
+      "date": "2027-03-20",
+      "start": "11:30",
+      "place": ["Werkhalle Süd"],
+      "end": "12:00"
+    },
+    {
+      "title": ["Local-first sync"],
+      "date": "2027-03-20",
+      "start": "12:00",
+      "place": ["Room A", "Werkhalle Süd"],
+      "end": "12:45"
+    },
+    {
+      "title": ["Writing docs people read"],
+      "date": "2027-03-20",
+      "start": "12:00",
+      "place": ["Room B", "Werkhalle Süd"],
+      "end": "12:45"
+    },
+    {
+      "title": ["Lunch"],
+      "date": "2027-03-20",
+      "start": "12:45",
+      "place": ["Werkhalle Süd"],
+      "end": "14:00"
+    },
+    {
+      "title": ["Profiling the browser"],
+      "date": "2027-03-20",
+      "start": "14:00",
+      "place": ["Room A", "Werkhalle Süd"],
+      "end": "14:45"
+    },
+    {
+      "title": ["Hiring your first engineer"],
+      "date": "2027-03-20",
+      "start": "14:00",
+      "place": ["Room B", "Werkhalle Süd"],
+      "end": "14:45"
+    },
+    {
+      "title": ["Open source maintenance"],
+      "date": "2027-03-20",
+      "start": "14:45",
+      "place": ["Room A", "Werkhalle Süd"],
+      "end": "15:30"
+    },
+    {
+      "title": ["Tiny ML on phones"],
+      "date": "2027-03-20",
+      "start": "14:45",
+      "place": ["Room B", "Werkhalle Süd"],
+      "end": "15:30"
+    },
+    {
+      "title": ["Closing and drinks", "Closing"],
+      "date": "2027-03-20",
+      "start": "15:30",
+      "place": ["Werkhalle Süd"]
+    }
+  ]
+}

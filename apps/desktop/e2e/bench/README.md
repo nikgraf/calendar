@@ -69,7 +69,7 @@ The Assistant's file runs on the `llama-server` the Mac app bundles
 asks it:
 
 ```bash
-apps/desktop/llama/.build/llama-server -m solunivo-assistant-q8_0.gguf -c 4096 -np 1 -ngl 99 --port 8090 --offline --reasoning off
+apps/desktop/llama/.build/llama-server -m solunivo-assistant-q8_0.gguf -c 4096 -n 1024 -np 1 -ngl 99 --port 8090 --offline --reasoning off
 MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v1 pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 
@@ -509,10 +509,13 @@ booking, what the recogniser reads off a poster or a screenshot) into
 the drafts of every event in it. `captureBench.e2e.ts` runs the cases
 under `capture/` (one file each, English and German) through the
 Assistant's model's own prompt (`buildTunedCapturePrompt`, no schema)
-on the models the MODEL_BENCH_* variables name, makes drafts of each
-answer as the app does (`tunedCaptureDrafts`: an event without a day
-dropped, a place kept only where the text has its words) and holds them
-against the events a person would put in the calendar:
+on the models the MODEL_BENCH_* variables name, a long text or a
+schedule a piece at a time as the app asks it (`capturePieces`; the
+report keeps each piece's prompt and answer), makes drafts of the
+answers as the app does (`tunedPiecesDrafts`: an event without a day
+dropped, a place kept only where the text has its words, a busy day's
+row ended at the next one) and holds them against the events a person
+would put in the calendar:
 
 ```bash
 MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/captureBench.e2e.ts
@@ -529,8 +532,9 @@ day (`today`: a text holds its dates written out, and "next Friday"
 moves with the day), the text, and every event with every part
 (`capture.ts` says how): the titles a person would accept, the day and a
 last day, the start (`null` all day) and an end where the text states
-one (else an hour after the start, at 23:59 at the latest, as the app
-makes it), the places a
+one (else at the next row of a schedule, two hours on at most, or an
+hour after the start, at 23:59 at the latest, as the app makes it;
+`schedule` cases: every listed row is an event), the places a
 person would accept or `null`; `"events": []` is a text with no event.
 The drafts are matched with the events, each with the draft on its day
 and start, else on its day, else with its title (the title also settles
@@ -607,7 +611,7 @@ HF_HUB_OFFLINE=1 $F/venv/bin/python -I -c "import runpy, sys; src = sys.argv[1];
   --outfile output/bench/models/mmproj-qwen3.5-0.8b-f16.gguf --outtype f16
 apps/desktop/llama/.build/llama-server -m <the app's file, v6> \
   --mmproj output/bench/models/mmproj-qwen3.5-0.8b-f16.gguf --image-max-tokens 1024 \
-  -c 4096 -np 1 -ngl 99 --port 8091 --offline --reasoning off
+  -c 4096 -n 1024 -np 1 -ngl 99 --port 8091 --offline --reasoning off
 MODEL_BENCH=1 E2E=1 MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8091/v1 MODEL_BENCH_OPENAI=assistant-v6 \
   pnpm exec vp test run apps/desktop/e2e/bench/captureImageBench.e2e.ts
 ```
@@ -847,6 +851,49 @@ Capture, the same day for every model (each case reads on its own
 - v6's weak kinds of text: posters 7 of 14, texts with several events
   13 of 22, recognised images 8 of 13, doors before a start 2 of 4. Ten
   of its eleven made-up events are in English texts.
+
+The bench since schedules and v7's open items (546 cases and 823
+turns, 105 cases blind; 149 sentences for find a time, 34 blind; 111
+questions, 6 blind; 93 capture texts, 30 blind), read as of Wednesday
+2026-11-25, both on the code that reads a text in pieces:
+
+| Model        | At         | Cases   | Turns   | Open    | Blind  |
+| ------------ | ---------- | ------- | ------- | ------- | ------ |
+| Assistant v6 | `4b92cfce` | 508/546 | 784/823 | 417/441 | 91/105 |
+| Assistant v7 | `4b92cfce` | 502/546 | 778/823 | 414/441 | 88/105 |
+
+- v6 read 510 a day earlier, before the review rounds' changes; its
+  capture answers are the same on both commits.
+- v6 to v7: 17 cases fixed, 23 broke, not told apart from chance
+  (p = 0.43). Fixed among the open ones: an unlisted calendar and an
+  unlisted list kept as said, a calendar said as a lead-in, three
+  recorded places, a long German phrase's note. Broke: a calendar and a
+  list said in the person's other language ("my work calendar" for
+  Arbeit), four long phrases' guests, reminders or notes, two guests'
+  names, a reminder and a call's length in short ones, two spans of
+  days, three German places, a typo in the day, a yearly repeat on a
+  date. By part, v6 then v7: title 559 and 563 of 567, guests 135 and
+  130 of 136, reminders 42 and 39 of 44, time 546 and 542 of 550.
+- Find a time, v6 then v7: 131 and 141 of 149 without the word rules,
+  143 and 142 with (17 fixed and 7 broke, p = 0.064; 5 and 6). Without
+  the rules v7 reads "the next two weeks" and "every day but Sunday"
+  (eleven open sentences); it breaks on days with some taken out ("a
+  weekday, only not Wednesdays", "this week, not the weekend", "Monday
+  or Wednesday") and titles one sentence "next week".
+- Ask your calendar, v6 then v7: 108 and 104 of 111 (one fixed, five
+  broke: two kinds, two searches' words, a plan where it refused).
+
+| Model        | Cases | Open  | Blind | Found   | Times   | Place   | Made up |
+| ------------ | ----- | ----- | ----- | ------- | ------- | ------- | ------- |
+| Assistant v6 | 56/93 | 43/63 | 13/30 | 213/310 | 169/310 | 178/310 | 18      |
+| Assistant v7 | 52/93 | 40/63 | 12/30 | 302/310 | 288/310 | 269/310 | 13      |
+
+- v6 to v7: 9 texts fixed, 13 broke, not told apart from chance
+  (p = 0.52), but nearly every event found and timed: schedules 0 and 4
+  of 15 whole, 100 and 186 of their 190 events found, 64 and 181 timed;
+  rows 26 and 61 of 62 found. The texts v7 broke are four bookings, three
+  chats, a long mail and a poster, each on a title, a place or the
+  times of an event it found.
 
 A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:

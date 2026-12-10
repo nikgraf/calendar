@@ -35,7 +35,7 @@ import { answerResult, type DraftState, draftState, type TurnDraft } from './tun
  * A change to a prompt's bytes moves this, together with a model trained
  * on the new bytes.
  */
-export const TUNED_PROMPT_RELEASE = 'v6';
+export const TUNED_PROMPT_RELEASE = 'v7';
 
 export const TUNED_PHRASE_MARKER = 'Phrase: ';
 export const TUNED_DRAFT_MARKER = 'Draft: ';

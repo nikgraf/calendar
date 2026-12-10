@@ -1,0 +1,17 @@
+{
+  "lang": "de",
+  "tags": ["transcribed", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "zahnarzt donnerstag 15 uhr 30"
+      },
+      "expect": {
+        "title": "zahnarzt",
+        "weekday": 4,
+        "startTime": "15:30",
+        "endTime": "16:30"
+      }
+    }
+  ]
+}

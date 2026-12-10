@@ -1,12 +1,9 @@
-import { captureNotes, prepareCaptureText } from './capture.ts';
+import { captureNotes, MAX_CAPTURE_CHARS, prepareCaptureText } from './capture.ts';
+import { capturePieces } from './capturePieces.ts';
 import { ModelUnavailableError, type LanguageModel } from './model.ts';
 import type { QuickAddPrefill } from './normalizeQuickAdd.ts';
 import type { ImageInput, TextRecognizer } from './textRecognition.ts';
-import {
-  buildTunedCapturePrompt,
-  TUNED_CAPTURE_TEXT_CHARS,
-  tunedCaptureDrafts,
-} from './tunedCapture.ts';
+import { buildTunedCapturePrompt, tunedPiecesReading } from './tunedCapture.ts';
 
 /** What the user pasted or shared. */
 export type CaptureSource =
@@ -16,22 +13,34 @@ export type CaptureSource =
 /** The two slow steps, so a UI can say which one it is waiting on. */
 export type CapturePhase = 'extracting' | 'reading';
 
+/**
+ * Why some of a text's events may be missing from its drafts: a piece the
+ * model failed on (`unread`), a text longer than a capture reads (`cut`,
+ * `MAX_CAPTURE_CHARS`), or more events than were kept (`capped`: more
+ * than a capture makes, or an answer as long as one gets). The first
+ * that holds.
+ */
+export type CaptureMissing = 'capped' | 'cut' | 'unread';
+
 export type CaptureResult =
   | {
       readonly drafts: ReadonlyArray<QuickAddPrefill>;
       readonly kind: 'parsed';
+      /** Why some events may be missing; undefined when the whole text was read. */
+      readonly missing: CaptureMissing | undefined;
       /**
        * The text the drafts were read from, pasted or recognised, as their
        * notes (`captureNotes`): the editor shows it in each draft's notes
        * field, to change or delete before anything is saved.
        */
       readonly notes: string;
-      /** The source was longer than the model can take; the tail was dropped. */
-      readonly truncated: boolean;
     }
   | { readonly kind: 'rejected'; readonly reason: string };
 
 const UNREADABLE = "That couldn't be read — try again or paste the text instead.";
+
+/** A run its caller stopped (`signal`): nobody shows it. */
+const STOPPED = 'The capture was stopped.';
 
 /**
  * A text or an image in, editor prefills out, read by the Assistant's own
@@ -47,10 +56,13 @@ export const parseCapture = async (
   {
     onPhase,
     referenceDate,
+    signal,
     timeZone,
   }: {
     onPhase?: ((phase: CapturePhase) => void) | undefined;
     referenceDate: string;
+    /** Stops the run between two prompts: the model is asked nothing more once it aborts. */
+    signal?: AbortSignal | undefined;
     timeZone: string;
   },
 ): Promise<CaptureResult> => {
@@ -73,28 +85,39 @@ export const parseCapture = async (
     raw = source.text;
   }
 
-  // The model reads as much text as its training rows held, on every device.
-  const { text, truncated } = prepareCaptureText(raw, TUNED_CAPTURE_TEXT_CHARS);
+  // A long text or a schedule is read a piece at a time, each as long as a training row's text.
+  const { text, truncated } = prepareCaptureText(raw, MAX_CAPTURE_CHARS);
   if (!text) {
     return { kind: 'rejected', reason: 'There was nothing to read.' };
   }
 
   onPhase?.('extracting');
-  let parsed: unknown;
-  try {
-    parsed = await model.generateJson({
-      jsonSchema: undefined,
-      prompt: buildTunedCapturePrompt({ referenceDate, text }),
-    });
-  } catch {
-    return { kind: 'rejected', reason: UNREADABLE };
+  const pieces = capturePieces(text);
+  const readings: Array<{ readonly answer: unknown; readonly text: string }> = [];
+  for (const piece of pieces) {
+    if (signal?.aborted === true) {
+      return { kind: 'rejected', reason: STOPPED };
+    }
+    try {
+      // One at a time: both runtimes answer one prompt at once.
+      const answer = await model.generateJson({
+        jsonSchema: undefined,
+        prompt: buildTunedCapturePrompt({ referenceDate, text: piece }),
+      });
+      readings.push({ answer, text: piece });
+    } catch {
+      // A piece the model failed on is left out; the others still count, and the result says so.
+    }
   }
-  const drafts = tunedCaptureDrafts(parsed, { referenceDate, sourceText: text, timeZone });
-  if (drafts === undefined) {
+  const { capped, drafts, unread } = tunedPiecesReading(readings, { referenceDate, timeZone });
+  const notRead = pieces.length - readings.length + unread;
+  if (notRead === pieces.length) {
     return { kind: 'rejected', reason: UNREADABLE };
   }
   if (drafts.length === 0) {
-    return { kind: 'rejected', reason: 'No dated events were found.' };
+    // No events in what was read: a piece not read may have held them.
+    return { kind: 'rejected', reason: notRead > 0 ? UNREADABLE : 'No dated events were found.' };
   }
-  return { drafts, kind: 'parsed', notes: captureNotes(raw), truncated };
+  const missing = notRead > 0 ? 'unread' : truncated ? 'cut' : capped ? 'capped' : undefined;
+  return { drafts, kind: 'parsed', missing, notes: captureNotes(raw) };
 };

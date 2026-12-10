@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "lang": "de",
+  "tags": ["transcribed", "location", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "chorprobe in der pfarre dobling. donnerstag. um 19 uhr"
+      },
+      "expect": {
+        "title": "chorprobe",
+        "weekday": 4,
+        "startTime": "19:00",
+        "endTime": "20:00",
+        "location": "dobling"
+      }
+    }
+  ]
+}

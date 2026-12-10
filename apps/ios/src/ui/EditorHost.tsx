@@ -132,9 +132,6 @@ const nextOpening = (): number => {
 
 /** The utterance a capture's thread starts with, as the desktop's paste does. */
 const FROM_SHARE = 'From your share';
-const TRUNCATED_NOTE =
-  'The text was long, so only its beginning was read — later events may be missing.';
-
 const EditorHostContext = createContext<EditorHost | null>(null);
 
 export const useEditorHost = (): EditorHost => {
@@ -349,8 +346,7 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
   };
   const capture = useCaptureModel({
     model: assistantCaptureModel(),
-    onMany: (prefills, truncated, notes) =>
-      openThread(prefills, notes, truncated ? TRUNCATED_NOTE : undefined),
+    onMany: (prefills, missingNote, notes) => openThread(prefills, notes, missingNote),
     onSingle: (prefill, notes) => openThread([prefill], notes),
     recognizer: textRecognizer,
     timeZone,

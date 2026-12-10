@@ -433,10 +433,13 @@ export const openAiModel = (
   {
     jsonMode = 'schema',
     onUsage,
+    timeoutMs = GENERATE_TIMEOUT_MS,
   }: {
     readonly jsonMode?: OpenAiJsonMode | undefined;
     /** Each answer's token counts, as the server reports them. */
     readonly onUsage?: ((usage: OpenAiUsage) => void) | undefined;
+    /** How long one request may take: longer for an answer of many thousand tokens. */
+    readonly timeoutMs?: number | undefined;
   } = {},
 ): LanguageModel => ({
   generateJson: async ({ jsonSchema, prompt }) => {
@@ -450,7 +453,7 @@ export const openAiModel = (
         body,
         headers: headers(apiKey),
         method: 'POST',
-        signal: AbortSignal.timeout(GENERATE_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok) {
         failure = `the server answered HTTP ${String(response.status)}`;

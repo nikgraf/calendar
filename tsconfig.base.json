@@ -13,6 +13,7 @@
     "noEmit": true,
     "noImplicitOverride": true,
     "noUncheckedIndexedAccess": true,
+    "noUncheckedSideEffectImports": true,
     "noUnusedLocals": true,
     // The Effect language service (@effect/tsgo: an editor's and Claude
     // Code's language server, and the tsc of Codex's hook) runs the Effect

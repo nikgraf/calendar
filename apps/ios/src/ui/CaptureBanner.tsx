@@ -20,7 +20,8 @@ const READY_LEAD =
  * Progress and errors of a capture, as a banner rather than a sheet: a
  * single extracted event opens the editor directly, and a sheet swapped
  * for another sheet mid-way would present nothing on iOS. Tapping an error
- * dismisses it; progress cannot be dismissed, the run is short.
+ * dismisses it; tapping progress stops the capture, since a long text or
+ * a schedule is read a piece at a time and takes a while.
  *
  * It sits at the top of the screen, under the status bar. The editor host
  * draws it over every tab and cannot tell whether a tab bar is showing: at
@@ -47,11 +48,12 @@ export function CaptureBanner({
           ? 'Looking for events…'
           : state.message;
   const error = state.kind === 'error';
+  const action = error ? 'Tap to dismiss' : 'Tap to stop';
   useEffect(() => {
     if (message !== null) {
-      announce(error ? `${message} Tap to dismiss.` : message);
+      announce(`${message} ${action}.`);
     }
-  }, [error, message]);
+  }, [action, message]);
   if (state.kind === 'unavailable') {
     return <ModelCard onDismiss={onDismiss} top={insets.top + NOTICE_GAP} />;
   }
@@ -60,14 +62,13 @@ export function CaptureBanner({
   }
   return (
     <Pressable
-      accessibilityRole={error ? 'button' : 'text'}
-      disabled={!error}
+      accessibilityRole="button"
       onPress={onDismiss}
       style={[styles.toast, { top: insets.top + NOTICE_GAP }, error ? styles.error : styles.info]}
       testID="capture-banner"
     >
       <Text style={[styles.text, error ? styles.onError : styles.onInfo]}>{message}</Text>
-      {error ? <Text style={[styles.detail, styles.onError]}>Tap to dismiss</Text> : null}
+      <Text style={[styles.detail, error ? styles.onError : styles.onInfo]}>{action}</Text>
     </Pressable>
   );
 }

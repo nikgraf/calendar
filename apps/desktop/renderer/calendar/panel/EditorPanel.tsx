@@ -372,15 +372,18 @@ export function EditorPanel({
   // once — the Assistant says why and is a tab away. Not for the Create
   // lesson, whose demo is the Assistant.
   const answered = useRef(false);
+  const firstAnswer = useEffectEvent(() => {
+    if (availability.status !== 'ready' && steps.of === 0 && !demo) {
+      switcher.snap('form');
+    }
+  });
+  // The first answer only.
   useEffect(() => {
     if (availability.status === null || answered.current) {
       return;
     }
     answered.current = true;
-    if (availability.status !== 'ready' && steps.of === 0 && !demo) {
-      switcher.snap('form');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the first answer only
+    firstAnswer();
   }, [availability.status]);
   // The demo went on until the model came: the banner says it is here.
   const demoed = useLatched(demo);
@@ -488,7 +491,6 @@ export function EditorPanel({
               }}
               said={seed.said}
               taskLists={taskLists}
-              timeZone={timeZone}
             />
           </div>
         ) : null}

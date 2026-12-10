@@ -99,8 +99,10 @@ async action on its own is `useAction`
 a test, are a pure function beside the hook (`actionReducer`,
 `voiceLoop.ts`): nothing here renders hooks in a test. A value a handler
 or an await reads from the latest render is `useLatest`, never
-`ref.current = value` during render. One independent value stays a
-plain `useState`.
+`ref.current = value` during render. An effect that runs on fewer values
+than it reads lists only its trigger and reads the rest through
+`useEffectEvent`, never a dependency left out under a disable. One
+independent value stays a plain `useState`.
 
 ## Commands
 
@@ -165,7 +167,8 @@ split commits by staging deliberately.
   - object keys and interface members sorted alphabetically;
   - cyclomatic complexity ≤ 40, no exceptions: split along a seam the
     code already names, never into numbered parts, never a disable
-    (`scripts/complexityCap.test.ts`);
+    (`scripts/noExceptions.test.ts`, which refuses one of
+    `exhaustive-deps` too);
   - a promise is awaited, or `void`ed where the callee handles failure; a
     failure value becomes text through `failureText`, not `String()`;
   - a switch over a union names every case; no `any`, no narrowing `as`,

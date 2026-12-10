@@ -107,7 +107,7 @@ export function ConflictBanner() {
               </colgroup>
               <thead>
                 <tr>
-                  <td />
+                  <th aria-label="Field" scope="col" />
                   <th className="pr-3 pb-1 font-medium" scope="col">
                     Yours
                   </th>

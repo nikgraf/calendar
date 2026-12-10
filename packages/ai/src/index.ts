@@ -9,6 +9,7 @@ export * from './slotProposals.ts';
 export * from './searchDates.ts';
 export * from './textRecognition.ts';
 export * from './capture.ts';
+export * from './capturePieces.ts';
 export * from './parseCapture.ts';
 export * from './fixtureModel.ts';
 export * from './level.ts';
