@@ -1854,10 +1854,12 @@ match CI's bundle, start Metro with `EXPO_PUBLIC_CALENDAR_GOOGLE=fixture
 EXPO_PUBLIC_CALENDAR_MODEL=fixture EXPO_PUBLIC_CALENDAR_ONBOARDING=off
 EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off`. The other bundle switches:
 `EXPO_PUBLIC_CALENDAR_GEO=off` (on in CI) keeps MapKit's network out,
-and only the local `14-location` flow uses the real one; a bundle on the
+and only the local `14-location` and `30-place-map` flows use the real
+one; a bundle on the
 fixture model leaves Parakeet out unless
-`EXPO_PUBLIC_CALENDAR_PARAKEET=fixture`; the live bundle keeps
-notifications on. Flows and `simctl` grants name the dev variant's id,
+`EXPO_PUBLIC_CALENDAR_PARAKEET=fixture`; the live bundle sets
+`EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off` too, since its flows create
+real tasks. Flows and `simctl` grants name the dev variant's id,
 `com.solunivo.app.dev`. Step-by-step
 simulator work (CI's job run locally, a clean app state, a race hunt, a
 recording) is the `ios-simulator` skill; the React Native and Metro

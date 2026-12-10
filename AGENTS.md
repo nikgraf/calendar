@@ -209,8 +209,11 @@ split commits by staging deliberately.
   developer's data, depends on MapKit's network or asks GitHub; it points
   `CALENDAR_SETTINGS_FILE`, `CALENDAR_AGENT_SOCKET` and
   `CALENDAR_COMMAND_DIR` under its temp profile, since HOME is not
-  isolated. iOS bundles do the same with `EXPO_PUBLIC_CALENDAR_*`. Google
-  and the model are real by default and `fixture` on CI; `live` (the
+  isolated. Google and the model are real by default: a desktop spec
+  opts into their fixtures (`google`, `model`); the iOS bundle switches
+  them with `EXPO_PUBLIC_CALENDAR_GOOGLE` / `_MODEL=fixture` (on in CI),
+  and MapKit, notifications and onboarding with `_GEO` /
+  `_NOTIFICATIONS` / `_ONBOARDING=off`. `live` (the
   dedicated test account) is only for the opt-in live suites, never
   `pnpm test` / `test:e2e` / `test:e2e:ios`. The flags:
   docs/google-sync-and-testing.md.
@@ -230,7 +233,8 @@ split commits by staging deliberately.
   `com.solunivo.app.dev` under `APP_VARIANT=development`; unset means
   production), never another. Anything two installed apps would both
   claim (a URL scheme, an OAuth client, a file under `~/.solunivo`) must
-  differ per variant (`variantNames.test.ts`); Apple data is shared.
+  differ per variant (the desktop's names: `variantNames.test.ts`);
+  Apple data is shared.
   Compute a native fingerprint under the build's `APP_VARIANT`. Keep
   `app.config.js` plain CommonJS; any `apps/ios/package.json` script edit
   moves the fingerprint. docs/distribution.md.
