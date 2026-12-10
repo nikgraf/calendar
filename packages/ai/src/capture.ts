@@ -9,8 +9,15 @@ import type { QuickAddPrefill } from './normalizeQuickAdd.ts';
  * in order. The Assistant's model reads the events (`tunedCapture.ts`).
  */
 
-/** Events per capture; more than this is a schedule, not an email. */
-export const MAX_CAPTURE_EVENTS = 8;
+/**
+ * Events one answer lists at most: a piece of a schedule holds no more
+ * rows than this (`PIECE_SLOTS`), and a mail fewer.
+ */
+export const MAX_ANSWER_EVENTS = 16;
+/** Events per capture, a schedule's pieces together: a conference's few days. */
+export const MAX_CAPTURE_EVENTS = 60;
+/** Characters of a text a capture reads, in pieces (`capturePieces`); a page's longest schedule. */
+export const MAX_CAPTURE_CHARS = 24_000;
 /** Longest token kept whole; tracking URLs and base64 junk are clipped. */
 const MAX_TOKEN_CHARS = 60;
 /**
@@ -97,10 +104,11 @@ export const prepareCaptureText = (
 
 /**
  * The most a draft's notes keep of the text it was read from: more than
- * the model is given of it (`TUNED_CAPTURE_TEXT_CHARS`), so an event read
- * near the cut still has its text, and well under the 8192 characters
- * Google holds as a description (core `mirror/transform.ts`), so what the
- * user writes beside it still fits.
+ * one prompt holds of it (`TUNED_CAPTURE_TEXT_CHARS`), so a text read
+ * whole keeps all it was read from (a longer one, read in pieces, keeps
+ * its start), and well under the 8192 characters Google holds as a
+ * description (core `mirror/transform.ts`), so what the user writes
+ * beside it still fits.
  */
 export const MAX_CAPTURE_NOTES_CHARS = 6000;
 /** What notes cut short end in, on a line of its own. */
@@ -311,7 +319,8 @@ export const resolveUnstatedYear = (
 /**
  * A capture's drafts as the user is shown them: each event once (the same
  * title, day and start is one event however often the text names it), by
- * day, start and title, and no more than a capture makes.
+ * day, start and title. The caller keeps no more than a capture makes
+ * (`MAX_CAPTURE_EVENTS`) and says when that left some out.
  */
 export const orderedCaptureDrafts = (
   drafts: ReadonlyArray<QuickAddPrefill>,
@@ -332,5 +341,5 @@ export const orderedCaptureDrafts = (
       left.startTime.localeCompare(right.startTime) ||
       left.title.localeCompare(right.title),
   );
-  return once.slice(0, MAX_CAPTURE_EVENTS);
+  return once;
 };

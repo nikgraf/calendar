@@ -1,0 +1,69 @@
+{
+  "lang": "en",
+  "tags": ["schedule", "mail", "several", "deadline", "moved"],
+  "today": "2027-02-10",
+  "text": "Subject: Beginners' Spanish (A1) – spring term dates\n\nHi everyone,\n\nthank you for signing up for Beginners' Spanish (A1) at the Westgate Adult Learning Centre, 21 Cooper Road. I'm really looking forward to meeting you all.\n\nWe meet on Tuesday evenings from 18:30 to 20:00 in Room 4 (first floor, turn left at the top of the stairs). Here are the dates for the term:\n\n- Tuesday 2 March\n- Tuesday 9 March\n- Tuesday 16 March – moved to Thursday 18 March, same time, but in Room 7\n- Tuesday 23 March\n- Easter break: no classes on 30 March and 6 April\n- Tuesday 13 April – cancelled, I'm away at a conference\n- Tuesday 20 April\n- Tuesday 27 April\n- Tuesday 4 May – last class\n\nAfter the last class we'll go for dinner together at Casa Lorca, 12 Bridge Street, at 20:15. Partners and friends are welcome!\n\nThe date for the short oral assessment is still to be confirmed; I'll let you know as soon as the centre has fixed it.\n\nPlease confirm your place by replying to this email by Friday 19 February, and let me know if you have any dietary requirements for the dinner.\n\nYou'll need the course book \"¡Vamos! 1\" (available at the centre's front desk for £18) and a notebook. No previous knowledge needed.\n\n¡Hasta pronto!\nLucía Benítez\nSpanish tutor, Westgate Adult Learning Centre\nlucia.benitez@example.com",
+  "events": [
+    {
+      "title": ["Confirm", "Confirmation", "Reply", "Deadline", "RSVP"],
+      "date": "2027-02-19",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["Spanish"],
+      "date": "2027-03-02",
+      "start": "18:30",
+      "end": "20:00",
+      "place": ["Room 4", "Westgate Adult Learning Centre", "Westgate", "21 Cooper Road"]
+    },
+    {
+      "title": ["Spanish"],
+      "date": "2027-03-09",
+      "start": "18:30",
+      "end": "20:00",
+      "place": ["Room 4", "Westgate Adult Learning Centre", "Westgate", "21 Cooper Road"]
+    },
+    {
+      "title": ["Spanish"],
+      "date": "2027-03-18",
+      "start": "18:30",
+      "end": "20:00",
+      "place": ["Room 7"]
+    },
+    {
+      "title": ["Spanish"],
+      "date": "2027-03-23",
+      "start": "18:30",
+      "end": "20:00",
+      "place": ["Room 4", "Westgate Adult Learning Centre", "Westgate", "21 Cooper Road"]
+    },
+    {
+      "title": ["Spanish"],
+      "date": "2027-04-20",
+      "start": "18:30",
+      "end": "20:00",
+      "place": ["Room 4", "Westgate Adult Learning Centre", "Westgate", "21 Cooper Road"]
+    },
+    {
+      "title": ["Spanish"],
+      "date": "2027-04-27",
+      "start": "18:30",
+      "end": "20:00",
+      "place": ["Room 4", "Westgate Adult Learning Centre", "Westgate", "21 Cooper Road"]
+    },
+    {
+      "title": ["Spanish"],
+      "date": "2027-05-04",
+      "start": "18:30",
+      "end": "20:00",
+      "place": ["Room 4", "Westgate Adult Learning Centre", "Westgate", "21 Cooper Road"]
+    },
+    {
+      "title": ["Dinner"],
+      "date": "2027-05-04",
+      "start": "20:15",
+      "place": ["Casa Lorca", "12 Bridge Street"]
+    }
+  ]
+}

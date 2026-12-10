@@ -1,0 +1,105 @@
+{
+  "lang": "en",
+  "tags": ["schedule", "copied"],
+  "today": "2027-05-28",
+  "text": "Northwind Data Day\nProgramme\nThursday, June 10 · Kesselhaus, Lindenstraße 4, Leipzig\n\n09:00\nDoors & breakfast\n\n09:45\nWelcome\nHanna Vogt\n\n10:00\nKeynote: The boring data stack\nLars Jensen\n\n10:45\nPipelines you can read\nOksana Petrenko\n\n11:15\nBreak\n\n11:30\nCounting things correctly\nEmil Strand\n\n12:00\nDashboards nobody opens\nClara Neumann\n\n12:30\nLunch\n\n13:30\nWorkshop: dbt in an afternoon\nRoom 2\n\n15:00\nCoffee\n\n15:30\nPrivacy by default\nAmira Haddad\n\n16:00\nAsk us anything\nAll speakers\n\n16:45\nClosing words\n\n17:00\nDrinks in the courtyard\n\nTickets\nCode of Conduct\nImprint",
+  "events": [
+    {
+      "title": ["Doors & breakfast", "Breakfast", "Doors"],
+      "date": "2027-06-10",
+      "start": "09:00",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "09:45"
+    },
+    {
+      "title": ["Welcome"],
+      "date": "2027-06-10",
+      "start": "09:45",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "10:00"
+    },
+    {
+      "title": ["The boring data stack"],
+      "date": "2027-06-10",
+      "start": "10:00",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "10:45"
+    },
+    {
+      "title": ["Pipelines you can read"],
+      "date": "2027-06-10",
+      "start": "10:45",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "11:15"
+    },
+    {
+      "title": ["Break"],
+      "date": "2027-06-10",
+      "start": "11:15",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "11:30"
+    },
+    {
+      "title": ["Counting things correctly"],
+      "date": "2027-06-10",
+      "start": "11:30",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "12:00"
+    },
+    {
+      "title": ["Dashboards nobody opens"],
+      "date": "2027-06-10",
+      "start": "12:00",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "12:30"
+    },
+    {
+      "title": ["Lunch"],
+      "date": "2027-06-10",
+      "start": "12:30",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "13:30"
+    },
+    {
+      "title": ["dbt in an afternoon"],
+      "date": "2027-06-10",
+      "start": "13:30",
+      "place": ["Room 2", "Kesselhaus"],
+      "end": "15:00"
+    },
+    {
+      "title": ["Coffee"],
+      "date": "2027-06-10",
+      "start": "15:00",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "15:30"
+    },
+    {
+      "title": ["Privacy by default"],
+      "date": "2027-06-10",
+      "start": "15:30",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "16:00"
+    },
+    {
+      "title": ["Ask us anything"],
+      "date": "2027-06-10",
+      "start": "16:00",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "16:45"
+    },
+    {
+      "title": ["Closing words"],
+      "date": "2027-06-10",
+      "start": "16:45",
+      "place": ["Kesselhaus", "Lindenstraße 4"],
+      "end": "17:00"
+    },
+    {
+      "title": ["Drinks in the courtyard", "Drinks"],
+      "date": "2027-06-10",
+      "start": "17:00",
+      "place": ["Kesselhaus", "Lindenstraße 4"]
+    }
+  ]
+}

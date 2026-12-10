@@ -60,8 +60,22 @@ const JOB = [
   'arrival, and is at the place it departs from. A reply that quotes an earlier mail: only what',
   'the reply settles.',
   '',
-  'At most 8 events, the ones that matter most to the person. A text with no event in it is',
-  '{"events":[]}. Answer with the JSON object only.',
+  'A schedule (a conference, a festival, fixtures, a programme): every row with a time is an',
+  'event, a talk, a set, a match, a break, a meal or a check-in alike, each on its day at its',
+  'start; the conference or the festival itself is none beside its rows. Its title is the',
+  "row's own, without the speaker unless the row is only a name (a band, a film, a match's two",
+  'teams). Its location is the room, hall or stage the row names, else the venue the text names',
+  'for the whole schedule. Its endTime only where the row says when it ends or how long it',
+  'lasts: the app ends a row where the next one starts. Two rows at one time (two rooms) are two',
+  'events. A day that names nothing yet ("Schedule coming soon") is none.',
+  '',
+  'A long text or a schedule comes in pieces. A piece after the first starts with the',
+  'text\'s first lines, then a line "…", then the day heading its rows fall under (after the',
+  'last dated heading, where it names its day without a date: "Day 2"): list the events of',
+  "the piece's own rows only; the lines before them say its title, place, year and day.",
+  '',
+  'At most 16 events. A text with no event in it is {"events":[]}. Answer with the JSON object',
+  'only.',
 ].join('\n');
 
 const WEEKDAYS = [
@@ -239,6 +253,21 @@ export const captureVoteKey = (
         times: drafts.map((draft) => (draft.isAllDay ? null : [draft.startTime, draft.endTime])),
       };
 };
+
+/**
+ * Whether a stored capture label still holds a prompt the app would ask
+ * of its text (`capturePieces` of it): the piece at its index, or, for a
+ * text labelled whole, the text itself where the app does not cut it. A
+ * change to the cut leaves the others behind: `captureLabel` asks their
+ * text again, and the export leaves them out.
+ */
+export const isCurrentLabel = (
+  label: { readonly piece?: number | undefined; readonly text: string },
+  pieces: ReadonlyArray<string>,
+): boolean =>
+  label.piece === undefined
+    ? pieces.length === 1 && pieces[0] === label.text
+    : pieces[label.piece] === label.text;
 
 /**
  * A labelled text as a training row: the capture prompt the app sends,

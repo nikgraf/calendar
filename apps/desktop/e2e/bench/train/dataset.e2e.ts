@@ -16,11 +16,12 @@ import {
   type AskTurn,
   buildTunedAskPrompt,
   buildTunedFinderPrompt,
+  capturePieces,
   type LanguageModel,
   prepareCaptureText,
   tunedAskAnswer,
   tunedCaptureAnswer,
-  TUNED_CAPTURE_TEXT_CHARS,
+  MAX_CAPTURE_CHARS,
   type TunedContainers,
   tunedFinderAnswer,
   worksOutDay,
@@ -52,7 +53,13 @@ import {
   saidOf,
 } from './asSaid.ts';
 import { buildAskLabelPrompt } from './askLabel.ts';
-import { buildCaptureLabelPrompt, captureExample, captureVoteKey } from './captureLabel.ts';
+import {
+  buildCaptureLabelPrompt,
+  captureExample,
+  captureVoteKey,
+  isCurrentLabel,
+} from './captureLabel.ts';
+import { leftOutForItsName } from './namesSaid.ts';
 import {
   buildCaptureGeneratorPrompt,
   type CaptureBrief,
@@ -184,7 +191,8 @@ import { agreedAnswer } from './votes.ts';
  * TRAIN_LIMIT how many briefs or threads a step takes
  * (all), TRAIN_CONCURRENCY how many threads run at once (8), TRAIN_VOTES
  * how many times the teacher answers each turn (1; model v3's labels: 3),
- * TRAIN_FROM_BRIEF the first brief whose threads `label` takes (0).
+ * TRAIN_FROM_BRIEF the first brief whose threads `label` takes (0),
+ * TRAIN_TIMEOUT_SECONDS how long one answer may take (600).
  * Never part of `pnpm test`: it skips itself unless TRAIN_DATA is set.
  */
 
@@ -225,7 +233,12 @@ const trainingModel = (role: Role, dir: string, step: string) => {
     openAiExtra(
       process.env[role === 'generator' ? 'TRAIN_GENERATOR_EXTRA' : 'TRAIN_TEACHER_EXTRA'],
     ),
-    { jsonMode: openAiJsonMode(process.env['TRAIN_OPENAI_JSON'] ?? 'object'), onUsage },
+    {
+      jsonMode: openAiJsonMode(process.env['TRAIN_OPENAI_JSON'] ?? 'object'),
+      onUsage,
+      // A batch of long texts runs past the bench's two minutes.
+      timeoutMs: numberOf('TRAIN_TIMEOUT_SECONDS', 600) * 1000,
+    },
   );
   // No address outside the example domains reaches a file, whatever the brief told the model.
   const model: LanguageModel = {
@@ -1151,12 +1164,17 @@ interface CaptureText extends CaptureBrief {
   readonly text: string;
 }
 
-/** A capture text with the teacher's answer: the text as the prompt holds it. */
+/**
+ * A capture text with the teacher's answer: the text as the prompt holds
+ * it. Since v7 one row a piece (`capturePieces`), `piece` its index; a
+ * row without one is a text labelled whole before, kept as it was.
+ */
 interface CaptureLabelled extends CaptureBrief {
   readonly agreed?: number;
   readonly answer: unknown;
   readonly briefIndex: number;
   readonly id: number;
+  readonly piece?: number;
   readonly referenceDate: string;
   readonly text: string;
   readonly votes?: ReadonlyArray<unknown>;
@@ -1224,21 +1242,40 @@ const captureTextsToLabel = (
   return kept;
 };
 
+/** What the app's prompts would hold of a capture text, one a piece: the labels are made on those. */
+const piecesOfText = (text: string): ReadonlyArray<string> =>
+  capturePieces(prepareCaptureText(text, MAX_CAPTURE_CHARS).text);
+
 const captureLabel = async (dir: string, log: (line: string) => void): Promise<void> => {
   const path = join(dir, 'captureLabelled.jsonl');
   const votes = numberOf('TRAIN_VOTES', 1);
-  const done = new Set(readLines<CaptureLabelled>(path).map((text) => text.id));
+  const texts = captureTextsToLabel(dir, log, 'captureLabel');
+  const piecesOf = new Map(texts.map((written) => [written.id, piecesOfText(written.text)]));
+  // A label of a prompt the app no longer asks (the cut changed) goes, and its text is asked
+  // again; a text labelled whole that the app still reads whole stays as it was.
+  const stored = readLines<CaptureLabelled>(path);
+  const labelled = stored.filter((each) => {
+    const pieces = piecesOf.get(each.id);
+    return pieces === undefined || isCurrentLabel(each, pieces);
+  });
+  if (labelled.length < stored.length) {
+    writeFileSync(path, labelled.map((each) => `${JSON.stringify(each)}\n`).join(''));
+  }
+  const whole = new Set(labelled.filter((each) => each.piece === undefined).map((each) => each.id));
+  const done = new Set(labelled.map((each) => `${String(each.id)}:${String(each.piece)}`));
   const labeller = trainingModel('teacher', dir, 'captureLabel');
-  const todo = captureTextsToLabel(dir, log, 'captureLabel')
-    .filter((text) => !done.has(text.id))
+  const todo = texts
+    .filter((written) => !whole.has(written.id))
+    .flatMap((written) =>
+      (piecesOf.get(written.id) ?? []).map((text, piece) => ({ ...written, piece, text })),
+    )
+    .filter((each) => !done.has(`${String(each.id)}:${String(each.piece)}`))
     .slice(0, numberOf('TRAIN_LIMIT', Number.MAX_SAFE_INTEGER));
   let failed = 0;
   let apart = 0;
   await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (written) => {
-    const { briefIndex, id, text: generated, ...brief } = written;
+    const { briefIndex, id, piece, text, ...brief } = written;
     const referenceDate = captureDateOf(briefIndex);
-    // What the app's prompt would hold of it: the label is made on that.
-    const { text } = prepareCaptureText(generated, TUNED_CAPTURE_TEXT_CHARS);
     const prompt = buildCaptureLabelPrompt({ referenceDate, text });
     const answerOnce = async (): Promise<unknown> => {
       try {
@@ -1272,6 +1309,7 @@ const captureLabel = async (dir: string, log: (line: string) => void): Promise<v
         answer,
         briefIndex,
         id,
+        piece,
         referenceDate,
         text,
         ...(votes > 1 ? { votes: answered } : {}),
@@ -1279,7 +1317,7 @@ const captureLabel = async (dir: string, log: (line: string) => void): Promise<v
     );
   });
   log(
-    `captureLabel: ${String(todo.length - failed)} of ${String(todo.length)} texts with ${labeller.name}, ${String(votes)} answers a text, ${String(apart)} with answers apart, ${String(failed)} left for the next run, ${String(done.size)} were there already; ${usageLine(labeller.settle())}`,
+    `captureLabel: ${String(todo.length - failed)} of ${String(todo.length)} texts or pieces with ${labeller.name}, ${String(votes)} answers each, ${String(apart)} with answers apart, ${String(failed)} left for the next run, ${String(done.size)} were there already, ${String(stored.length - labelled.length)} left behind by a change to the cut; ${usageLine(labeller.settle())}`,
   );
 };
 
@@ -1288,19 +1326,29 @@ const captureExamples = (
   dir: string,
   log: (line: string) => void,
 ): {
-  readonly count: Readonly<Record<'events' | 'left' | 'none' | 'texts' | 'unlabelled', number>>;
+  readonly count: Readonly<
+    Record<'events' | 'left' | 'none' | 'stale' | 'texts' | 'unlabelled', number>
+  >;
   readonly examples: ReadonlyArray<{
     readonly example: TunedExample;
     readonly id: number;
     readonly language: Language;
   }>;
 } => {
-  const kept = new Set(captureTextsToLabel(dir, log, 'export').map((text) => text.id));
-  const count = { events: 0, left: 0, none: 0, texts: 0, unlabelled: 0 };
+  const piecesOf = new Map(
+    captureTextsToLabel(dir, log, 'export').map((text) => [text.id, piecesOfText(text.text)]),
+  );
+  const count = { events: 0, left: 0, none: 0, stale: 0, texts: 0, unlabelled: 0 };
   const examples = readLines<CaptureLabelled>(join(dir, 'captureLabelled.jsonl')).flatMap(
     (labelled) => {
-      if (!kept.has(labelled.id)) {
+      const pieces = piecesOf.get(labelled.id);
+      if (pieces === undefined) {
         count.left += 1;
+        return [];
+      }
+      // A prompt the app no longer asks teaches nothing it will meet: captureLabel asks again.
+      if (!isCurrentLabel(labelled, pieces)) {
+        count.stale += 1;
         return [];
       }
       const example = captureExample(labelled);
@@ -1384,6 +1432,8 @@ const turnExample = (
   readonly forms: ReadonlyArray<SaidForm>;
   /** A later turn's label the app would hold (`worksOutDay`): left out. */
   readonly held: boolean;
+  /** A label filing the draft under a name nobody said, in an `unlisted` thread (`leftOutForItsName`). */
+  readonly unsaid: boolean;
 } => {
   const state = turn.draft === undefined ? undefined : plainState(turn.draft);
   const written = isRecord(turn.answer)
@@ -1404,8 +1454,12 @@ const turnExample = (
       referenceDate: thread.referenceDate,
       utterance: turn.text,
     });
+  const unsaid = leftOutForItsName(thread.focus, written?.answer ?? turn.answer, [
+    ...turn.earlier,
+    turn.text,
+  ]);
   const example =
-    turn.error === undefined && !held
+    turn.error === undefined && !held && !unsaid
       ? tunedExample(
           {
             ...shown,
@@ -1417,7 +1471,7 @@ const turnExample = (
           written?.answer ?? turn.answer,
         )
       : undefined;
-  return { example, forms: written?.forms ?? [], held };
+  return { example, forms: written?.forms ?? [], held, unsaid };
 };
 
 /** What the export counts of the calendars and lists in the draft job's rows. */
@@ -1487,7 +1541,7 @@ const exportData = (dir: string, log: (line: string) => void): void => {
   const pools = readContainers(dir);
   const train: Array<string> = [];
   const valid: Array<string> = [];
-  const count = { first: 0, held: 0, later: 0, nothing: 0, skipped: 0 };
+  const count = { first: 0, held: 0, later: 0, nothing: 0, skipped: 0, unsaid: 0 };
   const containerCount: ContainerCount = {
     lines: { both: 0, calendars: 0, lists: 0, none: 0 },
     named: { calendar: 0, list: 0, lost: 0 },
@@ -1527,9 +1581,9 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     const shown = containersFor(thread, pools);
     for (const [index, turn] of thread.turns.entries()) {
       const what = saidOf(second.get(thread.id)?.[index]);
-      const { example, forms, held } = turnExample(thread, turn, what, shown);
+      const { example, forms, held, unsaid } = turnExample(thread, turn, what, shown);
       if (example === undefined) {
-        count[held ? 'held' : 'skipped'] += 1;
+        count[held ? 'held' : unsaid ? 'unsaid' : 'skipped'] += 1;
         continue;
       }
       (isValidation(thread.id) ? valid : train).push(JSON.stringify(example));

@@ -1,6 +1,7 @@
 import { isRecord, searchWords, Temporal, validateEventDraft } from '@calendar/core';
 import {
   CAPTURE_TEXT_MARKER,
+  MAX_ANSWER_EVENTS,
   MAX_CAPTURE_EVENTS,
   orderedCaptureDrafts,
   PAST_GRACE_DAYS,
@@ -75,7 +76,7 @@ export const tunedCaptureAnswer = (
     : {
         events: events
           .filter(isRecord)
-          .slice(0, MAX_CAPTURE_EVENTS)
+          .slice(0, MAX_ANSWER_EVENTS)
           .map((event) =>
             Object.fromEntries(
               CAPTURE_ORDER.flatMap((key) => (isBlank(event[key]) ? [] : [[key, event[key]]])),
@@ -146,6 +147,12 @@ const placeInText = (place: string | undefined, words: ReadonlySet<string>): str
   return own.length > 0 && own.every((word) => words.has(word)) ? place : undefined;
 };
 
+/** A draft read from an answer, and whether the answer said when it ends. */
+interface CapturedEvent {
+  readonly draft: QuickAddPrefill;
+  readonly endSaid: boolean;
+}
+
 /** One event of the answer as an editor prefill; undefined for one that cannot be put in a calendar. */
 const capturedDraft = (
   event: unknown,
@@ -160,7 +167,7 @@ const capturedDraft = (
     readonly timeZone: string;
     readonly words: ReadonlySet<string>;
   },
-): QuickAddPrefill | undefined => {
+): CapturedEvent | undefined => {
   if (!isRecord(event)) {
     return undefined;
   }
@@ -192,16 +199,137 @@ const capturedDraft = (
     { ...draft, calendarKey: 'placeholder:placeholder' },
     timeZone,
   );
-  return invalid === null ? draft : undefined;
+  return invalid === null ? { draft, endSaid: written['endTime'] !== undefined } : undefined;
+};
+
+/** Minutes since midnight of `HH:MM`. */
+const minutesOf = (time: string): number => {
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  return hour * 60 + minute;
+};
+
+/** Timed events on one day it takes to make the day a schedule's (`slotEnds`). */
+const SCHEDULE_DAY_EVENTS = 3;
+/** The furthest the next row may start for a row to end at it, in minutes. */
+const SLOT_GAP_MINUTES = 120;
+
+/**
+ * Rows of a schedule end where the next one starts: on a day with three
+ * or more timed events, an event whose answer said no end ends at the
+ * next later start that day, when that is at most two hours on;
+ * otherwise, and for the day's last, it keeps the hour after its start
+ * the reading gave it. Two rows at one time (two rooms) both end at the
+ * next later start. An event read from two pieces (the text's first
+ * lines, which every piece carries) counts once.
+ */
+export const slotEnds = (events: ReadonlyArray<CapturedEvent>): ReadonlyArray<QuickAddPrefill> => {
+  const timed = (event: CapturedEvent): boolean =>
+    !event.draft.isAllDay && event.draft.endDate === undefined;
+  const startsByDay = new Map<string, Array<number>>();
+  const eventsByDay = new Map<string, Set<string>>();
+  for (const event of events.filter(timed)) {
+    const starts = startsByDay.get(event.draft.date) ?? [];
+    starts.push(minutesOf(event.draft.startTime));
+    startsByDay.set(event.draft.date, starts);
+    const day = eventsByDay.get(event.draft.date) ?? new Set();
+    day.add(`${event.draft.title.toLowerCase()}|${event.draft.startTime}`);
+    eventsByDay.set(event.draft.date, day);
+  }
+  return events.map((event) => {
+    const starts = startsByDay.get(event.draft.date) ?? [];
+    const count = eventsByDay.get(event.draft.date)?.size ?? 0;
+    if (event.endSaid || !timed(event) || count < SCHEDULE_DAY_EVENTS) {
+      return event.draft;
+    }
+    const start = minutesOf(event.draft.startTime);
+    const next = Math.min(...starts.filter((each) => each > start));
+    if (!Number.isFinite(next) || next - start > SLOT_GAP_MINUTES) {
+      return event.draft;
+    }
+    const endTime = `${String(Math.floor(next / 60)).padStart(2, '0')}:${String(next % 60).padStart(2, '0')}`;
+    return { ...event.draft, endTime };
+  });
+};
+
+/** What the tuned model made of a text's pieces (`tunedPiecesReading`). */
+export interface PiecesReading {
+  /**
+   * The text may hold more events than were kept: more were read than a
+   * capture makes (`MAX_CAPTURE_EVENTS`, the latest left out), or an
+   * answer listed as many as one lists (`MAX_ANSWER_EVENTS`), where the
+   * model stops whether or not its piece held more.
+   */
+  readonly capped: boolean;
+  /** The drafts, each once, in order, at most `MAX_CAPTURE_EVENTS`. */
+  readonly drafts: ReadonlyArray<QuickAddPrefill>;
+  /** How many of the answers were no reading of their piece: they list no events at all. */
+  readonly unread: number;
+}
+
+type PieceReadings = ReadonlyArray<{
+  readonly answer: unknown;
+  /** The text the model was given: what a year and a place are held to. */
+  readonly text: string;
+}>;
+
+/**
+ * The tuned model's capture answers, one a piece of the text
+ * (`capturePieces`), as the editor's drafts: every event that has a
+ * title and a day, each read as a first phrase's answer, with a place
+ * only where its piece has the words; a schedule's rows ended at the
+ * next one (`slotEnds`); then without duplicates and in order
+ * (`orderedCaptureDrafts`), no more than a capture makes. An answer that
+ * lists no events at all is no reading of its piece. With what may be
+ * missing: the cap's cut and the pieces not read.
+ */
+export const tunedPiecesReading = (
+  readings: PieceReadings,
+  { referenceDate, timeZone }: { readonly referenceDate: string; readonly timeZone: string },
+): PiecesReading => {
+  const read = readings.flatMap(({ answer, text }) => {
+    const events = eventsOf(answer);
+    if (events === undefined) {
+      return [];
+    }
+    const words = new Set(searchWords(text));
+    return [
+      events.flatMap((event) => {
+        const captured = capturedDraft(event, {
+          referenceDate,
+          sourceText: text,
+          timeZone,
+          words,
+        });
+        return captured === undefined ? [] : [captured];
+      }),
+    ];
+  });
+  const all = orderedCaptureDrafts(slotEnds(read.flat()));
+  const full = readings.some(({ answer }) => (eventsOf(answer)?.length ?? 0) >= MAX_ANSWER_EVENTS);
+  return {
+    capped: full || all.length > MAX_CAPTURE_EVENTS,
+    drafts: all.slice(0, MAX_CAPTURE_EVENTS),
+    unread: readings.length - read.length,
+  };
 };
 
 /**
- * The tuned model's capture answer as the editor's drafts: every event
- * that has a title and a day, each read as a first phrase's answer, with
- * a place only where the text has its words; then without duplicates, in
- * order and no more than a capture makes (`orderedCaptureDrafts`).
- * Undefined for an answer that lists no events at all, which is no
- * reading; an empty list is a text without events.
+ * The drafts of `tunedPiecesReading`; undefined when no piece was read.
+ * An empty list is a text without events.
+ */
+export const tunedPiecesDrafts = (
+  readings: PieceReadings,
+  context: { readonly referenceDate: string; readonly timeZone: string },
+): ReadonlyArray<QuickAddPrefill> | undefined => {
+  const reading = tunedPiecesReading(readings, context);
+  return reading.unread === readings.length ? undefined : reading.drafts;
+};
+
+/**
+ * The tuned model's capture answer to one prompt as the editor's drafts
+ * (`tunedPiecesDrafts`, of a text read whole). Undefined for an answer
+ * that lists no events at all, which is no reading; an empty list is a
+ * text without events.
  */
 export const tunedCaptureDrafts = (
   answer: unknown,
@@ -215,16 +343,5 @@ export const tunedCaptureDrafts = (
     readonly sourceText: string;
     readonly timeZone: string;
   },
-): ReadonlyArray<QuickAddPrefill> | undefined => {
-  const events = eventsOf(answer);
-  if (events === undefined) {
-    return undefined;
-  }
-  const words = new Set(searchWords(sourceText));
-  return orderedCaptureDrafts(
-    events.flatMap((event) => {
-      const draft = capturedDraft(event, { referenceDate, sourceText, timeZone, words });
-      return draft === undefined ? [] : [draft];
-    }),
-  );
-};
+): ReadonlyArray<QuickAddPrefill> | undefined =>
+  tunedPiecesDrafts([{ answer, text: sourceText }], { referenceDate, timeZone });
