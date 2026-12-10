@@ -142,7 +142,7 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
         const wantsStrings = items === undefined || kindOf(items).type === 'string';
         const values =
           text.trimStart().startsWith('[') || !wantsStrings ? parseJson(rawFlag, text) : [text];
-        const list = Array.isArray(values) ? values : [values];
+        const list: ReadonlyArray<unknown> = Array.isArray(values) ? values : [values];
         input[key] = [
           ...(Array.isArray(input[key]) ? (input[key] as Array<unknown>) : []),
           ...list,

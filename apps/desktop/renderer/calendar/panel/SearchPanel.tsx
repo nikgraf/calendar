@@ -239,10 +239,7 @@ export function SearchPanel({
   const [walked, setWalked] = useState<{ readonly index: number; readonly listing: string } | null>(
     null,
   );
-  const highlight =
-    walked !== null && walked.listing === listing && walked.index < rows.length
-      ? walked.index
-      : null;
+  const highlight = walked?.listing === listing && walked.index < rows.length ? walked.index : null;
 
   const reveal = (index: number) => {
     const list = listRef.current;

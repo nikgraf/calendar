@@ -35,13 +35,13 @@ import {
   Modal,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
   type ViewStyle,
 } from 'react-native';
+import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { speech } from '../speech.ts';
@@ -634,7 +634,9 @@ const runOffer = (
     case 'decline-parakeet':
       void parakeet().setOn(false);
       return;
-    default:
+    case 'download':
+    case 'mobile':
+    case 'retry':
       runAssistantModelAction(kind);
   }
 };
@@ -1075,10 +1077,10 @@ export function EventEditSheet({
           while still reporting an on-screen frame — a tap there used to
           land on nothing (CI flows 08/16). */}
       <View style={styles.container}>
-        <SafeAreaView>
+        <OwnSafeAreaView>
           {header}
           {kindControl}
-        </SafeAreaView>
+        </OwnSafeAreaView>
         {form}
       </View>
     </Modal>

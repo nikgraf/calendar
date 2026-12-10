@@ -207,7 +207,11 @@ export const assistantFieldCopy = (assistant: Assistant): string => {
       return 'The model’s download did not finish';
     case 'unsupported':
       return 'The Assistant is not available';
-    default:
+    case undefined:
+    case 'declined':
+    case 'ready':
+    case 'unasked':
+    case 'waiting':
       return 'The Assistant needs its model';
   }
 };

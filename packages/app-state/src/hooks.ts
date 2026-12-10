@@ -549,10 +549,7 @@ export const useBirthdayOverrideEditor = (
   const lastSeq = useRef(0);
   // A save's invalidation runs before the save resolves, so once it is
   // acknowledged a list that is no longer waiting already holds it.
-  const pending =
-    sent !== undefined && sent.key === key && !(sent.saved && !overridesResult.waiting)
-      ? sent
-      : undefined;
+  const pending = sent?.key === key && !(sent.saved && !overridesResult.waiting) ? sent : undefined;
   if (sent !== undefined && pending === undefined) {
     // Render-phase state adjustment (the React "derive from props" pattern).
     setSent(undefined);

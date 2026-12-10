@@ -3,7 +3,7 @@ import type { useEventDrag } from '../useEventDrag.ts';
 import { TaskInbox } from './TaskInbox.tsx';
 import { UpNextCard } from './UpNextCard.tsx';
 
-/** The panel at rest: what is next, and the tasks that want today. */
+/** Today, the column beside the side panel: what is next, and the tasks that want today. */
 export function TodayRail({
   drag,
   onEditTask,

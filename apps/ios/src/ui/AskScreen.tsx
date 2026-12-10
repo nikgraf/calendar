@@ -21,13 +21,13 @@ import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
 import { useAssistant } from '../assistantRuntime.ts';
 import { backendClient } from '../backend.ts';
 import { speech } from '../speech.ts';
@@ -248,9 +248,9 @@ export function AskScreen() {
   const names: SearchNames = { calendars, taskLists, today: thread.today };
   return (
     <View style={styles.screen} testID="ask-screen">
-      <SafeAreaView pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <OwnSafeAreaView pointerEvents="none" style={StyleSheet.absoluteFill}>
         <View onLayout={(event) => setHeader(event.nativeEvent.layout.y)} />
-      </SafeAreaView>
+      </OwnSafeAreaView>
       <ScrollView
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"

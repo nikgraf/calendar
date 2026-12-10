@@ -67,7 +67,7 @@ const focusWindow = () => window.dispatchEvent(new Event('focus'));
 /** Types a URL over the one in Settings' field. */
 const typeUrl = async (settings: App['cdp'], url: string) => {
   await settings.evaluate(($) => $.el('[data-testid="model-url"]')!.focus());
-  await settings.evaluate(() => document.execCommand('selectAll'));
+  await settings.evaluate(($) => $.el<HTMLInputElement>('[data-testid="model-url"]')!.select());
   await settings.type('[data-testid="model-url"]', url);
 };
 
@@ -352,11 +352,17 @@ describe('A model server', () => {
     await settings.waitUntil(
       ($) => $.value('[data-testid="model-url"]') === 'http://localhost:11434',
     );
-    await settings.evaluate(($) => $.el('[data-testid="model-url"]')!.focus());
-    await settings.evaluate(() => document.execCommand('selectAll'));
+    await settings.evaluate(($) => {
+      const field = $.el<HTMLInputElement>('[data-testid="model-url"]')!;
+      field.focus();
+      field.select();
+    });
     await settings.type('[data-testid="model-url"]', `http://127.0.0.1:${String(ollama.port)}`);
-    await settings.evaluate(($) => $.el('[data-testid="model-name"]')!.focus());
-    await settings.evaluate(() => document.execCommand('selectAll'));
+    await settings.evaluate(($) => {
+      const field = $.el<HTMLInputElement>('[data-testid="model-name"]')!;
+      field.focus();
+      field.select();
+    });
     await settings.type('[data-testid="model-name"]', MODEL);
     await settings.clickTestId('model-save');
     await settings.waitUntil(($) => $.has('[data-testid="model-saved"]'));
@@ -380,8 +386,11 @@ describe('A model server', () => {
     await settings.clickTestId('model-kind-openai');
     await settings.waitUntil(($) => $.has('[data-testid="model-key"]'));
     const base = `http://127.0.0.1:${String(ollama.port)}/v1`;
-    await settings.evaluate(($) => $.el('[data-testid="model-url"]')!.focus());
-    await settings.evaluate(() => document.execCommand('selectAll'));
+    await settings.evaluate(($) => {
+      const field = $.el<HTMLInputElement>('[data-testid="model-url"]')!;
+      field.focus();
+      field.select();
+    });
     await settings.type('[data-testid="model-url"]', base);
     // Without the key the server refuses; with it, it lists its model.
     await settings.clickTestId('model-test');
@@ -406,8 +415,11 @@ describe('A model server', () => {
         !$.has('[data-testid="model-test-result"]') &&
         $.el('[data-testid="model-name"]')?.tagName === 'INPUT',
     );
-    await settings.evaluate(($) => $.el('[data-testid="model-url"]')!.focus());
-    await settings.evaluate(() => document.execCommand('selectAll'));
+    await settings.evaluate(($) => {
+      const field = $.el<HTMLInputElement>('[data-testid="model-url"]')!;
+      field.focus();
+      field.select();
+    });
     await settings.type('[data-testid="model-url"]', base);
     await settings.waitUntil(
       ($) => $.text('[data-testid="model-test-result"]') === 'Reachable · 1 model',
@@ -424,8 +436,11 @@ describe('A model server', () => {
     expect(stored.apiKey).not.toContain(SECRET);
 
     // Review: the stored key must not follow a Test of another origin.
-    await settings.evaluate(($) => $.el('[data-testid="model-url"]')!.focus());
-    await settings.evaluate(() => document.execCommand('selectAll'));
+    await settings.evaluate(($) => {
+      const field = $.el<HTMLInputElement>('[data-testid="model-url"]')!;
+      field.focus();
+      field.select();
+    });
     await settings.type('[data-testid="model-url"]', `http://localhost:${String(ollama.port)}/v1`);
     await settings.clickTestId('model-test');
     await settings.waitUntil(
@@ -449,11 +464,17 @@ describe('A model server', () => {
     const again = await app.openSettings('model');
     await again.clickTestId('model-kind-ollama');
     await again.waitUntil(($) => $.value('[data-testid="model-url"]') === 'http://localhost:11434');
-    await again.evaluate(($) => $.el('[data-testid="model-url"]')!.focus());
-    await again.evaluate(() => document.execCommand('selectAll'));
+    await again.evaluate(($) => {
+      const field = $.el<HTMLInputElement>('[data-testid="model-url"]')!;
+      field.focus();
+      field.select();
+    });
     await again.type('[data-testid="model-url"]', `http://127.0.0.1:${String(ollama.port)}`);
-    await again.evaluate(($) => $.el('[data-testid="model-name"]')!.focus());
-    await again.evaluate(() => document.execCommand('selectAll'));
+    await again.evaluate(($) => {
+      const field = $.el<HTMLInputElement>('[data-testid="model-name"]')!;
+      field.focus();
+      field.select();
+    });
     await again.type('[data-testid="model-name"]', MODEL);
     await again.clickTestId('model-save');
     await again.waitUntil(($) => $.has('[data-testid="model-saved"]'));

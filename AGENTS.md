@@ -307,7 +307,13 @@ commits by staging deliberately.
   `void`ed where the callee handles its own failure. A failure value that
   may be a plain object becomes text through `failureText` (core), not
   `String()`, which prints `[object Object]`; `no-base-to-string` flags
-  only a value typed as an object, never one typed `unknown`. Add rules in
+  only a value typed as an object, never one typed `unknown`. A switch
+  over a union names every case, so a new member fails the lint until
+  each switch handles it (`switch-exhaustiveness-check`; a `default`
+  only beside them, for input from outside), and `any` stays out of
+  typed source (`no-unsafe-*`; iOS's `process.env` is typed by
+  `apps/ios/process-env.d.ts`). Beyond @nkzw's config, `vite.config.ts`
+  lists Oxlint's rules that fit and why the rest stay off. Add rules in
   `vite.config.ts`, not on the command line: `vp lint` given several
   `--deny` flags prints nothing and exits 0. The root's own TypeScript
   (`vite.config.ts`, `knip.config.ts`, `scripts/`) is in the root

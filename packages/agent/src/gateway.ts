@@ -142,7 +142,15 @@ const planWrite = (agent: AgentRecord, name: ToolName, input: unknown) =>
       case 'delete_task': {
         return yield* planDeleteTask(agent.policy, directory, input as ToolInput<'delete_task'>);
       }
-      default: {
+      case 'find_free_slots':
+      case 'get_free_busy':
+      case 'get_request':
+      case 'list_calendars':
+      case 'list_events':
+      case 'list_task_lists':
+      case 'list_tasks':
+      case 'search':
+      case 'search_contacts': {
         return yield* AgentInvalidInputError.make({ message: `${name} is not a write.` });
       }
     }
@@ -229,7 +237,8 @@ export const requestView = (
         status: 'expired',
       };
     }
-    default: {
+    case 'blocked':
+    case 'failed': {
       return {
         error: request.error ?? { code: 'Failed', message: 'The write failed.' },
         requestId: request.id,
@@ -269,7 +278,8 @@ const settledAnswer = (request: AgentRequestRecord): Effect.Effect<unknown, Agen
         }),
       );
     }
-    default: {
+    case 'approved':
+    case 'pending': {
       return Effect.succeed(requestView(request));
     }
   }
@@ -418,7 +428,13 @@ const runRead = (agent: AgentRecord, name: ToolName, input: unknown) =>
       case 'search': {
         return yield* search(directory, input as ToolInput<'search'>);
       }
-      default: {
+      case 'create_event':
+      case 'create_task':
+      case 'delete_event':
+      case 'delete_task':
+      case 'respond_to_event':
+      case 'update_event':
+      case 'update_task': {
         return yield* AgentInvalidInputError.make({ message: `${name} is not a read.` });
       }
     }
@@ -471,7 +487,7 @@ export const decideRequest = (
       });
 
     const current = yield* requests.get(requestId);
-    if (!current || current.status !== 'pending') {
+    if (current?.status !== 'pending') {
       return current;
     }
     // Too old to answer: the sweep only runs now and then, the limit holds always.

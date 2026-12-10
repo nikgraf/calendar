@@ -101,7 +101,7 @@ const resolveCalendar = (
         : { value: { account: account.value, calendar, provider: 'google' as const, refKey } };
     }
     const account = yield* (yield* AccountRepo).get(APPLE_CALENDAR_ACCOUNT_ID);
-    if (account === undefined || account.status !== 'ok') {
+    if (account?.status !== 'ok') {
       return block('appleUnavailable', 'Apple Calendar');
     }
     const matches = (yield* calendars.list(APPLE_CALENDAR_ACCOUNT_ID)).filter(
@@ -138,7 +138,7 @@ const resolveSource = (
         : { value: { account: account.value, list, provider: 'googleTasks' as const } };
     }
     const account = yield* (yield* AccountRepo).get(APPLE_REMINDERS_ACCOUNT_ID);
-    if (account === undefined || account.status !== 'ok') {
+    if (account?.status !== 'ok') {
       return block('appleUnavailable', 'Reminders');
     }
     const matches = (yield* tasks.listLists(APPLE_REMINDERS_ACCOUNT_ID)).filter(
@@ -227,8 +227,7 @@ export const mirrorGate = (
       Effect.map(
         syncState.get(accountId, scope),
         (state) =>
-          state !== null &&
-          state.status === 'idle' &&
+          state?.status === 'idle' &&
           (!needsToken || state.syncToken !== null) &&
           state.lastSyncAt !== null &&
           nowMs - state.lastSyncAt <= MIRROR_FRESHNESS_MS,

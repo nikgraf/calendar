@@ -119,7 +119,11 @@ export const phrasesModelStatus = (
           : `Not on this ${options.device} yet.`;
       case 'declined':
         return `Not on this ${options.device} yet.`;
-      default:
+      case 'downloading':
+      case 'failed':
+      case 'unsupported':
+      case 'verifying':
+      case 'waiting':
         return lines[0] ?? '';
     }
   })();

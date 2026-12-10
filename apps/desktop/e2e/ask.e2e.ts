@@ -279,8 +279,8 @@ describe('Ask your calendar', () => {
         $.value(input) === 'standup | | next' && document.activeElement === $.el(input),
       SEARCH_INPUT,
     );
-    // A second Escape closes the search, back to the Today rail, which this
-    // narrow window hides: no panel at all.
+    // A second Escape closes the search: the panel closes, and Today stays
+    // as it was beside it.
     await cdp.pressEscape();
     await cdp.waitUntil(($) => !$.has('[data-testid="panel"]'));
   });

@@ -203,8 +203,16 @@ const traces = ($: PageKit) => $.count('[data-testid="draft-was"]');
 const blockTitle = ($: PageKit, id: string) =>
   $.el(`[data-testid="timed-event-${id}"]`)?.getAttribute('title') ?? null;
 /** A stored to-do's chip in the all-day lane, by where it stands: its day's column. */
-const chipLeft = ($: PageKit, id: string) =>
-  $.el(`[data-testid="all-day-task-${id}"]`)?.getBoundingClientRect().left ?? null;
+/**
+ * The day a to-do's lane chip stands on, counted from today's header in
+ * day columns: the week widens as the panel slides shut, so its pixels
+ * move while its day does not.
+ */
+const chipDay = ($: PageKit, id: string) => {
+  const chip = $.el(`[data-testid="all-day-task-${id}"]`)?.getBoundingClientRect();
+  const today = $.el('[data-testid="today-header"]')!.getBoundingClientRect();
+  return chip === undefined ? null : Math.round((chip.left - today.left) / today.width);
+};
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The top of the title a pane's switch is anchored on (`data-switch-anchor`). */
 const topOf = ($: PageKit, pane: string) =>
@@ -718,14 +726,15 @@ describe('The editor’s Assistant and Form views', () => {
     // (closing at once, it stood on its old day for a frame or two first).
     const atClose = await cdp.noteWhen(
       ($, _id: string) => !$.has('[data-testid="editor"]'),
-      chipLeft,
+      chipDay,
       'task-loose',
     );
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
     const shown = await atClose();
+    expect(shown).toBe(1);
     await sleep(300);
-    expect(await cdp.evaluate(chipLeft, 'task-loose')).toBe(shown);
+    expect(await cdp.evaluate(chipDay, 'task-loose')).toBe(shown);
     await expect.poll(dueDate).toBe(today.add({ days: 1 }).toString());
   });
 

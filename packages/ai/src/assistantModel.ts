@@ -182,7 +182,8 @@ export const serverNoticeCopy = (
         `${model === '' ? 'No model is chosen' : `${model} is not`} on the model server at ${place}.`,
         `Add it there, or choose another in ${settings}. The Form works meanwhile.`,
       ];
-    default:
+    case 'endpointUnreachable':
+    case undefined:
       return [
         `The model server at ${place} does not answer.`,
         `Start it, or choose another model in ${settings}. The Form works meanwhile.`,

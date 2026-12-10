@@ -47,6 +47,8 @@ export function ReminderTimeInput({
       }
       pending.current = null;
       event.preventDefault();
+      // Electron's documented way to cancel a close; Chromium's is the line above.
+      // eslint-disable-next-line typescript/no-deprecated -- Electron reads it
       event.returnValue = false;
       void commitRef.current(time).finally(() => window.close());
     };

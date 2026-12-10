@@ -280,7 +280,7 @@ export const markMatches = (
   for (let index = 0; index < text.length; index += 1) {
     const marked = marks[index]!;
     const last = pieces.at(-1);
-    if (last && last.marked === marked) {
+    if (last?.marked === marked) {
       pieces[pieces.length - 1] = { marked, text: last.text + text[index]! };
     } else {
       pieces.push({ marked, text: text[index]! });

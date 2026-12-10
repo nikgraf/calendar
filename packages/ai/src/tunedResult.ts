@@ -397,8 +397,7 @@ export const timesOf = (
     return through;
   }
   const sameTimes =
-    before !== undefined &&
-    (start === undefined) === before.isAllDay &&
+    (start === undefined) === before?.isAllDay &&
     (start === undefined ||
       (start === before.startTime && (end ?? before.endTime) === before.endTime));
   if (span > 0 && sameTimes) {

@@ -58,7 +58,7 @@ export function AppleCalendarSection() {
   if (status === null) {
     return null;
   }
-  const connected = apple !== undefined && apple.status === 'ok';
+  const connected = apple?.status === 'ok';
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
       <h2 className="font-medium">Apple Calendar</h2>

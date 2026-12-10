@@ -80,7 +80,10 @@ export const agentErrorJson = (error: AgentError): AgentErrorJson => {
         message: `The ${error.provider} provider cannot store "${error.field}". Nothing was written.`,
       };
     }
-    default: {
+    case 'Failed':
+    case 'InvalidInput':
+    case 'PermissionDenied':
+    case 'RateLimited': {
       return { code: error._tag, message: error.message };
     }
   }
@@ -98,9 +101,14 @@ export const agentErrorFromJson = (json: AgentErrorJson): AgentError => {
     case 'PermissionDenied': {
       return AgentPermissionDeniedError.make({ message: json.message, reason: 'level' });
     }
+    case 'Failed':
+    case 'NotFound':
+    case 'Unsupported':
     default: {
       // NotFound and Unsupported render their own message from fields the
       // stored form no longer has; keep the stored text verbatim instead.
+      // `default` takes a code a newer build stored: the store checks only
+      // that it is a string.
       return AgentFailedError.make({ message: json.message, tag: json.code });
     }
   }

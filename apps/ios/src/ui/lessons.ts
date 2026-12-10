@@ -54,7 +54,10 @@ export const openLesson = (
         }),
       );
       return;
-    default:
+    case 'alerts':
+    case 'contacts':
+    case 'otherDevice':
+    case 'zones':
       router.push(LESSON_PATHS[id]);
   }
 };
