@@ -374,7 +374,7 @@ was cut (pruned 2026-11-17).
   unread); this replaces #326's rejection of `@effect/tsgo`. The
   `prepare` patch (Oxlint and tsrs) takes only some versions, so it is
   pinned exactly and moves with vite-plus, by hand (#436; the pair in
-  `AGENTS.md`). `unstable-api-usage` (rpc/sql by design) is off.
+  `docs/platform-notes.md`). `unstable-api-usage` (rpc/sql by design) is off.
   Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
   past 0.76.0). Open: the Effect language-service plugin for editors.
 - **Effect's rules beyond the preset** (2026-12-09, #438) — the rules of

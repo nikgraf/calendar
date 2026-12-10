@@ -33,7 +33,7 @@ SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
   data)/Library/calendar.db`. It has no WAL file: read it live with
   `sqlite3 -readonly`, copy it live. The container path changes with every
   install, so look it up again after one.
-- Maestro needs a JDK on PATH (AGENTS.md → Commands). `xcrun simctl io
+- Maestro needs a JDK on PATH (docs/google-sync-and-testing.md → iOS e2e). `xcrun simctl io
   "$UDID" screenshot out.png` is the dependable way to look at the screen.
 - Use `pnpm exec eas` (the CLI pinned in `apps/ios`); it needs an EAS login
   (`EXPO_TOKEN` in the environment, or `pnpm exec eas login`), and
