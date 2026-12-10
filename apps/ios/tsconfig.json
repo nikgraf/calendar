@@ -148,13 +148,7 @@
         "name": "@effect/language-service",
         "overrides": [
           {
-            "include": [
-              "**/*.test.ts",
-              "**/*.test.tsx",
-              "**/*.e2e.ts",
-              "**/*.live.ts",
-              "**/apps/desktop/e2e/**/*"
-            ],
+            "include": ["**/*.test.ts", "**/*.test.tsx", "**/*.e2e.ts", "**/*.live.ts"],
             "options": {
               "diagnosticSeverity": {
                 "strictEffectProvide": "off",

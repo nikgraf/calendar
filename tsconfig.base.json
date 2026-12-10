@@ -165,7 +165,7 @@
               "**/*.test.tsx",
               "**/*.e2e.ts",
               "**/*.live.ts",
-              "**/apps/desktop/e2e/**/*"
+              "apps/desktop/e2e/**/*"
             ],
             "options": {
               "diagnosticSeverity": {

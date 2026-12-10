@@ -79,23 +79,31 @@ const effectRules = (
     .map(([rule, setting]) => [serviceName(rule, known), levelOf(setting)]);
 
 /**
- * A lint `files` glob as the service matches it: one pattern per brace
- * alternative, a trailing `**` reaching the files below it, and a path
- * anchored by `**` since the service matches it from each project's folder.
+ * A lint `files` glob (from the repository root) as the service matches it
+ * in the tsconfig that declares the plugin, whose folder its globs start
+ * from: one pattern per brace alternative, a trailing `**` reaching the
+ * files below it, and a path rebased onto that folder (a path outside it
+ * matches nothing there and is left out).
  */
-const serviceGlobs = (glob: string): ReadonlyArray<string> => {
+const serviceGlobs = (glob: string, folder: string): ReadonlyArray<string> => {
   const braces = /\{([^}]*)\}/.exec(glob);
   if (braces !== null) {
     return (braces[1] ?? '')
       .split(',')
-      .flatMap((choice) => serviceGlobs(glob.replace(braces[0], choice)));
+      .flatMap((choice) => serviceGlobs(glob.replace(braces[0], choice), folder));
   }
   const files = glob.endsWith('/**') ? `${glob}/*` : glob;
-  return [files.startsWith('**/') ? files : `**/${files}`];
+  if (folder === '' || files.startsWith('**/')) {
+    return [files];
+  }
+  return files.startsWith(`${folder}/`) ? [files.slice(folder.length + 1)] : [];
 };
 
-/** The plugin block the lint config calls for. */
-const expectedPlugin = (): Plugin => {
+/**
+ * The plugin block the lint config calls for in the tsconfig at `folder`
+ * (from the repository root; '' for the root).
+ */
+const expectedPlugin = (folder: string): Plugin => {
   const known = serviceRules();
   const lint = config.lint as OxlintConfig;
   const extended = (lint.extends ?? []).filter(
@@ -117,12 +125,13 @@ const expectedPlugin = (): Plugin => {
   );
   const overrides = (lint.overrides ?? []).flatMap((override) => {
     const rules = effectRules(override.rules, known);
-    if (rules.length === 0) {
+    const include = override.files.flatMap((glob) => serviceGlobs(glob, folder));
+    if (rules.length === 0 || include.length === 0) {
       return [];
     }
     return [
       {
-        include: override.files.flatMap(serviceGlobs),
+        include,
         options: { diagnosticSeverity: Object.fromEntries(rules) },
       },
     ];
@@ -140,15 +149,20 @@ const readTsconfig = (path: string): Tsconfig =>
   JSON.parse(readFileSync(join(root, path), 'utf8').replaceAll(/^\s*\/\/.*$/gm, '')) as Tsconfig;
 
 /**
- * The plugin a project runs: its own, or the one of the tsconfig it
- * extends (a project's own `plugins` replace an inherited list). A
- * package's tsconfig (`expo/tsconfig.base.json`) has none.
+ * The plugin a project runs and the tsconfig that declares it: its own, or
+ * the one of the tsconfig it extends (a project's own `plugins` replace an
+ * inherited list). A package's tsconfig (`expo/tsconfig.base.json`) has none.
  */
-const effectivePlugin = (path: string): Plugin | undefined => {
+const effectivePlugin = (
+  path: string,
+): { readonly declaredIn: string; readonly plugin: Plugin | undefined } | undefined => {
   const tsconfig = readTsconfig(path);
   const plugins = tsconfig.compilerOptions?.plugins;
   if (plugins !== undefined) {
-    return plugins.find((plugin) => plugin.name === '@effect/language-service');
+    return {
+      declaredIn: path,
+      plugin: plugins.find((plugin) => plugin.name === '@effect/language-service'),
+    };
   }
   const parent = tsconfig.extends;
   return parent?.startsWith('.') === true
@@ -201,13 +215,16 @@ const oxlintDirectivesOnEffectRules = (): ReadonlyArray<string> => {
 describe('Effect language service', () => {
   it('runs the Effect rules the lint runs, as errors, and no others', () => {
     // On a mismatch, the expected value is the plugin block to paste into
-    // `tsconfig.base.json` and `apps/ios/tsconfig.json`.
-    const expected = expectedPlugin();
+    // the tsconfig that declares it (`tsconfig.base.json`, or
+    // `apps/ios/tsconfig.json` with its globs from its own folder).
     const listed = projects();
     // apps/ios extends Expo's base, so it declares the block itself.
     expect(listed).toContain('apps/ios/tsconfig.json');
     for (const project of listed) {
-      expect(effectivePlugin(project), project).toEqual(expected);
+      const effective = effectivePlugin(project);
+      expect(effective, `${project} runs no Effect language service`).toBeDefined();
+      const folder = dirname(effective?.declaredIn ?? '');
+      expect(effective?.plugin, project).toEqual(expectedPlugin(folder === '.' ? '' : folder));
     }
   });
 
