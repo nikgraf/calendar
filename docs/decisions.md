@@ -386,6 +386,16 @@ was cut (pruned 2026-11-17).
   `async`, Date/JSON/timers outside an Effect), `strict-boolean-expressions`,
   `SqlSchema` per query (a Request schema each). Open:
   `strict-effect-provide` and `yield-in-call-argument` are off in tests.
+- **Oxlint's own rules beyond @nkzw's** (2026-12-09, #440) — on:
+  `no-deprecated`, `switch-exhaustiveness-check` (every case named; a
+  `default` only beside them, for outside input), `no-unsafe-*` (off in
+  plain JS and tests), `prefer-optional-chain` and 106 correctness rules
+  that find nothing yet. Rejected: `no-unnecessary-condition` (a
+  narrowing kept across an `await` makes a stale check look dead),
+  `react/no-array-index-key` (only lists whose place is their identity),
+  the style and async rules. Open: React Native's deprecated
+  `SafeAreaView` stays (`OwnSafeAreaView`); the safe-area context's view
+  pads by its provider's insets, a layout change to check on the simulator.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review

@@ -24,7 +24,8 @@ export const priorityToEventKit = (priority: TaskPriority | undefined | null): n
       return 5;
     case 'low':
       return 9;
-    default:
+    case undefined:
+    case null:
       return 0;
   }
 };

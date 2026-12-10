@@ -178,7 +178,7 @@ const mergeEventTime = (stored: EventTime, patch: unknown): EventTime => {
 };
 
 const invalidTime = (time: EventTime): boolean =>
-  time !== undefined && time.date !== undefined && time.dateTime !== undefined;
+  time?.date !== undefined && time.dateTime !== undefined;
 
 /**
  * PATCH semantics of extendedProperties: each map merges key by key into

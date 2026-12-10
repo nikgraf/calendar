@@ -37,6 +37,4 @@ export const seenLocation = (
  * the screen's last write, and only when that changed it.
  */
 export const undoTyping = (undo: LocationUndo | undefined, location: string): string | undefined =>
-  undo !== undefined && location === undo.wrote && undo.before !== location
-    ? undo.before
-    : undefined;
+  location === undo?.wrote && undo.before !== location ? undo.before : undefined;

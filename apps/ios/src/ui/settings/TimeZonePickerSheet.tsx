@@ -1,6 +1,7 @@
 import { searchTimeZones, type TimeZoneMatch, zoneSlug } from '@calendar/core';
 import { useRef, useState } from 'react';
-import { FlatList, Modal, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { OwnSafeAreaView } from '../OwnSafeAreaView.ts';
 import { SheetButton } from '../SheetButton.tsx';
 import { BOX_FONT_SCALE, groupedGround, type ThemeColors, useStyles, useTheme } from '../theme.ts';
 import { CardRow, Footer, Row } from '../GroupedList.tsx';
@@ -43,7 +44,7 @@ export function TimeZonePickerSheet({
       visible={visible}
     >
       <View style={styles.sheet}>
-        <SafeAreaView>
+        <OwnSafeAreaView>
           <View style={styles.header}>
             <SheetButton
               ground="grouped"
@@ -61,7 +62,7 @@ export function TimeZonePickerSheet({
             </Text>
             <View style={styles.headerSide} />
           </View>
-        </SafeAreaView>
+        </OwnSafeAreaView>
         <TextInput
           autoCapitalize="none"
           autoCorrect={false}

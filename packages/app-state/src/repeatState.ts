@@ -187,7 +187,7 @@ export const repeatDisplaySpec = (
   anchorIso: string,
 ): RecurrenceRuleSpec | undefined => {
   const spec = repeatSpecFrom(fields, anchorIso);
-  return spec === undefined || spec.freq !== 'weekly'
+  return spec?.freq !== 'weekly'
     ? spec
     : { ...spec, byDay: shownWeekdays(fields, anchorIso).map((weekday) => ({ weekday })) };
 };

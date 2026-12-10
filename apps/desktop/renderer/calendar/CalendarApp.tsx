@@ -807,7 +807,10 @@ function CalendarBody({
         );
         return;
       }
-      default:
+      case 'alerts':
+      case 'contacts':
+      case 'otherDevice':
+      case 'zones':
         setPanel({ id, kind: 'lesson' });
     }
   };

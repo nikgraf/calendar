@@ -99,7 +99,7 @@ const make: Effect.Effect<
   const eventsInRange = (rangeStartUtc: number, rangeEndUtc: number) =>
     Effect.gen(function* () {
       const account = yield* accountRepo.get(APPLE_CALENDAR_ACCOUNT_ID);
-      if (!account || account.status !== 'ok') {
+      if (account?.status !== 'ok') {
         return [];
       }
       return yield* readRange(rangeStartUtc, rangeEndUtc);

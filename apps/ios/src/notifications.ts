@@ -68,13 +68,8 @@ export const subscribeNotificationTaps = (
     }
   };
   const subscription = notifications.addNotificationResponseReceivedListener(take);
-  void notifications
-    .getLastNotificationResponseAsync()
-    .then((response) => {
-      take(response);
-      return notifications.clearLastNotificationResponseAsync();
-    })
-    .catch(() => undefined);
+  take(notifications.getLastNotificationResponse());
+  notifications.clearLastNotificationResponse();
   return () => subscription.remove();
 };
 

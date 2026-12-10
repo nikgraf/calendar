@@ -1524,7 +1524,7 @@ export const reseedRule = (
   recurrence: EventEditorPrefill['recurrence'],
 ): DraftThreadState => {
   const base = (state.history[0] ?? state).drafts[0];
-  if (base === undefined || base.item.kind !== 'event') {
+  if (base?.item.kind !== 'event') {
     return state;
   }
   const opened = recurrenceKey(base.item.prefill.recurrence);

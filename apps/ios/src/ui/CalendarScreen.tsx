@@ -38,11 +38,11 @@ import {
   type AccessibilityActionEvent,
   AppState,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
 import { startAssistantModel } from '../assistantRuntime.ts';
 import { startParakeet } from '../parakeetRuntime.ts';
 import { kickSync, runLocalNotifications, startSync, subscribeInvalidations } from '../backend.ts';
@@ -114,9 +114,9 @@ export function CalendarScreen() {
     // The first read starts the backend (the database, its migrations):
     // usually quicker than the orb's delay, so it seldom shows.
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <OwnSafeAreaView style={styles.safeArea}>
         <LoadingOrb label="Opening your calendar…" />
-      </SafeAreaView>
+      </OwnSafeAreaView>
     );
   }
   return (
@@ -295,7 +295,7 @@ function CalendarBody({
   const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? 'Day';
 
   return (
-    <SafeAreaView style={styles.safeArea} testID="calendar-screen">
+    <OwnSafeAreaView style={styles.safeArea} testID="calendar-screen">
       <StatusBar style="auto" />
       <View style={styles.header}>
         {/* A View, not the Text, carries the actions: VoiceOver reads a
@@ -496,7 +496,7 @@ function CalendarBody({
         <DroppedToast />
         <ConflictBanner />
       </NoticeStack>
-    </SafeAreaView>
+    </OwnSafeAreaView>
   );
 }
 

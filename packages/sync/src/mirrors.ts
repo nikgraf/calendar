@@ -271,8 +271,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
       const known = clean.get(definition.id);
       if (
         !options.force &&
-        known !== undefined &&
-        known.generation === generation &&
+        known?.generation === generation &&
         known.rev === definition.updatedAt &&
         known.today === window.today &&
         local.status?.state === 'upToDate'
@@ -514,7 +513,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
           };
         }
         const account = yield* (yield* AccountRepo).get(target.accountId);
-        if (account === undefined || account.provider !== 'google' || account.status !== 'ok') {
+        if (account?.provider !== 'google' || account.status !== 'ok') {
           return yield* MirrorCalendarError.make({
             message: 'Sign in to this Google account first.',
             reason: 'needsSignIn',
