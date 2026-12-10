@@ -1,0 +1,60 @@
+{
+  "lang": "en",
+  "tags": ["schedule", "dayplan"],
+  "today": "2027-08-20",
+  "text": "Emma & Daniel\nSaturday, September 18\nThe day at a glance\n\n2:30 pm · Guests arrive · St. Mary's Church\n3:00 pm · Ceremony · St. Mary's Church\n4:00 pm · Photos · Rose garden\n5:00 pm · Drinks reception · Holloway Barn\n6:30 pm · Dinner and speeches · Holloway Barn\n9:00 pm · First dance & party · Holloway Barn\n\nParking at the barn. Shuttle back to town at midnight.\nRSVP by August 31 to emma.daniel@example.com",
+  "events": [
+    {
+      "title": ["RSVP", "Reply"],
+      "date": "2027-08-31",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["Guests arrive"],
+      "date": "2027-09-18",
+      "start": "14:30",
+      "place": ["St. Mary's Church"],
+      "end": "15:00"
+    },
+    {
+      "title": ["Ceremony"],
+      "date": "2027-09-18",
+      "start": "15:00",
+      "place": ["St. Mary's Church"],
+      "end": "16:00"
+    },
+    {
+      "title": ["Photos"],
+      "date": "2027-09-18",
+      "start": "16:00",
+      "place": ["Rose garden"],
+      "end": "17:00"
+    },
+    {
+      "title": ["Drinks reception", "Drinks"],
+      "date": "2027-09-18",
+      "start": "17:00",
+      "place": ["Holloway Barn"],
+      "end": "18:30"
+    },
+    {
+      "title": ["Dinner and speeches", "Dinner"],
+      "date": "2027-09-18",
+      "start": "18:30",
+      "place": ["Holloway Barn"]
+    },
+    {
+      "title": ["First dance", "Party"],
+      "date": "2027-09-18",
+      "start": "21:00",
+      "place": ["Holloway Barn"]
+    },
+    {
+      "title": ["Shuttle back to town", "Shuttle"],
+      "date": "2027-09-19",
+      "start": "00:00",
+      "place": ["Holloway Barn"]
+    }
+  ]
+}

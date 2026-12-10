@@ -193,8 +193,30 @@ job's own prompt, beside find a time's. Capture runs on the same model
 (`tunedCapture.ts`, `parseCapture.ts`; a server gets `generalCapture.ts`,
 its whole dates read by the same `tunedCaptureDrafts`): the prompt's
 first line ("Events from a text as JSON."), the day list and the text,
-cut at `TUNED_CAPTURE_TEXT_CHARS` (4,000 characters, as long as a
-training row's text), asked without a schema. The answer is
+asked without a schema. A text of up to `TUNED_CAPTURE_TEXT_CHARS`
+(4,000 characters) with ten schedule rows at most is one prompt; a
+longer one, or a longer schedule, is asked a piece at a time
+(`capturePieces`: a row is a line starting with a clock time or a range
+of hours ("9–10 Uhr"), a short line with a date and one, or a day
+heading (a date, a weekday or "Day 2"), which heads an event of its own
+on a fixtures list; up to ten rows or 1,500 characters a piece, a row's
+lines kept together across blank lines, an over-long line cut). A piece
+after the first starts with the text's first lines, a line `…` and the
+heading of the day its first row falls on with the short lines under
+it, such as the day's room (a dated line before a run of rows counts, a
+time in it or not, and a title under a row that is only its time, such
+as "Saturday Night Fever", never does; one that names its day without a
+date, "Day 2", comes after the last dated heading before it), so each
+row keeps its title, place, year and day (a text
+that starts with a row has no first lines to carry); a piece the
+model fails on is skipped, and a dismissed capture asks no further
+piece. A capture reads at most `MAX_CAPTURE_CHARS` (24,000) and keeps
+`MAX_CAPTURE_EVENTS` (60), each answer `MAX_ANSWER_EVENTS` (16) in up to
+1,024 tokens. When a piece was not read, the text was cut, or more
+events were read than a capture keeps or an answer listed its 16 (its
+piece may hold more), the drafts open as a thread with a note that says
+so (`CaptureMissing`, `captureMissingNote`), never as the text's one
+event; on iOS the progress banner stops the capture. The answer is
 `{"events":[…]}`, each event in the draft's keys and written forms (its
 day as the text gives it, a last day for a stretch), and the draft's own
 code reads each as a first phrase's answer (`tunedCaptureDrafts`): an
@@ -202,7 +224,10 @@ event without a day is dropped, a date without its year counts from 30
 days back (last week's mail stays in this year), as does a whole date
 whose year the text writes only with other days (`textGivesYear`: the
 year of a mail's sent line is not its kickoff's), a place is kept only
-where the text has its words, eight events at most. Without the model a
+where the text has its words. On a day with three timed events or
+more, one the text gives no end ends where the next one starts, if that
+is two hours on at most (`slotEnds`: a schedule's row lasts until the
+next row; the model writes only what the text says). Without the model a
 paste or a share ends in the model's notice, and is pasted or shared
 again once it is here. The capture bench (`captureBench.e2e.ts`,
 `capture/`) scores the events part by part, and the training data's

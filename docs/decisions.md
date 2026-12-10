@@ -1584,6 +1584,25 @@ was cut (pruned 2026-11-17).
   bar and a tide along the sheet (the canvas's other two), a second
   audio tap, a quiet-room threshold. Open: the level under Voice
   Isolation on a phone; the iPhone's event has not run on a device.
+- **Capture reads a text in pieces, every slot an event** (2026-12-10,
+  #443) — a text past 4,000 characters or ten rows is cut where a row
+  starts (a time or a range of hours, a dated short line, a day heading,
+  "Day 2") into pieces of ten rows and 1,500 characters; a later piece
+  carries the text's first lines, the last dated heading and the room
+  under it. One call a piece, 16 events an answer, 60 a capture. Every
+  listed slot is an event and ends at the next one (Nik, 2026-12-09); a
+  full answer or an unread piece says events may be missing. Rejected:
+  one call over the whole text (v6 found 3 of 28 sessions), windows
+  with a merge. Open: to-dos and repeats from a capture.
+- **Model v7: schedules, the coming two weeks, unlisted names**
+  (2026-12-10, #443) — 25,167 rows (540 schedules in 1,624 pieces,
+  unlisted calendars and lists, the recognisers' writing, find a time
+  over two weeks); the adapter of 13,000 by held-back agreement. Both at
+  `4b92cfce`: capture finds 302 of 310 events (v6 213), find a time 141
+  of 149 without the word rules (131); phrases 502 of 546 (508) and Ask
+  104 of 111 (108), within chance. Nik chose to publish it (2026-12-10).
+  Rejected: the last adapter (1,144 to 1,148). Open: a name said in the
+  other language, long phrases' guests and reminders, bookings' parts.
 - **Capture reads an image as text first, measured** (2026-12-08,
   #424) — Vision's reading goes to the model, not the image: on v6 with
   Qwen3.5 0.8B's own vision tower, 22 drawn images read 17 right through
@@ -1595,14 +1614,13 @@ was cut (pruned 2026-11-17).
   first), the iPhone.
 - **Capture on the Assistant's model only, over several days**
   (2026-12-08, #421) — a pasted, shared or recognised text is a fourth
-  job of the app's own model: one call over 4,000 characters, events
-  written as the draft job writes them (a last day too) and read by its
-  code. Without the model capture offers the download (Nik, 2026-12-07).
-  Readings (Nik): a deadline for the person and one proposed time are
-  events, a date set for others and a choice nobody picked are not; a
-  meeting's link and the writer's own place are no place. Rejected:
-  Apple's or a served model as fallback, reading in windows. Open:
-  to-dos and repeats, longer texts.
+  job of the app's own model: events written as the draft job writes
+  them (a last day too) and read by its code. Without the model capture
+  offers the download (Nik, 2026-12-07). Readings (Nik): a deadline for
+  the person and one proposed time are events, a date set for others
+  and a choice nobody picked are not; a meeting's link and the writer's
+  own place are no place. Rejected: Apple's or a served model as
+  fallback. Open: to-dos and repeats.
 - **Capture trusts a year only where the text writes it with that date**
   (2026-12-08, #426) — a whole date the model writes keeps its year when
   the year stands on its line with that date (its day before it or in

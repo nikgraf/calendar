@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "lang": "en",
+  "tags": ["transcribed", "destination"],
+  "turns": [
+    {
+      "input": {
+        "text": "flight to zurich. monday. 6:40 am"
+      },
+      "expect": {
+        "title": "flight to zurich",
+        "weekday": 1,
+        "startTime": "06:40",
+        "endTime": "07:40",
+        "location": null
+      }
+    }
+  ]
+}

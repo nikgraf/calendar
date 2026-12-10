@@ -196,12 +196,21 @@ are in the head of `dataset.e2e.ts` and pass through.
   or a screenshot, and texts with no event; two languages; short,
   middle-length and long, 15, 10 and 4 texts a brief; four rounds, each
   drawing other names, another today and three other things to cover),
-  about 2,300 texts. It is shown no case of the capture bench.
+  about 2,300 texts, and since v7 for 180 schedule briefs (six kinds of
+  schedule, each written as it reaches the app in five ways, from rows
+  as the page reader writes them to a mail; two languages, three rounds,
+  three texts a brief). It is shown no case of the capture bench.
 - `captureLabel`: V4-Flash lists each text's events through the
   teacher's capture prompt (`captureLabel.ts`: the job and its readings
-  spelled out), on the text as the app's prompt holds it
-  (`prepareCaptureText` at `TUNED_CAPTURE_TEXT_CHARS`) and on the
-  brief's today (`captureDateOf`). `TRAIN_VOTES` answers are compared on
+  spelled out), on each prompt the app would ask of the text
+  (`capturePieces` of it at `MAX_CAPTURE_CHARS`: the whole text, or one
+  piece at a time, a row of `captureLabelled.jsonl` each with its
+  `piece`) and on the brief's today (`captureDateOf`). A label whose text
+  is no longer a prompt the app asks (`isCurrentLabel`: a change to the
+  cut) is dropped and its text asked again, and the export leaves such a
+  row out (`stale` in `stats.json`); a text labelled whole before v7 (a
+  row without `piece`) that the app still reads whole keeps its label.
+  `TRAIN_VOTES` answers are compared on
   the drafts the app would make of each (`captureVoteKey`: how many,
   their days, times and places; not their titles). A text that reads
   like a case of the capture bench, the blind ones too, is left out.
@@ -501,6 +510,73 @@ written) and 12,829 from V4-Flash (7.0 million written, 13.3 of its 17.1
 million prompt tokens read from the cache), `usage.jsonl` in
 `data-v6/`.
 
+### The eighth round (model v7)
+
+v7 reads a long text or a schedule in pieces and takes the open items
+v6 left. Its data is v6's rows with these beside them (2026-12-09):
+
+- **Schedules** (`captureGenerate`, `captureLabel`): 540 texts from 180
+  schedule briefs (270 English, 270 German), asked as the app asks them,
+  a piece at a time: 1,624 pieces, each labelled on its own with every
+  row that has a time (12,478 events). Before any was labelled, the
+  teacher got all ten open schedule cases of the capture bench with the
+  v7 prompt; v6 got none of them.
+- **v6's captures labelled again**: an answer may now hold 16 events,
+  not 8, and a text past 4,000 characters or ten rows is read in pieces.
+  The v6 texts whose answer stopped at the old cap were labelled again
+  (their rows taken out by hand before `captureLabel` ran, once), and so
+  were those now cut (189 are read in pieces). Counting a day heading as
+  a row (a fixtures list puts each match under its own day, with no time
+  at the start of a line) changed 432 texts' pieces, which were labelled
+  again too; `captureLabel` now does that on its own, and did for the
+  168 pieces the review rounds' later changes to the cut moved (a range
+  of hours as a row, "Day 2" as a day, the heading a piece carries and
+  the room under it, a row's lines kept across blank lines, a film's
+  title kept under its time). 36 answers
+  stop at the cap of 16: whole texts
+  with more events than that, where the model learns to stop as the app
+  does. The two v6 briefs that had timed out were written this time
+  (`TRAIN_TIMEOUT_SECONDS`, 600 s for the long batches).
+- **A calendar or list the person does not have** (`unlisted`, 12
+  briefs): "in my running calendar" when no such calendar is listed. The
+  teacher sometimes filed such a draft in a listed name the words never
+  say ("the shopping list" in Groceries); the export leaves those turns
+  out (`leftOutForItsName`, 9 of them). It does so in these threads
+  only: the `calendars` and `lists` briefs ask for a name said now and
+  then in the person's other language ("my work calendar" for Arbeit),
+  which no word match tells from a guess. 342 rows.
+- **Phrases as the recognisers write them** (the `transcribed` register,
+  20 briefs over ten focuses): a full stop or a comma at each pause,
+  times now as words and now as digits, a name without its accents.
+  V4-Pro followed it loosely: of 421 threads, 84 first phrases are split
+  at a pause, 107 are in lower case and only a few write a time as
+  words.
+- **Find a time over the coming two weeks, or every day but some**
+  (`coming`, 300 sentences): "in den nächsten 14 Tagen", "any day but
+  Saturday", read without the word rules. The prompt lists 14 days, so
+  no brief asks for more.
+
+In numbers: 26,492 rows, 25,167 to train on (11,148 first phrases,
+5,512 later turns, 2,485 finder sentences, 2,329 questions, 3,693
+captures) and 1,325 held back (595, 288, 132, 120, 190); 13,439 English
+and 13,053 German. The longest capture row is 1,896 tokens (median 505,
+99th percentile 1,287), after the cut's change brought one of 2,353
+under the limit; the other jobs' longest is 429, as in v6. The round's
+calls: 225 to V4-Pro (1.7 million tokens written) and 13,589 to V4-Flash
+(21.8 million written, 15.8 of its 19.9 million prompt tokens read from
+the cache), `usage.jsonl` in `data-v7/`.
+
+What it gave (the bench README, Where the models stand): capture finds
+302 of the bench's 310 events (v6 213) and times 288 (169), schedules
+186 of 190 (100), with 13 made up (18), though fewer whole texts are
+right (52 of 93, v6 56): bookings and chats lost a title, a place or
+the times. Find a time without the word rules reads the coming two
+weeks and every day but some (141 of 149, v6 131). The unlisted names
+are kept as said, and a name said in the other language broke with
+them, as the teacher's guesses warned. The phrases are level within
+chance (502 of 546, v6 508), with long phrases' guests and reminders
+the loss; Ask your calendar 104 of 111 (108).
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -659,6 +735,34 @@ find out:
   calendars or lists in the prompt 521 of 643 agree, of those without
   148 of 195.
 
+  v7's on its 1,325 held-back rows, a capture row now a piece of a
+  text (18,876 iterations):
+
+  | Adapter       | Turns (883) | Find a time (132) | Questions (120) | Captures (190) | Event count (190) |
+  | ------------- | ----------- | ----------------- | --------------- | -------------- | ----------------- |
+  | 12,000        | 673         | 104               | 87              | 92             | 153               |
+  | 12,800        | 688         | 108               | 83              | 89             | 157               |
+  | 13,000        | 694         | 109               | 92              | 92             | 161               |
+  | 13,200        | 685         | 106               | 91              | 93             | 158               |
+  | 14,000        | 683         | 108               | 91              | 97             | 158               |
+  | 15,000        | 685         | 111               | 90              | 93             | 155               |
+  | 16,000        | 699         | 107               | 88              | 95             | 152               |
+  | 17,000        | 694         | 108               | 87              | 95             | 157               |
+  | 18,000        | 695         | 108               | 89              | 97             | 153               |
+  | 18,876 (last) | 696         | 106               | 92              | 98             | 152               |
+
+  v7 is the adapter of 13,000: the most in all (1,148; the last 1,144,
+  16,000 to 18,000 1,141 and 1,142), the most questions with the last
+  and the most event counts, five turns short of the most. Its
+  neighbours, run after it, sum 1,125 and 1,133, so it stands on a
+  small peak, not a plateau. On capture's parts it is ahead of the
+  last: days 155 and 148 of 190, times 154 and 144, titles 112 and 114.
+  Every adapter fails the same two pieces of one text, sixteen talks
+  each: their titles open a quote with „ and close it with a plain ",
+  which the answer copies unescaped (broken JSON) or leaves unfinished
+  at about 2,900 characters. Of its turns asked with calendars or lists in the prompt 538 of
+  673 agree, of those without 156 of 210.
+
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
   the time and two and a half times the size.
@@ -719,7 +823,7 @@ or the build fetches a web UI.
   --adapter-path <adapter dir> --save-path <fused dir> [--check <mlx_lm.fuse's dir>]
 .venv/bin/python llama.cpp/convert_hf_to_gguf.py <fused dir> --outfile tuned-bf16.gguf --outtype bf16
 llama.cpp/build/bin/llama-quantize tuned-bf16.gguf tuned-Q4_K_M.gguf Q4_K_M
-llama.cpp/build/bin/llama-server -m tuned-Q4_K_M.gguf -c 4096 -np 1 --port 8090 --offline --reasoning off
+llama.cpp/build/bin/llama-server -m tuned-Q4_K_M.gguf -c 4096 -n 1024 -np 1 --port 8090 --offline --reasoning off
 ```
 
 Q8_0 is close to lossless against MLX at full precision (62 of 70,

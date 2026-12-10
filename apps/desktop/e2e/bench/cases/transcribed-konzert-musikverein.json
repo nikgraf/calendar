@@ -1,0 +1,18 @@
+{
+  "lang": "de",
+  "tags": ["transcribed", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Konzert im Musikverein. Am Samstag um acht."
+      },
+      "expect": {
+        "title": "konzert",
+        "weekday": 6,
+        "startTime": "20:00",
+        "endTime": "21:00",
+        "location": "musikverein"
+      }
+    }
+  ]
+}

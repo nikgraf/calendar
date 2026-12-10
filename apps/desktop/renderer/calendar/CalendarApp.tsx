@@ -404,18 +404,16 @@ function CalendarBody({
     );
   };
   // Several events found: the same thread, with a draft each (the review
-  // list the dialog used to show), and its warning when the text was cut.
+  // list the dialog used to show), and its warning when some may be missing.
   const { jobs } = useAssistant();
   const capture = useCaptureModel({
     capture: jobs.capture,
-    onMany: (prefills, truncated, notes) =>
+    onMany: (prefills, missingNote, notes) =>
       openThread(
         prefills.map((prefill) => ({ kind: 'event', prefill })),
         'From your paste',
         notes,
-        truncated
-          ? 'The text was long, so only its beginning was read — later events may be missing.'
-          : undefined,
+        missingNote,
       ),
     onSingle: (prefill, notes) =>
       openThread([{ kind: 'event', prefill }], 'From your paste', notes),

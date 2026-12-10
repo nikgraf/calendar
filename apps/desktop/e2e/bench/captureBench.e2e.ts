@@ -5,7 +5,7 @@ import { TUNED_PROMPT_RELEASE } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   CAPTURE_PIPELINES,
-  captureAsk,
+  captureAsks,
   type CaptureCaseReport,
   captureDrafts,
   type CapturePipeline,
@@ -149,34 +149,48 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('capture bench', () => {
         const { model } = recorded;
         const reports: Array<CaptureCaseReport> = [];
         for (const captureCase of cases) {
-          const asked = captureAsk(pipeline, captureCase);
-          const calls = recorded.begin();
           const started = Date.now();
-          let read: unknown;
+          const asked: Array<{
+            readonly answer: unknown;
+            readonly prompt: string;
+            readonly text: string;
+          }> = [];
           let error: string | undefined;
-          try {
-            read = await model.generateJson({ jsonSchema: asked.jsonSchema, prompt: asked.prompt });
-          } catch (error_) {
-            error = error_ instanceof Error ? error_.message : String(error_);
+          // A piece at a time, as the app asks them (`parseCapture`).
+          for (const ask of captureAsks(pipeline, captureCase)) {
+            const calls = recorded.begin();
+            try {
+              const read = await model.generateJson({
+                jsonSchema: ask.jsonSchema,
+                prompt: ask.prompt,
+              });
+              const [call] = calls;
+              asked.push({
+                answer: call === undefined ? read : call.answer,
+                prompt: call?.prompt ?? ask.prompt,
+                text: ask.text,
+              });
+            } catch (error_) {
+              error ??= error_ instanceof Error ? error_.message : String(error_);
+            }
           }
-          const [call] = calls;
-          const drafts =
-            error === undefined
-              ? captureDrafts(read, {
-                  referenceDate: captureCase.today,
-                  text: asked.text,
-                  timeZone: TIME_ZONE,
-                })
-              : undefined;
+          const drafts = captureDrafts(
+            asked.map(({ answer, text }) => ({ answer, text })),
+            { referenceDate: captureCase.today, timeZone: TIME_ZONE },
+          );
+          const [first, ...later] = asked;
           reports.push({
             ...checkCapture(captureCase.events, drafts),
-            answer: call === undefined ? read : call.answer,
+            answer: first?.answer,
             blind: captureCase.blind,
             ...(error === undefined ? {} : { error }),
             id: captureCase.id,
             lang: captureCase.lang,
             ms: Date.now() - started,
-            prompt: call?.prompt ?? asked.prompt,
+            ...(later.length > 0
+              ? { pieces: later.map(({ answer, prompt }) => ({ answer, prompt })) }
+              : {}),
+            prompt: first?.prompt ?? '',
             tags: captureCase.tags,
             text: captureCase.text,
           });

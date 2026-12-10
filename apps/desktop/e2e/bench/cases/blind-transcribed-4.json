@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "lang": "de",
+  "tags": ["transcribed", "location", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "termin beim notar am montag. um 10 uhr. in der wahringer strasse 12"
+      },
+      "expect": {
+        "title": ["termin beim notar", "notartermin", "notar"],
+        "weekday": 1,
+        "startTime": "10:00",
+        "endTime": "11:00",
+        "location": "wahringer"
+      }
+    }
+  ]
+}

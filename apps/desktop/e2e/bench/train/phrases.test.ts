@@ -35,6 +35,8 @@ import {
   V2_BRIEFS,
   V3_BRIEFS,
   V5_BRIEFS,
+  V6_BRIEFS,
+  V6_FINDER_BRIEFS,
   V4_ASK_BRIEFS,
   V4_FINDER_BRIEFS,
   wordsKey,
@@ -84,10 +86,13 @@ describe('the generator briefs', () => {
     expect(V3_BRIEFS).toBe(2 * 5 * 22 + 2 * 22 + 2 * 6 * 9 - 2 * 2);
     // v5: its own three in all six ways of writing, but for a calendar said as a to-do.
     expect(V5_BRIEFS).toBe(V3_BRIEFS + 2 * 6 * 3 - 2);
-    expect(BRIEFS).toHaveLength(V5_BRIEFS + 2 * 6 * 5);
-    // Find a time and Ask each gained one focus with v5, in every way of writing.
-    expect(FINDER_BRIEFS).toHaveLength(2 * 5 * 8 + 2 * 5);
-    expect(new Set(FINDER_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(90);
+    expect(V6_BRIEFS).toBe(V5_BRIEFS + 2 * 6 * 5);
+    // v7: its own one in all six ways of writing, then ten first focuses as the recognisers write them.
+    expect(BRIEFS).toHaveLength(V6_BRIEFS + 2 * 6 + 2 * 10);
+    // Find a time gained one focus with v5 and one with v7, in every way of writing; Ask one with v5.
+    expect(V6_FINDER_BRIEFS).toBe(2 * 5 * 8 + 2 * 5);
+    expect(FINDER_BRIEFS).toHaveLength(V6_FINDER_BRIEFS + 2 * 5);
+    expect(new Set(FINDER_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(100);
     expect(ASK_BRIEFS).toHaveLength(2 * 4 * 11 + 2 * 4);
     expect(new Set(ASK_BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(96);
     expect(new Set(BRIEFS.map((brief) => JSON.stringify(brief))).size).toBe(BRIEFS.length);
@@ -160,7 +165,7 @@ describe('the generator briefs', () => {
       language: 'de',
       register: 'recognised',
     });
-    const v6 = BRIEFS.slice(V5_BRIEFS);
+    const v6 = BRIEFS.slice(V5_BRIEFS, V6_BRIEFS);
     expect(v6[0]).toEqual({ focus: 'copyAfter', language: 'en', register: 'command' });
     expect([...new Set(v6.map((brief) => brief.focus))].sort()).toEqual([
       'copyAfter',
@@ -170,6 +175,38 @@ describe('the generator briefs', () => {
       'stretch',
     ]);
     expect(v6).toHaveLength(2 * 6 * 5);
+  });
+
+  it('keep v6’s briefs where they were, v7’s after them', () => {
+    expect(BRIEFS[V6_BRIEFS - 1]).toEqual({
+      focus: 'stretch',
+      language: 'de',
+      register: 'recognised',
+    });
+    const v7 = BRIEFS.slice(V6_BRIEFS);
+    expect(v7[0]).toEqual({ focus: 'unlisted', language: 'en', register: 'command' });
+    expect(v7.filter((brief) => brief.focus === 'unlisted')).toHaveLength(2 * 6);
+    // The recognisers' writing only from v7 on, over ten of the first focuses.
+    const transcribed = v7.filter((brief) => brief.register === 'transcribed');
+    expect(transcribed).toHaveLength(2 * 10);
+    expect(BRIEFS.slice(0, V6_BRIEFS).some((brief) => brief.register === 'transcribed')).toBe(
+      false,
+    );
+    // A calendar or a list the person does not have needs the ones they have written beside it.
+    const unlisted = BRIEFS.indexOf(v7[0]!);
+    expect(buildGeneratorPrompt(v7[0]!, unlisted, 25, NAMES)).toContain(
+      'With each thread write the calendars and the to-do lists its person has',
+    );
+    expect(buildGeneratorPrompt(transcribed[0]!, V6_BRIEFS, 25, NAMES)).toContain(
+      "written down by the phone's speech recogniser",
+    );
+    // Find a time's v7 sentences come after the earlier ones.
+    expect(FINDER_BRIEFS.slice(0, V6_FINDER_BRIEFS).some((brief) => brief.focus === 'coming')).toBe(
+      false,
+    );
+    expect(FINDER_BRIEFS.slice(V6_FINDER_BRIEFS).every((brief) => brief.focus === 'coming')).toBe(
+      true,
+    );
   });
 
   it('keep v3’s briefs where they were, v5’s after them', () => {
@@ -208,9 +245,11 @@ describe('the generator briefs', () => {
     expect(FINDER_BRIEFS.slice(0, V4_FINDER_BRIEFS).some((brief) => brief.focus === 'bare')).toBe(
       false,
     );
-    expect(FINDER_BRIEFS.slice(V4_FINDER_BRIEFS).every((brief) => brief.focus === 'bare')).toBe(
-      true,
-    );
+    expect(
+      FINDER_BRIEFS.slice(V4_FINDER_BRIEFS, V6_FINDER_BRIEFS).every(
+        (brief) => brief.focus === 'bare',
+      ),
+    ).toBe(true);
     expect(ASK_BRIEFS.slice(0, V4_ASK_BRIEFS).some((brief) => brief.focus === 'actions')).toBe(
       false,
     );
