@@ -8,9 +8,9 @@ import {
   type RailHead,
   resizeEventEnd,
 } from '@calendar/core';
-import { type RefObject, useCallback, useSyncExternalStore } from 'react';
+import { type RefObject, useCallback, useState, useSyncExternalStore } from 'react';
 import { RepeatIcon, VideoIcon } from '../ui/icons.tsx';
-import { clearPixels, headIsHeld, heldHeadZ, isCompact, layerZ } from './blockText.ts';
+import { clearPixels, headIsHeld, headOffset, heldHeadZ, isCompact, layerZ } from './blockText.ts';
 import { eventLook, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
@@ -58,6 +58,29 @@ const useHeld = (
   return useSyncExternalStore(subscribe, snapshot);
 };
 
+/** Where a rail's head is held, and the rail it is held in, in the grid's pixels. */
+const headPlace = (
+  box: PositionedBox,
+  head: RailHead,
+  hourHeight: number,
+): {
+  readonly height: number;
+  readonly lane: number;
+  readonly pin: number;
+  readonly rail: { readonly bottom: number; readonly top: number };
+} => {
+  const dayPixels = 24 * hourHeight;
+  const height = head.height * dayPixels;
+  // The lanes' heads are held one under the other.
+  const lane = Math.round(box.left / box.width);
+  return {
+    height,
+    lane,
+    pin: lane * height,
+    rail: { bottom: (box.top + box.height) * dayPixels, top: box.top * dayPixels },
+  };
+};
+
 /**
  * A rail's head: the title and the time, where the event starts. Joined
  * to its line it is one shape with it (the gap around it leaves the line
@@ -73,6 +96,7 @@ function EventHead({
   endUtc,
   eventId,
   fill,
+  grabbedAt,
   head,
   hourHeight,
   look,
@@ -90,6 +114,8 @@ function EventHead({
   eventId: string;
   /** The head's fill: its rail's, faded with it. */
   fill: string;
+  /** While its event is dragged: how far below the rail's top the head was when the drag began. */
+  grabbedAt: number | null;
   head: RailHead;
   hourHeight: number;
   look: ReturnType<typeof eventLook>;
@@ -101,14 +127,8 @@ function EventHead({
   title: string;
 }) {
   const dayPixels = 24 * hourHeight;
-  const height = head.height * dayPixels;
-  // The lanes' heads are held one under the other.
-  const lane = Math.round(box.left / box.width);
-  const pin = lane * height;
-  const held = useHeld(scrollerRef, pin, {
-    bottom: (box.top + box.height) * dayPixels,
-    top: box.top * dayPixels,
-  });
+  const { height, lane, pin, rail } = headPlace(box, head, hourHeight);
+  const held = useHeld(scrollerRef, pin, rail);
   const line = box.width * columnWidth - 2;
   // A head that stands apart from its line at the start comes back to it
   // once it is held: nothing is in its row's way there.
@@ -124,7 +144,9 @@ function EventHead({
   const gap = selected ? 'ring-2 ring-primary' : head.layer > 0 || held ? LAYER_GAP : '';
   return (
     <div
-      className={`sticky [interpolate-size:allow-keywords] motion-safe:transition-[width,margin-left] motion-safe:duration-150 ${
+      // A dragged head keeps the place on its rail it was grabbed at:
+      // sticky would hold it at the top while its event moves away.
+      className={`${grabbedAt === null ? 'sticky' : 'relative'} [interpolate-size:allow-keywords] motion-safe:transition-[width,margin-left] motion-safe:duration-150 ${
         head.joined ? 'rounded-tl-sm rounded-r-event' : 'rounded-event'
       }`}
       data-held={held ? '' : undefined}
@@ -136,7 +158,7 @@ function EventHead({
         marginLeft: inset,
         maxWidth: (1 - box.left) * columnWidth - inset - 3,
         minWidth: rest,
-        top: pin,
+        top: grabbedAt ?? pin,
         width: held ? 'max-content' : rest,
         zIndex: held ? heldHeadZ(lane) : layerZ(head.layer),
       }}
@@ -330,6 +352,7 @@ export function TimedEventBlock({
   // its head's z-index counts in, and the head would go under every
   // block drawn after the rail.
   const headed = box.head !== undefined;
+  const [headGrab, setHeadGrab] = useState(0);
   const railFill = look.declined ? fadedFill(tint.fill) : tint.fill;
   return (
     <div
@@ -363,7 +386,14 @@ export function TimedEventBlock({
         }
       }}
       onPointerCancel={drag.onPointerCancel}
-      onPointerDown={(pointerEvent) => drag.onPointerDown(event, box.id, pointerEvent, 'move')}
+      onPointerDown={(pointerEvent) => {
+        if (box.head) {
+          // Where the head is now, should this press become a drag.
+          const { height, pin, rail: extent } = headPlace(box, box.head, hourHeight);
+          setHeadGrab(headOffset(scrollerRef.current?.scrollTop ?? 0, pin, extent, height));
+        }
+        drag.onPointerDown(event, box.id, pointerEvent, 'move');
+      }}
       onPointerMove={drag.onPointerMove}
       onPointerUp={drag.onPointerUp}
       role="button"
@@ -393,6 +423,7 @@ export function TimedEventBlock({
           endUtc={previewEnd}
           eventId={event.id}
           fill={railFill}
+          grabbedAt={dragging ? headGrab : null}
           head={box.head}
           hourHeight={hourHeight}
           look={look}

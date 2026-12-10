@@ -40,6 +40,20 @@ export const headIsHeld = (
 ): boolean => scrollTop + pin > rail.top + 0.5 && scrollTop < rail.bottom;
 
 /**
+ * How far below its rail's top a head sits to stay in view: none until
+ * the grid has scrolled the rail's start past where the head is held,
+ * then as far as the scroll, and never out of the rail. What `position:
+ * sticky` does by itself; a dragged head is given it as a fixed offset.
+ */
+export const headOffset = (
+  scrollTop: number,
+  pin: number,
+  rail: { readonly bottom: number; readonly top: number },
+  height: number,
+): number =>
+  Math.min(Math.max(scrollTop + pin - rail.top, 0), Math.max(rail.bottom - rail.top - height, 0));
+
+/**
  * A held head's place in the column's stacking: over every block, a
  * selected one included, and under a drag. The first lane's is on top: a
  * head leaving with its rail slides up through the rows above it, and goes

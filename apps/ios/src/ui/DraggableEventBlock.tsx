@@ -175,6 +175,18 @@ export function DraggableEventBlock({
   // finger moves it as far as the finger would.
   const startScroll = useSharedValue(0);
   const lastTranslation = useSharedValue(0);
+  // The head stays in view while its rail runs past: how far below the
+  // rail's top that puts it, on the UI thread, with the scroll.
+  const headHeight = head?.height ?? 0;
+  const pin = head?.pin ?? 0;
+  const travelled = useDerivedValue(() =>
+    head === null ? 0 : headTravel(edgeScroll.scrollY.value, pin, { height, top }, headHeight),
+  );
+  // Where the head was when a drag took its event: it keeps that place on
+  // its rail until the event is redrawn. The drag already moves the event
+  // by what the grid scrolls under the finger; a head that followed the
+  // scroll as well would travel twice as far.
+  const grabbedTravel = useSharedValue(0);
   // Recurring instances drag too — the commit becomes a single-instance
   // override. Nothing in a calendar we cannot write moves.
   const draggable = !event.recurrence && !readOnly;
@@ -202,6 +214,7 @@ export function DraggableEventBlock({
       return;
     }
     dragging.value = kind;
+    grabbedTravel.value = travelled.value;
     drags.value += 1;
     lifted.value = withTiming(1, { duration: 120 });
     startScroll.value = edgeScroll.scrollY.value;
@@ -354,15 +367,9 @@ export function DraggableEventBlock({
     zIndex: translateY.value !== 0 || lifted.value > 0 ? 20 : restZ,
   }));
 
-  // The head stays in view while its rail runs past: on the UI thread, with
-  // the scroll. React hears only that it is held, to give it its held shape.
-  const headHeight = head?.height ?? 0;
-  const pin = head?.pin ?? 0;
+  // React hears only that the head is held, to give it its held shape.
   const headLayer = layerZ(head?.layer ?? 0);
   const heldZ = heldHeadZ(head?.lane ?? 0);
-  const travelled = useDerivedValue(() =>
-    head === null ? 0 : headTravel(edgeScroll.scrollY.value, pin, { height, top }, headHeight),
-  );
   const [headHeld, setHeadHeld] = useState(false);
   useAnimatedReaction(
     () => travelled.value > 0.5,
@@ -375,7 +382,11 @@ export function DraggableEventBlock({
   const headStyle = useAnimatedStyle(() => ({
     shadowOpacity: lifted.value * 0.3,
     transform: [
-      { translateY: translateY.value + travelled.value },
+      {
+        translateY:
+          translateY.value +
+          (dragging.value !== 0 || held.value === 1 ? grabbedTravel.value : travelled.value),
+      },
       { scale: 1 + lifted.value * 0.02 },
     ],
     zIndex:

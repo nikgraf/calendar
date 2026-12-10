@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clearPixels, headIsHeld, heldHeadZ, isCompact, layerZ } from './blockText.ts';
+import { clearPixels, headIsHeld, headOffset, heldHeadZ, isCompact, layerZ } from './blockText.ts';
 
 const HOUR = 48;
 const minutes = (count: number) => count / (24 * 60);
@@ -53,6 +53,24 @@ describe('headIsHeld', () => {
   it("holds a second lane's head a row lower, so a row sooner", () => {
     expect(headIsHeld(9 * HOUR - 36, 36, rail)).toBe(false);
     expect(headIsHeld(9 * HOUR - 35, 36, rail)).toBe(true);
+  });
+});
+
+describe('headOffset', () => {
+  // A rail from 9:00 to 13:00, its head 36 px tall.
+  const rail = { bottom: 13 * HOUR, top: 9 * HOUR };
+
+  it("is none while the head sits at its rail's start", () => {
+    expect(headOffset(8 * HOUR, 0, rail, 36)).toBe(0);
+  });
+
+  it('is how far the grid has scrolled past the start, less the row it is held in', () => {
+    expect(headOffset(10 * HOUR, 0, rail, 36)).toBe(HOUR);
+    expect(headOffset(10 * HOUR, 36, rail, 36)).toBe(HOUR + 36);
+  });
+
+  it('never leaves the rail', () => {
+    expect(headOffset(20 * HOUR, 0, rail, 36)).toBe(4 * HOUR - 36);
   });
 });
 

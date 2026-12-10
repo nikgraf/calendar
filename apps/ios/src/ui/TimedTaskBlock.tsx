@@ -22,6 +22,12 @@ import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';
 /** The title's line heights, before the text size setting scales them. */
 const TITLE_LINE = 17;
 const TITLE_LINE_COMPACT = 13;
+/**
+ * How far past the box its tap reaches: up and out to the block's corner
+ * and a little into the first line's gap, never down, where the title's
+ * second line starts and a tap opens the reminder.
+ */
+const CHECK_SLOP = { bottom: 0, left: 8, right: 4, top: 8 };
 /** U+2060: no line break on either side of it. */
 const WORD_JOINER = '\u2060';
 /** The box and the gap after it: what the title's first line leaves free at its start. */
@@ -135,7 +141,7 @@ export function TimedTaskBlock({
           done ? `Reopen reminder ${task.title}` : `Complete reminder ${task.title}`
         }
         accessibilityRole="button"
-        hitSlop={8}
+        hitSlop={CHECK_SLOP}
         onPress={onToggle}
         style={styles.check}
         testID={`timed-task-toggle-${task.id}`}

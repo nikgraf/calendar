@@ -432,7 +432,35 @@ describe('a crowded day', () => {
     expect(await cdp.evaluate(overlappingPairs, BLOCKS)).toBeGreaterThan(0);
   });
 
-  // Last: it moves an event.
+  // The last two move an event each.
+  it('moves a long event by its held head, the head under the pointer', async () => {
+    const { cdp } = app;
+    await resize(app, 560);
+    try {
+      await cdp.locate(head('next-offsite'));
+      // 15:00 at the top: the event started an hour ago, its head is held.
+      const start = await cdp.evaluate(scrollGridTo, 15 * HOUR_HEIGHT);
+      await cdp.waitUntil(held, head('next-offsite'));
+      const before = await cdp.evaluate(boxOf, head('next-offsite'));
+      const grab = { x: Math.round(before.left + 20), y: Math.round(before.top + 8) };
+      await cdp.mouse('mousePressed', grab.x, grab.y);
+      await cdp.mouse('mouseMoved', grab.x, grab.y + 6);
+      await cdp.mouse('mouseMoved', grab.x, grab.y + HOUR_HEIGHT);
+      // An hour down, the head with it: it does not stay behind at the top.
+      await cdp.waitUntilRendered(() => true);
+      const during = await cdp.evaluate(boxOf, head('next-offsite'));
+      expect(during.top - before.top).toBeCloseTo(HOUR_HEIGHT, -1);
+      await cdp.mouse('mouseReleased', grab.x, grab.y + HOUR_HEIGHT);
+      await waitFor(async () => {
+        const moved = (await readEvents(app.userDataDir)).find((row) => row.id === 'next-offsite');
+        return moved?.startUtc === besideAt(15, 0);
+      });
+      await cdp.evaluate(scrollGridTo, start);
+    } finally {
+      await resize(app, 900);
+    }
+  });
+
   it('raises a selected block over the one covering its end, so it can be resized', async () => {
     const { cdp } = app;
     await cdp.locate(block('evt-defaults'));
