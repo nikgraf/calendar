@@ -336,6 +336,14 @@ describe('A drag held at the grid edge scrolls it', () => {
     await cdp.mouse('mouseMoved', from.x, from.y + 6);
     await cdp.mouse('mouseMoved', from.x, Math.round(before.bottom) - 2);
     await scrolledUntil('>=', before.max - 1);
+    // The day ends at midnight: the block, held past it, hangs below the
+    // grid, and must not make the grid any longer to scroll on into.
+    for (let frame = 0; frame < 20; frame += 1) {
+      await cdp.waitUntilRendered(() => true);
+    }
+    const held = await grid();
+    expect(held.max).toBe(before.max);
+    expect(held.scrollTop).toBeLessThanOrEqual(before.max);
     const release = Math.round(before.bottom) - 60;
     await cdp.mouse('mouseMoved', from.x, release);
     const after = await settled();

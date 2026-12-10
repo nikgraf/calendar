@@ -10,7 +10,7 @@ import {
 } from '@calendar/core';
 import { type RefObject, useCallback, useSyncExternalStore } from 'react';
 import { RepeatIcon, VideoIcon } from '../ui/icons.tsx';
-import { clearPixels, headIsHeld, isCompact, layerZ } from './blockText.ts';
+import { clearPixels, headIsHeld, heldHeadZ, isCompact, layerZ } from './blockText.ts';
 import { eventLook, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
@@ -25,6 +25,9 @@ const NARROW_BLOCK = 48;
  * ring draws over it.
  */
 export const LAYER_GAP = 'shadow-[0_0_0_1.5px_var(--day-surface)]';
+
+/** A declined event's fill on its column: what `opacity-60` shows, as a color of its own. */
+const fadedFill = (fill: string): string => `color-mix(in srgb, ${fill} 60%, var(--day-surface))`;
 
 /** A head's title line (`leading-3`): it holds two, and a line of time under them. */
 const HEAD_LINE = 12;
@@ -69,6 +72,7 @@ function EventHead({
   dragging,
   endUtc,
   eventId,
+  fill,
   head,
   hourHeight,
   look,
@@ -84,6 +88,8 @@ function EventHead({
   dragging: boolean;
   endUtc: number;
   eventId: string;
+  /** The head's fill: its rail's, faded with it. */
+  fill: string;
   head: RailHead;
   hourHeight: number;
   look: ReturnType<typeof eventLook>;
@@ -97,7 +103,8 @@ function EventHead({
   const dayPixels = 24 * hourHeight;
   const height = head.height * dayPixels;
   // The lanes' heads are held one under the other.
-  const pin = Math.round(box.left / box.width) * height;
+  const lane = Math.round(box.left / box.width);
+  const pin = lane * height;
   const held = useHeld(scrollerRef, pin, {
     bottom: (box.top + box.height) * dayPixels,
     top: box.top * dayPixels,
@@ -123,7 +130,7 @@ function EventHead({
       data-held={held ? '' : undefined}
       data-testid={`event-head-${eventId}`}
       style={{
-        backgroundColor: tint.fill,
+        backgroundColor: fill,
         backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
         height,
         marginLeft: inset,
@@ -131,8 +138,7 @@ function EventHead({
         minWidth: rest,
         top: pin,
         width: held ? 'max-content' : rest,
-        // Over everything while held, a selected block included; under a drag.
-        zIndex: held ? 15 : layerZ(head.layer),
+        zIndex: held ? heldHeadZ(lane) : layerZ(head.layer),
       }}
     >
       <span
@@ -146,7 +152,7 @@ function EventHead({
       />
       {/* The padding is outside the wrapping column: a line wrapped into
           its second column would show in the column's own padding. */}
-      <div className="px-1 pt-px">
+      <div className={`px-1 pt-px ${look.declined ? 'opacity-60' : ''}`}>
         <div
           className="flex flex-col flex-wrap content-start overflow-hidden"
           style={{ height: room }}
@@ -319,6 +325,12 @@ export function TimedEventBlock({
   const rail = box.kind !== 'block';
   // A block a few letters wide spends its width on them, not on padding.
   const narrow = box.width * columnWidth < NARROW_BLOCK;
+  // A declined event is faded. A rail with a head fades its fill, not
+  // itself: an opacity on the rail would make it the stacking context
+  // its head's z-index counts in, and the head would go under every
+  // block drawn after the rail.
+  const headed = box.head !== undefined;
+  const railFill = look.declined ? fadedFill(tint.fill) : tint.fill;
   return (
     <div
       aria-label={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
@@ -327,7 +339,7 @@ export function TimedEventBlock({
         box.kind === 'stripe' ? 'rounded-xs' : rail ? 'rounded-sm' : 'overflow-hidden rounded-event'
       } ${rail ? '' : narrow ? 'px-[3px] py-0.5' : 'px-1.5 py-0.5'} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${
         selected ? 'ring-2 ring-primary' : ''
-      } ${look.declined ? 'opacity-60' : ''} ${
+      } ${look.declined && !headed ? 'opacity-60' : ''} ${
         dragging
           ? 'z-20 opacity-90 shadow-lg'
           : // The selected block comes to the top: a block lying over its
@@ -356,7 +368,7 @@ export function TimedEventBlock({
       onPointerUp={drag.onPointerUp}
       role="button"
       style={{
-        backgroundColor: tint.fill,
+        backgroundColor: headed ? railFill : tint.fill,
         backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
         color: tint.text,
         height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,
@@ -379,6 +391,7 @@ export function TimedEventBlock({
           dragging={dragging !== null}
           endUtc={previewEnd}
           eventId={event.id}
+          fill={railFill}
           head={box.head}
           hourHeight={hourHeight}
           look={look}

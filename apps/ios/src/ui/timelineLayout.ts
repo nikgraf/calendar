@@ -54,6 +54,17 @@ export const headTravel = (
 };
 
 /**
+ * A held head's place in the column's stacking: over every block and
+ * under a drag. The first lane's is on top: a head leaving with its rail
+ * slides up through the rows above it, and goes under the heads held
+ * there, not over their words.
+ */
+export const heldHeadZ = (lane: number): number => {
+  'worklet';
+  return 15 - Math.min(lane, 4);
+};
+
+/**
  * How wide a held head is: as wide as its words, about, and never narrower
  * than at its start or wider than the column leaves. Counted from the
  * letters: nothing here measures text before it is drawn.

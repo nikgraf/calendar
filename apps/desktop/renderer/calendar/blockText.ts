@@ -27,15 +27,25 @@ export const HEAD_MINUTES = 45;
 
 /**
  * Whether a rail's head is held at the top of the view: the grid has
- * scrolled past the rail's start and not yet past its end. `pin` is how
- * far below the view's top edge the head is held (a second lane's head
- * sits under the first's).
+ * scrolled the rail's start past where the head is held, and the rail
+ * itself is not yet out of view. `pin` is how far below the view's top
+ * edge the head is held (a second lane's head sits under the first's);
+ * the rail's end pushes it up through that row, still held, until the
+ * rail has gone.
  */
 export const headIsHeld = (
   scrollTop: number,
   pin: number,
   rail: { readonly bottom: number; readonly top: number },
-): boolean => scrollTop + pin > rail.top + 0.5 && scrollTop + pin < rail.bottom;
+): boolean => scrollTop + pin > rail.top + 0.5 && scrollTop < rail.bottom;
+
+/**
+ * A held head's place in the column's stacking: over every block, a
+ * selected one included, and under a drag. The first lane's is on top: a
+ * head leaving with its rail slides up through the rows above it, and goes
+ * under the heads held there, not over their words.
+ */
+export const heldHeadZ = (lane: number): number => 15 - Math.min(lane, 4);
 
 /** A block's place in the column's stacking: its layer, under whatever is selected or dragged. */
 export const layerZ = (layer: number): number => Math.min(layer, 9);

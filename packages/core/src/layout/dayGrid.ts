@@ -14,7 +14,8 @@ import { Temporal } from '../time/temporal.ts';
  * - Heads. A rail is a line without words, so its event starts as a block
  *   among the others, `headMinutes` long, that holds the title: the head.
  *   It takes the leftmost place in its row and reaches back to its lane,
- *   so head and line are one shape.
+ *   so head and line are one shape; of two heads in one row only the
+ *   first to start does.
  * - Overlap. A cluster still too narrow is not split further. Events that
  *   start within `NEAR_MINUTES` of each other share the width; one that
  *   starts later lies over the earlier ones, indented a step, so each
@@ -170,14 +171,15 @@ const collide = (a: Entry, b: Entry): boolean => {
 };
 
 /**
- * Each entry in the leftmost column free for it. Heads choose first, the
- * innermost lane's before the others, so a head stands next to its lane;
- * the rest follow in their order.
+ * Each entry in the leftmost column free for it. Heads choose first, in
+ * the order their rails start, so the first to start stands at its lane;
+ * of two that start together the innermost lane's does, which is the one
+ * next to the blocks. The rest follow in their order.
  */
 const columnsOf = (members: ReadonlyArray<Entry>): Map<Entry, number> => {
   const heads = members
     .filter((entry) => entry.headLane !== undefined)
-    .sort((a, b) => (b.headLane ?? 0) - (a.headLane ?? 0));
+    .sort((a, b) => a.start - b.start || (b.headLane ?? 0) - (a.headLane ?? 0));
   const columns = new Map<Entry, number>();
   for (const entry of [...heads, ...members.filter((member) => member.headLane === undefined)]) {
     const taken = new Set(
@@ -482,8 +484,9 @@ const railsFor = (
 
 /**
  * A rail's head, as the blocks' layout placed it. The first in its row
- * reaches back to its lane; a second one, whose rail starts with the
- * first's, stays where it stands.
+ * reaches back to its lane, over the line of any other rail in between;
+ * a second one, whose rail starts while the first's head runs, stays
+ * where it stands.
  */
 const headOf = (laid: Laid, railLeft: number): RailHead => {
   const joined = laid.column === 0;

@@ -304,6 +304,30 @@ describe('layoutDayColumn', () => {
       );
     });
 
+    it('joins the head of the rail that starts first, whatever its lane', () => {
+      // `offsite` has the outer lane and starts a quarter of an hour before
+      // `workshop`: its head is at its line from 9:00, not pushed to the
+      // right by a head that is not there yet.
+      const placed = byId(
+        layoutDayColumn(
+          [
+            at('offsite', '09:00', '17:00'),
+            at('workshop', '09:15', '12:00'),
+            at('meeting', '10:00', '11:00'),
+          ],
+          89,
+          45,
+        ),
+      );
+      expect(placed['offsite']!.left).toBe(0);
+      expect(placed['workshop']!.left).toBeGreaterThan(0);
+      expect(placed['offsite']!.head).toMatchObject({ joined: true, left: 0 });
+      expect(placed['workshop']!.head).toMatchObject({ joined: false });
+      expect(placed['workshop']!.head!.left).toBeCloseTo(
+        placed['offsite']!.head!.left + placed['offsite']!.head!.width,
+      );
+    });
+
     it('gives no head when none is asked for, and none to a stripe', () => {
       expect(layoutDayColumn(day, 104).every((entry) => entry.head === undefined)).toBe(true);
       const stripes = layoutDayColumn(day, 60, 45);

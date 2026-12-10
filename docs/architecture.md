@@ -1898,9 +1898,11 @@ as plain columns.
   one of time at their hour heights. A head is laid out like any block,
   with two differences: in its row it chooses its column first, so it
   stands leftmost, and it then reaches back to its own lane (`joined`),
-  which makes head and line one shape. When two rails start together only
-  the one in the lane next to the blocks is joined; the other's head
-  stands beside it.
+  which makes head and line one shape. A joined head lies over the line
+  of any other rail between it and its lane. When two heads share a row,
+  only the one whose rail starts first is joined (of two that start
+  together, the one in the lane next to the blocks); the other stands
+  beside it.
 - **Overlap**: a cluster still too narrow is not split further. Boxes
   whose starts are less than 30 minutes apart share the width; a box
   that starts later lies one `layer` over the ones it starts inside,

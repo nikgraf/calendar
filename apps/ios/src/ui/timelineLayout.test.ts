@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { blockHeights, headTravel, heldHeadWidth, HOUR_HEIGHT } from './timelineLayout.ts';
+import {
+  blockHeights,
+  headTravel,
+  heldHeadWidth,
+  heldHeadZ,
+  HOUR_HEIGHT,
+} from './timelineLayout.ts';
 
 const minutes = (count: number) => count / (24 * 60);
 
@@ -39,6 +45,19 @@ describe('headTravel', () => {
 
   it('never takes the head out of its rail', () => {
     expect(headTravel(20 * HOUR_HEIGHT, 0, rail, 42)).toBe(4 * HOUR_HEIGHT - 42);
+  });
+});
+
+describe('heldHeadZ', () => {
+  it('is over every block and under a drag', () => {
+    for (const lane of [0, 1, 4, 12]) {
+      expect(heldHeadZ(lane)).toBeGreaterThan(9);
+      expect(heldHeadZ(lane)).toBeLessThan(20);
+    }
+  });
+
+  it('puts the first lane on top, so a head leaving with its rail goes under it', () => {
+    expect(heldHeadZ(0)).toBeGreaterThan(heldHeadZ(1));
   });
 });
 

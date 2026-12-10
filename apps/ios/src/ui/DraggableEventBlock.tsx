@@ -26,7 +26,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { BOX_FONT_SCALE, useEventTint } from './theme.ts';
-import { headTravel, heldHeadWidth, pxToMinutes, SNAP_PX } from './timelineLayout.ts';
+import { headTravel, heldHeadWidth, heldHeadZ, pxToMinutes, SNAP_PX } from './timelineLayout.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 
 /**
@@ -61,6 +61,8 @@ export interface HeadPlace {
   readonly height: number;
   /** It starts at its rail's left edge: head and line draw as one shape. */
   readonly joined: boolean;
+  /** Its rail's lane, the first at the column's edge. */
+  readonly lane: number;
   readonly layer: number;
   readonly left: number;
   /** The widest it may be, held: from the rail to the column's edge. */
@@ -348,6 +350,7 @@ export function DraggableEventBlock({
   const headHeight = head?.height ?? 0;
   const pin = head?.pin ?? 0;
   const headLayer = Math.min(head?.layer ?? 0, 9);
+  const heldZ = heldHeadZ(head?.lane ?? 0);
   const travelled = useDerivedValue(() =>
     head === null ? 0 : headTravel(edgeScroll.scrollY.value, pin, { height, top }, headHeight),
   );
@@ -366,9 +369,8 @@ export function DraggableEventBlock({
       { translateY: translateY.value + travelled.value },
       { scale: 1 + lifted.value * 0.02 },
     ],
-    // Over everything while held; under a drag.
     zIndex:
-      translateY.value !== 0 || lifted.value > 0 ? 20 : travelled.value > 0.5 ? 15 : headLayer,
+      translateY.value !== 0 || lifted.value > 0 ? 20 : travelled.value > 0.5 ? heldZ : headLayer,
   }));
   const lineWidth = typeof width === 'number' ? width : 0;
   const lineLeft = typeof left === 'number' ? left : 0;
@@ -456,7 +458,8 @@ export function DraggableEventBlock({
               head.joined ? styles.headJoined : null,
               {
                 backgroundColor: tint.fill,
-                height: head.height - 2,
+                // A point short of its minutes: the gap to what starts right after it.
+                height: head.height - 1,
                 // A head that stands apart from its line at the start comes
                 // back to it once it is held.
                 left: headHeld && !head.joined ? lineLeft + lineWidth + 2 : head.left,
@@ -533,7 +536,8 @@ function HeadWords({
   time: string;
   title: string;
 }) {
-  const room = clear - 4;
+  // Inside the head's point of gap and its padding, a point above and below.
+  const room = clear - 3;
   const lines = Math.floor(room / (HEAD_TITLE_LINE * fontScale));
   return (
     <Pressable
@@ -631,7 +635,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     borderTopLeftRadius: 3,
   },
-  // A point above and below: three lines are 38 points of the head's 40.
+  // A point above and below: three lines are 38 points of the head's 41.
   headPressable: {
     flex: 1,
     paddingHorizontal: 4,

@@ -519,8 +519,11 @@ export function WeekView({
           </div>
 
           {/* Clipped, not hidden: `overflow-hidden` would make this the
-              scroller a rail's sticky head keeps to, and it never scrolls. */}
-          <div className="min-w-0 flex-1 overflow-x-clip" ref={viewportRef}>
+              scroller a rail's sticky head keeps to, and it never scrolls.
+              Clipped both ways: a block dragged past midnight hangs below
+              the grid, and what shows there makes the grid longer to
+              scroll into. */}
+          <div className="min-w-0 flex-1 overflow-clip" ref={viewportRef}>
             <div
               className="relative grid h-full"
               data-testid="week-grid"

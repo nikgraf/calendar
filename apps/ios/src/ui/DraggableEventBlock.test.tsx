@@ -201,6 +201,7 @@ const rail = (head: Partial<HeadPlace> = {}) => {
       ground: '#f8f7f4',
       height: 42,
       joined: true,
+      lane: 1,
       layer: 0,
       left: 15,
       most: 150,
@@ -232,7 +233,7 @@ describe('a rail with its head', () => {
     expect(flat(line!.props.style)).toMatchObject({ left: 15, top: 504, width: 13 });
     expect(elementsOf(line, 'Text')).toHaveLength(0);
     // The head starts where its line does: one shape with it.
-    expect(flat(head!.props.style)).toMatchObject({ height: 40, left: 15, top: 504, width: 150 });
+    expect(flat(head!.props.style)).toMatchObject({ height: 41, left: 15, top: 504, width: 150 });
     const words = elementsOf(head, 'Text').map((text) => text.props.children);
     expect(words[0]).toBe('Offsite');
     expect(words).toHaveLength(2);
@@ -265,7 +266,7 @@ describe('a rail with its head', () => {
     const { rendered } = rail({ clearHeight: 28 });
     const [, head] = elementsOf(rendered, 'Animated.View');
     const [words] = elementsOf(head, 'View');
-    expect(flat(words!.props.style)['maxHeight']).toBe(24);
+    expect(flat(words!.props.style)['maxHeight']).toBe(25);
   });
 
   it('gives a head a few letters wide all its lines for the title', () => {
@@ -273,7 +274,7 @@ describe('a rail with its head', () => {
     const [, head] = elementsOf(rendered, 'Animated.View');
     const texts = elementsOf(head, 'Text');
     expect(texts).toHaveLength(1);
-    expect((texts[0]!.props as { numberOfLines?: number }).numberOfLines).toBe(2);
+    expect((texts[0]!.props as { numberOfLines?: number }).numberOfLines).toBe(3);
   });
 
   it('draws the gap of a head that lies over others, but not along its own line', () => {

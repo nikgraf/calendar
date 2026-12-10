@@ -38,16 +38,18 @@ const headPlace = (box: PositionedBox, width: number, ground: string): HeadPlace
     return null;
   }
   const height = box.head.height * 24 * HOUR_HEIGHT;
+  const lane = Math.round(box.left / box.width);
   return {
     clearHeight: box.head.clearHeight * 24 * HOUR_HEIGHT,
     ground,
     height,
     joined: box.head.joined,
+    lane,
     layer: box.head.layer,
     left: box.head.left * width,
     most: (1 - box.left) * width - 3,
     // The lanes' heads are held one under the other.
-    pin: Math.round(box.left / box.width) * height,
+    pin: lane * height,
     width: box.head.width * width - 3,
   };
 };

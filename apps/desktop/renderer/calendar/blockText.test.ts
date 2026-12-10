@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clearPixels, headIsHeld, isCompact, layerZ } from './blockText.ts';
+import { clearPixels, headIsHeld, heldHeadZ, isCompact, layerZ } from './blockText.ts';
 
 const HOUR = 48;
 const minutes = (count: number) => count / (24 * 60);
@@ -42,9 +42,31 @@ describe('headIsHeld', () => {
     expect(headIsHeld(13 * HOUR, 0, rail)).toBe(false);
   });
 
+  it("stays held while a second lane's head is still in view, leaving with its rail", () => {
+    // Held a row down, it is pushed up through that row by its rail's end:
+    // in view until the rail itself has scrolled out.
+    expect(headIsHeld(13 * HOUR - 35, 36, rail)).toBe(true);
+    expect(headIsHeld(13 * HOUR - 1, 36, rail)).toBe(true);
+    expect(headIsHeld(13 * HOUR, 36, rail)).toBe(false);
+  });
+
   it("holds a second lane's head a row lower, so a row sooner", () => {
     expect(headIsHeld(9 * HOUR - 36, 36, rail)).toBe(false);
     expect(headIsHeld(9 * HOUR - 35, 36, rail)).toBe(true);
+  });
+});
+
+describe('heldHeadZ', () => {
+  it('is over a selected block and under a drag', () => {
+    for (const lane of [0, 1, 4, 12]) {
+      expect(heldHeadZ(lane)).toBeGreaterThan(10);
+      expect(heldHeadZ(lane)).toBeLessThan(20);
+    }
+  });
+
+  it('puts the first lane on top, so a head leaving with its rail goes under it', () => {
+    expect(heldHeadZ(0)).toBeGreaterThan(heldHeadZ(1));
+    expect(heldHeadZ(1)).toBeGreaterThan(heldHeadZ(2));
   });
 });
 

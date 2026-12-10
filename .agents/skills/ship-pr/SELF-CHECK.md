@@ -240,6 +240,15 @@ The class found in the most PRs (54), almost all by Opus.
 - iOS: can this push, present or dismiss interleave with another sheet's
   dismissal, a pending push, or a URL routed to `/`? Does `EditorHost` own
   it?
+- A changed `overflow` on a container: what did the old value clip that
+  the new one lets through, on each axis? `overflow-x: clip` leaves the
+  other axis visible, and a block dragged past midnight then made the
+  week's grid longer with every frame it scrolled.
+- A z-index that has to count among an element's cousins (a rail's head
+  between the blocks' layers): which state gives an ancestor an
+  `opacity`, a `transform` or a `filter`? Each makes that ancestor the
+  stacking context the z-index counts in. A declined event's fade put its
+  head under every block.
 
 ## Resources, upgrades and hot paths
 

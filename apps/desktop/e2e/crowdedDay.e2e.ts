@@ -1,4 +1,4 @@
-import { Account, CalendarInfo, EventRecord } from '@calendar/core';
+import { Account, Attendee, CalendarInfo, EventRecord } from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, readEvents } from './harness.ts';
 import type { PageKit } from './page.ts';
@@ -73,6 +73,55 @@ const events = [
   event('evt-handover', 'cal-client', 'Dev handover', [16, 30], [17, 15]),
 ];
 
+// A neighbouring day in the same week (yesterday on a Sunday): a long
+// event the user declined, which starts while an earlier one runs, so its
+// head lies over that one.
+const beside = new Date().getDay() === 0 ? -1 : 1;
+const besideAt = (hour: number, minute: number): number => {
+  const now = new Date();
+  return new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + beside,
+    hour,
+    minute,
+  ).getTime();
+};
+const besideEvent = (
+  id: string,
+  title: string,
+  start: readonly [number, number],
+  end: readonly [number, number],
+  declined = false,
+) =>
+  EventRecord.make({
+    accountId: 'acc-e2e',
+    ...(declined
+      ? {
+          attendees: [
+            Attendee.make({ email: 'e2e@example.com', isSelf: true, responseStatus: 'declined' }),
+          ],
+        }
+      : {}),
+    calendarId: 'cal-work',
+    endUtc: besideAt(...end),
+    etag: '"e2e"',
+    id,
+    isAllDay: false,
+    startTimeZone: zone,
+    startUtc: besideAt(...start),
+    status: 'confirmed',
+    syncedAt: 1,
+    syncStatus: 'synced',
+    title,
+    updatedAt: 1,
+  });
+const besideEvents = [
+  besideEvent('next-early', 'Breakfast briefing', [8, 30], [10, 0]),
+  besideEvent('next-declined', 'Vendor fair', [9, 15], [13, 0], true),
+  besideEvent('next-inside', 'Booth check', [10, 30], [11, 0]),
+];
+
 const seed = {
   accounts: [
     Account.make({
@@ -90,7 +139,7 @@ const seed = {
     calendar('cal-summit', 'Summit', '#6C9C88'),
     calendar('cal-client', 'Client', '#BB7770'),
   ],
-  events,
+  events: [...events, ...besideEvents],
 };
 
 const block = (id: string): string => `[data-testid="timed-event-${id}"]`;
@@ -285,6 +334,18 @@ describe('a crowded day', () => {
     } finally {
       await resize(app, 900);
     }
+  });
+
+  it('keeps the head of a declined long event over the block it starts inside', async () => {
+    const { cdp } = app;
+    await cdp.locate(head('next-declined'));
+    const early = await cdp.evaluate(boxOf, '[data-testid="timed-event-next-early"]');
+    const words = await cdp.evaluate(boxOf, head('next-declined'));
+    expect(overlap(early, words)).toBe(true);
+    // Faded like any declined event, and still on top of the earlier block.
+    expect(await cdp.evaluate(blockAtRightOf, head('next-declined'))).toBe(
+      'timed-event-next-declined',
+    );
   });
 
   it('lays a later block over the earlier ones and leaves their heads clear', async () => {
