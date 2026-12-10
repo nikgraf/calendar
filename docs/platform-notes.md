@@ -565,6 +565,68 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 
 ## Lint and type checks
 
+The rules themselves are short in AGENTS.md → Hard rules; this is what
+they mean in practice. `vite.config.ts` lists, beyond @nkzw's config,
+Oxlint's rules that fit and why the rest stay off.
+
+- **Type-aware rules** (`lint.options.typeAware`, the `typescript/*`
+  rules). `no-base-to-string` flags only a value typed as an object,
+  never one typed `unknown`, so a plain-object failure still prints
+  `[object Object]` through `String()`: use core's `failureText`. A switch
+  over a union names every case (`switch-exhaustiveness-check`); a
+  `default` goes only beside them, for input from outside. `no-unsafe-*`
+  keeps `any` out of typed source (iOS's `process.env` is typed by
+  `apps/ios/process-env.d.ts`). Source takes no type on trust:
+  `no-unsafe-type-assertion` and `no-non-null-assertion`, both off in
+  tests. Narrow with core's `isRecord`, `isOneOf`, `NonEmpty`; a lazy
+  `require` on iOS is typed by `apps/ios/native-require.d.ts`, a DOM
+  target by `isElement` (`@nkzw/no-instanceof` refuses `instanceof`).
+- **`vp lint` given several `--deny` flags prints nothing and exits 0.**
+  Add rules in `vite.config.ts`.
+- **The root's own TypeScript** (`vite.config.ts`, `knip.config.ts`,
+  `scripts/`) is in the root `tsconfig.json`: outside a tsconfig the
+  type-aware linter uses TypeScript's non-strict defaults and calls a
+  needed `!` unnecessary.
+- **Effect's rules** (`@effect/tsgo`'s recommended preset, every one an
+  error, plus the rules beyond it that fit). `lazy-effect`: a fake reads
+  its state inside the Effect (`Effect.sync`), never when it is built,
+  and an implementation does no work outside it (`Effect.suspend`).
+  `new-schema-class`: Schema classes carry a brand
+  (`Schema.Class<X, { readonly brand: unique symbol }>`), so one is built
+  with `X.make(...)` (it checks the fields as `new` does and hands back an
+  instance it is given unchanged), never an object literal or a spread.
+- **The rules run only once `effect-tsgo patch --oxlint --tsrs`** (the
+  root `prepare`, run by `pnpm install`) has patched the Oxlint that
+  vite-plus bundles and tsrs, its type-aware linter since vite-plus 1.7.
+  An unpatched Oxlint fails `vp check` with "Unknown plugin:
+  'effecttsgo'", an unpatched tsrs with "unknown rule: effecttsgo/…". Each
+  `@effect/tsgo` release patches only some versions (its README,
+  "Supported Package Versions"), so it moves with vite-plus, by hand:
+  0.76.0 takes vite-plus 1.9's Oxlint 1.96 and tsrs 7.1.0-beta.tsrs7, and
+  Oxlint 1.97 (vite-plus 1.10) waits for a release that names it.
+- **The Effect language service runs the lint's Effect rules** for
+  agents and editors: the `@effect/language-service` plugin in
+  `tsconfig.base.json` (repeated in `apps/ios/tsconfig.json`, which
+  extends Expo's base; a project's own `plugins` replace inherited ones)
+  turns on exactly the Effect rules the lint holds as errors, with its
+  per-file overrides, whose globs start from the declaring tsconfig's
+  folder. `scripts/effectLanguageService.test.ts` derives both blocks
+  from `vite.config.ts` and prints them on a mismatch: change a rule
+  there, then paste. Claude Code loads the server from
+  `.claude/skills/effect-language-service/` once the folder is trusted:
+  the errors after each edit, and an `LSP` tool that hovers, jumps and
+  finds references on Effect-aware types (an Effect's Success, Failure
+  and Requirements), through `scripts/effect-language-server.ts` (see
+  Shell and tooling: tsgo pushes no file diagnostics). Codex's
+  `PostToolUse` hook (`.codex/hooks.json`) runs
+  `scripts/effect-diagnostics-hook.ts` after each `apply_patch`: the
+  Effect-patched `tsc` on each project the patch touched. The
+  `@effect-diagnostics-next-line` directive is read by the lint, the
+  server and the hook; an `oxlint-disable` naming an `effecttsgo/` rule
+  hides it from the lint only, and the test fails on one.
+- **`useLatest`** (`packages/app-state/src/latest.ts`) exists because
+  writing `ref.current = value` during render fails the React Compiler
+  rules below.
 - **Lint refuses some React patterns** (the React Compiler's rules):
   `Date.now()` or `new Date()` inside a component, handlers included (put
   that logic in a store module read with `useSyncExternalStore`:
@@ -604,10 +666,6 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   `apply_patch`, and `tool_input.command` is the patch's text (`*** Update
   File: <path>` lines); only `hookSpecificOutput.additionalContext`
   reaches the model.
-- **Codex reads only the first 32 KB of `AGENTS.md`** (its
-  `project_doc_max_bytes`, with a warning in `codex exec`'s log): the
-  file has been past that since before 2026-12-10, so the end of it
-  never reaches a Codex session.
 - **zsh does not word-split `$VAR`**: `env $COMMON …` passed one giant
   assignment, so `MODEL_BENCH` was not "1" and the bench skipped itself
   silently. `export` the variables instead.

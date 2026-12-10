@@ -148,6 +148,15 @@ was cut (pruned 2026-11-17).
 
 ## CI and dependencies
 
+- **AGENTS.md fits what Codex reads** (2026-12-10, #445) — Codex reads
+  only the first 32 KiB of `AGENTS.md`, and at 41.8 KB every Codex
+  session missed its last sections. The file keeps each rule short and
+  points to the deep doc that holds the mechanism;
+  `scripts/agentsSize.test.ts` fails past 30 KiB. Rejected: raising
+  `project_doc_max_bytes`, which every machine and review script would
+  have to set while the file kept growing. Open: nothing reads the deep
+  docs whole, so their size has no cap.
+
 - **Desktop UI property exploration** (2026-11-18, #356) — run bounded
   Bombadil exploration as a required step in the existing desktop CI job,
   replacing #354's initial opt-in CI policy after local validation.
@@ -374,10 +383,10 @@ was cut (pruned 2026-11-17).
   unread); this replaces #326's rejection of `@effect/tsgo`. The
   `prepare` patch (Oxlint and tsrs) takes only some versions, so it is
   pinned exactly and moves with vite-plus, by hand (#436; the pair in
-  `AGENTS.md`). `unstable-api-usage` (rpc/sql by design) is off.
+  `docs/platform-notes.md`). `unstable-api-usage` (rpc/sql by design) is off.
   Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
   past 0.76.0).
-- **The Effect language service for agents** (2026-12-10, #PR) — the
+- **The Effect language service for agents** (2026-12-10, #446) — the
   `@effect/language-service` plugin runs the lint's Effect rules as
   errors, no others (a test holds it to `vite.config.ts`); Claude Code
   gets the server as a plugin under `.claude/skills/` behind a relay

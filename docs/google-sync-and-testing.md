@@ -1124,8 +1124,12 @@ sets `CALENDAR_REMINDERS=off`, `CALENDAR_CONTACTS=off`,
 (a spec's `parakeet: 'fixture'` keeps it in memory, its download done at once
 and nothing loaded) and `CALENDAR_UPDATER=off` (no run asks GitHub for a
 new version; a spec's `updater: { offer }` finds that version downloaded at
-launch and Restart leaves a file in the profile, `updater.e2e.ts`), points `CALENDAR_SETTINGS_FILE` and
-`CALENDAR_AGENT_SOCKET` under the temp profile (a spec that exports
+launch and Restart leaves a file in the profile, `updater.e2e.ts`) and
+`CALENDAR_CAMERA=off`, points `CALENDAR_SETTINGS_FILE`,
+`CALENDAR_AGENT_SOCKET` and `CALENDAR_COMMAND_DIR` (where Settings ›
+Agents links the `solunivo` command) under the temp profile — HOME is
+not isolated, and a run must never touch a developer's `~/.solunivo` or
+`/usr/local/bin` (a spec that exports
 Assistant sessions names its file in `CALENDAR_SESSIONS_EXPORT`: no save
 dialog under CDP), sets
 `CALENDAR_E2E_INPUT=cdp`, and passes Chromium's `--use-mock-keychain`, so
@@ -1835,8 +1839,28 @@ EventKit and remove the account again. The fixture also lists a second,
 signed-out account (`imported@example.com`, no token, never synced):
 its row makes the Settings root scroll, as it does for anyone with two
 accounts — Back to such a root once froze iOS 26 (flow 21; see
-decisions.md, "No large title in iOS Settings"). Maestro needs a JDK on PATH
-(Apple's `/usr/bin/java` stub is not one; see AGENTS.md). Step-by-step
+decisions.md, "No large title in iOS Settings").
+
+Running the flows locally (`pnpm test:e2e:ios`) needs the installed dev
+client (`pnpm --filter @calendar/ios ios`, or the EAS simulator build —
+`distribution.md`), Metro (`pnpm --filter @calendar/ios start`) and the
+Maestro CLI at the version CI pins (`MAESTRO_VERSION` in
+`.github/workflows/ci.yml`), installed from its release zip as CI's
+"Install Maestro" step does (Homebrew's tap installs the latest release
+instead). Maestro needs a JDK 17 or later on PATH or in `JAVA_HOME`;
+Apple's `/usr/bin/java` stub is not one (with Homebrew,
+`brew install openjdk`, then `JAVA_HOME=$(brew --prefix openjdk)`). To
+match CI's bundle, start Metro with `EXPO_PUBLIC_CALENDAR_GOOGLE=fixture
+EXPO_PUBLIC_CALENDAR_MODEL=fixture EXPO_PUBLIC_CALENDAR_ONBOARDING=off
+EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off`. The other bundle switches:
+`EXPO_PUBLIC_CALENDAR_GEO=off` (on in CI) keeps MapKit's network out,
+and only the local `14-location` and `30-place-map` flows use the real
+one; a bundle on the
+fixture model leaves Parakeet out unless
+`EXPO_PUBLIC_CALENDAR_PARAKEET=fixture`; the live bundle sets
+`EXPO_PUBLIC_CALENDAR_NOTIFICATIONS=off` too, since its flows create
+real tasks. Flows and `simctl` grants name the dev variant's id,
+`com.solunivo.app.dev`. Step-by-step
 simulator work (CI's job run locally, a clean app state, a race hunt, a
 recording) is the `ios-simulator` skill; the React Native and Metro
 behaviour behind odd failures (a tap eaten after a row removal, stale JS
