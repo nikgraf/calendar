@@ -1027,7 +1027,7 @@ const askContextFor = (plan: Readonly<Record<string, unknown>>, today: string): 
       name === undefined
         ? []
         : [
-            new CalendarInfo({
+            CalendarInfo.make({
               accessRole: 'owner',
               accountId: 'training',
               colorHex: '#4285f4',

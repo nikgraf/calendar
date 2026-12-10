@@ -40,7 +40,7 @@ const placeEvent = (event: EventRecord, nowMs: number, today: string, zone: stri
       ? dayStart(event.startDate, zone)
       : event.startUtc,
   row: {
-    hit: new EventSearchHit({ event, repeating: event.recurringEventId !== undefined }),
+    hit: EventSearchHit.make({ event, repeating: event.recurringEventId !== undefined }),
     kind: 'event',
   },
   upcoming: isNotOver(event, nowMs, today),

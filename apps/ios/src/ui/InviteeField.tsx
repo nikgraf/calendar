@@ -22,7 +22,7 @@ const statusColor = (colors: ThemeColors): Record<Attendee['responseStatus'], st
 
 const contactsStatus = (): Promise<string> =>
   Effect.runPromise(
-    iosContactsClient.status().pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
+    iosContactsClient.status.pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
   );
 
 /**
@@ -121,7 +121,6 @@ export function InviteeField({
           accessibilityLabel="Invitees"
           autoCapitalize="none"
           autoCorrect={false}
-          blurOnSubmit={false}
           keyboardType="email-address"
           onBlur={addTyped}
           onChangeText={(next) => {
@@ -143,6 +142,8 @@ export function InviteeField({
           placeholderTextColor={colors['text-secondary']}
           returnKeyType="done"
           style={styles.input}
+          // Return adds the address and keeps the keyboard up for the next.
+          submitBehavior="submit"
           testID="invitee-input"
           value={text}
         />

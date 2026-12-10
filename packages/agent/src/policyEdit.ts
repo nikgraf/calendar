@@ -92,7 +92,7 @@ export const mcpConfigSnippet = (relay: RelayCommand, token: string): string =>
     {
       mcpServers: {
         // In the order people expect to read it: command, args, env.
-        [relay.name]: Object.fromEntries([
+        [relay.name]: Object.fromEntries<unknown>([
           ['command', relay.command],
           ['args', [...relay.args, 'mcp']],
           ['env', { SOLUNIVO_AGENT_TOKEN: token }],

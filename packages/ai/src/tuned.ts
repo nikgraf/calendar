@@ -1,3 +1,4 @@
+import { isRecord } from '@calendar/core';
 import { namedAmong, shownNames, type TunedContainers } from './containerNames.ts';
 import type { LanguageModel } from './model.ts';
 import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
@@ -62,9 +63,6 @@ const ORDER = [
 ] as const;
 
 const REPEAT_ORDER = ['freq', 'interval', 'byDay', 'except', 'count', 'untilDate'] as const;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Nothing to write: a part that is absent, empty, or a flag that is off. */
 const isBlank = (value: unknown): boolean =>

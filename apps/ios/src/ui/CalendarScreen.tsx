@@ -23,6 +23,7 @@ import {
 } from '@calendar/app-state';
 import {
   DAY_SWIPE_BUFFER,
+  isNonEmpty,
   makeColorLookup,
   Temporal,
   TWO_DAY_SWIPE_BUFFER,
@@ -38,11 +39,11 @@ import {
   type AccessibilityActionEvent,
   AppState,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
 import { startAssistantModel } from '../assistantRuntime.ts';
 import { startParakeet } from '../parakeetRuntime.ts';
 import { kickSync, runLocalNotifications, startSync, subscribeInvalidations } from '../backend.ts';
@@ -114,9 +115,9 @@ export function CalendarScreen() {
     // The first read starts the backend (the database, its migrations):
     // usually quicker than the orb's delay, so it seldom shows.
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <OwnSafeAreaView style={styles.safeArea}>
         <LoadingOrb label="Opening your calendar…" />
-      </SafeAreaView>
+      </OwnSafeAreaView>
     );
   }
   return (
@@ -295,7 +296,7 @@ function CalendarBody({
   const viewLabel = VIEWS.find((entry) => entry.id === view)?.label ?? 'Day';
 
   return (
-    <SafeAreaView style={styles.safeArea} testID="calendar-screen">
+    <OwnSafeAreaView style={styles.safeArea} testID="calendar-screen">
       <StatusBar style="auto" />
       <View style={styles.header}>
         {/* A View, not the Text, carries the actions: VoiceOver reads a
@@ -446,44 +447,46 @@ function CalendarBody({
               timeZone={timeZone}
             />
           ) : null}
-          <DayTimeline
-            birthdays={birthdays}
-            buffer={buffer}
-            colorOf={colorOf}
-            days={days}
-            events={events}
-            isEventReadOnly={isEventReadOnly}
-            isTaskReadOnly={isTaskReadOnly}
-            listColorOf={listColorOf}
-            onBirthdayPress={host.openBirthday}
-            onCreateSlot={(date, times) =>
-              host.editEvent({ initialDate: date, initialTimes: times })
-            }
-            onEventPress={host.openEvent}
-            onFoldPress={host.openTaskFold}
-            onNavigate={panByDays}
-            onSelectDay={(day) => {
-              setFocused(day);
-              changeView('day');
-            }}
-            onTaskPress={host.openTask}
-            onToggleTask={(task) =>
-              void mutations.completeTask({
-                accountId: task.accountId,
-                status: task.status === 'completed' ? 'needsAction' : 'completed',
-                taskId: task.id,
-                taskListId: task.listId,
-              })
-            }
-            overdue={overdue}
-            revealKey={revealKey}
-            revealMinute={revealMinute}
-            secondaryZones={secondaryZones}
-            selected={focused}
-            tasks={tasks}
-            timeZone={timeZone}
-            today={today}
-          />
+          {isNonEmpty(days) ? (
+            <DayTimeline
+              birthdays={birthdays}
+              buffer={buffer}
+              colorOf={colorOf}
+              days={days}
+              events={events}
+              isEventReadOnly={isEventReadOnly}
+              isTaskReadOnly={isTaskReadOnly}
+              listColorOf={listColorOf}
+              onBirthdayPress={host.openBirthday}
+              onCreateSlot={(date, times) =>
+                host.editEvent({ initialDate: date, initialTimes: times })
+              }
+              onEventPress={host.openEvent}
+              onFoldPress={host.openTaskFold}
+              onNavigate={panByDays}
+              onSelectDay={(day) => {
+                setFocused(day);
+                changeView('day');
+              }}
+              onTaskPress={host.openTask}
+              onToggleTask={(task) =>
+                void mutations.completeTask({
+                  accountId: task.accountId,
+                  status: task.status === 'completed' ? 'needsAction' : 'completed',
+                  taskId: task.id,
+                  taskListId: task.listId,
+                })
+              }
+              overdue={overdue}
+              revealKey={revealKey}
+              revealMinute={revealMinute}
+              secondaryZones={secondaryZones}
+              selected={focused}
+              tasks={tasks}
+              timeZone={timeZone}
+              today={today}
+            />
+          ) : null}
         </>
       )}
 
@@ -496,7 +499,7 @@ function CalendarBody({
         <DroppedToast />
         <ConflictBanner />
       </NoticeStack>
-    </SafeAreaView>
+    </OwnSafeAreaView>
   );
 }
 

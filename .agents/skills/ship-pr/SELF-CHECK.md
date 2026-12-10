@@ -65,6 +65,10 @@ The class found in the most PRs (54), almost all by Opus.
   `finally` after a hang never ran Delete)?
 - Adding a test id: did you search existing specs for selectors that rely
   on its absence, such as `:not([data-testid])`, and update those consumers?
+- An `expect` that looks once at something a timer is about to change
+  (the fixture microphone's 800 ms of quiet before its tone, a toast on
+  its way out): does everything before it fit into that window on a slow
+  runner? Wait for the state where it lasts instead (#435).
 
 - A cache of rows in the backend (the search corpus): which write
   changes what it holds without a key it listens to? Removing an account
@@ -116,6 +120,10 @@ The class found in the most PRs (54), almost all by Opus.
   write's reach agree?
 - Does each call get its own time budget, started when the call starts,
   and does a timeout keep what already finished?
+- A new signal read off data another path consumes (the microphone's
+  level beside the recogniser's audio): does it read all that path reads
+  (every channel, every row)? "Nothing there" from a part of it is a
+  false alarm: the iPhone's level read the first channel alone (#435).
 - Where code drops a part of a request it cannot read (a date the reader
   does not know, words not said, a name nothing is called): does the
   rest then answer a wider question, stated as fact? Ask counted "since

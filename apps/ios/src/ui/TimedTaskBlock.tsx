@@ -20,6 +20,7 @@ import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';
 export function TimedTaskBlock({
   compact,
   dimmed,
+  dueTime,
   layerGap,
   left,
   listColor,
@@ -34,6 +35,8 @@ export function TimedTaskBlock({
   compact: boolean;
   /** This block is the one being dragged. */
   dimmed: boolean;
+  /** The task's time of day, the one its block is placed by. */
+  dueTime: string;
   /** The column's color when the block lies over earlier ones: a line of it sets the block apart. */
   layerGap: string | null;
   left: DimensionValue;
@@ -53,7 +56,7 @@ export function TimedTaskBlock({
   const marker = priorityMarker(task.priority);
   const repeats = taskRepeats(task);
   const label = `${marker ? `${marker} ` : ''}${task.title}${repeats ? ` ${REPEAT_MARKER}` : ''}`;
-  const dueLabel = formatPlainTime(task.dueTime!);
+  const dueLabel = formatPlainTime(dueTime);
 
   return (
     <View

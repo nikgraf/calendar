@@ -80,10 +80,11 @@ export interface OpenModelRuntime {
 export const loadOpenModelRuntime = (): OpenModelRuntime | undefined => {
   try {
     /* eslint-disable typescript/no-require-imports -- deliberate: see above */
-    const { TurboModuleRegistry } = require('react-native') as typeof import('react-native');
+    const { TurboModuleRegistry } = require('react-native');
     if (TurboModuleRegistry.get('RNLlama') === null) {
       return undefined;
     }
+    // eslint-disable-next-line typescript/no-unsafe-type-assertion -- OpenModelRuntime passes its params as plain records, which llama.rn's own param types are narrower than; the runtime takes the same objects
     return require('llama.rn') as OpenModelRuntime;
     /* eslint-enable typescript/no-require-imports */
   } catch {

@@ -34,7 +34,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
       today.add({ days: 1 }).toString(),
       today.add({ months: 1 }).toString(),
     ];
-    const googleSeed = new TaskRecord({
+    const googleSeed = TaskRecord.make({
       accountId: 'acc-bombadil-tasks',
       dueDate: dates[0],
       id: 'bombadil-google-seed',
@@ -45,7 +45,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
       title: 'Original Google task',
       updatedAt: 1,
     });
-    const reminderSeed = new TaskRecord({
+    const reminderSeed = TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: dates[0],
       dueTime: '14:00',
@@ -60,7 +60,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
     const app = await launchApp(
       {
         accounts: [
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: 'bombadil@example.com',
@@ -69,7 +69,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
             status: 'ok',
             tasksEnabled: true,
           }),
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: '',
@@ -80,7 +80,7 @@ it.runIf(process.env['BOMBADIL'] === '1')(
           }),
         ],
         calendars: [
-          new CalendarInfo({
+          CalendarInfo.make({
             accessRole: 'owner',
             accountId: 'acc-bombadil-tasks',
             colorHex: '#3b82f6',
@@ -95,14 +95,14 @@ it.runIf(process.env['BOMBADIL'] === '1')(
         deviceSettings: { timeZones: { primary: 'UTC', zones: ['device', 'UTC'] } },
         events: [],
         taskLists: [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: 'acc-bombadil-tasks',
             id: 'list-bombadil',
             isVisible: true,
             provider: 'google',
             title: 'Google Tasks',
           }),
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: APPLE_REMINDERS_ACCOUNT_ID,
             id: 'reminders-bombadil',
             isVisible: true,

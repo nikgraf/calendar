@@ -1,19 +1,249 @@
 import { recommended } from '@effect/tsgo/oxlint-presets';
 import nkzw from '@nkzw/oxlint-config';
 import { defineConfig } from 'vite-plus';
+import type { OxlintConfig } from 'vite-plus/lint';
 
 // Effect's recommended rules (@effect/tsgo, which `prepare` patches into the
 // Oxlint and the type-aware linter, tsrs, that vite-plus bundles), every one
 // an error: the preset makes most of them warnings, and `vp check` passes on
 // warnings.
+//
+// Beyond the preset, the rules of Effect's other presets that hold Effect
+// code to Effect's own tools, also errors. Left off: the ones that would
+// put Effect into plain code, which stays plain TypeScript here (Effect's
+// Array/String/Record/Number over the built-ins, no `async`, no `new
+// Promise`, Date/JSON/timers/console/fetch/random/uuid/`process.env` or a
+// Node built-in outside an Effect, `schema-sync`, a pipeable overload on
+// every exported helper), `strict-boolean-expressions` (a truthiness check
+// is fine in plain code), `missed-pipeable-opportunity` (a nested schema
+// constructor reads well as it is), `api-stability-leak` (the same unstable
+// modules as `unstable-api-usage`, below), `prefer-barrel-import` and
+// `prefer-namespace-import` (no package list: `import { Effect } from
+// 'effect'` is the style) and the deprecated `prefer-schema-over-json`.
+const effectBeyondPreset = [
+  // Effect code: the failure a caller can name, the error type, concurrency.
+  'effecttsgo/any-unknown-in-error-context',
+  'effecttsgo/effect-try-without-catch',
+  'effecttsgo/extends-native-error',
+  'effecttsgo/instance-of-schema',
+  'effecttsgo/missing-concurrency-option',
+  'effecttsgo/unsafe-effect-type-assertion',
+  // Inside an Effect, its own services: Clock and DateTime, Schema's JSON,
+  // Random, Effect.sleep, Effect.log, Config, the HTTP client.
+  'effecttsgo/crypto-random-uuid-in-effect',
+  'effecttsgo/global-console-in-effect',
+  'effecttsgo/global-date-in-effect',
+  'effecttsgo/global-fetch-in-effect',
+  'effecttsgo/global-json-in-effect',
+  'effecttsgo/global-random-in-effect',
+  'effecttsgo/global-timers-in-effect',
+  'effecttsgo/process-env-in-effect',
+  'effecttsgo/promise-all-in-effect',
+  'effecttsgo/promise-race-in-effect',
+  // Services, layers and errors.
+  'effecttsgo/deterministic-keys',
+  'effecttsgo/lazy-effect',
+  'effecttsgo/missing-effect-service-dependency',
+  'effecttsgo/prefer-schema-tagged-error',
+  'effecttsgo/provide-merge-all-to-array',
+  'effecttsgo/service-not-as-class',
+  'effecttsgo/strict-effect-provide',
+  // Schema and sql.
+  'effecttsgo/new-schema-class',
+  'effecttsgo/prefer-schema-type-property',
+  'effecttsgo/schema-union-of-literals',
+  'effecttsgo/sql-tagged-row-type-to-sql-schema',
+  'effecttsgo/type-union-to-schema-union',
+  // Generators and pipes.
+  'effecttsgo/effect-do-notation',
+  'effecttsgo/for-loop-push-to-for-each',
+  'effecttsgo/map-map-error-to-map-both',
+  'effecttsgo/nested-effect-gen-yield',
+  'effecttsgo/unnecessary-arrow-block',
+  'effecttsgo/yield-in-call-argument',
+];
 const effect = {
   ...recommended,
-  rules: Object.fromEntries(
-    Object.entries(recommended.rules ?? {}).map(([rule, level]) => [
-      rule,
-      level === 'warn' ? 'error' : level,
-    ]),
-  ),
+  rules: {
+    ...Object.fromEntries(
+      Object.entries(recommended.rules ?? {}).map(([rule, level]) => [
+        rule,
+        level === 'warn' ? 'error' : level,
+      ]),
+    ),
+    ...Object.fromEntries(effectBeyondPreset.map((rule) => [rule, 'error' as const])),
+  },
+};
+
+// Oxlint's own rules beyond @nkzw's config, which switches the correctness
+// category off and picks its rules one by one. First the ones that find
+// bugs here: a deprecated API, a switch that leaves out a case of its
+// union (every case is named, so a new one fails until each switch
+// handles it), `any` reaching typed code, and a type taken on trust: an
+// `as` that narrows without looking (`no-unsafe-type-assertion`) or a `!`
+// (`no-non-null-assertion`). Source checks instead: a Schema decode at the
+// boundary, a guard (`isRecord`, `isOneOf`, `NonEmpty` in core's
+// `guards.ts`), or a type that proves it; a disable says why the types
+// can't. The `any` rules and these two are off where everything is
+// `any` or a wrong guess fails on its own (tests), below. Then the
+// correctness rules that find nothing today, kept so nothing slips in (a
+// focused or skipped test among them).
+//
+// Left off: the rules that would put a style on plain code
+// (`strict-boolean-expressions`; `prefer-nullish-coalescing`, since
+// `str || fallback` means '' too), that misread this code, or that fight
+// its async-free Effect style (`promise-function-async`, `require-await`,
+// `no-await-in-loop`). Misreading it:
+// - `no-unnecessary-condition` keeps a narrowing across an `await`, so it
+//   calls the check after one dead (`if (stopped)` once a request
+//   answers), and trusts the types over the runtime a polyfill probes;
+// - `react/no-array-index-key` finds only lists whose place is their
+//   identity: an append-only thread, a text's pieces, a month's slots;
+// - `no-misused-spread` flags `X.make({ ...x, field })`, how a Schema
+//   class is updated;
+// - Vitest's `valid-expect` and `no-standalone-expect` don't know
+//   `expect(value, message)` or `it.effect`'s generators;
+// - `exhaustive-effect-dependencies` flags the deliberate triggers
+//   `react/exhaustive-deps` accepts.
+const oxlintBeyondNkzw = [
+  // Find bugs here.
+  'typescript/no-deprecated',
+  'typescript/no-non-null-assertion',
+  'typescript/no-unsafe-argument',
+  'typescript/no-unsafe-assignment',
+  'typescript/no-unsafe-call',
+  'typescript/no-unsafe-member-access',
+  'typescript/no-unsafe-return',
+  'typescript/no-unsafe-type-assertion',
+  'typescript/prefer-optional-chain',
+  'typescript/switch-exhaustiveness-check',
+  // Nothing to find today.
+  'block-scoped-var',
+  'no-caller',
+  'no-eval',
+  'no-extend-native',
+  'no-iterator',
+  'no-unassigned-vars',
+  'no-unneeded-ternary',
+  'no-useless-concat',
+  'no-useless-constructor',
+  'node/no-exports-assign',
+  ...[
+    'default',
+    'named',
+    'namespace',
+    'no-absolute-path',
+    'no-empty-named-blocks',
+    'no-named-as-default',
+    'no-self-import',
+  ].map((rule) => `import/${rule}`),
+  ...[
+    'alt-text',
+    'anchor-has-content',
+    'anchor-is-valid',
+    'aria-activedescendant-has-tabindex',
+    'aria-props',
+    'aria-proptypes',
+    'aria-role',
+    'aria-unsupported-elements',
+    'autocomplete-valid',
+    'heading-has-content',
+    'html-has-lang',
+    'iframe-has-title',
+    'img-redundant-alt',
+    'interactive-supports-focus',
+    'lang',
+    'media-has-caption',
+    'mouse-events-have-key-events',
+    'no-access-key',
+    'no-distracting-elements',
+    'no-interactive-element-to-noninteractive-role',
+    'no-noninteractive-element-interactions',
+    'no-noninteractive-element-to-interactive-role',
+    'no-redundant-roles',
+    'role-has-required-aria-props',
+    'role-supports-aria-props',
+    'scope',
+    'tabindex-no-positive',
+  ].map((rule) => `jsx-a11y/${rule}`),
+  ...[
+    'bad-array-method-on-arguments',
+    'bad-match-all-arg',
+    'erasing-op',
+    'no-async-endpoint-handlers',
+    'no-this-in-exported-function',
+    'only-used-in-recursion',
+  ].map((rule) => `oxc/${rule}`),
+  ...[
+    'no-multiple-resolved',
+    'no-new-statics',
+    'no-promise-in-callback',
+    'no-return-in-finally',
+    'valid-params',
+  ].map((rule) => `promise/${rule}`),
+  ...[
+    'capitalized-calls',
+    'forward-ref-uses-ref',
+    'hooks',
+    'iframe-missing-sandbox',
+    'memo-dependencies',
+    'no-did-mount-set-state',
+    'no-did-update-set-state',
+    'no-namespace',
+    'no-this-in-sfc',
+    'no-unsafe',
+    'no-unstable-nested-components',
+    'no-will-update-set-state',
+    'void-use-memo',
+  ].map((rule) => `react/${rule}`),
+  ...[
+    'no-array-delete',
+    'no-confusing-non-null-assertion',
+    'no-extraneous-class',
+    'no-for-in-array',
+    'no-generated-empty-object-type',
+    'no-implied-eval',
+    'no-meaningless-void-operator',
+    'no-this-alias',
+    'no-unsafe-unary-minus',
+    'no-useless-empty-export',
+  ].map((rule) => `typescript/${rule}`),
+  ...[
+    'no-accessor-recursion',
+    'no-array-fill-with-reference-type',
+    'no-await-in-promise-methods',
+    'no-confusing-array-with',
+    'no-empty-file',
+    'no-instanceof-builtins',
+    'no-invalid-remove-event-listener',
+    'no-new-array',
+    'no-single-promise-in-promise-methods',
+    'no-thenable',
+    'no-unnecessary-await',
+    'no-useless-error-capture-stack-trace',
+    'no-useless-fallback-in-spread',
+    'no-useless-iterator-to-array',
+    'no-useless-length-check',
+    'require-module-specifiers',
+  ].map((rule) => `unicorn/${rule}`),
+  ...[
+    'hoisted-apis-on-top',
+    'no-conditional-tests',
+    'no-disabled-tests',
+    'no-focused-tests',
+    'no-identical-title',
+    'prefer-snapshot-hint',
+    'require-awaited-expect-poll',
+    'require-local-test-context-for-concurrent-snapshots',
+    'valid-describe-callback',
+    'valid-expect-in-promise',
+    'valid-title',
+    'warn-todo',
+  ].map((rule) => `vitest/${rule}`),
+];
+const oxlint: OxlintConfig = {
+  plugins: ['jsx-a11y', 'node', 'promise', 'vitest'],
+  rules: Object.fromEntries(oxlintBeyondNkzw.map((rule) => [rule, 'error' as const])),
 };
 
 export default defineConfig({
@@ -36,7 +266,7 @@ export default defineConfig({
     singleQuote: true,
   },
   lint: {
-    extends: [nkzw, effect],
+    extends: [nkzw, effect, oxlint],
     ignorePatterns: [
       '.agents/',
       '.claude/',
@@ -121,16 +351,46 @@ export default defineConfig({
           'no-console': 'off',
         },
       },
+      {
+        // Plain JavaScript has no types: every value in it is `any`. Nor
+        // has Vitest's `expect.stringContaining` and the other asymmetric
+        // matchers, typed `any` so they fit any field. And in a test, a `!`
+        // or an `as` that guesses wrong fails the test, which is the check
+        // (`results[0]!`, an e2e page function's `$.el(…)!`).
+        files: [
+          '**/*.js',
+          '**/*.cjs',
+          '**/*.mjs',
+          '**/*.test.{ts,tsx}',
+          '**/*.e2e.ts',
+          '**/*.live.ts',
+          'apps/desktop/e2e/**',
+        ],
+        rules: {
+          'typescript/no-non-null-assertion': 'off',
+          'typescript/no-unsafe-argument': 'off',
+          'typescript/no-unsafe-assignment': 'off',
+          'typescript/no-unsafe-call': 'off',
+          'typescript/no-unsafe-member-access': 'off',
+          'typescript/no-unsafe-return': 'off',
+          'typescript/no-unsafe-type-assertion': 'off',
+        },
+      },
+      {
+        // A test is its own entry point: it provides the layers it runs on,
+        // and `expect(yield* effect)` is how it reads a result.
+        files: ['**/*.test.{ts,tsx}', '**/*.e2e.ts', '**/*.live.ts', 'apps/desktop/e2e/**'],
+        rules: {
+          'effecttsgo/strict-effect-provide': 'off',
+          'effecttsgo/yield-in-call-argument': 'off',
+        },
+      },
     ],
     rules: {
       // A function's cyclomatic complexity stops at 40, with no exceptions:
       // `scripts/complexityCap.test.ts` fails on a directive that names the
       // rule, and `unicorn/no-abusive-eslint-disable` on one that names none.
       complexity: ['error', { max: 40 }],
-      // A seam's members stay calls (`client.listLists()`): the bridge, its
-      // fake and every caller share that one shape, and turning a thunk into
-      // a value would run an implementation's eager work at construction.
-      'effecttsgo/lazy-effect': 'off',
       // The rpc, sql and reactivity modules are `@stability unstable` by
       // design; Effect is pinned exactly so a minor cannot move them.
       'effecttsgo/unstable-api-usage': 'off',

@@ -3,7 +3,6 @@ import {
   Account,
   type AskAnswer,
   askAnswerSentence,
-  type AskResult,
   CalendarInfo,
   EventRecord,
   type SearchBestHit,
@@ -41,14 +40,10 @@ const at = (wall: string): number =>
 const NOW = at(`${TODAY}T15:00`);
 
 const ask = (answer: AskAnswer, query: SearchQuery) =>
-  commonBackendHandlers.ask({ answer, query, timeZone: VIENNA }) as Effect.Effect<
-    AskResult,
-    unknown,
-    SearchIndex
-  >;
+  commonBackendHandlers.ask({ answer, query, timeZone: VIENNA });
 
 const event = (id: string, start: number, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'work',
     endUtc: start + HOUR,
@@ -66,7 +61,7 @@ const event = (id: string, start: number, overrides: Partial<EventRecord> = {}) 
   });
 
 const calendar = (overrides: Partial<CalendarInfo>) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc',
     colorHex: '#4285f4',
@@ -80,7 +75,7 @@ const calendar = (overrides: Partial<CalendarInfo>) =>
   });
 
 const task = (id: string, overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc',
     id,
     listId: 'inbox',
@@ -93,7 +88,7 @@ const task = (id: string, overrides: Partial<TaskRecord> = {}) =>
 
 const seed = Effect.gen(function* () {
   yield* (yield* AccountRepo).upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'acc@example.com',
@@ -110,7 +105,7 @@ const seed = Effect.gen(function* () {
   const tasks = yield* TaskRepo;
   yield* tasks.upsertLists(
     [
-      new TaskListInfo({
+      TaskListInfo.make({
         accountId: 'acc',
         id: 'inbox',
         isVisible: true,

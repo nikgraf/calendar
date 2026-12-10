@@ -33,7 +33,7 @@ import {
   planRespondToEvent,
   planUpdateEvent,
 } from './ops/events.ts';
-import type { WritePlan, WriteResult } from './ops/plan.ts';
+import type { WriteResult } from './ops/plan.ts';
 import {
   findSlots,
   getFreeBusy,
@@ -98,9 +98,8 @@ const decodeInput = <Name extends ToolName>(name: Name, raw: unknown) =>
   Schema.decodeEffect(TOOLS[name].input as Schema.Codec<ToolInput<Name>, unknown>)(raw ?? {}, {
     onExcessProperty: 'error',
   }).pipe(
-    Effect.mapError(
-      (error) =>
-        new AgentInvalidInputError({ message: `Invalid input for ${name}: ${formatIssue(error)}` }),
+    Effect.mapError((error) =>
+      AgentInvalidInputError.make({ message: `Invalid input for ${name}: ${formatIssue(error)}` }),
     ),
   );
 
@@ -114,53 +113,60 @@ const stable = (value: unknown): string =>
 
 const newId = (): string => crypto.randomUUID();
 
-const planWrite = (
-  agent: AgentRecord,
-  name: ToolName,
-  input: unknown,
-): Effect.Effect<WritePlan<GatewayBackend>, unknown, GatewayBackend> =>
+const planWrite = (agent: AgentRecord, name: ToolName, input: unknown) =>
   Effect.gen(function* () {
     const directory = yield* loadDirectory(agent.policy);
     switch (name) {
       case 'create_event': {
-        return yield* planCreateEvent(agent.policy, directory, input as ToolInput<'create_event'>);
+        const decoded = yield* decodeInput('create_event', input);
+        return yield* planCreateEvent(agent.policy, directory, decoded);
       }
       case 'update_event': {
-        return yield* planUpdateEvent(agent.policy, directory, input as ToolInput<'update_event'>);
+        const decoded = yield* decodeInput('update_event', input);
+        return yield* planUpdateEvent(agent.policy, directory, decoded);
       }
       case 'delete_event': {
-        return yield* planDeleteEvent(agent.policy, directory, input as ToolInput<'delete_event'>);
+        const decoded = yield* decodeInput('delete_event', input);
+        return yield* planDeleteEvent(agent.policy, directory, decoded);
       }
       case 'respond_to_event': {
-        return yield* planRespondToEvent(
-          agent.policy,
-          directory,
-          input as ToolInput<'respond_to_event'>,
-        );
+        const decoded = yield* decodeInput('respond_to_event', input);
+        return yield* planRespondToEvent(agent.policy, directory, decoded);
       }
       case 'create_task': {
-        return yield* planCreateTask(agent.policy, directory, input as ToolInput<'create_task'>);
+        const decoded = yield* decodeInput('create_task', input);
+        return yield* planCreateTask(agent.policy, directory, decoded);
       }
       case 'update_task': {
-        return yield* planUpdateTask(agent.policy, directory, input as ToolInput<'update_task'>);
+        const decoded = yield* decodeInput('update_task', input);
+        return yield* planUpdateTask(agent.policy, directory, decoded);
       }
       case 'delete_task': {
-        return yield* planDeleteTask(agent.policy, directory, input as ToolInput<'delete_task'>);
+        const decoded = yield* decodeInput('delete_task', input);
+        return yield* planDeleteTask(agent.policy, directory, decoded);
       }
-      default: {
-        return yield* new AgentInvalidInputError({ message: `${name} is not a write.` });
+      case 'find_free_slots':
+      case 'get_free_busy':
+      case 'get_request':
+      case 'list_calendars':
+      case 'list_events':
+      case 'list_task_lists':
+      case 'list_tasks':
+      case 'search':
+      case 'search_contacts': {
+        return yield* AgentInvalidInputError.make({ message: `${name} is not a write.` });
       }
     }
   });
 
+/** Any of the plans `planWrite` makes, each failing with its own errors. */
+type PlannedWrite = Effect.Success<ReturnType<typeof planWrite>>;
+
 /** Runs a planned write; a defect is a failure of this write, not of the gateway. */
-const runPlan = (
-  plan: WritePlan<GatewayBackend>,
-): Effect.Effect<WriteResult, AgentError, GatewayBackend> =>
-  plan.run.pipe(
-    Effect.mapError(toAgentError),
+const runPlan = (plan: PlannedWrite): Effect.Effect<WriteResult, AgentError, GatewayBackend> =>
+  Effect.mapError(plan.run, toAgentError).pipe(
     Effect.catchDefect((defect) =>
-      Effect.fail(new AgentFailedError({ message: formatIssue(defect), tag: 'Defect' })),
+      Effect.fail(AgentFailedError.make({ message: formatIssue(defect), tag: 'Defect' })),
     ),
   );
 
@@ -234,7 +240,8 @@ export const requestView = (
         status: 'expired',
       };
     }
-    default: {
+    case 'blocked':
+    case 'failed': {
       return {
         error: request.error ?? { code: 'Failed', message: 'The write failed.' },
         requestId: request.id,
@@ -252,7 +259,7 @@ const settledAnswer = (request: AgentRequestRecord): Effect.Effect<unknown, Agen
     }
     case 'denied': {
       return Effect.fail(
-        new AgentPermissionDeniedError({
+        AgentPermissionDeniedError.make({
           message: 'The user declined this request. Do not retry it unless the user asks.',
           reason: 'userDenied',
         }),
@@ -263,18 +270,19 @@ const settledAnswer = (request: AgentRequestRecord): Effect.Effect<unknown, Agen
       return Effect.fail(
         request.error
           ? agentErrorFromJson(request.error)
-          : new AgentFailedError({ message: 'The write failed.', tag: 'Failed' }),
+          : AgentFailedError.make({ message: 'The write failed.', tag: 'Failed' }),
       );
     }
     case 'expired': {
       return Effect.fail(
-        new AgentFailedError({
+        AgentFailedError.make({
           message: 'Nobody answered this request in time; nothing was written.',
           tag: 'Expired',
         }),
       );
     }
-    default: {
+    case 'approved':
+    case 'pending': {
       return Effect.succeed(requestView(request));
     }
   }
@@ -294,7 +302,7 @@ const requestApproval = (
     let request = yield* requests.findPending(agent.id, dedupeKey);
     if (!request) {
       if ((yield* requests.countPending(agent.id)) >= MAX_PENDING_PER_AGENT) {
-        return yield* new AgentLimitError({
+        return yield* AgentLimitError.make({
           message: `${MAX_PENDING_PER_AGENT} requests are already waiting for the user's approval. Wait for those before asking for more.`,
         });
       }
@@ -335,7 +343,7 @@ const executeWrite = (
     // input now describes anything else — the event was renamed, gained
     // guests, moved — the approval does not cover it.
     if (mode !== 'direct' && !sameSummary(plan.summary, mode.approved)) {
-      return yield* new AgentFailedError({
+      return yield* AgentFailedError.make({
         message:
           'What this request would do changed after it was asked (the item was edited in between). Nothing was written; send the request again.',
         tag: 'Changed',
@@ -343,10 +351,10 @@ const executeWrite = (
     }
     switch (plan.decision._tag) {
       case 'Hidden': {
-        return yield* new AgentNotFoundError({ what: plan.what });
+        return yield* AgentNotFoundError.make({ what: plan.what });
       }
       case 'Denied': {
-        const error = new AgentPermissionDeniedError({
+        const error = AgentPermissionDeniedError.make({
           message: DENIED_MESSAGE[plan.decision.reason],
           reason: plan.decision.reason,
         });
@@ -385,23 +393,21 @@ const executeWrite = (
     }
   }).pipe(Effect.mapError(toAgentError));
 
-const runRead = (
-  agent: AgentRecord,
-  name: ToolName,
-  input: unknown,
-): Effect.Effect<unknown, unknown, GatewayServices> =>
+/** A read; it fails with what its tool's read does (inferred), which callTool maps. */
+const runRead = (agent: AgentRecord, name: ToolName, input: unknown) =>
   Effect.gen(function* () {
     if (name === 'get_request') {
-      const { requestId } = input as ToolInput<'get_request'>;
+      const { requestId } = yield* decodeInput('get_request', input);
       const request = yield* (yield* AgentRequestRepo).get(requestId);
       // Another agent's request is as absent as one that never existed.
       if (!request || request.agentId !== agent.id) {
-        return yield* new AgentNotFoundError({ what: 'Request' });
+        return yield* AgentNotFoundError.make({ what: 'Request' });
       }
       return requestView(request);
     }
     if (name === 'search_contacts') {
-      return yield* searchContacts(agent.policy, input as ToolInput<'search_contacts'>);
+      const decoded = yield* decodeInput('search_contacts', input);
+      return yield* searchContacts(agent.policy, decoded);
     }
     const directory = yield* loadDirectory(agent.policy);
     switch (name) {
@@ -412,22 +418,33 @@ const runRead = (
         return listTaskLists(directory);
       }
       case 'list_events': {
-        return yield* listEvents(directory, input as ToolInput<'list_events'>);
+        const decoded = yield* decodeInput('list_events', input);
+        return yield* listEvents(directory, decoded);
       }
       case 'get_free_busy': {
-        return yield* getFreeBusy(directory, input as ToolInput<'get_free_busy'>);
+        const decoded = yield* decodeInput('get_free_busy', input);
+        return yield* getFreeBusy(directory, decoded);
       }
       case 'find_free_slots': {
-        return yield* findSlots(directory, input as ToolInput<'find_free_slots'>);
+        const decoded = yield* decodeInput('find_free_slots', input);
+        return yield* findSlots(directory, decoded);
       }
       case 'list_tasks': {
-        return yield* listTasks(directory, input as ToolInput<'list_tasks'>);
+        const decoded = yield* decodeInput('list_tasks', input);
+        return yield* listTasks(directory, decoded);
       }
       case 'search': {
-        return yield* search(directory, input as ToolInput<'search'>);
+        const decoded = yield* decodeInput('search', input);
+        return yield* search(directory, decoded);
       }
-      default: {
-        return yield* new AgentInvalidInputError({ message: `${name} is not a read.` });
+      case 'create_event':
+      case 'create_task':
+      case 'delete_event':
+      case 'delete_task':
+      case 'respond_to_event':
+      case 'update_event':
+      case 'update_task': {
+        return yield* AgentInvalidInputError.make({ message: `${name} is not a read.` });
       }
     }
   });
@@ -444,7 +461,7 @@ export const callTool = (
 ): Effect.Effect<unknown, AgentError, GatewayServices> =>
   Effect.gen(function* () {
     if (!isToolName(name)) {
-      return yield* new AgentInvalidInputError({ message: `Unknown tool "${name}".` });
+      return yield* AgentInvalidInputError.make({ message: `Unknown tool "${name}".` });
     }
     const input = yield* decodeInput(name, rawInput);
     return yield* isWriteTool(name)
@@ -452,7 +469,7 @@ export const callTool = (
       : runRead(agent, name, input).pipe(Effect.mapError(toAgentError));
   }).pipe(
     Effect.catchDefect((defect) =>
-      Effect.fail(new AgentFailedError({ message: formatIssue(defect), tag: 'Defect' })),
+      Effect.fail(AgentFailedError.make({ message: formatIssue(defect), tag: 'Defect' })),
     ),
   );
 
@@ -479,22 +496,22 @@ export const decideRequest = (
       });
 
     const current = yield* requests.get(requestId);
-    if (!current || current.status !== 'pending') {
+    if (current?.status !== 'pending') {
       return current;
     }
     // Too old to answer: the sweep only runs now and then, the limit holds always.
     if (current.createdAt < now - APPROVAL_TTL_MS) {
-      return yield* settledNow(
-        yield* requests.transition(requestId, 'pending', 'expired', { finishedAt: now }),
-      );
+      const expired = yield* requests.transition(requestId, 'pending', 'expired', {
+        finishedAt: now,
+      });
+      return yield* settledNow(expired);
     }
     if (decision === 'deny') {
-      return yield* settledNow(
-        yield* requests.transition(requestId, 'pending', 'denied', {
-          decidedAt: now,
-          finishedAt: now,
-        }),
-      );
+      const denied = yield* requests.transition(requestId, 'pending', 'denied', {
+        decidedAt: now,
+        finishedAt: now,
+      });
+      return yield* settledNow(denied);
     }
     // The stored input goes with the row once it settles, so take it now.
     const approved = yield* requests.transition(requestId, 'pending', 'approved', {
@@ -509,7 +526,7 @@ export const decideRequest = (
       Effect.gen(function* () {
         const agent = yield* (yield* AgentRepo).get(approved.agentId);
         if (!agent || !isToolName(approved.tool)) {
-          return yield* new AgentFailedError({
+          return yield* AgentFailedError.make({
             message: 'The agent that asked for this was removed.',
             tag: 'AgentRemoved',
           });
@@ -519,7 +536,7 @@ export const decideRequest = (
       }).pipe(
         Effect.mapError(toAgentError),
         Effect.catchDefect((defect) =>
-          Effect.fail(new AgentFailedError({ message: formatIssue(defect), tag: 'Defect' })),
+          Effect.fail(AgentFailedError.make({ message: formatIssue(defect), tag: 'Defect' })),
         ),
       ),
     );

@@ -34,7 +34,7 @@ import {
 import { layer as sqliteLayer } from '@effect/sql-sqlite-react-native/SqliteClient';
 import Constants from 'expo-constants';
 import { AFTER_FIRST_UNLOCK, deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
-import { Data, Duration, Effect, Layer, ManagedRuntime } from 'effect';
+import { Duration, Effect, Layer, ManagedRuntime, Schema } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import {
   fixtureSignIn,
@@ -51,9 +51,10 @@ import { iosAppleCalendarClient, iosAppleCalendarLayer } from './appleCalendarCl
 import { iosGeoLayer } from './geoClient.ts';
 import { iosRemindersClient, iosRemindersLayer } from './remindersClient.ts';
 
-class OAuthNotConfiguredError extends Data.TaggedError('OAuthNotConfiguredError')<{
-  readonly message: string;
-}> {}
+class OAuthNotConfiguredError extends Schema.TaggedError<
+  OAuthNotConfiguredError,
+  { readonly brand: unique symbol }
+>()('OAuthNotConfiguredError', { message: Schema.String }) {}
 
 export const iosClientId: string | undefined = (
   Constants.expoConfig?.extra as { googleIosClientId?: string } | undefined
@@ -164,7 +165,7 @@ const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
         );
       }
       if (!iosClientId) {
-        return yield* new OAuthNotConfiguredError({
+        return yield* OAuthNotConfiguredError.make({
           message:
             'Google OAuth is not configured. Set the iOS OAuth client id ' +
             '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
@@ -174,9 +175,9 @@ const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
       const tokenManager = yield* TokenManager;
       const grant = yield* Effect.tryPromise({
         catch: (error) =>
-          error instanceof SignInCancelledError
+          Schema.is(SignInCancelledError)(error)
             ? error
-            : new OAuthNotConfiguredError({ message: String(error) }),
+            : OAuthNotConfiguredError.make({ message: String(error) }),
         try: () => signInWithGoogle(iosClientId ?? '', { loginHint, tasks }),
       });
       const result = yield* tokenManager.exchangeCode(grant);
@@ -193,19 +194,19 @@ const directClient = makeDirectBackendClient(handlers, (effect) => runtime.runPr
 export const backendClient: BackendClient = {
   ...directClient,
   connectAppleCalendar: () =>
-    mapToBackendError(iosAppleCalendarClient.requestAccess()).pipe(
+    mapToBackendError(iosAppleCalendarClient.requestAccess).pipe(
       Effect.flatMap((granted) =>
         granted ? directClient.connectAppleCalendar(undefined) : Effect.succeed({ granted: false }),
       ),
     ),
   connectContacts: () =>
-    mapToBackendError(iosContactsClient.requestAccess()).pipe(
+    mapToBackendError(iosContactsClient.requestAccess).pipe(
       Effect.flatMap((granted) =>
         granted ? directClient.connectContacts(undefined) : Effect.succeed({ granted: false }),
       ),
     ),
   connectReminders: () =>
-    mapToBackendError(iosRemindersClient.requestAccess()).pipe(
+    mapToBackendError(iosRemindersClient.requestAccess).pipe(
       Effect.flatMap((granted) =>
         granted ? directClient.connectReminders(undefined) : Effect.succeed({ granted: false }),
       ),
@@ -235,9 +236,9 @@ export const startSync = (): void => {
           yield* seedLiveAccount(liveSeed);
         }
         const engine = yield* SyncEngine;
-        yield* engine.start();
-        yield* (yield* LocalNotifications).start();
-        yield* (yield* Mirrors).start();
+        yield* engine.start;
+        yield* (yield* LocalNotifications).start;
+        yield* (yield* Mirrors).start;
       }),
     )
     .catch(() => {
@@ -249,7 +250,7 @@ export const startSync = (): void => {
 // Immediate refresh when the app returns to the foreground; queued
 // changes backing off go out with it too (syncNow).
 export const kickSync = makeSyncKicker(() =>
-  runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow())),
+  runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow)),
 );
 
 /**
@@ -263,9 +264,7 @@ export const runBackgroundRefresh = (): Promise<void> =>
 
 /** Refreshes the OS notification schedule now — on return to the foreground, next to kickSync. */
 export const runLocalNotifications = (): void => {
-  runtime
-    .runPromise(Effect.flatMap(LocalNotifications, (reminders) => reminders.run()))
-    .catch(() => {
-      // run() never fails; a runtime that is not up yet must not surface here.
-    });
+  runtime.runPromise(Effect.flatMap(LocalNotifications, (reminders) => reminders.run)).catch(() => {
+    // run() never fails; a runtime that is not up yet must not surface here.
+  });
 };

@@ -1,7 +1,7 @@
 import { PendingOpRepo, TaskRepo } from '@calendar/db';
 import type { EventMutationsShape } from '../mutationTypes.ts';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
   LIVE_ACCOUNT_ID,
@@ -220,7 +220,8 @@ describe('live Google: tasks', () => {
         Effect.gen(function* () {
           yield* create(mutations, 'adopt');
           const [op] = yield* pendingOps;
-          yield* (yield* PendingOpRepo).markDispatched(op!.id, Date.now() - 1000);
+          const dispatchedAt = (yield* Clock.currentTimeMillis) - 1000;
+          yield* (yield* PendingOpRepo).markDispatched(op!.id, dispatchedAt);
         }),
       );
       yield* drain(mutations);

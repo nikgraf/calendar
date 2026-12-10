@@ -76,7 +76,11 @@ export interface RepeatFields {
   readonly ends: RepeatEnds;
   readonly interval: string;
   readonly monthly: MonthlyMode;
-  readonly ordinal: MonthlyOrdinal;
+  /**
+   * One of `MONTHLY_ORDINALS` once picked; a seeded rule may hold one the
+   * picker does not offer (the 5th, the second to last), kept as it is.
+   */
+  readonly ordinal: number;
   /** The stored ordinal and weekday count (the seed named them, or the user picked). */
   readonly ordinalExplicit: boolean;
   readonly ordinalWeekday: Weekday;
@@ -118,7 +122,7 @@ export const seedRepeatFields = (seed: RepeatSeed | undefined): RepeatFields => 
     ends: seed?.count ? 'after' : seed?.untilDate ? 'on' : 'never',
     interval: String(seed?.interval ?? 1),
     monthly: monthlyByDay?.ordinal === undefined ? 'dayOfMonth' : 'weekday',
-    ordinal: (monthlyByDay?.ordinal as MonthlyOrdinal | undefined) ?? 1,
+    ordinal: monthlyByDay?.ordinal ?? 1,
     ordinalExplicit: monthlyByDay?.ordinal !== undefined,
     ordinalWeekday: monthlyByDay?.weekday ?? 'MO',
     repeat: seed?.freq ?? 'none',
@@ -136,7 +140,7 @@ export const shownWeekdays = (fields: RepeatFields, anchorIso: string): Readonly
 export const shownOrdinal = (
   fields: RepeatFields,
   anchorIso: string,
-): { readonly ordinal: MonthlyOrdinal; readonly weekday: Weekday } =>
+): { readonly ordinal: number; readonly weekday: Weekday } =>
   fields.ordinalExplicit
     ? { ordinal: fields.ordinal, weekday: fields.ordinalWeekday }
     : { ordinal: anchorOrdinal(anchorIso) ?? 1, weekday: anchorWeekday(anchorIso) ?? 'MO' };
@@ -187,7 +191,7 @@ export const repeatDisplaySpec = (
   anchorIso: string,
 ): RecurrenceRuleSpec | undefined => {
   const spec = repeatSpecFrom(fields, anchorIso);
-  return spec === undefined || spec.freq !== 'weekly'
+  return spec?.freq !== 'weekly'
     ? spec
     : { ...spec, byDay: shownWeekdays(fields, anchorIso).map((weekday) => ({ weekday })) };
 };

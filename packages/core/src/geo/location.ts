@@ -64,7 +64,7 @@ export const geoMatches = (
 export const withConsistentGeo = (record: EventRecord): EventRecord =>
   record.geo === undefined || geoMatches(record.geo, record.location)
     ? record
-    : new EventRecord({ ...record, geo: undefined });
+    : EventRecord.make({ ...record, geo: undefined });
 
 /** Keys in Google's extendedProperties.private (each ≤ 44 chars). */
 export const GEO_PROPERTY_KEYS = {
@@ -139,7 +139,7 @@ export const decodeGeoProperties = (
     return undefined;
   }
   const name = properties?.[GEO_PROPERTY_KEYS.name];
-  const geo = new GeoLocation({ lat, lng, name: name || undefined, source });
+  const geo = GeoLocation.make({ lat, lng, name: name || undefined, source });
   return geoMatches(geo, location) ? geo : undefined;
 };
 

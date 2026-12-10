@@ -374,10 +374,37 @@ was cut (pruned 2026-11-17).
   unread); this replaces #326's rejection of `@effect/tsgo`. The
   `prepare` patch (Oxlint and tsrs) takes only some versions, so it is
   pinned exactly and moves with vite-plus, by hand (#436; the pair in
-  `AGENTS.md`). `lazy-effect` (seam members stay calls) and
-  `unstable-api-usage` (rpc/sql by design) are off.
+  `AGENTS.md`). `unstable-api-usage` (rpc/sql by design) is off.
   Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
   past 0.76.0). Open: the Effect language-service plugin for editors.
+- **Effect's rules beyond the preset** (2026-12-09, #438) — the rules of
+  Effect's other presets that hold Effect code to Effect's tools come on
+  as errors, `lazy-effect` too (members without arguments are Effect
+  values; #433 kept them calls). Rows are decoded by `rowsOf`, a failure
+  a defect; errors are branded `Schema.TaggedError`s. Rejected: the
+  rules that put Effect into plain code (Effect's Array/String, no
+  `async`, Date/JSON/timers outside an Effect), `strict-boolean-expressions`,
+  `SqlSchema` per query (a Request schema each). Open:
+  `strict-effect-provide` and `yield-in-call-argument` are off in tests.
+- **Oxlint's own rules beyond @nkzw's** (2026-12-09, #440) — on:
+  `no-deprecated`, `switch-exhaustiveness-check` (every case named; a
+  `default` only beside them, for outside input), `no-unsafe-*` (off in
+  plain JS and tests), `prefer-optional-chain` and 106 correctness rules
+  that find nothing yet. Rejected: `no-unnecessary-condition` (a
+  narrowing kept across an `await` makes a stale check look dead),
+  `react/no-array-index-key` (only lists whose place is their identity),
+  the style and async rules. Open: React Native's deprecated
+  `SafeAreaView` stays (`OwnSafeAreaView`); the safe-area context's view
+  pads by its provider's insets, a layout change to check on the simulator.
+- **No type taken on trust in source** (2026-12-10, #442) — on:
+  `no-unsafe-type-assertion` and `no-non-null-assertion`, off in tests,
+  where a wrong guess fails the test. Source checks instead: Schema at the
+  boundary, core's guards (`isRecord`, `isOneOf`, `NonEmpty`), or a type
+  that proves it; a missing value takes the "absent" path, never a throw.
+  Nine disables say why the types can't. Rejected: a throwing `defined()`
+  helper (a `!` by another name), and the rules in tests (1,610 findings
+  that would fail the test anyway). Scripts run from a `scripts/`-only
+  checkout keep their own copy of `isRecord`.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review
@@ -942,13 +969,23 @@ was cut (pruned 2026-11-17).
   understanding to-dos, `lastView` / `sidebarCollapsed` as device taste
   (never exported), an agenda view kind.
 - **Desktop redesign** (2026-10-07, #136) — one toolbar, one side panel
-  that is the Today rail, search, a read-first inspector or the inline
-  editor; the ⌘K command bar and the centered editor dialog are gone.
-  Click = inspector, Edit = editor; the panel never joins the dialog
-  stack, so a real dialog over it keeps Escape. Tasks drag from the panel
-  too. Settings became a sidebar window with search.
+  for search, a read-first inspector or the inline editor (Today became
+  its own column beside it in #441); the ⌘K command bar and the centered
+  editor dialog are gone. Click = inspector, Edit = editor; the panel
+  never joins the dialog stack, so a real dialog over it keeps Escape.
+  Tasks drag from Today too. Settings became a sidebar window with search.
   Canvas (2026-10-02): https://claude.ai/artifact/C99bC2asyDjQ9LXdV7PmLB,
   Desktop A with B's rail picked.
+- **Today beside the panel, columns that slide** (2026-12-09, #441) —
+  Today is a column of its own between the panel and the window's edge,
+  so its toggle (a list with ticks, at the toolbar's right end) shows or
+  hides it whatever the panel holds; before, the editor took its place
+  and the toggle did nothing. Where the week would keep under ~85 px a
+  day with both, Today steps aside when the panel opens, until the toggle
+  asks for it. The sidebar, the panel and Today slide. Nik picked it from
+  twelve mock-ups (tabs, a shelf, tasks in the sidebar, a floating
+  editor, a Today bar, spines, a peek, a compose card…). Left open: on a
+  window under ~1300 px, Today beside the editor squeezes the week.
 - **iOS redesign** (2026-10-08, #137) — expo-router owns the screens
   (native tabs Calendar · Tasks · Search, Settings as a modal route, never
   a tab); one editor host owns every sheet so both tabs open the same
@@ -1528,6 +1565,16 @@ was cut (pruned 2026-11-17).
 
 ## AI
 
+- **The microphone shows what it hears: a halo, a stop square, "no
+  sound"** (2026-12-09, #435) — listening, the red disc carries a stop
+  square and two rings that swell with the level, which comes through
+  the speech seam beside the words (the Mac measures its worklet's
+  samples, the iPhone each tapped buffer: a native event). No signal at
+  all for 3 s (under −120 dBFS, counted only between levels) says "No
+  sound is arriving". Rejected: a ring that pulses by itself, a waveform
+  bar and a tide along the sheet (the canvas's other two), a second
+  audio tap, a quiet-room threshold. Open: the level under Voice
+  Isolation on a phone; the iPhone's event has not run on a device.
 - **Capture reads an image as text first, measured** (2026-12-08,
   #424) — Vision's reading goes to the model, not the image: on v6 with
   Qwen3.5 0.8B's own vision tower, 22 drawn images read 17 right through
@@ -2275,12 +2322,11 @@ first. The decisions, one line each:
 
 ## Brand
 
-- **Centered 24** (2026-12-08, #425) — the 24 is centered across all app
-  icons and logo lockups. This replaces the offset in #419, where the 24
-  looked small on iOS. The numerals grew about 5% on iOS and 2% on the
-  Mac and web. Each frame fits all 31 dates without hiding any part of
-  the number behind the fold. The app keeps its fixed 24 and the daily
-  variants remain design studies.
+- **24 behind the fold** (2026-12-09, #439) — option B keeps the 24
+  centered and enlarges it by 18% across app icons and logo lockups.
+  The fold covers the corner of the 4 while its crossbar stays clear.
+  This replaces the clearance rule in #425. The icon always shows 24,
+  so it no longer needs room for every day of the month.
 - **App icons and brand kit** (2026-09-16, #67) — the "24" identity in
   soft ivory (lightened toward white, mint fold, blush backing); SVG
   masters are the source and every raster is generated by

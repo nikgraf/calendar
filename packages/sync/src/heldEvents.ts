@@ -1,4 +1,4 @@
-import { Attendee, EventRecord, type PendingOp } from '@calendar/core';
+import { Attendee, EventRecord, isRecord, type PendingOp } from '@calendar/core';
 import type { EventRepoShape, PendingOpRepoShape } from '@calendar/db';
 import { toGcalAttendees } from '@calendar/google';
 import { Clock, Effect } from 'effect';
@@ -30,6 +30,10 @@ const ROW_BOOKKEEPING: ReadonlySet<string> = new Set([
   'updatedAt',
 ]);
 
+/** A record's fields by name, to compare two versions of it field by field. */
+const fieldsOf = (record: EventRecord): Readonly<Record<string, unknown>> =>
+  isRecord(record) ? record : {};
+
 /**
  * The fields in which `payload` differs from `before`, with their values
  * in `before`: what an edit changed and what it replaced. A discard puts
@@ -37,8 +41,8 @@ const ROW_BOOKKEEPING: ReadonlySet<string> = new Set([
  * changed and was discarded meanwhile.
  */
 export const changedFields = (before: EventRecord, payload: EventRecord): Partial<EventRecord> => {
-  const was = before as unknown as Record<string, unknown>;
-  const sent = payload as unknown as Record<string, unknown>;
+  const was = fieldsOf(before);
+  const sent = fieldsOf(payload);
   const patch: Record<string, unknown> = {};
   for (const key of new Set([...Object.keys(was), ...Object.keys(sent)])) {
     if (!ROW_BOOKKEEPING.has(key) && JSON.stringify(was[key]) !== JSON.stringify(sent[key])) {
@@ -83,13 +87,13 @@ export const withAnswers = (
   if (!answered || !base.attendees) {
     return base;
   }
-  return new EventRecord({
+  return EventRecord.make({
     ...base,
     attendees: base.attendees.map((attendee) => {
       const mine = responseOf(answered, attendee.email);
       return mine === undefined || mine === responseOf(old?.attendees, attendee.email)
         ? attendee
-        : new Attendee({ ...attendee, responseStatus: mine });
+        : Attendee.make({ ...attendee, responseStatus: mine });
     }),
   });
 };
@@ -128,8 +132,8 @@ export const clashes = (
   const { attendees: _guestsWere, ...differing } = changedFields(was, payload);
   const mine = new Set([...Object.keys(differing), ...(op.changed ?? [])]);
   const mineGroups = new Set([...mine].map(groupOf));
-  const ours = payload as unknown as Record<string, unknown>;
-  const theirs = now as unknown as Record<string, unknown>;
+  const ours = fieldsOf(payload);
+  const theirs = fieldsOf(now);
   if (
     op.attendeesChanged === true &&
     !(
@@ -159,11 +163,11 @@ export const ownVersion = (op: PendingOp): EventRecord | undefined => {
   if (!payload || !basePayload || !beforePayload || op.kind !== 'update') {
     return payload;
   }
-  const mine = payload as unknown as Record<string, unknown>;
+  const mine = fieldsOf(payload);
   const own = [...Object.keys(changedFields(basePayload, payload)), ...(op.changed ?? [])].filter(
     (field) => field !== 'attendees' || op.attendeesChanged === true,
   );
-  return new EventRecord({
+  return EventRecord.make({
     ...beforePayload,
     ...Object.fromEntries(own.map((field) => [field, mine[field]])),
     syncStatus: 'pending',
@@ -233,7 +237,7 @@ export const makeHeldEvents = (deps: HeldEventDeps): HeldEvents => {
         return;
       }
       if (yield* eventRepo.getById(event.accountId, event.calendarId, event.eventId)) {
-        yield* eventRepo.upsertMany([new EventRecord({ ...last.payload, syncStatus: 'pending' })]);
+        yield* eventRepo.upsertMany([EventRecord.make({ ...last.payload, syncStatus: 'pending' })]);
       }
     });
 
@@ -341,7 +345,7 @@ export const makeHeldEvents = (deps: HeldEventDeps): HeldEvents => {
       }
       // Few events are held at a time: their ops are read once per page.
       const queued = new Map<string, Array<PendingOp>>();
-      for (const op of yield* pendingOpRepo.listAll()) {
+      for (const op of yield* pendingOpRepo.listAll) {
         if (op.accountId === accountId && op.calendarId === calendarId) {
           queued.set(op.eventId, [...(queued.get(op.eventId) ?? []), op]);
         }

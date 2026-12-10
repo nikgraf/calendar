@@ -1,29 +1,30 @@
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
-import type { ResolvedMigration } from 'effect/sql/Migrator';
 import { DatabaseMismatchError, runMigrations, runMigrationsWith } from './migrate.ts';
-import { migrations } from './migrations.ts';
+import { type Migration, migrations } from './migrations.ts';
+import { rowsOf } from './sqlRows.ts';
 
 const sqlLayer = () => SqliteClient.layer({ filename: ':memory:' });
 
 const appliedIds = Effect.gen(function* () {
   const sql = yield* SqlClient;
-  const rows = yield* sql<{
-    migration_id: number;
-  }>`SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id`;
+  const rows =
+    yield* sql`SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id`.pipe(
+      rowsOf(Schema.Struct({ migration_id: Schema.Finite })),
+    );
   return rows.map((row) => row.migration_id);
 });
 
 const namesOf = (type: 'index' | 'table') =>
   Effect.gen(function* () {
     const sql = yield* SqlClient;
-    const rows = yield* sql<{ name: string }>`
+    const rows = yield* sql`
       SELECT name FROM sqlite_master
       WHERE type = ${type} AND name NOT LIKE 'sqlite_%' AND name <> 'effect_sql_migrations'
-      ORDER BY name`;
+      ORDER BY name`.pipe(rowsOf(Schema.Struct({ name: Schema.String })));
     return rows.map((row) => row.name);
   });
 
@@ -66,7 +67,7 @@ describe('runMigrations', () => {
       const sql = yield* SqlClient;
       // One past the last real migration, whatever that is today.
       const nextId = (migrations.at(-1)?.[0] ?? 0) + 1;
-      const broken: ResolvedMigration = [
+      const broken: Migration = [
         nextId,
         'partial-failure',
         Effect.succeed(
@@ -81,14 +82,14 @@ describe('runMigrations', () => {
 
       // The failed migration left nothing behind: neither its first
       // statement nor a bookkeeping row survived the rollback.
-      const tables = yield* sql<{
-        name: string;
-      }>`SELECT name FROM sqlite_master WHERE name = 'half_done'`;
+      const tables = yield* sql`SELECT name FROM sqlite_master WHERE name = 'half_done'`.pipe(
+        rowsOf(Schema.Struct({ name: Schema.String })),
+      );
       expect(tables.length).toBe(0);
       expect(yield* appliedIds).toEqual(migrations.map(([id]) => id));
 
       // A later run with the migration fixed applies it cleanly.
-      const fixed: ResolvedMigration = [
+      const fixed: Migration = [
         nextId,
         'partial-failure',
         Effect.succeed(Effect.asVoid(sql`CREATE TABLE half_done (id TEXT PRIMARY KEY)`)),
@@ -100,7 +101,7 @@ describe('runMigrations', () => {
 
   it.effect('dies on duplicate migration ids', () =>
     Effect.gen(function* () {
-      const dup: ResolvedMigration = [1, 'dup-of-baseline', Effect.succeed(Effect.void)];
+      const dup: Migration = [1, 'dup-of-baseline', Effect.succeed(Effect.void)];
       const defect: unknown = yield* runMigrationsWith([...migrations, dup]).pipe(
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
@@ -111,8 +112,8 @@ describe('runMigrations', () => {
   it.effect('dies when migration ids do not climb', () =>
     Effect.gen(function* () {
       const nextId = (migrations.at(-1)?.[0] ?? 0) + 1;
-      const later: ResolvedMigration = [nextId + 1, 'later', Effect.succeed(Effect.void)];
-      const earlier: ResolvedMigration = [nextId, 'earlier', Effect.succeed(Effect.void)];
+      const later: Migration = [nextId + 1, 'later', Effect.succeed(Effect.void)];
+      const earlier: Migration = [nextId, 'earlier', Effect.succeed(Effect.void)];
       const defect: unknown = yield* runMigrationsWith([...migrations, later, earlier]).pipe(
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
@@ -138,8 +139,8 @@ describe('runMigrations', () => {
   it.effect('dies on a known id under another name (another branch, or a renamed migration)', () =>
     Effect.gen(function* () {
       const nextId = (migrations.at(-1)?.[0] ?? 0) + 1;
-      const mine: ResolvedMigration = [nextId, 'mine', Effect.succeed(Effect.void)];
-      const theirs: ResolvedMigration = [nextId, 'theirs', Effect.succeed(Effect.void)];
+      const mine: Migration = [nextId, 'mine', Effect.succeed(Effect.void)];
+      const theirs: Migration = [nextId, 'theirs', Effect.succeed(Effect.void)];
       yield* runMigrationsWith([...migrations, theirs]);
       const defect: unknown = yield* runMigrationsWith([...migrations, mine]).pipe(
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),

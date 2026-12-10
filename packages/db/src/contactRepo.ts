@@ -4,7 +4,8 @@ import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { CONTACTS_KEY } from './keys.ts';
-import { contactFromRow, type ContactRow } from './rows.ts';
+import { contactFromRow, ContactRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 import { accountGuard } from './repoShared.ts';
 
 export interface ContactRepoShape {
@@ -14,7 +15,7 @@ export interface ContactRepoShape {
     resourceNames: ReadonlyArray<string>,
   ) => Effect.Effect<void, SqlError>;
   /** Every cached contact of every account: what a name is matched against (folded, in core). */
-  readonly listAll: () => Effect.Effect<ReadonlyArray<Contact>, SqlError>;
+  readonly listAll: Effect.Effect<ReadonlyArray<Contact>, SqlError>;
   readonly listByAccount: (accountId: string) => Effect.Effect<ReadonlyArray<Contact>, SqlError>;
   /** Full pass: one transaction swaps the whole tier (saved / other) for the account. */
   readonly replaceTier: (params: {
@@ -73,18 +74,19 @@ const makeContactRepo: Effect.Effect<ContactRepoShape, never, Reactivity | SqlCl
                 (resourceName) =>
                   sql`DELETE FROM contacts
                       WHERE account_id = ${accountId} AND resource_name = ${resourceName}`,
-                { discard: true },
+                { concurrency: 1, discard: true },
               ),
             ),
-      listAll: () =>
-        Effect.map(
-          sql<ContactRow>`SELECT * FROM contacts ORDER BY account_id, resource_name, email_lower`,
-          (rows) => rows.map(contactFromRow),
+      listAll: Effect.map(
+        sql`SELECT * FROM contacts ORDER BY account_id, resource_name, email_lower`.pipe(
+          rowsOf(ContactRow),
         ),
+        (rows) => rows.map(contactFromRow),
+      ),
       listByAccount: (accountId) =>
         Effect.map(
-          sql<ContactRow>`SELECT * FROM contacts WHERE account_id = ${accountId}
-                          ORDER BY resource_name, email_lower`,
+          sql`SELECT * FROM contacts WHERE account_id = ${accountId}
+                          ORDER BY resource_name, email_lower`.pipe(rowsOf(ContactRow)),
           (rows) => rows.map(contactFromRow),
         ),
       replaceTier: ({ accountId, contacts, isOther, syncedAt }) =>
@@ -94,6 +96,7 @@ const makeContactRepo: Effect.Effect<ContactRepoShape, never, Reactivity | SqlCl
               yield* sql`DELETE FROM contacts
                          WHERE account_id = ${accountId} AND is_other = ${isOther ? 1 : 0}`;
               yield* Effect.forEach(contacts, (contact) => upsertRow(contact, syncedAt), {
+                concurrency: 1,
                 discard: true,
               });
             }),
@@ -105,12 +108,12 @@ const makeContactRepo: Effect.Effect<ContactRepoShape, never, Reactivity | SqlCl
           return Effect.succeed([]);
         }
         return Effect.map(
-          sql<ContactRow>`SELECT * FROM contacts
+          sql`SELECT * FROM contacts
             WHERE email_lower LIKE ${`${needle}%`} ESCAPE '\\'
                OR lower(display_name) LIKE ${`%${needle}%`} ESCAPE '\\'
                OR email_lower LIKE ${`%${needle}%`} ESCAPE '\\'
             ORDER BY is_other, display_name IS NULL, display_name, email_lower
-            LIMIT ${limit}`,
+            LIMIT ${limit}`.pipe(rowsOf(ContactRow)),
           (rows) => rows.map(contactFromRow),
         );
       },
@@ -119,6 +122,7 @@ const makeContactRepo: Effect.Effect<ContactRepoShape, never, Reactivity | SqlCl
           ? Effect.void
           : mutation(
               Effect.forEach(contacts, (contact) => upsertRow(contact, syncedAt), {
+                concurrency: 1,
                 discard: true,
               }),
             ),
@@ -127,7 +131,7 @@ const makeContactRepo: Effect.Effect<ContactRepoShape, never, Reactivity | SqlCl
 );
 
 export class ContactRepo extends Context.Service<ContactRepo, ContactRepoShape>()(
-  'db/ContactRepo',
+  '@calendar/db/contactRepo',
 ) {
   static readonly layer: Layer.Layer<ContactRepo, never, Reactivity | SqlClient> =
     Layer.effect(ContactRepo)(makeContactRepo);

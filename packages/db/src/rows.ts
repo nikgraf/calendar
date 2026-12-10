@@ -11,6 +11,8 @@ import {
   EventReminders,
   GeoLocation,
   GoogleBirthday,
+  isOneOf,
+  isRecord,
   PendingOp,
   projectInstance,
   recurrenceEndUtc,
@@ -18,25 +20,34 @@ import {
   SyncState,
   TaskListInfo,
   TaskRecord,
+  TaskRecurrence,
 } from '@calendar/core';
 import { Schema } from 'effect';
 
-/* eslint-disable perfectionist/sort-interfaces -- rows mirror column order */
+/** A `SELECT COUNT(*) AS count` row. */
+export const CountRow = Schema.Struct({ count: Schema.Finite });
 
-export interface AccountRow {
-  readonly id: string;
-  readonly email: string;
-  readonly display_name: string | null;
-  readonly avatar_url: string | null;
-  readonly status: string;
-  readonly created_at: number;
-  readonly tasks_enabled: number;
-  readonly provider: string;
-  readonly contacts_enabled: number;
-}
+/** A `SELECT id` row. */
+export const IdRow = Schema.Struct({ id: Schema.String });
+
+/** A `SELECT payload` row of a copies table (`event_copies`, `task_copies`). */
+export const PayloadRow = Schema.Struct({ payload: Schema.String });
+
+export const AccountRow = Schema.Struct({
+  avatar_url: Schema.NullOr(Schema.String),
+  contacts_enabled: Schema.Finite,
+  created_at: Schema.Finite,
+  display_name: Schema.NullOr(Schema.String),
+  email: Schema.String,
+  id: Schema.String,
+  provider: Schema.String,
+  status: Schema.String,
+  tasks_enabled: Schema.Finite,
+});
+export type AccountRow = typeof AccountRow.Type;
 
 export const accountFromRow = (row: AccountRow): Account =>
-  new Account({
+  Account.make({
     avatarUrl: row.avatar_url ?? undefined,
     contactsEnabled: row.contacts_enabled === 1,
     createdAt: row.created_at,
@@ -48,18 +59,19 @@ export const accountFromRow = (row: AccountRow): Account =>
     tasksEnabled: row.tasks_enabled === 1,
   });
 
-export interface ContactRow {
-  readonly account_id: string;
-  readonly resource_name: string;
-  readonly email_lower: string;
-  readonly email: string;
-  readonly display_name: string | null;
-  readonly is_other: number;
-  readonly synced_at: number;
-}
+export const ContactRow = Schema.Struct({
+  account_id: Schema.String,
+  display_name: Schema.NullOr(Schema.String),
+  email: Schema.String,
+  email_lower: Schema.String,
+  is_other: Schema.Finite,
+  resource_name: Schema.String,
+  synced_at: Schema.Finite,
+});
+export type ContactRow = typeof ContactRow.Type;
 
 export const contactFromRow = (row: ContactRow): Contact =>
-  new Contact({
+  Contact.make({
     accountId: row.account_id,
     displayName: row.display_name ?? undefined,
     email: row.email,
@@ -68,18 +80,19 @@ export const contactFromRow = (row: ContactRow): Contact =>
     source: 'google',
   });
 
-export interface ContactBirthdayRow {
-  readonly account_id: string;
-  readonly resource_name: string;
-  readonly display_name: string;
-  readonly month: number;
-  readonly day: number;
-  readonly year: number | null;
-  readonly synced_at: number;
-}
+export const ContactBirthdayRow = Schema.Struct({
+  account_id: Schema.String,
+  day: Schema.Finite,
+  display_name: Schema.String,
+  month: Schema.Finite,
+  resource_name: Schema.String,
+  synced_at: Schema.Finite,
+  year: Schema.NullOr(Schema.Finite),
+});
+export type ContactBirthdayRow = typeof ContactBirthdayRow.Type;
 
 export const googleBirthdayFromRow = (row: ContactBirthdayRow): GoogleBirthday =>
-  new GoogleBirthday({
+  GoogleBirthday.make({
     accountId: row.account_id,
     day: row.day,
     displayName: row.display_name,
@@ -88,35 +101,38 @@ export const googleBirthdayFromRow = (row: ContactBirthdayRow): GoogleBirthday =
     year: row.year ?? undefined,
   });
 
-export interface DeviceSettingRow {
-  readonly key: string;
-  readonly value: string;
-  readonly updated_at: number;
-}
+export const DeviceSettingRow = Schema.Struct({
+  key: Schema.String,
+  updated_at: Schema.Finite,
+  value: Schema.String,
+});
+export type DeviceSettingRow = typeof DeviceSettingRow.Type;
 
-export interface LocationGeoRow {
-  readonly location_key: string;
-  readonly geo: string | null;
-  readonly resolved_at: number;
-}
+export const LocationGeoRow = Schema.Struct({
+  geo: Schema.NullOr(Schema.String),
+  location_key: Schema.String,
+  resolved_at: Schema.Finite,
+});
+export type LocationGeoRow = typeof LocationGeoRow.Type;
 
 /** A cache row's GeoLocation, or null for a recorded miss (or an unreadable value). */
 export const locationGeoFromRow = (row: LocationGeoRow): GeoLocation | null =>
   decodeOr(GeoLocation, parseJson(row.geo)) ?? null;
 
-export interface TaskListRow {
-  readonly account_id: string;
-  readonly id: string;
-  readonly title: string;
-  readonly is_visible: number;
-  readonly synced_at: number;
-  readonly provider: string;
-  readonly color_hex: string | null;
-  readonly read_only: number;
-}
+export const TaskListRow = Schema.Struct({
+  account_id: Schema.String,
+  color_hex: Schema.NullOr(Schema.String),
+  id: Schema.String,
+  is_visible: Schema.Finite,
+  provider: Schema.String,
+  read_only: Schema.Finite,
+  synced_at: Schema.Finite,
+  title: Schema.String,
+});
+export type TaskListRow = typeof TaskListRow.Type;
 
 export const taskListFromRow = (row: TaskListRow): TaskListInfo =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: row.account_id,
     colorHex: row.color_hex ?? undefined,
     id: row.id,
@@ -126,33 +142,34 @@ export const taskListFromRow = (row: TaskListRow): TaskListInfo =>
     title: row.title,
   });
 
-export interface TaskRow {
-  readonly account_id: string;
-  readonly list_id: string;
-  readonly id: string;
-  readonly sync_status: string;
-  readonly title: string;
-  readonly notes: string | null;
-  readonly status: string;
-  readonly due_date: string | null;
-  readonly completed_at: number | null;
-  readonly web_view_link: string | null;
-  readonly updated_at: number;
-  readonly synced_at: number;
-  readonly due_time: string | null;
-  readonly priority: string | null;
-  readonly url: string | null;
-  readonly alarms: string | null;
-  readonly recurrence: string | null;
+export const TaskRow = Schema.Struct({
+  account_id: Schema.String,
+  alarms: Schema.NullOr(Schema.String),
+  completed_at: Schema.NullOr(Schema.Finite),
+  due_date: Schema.NullOr(Schema.String),
+  due_time: Schema.NullOr(Schema.String),
+  due_utc: Schema.NullOr(Schema.Finite),
   /** Reminders only. */
-  readonly external_id: string | null;
-  readonly due_utc: number | null;
-  /** Google only. */
-  readonly parent_id: string | null;
-  readonly position: string | null;
+  external_id: Schema.NullOr(Schema.String),
+  id: Schema.String,
+  list_id: Schema.String,
   /** Joined from task_lists.provider by getWindow; plain SELECTs leave it absent (= google). */
-  readonly list_provider?: string | null;
-}
+  list_provider: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  notes: Schema.NullOr(Schema.String),
+  /** Google only. */
+  parent_id: Schema.NullOr(Schema.String),
+  position: Schema.NullOr(Schema.String),
+  priority: Schema.NullOr(Schema.String),
+  recurrence: Schema.NullOr(Schema.String),
+  status: Schema.String,
+  sync_status: Schema.String,
+  synced_at: Schema.Finite,
+  title: Schema.String,
+  updated_at: Schema.Finite,
+  url: Schema.NullOr(Schema.String),
+  web_view_link: Schema.NullOr(Schema.String),
+});
+export type TaskRow = typeof TaskRow.Type;
 
 export const parseJson = (text: string | null): unknown => {
   if (text === null) {
@@ -168,7 +185,7 @@ export const parseJson = (text: string | null): unknown => {
 /**
  * Tolerant decode for a JSON column: an undecodable value degrades to
  * `undefined` instead of throwing out of a row mapper. A throw here used
- * to escape `listAll()` — which runs on every mutation and behind the
+ * to escape `listAll` — which runs on every mutation and behind the
  * unsynced-changes panel — so one stale payload bricked every write and
  * the very UI that could discard it.
  */
@@ -184,40 +201,45 @@ const decodeOr = <A>(schema: Schema.Codec<A, unknown>, value: unknown): A | unde
 };
 
 /** A column that must hold one of a few literals: unknown values take the fallback. */
-const oneOf = <T extends string>(allowed: ReadonlySet<string>, value: string, fallback: T): T =>
-  allowed.has(value) ? (value as T) : fallback;
+const oneOf = <T extends string>(allowed: ReadonlyArray<T>, value: string, fallback: T): T =>
+  isOneOf(allowed, value) ? value : fallback;
 
-const EVENT_STATUSES: ReadonlySet<string> = new Set(['cancelled', 'confirmed', 'tentative']);
-const SYNC_STATUSES: ReadonlySet<string> = new Set(['error', 'pending', 'synced']);
-const TASK_STATUSES: ReadonlySet<string> = new Set(['completed', 'needsAction']);
-const TRANSPARENCIES: ReadonlySet<string> = new Set(['opaque', 'transparent']);
-const VISIBILITIES: ReadonlySet<string> = new Set(['confidential', 'default', 'private', 'public']);
-const ACCESS_ROLES: ReadonlySet<string> = new Set(['freeBusyReader', 'owner', 'reader', 'writer']);
-const OP_KINDS: ReadonlySet<string> = new Set([
-  'calendarColor',
-  'completeTask',
-  'create',
-  'createTask',
-  'delete',
-  'deleteTask',
-  'move',
-  'moveTask',
-  'reorderTask',
-  'rsvp',
-  'update',
-  'updateTask',
-]);
+const EVENT_STATUSES: ReadonlyArray<EventRecord['status']> = [
+  'cancelled',
+  'confirmed',
+  'tentative',
+];
+const SYNC_STATUSES: ReadonlyArray<EventRecord['syncStatus']> = ['error', 'pending', 'synced'];
+const TASK_STATUSES: ReadonlyArray<TaskRecord['status']> = ['completed', 'needsAction'];
+const TRANSPARENCIES: ReadonlyArray<NonNullable<EventRecord['transparency']>> = [
+  'opaque',
+  'transparent',
+];
+const VISIBILITIES: ReadonlyArray<NonNullable<EventRecord['visibility']>> = [
+  'confidential',
+  'default',
+  'private',
+  'public',
+];
+const ACCESS_ROLES: ReadonlyArray<CalendarInfo['accessRole']> = [
+  'freeBusyReader',
+  'owner',
+  'reader',
+  'writer',
+];
+
+/** Whether a `kind` column names an op this build can apply. */
+export const isOpKind = Schema.is(PendingOp.fields.kind);
 
 const isPriority = (value: string | null): value is TaskRecord['priority'] & string =>
   value === 'high' || value === 'medium' || value === 'low';
 
 export const taskFromRow = (row: TaskRow): TaskRecord => {
   const alarms = parseJson(row.alarms);
-  const recurrence = parseJson(row.recurrence) as
-    | { readonly freq?: string; readonly unsupported?: boolean }
-    | undefined;
-  const unsupported = recurrence?.unsupported === true;
-  return new TaskRecord({
+  const stored = parseJson(row.recurrence);
+  const unsupported = isRecord(stored) && stored['unsupported'] === true;
+  const recurrence = unsupported ? undefined : decodeOr(TaskRecurrence, stored);
+  return TaskRecord.make({
     accountId: row.account_id,
     ...(Array.isArray(alarms) ? { alarms: alarms as ReadonlyArray<number> } : {}),
     completedAt: row.completed_at ?? undefined,
@@ -232,9 +254,7 @@ export const taskFromRow = (row: TaskRow): TaskRecord => {
     position: row.position ?? undefined,
     ...(isPriority(row.priority) ? { priority: row.priority } : {}),
     provider: row.list_provider === 'apple' ? 'apple' : 'google',
-    ...(recurrence && !unsupported && recurrence.freq
-      ? { recurrence: recurrence as TaskRecord['recurrence'] }
-      : {}),
+    ...(recurrence ? { recurrence } : {}),
     ...(unsupported ? { recurrenceUnsupported: true as const } : {}),
     status: oneOf<TaskRecord['status']>(TASK_STATUSES, row.status, 'needsAction'),
     title: row.title,
@@ -260,22 +280,23 @@ export const taskJsonColumns = (
       : JSON.stringify(task.recurrence),
 });
 
-export interface CalendarRow {
-  readonly account_id: string;
-  readonly id: string;
-  readonly summary: string;
-  readonly color_hex: string;
-  readonly access_role: string;
-  readonly is_primary: number;
-  readonly is_visible: number;
-  readonly time_zone: string;
-  /** Apple only: the EventKit source ("iCloud", "On My Mac"). */
-  readonly source_title: string | null;
-  /** JSON ReminderOverride[]. */
-  readonly default_reminders: string | null;
+export const CalendarRow = Schema.Struct({
+  access_role: Schema.String,
+  account_id: Schema.String,
   /** Joined from accounts.provider by CalendarRepo.list (not a calendars column). */
-  readonly account_provider: string | null;
-}
+  account_provider: Schema.NullOr(Schema.String),
+  color_hex: Schema.String,
+  /** JSON ReminderOverride[]. */
+  default_reminders: Schema.NullOr(Schema.String),
+  id: Schema.String,
+  is_primary: Schema.Finite,
+  is_visible: Schema.Finite,
+  /** Apple only: the EventKit source ("iCloud", "On My Mac"). */
+  source_title: Schema.NullOr(Schema.String),
+  summary: Schema.String,
+  time_zone: Schema.String,
+});
+export type CalendarRow = typeof CalendarRow.Type;
 
 const remindersJson = Schema.Array(ReminderOverride);
 
@@ -286,7 +307,7 @@ export const defaultRemindersJson = (calendar: CalendarInfo): string | null =>
     : null;
 
 export const calendarFromRow = (row: CalendarRow): CalendarInfo =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: oneOf<CalendarInfo['accessRole']>(ACCESS_ROLES, row.access_role, 'reader'),
     accountId: row.account_id,
     colorHex: row.color_hex,
@@ -300,40 +321,41 @@ export const calendarFromRow = (row: CalendarRow): CalendarInfo =>
     timeZone: row.time_zone,
   });
 
-export interface EventRow {
-  readonly account_id: string;
-  readonly calendar_id: string;
-  readonly id: string;
-  readonly etag: string | null;
-  readonly status: string;
-  readonly title: string;
-  readonly location: string | null;
-  readonly description: string | null;
-  readonly is_all_day: number;
-  readonly start_utc: number;
-  readonly end_utc: number;
-  readonly start_date: string | null;
-  readonly end_date: string | null;
-  readonly start_time_zone: string | null;
-  readonly recurrence: string | null;
-  readonly recurring_event_id: string | null;
-  readonly original_start_utc: number | null;
-  readonly attendees: string | null;
-  readonly hangout_link: string | null;
-  readonly recurrence_end_utc: number | null;
-  readonly organizer_email: string | null;
-  readonly sync_status: string;
-  readonly updated_at: number;
-  readonly synced_at: number;
+export const EventRow = Schema.Struct({
+  account_id: Schema.String,
+  attendees: Schema.NullOr(Schema.String),
+  calendar_id: Schema.String,
+  description: Schema.NullOr(Schema.String),
+  end_date: Schema.NullOr(Schema.String),
+  end_utc: Schema.Finite,
+  etag: Schema.NullOr(Schema.String),
   /** JSON GeoLocation. */
-  readonly geo: string | null;
-  /** JSON EventReminders. */
-  readonly reminders: string | null;
+  geo: Schema.NullOr(Schema.String),
+  hangout_link: Schema.NullOr(Schema.String),
+  id: Schema.String,
+  is_all_day: Schema.Finite,
+  location: Schema.NullOr(Schema.String),
   /** A mirror copy's marker. */
-  readonly mirror: string | null;
-  readonly transparency: string | null;
-  readonly visibility: string | null;
-}
+  mirror: Schema.NullOr(Schema.String),
+  organizer_email: Schema.NullOr(Schema.String),
+  original_start_utc: Schema.NullOr(Schema.Finite),
+  recurrence: Schema.NullOr(Schema.String),
+  recurrence_end_utc: Schema.NullOr(Schema.Finite),
+  recurring_event_id: Schema.NullOr(Schema.String),
+  /** JSON EventReminders. */
+  reminders: Schema.NullOr(Schema.String),
+  start_date: Schema.NullOr(Schema.String),
+  start_time_zone: Schema.NullOr(Schema.String),
+  start_utc: Schema.Finite,
+  status: Schema.String,
+  sync_status: Schema.String,
+  synced_at: Schema.Finite,
+  title: Schema.String,
+  transparency: Schema.NullOr(Schema.String),
+  updated_at: Schema.Finite,
+  visibility: Schema.NullOr(Schema.String),
+});
+export type EventRow = typeof EventRow.Type;
 
 const attendeesJson = Schema.Array(Attendee);
 
@@ -351,7 +373,7 @@ const recurrenceOf = (stored: string | null): Array<string> | undefined => {
 };
 
 export const eventFromRow = (row: EventRow): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: row.account_id,
     attendees: decodeOr(attendeesJson, parseJson(row.attendees)),
     calendarId: row.calendar_id,
@@ -445,52 +467,53 @@ export const eventToRow = (event: EventRecord): EventRow => ({
   visibility: event.visibility ?? null,
 });
 
-export interface PendingOpRow {
-  readonly id: string;
-  readonly account_id: string;
-  readonly calendar_id: string;
-  readonly kind: string;
-  readonly event_id: string;
-  readonly payload: string | null;
-  readonly base_etag: string | null;
-  readonly attempts: number;
-  readonly next_attempt_at: number;
-  readonly last_error: string | null;
-  readonly created_at: number;
-  readonly color_hex: string | null;
-  readonly task_list_id: string | null;
-  readonly task_status: string | null;
-  readonly task_title: string | null;
-  readonly task_notes: string | null;
-  readonly task_due: string | null;
-  readonly discarded: number;
-  readonly dispatched_at: number | null;
-  readonly drops_from: number | null;
-  readonly split_at: number | null;
-  readonly source_gone: number;
-  readonly split_check: number;
-  readonly split_in: string | null;
-  readonly split_of: string | null;
-  readonly attendees_changed: number;
-  readonly geo_cleared: number;
-  readonly target_calendar_id: string | null;
-  readonly reminders_changed: number;
-  readonly conflict_at: number | null;
-  readonly carried_text: string | null;
-  readonly recurrence_cleared: number;
-  readonly before_color_hex: string | null;
-  readonly target_task_list_id: string | null;
-  readonly task_parent: string | null;
-  readonly task_due_cleared: number;
-  readonly task_previous: string | null;
-  readonly copy_source: string | null;
+export const PendingOpRow = Schema.Struct({
+  account_id: Schema.String,
+  attempts: Schema.Finite,
+  attendees_changed: Schema.Finite,
+  base_etag: Schema.NullOr(Schema.String),
+  before_color_hex: Schema.NullOr(Schema.String),
+  calendar_id: Schema.String,
+  carried_text: Schema.NullOr(Schema.String),
   /** What an update or an answer changed, against Google's copy (JSON `EventChanges`). */
-  readonly changes: string | null;
+  changes: Schema.NullOr(Schema.String),
+  color_hex: Schema.NullOr(Schema.String),
+  conflict_at: Schema.NullOr(Schema.Finite),
   /** Google's copy of the op's event (`event_copies`), joined in by the repo's reads. */
-  readonly copy_payload?: string | null;
+  copy_payload: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  copy_source: Schema.NullOr(Schema.String),
+  created_at: Schema.Finite,
+  discarded: Schema.Finite,
+  dispatched_at: Schema.NullOr(Schema.Finite),
+  drops_from: Schema.NullOr(Schema.Finite),
+  event_id: Schema.String,
+  geo_cleared: Schema.Finite,
+  id: Schema.String,
+  kind: Schema.String,
+  last_error: Schema.NullOr(Schema.String),
+  next_attempt_at: Schema.Finite,
+  payload: Schema.NullOr(Schema.String),
+  recurrence_cleared: Schema.Finite,
+  reminders_changed: Schema.Finite,
+  source_gone: Schema.Finite,
+  split_at: Schema.NullOr(Schema.Finite),
+  split_check: Schema.Finite,
+  split_in: Schema.NullOr(Schema.String),
+  split_of: Schema.NullOr(Schema.String),
   /** Joined in by PendingOpRepo: the copies a series delete holds (a JSON array). */
-  readonly taken_payload?: string | null;
-}
+  taken_payload: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  target_calendar_id: Schema.NullOr(Schema.String),
+  target_task_list_id: Schema.NullOr(Schema.String),
+  task_due: Schema.NullOr(Schema.String),
+  task_due_cleared: Schema.Finite,
+  task_list_id: Schema.NullOr(Schema.String),
+  task_notes: Schema.NullOr(Schema.String),
+  task_parent: Schema.NullOr(Schema.String),
+  task_previous: Schema.NullOr(Schema.String),
+  task_status: Schema.NullOr(Schema.String),
+  task_title: Schema.NullOr(Schema.String),
+});
+export type PendingOpRow = typeof PendingOpRow.Type;
 
 const eventListSchema = Schema.Array(EventRecord);
 
@@ -672,9 +695,6 @@ export const withEventChanges = (
   return { ...event, syncStatus: 'pending', updatedAt: stored?.['updatedAt'] ?? copy['updatedAt'] };
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const isEventChanges = (value: unknown): value is EventChanges =>
   isRecord(value) &&
   isRecord(value['answers']) &&
@@ -839,8 +859,8 @@ export const pendingOpFromRow = (
   master?: EventRecord,
   earlier: ReadonlyArray<EventChanges> = [],
 ): PendingOp | undefined =>
-  OP_KINDS.has(row.kind)
-    ? new PendingOp({
+  isOpKind(row.kind)
+    ? PendingOp.make({
         accountId: row.account_id,
         attempts: row.attempts,
         attendeesChanged: row.attendees_changed === 1 ? true : undefined,
@@ -864,7 +884,7 @@ export const pendingOpFromRow = (
         eventId: row.event_id,
         geoCleared: row.geo_cleared === 1 ? true : undefined,
         id: row.id,
-        kind: row.kind as PendingOp['kind'],
+        kind: row.kind,
         lastError: row.last_error ?? undefined,
         nextAttemptAt: row.next_attempt_at,
         payload: payloadOf(row, priorOf(row, master, earlier)),
@@ -882,28 +902,27 @@ export const pendingOpFromRow = (
         taskNotes: row.task_notes ?? undefined,
         taskParent: row.task_parent ?? undefined,
         taskPrevious: row.task_previous ?? undefined,
-        taskStatus: TASK_STATUSES.has(row.task_status ?? '')
-          ? (row.task_status as PendingOp['taskStatus'])
-          : undefined,
+        taskStatus: isOneOf(TASK_STATUSES, row.task_status) ? row.task_status : undefined,
         taskTitle: row.task_title ?? undefined,
       })
     : undefined;
 
-export interface SyncStateRow {
-  readonly account_id: string;
-  readonly scope: string;
-  readonly sync_token: string | null;
-  readonly last_full_sync_at: number | null;
-  readonly last_sync_at: number | null;
-  readonly status: string;
-}
+export const SyncStateRow = Schema.Struct({
+  account_id: Schema.String,
+  last_full_sync_at: Schema.NullOr(Schema.Finite),
+  last_sync_at: Schema.NullOr(Schema.Finite),
+  scope: Schema.String,
+  status: SyncState.fields.status,
+  sync_token: Schema.NullOr(Schema.String),
+});
+export type SyncStateRow = typeof SyncStateRow.Type;
 
 export const syncStateFromRow = (row: SyncStateRow): SyncState =>
-  new SyncState({
+  SyncState.make({
     accountId: row.account_id,
     lastFullSyncAt: row.last_full_sync_at,
     lastSyncAt: row.last_sync_at,
     scope: row.scope,
-    status: row.status as SyncState['status'],
+    status: row.status,
     syncToken: row.sync_token,
   });

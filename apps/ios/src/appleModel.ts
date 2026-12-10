@@ -4,6 +4,7 @@ import {
   type ModelAvailability,
   type ModelStatus,
 } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import { loadModelAvailabilityModule } from '../modules/solunivo-model-availability/index.ts';
 
 /** Give up rather than leaving the UI stuck behind a stalled generation. */
@@ -30,7 +31,7 @@ type AppleModel = Pick<
 const loadModule = (): AppleModel | undefined => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- see above
-    const module = require('@react-native-ai/apple') as typeof import('@react-native-ai/apple');
+    const module = require('@react-native-ai/apple');
     return module.AppleFoundationModels;
   } catch {
     return undefined;
@@ -163,8 +164,9 @@ export const createAppleLanguageModel = (load: () => AppleModel | undefined): La
           [{ content: prompt, role: 'user' }],
           // Guided generation: the framework constrains decoding to the
           // schema, so the reply parses — though it can still be
-          // semantically wrong, which is why the caller re-validates.
-          { schema: jsonSchema as Record<string, unknown>, temperature: 0 },
+          // semantically wrong, which is why the caller re-validates. No
+          // schema (the tuned path asks without one) leaves decoding free.
+          { schema: isRecord(jsonSchema) ? jsonSchema : undefined, temperature: 0 },
         ),
         GENERATE_TIMEOUT_MS,
         'Generation timed out.',

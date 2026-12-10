@@ -21,8 +21,8 @@ const load = () => {
   try {
     /* eslint-disable typescript/no-require-imports -- deliberate: see above */
     return {
-      files: require('expo-file-system') as typeof import('expo-file-system'),
-      picker: require('expo-document-picker') as typeof import('expo-document-picker'),
+      files: require('expo-file-system'),
+      picker: require('expo-document-picker'),
     };
     /* eslint-enable typescript/no-require-imports */
   } catch {
@@ -126,8 +126,8 @@ export const useSettingsTransfer = (): SettingsTransfer => {
       const text = await new native.files.File(asset.uri).text();
       const document = await Effect.runPromise(
         parseSettingsDocument(text).pipe(
-          Effect.mapError(
-            (error) => new SettingsParseError({ message: `${asset.name}: ${error.message}` }),
+          Effect.mapError((error) =>
+            SettingsParseError.make({ message: `${asset.name}: ${error.message}` }),
           ),
         ),
       );

@@ -51,14 +51,14 @@ interface Google {
 }
 
 const googleClient = (google: Google): GoogleCalendarClientShape => ({
-  deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+  deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () =>
     google.server
       ? Effect.succeed(google.server)
-      : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+      : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   insertCalendar: () => Effect.die('not used'),
-  insertEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+  insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   listCalendars: () => Effect.succeed({ items: [] }),
   listEvents: () => Effect.succeed({ items: [] }),
   moveEvent: () => Effect.die('unexpected move'),
@@ -72,13 +72,13 @@ const googleClient = (google: Google): GoogleCalendarClientShape => ({
     }
     if (google.patch === 'reject-once') {
       google.patch = 'offline';
-      return Effect.fail(new GoogleApiError({ message: 'Invalid value', status: 400 }));
+      return Effect.fail(GoogleApiError.make({ message: 'Invalid value', status: 400 }));
     }
     return google.patch === 'conflict'
-      ? Effect.fail(new ConflictError({ calendarId: 'cal-1', eventId }))
+      ? Effect.fail(ConflictError.make({ calendarId: 'cal-1', eventId }))
       : google.patch === 'reject'
-        ? Effect.fail(new GoogleApiError({ message: 'Invalid value', status: 400 }))
-        : Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+        ? Effect.fail(GoogleApiError.make({ message: 'Invalid value', status: 400 }))
+        : Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
   },
   replaceEvent: () => Effect.die('not used'),
 });
@@ -96,7 +96,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const RULE = 'RRULE:FREQ=DAILY;COUNT=10';
 
-const master = new EventRecord({
+const master = EventRecord.make({
   accountId: 'acc-1',
   calendarId: 'cal-1',
   endUtc: Date.parse('2026-07-01T10:00:00Z'),
@@ -113,11 +113,11 @@ const master = new EventRecord({
   updatedAt: 1,
 });
 
-const geo = new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' });
+const geo = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' });
 
 const exception = (day: number, fields: Partial<EventRecord>) => {
   const start = master.startUtc + day * DAY;
-  return new EventRecord({
+  return EventRecord.make({
     ...master,
     endUtc: start + HOUR,
     etag: `"o-${day}"`,
@@ -138,7 +138,7 @@ const cancelled = exception(7, { status: 'cancelled', title: 'Old' });
 
 const seed = Effect.gen(function* () {
   yield* (yield* AccountRepo).upsert(
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'acc-1@example.com',
@@ -149,7 +149,7 @@ const seed = Effect.gen(function* () {
     }),
   );
   yield* (yield* CalendarRepo).upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -205,7 +205,7 @@ const text = (id: string) =>
   Effect.map(row(id), (event) => ({ location: event?.location, title: event?.title }));
 
 const masterOp = Effect.gen(function* () {
-  const ops = yield* (yield* PendingOpRepo).listAll();
+  const ops = yield* (yield* PendingOpRepo).listAll;
   return ops.filter((op) => op.eventId === 'master1');
 });
 
@@ -224,7 +224,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
         { etag: plain.etag, eventId: plain.id, title: 'Daily' },
       ]);
       // No op for the exceptions: Google updates them itself.
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops.map((queued) => queued.eventId)).toEqual(['master1']);
     }).pipe(Effect.provide(layer({ patch: 'offline' }))),
   );
@@ -305,7 +305,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
   it.effect("a rejected edit puts the exceptions' own text back", () =>
     Effect.gen(function* () {
       yield* series({ title: 'Standup' });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
 
       expect(yield* masterOp).toEqual([]);
       expect((yield* text(moved.id)).title).toBe('Daily (moved)');
@@ -329,7 +329,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
     return Effect.gen(function* () {
       const mutations = yield* EventMutations;
       yield* series({ title: 'Standup' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const [op] = yield* masterOp;
       expect(op?.conflictAt).toBeDefined();
       // While the user decides, the exceptions show the edit, like the master.
@@ -362,12 +362,12 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
     return Effect.gen(function* () {
       const mutations = yield* EventMutations;
       yield* series({ title: 'Standup' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const [op] = yield* masterOp;
       // Another device renamed the series, Google carried that onto the
       // exception, and a pull brought that version in while ours waited.
       yield* (yield* EventRepo).upsertMany(
-        [new EventRecord({ ...moved, etag: '"o-3-theirs"', title: 'Daily sync' })],
+        [EventRecord.make({ ...moved, etag: '"o-3-theirs"', title: 'Daily sync' })],
         { mode: 'pull' },
       );
       yield* mutations.resolveConflict({ choice: 'theirs', opId: op!.id });
@@ -406,8 +406,8 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       // Another device renamed the series, and named this exception itself
       // after that; a pull brings both while the location edit waits.
       const theirs = [
-        new EventRecord({ ...master, etag: '"m-2"', title: 'Daily sync' }),
-        new EventRecord({ ...plain, etag: '"o-5-theirs"', title: 'Retro' }),
+        EventRecord.make({ ...master, etag: '"m-2"', title: 'Daily sync' }),
+        EventRecord.make({ ...plain, etag: '"o-5-theirs"', title: 'Retro' }),
       ];
       const held = makeHeldEvents({ eventRepo: events, pendingOpRepo: queue });
       yield* events.upsertMany(yield* held.receive('acc-1', 'cal-1', theirs), { mode: 'pull' });
@@ -445,7 +445,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       // every exception, so the edited one takes it too, in its row and in
       // what its own change sends.
       const own = Effect.map(
-        (yield* PendingOpRepo).listAll(),
+        (yield* PendingOpRepo).listAll,
         (ops) => ops.find((op) => op.eventId === moved.id)?.payload?.title,
       );
       yield* series({ title: 'Weekly' });
@@ -487,7 +487,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       });
       yield* series({ title: 'Weekly' });
       const own = Effect.map(
-        (yield* PendingOpRepo).listAll(),
+        (yield* PendingOpRepo).listAll,
         (ops) => ops.find((op) => op.eventId === moved.id)?.payload?.title,
       );
       expect([yield* own, (yield* text(moved.id)).title]).toEqual(['Weekly', 'Weekly']);
@@ -519,7 +519,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
         yield* rename('Standup');
         const [seriesOp] = yield* masterOp;
         yield* mutations.discardPendingOp(seriesOp!.id);
-        const own = (yield* (yield* PendingOpRepo).listAll()).find((op) => op.eventId === moved.id);
+        const own = (yield* (yield* PendingOpRepo).listAll).find((op) => op.eventId === moved.id);
         expect([own?.payload?.title, (yield* text(moved.id)).title]).toEqual([
           'Standup',
           'Standup',
@@ -546,7 +546,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
         originalStartUtc: plain.originalStartUtc!,
         scope: 'instance',
       });
-      const own = Effect.map((yield* PendingOpRepo).listAll(), (ops) => {
+      const own = Effect.map((yield* PendingOpRepo).listAll, (ops) => {
         const op = ops.find((one) => one.eventId === plain.id);
         return [op?.changed?.join(','), op?.payload?.title, op?.beforePayload?.title];
       });
@@ -557,7 +557,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       expect(yield* own).toEqual(['description', 'Daily', 'Daily']);
       expect((yield* text(plain.id)).title).toBe('Daily');
       google.sent = [];
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(google.sent).toEqual([`${plain.id}: description`]);
     }).pipe(Effect.provide(layer(google)));
   });
@@ -583,7 +583,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       expect(yield* text(plain.id)).toEqual({ location: 'Room 1', title: 'Standup' });
 
       yield* instance(plain, { description: 'Notes' });
-      const op = (yield* (yield* PendingOpRepo).listAll()).find((one) => one.eventId === plain.id);
+      const op = (yield* (yield* PendingOpRepo).listAll).find((one) => one.eventId === plain.id);
       // Google has neither edit yet: its copy of the exception is as it was.
       expect([op?.beforePayload?.title, op?.beforePayload?.location]).toEqual(['Daily', undefined]);
       expect(op?.changed).toEqual(['description']);
@@ -613,7 +613,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
         eventId: 'master1',
       });
       expect((yield* masterOp).length).toBe(1);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* masterOp).toEqual([]);
       const back = yield* row('master1');
       expect([back?.recurrence, back?.startUtc, back?.syncStatus]).toEqual([
@@ -664,7 +664,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
           summary: 'Daily',
         });
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Google has the first rule; what still waits holds the second over it.
       const waiting = yield* masterOp;
       expect(waiting.map((op) => op.basePayload?.recurrence)).toEqual([
@@ -688,8 +688,8 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       yield* mutations.updateRecurring({
         ...at,
         changes: {
-          reminders: new EventReminders({
-            overrides: [new ReminderOverride({ method: 'popup', minutes: 5 })],
+          reminders: EventReminders.make({
+            overrides: [ReminderOverride.make({ method: 'popup', minutes: 5 })],
             useDefault: false,
           }),
         },
@@ -703,7 +703,7 @@ describe('a series edit carries text onto the exceptions, undoably', () => {
       });
       google.sent = [];
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(google.sent[0]).toBe('master1: recurrence,reminders');
     }).pipe(Effect.provide(layer(google)));
   });

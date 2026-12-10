@@ -371,6 +371,21 @@ from the moment the finger went down. A release acts as a tap only once
 its click comes (`micClick`; on iOS a tap under 130 ms clicks before it
 lifts): a touch that never becomes one, such as a swipe of the sheet that
 began on the microphone, undoes the listening it started (`tapNeverCame`).
+While it listens, the microphone's level comes through the seam beside
+the words (`start`'s `onLevel`, dBFS, ten times a second or more): on
+the Mac the renderer's own measure of the worklet's samples
+(`levelsOf`, every 32 ms), on iOS the module's `onLevel` event, one per
+recorded buffer. The hook turns it into two things. A meter outside
+React (`MicLevel`: `meterOf`, a quiet room rests, a voice at arm's
+length fills it), which the halo behind the microphone draws a frame at
+a time with core's `haloStep` / `haloLook` (the Mac's `MicButton`, a
+`requestAnimationFrame` loop; the iPhone's `MicHalo`, a Reanimated frame
+callback), so no render follows a level. And `noSound`: 3 s of levels
+that are all digital silence (`watchSound`; a muted input, a dead
+device), said in the status line. Silence is counted only between
+levels that arrive, so a binary without the event, a reading that
+pauses the tap or a stalled worklet never raises it; the halo then
+stays a still rim.
 
 **Native bridges** (`packages/reminders`, `packages/apple-calendar`,
 `packages/contacts`, `packages/geo`): each is one JSON protocol spoken by
@@ -2149,14 +2164,25 @@ gateway carries all of it. Details, limits and the threat model:
   `actionText(colors)` (`src/ui/theme.ts`), with Cancel / Close in
   secondary text.
 - **Desktop shell** (`renderer/calendar/`): a toolbar (`Toolbar.tsx`:
-  sidebar toggle, title, ‹ Today ›, Day/Week/Month, Search, the Today
-  panel toggle, New), a collapsible sidebar (mini month, calendars and
+  sidebar toggle, title, ‹ Today ›, Day/Week/Month, Search, New, the
+  Today toggle), a collapsible sidebar (mini month, calendars and
   lists per account — a click anywhere on a row shows or hides it, and
   a calendar's color changes in Settings › Accounts — the sync footer
-  with the unsynced changes), the
-  grid, and a side panel (`panel/`, 360 px whatever it shows) that is
-  one `PanelState` in `CalendarApp.tsx`: the Today rail at rest
-  (`UpNextCard` + `TaskInbox`),
+  with the unsynced changes), the grid, and two 360 px columns on the
+  right. Today (`TodayRail`: `UpNextCard` + `TaskInbox`) is the outer
+  one, shown or hidden by its toggle whatever the panel holds
+  (`panel/todayColumn.ts`): shown at rest on a window 1180 px wide or
+  more; beside an open panel where the grid keeps ~85 px a day with
+  both (1540 px, 1308 px with the sidebar hidden), else stepping aside
+  until the toggle asks for it, for that opening only. The sidebar and
+  both columns slide open and shut (`ui/SlidingColumn.tsx`: the width
+  moves, the content keeps its width; closing unmounts the content at
+  once and slides out its last DOM as an inert ghost in a shadow root,
+  out of reach of the page's lookups, scrolled where it was left; none
+  under Reduce Motion; `data-sliding` while it moves, which the e2e
+  harness's `locate` waits out), and neither toggle draws a pressed fill.
+  Between the grid and Today, the side panel (`panel/`) is one
+  `PanelState` in `CalendarApp.tsx`: closed (the grid takes its width),
   search (⌘F; Ask your calendar takes its place as a mode of it,
   `SearchOrAsk.tsx`), an event's read-first inspector after a grid click
   or a search result (`EventInspector.tsx`), or the inline editor
@@ -2525,7 +2551,7 @@ gateway carries all of it. Details, limits and the threat model:
   bucketed with `groupByDate`.
 - **Birthdays** are a third all-day kind, not events: `getBirthdaysInRange`
   merges the Google People cache and the device snapshot
-  (`DeviceContacts.birthdays()`) by folded name + MM-DD
+  (`DeviceContacts.birthdays`) by folded name + MM-DD
   (`mergeBirthdays`, `birthdayMergeKey`), expands occurrences per day
   (Feb 29 lands on Feb 28 in common years), and both lanes draw a neutral
   chip with a fixed pink accent (`birthdayChipLabel`). The detail view

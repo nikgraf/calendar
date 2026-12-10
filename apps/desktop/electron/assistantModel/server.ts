@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
+import { isRecord } from '@calendar/core';
 
 /**
  * llama.cpp's server (bundled, `scripts/build-llama-server.sh`) running the
@@ -135,10 +136,11 @@ export const contentOf = (reply: Reply): string => {
   if (reply.status !== 200) {
     throw new Error(`The Assistant’s model answered ${String(reply.status)}.`);
   }
-  const parsed = JSON.parse(reply.body) as {
-    readonly choices?: ReadonlyArray<{ readonly message?: { readonly content?: unknown } }>;
-  };
-  const content = parsed.choices?.[0]?.message?.content;
+  const parsed: unknown = JSON.parse(reply.body);
+  const choices = isRecord(parsed) ? parsed['choices'] : undefined;
+  const first: unknown = Array.isArray(choices) ? choices[0] : undefined;
+  const message = isRecord(first) ? first['message'] : undefined;
+  const content = isRecord(message) ? message['content'] : undefined;
   if (typeof content !== 'string') {
     throw new Error('The Assistant’s model gave no answer.');
   }

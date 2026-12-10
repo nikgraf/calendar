@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { eventStartDay, findCurrentEvent, findNotificationEvent } from './notificationTarget.ts';
 
 const event = (overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: 2000,
@@ -141,8 +141,8 @@ describe('findNotificationEvent', () => {
     expect(
       await findNotificationEvent(
         {
-          getEvent: () => Effect.fail(new BackendError({ message: 'x', tag: 'Stub' })),
-          getEventsInRange: () => Effect.fail(new BackendError({ message: 'x', tag: 'Stub' })),
+          getEvent: () => Effect.fail(BackendError.make({ message: 'x', tag: 'Stub' })),
+          getEventsInRange: () => Effect.fail(BackendError.make({ message: 'x', tag: 'Stub' })),
         },
         target,
       ),
@@ -179,8 +179,8 @@ describe('findCurrentEvent', () => {
     await expect(
       findCurrentEvent(
         {
-          getEvent: () => Effect.fail(new BackendError({ message: 'x', tag: 'Stub' })),
-          getEventsInRange: () => Effect.fail(new BackendError({ message: 'x', tag: 'Stub' })),
+          getEvent: () => Effect.fail(BackendError.make({ message: 'x', tag: 'Stub' })),
+          getEventsInRange: () => Effect.fail(BackendError.make({ message: 'x', tag: 'Stub' })),
         },
         event(),
       ),

@@ -104,14 +104,13 @@ const emailOf = (first: string, last: string): string =>
 
 /** The people as an address book, each at a made-up `first.last@example.com`. */
 export const bookOf = (people: Names['people']): ReadonlyArray<Contact> =>
-  people.map(
-    ([first, last], index) =>
-      new Contact({
-        displayName: `${first} ${last}`,
-        email: emailOf(first, last),
-        id: `device:${String(index)}:${emailOf(first, last)}`,
-        source: 'device',
-      }),
+  people.map(([first, last], index) =>
+    Contact.make({
+      displayName: `${first} ${last}`,
+      email: emailOf(first, last),
+      id: `device:${String(index)}:${emailOf(first, last)}`,
+      source: 'device',
+    }),
   );
 
 export type Language = 'de' | 'en';

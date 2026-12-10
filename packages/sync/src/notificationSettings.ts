@@ -46,8 +46,8 @@ const applyWithPermission = (
   Effect.gen(function* () {
     const sink = yield* NotificationSink;
     const ask = enabled && (sink.kind === 'scheduled' || !wasEnabled);
-    const notificationsGranted = ask ? yield* sink.ensurePermission() : true;
-    yield* Effect.forkDetach((yield* LocalNotifications).run());
+    const notificationsGranted = ask ? yield* sink.ensurePermission : true;
+    yield* Effect.forkDetach((yield* LocalNotifications).run);
     return { notificationsGranted };
   });
 
@@ -81,7 +81,7 @@ export const applyBirthdayReminderOverride = (
     yield* updateBirthdayReminderOverrides((overrides) =>
       withBirthdayOverride(overrides, input, input.reminders),
     );
-    yield* Effect.forkDetach((yield* LocalNotifications).run());
+    yield* Effect.forkDetach((yield* LocalNotifications).run);
   });
 
 export const applyEventNotificationSettings = (
@@ -114,5 +114,5 @@ export const applyTimeZoneSettings = (
 ): Effect.Effect<void, SqlError, DeviceSettingsRepo | LocalNotifications> =>
   Effect.gen(function* () {
     yield* writeTimeZoneSettings(settings);
-    yield* Effect.forkDetach((yield* LocalNotifications).run());
+    yield* Effect.forkDetach((yield* LocalNotifications).run);
   });

@@ -48,7 +48,7 @@ export const takenExceptions = (
 ): Effect.Effect<ReadonlyArray<EventRecord>, SqlError> =>
   Effect.map(seriesDeletes(pendingOpRepo, accountId, calendarId, masterId), (deletes) =>
     deletes.flatMap((op) =>
-      (op.beforeOverrides ?? []).map((override) => new EventRecord({ ...override, calendarId })),
+      (op.beforeOverrides ?? []).map((override) => EventRecord.make({ ...override, calendarId })),
     ),
   );
 
@@ -78,7 +78,7 @@ export const putBack = (
         calendarId,
         eventId: override.id,
       });
-      const copy = new EventRecord({ ...override, calendarId, syncStatus: 'synced' });
+      const copy = EventRecord.make({ ...override, calendarId, syncStatus: 'synced' });
       if (owners.length === 0 || owners.some((owner) => owner.kind === 'delete')) {
         yield* eventRepo.upsertMany([copy]);
         continue;
@@ -86,7 +86,7 @@ export const putBack = (
       const shown = owners
         .filter((owner) => owner.kind === 'rsvp')
         .reduce((row, answer) => withAnswers(row, answer, copy), copy);
-      yield* eventRepo.upsertMany([new EventRecord({ ...shown, syncStatus: 'pending' })]);
+      yield* eventRepo.upsertMany([EventRecord.make({ ...shown, syncStatus: 'pending' })]);
     }
   });
 
@@ -207,15 +207,15 @@ export const forgetDropped = (
     })).flatMap((op) =>
       op.kind === 'update' && op.id !== landedId && op.payload ? [op.payload] : [],
     );
-    for (const op of yield* pendingOpRepo.listAll()) {
+    for (const op of yield* pendingOpRepo.listAll) {
       if (op.accountId !== accountId || op.calendarId !== calendarId) {
         continue;
       }
       // An occurrence delete the user made owns its pending tombstone:
       // before the change, Google's cancellation did its work; under a
       // later rule that draws the slot again, it still has work to do.
-      if (op.kind === 'delete' && op.eventId !== masterId && dropped(op.payload)) {
-        const payload = op.payload!;
+      const payload = op.payload;
+      if (op.kind === 'delete' && op.eventId !== masterId && payload && dropped(payload)) {
         const row = yield* eventRepo.getById(accountId, calendarId, op.eventId);
         if (row?.syncStatus !== 'pending') {
           yield* pendingOpRepo.remove(op.id);
@@ -464,7 +464,7 @@ export const takeBackPulled = (
         yield* pendingOpRepo.setBefore(op.id, row);
         yield* drawn
           ? eventRepo.upsertMany([
-              new EventRecord({ ...row, status: 'cancelled', syncStatus: 'pending' }),
+              EventRecord.make({ ...row, status: 'cancelled', syncStatus: 'pending' }),
             ])
           : eventRepo.deleteEvent(accountId, calendarId, eventId);
       } else if (!drawn) {

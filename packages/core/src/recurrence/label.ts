@@ -1,6 +1,14 @@
 import { Temporal } from '../time/temporal.ts';
 import type { RecurrenceRuleSpec } from './build.ts';
-import { isWeekdays, isWeekend, ORDINAL_NAMES, sortByDay, WEEKDAY_NAMES } from './byDay.ts';
+import { isOneOf } from '../guards.ts';
+import {
+  isWeekdays,
+  isWeekend,
+  MONTHLY_ORDINALS,
+  ORDINAL_NAMES,
+  sortByDay,
+  WEEKDAY_NAMES,
+} from './byDay.ts';
 
 const UNIT: Record<RecurrenceRuleSpec['freq'], readonly [string, string]> = {
   daily: ['Daily', 'days'],
@@ -28,9 +36,10 @@ export const recurrenceLabel = (spec: RecurrenceRuleSpec): string => {
         : ` on ${weekdays.map((weekday) => WEEKDAY_NAMES[weekday].long).join(', ')}`;
   } else if (days.length > 0 && spec.freq === 'monthly') {
     const [day] = days;
-    if (day !== undefined && day.ordinal !== undefined) {
-      const ordinal =
-        ORDINAL_NAMES[day.ordinal as keyof typeof ORDINAL_NAMES] ?? String(day.ordinal);
+    if (day?.ordinal !== undefined) {
+      const ordinal = isOneOf(MONTHLY_ORDINALS, day.ordinal)
+        ? ORDINAL_NAMES[day.ordinal]
+        : String(day.ordinal);
       text += ` on the ${ordinal} ${WEEKDAY_NAMES[day.weekday].long}`;
     }
   }

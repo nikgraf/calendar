@@ -45,7 +45,8 @@ export const loadEventPlans = (
       apple: settings.includeAppleCalendar,
     });
     const calendars = yield* (yield* CalendarRepo).list();
-    const { primary } = resolveTimeZones(yield* readTimeZoneSettings, deviceTimeZone);
+    const zoneSettings = yield* readTimeZoneSettings;
+    const { primary } = resolveTimeZones(zoneSettings, deviceTimeZone);
     return planEventReminders(events, {
       calendars,
       deviceTimeZone,

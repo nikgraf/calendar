@@ -6,4 +6,5 @@
  */
 const ZONE_INK = ['text-ink', 'text-ink-secondary', 'text-ink-tertiary'] as const;
 
-export const zoneInk = (index: number): string => ZONE_INK[Math.min(index, ZONE_INK.length - 1)]!;
+export const zoneInk = (index: number): string =>
+  ZONE_INK[Math.min(index, ZONE_INK.length - 1)] ?? ZONE_INK[0];

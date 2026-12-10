@@ -1,4 +1,4 @@
-import { RecurringScope, RsvpResponse, SearchKind, TaskPriority } from '@calendar/core';
+import { isRecord, RecurringScope, RsvpResponse, SearchKind, TaskPriority } from '@calendar/core';
 import { Schema } from 'effect';
 
 /**
@@ -411,9 +411,9 @@ export const TOOLS = {
 export type ToolName = keyof typeof TOOLS;
 export type ToolInput<Name extends ToolName> = (typeof TOOLS)[Name]['input']['Type'];
 
-export const TOOL_NAMES = Object.keys(TOOLS) as ReadonlyArray<ToolName>;
-
 export const isToolName = (name: string): name is ToolName => Object.hasOwn(TOOLS, name);
+
+export const TOOL_NAMES: ReadonlyArray<ToolName> = Object.keys(TOOLS).filter(isToolName);
 
 /** Tools that change something: these are logged, and may wait for approval. */
 export const isWriteTool = (name: ToolName): boolean => TOOLS[name].kind !== 'read';
@@ -441,9 +441,9 @@ const closeObjects = (node: unknown): unknown => {
  */
 export const toolInputJsonSchema = (name: ToolName): JsonSchemaObject => {
   const { schema } = Schema.toJsonSchemaDocument(TOOLS[name].input);
-  const closed = closeObjects(schema) as JsonSchemaObject;
+  const closed = closeObjects(schema);
   // A tool without parameters: Effect renders the empty struct as "anything but null".
-  return closed['type'] === 'object'
+  return isRecord(closed) && closed['type'] === 'object'
     ? closed
     : { additionalProperties: false, properties: {}, type: 'object' };
 };

@@ -1,3 +1,5 @@
+import { isRecord } from '@calendar/core';
+
 /**
  * ⌘Z and ⇧⌘Z in the editor: a step back and a step forward through the
  * draft's steps, as the footer's arrows and the card's Undo take them.
@@ -45,22 +47,17 @@ const TEXT_TYPES = new Set(['email', 'number', 'password', 'search', 'tel', 'tex
  * date, a time, a checkbox, a menu, a button.
  */
 export const typedText = (target: EventTarget | null): string | undefined => {
-  const element = target as {
-    readonly disabled?: boolean;
-    readonly isContentEditable?: boolean;
-    readonly readOnly?: boolean;
-    readonly tagName?: string;
-    readonly textContent?: string | null;
-    readonly type?: string;
-    readonly value?: string;
-  } | null;
-  if (element?.isContentEditable) {
-    return element.textContent ?? '';
+  if (!isRecord(target)) {
+    return undefined;
+  }
+  const { disabled, isContentEditable, readOnly, tagName, textContent, type, value } = target;
+  if (isContentEditable) {
+    return typeof textContent === 'string' ? textContent : '';
   }
   const field =
-    element?.tagName === 'TEXTAREA' ||
-    (element?.tagName === 'INPUT' && TEXT_TYPES.has(element.type ?? ''));
-  return field && !element.disabled && !element.readOnly ? (element.value ?? '') : undefined;
+    tagName === 'TEXTAREA' ||
+    (tagName === 'INPUT' && typeof type === 'string' && TEXT_TYPES.has(type));
+  return field && !disabled && !readOnly ? (typeof value === 'string' ? value : '') : undefined;
 };
 
 /**
@@ -178,8 +175,7 @@ export const ownsUndo = (
   return (
     target === field &&
     text !== undefined &&
-    typing !== undefined &&
-    typing.last === text &&
+    typing?.last === text &&
     (redo || text !== typing.start || !typing.undone)
   );
 };

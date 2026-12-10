@@ -81,10 +81,10 @@ export const applyReminderChange = (
     return { added, dropped, invalid, reminders: current, removed };
   }
   const reminders = canonicalReminders(
-    new EventReminders({
+    EventReminders.make({
       overrides: [
         ...kept,
-        ...added.map((minutes) => new ReminderOverride({ method: 'popup', minutes })),
+        ...added.map((minutes) => ReminderOverride.make({ method: 'popup', minutes })),
       ],
       useDefault: false,
     }),
@@ -123,8 +123,7 @@ export const describeReminderChange = (
 ): ReadonlyArray<string> => {
   const labels = (minutes: ReadonlyArray<number>) =>
     minutes.map((offset) => offsetLabel(offset, isAllDay)).join(', ');
-  const cleared =
-    change.clear && applied.reminders !== undefined && applied.reminders.overrides.length === 0;
+  const cleared = change.clear && applied.reminders?.overrides.length === 0;
   return [
     ...(cleared && applied.added.length === 0 ? ['no notifications'] : []),
     ...(applied.added.length > 0
@@ -215,12 +214,10 @@ const alertLabels = (minutes: ReadonlyArray<number>): string => minutes.map(aler
  * alerts 15 minutes before", "no alerts". Nothing for a change that took
  * no effect.
  */
-export const describeAlarmChange = (applied: AppliedAlarms): ReadonlyArray<string> => {
-  return [
-    ...(applied.cleared && applied.added.length === 0 ? ['no alerts'] : []),
-    ...(applied.added.length > 0
-      ? [`${applied.cleared ? 'alerts only' : 'alerts'} ${alertLabels(applied.added)}`]
-      : []),
-    ...(applied.removed.length > 0 ? [`no longer alerts ${alertLabels(applied.removed)}`] : []),
-  ];
-};
+export const describeAlarmChange = (applied: AppliedAlarms): ReadonlyArray<string> => [
+  ...(applied.cleared && applied.added.length === 0 ? ['no alerts'] : []),
+  ...(applied.added.length > 0
+    ? [`${applied.cleared ? 'alerts only' : 'alerts'} ${alertLabels(applied.added)}`]
+    : []),
+  ...(applied.removed.length > 0 ? [`no longer alerts ${alertLabels(applied.removed)}`] : []),
+];

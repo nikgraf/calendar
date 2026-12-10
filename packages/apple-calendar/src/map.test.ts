@@ -138,21 +138,21 @@ describe('mapAppleCalendar', () => {
   });
 });
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
 
 describe('alarms', () => {
   it('reads relative alarms as explicit popup reminders, minutes-before positive', () => {
     expect(mapAppleEvent(event({ alarms: [-30, 0, -30, 15] }), context).reminders).toEqual(
-      new EventReminders({ overrides: [popup(0), popup(30)], useDefault: false }),
+      EventReminders.make({ overrides: [popup(0), popup(30)], useDefault: false }),
     );
     // No alarms is "none", never "calendar default": EventKit has no such thing.
     expect(mapAppleEvent(event(), context).reminders).toEqual(
-      new EventReminders({ overrides: [], useDefault: false }),
+      EventReminders.make({ overrides: [], useDefault: false }),
     );
   });
 
   it('writes popup reminders back as EventKit offsets', () => {
-    const reminders = new EventReminders({
+    const reminders = EventReminders.make({
       overrides: [popup(10), popup(1440)],
       useDefault: false,
     });
@@ -184,7 +184,7 @@ describe('writes', () => {
     expect(
       toEventWrite({
         description: '',
-        geo: new GeoLocation({ lat: 1, lng: 2, source: 'Here' }),
+        geo: GeoLocation.make({ lat: 1, lng: 2, source: 'Here' }),
         location: 'Here',
         title: 'T',
       }),

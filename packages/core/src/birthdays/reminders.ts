@@ -1,5 +1,6 @@
 import { Schema } from 'effect';
 import { formatPlainTime } from '../format.ts';
+import { isRecord } from '../guards.ts';
 import type { PlannedNotification } from '../notifications/planned.ts';
 import { parseTimeOfDay } from '../notifications/timeOfDay.ts';
 import { Temporal } from '../time/temporal.ts';
@@ -158,9 +159,6 @@ export const withBirthdayOverride = (
         ],
   );
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A value in the shape before each reminder had its own time: `{ leadDays: [0, 7], … }`. */
 const isLegacy = (

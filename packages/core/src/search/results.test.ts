@@ -21,7 +21,7 @@ const at = (wall: string, zone = VIENNA): number =>
 const now = at('2026-10-24T18:00');
 
 const event = (id: string, start: number, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: start + HOUR,
@@ -182,7 +182,7 @@ describe('buildSearchResults: events', () => {
 });
 
 const task = (id: string, overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc',
     id,
     listId: 'list',

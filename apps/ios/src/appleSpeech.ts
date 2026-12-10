@@ -26,7 +26,7 @@ export const dictationLocale = (): string =>
   listenedLocale(dictationLanguage.get(), deviceLocale());
 
 const unsupported = () =>
-  new SpeechUnsupportedError({ message: 'Speech recognition is not built into this app.' });
+  SpeechUnsupportedError.make({ message: 'Speech recognition is not built into this app.' });
 
 type Native = NonNullable<ReturnType<typeof loadSpeechModule>>;
 
@@ -51,9 +51,7 @@ const prepareIn = async (native: Native) => {
   const { locale, second } = languagesFor(native);
   try {
     // Installs the locale's models; a no-op once present.
-    await (second === undefined
-      ? (native.prepare as (locale: string) => Promise<void>)(locale)
-      : native.prepare(locale, second));
+    await (second === undefined ? native.prepare(locale) : native.prepare(locale, second));
     preparedFor = `${locale} ${second ?? ''}`;
   } catch (error) {
     // Distinguish "this device or locale never will" from "that attempt
@@ -61,7 +59,7 @@ const prepareIn = async (native: Native) => {
     // failure must stay retryable rather than hiding dictation for good.
     const message = String(error);
     if (/not supported|unsupported|unavailable/i.test(message)) {
-      throw new SpeechUnsupportedError({ message });
+      throw SpeechUnsupportedError.make({ message });
     }
     throw error;
   }
@@ -83,6 +81,7 @@ interface Listening {
   readonly epoch: number;
   /** The session is being read the fallback way (`readAfresh`): its phrase, once read. */
   fallback?: Promise<SpeechRead | undefined> | undefined;
+  readonly onLevel: ((db: number) => void) | undefined;
   readonly onLost: (() => void) | undefined;
   readonly onWords: (source: WordsSource, text: string) => void;
   readonly remove: () => void;
@@ -109,11 +108,12 @@ const joinWords = (before: string, text: string) =>
 /**
  * Opens the microphone for a new session of the module. Its words reach
  * `onWords` after `before`, the words of the listening's earlier sessions,
- * so the caller keeps seeing all of them since its listening began.
+ * so the caller keeps seeing all of them since its listening began; its
+ * microphone's level reaches `onLevel`.
  */
 const openSession = async (
   native: Native,
-  onWords: Listening['onWords'],
+  { onLevel, onWords }: Pick<Listening, 'onLevel' | 'onWords'>,
   before: Said,
 ): Promise<{
   readonly remove: () => void;
@@ -132,18 +132,22 @@ const openSession = async (
       onWords(event.source, said[event.source]);
     }
   });
+  // A binary built before the module measured the level never sends one.
+  const levels =
+    onLevel === undefined
+      ? undefined
+      : native.addListener('onLevel', (event) => {
+          if (event.session === session) {
+            onLevel(event.level);
+          }
+        });
   const remove = () => {
     subscription.remove();
+    levels?.remove();
   };
   try {
     const { sources } = await (second === undefined
-      ? (
-          native.start as (
-            session: number,
-            locale: string,
-            voiceProcessing: boolean,
-          ) => ReturnType<Native['start']>
-        )(session, locale, voiceProcessing.get())
+      ? native.start(session, locale, voiceProcessing.get())
       : native.start(session, locale, voiceProcessing.get(), second));
     return { remove, said, session, sources };
   } catch (error) {
@@ -222,7 +226,7 @@ const reopen = async (
     return;
   }
   try {
-    const next = await openSession(native, active.onWords, active.said);
+    const next = await openSession(native, active, active.said);
     if (!superseded()) {
       // A phrase cut since its read was asked for landed through another
       // reading: what this one holds of it was sent already.
@@ -282,10 +286,10 @@ const phraseIn = (read: SpeechRead | undefined): PhraseRead | undefined =>
 /**
  * Apple's on-device SpeechAnalyzer through the app's own module
  * (`modules/solunivo-speech`): the microphone streams into it, its
- * recognisers' words come back while a phrase is said, and the phrase
- * is read whole when it ends, the microphone left open (`read`) or closed
- * with it (`finish`). Audio never leaves the device and is
- * never written to a file. The module is loaded lazily: a binary built
+ * recognisers' words come back while a phrase is said, the microphone's
+ * level beside them, and the phrase is read whole when it ends, the
+ * microphone left open (`read`) or closed with it (`finish`). Audio never
+ * leaves the device and is never written to a file. The module is loaded lazily: a binary built
  * before it (an OTA update on an older build) offers no dictation rather
  * than crashing at launch. What the module answers when it fails is kept
  * for Settings › Advanced › Diagnostics.
@@ -370,7 +374,7 @@ export const appleSpeech: SpeechToText = {
     }
     return result ? { heard: heardIn(after(active.uncut, result)), mark: result.mark } : undefined;
   },
-  start: async ({ onLost, onWords, signal }) => {
+  start: async ({ onLevel, onLost, onWords, signal }) => {
     starts += 1;
     const epoch = starts;
     const native = loadSpeechModule();
@@ -378,7 +382,7 @@ export const appleSpeech: SpeechToText = {
       throw unsupported();
     }
     if (!(await native.requestMicrophone())) {
-      throw new MicrophoneDeniedError({ message: 'Microphone access was declined.' });
+      throw MicrophoneDeniedError.make({ message: 'Microphone access was declined.' });
     }
     const { locale, second } = languagesFor(native);
     if (preparedFor !== `${locale} ${second ?? ''}`) {
@@ -394,7 +398,7 @@ export const appleSpeech: SpeechToText = {
       .catch(() => undefined);
     let opened: Awaited<ReturnType<typeof openSession>>;
     try {
-      opened = await openSession(native, onWords, nothingSaid());
+      opened = await openSession(native, { onLevel, onWords }, nothingSaid());
     } catch (error) {
       recordDictationError('start', error);
       throw error;
@@ -411,6 +415,7 @@ export const appleSpeech: SpeechToText = {
     current = {
       cuts: 0,
       epoch,
+      onLevel,
       onLost,
       onWords,
       remove: opened.remove,

@@ -14,11 +14,11 @@ const todayAt = (hour: number): number => localDayAt(0, hour);
 
 /** A past meeting with Dana, whom no address book holds. */
 const metDana = (id: string, daysAgo: number) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     attendees: [
-      new Attendee({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
-      new Attendee({
+      Attendee.make({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+      Attendee.make({
         displayName: 'Dana Guest',
         email: 'dana@example.com',
         responseStatus: 'accepted',
@@ -46,11 +46,11 @@ const KERRYS = ['Bo', 'Cy', 'Eli', 'Flo', 'Gus', 'Hal', 'Ivo', 'Jo'].map((first)
 
 /** The team's sync, with all eight Kerrys on it. */
 const teamSync = (id: string, startUtc: number) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     attendees: [
-      new Attendee({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
-      ...KERRYS.map((kerry) => new Attendee({ ...kerry, responseStatus: 'accepted' })),
+      Attendee.make({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+      ...KERRYS.map((kerry) => Attendee.make({ ...kerry, responseStatus: 'accepted' })),
     ],
     calendarId: 'cal-work',
     endUtc: startUtc + HOUR_MS,
@@ -68,7 +68,7 @@ const teamSync = (id: string, startUtc: number) =>
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: true,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -79,7 +79,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#4285f4',
@@ -92,34 +92,34 @@ const seed = {
     }),
   ],
   contacts: [
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Alice Example',
       email: 'alice@example.com',
       isOther: false,
       resourceName: 'people/c1',
     }),
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Alistair Other',
       email: 'alistair@example.com',
       isOther: true,
       resourceName: 'otherContacts/o1',
     }),
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       email: 'carol@example.com',
       isOther: false,
       resourceName: 'people/c2',
     }),
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Dan Saved',
       email: 'dan@example.com',
       isOther: false,
       resourceName: 'people/c3',
     }),
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Kevin Saved',
       email: 'kevin@example.com',
@@ -128,10 +128,10 @@ const seed = {
     }),
   ],
   events: [
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       attendees: [
-        new Attendee({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+        Attendee.make({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
       ],
       calendarId: 'cal-work',
       endUtc: todayAt(13) + HOUR_MS,

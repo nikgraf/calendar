@@ -1,5 +1,5 @@
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from 'effect/http';
 import { describe } from 'vite-plus/test';
 import { GoogleCalendarClient } from './client.ts';
@@ -26,13 +26,16 @@ const clientLayer = (
       Layer.succeed(
         HttpClient.HttpClient,
         HttpClient.make((request) =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
             recorded.push(request);
             const next = responses.shift() ?? { status: 500 };
             const status = next.status ?? 200;
+            const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+              next.body ?? {},
+            ).pipe(Effect.orDie);
             return HttpClientResponse.fromWeb(
               request,
-              new Response(status === 204 ? null : JSON.stringify(next.body ?? {}), {
+              new Response(status === 204 ? null : text, {
                 headers: {
                   'content-type': 'application/json',
                   ...next.headers,
@@ -213,11 +216,14 @@ describe('GoogleCalendarClient', () => {
             Layer.succeed(
               HttpClient.HttpClient,
               HttpClient.make((request) =>
-                Effect.sync(() => {
+                Effect.gen(function* () {
                   recorded.push(request);
+                  const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+                    recorded.length === 1 ? {} : { items: [] },
+                  ).pipe(Effect.orDie);
                   return HttpClientResponse.fromWeb(
                     request,
-                    new Response(JSON.stringify(recorded.length === 1 ? {} : { items: [] }), {
+                    new Response(text, {
                       headers: { 'content-type': 'application/json' },
                       status: recorded.length === 1 ? 401 : 200,
                     }),

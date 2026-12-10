@@ -113,7 +113,8 @@ const runModelAction = (
     case 'retry':
       void bridge.assistantRetry();
       return;
-    default:
+    case 'download':
+    case 'mobile':
       void bridge.assistantDownload();
   }
 };

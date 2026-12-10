@@ -170,7 +170,7 @@ const make: Effect.Effect<GoogleTasksClientShape, never, HttpClient.HttpClient |
   });
 
 export class GoogleTasksClient extends Context.Service<GoogleTasksClient, GoogleTasksClientShape>()(
-  'google/TasksClient',
+  '@calendar/google/tasksClient/GoogleTasksClient',
 ) {
   static readonly layer: Layer.Layer<
     GoogleTasksClient,

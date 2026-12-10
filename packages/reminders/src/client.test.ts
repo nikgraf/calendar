@@ -44,7 +44,7 @@ const lagging = (granted: boolean) =>
   );
 
 const failure = async (client: ReturnType<typeof makeRemindersClient>) => {
-  const result = await Effect.runPromise(Effect.result(client.listLists()));
+  const result = await Effect.runPromise(Effect.result(client.listLists));
   return result._tag === 'Failure' ? result.failure : undefined;
 };
 
@@ -58,9 +58,7 @@ describe('makeRemindersClient error mapping', () => {
         'restricted',
       ],
     ] as const) {
-      const result = await Effect.runPromise(
-        Effect.result(clientRejectingWith(message).listLists()),
-      );
+      const result = await Effect.runPromise(Effect.result(clientRejectingWith(message).listLists));
       expect(result._tag).toBe('Failure');
       if (result._tag === 'Failure') {
         expect(result.failure._tag).toBe('RemindersAccessError');
@@ -95,13 +93,13 @@ describe('makeRemindersClient error mapping', () => {
         method === 'reminders.requestAccess' ? { granted: true } : { authorization: status },
       ),
     );
-    expect(await Effect.runPromise(client.status())).toBe('notDetermined');
-    expect(await Effect.runPromise(client.requestAccess())).toBe(true);
+    expect(await Effect.runPromise(client.status)).toBe('notDetermined');
+    expect(await Effect.runPromise(client.requestAccess)).toBe(true);
     // iOS has not written the grant yet: the answer we just got wins.
-    expect(await Effect.runPromise(client.status())).toBe('fullAccess');
+    expect(await Effect.runPromise(client.status)).toBe('fullAccess');
     // A definite system answer is never overridden.
     status = 'denied';
-    expect(await Effect.runPromise(client.status())).toBe('denied');
+    expect(await Effect.runPromise(client.status)).toBe('denied');
   });
 
   it('reads a refusal over that stale status after a granted prompt as a failed call, not lost access', async () => {
@@ -109,13 +107,13 @@ describe('makeRemindersClient error mapping', () => {
     expect((await failure(lagging(true)))?._tag).toBe('RemindersAccessError');
 
     const granted = lagging(true);
-    await Effect.runPromise(granted.requestAccess());
+    await Effect.runPromise(granted.requestAccess);
     const lag = await failure(granted);
     expect(lag?._tag).toBe('RemindersRequestError');
     expect(lag?._tag === 'RemindersRequestError' && lag.method).toBe('reminders.listLists');
 
     const denied = lagging(false);
-    await Effect.runPromise(denied.requestAccess());
+    await Effect.runPromise(denied.requestAccess);
     expect((await failure(denied))?._tag).toBe('RemindersAccessError');
   });
 
@@ -132,13 +130,13 @@ describe('makeRemindersClient error mapping', () => {
         ? Promise.resolve({ lists: [] })
         : Promise.reject(new Error(`accessDenied: ${status}`));
     });
-    await Effect.runPromise(client.requestAccess());
+    await Effect.runPromise(client.requestAccess);
     // The system caught up …
     status = 'fullAccess';
-    expect(await Effect.runPromise(client.status())).toBe('fullAccess');
+    expect(await Effect.runPromise(client.status)).toBe('fullAccess');
     // … then access was reset with the app running (`tccutil reset` on a Mac).
     status = 'notDetermined';
-    expect(await Effect.runPromise(client.status())).toBe('notDetermined');
+    expect(await Effect.runPromise(client.status)).toBe('notDetermined');
     const reset = await failure(client);
     expect(reset?._tag).toBe('RemindersAccessError');
     expect(reset?._tag === 'RemindersAccessError' && reset.authorization).toBe('notDetermined');

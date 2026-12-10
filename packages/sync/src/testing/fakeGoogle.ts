@@ -3,18 +3,19 @@ import {
   daysBetweenPlainDates,
   expandRecurringEvent,
   googleInstanceId,
+  isRecord,
   plainDateToUtcMs,
   recurrenceMasterOf,
 } from '@calendar/core';
-import type {
-  GcalCalendarListEntry,
+import type { GcalCalendarListEntry, GcalPerson, GcalTaskList } from '@calendar/google';
+import {
   GcalEvent,
-  GcalPerson,
   GcalTask,
-  GcalTaskList,
+  mapGcalEvent,
+  TokenManager,
+  type TokenManagerShape,
 } from '@calendar/google';
-import { mapGcalEvent, TokenManager, type TokenManagerShape } from '@calendar/google';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema, Struct } from 'effect';
 import { HttpClient, HttpClientResponse, UrlParams, type HttpClientRequest } from 'effect/http';
 
 /**
@@ -178,7 +179,7 @@ const mergeEventTime = (stored: EventTime, patch: unknown): EventTime => {
 };
 
 const invalidTime = (time: EventTime): boolean =>
-  time !== undefined && time.date !== undefined && time.dateTime !== undefined;
+  time?.date !== undefined && time.dateTime !== undefined;
 
 /**
  * PATCH semantics of extendedProperties: each map merges key by key into
@@ -189,13 +190,13 @@ const mergeExtendedProperties = (
   stored: ExtendedProperties,
   patch: unknown,
 ): ExtendedProperties => {
-  if (patch === undefined || patch === null || typeof patch !== 'object') {
+  if (!isRecord(patch)) {
     return stored;
   }
   const merged: Record<string, Record<string, string>> = {};
   for (const scope of ['private', 'shared'] as const) {
     const next: Record<string, string> = { ...stored?.[scope] };
-    const changes = (patch as Record<string, unknown>)[scope];
+    const changes = patch[scope];
     if (changes && typeof changes === 'object') {
       for (const [key, value] of Object.entries(changes)) {
         if (typeof value === 'string') {
@@ -225,6 +226,29 @@ const wire = (entry: StoredTask): GcalTask => ({
   ...entry.task,
   updated: new Date(entry.updatedAt).toISOString(),
 });
+
+type Reply = (status: number, json?: unknown) => HttpClientResponse.HttpClientResponse;
+
+/** The task a write left in `store`, as its answer. */
+const taskReply = (store: ReadonlyMap<string, StoredTask>, taskId: string, reply: Reply) => {
+  const entry = store.get(taskId);
+  return entry ? reply(200, wire(entry)) : reply(404, { error: { message: 'Not Found' } });
+};
+
+/**
+ * Whether a request body holds event fields of the types Google takes;
+ * the id is the server's to assign. Checked, not decoded: the event is
+ * stored as it was sent.
+ */
+const isEventBody = Schema.is(GcalEvent.mapFields(Struct.map(Schema.optional)));
+
+const isTask = Schema.is(GcalTask);
+
+/** A task's fields without the ones sent as null: a null clears a field. */
+const withoutNulls = (fields: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null));
+
+const invalidBody = { error: { code: 400, message: 'Invalid value.' } };
 
 export interface FakeCall {
   /** The JSON body a write was sent with. */
@@ -705,19 +729,21 @@ export class FakeGoogle {
         this.calendars.push(entry);
         return reply(200, { id: entry.id, summary: entry.summary, timeZone: entry.timeZone });
       }
-      const moveMatch = /^\/calendar\/v3\/calendars\/([^/]+)\/events\/([^/]+)\/move$/.exec(path);
-      if (moveMatch && request.method === 'POST') {
+      const [, moveCalendar, moveEvent] =
+        /^\/calendar\/v3\/calendars\/([^/]+)\/events\/([^/]+)\/move$/.exec(path) ?? [];
+      if (moveCalendar !== undefined && moveEvent !== undefined && request.method === 'POST') {
         return this.moveRoute(
-          decodeURIComponent(moveMatch[1]!),
-          decodeURIComponent(moveMatch[2]!),
+          decodeURIComponent(moveCalendar),
+          decodeURIComponent(moveEvent),
           url.searchParams.get('destination'),
           reply,
         );
       }
-      const match = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(path);
-      if (match) {
-        const calendarId = decodeURIComponent(match[1]!);
-        const eventId = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
+      const [, calendarPart, eventPart] =
+        /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(path) ?? [];
+      if (calendarPart !== undefined) {
+        const calendarId = decodeURIComponent(calendarPart);
+        const eventId = eventPart === undefined ? undefined : decodeURIComponent(eventPart);
         return this.calendarRoute(request, url, calendarId, eventId, body, reply);
       }
     }
@@ -740,11 +766,12 @@ export class FakeGoogle {
           })),
         });
       }
-      const taskMove = /^\/tasks\/v1\/lists\/([^/]+)\/tasks\/([^/]+)\/move$/.exec(path);
-      if (taskMove && request.method === 'POST') {
+      const [, moveList, moveTask] =
+        /^\/tasks\/v1\/lists\/([^/]+)\/tasks\/([^/]+)\/move$/.exec(path) ?? [];
+      if (moveList !== undefined && moveTask !== undefined && request.method === 'POST') {
         return this.moveTaskRoute(
-          decodeURIComponent(taskMove[1]!),
-          decodeURIComponent(taskMove[2]!),
+          decodeURIComponent(moveList),
+          decodeURIComponent(moveTask),
           {
             destination: url.searchParams.get('destinationTasklist'),
             parent: url.searchParams.get('parent'),
@@ -753,10 +780,11 @@ export class FakeGoogle {
           reply,
         );
       }
-      const match = /^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?$/.exec(path);
-      if (match) {
-        const listId = decodeURIComponent(match[1]!);
-        const taskId = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
+      const [, listPart, taskPart] =
+        /^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?$/.exec(path) ?? [];
+      if (listPart !== undefined) {
+        const listId = decodeURIComponent(listPart);
+        const taskId = taskPart === undefined ? undefined : decodeURIComponent(taskPart);
         return this.tasksRoute(request, url, listId, taskId, body, reply);
       }
     }
@@ -852,7 +880,10 @@ export class FakeGoogle {
           },
         });
       }
-      const inserted = body as GcalEvent;
+      const inserted = body ?? {};
+      if (!isEventBody(inserted)) {
+        return reply(400, invalidBody);
+      }
       this.putEvent(calendarId, {
         ...inserted,
         id,
@@ -915,9 +946,14 @@ export class FakeGoogle {
       if (invalidTime(start) || invalidTime(end)) {
         return { json: { error: { code: 400, message: 'Invalid start time.' } }, status: 400 };
       }
+      // Times and extended properties merge (a null removes a key); the rest replaces.
+      const { end: _end, extendedProperties: _properties, start: _start, ...changes } = body ?? {};
+      if (!isEventBody(changes)) {
+        return { json: invalidBody, status: 400 };
+      }
       this.putEvent(calendarId, {
         ...existing.event,
-        ...(body as Partial<GcalEvent>),
+        ...changes,
         end,
         extendedProperties: mergeExtendedProperties(
           existing.event.extendedProperties,
@@ -926,14 +962,20 @@ export class FakeGoogle {
         id: eventId,
         start,
       });
-      const patched = this.eventOf(calendarId, eventId)!;
+      const patched = this.eventOf(calendarId, eventId);
+      if (!patched) {
+        return { json: { error: { message: 'Not Found' } }, status: 404 };
+      }
       this.patchExceptions(calendarId, existing.event, patched);
       return { json: patched, status: 200 };
     }
     if (method === 'PUT') {
       // A full replace: whatever the body leaves out is gone, extended
       // properties included — no merge, unlike PATCH.
-      const next = body as GcalEvent;
+      const next = body ?? {};
+      if (!isEventBody(next)) {
+        return { json: invalidBody, status: 400 };
+      }
       if (invalidTime(next.start) || invalidTime(next.end)) {
         return { json: { error: { code: 400, message: 'Invalid start time.' } }, status: 400 };
       }
@@ -1235,12 +1277,15 @@ export class FakeGoogle {
       if (parent !== null && !store.get(parent)) {
         return reply(400, { error: { message: 'Invalid parent' } });
       }
-      const task: GcalTask = {
+      const task = {
         status: 'needsAction',
-        ...(body as Partial<GcalTask>),
+        ...withoutNulls(body ?? {}),
         id,
         ...(parent === null ? {} : { parent }),
       };
+      if (!isTask(task)) {
+        return reply(400, invalidBody);
+      }
       // First among its siblings; they are renumbered, their `updated`
       // stays (verified live).
       this.renumber(store, [
@@ -1248,7 +1293,7 @@ export class FakeGoogle {
         ...this.siblingsOf(store, task.parent, id),
       ]);
       this.touchList(listId);
-      return reply(200, wire(store.get(id)!));
+      return taskReply(store, id, reply);
     }
     if (taskId !== undefined) {
       const existing = store.get(taskId);
@@ -1261,29 +1306,27 @@ export class FakeGoogle {
           return reply(503, { error: { message: 'Backend Error' } });
         }
         // JSON null clears a field, as on Google (`due`, `completed`).
-        const patched = { ...existing.task, ...(body as Partial<GcalTask>), id: taskId };
-        for (const [key, value] of Object.entries(patched)) {
-          if (value === null) {
-            delete (patched as Record<string, unknown>)[key];
-          }
+        const patched = withoutNulls({ ...existing.task, ...body, id: taskId });
+        if (!isTask(patched)) {
+          return reply(400, invalidBody);
         }
         const updatedAt = this.stamp();
         // Google stamps `completed` itself when a task is completed (the
         // client sends only the status), and reopening clears it above.
-        if (
+        const task: GcalTask =
           patched.status === 'completed' &&
           existing.task.status !== 'completed' &&
           patched.completed === undefined
-        ) {
-          patched.completed = new Date(updatedAt).toISOString();
-        }
-        store.set(taskId, { task: patched, updatedAt });
+            ? { ...patched, completed: new Date(updatedAt).toISOString() }
+            : patched;
+        const stored = { task, updatedAt };
+        store.set(taskId, stored);
         // A completion moves the list's `updated`; a title, notes or due
         // edit does not (verified live for title, notes and completion).
-        if (patched.status !== existing.task.status) {
+        if (task.status !== existing.task.status) {
           this.touchList(listId);
         }
-        return reply(200, wire(store.get(taskId)!));
+        return reply(200, wire(stored));
       }
       if (request.method === 'DELETE') {
         // Google deletes a parent's subtasks with it (verified live).
@@ -1329,7 +1372,7 @@ export class FakeGoogle {
       return this.placeTaskRoute(listId, existing, params.parent, params.previous, reply);
     }
     this.moveToList(listId, existing, destination);
-    return reply(200, wire(this.tasksOf(destination).get(taskId)!));
+    return taskReply(this.tasksOf(destination), taskId, reply);
   }
 
   /** The move to another list itself (see moveTaskRoute). */
@@ -1367,7 +1410,7 @@ export class FakeGoogle {
   ): HttpClientResponse.HttpClientResponse {
     const refused = this.placeTask(listId, existing, parent, previous);
     return refused === undefined
-      ? reply(200, wire(this.tasksOf(listId).get(existing.task.id)!))
+      ? taskReply(this.tasksOf(listId), existing.task.id, reply)
       : reply(400, { error: { message: refused } });
   }
 
@@ -1468,10 +1511,11 @@ export class FakeGoogle {
   private bodyOf(
     request: HttpClientRequest.HttpClientRequest,
   ): Record<string, unknown> | undefined {
-    const body = request.body as { readonly _tag: string; readonly body?: Uint8Array };
-    if (body._tag !== 'Uint8Array' || !body.body) {
+    const { body } = request;
+    if (body._tag !== 'Uint8Array') {
       return undefined;
     }
-    return JSON.parse(new TextDecoder().decode(body.body)) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(body.body));
+    return isRecord(parsed) ? parsed : undefined;
   }
 }

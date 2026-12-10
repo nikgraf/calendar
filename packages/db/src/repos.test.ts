@@ -23,7 +23,7 @@ const seedAccounts = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   for (const id of ['acc-1', 'acc-2']) {
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: `${id}@example.com`,
@@ -44,7 +44,7 @@ const freshDbLayer = () =>
     Layer.provideMerge(reactivityLayer),
   );
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'nik@example.com',
@@ -55,7 +55,7 @@ const account = new Account({
 });
 
 const calendar = (overrides: Partial<CalendarInfo> = {}): CalendarInfo =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc-1',
     colorHex: '#4285f4',
@@ -69,7 +69,7 @@ const calendar = (overrides: Partial<CalendarInfo> = {}): CalendarInfo =>
   });
 
 const syncState = (scope: string, syncToken: string | null, status: SyncState['status']) =>
-  new SyncState({
+  SyncState.make({
     accountId: 'acc-1',
     lastFullSyncAt: null,
     lastSyncAt: 1,
@@ -79,7 +79,7 @@ const syncState = (scope: string, syncToken: string | null, status: SyncState['s
   });
 
 const timedEvent = (overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: Date.parse('2026-07-02T13:00:00Z'),
@@ -115,7 +115,7 @@ describe('repos', () => {
       const repo = yield* AccountRepo;
       yield* repo.upsert(account);
       yield* repo.setStatus('acc-1', 'reauth_required');
-      const listed = (yield* repo.list()).find((candidate) => candidate.id === 'acc-1');
+      const listed = (yield* repo.list).find((candidate) => candidate.id === 'acc-1');
       expect(listed?.email).toBe('nik@example.com');
       expect(listed?.status).toBe('reauth_required');
     }).pipe(Effect.provide(freshDbLayer())),
@@ -136,7 +136,7 @@ describe('repos', () => {
       yield* calendars.upsertMany([calendar()]);
       yield* events.upsertMany([timedEvent()]);
       yield* syncState.set(
-        new SyncState({
+        SyncState.make({
           accountId: 'acc-1',
           lastFullSyncAt: 1,
           lastSyncAt: 1,
@@ -172,7 +172,7 @@ describe('repos', () => {
       const accounts = yield* AccountRepo;
       const repo = yield* CalendarRepo;
       yield* accounts.upsert(
-        new Account({
+        Account.make({
           ...account,
           displayName: 'Apple Calendar',
           email: '',
@@ -306,7 +306,7 @@ describe('repos', () => {
       const calendars = yield* CalendarRepo;
       const events = yield* EventRepo;
       yield* calendars.upsertMany([calendar()]);
-      const geo = new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Naschmarkt' });
+      const geo = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Naschmarkt' });
       yield* events.upsertMany([timedEvent({ geo, location: 'Naschmarkt' })]);
       expect((yield* events.getById('acc-1', 'cal-1', 'evt-1'))?.geo).toEqual(geo);
 
@@ -319,10 +319,10 @@ describe('repos', () => {
     Effect.gen(function* () {
       const calendars = yield* CalendarRepo;
       const events = yield* EventRepo;
-      const defaults = [new ReminderOverride({ method: 'popup', minutes: 10 })];
+      const defaults = [ReminderOverride.make({ method: 'popup', minutes: 10 })];
       yield* calendars.upsertMany([calendar({ defaultReminders: defaults })]);
       expect((yield* calendars.list('acc-1'))[0]?.defaultReminders).toEqual(defaults);
-      const none = new EventReminders({ overrides: [], useDefault: false });
+      const none = EventReminders.make({ overrides: [], useDefault: false });
       yield* events.upsertMany([timedEvent({ reminders: none })]);
       expect((yield* events.getById('acc-1', 'cal-1', 'evt-1'))?.reminders).toEqual(none);
       yield* events.upsertMany([timedEvent()]);
@@ -490,9 +490,9 @@ describe('repos', () => {
         timedEvent({ calendarId: 'cal-2', id: 'b' }),
         timedEvent({ calendarId: 'cal-2', id: 'c' }),
       ]);
-      expect(yield* events.countByAccount()).toEqual([{ accountId: 'acc-1', eventCount: 3 }]);
+      expect(yield* events.countByAccount).toEqual([{ accountId: 'acc-1', eventCount: 3 }]);
       yield* events.deleteByCalendar('acc-1', 'cal-2');
-      expect(yield* events.countByAccount()).toEqual([{ accountId: 'acc-1', eventCount: 1 }]);
+      expect(yield* events.countByAccount).toEqual([{ accountId: 'acc-1', eventCount: 1 }]);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -510,7 +510,7 @@ describe('repos', () => {
       yield* states.set(syncState('events:cal-2', 'tok', 'idle'));
       yield* calendars.purge('acc-1', ['cal-1']);
       expect((yield* calendars.list('acc-1')).map((row) => row.id)).toEqual(['cal-2']);
-      expect(yield* events.countByAccount()).toEqual([{ accountId: 'acc-1', eventCount: 1 }]);
+      expect(yield* events.countByAccount).toEqual([{ accountId: 'acc-1', eventCount: 1 }]);
       expect(yield* states.get('acc-1', 'events:cal-1')).toBeNull();
       expect((yield* states.get('acc-1', 'events:cal-2'))?.syncToken).toBe('tok');
     }).pipe(Effect.provide(freshDbLayer())),
@@ -530,9 +530,9 @@ describe('repos', () => {
       yield* states.set(syncState('events:cal-3', 'tok', 'syncing'));
       // A row for a calendar that no longer exists must not count.
       yield* states.set(syncState('events:gone', null, 'idle'));
-      expect(yield* states.summarizeEvents()).toEqual([{ accountId: 'acc-1', importing: 2 }]);
+      expect(yield* states.summarizeEvents).toEqual([{ accountId: 'acc-1', importing: 2 }]);
       yield* states.remove('acc-1', 'events:cal-2');
-      expect(yield* states.summarizeEvents()).toEqual([{ accountId: 'acc-1', importing: 1 }]);
+      expect(yield* states.summarizeEvents).toEqual([{ accountId: 'acc-1', importing: 1 }]);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 });

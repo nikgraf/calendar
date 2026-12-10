@@ -638,7 +638,7 @@ export const useEventEditorModel = ({
   const [reminders, setReminders] = useState<EventReminders>(
     () =>
       existing?.reminders ??
-      new EventReminders({
+      EventReminders.make({
         overrides: [],
         useDefault: calendarOf(originalCalendarKey ?? calendarKey)?.provider !== 'apple',
       }),
@@ -672,14 +672,14 @@ export const useEventEditorModel = ({
    */
   const resolvedReminders: EventReminders =
     reminders.useDefault && !capabilities.canUseDefaultReminders
-      ? new EventReminders({
+      ? EventReminders.make({
           overrides: popupDefaults(calendarOf(originalCalendarKey)),
           useDefault: false,
         })
       : reminders;
   const updateReminders = (next: EventReminders) => setReminders(canonicalReminders(next));
   const setUseDefaultReminders = (useDefault: boolean) =>
-    updateReminders(new EventReminders({ ...reminders, useDefault }));
+    updateReminders(EventReminders.make({ ...reminders, useDefault }));
   /** Adds a popup reminder; false (and no change) when it is already there or at Google's maximum. */
   const addReminder = (minutes: number): boolean => {
     const current = resolvedReminders.overrides;
@@ -690,8 +690,8 @@ export const useEventEditorModel = ({
       return false;
     }
     updateReminders(
-      new EventReminders({
-        overrides: [...current, new ReminderOverride({ method: 'popup', minutes })],
+      EventReminders.make({
+        overrides: [...current, ReminderOverride.make({ method: 'popup', minutes })],
         useDefault: false,
       }),
     );
@@ -699,16 +699,16 @@ export const useEventEditorModel = ({
   };
   const setReminderMinutes = (index: number, minutes: number) =>
     updateReminders(
-      new EventReminders({
+      EventReminders.make({
         overrides: resolvedReminders.overrides.map((override, at) =>
-          at === index ? new ReminderOverride({ method: override.method, minutes }) : override,
+          at === index ? ReminderOverride.make({ method: override.method, minutes }) : override,
         ),
         useDefault: false,
       }),
     );
   const removeReminder = (index: number) =>
     updateReminders(
-      new EventReminders({
+      EventReminders.make({
         overrides: resolvedReminders.overrides.filter((_, at) => at !== index),
         useDefault: false,
       }),
@@ -880,7 +880,7 @@ export const useEventEditorModel = ({
       setReminders(
         existing
           ? opened.reminders
-          : new EventReminders({
+          : EventReminders.make({
               overrides: [],
               useDefault: calendarOf(restored)?.provider !== 'apple',
             }),
@@ -1049,17 +1049,14 @@ export const useEventEditorModel = ({
    * was changed, and only where it can move.
    */
   const calendarMove = (accountId: string, calendarId: string) => {
-    const moveTarget =
-      existing && calendarKey !== originalCalendarKey && capabilities.canMoveCalendar
-        ? (calendarKey.split(':', 2) as [string, string])
-        : undefined;
-    return existing && moveTarget
+    const [targetAccountId = '', targetCalendarId = ''] = calendarKey.split(':', 2);
+    return existing && calendarKey !== originalCalendarKey && capabilities.canMoveCalendar
       ? {
           accountId,
           calendarId,
           // A series moves as a whole: its master.
           eventId: existing.recurringEventId ?? existing.id,
-          target: { accountId: moveTarget[0], calendarId: moveTarget[1] },
+          target: { accountId: targetAccountId, calendarId: targetCalendarId },
         }
       : undefined;
   };
@@ -1129,10 +1126,8 @@ export const useEventEditorModel = ({
       geo: vouchedGeo(geo, location.trim()),
       isAllDay,
       location: location.trim() || undefined,
-      recurrence: (() => {
-        // The draft's startTimeZone (buildEventTimes): its UNTIL ends there.
-        return spec ? [buildRecurrenceRule(spec, isAllDay, timeZone)] : undefined;
-      })(),
+      // The draft's startTimeZone (buildEventTimes): its UNTIL ends there.
+      recurrence: spec ? [buildRecurrenceRule(spec, isAllDay, timeZone)] : undefined,
       // Untouched on a Google calendar means Google's own default; an
       // Apple calendar always gets the explicit (resolved) list.
       ...(remindersTouched || !capabilities.canUseDefaultReminders
@@ -1153,10 +1148,7 @@ export const useEventEditorModel = ({
       return;
     }
     // Edits land where the event lives now; a move (below) follows them.
-    const [accountId, calendarId] = (originalCalendarKey ?? calendarKey).split(':', 2) as [
-      string,
-      string,
-    ];
+    const [accountId = '', calendarId = ''] = (originalCalendarKey ?? calendarKey).split(':', 2);
     const built = buildEventTimes(fields, timeZone);
     let created: CreatedItem | undefined;
     try {

@@ -44,7 +44,7 @@ const googleFixture: GoogleFixture = {
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',

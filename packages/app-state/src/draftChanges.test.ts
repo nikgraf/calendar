@@ -33,14 +33,14 @@ const draft = (item: QuickAddItem, extras?: Partial<DraftExtras>): Draft => ({
 const sarah = { displayName: 'Sarah Keller', email: 'sarah@example.com' };
 const tom = { displayName: 'Tom Brandt', email: 'tom.brandt@example.com' };
 const popups = (...minutes: ReadonlyArray<number>) =>
-  new EventReminders({
-    overrides: minutes.map((offset) => new ReminderOverride({ method: 'popup', minutes: offset })),
+  EventReminders.make({
+    overrides: minutes.map((offset) => ReminderOverride.make({ method: 'popup', minutes: offset })),
     useDefault: false,
   });
 
 /** A point for the text "Figlmüller": one of the two branches, by latitude. */
 const pin = (lat: number) =>
-  new GeoLocation({ lat, lng: 16.375, name: 'Figlmüller', source: 'Figlmüller' });
+  GeoLocation.make({ lat, lng: 16.375, name: 'Figlmüller', source: 'Figlmüller' });
 
 describe('draftChanges', () => {
   it('finds nothing between a draft and itself', () => {
@@ -184,7 +184,7 @@ describe('draftChanges', () => {
     expect(
       draftChanges(
         draft(lunch),
-        draft(lunch, { reminders: new EventReminders({ overrides: [], useDefault: true }) }),
+        draft(lunch, { reminders: EventReminders.make({ overrides: [], useDefault: true }) }),
       ),
     ).toEqual([]);
   });
@@ -234,7 +234,7 @@ describe('draftChanges', () => {
     ]);
     expect(draftChanges(wollzeile, draft(there, { geo: pin(48.209) }))).toEqual([]);
     // Coordinates that no longer match the text are no pin of it.
-    const stale = new GeoLocation({ lat: 1, lng: 2, source: 'Somewhere else' });
+    const stale = GeoLocation.make({ lat: 1, lng: 2, source: 'Somewhere else' });
     expect(draftChanges(draft(there, {}), draft(there, { geo: stale }))).toEqual([]);
   });
 

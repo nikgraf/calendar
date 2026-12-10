@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import {
   type FinderReader,
   type Heard,
@@ -239,9 +240,10 @@ export const reportingEdits = <Model extends object>(
   for (const key of edits) {
     const call = model[key];
     if (typeof call === 'function') {
+      // eslint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper passes its arguments and result through, but TypeScript cannot give it the signature of a member picked by a generic key.
       reporting[key] = ((...args: Array<unknown>) => {
         onEdit();
-        const result = (call as (...args: Array<unknown>) => unknown)(...args);
+        const result: unknown = Reflect.apply(call, undefined, args);
         if (isThenable(result)) {
           // Either way it settles: a refusal changed nothing, which reads as nothing.
           void Promise.resolve(result).then(onEdit, onEdit);
@@ -1251,7 +1253,7 @@ export const useThreadEditor = ({
         refuse: refuseTurn,
       });
     } catch (error) {
-      return error instanceof ModelUnavailableError
+      return Schema.is(ModelUnavailableError)(error)
         ? 'On-device model unavailable.'
         : "That couldn't be read — try rephrasing.";
     }

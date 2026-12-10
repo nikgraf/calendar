@@ -15,7 +15,7 @@ const freshDbLayer = () =>
     Layer.provideMerge(reactivityLayer),
   );
 
-const geo = new GeoLocation({ lat: 48.2, lng: 16.37, name: 'Naschmarkt', source: 'Naschmarkt' });
+const geo = GeoLocation.make({ lat: 48.2, lng: 16.37, name: 'Naschmarkt', source: 'Naschmarkt' });
 
 describe('LocationGeoRepo', () => {
   it.effect('stores hits and misses, and overwrites on refresh', () =>
@@ -44,7 +44,7 @@ describe('LocationGeoRepo', () => {
     Effect.gen(function* () {
       const repo = yield* LocationGeoRepo;
       yield* repo.set('naschmarkt', geo, 10);
-      yield* repo.clear();
+      yield* repo.clear;
       expect(yield* repo.get('naschmarkt')).toBeNull();
     }).pipe(Effect.provide(freshDbLayer())),
   );

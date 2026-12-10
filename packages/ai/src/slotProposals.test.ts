@@ -36,7 +36,7 @@ const backendWith = (events: ReadonlyArray<EventRecord> | Error): BackendClient 
   }) as unknown as BackendClient;
 
 const busy = (startUtc: number, endUtc: number) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     endUtc,

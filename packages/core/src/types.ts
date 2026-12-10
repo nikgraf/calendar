@@ -172,7 +172,7 @@ export class TokenSet extends Schema.Class<TokenSet, { readonly brand: unique sy
 ) {}
 
 export const ReminderMethod = Schema.Literals(['email', 'popup']);
-export type ReminderMethod = Schema.Schema.Type<typeof ReminderMethod>;
+export type ReminderMethod = typeof ReminderMethod.Type;
 
 /** One reminder as Google models it. Only `popup` ones notify locally; `email` is Google's to send. */
 export class ReminderOverride extends Schema.Class<
@@ -435,7 +435,7 @@ export const CopySource = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal('reminder'), task: TaskRecord }),
 ]);
-export type CopySource = Schema.Schema.Type<typeof CopySource>;
+export type CopySource = typeof CopySource.Type;
 
 export class PendingOp extends Schema.Class<PendingOp, { readonly brand: unique symbol }>(
   'PendingOp',

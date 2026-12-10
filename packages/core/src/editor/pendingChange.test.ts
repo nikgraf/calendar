@@ -12,7 +12,7 @@ import { pendingOpDiff, type PendingOpDiffContext } from './pendingChange.ts';
 const TZ = 'Europe/Vienna';
 
 const event = (overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     // 09:00–10:00 Vienna (UTC+2 in September).
@@ -30,7 +30,7 @@ const event = (overrides: Partial<EventRecord> = {}) =>
   });
 
 const op = (overrides: Partial<PendingOp> & Pick<PendingOp, 'kind'>) =>
-  new PendingOp({
+  PendingOp.make({
     accountId: 'a',
     attempts: 0,
     calendarId: 'c',
@@ -42,7 +42,7 @@ const op = (overrides: Partial<PendingOp> & Pick<PendingOp, 'kind'>) =>
   });
 
 const task = (overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'a',
     dueDate: '2026-08-30',
     id: 't1',
@@ -58,8 +58,8 @@ const task = (overrides: Partial<TaskRecord> = {}) =>
 const self = (responseStatus: Attendee['responseStatus']) =>
   event({
     attendees: [
-      new Attendee({ email: 'me@example.com', isSelf: true, responseStatus }),
-      new Attendee({ email: 'ann@example.com', responseStatus: 'accepted' }),
+      Attendee.make({ email: 'me@example.com', isSelf: true, responseStatus }),
+      Attendee.make({ email: 'ann@example.com', responseStatus: 'accepted' }),
     ],
   });
 
@@ -108,7 +108,7 @@ describe('pendingOpDiff', () => {
       op({
         kind: 'create',
         payload: event({
-          attendees: [new Attendee({ email: 'ann@example.com', responseStatus: 'needsAction' })],
+          attendees: [Attendee.make({ email: 'ann@example.com', responseStatus: 'needsAction' })],
           location: 'Room 4',
         }),
       }),
@@ -155,8 +155,8 @@ describe('pendingOpDiff', () => {
         kind: 'update',
         payload: event({
           recurrence: ['RRULE:FREQ=DAILY;COUNT=3'],
-          reminders: new EventReminders({
-            overrides: [new ReminderOverride({ method: 'popup', minutes: 10 })],
+          reminders: EventReminders.make({
+            overrides: [ReminderOverride.make({ method: 'popup', minutes: 10 })],
             useDefault: false,
           }),
           transparency: 'transparent',

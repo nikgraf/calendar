@@ -259,7 +259,7 @@ export const buildSearchResults = ({
   const best = bestOf({
     entries: [
       ...hits.map(({ entry, repeating }): Entry => ({
-        hit: new EventSearchHit({ event: entry.event, repeating }),
+        hit: EventSearchHit.make({ event: entry.event, repeating }),
         kind: 'event',
         start: entry.start,
       })),
@@ -278,7 +278,7 @@ export const buildSearchResults = ({
   ): EventSearchGroup => ({
     hits: entries
       .slice(0, limit)
-      .map(({ entry, repeating }) => new EventSearchHit({ event: entry.event, repeating })),
+      .map(({ entry, repeating }) => EventSearchHit.make({ event: entry.event, repeating })),
     total: entries.length,
   });
   const rest = hits.filter(({ entry }) => !inBest.has(entry.event));
@@ -329,7 +329,11 @@ const bestOf = ({
     }))
     .sort((a, b) => b.score - a.score);
   let size = Math.min(SEARCH_BEST_LIMIT, scored.length);
-  while (size > 0 && (scored[size]?.score ?? 0) >= scored[size - 1]!.score) {
+  while (size > 0) {
+    const kept = scored[size - 1];
+    if (kept === undefined || (scored[size]?.score ?? 0) < kept.score) {
+      break;
+    }
     size -= 1;
   }
   const title = (entry: Entry) =>

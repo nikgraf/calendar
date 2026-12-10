@@ -18,7 +18,7 @@ import { makeIosNotificationSink } from './notificationSink.ts';
 const load = () => {
   try {
     // eslint-disable-next-line typescript/no-require-imports -- deliberate: see above
-    return require('expo-notifications') as typeof import('expo-notifications');
+    return require('expo-notifications');
   } catch {
     return undefined;
   }
@@ -68,13 +68,8 @@ export const subscribeNotificationTaps = (
     }
   };
   const subscription = notifications.addNotificationResponseReceivedListener(take);
-  void notifications
-    .getLastNotificationResponseAsync()
-    .then((response) => {
-      take(response);
-      return notifications.clearLastNotificationResponseAsync();
-    })
-    .catch(() => undefined);
+  take(notifications.getLastNotificationResponse());
+  notifications.clearLastNotificationResponse();
   return () => subscription.remove();
 };
 

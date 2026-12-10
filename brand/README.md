@@ -1,6 +1,6 @@
 # Solunivo brand assets
 
-The **soft ivory icon** pairs a centered **24 in Inter Bold** with a mint curl and continuous blush backing. The visible numerals span 504 × 312 px on the 1024 × 1024 master and 610 × 377 px on the full-square iOS export. Both center on (512, 512) to the nearest pixel. The size in each frame keeps every date from 1 through 31 clear of the curl, with 22 the closest fit. The horizontal logo uses **Inter SemiBold**, with the icon at **115% of the lettering’s visible height**. The interface palette in `tokens/tokens.json` is the one palette both apps draw with (light and dark follow the OS appearance); the dark icon is the iOS dev variant's.
+The **soft ivory icon** pairs a centered **24 in Inter Bold** with a mint curl and continuous blush backing. The 24 is centered on the canvas and the fold covers the lower-right corner of the 4. Clip the numerals to the paper face so the ink stays behind the curl. The one-color mark keeps a narrow strip of ink between the two cutouts. The horizontal logo uses **Inter SemiBold**, with the icon at **115% of the lettering’s visible height**. The interface palette in `tokens/tokens.json` is the one palette both apps draw with (light and dark follow the OS appearance); the dark icon is the iOS dev variant's.
 
 ## Where files live
 

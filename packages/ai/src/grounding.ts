@@ -50,52 +50,27 @@ export interface PeriodTimes {
  * share the finder's preset bounds, so a phrase lights the preset up.
  * German "morgen" is left out on purpose — folded, it is also "tomorrow".
  */
-const PERIODS: ReadonlyArray<{
-  readonly names: string;
-  readonly period: Period;
-  readonly times: PeriodTimes;
-}> = [
-  {
-    names: 'breakfast|fruhstuck',
-    period: 'breakfast',
-    times: { earliestTime: '07:00', latestTime: '10:00', startTime: '08:00' },
-  },
-  {
-    names: 'brunch',
-    period: 'brunch',
-    times: { earliestTime: '10:00', latestTime: '13:00', startTime: '11:00' },
-  },
-  {
-    names: String.raw`lunch(?:time)?|mittag\w*`,
-    period: 'lunch',
-    times: { earliestTime: '11:30', latestTime: '14:00', startTime: '12:30' },
-  },
-  {
-    names: 'dinner|supper|abendessen',
-    period: 'dinner',
-    times: { earliestTime: '18:00', latestTime: '21:00', startTime: '19:00' },
-  },
-  {
-    names: 'mornings?|vormittags?',
-    period: 'morning',
-    times: { earliestTime: '08:00', latestTime: '12:00', startTime: '09:00' },
-  },
-  {
-    names: 'afternoons?|nachmittags?',
-    period: 'afternoon',
-    times: { earliestTime: '12:00', latestTime: '17:00', startTime: '14:00' },
-  },
-  {
-    names: 'evenings?|tonight|abends?|feierabend|after work|nach der arbeit',
-    period: 'evening',
-    times: { earliestTime: '17:00', latestTime: '21:00', startTime: '18:00' },
-  },
-  {
-    names: 'nights?|nachts?',
-    period: 'night',
-    times: { earliestTime: '19:00', latestTime: '23:00', startTime: '20:00' },
-  },
+const PERIODS: ReadonlyArray<{ readonly names: string; readonly period: Period }> = [
+  { names: 'breakfast|fruhstuck', period: 'breakfast' },
+  { names: 'brunch', period: 'brunch' },
+  { names: String.raw`lunch(?:time)?|mittag\w*`, period: 'lunch' },
+  { names: 'dinner|supper|abendessen', period: 'dinner' },
+  { names: 'mornings?|vormittags?', period: 'morning' },
+  { names: 'afternoons?|nachmittags?', period: 'afternoon' },
+  { names: 'evenings?|tonight|abends?|feierabend|after work|nach der arbeit', period: 'evening' },
+  { names: 'nights?|nachts?', period: 'night' },
 ];
+
+const PERIOD_TIMES: Readonly<Record<Period, PeriodTimes>> = {
+  afternoon: { earliestTime: '12:00', latestTime: '17:00', startTime: '14:00' },
+  breakfast: { earliestTime: '07:00', latestTime: '10:00', startTime: '08:00' },
+  brunch: { earliestTime: '10:00', latestTime: '13:00', startTime: '11:00' },
+  dinner: { earliestTime: '18:00', latestTime: '21:00', startTime: '19:00' },
+  evening: { earliestTime: '17:00', latestTime: '21:00', startTime: '18:00' },
+  lunch: { earliestTime: '11:30', latestTime: '14:00', startTime: '12:30' },
+  morning: { earliestTime: '08:00', latestTime: '12:00', startTime: '09:00' },
+  night: { earliestTime: '19:00', latestTime: '23:00', startTime: '20:00' },
+};
 
 const PERIOD_NAMES = PERIODS.map((entry) => entry.names).join('|');
 
@@ -118,8 +93,7 @@ export const periodOf = (phrase: string): Period | undefined => {
   return PERIODS.find((entry) => new RegExp(`\\b(?:${entry.names})\\b`).test(text))?.period;
 };
 
-export const periodTimes = (period: Period): PeriodTimes =>
-  PERIODS.find((entry) => entry.period === period)!.times;
+export const periodTimes = (period: Period): PeriodTimes => PERIOD_TIMES[period];
 
 // --- Clock times ----------------------------------------------------------
 
@@ -142,7 +116,7 @@ interface Found extends ClockTime {
  * German "ein" is not here — "um ein paar Dinge" names no time — and is
  * read only right before "Uhr".
  */
-const NUMBER_WORDS = {
+const NUMBER_WORDS: Readonly<Record<string, number>> = {
   acht: 8,
   drei: 3,
   eight: 8,
@@ -167,7 +141,7 @@ const NUMBER_WORDS = {
   zehn: 10,
   zwei: 2,
   zwolf: 12,
-} as const;
+};
 
 /** The number words a clock or a length may be said in, as a pattern (shared with `extras.ts`). */
 export const NUMBER_WORD = Object.keys(NUMBER_WORDS).join('|');
@@ -199,11 +173,7 @@ const NOT_A_QUANTITY = `(?!\\d)(?![./]\\d)(?!\\.?\\s*(?:${MONTHS})\\b)(?!\\s*(?:
 const CLOSER = `(?:to|until|till|bis|and|und|-|–)`;
 
 const numberOf = (token: string): number =>
-  token === 'ein'
-    ? 1
-    : token in NUMBER_WORDS
-      ? NUMBER_WORDS[token as keyof typeof NUMBER_WORDS]
-      : Number(token);
+  token === 'ein' ? 1 : (NUMBER_WORDS[token] ?? Number(token));
 
 const minutesOf = (token: string | undefined): number => (token === undefined ? 0 : Number(token));
 
@@ -301,12 +271,13 @@ const PATTERNS: ReadonlyArray<{
   },
   // 1pm, 7 a.m., 19 Uhr, ein Uhr
   {
-    build: (match) => [clock(numberOf(match[1]!), 0, match[2])],
+    build: ([, hour, meridiem]) => (hour === undefined ? [] : [clock(numberOf(hour), 0, meridiem)]),
     regex: new RegExp(`\\b(ein|\\d{1,2}|${NUMBER_WORD})${SOME_UNIT}`, 'g'),
   },
   // at 1, um 7, @7, at three, um drei, at 3pm, at noon — not "at 17.10." or "um 5 Minuten"
   {
-    build: (match) => [clockOf(match[1]!, minutesOf(match[2]), match[3])],
+    build: ([, hour, minute, meridiem]) =>
+      hour === undefined ? [] : [clockOf(hour, minutesOf(minute), meridiem)],
     regex: new RegExp(
       `(?:\\b(?:at|um)|@)\\s*${TOKEN}(?::(\\d{2}))?${NOT_A_QUANTITY}${UNIT}${END}`,
       'g',
@@ -314,7 +285,8 @@ const PATTERNS: ReadonlyArray<{
   },
   // after 5, nach 17 Uhr, ab 9: a time something starts from
   {
-    build: (match) => [clockOf(match[1]!, minutesOf(match[2]), match[3])],
+    build: ([, hour, minute, meridiem]) =>
+      hour === undefined ? [] : [clockOf(hour, minutesOf(minute), meridiem)],
     regex: new RegExp(
       `\\b(?:after|nach|ab)\\s+${TOKEN}(?::(\\d{2}))?${NOT_A_QUANTITY}${UNIT}${END}`,
       'g',
@@ -322,7 +294,8 @@ const PATTERNS: ReadonlyArray<{
   },
   // before 10, vor 17 Uhr: a time something ends by
   {
-    build: (match) => [clockOf(match[1]!, minutesOf(match[2]), match[3], true)],
+    build: ([, hour, minute, meridiem]) =>
+      hour === undefined ? [] : [clockOf(hour, minutesOf(minute), meridiem, true)],
     regex: new RegExp(
       `\\b(?:before|vor)\\s+${TOKEN}(?::(\\d{2}))?${NOT_A_QUANTITY}${UNIT}${END}`,
       'g',
@@ -330,35 +303,43 @@ const PATTERNS: ReadonlyArray<{
   },
   // half past two (pm)
   {
-    build: (match) => [clock(numberOf(match[1]!), 30, match[2])],
+    build: ([, hour, meridiem]) =>
+      hour === undefined ? [] : [clock(numberOf(hour), 30, meridiem)],
     regex: new RegExp(`\\bhalf past ${NUMBER}${UNIT}${END}`, 'g'),
   },
   // halb drei (half to three: 2:30)
   {
-    build: (match) => [shifted(clock(numberOf(match[1]!), 0, match[2]), -30)],
+    build: ([, hour, meridiem]) =>
+      hour === undefined ? [] : [shifted(clock(numberOf(hour), 0, meridiem), -30)],
     regex: new RegExp(`\\bhalb ${NUMBER}${UNIT}${END}`, 'g'),
   },
   // quarter past / to three
   {
-    build: (match) => [
-      match[1] === 'past'
-        ? clock(numberOf(match[2]!), 15, match[3])
-        : shifted(clock(numberOf(match[2]!), 0, match[3]), -15),
-    ],
+    build: ([, side, hour, meridiem]) =>
+      hour === undefined
+        ? []
+        : [
+            side === 'past'
+              ? clock(numberOf(hour), 15, meridiem)
+              : shifted(clock(numberOf(hour), 0, meridiem), -15),
+          ],
     regex: new RegExp(`\\b(?:a )?quarter (past|to) ${NUMBER}${UNIT}${END}`, 'g'),
   },
   // viertel nach / vor drei
   {
-    build: (match) => [
-      match[1] === 'nach'
-        ? clock(numberOf(match[2]!), 15, match[3])
-        : shifted(clock(numberOf(match[2]!), 0, match[3]), -15),
-    ],
+    build: ([, side, hour, meridiem]) =>
+      hour === undefined
+        ? []
+        : [
+            side === 'nach'
+              ? clock(numberOf(hour), 15, meridiem)
+              : shifted(clock(numberOf(hour), 0, meridiem), -15),
+          ],
     regex: new RegExp(`\\bviertel (nach|vor) ${NUMBER}${UNIT}${END}`, 'g'),
   },
   // three o'clock
   {
-    build: (match) => [clock(numberOf(match[1]!), 0, match[2])],
+    build: ([, hour, meridiem]) => (hour === undefined ? [] : [clock(numberOf(hour), 0, meridiem)]),
     regex: new RegExp(`\\b${NUMBER}\\s*o'?clock${UNIT}${END}`, 'g'),
   },
   {
@@ -372,8 +353,12 @@ const PATTERNS: ReadonlyArray<{
   // from 2 to 4pm, von 14 bis 16 Uhr, between 9 and 11, from 8 to noon — not "from 17 to 18 October"
   {
     build: (match) => {
-      const end = clockOf(match[5]!, minutesOf(match[6]), match[7], true);
-      return [rangeStart(match[1]!, minutesOf(match[2]), match[3], match[7], end), end];
+      const [, start, , , , close] = match;
+      if (start === undefined || close === undefined) {
+        return [];
+      }
+      const end = clockOf(close, minutesOf(match[6]), match[7], true);
+      return [rangeStart(start, minutesOf(match[2]), match[3], match[7], end), end];
     },
     regex: new RegExp(
       `\\b(?:from|von|between|zwischen)\\s+${TOKEN}(?::(\\d{2}))?${NOT_A_QUANTITY}${UNIT}\\s*${CLOSER}\\s*${TOKEN}(?::(\\d{2}))?${NOT_A_QUANTITY}${UNIT}`,
@@ -386,8 +371,12 @@ const PATTERNS: ReadonlyArray<{
       if ([2, 3, 4, 6, 7, 8].every((group) => match[group] === undefined)) {
         return [];
       }
+      const [, start] = match;
+      if (start === undefined) {
+        return [];
+      }
       const end = clock(Number(match[5]), minutesOf(match[6]), match[7], true);
-      return [rangeStart(match[1]!, minutesOf(match[2]), match[3], match[7], end), end];
+      return [rangeStart(start, minutesOf(match[2]), match[3], match[7], end), end];
     },
     regex: new RegExp(
       `\\b(\\d{1,2})(?::(\\d{2}))?${UNIT}\\s*[-–]\\s*(\\d{1,2})(?::(\\d{2}))?${UNIT}`,
@@ -396,7 +385,8 @@ const PATTERNS: ReadonlyArray<{
   },
   // until 5pm, bis 17 Uhr, to 4, until noon — not "bis 17. Oktober"
   {
-    build: (match) => [clockOf(match[1]!, minutesOf(match[2]), match[3], true)],
+    build: ([, hour, minute, meridiem]) =>
+      hour === undefined ? [] : [clockOf(hour, minutesOf(minute), meridiem, true)],
     regex: new RegExp(
       `\\b(?:until|till|bis|to)\\s+${TOKEN}(?::(\\d{2}))?${NOT_A_QUANTITY}${UNIT}${END}`,
       'g',
@@ -515,8 +505,9 @@ export const groundDays = (
     days.add(7);
   }
   const range = WEEKDAY_RANGE.exec(text);
-  const from = range ? dayOf(range[1]!) : undefined;
-  const to = range ? dayOf(range[2]!) : undefined;
+  const [, first, last] = range ?? [];
+  const from = first === undefined ? undefined : dayOf(first);
+  const to = last === undefined ? undefined : dayOf(last);
   let rest = text;
   if (range && from !== undefined && to !== undefined) {
     for (let day = from; ; day = (day % 7) + 1) {
@@ -534,7 +525,7 @@ export const groundDays = (
 };
 
 /** Number words a length is written in, beyond the clock's one to twelve. */
-const LENGTH_WORDS = {
+const LENGTH_WORDS: Readonly<Record<string, number>> = {
   dreissig: 30,
   eighteen: 18,
   fifteen: 15,
@@ -558,7 +549,7 @@ const LENGTH_WORDS = {
   twenty: 20,
   vierzig: 40,
   zwanzig: 20,
-} as const;
+};
 export const LENGTH_WORD = Object.keys(LENGTH_WORDS)
   .sort((left, right) => right.length - left.length)
   .join('|');
@@ -569,7 +560,7 @@ const DURATION = new RegExp(
   `\\b(\\d+(?:[.,]\\d+)?|${COMPOUND_NUMBER}|${NUMBER_WORD}|${LENGTH_WORD}|an?|eine?r?)[\\s-]*(${LENGTH_UNITS})\\b|\\b(half an hour|halbe stunde|eineinhalb|anderthalb)\\b`,
 );
 
-const TENS = {
+const TENS: Readonly<Record<string, number>> = {
   dreissig: 30,
   eighty: 80,
   fifty: 50,
@@ -583,7 +574,7 @@ const TENS = {
   twenty: 20,
   vierzig: 40,
   zwanzig: 20,
-} as const;
+};
 
 /** A quantity as said: digits (a decimal comma allowed), a number word, a compound, or an article for one. */
 export const quantityOf = (token: string): number => {
@@ -593,18 +584,13 @@ export const quantityOf = (token: string): number => {
     // English says the tens first, German the ones ("fünfundzwanzig").
     const tens = first in TENS ? first : second;
     const ones = tens === first ? second : first;
-    return (
-      (TENS[tens as keyof typeof TENS] ?? 0) +
-      (ones === 'ein' ? 1 : (NUMBER_WORDS[ones as keyof typeof NUMBER_WORDS] ?? 0))
-    );
+    return (TENS[tens] ?? 0) + (ones === 'ein' ? 1 : (NUMBER_WORDS[ones] ?? 0));
   }
-  if (token in LENGTH_WORDS) {
-    return LENGTH_WORDS[token as keyof typeof LENGTH_WORDS];
-  }
-  if (token in NUMBER_WORDS) {
-    return NUMBER_WORDS[token as keyof typeof NUMBER_WORDS];
-  }
-  return /^(?:an?|eine?[nrs]?)$/.test(token) ? 1 : Number(token.replace(',', '.'));
+  return (
+    LENGTH_WORDS[token] ??
+    NUMBER_WORDS[token] ??
+    (/^(?:an?|eine?[nrs]?)$/.test(token) ? 1 : Number(token.replace(',', '.')))
+  );
 };
 
 /**
@@ -620,8 +606,10 @@ const HOURS_AND_A_HALF = new RegExp(
 export const durationMinutesOf = (phrase: string): number | undefined => {
   const text = words(phrase);
   const half = HOURS_AND_A_HALF.exec(text);
-  if (half) {
-    const hours = half[1] !== undefined ? 1 : quantityOf(half[2] ?? half[3] ?? half[4]!);
+  // The pattern's alternatives each fill one group: "an hour", or a count of hours.
+  const count = half?.[2] ?? half?.[3] ?? half?.[4];
+  if (half?.[1] !== undefined || count !== undefined) {
+    const hours = count === undefined ? 1 : quantityOf(count);
     return hours * 60 + 30;
   }
   const every = new RegExp(DURATION.source, 'g');
@@ -639,8 +627,12 @@ export const durationMinutesOf = (phrase: string): number | undefined => {
       total += match[3] === 'half an hour' || match[3] === 'halbe stunde' ? 30 : 90;
       continue;
     }
-    const amount = quantityOf(match[1]!);
-    const hours = /^(?:h|hr|hrs|hours?|stunden?|std)$/.test(match[2]!);
+    const [, said, unit] = match;
+    if (said === undefined || unit === undefined) {
+      continue;
+    }
+    const amount = quantityOf(said);
+    const hours = /^(?:h|hr|hrs|hours?|stunden?|std)$/.test(unit);
     total += hours ? amount * 60 : amount;
   }
   const minutes = Math.round(total);
@@ -722,11 +714,11 @@ export const windowOf = (
   referenceDate: string,
 ): { readonly windowEndDate: string; readonly windowStartDate: string } | undefined => {
   const text = words(phrase);
-  const named = WINDOW_WORDS.filter((entry) => entry.words.test(text));
-  if (named.length !== 1 || WINDOW_AS_END.test(text)) {
+  const [named, ...more] = WINDOW_WORDS.filter((entry) => entry.words.test(text));
+  if (named === undefined || more.length > 0 || WINDOW_AS_END.test(text)) {
     return undefined;
   }
-  return named[0]!.dates(Temporal.PlainDate.from(referenceDate), referenceDate);
+  return named.dates(Temporal.PlainDate.from(referenceDate), referenceDate);
 };
 
 /**

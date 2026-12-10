@@ -6,7 +6,7 @@ const TODAY = '2026-10-02';
 const ZONE = 'Europe/Vienna';
 
 const task = (id: string, overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc',
     id,
     listId: 'list',

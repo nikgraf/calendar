@@ -52,7 +52,7 @@ const ruleWrite = (
       first.timeZone ?? deviceTimeZone(),
     );
     if (converted.unsupported.length > 0) {
-      return yield* new UnsupportedForProviderError({
+      return yield* UnsupportedForProviderError.make({
         field: `recurrence (${converted.unsupported.join(', ')})`,
         provider: 'apple',
       });
@@ -114,7 +114,7 @@ export type AppleEventMutations = Pick<
 const rejectGuests = (changes: UpdateEventParams['changes']) =>
   changes.attendees === undefined
     ? Effect.void
-    : Effect.fail(new UnsupportedForProviderError({ field: 'attendees', provider: 'apple' }));
+    : Effect.fail(UnsupportedForProviderError.make({ field: 'attendees', provider: 'apple' }));
 
 /**
  * EventKit alarms are explicit popups: no "calendar default" and no
@@ -125,11 +125,11 @@ const rejectUnsupportedReminders = (reminders: EventReminders | undefined) =>
     ? Effect.void
     : reminders.useDefault
       ? Effect.fail(
-          new UnsupportedForProviderError({ field: 'reminders.useDefault', provider: 'apple' }),
+          UnsupportedForProviderError.make({ field: 'reminders.useDefault', provider: 'apple' }),
         )
       : reminders.overrides.some((override) => override.method === 'email')
         ? Effect.fail(
-            new UnsupportedForProviderError({ field: 'reminders.email', provider: 'apple' }),
+            UnsupportedForProviderError.make({ field: 'reminders.email', provider: 'apple' }),
           )
         : Effect.void;
 
@@ -174,12 +174,12 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
     createEvent: (draft) =>
       Effect.gen(function* () {
         if (draft.attendees !== undefined && draft.attendees.length > 0) {
-          return yield* new UnsupportedForProviderError({ field: 'attendees', provider: 'apple' });
+          return yield* UnsupportedForProviderError.make({ field: 'attendees', provider: 'apple' });
         }
         yield* rejectUnsupportedReminders(draft.reminders);
         const converted = draftToEventWrite(draft, deviceTimeZone());
         if (converted._tag === 'unsupported') {
-          return yield* new UnsupportedForProviderError({
+          return yield* UnsupportedForProviderError.make({
             field: `recurrence (${converted.parts.join(', ')})`,
             provider: 'apple',
           });
@@ -215,7 +215,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
             // far as the delete does; a miss is refused, whatever its reason.
             const ref = { id: masterId, originalStartUtc };
             if ((yield* findAppleOccurrence(client, ref)) === undefined) {
-              return yield* new EventNotFoundError({ eventId: masterId });
+              return yield* EventNotFoundError.make({ eventId: masterId });
             }
             // Removed elsewhere since that read: nothing left to do.
             yield* goneIsDone(
@@ -231,13 +231,13 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
       ),
 
     respondToEvent: () =>
-      Effect.fail(new UnsupportedForProviderError({ field: 'rsvp', provider: 'apple' })),
+      Effect.fail(UnsupportedForProviderError.make({ field: 'rsvp', provider: 'apple' })),
 
     setCalendarColor: ({ accountId, calendarId, colorHex }) =>
       Effect.gen(function* () {
         const normalized = normalizeHexColor(colorHex);
         if (!normalized) {
-          return yield* new InvalidColorError({ colorHex });
+          return yield* InvalidColorError.make({ colorHex });
         }
         yield* client.setColor({ calendarId, colorHex: normalized });
         // The next calendar pass re-reads the color anyway; this shows it now.
@@ -250,7 +250,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
         yield* rejectUnsupportedReminders(changes.reminders);
         if (changes.recurrence !== undefined) {
           // A single event does not become a series through an update.
-          return yield* new RecurringEditUnsupportedError({ eventId });
+          return yield* RecurringEditUnsupportedError.make({ eventId });
         }
         yield* client.update({
           changes: toEventWrite(changes),
@@ -265,7 +265,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
         yield* rejectUnsupportedReminders(changes.reminders);
         if (scope === 'instance' && changes.recurrence !== undefined) {
           // One occurrence cannot carry its own rule.
-          return yield* new RecurringEditUnsupportedError({ eventId: masterId });
+          return yield* RecurringEditUnsupportedError.make({ eventId: masterId });
         }
         // The series keeps its kind, like a Google one (RecurringAllDaySwitchError).
         // A rule edit needs the series too: its kind and zone shape the rules.
@@ -274,7 +274,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
             ? yield* client.series({ id: appleSeriesId(masterId) })
             : undefined;
         if (changes.isAllDay !== undefined && changes.isAllDay !== series?.first.isAllDay) {
-          return yield* new RecurringAllDaySwitchError({ eventId: masterId });
+          return yield* RecurringAllDaySwitchError.make({ eventId: masterId });
         }
         if (scope !== 'series' || !series) {
           const rule = series ? yield* ruleWrite(changes, series.first) : {};

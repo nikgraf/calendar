@@ -66,7 +66,7 @@ const LATEST_UTC = 8.64e15;
 const APPLE_SPAN_MS = (SEARCH_WINDOW_YEARS * 366 + 1) * DAY_MS;
 
 /** One label line of a place: its first line, the rest is an address. */
-const placeLabel = (location: string): string => location.split('\n')[0]!.trim();
+const placeLabel = (location: string): string => (location.split('\n')[0] ?? '').trim();
 
 const guests = (event: EventRecord) =>
   (event.attendees ?? []).filter((attendee) => attendee.isResource !== true);
@@ -127,7 +127,7 @@ const appleEvents = Effect.fn('SearchIndex.appleEvents')(function* (nowMs: numbe
 const build = Effect.fn('SearchIndex.build')(function* (nowMs: number) {
   const stored = yield* (yield* EventRepo).getWindow(EARLIEST_UTC, LATEST_UTC);
   const apple = yield* appleEvents(nowMs);
-  const tasks = yield* (yield* TaskRepo).getVisible();
+  const tasks = yield* (yield* TaskRepo).getVisible;
   const events = [...stored.singles, ...stored.masters, ...apple.events];
   const corpus: SearchCorpus = {
     events,
@@ -178,7 +178,7 @@ const make = Effect.gen(function* () {
   const corpus = Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis;
     const day = Math.floor(nowMs / DAY_MS);
-    if (built !== undefined && built.day === day) {
+    if (built?.day === day) {
       return built.corpus;
     }
     const before = changes;
@@ -195,7 +195,7 @@ const make = Effect.gen(function* () {
 });
 
 export class SearchIndex extends Context.Service<SearchIndex, SearchIndexShape>()(
-  'sync/SearchIndex',
+  '@calendar/sync/searchIndex',
 ) {
   static readonly layer: Layer.Layer<
     SearchIndex,

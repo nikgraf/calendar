@@ -229,6 +229,11 @@ export const placeMatch = (text: string, place: PlaceLike): PlaceMatch | undefin
     : undefined;
 };
 
+// A cell of an edit-distance row. The indices stay inside the rows by
+// construction; a miss would cost the most, never win.
+const at = (cells: ReadonlyArray<number>, index: number): number =>
+  cells[index] ?? Number.POSITIVE_INFINITY;
+
 /** Letters to change, add or drop to turn one text into the other. */
 const editDistance = (a: string, b: string): number => {
   let row = Array.from({ length: b.length + 1 }, (_, index) => index);
@@ -236,14 +241,14 @@ const editDistance = (a: string, b: string): number => {
     const next = [i];
     for (let j = 1; j <= b.length; j += 1) {
       next[j] = Math.min(
-        row[j]! + 1,
-        next[j - 1]! + 1,
-        row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+        at(row, j) + 1,
+        at(next, j - 1) + 1,
+        at(row, j - 1) + (a[i - 1] === b[j - 1] ? 0 : 1),
       );
     }
     row = next;
   }
-  return row[b.length]!;
+  return at(row, b.length);
 };
 
 /** A text's words as spelled: folded, and no short forms ("Straße" stays its letters). */

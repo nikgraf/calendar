@@ -1145,7 +1145,8 @@ profile) so a spec acts while a save or delete waits for EventKit.
 tones (`loop`: one tone by default; each open starts it from its
 beginning, counted on `<html data-microphone-opens>`; Chromium's fake
 audio device never opens under Electron; the stand-in ignores the
-constraints, voice processing included), and under
+constraints, voice processing included; `dead: true` gives every sample
+as zero, a microphone that opens and picks nothing up), and under
 `CALENDAR_MICROPHONE=fixture` main answers the audio streamed to it:
 while a tone plays, the spec's next phrase comes back word by word as
 both recognisers' words (everything since the listening began), and a
@@ -1300,6 +1301,13 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   drops fractional positions as the OS cursor's. `Cdp.send` rounds them.
 - **`scrollIntoView` before measuring** (harness `locate`): CI runners
   land the week grid at different scroll offsets.
+- **No measuring mid-slide.** The sidebar, the panel and Today slide for
+  240 ms and the grid moves with them, so a point read then is off by the
+  time it is clicked (a fold chip clicked right after Cancel missed).
+  `locate` waits while any column carries `data-sliding`; a spec that
+  reads a box itself right after a column opens or closes goes through
+  `locate` first. CI's runner asks for Reduce Motion, so there the
+  columns don't slide: a slide-only failure shows locally first.
 - **The windows take CDP input only.** `CALENDAR_E2E_INPUT=cdp` opens
   them at the back without activating the app, ignores the OS mouse and
   drops the tracking-area enter/leave events macOS still sends;
@@ -1318,9 +1326,11 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
 - **Motion specs ask for motion first.** CI's macOS runner reports
   `prefers-reduced-motion: reduce`, so a spec that checks a transition
   sees the reduced path there and fails while it passes locally. Emulate
-  `no-preference` before the motion and clear it with `features: []` in
-  `finally` (`flows.e2e.ts`, `assistantView.e2e.ts`); emulate `reduce` to
-  reproduce CI. A background window takes `Emulation.setEmulatedMedia`
+  `no-preference` before the motion and give the machine's setting back
+  when the test ends, in `finally` or `onTestFinished`
+  (`cdp.reducedMotion('no-preference')`, then `cdp.reducedMotion()`:
+  `flows.e2e.ts`, `assistantView.e2e.ts`, `handsFree.e2e.ts`); emulate
+  `reduce` to reproduce CI. A background window takes `Emulation.setEmulatedMedia`
   (reduced motion, `prefers-color-scheme`) only once it draws a frame, so
   send one `Page.captureScreenshot` after it before waiting on the media
   query or `data-theme`.
@@ -1421,6 +1431,10 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   `toolbar-title`, `view-day/week/month`, `nav-prev/next`, `today`,
   `editor-view-assistant/form` (the root's `data-view`),
   `quick-add-input` / `quick-add-mic` / `quick-add-status`,
+  `quick-add-mic-stop` (the stop square, only while a click stops) and
+  `quick-add-mic-halo` (the ring nearest the button, only while it
+  listens; its `transform` is the level, `data-sound="none"` once no
+  sound arrives; `ask-mic-…` in the Ask panel),
   `assistant-said`, `assistant-version` + `assistant-restore`,
   `assistant-card` with `assistant-card-title`,
   `assistant-card-container` (the calendar or list it goes to) and
@@ -1432,7 +1446,9 @@ Flakiness lessons (each caused a real CI failure — keep them enforced):
   `find-time-window/bounds/days/duration-*`, `find-time-search`,
   `find-time-slot-<n>` (the event form's finder), `mode-event/task/reminder` (a
   kind with nowhere to go is not rendered), `task-due-none` / `task-due-date` / `task-due-time` (the task forms' Due mode; `task-no-due-date` under None),
-  `sidebar`, `sync-footer`, `panel` (`data-panel-kind`), `inspector`,
+  `sidebar`, `sync-footer`, `panel` (`data-panel-kind`: search, inspector,
+  editors and lessons, absent while closed), `today-panel`
+  (`data-panel-kind="rail"`, `panel-toggle` shows it), `inspector`,
   `editor`, `editor-notes`, `task-done`, `panel-task-<id>`,
   `week-scroller`, `week-grid`, `today-header`, `now-line`,
   `all-day-lane`, `month-grid`, and for search `search-toggle`,

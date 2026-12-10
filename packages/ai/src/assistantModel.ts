@@ -1,3 +1,5 @@
+import { isRecord } from '@calendar/core';
+
 /**
  * The Assistant's own model, as both apps fetch and describe it: a
  * Qwen3.5 0.8B trained for the tuned path (`tuned.ts`), one GGUF file
@@ -33,19 +35,13 @@ export const PUBLISHED_MODEL: AssistantModelManifest = {
   version: 'v7',
 };
 
-const isManifest = (value: unknown): value is AssistantModelManifest => {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record['bytes'] === 'number' &&
-    typeof record['file'] === 'string' &&
-    typeof record['sha256'] === 'string' &&
-    typeof record['url'] === 'string' &&
-    typeof record['version'] === 'string'
-  );
-};
+const isManifest = (value: unknown): value is AssistantModelManifest =>
+  isRecord(value) &&
+  typeof value['bytes'] === 'number' &&
+  typeof value['file'] === 'string' &&
+  typeof value['sha256'] === 'string' &&
+  typeof value['url'] === 'string' &&
+  typeof value['version'] === 'string';
 
 /**
  * The model a device fetches: an override (a JSON manifest, for a file

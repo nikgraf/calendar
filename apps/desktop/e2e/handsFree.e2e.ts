@@ -1,5 +1,5 @@
 import { Account, CalendarInfo } from '@calendar/core';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vite-plus/test';
 import { type App, DICTATION_LOOP_MS, DICTATION_TONE_MS, launchApp } from './harness.ts';
 import type { PageKit } from './page.ts';
 
@@ -15,7 +15,7 @@ import type { PageKit } from './page.ts';
 // in a change meaning "unchanged").
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -26,7 +26,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',
@@ -63,6 +63,15 @@ const listeningStartsWith = ($: PageKit, words: string) =>
     ? $.text('[data-testid="assistant-pending"]')
     : ''
   ).startsWith(words);
+/**
+ * Whether the halo's near ring is drawn between `from` and `to` times the
+ * button's size: a thin rim at rest (1.14), swollen with a voice.
+ */
+const haloWithin = ($: PageKit, from: number, to: number) => {
+  const ring = $.el<HTMLElement>('[data-testid="quick-add-mic-halo"]');
+  const scale = Number(/scale\(([\d.]+)\)/.exec(ring?.style.transform ?? '')?.[1] ?? 0);
+  return scale > from && scale < to;
+};
 /** How often the page opened its microphone. */
 const microphoneOpens = ($: PageKit) => Number($.el('html')?.dataset.microphoneOpens ?? '0');
 /** Long enough for the fixture microphone to say one more phrase and pause after it. */
@@ -84,11 +93,28 @@ describe('Hands-free dictation', () => {
 
   it('sends each phrase at its pause and listens on, until the form is edited by hand', async () => {
     const { cdp } = app;
+    // The halo's motion is watched below: the machine's own setting may ask for less.
+    await cdp.reducedMotion('no-preference');
+    onTestFinished(() => cdp.reducedMotion());
     await cdp.evaluate(commandN);
     await cdp.waitUntil(($) => $.text('[data-testid="editor-title"]') === 'New event');
+    // Off: a microphone, and nothing around it.
+    expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic-stop"]'))).toBe(false);
+    expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic-halo"]'))).toBe(false);
 
     // One click: the first phrase makes the draft, the second moves it — no click between.
     await cdp.clickTestId('quick-add-mic');
+    // Listening: a stop square where the microphone was, since a click now
+    // stops, and the line says so. (The halo's rim in a quiet room is waited
+    // for after the phrase: here the tone is 800 ms away at most, too close
+    // to look once.)
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') === 'Listening… pause to send, click to stop',
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic-stop"]'))).toBe(true);
+    // The phrase said: the halo swells with it.
+    await cdp.waitUntil({ timeoutMs: 20_000 }, haloWithin, 1.3, 2);
     // Its words show in the thread while it is said, before it is sent.
     await cdp.waitUntil({ timeoutMs: 20_000 }, listeningStartsWith, 'Dinner');
     await cdp.waitUntil(
@@ -98,6 +124,8 @@ describe('Hands-free dictation', () => {
     );
     await cdp.waitUntil(startIs, START, '19:00');
     expect(await cdp.evaluate(dictating)).toBe(true);
+    // With the room quiet again the halo is back to its rim.
+    await cdp.waitUntil({ timeoutMs: 20_000 }, haloWithin, 1.1, 1.2);
     await cdp.waitUntil(
       { timeoutMs: 20_000 },
       ($) => $.count('[data-testid="assistant-said"]') === 2,
@@ -386,5 +414,65 @@ describe('Hold to talk', () => {
     // Let go of, it listens no further.
     await cdp.waitUntil(micOff);
     expect(await cdp.evaluate(said)).toBe(1);
+  }, 60_000);
+});
+
+describe('A microphone that picks nothing up', () => {
+  let app: App;
+  beforeAll(async () => {
+    // Not even a room: every sample is zero, as a muted input's are.
+    app = await launchApp(seed, {
+      microphone: { dead: true, phrases: [] },
+      model: 'fixture',
+    });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  it('says that no sound arrives, and stops saying so with the microphone', async () => {
+    const { cdp } = app;
+    await openNewEvent(app);
+    await cdp.clickTestId('quick-add-mic');
+    // At first it listens as any microphone does.
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') === 'Listening… pause to send, click to stop',
+    );
+    expect(
+      await cdp.evaluate(($) => $.el('[data-testid="quick-add-mic-halo"]')?.dataset.sound ?? ''),
+    ).toBe('');
+    // Three seconds of nothing: the line says so, and the halo is one dashed ring.
+    await cdp.waitUntil(
+      { timeoutMs: 10_000 },
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'No sound is arriving. Check the microphone.',
+    );
+    expect(
+      await cdp.evaluate(($) => $.el('[data-testid="quick-add-mic-halo"]')?.dataset.sound),
+    ).toBe('none');
+    // Still listening: the click stops it, and nothing is left of the line.
+    expect(await cdp.evaluate(dictating)).toBe(true);
+    await cdp.clickTestId('quick-add-mic');
+    await cdp.waitUntil(micOff);
+    await cdp.waitUntil(($) => $.text('[data-testid="quick-add-status"]') === '');
+    expect(await cdp.evaluate(($) => $.has('[data-testid="quick-add-mic-halo"]'))).toBe(false);
+
+    // Opened again, it starts over: listening first, and the line only
+    // after another three seconds of nothing.
+    await cdp.clickTestId('quick-add-mic');
+    await cdp.waitUntil(
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') === 'Listening… pause to send, click to stop',
+    );
+    await cdp.waitUntil(
+      { timeoutMs: 10_000 },
+      ($) =>
+        $.text('[data-testid="quick-add-status"]') ===
+        'No sound is arriving. Check the microphone.',
+    );
+    await cdp.clickTestId('quick-add-mic');
+    await cdp.waitUntil(micOff);
   }, 60_000);
 });

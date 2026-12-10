@@ -37,7 +37,7 @@ const NUMBERS: Readonly<Record<string, string>> = Object.fromEntries([
     'eighteen',
     'nineteen',
     'twenty',
-  ].map((word, n) => [word, String(n)]),
+  ].map((word, n): readonly [string, string] => [word, String(n)]),
   ...[
     'null',
     'eins',
@@ -52,7 +52,7 @@ const NUMBERS: Readonly<Record<string, string>> = Object.fromEntries([
     'zehn',
     'elf',
     'zwölf',
-  ].map((word, n) => [word, String(n)]),
+  ].map((word, n): readonly [string, string] => [word, String(n)]),
   ['thirty', '30'],
   ['forty', '40'],
   ['fifty', '50'],

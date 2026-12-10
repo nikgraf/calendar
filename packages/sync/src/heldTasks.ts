@@ -27,7 +27,7 @@ export const withTaskChange = (task: TaskRecord, op: PendingOp): TaskRecord => {
     // The toggle's own time, as the row took it when it was made.
     const completed =
       task.status === 'completed' && completedAt !== undefined ? completedAt : op.createdAt;
-    return new TaskRecord({
+    return TaskRecord.make({
       ...rest,
       ...(op.taskStatus === 'completed' ? { completedAt: completed } : {}),
       status: op.taskStatus,
@@ -36,7 +36,7 @@ export const withTaskChange = (task: TaskRecord, op: PendingOp): TaskRecord => {
   if (op.kind === 'updateTask') {
     const { dueDate, ...rest } = task;
     const day = op.taskDue === undefined ? dueDate : (op.taskDue ?? undefined);
-    return new TaskRecord({
+    return TaskRecord.make({
       ...rest,
       ...(day === undefined ? {} : { dueDate: day }),
       ...(op.taskNotes === undefined ? {} : { notes: op.taskNotes }),
@@ -170,7 +170,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
         return yield* pendingOpRepo.listForTask(accountId, taskId);
       }
       // Both at once, so the two keep their order in the queue.
-      return (yield* pendingOpRepo.listAll()).filter(
+      return (yield* pendingOpRepo.listAll).filter(
         (op) =>
           op.accountId === accountId &&
           op.taskListId !== undefined &&
@@ -194,7 +194,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
       if (!copy) {
         return undefined;
       }
-      const all = yield* pendingOpRepo.listAll();
+      const all = yield* pendingOpRepo.listAll;
       const at = all.findIndex((op) => op.id === before);
       return placeAfter(
         copy,
@@ -225,7 +225,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
           // carries, with the changes still queued behind that over it. A
           // tick discarded left it ticked until the create landed.
           const { completedAt: _ticked, dueDate: _due, notes: _notes, ...rest } = row;
-          const made = new TaskRecord({
+          const made = TaskRecord.make({
             ...rest,
             ...(create.taskDue == null ? {} : { dueDate: create.taskDue }),
             ...(create.taskNotes === undefined ? {} : { notes: create.taskNotes }),
@@ -278,7 +278,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
       const row = yield* taskRepo.get(accountId, listId, taskId);
       const content = ops
         .filter((op) => op.eventId === taskId)
-        .reduce(withTaskChange, new TaskRecord({ ...copy, listId }));
+        .reduce(withTaskChange, TaskRecord.make({ ...copy, listId }));
       // The row keeps the place it is shown at; one that is missing takes
       // the place the queued moves give it.
       const place: Pick<TaskRecord, 'parentId' | 'position'> = row ?? {
@@ -309,7 +309,7 @@ export const makeHeldTasks = (deps: HeldTaskDeps): HeldTasks => {
           }
           yield* taskRepo.removeCopies(accountId, copy.listId, [taskId]);
         }),
-      { discard: true },
+      { concurrency: 1, discard: true },
     );
 
   const land: HeldTasks['land'] = (landed, synced) =>

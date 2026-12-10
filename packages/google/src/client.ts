@@ -160,7 +160,7 @@ const make: Effect.Effect<GoogleCalendarClientShape, never, HttpClient.HttpClien
           // failForStatus reads 410 as an expired sync token — for a single
           // event it means deleted.
           Effect.catchTag('SyncTokenExpiredError', () =>
-            Effect.fail(new NotFoundError({ resource: eventId })),
+            Effect.fail(NotFoundError.make({ resource: eventId })),
           ),
         ),
 
@@ -281,7 +281,7 @@ const make: Effect.Effect<GoogleCalendarClientShape, never, HttpClient.HttpClien
 export class GoogleCalendarClient extends Context.Service<
   GoogleCalendarClient,
   GoogleCalendarClientShape
->()('google/CalendarClient') {
+>()('@calendar/google/client/GoogleCalendarClient') {
   static readonly layer: Layer.Layer<
     GoogleCalendarClient,
     never,

@@ -122,9 +122,9 @@ const minutesOf = (reminders: EventReminders | undefined): ReadonlyArray<number>
 const remindersOf = (minutes: ReadonlyArray<number> | undefined): EventReminders | undefined =>
   minutes === undefined
     ? undefined
-    : new EventReminders({
-        overrides: minutes.map(
-          (offset) => new ReminderOverride({ method: 'popup', minutes: offset }),
+    : EventReminders.make({
+        overrides: minutes.map((offset) =>
+          ReminderOverride.make({ method: 'popup', minutes: offset }),
         ),
         useDefault: false,
       });

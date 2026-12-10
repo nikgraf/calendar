@@ -6,6 +6,7 @@ import {
   micClick,
   maySay,
   micDown,
+  micGlyph,
   micPress,
   micUp,
   pendingLine,
@@ -93,6 +94,26 @@ describe('micDown', () => {
     expect(micDown({ handsFree: true, voice: 'recording' })).toBe('none');
     expect(micDown({ handsFree: true, voice: 'preparing' })).toBe('none');
     expect(micDown({ handsFree: false, voice: 'transcribing' })).toBe('none');
+  });
+});
+
+describe('micGlyph', () => {
+  it('shows the microphone while off', () => {
+    expect(micGlyph({ handsFree: false, holding: false, opening: false })).toBe('mic');
+  });
+
+  it('shows a stop square once hands-free is on: a press now stops', () => {
+    expect(micGlyph({ handsFree: true, holding: false, opening: false })).toBe('stop');
+  });
+
+  it('keeps the microphone while the press that opened it is still down', () => {
+    // Hands-free is on from the moment it goes down; a tap or a hold is known only later.
+    expect(micGlyph({ handsFree: true, holding: false, opening: true })).toBe('mic');
+    expect(micGlyph({ handsFree: true, holding: true, opening: true })).toBe('mic');
+  });
+
+  it('shows the microphone while held, also when hands-free was on before', () => {
+    expect(micGlyph({ handsFree: true, holding: true, opening: false })).toBe('mic');
   });
 });
 

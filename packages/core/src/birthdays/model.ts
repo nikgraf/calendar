@@ -47,10 +47,10 @@ export const mergeBirthdays = (
       const sources = [...match.sources, ...record.sources].sort(
         (a, b) => sourceOrder(a) - sourceOrder(b),
       );
-      candidates[candidates.indexOf(match)] = new BirthdayRecord({
+      candidates[candidates.indexOf(match)] = BirthdayRecord.make({
         day: match.day,
         displayName: match.displayName,
-        id: sources[0]!.id,
+        id: sources[0]?.id ?? match.id,
         month: match.month,
         sources,
         year: match.year ?? record.year,
@@ -88,7 +88,7 @@ export const birthdaysInRange = (
         continue;
       }
       out.push(
-        new BirthdayOccurrence({
+        BirthdayOccurrence.make({
           age: record.year !== undefined && year > record.year ? year - record.year : undefined,
           date: date.toString(),
           record,

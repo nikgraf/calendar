@@ -1,3 +1,4 @@
+import type { NonEmpty } from '../guards.ts';
 import { Temporal } from '../time/temporal.ts';
 import type { FindSlotsConstraints } from './findSlots.ts';
 
@@ -27,7 +28,7 @@ export const FINDER_WINDOWS: ReadonlyArray<{
  * as. Daytime is the solver's own default (08:00–20:00), named rather
  * than left as "any": a search never looks at the night.
  */
-export const FINDER_BOUNDS: ReadonlyArray<{
+export const FINDER_BOUNDS: NonEmpty<{
   readonly label: string;
   readonly times: { readonly earliestTime: string; readonly latestTime: string };
   readonly value: FinderBounds;
@@ -105,7 +106,7 @@ export const defaultFinderConstraints = (
   today: string,
 ): FindSlotsConstraints => ({
   durationMinutes: durationMinutes > 0 ? durationMinutes : 60,
-  ...FINDER_BOUNDS[0]!.times,
+  ...FINDER_BOUNDS[0].times,
   ...finderWindowDates('week', today),
 });
 

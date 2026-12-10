@@ -89,10 +89,9 @@ function BlockText({
         className={`flex w-full items-start gap-1 text-xs leading-4 font-medium ${look.declined ? 'line-through' : ''}`}
       >
         <span
-          className="min-w-0 flex-1 overflow-hidden [overflow-wrap:anywhere]"
+          className="min-w-0 flex-1 overflow-hidden [-webkit-box-orient:vertical] [overflow-wrap:anywhere]"
           style={{
             display: '-webkit-box',
-            WebkitBoxOrient: 'vertical',
             WebkitLineClamp: Math.floor(room / TITLE_LINE),
           }}
         >
@@ -158,7 +157,8 @@ export function TimedEventBlock({
 }) {
   const tint = useTint()(color);
   const look = eventLook(event);
-  const mine = drag.preview?.itemKey === box.id;
+  const { preview } = drag;
+  const mine = preview?.itemKey === box.id;
   const { getDeltas, subscribeDeltas } = drag;
   const subscribe = useCallback(
     (listener: () => void) => subscribeDeltas(box.id, listener),
@@ -166,7 +166,7 @@ export function TimedEventBlock({
   );
   const snapshot = useCallback(() => (mine ? getDeltas() : null), [getDeltas, mine]);
   const deltas = useSyncExternalStore(subscribe, snapshot);
-  const dragging = mine && deltas ? { ...drag.preview!, ...deltas } : null;
+  const dragging = preview && mine && deltas ? { ...preview, ...deltas } : null;
   const moveMinutes = dragging?.mode === 'move' ? dragging.deltaMinutes : 0;
   const resizeMinutes = dragging?.mode === 'resize' ? dragging.deltaMinutes : 0;
   const deltaDays = dragging?.mode === 'move' ? dragging.deltaDays : 0;

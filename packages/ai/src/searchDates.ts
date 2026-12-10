@@ -1,4 +1,4 @@
-import { foldSearchText, Temporal } from '@calendar/core';
+import { foldSearchText, isNonEmpty, lastOf, Temporal } from '@calendar/core';
 import { namedWeekdays } from './grounding.ts';
 
 /**
@@ -207,11 +207,11 @@ const READERS: ReadonlyArray<Reader> = [
     const match = new RegExp(
       `\\b${LEAD}(?:last|past|previous|letzten|vergangenen)\\s+(\\d{1,2}|${SMALL_NUMBER})\\s+(days?|weeks?|months?|tagen?|wochen|monaten?)\\b`,
     ).exec(text);
-    if (!match) {
+    const [, said, unit] = match ?? [];
+    if (!match || said === undefined || unit === undefined) {
       return undefined;
     }
-    const amount = amountOf(match[1]!);
-    const unit = match[2]!;
+    const amount = amountOf(said);
     const first = /^(?:days?|tagen?)$/.test(unit)
       ? today.subtract({ days: amount - 1 })
       : /^(?:weeks?|wochen)$/.test(unit)
@@ -351,12 +351,12 @@ export const searchDatesIn = (
     }
     start = end + 1;
   });
-  if (covered.length === 0) {
+  if (!isNonEmpty(covered)) {
     return undefined;
   }
   return {
-    count: covered.at(-1)! - covered[0]! + 1,
-    first: covered[0]!,
+    count: lastOf(covered) - covered[0] + 1,
+    first: covered[0],
     from: first.window.from,
     to: first.window.to,
   };

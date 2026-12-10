@@ -128,6 +128,7 @@ export const nodeFetch =
     const length = Number(response.headers.get('content-length') ?? 0);
     const total = length > 0 ? received + length : manifest.bytes;
     let reported = 0;
+    // eslint-disable-next-line typescript/no-unsafe-type-assertion -- with the DOM lib, fetch's body is the DOM's ReadableStream, which TypeScript cannot relate to node:stream/web's that fromWeb takes; at runtime it is that one.
     const counted = Readable.fromWeb(response.body as WebReadableStream<Uint8Array>);
     counted.on('data', (chunk: Buffer) => {
       received += chunk.length;

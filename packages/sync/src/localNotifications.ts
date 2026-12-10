@@ -2,6 +2,7 @@ import {
   dismissesWhenDone,
   dismissesWhenOver,
   isAppleRemindersAccount,
+  isRecord,
   type PlannedNotification,
 } from '@calendar/core';
 import {
@@ -14,7 +15,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { BIRTHDAYS_KEY, EVENTS_KEY, TASKLISTS_KEY, TASKS_KEY } from '@calendar/db/keys';
-import { Clock, Context, Duration, Effect, Layer, Semaphore, Stream } from 'effect';
+import { Clock, Context, Duration, Effect, Equivalence, Layer, Semaphore, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import type { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { loadBirthdayPlans } from './birthdayReminders.ts';
@@ -60,19 +61,22 @@ export interface LocalNotificationsShape {
    * One pass: deliver what is due (desktop), or refresh the OS schedule and
    * clear delivered reminders past their `dismissAt` (iOS). Never fails.
    */
-  readonly run: () => Effect.Effect<void>;
+  readonly run: Effect.Effect<void>;
   /** The periodic loop plus the change-triggered reruns, detached in the scope. */
-  readonly start: () => Effect.Effect<void>;
+  readonly start: Effect.Effect<void>;
 }
 
 const firedRecord = (raw: unknown): Record<string, number> =>
-  typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+  isRecord(raw)
     ? Object.fromEntries(
-        Object.entries(raw as Record<string, unknown>).filter(
+        Object.entries(raw).filter(
           (entry): entry is [string, number] => typeof entry[1] === 'number',
         ),
       )
     : {};
+
+/** Whether two bookkeeping records hold the same keys and numbers. */
+const sameRecord = Equivalence.Record(Equivalence.Number);
 
 /**
  * One merged plan across producers, sorted by delivery, one per key: the
@@ -133,7 +137,7 @@ const make = (options: {
     const sink = yield* NotificationSink;
     const reactivity = yield* Reactivity;
     // One pass at a time: the loop, a settings save, a change and a
-    // foreground return all call run(), and a disabling pass must not be
+    // foreground return all run `run`, and a disabling pass must not be
     // overtaken by an enabled one still handing the OS its schedule.
     const gate = Semaphore.makeUnsafe(1);
     // The pass's own requirements, captured once so `run` is self-contained.
@@ -169,7 +173,7 @@ const make = (options: {
         return;
       }
       yield* settingsRepo.set(PERMISSION_ASKED_KEY, true);
-      if (!(yield* sink.ensurePermission())) {
+      if (!(yield* sink.ensurePermission)) {
         yield* Effect.logWarning('local notifications: permission not granted at first start');
       }
     });
@@ -237,7 +241,7 @@ const make = (options: {
         if ((yield* settingsRepo.get(SCHEDULED_KEY)) === digest) {
           return;
         }
-        if (future.length > 0 && !(yield* sink.ensurePermission())) {
+        if (future.length > 0 && !(yield* sink.ensurePermission)) {
           yield* Effect.logWarning('local notifications: permission not granted');
           return;
         }
@@ -263,11 +267,13 @@ const make = (options: {
       sink.kind !== 'scheduled'
         ? Effect.void
         : Effect.gen(function* () {
-            const overEvents = dismissesWhenOver(yield* readEventNotificationSettings);
+            const eventSettings = yield* readEventNotificationSettings;
+            const overEvents = dismissesWhenOver(eventSettings);
             const tasks = yield* readTaskNotificationSettings;
             const taskRepo = yield* TaskRepo;
             // Stored, so a background pass counts toward the grace too.
-            const absentBefore = firedRecord(yield* settingsRepo.get(ABSENT_KEY));
+            const absentStored = yield* settingsRepo.get(ABSENT_KEY);
+            const absentBefore = firedRecord(absentStored);
             const absent: Record<string, number> = {};
             yield* sink.dismissDelivered((delivered) =>
               Effect.gen(function* () {
@@ -308,7 +314,7 @@ const make = (options: {
                 );
               }),
             );
-            if (JSON.stringify(absent) !== JSON.stringify(absentBefore)) {
+            if (!sameRecord(absent, absentBefore)) {
               yield* settingsRepo.set(ABSENT_KEY, absent);
             }
           }).pipe(
@@ -320,11 +326,10 @@ const make = (options: {
     const planAndHandOver = (now: number) =>
       Effect.gen(function* () {
         const timeZone = options.timeZone();
-        const plans = merge(
-          yield* loadBirthdayPlans(now, timeZone),
-          yield* loadEventPlans(now, timeZone),
-          yield* loadTaskPlans(now, timeZone),
-        );
+        const birthdayPlans = yield* loadBirthdayPlans(now, timeZone);
+        const eventPlans = yield* loadEventPlans(now, timeZone);
+        const taskPlans = yield* loadTaskPlans(now, timeZone);
+        const plans = merge(birthdayPlans, eventPlans, taskPlans);
         const next = yield* deliverImmediate(plans, now);
         yield* refreshSchedule(plans, now);
         return next;
@@ -354,7 +359,7 @@ const make = (options: {
           ),
         );
 
-    const run = (): Effect.Effect<void> => Effect.asVoid(runNext());
+    const run: Effect.Effect<void> = Effect.asVoid(runNext());
 
     // Sleep until the next delivery: a "10 minutes before" reminder should
     // not arrive a minute late, and an idle calendar need not spin.
@@ -377,11 +382,12 @@ const make = (options: {
       .pipe(
         Stream.drop(1),
         Stream.debounce(CHANGE_DEBOUNCE),
-        Stream.runForEach(() => run()),
+        Stream.runForEach(() => run),
       );
 
-    const start = (): Effect.Effect<void> =>
-      Effect.asVoid(Effect.all([Effect.forkDetach(loop), Effect.forkDetach(onChange)]));
+    const start: Effect.Effect<void> = Effect.asVoid(
+      Effect.all([Effect.forkDetach(loop), Effect.forkDetach(onChange)], { concurrency: 1 }),
+    );
 
     return { run, start };
   });
@@ -389,7 +395,7 @@ const make = (options: {
 export class LocalNotifications extends Context.Service<
   LocalNotifications,
   LocalNotificationsShape
->()('sync/LocalNotifications') {
+>()('@calendar/sync/localNotifications') {
   static readonly layer = (options: {
     /** The device's zone, read on every pass (see `make`). */
     readonly timeZone: () => string;

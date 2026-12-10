@@ -26,7 +26,10 @@ export const listenedLocale = (chosen: string, device: string): string =>
   chosen === AUTOMATIC ? device : chosen;
 
 /** The language part of an id: "de" of "de-AT". */
-const languageOf = (locale: string): string => locale.split('-')[0]!.toLowerCase();
+const languageOf = (locale: string): string => {
+  const [language = locale] = locale.split('-');
+  return language.toLowerCase();
+};
 
 /** One language to pick, as the list shows it. */
 export interface LanguageOption {

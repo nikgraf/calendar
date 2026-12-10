@@ -183,11 +183,12 @@ export function DayColumn({
 
       {boxes.map((box) => {
         const task = tasksById.get(box.id);
-        if (task) {
+        if (task?.dueTime !== undefined) {
           return (
             <TimedTaskBlock
               compact={compact}
               dimmed={draggingKey === box.id}
+              dueTime={task.dueTime}
               key={box.id}
               layerGap={box.layer > 0 ? ground : null}
               left={`${box.left * 100}%` as DimensionValue}
@@ -202,7 +203,10 @@ export function DayColumn({
             />
           );
         }
-        const event = byId.get(box.id)!;
+        const event = byId.get(box.id);
+        if (event === undefined) {
+          return null;
+        }
         // A rail keeps a gap to its neighbour: its place is in points.
         const rail = box.kind !== 'block';
         const heights = blockHeights(box);

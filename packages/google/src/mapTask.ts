@@ -1,8 +1,8 @@
-import { TaskListInfo, TaskRecord } from '@calendar/core';
+import { isOneOf, TaskListInfo, TaskRecord } from '@calendar/core';
 import type { GcalTask, GcalTaskList } from './apiTypes.ts';
 import { instantMs } from './mapEvent.ts';
 
-const TASK_STATUSES = new Set(['completed', 'needsAction']);
+const TASK_STATUSES: ReadonlyArray<TaskRecord['status']> = ['completed', 'needsAction'];
 
 /**
  * Converts a Google task resource into the domain record. Returns null for
@@ -17,12 +17,10 @@ export const mapGcalTask = (
   if (task.deleted) {
     return null;
   }
-  const status = TASK_STATUSES.has(task.status ?? '')
-    ? (task.status as 'completed' | 'needsAction')
-    : 'needsAction';
+  const status = isOneOf(TASK_STATUSES, task.status) ? task.status : 'needsAction';
   // Malformed timestamps degrade the field, not the row (see instantMs).
   const completedAt = task.completed ? instantMs(task.completed) : undefined;
-  return new TaskRecord({
+  return TaskRecord.make({
     accountId: context.accountId,
     ...(completedAt === undefined ? {} : { completedAt }),
     ...(task.due ? { dueDate: task.due.slice(0, 10) } : {}),
@@ -44,7 +42,7 @@ export const mapGcalTaskList = (
   list: GcalTaskList,
   context: { readonly accountId: string },
 ): TaskListInfo =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: context.accountId,
     id: list.id,
     // Pull-side default; upsertLists preserves an existing local toggle.

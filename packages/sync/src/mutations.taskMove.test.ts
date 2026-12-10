@@ -126,7 +126,7 @@ const today = Temporal.Now.plainDateISO();
 const tomorrow = today.add({ days: 1 }).toString();
 
 const account = (id: string, provider: 'apple' | 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email: provider === 'google' ? `${id}@example.com` : '',
@@ -137,7 +137,7 @@ const account = (id: string, provider: 'apple' | 'google') =>
   });
 
 const list = (accountId: string, id: string, provider: 'apple' | 'google') =>
-  new TaskListInfo({ accountId, id, isVisible: true, provider, title: id });
+  TaskListInfo.make({ accountId, id, isVisible: true, provider, title: id });
 
 const APPLE = APPLE_REMINDERS_ACCOUNT_ID;
 const listA = { allowsModifications: true, colorHex: '#ff0000', id: 'list-a', title: 'list-a' };
@@ -196,7 +196,7 @@ const seed = Effect.gen(function* () {
   );
   yield* repo.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         dueDate: tomorrow,
         id: 't1',
@@ -208,7 +208,7 @@ const seed = Effect.gen(function* () {
         updatedAt: 100,
         webViewLink: 'https://tasks.google.com/t1',
       }),
-      new TaskRecord({
+      TaskRecord.make({
         accountId: APPLE,
         alarms: [-15],
         dueDate: tomorrow,
@@ -222,7 +222,7 @@ const seed = Effect.gen(function* () {
         updatedAt: 100,
         url: 'https://example.com',
       }),
-      new TaskRecord({
+      TaskRecord.make({
         accountId: APPLE,
         completedAt: 5,
         dueDate: tomorrow,
@@ -242,7 +242,7 @@ const seed = Effect.gen(function* () {
 const withSubtasks = Effect.flatMap(TaskRepo, (repo) =>
   repo.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         id: 's1',
         listId: 'list-1',
@@ -253,7 +253,7 @@ const withSubtasks = Effect.flatMap(TaskRepo, (repo) =>
         title: 'First step',
         updatedAt: 100,
       }),
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         completedAt: 50,
         id: 's2',
@@ -274,7 +274,7 @@ const rowAt = (accountId: string, listId: string, taskId: string) =>
   Effect.flatMap(TaskRepo, (repo) => repo.get(accountId, listId, taskId));
 
 const queued = Effect.map(
-  Effect.flatMap(PendingOpRepo, (ops) => ops.listAll()),
+  Effect.flatMap(PendingOpRepo, (ops) => ops.listAll),
   (ops) => ops.map((op) => `${op.kind} ${op.accountId}/${op.calendarId}/${op.eventId}`),
 );
 
@@ -321,7 +321,7 @@ describe('moveTask across providers', () => {
         expect((yield* rowAt('acc-1', 'list-1', created.id))?.title).toBe('Call mom');
         expect(yield* queued).toEqual([`createTask acc-1/list-1/${created.id}`]);
         // The push swaps the temp id for the server's.
-        yield* (yield* EventMutations).processPendingOps();
+        yield* (yield* EventMutations).processPendingOps;
         expect(calls).toEqual(['insert list-1/Call mom']);
         expect(yield* queued).toEqual([]);
         expect(yield* rowAt('acc-1', 'list-1', created.id)).toBeUndefined();
@@ -345,7 +345,7 @@ describe('moveTask across providers', () => {
         `createTask acc-1/list-1/${created.id}`,
         `completeTask acc-1/list-1/${created.id}`,
       ]);
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(calls).toEqual(['insert list-1/Water plants', 'patch srv-1/completed']);
     }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks(calls))));
   });
@@ -449,7 +449,7 @@ describe('moveTask across providers', () => {
         expect((yield* rowAt('acc-1', 'list-2', 's2'))?.parentId).toBe('t1');
         // The rename was queued first, in the source list; it follows the move.
         expect(yield* queued).toEqual(['moveTask acc-1/list-1/t1', 'updateTask acc-1/list-2/t1']);
-        yield* (yield* EventMutations).processPendingOps();
+        yield* (yield* EventMutations).processPendingOps;
         expect(calls).toEqual(['move list-1/t1 -> list-2', 'patch t1/undefined']);
         expect(yield* queued).toEqual([]);
       }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks(calls))));
@@ -471,7 +471,7 @@ describe('moveTask across providers', () => {
         expect(copied).toMatchObject({ accountId: 'acc-2', listId: 'list-x' });
         expect(yield* rowAt('acc-1', 'list-1', 't1')).toBeUndefined();
         expect(yield* rowAt('acc-1', 'list-1', 's1')).toBeUndefined();
-        yield* (yield* EventMutations).processPendingOps();
+        yield* (yield* EventMutations).processPendingOps;
         // Google puts a new subtask first among its siblings: last one in first.
         expect(calls).toEqual([
           'insert list-x/Pay rent',
@@ -603,7 +603,7 @@ describe('moveTask across providers', () => {
         title: 'In flight',
       });
       const ops = yield* PendingOpRepo;
-      const [create] = yield* ops.listAll();
+      const [create] = yield* ops.listAll;
       yield* ops.markDispatched(create!.id, 1);
       const error = yield* Effect.flip(
         move(['acc-1', 'list-1', local.id], ['acc-1', 'list-2'], {
@@ -622,7 +622,7 @@ describe('moveTask across providers', () => {
       ...recordingTasks([]),
       // Nor is it in the destination: the move never happened.
       listTasks: () => Effect.succeed({ items: [] }),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task t1' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task t1' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -632,7 +632,7 @@ describe('moveTask across providers', () => {
         notes: 'transfer first',
         title: 'Pay rent',
       });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(yield* queued).toEqual([]);
       expect((yield* rowAt('acc-1', 'list-1', 't1'))?.parentId).toBeUndefined();
       expect((yield* rowAt('acc-1', 'list-1', 's1'))?.parentId).toBe('t1');
@@ -648,7 +648,7 @@ describe('moveTask across providers', () => {
       const calls: Array<string> = [];
       const flaky: GoogleTasksClientShape = {
         ...recordingTasks(calls),
-        moveTask: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
+        moveTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
       };
       return Effect.gen(function* () {
         yield* seed;
@@ -658,11 +658,11 @@ describe('moveTask across providers', () => {
           title: 'Pay the rent',
         });
         const mutations = yield* EventMutations;
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         // The move backs off; the rename behind it must not patch a list
         // Google has no such task in yet.
         yield* TestClock.adjust('1 hour');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(calls).toEqual([]);
         expect(yield* queued).toEqual(['moveTask acc-1/list-1/t1', 'updateTask acc-1/list-2/t1']);
         expect(yield* rowAt('acc-1', 'list-2', 't1')).toBeDefined();
@@ -680,7 +680,7 @@ describe('moveTask across providers', () => {
         notes: 'transfer first',
         title: 'Pay rent',
       });
-      const [moveOp] = yield* (yield* PendingOpRepo).listAll();
+      const [moveOp] = yield* (yield* PendingOpRepo).listAll;
       expect(moveOp?.kind).toBe('moveTask');
       yield* (yield* EventMutations).discardPendingOp(moveOp!.id);
       expect(yield* queued).toEqual([]);
@@ -709,11 +709,11 @@ describe('moveTask across providers', () => {
       });
       const elsewhere = (yield* rowAt('acc-1', 'list-2', 't1'))!;
       yield* tasks.upsertTasks(
-        [new TaskRecord({ ...elsewhere, listId: 'list-3', updatedAt: 200 })],
+        [TaskRecord.make({ ...elsewhere, listId: 'list-3', updatedAt: 200 })],
         200,
         { mode: 'pull' },
       );
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops.map((op) => op.kind)).toEqual(['moveTask']);
       yield* (yield* EventMutations).discardPendingOp(ops[0]!.id);
       expect(yield* queued).toEqual([]);
@@ -741,7 +741,7 @@ describe('moveTask across providers', () => {
                 ]
               : [],
         }),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task t1' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task t1' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -751,7 +751,7 @@ describe('moveTask across providers', () => {
         notes: 'transfer first',
         title: 'Pay rent',
       });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(yield* queued).toEqual([]);
       for (const id of ['t1', 's1', 's2']) {
         expect(yield* rowAt('acc-1', 'list-2', id)).toBeDefined();
@@ -767,7 +767,7 @@ describe('moveTask across providers', () => {
       ...recordingTasks(calls),
       // A sent move's discard asks where the task is: not in the destination.
       listTasks: () => Effect.succeed({ items: [] }),
-      moveTask: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
+      moveTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -777,7 +777,7 @@ describe('moveTask across providers', () => {
       // Onwards before the first move landed.
       yield* move(['acc-1', 'list-2', 't1'], ['acc-1', 'list-3'], draft);
       const mutations = yield* EventMutations;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Only the first move was tried; the second and the rename wait.
       expect(calls).toEqual([]);
       expect(yield* queued).toEqual([
@@ -786,10 +786,10 @@ describe('moveTask across providers', () => {
         'updateTask acc-1/list-3/t1',
       ]);
       // Discarding the first sends the second back to the source: 1 → 3.
-      const [first] = yield* (yield* PendingOpRepo).listAll();
+      const [first] = yield* (yield* PendingOpRepo).listAll;
       yield* mutations.discardPendingOp(first!.id);
       expect(yield* queued).toEqual(['moveTask acc-1/list-1/t1', 'updateTask acc-1/list-3/t1']);
-      const [onwards] = yield* (yield* PendingOpRepo).listAll();
+      const [onwards] = yield* (yield* PendingOpRepo).listAll;
       expect(onwards?.targetTaskListId).toBe('list-3');
       expect(yield* rowAt('acc-1', 'list-3', 't1')).toBeDefined();
     }).pipe(noYield, Effect.provide(testLayer(fake.client, flaky)));
@@ -807,7 +807,7 @@ describe('moveTask across providers', () => {
       });
       yield* (yield* TaskRepo).upsertTasks(
         [
-          new TaskRecord({
+          TaskRecord.make({
             accountId: 'acc-1',
             id: 's1',
             listId: 'list-1',
@@ -821,7 +821,7 @@ describe('moveTask across providers', () => {
         200,
         { mode: 'pull' },
       );
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(yield* rowAt('acc-1', 'list-1', 's1')).toBeUndefined();
       expect(yield* rowAt('acc-1', 'list-2', 's1')).toBeDefined();
     }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks([]))));
@@ -844,7 +844,7 @@ describe('moveTask across providers', () => {
         dueDate: tomorrow,
         title: 'First step',
       });
-      const create = (yield* (yield* PendingOpRepo).listAll()).find(
+      const create = (yield* (yield* PendingOpRepo).listAll).find(
         (op) => op.kind === 'createTask' && op.eventId === copy!.id,
       );
       expect(create).toMatchObject({ calendarId: 'list-y' });
@@ -861,7 +861,7 @@ describe('moveTask across providers', () => {
         dueDate: tomorrow,
         title: 'Pay rent',
       });
-      const parentCreate = (yield* (yield* PendingOpRepo).listAll()).find(
+      const parentCreate = (yield* (yield* PendingOpRepo).listAll).find(
         (op) => op.kind === 'createTask' && op.eventId === copied.id,
       );
       yield* (yield* EventMutations).discardPendingOp(parentCreate!.id);
@@ -880,7 +880,7 @@ describe('moveTask across providers', () => {
       yield* move(['acc-1', 'list-1', 't1'], ['acc-1', 'list-2'], draft);
       yield* move(['acc-1', 'list-2', 't1'], ['acc-1', 'list-1'], draft);
       yield* move(['acc-1', 'list-1', 't1'], ['acc-1', 'list-3'], draft);
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(calls).toEqual([
         'move list-1/t1 -> list-2',
         'move list-2/t1 -> list-1',
@@ -894,7 +894,7 @@ describe('moveTask across providers', () => {
     const fake = fakeWith();
     const flaky: GoogleTasksClientShape = {
       ...recordingTasks([]),
-      moveTask: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
+      moveTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -906,7 +906,7 @@ describe('moveTask across providers', () => {
       });
       const mutations = yield* EventMutations;
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 's1', taskListId: 'list-2' });
-      const [moveOp] = yield* (yield* PendingOpRepo).listAll();
+      const [moveOp] = yield* (yield* PendingOpRepo).listAll;
       yield* mutations.discardPendingOp(moveOp!.id);
       expect(yield* queued).toEqual(['deleteTask acc-1/list-1/s1']);
     }).pipe(noYield, Effect.provide(testLayer(fake.client, flaky)));
@@ -916,8 +916,8 @@ describe('moveTask across providers', () => {
     const fake = fakeWith();
     const unsure: GoogleTasksClientShape = {
       ...recordingTasks([]),
-      listTasks: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task t1' })),
+      listTasks: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task t1' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -926,7 +926,7 @@ describe('moveTask across providers', () => {
         notes: 'transfer first',
         title: 'Pay rent',
       });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(yield* queued).toEqual(['moveTask acc-1/list-1/t1']);
       expect(yield* rowAt('acc-1', 'list-2', 't1')).toBeDefined();
     }).pipe(noYield, Effect.provide(testLayer(fake.client, unsure)));
@@ -942,7 +942,7 @@ describe('moveTask across providers', () => {
             ? { items: [{ id: 'other', title: 'Other' }], nextPageToken: 'p2' }
             : { items: [{ id: 't1', status: 'needsAction', title: 'Pay rent' }] },
         ),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task t1' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task t1' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -951,7 +951,7 @@ describe('moveTask across providers', () => {
         notes: 'transfer first',
         title: 'Pay rent',
       });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(yield* queued).toEqual([]);
       expect(yield* rowAt('acc-1', 'list-2', 't1')).toBeDefined();
       expect(yield* rowAt('acc-1', 'list-1', 't1')).toBeUndefined();
@@ -968,7 +968,7 @@ describe('moveTask across providers', () => {
       // The retry first checks whether the refused insert landed after all.
       insertTask: (params) =>
         params.task.title === 'Second step' && refused++ === 0
-          ? Effect.fail(new ApiUnavailableError({ cause: 'try later' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'try later' }))
           : base.insertTask(params),
       listTasks: () => Effect.succeed({ items: [] }),
     };
@@ -980,11 +980,11 @@ describe('moveTask across providers', () => {
         title: 'Pay rent',
       });
       const mutations = yield* EventMutations;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The second step backs off; the first waits behind it.
       expect(calls.filter((call) => call.startsWith('insert'))).toEqual(['insert list-x/Pay rent']);
       yield* TestClock.adjust('1 hour');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.filter((call) => call.startsWith('insert'))).toEqual([
         'insert list-x/Pay rent',
         'insert list-x/Second step under srv-1',
@@ -997,8 +997,8 @@ describe('moveTask across providers', () => {
     const fake = fakeWith();
     const goneList: GoogleTasksClientShape = {
       ...recordingTasks([]),
-      listTasks: () => Effect.fail(new NotFoundError({ resource: 'task list list-2' })),
-      moveTask: () => Effect.fail(new NotFoundError({ resource: 'task list list-2' })),
+      listTasks: () => Effect.fail(NotFoundError.make({ resource: 'task list list-2' })),
+      moveTask: () => Effect.fail(NotFoundError.make({ resource: 'task list list-2' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1007,7 +1007,7 @@ describe('moveTask across providers', () => {
         notes: 'transfer first',
         title: 'Pay rent',
       });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(yield* queued).toEqual([]);
       expect(yield* rowAt('acc-1', 'list-1', 't1')).toBeDefined();
       expect(yield* rowAt('acc-1', 'list-2', 't1')).toBeUndefined();
@@ -1018,7 +1018,7 @@ describe('moveTask across providers', () => {
     const fake = fakeWith();
     const flaky: GoogleTasksClientShape = {
       ...recordingTasks([]),
-      moveTask: () => Effect.fail(new ApiUnavailableError({ cause: 'try later' })),
+      moveTask: () => Effect.fail(ApiUnavailableError.make({ cause: 'try later' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1030,7 +1030,7 @@ describe('moveTask across providers', () => {
       });
       const mutations = yield* EventMutations;
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 't1', taskListId: 'list-2' });
-      const moveOp = (yield* (yield* PendingOpRepo).listAll()).find((op) => op.kind === 'moveTask');
+      const moveOp = (yield* (yield* PendingOpRepo).listAll).find((op) => op.kind === 'moveTask');
       yield* mutations.discardPendingOp(moveOp!.id);
       // The deletes go to the source, the subtasks' (which name their
       // parent) included; nothing comes back in either list.
@@ -1060,7 +1060,7 @@ describe('moveTask across providers', () => {
         notes: 'transfer first',
         title: 'Pay rent',
       });
-      const drain = yield* Effect.forkChild(mutations.processPendingOps());
+      const drain = yield* Effect.forkChild(mutations.processPendingOps);
       yield* Effect.yieldNow;
       expect(calls).toEqual([]);
       yield* Deferred.succeed(release, undefined);
@@ -1150,7 +1150,7 @@ describe('moveTask across providers', () => {
     const failingDelete: RemindersClientShape = {
       ...fake.client,
       delete: () =>
-        Effect.fail(new RemindersRequestError({ message: 'EventKit refused', method: 'delete' })),
+        Effect.fail(RemindersRequestError.make({ message: 'EventKit refused', method: 'delete' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1178,25 +1178,25 @@ const lostThenGone = (calls: Array<string>): GoogleTasksClientShape => ({
       return recordingTasks(calls).insertTask(params);
     }
     calls.push(`insert ${params.taskListId}/${params.task.title}`);
-    return Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }));
+    return Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }));
   },
-  listTasks: () => Effect.fail(new NotFoundError({ resource: 'task list' })),
+  listTasks: () => Effect.fail(NotFoundError.make({ resource: 'task list' })),
 });
 
 /** Makes every queued op due and drains. */
 const drainNow = Effect.gen(function* () {
   const ops = yield* PendingOpRepo;
-  for (const op of yield* ops.listAll()) {
+  for (const op of yield* ops.listAll) {
     yield* ops.markFailed(op.id, op.attempts, 0, 'test');
   }
-  yield* (yield* EventMutations).processPendingOps();
+  yield* (yield* EventMutations).processPendingOps;
 });
 
 const listGone = (calls: Array<string>): GoogleTasksClientShape => ({
   ...recordingTasks(calls),
   insertTask: ({ task, taskListId }) => {
     calls.push(`insert ${taskListId}/${task.title}`);
-    return Effect.fail(new NotFoundError({ resource: 'task list' }));
+    return Effect.fail(NotFoundError.make({ resource: 'task list' }));
   },
 });
 
@@ -1211,7 +1211,7 @@ describe('a task copy toward Google that does not land', () => {
         title: 'Call mom',
       });
       expect(fake.state.reminders.has('rem-timed')).toBe(false);
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(calls).toEqual(['insert list-1/Call mom']);
       expect(yield* queued).toEqual([]);
       const remade = [...fake.state.reminders.values()].filter(
@@ -1237,7 +1237,7 @@ describe('a task copy toward Google that does not land', () => {
         dueDate: tomorrow,
         title: 'Water plants',
       });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(yield* queued).toEqual([]);
       const remade = [...fake.state.reminders.values()].filter(
         (reminder) => reminder.title === 'Water plants',
@@ -1257,12 +1257,12 @@ describe('a task copy toward Google that does not land', () => {
       });
       expect(yield* rowAt('acc-1', 'list-1', 't1')).toBeUndefined();
       const mutations = yield* EventMutations;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const ops = yield* PendingOpRepo;
-      for (const op of yield* ops.listAll()) {
+      for (const op of yield* ops.listAll) {
         yield* ops.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The copy's list is gone: the source was never deleted, and is back.
       expect(calls).toEqual(['insert list-x/Pay rent']);
       expect(yield* queued).toEqual([]);
@@ -1279,7 +1279,7 @@ describe('a task copy toward Google that does not land', () => {
         dueDate: tomorrow,
         title: 'Pay rent',
       });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       expect(calls).toEqual(['insert list-x/Pay rent', 'delete list-1/t1']);
       expect(yield* queued).toEqual([]);
     }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks(calls))));
@@ -1294,7 +1294,7 @@ describe('what a task copy came from, past the paths that end it', () => {
       ...recordingTasks(calls),
       insertTask: ({ task, taskListId }) => {
         calls.push(`insert ${taskListId}/${task.title}`);
-        return Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+        return Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
       },
     };
     return Effect.gen(function* () {
@@ -1304,7 +1304,7 @@ describe('what a task copy came from, past the paths that end it', () => {
         title: 'Pay rent',
       });
       const mutations = yield* EventMutations;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // As the backend removes an account: its copies first, then the cascade.
       yield* mutations.releaseAccountCopies('acc-2');
       yield* (yield* AccountRepo).remove('acc-2');
@@ -1344,9 +1344,9 @@ describe('what a task copy came from, past the paths that end it', () => {
         // list-1: the answer is lost and nothing landed; list-x is gone.
         if (taskListId === 'list-1') {
           firstInserts += 1;
-          return Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }));
         }
-        return Effect.fail(new NotFoundError({ resource: 'task list' }));
+        return Effect.fail(NotFoundError.make({ resource: 'task list' }));
       },
       listTasks: () => Effect.succeed({ items: [] }),
     };
@@ -1357,7 +1357,7 @@ describe('what a task copy came from, past the paths that end it', () => {
         title: 'Call mom',
       });
       const mutations = yield* EventMutations;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(firstInserts).toBe(1);
       // Moved on while its create's answer is out: that create stays.
       yield* move(['acc-1', 'list-1', first.id], ['acc-2', 'list-x'], {
@@ -1382,10 +1382,10 @@ describe('what a task copy came from, past the paths that end it', () => {
       ...recordingTasks(calls),
       insertTask: (params) =>
         params.taskListId === 'list-1'
-          ? Effect.fail(new ApiUnavailableError({ cause: 'connection dropped' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'connection dropped' }))
           : recordingTasks(calls).insertTask(params),
       // By the first copy's retry its list is gone.
-      listTasks: () => Effect.fail(new NotFoundError({ resource: 'task list' })),
+      listTasks: () => Effect.fail(NotFoundError.make({ resource: 'task list' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1394,13 +1394,13 @@ describe('what a task copy came from, past the paths that end it', () => {
         title: 'Call mom',
       });
       const mutations = yield* EventMutations;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* move(['acc-1', 'list-1', first.id], ['acc-2', 'list-x'], {
         dueDate: tomorrow,
         title: 'Call mom',
       });
       // The first copy is in backoff: only the second goes, and lands.
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls).toEqual(['insert list-x/Call mom']);
       yield* drainNow;
       expect(yield* queued).toEqual([]);
@@ -1423,7 +1423,7 @@ describe('what a task copy came from, past the paths that end it', () => {
           Effect.gen(function* () {
             yield* Deferred.succeed(sent, undefined);
             yield* Deferred.await(answer);
-            return yield* new NotFoundError({ resource: 'task list' });
+            return yield* NotFoundError.make({ resource: 'task list' });
           }),
       };
       yield* Effect.gen(function* () {
@@ -1433,8 +1433,8 @@ describe('what a task copy came from, past the paths that end it', () => {
           title: 'Call mom',
         });
         const mutations = yield* EventMutations;
-        const [copy] = yield* (yield* PendingOpRepo).listAll();
-        const drain = yield* Effect.forkChild(mutations.processPendingOps());
+        const [copy] = yield* (yield* PendingOpRepo).listAll;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
         yield* Deferred.await(sent);
         // The discard waits for the drain: the 404 puts the reminder back
         // once, and the discard then finds nothing left to put back.
@@ -1476,14 +1476,14 @@ describe('what a task copy came from, past the paths that end it', () => {
         );
         yield* Deferred.await(deleting);
         // A sync pass drains meanwhile: the copy must not go yet.
-        const drain = yield* Effect.forkChild(mutations.processPendingOps());
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
         yield* Effect.yieldNow;
         yield* Effect.yieldNow;
         expect(calls).toEqual([]);
         yield* Deferred.succeed(deleted, undefined);
         yield* Fiber.join(moving);
         yield* Fiber.join(drain);
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(calls).toEqual(['insert list-1/Call mom']);
       }).pipe(Effect.provide(testLayer(reminders, recordingTasks(calls))));
     });
@@ -1499,7 +1499,7 @@ describe('what a task copy came from, past the paths that end it', () => {
         title: 'Call mom',
       });
       const mutations = yield* EventMutations;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: copy.id, taskListId: 'list-1' });
       yield* drainNow;
       expect(yield* queued).toEqual([]);
@@ -1518,7 +1518,7 @@ describe('what a task copy came from, past the paths that end it', () => {
         dueDate: tomorrow,
         title: 'Call mom',
       });
-      yield* (yield* EventMutations).processPendingOps();
+      yield* (yield* EventMutations).processPendingOps;
       yield* move(['acc-1', 'list-1', copy.id], [APPLE, 'list-b'], {
         dueDate: tomorrow,
         title: 'Call mom',
@@ -1554,8 +1554,8 @@ describe('what a task copy came from, past the paths that end it', () => {
           title: 'Call mom',
         });
         const mutations = yield* EventMutations;
-        const [copy] = yield* (yield* PendingOpRepo).listAll();
-        const drain = yield* Effect.forkChild(mutations.processPendingOps());
+        const [copy] = yield* (yield* PendingOpRepo).listAll;
+        const drain = yield* Effect.forkChild(mutations.processPendingOps);
         yield* Deferred.await(restoring);
         const discard = yield* Effect.forkChild(mutations.discardPendingOp(copy!.id));
         yield* Effect.yieldNow;
@@ -1597,7 +1597,7 @@ describe('what a task copy came from, past the paths that end it', () => {
       yield* seed;
       yield* (yield* TaskRepo).upsertTasks(
         [
-          new TaskRecord({
+          TaskRecord.make({
             accountId: 'acc-1',
             id: 's-blank',
             listId: 'list-1',
@@ -1644,12 +1644,12 @@ describe('deleting a Google parent task', () => {
         'deleteTask acc-1/list-1/t1',
       ]);
       // Keeping a subtask keeps its parent: Google would take it along.
-      const [first] = yield* (yield* PendingOpRepo).listAll();
+      const [first] = yield* (yield* PendingOpRepo).listAll;
       yield* mutations.discardPendingOp(first!.id);
       expect((yield* rowAt('acc-1', 'list-1', 's1'))?.parentId).toBe('t1');
       expect((yield* rowAt('acc-1', 'list-1', 't1'))?.title).toBe('Pay rent');
       expect(yield* queued).toEqual(['deleteTask acc-1/list-1/s2']);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls).toEqual(['delete list-1/s2']);
     }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks(calls))));
   });
@@ -1662,7 +1662,7 @@ describe('deleting a Google parent task', () => {
       ...recording,
       deleteTask: (params) =>
         params.taskId === 's1'
-          ? Effect.fail(new ApiUnavailableError({ cause: 'try later' }))
+          ? Effect.fail(ApiUnavailableError.make({ cause: 'try later' }))
           : recording.deleteTask(params),
     };
     return Effect.gen(function* () {
@@ -1670,7 +1670,7 @@ describe('deleting a Google parent task', () => {
       yield* withSubtasks;
       const mutations = yield* EventMutations;
       yield* mutations.deleteTask({ accountId: 'acc-1', taskId: 't1', taskListId: 'list-1' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Google took s1 with its parent: nothing is left to retry, or to
       // discard back into a subtask Google no longer has.
       expect(calls).toEqual(['delete list-1/s2', 'delete list-1/t1']);

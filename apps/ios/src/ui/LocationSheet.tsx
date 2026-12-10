@@ -1,16 +1,8 @@
 import { useLocationField } from '@calendar/app-state';
 import type { PlaceSuggestion } from '@calendar/core';
 import { useState } from 'react';
-import {
-  Keyboard,
-  Modal,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
 import { Row, Section } from './GroupedList.tsx';
 import { type LocationUndo, seenLocation, typedOver, undoTyping } from './locationUndo.ts';
 import { SheetButton } from './SheetButton.tsx';
@@ -81,7 +73,7 @@ export function LocationSheet({
 
   return (
     <Modal animationType="slide" onRequestClose={cancel} presentationStyle="pageSheet" visible>
-      <SafeAreaView style={styles.sheet}>
+      <OwnSafeAreaView style={styles.sheet}>
         <View style={styles.header}>
           <SheetButton ground="grouped" label="Cancel" onPress={cancel} testID="location-cancel" />
           <Text
@@ -131,7 +123,7 @@ export function LocationSheet({
             </Section>
           ) : null}
         </ScrollView>
-      </SafeAreaView>
+      </OwnSafeAreaView>
     </Modal>
   );
 }

@@ -17,6 +17,7 @@ import {
 } from './birthdays/reminders.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
 import { EventNotificationSettings, TaskNotificationSettings } from './notifications/settings.ts';
+import { isRecord } from './guards.ts';
 import { canonicalZoneId, runtimeZoneId } from './time/zones.ts';
 import { isDeviceZone, TimeZoneSettings } from './timeZoneSettings.ts';
 import { PortableViewPreferences } from './viewPreferences.ts';
@@ -215,15 +216,17 @@ export const parseSettingsDocument = (
     const raw: unknown = parse(text, errors, { allowTrailingComma: true });
     const first = errors[0];
     if (first) {
-      return yield* new SettingsParseError({ message: describeParseError(text, first) });
+      return yield* SettingsParseError.make({ message: describeParseError(text, first) });
     }
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return yield* new SettingsParseError({ message: 'The settings file must be a JSON object.' });
+    if (!isRecord(raw)) {
+      return yield* SettingsParseError.make({
+        message: 'The settings file must be a JSON object.',
+      });
     }
-    const record = raw as Record<string, unknown>;
+    const record = raw;
     if (record['version'] !== SETTINGS_DOCUMENT_VERSION) {
       const version = record['version'];
-      return yield* new SettingsParseError({
+      return yield* SettingsParseError.make({
         message:
           typeof version === 'number' && version > SETTINGS_DOCUMENT_VERSION
             ? `This file was written by a newer Solunivo (version ${version}); update the app to import it.`
@@ -249,7 +252,7 @@ export const parseSettingsDocument = (
       ...(birthdays.settings === undefined ? {} : { birthdayReminders: birthdays.settings }),
     };
     return yield* decodeDocument(normalized).pipe(
-      Effect.mapError((error) => new SettingsParseError({ message: error.message })),
+      Effect.mapError((error) => SettingsParseError.make({ message: error.message })),
     );
   });
 
@@ -327,10 +330,10 @@ export const mergeSettingsDocument = (text: string, document: SettingsDocument):
   set(['version'], encoded['version']);
   for (const [section, leaf] of SETTINGS_LEAF_PATHS) {
     const value = encoded[section];
-    if (value === undefined) {
+    if (!isRecord(value)) {
       continue;
     }
-    const leafValue = (value as Record<string, unknown>)[leaf];
+    const leafValue = value[leaf];
     if (leafValue !== undefined) {
       set([section, leaf], leafValue);
     }

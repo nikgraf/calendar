@@ -11,7 +11,11 @@ const BLOCKED = ['denied', 'restricted', 'unavailable', 'writeOnly'];
 
 const PREVIEW: Record<
   'calendar' | 'reminders',
-  ReadonlyArray<{ readonly detail: string; readonly tint: string; readonly title: string }>
+  ReadonlyArray<{
+    readonly detail: string;
+    readonly tint: keyof ThemeColors;
+    readonly title: string;
+  }>
 > = {
   calendar: [
     { detail: 'iCloud', tint: 'event-blue-edge', title: 'Home' },
@@ -85,12 +89,7 @@ export function SetupApple({ provider }: { provider: 'calendar' | 'reminders' })
         ) : null}
         {PREVIEW[provider].map((row) => (
           <View key={row.title} style={styles.previewRow}>
-            <View
-              style={[
-                styles.previewDot,
-                { backgroundColor: colors[row.tint as keyof ThemeColors] },
-              ]}
-            />
+            <View style={[styles.previewDot, { backgroundColor: colors[row.tint] }]} />
             <Text style={styles.previewTitle}>{row.title}</Text>
             <Text style={styles.previewDetail}>{row.detail}</Text>
           </View>

@@ -295,7 +295,7 @@ describe('onboarding stays away where it does not belong', () => {
   let off: App;
 
   beforeAll(async () => {
-    const account = new Account({
+    const account = Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'seeded@example.com',
@@ -304,7 +304,7 @@ describe('onboarding stays away where it does not belong', () => {
       status: 'ok',
       tasksEnabled: false,
     });
-    const calendar = new CalendarInfo({
+    const calendar = CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-seeded',
       colorHex: '#3b82f6',
@@ -364,7 +364,7 @@ describe('Create with AI before the Assistant’s model is here: the demo, and t
     app = await launchApp(
       {
         accounts: [
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 1,
             email: 'demo@example.com',
@@ -375,7 +375,7 @@ describe('Create with AI before the Assistant’s model is here: the demo, and t
           }),
         ],
         calendars: [
-          new CalendarInfo({
+          CalendarInfo.make({
             accessRole: 'owner',
             accountId: 'acc-demo',
             colorHex: '#16a34a',

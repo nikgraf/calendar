@@ -189,7 +189,7 @@ export const encodeSettingsCode = (document: SettingsDocument): string => {
   return `${SETTINGS_CODE_PREFIX}:${SETTINGS_CODE_VERSION}:${base32Encode(packed)}`;
 };
 
-const fail = (message: string) => Effect.fail(new SettingsCodeError({ message }));
+const fail = (message: string) => Effect.fail(SettingsCodeError.make({ message }));
 
 /**
  * Text that holds a code → the document it carries, through the same
@@ -225,14 +225,14 @@ export const decodeSettingsCode = (
     const out = new Uint8Array(MAX_INFLATED_BYTES + 1);
     const inflated = yield* Effect.try({
       catch: () =>
-        new SettingsCodeError({ message: 'The code is damaged or incomplete; read it again.' }),
+        SettingsCodeError.make({ message: 'The code is damaged or incomplete; read it again.' }),
       try: () => inflateSync(packed, { out }),
     });
     if (inflated.length > MAX_INFLATED_BYTES) {
       return yield* fail('The code expands to more than a settings document can be.');
     }
     return yield* parseSettingsDocument(strFromU8(inflated), options).pipe(
-      Effect.mapError((error) => new SettingsCodeError({ message: error.message })),
+      Effect.mapError((error) => SettingsCodeError.make({ message: error.message })),
     );
   });
 
@@ -251,7 +251,7 @@ export const settingsCodeQr = (
   code: string,
 ): Effect.Effect<SettingsQr, SettingsCodeTooLargeError> =>
   Effect.try({
-    catch: () => new SettingsCodeTooLargeError({ length: code.length }),
+    catch: () => SettingsCodeTooLargeError.make({ length: code.length }),
     try: () => {
       const modules = encodeQR(code, 'raw', { border: QUIET_ZONE, ecc: 'medium' });
       // A version-v symbol is 17 + 4v modules a side, before the quiet zone.
@@ -294,7 +294,8 @@ const CRC_TABLE = (() => {
 const crc32 = (bytes: Uint8Array): number => {
   let crc = 0xff_ff_ff_ff;
   for (const byte of bytes) {
-    crc = CRC_TABLE[(crc ^ byte) & 255]! ^ (crc >>> 8);
+    // Masked to a byte, so always inside the 256-entry table.
+    crc = (CRC_TABLE[(crc ^ byte) & 255] ?? 0) ^ (crc >>> 8);
   }
   return (crc ^ 0xff_ff_ff_ff) >>> 0;
 };
@@ -329,16 +330,18 @@ export const qrPng = (qr: SettingsQr, scale: number): string => {
   const side = qr.size * scale;
   const rowBytes = Math.ceil(side / 8);
   const raw = new Uint8Array((rowBytes + 1) * side);
-  for (let y = 0; y < side; y++) {
-    const row = qr.modules[Math.floor(y / scale)]!;
-    const offset = y * (rowBytes + 1);
-    // Filter byte 0 (none) leads each scanline; set bits are white.
-    for (let x = 0; x < side; x++) {
-      if (!row[Math.floor(x / scale)]) {
-        raw[offset + 1 + (x >> 3)]! |= 0x80 >> (x & 7);
+  qr.modules.forEach((row, moduleY) => {
+    for (let y = moduleY * scale; y < (moduleY + 1) * scale; y++) {
+      const offset = y * (rowBytes + 1);
+      // Filter byte 0 (none) leads each scanline; set bits are white.
+      for (let x = 0; x < side; x++) {
+        if (!row[Math.floor(x / scale)]) {
+          const index = offset + 1 + (x >> 3);
+          raw[index] = (raw[index] ?? 0) | (0x80 >> (x & 7));
+        }
       }
     }
-  }
+  });
   const header = new Uint8Array(13);
   const view = new DataView(header.buffer);
   view.setUint32(0, side);

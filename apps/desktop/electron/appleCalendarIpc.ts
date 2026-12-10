@@ -17,7 +17,7 @@ import { desktopAppleCalendarClient } from './appleCalendarClient.ts';
 export const registerAppleCalendarIpc = (): void => {
   ipcMain.handle('appleCalendar:status', () =>
     Effect.runPromise(
-      desktopAppleCalendarClient.status().pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
+      desktopAppleCalendarClient.status.pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
     ),
   );
   ipcMain.handle('appleCalendar:open', () => {

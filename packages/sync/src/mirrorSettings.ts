@@ -142,7 +142,7 @@ export const saveMirror = (
     const next = [...mirrors.filter((mirror) => mirror.id !== saved.id), saved];
     const issue = mirrorsIssue(next);
     if (issue !== undefined) {
-      return yield* new MirrorSaveError({ message: issue });
+      return yield* MirrorSaveError.make({ message: issue });
     }
     yield* writeMirrors(next);
     return saved;

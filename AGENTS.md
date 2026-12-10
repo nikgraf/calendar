@@ -298,15 +298,32 @@ commits by staging deliberately.
   `void`ed where the callee handles its own failure. A failure value that
   may be a plain object becomes text through `failureText` (core), not
   `String()`, which prints `[object Object]`; `no-base-to-string` flags
-  only a value typed as an object, never one typed `unknown`. Add rules in
+  only a value typed as an object, never one typed `unknown`. A switch
+  over a union names every case, so a new member fails the lint until
+  each switch handles it (`switch-exhaustiveness-check`; a `default`
+  only beside them, for input from outside), and `any` stays out of
+  typed source (`no-unsafe-*`; iOS's `process.env` is typed by
+  `apps/ios/process-env.d.ts`). Source takes no type on trust: no `as`
+  that narrows without looking (`no-unsafe-type-assertion`) and no `!`
+  (`no-non-null-assertion`); both are off in tests. Decode what comes
+  from outside with Schema, narrow with core's guards (`isRecord`,
+  `isOneOf`, `NonEmpty`), or type the producer so the reader needs
+  neither; a lazy `require` on iOS is typed by
+  `apps/ios/native-require.d.ts`, a DOM target by `isElement`
+  (`@nkzw/no-instanceof` refuses `instanceof`). A disable says why the
+  types can't. Beyond @nkzw's config, `vite.config.ts`
+  lists Oxlint's rules that fit and why the rest stay off. Add rules in
   `vite.config.ts`, not on the command line: `vp lint` given several
   `--deny` flags prints nothing and exits 0. The root's own TypeScript
   (`vite.config.ts`, `knip.config.ts`, `scripts/`) is in the root
   `tsconfig.json`: outside a tsconfig, the type-aware linter would lint
   with TypeScript's non-strict defaults and call a needed `!` unnecessary.
 - Oxlint runs Effect's recommended rules (`@effect/tsgo`'s preset in
-  `vite.config.ts`, every one an error; `lazy-effect` and
-  `unstable-api-usage` are off, with the reasons beside them). They work
+  `vite.config.ts`, every one an error, with the rules beyond it that
+  fit and why the rest stay off). A service member that takes no
+  argument is an Effect value, not a thunk (`lazy-effect`): a fake reads
+  its state inside the Effect (`Effect.sync`), never when it is built,
+  and an implementation does no work outside it (`Effect.suspend`). They work
   only once `effect-tsgo patch --oxlint --tsrs` (the root `prepare`, run by
   `pnpm install`) has patched the Oxlint that vite-plus bundles and tsrs,
   its type-aware linter since vite-plus 1.7: an unpatched Oxlint fails
@@ -317,7 +334,9 @@ commits by staging deliberately.
   1.9's Oxlint 1.96 and tsrs 7.1.0-beta.tsrs7, and Oxlint 1.97 (vite-plus
   1.10) waits for a release that names it. Schema classes carry a brand
   (`Schema.Class<X, { readonly brand: unique symbol }>`): build one with
-  `new X(...)`, never an object literal or a spread.
+  `X.make(...)` (`new-schema-class`; it checks the fields as `new` does,
+  and hands back an instance it is given unchanged), never an object
+  literal or a spread.
 - `pnpm knip` (`knip.config.ts`) fails on a file nothing reaches, an export
   nothing reads, and a dependency nothing imports or an import nothing
   declares. Delete dead code rather than ignore it. An entry point knip
