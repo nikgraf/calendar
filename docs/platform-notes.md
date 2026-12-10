@@ -637,10 +637,15 @@ Oxlint's rules that fit and why the rest stay off.
   `@effect/tsgo`, for every checkout: the session folder's, its
   `calendar/`'s, or else the sibling's that changed it last; and the hook
   in `~/.codex/hooks.json`, whose `hook.ts` runs each touched checkout's
-  own hook, except one Codex already runs (the session started inside a
-  trusted checkout whose hook is approved). In a trusted checkout both
-  plugins claim `.ts`: Claude Code uses one and lists the other under
-  `/plugin`'s errors. Codex runs a user hook only once approved for its
+  own hook. In a session started inside a trusted checkout both run:
+  Codex checks each patch twice (the user hook cannot tell whether the
+  project hook's approval is current, and a report twice beats none),
+  and Claude Code uses one of the two plugins claiming `.ts` and lists
+  the other under `/plugin`'s errors. The user-level plugin starts in
+  every Claude Code session on the machine: outside a calendar workspace
+  it finds no checkout and fails (a language-server error, and no other
+  `.ts` server there); remove `~/.claude/skills/effect-language-service/`
+  on a machine that also works on other TypeScript. Codex runs a user hook only once approved for its
   current hash: the installer approves it through `codex app-server`
   (`hooks/list`, then `config/batchWrite` to `hooks.state`, as `/hooks`
   does), so editing `hooks.json` by hand revokes it.

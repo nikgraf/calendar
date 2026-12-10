@@ -37,6 +37,9 @@ const installClaude = () => {
   copyFileSync(join(here, 'claude-launch.ts'), join(plugin, 'launch.ts'));
   console.log(`Claude Code: the language server is installed in ${plugin}.`);
   console.log('  A running session picks it up after /reload-plugins or a restart.');
+  console.log(
+    `  It starts in every Claude Code session on this machine and fails outside a calendar workspace: remove ${plugin} where that matters.`,
+  );
 };
 
 /** Codex's app-server, for the hook list and the trust write `/hooks` makes. */
