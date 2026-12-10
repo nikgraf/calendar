@@ -1,3 +1,4 @@
+import { isRecord } from '@calendar/core';
 import { type Migration, rowsOf, runMigrationsWith } from '@calendar/db';
 import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
@@ -151,13 +152,8 @@ const agentFromRow = (row: AgentRow): AgentRecord => ({
 });
 
 const errorFromJson = (value: unknown): AgentErrorJson | undefined =>
-  typeof value === 'object' &&
-  value !== null &&
-  'code' in value &&
-  'message' in value &&
-  typeof value.code === 'string' &&
-  typeof value.message === 'string'
-    ? (value as AgentErrorJson)
+  isRecord(value) && typeof value['code'] === 'string' && typeof value['message'] === 'string'
+    ? { code: value['code'], message: value['message'] }
     : undefined;
 
 const requestFromRow = (row: RequestRow): AgentRequestRecord => {

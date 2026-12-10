@@ -66,7 +66,7 @@ const LATEST_UTC = 8.64e15;
 const APPLE_SPAN_MS = (SEARCH_WINDOW_YEARS * 366 + 1) * DAY_MS;
 
 /** One label line of a place: its first line, the rest is an address. */
-const placeLabel = (location: string): string => location.split('\n')[0]!.trim();
+const placeLabel = (location: string): string => (location.split('\n')[0] ?? '').trim();
 
 const guests = (event: EventRecord) =>
   (event.attendees ?? []).filter((attendee) => attendee.isResource !== true);

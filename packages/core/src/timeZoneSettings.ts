@@ -106,10 +106,11 @@ export const withZoneRemoved = (settings: TimeZoneSettings, zone: string): TimeZ
     return settings;
   }
   const zones = settings.zones.filter((candidate) => candidate !== zone);
-  if (zones.length === 0 || zones.length === settings.zones.length) {
+  const [first] = zones;
+  if (first === undefined || zones.length === settings.zones.length) {
     return settings;
   }
-  return { primary: zones.includes(settings.primary) ? settings.primary : zones[0]!, zones };
+  return { primary: zones.includes(settings.primary) ? settings.primary : first, zones };
 };
 
 /** Makes a member zone primary; a no-op for a zone not in the list. */

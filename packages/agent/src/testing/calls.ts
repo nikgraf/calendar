@@ -1,5 +1,5 @@
 import { Effect, Schema } from 'effect';
-import { expect } from 'vite-plus/test';
+import { assert, expect } from 'vite-plus/test';
 import type { AgentError } from '../errors.ts';
 import type { GatewayServices } from '../gateway.ts';
 import { AgentSignals } from '../signals.ts';
@@ -44,5 +44,7 @@ export const untilAsked = (seen: ReadonlyArray<AgentRequestRecord>, count = 1) =
       yield* Effect.yieldNow;
     }
     expect(seen.length).toBe(count);
-    return seen[count - 1]!;
+    const request = seen[count - 1];
+    assert(request !== undefined);
+    return request;
   });

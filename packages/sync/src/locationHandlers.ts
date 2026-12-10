@@ -203,9 +203,9 @@ export const regionHint: Effect.Effect<
   }
   const events = yield* loadEventsInRange(now - REGION_HISTORY_MS, now);
   const points = events
-    .filter((event) => event.geo !== undefined && event.status !== 'cancelled')
+    .filter((event) => event.status !== 'cancelled')
     .sort((a, b) => b.startUtc - a.startUtc)
-    .map((event) => ({ lat: event.geo!.lat, lng: event.geo!.lng }));
+    .flatMap(({ geo }) => (geo === undefined ? [] : [{ lat: geo.lat, lng: geo.lng }]));
   const zone = yield* readPrimaryTimeZone.pipe(
     Effect.map(regionForTimeZone),
     Effect.orElseSucceed(() => undefined),

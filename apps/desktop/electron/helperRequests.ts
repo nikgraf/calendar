@@ -1,3 +1,5 @@
+import { failureText, isRecord } from '@calendar/core';
+
 export const HELPER_TIMED_OUT = 'model helper timed out';
 
 /** How long the liveness probe after a timeout may take before the helper counts as wedged. */
@@ -88,26 +90,34 @@ export const makeHelperRequests = (options: {
       pending.clear();
     },
     receive: (line) => {
-      let parsed: { error?: string; event?: string; id?: number; result?: unknown };
+      let parsed: unknown;
       try {
-        parsed = JSON.parse(line) as typeof parsed;
+        parsed = JSON.parse(line);
       } catch {
         return undefined;
       }
-      if (parsed.id === undefined) {
+      if (!isRecord(parsed)) {
+        return undefined;
+      }
+      const { id } = parsed;
+      if (id === undefined) {
         const { event, ...body } = parsed;
         return typeof event === 'string' ? { body, name: event } : undefined;
       }
-      const request = pending.get(parsed.id);
+      if (typeof id !== 'number') {
+        return undefined;
+      }
+      const request = pending.get(id);
       if (!request) {
         return undefined;
       }
-      pending.delete(parsed.id);
+      pending.delete(id);
       clearTimeout(request.timer);
-      if (parsed.error === undefined) {
-        request.resolve(parsed.result);
+      const { error } = parsed;
+      if (error === undefined) {
+        request.resolve(parsed['result']);
       } else {
-        request.reject(new Error(parsed.error));
+        request.reject(new Error(failureText(error)));
       }
       return undefined;
     },

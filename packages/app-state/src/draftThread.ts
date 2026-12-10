@@ -893,8 +893,12 @@ export const refineThread = (
   if (
     drafts.every((draft, index) => {
       const change = changed.get(draft.id);
+      // `drafts` maps `state.drafts`, so the draft it was is always there.
+      const was = state.drafts[index];
       return (
-        change === undefined || leftAlone(state.drafts[index]!, draft, change, dated.has(draft.id))
+        change === undefined ||
+        was === undefined ||
+        leftAlone(was, draft, change, dated.has(draft.id))
       );
     })
   ) {
@@ -918,11 +922,13 @@ export const refineThread = (
     };
   }
   // The drafts whose item the turn left another, or dated: the ones its words are said to.
-  const moved = drafts.flatMap((draft, index) =>
-    dated.has(draft.id) || changedDraftFields(state.drafts[index]!.item, draft.item).length > 0
+  const moved = drafts.flatMap((draft, index) => {
+    const was = state.drafts[index];
+    return dated.has(draft.id) ||
+      (was !== undefined && changedDraftFields(was.item, draft.item).length > 0)
       ? [draft.id]
-      : [],
-  );
+      : [];
+  });
   const focusedChange = focused ? changed.get(focused.id) : undefined;
   const fieldsSaid = focused && focusedAfter ? confirmedTimes(focused, focusedAfter) : '';
   const said =
@@ -1076,9 +1082,22 @@ export const isAtSlot = (item: QuickAddItem, slot: FreeSlot): boolean =>
   item.prefill.startTime === slot.startTime &&
   item.prefill.endTime === slot.endTime;
 
-/** A prefill field by field: the two kinds share no keys but the ones compared. */
-const fields = (item: QuickAddItem): Record<string, unknown> =>
-  item.prefill as unknown as Record<string, unknown>;
+/** `fresh` with every field `before` and `after` differ in taken from `after`. */
+const mergeFields = <T extends object>(fresh: T, before: T, after: T): T => {
+  const isField = (key: string): key is Extract<keyof T, string> => key in before || key in after;
+  const merged = { ...fresh };
+  for (const field of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (isField(field) && JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
+      const value = after[field];
+      if (value === undefined) {
+        delete merged[field];
+      } else {
+        merged[field] = value;
+      }
+    }
+  }
+  return merged;
+};
 
 /**
  * A turn's result folded into the form as it is now, not as it was when
@@ -1090,23 +1109,13 @@ export const mergeRefinement = (
   before: QuickAddItem,
   after: QuickAddItem,
 ): QuickAddItem => {
-  if (fresh.kind !== before.kind || before.kind !== after.kind) {
-    return after;
+  if (fresh.kind === 'event' && before.kind === 'event' && after.kind === 'event') {
+    return { kind: 'event', prefill: mergeFields(fresh.prefill, before.prefill, after.prefill) };
   }
-  const changed = (field: string): boolean =>
-    JSON.stringify(fields(before)[field]) !== JSON.stringify(fields(after)[field]);
-  const merged: Record<string, unknown> = { ...fields(fresh) };
-  for (const field of new Set([...Object.keys(fields(before)), ...Object.keys(fields(after))])) {
-    if (changed(field)) {
-      const value = fields(after)[field];
-      if (value === undefined) {
-        delete merged[field];
-      } else {
-        merged[field] = value;
-      }
-    }
+  if (fresh.kind === 'task' && before.kind === 'task' && after.kind === 'task') {
+    return { kind: 'task', prefill: mergeFields(fresh.prefill, before.prefill, after.prefill) };
   }
-  return { kind: after.kind, prefill: merged } as unknown as QuickAddItem;
+  return after;
 };
 
 /** What the form holds of the draft it shows at one moment: its item and extras. */
@@ -1169,11 +1178,11 @@ export const landRefinement = (
   },
 ): DraftThreadState => {
   const index = state.drafts.findIndex((draft) => draft.id === targetId);
-  if (submitted === undefined || fresh === undefined || index === -1) {
+  const base = fresh === undefined || index === -1 ? undefined : foldShown(state, fresh);
+  const current = base?.drafts[index]?.item;
+  if (submitted === undefined || base === undefined || current === undefined) {
     return refineThread(state, utterance, changes, id);
   }
-  const base = foldShown(state, fresh);
-  const current = base.drafts[index]!.item;
   return refineThread(
     base,
     utterance,
@@ -1223,7 +1232,10 @@ export const landPlacement = (
     return state;
   }
   const based = fresh === undefined ? state : foldShown(state, fresh);
-  const draft = based.drafts[index]!;
+  const draft = based.drafts[index];
+  if (draft === undefined) {
+    return state;
+  }
   return refineThread(
     based,
     utterance,
@@ -1286,13 +1298,14 @@ export const threadLine = (state: DraftThreadState): ReadonlyArray<StepLine> => 
     { drafts: state.drafts, focused: state.focused },
     ...state.ahead.map((gone) => gone.after),
   ];
-  return [...state.steps, ...state.ahead.map((gone) => gone.step)].map((step, at) => ({
-    after: moments[at + 1]!,
-    before: moments[at]!,
-    dimmed: at >= state.steps.length,
-    position: at + 1,
-    step,
-  }));
+  // One more moment than steps: each step stands between two.
+  return [...state.steps, ...state.ahead.map((gone) => gone.step)].flatMap((step, at) => {
+    const before = moments[at];
+    const after = moments[at + 1];
+    return before === undefined || after === undefined
+      ? []
+      : [{ after, before, dimmed: at >= state.steps.length, position: at + 1, step }];
+  });
 };
 
 /**
@@ -1307,7 +1320,10 @@ export const stepTo = (state: DraftThreadState, position: number): DraftThreadSt
   if (position === state.steps.length || position < 0 || position > line.length) {
     return state;
   }
-  const shown = position === 0 ? line[0]!.before : line[position - 1]!.after;
+  const shown = position === 0 ? line[0]?.before : line[position - 1]?.after;
+  if (shown === undefined) {
+    return state;
+  }
   return {
     ahead: line.slice(position).map(({ after, step }) => ({ after, step })),
     drafts: shown.drafts,

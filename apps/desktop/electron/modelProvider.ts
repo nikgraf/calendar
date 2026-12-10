@@ -9,6 +9,7 @@ import {
   servedStatusOf,
   validServerUrl,
 } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import { BrowserWindow, safeStorage } from 'electron';
 
 /**
@@ -89,8 +90,8 @@ const isKind = (value: unknown): value is ModelProviderKind =>
 export const initModelProvider = (userData: string): void => {
   storePath = join(userData, 'model-provider.json');
   try {
-    const parsed = JSON.parse(readFileSync(storePath, 'utf8')) as Record<string, unknown>;
-    if (parsed['jobs'] !== ALL_JOBS) {
+    const parsed: unknown = JSON.parse(readFileSync(storePath, 'utf8'));
+    if (!isRecord(parsed) || parsed['jobs'] !== ALL_JOBS) {
       return;
     }
     if (isKind(parsed['kind'])) {
@@ -158,11 +159,10 @@ const encryptKey = async (key: string): Promise<string> => {
   throw new Error('model provider: the keychain is not available to keep the key');
 };
 
-const applyChanges = async (changes: unknown): Promise<ModelProviderView> => {
-  if (typeof changes !== 'object' || changes === null) {
+const applyChanges = async (next: unknown): Promise<ModelProviderView> => {
+  if (!isRecord(next)) {
     throw new Error('model provider: invalid changes');
   }
-  const next = changes as Record<string, unknown>;
   let draft: StoredSettings = { ...stored };
   if ('kind' in next) {
     if (!isKind(next['kind'])) {
@@ -324,11 +324,10 @@ export const providerGenerate = async (
 };
 
 /** A probe of settings not yet saved (the window's Test button), with the stored key if any. */
-export const testModelProvider = async (candidate: unknown): Promise<EndpointProbe> => {
-  if (typeof candidate !== 'object' || candidate === null) {
+export const testModelProvider = async (next: unknown): Promise<EndpointProbe> => {
+  if (!isRecord(next)) {
     throw new Error('model provider: invalid settings');
   }
-  const next = candidate as Record<string, unknown>;
   if (!isKind(next['kind']) || next['kind'] === 'own' || !validServerUrl(next['baseUrl'])) {
     throw new Error('model provider: invalid settings');
   }

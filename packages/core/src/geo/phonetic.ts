@@ -12,7 +12,7 @@ const VOWELS = new Set(['a', 'e', 'i', 'j', 'o', 'u', 'y']);
 
 /** The code of the letter at `index`, by its neighbours. */
 const codeOf = (word: string, index: number): string => {
-  const letter = word[index]!;
+  const letter = word[index] ?? '';
   const before = word[index - 1] ?? '';
   const after = word[index + 1] ?? '';
   if (VOWELS.has(letter)) {

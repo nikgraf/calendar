@@ -1,4 +1,11 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react';
+import { isElement } from './domTargets.ts';
+
+/** An element focus can be handed back to: HTML and SVG elements both have `focus`. */
+type Focusable = Element & HTMLOrSVGElement;
+
+const isFocusable = (element: Element | null): element is Focusable =>
+  element !== null && 'focus' in element && typeof element.focus === 'function';
 
 const CANDIDATES = 'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
 
@@ -36,7 +43,7 @@ function FocusGuard({ onFocus }: { onFocus: (from: Element | null) => void }) {
  * button or the scrim of the dialog it replaces) or is the page (a click
  * on Decline disables the button that had focus).
  */
-let handedBack: HTMLElement | null = null;
+let handedBack: Focusable | null = null;
 
 /**
  * Keeps the keyboard inside a modal panel — a Dialog or a Popover — for
@@ -69,8 +76,8 @@ export function FocusTrap({
   // Read while rendering: React focuses an autoFocus field in the panel
   // during the commit, before any effect here could see the opener.
   const [seen] = useState(() => {
-    const active = document.activeElement as HTMLElement | null;
-    return active && typeof active.focus === 'function' ? active : null;
+    const active = document.activeElement;
+    return isFocusable(active) ? active : null;
   });
 
   useLayoutEffect(() => {
@@ -94,7 +101,7 @@ export function FocusTrap({
     // to the first control — a step's first is Skip.
     let focused = document.activeElement;
     const track = (focusEvent: FocusEvent) => {
-      focused = focusEvent.target as Element;
+      focused = isElement(focusEvent.target) ? focusEvent.target : null;
     };
     const refocus = new MutationObserver(() => {
       if (document.activeElement === document.body && !focused?.isConnected) {

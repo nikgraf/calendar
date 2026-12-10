@@ -9,6 +9,7 @@ applyThemeAttribute();
 
 // One bundle, two windows: the main process loads the settings window at
 // `#settings` (windows.ts); everything else is the calendar.
-createRoot(document.querySelector('#root')!).render(
-  isSettingsRoute(window.location.hash) ? <SettingsApp /> : <App />,
-);
+const root = document.querySelector('#root');
+if (root) {
+  createRoot(root).render(isSettingsRoute(window.location.hash) ? <SettingsApp /> : <App />);
+}

@@ -9,7 +9,7 @@ import {
 import { useAtomValue } from '@effect/atom-react';
 import { Effect, Option } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { useMemo } from 'react';
+import { useState } from 'react';
 import { useBackendAtoms } from './hooks.ts';
 
 /** This device's settings as a code: its text, its QR (null past version 40) and what it carries. */
@@ -42,8 +42,15 @@ export const useSettingsDocument = (): SettingsDocument | null => {
 export const useSettingsCode = (): SettingsCodeView | null => {
   const document = useSettingsDocument();
   const json = document === null ? null : JSON.stringify(document);
-  return useMemo(
-    () => (json === null ? null : settingsCodeView(JSON.parse(json) as SettingsDocument)),
-    [json],
-  );
+  // Adjusting state during render (the React-sanctioned form), keyed by the content.
+  const [built, setBuilt] = useState<{
+    readonly json: string | null;
+    readonly view: SettingsCodeView | null;
+  }>({ json: null, view: null });
+  if (built.json !== json) {
+    const next = { json, view: document === null ? null : settingsCodeView(document) };
+    setBuilt(next);
+    return next.view;
+  }
+  return built.view;
 };

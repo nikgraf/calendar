@@ -161,16 +161,17 @@ const pack = (entries: ReadonlyArray<Entry>): Array<Cluster> => {
   let end = Number.NEGATIVE_INFINITY;
 
   const flush = () => {
-    if (items.length === 0) {
+    const open = items;
+    const [first] = open;
+    if (!first) {
       return;
     }
-    const open = items;
     const columns = Math.max(...open.map((item) => item.column)) + 1;
     clusters.push({
       columns,
       end,
       items: open.map((item) => ({ ...item, span: spanOf(item, open, columns) })),
-      start: open[0]!.entry.start,
+      start: first.entry.start,
     });
     items = [];
     end = Number.NEGATIVE_INFINITY;
@@ -321,14 +322,16 @@ const nearGroups = (members: ReadonlyArray<Entry>): Array<Array<Entry>> => {
   const parent = sorted.map((_, index) => index);
   const find = (index: number): number => {
     let root = index;
-    while (parent[root] !== root) {
-      root = parent[root]!;
+    let next = parent[root];
+    while (next !== undefined && next !== root) {
+      root = next;
+      next = parent[root];
     }
     return root;
   };
   sorted.forEach((entry, index) => {
-    for (let other = index + 1; other < sorted.length; other += 1) {
-      const later = sorted[other]!;
+    for (const [offset, later] of sorted.slice(index + 1).entries()) {
+      const other = index + 1 + offset;
       if (overlaps(entry, later) && later.start - entry.start < NEAR_MINUTES) {
         parent[find(other)] = find(index);
       }
@@ -364,19 +367,22 @@ const cascade = (
     groupOf.get(upper) !== groupOf.get(lower) &&
     overlaps(upper, lower) &&
     upper.start - lower.start >= NEAR_MINUTES;
-  const layers: Array<number> = [];
-  groups.forEach((group, index) => {
+  const layerOf = new Map<Entry, number>();
+  const layered = groups.map((group) => {
     let layer = 0;
     for (const entry of group) {
       for (const lower of members) {
-        const under = groupOf.get(lower)!;
-        // Only earlier groups count, so the layers can never go in a circle.
-        if (under < index && liesOver(entry, lower)) {
-          layer = Math.max(layer, layers[under]! + 1);
+        // Only earlier groups have a layer yet, so the layers can never go in a circle.
+        const under = layerOf.get(lower);
+        if (under !== undefined && liesOver(entry, lower)) {
+          layer = Math.max(layer, under + 1);
         }
       }
     }
-    layers.push(layer);
+    for (const entry of group) {
+      layerOf.set(entry, layer);
+    }
+    return { group, layer };
   });
   const clearMinutes = (entry: Entry): number =>
     Math.min(
@@ -385,8 +391,7 @@ const cascade = (
         .filter((upper) => liesOver(upper, entry))
         .map((upper) => upper.start - entry.start),
     );
-  return groups.flatMap((group, index) => {
-    const layer = layers[index]!;
+  return layered.flatMap(({ group, layer }) => {
     const indent = Math.min(layer * step, room / 2);
     return pack(group).flatMap((cluster) =>
       inColumns(cluster, left + indent, room - indent, layer, clearMinutes),

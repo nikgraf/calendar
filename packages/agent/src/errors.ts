@@ -1,3 +1,4 @@
+import { isRecord } from '@calendar/core';
 import { Schema } from 'effect';
 import { DeniedReason } from './policy.ts';
 
@@ -63,9 +64,13 @@ export type AgentError =
   | AgentPermissionDeniedError
   | AgentUnsupportedError;
 
-/** What crosses the socket and is stored with a failed request. */
+/**
+ * What crosses the socket and is stored with a failed request. `code` is
+ * an AgentError tag when this build wrote it; a row a newer build stored
+ * may carry one this build does not know.
+ */
 export interface AgentErrorJson {
-  readonly code: AgentError['_tag'];
+  readonly code: string;
   readonly message: string;
 }
 
@@ -147,12 +152,12 @@ export const toAgentError = (error: unknown): AgentError => {
     return error;
   }
   const tag = tagOf(error);
-  const fields = error as { readonly field?: unknown; readonly provider?: unknown };
+  const fields: Readonly<Record<string, unknown>> = isRecord(error) ? error : {};
   switch (tag) {
     case 'UnsupportedForProviderError': {
       return AgentUnsupportedError.make({
-        field: String(fields.field),
-        provider: String(fields.provider),
+        field: String(fields['field']),
+        provider: String(fields['provider']),
       });
     }
     case 'EventNotFoundError': {

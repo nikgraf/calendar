@@ -1,3 +1,4 @@
+import { isNonEmpty, lastOf } from '../guards.ts';
 import { utcMsToPlainDate } from '../time/convert.ts';
 import { dayRange } from '../time/ranges.ts';
 import { Temporal } from '../time/temporal.ts';
@@ -17,11 +18,11 @@ export const groupEventsByDay = <
   days: ReadonlyArray<Temporal.PlainDate>,
   timeZone: string,
 ): ReadonlyMap<string, ReadonlyArray<T>> => {
-  if (days.length === 0) {
+  if (!isNonEmpty(days)) {
     return new Map();
   }
-  const first = days[0]!;
-  const last = days.at(-1)!;
+  const [first] = days;
+  const last = lastOf(days);
   const buckets = new Map<string, Array<T>>(days.map((day) => [day.toString(), []]));
   const push = (iso: string, event: T) => {
     buckets.get(iso)?.push(event);

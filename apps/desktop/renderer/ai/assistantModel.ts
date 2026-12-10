@@ -15,6 +15,7 @@ import {
   readingOf,
   type ServerReading,
 } from '@calendar/app-state';
+import { isOneOf } from '@calendar/core';
 import { useSyncExternalStore } from 'react';
 import type { ModelProviderView, ModelStatusReply } from '../backend.ts';
 import { onWindowFocus } from './modelFocus.ts';
@@ -113,11 +114,11 @@ const subscribeChoice = subscribing(choice);
 export const useModelChoice = (): ModelProviderView | undefined =>
   useSyncExternalStore(subscribeChoice, choice.get);
 
-const PROBLEMS: ReadonlySet<string> = new Set<ServedProblem>([
+const PROBLEMS: ReadonlyArray<ServedProblem> = [
   'authRejected',
   'endpointUnreachable',
   'modelMissing',
-]);
+];
 
 /** Main's status reply as a reading of the server it was for; none while the own model is chosen. */
 export const replyReading = (reply: ModelStatusReply): ServerReading | undefined => {
@@ -129,10 +130,7 @@ export const replyReading = (reply: ModelStatusReply): ServerReading | undefined
     return readingOf(server, { status: 'ready' });
   }
   return readingOf(server, {
-    problem:
-      reply.detail !== undefined && PROBLEMS.has(reply.detail)
-        ? (reply.detail as ServedProblem)
-        : 'endpointUnreachable',
+    problem: isOneOf(PROBLEMS, reply.detail) ? reply.detail : 'endpointUnreachable',
     status: 'unavailable',
   });
 };

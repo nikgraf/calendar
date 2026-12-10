@@ -2,6 +2,7 @@ import {
   type CarriedText,
   type CopySource,
   type EventRecord,
+  isRecord,
   type PendingOp,
 } from '@calendar/core';
 import { Context, Effect, Layer, Schema } from 'effect';
@@ -19,6 +20,7 @@ import {
   EventRow,
   slotOf,
   HOLDING_KINDS,
+  isOpKind,
   namesOf,
   parseJson,
   pendingOpFromRow,
@@ -466,8 +468,7 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         return [];
       }
       const copy = parseJson(row.copy_payload ?? null);
-      const exception =
-        typeof copy === 'object' && copy !== null ? (copy as Record<string, unknown>) : undefined;
+      const exception = isRecord(copy) ? copy : undefined;
       return (
         [
           ...chainOf(row.event_id).map((entry) => ({
@@ -585,22 +586,16 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
         const copy = priorOf(row, master, earlierOf(queued, row));
         const payload = parseJson(row.payload);
         const changes =
-          typeof copy === 'object' &&
-          copy !== null &&
-          typeof payload === 'object' &&
-          payload !== null
+          isRecord(copy) && isRecord(payload)
             ? row.kind === 'rsvp'
-              ? answerChangesOf(
-                  copy as Record<string, unknown>,
-                  payload as Record<string, unknown>,
-                  [...Object.keys(eventChangesFrom(row.changes)?.answers ?? {}), ...inherited],
-                )
-              : eventChangesOf(
-                  copy as Record<string, unknown>,
-                  payload as Record<string, unknown>,
-                  row.attendees_changed === 1,
-                  [...namesOf(eventChangesFrom(row.changes)), ...inherited],
-                )
+              ? answerChangesOf(copy, payload, [
+                  ...Object.keys(eventChangesFrom(row.changes)?.answers ?? {}),
+                  ...inherited,
+                ])
+              : eventChangesOf(copy, payload, row.attendees_changed === 1, [
+                  ...namesOf(eventChangesFrom(row.changes)),
+                  ...inherited,
+                ])
             : null;
         yield* sql`UPDATE pending_ops SET changes = ${changes ? jsonColumn(changes) : null}
           WHERE id = ${opId}`;
@@ -646,13 +641,20 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
               AND (created_at < ${op.createdAt} OR (created_at = ${op.createdAt}
                 AND rowid < (SELECT rowid FROM pending_ops WHERE id = ${op.id})))
             ORDER BY created_at, rowid`.pipe(rowsOf(EarlierEventOpRow)),
+          // A kind this build does not know is an op nothing here applies (`pendingOpFromRow`).
           (rows) =>
-            rows.map((row) => ({
-              eventId: row.event_id,
-              id: row.id,
-              kind: row.kind as PendingOp['kind'],
-              ...(row.drops_from === null ? {} : { dropsFrom: row.drops_from }),
-            })),
+            rows.flatMap((row) =>
+              isOpKind(row.kind)
+                ? [
+                    {
+                      eventId: row.event_id,
+                      id: row.id,
+                      kind: row.kind,
+                      ...(row.drops_from === null ? {} : { dropsFrom: row.drops_from }),
+                    },
+                  ]
+                : [],
+            ),
         ),
       earlierTaskOps: (op) =>
         Effect.map(
@@ -664,15 +666,21 @@ const makePendingOpRepo: Effect.Effect<PendingOpRepoShape, never, Reactivity | S
                 AND rowid < (SELECT rowid FROM pending_ops WHERE id = ${op.id})))
             ORDER BY created_at, rowid`.pipe(rowsOf(EarlierTaskOpRow)),
           (rows) =>
-            rows.map((row) => ({
-              calendarId: row.calendar_id,
-              eventId: row.event_id,
-              kind: row.kind as PendingOp['kind'],
-              ...(row.target_task_list_id === null
-                ? {}
-                : { targetTaskListId: row.target_task_list_id }),
-              ...(row.task_parent === null ? {} : { taskParent: row.task_parent }),
-            })),
+            rows.flatMap((row) =>
+              isOpKind(row.kind)
+                ? [
+                    {
+                      calendarId: row.calendar_id,
+                      eventId: row.event_id,
+                      kind: row.kind,
+                      ...(row.target_task_list_id === null
+                        ? {}
+                        : { targetTaskListId: row.target_task_list_id }),
+                      ...(row.task_parent === null ? {} : { taskParent: row.task_parent }),
+                    },
+                  ]
+                : [],
+            ),
         ),
       enqueue: (op, replaces) =>
         invalidating(

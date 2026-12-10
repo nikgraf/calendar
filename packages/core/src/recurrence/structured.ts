@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import { Temporal } from '../time/temporal.ts';
-import { ByDay, formatByDay, WEEKDAY_CODES, type Weekday } from './byDay.ts';
+import { ByDay, formatByDay, Weekday } from './byDay.ts';
 import { compactUtc, parseRuleParts } from './editing.ts';
 
 /**
@@ -33,7 +33,6 @@ export const StructuredRule = Schema.Struct({
 });
 export type StructuredRule = typeof StructuredRule.Type;
 
-const FREQS = new Set(['DAILY', 'MONTHLY', 'WEEKLY', 'YEARLY']);
 type ListField = 'byMonth' | 'byMonthDay' | 'bySetPos' | 'byWeekNo' | 'byYearDay';
 const LIST_PARTS: ReadonlyArray<readonly [string, ListField]> = [
   ['BYMONTH', 'byMonth'],
@@ -116,13 +115,18 @@ const unsupportedShape = (parts: RuleParts): Array<string> => {
   return lineUnsupported;
 };
 
-/** FREQ, upper-cased; one EventKit has no frequency for is named in `lineUnsupported`. */
-const readFreq = (parts: RuleParts, lineUnsupported: Array<string>): string | undefined => {
-  const freq = parts.get('FREQ')?.toUpperCase();
-  if (!freq || !FREQS.has(freq)) {
-    lineUnsupported.push(`FREQ=${freq ?? ''}`);
+/** FREQ as the rule's frequency; one EventKit has no frequency for is named in `lineUnsupported`. */
+const readFreq = (
+  parts: RuleParts,
+  lineUnsupported: Array<string>,
+): StructuredRule['freq'] | undefined => {
+  const raw = parts.get('FREQ')?.toUpperCase();
+  const freq = raw?.toLowerCase();
+  if (Schema.is(StructuredRule.fields.freq)(freq)) {
+    return freq;
   }
-  return freq;
+  lineUnsupported.push(`FREQ=${raw ?? ''}`);
+  return undefined;
 };
 
 /** INTERVAL, 1 when absent; anything but a positive integer is named in `lineUnsupported`. */
@@ -175,14 +179,14 @@ const readByDay = (
   for (const piece of byDayRaw.split(',')) {
     const match = /^([+-]?\d{1,2})?([A-Z]{2})$/.exec(piece.toUpperCase());
     const weekday = match?.[2];
-    if (!match || !weekday || !WEEKDAY_CODES.has(weekday)) {
+    if (!match || !Schema.is(Weekday)(weekday)) {
       lineUnsupported.push('BYDAY');
       break;
     }
     const ordinal = match[1] === undefined ? undefined : Number(match[1]);
     byDay.push({
       ...(ordinal === undefined ? {} : { ordinal }),
-      weekday: weekday as Weekday,
+      weekday,
     });
   }
   return byDay;
@@ -234,7 +238,7 @@ const ruleFromLine = (
       ...(byDay ? { byDay } : {}),
       ...lists,
       ...(count === undefined ? {} : { count }),
-      freq: (freq ?? 'DAILY').toLowerCase() as StructuredRule['freq'],
+      freq: freq ?? 'daily',
       interval,
       ...until,
     },

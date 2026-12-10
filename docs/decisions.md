@@ -396,6 +396,15 @@ was cut (pruned 2026-11-17).
   the style and async rules. Open: React Native's deprecated
   `SafeAreaView` stays (`OwnSafeAreaView`); the safe-area context's view
   pads by its provider's insets, a layout change to check on the simulator.
+- **No type taken on trust in source** (2026-12-10, #442) — on:
+  `no-unsafe-type-assertion` and `no-non-null-assertion`, off in tests,
+  where a wrong guess fails the test. Source checks instead: Schema at the
+  boundary, core's guards (`isRecord`, `isOneOf`, `NonEmpty`), or a type
+  that proves it; a missing value takes the "absent" path, never a throw.
+  Nine disables say why the types can't. Rejected: a throwing `defined()`
+  helper (a `!` by another name), and the rules in tests (1,610 findings
+  that would fail the test anyway). Scripts run from a `scripts/`-only
+  checkout keep their own copy of `isRecord`.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review

@@ -312,7 +312,15 @@ commits by staging deliberately.
   each switch handles it (`switch-exhaustiveness-check`; a `default`
   only beside them, for input from outside), and `any` stays out of
   typed source (`no-unsafe-*`; iOS's `process.env` is typed by
-  `apps/ios/process-env.d.ts`). Beyond @nkzw's config, `vite.config.ts`
+  `apps/ios/process-env.d.ts`). Source takes no type on trust: no `as`
+  that narrows without looking (`no-unsafe-type-assertion`) and no `!`
+  (`no-non-null-assertion`); both are off in tests. Decode what comes
+  from outside with Schema, narrow with core's guards (`isRecord`,
+  `isOneOf`, `NonEmpty`), or type the producer so the reader needs
+  neither; a lazy `require` on iOS is typed by
+  `apps/ios/native-require.d.ts`, a DOM target by `isElement`
+  (`@nkzw/no-instanceof` refuses `instanceof`). A disable says why the
+  types can't. Beyond @nkzw's config, `vite.config.ts`
   lists Oxlint's rules that fit and why the rest stay off. Add rules in
   `vite.config.ts`, not on the command line: `vp lint` given several
   `--deny` flags prints nothing and exits 0. The root's own TypeScript

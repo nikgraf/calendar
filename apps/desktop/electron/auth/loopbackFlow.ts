@@ -1,5 +1,4 @@
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { SignInCancelledError } from '@calendar/core';
 import {
   generatePkcePair,
@@ -139,7 +138,13 @@ export const runGoogleSignIn = (
         cancelCurrent = cancel;
 
         server.listen(0, '127.0.0.1', () => {
-          port = (server.address() as AddressInfo).port;
+          const address = server.address();
+          // Listening on a TCP port, the server always has one.
+          if (address === null || typeof address === 'string') {
+            finish(Effect.fail(AuthFlowError.make({ reason: 'the loopback server has no port' })));
+            return;
+          }
+          port = address.port;
           const authUrl = new URL(AUTH_ENDPOINT);
           authUrl.search = new URLSearchParams({
             access_type: 'offline',

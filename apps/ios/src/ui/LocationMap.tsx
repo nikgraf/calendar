@@ -24,7 +24,7 @@ const loadAppleMaps = (): typeof import('expo-maps').AppleMaps | undefined => {
   }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- deliberate lazy load
-    return (require('expo-maps') as typeof import('expo-maps')).AppleMaps;
+    return require('expo-maps').AppleMaps;
   } catch {
     return undefined;
   }

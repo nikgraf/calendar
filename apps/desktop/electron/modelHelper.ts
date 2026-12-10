@@ -1,4 +1,5 @@
 import { fixtureTextRecognizer, makeFixtureLanguageModel, type WordsSource } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import { ipcMain, systemPreferences, type WebContents } from 'electron';
 import {
   callHelper,
@@ -56,9 +57,6 @@ const fixture =
     ? { model: makeFixtureLanguageModel(), recognizer: fixtureTextRecognizer }
     : undefined;
 
-const isJsonObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const invalid = (what: string): Promise<never> =>
   Promise.reject(new Error(`model: invalid ${what}`));
 
@@ -93,7 +91,7 @@ export const registerModelHelper = (): void => {
       // No schema is a question whose prompt spells the answer out (Ask, capture).
       if (
         schema !== undefined &&
-        (!isJsonObject(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS)
+        (!isRecord(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS)
       ) {
         return invalid('schema');
       }
@@ -254,11 +252,10 @@ const registerSpeech = () => {
       fixtureListening.start(session, (source, text) => sendWords(session, source, text));
       return { session, sources: ['accurate', 'quick'] };
     }
-    const started = (await callHelper('speech.start', { locale, other, session })) as {
-      readonly sources?: unknown;
-    };
-    const sources = Array.isArray(started.sources)
-      ? started.sources.filter((source) => source === 'accurate' || source === 'quick')
+    const started = await callHelper('speech.start', { locale, other, session });
+    const given = isRecord(started) ? started['sources'] : undefined;
+    const sources = Array.isArray(given)
+      ? given.filter((source) => source === 'accurate' || source === 'quick')
       : ['accurate'];
     return { session, sources };
   });

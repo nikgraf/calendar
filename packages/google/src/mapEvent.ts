@@ -9,6 +9,7 @@ import {
   EventRecord,
   EventReminders,
   googleMirrorMarker,
+  isOneOf,
   MIRROR_PROPERTY_KEY,
   plainDateToUtcMs,
   ReminderOverride,
@@ -54,21 +55,21 @@ const toEpochMs = (time: GcalTimeValue | undefined): number | undefined => {
   return undefined;
 };
 
-const RESPONSE_STATUSES = new Set(['accepted', 'declined', 'needsAction', 'tentative']);
-const REMINDER_METHODS = new Set(['email', 'popup']);
+const RESPONSE_STATUSES: ReadonlyArray<NonNullable<Attendee['responseStatus']>> = [
+  'accepted',
+  'declined',
+  'needsAction',
+  'tentative',
+];
+const REMINDER_METHODS: ReadonlyArray<ReminderOverride['method']> = ['email', 'popup'];
 
 /** Google's overrides as domain records; methods the app does not model (sms) are dropped. */
 const toReminderOverrides = (
   overrides: ReadonlyArray<{ readonly method: string; readonly minutes: number }> | undefined,
 ): Array<ReminderOverride> =>
-  (overrides ?? [])
-    .filter((override) => REMINDER_METHODS.has(override.method))
-    .map((override) =>
-      ReminderOverride.make({
-        method: override.method as ReminderOverride['method'],
-        minutes: override.minutes,
-      }),
-    );
+  (overrides ?? []).flatMap(({ method, minutes }) =>
+    isOneOf(REMINDER_METHODS, method) ? [ReminderOverride.make({ method, minutes })] : [],
+  );
 
 const toEventReminders = (reminders: GcalReminders | undefined): EventReminders | undefined =>
   reminders === undefined
@@ -79,9 +80,22 @@ const toEventReminders = (reminders: GcalReminders | undefined): EventReminders 
           useDefault: reminders.useDefault,
         }),
       );
-const EVENT_STATUSES = new Set(['cancelled', 'confirmed', 'tentative']);
-const VISIBILITIES = new Set(['confidential', 'private', 'public']);
-const ACCESS_ROLES = new Set(['freeBusyReader', 'owner', 'reader', 'writer']);
+const EVENT_STATUSES: ReadonlyArray<EventRecord['status']> = [
+  'cancelled',
+  'confirmed',
+  'tentative',
+];
+const VISIBILITIES: ReadonlyArray<NonNullable<EventRecord['visibility']>> = [
+  'confidential',
+  'private',
+  'public',
+];
+const ACCESS_ROLES: ReadonlyArray<CalendarInfo['accessRole']> = [
+  'freeBusyReader',
+  'owner',
+  'reader',
+  'writer',
+];
 
 /**
  * Converts a Google event resource into the domain record. Returns null for
@@ -102,9 +116,7 @@ export const mapGcalEvent = (
     return null;
   }
   const isAllDay = event.start?.date !== undefined;
-  const status = EVENT_STATUSES.has(event.status ?? '')
-    ? (event.status as 'cancelled' | 'confirmed' | 'tentative')
-    : 'confirmed';
+  const status = isOneOf(EVENT_STATUSES, event.status) ? event.status : 'confirmed';
 
   // Rooms stay in the record (flagged) so a write-back never drops them;
   // the UI hides them.
@@ -117,8 +129,8 @@ export const mapGcalEvent = (
         isOrganizer: attendee.organizer,
         isResource: attendee.resource,
         isSelf: attendee.self,
-        responseStatus: RESPONSE_STATUSES.has(attendee.responseStatus ?? '')
-          ? (attendee.responseStatus as 'accepted' | 'declined' | 'needsAction' | 'tentative')
+        responseStatus: isOneOf(RESPONSE_STATUSES, attendee.responseStatus)
+          ? attendee.responseStatus
           : 'needsAction',
       }),
     );
@@ -164,9 +176,7 @@ export const mapGcalEvent = (
     // Through instantMs too: one malformed `updated` used to throw and fail
     // the calendar's whole pass, every pass.
     updatedAt: (event.updated ? instantMs(event.updated) : undefined) ?? context.syncedAt,
-    visibility: VISIBILITIES.has(event.visibility ?? '')
-      ? (event.visibility as 'confidential' | 'private' | 'public')
-      : 'default',
+    visibility: isOneOf(VISIBILITIES, event.visibility) ? event.visibility : 'default',
   });
 };
 
@@ -186,9 +196,7 @@ export const mapGcalCalendar = (
   },
 ): CalendarInfo =>
   CalendarInfo.make({
-    accessRole: ACCESS_ROLES.has(entry.accessRole ?? '')
-      ? (entry.accessRole as 'freeBusyReader' | 'owner' | 'reader' | 'writer')
-      : 'reader',
+    accessRole: isOneOf(ACCESS_ROLES, entry.accessRole) ? entry.accessRole : 'reader',
     accountId: context.accountId,
     colorHex:
       entry.backgroundColor ??

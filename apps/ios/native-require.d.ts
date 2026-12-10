@@ -1,0 +1,19 @@
+// Metro types `require(path)` as `any`. The packages this app requires
+// lazily (inside a try, so a binary without the native module answers
+// "not here" instead of crashing at launch) return their own exports: each
+// one is named here so the call is typed by the package it loads.
+// Overloads on a string literal take precedence over Metro's `any` one.
+declare namespace NodeJS {
+  interface Require {
+    (path: 'expo-background-task'): typeof import('expo-background-task');
+    (path: 'expo-camera'): typeof import('expo-camera');
+    (path: 'expo-clipboard'): typeof import('expo-clipboard');
+    (path: 'expo-document-picker'): typeof import('expo-document-picker');
+    (path: 'expo-file-system'): typeof import('expo-file-system');
+    (path: 'expo-maps'): typeof import('expo-maps');
+    (path: 'expo-notifications'): typeof import('expo-notifications');
+    (path: 'expo-sharing'): typeof import('expo-sharing');
+    (path: 'expo-task-manager'): typeof import('expo-task-manager');
+    (path: 'react-native'): typeof import('react-native');
+  }
+}

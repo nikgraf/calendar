@@ -1,3 +1,4 @@
+import { isRecord } from '@calendar/core';
 import { strictSchema, withoutNulls } from './strictSchema.ts';
 
 /**
@@ -283,16 +284,22 @@ export const probeServed = async (
   }
 };
 
+/** The non-empty `field` of each entry a server listed. */
+const namesIn = (list: unknown, field: string): Array<string> =>
+  Array.isArray(list)
+    ? list.flatMap((entry) => {
+        const name = isRecord(entry) ? entry[field] : undefined;
+        return typeof name === 'string' && name ? [name] : [];
+      })
+    : [];
+
 /** Ollama's tag list, as a probe reads it. */
 const readOllamaTags = async (response: Response): Promise<EndpointProbe> => {
   if (!response.ok) {
     return { error: `HTTP ${String(response.status)}`, models: [], reachable: false };
   }
-  const body = (await response.json()) as { models?: Array<{ name?: string }> };
-  return {
-    models: (body.models ?? []).flatMap((entry) => (entry.name ? [entry.name] : [])),
-    reachable: true,
-  };
+  const body: unknown = await response.json();
+  return { models: namesIn(isRecord(body) ? body['models'] : undefined, 'name'), reachable: true };
 };
 
 /** An OpenAI-compatible server's model list, as a probe reads it. */
@@ -315,11 +322,8 @@ const readOpenAiModels = async (response: Response): Promise<EndpointProbe> => {
       reachable: noRoute,
     };
   }
-  const body = (await response.json()) as { data?: Array<{ id?: string }> };
-  return {
-    models: (body.data ?? []).flatMap((entry) => (entry.id ? [entry.id] : [])),
-    reachable: true,
-  };
+  const body: unknown = await response.json();
+  return { models: namesIn(isRecord(body) ? body['data'] : undefined, 'id'), reachable: true };
 };
 
 /** Whether an endpoint can answer with its model, from what a probe of it found. */
@@ -476,8 +480,9 @@ const askOllama = (question: ServedQuestion): Promise<unknown> =>
         if (!response.ok) {
           throw new Error(`Ollama answered HTTP ${String(response.status)}`);
         }
-        const body = (await response.json()) as { message?: { content?: unknown } };
-        return { text: contentOf(body.message?.content) };
+        const body: unknown = await response.json();
+        const message = isRecord(body) ? body['message'] : undefined;
+        return { text: contentOf(isRecord(message) ? message['content'] : undefined) };
       },
     );
   });
@@ -506,10 +511,11 @@ const readOpenAiReply = async (response: Response): Promise<Reply> => {
   if (!response.ok) {
     throw new Error(`the server answered HTTP ${String(response.status)}`);
   }
-  const body = (await response.json()) as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-  };
-  return { text: contentOf(body.choices?.[0]?.message?.content) };
+  const body: unknown = await response.json();
+  const choices = isRecord(body) ? body['choices'] : undefined;
+  const first: unknown = Array.isArray(choices) ? choices[0] : undefined;
+  const message = isRecord(first) ? first['message'] : undefined;
+  return { text: contentOf(isRecord(message) ? message['content'] : undefined) };
 };
 
 /**

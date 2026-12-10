@@ -1,4 +1,4 @@
-import { failureText, TokenSet } from '@calendar/core';
+import { failureText, isRecord, TokenSet } from '@calendar/core';
 import type { TokenStore } from '@calendar/google';
 import { Effect, Schema } from 'effect';
 
@@ -76,10 +76,14 @@ export const makeEncryptedTokenStore = (deps: EncryptedStoreDeps): typeof TokenS
       try {
         const text = deps.readFile();
         const parsed: unknown = text === null ? {} : JSON.parse(text);
-        blobs =
-          parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-            ? (parsed as EncryptedBlobs)
-            : {};
+        // Each blob is a string; anything else in the file could not be decrypted.
+        blobs = isRecord(parsed)
+          ? Object.fromEntries(
+              Object.entries(parsed).filter(
+                (entry): entry is [string, string] => typeof entry[1] === 'string',
+              ),
+            )
+          : {};
       } catch {
         blobs = {};
       }

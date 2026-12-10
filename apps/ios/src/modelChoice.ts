@@ -7,6 +7,7 @@ import {
   validServerUrl,
 } from '@calendar/ai';
 import type { ModelChoice } from '@calendar/app-state';
+import { isRecord } from '@calendar/core';
 import { AFTER_FIRST_UNLOCK, deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
@@ -49,7 +50,10 @@ const read = (): Note => {
     if (!target.exists) {
       return OWN;
     }
-    const stored = JSON.parse(target.textSync()) as Record<string, unknown>;
+    const stored: unknown = JSON.parse(target.textSync());
+    if (!isRecord(stored)) {
+      return OWN;
+    }
     const kind = stored['kind'];
     if (!isServedKind(kind)) {
       return OWN;
@@ -132,10 +136,10 @@ const keyItemOf = (stored: string | null): KeyItem | undefined => {
     return undefined;
   }
   try {
-    const item = JSON.parse(stored) as Partial<KeyItem>;
-    return typeof item.key === 'string' && typeof item.origin === 'string'
-      ? { key: item.key, origin: item.origin }
-      : undefined;
+    const item: unknown = JSON.parse(stored);
+    const key = isRecord(item) ? item['key'] : undefined;
+    const origin = isRecord(item) ? item['origin'] : undefined;
+    return typeof key === 'string' && typeof origin === 'string' ? { key, origin } : undefined;
   } catch {
     return undefined;
   }

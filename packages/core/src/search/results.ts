@@ -329,7 +329,11 @@ const bestOf = ({
     }))
     .sort((a, b) => b.score - a.score);
   let size = Math.min(SEARCH_BEST_LIMIT, scored.length);
-  while (size > 0 && (scored[size]?.score ?? 0) >= scored[size - 1]!.score) {
+  while (size > 0) {
+    const kept = scored[size - 1];
+    if (kept === undefined || (scored[size]?.score ?? 0) < kept.score) {
+      break;
+    }
     size -= 1;
   }
   const title = (entry: Entry) =>

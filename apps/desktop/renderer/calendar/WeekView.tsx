@@ -21,6 +21,7 @@ import {
   layoutAllDayLane,
   layoutDayColumn,
   MAX_ALL_DAY_ROWS,
+  type NonEmpty,
   PAN_BUFFER_DAYS,
   partitionCalendarTasks,
   taskCalendarDate,
@@ -152,7 +153,7 @@ export function WeekView({
 }: {
   birthdays: ReadonlyArray<BirthdayOccurrence>;
   colorOf: ColorLookup;
-  days: ReadonlyArray<Temporal.PlainDate>;
+  days: NonEmpty<Temporal.PlainDate>;
   /** The editor's drafts, one per occurrence in the strip: drawn hatched, never stored. */
   drafts: ReadonlyArray<DraftOccurrence>;
   /** The drag hook, owned by the app so the side panel's rows can drag too. */
@@ -237,7 +238,7 @@ export function WeekView({
   useWheelPan({
     // Mid-drag day jumps would corrupt the drop target (or the drawn slot's day).
     enabled: drag.preview === null && slot.selection === null,
-    firstDay: days[0]!,
+    firstDay: days[0],
     onCommitDays: onNavigate,
     onSlideEnd,
     rootRef,
@@ -307,13 +308,22 @@ export function WeekView({
   // of the lane like a chip — there is nothing to lie over there.
   const timedDrafts = drafts.filter((draft) => !draft.isAllDay && draft.kind !== 'was');
   const traces = drafts.filter((draft) => !draft.isAllDay && draft.kind === 'was');
+  const [stripFirst] = strip;
+  const stripLast = strip.at(-1);
   const draftSpans = drafts.flatMap((draft) => {
-    if (!draft.isAllDay || draft.startDate === undefined || draft.endDate === undefined) {
+    if (
+      !stripFirst ||
+      !draft.isAllDay ||
+      draft.startDate === undefined ||
+      draft.endDate === undefined
+    ) {
       return [];
     }
-    const first = strip[0]!;
-    const start = Math.max(first.until(Temporal.PlainDate.from(draft.startDate)).days, 0);
-    const end = Math.min(first.until(Temporal.PlainDate.from(draft.endDate)).days, strip.length);
+    const start = Math.max(stripFirst.until(Temporal.PlainDate.from(draft.startDate)).days, 0);
+    const end = Math.min(
+      stripFirst.until(Temporal.PlainDate.from(draft.endDate)).days,
+      strip.length,
+    );
     return end > start && start < strip.length
       ? [{ endDayIndex: end, id: draftKey(draft), startDayIndex: start }]
       : [];
@@ -365,22 +375,26 @@ export function WeekView({
       taskSpans,
       birthdaySpans,
       draftSpans,
-      allDayEvents.map((event) => {
+      allDayEvents.flatMap((event) => {
+        if (!stripFirst || !stripLast) {
+          return [];
+        }
         const startIndex = event.startDate ? dayIndexOf(event.startDate, strip) : -1;
         const endIso = event.endDate ?? utcMsToPlainDate(event.endUtc);
         const endDate = Temporal.PlainDate.from(endIso);
-        const first = strip[0]!;
-        return {
-          endDayIndex:
-            Temporal.PlainDate.compare(endDate, strip.at(-1)!) > 0
-              ? strip.length
-              : Math.max(first.until(endDate).days, 0),
-          id: eventIdentity(event),
-          startDayIndex:
-            startIndex === -1 && event.startDate
-              ? Math.min(first.until(Temporal.PlainDate.from(event.startDate)).days, 0)
-              : startIndex,
-        };
+        return [
+          {
+            endDayIndex:
+              Temporal.PlainDate.compare(endDate, stripLast) > 0
+                ? strip.length
+                : Math.max(stripFirst.until(endDate).days, 0),
+            id: eventIdentity(event),
+            startDayIndex:
+              startIndex === -1 && event.startDate
+                ? Math.min(stripFirst.until(Temporal.PlainDate.from(event.startDate)).days, 0)
+                : startIndex,
+          },
+        ];
       }),
     ),
     strip.length,
@@ -408,7 +422,7 @@ export function WeekView({
   // starts PAN_BUFFER_DAYS earlier and can sit on the other side of a DST
   // change): a change inside a multi-day strip can still put another
   // column an hour off, which the exact times on the blocks never are.
-  const firstDay = days[0]!;
+  const firstDay = days[0];
   const secondaryLabels = useMemo(
     () =>
       secondaryZones.length === 0
@@ -485,13 +499,13 @@ export function WeekView({
                     className="flex flex-col items-end text-[9px]"
                     data-testid={`hour-secondary-${index + 1}`}
                   >
-                    {secondaryLabels[index + 1]!.map((label, zoneIndex) => (
+                    {secondaryZones.map((zone, zoneIndex) => (
                       <span
                         className={zoneInk(zoneIndex + 1)}
-                        data-testid={`hour-secondary-${index + 1}-${zoneSlug(secondaryZones[zoneIndex]!)}`}
-                        key={secondaryZones[zoneIndex]}
+                        data-testid={`hour-secondary-${index + 1}-${zoneSlug(zone)}`}
+                        key={zone}
                       >
-                        {label}
+                        {secondaryLabels[index + 1]?.[zoneIndex]}
                       </span>
                     ))}
                   </span>
@@ -604,7 +618,10 @@ export function WeekView({
                           />
                         );
                       }
-                      const event = eventsById.get(box.id)!;
+                      const event = eventsById.get(box.id);
+                      if (!event) {
+                        return null;
+                      }
                       return (
                         <TimedEventBlock
                           box={box}

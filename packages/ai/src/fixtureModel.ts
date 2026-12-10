@@ -1,4 +1,4 @@
-import { Temporal } from '@calendar/core';
+import { isRecord, Temporal } from '@calendar/core';
 import { CAPTURE_TEXT_MARKER } from './capture.ts';
 import type { FindTimeParse } from './findTime.ts';
 import { buildGeneralAskPrompt } from './generalAsk.ts';
@@ -58,9 +58,6 @@ import { TUNED_CAPTURE_LINE } from './tunedCapture.ts';
  */
 
 const TIME_RANGE = /^(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?$/;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const textAfter = (prompt: string, marker: string): string => {
   const index = prompt.indexOf(marker);
@@ -219,11 +216,8 @@ const tunedFixtureAnswer = (prompt: string): Record<string, unknown> => {
   }
   // The draft's days stay unwritten unless the turn gives one: the code keeps them, and moves a
   // last day with the first, as it does for the trained model.
-  const {
-    date: _shown,
-    endDate: _last,
-    ...draft
-  } = JSON.parse(draftLine) as Record<string, unknown>;
+  const parsed: unknown = JSON.parse(draftLine);
+  const { date: _shown, endDate: _last, ...draft } = isRecord(parsed) ? parsed : {};
   return changedFixtureAnswer(draft, textAfter(prompt, 'Now: '), today);
 };
 
@@ -243,7 +237,8 @@ const generalPhraseFixtureAnswer = (prompt: string): Record<string, unknown> => 
     const answer = firstFixtureAnswer(textAfter(prompt, 'Phrase: '), today);
     return { date: onShow, nothingToSchedule: false, ...answer };
   }
-  const draft = JSON.parse(draftLine) as Record<string, unknown>;
+  const parsed: unknown = JSON.parse(draftLine);
+  const draft = isRecord(parsed) ? parsed : {};
   const change = /^Now: (.*)$/m.exec(prompt)?.[1] ?? '';
   return { nothingToSchedule: false, ...changedFixtureAnswer(draft, change, today) };
 };
@@ -372,7 +367,8 @@ const askFixtureAnswer = (prompt: string): Record<string, unknown> => {
   if (act !== undefined) {
     return { act: act.toLowerCase() };
   }
-  const plan = shown === undefined ? {} : (JSON.parse(shown) as Record<string, unknown>);
+  const parsed: unknown = shown === undefined ? {} : JSON.parse(shown);
+  const plan = isRecord(parsed) ? parsed : {};
   if (!question.includes('|')) {
     return { ...plan, answer: plan['answer'] ?? 'list', words: question };
   }

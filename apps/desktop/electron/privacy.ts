@@ -1,5 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isRecord } from '@calendar/core';
 import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
 
 /**
@@ -150,10 +151,8 @@ export const registerPrivacyWindow = (window: BrowserWindow): void => {
 export const initPrivacy = (userDataDir: string): void => {
   settingsPath = join(userDataDir, 'settings.json');
   try {
-    const parsed = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
-      screenPrivacy?: unknown;
-    };
-    if (parsed.screenPrivacy === 'hidden') {
+    const parsed: unknown = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    if (isRecord(parsed) && parsed['screenPrivacy'] === 'hidden') {
       mode = 'hidden';
     }
   } catch {

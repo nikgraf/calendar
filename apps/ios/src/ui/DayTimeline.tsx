@@ -17,10 +17,10 @@ import {
   interpolatePages,
   isShadedDay,
   MAX_ALL_DAY_ROWS,
+  type NonEmpty,
   pageMaxima,
   partitionCalendarTasks,
   taskCalendarDate,
-  secondaryHourLabels,
   swipeLag,
   swipeReleaseColumns,
   type TaskBacklogEntry,
@@ -28,6 +28,7 @@ import {
   type TaskFold,
   type TaskRecord,
   Temporal,
+  zoneHourLabel,
   zoneSlug,
 } from '@calendar/core';
 import { SymbolView } from 'expo-symbols';
@@ -205,7 +206,7 @@ export function DayTimeline({
   birthdays: ReadonlyArray<BirthdayOccurrence>;
   buffer: number;
   colorOf: (event: EventRecord) => string;
-  days: ReadonlyArray<Temporal.PlainDate>;
+  days: NonEmpty<Temporal.PlainDate>;
   events: ReadonlyArray<EventRecord>;
   /** An event in a calendar we cannot write opens on tap but never drags. */
   isEventReadOnly: (event: EventRecord) => boolean;
@@ -293,14 +294,21 @@ export function DayTimeline({
   // One label per hour for the first visible day: a DST change inside a
   // multi-day strip can put another column an hour off, which the exact
   // times on the blocks themselves never are.
-  const firstDay = days[0]!;
-  const secondaryLabels = useMemo(
+  const firstDay = days[0];
+  // The gutter's hours, each with the other zones' labels hanging below it
+  // (none on the top line, which has no label of its own).
+  const hourRows = useMemo(
     () =>
-      secondaryZones.length === 0
-        ? null
-        : Array.from({ length: 24 }, (_, hour) =>
-            secondaryHourLabels(firstDay, hour, timeZone, secondaryZones),
-          ),
+      Array.from({ length: 24 }, (_, hour) => ({
+        hour,
+        zones:
+          secondaryZones.length === 0 || hour === 0
+            ? null
+            : secondaryZones.map((zone) => ({
+                label: zoneHourLabel(firstDay, hour, timeZone, zone),
+                zone,
+              })),
+      })),
     [firstDay, timeZone, secondaryZones],
   );
   // Primary first: the cities over the gutter, with one zone none at all.
@@ -328,7 +336,7 @@ export function DayTimeline({
     });
   };
 
-  const strip = useMemo(() => bufferedDays(days[0]!, days.length, buffer), [days, buffer]);
+  const strip = useMemo(() => bufferedDays(days[0], days.length, buffer), [days, buffer]);
   const shaded = useShadedWeekdays();
   const weekendColumns = useMemo(
     () =>
@@ -488,7 +496,7 @@ export function DayTimeline({
   // it only stops a swipe still settling, whose commit would otherwise
   // move on from the new page. A swipe's own page change moved the first
   // day by exactly the columns it reported.
-  const firstIso = days[0]!.toString();
+  const firstIso = days[0].toString();
   // Another page, or the lane collapsing or growing past its cap, starts
   // the lane at its top (a collapse left scrolled down would show blank
   // rows it no longer scrolls back from); one that scrolls shows its
@@ -503,7 +511,7 @@ export function DayTimeline({
       laneScrollRef.current?.flashScrollIndicators();
     }
   }, [laneScrolls, firstIso, measured]);
-  const rendered = useRef({ columns: swiped.columns, count: days.length, first: days[0]! });
+  const rendered = useRef({ columns: swiped.columns, count: days.length, first: days[0] });
   useLayoutEffect(() => {
     const previous = rendered.current;
     const first = Temporal.PlainDate.from(firstIso);
@@ -697,14 +705,17 @@ export function DayTimeline({
                 {weekendBands('weekend-band')}
               </View>
             )}
-            {Array.from({ length: 24 }, (_, hour) => (
+            {hourRows.map(({ hour, zones }) => (
               <View key={hour} style={[styles.hourRow, { top: hour * HOUR_HEIGHT }]}>
                 {/* The primary hour sits on its line; the other zones hang
                     below it, one line each, in their header's shades. */}
                 <View style={[styles.hourLabels, { width: gutter - 12 }]}>
                   <Text
                     maxFontSizeMultiplier={BOX_FONT_SCALE}
-                    style={[styles.hourLabel, secondaryLabels && { color: zoneColor(colors, 0) }]}
+                    style={[
+                      styles.hourLabel,
+                      secondaryZones.length > 0 && { color: zoneColor(colors, 0) },
+                    ]}
                   >
                     {hour === 0
                       ? ''
@@ -712,18 +723,18 @@ export function DayTimeline({
                           hour: 'numeric',
                         })}
                   </Text>
-                  {secondaryLabels && hour > 0 ? (
+                  {zones ? (
                     <View testID={`hour-secondary-${hour}`}>
-                      {secondaryLabels[hour]!.map((label, zoneIndex) => (
+                      {zones.map(({ label, zone }, zoneIndex) => (
                         <Text
-                          key={secondaryZones[zoneIndex]}
+                          key={zone}
                           maxFontSizeMultiplier={BOX_FONT_SCALE}
                           numberOfLines={1}
                           style={[
                             styles.hourLabelSecondary,
                             { color: zoneColor(colors, zoneIndex + 1) },
                           ]}
-                          testID={`hour-secondary-${hour}-${zoneSlug(secondaryZones[zoneIndex]!)}`}
+                          testID={`hour-secondary-${hour}-${zoneSlug(zone)}`}
                         >
                           {label}
                         </Text>

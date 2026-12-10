@@ -40,52 +40,27 @@ export interface PeriodTimes {
  * share the finder's preset bounds, so a phrase lights the preset up.
  * German "morgen" is left out on purpose — folded, it is also "tomorrow".
  */
-const PERIODS: ReadonlyArray<{
-  readonly names: string;
-  readonly period: Period;
-  readonly times: PeriodTimes;
-}> = [
-  {
-    names: 'breakfast|fruhstuck',
-    period: 'breakfast',
-    times: { earliestTime: '07:00', latestTime: '10:00', startTime: '08:00' },
-  },
-  {
-    names: 'brunch',
-    period: 'brunch',
-    times: { earliestTime: '10:00', latestTime: '13:00', startTime: '11:00' },
-  },
-  {
-    names: String.raw`lunch(?:time)?|mittag\w*`,
-    period: 'lunch',
-    times: { earliestTime: '11:30', latestTime: '14:00', startTime: '12:30' },
-  },
-  {
-    names: 'dinner|supper|abendessen',
-    period: 'dinner',
-    times: { earliestTime: '18:00', latestTime: '21:00', startTime: '19:00' },
-  },
-  {
-    names: 'mornings?|vormittags?',
-    period: 'morning',
-    times: { earliestTime: '08:00', latestTime: '12:00', startTime: '09:00' },
-  },
-  {
-    names: 'afternoons?|nachmittags?',
-    period: 'afternoon',
-    times: { earliestTime: '12:00', latestTime: '17:00', startTime: '14:00' },
-  },
-  {
-    names: 'evenings?|tonight|abends?|feierabend|after work|nach der arbeit',
-    period: 'evening',
-    times: { earliestTime: '17:00', latestTime: '21:00', startTime: '18:00' },
-  },
-  {
-    names: 'nights?|nachts?',
-    period: 'night',
-    times: { earliestTime: '19:00', latestTime: '23:00', startTime: '20:00' },
-  },
+const PERIODS: ReadonlyArray<{ readonly names: string; readonly period: Period }> = [
+  { names: 'breakfast|fruhstuck', period: 'breakfast' },
+  { names: 'brunch', period: 'brunch' },
+  { names: String.raw`lunch(?:time)?|mittag\w*`, period: 'lunch' },
+  { names: 'dinner|supper|abendessen', period: 'dinner' },
+  { names: 'mornings?|vormittags?', period: 'morning' },
+  { names: 'afternoons?|nachmittags?', period: 'afternoon' },
+  { names: 'evenings?|tonight|abends?|feierabend|after work|nach der arbeit', period: 'evening' },
+  { names: 'nights?|nachts?', period: 'night' },
 ];
+
+const PERIOD_TIMES: Readonly<Record<Period, PeriodTimes>> = {
+  afternoon: { earliestTime: '12:00', latestTime: '17:00', startTime: '14:00' },
+  breakfast: { earliestTime: '07:00', latestTime: '10:00', startTime: '08:00' },
+  brunch: { earliestTime: '10:00', latestTime: '13:00', startTime: '11:00' },
+  dinner: { earliestTime: '18:00', latestTime: '21:00', startTime: '19:00' },
+  evening: { earliestTime: '17:00', latestTime: '21:00', startTime: '18:00' },
+  lunch: { earliestTime: '11:30', latestTime: '14:00', startTime: '12:30' },
+  morning: { earliestTime: '08:00', latestTime: '12:00', startTime: '09:00' },
+  night: { earliestTime: '19:00', latestTime: '23:00', startTime: '20:00' },
+};
 
 /** The meal or part of the day the phrase names, if any. */
 export const periodOf = (phrase: string): Period | undefined => {
@@ -93,8 +68,7 @@ export const periodOf = (phrase: string): Period | undefined => {
   return PERIODS.find((entry) => new RegExp(`\\b(?:${entry.names})\\b`).test(text))?.period;
 };
 
-export const periodTimes = (period: Period): PeriodTimes =>
-  PERIODS.find((entry) => entry.period === period)!.times;
+export const periodTimes = (period: Period): PeriodTimes => PERIOD_TIMES[period];
 
 // --- Number words ---------------------------------------------------------
 
@@ -102,7 +76,7 @@ export const periodTimes = (period: Period): PeriodTimes =>
  * German "ein" is not here — "um ein paar Dinge" names no time — and is
  * read only right before "Uhr".
  */
-const NUMBER_WORDS = {
+const NUMBER_WORDS: Readonly<Record<string, number>> = {
   acht: 8,
   drei: 3,
   eight: 8,
@@ -127,13 +101,13 @@ const NUMBER_WORDS = {
   zehn: 10,
   zwei: 2,
   zwolf: 12,
-} as const;
+};
 
 /** The number words a length or a count may be said in, as a pattern (shared with `extras.ts`). */
 export const NUMBER_WORD = Object.keys(NUMBER_WORDS).join('|');
 
 /** Number words a length is written in, beyond the clock's one to twelve. */
-const LENGTH_WORDS = {
+const LENGTH_WORDS: Readonly<Record<string, number>> = {
   dreissig: 30,
   eighteen: 18,
   fifteen: 15,
@@ -157,14 +131,14 @@ const LENGTH_WORDS = {
   twenty: 20,
   vierzig: 40,
   zwanzig: 20,
-} as const;
+};
 export const LENGTH_WORD = Object.keys(LENGTH_WORDS)
   .sort((left, right) => right.length - left.length)
   .join('|');
 /** "twenty-five", "twenty five", "fünfundzwanzig": tens and ones as one number. */
 export const COMPOUND_NUMBER =
   '(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[- ](?:one|two|three|four|five|six|seven|eight|nine)|(?:ein|zwei|drei|vier|funf|sechs|sieben|acht|neun)und(?:zwanzig|dreissig|vierzig|funfzig|sechzig)';
-const TENS = {
+const TENS: Readonly<Record<string, number>> = {
   dreissig: 30,
   eighty: 80,
   fifty: 50,
@@ -178,7 +152,7 @@ const TENS = {
   twenty: 20,
   vierzig: 40,
   zwanzig: 20,
-} as const;
+};
 
 /** A quantity as said: digits (a decimal comma allowed), a number word, a compound, or an article for one. */
 export const quantityOf = (token: string): number => {
@@ -188,18 +162,13 @@ export const quantityOf = (token: string): number => {
     // English says the tens first, German the ones ("fünfundzwanzig").
     const tens = first in TENS ? first : second;
     const ones = tens === first ? second : first;
-    return (
-      (TENS[tens as keyof typeof TENS] ?? 0) +
-      (ones === 'ein' ? 1 : (NUMBER_WORDS[ones as keyof typeof NUMBER_WORDS] ?? 0))
-    );
+    return (TENS[tens] ?? 0) + (ones === 'ein' ? 1 : (NUMBER_WORDS[ones] ?? 0));
   }
-  if (token in LENGTH_WORDS) {
-    return LENGTH_WORDS[token as keyof typeof LENGTH_WORDS];
-  }
-  if (token in NUMBER_WORDS) {
-    return NUMBER_WORDS[token as keyof typeof NUMBER_WORDS];
-  }
-  return /^(?:an?|eine?[nrs]?)$/.test(token) ? 1 : Number(token.replace(',', '.'));
+  return (
+    LENGTH_WORDS[token] ??
+    NUMBER_WORDS[token] ??
+    (/^(?:an?|eine?[nrs]?)$/.test(token) ? 1 : Number(token.replace(',', '.')))
+  );
 };
 
 // --- Days -----------------------------------------------------------------
