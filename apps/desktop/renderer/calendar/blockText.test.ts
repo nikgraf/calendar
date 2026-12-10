@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clearPixels, headIsHeld, headOffset, heldHeadZ, isCompact, layerZ } from './blockText.ts';
+import {
+  clearPixels,
+  headIsHeld,
+  headOffset,
+  heldHeadZ,
+  isCompact,
+  layerZ,
+  OVER_BLOCKS_Z,
+} from './blockText.ts';
 
 const HOUR = 48;
 const minutes = (count: number) => count / (24 * 60);
@@ -71,6 +79,15 @@ describe('headOffset', () => {
 
   it('never leaves the rail', () => {
     expect(headOffset(20 * HOUR, 0, rail, 36)).toBe(4 * HOUR - 36);
+  });
+});
+
+describe('OVER_BLOCKS_Z', () => {
+  it('is over every block, however deep its layer, and under a selected one', () => {
+    for (const layer of [0, 5, 8, 9, 40]) {
+      expect(OVER_BLOCKS_Z).toBeGreaterThanOrEqual(layerZ(layer));
+    }
+    expect(OVER_BLOCKS_Z).toBeLessThan(10);
   });
 });
 

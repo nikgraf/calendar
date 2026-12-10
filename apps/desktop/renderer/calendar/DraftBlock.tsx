@@ -8,7 +8,7 @@ import {
 import type { DraftOccurrence } from '@calendar/app-state';
 import { useCallback, type CSSProperties } from 'react';
 import { pressOn } from '../ui/pressOn.ts';
-import { clearPixels, isCompact, layerZ } from './blockText.ts';
+import { clearPixels, isCompact, layerZ, OVER_BLOCKS_Z } from './blockText.ts';
 import { TaskCheckMark } from './TaskCheck.tsx';
 import { TaskLines, taskLines } from './TaskLines.tsx';
 import { useTint } from './tint.ts';
@@ -309,7 +309,7 @@ export function DraftTrace({
   return (
     <div
       aria-label={label.replace('Was', 'Was:')}
-      className="pointer-events-none absolute inset-x-0.5 z-[5] overflow-hidden rounded-event border border-dashed px-1.5 py-0.5"
+      className="pointer-events-none absolute inset-x-0.5 overflow-hidden rounded-event border border-dashed px-1.5 py-0.5"
       data-draft={occurrence.draftId}
       data-draft-start={occurrence.startTime}
       data-item={occurrence.item}
@@ -320,6 +320,7 @@ export function DraftTrace({
         color: tint.text,
         height: Math.max(((endMinute - startMinute) / 60) * hourHeight, 14),
         top: (startMinute / 60) * hourHeight,
+        zIndex: OVER_BLOCKS_Z,
       }}
     >
       <p className="truncate text-[10px] leading-4 opacity-80">{label}</p>

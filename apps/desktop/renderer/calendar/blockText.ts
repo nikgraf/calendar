@@ -68,3 +68,9 @@ export const heldHeadZ = (lane: number): number => 15 - Math.min(lane, 4);
  * line of a rail that starts while it runs.
  */
 export const layerZ = (layer: number): number => Math.min(layer, 8) + 1;
+
+/**
+ * Over every block, however deep its layer, and under a selected one:
+ * where a draft's trace is drawn, which no stored block may hide.
+ */
+export const OVER_BLOCKS_Z = layerZ(Number.POSITIVE_INFINITY);

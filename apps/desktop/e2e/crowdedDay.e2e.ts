@@ -432,7 +432,40 @@ describe('a crowded day', () => {
     expect(await cdp.evaluate(overlappingPairs, BLOCKS)).toBeGreaterThan(0);
   });
 
-  // The last two move an event each.
+  // The last three change an event each.
+  it('keeps a held head in place while its long event is resized', async () => {
+    const { cdp } = app;
+    await resize(app, 560);
+    try {
+      await cdp.locate(head('next-workshop'));
+      // 15:30 at the top: the start is out of view, the end at 17:00 in it.
+      const start = await cdp.evaluate(scrollGridTo, 15.5 * HOUR_HEIGHT);
+      await cdp.waitUntil(held, head('next-workshop'));
+      const before = await cdp.evaluate(boxOf, head('next-workshop'));
+      const line = await cdp.evaluate(boxOf, '[data-testid="timed-event-next-workshop"]');
+      const edge = { x: Math.round((line.left + line.right) / 2), y: Math.round(line.bottom - 3) };
+      await cdp.mouse('mousePressed', edge.x, edge.y);
+      await cdp.mouse('mouseMoved', edge.x, edge.y + 6);
+      await cdp.mouse('mouseMoved', edge.x, edge.y + HOUR_HEIGHT / 2);
+      await cdp.waitUntilRendered(() => true);
+      // Half an hour longer, and the head still where it was held: it says the new end.
+      const during = await cdp.evaluate(boxOf, head('next-workshop'));
+      await cdp.mouse('mouseReleased', edge.x, edge.y + HOUR_HEIGHT / 2);
+      // Looked at after the release: a failed look must not leave the
+      // drag open for the retry to start inside.
+      expect(during.top).toBeCloseTo(before.top, 0);
+      await waitFor(async () => {
+        const row = (await readEvents(app.userDataDir)).find(
+          (event) => event.id === 'next-workshop',
+        );
+        return row?.endUtc === besideAt(17, 30);
+      });
+      await cdp.evaluate(scrollGridTo, start);
+    } finally {
+      await resize(app, 900);
+    }
+  });
+
   it('moves a long event by its held head, the head under the pointer', async () => {
     const { cdp } = app;
     await resize(app, 560);
@@ -449,8 +482,9 @@ describe('a crowded day', () => {
       // An hour down, the head with it: it does not stay behind at the top.
       await cdp.waitUntilRendered(() => true);
       const during = await cdp.evaluate(boxOf, head('next-offsite'));
-      expect(during.top - before.top).toBeCloseTo(HOUR_HEIGHT, -1);
       await cdp.mouse('mouseReleased', grab.x, grab.y + HOUR_HEIGHT);
+      // Looked at after the release, as above.
+      expect(during.top - before.top).toBeCloseTo(HOUR_HEIGHT, -1);
       await waitFor(async () => {
         const moved = (await readEvents(app.userDataDir)).find((row) => row.id === 'next-offsite');
         return moved?.startUtc === besideAt(15, 0);

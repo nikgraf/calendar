@@ -423,7 +423,9 @@ export function TimedEventBlock({
           endUtc={previewEnd}
           eventId={event.id}
           fill={railFill}
-          grabbedAt={dragging ? headGrab : null}
+          // Only a move takes the head along. A resize leaves the rail's
+          // start where it is, and the held head goes on saying the new end.
+          grabbedAt={dragging?.mode === 'move' ? headGrab : null}
           head={box.head}
           hourHeight={hourHeight}
           look={look}
