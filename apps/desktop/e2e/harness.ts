@@ -777,7 +777,8 @@ export class Cdp {
    * element into the middle of its container — on CI the week grid can
    * land scrolled differently, leaving early-morning blocks under the sticky
    * header — and hit-tests the final point so transient overlays retry
-   * instead of clicking through to the wrong element.
+   * instead of clicking through to the wrong element. Waits while a column
+   * slides (`data-sliding`, `ui/SlidingColumn.tsx`): the grid moves with it.
    *
    * `avoid`: a selector for parts of the element the point must not land
    * on (a task chip's checkbox button); the point then moves along the
@@ -789,6 +790,11 @@ export class Cdp {
   ): Promise<{ x: number; y: number }> {
     return this.waitForValue(
       ($, selector: string, index: number, atBottom: boolean, avoid: string | null) => {
+        // A sidebar, the panel or Today sliding moves the grid beside it:
+        // measured mid-slide, a point is off by the time it is clicked.
+        if ($.has('[data-sliding]')) {
+          return null;
+        }
         // The element's horizontal span left once the viewport and every
         // clipping ancestor's content box (scrollbars excluded) cut it.
         const visibleSpan = (el: Element) => {
