@@ -15,8 +15,13 @@ export default {
   workspaces: {
     '.': {
       entry: ['scripts/**/*.{ts,mjs}', 'brand/preview/*.js'],
-      // macOS's own tool, run by brand:build.
-      ignoreBinaries: ['iconutil'],
+      ignoreBinaries: [
+        // The user's Codex CLI, whose app-server install-agent-tooling asks
+        // to approve the hook it installs.
+        'codex',
+        // macOS's own tool, run by brand:build.
+        'iconutil',
+      ],
       ignoreDependencies: [
         // The tsconfig.base.json plugin's name, which @effect/tsgo's language
         // server answers to: no package of that name is installed.

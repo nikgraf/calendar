@@ -624,6 +624,20 @@ Oxlint's rules that fit and why the rest stay off.
   `@effect-diagnostics-next-line` directive is read by the lint, the
   server and the hook; an `oxlint-disable` naming an `effecttsgo/` rule
   hides it from the lint only, and the test fails on one.
+- **A session that starts above the checkouts loads neither.** T3 starts
+  Claude Code and Codex in the workspace folder holding `calendar/` and
+  its worktrees, where no folder is trusted: the repo's plugin and
+  `.codex/hooks.json` never load there. `node
+  scripts/install-agent-tooling.ts`, once per machine and again after
+  `scripts/agent-tooling/` changes, installs both per user: the plugin in
+  `~/.claude/skills/effect-language-service/` (a user-level plugin loads
+  without trust), whose `launch.ts` starts the relay of the session's
+  folder, its `calendar/`, or the sibling checkout that changed it last;
+  and the hook in `~/.codex/hooks.json`, whose `hook.ts` runs each
+  touched checkout's own hook. Codex runs a user hook only once approved
+  for its current hash: the installer approves it through `codex
+  app-server` (`hooks/list`, then `config/batchWrite` to `hooks.state`,
+  as `/hooks` does), so editing `hooks.json` by hand revokes it.
 - **`useLatest`** (`packages/app-state/src/latest.ts`) exists because
   writing `ref.current = value` during render fails the React Compiler
   rules below.

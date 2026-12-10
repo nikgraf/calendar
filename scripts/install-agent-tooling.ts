@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/**
+ * Installs the agents' Effect checks per user, for sessions that start
+ * above the calendar checkouts (T3 starts Claude Code and Codex in the
+ * workspace folder holding `calendar/` and its worktrees), where the
+ * repo's own plugin and hook never load: Claude Code's language server as
+ * a user-level plugin, and Codex's `PostToolUse` hook in the user's
+ * `hooks.json`, approved. Run it again after either file changes. The
+ * contents are in scripts/agentTooling.ts.
+ *
+ *   node scripts/install-agent-tooling.ts
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import {
+  CLAUDE_PLUGIN,
+  claudeLspConfig,
+  claudePluginManifest,
+  withCodexHook,
+} from './agentTooling.ts';
+import { isRecord } from './isRecord.ts';
+
+const here = join(import.meta.dirname, 'agent-tooling');
+const writeJson = (path: string, value: unknown) => {
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+};
+const onPath = (command: string) => spawnSync('which', [command]).status === 0;
+
+const installClaude = () => {
+  const plugin = join(homedir(), '.claude', 'skills', CLAUDE_PLUGIN);
+  mkdirSync(join(plugin, '.claude-plugin'), { recursive: true });
+  writeJson(join(plugin, '.claude-plugin', 'plugin.json'), claudePluginManifest);
+  writeJson(join(plugin, '.lsp.json'), claudeLspConfig);
+  copyFileSync(join(here, 'claude-launch.ts'), join(plugin, 'launch.ts'));
+  console.log(`Claude Code: the language server is installed in ${plugin}.`);
+  console.log('  A running session picks it up after /reload-plugins or a restart.');
+};
+
+/** Codex's app-server, for the hook list and the trust write `/hooks` makes. */
+const appServer = () => {
+  const server = spawn('codex', ['app-server'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const waiting = new Map<number, (message: Record<string, unknown>) => void>();
+  let next = 0;
+  createInterface({ input: server.stdout }).on('line', (line) => {
+    const message: unknown = JSON.parse(line);
+    if (isRecord(message) && typeof message['id'] === 'number') {
+      waiting.get(message['id'])?.(message);
+      waiting.delete(message['id']);
+    }
+  });
+  const request = (method: string, params: unknown) =>
+    new Promise<Record<string, unknown>>((answer) => {
+      next += 1;
+      waiting.set(next, answer);
+      server.stdin.write(`${JSON.stringify({ id: next, method, params })}\n`);
+    });
+  const notify = (method: string) => {
+    server.stdin.write(`${JSON.stringify({ method })}\n`);
+  };
+  return { close: () => server.kill(), notify, request };
+};
+
+const approveCodexHook = async (hookPath: string) => {
+  const server = appServer();
+  try {
+    await server.request('initialize', {
+      clientInfo: { name: 'install-agent-tooling', title: 'install-agent-tooling', version: '1' },
+    });
+    server.notify('initialized');
+    const listed = await server.request('hooks/list', { cwds: [process.cwd()] });
+    const result = listed['result'];
+    const data = isRecord(result) && Array.isArray(result['data']) ? result['data'] : [];
+    const ours = data
+      .flatMap((entry): ReadonlyArray<unknown> =>
+        isRecord(entry) && Array.isArray(entry['hooks']) ? entry['hooks'] : [],
+      )
+      .filter(isRecord)
+      .filter((hook) => hook['command'] === `node ${JSON.stringify(hookPath)}`);
+    const key = ours[0]?.['key'];
+    const hash = ours[0]?.['currentHash'];
+    if (ours.length !== 1 || typeof key !== 'string' || typeof hash !== 'string') {
+      throw new Error(`Codex lists ${ours.length} hooks running ${hookPath}, not one`);
+    }
+    if (ours[0]?.['trustStatus'] === 'trusted') {
+      return;
+    }
+    const written = await server.request('config/batchWrite', {
+      edits: [
+        {
+          keyPath: 'hooks.state',
+          mergeStrategy: 'upsert',
+          value: { [key]: { trusted_hash: hash } },
+        },
+      ],
+      reloadUserConfig: true,
+    });
+    if (written['error'] !== undefined) {
+      throw new Error(`Codex refused the approval: ${JSON.stringify(written['error'])}`);
+    }
+  } finally {
+    server.close();
+  }
+};
+
+const installCodex = async () => {
+  const codexHome = process.env['CODEX_HOME'] ?? join(homedir(), '.codex');
+  const hookPath = join(codexHome, 'effect-diagnostics', 'hook.ts');
+  mkdirSync(join(codexHome, 'effect-diagnostics'), { recursive: true });
+  copyFileSync(join(here, 'codex-hook.ts'), hookPath);
+  const hooksFile = join(codexHome, 'hooks.json');
+  const existing: unknown = existsSync(hooksFile)
+    ? JSON.parse(readFileSync(hooksFile, 'utf8'))
+    : undefined;
+  writeJson(hooksFile, withCodexHook(existing, hookPath));
+  await approveCodexHook(hookPath);
+  console.log(`Codex: the hook is installed in ${hooksFile} and approved.`);
+  console.log('  Editing hooks.json revokes the approval: run this again after.');
+};
+
+if (onPath('claude')) {
+  installClaude();
+} else {
+  console.log('Claude Code is not on PATH: skipped.');
+}
+if (onPath('codex')) {
+  await installCodex();
+} else {
+  console.log('Codex is not on PATH: skipped.');
+}
