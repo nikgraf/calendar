@@ -35,6 +35,32 @@ describe('withCodexHook', () => {
     expect(withCodexHook(once, HOOK)).toBe(once);
   });
 
+  it('brings an older install of the hook up to date and keeps its neighbours', () => {
+    const older = {
+      hooks: {
+        PostToolUse: [
+          {
+            hooks: [
+              { command: 'lint.sh', type: 'command' },
+              { command: `node "${HOOK}"`, timeout: 60, type: 'command' },
+            ],
+            matcher: '^apply_patch$',
+          },
+        ],
+      },
+    };
+    expect(withCodexHook(older, HOOK)).toEqual({
+      hooks: {
+        PostToolUse: [
+          {
+            hooks: [{ command: 'lint.sh', type: 'command' }, codexHandler(HOOK)],
+            matcher: '^apply_patch$',
+          },
+        ],
+      },
+    });
+  });
+
   it('quotes the path, so a folder with a space still runs', () => {
     expect(codexHandler('/Users/a b/hook.ts').command).toBe('node "/Users/a b/hook.ts"');
   });

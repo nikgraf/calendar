@@ -9,10 +9,13 @@
  * For each checkout the patch touched, it hands the hook's input unchanged
  * to that checkout's `scripts/effect-diagnostics-hook.ts`, which checks
  * only its own files, and joins what they report under each checkout's path.
+ * It leaves out a checkout whose own hook Codex already runs (a session
+ * started in a trusted checkout, its hook approved).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 const HOOK = 'scripts/effect-diagnostics-hook.ts';
 
@@ -49,23 +52,61 @@ const checkouts = new Set(
   ),
 );
 
-const reports = [...checkouts].flatMap((checkout) => {
-  const run = spawnSync(process.execPath, [join(checkout, HOOK)], {
-    encoding: 'utf8',
-    input: raw,
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  const out = run.stdout.trim();
-  if (out === '') {
-    return run.error === undefined && run.status === 0
-      ? []
-      : [
-          `In ${checkout}: the check could not run (${(run.error?.message ?? run.stderr).trim().slice(0, 300) || 'no output'})`,
-        ];
+/** One `[header]` section of Codex's config.toml, as text. */
+const configText = (() => {
+  try {
+    return readFileSync(
+      join(process.env['CODEX_HOME'] ?? join(homedir(), '.codex'), 'config.toml'),
+      'utf8',
+    );
+  } catch {
+    return '';
   }
-  const context = field(field(JSON.parse(out), 'hookSpecificOutput'), 'additionalContext');
-  return typeof context === 'string' ? [`In ${checkout}:\n${context}`] : [];
-});
+})();
+const section = (header: string): string | undefined => {
+  const start = configText.indexOf(`[${header}]`);
+  if (start === -1) {
+    return undefined;
+  }
+  const end = configText.indexOf('\n[', start + header.length + 2);
+  return configText.slice(start, end === -1 ? undefined : end);
+};
+
+/**
+ * Whether Codex already runs the checkout's own hook (`.codex/hooks.json`):
+ * the session started inside the checkout, Codex trusts it as a project,
+ * and the hook has an approval. Then this one stays out of it, or each
+ * patch would be checked twice.
+ */
+const ownHookRuns = (checkout: string) =>
+  !relative(checkout, cwd).startsWith('..') &&
+  existsSync(join(checkout, '.codex', 'hooks.json')) &&
+  /trust_level\s*=\s*"trusted"/.test(section(`projects.${JSON.stringify(checkout)}`) ?? '') &&
+  /trusted_hash/.test(
+    section(
+      `hooks.state.${JSON.stringify(`${join(checkout, '.codex', 'hooks.json')}:post_tool_use:0:0`)}`,
+    ) ?? '',
+  );
+
+const reports = [...checkouts]
+  .filter((checkout) => !ownHookRuns(checkout))
+  .flatMap((checkout) => {
+    const run = spawnSync(process.execPath, [join(checkout, HOOK)], {
+      encoding: 'utf8',
+      input: raw,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    const out = run.stdout.trim();
+    if (out === '') {
+      return run.error === undefined && run.status === 0
+        ? []
+        : [
+            `In ${checkout}: the check could not run (${(run.error?.message ?? run.stderr).trim().slice(0, 300) || 'no output'})`,
+          ];
+    }
+    const context = field(field(JSON.parse(out), 'hookSpecificOutput'), 'additionalContext');
+    return typeof context === 'string' ? [`In ${checkout}:\n${context}`] : [];
+  });
 
 if (reports.length > 0) {
   process.stdout.write(

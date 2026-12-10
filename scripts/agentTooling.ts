@@ -46,10 +46,16 @@ const handlersOf = (group: unknown): ReadonlyArray<unknown> => {
   return Array.isArray(hooks) ? hooks : [];
 };
 
+const runsHook = (handler: unknown, hookPath: string) =>
+  isRecord(handler) &&
+  typeof handler['command'] === 'string' &&
+  handler['command'].includes(hookPath);
+
 /**
- * Codex's `hooks.json` with the hook added once after `apply_patch`: every
- * other event, group and handler stays as it was, and a second install
- * changes nothing. A handler that runs the same file counts as the hook.
+ * Codex's `hooks.json` with the hook after `apply_patch`, once: every
+ * other event, group and handler stays as it was. A handler that runs the
+ * same file is the hook, brought up to date with `codexHandler` (so a
+ * second install of the same version changes nothing).
  */
 export const withCodexHook = (existing: unknown, hookPath: string): Record<string, unknown> => {
   const document = isRecord(existing) ? existing : {};
@@ -57,22 +63,24 @@ export const withCodexHook = (existing: unknown, hookPath: string): Record<strin
   const postToolUse: ReadonlyArray<unknown> = Array.isArray(events['PostToolUse'])
     ? events['PostToolUse']
     : [];
+  const current = codexHandler(hookPath);
   const installed = postToolUse.some((group) =>
-    handlersOf(group).some(
-      (handler) =>
-        isRecord(handler) &&
-        typeof handler['command'] === 'string' &&
-        handler['command'].includes(hookPath),
-    ),
+    handlersOf(group).some((handler) => runsHook(handler, hookPath)),
   );
-  if (installed) {
+  const updated = installed
+    ? postToolUse.map((group) =>
+        isRecord(group) && handlersOf(group).some((handler) => runsHook(handler, hookPath))
+          ? {
+              ...group,
+              hooks: handlersOf(group).map((handler) =>
+                runsHook(handler, hookPath) ? current : handler,
+              ),
+            }
+          : group,
+      )
+    : [...postToolUse, { hooks: [current], matcher: '^apply_patch$' }];
+  if (JSON.stringify(updated) === JSON.stringify(postToolUse)) {
     return document;
   }
-  return {
-    ...document,
-    hooks: {
-      ...events,
-      PostToolUse: [...postToolUse, { hooks: [codexHandler(hookPath)], matcher: '^apply_patch$' }],
-    },
-  };
+  return { ...document, hooks: { ...events, PostToolUse: updated } };
 };
