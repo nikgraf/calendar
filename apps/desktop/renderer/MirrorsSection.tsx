@@ -34,7 +34,7 @@ import {
   Temporal,
   withMirrorPreset,
 } from '@calendar/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Dialog } from './Dialog.tsx';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
 import {
@@ -255,8 +255,10 @@ function MirrorEditor({
   // stands. Keyed by the draft it was computed for, so a stale answer is
   // never shown for the draft of the moment.
   const previewKey = issue === undefined ? JSON.stringify(definitionOf(draft, 0)) : undefined;
+  // The key is the draft's serialisation; the draft itself would re-run this on every render.
+  const draftDefinition = useEffectEvent(() => definitionOf(draft, 0));
   useEffect(() => {
-    const definition = previewKey === undefined ? undefined : definitionOf(draft, 0);
+    const definition = previewKey === undefined ? undefined : draftDefinition();
     if (definition === undefined || previewKey === undefined) {
       return;
     }
@@ -271,8 +273,6 @@ function MirrorEditor({
       live = false;
       clearTimeout(handle);
     };
-    // The key is the draft's serialisation; the draft itself would re-run this on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewKey, mutations]);
   const preview = previewed !== null && previewed.key === previewKey ? previewed.result : null;
 

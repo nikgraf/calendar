@@ -1131,7 +1131,7 @@ describe('the fake Google: repeating events', () => {
     putSeriesWithExceptions(google);
     return Effect.gen(function* () {
       const client = yield* GoogleCalendarClient;
-      const list = (calendarId: string, syncToken?: string | undefined) =>
+      const list = (calendarId: string, syncToken?: string) =>
         Effect.map(
           client.listEvents({ accountId: 'acc-1', calendarId, params: { syncToken } }),
           (page) => ({

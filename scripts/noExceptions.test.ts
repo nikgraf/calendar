@@ -4,17 +4,23 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 
 /**
- * The complexity cap (`vite.config.ts`) has no exceptions, and a disable
- * directive that names the rule would be one the lint itself accepts.
- * This reads every tracked source file and fails on such a directive.
+ * Rules with no exceptions, where a disable directive that names one
+ * would be an exception the lint itself accepts. This reads every tracked
+ * source file and fails on such a directive.
+ * - `complexity`: a function past the cap is split along a seam it names.
+ * - `exhaustive-deps` (React's, under either plugin name): an effect that
+ *   runs on fewer values than it reads says so with `useEffectEvent`,
+ *   which reads the latest of the rest; a dependency left out by hand is
+ *   how a stale value creeps in.
  */
+const RULES = /\b(?:complexity|exhaustive-deps)\b/;
 const root = join(import.meta.dirname, '..');
 
 /** A disable directive: the whole comment, since a block one may list its rules over several lines. */
 const DIRECTIVE =
   /\/\/\s*(?:eslint|oxlint)-disable[^\n]*|\/\*\s*(?:eslint|oxlint)-disable[\s\S]*?\*\//g;
 
-/** Every directive in a tracked source file that names the rule, as `path: directive`. */
+/** Every directive in a tracked source file that names one of them, as `path: directive`. */
 const switchedOff = (): ReadonlyArray<string> => {
   const listed = spawnSync(
     'git',
@@ -36,13 +42,13 @@ const switchedOff = (): ReadonlyArray<string> => {
     .flatMap((path) =>
       [...readFileSync(join(root, path), 'utf8').matchAll(DIRECTIVE)]
         // What follows ` -- ` is the reason, not a rule.
-        .filter(([directive]) => /\bcomplexity\b/.test(directive.split(/\s--\s/)[0] ?? ''))
+        .filter(([directive]) => RULES.test(directive.split(/\s--\s/)[0] ?? ''))
         .map(([directive]) => `${path}: ${directive}`),
     );
 };
 
-describe('complexity cap', () => {
-  it('is never switched off by a directive', () => {
+describe('rules with no exceptions', () => {
+  it('are never switched off by a directive', () => {
     expect(switchedOff()).toEqual([]);
   });
 });

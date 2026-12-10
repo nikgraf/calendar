@@ -414,6 +414,15 @@ was cut (pruned 2026-11-17).
   helper (a `!` by another name), and the rules in tests (1,610 findings
   that would fail the test anyway). Scripts run from a `scripts/`-only
   checkout keep their own copy of `isRecord`.
+- **Effects name their trigger; fewer lint exceptions** (2026-12-10, #444)
+  — an effect lists only what triggers it and reads the rest through
+  `useEffectEvent`; a disable of `exhaustive-deps` fails a test, as one
+  of `complexity` does. `no-unused-vars` checks arguments (@nkzw's
+  `'none'` let a dead prop through). Rejected: `prefer-tag-over-role`
+  (it misreads custom widgets built on ARIA) and
+  `jsx-no-constructed-context-values` (the desktop's React Compiler
+  covers it). Open: the React Compiler on iOS, and Tab reaching chips in
+  the week view's hidden buffer days.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review

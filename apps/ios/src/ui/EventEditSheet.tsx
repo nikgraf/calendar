@@ -873,15 +873,18 @@ export function EventEditSheet({
   // form is what there is to work with, once — the Assistant says why and
   // is a tap away. Not for the Create lesson, whose demo is the Assistant.
   const answered = useRef(false);
+  const firstAnswer = useEffectEvent(() => {
+    if (status !== 'ready' && steps.of === 0 && !demo) {
+      switcher.snap('form');
+    }
+  });
+  // The first answer only.
   useEffect(() => {
     if (status === null || answered.current) {
       return;
     }
     answered.current = true;
-    if (status !== 'ready' && steps.of === 0 && !demo) {
-      switcher.snap('form');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the first answer only
+    firstAnswer();
   }, [status]);
   // The demo went on until the model came: the banner says it is here.
   const demoed = useLatched(demo);

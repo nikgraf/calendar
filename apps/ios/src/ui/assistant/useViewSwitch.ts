@@ -1,4 +1,11 @@
-import { createContext, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import {
+  createContext,
+  useEffectEvent,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { type HostInstance, type ScrollViewInstance, useWindowDimensions } from 'react-native';
 import {
   Easing,
@@ -157,7 +164,7 @@ export const useViewSwitch = (initial: EditorView) => {
 
   // The flight under way: a turn round is another (and runs again).
   const flight = state.kind === 'flight' ? `${state.from}>${state.to}` : undefined;
-  useLayoutEffect(() => {
+  const start = useEffectEvent(() => {
     if (state.kind !== 'flight') {
       return;
     }
@@ -199,7 +206,12 @@ export const useViewSwitch = (initial: EditorView) => {
         },
       ),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a flight is handled once, when it starts or turns round
+  });
+  // A flight is handled once, when it starts or turns round.
+  useLayoutEffect(() => {
+    if (flight !== undefined) {
+      start();
+    }
   }, [flight]);
 
   // The conversation goes first, the form comes in behind it.

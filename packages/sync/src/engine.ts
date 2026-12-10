@@ -170,7 +170,7 @@ export interface SyncEngineShape {
    */
   readonly exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   /** Starts the polling scheduler (initial pass + every 90s) in the scope. */
-  readonly start: Effect.Effect<void, never, never>;
+  readonly start: Effect.Effect<void>;
   /** Full pass over every account; failures are logged, not thrown. */
   readonly syncAll: Effect.Effect<void>;
   /**

@@ -111,7 +111,7 @@ export const convertSourceOf = (
 export const appendLink = (
   description: string | undefined,
   link: string | undefined,
-  location?: string | undefined,
+  location?: string,
 ): string | undefined =>
   link && !(description ?? '').includes(link) && !(location ?? '').includes(link)
     ? [description, link].filter(Boolean).join('\n\n')
