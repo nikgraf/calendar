@@ -5,8 +5,9 @@ import type { PageKit } from './page.ts';
 
 // A day with six things going on at once. In a week's column, six columns
 // would be slivers: the long events step aside into rails at the column's
-// left edge and the rest overlap, a later block over the earlier ones. In
-// the day view the same day has the room for plain columns.
+// left edge, each a line with its words in a head at its start, and the
+// rest overlap, a later block over the earlier ones. In the day view the
+// same day has the room for plain columns.
 
 const HOUR_HEIGHT = 48;
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -93,6 +94,8 @@ const seed = {
 };
 
 const block = (id: string): string => `[data-testid="timed-event-${id}"]`;
+/** A rail's head: its words, and the part of it wide enough to aim at. */
+const head = (id: string): string => `[data-testid="event-head-${id}"]`;
 const BLOCKS = '[data-testid^="timed-event-evt-"]';
 
 // A type alias, not an interface: only that has the index signature a page value needs.
@@ -123,6 +126,16 @@ const blockAtHeadOf = ($: PageKit, selector: string): string => {
   return (
     document
       .elementFromPoint(rect.left + 6, rect.top + 6)
+      ?.closest<HTMLElement>('[data-testid^="timed-event-"]')?.dataset.testid ?? ''
+  );
+};
+
+/** The test id of the block drawn a little inside `selector`'s top right corner. */
+const blockAtRightOf = ($: PageKit, selector: string): string => {
+  const rect = $.el(selector)!.getBoundingClientRect();
+  return (
+    document
+      .elementFromPoint(rect.right - 8, rect.top + 6)
       ?.closest<HTMLElement>('[data-testid^="timed-event-"]')?.dataset.testid ?? ''
   );
 };
@@ -162,6 +175,17 @@ const overlappingPairs = ($: PageKit, selector: string): number => {
   return pairs;
 };
 
+/** Whether a rail's head is held at the top of the view. */
+const held = ($: PageKit, selector: string): boolean => $.el(selector)?.dataset.held === '';
+
+/** Scrolls the week's grid to `top`; where it was before. */
+const scrollGridTo = ($: PageKit, top: number): number => {
+  const scroller = $.el('[data-testid="week-scroller"]');
+  const before = scroller?.scrollTop ?? 0;
+  scroller?.scrollTo({ top });
+  return before;
+};
+
 const kinds = ($: PageKit, selector: string) => $.all(selector).map((el) => el.dataset.kind ?? '');
 
 /** ⌘N: a new item, open on the Assistant. */
@@ -172,21 +196,25 @@ const commandN = () => {
 const overlap = (a: Box, b: Box): boolean =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
+/** The window at the spec's width and this height. */
+const resize = (app: App, height: number): Promise<unknown> =>
+  app.cdp.send('Emulation.setDeviceMetricsOverride', {
+    deviceScaleFactor: 1,
+    height,
+    mobile: false,
+    width: 1280,
+  });
+
 describe('a crowded day', () => {
   let app: App;
   beforeAll(async () => {
     app = await launchApp(seed, { model: 'fixture' });
     // A pinned viewport: macOS keeps a window inside the screen, so a
     // requested size depends on the machine. At 1280 the Today panel is
-    // open and a week's column is about 89 points: rails with titles (the
-    // harness cannot aim at a 6-point stripe), and an afternoon too narrow
-    // for columns, so it overlaps.
-    await app.cdp.send('Emulation.setDeviceMetricsOverride', {
-      deviceScaleFactor: 1,
-      height: 900,
-      mobile: false,
-      width: 1280,
-    });
+    // open and a week's column is about 89 points: rails with heads (the
+    // harness cannot aim at a line a few points wide, so it aims at the
+    // head), and a day too narrow for columns, so it overlaps.
+    await resize(app, 900);
     await app.cdp.waitUntil(($, selector, count) => $.count(selector) === count, BLOCKS, 16);
     await app.cdp.waitUntil(($, selector) => {
       const width = $.el(selector)?.getBoundingClientRect().width ?? 0;
@@ -199,33 +227,81 @@ describe('a crowded day', () => {
 
   it('gives the long event others start inside a rail in the week view', async () => {
     const { cdp } = app;
-    await cdp.locate(block('evt-workshops'));
+    await cdp.locate(head('evt-workshops'));
     const rail = await cdp.evaluate(boxOf, block('evt-workshops'));
     expect(rail.kind).toBe('rail');
-    // As tall as its hours, and no wider than a line of its title.
+    // As tall as its hours, and a line: no room for words.
     expect(rail.bottom - rail.top).toBeCloseTo(6.25 * HOUR_HEIGHT, 0);
-    expect(rail.right - rail.left).toBeLessThanOrEqual(20);
+    expect(rail.right - rail.left).toBeLessThanOrEqual(15);
     // What starts inside it sits beside it, not under it.
     const beside = await cdp.evaluate(boxOf, block('evt-sync'));
     expect(beside.kind).toBe('block');
     expect(beside.left).toBeGreaterThanOrEqual(rail.right);
   });
 
+  it('starts a rail with its words in a head joined to the line', async () => {
+    const { cdp } = app;
+    await cdp.locate(head('evt-session'));
+    const rail = await cdp.evaluate(boxOf, block('evt-session'));
+    const words = await cdp.evaluate(boxOf, head('evt-session'));
+    // One shape: the head starts where the line does, at its top left corner.
+    expect(words.top).toBeCloseTo(rail.top, 0);
+    expect(words.left).toBeCloseTo(rail.left, 0);
+    expect(words.right).toBeGreaterThan(rail.right + 30);
+    expect(await cdp.evaluate(($, selector) => $.text(selector), head('evt-session'))).toContain(
+      'Summit: Prototype session',
+    );
+    expect(await cdp.evaluate(held, head('evt-session'))).toBe(false);
+  });
+
+  it('keeps a head at the top of the view while its event runs past', async () => {
+    const { cdp } = app;
+    // A window short enough for the grid to scroll the morning out of view;
+    // the next tests get the spec's window back whatever happens here.
+    await resize(app, 560);
+    try {
+      await cdp.locate(head('evt-session'));
+      // 10:15: the 10:00 blocks, two layers up, pass under the heads.
+      const start = await cdp.evaluate(scrollGridTo, 10.25 * HOUR_HEIGHT);
+      await cdp.waitUntil(held, head('evt-session'));
+      const scroller = await cdp.evaluate(boxOf, '[data-testid="week-scroller"]');
+      const first = await cdp.evaluate(boxOf, head('evt-workshops'));
+      const second = await cdp.evaluate(boxOf, head('evt-session'));
+      // The first lane's head at the view's top edge, the second's under it.
+      expect(first.top).toBeCloseTo(scroller.top, 0);
+      expect(second.top).toBeCloseTo(first.bottom, 0);
+      // On top of what passes under it, out to its right end.
+      expect(await cdp.evaluate(blockAtRightOf, head('evt-session'))).toBe(
+        'timed-event-evt-session',
+      );
+      // Back at the start it sits at its rail's top again.
+      await cdp.evaluate(scrollGridTo, start);
+      await cdp.waitUntil(
+        ($, selector) => $.el(selector)?.dataset.held === undefined,
+        head('evt-session'),
+      );
+      const rail = await cdp.evaluate(boxOf, block('evt-session'));
+      expect((await cdp.evaluate(boxOf, head('evt-session'))).top).toBeCloseTo(rail.top, 0);
+    } finally {
+      await resize(app, 900);
+    }
+  });
+
   it('lays a later block over the earlier ones and leaves their heads clear', async () => {
     const { cdp } = app;
-    await cdp.locate(block('evt-talk'));
-    const earlier = await cdp.evaluate(boxOf, block('evt-apply'));
-    const later = await cdp.evaluate(boxOf, block('evt-talk'));
+    await cdp.locate(block('evt-invoice'));
+    const earlier = await cdp.evaluate(boxOf, block('evt-sync'));
+    const later = await cdp.evaluate(boxOf, block('evt-invoice'));
     expect(overlap(earlier, later)).toBe(true);
     expect(later.left).toBeGreaterThan(earlier.left);
     // The later one is on top where they meet; the earlier one's title is not under it.
-    expect(await cdp.evaluate(blockAtHeadOf, block('evt-talk'))).toBe('timed-event-evt-talk');
-    expect(await cdp.evaluate(blockAtHeadOf, block('evt-apply'))).toBe('timed-event-evt-apply');
+    expect(await cdp.evaluate(blockAtHeadOf, block('evt-invoice'))).toBe('timed-event-evt-invoice');
+    expect(await cdp.evaluate(blockAtHeadOf, block('evt-sync'))).toBe('timed-event-evt-sync');
   });
 
-  it('opens a rail like any block', async () => {
+  it('opens a rail from its head like any block', async () => {
     const { cdp } = app;
-    await cdp.openInspector(block('evt-workshops'));
+    await cdp.openInspector(head('evt-workshops'));
     await cdp.waitUntil(($) => $.text('[data-testid="inspector-title"]') === 'Offsite workshops');
     await cdp.clickTestId('inspector-close');
     await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
@@ -270,25 +346,29 @@ describe('a crowded day', () => {
   // Last: it moves an event.
   it('raises a selected block over the one covering its end, so it can be resized', async () => {
     const { cdp } = app;
-    await cdp.locate(block('evt-apply'));
-    // Later blocks lie over the end of `apply`: its bottom edge is out of reach.
-    expect(await cdp.evaluate(blockAtFootOf, block('evt-apply'))).not.toBe('timed-event-evt-apply');
-    await cdp.openInspector(block('evt-apply'));
+    await cdp.locate(block('evt-defaults'));
+    // A later block lies over the end of `defaults`: its bottom edge is out of reach.
+    expect(await cdp.evaluate(blockAtFootOf, block('evt-defaults'))).not.toBe(
+      'timed-event-evt-defaults',
+    );
+    await cdp.openInspector(block('evt-defaults'));
     await cdp.waitUntil(
       ($, selector) => $.el(selector)?.dataset.selected === '',
-      block('evt-apply'),
+      block('evt-defaults'),
     );
-    expect(await cdp.evaluate(blockAtFootOf, block('evt-apply'))).toBe('timed-event-evt-apply');
+    expect(await cdp.evaluate(blockAtFootOf, block('evt-defaults'))).toBe(
+      'timed-event-evt-defaults',
+    );
 
-    // Its resize edge takes the drag: an hour longer, 13:15 to 16:15.
+    // Its resize edge takes the drag: an hour longer, 10:00 to 12:00.
     const foot = await cdp.evaluate(($, selector) => {
       const rect = $.el(selector)!.getBoundingClientRect();
       return { x: Math.round(rect.left + 6), y: Math.round(rect.bottom - 3) };
-    }, block('evt-apply'));
+    }, block('evt-defaults'));
     await cdp.drag(foot, { x: foot.x, y: foot.y + HOUR_HEIGHT });
     await waitFor(async () => {
-      const apply = (await readEvents(app.userDataDir)).find((row) => row.id === 'evt-apply');
-      return apply?.endUtc === todayAt(16, 15);
+      const defaults = (await readEvents(app.userDataDir)).find((row) => row.id === 'evt-defaults');
+      return defaults?.endUtc === todayAt(12, 0);
     });
   });
 });

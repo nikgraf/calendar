@@ -1874,41 +1874,71 @@ details, or Custom), so a calendar can be shared without the details.
 
 ## Day-column layout (core `layout/dayGrid.ts`)
 
-`layoutDayColumn(boxes, columnWidth)` places a day's timed events, timed
-reminders and (on the desktop) drafts. It is pure and shared; the desktop
-measures the strip's viewport (`WeekView`), iOS passes the column width
-it already has. A width of 0 (not measured yet) lays out as plain
-columns.
+`layoutDayColumn(boxes, columnWidth, headMinutes)` places a day's timed
+events, timed reminders and (on the desktop) drafts. It is pure and
+shared; the desktop measures the strip's viewport (`WeekView`), iOS passes
+the column width it already has. A width of 0 (not measured yet) lays out
+as plain columns.
 
 - **Columns**: overlapping boxes form clusters; each box takes the
-  leftmost column free at its start and grows into the free columns to
-  its right.
+  leftmost column free for it and grows into the free columns to its
+  right.
 - **Rails**: while a cluster's columns would be narrower than 68 pt, its
   longest event of two hours or more that another box starts inside
   leaves the columns for a lane at the column's left edge, and the rest
   share what is left. Lanes are reused once a rail ends; together they
-  take at most two fifths of the column. A rail is 22 pt wide from a
-  200-pt column up, 15 pt from 80 pt up (`kind: 'rail'`, the title set on
-  its side), and a 6-pt `stripe` without words below that. A draft never
-  becomes one (`keepsColumn`), and has no stacking of its own: an event
-  that starts inside it lies over it like over any block.
+  take at most two fifths of the column. A rail is a line 15 pt wide from
+  an 80-pt column up (`kind: 'rail'`), and a 6-pt `stripe` below that. A
+  day with more long events than fit at 15 pt draws every lane 8 pt wide
+  instead, so they all fit. The rails come back in the order they start.
+  A draft never becomes one (`keepsColumn`).
+- **Heads**: a rail has no room for words, so its event starts as a block
+  among the others, `headMinutes` long, that holds them (`box.head`; a
+  stripe has none). The apps ask for 45 minutes: two lines of title and
+  one of time at their hour heights. A head is laid out like any block,
+  with two differences: in its row it chooses its column first, so it
+  stands leftmost, and it then reaches back to its own lane (`joined`),
+  which makes head and line one shape. When two rails start together only
+  the one in the lane next to the blocks is joined; the other's head
+  stands beside it.
 - **Overlap**: a cluster still too narrow is not split further. Boxes
   whose starts are less than 30 minutes apart share the width; a box
   that starts later lies one `layer` over the ones it starts inside,
-  indented 12, 8 or 4 pt per layer by the same three widths (never past
+  indented 12, 8 or 4 pt per layer by the column's width (never past
   half the room). `clearHeight` is how much of a box no later one
-  covers, and the list comes back in paint order.
+  covers, and the blocks come back in paint order.
 
 The blocks draw from that: `TimedEventBlock` (desktop) and
 `DraggableEventBlock` (iOS) wrap the title into the clear height and
 show the time only where it still fits (a wrapping flex column: a line
 without room wraps into a second, clipped column instead of being cut),
-draw a rail's title rotated, and set a block that lies over others apart
-with a line in the column's own color. A rail or stripe is the same
-item with the same click, drag and resize. On the desktop the selected
-block comes to the top, so a block covered at its end can still be
-resized; iOS has no selection on the grid and no such way (#400). `apps/desktop/e2e/crowdedDay.e2e.ts`
-drives a day six abreast in both views.
+and set a block that lies over others apart with a line in the column's
+own color. Every block and head carries its layer as its z-index, since
+a head is drawn with its rail but lies between the blocks' layers. A
+rail, its head or a stripe is the same item with the same click and
+drag; a rail resizes by its line's bottom edge.
+
+**A head stays in view.** Scrolled past its rail's start, a head stays at
+the top of the grid until the rail ends, over everything that passes
+under it and about as wide as its words; a second lane's head is held one
+row lower. On the desktop the head is `position: sticky` inside its rail
+(which is why the strip's viewport clips with `overflow-x: clip`: a
+hidden overflow would make it the scroller the head keeps to), and a
+scroll listener tells it only that it is held (`headIsHeld`), for its
+stacking and width. On iOS the head is a view of its own beside the line,
+moved by the grid's scroll offset on the UI thread (`headTravel`). A
+head that stands apart from its line at the start comes back to it while
+held.
+
+A timed reminder takes `TIMED_TASK_LAYOUT_MINUTES` (45) in the layout and
+is drawn that tall: its box, and its title beside the box and on under
+it, two lines or the one a block lying over it leaves clear. A calendar
+mirror's copy of a reminder keeps its own length (30 minutes).
+
+On the desktop the selected block comes to the top, so a block covered
+at its end can still be resized; iOS has no selection on the grid and no
+such way (#400). `apps/desktop/e2e/crowdedDay.e2e.ts` drives a day six
+abreast in both views.
 
 ## Time-grid gestures
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { blockHeights, HOUR_HEIGHT } from './timelineLayout.ts';
+import { blockHeights, headTravel, heldHeadWidth, HOUR_HEIGHT } from './timelineLayout.ts';
 
 const minutes = (count: number) => count / (24 * 60);
 
@@ -16,5 +16,45 @@ describe('blockHeights', () => {
     // were only the height floored, the block would read as covered.
     const heights = blockHeights({ clearHeight: minutes(15), height: minutes(15) });
     expect(heights).toEqual({ clearHeight: 22, height: 22 });
+  });
+});
+
+describe('headTravel', () => {
+  // A rail from 9:00 to 13:00, its head 42 pt tall.
+  const rail = { height: 4 * HOUR_HEIGHT, top: 9 * HOUR_HEIGHT };
+
+  it("leaves the head at its rail's start while that is in view", () => {
+    expect(headTravel(8 * HOUR_HEIGHT, 0, rail, 42)).toBe(0);
+    expect(headTravel(9 * HOUR_HEIGHT, 0, rail, 42)).toBe(0);
+  });
+
+  it('takes the head along once the grid has scrolled past the start', () => {
+    expect(headTravel(10 * HOUR_HEIGHT, 0, rail, 42)).toBe(HOUR_HEIGHT);
+  });
+
+  it("holds a second lane's head a row lower, so it starts moving a row sooner", () => {
+    expect(headTravel(9 * HOUR_HEIGHT - 42, 42, rail, 42)).toBe(0);
+    expect(headTravel(9 * HOUR_HEIGHT, 42, rail, 42)).toBe(42);
+  });
+
+  it('never takes the head out of its rail', () => {
+    expect(headTravel(20 * HOUR_HEIGHT, 0, rail, 42)).toBe(4 * HOUR_HEIGHT - 42);
+  });
+});
+
+describe('heldHeadWidth', () => {
+  it('is about as wide as the words', () => {
+    expect(heldHeadWidth('Prototype session and demos', { most: 300, rest: 60 }, 1)).toBeCloseTo(
+      27 * 7 + 12,
+    );
+  });
+
+  it('keeps room for the time under a short title', () => {
+    expect(heldHeadWidth('Lunch', { most: 300, rest: 60 }, 1)).toBeCloseTo(16 * 7 + 12);
+  });
+
+  it('is never narrower than at the start or wider than the column leaves', () => {
+    expect(heldHeadWidth('Lunch', { most: 300, rest: 200 }, 1)).toBe(200);
+    expect(heldHeadWidth('Prototype session and demos', { most: 120, rest: 60 }, 1)).toBe(120);
   });
 });

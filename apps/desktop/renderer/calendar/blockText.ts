@@ -18,3 +18,24 @@ export const clearPixels = (
 
 /** Too little clear head for a second line under the title. */
 export const isCompact = (clearPx: number): boolean => clearPx < COMPACT_BELOW;
+
+/**
+ * How long a rail's head is: two lines of title and one of time are 36
+ * pixels, three quarters of an hour at the grid's hour height.
+ */
+export const HEAD_MINUTES = 45;
+
+/**
+ * Whether a rail's head is held at the top of the view: the grid has
+ * scrolled past the rail's start and not yet past its end. `pin` is how
+ * far below the view's top edge the head is held (a second lane's head
+ * sits under the first's).
+ */
+export const headIsHeld = (
+  scrollTop: number,
+  pin: number,
+  rail: { readonly bottom: number; readonly top: number },
+): boolean => scrollTop + pin > rail.top + 0.5 && scrollTop + pin < rail.bottom;
+
+/** A block's place in the column's stacking: its layer, under whatever is selected or dragged. */
+export const layerZ = (layer: number): number => Math.min(layer, 9);

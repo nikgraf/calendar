@@ -1,6 +1,6 @@
 import { meetingUrl } from '../meeting.ts';
 import { isDeclinedBySelf, isMarkedFree } from '../scheduling/busy.ts';
-import { TIMED_TASK_LAYOUT_MINUTES, taskCalendarDate } from '../taskTiming.ts';
+import { taskCalendarDate } from '../taskTiming.ts';
 import { addDaysToPlainDate, plainDateToUtcMs, toZonedDateTime } from '../time/convert.ts';
 import { Temporal } from '../time/temporal.ts';
 import type { EventRecord, TaskRecord } from '../types.ts';
@@ -67,6 +67,13 @@ export const googleEventMirrorItem = (
 
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 
+/**
+ * How long a timed reminder's copy is in the destination calendar. Its
+ * own number, apart from the grid's slot for a reminder: changing a copy's
+ * length would rewrite every copy that exists.
+ */
+const TIMED_TASK_COPY_MINUTES = 30;
+
 const withDueIn = <T extends TaskRecord & { readonly dueUtc?: number | undefined }>(
   task: T,
   timeZone: string,
@@ -116,7 +123,7 @@ export const taskMirrorItem = (
     return {
       ...shared,
       allDay: false,
-      endUtc: startUtc + TIMED_TASK_LAYOUT_MINUTES * 60_000,
+      endUtc: startUtc + TIMED_TASK_COPY_MINUTES * 60_000,
       startUtc,
     };
   }

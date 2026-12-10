@@ -71,6 +71,12 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 - **VoiceOver reads "add, Forward" on a row**: an accessible row reads the
   labels of the SF Symbol images inside it. Wrap the symbols in a view
   with `accessibilityElementsHidden`.
+- **Text that runs beside a box and on under it**: put an empty inline
+  `View` of the box's width first in the `Text` and draw the box over it
+  (`TimedTaskBlock.tsx`). Follow the spacer with a word joiner (U+2060):
+  a first word too long for the rest of that line otherwise moves down
+  whole, the line holds only the spacer, iOS draws it no taller than the
+  spacer, and the title lands on the box.
 
 ## Gestures, Reanimated and the React Compiler
 
@@ -128,6 +134,13 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   the Fabric mount, so keep resets out of render-driven paths.
 - Worklets must not default a parameter to a module binding: see
   effect-v4-notes.md → Misc.
+- **"'SpreadElement' as to-be workletized argument is not supported for
+  object hooks"** (Metro, at bundle time; the unit tests and `tsc` pass):
+  a gesture hook's object was built with a spread. The worklets plugin
+  marks only functions written inside the object literal a hook is called
+  with. Two gestures that share handlers name them, give each its own
+  `'worklet'` directive, and pass them in two literals
+  (`DraggableEventBlock.tsx`).
 
 ## expo-router and react-native-screens
 
@@ -446,6 +459,19 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   `nothingToSchedule`.
 
 ## Electron (desktop)
+
+- **A `position: sticky` element never sticks.** An ancestor between it
+  and the scroller has `overflow: hidden` (or `auto`), which makes that
+  ancestor the scroll container the element keeps to. Clip with
+  `overflow: clip` instead, which is no scroll container (the week
+  strip's viewport: `WeekView.tsx`).
+- **A sticky element is always a stacking context**, so its z-index
+  counts among its container's siblings only if no ancestor in between
+  is one too, and a sticky child can never be told by CSS alone that it
+  is stuck in a way that changes its own z-index (a `scroll-state`
+  container query styles descendants only). A head that must lie under
+  some siblings at rest and over all of them while stuck hears it from a
+  scroll listener (`useHeld` in `TimedEventBlock.tsx`).
 
 - **A run hangs at the first token read or saved key.** A SecurityAgent
   dialog ("… wants to use … Safe Storage") is waiting: npm's Electron is

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clearPixels, isCompact } from './blockText.ts';
+import { clearPixels, headIsHeld, isCompact, layerZ } from './blockText.ts';
 
 const HOUR = 48;
 const minutes = (count: number) => count / (24 * 60);
@@ -24,5 +24,34 @@ describe('isCompact', () => {
     // The covered draft above: its time line would sit under the event.
     expect(isCompact(clearPixels({ clearHeight: minutes(30) }, 84, HOUR))).toBe(true);
     expect(isCompact(clearPixels({ clearHeight: minutes(40) }, 84, HOUR))).toBe(false);
+  });
+});
+
+describe('headIsHeld', () => {
+  // A rail from 9:00 to 13:00.
+  const rail = { bottom: 13 * HOUR, top: 9 * HOUR };
+
+  it("is not held while the rail's start is in view", () => {
+    expect(headIsHeld(8 * HOUR, 0, rail)).toBe(false);
+    expect(headIsHeld(9 * HOUR, 0, rail)).toBe(false);
+  });
+
+  it('is held once the grid has scrolled past the start, until the rail ends', () => {
+    expect(headIsHeld(9 * HOUR + 1, 0, rail)).toBe(true);
+    expect(headIsHeld(12.5 * HOUR, 0, rail)).toBe(true);
+    expect(headIsHeld(13 * HOUR, 0, rail)).toBe(false);
+  });
+
+  it("holds a second lane's head a row lower, so a row sooner", () => {
+    expect(headIsHeld(9 * HOUR - 36, 36, rail)).toBe(false);
+    expect(headIsHeld(9 * HOUR - 35, 36, rail)).toBe(true);
+  });
+});
+
+describe('layerZ', () => {
+  it('is the layer, and stays under a selected block', () => {
+    expect(layerZ(0)).toBe(0);
+    expect(layerZ(3)).toBe(3);
+    expect(layerZ(40)).toBe(9);
   });
 });

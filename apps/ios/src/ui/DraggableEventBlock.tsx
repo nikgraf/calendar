@@ -7,7 +7,7 @@ import {
   formatZoneRange,
   type PositionedBox,
 } from '@calendar/core';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -20,12 +20,13 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { BOX_FONT_SCALE, useEventTint } from './theme.ts';
-import { pxToMinutes, SNAP_PX } from './timelineLayout.ts';
+import { headTravel, heldHeadWidth, pxToMinutes, SNAP_PX } from './timelineLayout.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 
 /**
@@ -43,10 +44,31 @@ const RESIZE_EDGE = 16;
 /** The title's line heights, before the text size setting scales them. */
 const TITLE_LINE = 17;
 const TITLE_LINE_COMPACT = 13;
-/** The rail's title: its size, and the narrowest rail it is drawn in at that size. */
-const RAIL_TEXT = 11;
-const RAIL_TEXT_SMALL = 10;
-const WIDE_RAIL = 20;
+/** A head's lines: two of title, one of time. */
+const HEAD_TITLE_LINE = 13;
+/** Below this width, in points, a head gives its time's line to the title. */
+const NARROW_HEAD = 48;
+
+/**
+ * A rail's head in points, as the column places it: where the event's
+ * words are, at the rail's top.
+ */
+export interface HeadPlace {
+  /** How much of it, from its top, no later block lies over. */
+  readonly clearHeight: number;
+  /** The column's own color: the line around a head that lies over others. */
+  readonly ground: string;
+  readonly height: number;
+  /** It starts at its rail's left edge: head and line draw as one shape. */
+  readonly joined: boolean;
+  readonly layer: number;
+  readonly left: number;
+  /** The widest it may be, held: from the rail to the column's edge. */
+  readonly most: number;
+  /** How far below the view's top it is held: a second lane's head sits under the first's. */
+  readonly pin: number;
+  readonly width: number;
+}
 
 /**
  * How many lines of title fit in the `room` no later block covers, inside
@@ -69,8 +91,10 @@ const snapPx = (px: number): number => {
  * The title wraps into the room no later block covers, and the time
  * follows only where it still fits. On a crowded day the layout hands a
  * long event a rail instead (`kind`): the same item with the same
- * gestures, as tall as its hours, its title on its side, or none where
- * the rail is a stripe.
+ * gestures, a line as tall as its hours with its words in a head at its
+ * start, or none where the rail is a stripe. The head is a view of its
+ * own beside the line, so it can lie between the blocks' layers; scrolled
+ * past the start it stays at the top of the view until the rail ends.
  */
 export function DraggableEventBlock({
   clearHeight,
@@ -78,8 +102,10 @@ export function DraggableEventBlock({
   compact,
   edgeScroll,
   event,
+  head,
   height,
   kind,
+  layer,
   layerGap,
   left,
   onCommitMove,
@@ -98,8 +124,12 @@ export function DraggableEventBlock({
   compact: boolean;
   edgeScroll: EdgeScroll;
   event: EventRecord;
+  /** A rail's head; none for a block or a stripe. */
+  head: HeadPlace | null;
   height: number;
   kind: PositionedBox['kind'];
+  /** How many blocks deep it lies over earlier ones: its place in the column's stacking. */
+  layer: number;
   /** The column's color when the block lies over earlier ones: a line of it sets the block apart. */
   layerGap: string | null;
   left: DimensionValue;
@@ -244,37 +274,61 @@ export function DraggableEventBlock({
   // move: a pan that took the bottom edge at once won the touch from the
   // ScrollView, and on a short block the edge is much of the block.
   const drawnHeight = Math.max(height - 2, SNAP_PX);
+  // The handlers are named, and say they are worklets themselves: the
+  // line's pan and the head's share them, and the worklets plugin only
+  // marks functions written inside a gesture's own object (it refuses a
+  // spread there).
+  const onActivate = (start: { readonly absoluteY: number }) => {
+    'worklet';
+    begin(onEdge.value ? RESIZE : MOVE, start.absoluteY);
+  };
+  const onDeactivate = (end: { readonly canceled: boolean; readonly translationY: number }) => {
+    'worklet';
+    if (dragging.value === 0) {
+      return;
+    }
+    // A cancelled pan (the system took the touch) changes nothing.
+    if (end.canceled) {
+      goBack(drags.value);
+      return;
+    }
+    held.value = 1;
+    if (dragging.value === MOVE) {
+      scheduleOnRN(commitMove, travel(end.translationY), drags.value);
+    } else {
+      scheduleOnRN(commitResize, travel(end.translationY), drags.value);
+    }
+  };
+  const onFinalize = () => {
+    'worklet';
+    finish();
+  };
+  const onUpdate = (change: { readonly absoluteY: number; readonly translationY: number }) => {
+    'worklet';
+    update(change.translationY, change.absoluteY);
+  };
   const pan = usePanGesture({
     activateAfterLongPress: 250,
     enabled: draggable,
-    onActivate: (start) => {
-      begin(onEdge.value ? RESIZE : MOVE, start.absoluteY);
-    },
+    onActivate,
     onBegin: (down) => {
       onEdge.value = down.y >= drawnHeight - RESIZE_EDGE;
     },
-    onDeactivate: (end) => {
-      if (dragging.value === 0) {
-        return;
-      }
-      // A cancelled pan (the system took the touch) changes nothing.
-      if (end.canceled) {
-        goBack(drags.value);
-        return;
-      }
-      held.value = 1;
-      if (dragging.value === MOVE) {
-        scheduleOnRN(commitMove, travel(end.translationY), drags.value);
-      } else {
-        scheduleOnRN(commitResize, travel(end.translationY), drags.value);
-      }
+    onDeactivate,
+    onFinalize,
+    onUpdate,
+  });
+  // A head moves its event like the line does; it has no bottom edge to resize by.
+  const headPan = usePanGesture({
+    activateAfterLongPress: 250,
+    enabled: draggable && head !== null,
+    onActivate,
+    onBegin: () => {
+      onEdge.value = false;
     },
-    onFinalize: () => {
-      finish();
-    },
-    onUpdate: (change) => {
-      update(change.translationY, change.absoluteY);
-    },
+    onDeactivate,
+    onFinalize,
+    onUpdate,
   });
 
   const tint = useEventTint(color);
@@ -282,103 +336,231 @@ export function DraggableEventBlock({
   // What the words have: the part nothing covers, less the line a block
   // lying over this one draws around itself.
   const room = Math.min(height - 2, clearHeight - (clearHeight < height ? 1 : 0));
-  const railWidth = typeof width === 'number' ? width : 0;
   const animatedStyle = useAnimatedStyle(() => ({
     height: Math.max(height - 2 + extraHeight.value, SNAP_PX),
     shadowOpacity: lifted.value * 0.3,
     transform: [{ translateY: translateY.value }, { scale: 1 + lifted.value * 0.02 }],
-    zIndex: translateY.value !== 0 || lifted.value > 0 ? 10 : 0,
+    zIndex: translateY.value !== 0 || lifted.value > 0 ? 20 : Math.min(layer, 9),
   }));
 
+  // The head stays in view while its rail runs past: on the UI thread, with
+  // the scroll. React hears only that it is held, to give it its held shape.
+  const headHeight = head?.height ?? 0;
+  const pin = head?.pin ?? 0;
+  const headLayer = Math.min(head?.layer ?? 0, 9);
+  const travelled = useDerivedValue(() =>
+    head === null ? 0 : headTravel(edgeScroll.scrollY.value, pin, { height, top }, headHeight),
+  );
+  const [headHeld, setHeadHeld] = useState(false);
+  useAnimatedReaction(
+    () => travelled.value > 0.5,
+    (now, before) => {
+      if (now !== before) {
+        scheduleOnRN(setHeadHeld, now);
+      }
+    },
+  );
+  const headStyle = useAnimatedStyle(() => ({
+    shadowOpacity: lifted.value * 0.3,
+    transform: [
+      { translateY: translateY.value + travelled.value },
+      { scale: 1 + lifted.value * 0.02 },
+    ],
+    // Over everything while held; under a drag.
+    zIndex:
+      translateY.value !== 0 || lifted.value > 0 ? 20 : travelled.value > 0.5 ? 15 : headLayer,
+  }));
+  const lineWidth = typeof width === 'number' ? width : 0;
+  const lineLeft = typeof left === 'number' ? left : 0;
+  // What a rail says of itself; a block's own words say it.
+  const label =
+    kind === 'block'
+      ? ''
+      : `${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`;
+
   return (
-    <GestureDetector gesture={pan}>
-      <Animated.View
-        style={[
-          styles.eventBlock,
-          kind === 'stripe' && styles.stripe,
-          { backgroundColor: tint.fill, left, top, width },
-          layerGap !== null && { borderColor: layerGap, borderWidth: 1 },
-          styles.eventShadow,
-          animatedStyle,
-        ]}
-      >
-        {kind === 'block' ? (
-          // The whole block takes the tap, also where it shows again below
-          // a block lying over it; only the words keep to the clear room.
-          <Pressable
-            onPress={onPress}
-            style={[styles.eventPressable, compact && styles.eventPressableCompact]}
-          >
-            {/* A wrapping column: a line that no longer fits under the
+    <>
+      <GestureDetector gesture={pan}>
+        <Animated.View
+          style={[
+            styles.eventBlock,
+            kind === 'stripe' && styles.stripe,
+            { backgroundColor: tint.fill, left, top, width },
+            layerGap !== null && { borderColor: layerGap, borderWidth: 1 },
+            styles.eventShadow,
+            animatedStyle,
+          ]}
+        >
+          {kind === 'block' ? (
+            // The whole block takes the tap, also where it shows again below
+            // a block lying over it; only the words keep to the clear room.
+            <Pressable
+              onPress={onPress}
+              style={[styles.eventPressable, compact && styles.eventPressableCompact]}
+            >
+              {/* A wrapping column: a line that no longer fits under the
                 title wraps into a second column, which this clips, so no
                 line is ever cut in half. */}
-            <View style={[styles.eventText, { maxHeight: room - 4 }]}>
-              <Text
-                maxFontSizeMultiplier={BOX_FONT_SCALE}
-                numberOfLines={titleLines(room, compact, fontScale)}
-                style={[
-                  styles.eventTitle,
-                  compact && styles.eventTitleCompact,
-                  { color: tint.text },
-                ]}
-              >
-                {event.title}
-              </Text>
-              {!compact && room > 32 ? (
+              <View style={[styles.eventText, { maxHeight: room - 4 }]}>
                 <Text
                   maxFontSizeMultiplier={BOX_FONT_SCALE}
-                  numberOfLines={1}
-                  style={[styles.eventTime, { color: tint.text }]}
+                  numberOfLines={titleLines(room, compact, fontScale)}
+                  style={[
+                    styles.eventTitle,
+                    compact && styles.eventTitleCompact,
+                    { color: tint.text },
+                  ]}
                 >
-                  {formatClockTime(event.startUtc, timeZone)} –{' '}
-                  {formatClockTime(event.endUtc, timeZone)}
+                  {event.title}
                 </Text>
-              ) : null}
-              {!compact && secondaryZones.length > 0 && room > 50 ? (
-                <Text
-                  maxFontSizeMultiplier={BOX_FONT_SCALE}
-                  numberOfLines={1}
-                  style={[styles.eventZones, { color: tint.text }]}
-                  testID="event-secondary-times"
-                >
-                  {formatZoneRange(event.startUtc, event.endUtc, secondaryZones)}
-                </Text>
-              ) : null}
-            </View>
-          </Pressable>
-        ) : (
-          <Pressable
-            accessibilityLabel={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
-            accessibilityRole="button"
-            hitSlop={kind === 'stripe' ? 6 : 2}
-            onPress={onPress}
-            style={styles.railPressable}
+                {!compact && room > 32 ? (
+                  <Text
+                    maxFontSizeMultiplier={BOX_FONT_SCALE}
+                    numberOfLines={1}
+                    style={[styles.eventTime, { color: tint.text }]}
+                  >
+                    {formatClockTime(event.startUtc, timeZone)} –{' '}
+                    {formatClockTime(event.endUtc, timeZone)}
+                  </Text>
+                ) : null}
+                {!compact && secondaryZones.length > 0 && room > 50 ? (
+                  <Text
+                    maxFontSizeMultiplier={BOX_FONT_SCALE}
+                    numberOfLines={1}
+                    style={[styles.eventZones, { color: tint.text }]}
+                    testID="event-secondary-times"
+                  >
+                    {formatZoneRange(event.startUtc, event.endUtc, secondaryZones)}
+                  </Text>
+                ) : null}
+              </View>
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityElementsHidden={head !== null}
+              accessibilityLabel={label}
+              accessibilityRole="button"
+              hitSlop={kind === 'stripe' ? 6 : 2}
+              importantForAccessibility={head === null ? 'auto' : 'no-hide-descendants'}
+              onPress={onPress}
+              style={styles.railPressable}
+            />
+          )}
+        </Animated.View>
+      </GestureDetector>
+      {head === null ? null : (
+        <GestureDetector gesture={headPan}>
+          <Animated.View
+            style={[
+              styles.head,
+              head.joined ? styles.headJoined : null,
+              {
+                backgroundColor: tint.fill,
+                height: head.height - 2,
+                // A head that stands apart from its line at the start comes
+                // back to it once it is held.
+                left: headHeld && !head.joined ? lineLeft + lineWidth + 2 : head.left,
+                top,
+                width: headHeld
+                  ? heldHeadWidth(
+                      event.title,
+                      {
+                        most: head.joined ? head.most : head.most - lineWidth - 2,
+                        rest: head.joined ? head.width : 0,
+                      },
+                      fontScale,
+                    )
+                  : head.width,
+              },
+              styles.eventShadow,
+              headStyle,
+            ]}
+            testID={`event-head-${event.id}`}
           >
-            {kind === 'rail' ? (
-              // A line as long as the rail is tall, turned a quarter about
-              // its top left corner, which sits at the rail's top right.
-              <Text
-                maxFontSizeMultiplier={1}
-                numberOfLines={1}
+            <HeadWords
+              clear={headHeld ? head.height : head.clearHeight}
+              color={tint.text}
+              fontScale={fontScale}
+              label={label}
+              narrow={!headHeld && head.width < NARROW_HEAD}
+              onPress={onPress}
+              time={`${formatClockTime(event.startUtc, timeZone)} – ${formatClockTime(event.endUtc, timeZone)}`}
+              title={event.title}
+            />
+            {head.layer > 0 || headHeld ? (
+              // The gap to what it lies over, left out along its own line.
+              <View
+                pointerEvents="none"
                 style={[
-                  styles.railTitle,
-                  {
-                    color: tint.text,
-                    fontSize: railWidth >= WIDE_RAIL ? RAIL_TEXT : RAIL_TEXT_SMALL,
-                    height: railWidth,
-                    left: railWidth,
-                    lineHeight: railWidth,
-                    width: Math.max(height - 2, SNAP_PX),
-                  },
+                  styles.headGap,
+                  { borderColor: head.ground },
+                  head.joined
+                    ? { borderLeftWidth: 0, left: lineWidth }
+                    : { borderBottomLeftRadius: 6, borderTopLeftRadius: 6 },
                 ]}
-              >
-                {event.title}
-              </Text>
+              />
             ) : null}
-          </Pressable>
+          </Animated.View>
+        </GestureDetector>
+      )}
+    </>
+  );
+}
+
+/**
+ * A head's words: the title on up to two lines, then the time. A wrapping
+ * column, like a block's: a line that no longer fits wraps into a second
+ * column, which this clips. A head a few letters wide gives the time's
+ * line to the title.
+ */
+function HeadWords({
+  clear,
+  color,
+  fontScale,
+  label,
+  narrow,
+  onPress,
+  time,
+  title,
+}: {
+  /** How much of the head shows, from its top. */
+  clear: number;
+  color: string;
+  fontScale: number;
+  label: string;
+  narrow: boolean;
+  onPress: () => void;
+  time: string;
+  title: string;
+}) {
+  const room = clear - 4;
+  const lines = Math.floor(room / (HEAD_TITLE_LINE * fontScale));
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.headPressable}
+    >
+      <View style={[styles.eventText, { maxHeight: room }]}>
+        <Text
+          maxFontSizeMultiplier={BOX_FONT_SCALE}
+          numberOfLines={Math.max(1, Math.min(narrow ? 3 : 2, lines))}
+          style={[styles.headTitle, { color }]}
+        >
+          {title}
+        </Text>
+        {narrow ? null : (
+          <Text
+            maxFontSizeMultiplier={BOX_FONT_SCALE}
+            numberOfLines={1}
+            style={[styles.headTime, { color }]}
+          >
+            {time}
+          </Text>
         )}
-      </Animated.View>
-    </GestureDetector>
+      </View>
+    </Pressable>
   );
 }
 
@@ -430,17 +612,45 @@ const styles = StyleSheet.create({
     opacity: 0.7,
     width: '100%',
   },
+  head: {
+    borderRadius: 6,
+    position: 'absolute',
+  },
+  headGap: {
+    borderBottomRightRadius: 6,
+    borderTopRightRadius: 6,
+    borderWidth: 1,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  // One shape with its line: the line runs on from its bottom left corner.
+  headJoined: {
+    borderBottomLeftRadius: 0,
+    borderTopLeftRadius: 3,
+  },
+  // A point above and below: three lines are 38 points of the head's 40.
+  headPressable: {
+    flex: 1,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+  },
+  headTime: {
+    fontSize: 10,
+    lineHeight: 12,
+    opacity: 0.85,
+    width: '100%',
+  },
+  headTitle: {
+    fontSize: 11,
+    fontWeight: '600',
+    lineHeight: HEAD_TITLE_LINE,
+    width: '100%',
+  },
   railPressable: {
     flex: 1,
-    overflow: 'hidden',
-  },
-  railTitle: {
-    fontWeight: '600',
-    paddingHorizontal: 5,
-    position: 'absolute',
-    top: 0,
-    transform: [{ rotate: '90deg' }],
-    transformOrigin: 'top left',
   },
   stripe: {
     borderRadius: 2,

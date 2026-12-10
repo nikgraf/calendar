@@ -1,14 +1,16 @@
 import {
   type EventRecord,
+  type EventTint,
   formatClockTime,
   formatZoneRange,
   moveEventTimes,
   type PositionedBox,
+  type RailHead,
   resizeEventEnd,
 } from '@calendar/core';
-import { useCallback, useSyncExternalStore } from 'react';
+import { type RefObject, useCallback, useSyncExternalStore } from 'react';
 import { RepeatIcon, VideoIcon } from '../ui/icons.tsx';
-import { clearPixels, isCompact } from './blockText.ts';
+import { clearPixels, headIsHeld, isCompact, layerZ } from './blockText.ts';
 import { eventLook, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
@@ -24,29 +26,155 @@ const NARROW_BLOCK = 48;
  */
 export const LAYER_GAP = 'shadow-[0_0_0_1.5px_var(--day-surface)]';
 
+/** A head's title line (`leading-3`): it holds two, and a line of time under them. */
+const HEAD_LINE = 12;
+
 /**
- * A rail's title, set on its side: one line as wide as the rail, so it
- * runs down the rail's middle. `pt`/`pb`, not `py`: that one is
- * padding-block, which lies sideways in vertical text.
+ * Whether the grid has scrolled a rail's start out of view while the rail
+ * still runs: its head is held at the top then. Only a change of the
+ * answer re-renders the head, not every scroll.
  */
-function RailTitle({
-  declined,
+const useHeld = (
+  scrollerRef: RefObject<HTMLElement | null>,
+  pin: number,
+  rail: { readonly bottom: number; readonly top: number },
+): boolean => {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const scroller = scrollerRef.current;
+      scroller?.addEventListener('scroll', listener, { passive: true });
+      return () => scroller?.removeEventListener('scroll', listener);
+    },
+    [scrollerRef],
+  );
+  const { bottom, top } = rail;
+  const snapshot = useCallback(
+    () => headIsHeld(scrollerRef.current?.scrollTop ?? 0, pin, { bottom, top }),
+    [bottom, pin, scrollerRef, top],
+  );
+  return useSyncExternalStore(subscribe, snapshot);
+};
+
+/**
+ * A rail's head: the title and the time, where the event starts. Joined
+ * to its line it is one shape with it (the gap around it leaves the line
+ * out); a second head in the same row stands apart. It is sticky inside
+ * the rail: scrolled past the start it stays at the top of the view, on
+ * top of what passes under it and as wide as its words, until the rail
+ * ends.
+ */
+function EventHead({
+  box,
+  columnWidth,
+  dragging,
+  endUtc,
+  eventId,
+  head,
+  hourHeight,
+  look,
+  scrollerRef,
+  selected,
+  startUtc,
+  timeZone,
+  tint,
   title,
-  wide,
 }: {
-  declined: boolean;
+  box: PositionedBox;
+  columnWidth: number;
+  dragging: boolean;
+  endUtc: number;
+  eventId: string;
+  head: RailHead;
+  hourHeight: number;
+  look: ReturnType<typeof eventLook>;
+  scrollerRef: RefObject<HTMLElement | null>;
+  selected: boolean;
+  startUtc: number;
+  timeZone: string;
+  tint: EventTint;
   title: string;
-  /** A 22-point rail, in a roomy column; a week's is 15. */
-  wide: boolean;
 }) {
+  const dayPixels = 24 * hourHeight;
+  const height = head.height * dayPixels;
+  // The lanes' heads are held one under the other.
+  const pin = Math.round(box.left / box.width) * height;
+  const held = useHeld(scrollerRef, pin, {
+    bottom: (box.top + box.height) * dayPixels,
+    top: box.top * dayPixels,
+  });
+  const line = box.width * columnWidth - 2;
+  // A head that stands apart from its line at the start comes back to it
+  // once it is held: nothing is in its row's way there.
+  const inset = held && !head.joined ? line + 2 : (head.left - box.left) * columnWidth;
+  const rest = head.width * columnWidth - 3;
+  // A head a few letters wide gives its third line to the title too.
+  const narrow = !held && rest < NARROW_BLOCK;
+  // Held or dragged it lies on top; otherwise it shows what no later block covers.
+  const room = Math.max(
+    (held || dragging ? height : Math.min(height, head.clearHeight * dayPixels)) - 1,
+    HEAD_LINE,
+  );
+  const gap = selected ? 'ring-2 ring-primary' : head.layer > 0 || held ? LAYER_GAP : '';
   return (
-    <p
-      className={`h-full truncate pt-1.5 pb-1 font-medium [writing-mode:vertical-rl] ${
-        wide ? 'text-[11px] leading-5' : 'text-[10px] leading-[13px]'
-      } ${declined ? 'line-through' : ''}`}
+    <div
+      className={`sticky [interpolate-size:allow-keywords] motion-safe:transition-[width,margin-left] motion-safe:duration-150 ${
+        head.joined ? 'rounded-tl-sm rounded-r-event' : 'rounded-event'
+      }`}
+      data-held={held ? '' : undefined}
+      data-testid={`event-head-${eventId}`}
+      style={{
+        backgroundColor: tint.fill,
+        backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
+        height,
+        marginLeft: inset,
+        maxWidth: (1 - box.left) * columnWidth - inset - 3,
+        minWidth: rest,
+        top: pin,
+        width: held ? 'max-content' : rest,
+        // Over everything while held, a selected block included; under a drag.
+        zIndex: held ? 15 : layerZ(head.layer),
+      }}
     >
-      {title}
-    </p>
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute inset-y-0 right-0 group-focus-visible:ring-2 group-focus-visible:ring-focus ${gap} ${
+          head.joined
+            ? 'rounded-r-event [clip-path:inset(-3px_-3px_-3px_0)]'
+            : 'left-0 rounded-event'
+        }`}
+        style={head.joined ? { left: line } : undefined}
+      />
+      {/* The padding is outside the wrapping column: a line wrapped into
+          its second column would show in the column's own padding. */}
+      <div className="px-1 pt-px">
+        <div
+          className="flex flex-col flex-wrap content-start overflow-hidden"
+          style={{ height: room }}
+        >
+          <p
+            className={`w-full text-[11px] leading-3 font-medium ${look.declined ? 'line-through' : ''}`}
+          >
+            <span
+              className="overflow-hidden [-webkit-box-orient:vertical] [overflow-wrap:anywhere]"
+              style={{
+                display: '-webkit-box',
+                WebkitLineClamp: Math.max(
+                  1,
+                  Math.min(narrow ? 3 : 2, Math.floor(room / HEAD_LINE)),
+                ),
+              }}
+            >
+              {title}
+            </span>
+          </p>
+          {narrow ? null : (
+            <p className="w-full truncate text-[9px] leading-[11px] opacity-80">
+              {formatClockTime(startUtc, timeZone)} – {formatClockTime(endUtc, timeZone)}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -123,8 +251,9 @@ function BlockText({
  *
  * A block's title wraps into the room no later block covers; the time
  * follows only where it still fits. On a crowded day the layout hands a
- * long event a rail instead (`box.kind`): the same item, as tall as its
- * hours, with the title on its side, or none where the rail is a stripe.
+ * long event a rail instead (`box.kind`): the same item, a line as tall
+ * as its hours with its words in a head at its start (`EventHead`), or
+ * none where the rail is a stripe.
  */
 export function TimedEventBlock({
   box,
@@ -135,6 +264,7 @@ export function TimedEventBlock({
   hourHeight,
   onEventClick,
   readOnly,
+  scrollerRef,
   secondaryZones,
   selected,
   timeZone,
@@ -149,6 +279,8 @@ export function TimedEventBlock({
   onEventClick: (event: EventRecord) => void;
   /** In a calendar we cannot write: opens on click, offers no move or resize. */
   readOnly: boolean;
+  /** The grid's scroller: a rail's head stays in its view. */
+  scrollerRef: RefObject<HTMLElement | null>;
   /** The non-primary zones; a tall block adds their start–end as a third line. */
   secondaryZones: ReadonlyArray<string>;
   /** Open in the side panel (inspector or editor). */
@@ -185,16 +317,14 @@ export function TimedEventBlock({
   const clearPx = clearPixels(box, pixelHeight, hourHeight, dragging !== null);
   const draggable = !event.recurrence && !readOnly;
   const rail = box.kind !== 'block';
-  const drawnWidth = box.width * columnWidth;
-  // A rail is 22 points wide in a roomy column and 15 in a week's.
-  const wideRail = drawnWidth >= 20;
   // A block a few letters wide spends its width on them, not on padding.
-  const narrow = drawnWidth < NARROW_BLOCK;
+  const narrow = box.width * columnWidth < NARROW_BLOCK;
   return (
     <div
       aria-label={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
-      className={`absolute touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
-        box.kind === 'stripe' ? 'rounded-xs' : rail && !wideRail ? 'rounded-sm' : 'rounded-event'
+      // A rail's head reaches out of its line, so a rail clips nothing.
+      className={`group absolute touch-none outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+        box.kind === 'stripe' ? 'rounded-xs' : rail ? 'rounded-sm' : 'overflow-hidden rounded-event'
       } ${rail ? '' : narrow ? 'px-[3px] py-0.5' : 'px-1.5 py-0.5'} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${
         selected ? 'ring-2 ring-primary' : ''
       } ${look.declined ? 'opacity-60' : ''} ${
@@ -234,12 +364,31 @@ export function TimedEventBlock({
         top: `${(topMinutes / dayMinutes) * 100}%`,
         // A rail keeps a narrower gap to its neighbour than a block does.
         width: `calc(${box.width * 100}% - ${rail ? 2 : 3}px)`,
+        // A block lies in its layer, so a rail's head can lie between two
+        // of them. A rail's line has no place of its own: its head's
+        // counts in the column, not inside the line.
+        zIndex: rail || dragging || selected ? undefined : layerZ(box.layer),
       }}
       tabIndex={0}
       title={`${event.title} · ${formatClockTime(event.startUtc, timeZone)}`}
     >
-      {box.kind === 'rail' ? (
-        <RailTitle declined={look.declined} title={event.title} wide={wideRail} />
+      {box.head ? (
+        <EventHead
+          box={box}
+          columnWidth={columnWidth}
+          dragging={dragging !== null}
+          endUtc={previewEnd}
+          eventId={event.id}
+          head={box.head}
+          hourHeight={hourHeight}
+          look={look}
+          scrollerRef={scrollerRef}
+          selected={selected}
+          startUtc={previewStart}
+          timeZone={timeZone}
+          tint={tint}
+          title={event.title}
+        />
       ) : null}
       {box.kind === 'block' ? (
         <BlockText

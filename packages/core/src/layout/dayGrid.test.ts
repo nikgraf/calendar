@@ -142,14 +142,14 @@ describe('layoutDayColumn', () => {
 
     it('moves a long event that others start inside out of the columns', () => {
       // Four abreast in 280 points is 70 each, enough. In 260 it is not:
-      // the long one takes a 22-point rail and three share the rest.
+      // the long one takes a 15-point rail and three share the rest.
       expect(layoutDayColumn(busy, 280).every((entry) => entry.kind === 'block')).toBe(true);
       const placed = byId(layoutDayColumn(busy, 260));
       expect(placed['long']).toMatchObject({ kind: 'rail', left: 0, top: 9 / 24 });
-      expect(placed['long']!.width).toBeCloseTo(22 / 260);
+      expect(placed['long']!.width).toBeCloseTo(15 / 260);
       expect(placed['long']!.height).toBeCloseTo(4 / 24);
-      expect(placed['a']!.left).toBeCloseTo(22 / 260);
-      expect(placed['a']!.width).toBeCloseTo((260 - 22) / 3 / 260);
+      expect(placed['a']!.left).toBeCloseTo(15 / 260);
+      expect(placed['a']!.width).toBeCloseTo((260 - 15) / 3 / 260);
       expect(placed['c']!.left + placed['c']!.width).toBeCloseTo(1);
     });
 
@@ -176,7 +176,7 @@ describe('layoutDayColumn', () => {
     });
 
     it('takes the longest first and stops once the columns are wide enough', () => {
-      // 285 points: with two rails the morning's three columns are 80
+      // 285 points: with two rails the morning's three columns are 85
       // wide, so the two-hour event among them stays a block.
       const placed = byId(layoutDayColumn(CROWDED, 285));
       const rails = Object.values(placed).filter((entry) => entry.kind === 'rail');
@@ -193,26 +193,134 @@ describe('layoutDayColumn', () => {
     it('gives a rail the lane an ended one left', () => {
       const placed = byId(layoutDayColumn(CROWDED, 285));
       expect(placed['workshops']!.left).toBe(0);
-      expect(placed['session']!.left).toBeCloseTo(22 / 285);
+      expect(placed['session']!.left).toBeCloseTo(15 / 285);
       // `session` ended at 13:00, so the 14:00 rails start in its lane.
-      expect(placed['onsite']!.left).toBeCloseTo(22 / 285);
-      expect(placed['make']!.left).toBeCloseTo(44 / 285);
+      expect(placed['onsite']!.left).toBeCloseTo(15 / 285);
+      expect(placed['make']!.left).toBeCloseTo(30 / 285);
+    });
+
+    it('draws every lane thinner when the day has more long events than fit', () => {
+      // 199 points hold the day's four lanes at 15 (60 of 79). 140 hold
+      // three (45 of 56), so all four are 8 wide and every long event fits.
+      expect(railWidth(199)).toEqual(['rail', 15]);
+      const placed = layoutDayColumn(CROWDED, 140);
+      const rails = placed.filter((entry) => entry.kind === 'rail');
+      expect(rails.map((entry) => entry.id).toSorted()).toEqual([
+        'apply',
+        'make',
+        'onsite',
+        'planning',
+        'session',
+        'workshops',
+      ]);
+      expect(rails.every((entry) => Math.abs(entry.width - 8 / 140) < 1e-9)).toBe(true);
+      expect(Math.max(...rails.map((entry) => entry.left + entry.width))).toBeCloseTo(32 / 140);
     });
 
     it('never gives the rails more than two fifths of the column', () => {
-      // 100 points hold two 15-point rails (30 of 40), not three.
-      const placed = layoutDayColumn(CROWDED, 100);
+      // Eight long events at once, each with the short one starting inside
+      // it: 100 points hold five thin lanes (40 of 40), not eight.
+      const long = Array.from({ length: 8 }, (_, index) => ({
+        endMinute: 15 * 60,
+        id: `long-${index}`,
+        startMinute: 9 * 60 + index * 5,
+      }));
+      const placed = layoutDayColumn([...long, at('short', '10:00', '10:30')], 100);
       const rails = placed.filter((entry) => entry.kind === 'rail');
-      expect(rails.length).toBeGreaterThan(0);
-      expect(Math.max(...rails.map((entry) => entry.left + entry.width))).toBeCloseTo(30 / 100);
+      expect(rails).toHaveLength(5);
+      expect(Math.max(...rails.map((entry) => entry.left + entry.width))).toBeCloseTo(40 / 100);
     });
 
-    it('narrows the rails with the column, down to stripes without words', () => {
-      expect(railWidth(200)).toEqual(['rail', 22]);
-      expect(railWidth(199)).toEqual(['rail', 15]);
-      expect(railWidth(80)).toEqual(['rail', 15]);
+    it('follows the column down to stripes without words', () => {
+      expect(railWidth(200)).toEqual(['rail', 15]);
+      expect(railWidth(80)).toEqual(['rail', 8]);
       expect(railWidth(79)).toEqual(['stripe', 6]);
       expect(railWidth(48)).toEqual(['stripe', 6]);
+    });
+
+    it('returns the rails in the order they start', () => {
+      const rails = layoutDayColumn(CROWDED, 140).filter((entry) => entry.kind === 'rail');
+      expect(rails.map((entry) => entry.top)).toEqual(rails.map((entry) => entry.top).toSorted());
+    });
+  });
+
+  describe('heads', () => {
+    // A long event with one thing inside it in the morning, and a second
+    // long event that starts while lunch runs.
+    const day = [
+      at('offsite', '09:00', '17:00'),
+      at('kickoff', '09:30', '10:15'),
+      at('lunch', '12:30', '13:30'),
+      at('on-call', '13:00', '18:00'),
+      at('critique', '14:00', '15:30'),
+      at('hiring', '14:30', '15:00'),
+    ];
+
+    it("starts a rail with a block as long as asked, from its lane to the column's edge", () => {
+      const placed = byId(layoutDayColumn(day, 104, 45));
+      expect(placed['offsite']).toMatchObject({ kind: 'rail', left: 0 });
+      const head = placed['offsite']!.head!;
+      expect(head).toMatchObject({ joined: true, layer: 0, left: 0 });
+      expect(head.width).toBeCloseTo(1);
+      expect(head.height).toBeCloseTo(minutes(45));
+    });
+
+    it('says how much of a head stays clear of what starts while it runs', () => {
+      const placed = byId(layoutDayColumn(day, 104, 45));
+      // `kickoff` starts half an hour in and lies over the rest.
+      expect(placed['kickoff']!.layer).toBe(1);
+      expect(placed['offsite']!.head!.clearHeight).toBeCloseTo(minutes(30));
+      expect(placed['on-call']!.head!.clearHeight).toBeCloseTo(minutes(45));
+    });
+
+    it('lays a head over a block that started earlier, back to its own lane', () => {
+      const placed = byId(layoutDayColumn(day, 104, 45));
+      const rail = placed['on-call']!;
+      expect(rail.left).toBeCloseTo(15 / 104);
+      expect(rail.head).toMatchObject({ joined: true, layer: placed['lunch']!.layer + 1 });
+      expect(rail.head!.left).toBeCloseTo(rail.left);
+      expect(rail.head!.left + rail.head!.width).toBeCloseTo(1);
+      expect(placed['lunch']!.clearHeight).toBeCloseTo(minutes(30));
+    });
+
+    it('puts a head first in the row it shares', () => {
+      const placed = byId(layoutDayColumn(CROWDED, 178, 45));
+      const head = placed['workshops']!.head!;
+      // `call` and `arrival` start with it: three abreast, the head leftmost.
+      expect(head).toMatchObject({ joined: true, left: 0 });
+      expect(head.left + head.width).toBeCloseTo(placed['call']!.left);
+      expect(placed['call']!.left + placed['call']!.width).toBeCloseTo(placed['arrival']!.left);
+    });
+
+    it('joins only the innermost of two rails that start together', () => {
+      const placed = byId(layoutDayColumn(CROWDED, 178, 45));
+      // `make` has the lane next to the blocks: its head reaches it.
+      expect(placed['make']!.left).toBeGreaterThan(placed['onsite']!.left);
+      expect(placed['make']!.head).toMatchObject({ joined: true });
+      expect(placed['make']!.head!.left).toBeCloseTo(placed['make']!.left);
+      expect(placed['onsite']!.head).toMatchObject({ joined: false });
+      expect(placed['onsite']!.head!.left).toBeCloseTo(
+        placed['make']!.head!.left + placed['make']!.head!.width,
+      );
+    });
+
+    it('gives no head when none is asked for, and none to a stripe', () => {
+      expect(layoutDayColumn(day, 104).every((entry) => entry.head === undefined)).toBe(true);
+      const stripes = layoutDayColumn(day, 60, 45);
+      expect(stripes.some((entry) => entry.kind === 'stripe')).toBe(true);
+      expect(stripes.every((entry) => entry.head === undefined)).toBe(true);
+    });
+
+    it('never makes a head longer than its event', () => {
+      const placed = byId(layoutDayColumn(day, 104, 600));
+      expect(placed['offsite']!.head!.height).toBeCloseTo(placed['offsite']!.height);
+    });
+
+    it('keeps every block where it was drawn once', () => {
+      const placed = layoutDayColumn(day, 104, 45);
+      expect(placed.map((entry) => entry.id).toSorted()).toEqual(
+        day.map((entry) => entry.id).toSorted(),
+      );
     });
   });
 
@@ -272,12 +380,12 @@ describe('layoutDayColumn', () => {
     });
 
     it('keeps columns where they are still wide enough', () => {
-      // 140 points: the afternoon's three columns cannot fit beside the
-      // rails and stack; the block alone at 16:30 has the room to itself.
+      // 140 points: the morning's blocks cannot fit beside the rails and
+      // stack; the block alone at 16:30 has the room to itself.
       const placed = byId(layoutDayColumn(CROWDED, 140));
-      expect(placed['apply']!.layer).toBe(0);
-      expect(placed['talk']!.layer).toBe(1);
-      expect(placed['dinner']!.layer).toBe(2);
+      expect(placed['catch-up']!.layer).toBe(0);
+      expect(placed['invoice']!.layer).toBe(1);
+      expect(placed['ping']!.layer).toBe(2);
       expect(placed['handover']).toMatchObject({ layer: 0 });
       expect(placed['handover']!.left + placed['handover']!.width).toBeCloseTo(1);
     });
@@ -286,9 +394,14 @@ describe('layoutDayColumn', () => {
   it.each([48, 90, 140, 170, 285, 340, 900])(
     'draws every box once and none over another it should sit beside, at %i points',
     (columnWidth) => {
-      const placed = layoutDayColumn(CROWDED, columnWidth);
-      expect(placed.map((entry) => entry.id).toSorted()).toEqual(
+      const laid = layoutDayColumn(CROWDED, columnWidth, 45);
+      expect(laid.map((entry) => entry.id).toSorted()).toEqual(
         CROWDED.map((entry) => entry.id).toSorted(),
+      );
+      // The blocks and the rails' heads: a head is a block among them, and
+      // only it may lie over a rail's line.
+      const placed = laid.flatMap((entry) =>
+        entry.kind === 'block' ? [entry] : entry.head ? [{ ...entry, ...entry.head }] : [],
       );
       for (const [index, entry] of placed.entries()) {
         expect(entry.left).toBeGreaterThanOrEqual(0);
@@ -304,8 +417,9 @@ describe('layoutDayColumn', () => {
             continue;
           }
           // Only a later layer may cover, and only below the head it left clear.
-          expect(other.layer).toBeGreaterThan(entry.layer);
-          expect(other.top).toBeGreaterThanOrEqual(entry.top + entry.clearHeight - 1e-9);
+          const [lower, upper] = entry.layer < other.layer ? [entry, other] : [other, entry];
+          expect(upper.layer).toBeGreaterThan(lower.layer);
+          expect(upper.top).toBeGreaterThanOrEqual(lower.top + lower.clearHeight - 1e-9);
         }
       }
     },

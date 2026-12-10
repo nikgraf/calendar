@@ -1225,8 +1225,9 @@ detail, device-only reminder settings); `eventReminders`; `timeZones`;
 `sharedCalendar` (one calendar under two accounts: each block draws,
 selects and opens its own account's copy);
 `crowdedDay` (a day six abreast: rails and overlapping blocks in the
-week's column, plain columns in the day view, a rail opening like a
-block);
+week's column, a rail's head joined to its line and held at the top of
+the view while the grid scrolls, plain columns in the day view, a rail
+opening from its head like a block);
 `settingsFile`; `settingsCode` (the Settings File card's code behind
 Show Code, decoded in the spec to the seeded state; a code pasted in
 "Copy from iPhone…" previewed and imported, its unknown account left to

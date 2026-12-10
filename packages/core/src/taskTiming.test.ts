@@ -187,7 +187,7 @@ describe('calendarTaskKey', () => {
 describe('timedTaskSlot', () => {
   it('projects a timed task into a compact wall-clock interval', () => {
     expect(timedTaskSlot(task({ dueTime: '09:15' }))).toEqual({
-      endMinute: 9 * 60 + 45,
+      endMinute: 10 * 60,
       startMinute: 9 * 60 + 15,
     });
   });
@@ -199,7 +199,7 @@ describe('timedTaskSlot', () => {
   it('keeps a late-night reminder in its due-day layout window', () => {
     expect(timedTaskSlot(task({ dueTime: '23:59' }))).toEqual({
       endMinute: 24 * 60,
-      startMinute: 23 * 60 + 30,
+      startMinute: 23 * 60 + 15,
     });
   });
 
@@ -282,10 +282,10 @@ describe('moveTimedTask', () => {
   );
 
   it('moves a near-midnight reminder from where its block is drawn', () => {
-    // 23:50 is drawn at 23:30 so the block stays on its day; dragging it up
-    // half an hour must land on 23:00, where it was dropped.
-    expect(moveTimedTask(task({ dueTime: '23:50' }), -30)).toEqual({ dueTime: '23:00' });
-    expect(moveTimedTask(task({ dueTime: '23:50' }), 30)).toEqual({
+    // 23:50 is drawn at 23:15 so the block stays on its day; dragging it up
+    // half an hour must land on 22:45, where it was dropped.
+    expect(moveTimedTask(task({ dueTime: '23:50' }), -30)).toEqual({ dueTime: '22:45' });
+    expect(moveTimedTask(task({ dueTime: '23:50' }), 45)).toEqual({
       dueDate: '2026-03-29',
       dueTime: '00:00',
     });
