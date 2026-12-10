@@ -277,9 +277,10 @@ the PR that learned it.
 - A gesture tracks the input 1:1 and settles with an animation, never
   accumulate-then-jump (`packages/core/src/gestures/wheelPan.ts`).
 - UI: Apple's HIG wins over discoverability; a rarely used setting gets
-  no always-on chrome. Few borders, none on calendar items; colors only
-  from the brand tokens. The `selection` tint never carries a state
-  alone. Cancel and Save are large targets (44 pt capsules on iOS). A
+  no always-on chrome. Few borders, none on calendar items (a focus or
+  selection outline is fine); colors only from the brand tokens. The
+  `selection` tint never carries a state alone: pair it with a weight, a
+  `primary` fill or a `focus` ring. Cancel and Save are large targets (44 pt capsules on iOS). A
   design canvas is no reason to restyle shipped screens.
 - Never describe the app by comparison to another calendar product, or
   name one, anywhere in the repo.
