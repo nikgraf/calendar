@@ -1,4 +1,5 @@
 import { Schema } from 'effect';
+import { isOneOf } from '../guards.ts';
 import { Temporal } from '../time/temporal.ts';
 
 /**
@@ -51,9 +52,29 @@ export const ORDINAL_NAMES: Record<MonthlyOrdinal, string> = {
   '4': '4th',
 };
 
+/** The weekday of a date (ISO's day of the week: 1 is Monday, 7 Sunday). */
+export const weekdayOfDate = (date: Temporal.PlainDate): Weekday => {
+  switch (date.dayOfWeek) {
+    case 1:
+      return 'MO';
+    case 2:
+      return 'TU';
+    case 3:
+      return 'WE';
+    case 4:
+      return 'TH';
+    case 5:
+      return 'FR';
+    case 6:
+      return 'SA';
+    default:
+      return 'SU';
+  }
+};
+
 /** The weekday of a 'YYYY-MM-DD' date. */
 export const weekdayOf = (isoDate: string): Weekday =>
-  WEEKDAYS_MONDAY_FIRST[Temporal.PlainDate.from(isoDate).dayOfWeek - 1]!;
+  weekdayOfDate(Temporal.PlainDate.from(isoDate));
 
 /**
  * Which "Nth weekday of the month" a date is: 1…4, or -1 when the date is
@@ -65,7 +86,8 @@ export const monthlyOrdinalOf = (isoDate: string): MonthlyOrdinal => {
   if (date.day > date.daysInMonth - 7) {
     return -1;
   }
-  return Math.min(Math.ceil(date.day / 7), 4) as MonthlyOrdinal;
+  const week = Math.ceil(date.day / 7);
+  return isOneOf(MONTHLY_ORDINALS, week) ? week : 4;
 };
 
 const weekdayRank = (weekday: Weekday): number => WEEKDAYS_MONDAY_FIRST.indexOf(weekday);

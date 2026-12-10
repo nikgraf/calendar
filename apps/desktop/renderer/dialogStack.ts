@@ -35,7 +35,7 @@ export const makeDialogStack = (target: KeyTarget) => {
         if (topmost() !== entry) {
           return;
         }
-        if ((event as KeyboardEvent).key === 'Escape') {
+        if ('key' in event && event.key === 'Escape') {
           event.stopImmediatePropagation();
           onEscape();
         }

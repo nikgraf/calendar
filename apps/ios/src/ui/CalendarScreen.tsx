@@ -23,6 +23,7 @@ import {
 } from '@calendar/app-state';
 import {
   DAY_SWIPE_BUFFER,
+  isNonEmpty,
   makeColorLookup,
   Temporal,
   TWO_DAY_SWIPE_BUFFER,
@@ -446,44 +447,46 @@ function CalendarBody({
               timeZone={timeZone}
             />
           ) : null}
-          <DayTimeline
-            birthdays={birthdays}
-            buffer={buffer}
-            colorOf={colorOf}
-            days={days}
-            events={events}
-            isEventReadOnly={isEventReadOnly}
-            isTaskReadOnly={isTaskReadOnly}
-            listColorOf={listColorOf}
-            onBirthdayPress={host.openBirthday}
-            onCreateSlot={(date, times) =>
-              host.editEvent({ initialDate: date, initialTimes: times })
-            }
-            onEventPress={host.openEvent}
-            onFoldPress={host.openTaskFold}
-            onNavigate={panByDays}
-            onSelectDay={(day) => {
-              setFocused(day);
-              changeView('day');
-            }}
-            onTaskPress={host.openTask}
-            onToggleTask={(task) =>
-              void mutations.completeTask({
-                accountId: task.accountId,
-                status: task.status === 'completed' ? 'needsAction' : 'completed',
-                taskId: task.id,
-                taskListId: task.listId,
-              })
-            }
-            overdue={overdue}
-            revealKey={revealKey}
-            revealMinute={revealMinute}
-            secondaryZones={secondaryZones}
-            selected={focused}
-            tasks={tasks}
-            timeZone={timeZone}
-            today={today}
-          />
+          {isNonEmpty(days) ? (
+            <DayTimeline
+              birthdays={birthdays}
+              buffer={buffer}
+              colorOf={colorOf}
+              days={days}
+              events={events}
+              isEventReadOnly={isEventReadOnly}
+              isTaskReadOnly={isTaskReadOnly}
+              listColorOf={listColorOf}
+              onBirthdayPress={host.openBirthday}
+              onCreateSlot={(date, times) =>
+                host.editEvent({ initialDate: date, initialTimes: times })
+              }
+              onEventPress={host.openEvent}
+              onFoldPress={host.openTaskFold}
+              onNavigate={panByDays}
+              onSelectDay={(day) => {
+                setFocused(day);
+                changeView('day');
+              }}
+              onTaskPress={host.openTask}
+              onToggleTask={(task) =>
+                void mutations.completeTask({
+                  accountId: task.accountId,
+                  status: task.status === 'completed' ? 'needsAction' : 'completed',
+                  taskId: task.id,
+                  taskListId: task.listId,
+                })
+              }
+              overdue={overdue}
+              revealKey={revealKey}
+              revealMinute={revealMinute}
+              secondaryZones={secondaryZones}
+              selected={focused}
+              tasks={tasks}
+              timeZone={timeZone}
+              today={today}
+            />
+          ) : null}
         </>
       )}
 

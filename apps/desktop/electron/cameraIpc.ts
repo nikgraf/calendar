@@ -1,3 +1,4 @@
+import { isRecord } from '@calendar/core';
 import { ipcMain, systemPreferences } from 'electron';
 import { callHelper } from './helperProcess.ts';
 import { isOwnPage } from './windows.ts';
@@ -68,9 +69,10 @@ export const registerCameraIpc = (): void => {
       return { codes: [], error: 'camera off' };
     }
     try {
-      const reply = (await callHelper('barcode.readQr', { imageBase64 })) as { codes?: unknown };
-      const codes = Array.isArray(reply.codes)
-        ? reply.codes.filter((code): code is string => typeof code === 'string')
+      const reply = await callHelper('barcode.readQr', { imageBase64 });
+      const found = isRecord(reply) ? reply['codes'] : undefined;
+      const codes = Array.isArray(found)
+        ? found.filter((code): code is string => typeof code === 'string')
         : [];
       return { codes };
     } catch (error) {

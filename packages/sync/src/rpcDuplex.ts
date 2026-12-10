@@ -48,6 +48,7 @@ export const duplexServerProtocol = (
         transport.onFrame((clientId, data) => {
           clients.add(clientId);
           for (const message of parserFor(clientId).decode(data)) {
+            // eslint-disable-next-line typescript/no-unsafe-type-assertion -- effect has no schema for the rpc envelope (its own protocols cast the parser's output the same way); each request's payload is decoded by its rpc's schema downstream.
             Effect.runForkWith(effectContext)(writeRequest(clientId, message as FromClientEncoded));
           }
         });
@@ -101,6 +102,7 @@ export const duplexClientProtocol = (
         const requestClientMap = new Map<string, number>();
 
         transport.onFrame((data) => {
+          // eslint-disable-next-line typescript/no-unsafe-type-assertion -- effect has no schema for the rpc envelope (its own protocols cast the parser's output the same way); each response's exit is decoded by its rpc's schema downstream.
           const responses = parser.decode(data) as Array<FromServerEncoded>;
           for (const response of responses) {
             if ('requestId' in response) {

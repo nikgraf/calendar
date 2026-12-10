@@ -48,7 +48,10 @@ const SWEEP_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const flags = new Map<string, string>();
 const positional: Array<string> = [];
 for (let index = 2; index < process.argv.length; index++) {
-  const arg = process.argv[index]!;
+  const arg = process.argv[index];
+  if (arg === undefined) {
+    break;
+  }
   if (arg.startsWith('--')) {
     const next = process.argv[index + 1];
     if (next !== undefined && !next.startsWith('--')) {

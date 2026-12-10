@@ -1075,10 +1075,11 @@ export const makeDirectBackendClient = <R, E>(
           Schema.is(BackendError)(error)
             ? error
             : BackendError.make({ message: String(error), tag: 'UnknownError' }),
-        try: () => run(mapToBackendError(handlers[name](payload as never))),
+        try: () => run(mapToBackendError(handlers[name](payload))),
       });
   // Derived record: per-method types are guaranteed by `method` itself; the
   // cast only reassembles them into the mapped BackendClient shape.
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries cannot type a record mapped over the method names.
   return Object.fromEntries(
     backendMethodNames.map((name) => [name, method(name)]),
   ) as BackendClient;

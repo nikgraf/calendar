@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { basename } from 'node:path';
-import { assistantModelManifest, type AssistantSession, sessionExportName } from '@calendar/ai';
+import { assistantModelManifest, parseSessions, sessionExportName } from '@calendar/ai';
 import { Temporal } from '@calendar/core';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { sessionsFile, type SessionsState } from './assistantSessionsFile.ts';
@@ -56,17 +56,18 @@ export const registerAssistantSessions = (userDataDir: string): void => {
   ipcMain.handle('sessions:delete', (event) =>
     trusted(event) ? tell(file.delete()) : file.state(),
   );
-  ipcMain.handle('sessions:keep', (event, session: unknown) => {
-    if (
-      !trusted(event) ||
-      typeof session !== 'object' ||
-      session === null ||
-      JSON.stringify(session).length > MAX_SESSION_CHARS
-    ) {
+  ipcMain.handle('sessions:keep', (event, given: unknown) => {
+    if (!trusted(event) || typeof given !== 'object' || given === null) {
+      return file.state();
+    }
+    const line = JSON.stringify(given);
+    // The log's own reader says what a session is: one it would skip is not kept.
+    const [session] = line.length > MAX_SESSION_CHARS ? [] : parseSessions(line).sessions;
+    if (!session) {
       return file.state();
     }
     const stamped = {
-      ...(session as AssistantSession),
+      ...session,
       app: { platform: 'Mac' as const, version: app.getVersion() },
       model: modelName(),
     };

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { isRecord } from '@calendar/core/guards';
 import packageJson from '../package.json' with { type: 'json' };
 import {
   AGENT_BUNDLE_ENV,
@@ -12,7 +13,6 @@ import {
   AGENT_TOKEN_ENV,
   type AgentCliReply,
   type AgentHello,
-  type AgentHelloReply,
   agentSocketPath,
   cliName,
 } from './agent/protocol.ts';
@@ -173,16 +173,24 @@ const lineReader = (socket: Socket) => {
   };
 };
 
-const parse = <T>(line: string | undefined): T => {
+const UNEXPECTED_REPLY = 'unexpected reply from Solunivo.';
+
+const parse = (line: string | undefined): unknown => {
   if (line === undefined) {
     return fail('Solunivo closed the connection.');
   }
   try {
-    return JSON.parse(line) as T;
+    return JSON.parse(line);
   } catch {
-    return fail('unexpected reply from Solunivo.');
+    return fail(UNEXPECTED_REPLY);
   }
 };
+
+const isCliReply = (value: unknown): value is AgentCliReply =>
+  isRecord(value) &&
+  typeof value['exitCode'] === 'number' &&
+  typeof value['stderr'] === 'string' &&
+  typeof value['stdout'] === 'string';
 
 const main = async (): Promise<void> => {
   const argv = process.argv.slice(2);
@@ -215,15 +223,24 @@ const main = async (): Promise<void> => {
     v: AGENT_PROTOCOL_VERSION,
   };
   socket.write(`${JSON.stringify(hello)}\n`);
-  const reply = parse<AgentHelloReply>(await lines.next());
-  if (!reply.ok) {
-    fail(reply.error.message, reply.error.code === 'Unauthorized' ? 3 : 1);
+  const reply = parse(await lines.next());
+  if (!isRecord(reply) || !reply['ok']) {
+    const error = isRecord(reply) ? reply['error'] : undefined;
+    const message = isRecord(error) ? error['message'] : undefined;
+    fail(
+      typeof message === 'string' ? message : UNEXPECTED_REPLY,
+      isRecord(error) && error['code'] === 'Unauthorized' ? 3 : 1,
+    );
     return;
   }
 
   if (mode === 'cli') {
-    const result = parse<AgentCliReply>(await lines.next());
+    const result = parse(await lines.next());
     socket.end();
+    if (!isCliReply(result)) {
+      fail(UNEXPECTED_REPLY);
+      return;
+    }
     process.stdout.write(result.stdout);
     process.stderr.write(result.stderr);
     process.exitCode = result.exitCode;

@@ -2,6 +2,7 @@ import {
   dismissesWhenDone,
   dismissesWhenOver,
   isAppleRemindersAccount,
+  isRecord,
   type PlannedNotification,
 } from '@calendar/core';
 import {
@@ -66,9 +67,9 @@ export interface LocalNotificationsShape {
 }
 
 const firedRecord = (raw: unknown): Record<string, number> =>
-  typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+  isRecord(raw)
     ? Object.fromEntries(
-        Object.entries(raw as Record<string, unknown>).filter(
+        Object.entries(raw).filter(
           (entry): entry is [string, number] => typeof entry[1] === 'number',
         ),
       )

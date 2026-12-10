@@ -8,6 +8,7 @@ import { defineConfig } from 'vite-plus';
 // vite-plus 1.9 bundles its own copy of the same rolldown (1.3.4): TypeScript
 // runs out of stack comparing the two `Plugin` types (TS2321). They are one
 // plugin at runtime.
+// eslint-disable-next-line typescript/no-unsafe-type-assertion -- the two rolldown `Plugin` types cannot be compared at all (TS2321), so only a cast through unknown types it.
 const reactCompiler = babel({ presets: [reactCompilerPreset()] }) as unknown as PluginOption;
 
 export default defineConfig({

@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import { sortWeekdays, Weekday, WEEKDAYS_MONDAY_FIRST } from './recurrence/byDay.ts';
+import { sortWeekdays, Weekday, weekdayOfDate } from './recurrence/byDay.ts';
 import type { Temporal } from './time/temporal.ts';
 
 /** The main views; `twoDay` is iOS-only, `agenda` lists the next two weeks. */
@@ -61,7 +61,7 @@ export const shadedWeekdays = (preferences: ViewPreferences): ReadonlySet<Weekda
 
 /** Whether a grid draws `date` with the weekend background. */
 export const isShadedDay = (shaded: ReadonlySet<Weekday>, date: Temporal.PlainDate): boolean =>
-  shaded.has(WEEKDAYS_MONDAY_FIRST[date.dayOfWeek - 1]!);
+  shaded.has(weekdayOfDate(date));
 
 /**
  * The settings document's `view` section: the preferences that travel.

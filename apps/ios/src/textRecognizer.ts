@@ -1,4 +1,5 @@
 import { TextRecognitionError, type TextRecognizer } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import { loadOcrModule } from '../modules/solunivo-ocr/index.ts';
 
 /**
@@ -16,10 +17,10 @@ export const iosTextRecognizer: TextRecognizer = {
         message: 'Text recognition is not in this build — rebuild the dev client.',
       });
     }
-    const result = (await native.invoke(
+    const result = await native.invoke(
       'ocr.recognizeText',
       image.kind === 'uri' ? { uri: image.uri } : { imageBase64: image.base64 },
-    )) as { readonly text?: unknown };
-    return typeof result.text === 'string' ? result.text : '';
+    );
+    return isRecord(result) && typeof result.text === 'string' ? result.text : '';
   },
 };

@@ -11,6 +11,8 @@ import {
   EventReminders,
   GeoLocation,
   GoogleBirthday,
+  isOneOf,
+  isRecord,
   PendingOp,
   projectInstance,
   recurrenceEndUtc,
@@ -18,6 +20,7 @@ import {
   SyncState,
   TaskListInfo,
   TaskRecord,
+  TaskRecurrence,
 } from '@calendar/core';
 import { Schema } from 'effect';
 
@@ -198,39 +201,44 @@ const decodeOr = <A>(schema: Schema.Codec<A, unknown>, value: unknown): A | unde
 };
 
 /** A column that must hold one of a few literals: unknown values take the fallback. */
-const oneOf = <T extends string>(allowed: ReadonlySet<string>, value: string, fallback: T): T =>
-  allowed.has(value) ? (value as T) : fallback;
+const oneOf = <T extends string>(allowed: ReadonlyArray<T>, value: string, fallback: T): T =>
+  isOneOf(allowed, value) ? value : fallback;
 
-const EVENT_STATUSES: ReadonlySet<string> = new Set(['cancelled', 'confirmed', 'tentative']);
-const SYNC_STATUSES: ReadonlySet<string> = new Set(['error', 'pending', 'synced']);
-const TASK_STATUSES: ReadonlySet<string> = new Set(['completed', 'needsAction']);
-const TRANSPARENCIES: ReadonlySet<string> = new Set(['opaque', 'transparent']);
-const VISIBILITIES: ReadonlySet<string> = new Set(['confidential', 'default', 'private', 'public']);
-const ACCESS_ROLES: ReadonlySet<string> = new Set(['freeBusyReader', 'owner', 'reader', 'writer']);
-const OP_KINDS: ReadonlySet<string> = new Set([
-  'calendarColor',
-  'completeTask',
-  'create',
-  'createTask',
-  'delete',
-  'deleteTask',
-  'move',
-  'moveTask',
-  'reorderTask',
-  'rsvp',
-  'update',
-  'updateTask',
-]);
+const EVENT_STATUSES: ReadonlyArray<EventRecord['status']> = [
+  'cancelled',
+  'confirmed',
+  'tentative',
+];
+const SYNC_STATUSES: ReadonlyArray<EventRecord['syncStatus']> = ['error', 'pending', 'synced'];
+const TASK_STATUSES: ReadonlyArray<TaskRecord['status']> = ['completed', 'needsAction'];
+const TRANSPARENCIES: ReadonlyArray<NonNullable<EventRecord['transparency']>> = [
+  'opaque',
+  'transparent',
+];
+const VISIBILITIES: ReadonlyArray<NonNullable<EventRecord['visibility']>> = [
+  'confidential',
+  'default',
+  'private',
+  'public',
+];
+const ACCESS_ROLES: ReadonlyArray<CalendarInfo['accessRole']> = [
+  'freeBusyReader',
+  'owner',
+  'reader',
+  'writer',
+];
+
+/** Whether a `kind` column names an op this build can apply. */
+export const isOpKind = Schema.is(PendingOp.fields.kind);
 
 const isPriority = (value: string | null): value is TaskRecord['priority'] & string =>
   value === 'high' || value === 'medium' || value === 'low';
 
 export const taskFromRow = (row: TaskRow): TaskRecord => {
   const alarms = parseJson(row.alarms);
-  const recurrence = parseJson(row.recurrence) as
-    | { readonly freq?: string; readonly unsupported?: boolean }
-    | undefined;
-  const unsupported = recurrence?.unsupported === true;
+  const stored = parseJson(row.recurrence);
+  const unsupported = isRecord(stored) && stored['unsupported'] === true;
+  const recurrence = unsupported ? undefined : decodeOr(TaskRecurrence, stored);
   return TaskRecord.make({
     accountId: row.account_id,
     ...(Array.isArray(alarms) ? { alarms: alarms as ReadonlyArray<number> } : {}),
@@ -246,9 +254,7 @@ export const taskFromRow = (row: TaskRow): TaskRecord => {
     position: row.position ?? undefined,
     ...(isPriority(row.priority) ? { priority: row.priority } : {}),
     provider: row.list_provider === 'apple' ? 'apple' : 'google',
-    ...(recurrence && !unsupported && recurrence.freq
-      ? { recurrence: recurrence as TaskRecord['recurrence'] }
-      : {}),
+    ...(recurrence ? { recurrence } : {}),
     ...(unsupported ? { recurrenceUnsupported: true as const } : {}),
     status: oneOf<TaskRecord['status']>(TASK_STATUSES, row.status, 'needsAction'),
     title: row.title,
@@ -689,9 +695,6 @@ export const withEventChanges = (
   return { ...event, syncStatus: 'pending', updatedAt: stored?.['updatedAt'] ?? copy['updatedAt'] };
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const isEventChanges = (value: unknown): value is EventChanges =>
   isRecord(value) &&
   isRecord(value['answers']) &&
@@ -856,7 +859,7 @@ export const pendingOpFromRow = (
   master?: EventRecord,
   earlier: ReadonlyArray<EventChanges> = [],
 ): PendingOp | undefined =>
-  OP_KINDS.has(row.kind)
+  isOpKind(row.kind)
     ? PendingOp.make({
         accountId: row.account_id,
         attempts: row.attempts,
@@ -881,7 +884,7 @@ export const pendingOpFromRow = (
         eventId: row.event_id,
         geoCleared: row.geo_cleared === 1 ? true : undefined,
         id: row.id,
-        kind: row.kind as PendingOp['kind'],
+        kind: row.kind,
         lastError: row.last_error ?? undefined,
         nextAttemptAt: row.next_attempt_at,
         payload: payloadOf(row, priorOf(row, master, earlier)),
@@ -899,9 +902,7 @@ export const pendingOpFromRow = (
         taskNotes: row.task_notes ?? undefined,
         taskParent: row.task_parent ?? undefined,
         taskPrevious: row.task_previous ?? undefined,
-        taskStatus: TASK_STATUSES.has(row.task_status ?? '')
-          ? (row.task_status as PendingOp['taskStatus'])
-          : undefined,
+        taskStatus: isOneOf(TASK_STATUSES, row.task_status) ? row.task_status : undefined,
         taskTitle: row.task_title ?? undefined,
       })
     : undefined;
@@ -911,7 +912,7 @@ export const SyncStateRow = Schema.Struct({
   last_full_sync_at: Schema.NullOr(Schema.Finite),
   last_sync_at: Schema.NullOr(Schema.Finite),
   scope: Schema.String,
-  status: Schema.String,
+  status: SyncState.fields.status,
   sync_token: Schema.NullOr(Schema.String),
 });
 export type SyncStateRow = typeof SyncStateRow.Type;
@@ -922,6 +923,6 @@ export const syncStateFromRow = (row: SyncStateRow): SyncState =>
     lastFullSyncAt: row.last_full_sync_at,
     lastSyncAt: row.last_sync_at,
     scope: row.scope,
-    status: row.status as SyncState['status'],
+    status: row.status,
     syncToken: row.sync_token,
   });

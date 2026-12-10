@@ -143,8 +143,10 @@ export const scratchName = (runTag: string, suffix?: string): string => {
 export const parseScratchName = (
   name: string | undefined,
 ): { readonly createdAt: number; readonly runTag: string } | null => {
-  const match = SCRATCH_NAME.exec(name ?? '');
-  return match ? { createdAt: Number(match[1]) * 1000, runTag: match[2]! } : null;
+  const [, seconds, runTag] = SCRATCH_NAME.exec(name ?? '') ?? [];
+  return seconds === undefined || runTag === undefined
+    ? null
+    : { createdAt: Number(seconds) * 1000, runTag };
 };
 
 /** Whether a run wrote this title (`live-<runTag>-…`). */
@@ -169,7 +171,14 @@ export const mintAccessToken = async (oauth: LiveOAuth): Promise<string> => {
   if (!response.ok) {
     throw new LiveScratchError(response.status, text, TOKEN_ENDPOINT);
   }
-  const { access_token } = JSON.parse(text) as { access_token?: string };
+  const parsed: unknown = JSON.parse(text);
+  const access_token =
+    typeof parsed === 'object' &&
+    parsed !== null &&
+    'access_token' in parsed &&
+    typeof parsed.access_token === 'string'
+      ? parsed.access_token
+      : undefined;
   if (!access_token) {
     throw new LiveScratchError(response.status, text, TOKEN_ENDPOINT);
   }
@@ -199,6 +208,7 @@ const request = async <A>(
   if (!response.ok) {
     throw new LiveScratchError(response.status, text, url);
   }
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- a test-only client of Google's REST JSON, free of Effect and workspace imports by design (so no Schema): each caller names the shape Google documents for its endpoint.
   return (text ? JSON.parse(text) : undefined) as A;
 };
 

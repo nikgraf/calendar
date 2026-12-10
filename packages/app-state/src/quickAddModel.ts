@@ -858,21 +858,26 @@ export const useQuickAddModel = ({
   /** The microphone's click: after a press it handled, nothing more; from the keyboard, a press. */
   const toggleVoice = () => {
     const waiting = awaitingClick.current;
+    const pressing = down.current;
     switch (
       micClick({
-        pressing: down.current !== null,
+        pressing: pressing !== null,
         sinceUpMs: Date.now() - lastUp.current,
         waiting: waiting !== null,
       })
     ) {
       case 'mark': {
-        down.current!.clicked = true;
+        if (pressing !== null) {
+          pressing.clicked = true;
+        }
         return;
       }
       case 'confirm': {
-        clearTimeout(waiting!.timer);
-        awaitingClick.current = null;
-        waiting!.tap();
+        if (waiting !== null) {
+          clearTimeout(waiting.timer);
+          awaitingClick.current = null;
+          waiting.tap();
+        }
         return;
       }
       case 'press': {

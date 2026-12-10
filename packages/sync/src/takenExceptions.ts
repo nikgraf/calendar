@@ -214,8 +214,8 @@ export const forgetDropped = (
       // An occurrence delete the user made owns its pending tombstone:
       // before the change, Google's cancellation did its work; under a
       // later rule that draws the slot again, it still has work to do.
-      if (op.kind === 'delete' && op.eventId !== masterId && dropped(op.payload)) {
-        const payload = op.payload!;
+      const payload = op.payload;
+      if (op.kind === 'delete' && op.eventId !== masterId && payload && dropped(payload)) {
         const row = yield* eventRepo.getById(accountId, calendarId, op.eventId);
         if (row?.syncStatus !== 'pending') {
           yield* pendingOpRepo.remove(op.id);

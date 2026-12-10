@@ -7,6 +7,7 @@ import {
   wheelDeltaToPx,
 } from '@calendar/core';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { isElement } from '../ui/domTargets.ts';
 
 const GESTURE_GAP_MS = 150;
 const SETTLE_MS = 200;
@@ -230,8 +231,9 @@ export const useWheelPan = ({
         const deltaY = wheelDeltaToPx(event.deltaY, event.deltaMode);
         // A wheel event's target is an element: text nodes never get one.
         const scroller =
-          (event.target as Element | null)?.closest<HTMLElement>('[data-wheel-scroll]') ??
-          scrollerRef.current;
+          (isElement(event.target)
+            ? event.target.closest<HTMLElement>('[data-wheel-scroll]')
+            : null) ?? scrollerRef.current;
         if (deltaY !== 0 && scroller) {
           scroller.scrollTop += deltaY;
         }

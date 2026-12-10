@@ -39,10 +39,30 @@ const FIELDS = {
 
 type Key = keyof typeof FIELDS;
 
+const isKey = (name: string): name is Key => Object.hasOwn(FIELDS, name);
+
+const KEYS: ReadonlyArray<Key> = Object.keys(FIELDS).filter(isKey);
+
+/** An object whose fields can be read by name (local: this file imports no package). */
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
-const readJson = (path: string): Record<string, string> =>
-  existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>) : {};
+/** A local JSON file's string values by key; empty when it is not there. */
+const readJson = (path: string): Record<string, string> => {
+  if (!existsSync(path)) {
+    return {};
+  }
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  return isObject(parsed)
+    ? Object.fromEntries(
+        Object.entries(parsed).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      )
+    : {};
+};
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -56,9 +76,18 @@ const opCli =
       timeout: 30_000,
     });
 
-interface OpItem {
-  readonly fields?: ReadonlyArray<{ readonly label?: string; readonly value?: string }>;
-}
+/** An item's field values by label, from `op item get --format json`. */
+const valuesByLabel = (item: unknown): ReadonlyMap<string, string> => {
+  const fields: ReadonlyArray<unknown> =
+    isObject(item) && Array.isArray(item['fields']) ? item['fields'] : [];
+  return new Map(
+    fields.flatMap((field) =>
+      isObject(field) && typeof field['label'] === 'string' && typeof field['value'] === 'string'
+        ? [[field['label'], field['value']] as const]
+        : [],
+    ),
+  );
+};
 
 /**
  * The item's values for the keys the environment left out (so its line
@@ -73,10 +102,9 @@ const onePasswordValues = (env: Env, wanted: ReadonlyArray<Key>): LiveCredential
   const item = env['GOOGLE_LIVE_OP_ITEM'] || DEFAULT_OP_ITEM;
   try {
     const vault = env['GOOGLE_LIVE_OP_VAULT'] || onlyVault(op);
-    const parsed = JSON.parse(
-      op(['item', 'get', item, '--vault', vault, '--format', 'json', '--reveal']),
-    ) as OpItem;
-    const byLabel = new Map((parsed.fields ?? []).map((field) => [field.label, field.value]));
+    const byLabel = valuesByLabel(
+      JSON.parse(op(['item', 'get', item, '--vault', vault, '--format', 'json', '--reveal'])),
+    );
     const found = wanted
       .map((key) => [key, FIELDS[key]] as const)
       .filter(([, label]) => byLabel.get(label));
@@ -98,13 +126,16 @@ const onePasswordValues = (env: Env, wanted: ReadonlyArray<Key>): LiveCredential
 };
 
 const onlyVault = (op: (args: ReadonlyArray<string>) => string): string => {
-  const vaults = JSON.parse(op(['vault', 'list', '--format', 'json'])) as Array<{ name: string }>;
-  if (vaults.length !== 1) {
+  const parsed: unknown = JSON.parse(op(['vault', 'list', '--format', 'json']));
+  const vaults: ReadonlyArray<unknown> = Array.isArray(parsed) ? parsed : [];
+  const [only] = vaults;
+  const name = isObject(only) ? only['name'] : undefined;
+  if (vaults.length !== 1 || typeof name !== 'string') {
     throw new Error(
       `the service account sees ${vaults.length} vaults: set GOOGLE_LIVE_OP_VAULT to the one holding the item`,
     );
   }
-  return vaults[0]!.name;
+  return name;
 };
 
 /** Environment, then 1Password, then the local files under `root`, per value. */
@@ -112,7 +143,7 @@ export const readLiveCredentials = (env: Env, root: string): LiveCredentials => 
   const fromEnv = Object.fromEntries(
     Object.entries(FIELDS).map(([key, name]) => [key, env[name] || undefined]),
   ) as LiveCredentials;
-  const wanted = (Object.keys(FIELDS) as Array<Key>).filter((key) => !fromEnv[key]);
+  const wanted = KEYS.filter((key) => !fromEnv[key]);
   const fromOp = wanted.length === 0 ? {} : onePasswordValues(env, wanted);
   const live = readJson(join(root, 'google-live.local.json'));
   const oauth = readJson(join(root, 'apps/desktop/google-oauth.local.json'));

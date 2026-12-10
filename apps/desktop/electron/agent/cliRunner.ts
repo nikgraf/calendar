@@ -1,4 +1,5 @@
 import { Schema } from 'effect';
+import { isRecord } from '@calendar/core';
 import { isToolName, TOOL_NAMES, toolInputJsonSchema, type ToolName, TOOLS } from '@calendar/agent';
 import type { ToolCaller } from './mcp.ts';
 import type { AgentCliReply } from './protocol.ts';
@@ -44,7 +45,8 @@ type PropertySchema = { readonly [key: string]: unknown };
 
 /** The value type a flag takes, seen through a "T or null" wrapper. */
 const kindOf = (schema: PropertySchema): { readonly nullable: boolean; readonly type: string } => {
-  const variants = Array.isArray(schema['anyOf']) ? (schema['anyOf'] as Array<PropertySchema>) : [];
+  const anyOf = schema['anyOf'];
+  const variants = Array.isArray(anyOf) ? anyOf.filter(isRecord) : [];
   if (variants.length > 0) {
     const concrete = variants.find((variant) => variant['type'] !== 'null');
     return {
@@ -74,14 +76,11 @@ const parseJson = (flag: string, text: string): unknown => {
 
 /** Turns `--flag value` pairs into the tool's input object, typed by its schema. */
 export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unknown => {
-  const properties = (toolInputJsonSchema(name)['properties'] ?? {}) as Record<
-    string,
-    PropertySchema
-  >;
+  const declared = toolInputJsonSchema(name)['properties'];
+  const properties = isRecord(declared) ? declared : {};
   const input: Record<string, unknown> = {};
   const queue = [...args];
-  while (queue.length > 0) {
-    const token = queue.shift()!;
+  for (let token = queue.shift(); token !== undefined; token = queue.shift()) {
     if (!token.startsWith('--')) {
       throw UsageError.make({
         message: `Unexpected argument "${token}"; inputs are passed as --flag value.`,
@@ -99,8 +98,8 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
       continue;
     }
     const key = camel(rawFlag);
-    const schema = properties[key];
-    if (!schema) {
+    const declaredSchema = properties[key];
+    if (!declaredSchema) {
       const known = Object.keys(properties);
       throw UsageError.make({
         message: `${name} has no input "${rawFlag}". ${
@@ -108,6 +107,8 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
         }`,
       });
     }
+    // A JSON Schema of `true` takes anything, like `{}`.
+    const schema: PropertySchema = isRecord(declaredSchema) ? declaredSchema : {};
     const { nullable, type } = kindOf(schema);
     // A boolean flag may stand alone; everything else needs a value.
     const next = queue[0];
@@ -138,8 +139,8 @@ export const parseToolArgs = (name: ToolName, args: ReadonlyArray<string>): unkn
         break;
       }
       case 'array': {
-        const items = schema['items'] as PropertySchema | undefined;
-        const wantsStrings = items === undefined || kindOf(items).type === 'string';
+        const items = schema['items'];
+        const wantsStrings = !isRecord(items) || kindOf(items).type === 'string';
         const values =
           text.trimStart().startsWith('[') || !wantsStrings ? parseJson(rawFlag, text) : [text];
         const list: ReadonlyArray<unknown> = Array.isArray(values) ? values : [values];

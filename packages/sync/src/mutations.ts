@@ -337,10 +337,11 @@ const seriesEditsOf = (queued: ReadonlyArray<PendingOp>): ReadonlyArray<PendingO
   queued.filter((op) => op.kind === 'update' && op.carriedText !== undefined);
 
 /** `before` as Google has it: the queued series edits' carried text taken out, the last first. */
-const ownTextOf = <Row extends EventRecord | null | undefined>(
-  before: Row,
+const ownTextOf = (
+  before: EventRecord | null | undefined,
   seriesEdits: ReadonlyArray<PendingOp>,
-): Row => (before ? (seriesEdits.reduceRight<EventRecord>(withOwnText, before) as Row) : before);
+): EventRecord | null | undefined =>
+  before ? seriesEdits.reduceRight<EventRecord>(withOwnText, before) : before;
 
 /** Whether this edit — or a still-queued update it replaces — touched the guest list. */
 const attendeesFlag = (
@@ -1976,10 +1977,12 @@ const make: Effect.Effect<
         const holder = own.find(
           (op) => op.kind === 'delete' || op.kind === 'rsvp' || op.kind === 'update',
         );
-        const acked =
-          holder === undefined || isPulledCopy(own, override) ? override : holder.beforePayload;
+        const acked = ownTextOf(
+          holder === undefined || isPulledCopy(own, override) ? override : holder.beforePayload,
+          seriesEdits,
+        );
         if (acked) {
-          beforeOverrides.push(ownTextOf(acked, seriesEdits));
+          beforeOverrides.push(acked);
         }
         yield* pendingOpRepo.removeForEvent(accountId, calendarId, override.id);
         yield* eventRepo.deleteEvent(accountId, calendarId, override.id);

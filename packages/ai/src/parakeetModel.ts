@@ -1,3 +1,4 @@
+import { isRecord } from '@calendar/core';
 import {
   type AssistantDevice,
   flowPromise,
@@ -67,14 +68,13 @@ export const PARAKEET_DEFAULT: ParakeetChoice = { on: true };
 
 /** A stored choice, or the default where there is none or it is unreadable. */
 export const readParakeetChoice = (value: unknown): ParakeetChoice => {
-  if (typeof value !== 'object' || value === null) {
+  if (!isRecord(value)) {
     return PARAKEET_DEFAULT;
   }
-  const record = value as Record<string, unknown>;
-  const download = record['download'];
+  const download = value['download'];
   return {
     ...(download === 'any' || download === 'wifi' ? { download } : {}),
-    on: typeof record['on'] === 'boolean' ? record['on'] : PARAKEET_DEFAULT.on,
+    on: typeof value['on'] === 'boolean' ? value['on'] : PARAKEET_DEFAULT.on,
   };
 };
 

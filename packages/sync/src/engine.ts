@@ -142,11 +142,14 @@ const withTransientRetry = <A, E extends { readonly _tag: string }, R>(
       (error) => {
         const unreached =
           error._tag === 'ApiUnavailableError' &&
-          (error as { readonly status?: number | undefined }).status === undefined;
+          (!('status' in error) || error.status === undefined);
         if (n >= (unreached ? TRANSPORT_RETRIES : TRANSIENT_RETRIES)) {
           return Effect.fail(error);
         }
-        const retryAfterMs = (error as { readonly retryAfterMs?: number | undefined }).retryAfterMs;
+        const retryAfterMs =
+          'retryAfterMs' in error && typeof error.retryAfterMs === 'number'
+            ? error.retryAfterMs
+            : undefined;
         const backoffMs = 1000 * 2 ** n * (0.5 + Math.random());
         return Effect.andThen(
           Effect.sleep(Duration.millis(retryAfterMs ?? backoffMs)),

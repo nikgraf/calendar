@@ -12,7 +12,7 @@ import { type ThemeColors, useStyles } from '../theme.ts';
 const loadCamera = () => {
   try {
     // eslint-disable-next-line typescript/no-require-imports -- deliberate: see above
-    return require('expo-camera') as typeof import('expo-camera');
+    return require('expo-camera');
   } catch {
     return undefined;
   }

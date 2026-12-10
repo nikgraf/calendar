@@ -56,12 +56,12 @@ export function Toolbar({
   todayShown: boolean;
   view: CalendarViewKind;
 }) {
-  const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties;
+  const noDrag: React.CSSProperties = { WebkitAppRegion: 'no-drag' };
   const unit = view === 'month' ? 'month' : view === 'day' ? 'day' : 'week';
   return (
     <header
       className="relative flex h-13 shrink-0 items-center gap-3 border-b border-hairline bg-surface-subtle pr-3.5 pl-[78px]"
-      style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+      style={{ WebkitAppRegion: 'drag' }}
     >
       <IconButton
         data-testid="sidebar-toggle"

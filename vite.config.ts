@@ -79,9 +79,15 @@ const effect = {
 // category off and picks its rules one by one. First the ones that find
 // bugs here: a deprecated API, a switch that leaves out a case of its
 // union (every case is named, so a new one fails until each switch
-// handles it) and `any` reaching typed code (off where everything is
-// `any`, below). Then the correctness rules that find nothing today, kept
-// so nothing slips in (a focused or skipped test among them).
+// handles it), `any` reaching typed code, and a type taken on trust: an
+// `as` that narrows without looking (`no-unsafe-type-assertion`) or a `!`
+// (`no-non-null-assertion`). Source checks instead: a Schema decode at the
+// boundary, a guard (`isRecord`, `isOneOf`, `NonEmpty` in core's
+// `guards.ts`), or a type that proves it; a disable says why the types
+// can't. The `any` rules and these two are off where everything is
+// `any` or a wrong guess fails on its own (tests), below. Then the
+// correctness rules that find nothing today, kept so nothing slips in (a
+// focused or skipped test among them).
 //
 // Left off: the rules that would put a style on plain code
 // (`strict-boolean-expressions`; `prefer-nullish-coalescing`, since
@@ -102,11 +108,13 @@ const effect = {
 const oxlintBeyondNkzw = [
   // Find bugs here.
   'typescript/no-deprecated',
+  'typescript/no-non-null-assertion',
   'typescript/no-unsafe-argument',
   'typescript/no-unsafe-assignment',
   'typescript/no-unsafe-call',
   'typescript/no-unsafe-member-access',
   'typescript/no-unsafe-return',
+  'typescript/no-unsafe-type-assertion',
   'typescript/prefer-optional-chain',
   'typescript/switch-exhaustiveness-check',
   // Nothing to find today.
@@ -346,7 +354,9 @@ export default defineConfig({
       {
         // Plain JavaScript has no types: every value in it is `any`. Nor
         // has Vitest's `expect.stringContaining` and the other asymmetric
-        // matchers, typed `any` so they fit any field.
+        // matchers, typed `any` so they fit any field. And in a test, a `!`
+        // or an `as` that guesses wrong fails the test, which is the check
+        // (`results[0]!`, an e2e page function's `$.el(…)!`).
         files: [
           '**/*.js',
           '**/*.cjs',
@@ -357,11 +367,13 @@ export default defineConfig({
           'apps/desktop/e2e/**',
         ],
         rules: {
+          'typescript/no-non-null-assertion': 'off',
           'typescript/no-unsafe-argument': 'off',
           'typescript/no-unsafe-assignment': 'off',
           'typescript/no-unsafe-call': 'off',
           'typescript/no-unsafe-member-access': 'off',
           'typescript/no-unsafe-return': 'off',
+          'typescript/no-unsafe-type-assertion': 'off',
         },
       },
       {

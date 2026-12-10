@@ -8,7 +8,7 @@ import {
   readParakeetChoice,
   readsWithParakeet,
 } from '@calendar/ai';
-import type { DictationVocabulary } from '@calendar/core';
+import { type DictationVocabulary, isRecord } from '@calendar/core';
 import { BrowserWindow, ipcMain } from 'electron';
 import { callHelper, helperAvailable, onHelperEvent } from './helperProcess.ts';
 
@@ -61,7 +61,7 @@ const helperPort = (userDataDir: string): ParakeetPort => {
     },
     download: async (onProgress) => {
       const off = onHelperEvent('parakeet.progress', (body) => {
-        const fraction = (body as { fraction?: unknown }).fraction;
+        const { fraction } = body;
         if (typeof fraction === 'number') {
           onProgress(fraction);
         }
@@ -73,10 +73,11 @@ const helperPort = (userDataDir: string): ParakeetPort => {
       }
     },
     files: async () => {
-      const found = (await call('parakeet.state')) as { bytes?: unknown; here?: unknown };
+      const found = await call('parakeet.state');
+      const bytes = isRecord(found) ? found['bytes'] : undefined;
       return {
-        bytes: typeof found.bytes === 'number' ? found.bytes : 0,
-        here: found.here === true,
+        bytes: typeof bytes === 'number' ? bytes : 0,
+        here: isRecord(found) && found['here'] === true,
       };
     },
     prepare: async () => {

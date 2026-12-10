@@ -1,4 +1,5 @@
 import { fixtureTextRecognizer, makeFixtureLanguageModel, type WordsSource } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import { ipcMain, systemPreferences, type WebContents } from 'electron';
 import {
   callHelper,
@@ -53,16 +54,20 @@ const fixture =
     ? { model: makeFixtureLanguageModel(), recognizer: fixtureTextRecognizer }
     : undefined;
 
-const isJsonObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const invalid = (what: string): Promise<never> =>
   Promise.reject(new Error(`model: invalid ${what}`));
 
 /** The helper's status, or what its absence means (no binary, a crash): the renderer maps both. */
 const appleStatus = async (): Promise<{ detail?: string; status: string }> => {
   try {
-    return (await callHelper('status')) as { detail?: string; status: string };
+    const reply = await callHelper('status');
+    const detail = isRecord(reply) ? reply['detail'] : undefined;
+    const status = isRecord(reply) ? reply['status'] : undefined;
+    return {
+      ...(typeof detail === 'string' ? { detail } : {}),
+      // Anything but 'ready' reads as unavailable (`providerStatus`).
+      status: typeof status === 'string' ? status : 'unavailable',
+    };
   } catch {
     return { detail: 'helperUnavailable', status: 'unavailable' };
   }
@@ -90,7 +95,7 @@ export const registerModelHelper = (): void => {
   ipcMain.handle(
     'model:generate',
     async (_event, schema: unknown, prompt: unknown, think: unknown) => {
-      if (!isJsonObject(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS) {
+      if (!isRecord(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS) {
         return invalid('schema');
       }
       if (typeof prompt !== 'string' || prompt.length > MAX_PROMPT_CHARS) {
@@ -253,11 +258,10 @@ const registerSpeech = () => {
       fixtureListening.start(session, (source, text) => sendWords(session, source, text));
       return { session, sources: ['accurate', 'quick'] };
     }
-    const started = (await callHelper('speech.start', { locale, other, session })) as {
-      readonly sources?: unknown;
-    };
-    const sources = Array.isArray(started.sources)
-      ? started.sources.filter((source) => source === 'accurate' || source === 'quick')
+    const started = await callHelper('speech.start', { locale, other, session });
+    const given = isRecord(started) ? started['sources'] : undefined;
+    const sources = Array.isArray(given)
+      ? given.filter((source) => source === 'accurate' || source === 'quick')
       : ['accurate'];
     return { session, sources };
   });

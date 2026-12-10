@@ -34,10 +34,8 @@ const HIDDEN = /(?![\t\n\r])[\p{Cc}\p{Default_Ignorable_Code_Point}]/u;
 export const hiddenCharacter = (value: string): string | undefined => {
   // A complete emoji keeps its joiners and selectors (they are part of
   // what shows); any left over join or style nothing — a hidden bit.
-  const found = value.replaceAll(RGI_EMOJI, '').match(HIDDEN)?.[0];
-  return found === undefined
-    ? undefined
-    : `U+${found.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+  const found = value.replaceAll(RGI_EMOJI, '').match(HIDDEN)?.[0]?.codePointAt(0);
+  return found === undefined ? undefined : `U+${found.toString(16).toUpperCase().padStart(4, '0')}`;
 };
 
 /**

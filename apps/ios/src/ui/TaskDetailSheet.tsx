@@ -64,6 +64,7 @@ export function TaskDetailSheet({
         weekday: 'long',
       })
     : 'No due date';
+  const { url } = task;
 
   return (
     <View style={styles.container} testID="task-detail">
@@ -108,16 +109,16 @@ export function TaskDetailSheet({
             ))}
           </View>
         ) : null}
-        {task.url ? (
+        {url ? (
           <View style={styles.section}>
             <Text style={styles.label}>LINK</Text>
             <Text
               accessibilityRole="link"
-              onPress={() => void Linking.openURL(task.url!)}
+              onPress={() => void Linking.openURL(url)}
               selectable
               style={styles.primaryLine}
             >
-              {task.url}
+              {url}
             </Text>
           </View>
         ) : null}

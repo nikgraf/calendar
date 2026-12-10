@@ -446,8 +446,7 @@ export function AllDayLane({
                   />
                 );
               }
-              // Every non-task, non-birthday, non-draft span is an event: the
-              // `!` below relies on these branches coming first.
+              // Every non-task, non-birthday, non-draft span is an event.
               const birthday = birthdayById.get(span.id);
               if (birthday) {
                 const label = birthdayChipLabel(birthday);
@@ -469,7 +468,10 @@ export function AllDayLane({
                   </div>
                 );
               }
-              const event = allDayById.get(span.id)!;
+              const event = allDayById.get(span.id);
+              if (!event) {
+                return null;
+              }
               const color = colorOf(event);
               const tint = tintOf(color);
               const look = eventLook(event);

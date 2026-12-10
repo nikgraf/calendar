@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { useMediaQuery } from '../useMediaQuery.ts';
+import { isElement } from './domTargets.ts';
 
 /** How long a column takes to slide, and its curve: quick off the mark, settling softly. */
 const SLIDE_MS = 240;
@@ -134,8 +135,10 @@ export function SlidingColumn({
           className="flex h-full shrink-0"
           onScrollCapture={(event) => {
             // Only an element inside the column scrolls through it.
-            const target = event.target as Element;
-            scrolled.current.set(target, { left: target.scrollLeft, top: target.scrollTop });
+            const { target } = event;
+            if (isElement(target)) {
+              scrolled.current.set(target, { left: target.scrollLeft, top: target.scrollTop });
+            }
           }}
           ref={(node) => {
             if (node !== null) {

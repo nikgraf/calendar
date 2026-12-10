@@ -5,9 +5,12 @@ import {
   eventIdentity,
   type EventRecord,
   findSameEvent,
+  isNonEmpty,
+  isRecord,
   type ItemKind,
   LESSON_CREATE_PHRASE,
   LESSON_ASK_QUESTION,
+  lastOf,
   type LessonId,
   type NotificationTarget,
   PAN_BUFFER_DAYS,
@@ -180,11 +183,19 @@ const nextOpening = (): number => {
 
 /** Keys and pastes inside a field belong to the field, not the calendar. */
 const isTyping = (target: EventTarget | null) => {
-  const element = target as { isContentEditable?: boolean; tagName?: string } | null;
+  if (!isRecord(target)) {
+    return false;
+  }
+  const { isContentEditable, tagName } = target;
   return Boolean(
-    element?.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(element?.tagName ?? ''),
+    isContentEditable ||
+    (typeof tagName === 'string' && ['INPUT', 'SELECT', 'TEXTAREA'].includes(tagName)),
   );
 };
+
+/** The days the sidebar's month marks as on show: none while the month view is. */
+const visibleRange = (view: string, days: ReadonlyArray<Temporal.PlainDate>) =>
+  view === 'month' || !isNonEmpty(days) ? null : { end: lastOf(days), start: days[0] };
 
 /** The desktop draws day, week and month; an iOS-only view falls back to the week. */
 const mainViewOf = (view: string | undefined): MainView =>
@@ -888,7 +899,7 @@ function CalendarBody({
             onOpenSetup={requestSetup}
             onPickDay={scrollToDay}
             today={Temporal.PlainDate.from(today)}
-            visible={view === 'month' ? null : { end: days.at(-1)!, start: days[0]! }}
+            visible={visibleRange(view, days)}
           />
         </SlidingColumn>
 
@@ -918,7 +929,7 @@ function CalendarBody({
               today={today}
               yearMonth={Temporal.PlainYearMonth.from(focused)}
             />
-          ) : (
+          ) : isNonEmpty(days) ? (
             <WeekView
               birthdays={birthdays}
               colorOf={colorOf}
@@ -949,7 +960,7 @@ function CalendarBody({
               timeZone={timeZone}
               today={today}
             />
-          )}
+          ) : null}
           <NoticeStack conflicts dropped placement="column" />
         </div>
 
