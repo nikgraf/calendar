@@ -64,6 +64,22 @@ describe('push diagnostics relay', () => {
     });
   });
 
+  it('drops an older answer that arrives after a newer one', () => {
+    const state = relay();
+    const older = pullId(state.fromClient(opened(A)));
+    const change = {
+      method: 'textDocument/didChange',
+      params: { contentChanges: [], textDocument: { uri: A, version: 2 } },
+    };
+    const newer = pullId(state.fromClient(change));
+    const fixed = state.fromServer({ id: newer, result: { items: [], kind: 'full' } });
+    expect(fixed.toClient).toEqual([
+      { method: 'textDocument/publishDiagnostics', params: { diagnostics: [], uri: A } },
+    ]);
+    const stale = state.fromServer({ id: older, result: { items: [{}], kind: 'full' } });
+    expect(stale).toEqual({ forward: false, toClient: [], toServer: [] });
+  });
+
   it('passes the client’s own answers and the server’s requests through', () => {
     const state = relay();
     state.fromClient(opened(A));

@@ -14,11 +14,12 @@
     "noImplicitOverride": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
-    // The Effect language service (@effect/tsgo's language server: an
-    // editor's, and Claude Code's through .claude/skills/effect-language-service)
-    // runs the Effect rules `vp check` runs, as errors, and no others.
+    // The Effect language service (@effect/tsgo: an editor's and Claude
+    // Code's language server, and the tsc of Codex's hook) runs the Effect
+    // rules `vp check` runs, as errors, and no others.
     // scripts/effectLanguageService.test.ts derives this block from the
-    // lint config in vite.config.ts and prints it on a mismatch.
+    // lint config in vite.config.ts, prints it on a mismatch and holds
+    // apps/ios/tsconfig.json's copy equal.
     "plugins": [
       {
         "diagnosticSeverity": {

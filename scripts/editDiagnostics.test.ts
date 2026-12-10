@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { errorLines, patchedFiles, projectOf, report } from './editDiagnostics.ts';
+import { checkFailed, errorLines, patchedFiles, projectOf, report } from './editDiagnostics.ts';
 
 const ROOT = '/repo';
 
 describe('patchedFiles', () => {
-  it('lists the files a patch adds, updates or moves to, once each', () => {
+  it('lists the files a patch adds, updates, moves or deletes, once each', () => {
     // The shape Codex's hook input carries in `tool_input.command`.
     const patch = [
       '*** Begin Patch',
@@ -23,6 +23,7 @@ describe('patchedFiles', () => {
     expect(patchedFiles(patch, ROOT)).toEqual([
       '/repo/packages/sync/src/a.ts',
       '/repo/packages/core/src/b.ts',
+      '/repo/packages/core/src/gone.ts',
       '/repo/packages/sync/src/old.ts',
       '/repo/packages/sync/src/new.ts',
     ]);
@@ -70,10 +71,26 @@ describe('report', () => {
     expect(report([])).toBeUndefined();
   });
 
-  it('counts each error once, under a line that says which checks fail on it', () => {
+  it('lists each error once, under a line that says which checks fail on it', () => {
     const line = 'packages/sync/src/a.ts(5,3): error TS377001: …';
     expect(report([line, line])).toBe(
-      `The type checker with the Effect rules (\`pnpm check\` and \`pnpm typecheck\` fail on these) found 1 error after this patch:\n${line}`,
+      `After this patch, the type checker with the Effect rules (\`pnpm check\` and \`pnpm typecheck\` fail on its errors) reports:\n${line}`,
+    );
+  });
+});
+
+describe('checkFailed', () => {
+  it('tells the model the check did not run, with the start of what it said', () => {
+    expect(
+      checkFailed(
+        'packages/sync/tsconfig.json',
+        'Error: Unable to resolve @effect/tsgo-darwin-arm64\n  at x\n',
+      ),
+    ).toBe(
+      'packages/sync/tsconfig.json: the check could not run (Error: Unable to resolve @effect/tsgo-darwin-arm64   at x)',
+    );
+    expect(checkFailed('tsconfig.json', '')).toBe(
+      'tsconfig.json: the check could not run (no output)',
     );
   });
 });

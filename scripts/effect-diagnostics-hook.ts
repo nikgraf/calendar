@@ -10,8 +10,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { errorLines, patchedFiles, projectOf, report } from './editDiagnostics.ts';
+import { dirname, join, relative } from 'node:path';
+import { checkFailed, errorLines, patchedFiles, projectOf, report } from './editDiagnostics.ts';
 
 const root = join(import.meta.dirname, '..');
 
@@ -57,7 +57,13 @@ const errors = [...projects].flatMap((tsconfig) => {
     ],
     { cwd: dirname(tsconfig), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
-  return errorLines(run.stdout, dirname(tsconfig), root);
+  const found = errorLines(run.stdout ?? '', dirname(tsconfig), root);
+  if (found.length > 0 || (run.error === undefined && run.status === 0)) {
+    return found;
+  }
+  return [
+    checkFailed(relative(root, tsconfig), run.error?.message ?? (run.stderr || run.stdout || '')),
+  ];
 });
 
 const text = report(errors);

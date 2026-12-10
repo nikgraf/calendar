@@ -110,6 +110,9 @@ const itemsOf = (result: unknown): ReadonlyArray<unknown> | undefined => {
 export const relay = () => {
   const open = new Set<string>();
   const pulls = new Map<string, string>();
+  // The server answers pulls concurrently, so an older answer can arrive
+  // after a newer one: only the newest pull of a document may publish.
+  const newest = new Map<string, string>();
   let next = 0;
 
   const pullAll = (): Sends => ({
@@ -118,6 +121,7 @@ export const relay = () => {
       next += 1;
       const id = `${PULL}${next}`;
       pulls.set(id, uri);
+      newest.set(uri, id);
       return { id, method: 'textDocument/diagnostic', params: { textDocument: { uri } } };
     }),
   });
@@ -136,6 +140,7 @@ export const relay = () => {
         return pullAll();
       case 'textDocument/didClose':
         open.delete(uri);
+        newest.delete(uri);
         return {
           toClient: [
             { method: 'textDocument/publishDiagnostics', params: { diagnostics: [], uri } },
@@ -155,7 +160,7 @@ export const relay = () => {
     }
     pulls.delete(id);
     const diagnostics = itemsOf(message.result);
-    if (diagnostics === undefined || !open.has(uri)) {
+    if (diagnostics === undefined || !open.has(uri) || newest.get(uri) !== id) {
       return { ...NOTHING, forward: false };
     }
     return {

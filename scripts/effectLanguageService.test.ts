@@ -1,14 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import type { OxlintConfig } from 'vite-plus/lint';
 import config from '../vite.config.ts';
 
 /**
  * The Effect language service (`@effect/tsgo` as a language server: an
- * editor's, and the agents' through `.claude-plugin/`) reads its rules from
- * the `@effect/language-service` plugin in `tsconfig.base.json`; `vp check`
+ * editor's and Claude Code's, and the Effect-patched `tsc` of Codex's hook)
+ * reads its rules from
+ * the `@effect/language-service` plugin in `tsconfig.base.json` (repeated
+ * in `apps/ios/tsconfig.json`, which extends Expo's base); `vp check`
  * reads them from the lint config in `vite.config.ts`. The lint config is
  * the source: the plugin turns on exactly the Effect rules it holds as
  * errors, with the same per-file overrides, and turns off every rule the
@@ -128,16 +130,42 @@ const expectedPlugin = (): Plugin => {
   return { diagnosticSeverity, name: '@effect/language-service', overrides };
 };
 
-/** The plugin as `tsconfig.base.json` declares it (whole-line comments allowed there). */
-const declaredPlugin = (): Plugin | undefined => {
-  const text = readFileSync(join(root, 'tsconfig.base.json'), 'utf8').replaceAll(
-    /^\s*\/\/.*$/gm,
-    '',
-  );
-  const tsconfig = JSON.parse(text) as { compilerOptions: { plugins?: ReadonlyArray<Plugin> } };
-  return tsconfig.compilerOptions.plugins?.find(
-    (plugin) => plugin.name === '@effect/language-service',
-  );
+interface Tsconfig {
+  readonly compilerOptions?: { readonly plugins?: ReadonlyArray<Plugin> };
+  readonly extends?: string;
+}
+
+/** A tsconfig file (whole-line comments allowed there). */
+const readTsconfig = (path: string): Tsconfig =>
+  JSON.parse(readFileSync(join(root, path), 'utf8').replaceAll(/^\s*\/\/.*$/gm, '')) as Tsconfig;
+
+/**
+ * The plugin a project runs: its own, or the one of the tsconfig it
+ * extends (a project's own `plugins` replace an inherited list). A
+ * package's tsconfig (`expo/tsconfig.base.json`) has none.
+ */
+const effectivePlugin = (path: string): Plugin | undefined => {
+  const tsconfig = readTsconfig(path);
+  const plugins = tsconfig.compilerOptions?.plugins;
+  if (plugins !== undefined) {
+    return plugins.find((plugin) => plugin.name === '@effect/language-service');
+  }
+  const parent = tsconfig.extends;
+  return parent?.startsWith('.') === true
+    ? effectivePlugin(join(dirname(path), parent))
+    : undefined;
+};
+
+/** Every project the type checker and the language server read. */
+const projects = (): ReadonlyArray<string> => {
+  const listed = spawnSync('git', ['ls-files', '-z', '--', 'tsconfig.json', '**/tsconfig.json'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  if (listed.error !== undefined || listed.status !== 0) {
+    throw new Error(`git ls-files failed: ${String(listed.error ?? listed.stderr)}`);
+  }
+  return listed.stdout.split('\0').filter((path) => path !== '');
 };
 
 /** An Oxlint directive that names an Effect rule: the language service cannot read it. */
@@ -173,8 +201,14 @@ const oxlintDirectivesOnEffectRules = (): ReadonlyArray<string> => {
 describe('Effect language service', () => {
   it('runs the Effect rules the lint runs, as errors, and no others', () => {
     // On a mismatch, the expected value is the plugin block to paste into
-    // `tsconfig.base.json`.
-    expect(declaredPlugin()).toEqual(expectedPlugin());
+    // `tsconfig.base.json` and `apps/ios/tsconfig.json`.
+    const expected = expectedPlugin();
+    const listed = projects();
+    // apps/ios extends Expo's base, so it declares the block itself.
+    expect(listed).toContain('apps/ios/tsconfig.json');
+    for (const project of listed) {
+      expect(effectivePlugin(project), project).toEqual(expected);
+    }
   });
 
   it('is never switched off by an Oxlint directive, which it cannot read', () => {

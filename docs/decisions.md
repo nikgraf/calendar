@@ -377,19 +377,16 @@ was cut (pruned 2026-11-17).
   `AGENTS.md`). `unstable-api-usage` (rpc/sql by design) is off.
   Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
   past 0.76.0).
-- **The Effect language service for editors and agents** (2026-12-10,
-  #PR) — the `@effect/language-service` plugin runs the lint's Effect
-  rules, as errors, and no others, kept equal to `vite.config.ts` by a
-  test. Claude Code gets it as a plugin committed under `.claude/skills/`
-  (no install), behind a relay that pushes tsgo's pulled diagnostics;
-  Codex, which has no language server, as a `PostToolUse` hook running
-  the Effect-patched `tsc` on the patched projects (a second or two).
-  Effect rules are switched off with `@effect-diagnostics-next-line`.
-  Rejected: the plugin's defaults (32 of the lint's 133 rules);
-  `patch --typescript` (`pnpm typecheck` would run the rules twice); a
-  settings marketplace (an absolute path, or a GitHub fetch); for Codex,
-  a warm server behind the hook, or an MCP bridge to the LSP. Open:
-  editor setup (`effect-tsgo tsc --lsp --stdio` as the server).
+- **The Effect language service for agents** (2026-12-10, #PR) — the
+  `@effect/language-service` plugin runs the lint's Effect rules as
+  errors, no others (a test holds it to `vite.config.ts`); Claude Code
+  gets the server as a plugin under `.claude/skills/` behind a relay
+  that pushes tsgo's pulled diagnostics, Codex a `PostToolUse` hook
+  running the patched `tsc`. Rejected: the plugin's defaults (32 of 133
+  rules); `patch --typescript` (the rules twice in `pnpm typecheck`); a
+  settings marketplace (absolute path or GitHub fetch); a warm server or
+  an MCP bridge for Codex. Open: editors (`effect-tsgo tsc --lsp
+  --stdio` as the server).
 - **Effect's rules beyond the preset** (2026-12-09, #438) — the rules of
   Effect's other presets that hold Effect code to Effect's tools come on
   as errors, `lazy-effect` too (members without arguments are Effect

@@ -12,14 +12,17 @@
  */
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-/** The files an `apply_patch` adds, changes or moves to, as absolute paths. */
+/**
+ * The files an `apply_patch` adds, changes, moves or deletes, as absolute
+ * paths: a deleted file's project is checked too, for what imported it.
+ */
 export const patchedFiles = (patch: string, cwd: string): ReadonlyArray<string> => {
-  const files = [...patch.matchAll(/^\*\*\* (?:Add File|Update File|Move to): (.+)$/gm)].map(
-    ([, path = '']) => {
-      const trimmed = path.trim();
-      return isAbsolute(trimmed) ? trimmed : resolve(cwd, trimmed);
-    },
-  );
+  const files = [
+    ...patch.matchAll(/^\*\*\* (?:Add File|Update File|Move to|Delete File): (.+)$/gm),
+  ].map(([, path = '']) => {
+    const trimmed = path.trim();
+    return isAbsolute(trimmed) ? trimmed : resolve(cwd, trimmed);
+  });
   return [...new Set(files)];
 };
 
@@ -73,7 +76,15 @@ export const report = (errors: ReadonlyArray<string>): string | undefined => {
   }
   const unique = [...new Set(errors)];
   return [
-    `The type checker with the Effect rules (\`pnpm check\` and \`pnpm typecheck\` fail on these) found ${unique.length} error${unique.length === 1 ? '' : 's'} after this patch:`,
+    'After this patch, the type checker with the Effect rules (`pnpm check` and `pnpm typecheck` fail on its errors) reports:',
     ...unique,
   ].join('\n');
 };
+
+/**
+ * What the model reads when a project's check ran into trouble instead of
+ * finding errors (the compiler missing or crashing): never silence, which
+ * would read as a clean patch.
+ */
+export const checkFailed = (tsconfig: string, detail: string): string =>
+  `${tsconfig}: the check could not run (${detail.trim().split('\n').slice(0, 5).join(' ').slice(0, 400) || 'no output'})`;

@@ -339,7 +339,8 @@ commits by staging deliberately.
   literal or a spread.
 - The Effect language service is the same rules as an editor's or an
   agent's language server: the `@effect/language-service` plugin in
-  `tsconfig.base.json` turns on exactly the Effect rules the lint holds
+  `tsconfig.base.json` (repeated in `apps/ios/tsconfig.json`, which
+  extends Expo's base) turns on exactly the Effect rules the lint holds
   as errors, with its per-file overrides (`scripts/effectLanguageService.test.ts`
   derives the block from `vite.config.ts` and prints it on a mismatch:
   change a rule there, then paste). Both agents see those errors, and
