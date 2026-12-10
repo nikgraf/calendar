@@ -714,16 +714,20 @@ was cut (pruned 2026-11-17).
 
 ## Calendar: editing, gestures, views
 
-- **A crowded day: rails, then overlap** (2026-12-04, #400) — one layout
-  that follows the column's width (`layoutDayColumn`): below 68 pt a
-  column, the longest event others start inside moves to a rail at the
-  left edge (two fifths at most, a stripe without words below 80 pt), and
-  what still does not fit lies over the earlier blocks a step in. The day
-  view keeps plain columns (on an iPhone, up to four abreast). Rejected: a
-  design per view (a day rearranged on every switch or resize), a count
-  for what does not fit, lanes with a label per event, overlap alone.
-  Open: what a tap on an iPhone week's stripe should open (the event, or
-  the day).
+- **A crowded day: lines with a title block, then overlap** (2026-12-10,
+  #448, replacing #400's titles on their side) — one layout that follows
+  the column's width (`layoutDayColumn`): below 68 pt a column, the
+  longest event others start inside becomes a line at the left edge that
+  starts with a block for its title and time, joined to it, and what
+  still does not fit lies over the earlier blocks a step in. The title
+  block stays at the top of the grid while its event runs past. Rejected:
+  a title on its side, a wider line with wrapped words, a key above the
+  day, a title on the first free row, initials, a design per view. Open:
+  how many titles to hold at once; a tap on an iPhone week's stripe.
+- **A timed reminder is two lines on the grid** (2026-12-10, #448) — it
+  takes 45 minutes in a day column, its title beside its box and on under
+  it; a mirror's copy keeps 30 minutes. Rejected: three lines (an hour
+  for a point in time).
 - **iOS chevrons only where nothing else pages** (2026-11-30, #391) —
   Day, 2 Days and Week page by swiping, so their header drops ‹ › and
   keeps Today, which Nik found useful in every view; Month and Agenda

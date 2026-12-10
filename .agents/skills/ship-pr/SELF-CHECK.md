@@ -243,12 +243,12 @@ The class found in the most PRs (54), almost all by Opus.
 - A changed `overflow` on a container: what did the old value clip that
   the new one lets through, on each axis? `overflow-x: clip` leaves the
   other axis visible, and a block dragged past midnight then made the
-  week's grid longer with every frame it scrolled.
+  week's grid longer with every frame it scrolled (#448).
 - A z-index that has to count among an element's cousins (a rail's head
   between the blocks' layers): which state gives an ancestor an
   `opacity`, a `transform` or a `filter`? Each makes that ancestor the
   stacking context the z-index counts in. A declined event's fade put its
-  head under every block.
+  head under every block (#448).
 
 ## Resources, upgrades and hot paths
 
