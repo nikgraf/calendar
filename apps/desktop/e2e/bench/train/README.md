@@ -565,6 +565,17 @@ calls: 225 to V4-Pro (1.7 million tokens written) and 13,589 to V4-Flash
 (21.8 million written, 15.8 of its 19.9 million prompt tokens read from
 the cache), `usage.jsonl` in `data-v7/`.
 
+What it gave (the bench README, Where the models stand): capture finds
+302 of the bench's 310 events (v6 213) and times 288 (169), schedules
+186 of 190 (100), with 13 made up (18), though fewer whole texts are
+right (52 of 93, v6 56): bookings and chats lost a title, a place or
+the times. Find a time without the word rules reads the coming two
+weeks and every day but some (141 of 149, v6 131). The unlisted names
+are kept as said, and a name said in the other language broke with
+them, as the teacher's guesses warned. The phrases are level within
+chance (502 of 546, v6 508), with long phrases' guests and reminders
+the loss; Ask your calendar 104 of 111 (108).
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -722,6 +733,34 @@ find out:
   (the teacher's wording is seldom met word for word). Of its turns asked with
   calendars or lists in the prompt 521 of 643 agree, of those without
   148 of 195.
+
+  v7's on its 1,325 held-back rows, a capture row now a piece of a
+  text (18,876 iterations):
+
+  | Adapter       | Turns (883) | Find a time (132) | Questions (120) | Captures (190) | Event count (190) |
+  | ------------- | ----------- | ----------------- | --------------- | -------------- | ----------------- |
+  | 12,000        | 673         | 104               | 87              | 92             | 153               |
+  | 12,800        | 688         | 108               | 83              | 89             | 157               |
+  | 13,000        | 694         | 109               | 92              | 92             | 161               |
+  | 13,200        | 685         | 106               | 91              | 93             | 158               |
+  | 14,000        | 683         | 108               | 91              | 97             | 158               |
+  | 15,000        | 685         | 111               | 90              | 93             | 155               |
+  | 16,000        | 699         | 107               | 88              | 95             | 152               |
+  | 17,000        | 694         | 108               | 87              | 95             | 157               |
+  | 18,000        | 695         | 108               | 89              | 97             | 153               |
+  | 18,876 (last) | 696         | 106               | 92              | 98             | 152               |
+
+  v7 is the adapter of 13,000: the most in all (1,148; the last 1,144,
+  16,000 to 18,000 1,141 and 1,142), the most questions with the last
+  and the most event counts, five turns short of the most. Its
+  neighbours, run after it, sum 1,125 and 1,133, so it stands on a
+  small peak, not a plateau. On capture's parts it is ahead of the
+  last: days 155 and 148 of 190, times 154 and 144, titles 112 and 114.
+  Every adapter fails the same two pieces of one text, sixteen talks
+  each: their titles open a quote with „ and close it with a plain ",
+  which the answer copies unescaped (broken JSON) or leaves unfinished
+  at about 2,900 characters. Of its turns asked with calendars or lists in the prompt 538 of
+  673 agree, of those without 156 of 210.
 
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
