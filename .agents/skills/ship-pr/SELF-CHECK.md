@@ -63,6 +63,10 @@ The class found in the most PRs (54), almost all by Opus.
 - If an e2e spec or a live flow dies at any step and is retried, does the
   rerun start clean, and does the teardown still run after a hang (a
   `finally` after a hang never ran Delete)?
+- An `expect` between a press and its release (a look at a drag under
+  way): when it fails, the pointer stays down, and the retry starts
+  inside the open drag and can pass on what the failed attempt left.
+  Read the values, release, then assert (#448).
 - Adding a test id: did you search existing specs for selectors that rely
   on its absence, such as `:not([data-testid])`, and update those consumers?
 - An `expect` that looks once at something a timer is about to change
@@ -240,6 +244,15 @@ The class found in the most PRs (54), almost all by Opus.
 - iOS: can this push, present or dismiss interleave with another sheet's
   dismissal, a pending push, or a URL routed to `/`? Does `EditorHost` own
   it?
+- A changed `overflow` on a container: what did the old value clip that
+  the new one lets through, on each axis? `overflow-x: clip` leaves the
+  other axis visible, and a block dragged past midnight then made the
+  week's grid longer with every frame it scrolled (#448).
+- A z-index that has to count among an element's cousins (a rail's head
+  between the blocks' layers): which state gives an ancestor an
+  `opacity`, a `transform` or a `filter`? Each makes that ancestor the
+  stacking context the z-index counts in. A declined event's fade put its
+  head under every block (#448).
 
 ## Resources, upgrades and hot paths
 

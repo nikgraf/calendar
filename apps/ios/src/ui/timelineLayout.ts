@@ -30,3 +30,62 @@ export const blockHeights = (box: {
   clearHeight: Math.max(box.clearHeight * 24 * HOUR_HEIGHT, MIN_BLOCK_HEIGHT),
   height: Math.max(box.height * 24 * HOUR_HEIGHT, MIN_BLOCK_HEIGHT),
 });
+
+/**
+ * How long a rail's head is: two lines of title and one of time are 42
+ * points, three quarters of an hour at this hour height.
+ */
+export const HEAD_MINUTES = 45;
+
+/**
+ * How far a rail's head sits below its rail's top to stay in view: none
+ * until the grid has scrolled the rail's start past `pin` (where in the
+ * view the head is held: a second lane's head sits under the first's),
+ * then as far as the scroll, and never out of the rail.
+ */
+export const headTravel = (
+  scrollY: number,
+  pin: number,
+  rail: { readonly height: number; readonly top: number },
+  headHeight: number,
+): number => {
+  'worklet';
+  return Math.min(Math.max(scrollY + pin - rail.top, 0), Math.max(rail.height - headHeight, 0));
+};
+
+/**
+ * A block's or a head's place in the column's stacking: by its layer,
+ * under a held head, and from 1 up. A rail's line is drawn at 0, so even
+ * a head on the column itself is over the line of a rail that starts
+ * while it runs.
+ */
+export const layerZ = (layer: number): number => {
+  'worklet';
+  return Math.min(layer, 8) + 1;
+};
+
+/**
+ * A held head's place in the column's stacking: over every block and
+ * under a drag. The first lane's is on top: a head leaving with its rail
+ * slides up through the rows above it, and goes under the heads held
+ * there, not over their words.
+ */
+export const heldHeadZ = (lane: number): number => {
+  'worklet';
+  return 15 - Math.min(lane, 4);
+};
+
+/**
+ * How wide a held head is: as wide as its words, about, and never narrower
+ * than at its start or wider than the column leaves. Counted from the
+ * letters: nothing here measures text before it is drawn.
+ */
+export const heldHeadWidth = (
+  title: string,
+  bounds: { readonly most: number; readonly rest: number },
+  fontScale: number,
+): number =>
+  Math.min(
+    Math.max(bounds.rest, (Math.max(title.length, 16) * 7 + 12) * fontScale),
+    Math.max(bounds.most, bounds.rest),
+  );

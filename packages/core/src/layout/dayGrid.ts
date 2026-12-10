@@ -9,7 +9,13 @@ import { Temporal } from '../time/temporal.ts';
  * - Rails. While a cluster's columns would be narrower than `MIN_COLUMN`,
  *   its longest event that others start inside leaves the columns for a
  *   narrow lane at the column's left edge, and the rest share what is
- *   left. Rails take at most `RAIL_SHARE` of the column.
+ *   left. Rails take at most `RAIL_SHARE` of the column; a day with more
+ *   long events than fit draws all its lanes thinner.
+ * - Heads. A rail is a line without words, so its event starts as a block
+ *   among the others, `headMinutes` long, that holds the title: the head.
+ *   It takes the leftmost place in its row and reaches back to its lane,
+ *   so head and line are one shape; of two heads in one row only the
+ *   first to start does.
  * - Overlap. A cluster still too narrow is not split further. Events that
  *   start within `NEAR_MINUTES` of each other share the width; one that
  *   starts later lies over the earlier ones, indented a step, so each
@@ -48,17 +54,31 @@ export interface TimedBox {
   readonly startMinute: number;
 }
 
+/** A rail's title block: where its event starts, among the blocks. */
+export interface RailHead {
+  /** How much of the head, from its top, no later box lies over. */
+  readonly clearHeight: number;
+  readonly height: number;
+  /** It starts at its rail's left edge: head and line draw as one shape. */
+  readonly joined: boolean;
+  readonly layer: number;
+  readonly left: number;
+  readonly width: number;
+}
+
 export interface PositionedBox {
   /**
    * How much of the box, from its top, no later box lies over; `height`
    * when nothing does. What a block writes has to fit in here.
    */
   readonly clearHeight: number;
+  /** A rail's title block, at the rail's `top`. A stripe has none. */
+  readonly head?: RailHead;
   readonly height: number;
   readonly id: string;
   /**
-   * A `rail` is a lane at the column's left edge with room for the title
-   * set on its side; a `stripe` is one too narrow for words.
+   * A `rail` is a lane at the column's left edge, a line whose `head`
+   * holds the title; a `stripe` is one in a column too narrow for words.
    */
   readonly kind: 'block' | 'rail' | 'stripe';
   /** How many boxes deep it lies over earlier ones; 0 sits on the column. */
@@ -100,6 +120,8 @@ export const timedEventBox = (
 
 interface Entry {
   readonly end: number;
+  /** The lane of the rail this is the head of. */
+  readonly headLane?: number;
   readonly id: string;
   readonly keepsColumn: boolean;
   readonly start: number;
@@ -126,9 +148,12 @@ interface Tier {
   readonly step: number;
 }
 
+/** A rail's width where its lanes, at their usual width, cannot hold the day's long events. */
+const THIN_RAIL = 8;
+
 const tierOf = (columnWidth: number): Tier => {
   if (columnWidth >= 200) {
-    return { labelled: true, rail: 22, step: 12 };
+    return { labelled: true, rail: 15, step: 12 };
   }
   // The Mac's week in its default window, the side panel open, is 89 points a day.
   if (columnWidth >= 80) {
@@ -138,6 +163,36 @@ const tierOf = (columnWidth: number): Tier => {
 };
 
 const overlaps = (a: Entry, b: Entry): boolean => a.start < b.end && b.start < a.end;
+
+/** Two entries that cannot share a column: the one that starts first ends after the other starts. */
+const collide = (a: Entry, b: Entry): boolean => {
+  const aFirst = a.start < b.start || (a.start === b.start && a.end >= b.end);
+  return aFirst ? a.end > b.start : b.end > a.start;
+};
+
+/**
+ * Each entry in the leftmost column free for it. Heads choose first, in
+ * the order their rails start, so the first to start stands at its lane;
+ * of two that start together the innermost lane's does, which is the one
+ * next to the blocks. The rest follow in their order.
+ */
+const columnsOf = (members: ReadonlyArray<Entry>): Map<Entry, number> => {
+  const heads = members
+    .filter((entry) => entry.headLane !== undefined)
+    .sort((a, b) => a.start - b.start || (b.headLane ?? 0) - (a.headLane ?? 0));
+  const columns = new Map<Entry, number>();
+  for (const entry of [...heads, ...members.filter((member) => member.headLane === undefined)]) {
+    const taken = new Set(
+      [...columns].filter(([other]) => collide(other, entry)).map(([, column]) => column),
+    );
+    let column = 0;
+    while (taken.has(column)) {
+      column += 1;
+    }
+    columns.set(entry, column);
+  }
+  return columns;
+};
 
 const spanOf = (
   item: Omit<Packed, 'span'>,
@@ -154,26 +209,27 @@ const spanOf = (
   return span;
 };
 
-/** Clusters of overlapping entries, each entry in the leftmost column free at its start. */
+/** Clusters of overlapping entries, each entry in the leftmost column free for it. */
 const pack = (entries: ReadonlyArray<Entry>): Array<Cluster> => {
   const clusters: Array<Cluster> = [];
-  let items: Array<Omit<Packed, 'span'>> = [];
+  let members: Array<Entry> = [];
   let end = Number.NEGATIVE_INFINITY;
 
   const flush = () => {
-    const open = items;
-    const [first] = open;
+    const [first] = members;
     if (!first) {
       return;
     }
+    const columnOf = columnsOf(members);
+    const open = members.map((entry) => ({ column: columnOf.get(entry) ?? 0, entry }));
     const columns = Math.max(...open.map((item) => item.column)) + 1;
     clusters.push({
       columns,
       end,
       items: open.map((item) => ({ ...item, span: spanOf(item, open, columns) })),
-      start: first.entry.start,
+      start: first.start,
     });
-    items = [];
+    members = [];
     end = Number.NEGATIVE_INFINITY;
   };
 
@@ -182,15 +238,7 @@ const pack = (entries: ReadonlyArray<Entry>): Array<Cluster> => {
     if (entry.start >= end) {
       flush();
     }
-    // Leftmost column whose events this one does not overlap.
-    const occupied = new Set(
-      items.filter((item) => item.entry.end > entry.start).map((item) => item.column),
-    );
-    let column = 0;
-    while (occupied.has(column)) {
-      column += 1;
-    }
-    items.push({ column, entry });
+    members.push(entry);
     end = Math.max(end, entry.end);
   }
   flush();
@@ -242,17 +290,23 @@ const railCandidate = (cluster: Cluster, passed: ReadonlySet<Entry>): Entry | un
 const planRails = (
   entries: ReadonlyArray<Entry>,
   columnWidth: number,
-  tier: Tier,
-): { readonly lanes: ReadonlyMap<Entry, number>; readonly rest: ReadonlyArray<Entry> } => {
+  rail: number,
+): {
+  /** An event that would have moved found the rails full. */
+  readonly full: boolean;
+  readonly lanes: ReadonlyMap<Entry, number>;
+  readonly rest: ReadonlyArray<Entry>;
+} => {
   let rails: Array<Entry> = [];
   let rest = [...entries];
   let lanes = new Map<Entry, number>();
   const passed = new Set<Entry>();
+  let full = false;
   // Each turn moves one event to the rails or passes it over for good.
   for (let turn = 0; turn < entries.length; turn += 1) {
     let pick: Entry | undefined;
     for (const cluster of pack(rest)) {
-      const room = columnWidth - railInset(lanes, cluster, tier.rail);
+      const room = columnWidth - railInset(lanes, cluster, rail);
       if (cluster.columns > 1 && room / cluster.columns < MIN_COLUMN) {
         pick = railCandidate(cluster, passed);
         if (pick) {
@@ -266,16 +320,24 @@ const planRails = (
     const moved = pick;
     const next = [...rails, moved];
     const nextLanes = lanesOf(next);
-    if ((Math.max(...nextLanes.values()) + 1) * tier.rail > columnWidth * RAIL_SHARE) {
+    if ((Math.max(...nextLanes.values()) + 1) * rail > columnWidth * RAIL_SHARE) {
       passed.add(moved);
+      full = true;
     } else {
       rails = next;
       lanes = nextLanes;
       rest = rest.filter((entry) => entry !== moved);
     }
   }
-  return { lanes, rest };
+  return { full, lanes, rest };
 };
+
+/** A box where the layout put it, with the entry it stands for and its column in its row. */
+interface Laid {
+  readonly box: PositionedBox;
+  readonly column: number;
+  readonly entry: Entry;
+}
 
 const placed = (
   entry: Entry,
@@ -299,9 +361,9 @@ const inColumns = (
   room: number,
   layer: number,
   clearMinutes: (entry: Entry) => number,
-): Array<PositionedBox> =>
-  cluster.items.map((item) =>
-    placed(
+): Array<Laid> =>
+  cluster.items.map((item) => ({
+    box: placed(
       item.entry,
       {
         kind: 'block',
@@ -311,7 +373,9 @@ const inColumns = (
       },
       clearMinutes(item.entry),
     ),
-  );
+    column: item.column,
+    entry: item.entry,
+  }));
 
 /**
  * Entries that share the width: connected through pairs that overlap and
@@ -355,7 +419,7 @@ const cascade = (
   left: number,
   room: number,
   step: number,
-): Array<PositionedBox> => {
+): Array<Laid> => {
   const groups = nearGroups(members);
   const groupOf = new Map<Entry, number>();
   groups.forEach((group, index) => {
@@ -400,13 +464,55 @@ const cascade = (
 };
 
 /**
+ * The rails with their lanes, at the tier's width, or thinner where that
+ * width could not hold every long event of the day.
+ */
+const railsFor = (
+  entries: ReadonlyArray<Entry>,
+  width: number,
+  tier: Tier,
+): {
+  readonly lanes: ReadonlyMap<Entry, number>;
+  readonly rail: number;
+  readonly rest: ReadonlyArray<Entry>;
+} => {
+  const plan = planRails(entries, width, tier.rail);
+  return plan.full && tier.labelled
+    ? { ...planRails(entries, width, THIN_RAIL), rail: THIN_RAIL }
+    : { ...plan, rail: tier.rail };
+};
+
+/**
+ * A rail's head, as the blocks' layout placed it. The first in its row
+ * reaches back to its lane, over the line of any other rail in between;
+ * a second one, whose rail starts while the first's head runs, stays
+ * where it stands.
+ */
+const headOf = (laid: Laid, railLeft: number): RailHead => {
+  const joined = laid.column === 0;
+  const right = laid.box.left + laid.box.width;
+  return {
+    clearHeight: laid.box.clearHeight,
+    height: laid.box.height,
+    joined,
+    layer: laid.box.layer,
+    left: joined ? railLeft : laid.box.left,
+    width: joined ? right - railLeft : laid.box.width,
+  };
+};
+
+/**
  * Lays one day's boxes out in a column `columnWidth` points wide. A column
  * not measured yet (0) lays out as if it had all the room: plain columns.
- * The boxes come back in paint order: rails, then each layer over the last.
+ * `headMinutes` is how long a rail's head is: as many minutes as the lines
+ * it is to hold are tall at the caller's hour height. The boxes come back
+ * in paint order: rails by their start, then each layer over the last; a
+ * rail's head belongs between the blocks, at its own `layer`.
  */
 export const layoutDayColumn = (
   boxes: ReadonlyArray<TimedBox>,
   columnWidth: number,
+  headMinutes = 0,
 ): Array<PositionedBox> => {
   const width = columnWidth > 0 ? columnWidth : Number.POSITIVE_INFINITY;
   const entries = boxes
@@ -418,22 +524,25 @@ export const layoutDayColumn = (
     }))
     .filter((entry) => entry.end > 0 && entry.start < DAY_MINUTES);
   const tier = tierOf(width);
-  const { lanes, rest } = planRails(entries, width, tier);
-
-  const rails = [...lanes].map(([entry, lane]) =>
-    placed(
-      entry,
+  const { lanes, rail, rest } = railsFor(entries, width, tier);
+  // Hermes has no toSorted: sort a copy.
+  const railed = [...lanes].sort(([a, laneA], [b, laneB]) => a.start - b.start || laneA - laneB);
+  const headed = tier.labelled && headMinutes > 0;
+  const heads = new Map<Entry, Entry>(
+    railed.map(([entry, lane]): [Entry, Entry] => [
       {
-        kind: tier.labelled ? 'rail' : 'stripe',
-        layer: 0,
-        left: (lane * tier.rail) / width,
-        width: tier.rail / width,
+        end: Math.min(entry.start + headMinutes, entry.end),
+        headLane: lane,
+        id: entry.id,
+        keepsColumn: true,
+        start: entry.start,
       },
-      entry.end - entry.start,
-    ),
+      entry,
+    ]),
   );
-  const blocks = pack(rest).flatMap((cluster) => {
-    const inset = railInset(lanes, cluster, tier.rail);
+
+  const laid = pack(headed ? [...rest, ...heads.keys()] : rest).flatMap((cluster) => {
+    const inset = railInset(lanes, cluster, rail);
     const left = inset / width;
     return cluster.columns < 2 || (width - inset) / cluster.columns >= MIN_COLUMN
       ? inColumns(cluster, left, 1 - left, 0, (entry) => entry.end - entry.start)
@@ -444,5 +553,29 @@ export const layoutDayColumn = (
           tier.step / width,
         );
   });
+  const headByRail = new Map<Entry, RailHead>();
+  for (const item of laid) {
+    const owner = heads.get(item.entry);
+    if (owner) {
+      headByRail.set(owner, headOf(item, ((lanes.get(owner) ?? 0) * rail) / width));
+    }
+  }
+  const rails = railed.map(([entry, lane]): PositionedBox => {
+    const head = headByRail.get(entry);
+    return {
+      ...placed(
+        entry,
+        {
+          kind: tier.labelled ? 'rail' : 'stripe',
+          layer: 0,
+          left: (lane * rail) / width,
+          width: rail / width,
+        },
+        entry.end - entry.start,
+      ),
+      ...(head ? { head } : {}),
+    };
+  });
+  const blocks = laid.filter((item) => !heads.has(item.entry)).map((item) => item.box);
   return [...rails, ...blocks.sort((a, b) => a.layer - b.layer)];
 };

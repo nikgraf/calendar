@@ -35,6 +35,7 @@ import {
   Temporal,
   timedEventBox,
   type TimedBox,
+  TIMED_TASK_LAYOUT_MINUTES,
   timedTaskSlot,
   utcMsToPlainDate,
   zoneSlug,
@@ -43,6 +44,7 @@ import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { AllDayLane, type FoldEntry, LANE_ROW_PX } from './AllDayLane.tsx';
 import { type ColorLookup } from './colors.ts';
 import { DayHeaders } from './DayHeaders.tsx';
+import { HEAD_MINUTES } from './blockText.ts';
 import { DraftBlock, DraftTrace } from './DraftBlock.tsx';
 import { NowIndicator } from './NowIndicator.tsx';
 import { TimedEventBlock } from './TimedEventBlock.tsx';
@@ -94,9 +96,11 @@ function GridDropIndicator({
   }
   return (
     <div
-      className="pointer-events-none absolute z-30 h-[22px] rounded border-2 border-dashed border-primary bg-primary/10"
+      className="pointer-events-none absolute z-30 rounded border-2 border-dashed border-primary bg-primary/10"
       data-testid="task-drop-grid"
       style={{
+        // As tall as the block the reminder becomes there.
+        height: (TIMED_TASK_LAYOUT_MINUTES / 60) * hourHeight,
         left: `calc(${(drop.target.dayIndex / stripLength) * 100}% + 1px)`,
         top: (drop.target.minute / 60) * hourHeight,
         width: `calc(${(1 / stripLength) * 100}% - 3px)`,
@@ -514,7 +518,12 @@ export function WeekView({
             ))}
           </div>
 
-          <div className="min-w-0 flex-1 overflow-hidden" ref={viewportRef}>
+          {/* Clipped, not hidden: `overflow-hidden` would make this the
+              scroller a rail's sticky head keeps to, and it never scrolls.
+              Clipped both ways: a block dragged past midnight hangs below
+              the grid, and what shows there makes the grid longer to
+              scroll into. */}
+          <div className="min-w-0 flex-1 overflow-clip" ref={viewportRef}>
             <div
               className="relative grid h-full"
               data-testid="week-grid"
@@ -543,6 +552,7 @@ export function WeekView({
                       }),
                     ),
                   columnWidth,
+                  HEAD_MINUTES,
                 );
                 const isToday = Temporal.PlainDate.compare(day, today) === 0;
                 const weekend = isShadedDay(shaded, day);
@@ -633,6 +643,7 @@ export function WeekView({
                           key={box.id}
                           onEventClick={onEventClick}
                           readOnly={isEventReadOnly(event)}
+                          scrollerRef={scrollRef}
                           secondaryZones={secondaryZones}
                           selected={selectedKey === box.id}
                           timeZone={timeZone}

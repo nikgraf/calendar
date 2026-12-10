@@ -21,6 +21,7 @@ import {
   pageMaxima,
   partitionCalendarTasks,
   taskCalendarDate,
+  TIMED_TASK_LAYOUT_MINUTES,
   swipeLag,
   swipeReleaseColumns,
   type TaskBacklogEntry,
@@ -855,7 +856,8 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: 5,
       borderStyle: 'dashed',
       borderWidth: 1.5,
-      height: 22,
+      // As tall as the block the reminder becomes there.
+      height: (TIMED_TASK_LAYOUT_MINUTES / 60) * HOUR_HEIGHT - 2,
       left: 0,
       position: 'absolute',
       top: 0,

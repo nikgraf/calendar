@@ -8,8 +8,9 @@ import {
 import type { DraftOccurrence } from '@calendar/app-state';
 import { useCallback, type CSSProperties } from 'react';
 import { pressOn } from '../ui/pressOn.ts';
-import { clearPixels, isCompact } from './blockText.ts';
+import { clearPixels, isCompact, layerZ, OVER_BLOCKS_Z } from './blockText.ts';
 import { TaskCheckMark } from './TaskCheck.tsx';
+import { TaskLines, taskLines } from './TaskLines.tsx';
 import { useTint } from './tint.ts';
 
 /**
@@ -80,6 +81,7 @@ export function DraftBlock({
     return (
       <DraftTodoBlock
         box={box}
+        hourHeight={hourHeight}
         occurrence={occurrence}
         onClick={onClick}
         timeZone={timeZone}
@@ -98,9 +100,9 @@ export function DraftBlock({
   return (
     <div
       aria-label={candidate ? `Free slot: ${times}` : `Draft: ${occurrence.title}, ${times}`}
-      // No z-index of its own: the column draws its boxes in the layout's
-      // paint order, so an event that starts inside a draft lies over it
-      // like over any block, and stays in sight while the editor is open.
+      // In its layer like any block (`zIndex` below), never above them:
+      // an event that starts inside a draft lies over it, and stays in
+      // sight while the editor is open.
       className={`absolute cursor-pointer overflow-hidden rounded-event border px-1.5 py-0.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
         candidate ? 'border-dotted opacity-70' : 'border-dashed'
       } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
@@ -125,6 +127,7 @@ export function DraftBlock({
         left: `calc(${box.left * 100}% + 1px)`,
         top: `${box.top * 100}%`,
         width: `calc(${box.width * 100}% - 3px)`,
+        zIndex: layerZ(box.layer),
       }}
       tabIndex={0}
       title={
@@ -152,19 +155,21 @@ const startLabel = (occurrence: DraftOccurrence, timeZone: string): string =>
     : formatPlainTime(occurrence.due.time);
 
 /**
- * A to-do draft at its time: the stored reminder's block — a row with its
- * box, at the top of the half hour it takes — hatched, dashed and tagged
- * like every draft, in its list's color (neutral on a list without one).
- * The box is only drawn: there is nothing to complete yet.
+ * A to-do draft at its time: the stored reminder's block — its box and
+ * its title on two lines, as tall as the slot it takes — hatched, dashed
+ * and tagged like every draft, in its list's color (neutral on a list
+ * without one). The box is only drawn: there is nothing to complete yet.
  */
 function DraftTodoBlock({
   box,
+  hourHeight,
   occurrence,
   onClick,
   timeZone,
   tint,
 }: {
   box: PositionedBox;
+  hourHeight: number;
   occurrence: DraftOccurrence;
   onClick: (draftId: string) => void;
   timeZone: string;
@@ -172,10 +177,11 @@ function DraftTodoBlock({
 }) {
   const pick = () => onClick(occurrence.draftId);
   const due = startLabel(occurrence, timeZone);
+  const pixelHeight = box.height * 24 * hourHeight;
   return (
     <div
       aria-label={`Draft to-do: ${occurrence.title}, ${due}`}
-      className={`absolute flex h-[22px] cursor-pointer items-center gap-0.5 overflow-hidden rounded-event border border-dashed pr-1.5 pl-px text-xs outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute cursor-pointer overflow-hidden rounded-event border border-dashed py-px pr-1.5 pl-px text-xs leading-4 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
         occurrence.focused ? 'ring-2 ring-primary' : ''
       }`}
       data-color={occurrence.color}
@@ -193,18 +199,26 @@ function DraftTodoBlock({
       role="button"
       style={{
         ...draftFill(tint),
+        height: pixelHeight,
         left: `calc(${box.left * 100}% + 1px)`,
         top: `${box.top * 100}%`,
         width: `calc(${box.width * 100}% - 3px)`,
+        zIndex: layerZ(box.layer),
       }}
       tabIndex={0}
       title={`Draft: ${occurrence.title} · ${due}`}
     >
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <TaskCheckMark checked={false} listColor={occurrence.color} size="chip" />
-      </span>
-      <span className="min-w-0 flex-1 truncate">{occurrence.title || 'Untitled'}</span>
-      <DraftTag />
+      <TaskLines
+        check={
+          <span className="flex size-5 items-center justify-center">
+            <TaskCheckMark checked={false} listColor={occurrence.color} size="chip" />
+          </span>
+        }
+        lines={taskLines(clearPixels(box, pixelHeight, hourHeight))}
+        tag={<DraftTag />}
+      >
+        {occurrence.title || 'Untitled'}
+      </TaskLines>
     </div>
   );
 }
@@ -295,7 +309,7 @@ export function DraftTrace({
   return (
     <div
       aria-label={label.replace('Was', 'Was:')}
-      className="pointer-events-none absolute inset-x-0.5 z-[5] overflow-hidden rounded-event border border-dashed px-1.5 py-0.5"
+      className="pointer-events-none absolute inset-x-0.5 overflow-hidden rounded-event border border-dashed px-1.5 py-0.5"
       data-draft={occurrence.draftId}
       data-draft-start={occurrence.startTime}
       data-item={occurrence.item}
@@ -306,6 +320,7 @@ export function DraftTrace({
         color: tint.text,
         height: Math.max(((endMinute - startMinute) / 60) * hourHeight, 14),
         top: (startMinute / 60) * hourHeight,
+        zIndex: OVER_BLOCKS_Z,
       }}
     >
       <p className="truncate text-[10px] leading-4 opacity-80">{label}</p>

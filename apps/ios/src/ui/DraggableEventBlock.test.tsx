@@ -8,12 +8,15 @@ type PanMock = Record<string, Callback>;
 
 /** Every `usePanGesture` config the last render passed. */
 const pans = vi.hoisted(() => [] as Array<Record<string, Callback>>);
+/** The last render's `useAnimatedStyle`s, to read again as the UI runtime would after a change. */
+const animatedStyles = vi.hoisted(() => [] as Array<() => Record<string, unknown>>);
 /** The last render's `useAnimatedReaction`s, to fire as the UI runtime would. */
 const reactions = vi.hoisted(() => [] as Array<(value: unknown, previous: unknown) => void>);
 
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
   useLayoutEffect: () => {},
+  useState: <T,>(value: T) => [value, () => {}],
 }));
 vi.mock('react-native', () => ({
   Pressable: 'Pressable',
@@ -34,7 +37,16 @@ vi.mock('react-native-reanimated', () => ({
   useAnimatedReaction: (_prepare: unknown, react: (value: unknown, previous: unknown) => void) => {
     reactions.push(react);
   },
-  useAnimatedStyle: () => ({}),
+  useAnimatedStyle: (style: () => Record<string, unknown>) => {
+    animatedStyles.push(style);
+    return style();
+  },
+  // Live, as on the UI thread: read again whenever what it derives from changed.
+  useDerivedValue: <T,>(derive: () => T) => ({
+    get value() {
+      return derive();
+    },
+  }),
   useSharedValue: <T,>(value: T) => ({ value }),
   withTiming: <T,>(value: T) => value,
 }));
@@ -48,6 +60,7 @@ vi.mock('./theme.ts', () => ({
 }));
 
 const { DraggableEventBlock, titleLines } = await import('./DraggableEventBlock.tsx');
+type HeadPlace = import('./DraggableEventBlock.tsx').HeadPlace;
 
 /** The timeline's edge scroll as a block sees it: the grid's offset and the drag's calls. */
 const edgeScroll = () => ({
@@ -70,8 +83,10 @@ const block = (edge: ReturnType<typeof edgeScroll> = edgeScroll()) => {
     compact: true,
     edgeScroll: edge as never,
     event: { recurrence: null } as unknown as EventRecord,
+    head: null,
     height: 56,
     kind: 'block',
+    layer: 0,
     layerGap: null,
     left: 0,
     onCommitMove,
@@ -106,7 +121,7 @@ interface Rendered {
   readonly type: string;
 }
 
-/** Every element of `type` under `node`, outermost first. */
+/** Every element of `type` under `node`, outermost first; a component among them is rendered. */
 const elementsOf = (node: unknown, type: string): Array<Rendered> => {
   if (Array.isArray(node)) {
     return node.flatMap((child) => elementsOf(child, type));
@@ -114,7 +129,10 @@ const elementsOf = (node: unknown, type: string): Array<Rendered> => {
   if (typeof node !== 'object' || node === null || !('props' in node)) {
     return [];
   }
-  const element = node as Rendered;
+  const element = node as Rendered & { readonly type: unknown };
+  if (typeof element.type === 'function') {
+    return elementsOf((element.type as (props: unknown) => unknown)(element.props), type);
+  }
   return [...(element.type === type ? [element] : []), ...elementsOf(element.props.children, type)];
 };
 
@@ -137,8 +155,10 @@ const covered = () =>
     compact: true,
     edgeScroll: edgeScroll() as never,
     event: { recurrence: null, title: 'Planning' } as unknown as EventRecord,
+    head: null,
     height: 84,
     kind: 'block',
+    layer: 1,
     layerGap: '#f8f7f4',
     left: 0,
     onCommitMove: () => Promise.resolve(),
@@ -174,6 +194,149 @@ describe('a block another lies over', () => {
   });
 });
 
+/** A four-hour rail in the second lane, with its head: 42 pt tall, as wide as the column leaves. */
+const rail = (
+  head: Partial<HeadPlace> = {},
+  edge: ReturnType<typeof edgeScroll> = edgeScroll(),
+) => {
+  pans.length = 0;
+  reactions.length = 0;
+  animatedStyles.length = 0;
+  const onCommitMove = vi.fn((_deltaMinutes: number) => Promise.resolve());
+  const onCommitResize = vi.fn((_deltaMinutes: number) => Promise.resolve());
+  const onPress = vi.fn();
+  const rendered = DraggableEventBlock({
+    clearHeight: 224,
+    color: '#3366ff',
+    compact: false,
+    edgeScroll: edge as never,
+    event: { endUtc: 0, recurrence: null, startUtc: 0, title: 'Offsite' } as unknown as EventRecord,
+    head: {
+      clearHeight: 42,
+      ground: '#f8f7f4',
+      height: 42,
+      joined: true,
+      lane: 1,
+      layer: 0,
+      left: 15,
+      most: 150,
+      pin: 42,
+      width: 150,
+      ...head,
+    },
+    height: 224,
+    kind: 'rail',
+    layer: 0,
+    layerGap: null,
+    left: 15,
+    onCommitMove,
+    onCommitResize,
+    onPress,
+    readOnly: false,
+    secondaryZones: [],
+    timeZone: 'UTC',
+    top: 504,
+    width: 13,
+  });
+  return { onCommitMove, onCommitResize, onPress, pans: [...pans], rendered };
+};
+
+describe('a rail with its head', () => {
+  it('draws the line and, beside it, the head with the words', () => {
+    const { rendered } = rail();
+    const [line, head] = elementsOf(rendered, 'Animated.View');
+    expect(flat(line!.props.style)).toMatchObject({ left: 15, top: 504, width: 13 });
+    expect(elementsOf(line, 'Text')).toHaveLength(0);
+    // The head starts where its line does: one shape with it.
+    expect(flat(head!.props.style)).toMatchObject({ height: 41, left: 15, top: 504, width: 150 });
+    const words = elementsOf(head, 'Text').map((text) => text.props.children);
+    expect(words[0]).toBe('Offsite');
+    expect(words).toHaveLength(2);
+  });
+
+  it('opens its event from a tap on the head', () => {
+    const { onPress, rendered } = rail();
+    const [, head] = elementsOf(rendered, 'Animated.View');
+    const [pressable] = elementsOf(head, 'Pressable');
+    (pressable!.props as { onPress?: () => void }).onPress?.();
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it('moves its event from a hold on the head, and never resizes it', () => {
+    const {
+      onCommitMove,
+      onCommitResize,
+      pans: [, headPan],
+    } = rail();
+    vi.useFakeTimers();
+    // Low in the head: on a block that would be the resize edge.
+    drag(headPan!, 40);
+    vi.useRealTimers();
+    expect(onCommitMove).toHaveBeenCalledWith(30);
+    expect(onCommitResize).not.toHaveBeenCalled();
+  });
+
+  it('writes what a later block leaves clear', () => {
+    // Half an hour clear: two lines of title, the time wrapped away.
+    const { rendered } = rail({ clearHeight: 28 });
+    const [, head] = elementsOf(rendered, 'Animated.View');
+    const [words] = elementsOf(head, 'View');
+    expect(flat(words!.props.style)['maxHeight']).toBe(25);
+  });
+
+  it('gives a head a few letters wide all its lines for the title', () => {
+    const { rendered } = rail({ width: 40 });
+    const [, head] = elementsOf(rendered, 'Animated.View');
+    const texts = elementsOf(head, 'Text');
+    expect(texts).toHaveLength(1);
+    expect((texts[0]!.props as { numberOfLines?: number }).numberOfLines).toBe(3);
+  });
+
+  it('draws the gap of a head that lies over others, but not along its own line', () => {
+    const { rendered } = rail({ layer: 1 });
+    const [, head] = elementsOf(rendered, 'Animated.View');
+    const gap = elementsOf(head, 'View').find(
+      (view) => flat(view.props.style)['borderColor'] === '#f8f7f4',
+    );
+    expect(flat(gap!.props.style)).toMatchObject({ borderLeftWidth: 0, left: 13 });
+  });
+
+  it('draws the head over every line, its own layer on the column included', () => {
+    // Another rail's line may start under a head that reaches across its lane.
+    const { rendered } = rail();
+    const [line, head] = elementsOf(rendered, 'Animated.View');
+    expect(flat(line!.props.style)['zIndex']).toBe(0);
+    expect(flat(head!.props.style)['zIndex']).toBeGreaterThan(0);
+  });
+
+  it('keeps a held head under the finger while the grid scrolls under the drag', () => {
+    // Scrolled two hours past the rail's start: the head is held 138 pt down its rail.
+    const edge = edgeScroll();
+    edge.scrollY.value = 600;
+    const {
+      pans: [, headPan],
+    } = rail({}, edge);
+    const headStyle = animatedStyles[1]!;
+    const offset = () =>
+      (headStyle()['transform'] as Array<{ translateY?: number }>)[0]!.translateY;
+    expect(offset()).toBe(138);
+    headPan!['onBegin']!({ y: 10 });
+    headPan!['onActivate']!({ absoluteY: 300, y: 10 });
+    // An hour scrolls under a still finger: the drag takes the event along
+    // by that hour, once. The head must not add the scroll a second time.
+    edge.scrollY.value += 56;
+    for (const react of reactions) {
+      react(1, 0);
+    }
+    expect(offset()).toBe(138 + 56);
+    headPan!['onFinalize']!({ canceled: true });
+  });
+
+  it('has no head to draw for a block', () => {
+    expect(elementsOf(covered(), 'Animated.View')).toHaveLength(1);
+  });
+});
+
 describe('titleLines', () => {
   it('fills the room no later block covers, inside the padding', () => {
     // 17-pt lines: an hour (54 pt drawn) holds two, with 4 pt of padding.
@@ -205,7 +368,8 @@ describe('DraggableEventBlock', () => {
   // started on a hold on the edge; when the block's started first, it never
   // finalized and the block took no drag again.
   it('drags with one pan, so a hold on the bottom edge has nothing to race', () => {
-    expect(block().pans).toHaveLength(1);
+    // The second is a rail's head's, off for a block.
+    expect(block().pans.filter((pan) => pan['enabled'])).toHaveLength(1);
   });
 
   it('resizes from a hold on the bottom edge', () => {

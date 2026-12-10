@@ -18,3 +18,59 @@ export const clearPixels = (
 
 /** Too little clear head for a second line under the title. */
 export const isCompact = (clearPx: number): boolean => clearPx < COMPACT_BELOW;
+
+/**
+ * How long a rail's head is: two lines of title and one of time are 36
+ * pixels, three quarters of an hour at the grid's hour height.
+ */
+export const HEAD_MINUTES = 45;
+
+/**
+ * Whether a rail's head is held at the top of the view: the grid has
+ * scrolled the rail's start past where the head is held, and the rail
+ * itself is not yet out of view. `pin` is how far below the view's top
+ * edge the head is held (a second lane's head sits under the first's);
+ * the rail's end pushes it up through that row, still held, until the
+ * rail has gone.
+ */
+export const headIsHeld = (
+  scrollTop: number,
+  pin: number,
+  rail: { readonly bottom: number; readonly top: number },
+): boolean => scrollTop + pin > rail.top + 0.5 && scrollTop < rail.bottom;
+
+/**
+ * How far below its rail's top a head sits to stay in view: none until
+ * the grid has scrolled the rail's start past where the head is held,
+ * then as far as the scroll, and never out of the rail. What `position:
+ * sticky` does by itself; a dragged head is given it as a fixed offset.
+ */
+export const headOffset = (
+  scrollTop: number,
+  pin: number,
+  rail: { readonly bottom: number; readonly top: number },
+  height: number,
+): number =>
+  Math.min(Math.max(scrollTop + pin - rail.top, 0), Math.max(rail.bottom - rail.top - height, 0));
+
+/**
+ * A held head's place in the column's stacking: over every block, a
+ * selected one included, and under a drag. The first lane's is on top: a
+ * head leaving with its rail slides up through the rows above it, and goes
+ * under the heads held there, not over their words.
+ */
+export const heldHeadZ = (lane: number): number => 15 - Math.min(lane, 4);
+
+/**
+ * A block's or a head's place in the column's stacking: by its layer,
+ * under whatever is selected or dragged, and from 1 up. A rail's line has
+ * no z-index of its own, so even a head on the column itself is over the
+ * line of a rail that starts while it runs.
+ */
+export const layerZ = (layer: number): number => Math.min(layer, 8) + 1;
+
+/**
+ * Over every block, however deep its layer, and under a selected one:
+ * where a draft's trace is drawn, which no stored block may hide.
+ */
+export const OVER_BLOCKS_Z = layerZ(Number.POSITIVE_INFINITY);
