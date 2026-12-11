@@ -41,6 +41,14 @@ resolves the same `vitest` through the workspace override.
 - `Layer.mergeAll(a, b)` does **not** feed dependencies between siblings —
   use `Layer.provide` / `Layer.provideMerge` chains when one layer needs
   another.
+- A service's long-lived loop (a poll, a native change feed, a
+  `Reactivity.stream` consumer) forks into its layer's scope:
+  `Effect.forkScoped` while the layer builds, or `Effect.forkIn(scope)`
+  from a later `start`, with `scope = yield* Effect.scope` taken in
+  `make` (`Layer.effect` supplies it). A `start` is `Effect.cached`, so a
+  second call starts nothing. A `forkDetach`ed loop outlived its layer
+  (a test's kept running after the test) and every `start` added another
+  set (`packages/sync/src/lifetimes.test.ts`).
 
 ## Schema
 

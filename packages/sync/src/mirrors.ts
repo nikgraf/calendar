@@ -35,7 +35,17 @@ import {
   TASKS_KEY,
 } from '@calendar/db/keys';
 import { GoogleCalendarClient, grantsCalendarCreation, TokenStore } from '@calendar/google';
-import { Clock, Context, Duration, Effect, Layer, Schema, Semaphore, Stream } from 'effect';
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Schema,
+  type Scope,
+  Semaphore,
+  Stream,
+} from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SyncEngine } from './engine.ts';
 import {
@@ -142,7 +152,10 @@ export interface MirrorsShape {
   readonly save: (definition: MirrorDefinition) => Effect.Effect<MirrorView, MirrorSaveError>;
   /** Switches a mirror on or off on this device; switching it on clears a pause. */
   readonly setEnabled: (id: string, enabled: boolean) => Effect.Effect<void>;
-  /** Starts reacting: to changes, to finished sync passes, and on a slow heartbeat. */
+  /**
+   * Starts reacting, once: to changes, to finished sync passes, and on a
+   * slow heartbeat. They run in the layer's scope and stop when it closes.
+   */
   readonly start: Effect.Effect<void>;
 }
 
@@ -199,7 +212,12 @@ const blockedStatus = (
   state: WAITING.has(block.reason) ? 'waiting' : 'paused',
 });
 
-const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.gen(function* () {
+/** What `make` needs: the services, and the layer's scope its loops run in. */
+type MakeServices = Reactivity | Scope.Scope | Services;
+
+const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(function* () {
+  // The layer's: the change counter below and the loops `start` forks stop when it closes.
+  const scope = yield* Effect.scope;
   const reactivity = yield* Reactivity;
   const apple: AppleCalendarClientShape = yield* AppleCalendarClient;
   const engine = yield* SyncEngine;
@@ -228,11 +246,12 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
     TASKS_KEY,
     deviceSettingsKey(MIRRORS_KEY),
   ];
-  yield* Effect.forkDetach(
+  yield* Effect.forkIn(
     reactivity.stream(CHANGE_KEYS, Effect.void).pipe(
       Stream.drop(1),
       Stream.runForEach(() => Effect.sync(() => (generation += 1))),
     ),
+    scope,
   );
 
   const destinationOf = (resolved: ResolvedCalendar): Effect.Effect<MirrorDestination> =>
@@ -499,6 +518,47 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
 
   const kick = Effect.forkDetach(run());
 
+  // Cached: a second call joins the first and starts nothing more.
+  const start: Effect.Effect<void> = yield* Effect.cached(
+    Effect.gen(function* () {
+      // Something a mirror reads changed: sources, calendars, accounts, a definition.
+      const changed = reactivity.stream(CHANGE_KEYS, Effect.void).pipe(
+        Stream.drop(1),
+        Stream.debounce(CHANGE_DEBOUNCE),
+        Stream.runForEach(() => run()),
+      );
+      // A sync pass finished: nothing may have changed, but a mirror
+      // that was waiting for fresh data can go now.
+      const synced = reactivity.stream([SYNC_STATE_KEY], Effect.void).pipe(
+        Stream.drop(1),
+        Stream.debounce(CHANGE_DEBOUNCE),
+        Stream.runForEach(() => run()),
+      );
+      // The heartbeat covers what no key reports — above all the day
+      // turning over in a mirror's zone, which moves every open task.
+      const heartbeat = Effect.forever(
+        Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis;
+          const zones = (yield* readMirrors).map((mirror) => mirror.timeZone);
+          const untilMidnight = Math.min(
+            HEARTBEAT_MS,
+            ...zones.map((zone) => msUntilNextMidnight(zone, now) + 2000),
+          );
+          yield* Effect.sleep(Duration.millis(untilMidnight));
+          generation += 1;
+          yield* run();
+        }).pipe(
+          Effect.provide(context),
+          Effect.catchCause(() => Effect.sleep(Duration.millis(HEARTBEAT_MS))),
+        ),
+      );
+      yield* Effect.forkIn(changed, scope);
+      yield* Effect.forkIn(synced, scope);
+      yield* Effect.forkIn(heartbeat, scope);
+      yield* kick;
+    }),
+  );
+
   const service: MirrorsShape = {
     createCalendar: (target) =>
       Effect.gen(function* () {
@@ -676,43 +736,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         }
       }).pipe(Effect.provide(context), Effect.ignore),
 
-    start: Effect.gen(function* () {
-      // Something a mirror reads changed: sources, calendars, accounts, a definition.
-      const changed = reactivity.stream(CHANGE_KEYS, Effect.void).pipe(
-        Stream.drop(1),
-        Stream.debounce(CHANGE_DEBOUNCE),
-        Stream.runForEach(() => run()),
-      );
-      // A sync pass finished: nothing may have changed, but a mirror
-      // that was waiting for fresh data can go now.
-      const synced = reactivity.stream([SYNC_STATE_KEY], Effect.void).pipe(
-        Stream.drop(1),
-        Stream.debounce(CHANGE_DEBOUNCE),
-        Stream.runForEach(() => run()),
-      );
-      // The heartbeat covers what no key reports — above all the day
-      // turning over in a mirror's zone, which moves every open task.
-      const heartbeat = Effect.forever(
-        Effect.gen(function* () {
-          const now = yield* Clock.currentTimeMillis;
-          const zones = (yield* readMirrors).map((mirror) => mirror.timeZone);
-          const untilMidnight = Math.min(
-            HEARTBEAT_MS,
-            ...zones.map((zone) => msUntilNextMidnight(zone, now) + 2000),
-          );
-          yield* Effect.sleep(Duration.millis(untilMidnight));
-          generation += 1;
-          yield* run();
-        }).pipe(
-          Effect.provide(context),
-          Effect.catchCause(() => Effect.sleep(Duration.millis(HEARTBEAT_MS))),
-        ),
-      );
-      yield* Effect.forkDetach(changed);
-      yield* Effect.forkDetach(synced);
-      yield* Effect.forkDetach(heartbeat);
-      yield* kick;
-    }),
+    start,
   };
   return service;
 });

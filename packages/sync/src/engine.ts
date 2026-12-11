@@ -56,6 +56,7 @@ import {
   Effect,
   Layer,
   Schedule,
+  type Scope,
   Semaphore,
   Stream,
 } from 'effect';
@@ -169,7 +170,11 @@ export interface SyncEngineShape {
    * Never call `syncAll` from inside it.
    */
   readonly exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
-  /** Starts the polling scheduler (initial pass + every 90s) in the scope. */
+  /**
+   * Starts the polling scheduler (a pass now and every 90 s) and the Apple
+   * change passes, once: a later call does nothing. They run in the
+   * layer's scope and stop when it closes.
+   */
   readonly start: Effect.Effect<void>;
   /** Full pass over every account; failures are logged, not thrown. */
   readonly syncAll: Effect.Effect<void>;
@@ -200,9 +205,12 @@ const make: Effect.Effect<
   | PendingOpRepo
   | RemindersClient
   | SqlClient
+  | Scope.Scope
   | SyncStateRepo
   | TaskRepo
 > = Effect.gen(function* () {
+  // The layer's: the loops `start` forks stop when it closes.
+  const scope = yield* Effect.scope;
   const sql = yield* SqlClient;
   const mutations = yield* EventMutations;
   const client = yield* GoogleCalendarClient;
@@ -1517,22 +1525,28 @@ const make: Effect.Effect<
         ),
       );
 
-  const start: Effect.Effect<void> = Effect.gen(function* () {
-    const interval = yield* SyncInterval;
-    yield* Effect.forkDetach(Effect.repeat(syncAll, Schedule.spaced(interval)));
-    yield* Effect.forkDetach(
-      appleCalendarClient.changes.pipe(
-        Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
-        Stream.runForEach(() => syncAppleCalendarOnly()),
-      ),
-    );
-    yield* Effect.forkDetach(
-      remindersClient.changes.pipe(
-        Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
-        Stream.runForEach(() => syncRemindersOnly()),
-      ),
-    );
-  });
+  // Cached: a second call (a screen mounted again) joins the first and
+  // starts nothing more.
+  const start: Effect.Effect<void> = yield* Effect.cached(
+    Effect.gen(function* () {
+      const interval = yield* SyncInterval;
+      yield* Effect.forkIn(Effect.repeat(syncAll, Schedule.spaced(interval)), scope);
+      yield* Effect.forkIn(
+        appleCalendarClient.changes.pipe(
+          Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
+          Stream.runForEach(() => syncAppleCalendarOnly()),
+        ),
+        scope,
+      );
+      yield* Effect.forkIn(
+        remindersClient.changes.pipe(
+          Stream.debounce(REMINDERS_CHANGE_DEBOUNCE),
+          Stream.runForEach(() => syncRemindersOnly()),
+        ),
+        scope,
+      );
+    }),
+  );
 
   return {
     exclusive: (effect) => gate.withPermits(1)(effect),

@@ -214,10 +214,9 @@ export const backendClient: BackendClient = {
 };
 
 /**
- * Whether the loops below already run. "Try again" on the error screen
- * remounts the screen that calls startSync; each call forked another poll
- * loop, notification scheduler and EventKit subscriber for the rest of the
- * process.
+ * Whether startup already ran. "Try again" on the error screen remounts
+ * the screen that calls startSync: the services' `start`s run once anyway,
+ * and this keeps the fixture and live seeds from running again.
  */
 let syncStarted = false;
 
