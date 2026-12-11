@@ -27,7 +27,9 @@ export function InvitationsSection({
       <h3 className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-ink-secondary uppercase">
         Invitations
       </h3>
-      <ul className="flex flex-col gap-2">
+      {/* Its own scroller past a few: the rail is as tall as the window,
+          and the task inbox below must keep its room. */}
+      <ul className="flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
         {invitations.map((invitation) => {
           const key = invitationKey(invitation);
           const overlap = overlapLine(invitation.overlaps);

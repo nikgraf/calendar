@@ -13,6 +13,8 @@ export interface KeptInvitationAnswer {
 interface SolunivoInvitationAnswersNative {
   /** The answers went out (or could not): iOS may suspend the app again. */
   readonly finish: () => Promise<void>;
+  /** Answers taken that could not be queued, kept again ahead of any newer ones. */
+  readonly restore: (answers: ReadonlyArray<KeptInvitationAnswer>) => void;
   /** The answers not taken yet, oldest first; each is handed out once. */
   readonly take: () => ReadonlyArray<KeptInvitationAnswer>;
 }

@@ -73,6 +73,17 @@ final class InvitationAnswers: NotificationDelegate, @unchecked Sendable {
     }
   }
 
+  /**
+   Puts answers taken back in front of any kept since: JavaScript could
+   not queue them (its backend did not start), and a later run tries again.
+   */
+  func restore(_ answers: [[String: Any]]) {
+    lock.withLock {
+      let pending = answers + Self.pending()
+      UserDefaults.standard.set(Array(pending.suffix(Self.keptPending)), forKey: Self.pendingKey)
+    }
+  }
+
   private static func pending() -> [[String: Any]] {
     UserDefaults.standard.array(forKey: pendingKey) as? [[String: Any]] ?? []
   }
@@ -121,6 +132,10 @@ public class SolunivoInvitationAnswersModule: Module {
 
     Function("take") { () -> [[String: Any]] in
       InvitationAnswers.shared.take()
+    }
+
+    Function("restore") { (answers: [[String: Any]]) in
+      InvitationAnswers.shared.restore(answers)
     }
 
     AsyncFunction("finish") { () async in

@@ -35,14 +35,20 @@ export const sendInvitationAnswers = (): Promise<void> => {
   }
   running += 1;
   queue = queue.then(async () => {
-    const answers = module.take().flatMap((kept) => {
-      const answer = readInvitationAnswer(kept.action, parseTarget(kept.target));
+    const kept = module.take();
+    const answers = kept.flatMap((one) => {
+      const answer = readInvitationAnswer(one.action, parseTarget(one.target));
       return answer ? [answer] : [];
     });
     try {
       if (answers.length > 0) {
         await runInvitationAnswers(answers);
       }
+    } catch {
+      // The backend did not start (`answerInvitations` itself never
+      // fails): nothing was queued, so the native side keeps the answers
+      // for the next run. Queuing one twice answers it the same way.
+      module.restore(kept);
     } finally {
       running -= 1;
       // The answers went out or wait in the queue: iOS may suspend again,
