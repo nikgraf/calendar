@@ -67,10 +67,10 @@ export const layerZ = (layer: number): number => {
 
 /**
  * A held head's place in the column's stacking: over every block and
- * under a drag. `rank` is the head's depth among the rails that run with
- * it (the layout's), so the one that started first is on top: a head
- * leaving with its rail slides up through the rows above it, and goes
- * under the heads held there, not over their words.
+ * under a drag. `rank` is the layout's: a head ranks under every earlier
+ * rail whose head it can meet, so the one that started first is on top. A
+ * head leaving with its rail slides up through the rows above it, and
+ * goes under the heads held there, not over their words.
  */
 export const heldHeadZ = (rank: number): number => {
   'worklet';

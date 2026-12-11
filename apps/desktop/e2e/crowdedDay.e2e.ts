@@ -353,8 +353,10 @@ describe('a crowded day', () => {
       await cdp.locate(head('next-watch'));
       const top = (await cdp.evaluate(boxOf, '[data-testid="week-scroller"]')).top;
       // 4:30: both run. The one that started first is on top, the other under it.
+      // A drawn frame after every scroll: the head hears of a row it
+      // has reached from the scroll's event, which the next frame sends.
       const start = await cdp.evaluate(scrollGridTo, 4.5 * HOUR_HEIGHT);
-      await cdp.waitUntil(held, head('next-watch'));
+      await cdp.waitUntilRendered(held, head('next-watch'));
       const both = {
         first: await cdp.evaluate(boxOf, head('next-night')),
         second: await cdp.evaluate(boxOf, head('next-watch')),

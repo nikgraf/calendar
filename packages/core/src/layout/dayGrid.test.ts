@@ -344,13 +344,16 @@ describe('layoutDayColumn', () => {
       const placed = byId(layoutDayColumn(day, 104, 45));
       expect(placed['offsite']!.head).toMatchObject({ earlierEnds: [], rank: 0 });
       const later = placed['on-call']!.head!;
-      expect(later.rank).toBe(1);
+      // Held under the offsite's head, which has left an hour before this
+      // one does: the two never meet, so no rank under it.
+      expect(later.rank).toBe(0);
       expect(later.earlierEnds).toHaveLength(1);
       expect(later.earlierEnds[0]).toBeCloseTo(minutes(17 * 60));
     });
 
-    it('ranks a head under every rail that runs where its own starts, and under no other', () => {
-      // `night` is over when `trip` starts, `party` still runs.
+    it("lists every earlier rail's end for a head, and ranks it under none that ends well before it", () => {
+      // `night` is over when `trip` starts, `party` still runs, and each
+      // ends hours before the next one does.
       const placed = byId(
         layoutDayColumn(
           [
@@ -367,15 +370,62 @@ describe('layoutDayColumn', () => {
           45,
         ),
       );
-      expect(placed['night']!.head!.rank).toBe(0);
-      expect(placed['party']!.head!.rank).toBe(1);
-      expect(placed['trip']!.head!.rank).toBe(2);
+      expect(['night', 'party', 'trip'].map((id) => placed[id]!.head!.rank)).toEqual([0, 0, 0]);
       expect(placed['trip']!.head!.earlierEnds.map((end) => Math.round(end * 24))).toEqual([
         11, 16,
       ]);
-      // Nothing runs where `later` starts: on top again, the day's earlier ends still listed.
+      // Nothing runs where `later` starts; the day's earlier ends are still listed.
       expect(placed['later']!.head!.rank).toBe(0);
       expect(placed['later']!.head!.earlierEnds).toHaveLength(3);
+    });
+
+    it('ranks a head only under the rails whose head it can slide under, however long the chain', () => {
+      // Six long events, each starting while the last still runs, never
+      // more than two at once; a short one inside each makes it a rail.
+      const chain = [
+        ['a', '06:00', '09:00'],
+        ['b', '08:00', '11:00'],
+        ['c', '10:00', '13:00'],
+        ['d', '12:00', '15:00'],
+        ['e', '14:00', '18:00'],
+        ['f', '15:00', '17:00'],
+      ] as const;
+      const placed = byId(
+        layoutDayColumn(
+          chain.flatMap(([id, start, end]) => [
+            at(id, start, end),
+            at(`${id}-inside`, `${start.slice(0, 2)}:30`, `${start.slice(0, 2)}:50`),
+          ]),
+          89,
+          45,
+        ),
+      );
+      // Each of the first five ends after the one before it: its head never
+      // meets that one's, which has left by then.
+      expect(['a', 'b', 'c', 'd', 'e'].map((id) => placed[id]!.head!.rank)).toEqual([
+        0, 0, 0, 0, 0,
+      ]);
+      // `f` ends while `e` runs on: its head leaves under `e`'s.
+      expect(placed['f']!.head!.rank).toBe(1);
+    });
+
+    it('ranks a head under one that leaves less than a head before it', () => {
+      // `first` ends half an hour before `second`: both heads are on their
+      // way out together, the second one's top under the first one's foot.
+      const placed = byId(
+        layoutDayColumn(
+          [
+            at('first', '08:00', '12:00'),
+            at('inside', '08:30', '09:00'),
+            at('second', '09:00', '12:30'),
+            at('also', '09:30', '10:00'),
+          ],
+          89,
+          45,
+        ),
+      );
+      expect(placed['first']!.head!.rank).toBe(0);
+      expect(placed['second']!.head!.rank).toBe(1);
     });
 
     it('keeps every block where it was drawn once', () => {

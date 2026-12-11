@@ -1928,7 +1928,8 @@ under it and about as wide as its words. Where it is held is core's
 `heldHeadPin`: under the heads of the day's rails that started before it
 (`head.earlierEnds`), one row each while they run, and up into a row as
 the head in it leaves with its rail's end. So the rail that started
-first is on top (`head.rank` is the stacking order, not the lane), no
+first is on top (`head.rank`, a head's place under the earlier heads it
+can meet on its way out, is the stacking order, not the lane), no
 head waits under a row whose event is over, and each stays until its own
 rail has only the head's height left in view. On the desktop the head is
 `position: sticky` inside its rail (which is why the strip's viewport

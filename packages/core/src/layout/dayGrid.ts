@@ -69,9 +69,10 @@ export interface RailHead {
   readonly layer: number;
   readonly left: number;
   /**
-   * How many heads deep it is held: 0 with no earlier rail still running
-   * where its own starts, else one more than the deepest of those. Of two
-   * rails that run together the one that started first has the lower rank.
+   * Its place among the held heads it can meet, the lowest on top. A head
+   * leaving with its rail slides up into the rows above it, so it ranks
+   * one under the deepest earlier rail that runs where its own starts and
+   * whose head is still there when this one leaves; 0 without one.
    */
   readonly rank: number;
   readonly width: number;
@@ -545,16 +546,24 @@ const headOf = (
 
 /**
  * What holding each rail's head in view needs of the rails before it, the
- * rails in the order they start.
+ * rails in the order they start. A head meets an earlier one only on its
+ * way out: that one has to run where this rail starts, and to end later
+ * than a head's length before this rail does, or its head has left first.
+ * Ranking under those alone keeps the ranks as low as the rails are deep,
+ * however many follow one another through the day.
  */
 const heldOrder = (
   rails: ReadonlyArray<Entry>,
+  headMinutes: number,
 ): ReadonlyMap<Entry, Pick<RailHead, 'earlierEnds' | 'rank'>> => {
   const before: Array<{ readonly end: number; readonly rank: number }> = [];
   const held = new Map<Entry, Pick<RailHead, 'earlierEnds' | 'rank'>>();
   for (const rail of rails) {
     const rank = before.reduce(
-      (deepest, other) => (other.end > rail.start ? Math.max(deepest, other.rank + 1) : deepest),
+      (deepest, other) =>
+        other.end > rail.start && other.end + headMinutes > rail.end
+          ? Math.max(deepest, other.rank + 1)
+          : deepest,
       0,
     );
     held.set(rail, { earlierEnds: before.map((other) => other.end / DAY_MINUTES), rank });
@@ -615,7 +624,10 @@ export const layoutDayColumn = (
           tier.step / width,
         );
   });
-  const held = heldOrder(railed.map(([entry]) => entry));
+  const held = heldOrder(
+    railed.map(([entry]) => entry),
+    headMinutes,
+  );
   const headByRail = new Map<Entry, RailHead>();
   for (const item of laid) {
     const owner = heads.get(item.entry);

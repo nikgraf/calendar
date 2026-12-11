@@ -80,7 +80,7 @@ export interface HeadPlace {
   readonly left: number;
   /** The widest it may be, held: from the rail to the column's edge. */
   readonly most: number;
-  /** How many heads deep it is held; the one on top is 0. */
+  /** Its place among the held heads it can meet (the layout's): the lowest is on top. */
   readonly rank: number;
   readonly width: number;
 }
