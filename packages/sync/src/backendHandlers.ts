@@ -204,8 +204,7 @@ export const commonBackendHandlers = {
           tasksEnabled: false,
         }),
       );
-      const engine = yield* SyncEngine;
-      yield* Effect.forkDetach(engine.syncAll);
+      yield* (yield* SyncEngine).requestSync;
       return { granted: true };
     }),
 
@@ -237,8 +236,7 @@ export const commonBackendHandlers = {
           tasksEnabled: true,
         }),
       );
-      const engine = yield* SyncEngine;
-      yield* Effect.forkDetach(engine.syncAll);
+      yield* (yield* SyncEngine).requestSync;
       return { granted: true };
     }),
 

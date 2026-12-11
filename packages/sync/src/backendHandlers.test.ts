@@ -66,6 +66,8 @@ const remindersSetup = (client: RemindersClientShape) => {
     Layer.succeed(RemindersClient, client),
     Layer.succeed(SyncEngine, {
       exclusive: (effect) => effect,
+      requestSync: Effect.sync(syncAll),
+      requestSyncNow: Effect.sync(syncAll),
       start: Effect.void,
       syncAll: Effect.sync(syncAll),
       syncNow: Effect.sync(syncAll),
@@ -259,7 +261,11 @@ const birthdaySetup = (kind: 'immediate' | 'scheduled', granted = true) => {
       Layer.provideMerge(reactivityLayer),
     ),
     Layer.succeed(NotificationSink, sink),
-    Layer.succeed(LocalNotifications, { run: Effect.sync(run), start: Effect.void }),
+    Layer.succeed(LocalNotifications, {
+      requestRun: Effect.sync(run),
+      run: Effect.sync(run),
+      start: Effect.void,
+    }),
   );
   return { ensurePermission, layer, run };
 };

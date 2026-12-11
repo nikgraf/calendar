@@ -53,6 +53,6 @@ export const finishAddAccount = (
     yield* accountRepo.upsert(account);
     // A reconnect: what the expired session queued has been backing off
     // (toward 30 minutes) — it goes out with this first pass.
-    yield* Effect.forkDetach(existing ? engine.syncNow : engine.syncAll);
+    yield* existing ? engine.requestSyncNow : engine.requestSync;
     return account;
   });

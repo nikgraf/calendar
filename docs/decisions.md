@@ -520,16 +520,15 @@ was cut (pruned 2026-11-17).
   while it builds, `forkIn(scope)` from `start`), and each `start` is
   `Effect.cached`, so a second call starts nothing. Rejected:
   `runtime.dispose()` on quit (Electron exits right after `will-quit`,
-  and a killed process loses nothing a disposed one keeps). Open: the
-  one-off triggers (`kick`, `forkDetach(engine.syncAll)`) stay detached.
+  and a killed process loses nothing a disposed one keeps).
 - **Migrations** — a hand-rolled runner (effect's `Migrator` is
   Metro-incompatible), each migration transactional with its bookkeeping
   row, duplicate-id, climbing-id and identity guards (an applied row must
   match a known id and name) that die loudly.
 - **Op queue invariants** (2026-09-11 sweep, #110, #118, #125) — the
   local write and the queue change commit in one transaction, with the
-  drain kicked after commit (`Effect.suspend(forkDetach)` so a failed
-  transaction never starts a drain); a pull never overwrites a row a
+  drain kicked after commit (the request follows the transaction, so a
+  failed transaction never starts a drain); a pull never overwrites a row a
   queued change holds; a permanent rejection drops the op _and_ announces it; a row
   whose payload no longer decodes is quarantined by being skipped (no
   payload version tag — the schema is the tag); a response writes its row

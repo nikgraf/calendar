@@ -75,6 +75,7 @@ import {
 } from './taskOrder.ts';
 import { holdPulledExceptions, settlePulledSeries } from './takenExceptions.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
+import { makeTrigger } from './trigger.ts';
 
 const CALENDAR_LIST_SCOPE = 'calendarList';
 /** updatedMin has no tombstone guarantees forever — reconcile fully daily. */
@@ -170,6 +171,13 @@ export interface SyncEngineShape {
    * Never call `syncAll` from inside it.
    */
   readonly exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+  /**
+   * Asks for a pass (`syncAll`) without waiting for it: one runs at a time,
+   * and however many ask while it runs get one more pass after it.
+   */
+  readonly requestSync: Effect.Effect<void>;
+  /** `requestSync` for a pass the user caused: queued changes backing off go in it, as in `syncNow`. */
+  readonly requestSyncNow: Effect.Effect<void>;
   /**
    * Starts the polling scheduler (a pass now and every 90 s) and the Apple
    * change passes, once: a later call does nothing. They run in the
@@ -1548,8 +1556,12 @@ const make: Effect.Effect<
     }),
   );
 
+  const { request: requestSync } = yield* makeTrigger('sync pass', syncAll);
+
   return {
     exclusive: (effect) => gate.withPermits(1)(effect),
+    requestSync,
+    requestSyncNow: Effect.andThen(mutations.retryPendingOps, requestSync),
     start,
     syncAll,
     syncNow: Effect.andThen(mutations.retryPendingOps, syncAll),
