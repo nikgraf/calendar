@@ -107,8 +107,15 @@ const row = (id: string) => `[data-invitation="acc-e2e/work/${id}"]`;
 describe('invitations awaiting a reply', () => {
   let app: App;
   beforeAll(async () => {
-    // Wide enough for the Today rail beside the week.
+    // Wide enough for the Today rail beside the week (1180 px). macOS clamps
+    // the window to the runner's smaller screen, so the viewport is pinned.
     app = await launchApp(seed, { window: { height: 900, width: 1400 } });
+    await app.cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 1,
+      height: 900,
+      mobile: false,
+      width: 1400,
+    });
   }, 60_000);
   afterAll(async () => {
     await app.stop();
