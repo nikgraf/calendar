@@ -64,12 +64,15 @@ describe('month scroll', () => {
     expect(range.endUtc).toBe(Date.parse('2027-03-01T00:00:00Z'));
   });
 
-  it('shows every chip that fits and gives "+N more" the last slot only when they do not', () => {
-    expect(monthCellChips(3, 5)).toEqual({ more: 0, shown: 3 });
-    expect(monthCellChips(5, 5)).toEqual({ more: 0, shown: 5 });
-    expect(monthCellChips(8, 5)).toEqual({ more: 4, shown: 4 });
-    expect(monthCellChips(2, 1)).toEqual({ more: 2, shown: 0 });
-    expect(monthCellChips(2, 0)).toEqual({ more: 2, shown: 0 });
+  it('shows every chip that fits, and beside "+N more" as many as fit with it', () => {
+    const room = { fits: 5, fitsWithMore: 4 };
+    expect(monthCellChips(3, room)).toEqual({ more: 0, shown: 3 });
+    expect(monthCellChips(5, room)).toEqual({ more: 0, shown: 5 });
+    expect(monthCellChips(8, room)).toEqual({ more: 4, shown: 4 });
+    // The short "+N more" line can leave room for as many chips as before.
+    expect(monthCellChips(4, { fits: 3, fitsWithMore: 3 })).toEqual({ more: 1, shown: 3 });
+    expect(monthCellChips(2, { fits: 1, fitsWithMore: 0 })).toEqual({ more: 2, shown: 0 });
+    expect(monthCellChips(2, { fits: 0, fitsWithMore: 0 })).toEqual({ more: 2, shown: 0 });
   });
 
   it('glides to a near month, lands on a far one and rebuilds past the ends', () => {

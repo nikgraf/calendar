@@ -38,9 +38,10 @@ import { useMonthScroll } from './useMonthScroll.ts';
 
 // A cell's height around its chips: the padding (4 + 4), the bottom
 // hairline and the day number's line. Each chip takes 16 px and the 2 px
-// gap above it; "+N more" takes a chip's place.
+// gap above it; the "+N more" line 12 px and its gap.
 const CELL_CHROME_PX = 29;
 const CHIP_SLOT_PX = 18;
+const MORE_LINE_PX = 14;
 
 // A cell's items: the editor's drafts on the day and where the focused
 // one was, then the day's events (all-day first), then birthdays, then
@@ -281,7 +282,10 @@ export function MonthView({
     );
   };
 
-  const slots = Math.floor((rowHeight - CELL_CHROME_PX) / CHIP_SLOT_PX);
+  const room = {
+    fits: Math.floor((rowHeight - CELL_CHROME_PX) / CHIP_SLOT_PX),
+    fitsWithMore: Math.floor((rowHeight - CELL_CHROME_PX - MORE_LINE_PX) / CHIP_SLOT_PX),
+  };
 
   const cell = (date: Temporal.PlainDate) => {
     const iso = date.toString();
@@ -298,7 +302,7 @@ export function MonthView({
       ...dayBirthdays.map((birthday): CellItem => ({ birthday, kind: 'birthday' })),
       ...dayTasks.map((task): CellItem => ({ kind: 'task', task })),
     ];
-    const { more, shown } = monthCellChips(items.length, slots);
+    const { more, shown } = monthCellChips(items.length, room);
     const weekend = isShadedDay(shaded, date);
     return (
       // A div, not a button: the chips inside are buttons of their own.
@@ -345,7 +349,7 @@ export function MonthView({
         </span>
         {items.slice(0, shown).map(chip)}
         {more > 0 ? (
-          <span className="h-4 shrink-0 px-1 text-[10px] leading-4 text-ink-secondary">
+          <span className="h-3 shrink-0 px-1 text-[10px] leading-3 text-ink-secondary">
             +{more} more
           </span>
         ) : null}

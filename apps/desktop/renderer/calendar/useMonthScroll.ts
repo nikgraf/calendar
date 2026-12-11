@@ -69,8 +69,10 @@ export const useMonthScroll = ({
   // Where the list is, in rows from the top: kept across a resize and a
   // rebuild, which set the scroll offset from it.
   const position = useRef(opening.row);
-  // The month the title names, as the list last reported or was sent to.
-  const shown = useRef(opening.month);
+  // The month the list has in view, as it last reported or will once a
+  // jump lands: only a change of it is reported, so a scroll that keeps it
+  // (a re-measure, a settle) leaves a picked day's focus alone.
+  const inView = useRef(opening.month);
   const onShowMonthLatest = useLatest(onShowMonth);
   const onWeeksLatest = useLatest(onWeeks);
   const latest = useLatest({ base, rowHeight });
@@ -105,8 +107,8 @@ export const useMonthScroll = ({
     let held = false;
     const report = () => {
       const month = monthAtScroll(latest.current.base, position.current);
-      if (month.toString() !== shown.current) {
-        shown.current = month.toString();
+      if (month.toString() !== inView.current) {
+        inView.current = month.toString();
         onShowMonthLatest.current(month);
       }
     };
@@ -232,16 +234,17 @@ export const useMonthScroll = ({
       measured ? motion.restingRows() : position.current,
       rowsInView,
     );
-    const month = Temporal.PlainYearMonth.from(focused);
     if (target.kind === 'stay') {
       // The day is on screen (where a glide ends, while one runs): the
       // list stays, and the day keeps the focus, its month the title,
-      // until a scroll reports the month in view (a picked Jan 1 in
+      // until a scroll brings another month into view (a picked Jan 1 in
       // December's last row stays Jan 1, for a new event too).
-      shown.current = month.toString();
       return;
     }
-    shown.current = month.toString();
+    inView.current = monthAtScroll(
+      target.kind === 'rebuild' ? target.base : base,
+      target.row,
+    ).toString();
     motion.stop();
     motion.jumped();
     if (target.kind === 'rebuild' || !scroller || rowHeight === 0) {

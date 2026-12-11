@@ -118,10 +118,11 @@ export function MonthGrid({
   const { base } = list;
   const [viewHeight, setViewHeight] = useState(0);
   const listRef = useRef<FlatList<number>>(null);
-  // Where the list is, in rows from the top, and the month the title
-  // names as the list last reported or was sent to.
+  // Where the list is, in rows from the top, and the month it has in view,
+  // as it last reported or will once a jump lands: only a change of that
+  // is reported, so a scroll that keeps it leaves a picked day's focus.
   const position = useRef(list.row);
-  const shown = useRef(monthKey);
+  const inView = useRef(monthKey);
   // The offset the list is gliding to: what it passes is not reported.
   const glidingTo = useRef<number | null>(null);
   const onShowMonthLatest = useLatest(onShowMonth);
@@ -147,10 +148,10 @@ export function MonthGrid({
 
   /** The title becomes the month the list shows at `rows` rows down. */
   const report = (rows: number) => {
-    const inView = monthAtScroll(base, rows);
-    if (inView.toString() !== shown.current) {
-      shown.current = inView.toString();
-      onShowMonthLatest.current(inView);
+    const seen = monthAtScroll(base, rows);
+    if (seen.toString() !== inView.current) {
+      inView.current = seen.toString();
+      onShowMonthLatest.current(seen);
     }
   };
 
@@ -161,12 +162,14 @@ export function MonthGrid({
     const target = monthScrollJump(base, focused, jump.kind, resting, rowsInView);
     if (target.kind === 'stay') {
       // The day is on screen there: the list stays, and the day keeps the
-      // focus, its month the title, until a scroll reports the month in
-      // view (a picked Jan 1 in December's last row stays Jan 1).
-      shown.current = monthKey;
+      // focus, its month the title, until a scroll brings another month
+      // into view (a picked Jan 1 in December's last row stays Jan 1).
       return;
     }
-    shown.current = monthKey;
+    inView.current = monthAtScroll(
+      target.kind === 'rebuild' ? target.base : base,
+      target.row,
+    ).toString();
     if (target.kind === 'rebuild') {
       glidingTo.current = null;
       position.current = target.row;

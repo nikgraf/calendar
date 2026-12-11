@@ -71,18 +71,19 @@ export const monthScrollRange = (
 };
 
 /**
- * What a month cell with room for `slots` chips shows of `count` items:
- * every one when they fit, else as many as leave the last slot to
- * "+N more" — never a "+N more" while a chip would still fit.
+ * What a month cell shows of `count` items: every one when they fit
+ * (`fits` chips), else as many as fit beside the "+N more" line
+ * (`fitsWithMore`), the rest counted in it. Never a "+N more" while every
+ * chip would fit.
  */
 export const monthCellChips = (
   count: number,
-  slots: number,
+  room: { readonly fits: number; readonly fitsWithMore: number },
 ): { readonly more: number; readonly shown: number } => {
-  if (count <= slots) {
+  if (count <= room.fits) {
     return { more: 0, shown: count };
   }
-  const shown = Math.max(slots - 1, 0);
+  const shown = Math.max(Math.min(room.fitsWithMore, room.fits), 0);
   return { more: count - shown, shown };
 };
 
