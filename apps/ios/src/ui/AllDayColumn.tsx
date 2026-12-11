@@ -19,7 +19,14 @@ import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { TaskCheck } from './TaskCheck.tsx';
-import { BOX_FONT_SCALE, type ThemeColors, useEventTint, useStyles, useTheme } from './theme.ts';
+import {
+  blockTitle,
+  BOX_FONT_SCALE,
+  type ThemeColors,
+  useEventColors,
+  useStyles,
+  useTheme,
+} from './theme.ts';
 import { ALL_DAY_ROW_HEIGHT } from './timelineLayout.ts';
 import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';
 
@@ -309,7 +316,7 @@ function AllDayEventChip({
   onPress: (event: EventRecord) => void;
 }) {
   const styles = useStyles(makeStyles);
-  const tint = useEventTint(color);
+  const tint = useEventColors(event, color);
   return (
     <Pressable
       accessibilityLabel={event.title}
@@ -324,7 +331,7 @@ function AllDayEventChip({
         numberOfLines={1}
         style={[styles.allDayText, compact && styles.allDayTextCompact, { color: tint.text }]}
       >
-        {event.title}
+        {blockTitle(event)}
       </Text>
     </Pressable>
   );

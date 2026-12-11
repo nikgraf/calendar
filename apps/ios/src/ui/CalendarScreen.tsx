@@ -20,18 +20,23 @@ import {
   useNewEventSettings,
   useViewPreferences,
   type CalendarViewKind,
+  eventStartDay,
+  useInvitations,
 } from '@calendar/app-state';
 import {
   DAY_SWIPE_BUFFER,
+  type Invitation,
+  invitationKey,
   isNonEmpty,
   makeColorLookup,
   Temporal,
+  toZonedDateTime,
   TWO_DAY_SWIPE_BUFFER,
   utcMsToPlainDate,
   WEEK_SWIPE_BUFFER,
   weekStart,
 } from '@calendar/core';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { MenuView } from '@expo/ui/community/menu';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -48,6 +53,7 @@ import { startAssistantModel } from '../assistantRuntime.ts';
 import { startParakeet } from '../parakeetRuntime.ts';
 import { kickSync, runLocalNotifications, startSync, subscribeInvalidations } from '../backend.ts';
 import { registerBackgroundRefresh } from '../backgroundTask.ts';
+import { sendInvitationAnswers } from '../invitationAnswers.ts';
 import { markLaunch } from '../launchTiming.ts';
 import { useOnboardingEnabled } from '../onboarding.ts';
 import { setSetupPhase } from '../settingsCodeInbox.ts';
@@ -58,6 +64,9 @@ import { DayTimeline } from './DayTimeline.tsx';
 import { LoadingOrb } from './LoadingOrb.tsx';
 import { useEditorHost } from './EditorHost.tsx';
 import { GettingStartedCard } from './GettingStartedCard.tsx';
+import { InvitationCard } from './invitation/InvitationCard.tsx';
+import { cardReducer, INITIAL_CARD } from './invitation/invitationCard.ts';
+import { useInvitationRequests } from './invitation/invitationRequests.ts';
 import { MonthGrid } from './MonthGrid.tsx';
 import {
   ConflictBanner,
@@ -102,6 +111,7 @@ export function CalendarScreen() {
       if (state === 'active') {
         kickSync();
         runLocalNotifications();
+        void sendInvitationAnswers();
       }
     });
     return () => subscription.remove();
@@ -228,6 +238,38 @@ function CalendarBody({
 
   const colorOf = useMemo(() => makeColorLookup(calendars), [calendars]);
 
+  // The invitations awaiting a reply: a card at the top of the calendar,
+  // which can take it to an invitation's day and back.
+  const invitations = useInvitations();
+  const [cardMode, dispatchCard] = useReducer(cardReducer, INITIAL_CARD);
+  const showInvitationDay = (day: Temporal.PlainDate, invitation?: Invitation) => {
+    if (invitation) {
+      dispatchCard({ from: focused, key: invitationKey(invitation), kind: 'show' });
+    }
+    goToDay(day);
+  };
+  // A tapped invitation notification: its day, with the card on it.
+  useInvitationRequests(({ answerEventId, event }) => {
+    dispatchCard({ from: focused, key: invitationKey({ answerEventId, event }), kind: 'show' });
+    goToDay(eventStartDay(event, timeZone));
+  });
+  const shownInvitation =
+    cardMode.kind === 'shown'
+      ? invitations.find((invitation) => invitationKey(invitation) === cardMode.key)
+      : undefined;
+  const card =
+    invitations.length > 0 ? (
+      <InvitationCard
+        days={days}
+        dispatch={dispatchCard}
+        invitations={invitations}
+        mode={cardMode}
+        onOpen={(invitation) => host.openEvent(invitation.event)}
+        onShowDay={showInvitationDay}
+        timeZone={timeZone}
+      />
+    ) : null;
+
   // The editor's sheet covers the calendar, so its drafts are not drawn
   // here (the desktop's grid draws them). The calendar still follows the
   // editor — to its focused draft's day (the draft atoms, shared with the
@@ -247,15 +289,23 @@ function CalendarBody({
       draft.item === 'event' &&
       draft.id !== FORM_DRAFT_ID,
   );
+  // Else an invitation whose day the card went to: its hour.
+  const shownStart =
+    shownInvitation === undefined || shownInvitation.event.isAllDay
+      ? undefined
+      : toZonedDateTime(shownInvitation.event.startUtc, timeZone);
   const revealMinute =
-    focusedDraft === undefined
-      ? undefined
-      : Number(focusedDraft.startTime.slice(0, 2)) * 60 +
-        Number(focusedDraft.startTime.slice(3, 5));
+    focusedDraft !== undefined
+      ? Number(focusedDraft.startTime.slice(0, 2)) * 60 + Number(focusedDraft.startTime.slice(3, 5))
+      : shownStart === undefined
+        ? undefined
+        : shownStart.hour * 60 + shownStart.minute;
   const revealKey =
-    focusedDraft === undefined
-      ? undefined
-      : `${focusedDraft.id}|${focusedDraft.date}|${focusedDraft.startTime}`;
+    focusedDraft !== undefined
+      ? `${focusedDraft.id}|${focusedDraft.date}|${focusedDraft.startTime}`
+      : shownInvitation === undefined || shownStart === undefined
+        ? undefined
+        : `invitation|${invitationKey(shownInvitation)}|${String(shownInvitation.event.startUtc)}`;
 
   // Day view: the focused day's Monday week as a date picker. The two-day
   // and week views draw their own headers inside the timeline, panning
@@ -399,6 +449,7 @@ function CalendarBody({
       {/* Getting started, between the header and the view, until it leaves. */}
       <GettingStartedCard timeZone={timeZone} />
 
+      {view === 'month' || view === 'agenda' ? card : null}
       {view === 'month' ? (
         <MonthGrid
           birthdays={birthdays}
@@ -447,6 +498,7 @@ function CalendarBody({
               timeZone={timeZone}
             />
           ) : null}
+          {card}
           {isNonEmpty(days) ? (
             <DayTimeline
               birthdays={birthdays}

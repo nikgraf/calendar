@@ -1,4 +1,9 @@
-import { type EventNotificationTarget, failureText, type RsvpResponse } from '@calendar/core';
+import {
+  type EventNotificationTarget,
+  failureText,
+  parseNotificationTarget,
+  type RsvpResponse,
+} from '@calendar/core';
 import { type Duration, Effect, Option } from 'effect';
 import { LocalNotifications } from './localNotifications.ts';
 import { EventMutations } from './mutations.ts';
@@ -21,6 +26,22 @@ export interface InvitationAnswer {
   readonly response: RsvpResponse;
   readonly target: EventNotificationTarget;
 }
+
+/**
+ * A button's answer from what the OS hands back: its identifier and the
+ * notification's target, read as data. Undefined for anything else — a
+ * tap on the notification itself, a notification that is no invitation's.
+ */
+export const readInvitationAnswer = (
+  buttonId: string,
+  target: unknown,
+): InvitationAnswer | undefined => {
+  const button = INVITATION_BUTTONS.find((candidate) => candidate.id === buttonId);
+  const parsed = parseNotificationTarget(target);
+  return button && parsed?.kind === 'event' && parsed.answerEventId !== undefined
+    ? { response: button.response, target: parsed }
+    : undefined;
+};
 
 /**
  * Answers given with a notification's buttons, outside the app: each is

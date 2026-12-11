@@ -26,7 +26,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import { BOX_FONT_SCALE, useEventTint } from './theme.ts';
+import { blockTitle, BOX_FONT_SCALE, useEventColors } from './theme.ts';
 import {
   headTravel,
   heldHeadWidth,
@@ -366,7 +366,7 @@ export function DraggableEventBlock({
     onUpdate,
   });
 
-  const tint = useEventTint(color);
+  const tint = useEventColors(event, color);
   const fontScale = Math.min(useWindowDimensions().fontScale, BOX_FONT_SCALE);
   // What the words have: the part nothing covers, less the line a block
   // lying over this one draws around itself.
@@ -446,7 +446,7 @@ export function DraggableEventBlock({
                     { color: tint.text },
                   ]}
                 >
-                  {event.title}
+                  {blockTitle(event)}
                 </Text>
                 {!compact && room > 32 ? (
                   <Text
@@ -499,7 +499,7 @@ export function DraggableEventBlock({
                 top,
                 width: headHeld
                   ? heldHeadWidth(
-                      event.title,
+                      blockTitle(event),
                       {
                         most: head.joined ? head.most : head.most - lineWidth - 2,
                         rest: head.joined ? head.width : 0,
@@ -521,7 +521,7 @@ export function DraggableEventBlock({
               narrow={!headHeld && head.width < NARROW_HEAD}
               onPress={onPress}
               time={`${formatClockTime(event.startUtc, timeZone)} – ${formatClockTime(event.endUtc, timeZone)}`}
-              title={event.title}
+              title={blockTitle(event)}
             />
             {head.layer > 0 || headHeld ? (
               // The gap to what it lies over, left out along its own line.

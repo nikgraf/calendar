@@ -42,6 +42,7 @@ import { backendClient } from '../backend.ts';
 import { fixtureShareFromUrl, settingsCodeOf, takeIncomingShare } from '../incomingShare.ts';
 import { launchUrl } from '../launchUrl.ts';
 import { subscribeNotificationTaps } from '../notifications.ts';
+import { requestInvitation } from './invitation/invitationRequests.ts';
 import { modelFixture, textRecognizer } from '../model.ts';
 import { forceOnboarding } from '../onboarding.ts';
 import { deliverSettingsCode } from '../settingsCodeInbox.ts';
@@ -494,10 +495,20 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       return;
     }
     void findNotificationEvent(backendClient, target).then((event) => {
-      if (event) {
-        dismissCapture();
-        setSheet({ event, kind: 'detail' });
+      if (!event) {
+        return;
       }
+      dismissCapture();
+      const { answerEventId } = target;
+      if (answerEventId === undefined) {
+        setSheet({ event, kind: 'detail' });
+        return;
+      }
+      // An invitation's opens its day on the calendar, with the card on it
+      // and the day around it in view.
+      setSheet(NONE);
+      router.navigate('/');
+      requestInvitation({ answerEventId, event });
     });
   });
   useEffect(() => subscribeNotificationTaps((target) => onNotificationTap(target)), []);
