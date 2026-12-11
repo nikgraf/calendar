@@ -123,8 +123,8 @@ public class SolunivoInvitationAnswersModule: Module {
       InvitationAnswers.shared.take()
     }
 
-    AsyncFunction("finish") { @MainActor in
-      InvitationAnswers.finish()
+    AsyncFunction("finish") { () async in
+      await InvitationAnswers.finish()
     }
   }
 }

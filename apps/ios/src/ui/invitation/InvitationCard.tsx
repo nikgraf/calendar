@@ -92,12 +92,15 @@ export function InvitationCard({
         <ScrollView style={styles.list}>
           {invitations.map((invitation) => (
             <View key={invitationKey(invitation)} style={styles.row} testID="invitation-row">
-              <Full
-                invitation={invitation}
-                onOpen={onOpen}
-                onShowDay={() => onShowDay(eventStartDay(invitation.event, timeZone), invitation)}
-                timeZone={timeZone}
-              />
+              {/* Its lines together; the row's gap is between them and the answers. */}
+              <View>
+                <Full
+                  invitation={invitation}
+                  onOpen={onOpen}
+                  onShowDay={() => onShowDay(eventStartDay(invitation.event, timeZone), invitation)}
+                  timeZone={timeZone}
+                />
+              </View>
               <AnswerButtons
                 disabled={busy}
                 ground="fill"

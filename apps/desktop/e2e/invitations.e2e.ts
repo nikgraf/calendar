@@ -1,0 +1,160 @@
+import { Account, Attendee, CalendarInfo, EventRecord } from '@calendar/core';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { type App, launchApp, localDayAt, readEvents } from './harness.ts';
+
+// Invitations awaiting a reply, seeded on a signed-in account without a
+// token (writes stay queued): the Today rail lists them, a click shows
+// one's day with the answer on top of the inspector, and an answer takes
+// it off the list. Seeded relative to today, so the dates never matter.
+const ME = 'e2e@example.com';
+
+const anna = Attendee.make({
+  displayName: 'Anna Lee',
+  email: 'anna@example.com',
+  isOrganizer: true,
+  responseStatus: 'accepted',
+});
+
+const event = (
+  id: string,
+  title: string,
+  startUtc: number,
+  minutes: number,
+  invited: boolean,
+): EventRecord =>
+  EventRecord.make({
+    accountId: 'acc-e2e',
+    ...(invited
+      ? {
+          attendees: [
+            anna,
+            Attendee.make({ email: ME, isSelf: true, responseStatus: 'needsAction' }),
+          ],
+          organizerEmail: anna.email,
+        }
+      : {}),
+    calendarId: 'work',
+    endUtc: startUtc + minutes * 60_000,
+    etag: `"${id}"`,
+    id,
+    isAllDay: false,
+    startTimeZone: 'UTC',
+    startUtc,
+    status: 'confirmed',
+    syncedAt: 1,
+    syncStatus: 'synced',
+    title,
+    updatedAt: 1,
+  });
+
+const seed = {
+  accounts: [
+    Account.make({
+      contactsEnabled: false,
+      createdAt: 1,
+      email: ME,
+      id: 'acc-e2e',
+      provider: 'google',
+      status: 'ok',
+      tasksEnabled: false,
+    }),
+  ],
+  calendars: [
+    CalendarInfo.make({
+      accessRole: 'owner',
+      accountId: 'acc-e2e',
+      colorHex: '#7986cb',
+      id: 'work',
+      isPrimary: true,
+      isVisible: true,
+      provider: 'google',
+      summary: 'Work',
+      timeZone: 'UTC',
+    }),
+  ],
+  events: [
+    event('evt-sync', 'Design sync', localDayAt(1, 14), 60, true),
+    event('evt-budget', 'Budget review', localDayAt(1, 14), 45, false),
+    event('evt-planning', 'Quarterly planning', localDayAt(3, 10), 90, true),
+  ],
+};
+
+const RAIL = '[data-testid="invitations"]';
+const row = (id: string) => `[data-invitation="acc-e2e/work/${id}"]`;
+
+describe('invitations awaiting a reply', () => {
+  let app: App;
+  beforeAll(async () => {
+    // Wide enough for the Today rail beside the week.
+    app = await launchApp(seed, { window: { height: 900, width: 1400 } });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  it('lists them in the rail, soonest first, with who sent each and what it collides with', async () => {
+    const { cdp } = app;
+    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 2, RAIL);
+    const rows = await cdp.evaluate(
+      ($, selector) => $.all(`${selector} li`).map((item) => item.dataset.invitation ?? ''),
+      RAIL,
+    );
+    expect(rows).toEqual(['acc-e2e/work/evt-sync', 'acc-e2e/work/evt-planning']);
+    const sync = await cdp.evaluate(($, selector) => $.text(selector), row('evt-sync'));
+    expect(sync).toContain('Design sync');
+    expect(sync).toContain('Anna Lee');
+    expect(sync).toContain('Overlaps Budget review');
+    expect(
+      await cdp.evaluate(($, selector) => $.text(selector), row('evt-planning')),
+    ).not.toContain('Overlaps');
+  });
+
+  it('shows an invitation’s day, marked on the grid, with the answer on top of the inspector', async () => {
+    const { cdp } = app;
+    const show = await cdp.locate(`${row('evt-sync')} [data-testid="invitation-show"]`);
+    await cdp.click(show.x, show.y);
+    await cdp.waitUntil(($) => $.has('[data-testid="inspector-invitation"]'));
+    expect(await cdp.evaluate(($) => $.text('[data-testid="inspector-invitation"]'))).toContain(
+      'Anna Lee invited you',
+    );
+    // The block is on the grid now, paler and with its envelope.
+    await cdp.waitUntil(($) =>
+      $.has('[data-testid="timed-event-evt-sync"] [aria-label="Awaiting your reply"]'),
+    );
+    expect(
+      await cdp.evaluate(($) =>
+        $.has('[data-testid="timed-event-evt-budget"] [aria-label="Awaiting your reply"]'),
+      ),
+    ).toBe(false);
+  });
+
+  it('takes an answered invitation off the list and stores the answer', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('inspector-rsvp-accepted');
+    await cdp.waitUntil(($, selector) => !$.has(selector), row('evt-sync'));
+    await cdp.waitUntil(($) => !$.has('[data-testid="inspector-invitation"]'));
+    const stored = (await readEvents(app.userDataDir)).find(
+      (candidate) => candidate.id === 'evt-sync',
+    );
+    expect(stored?.attendees?.find((attendee) => attendee.isSelf)?.responseStatus).toBe('accepted');
+    expect(stored?.syncStatus).toBe('pending');
+
+    // The rail comes back beside the week once the inspector is closed.
+    await cdp.clickTestId('inspector-close');
+    const decline = await cdp.locate(`${row('evt-planning')} [data-testid="invitation-declined"]`);
+    await cdp.click(decline.x, decline.y);
+    await cdp.waitUntil(($, selector) => !$.has(selector), RAIL);
+    const planning = (await readEvents(app.userDataDir)).find(
+      (candidate) => candidate.id === 'evt-planning',
+    );
+    expect(planning?.attendees?.find((attendee) => attendee.isSelf)?.responseStatus).toBe(
+      'declined',
+    );
+    // The grid no longer marks the answered one.
+    expect(
+      await cdp.evaluate(($) =>
+        $.has('[data-testid="timed-event-evt-sync"] [aria-label="Awaiting your reply"]'),
+      ),
+    ).toBe(false);
+  });
+});

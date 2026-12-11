@@ -91,9 +91,9 @@ const awaitingAnswer = new Set<Notification>();
 
 /**
  * An invitation's notification: Accept is its button, Maybe and Decline
- * show beside it when the banner opens (macOS shows the first button and
- * keeps the others under Options). A button answers without bringing the
- * window forward; a click opens the event as a reminder's does.
+ * its additional actions (macOS shows them on hover). A button answers
+ * without bringing the window forward; a click opens the event as a
+ * reminder's does. Only a signed app shows notifications at all.
  */
 const invitationNotification = (
   planned: PlannedNotification,
