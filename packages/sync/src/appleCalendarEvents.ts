@@ -7,7 +7,7 @@ import {
 import { APPLE_CALENDAR_ACCOUNT_ID, type EventRecord, isMirrorUrl, Temporal } from '@calendar/core';
 import { AccountRepo, CalendarRepo } from '@calendar/db';
 import { EVENTS_KEY } from '@calendar/db/keys';
-import { Clock, Context, Effect, Layer, Stream } from 'effect';
+import { Clock, Context, Effect, Layer, type Scope, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import type { SqlError } from 'effect/sql/SqlError';
 
@@ -56,7 +56,7 @@ export const deviceTimeZone = (): string => Temporal.Now.timeZoneId();
 const make: Effect.Effect<
   AppleCalendarEventsShape,
   never,
-  AccountRepo | AppleCalendarClient | CalendarRepo | Reactivity
+  AccountRepo | AppleCalendarClient | CalendarRepo | Reactivity | Scope.Scope
 > = Effect.gen(function* () {
   const client: AppleCalendarClientShape = yield* AppleCalendarClient;
   const accountRepo = yield* AccountRepo;
@@ -121,7 +121,8 @@ const make: Effect.Effect<
       return yield* readRange(rangeStartUtc, rangeEndUtc);
     });
 
-  yield* Effect.forkDetach(
+  // In the layer's scope: it stops when the layer closes.
+  yield* Effect.forkScoped(
     client.changes.pipe(
       Stream.debounce(CHANGE_DEBOUNCE),
       Stream.runForEach(() => invalidate),

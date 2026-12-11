@@ -1,7 +1,7 @@
 import { BirthdayRecord, BirthdaySourceRef, Contact } from '@calendar/core';
 import { ContactsClient, contactsReadable, type DeviceBirthdayJson } from '@calendar/contacts';
 import { BIRTHDAYS_KEY } from '@calendar/db/keys';
-import { Clock, Context, Effect, Layer, Ref, Semaphore, Stream } from 'effect';
+import { Clock, Context, Effect, Layer, Ref, type Scope, Semaphore, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 
 /** A snapshot older than this is refetched on the next lookup. */
@@ -61,8 +61,8 @@ const digest = (birthdays: ReadonlyArray<BirthdayRecord>): string =>
  * picks up a grant made in System Settings without pressing anything in
  * the app). No access or no bridge simply means no device suggestions.
  */
-const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivity> = Effect.gen(
-  function* () {
+const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivity | Scope.Scope> =
+  Effect.gen(function* () {
     const client = yield* ContactsClient;
     const reactivity = yield* Reactivity;
     const state = yield* Ref.make<Snapshot>(EMPTY);
@@ -145,7 +145,8 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
         return yield* Ref.get(state);
       });
 
-    yield* Effect.forkDetach(
+    // In the layer's scope: it stops when the layer closes.
+    yield* Effect.forkScoped(
       client.changes.pipe(
         Stream.debounce(CHANGE_DEBOUNCE),
         Stream.runForEach(() => refresh),
@@ -157,8 +158,7 @@ const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivit
       list: Effect.map(ensureFresh(), (snapshot) => snapshot.contacts),
       refresh,
     };
-  },
-);
+  });
 
 export class DeviceContacts extends Context.Service<DeviceContacts, DeviceContactsShape>()(
   '@calendar/sync/deviceContacts',

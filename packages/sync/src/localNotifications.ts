@@ -19,7 +19,17 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { BIRTHDAYS_KEY, EVENTS_KEY, TASKLISTS_KEY, TASKS_KEY } from '@calendar/db/keys';
-import { Clock, Context, Duration, Effect, Equivalence, Layer, Semaphore, Stream } from 'effect';
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Equivalence,
+  Layer,
+  type Scope,
+  Semaphore,
+  Stream,
+} from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import type { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { loadBirthdayPlans } from './birthdayReminders.ts';
@@ -67,7 +77,10 @@ export interface LocalNotificationsShape {
    * clear delivered reminders past their `dismissAt` (iOS). Never fails.
    */
   readonly run: Effect.Effect<void>;
-  /** The periodic loop plus the change-triggered reruns, detached in the scope. */
+  /**
+   * The periodic loop plus the change-triggered reruns, once: a later call
+   * does nothing. They run in the layer's scope and stop when it closes.
+   */
   readonly start: Effect.Effect<void>;
 }
 
@@ -135,10 +148,13 @@ const make = (options: {
   | NotificationSink
   | PendingOpRepo
   | Reactivity
+  | Scope.Scope
   | SyncStateRepo
   | TaskRepo
 > =>
   Effect.gen(function* () {
+    // The layer's: the loops `start` forks stop when it closes.
+    const scope = yield* Effect.scope;
     const settingsRepo = yield* DeviceSettingsRepo;
     const sink = yield* NotificationSink;
     const reactivity = yield* Reactivity;
@@ -438,8 +454,13 @@ const make = (options: {
         Stream.runForEach(() => run),
       );
 
-    const start: Effect.Effect<void> = Effect.asVoid(
-      Effect.all([Effect.forkDetach(loop), Effect.forkDetach(onChange)], { concurrency: 1 }),
+    // Cached: a second call joins the first and starts nothing more.
+    const start: Effect.Effect<void> = yield* Effect.cached(
+      Effect.asVoid(
+        Effect.all([Effect.forkIn(loop, scope), Effect.forkIn(onChange, scope)], {
+          concurrency: 1,
+        }),
+      ),
     );
 
     return { run, start };
