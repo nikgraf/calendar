@@ -497,6 +497,13 @@ was cut (pruned 2026-11-17).
   The rpc plumbing is derived: adding a method is the `Rpc.make`, its
   handler and a reactivity-keys entry — everything else follows or
   type-errors.
+- **Invalidations wait for the commit** (2026-12-11, #451) — repos and
+  services invalidate through the writing fiber's Reactivity
+  (`committedReactivity`), so a transaction's keys reach the UI once it
+  commits and never when it rolls back. Rejected: `Reactivity` on every
+  repo method (it spreads through every service type) and a decorated
+  `forwardingReactivity` (it cannot see the transaction). Open: the
+  UI-side mutation keys still invalidate on top of the bridge.
 - **Migrations** — a hand-rolled runner (effect's `Migrator` is
   Metro-incompatible), each migration transactional with its bookkeeping
   row, duplicate-id, climbing-id and identity guards (an applied row must
