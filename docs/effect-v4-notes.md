@@ -107,7 +107,8 @@ resolves the same `vitest` through the workspace override.
   inside a transaction that runs on after it ended can't use either: its
   SQL fails with a typed `SqlError`, and an invalidation it registers
   dies ("the transaction has already ended", which `Effect.ignore` does
-  not catch). Fork after the transaction, as the op-queue kick does.
+  not catch). Ask for work after the transaction, as the op-queue kick
+  does (`transactional`).
 
 ## rpc (effect/rpc)
 

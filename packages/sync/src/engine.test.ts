@@ -157,7 +157,7 @@ const engineLayer = (
   );
 
 // For a test whose point is that the drain a write kicked has not run yet:
-// the detached drain otherwise runs whenever this fiber yields, and how many
+// the drain's worker otherwise runs whenever this fiber yields, and how many
 // steps a write takes moves that point (see docs/effect-v4-notes.md).
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);

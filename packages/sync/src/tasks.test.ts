@@ -28,7 +28,7 @@ import { PendingOpRepo } from '@calendar/db';
 import { commonBackendHandlers } from './backendHandlers.ts';
 
 /**
- * Mutations fork the queue drain detached; a fiber yield between two
+ * Mutations kick the queue drain, whose worker runs when this fiber yields; a yield between two
  * mutations would let it push the first before the second coalesces it.
  * The default yield cadence (2048 ops) is reached at a point that moves
  * with every migration, so pin it: the test body runs to its own explicit

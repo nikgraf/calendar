@@ -471,9 +471,10 @@ it whenever a kind is added. Rules that keep the queue correct:
 - **Backoff**: transient failures retry at `30s·2^attempts`, capped at
   30 min (`retryDelayMs`); non-409 4xx (except 429) and an undecodable
   2xx are permanent → `drop`, which releases the row and broadcasts
-  `notice:dropped`. A sync the user caused (`SyncEngine.syncNow`: the
-  app came back, the machine woke, an account reconnected) makes waiting
-  ops due at once (`retryNow`); the timed poll keeps the backoff.
+  `notice:dropped`. A sync the user caused (`SyncEngine.requestSyncNow`,
+  or `syncNow` for a caller that waits: the app came back, the machine
+  woke, an account reconnected) makes waiting ops due at once
+  (`retryNow`); the timed poll keeps the backoff.
 - **Acks** (`settle`, one transaction with the queue check): a response is
   written to its row only while no later op of the event is queued — that
   op owns the row and its own response settles it. An `update` that lands

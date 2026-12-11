@@ -144,7 +144,7 @@ const appleFake = () =>
     ],
   });
 
-// The detached drain must not run between a move and the queue assertion
+// The drain's worker must not run between a move and the queue assertion
 // (see docs: every new migration moves the fiber yield point).
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);

@@ -39,7 +39,7 @@ import { EventMutations } from './mutations.ts';
 import { drawsFrom } from './splitSeries.ts';
 
 // Deletes fail transiently so queued ops stay observable: enqueueAndKick
-// forks the drain, and a delete that succeeds could be removed before the
+// kicks the drain, and a delete that succeeds could be removed before the
 // test lists the queue.
 const stubClient: GoogleCalendarClientShape = {
   deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
