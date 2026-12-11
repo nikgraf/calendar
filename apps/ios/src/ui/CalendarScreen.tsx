@@ -190,6 +190,7 @@ function CalendarBody({
     goToDay,
     goToday,
     jump,
+    onMonthWeeks,
     panByDays,
     range,
     setFocused,
@@ -465,6 +466,7 @@ function CalendarBody({
             changeView('day');
           }}
           onShowMonth={showMonth}
+          onWeeks={onMonthWeeks}
           overdue={overdue}
           tasks={tasks}
           timeZone={timeZone}

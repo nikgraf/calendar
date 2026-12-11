@@ -1,10 +1,11 @@
-import { type MonthJump, useLatest } from '@calendar/app-state';
+import { type MonthJump, type MonthWeeks, useLatest } from '@calendar/app-state';
 import {
   MONTH_SCROLL_ROWS,
   monthAtScroll,
   monthScrollBase,
   monthScrollJump,
   monthScrollRow,
+  monthScrollWeek,
   Temporal,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
@@ -47,11 +48,14 @@ export const useMonthScroll = ({
   focused,
   jump,
   onShowMonth,
+  onWeeks,
 }: {
   focused: Temporal.PlainDate;
   /** The last time the view was sent to `focused` (the navigation's `jump`). */
   jump: MonthJump;
   onShowMonth: (month: Temporal.PlainYearMonth) => void;
+  /** The weeks on screen changed (the navigation places a new item against them). */
+  onWeeks: (weeks: MonthWeeks) => void;
 }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [opening] = useState(() => {
@@ -68,6 +72,7 @@ export const useMonthScroll = ({
   // The month the title names, as the list last reported or was sent to.
   const shown = useRef(opening.month);
   const onShowMonthLatest = useLatest(onShowMonth);
+  const onWeeksLatest = useLatest(onWeeks);
   const latest = useLatest({ base, rowHeight });
 
   useLayoutEffect(() => {
@@ -220,30 +225,23 @@ export const useMonthScroll = ({
     const rowsInView = measured
       ? Math.max(1, Math.floor(scroller.clientHeight / rowHeight))
       : MONTH_ROWS_IN_VIEW;
-    // A new item's day (`show`) leaves the focus alone; the others go to it.
-    const day = jump.kind === 'show' ? jump.day : focused;
     const target = monthScrollJump(
       base,
-      day,
-      jump.kind === 'align' ? 'align' : 'reveal',
+      focused,
+      jump.kind,
       measured ? motion.restingRows() : position.current,
       rowsInView,
     );
-    const month = Temporal.PlainYearMonth.from(day);
+    const month = Temporal.PlainYearMonth.from(focused);
     if (target.kind === 'stay') {
       // The day is on screen (where a glide ends, while one runs): the
-      // list stays. A picked day keeps the focus, its month the title,
+      // list stays, and the day keeps the focus, its month the title,
       // until a scroll reports the month in view (a picked Jan 1 in
-      // December's last row stays Jan 1); a new item changes nothing.
-      if (jump.kind === 'reveal') {
-        shown.current = month.toString();
-      }
+      // December's last row stays Jan 1, for a new event too).
+      shown.current = month.toString();
       return;
     }
     shown.current = month.toString();
-    if (jump.kind === 'show') {
-      onShowMonthLatest.current(month);
-    }
     motion.stop();
     motion.jumped();
     if (target.kind === 'rebuild' || !scroller || rowHeight === 0) {
@@ -276,6 +274,20 @@ export const useMonthScroll = ({
     if (!scroller) {
       return;
     }
+    let weeksKey = '';
+    const sayWeeks = (height: number) => {
+      const top = Math.round(position.current);
+      const rows = Math.max(1, Math.floor(scroller.clientHeight / height));
+      const { base: listBase } = latest.current;
+      const key = `${listBase.toString()}|${String(top)}|${String(rows)}`;
+      if (key !== weeksKey) {
+        weeksKey = key;
+        onWeeksLatest.current({
+          first: monthScrollWeek(listBase, top),
+          last: monthScrollWeek(listBase, top + rows - 1).add({ days: 6 }),
+        });
+      }
+    };
     const onScroll = () => {
       const { rowHeight: height } = latest.current;
       if (height === 0) {
@@ -283,6 +295,7 @@ export const useMonthScroll = ({
       }
       position.current = scroller.scrollTop / height;
       setTopRow(Math.floor(position.current));
+      sayWeeks(height);
       motion.scrolled(scroller);
     };
     // The trackpad takes over from the list's own motion, unless it is a
@@ -322,7 +335,7 @@ export const useMonthScroll = ({
       window.removeEventListener('pointercancel', onPointerUp, true);
       motion.stop();
     };
-  }, [latest, motion]);
+  }, [latest, motion, onWeeksLatest]);
 
   const first = Math.max(0, topRow - OVERSCAN_ROWS);
   const last = Math.min(MONTH_SCROLL_ROWS - 1, topRow + MONTH_ROWS_IN_VIEW + OVERSCAN_ROWS);

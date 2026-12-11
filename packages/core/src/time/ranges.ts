@@ -40,9 +40,12 @@ export const dayStarts = (
   for (let index = 0; index <= count; index += 1) {
     const guess = anchor.epochMilliseconds + (index - anchorIndex) * DAY_MS;
     if (limit !== undefined && guess >= limit) {
-      anchor = first.add({ days: index }).toZonedDateTime({ timeZone });
+      const date = first.add({ days: index });
+      anchor = date.toZonedDateTime({ timeZone });
       anchorIndex = index;
-      limit = stepsUntil(anchor);
+      // A date the zone skipped altogether (Samoa's 30 December 2011)
+      // starts where the next one does: that one is asked for again.
+      limit = anchor.toPlainDate().equals(date) ? stepsUntil(anchor) : anchor.epochMilliseconds;
       starts.push(anchor.epochMilliseconds);
     } else {
       starts.push(guess);

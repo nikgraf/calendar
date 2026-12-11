@@ -122,14 +122,18 @@ export const monthScrollJump = (
   if (how === 'reveal' && dayRow >= top && dayRow < top + rowsInView) {
     return { kind: 'stay' };
   }
-  const yearMonth = Temporal.PlainYearMonth.from(day);
-  if (!monthScrollFits(base, yearMonth, rowsInView)) {
-    const rebuilt = monthScrollBase(yearMonth.toPlainDate({ day: 1 }));
-    return { base: rebuilt, kind: 'rebuild', row: monthScrollRow(rebuilt, yearMonth) };
-  }
   // A reveal on a screen too short for the whole month keeps the day's
   // week in view: it goes as far as the month's first row allows.
-  const monthRow = monthScrollRow(base, yearMonth);
-  const row = how === 'reveal' ? Math.max(monthRow, dayRow - rowsInView + 1) : monthRow;
+  const yearMonth = Temporal.PlainYearMonth.from(day);
+  const rowFor = (listBase: Temporal.PlainDate): number => {
+    const monthRow = monthScrollRow(listBase, yearMonth);
+    const weekRow = Math.floor(listBase.until(day).days / 7);
+    return how === 'reveal' ? Math.max(monthRow, weekRow - rowsInView + 1) : monthRow;
+  };
+  if (!monthScrollFits(base, yearMonth, rowsInView)) {
+    const rebuilt = monthScrollBase(yearMonth.toPlainDate({ day: 1 }));
+    return { base: rebuilt, kind: 'rebuild', row: rowFor(rebuilt) };
+  }
+  const row = rowFor(base);
   return { kind: Math.abs(row - fromRows) > GLIDE_ROWS ? 'land' : 'glide', row };
 };

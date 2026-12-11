@@ -1,6 +1,7 @@
 import {
   type DraftOccurrence,
   type MonthJump,
+  type MonthWeeks,
   useAwaitingReply,
   useShadedWeekdays,
 } from '@calendar/app-state';
@@ -74,6 +75,7 @@ export function MonthView({
   onShowMonth,
   onTaskClick,
   onToggleTask,
+  onWeeks,
   overdue,
   selectedKey,
   tasks,
@@ -103,6 +105,8 @@ export function MonthView({
   onShowMonth: (month: Temporal.PlainYearMonth) => void;
   onTaskClick: (task: TaskRecord) => void;
   onToggleTask: (task: TaskRecord) => void;
+  /** The weeks on screen changed (the navigation places a new item against them). */
+  onWeeks: (weeks: MonthWeeks) => void;
   /** Open tasks due before today; listed on today's cell, not on their past day. */
   overdue: ReadonlyArray<TaskRecord>;
   /** `calendarId:id` of the event open in the side panel. */
@@ -115,7 +119,12 @@ export function MonthView({
   const awaitingReply = useAwaitingReply();
   const shaded = useShadedWeekdays();
   const yearMonth = Temporal.PlainYearMonth.from(focused);
-  const { base, rowHeight, rows, scrollerRef } = useMonthScroll({ focused, jump, onShowMonth });
+  const { base, rowHeight, rows, scrollerRef } = useMonthScroll({
+    focused,
+    jump,
+    onShowMonth,
+    onWeeks,
+  });
 
   // One pass over each kind for the days the navigation loads, not one
   // filter + sort per cell, nor one per row scrolled into view.

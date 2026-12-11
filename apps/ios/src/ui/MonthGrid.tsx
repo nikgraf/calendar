@@ -1,4 +1,4 @@
-import { type MonthJump, useLatest, useShadedWeekdays } from '@calendar/app-state';
+import { type MonthJump, type MonthWeeks, useLatest, useShadedWeekdays } from '@calendar/app-state';
 import {
   BIRTHDAY_ACCENT,
   type BirthdayOccurrence,
@@ -79,6 +79,7 @@ export function MonthGrid({
   listColorOf,
   onSelectDay,
   onShowMonth,
+  onWeeks,
   overdue,
   tasks,
   timeZone,
@@ -95,6 +96,8 @@ export function MonthGrid({
   onSelectDay: (date: Temporal.PlainDate) => void;
   /** Scrolling brought another month into view: it takes the title. */
   onShowMonth: (month: Temporal.PlainYearMonth) => void;
+  /** The weeks on screen changed (the navigation places a new item against them). */
+  onWeeks: (weeks: MonthWeeks) => void;
   /** Open tasks due before today; dotted on today's cell, not on their past day. */
   overdue: ReadonlyArray<TaskRecord>;
   tasks: ReadonlyArray<TaskRecord>;
@@ -122,6 +125,21 @@ export function MonthGrid({
   // The offset the list is gliding to: what it passes is not reported.
   const glidingTo = useRef<number | null>(null);
   const onShowMonthLatest = useLatest(onShowMonth);
+  const onWeeksLatest = useLatest(onWeeks);
+  const weeksKey = useRef('');
+  /** Tells the navigation the weeks on screen, when they changed. */
+  const sayWeeks = (rows: number) => {
+    const top = Math.round(rows);
+    const count = Math.max(1, Math.floor(viewHeight / ROW_HEIGHT));
+    const key = `${base.toString()}|${String(top)}|${String(count)}`;
+    if (viewHeight > 0 && key !== weeksKey.current) {
+      weeksKey.current = key;
+      onWeeksLatest.current({
+        first: monthScrollWeek(base, top),
+        last: monthScrollWeek(base, top + count - 1).add({ days: 6 }),
+      });
+    }
+  };
   // The screen passes a new handler each render; the rows keep one, so a
   // render of the screen does not redraw every week.
   const onSelectDayLatest = useLatest(onSelectDay);
@@ -140,25 +158,15 @@ export function MonthGrid({
     const rowsInView = Math.max(1, Math.floor(viewHeight / ROW_HEIGHT));
     // Where the list will rest: a glide's end while one runs.
     const resting = glidingTo.current === null ? position.current : glidingTo.current / ROW_HEIGHT;
-    // A new item's day (`show`) leaves the focus alone; the others go to it.
-    const day = jump.kind === 'show' ? jump.day : focused;
-    const how = jump.kind === 'align' ? 'align' : 'reveal';
-    const target = monthScrollJump(base, day, how, resting, rowsInView);
-    const dayMonth = Temporal.PlainYearMonth.from(day);
+    const target = monthScrollJump(base, focused, jump.kind, resting, rowsInView);
     if (target.kind === 'stay') {
-      // The day is on screen there: the list stays. A picked day keeps the
+      // The day is on screen there: the list stays, and the day keeps the
       // focus, its month the title, until a scroll reports the month in
-      // view (a picked Jan 1 in December's last row stays Jan 1); a new
-      // item changes nothing.
-      if (jump.kind === 'reveal') {
-        shown.current = dayMonth.toString();
-      }
+      // view (a picked Jan 1 in December's last row stays Jan 1).
+      shown.current = monthKey;
       return;
     }
-    shown.current = dayMonth.toString();
-    if (jump.kind === 'show') {
-      onShowMonthLatest.current(dayMonth);
-    }
+    shown.current = monthKey;
     if (target.kind === 'rebuild') {
       glidingTo.current = null;
       position.current = target.row;
@@ -195,7 +203,13 @@ export function MonthGrid({
       glidingTo.current = null;
     }
     report(position.current);
+    sayWeeks(position.current);
   };
+  // A list that opened, was rebuilt or changed height scrolls nothing.
+  const sayWeeksNow = useEffectEvent(() => sayWeeks(position.current));
+  useEffect(() => {
+    sayWeeksNow();
+  }, [list, viewHeight]);
 
   // One pass over each kind for the days the navigation loads, not one per
   // cell, nor one per row scrolled into view.

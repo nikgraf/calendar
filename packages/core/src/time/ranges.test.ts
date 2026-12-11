@@ -23,6 +23,8 @@ describe('ranges', () => {
     ['America/Santiago', '2026-01-01'],
     ['Australia/Lord_Howe', '2026-01-01'],
     ['UTC', '2026-01-01'],
+    // Samoa skipped 30 December 2011 whole.
+    ['Pacific/Apia', '2011-06-01'],
   ])('dayStarts agrees with dayRange for every day of a year in %s', (timeZone, from) => {
     const first = Temporal.PlainDate.from(from);
     const starts = dayStarts(first, 366, timeZone);

@@ -1,5 +1,6 @@
 import {
   bufferedRange,
+  type MonthJumpKind,
   type CalendarViewKind,
   monthScrollRange,
   nextSlide,
@@ -10,21 +11,27 @@ import {
   type UtcRange,
   weekStart,
 } from '@calendar/core';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { createdItemDay, useOnCreatedItem } from './createdItem.ts';
 
 export type { CalendarViewKind } from '@calendar/core';
 
 /**
- * The view was sent somewhere, the `count`-th time: `align` (the arrows,
- * Today) puts the focused day's month's first week on top of the month
- * list; `reveal` (a picked day, a draft) moves it only when the focused
- * day's week is not on screen; `show` (a new item) does the same for
- * `day`, which leaves the focus alone while it is on screen.
+ * The view was sent to the focused day, the `count`-th time: `align` (the
+ * arrows, Today) puts its month's first week on top of the month list;
+ * `reveal` (a picked day, a new item, a draft) moves it only when that
+ * day's week is not on screen.
  */
-export type MonthJump =
-  | { readonly count: number; readonly kind: 'align' | 'reveal' }
-  | { readonly count: number; readonly day: Temporal.PlainDate; readonly kind: 'show' };
+export interface MonthJump {
+  readonly count: number;
+  readonly kind: MonthJumpKind;
+}
+
+/** The days of the weeks the month list has on screen. */
+export interface MonthWeeks {
+  readonly first: Temporal.PlainDate;
+  readonly last: Temporal.PlainDate;
+}
 
 /** Days the agenda lists from the focused day on. */
 export const AGENDA_DAYS = 14;
@@ -123,6 +130,12 @@ export const useCalendarNavigation = ({
   // month list moves on each new count, and never for a month it scrolled
   // to itself.
   const [jump, setJump] = useState<MonthJump>({ count: 0, kind: 'align' });
+  // The weeks the month list has on screen, as it said last: a new item is
+  // placed against them. A ref, as it says so on every scroll.
+  const monthWeeks = useRef<MonthWeeks | null>(null);
+  const onMonthWeeks = useCallback((weeks: MonthWeeks) => {
+    monthWeeks.current = weeks;
+  }, []);
 
   const windowStart = useMemo(
     () => (view === 'week' ? (weekWindowStart ?? weekStart(focused)) : focused),
@@ -227,18 +240,18 @@ export const useCalendarNavigation = ({
   useOnCreatedItem((item) => {
     // Use drawn days, excluding fetched neighbours and a slide's extra
     // days; rolled weeks start at windowStart, not focused's Monday. The
-    // month list knows which of its weeks are on screen, so it gets every
-    // day (a `show`) and stays, the focus too, for one it shows; the
-    // titled month's grid only picks a repeating event's occurrence.
-    const first = view === 'month' ? weekStart(focused.with({ day: 1 })) : windowStart;
+    // month view's are the weeks its list has on screen (the titled
+    // month's grid until it has said).
+    const onScreen = view === 'month' ? monthWeeks.current : null;
+    const first =
+      onScreen?.first ?? (view === 'month' ? weekStart(focused.with({ day: 1 })) : windowStart);
     const last =
-      view === 'month'
+      onScreen?.last ??
+      (view === 'month'
         ? weekStart(focused.with({ day: focused.daysInMonth })).add({ days: 6 })
-        : first.add({ days: dayCount - 1 });
+        : first.add({ days: dayCount - 1 }));
     const day = createdItemDay(item, first, last, timeZone);
-    if (day && view === 'month') {
-      setJump((current) => ({ count: current.count + 1, day, kind: 'show' }));
-    } else if (
+    if (
       day &&
       (Temporal.PlainDate.compare(day, first) < 0 || Temporal.PlainDate.compare(day, last) > 0)
     ) {
@@ -284,6 +297,8 @@ export const useCalendarNavigation = ({
     goToday,
     /** The last time the view was sent to the focused day: the month list moves on each. */
     jump,
+    /** The month list says which weeks it has on screen. */
+    onMonthWeeks,
     panByDays,
     range,
     scrollToDay,

@@ -242,6 +242,7 @@ function CalendarBody({
     goToDay,
     goToday,
     jump,
+    onMonthWeeks,
     panByDays,
     range,
     scrollToDay,
@@ -925,6 +926,7 @@ function CalendarBody({
               onShowMonth={showMonth}
               onTaskClick={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onToggleTask={toggleTask}
+              onWeeks={onMonthWeeks}
               overdue={overdue}
               selectedKey={selectedKey}
               tasks={tasks}

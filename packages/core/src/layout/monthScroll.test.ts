@@ -115,6 +115,14 @@ describe('month scroll', () => {
       kind: 'glide',
       row: december,
     });
+    // Past the list's end, the rebuilt list keeps the revealed day in view too.
+    const far = monthScrollJump(base, day('2040-03-31'), 'reveal', december, 4);
+    expect(far.kind).toBe('rebuild');
+    if (far.kind === 'rebuild') {
+      const top = monthScrollWeek(far.base, far.row);
+      expect(top.toString()).toBe('2040-03-05');
+      expect(top.add({ weeks: 4 }).toString() > '2040-03-31').toBe(true);
+    }
     // Today and the arrows align even a month the screen shows.
     expect(monthScrollJump(base, day('2026-12-15'), 'align', scrolled, 6)).toEqual({
       kind: 'glide',
