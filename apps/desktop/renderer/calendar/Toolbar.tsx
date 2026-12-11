@@ -19,12 +19,14 @@ const VIEWS: ReadonlyArray<{ label: string; value: 'day' | 'month' | 'week' }> =
 
 /**
  * The window's one toolbar: the drag region under the traffic lights,
- * the sidebar's toggle at its left end, the period title, navigation,
- * the view switcher, search (⌘F, in the side panel), New (⌘N, or ⌘K
- * straight into its quick-add field) and Today's toggle at its right end,
- * over the column it moves. Both toggles show their state by the column
- * itself, not a pressed fill. Everything else lives in the sidebar, the
- * side panel or Today.
+ * the sidebar's toggle at its left end, the period title, then on the
+ * right ‹ Today ›, the view switcher, search (⌘F, in the side panel), New
+ * (⌘N, or ⌘K straight into its quick-add field) and Today's toggle at its
+ * right end, over the column it moves. Nothing follows the title before
+ * the spacer: a title that grows or shrinks ("July" → "August") never
+ * moves a button from under the pointer that just stepped. Both toggles
+ * show their state by the column itself, not a pressed fill. Everything
+ * else lives in the sidebar, the side panel or Today.
  */
 export function Toolbar({
   onNew,
@@ -77,6 +79,7 @@ export function Toolbar({
       >
         {title}
       </h1>
+      <div className="flex-1" />
       <div className="flex items-center gap-0.5" style={noDrag}>
         <IconButton
           data-testid="nav-prev"
@@ -98,7 +101,6 @@ export function Toolbar({
           <ChevronRightIcon />
         </IconButton>
       </div>
-      <div className="flex-1" />
       <div style={noDrag}>
         <SegmentedControl
           label="View"

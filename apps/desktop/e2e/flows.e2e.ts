@@ -352,11 +352,16 @@ describe('calendar desktop e2e', () => {
     const { cdp } = app;
     await cdp.clickTestId('view-month');
     await cdp.waitUntil(() => document.body.textContent.includes('Mon'));
+    // Every month name passes by, long and short: the button that steps
+    // stays where the pointer is, whatever the title's width.
+    const prevLeft = ($: PageKit) => $.el('[data-testid="nav-prev"]')?.getBoundingClientRect().left;
     try {
+      const left = await cdp.evaluate(prevLeft);
       for (let step = 0; step < 12 * YEARS_BACK; step += 1) {
         const before = await cdp.evaluate(($) => $.text('h1'));
         await cdp.clickTestId('nav-prev');
         await cdp.waitUntil(($, title: string) => $.text('h1') !== title, before);
+        expect(await cdp.evaluate(prevLeft)).toBe(left);
       }
       await cdp.waitUntil(() => document.body.textContent.includes('Ancient offsite'));
     } finally {
