@@ -2538,6 +2538,12 @@ describe('collapsible all-day lane', () => {
     await cdp.locate('[title="Chore 5"]');
     const busy = await geometry();
     expect(busy.lane).toBe(5 * LANE_ROW + LANE_PADDING);
+    // Not yet moved by hand, the grid keeps the hour it opened on (7:30)
+    // at its top: the lane filled in after the opening scroll, and the
+    // collapse toggles above went by without anchoring the grid.
+    expect(await cdp.evaluate(($) => $.el('[data-testid="week-scroller"]')!.scrollTop)).toBe(
+      7.5 * HOUR_HEIGHT,
+    );
 
     // A page to the next week: the lane shrinks to its one empty row, and
     // its lower edge moves up over a grid that stays where it was.

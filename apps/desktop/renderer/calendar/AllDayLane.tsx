@@ -252,13 +252,13 @@ function LaneDropIndicator({
  * rows, today's folded backlog) over the strip. Always rendered, even
  * empty. Its height and its box of chips are the view's to write
  * (`laneHeights`, `usePinnedLane`): they follow the days on screen as
- * the strip pans, a render at a time being too slow. Collapsed, `placed` is already
- * capped and `moreByDay` says which columns hide chips behind a "+N more"
- * chip on the last row. Expanded, the lane grows to `maxRows` and then
- * scrolls inside itself, stopping halfway into the next chip, so the
- * timed grid always keeps most of the view. The chevron under "all-day"
- * switches between the two whenever the lane has more than the collapsed
- * rows.
+ * the strip pans, which a render at a time could not keep up with.
+ * Collapsed, `placed` is already capped and `moreByDay` says which
+ * columns hide chips behind a "+N more" chip on the last row. Expanded,
+ * the lane grows to `maxRows` and then scrolls inside itself, stopping
+ * halfway into the next chip, so the timed grid always keeps most of the
+ * view. The chevron under "all-day" switches between the two whenever
+ * the lane has more than the collapsed rows.
  */
 export function AllDayLane({
   allDayById,

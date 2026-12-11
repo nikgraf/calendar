@@ -71,7 +71,7 @@ import { ALL_DAY_ROW_HEIGHT, EDGE_INSET, gutterWidth, HOUR_HEIGHT } from './time
  * keeps the write off a hook-owned local, which the React Compiler treats as
  * immutable.
  */
-const setShared = (shared: SharedValue<number>, value: number) => {
+const setShared = <A,>(shared: SharedValue<A>, value: A) => {
   'worklet';
   shared.value = value;
 };
@@ -455,8 +455,16 @@ export function DayTimeline({
   // Kept on the UI thread: a drag reads it in the same frame the edge
   // scroll moved the grid.
   const scrollY = useSharedValue(7.5 * HOUR_HEIGHT);
-  const onScroll = useAnimatedScrollHandler((scroll) => {
-    setShared(scrollY, scroll.contentOffset.y);
+  // The person has moved the grid (dragged it, swiped, gone to other
+  // days): from then on it holds still while the lane changes.
+  const anchored = useSharedValue(false);
+  const onScroll = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      setShared(anchored, true);
+    },
+    onScroll: (scroll) => {
+      setShared(scrollY, scroll.contentOffset.y);
+    },
   });
   const contentHeight = useSharedValue(0);
   const viewportHeight = useSharedValue(0);
@@ -582,14 +590,29 @@ export function DayTimeline({
   // and events stay put and only the lane's lower edge moves over them.
   // Only with the grid at its top, nothing above to uncover, does a
   // shrinking lane pull it up. (Nothing to clamp at the bottom: the
-  // range grows and shrinks with the lane by as much.)
+  // range grows and shrinks with the lane by as much.) Until the person
+  // first moves the grid, it keeps the hour it opened on at its top
+  // instead: the lane fills in as the days' data arrives, after the
+  // opening scroll, and holding the grid would hide that hour under it.
+  const shownDays = `${firstIso}/${String(days.length)}`;
   useAnimatedReaction(
-    () => laneHeightNow.value,
-    (height, previous) => {
-      if (previous === null || height === previous) {
+    // `swiped`: how far a swipe has moved the strip, 0 until the first one.
+    () => ({
+      days: shownDays,
+      height: laneHeightNow.value,
+      swiped: navigatedPx.value - panX.value,
+    }),
+    (now, previous) => {
+      if (previous === null) {
         return;
       }
-      const y = Math.max(scrollY.value + height - previous, 0);
+      if (now.days !== previous.days || now.swiped !== previous.swiped) {
+        setShared(anchored, true);
+      }
+      if (!anchored.value || now.height === previous.height) {
+        return;
+      }
+      const y = Math.max(scrollY.value + now.height - previous.height, 0);
       if (y !== scrollY.value) {
         scrollTo(scrollRef, 0, y, false);
         setShared(scrollY, y);

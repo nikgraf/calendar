@@ -436,6 +436,7 @@ export function WeekView({
   // render's days: the lane reads the two together.
   useLayoutEffect(() => {
     pinnedLane.sync({
+      days: `${days[0].toString()}/${String(days.length)}`,
       dayWidth: columnWidth,
       offset: pan.offset,
       pageContent: pageHeights.map((heights) => heights.content),
