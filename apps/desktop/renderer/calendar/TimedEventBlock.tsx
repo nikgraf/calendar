@@ -9,8 +9,9 @@ import {
   type RailHead,
   resizeEventEnd,
 } from '@calendar/core';
+import { useAwaitingReply } from '@calendar/app-state';
 import { type RefObject, useCallback, useState, useSyncExternalStore } from 'react';
-import { RepeatIcon, VideoIcon } from '../ui/icons.tsx';
+import { EnvelopeIcon, RepeatIcon, VideoIcon } from '../ui/icons.tsx';
 import {
   clearPixels,
   headHold,
@@ -20,7 +21,7 @@ import {
   isCompact,
   layerZ,
 } from './blockText.ts';
-import { eventLook, stripes, useTint } from './tint.ts';
+import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
 /** The title's line height (`leading-4`). */
@@ -248,6 +249,14 @@ function EventHead({
                   ),
                 }}
               >
+                {look.awaiting ? (
+                  <EnvelopeIcon
+                    aria-label="Awaiting your reply"
+                    className="mr-0.5 inline align-[-1px]"
+                    role="img"
+                    size={10}
+                  />
+                ) : null}
                 {title}
               </span>
             </p>
@@ -308,6 +317,14 @@ function BlockText({
             WebkitLineClamp: Math.floor(room / TITLE_LINE),
           }}
         >
+          {look.awaiting ? (
+            <EnvelopeIcon
+              aria-label="Awaiting your reply"
+              className="mr-1 inline align-[-1px]"
+              role="img"
+              size={11}
+            />
+          ) : null}
           {title}
         </span>
         {look.repeats ? <RepeatIcon className="mt-[3px] shrink-0 opacity-70" size={10} /> : null}
@@ -373,7 +390,8 @@ export function TimedEventBlock({
   timeZone: string;
 }) {
   const tint = useTint()(color);
-  const look = eventLook(event);
+  const awaitingReply = useAwaitingReply();
+  const look = eventLook(event, awaitingReply(event));
   const { preview } = drag;
   const mine = preview?.itemKey === box.id;
   const { getDeltas, subscribeDeltas } = drag;
@@ -410,7 +428,8 @@ export function TimedEventBlock({
   // block drawn after the rail.
   const headed = box.head !== undefined;
   const [headGrab, setHeadGrab] = useState(0);
-  const railFill = look.declined ? fadedFill(tint.fill) : tint.fill;
+  const fill = look.awaiting ? awaitingFill(tint.fill) : tint.fill;
+  const railFill = look.declined ? fadedFill(fill) : fill;
   return (
     <div
       aria-label={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
@@ -453,7 +472,7 @@ export function TimedEventBlock({
       onPointerUp={drag.onPointerUp}
       role="button"
       style={{
-        backgroundColor: headed ? railFill : tint.fill,
+        backgroundColor: headed ? railFill : fill,
         backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
         color: tint.text,
         height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,

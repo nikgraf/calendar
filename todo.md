@@ -214,7 +214,7 @@ was written; re-verify before starting one.
       the op queue so it stays inspectable and undoable. Weakest fit for a
       small model: keep the solving deterministic (`findFreeSlots` exists).
 - [ ] Invite triage (desktop) — summarize a backlog of invitations, suggest
-      accept/decline (per-event RSVP exists; no inbox view).
+      accept/decline (the list with its answers shipped in #452).
 
 ## Tier 2 — features (near-term, well-scoped)
 

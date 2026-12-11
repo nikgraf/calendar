@@ -22,6 +22,7 @@ export * from './editorUnsaved.ts';
 export * from './findTimeModel.ts';
 export * from './eventReadout.ts';
 export * from './hooks.ts';
+export * from './invitations.ts';
 export * from './inviteeField.ts';
 export * from './latched.ts';
 export * from './lessonTried.ts';

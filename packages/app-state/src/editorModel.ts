@@ -1241,11 +1241,13 @@ export const useEventEditorModel = ({
     }
     setRsvp(response);
     try {
-      // RSVP applies to the whole series when opened from an instance.
+      // RSVP applies to the whole series when opened from an instance;
+      // an instance invited to alone (its series not stored) to itself.
       await mutations.respondToEvent({
         accountId: existing.accountId,
         calendarId: existing.calendarId,
         eventId: existing.recurringEventId ?? existing.id,
+        ...(existing.recurringEventId === undefined ? {} : { occurrenceId: existing.id }),
         response,
       });
     } catch (error) {

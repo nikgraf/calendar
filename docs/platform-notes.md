@@ -190,6 +190,20 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   `incomingShare.ts` uses `copySync`, keeps a unique copy per capture, and
   deletes that copy when capture settles; a copy failure keeps the inbox
   for retry and reports a toast.
+- **A notification button that does not open the app reaches no
+  JavaScript after a terminated launch.** expo-notifications 58 hands a
+  response to its emitter's listeners, and its background task gets
+  action taps on Android only (`registerTaskAsync`'s doc); with
+  `opensAppToForeground: false` and the app killed, iOS launches it
+  without a scene, the manager calls the completion handler at once, and
+  React Native starts two seconds later (`solunivo-background-launch`) if
+  iOS has not suspended the app by then. So the invitation buttons'
+  answer is written natively before anything waits: a delegate added to
+  `NotificationCenterManager.shared` at launch (`addDelegate` also offers
+  a response that came before), plus a `beginBackgroundTask`
+  (`solunivo-invitation-answers`). A local notification's `data` is its
+  `userInfo` as is. A trigger of `null` shows a notification at once,
+  and `cancelAllScheduledNotificationsAsync` leaves it alone.
 - **A cold start waited up to 3 s for an update.** With
   `updates.fallbackToCacheTimeout` above 0, expo-updates keeps the launch
   screen up until it has asked EAS for a newer update and downloaded it,
@@ -460,6 +474,15 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 
 ## Electron (desktop)
 
+- **Notification buttons on macOS need a signed app.** Electron 45 posts
+  through `UNUserNotificationCenter`: an unsigned build (a run from
+  source) gets `failed` for every notification, so the invitation
+  buttons can only be tried on a packaged, signed app. Electron's docs:
+  the first action is the button, the others additional actions on
+  hover; the
+  `action` event's `details.actionIndex` names the one pressed. A
+  notification is kept referenced until it is answered or closed, or its
+  events may never arrive (`awaitingAnswer` in `electron/notifications.ts`).
 - **A `position: sticky` element never sticks.** An ancestor between it
   and the scroller has `overflow: hidden` (or `auto`), which makes that
   ancestor the scroll container the element keeps to. Clip with

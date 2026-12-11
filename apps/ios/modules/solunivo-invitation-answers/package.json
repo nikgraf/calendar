@@ -1,0 +1,8 @@
+{
+  "name": "solunivo-invitation-answers",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Keeps the answer given with an invitation notification's buttons until Solunivo's JavaScript sends it — local Expo module",
+  "license": "UNLICENSED",
+  "author": "Nik Graf"
+}
