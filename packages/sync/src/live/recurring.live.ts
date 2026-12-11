@@ -682,8 +682,9 @@ describe('Google: a new rule and the series’ exceptions', () => {
       expect(state.cancelled.startsWith('cancelled')).toBe(true);
       const drawn = yield* drawnOnGoogle(google, series);
       expect(drawn).toEqual([0, 1, 2, 3, 4].map((week) => series.start + week * WEEK + HOUR));
-      // On Google alone: it refuses the write, with a status not recorded,
-      // so the fake does not answer it.
+      // On Google alone: it refuses the write with a 400 (recorded), but
+      // the fake cannot tell this cancelled occurrence from one whose
+      // answer is not recorded, so it does not answer it.
       if (scenario.kind === 'live') {
         const old = yield* Effect.exit(
           google.patchEvent(calendar(), series.moved, { summary: 'under its old id' }),

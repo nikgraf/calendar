@@ -34,7 +34,8 @@ describe('Google: People', () => {
       const birthdayName = yield* Config.String('GOOGLE_LIVE_BIRTHDAY_NAME').pipe(
         Config.withDefault(''),
       );
-      if (birthdayName) {
+      // On Google alone: the fake holds no contacts.
+      if (birthdayName && scenario.kind === 'live') {
         const birthdays = yield* (yield* BirthdayRepo).listAll;
         expect(birthdays.map((row) => row.displayName)).toContain(birthdayName);
       }

@@ -16,7 +16,7 @@ import {
 } from '../testing/otherDevice.ts';
 
 /**
- * What a calendar mirror relies on, against the real Calendar API: a copy
+ * What a calendar mirror relies on, over the Calendar API: a copy
  * is written under an id the mirror derives (so a second device's insert
  * is a 409, never a duplicate), carries its marker in a private extended
  * property, is updated by full replace (PATCH cannot clear a field the

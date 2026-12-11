@@ -814,6 +814,11 @@ Each is a probe for the live suite to settle:
 - a write on the etag an exception had before its series moved (the
   move gives the event a new etag; here its exceptions get one too);
 - `events.update` of an occurrence, or of a series with exceptions;
+- `events.instances` of a series with no end without `timeMax` (the fake:
+  two years from its start), of a deleted event or of an event that is
+  no series (the fake: 404);
+- `calendarList.patch` without `colorRgbFormat=true` (the fake takes the
+  colours as sent);
 - what a list reports for the live exceptions of a series that left the
   calendar, deleted or moved away. The fake names the series alone and
   says so in `goneWithExceptions`. The app drops the rows of such
