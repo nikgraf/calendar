@@ -71,8 +71,8 @@ export const monthWeekSpans = <T>(
  * free on all its columns. A column whose items need more than `lanes`
  * gives its last lane to "+N", which counts what it does not draw; a span
  * is drawn whole or not at all, so one that loses its line on any column
- * is counted on every column it covers. Never a "+N" in a column whose
- * items all fit.
+ * is counted on every column it covers, also one with lanes to spare.
+ * A column says "+N" only for items it does not draw.
  */
 export const monthWeekLayout = <T>(
   spans: ReadonlyArray<MonthWeekSpan<T>>,
