@@ -1,6 +1,7 @@
 import { TaskListInfo, TaskRecord } from '@calendar/core';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { OPS_KEY, TASKLISTS_KEY, TASKS_KEY } from './keys.ts';
@@ -307,7 +308,7 @@ const createdKey = (accountId: string, listId: string, taskId: string) =>
 const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> = Effect.gen(
   function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     // Views do not survive a backend restart. Bound the session's create aliases,
     // and scope them to the full key: Google ids are unique only within a list.
     const createdIds = new Map<string, string>();

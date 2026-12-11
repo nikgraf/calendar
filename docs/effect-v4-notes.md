@@ -87,6 +87,13 @@ resolves the same `vitest` through the workspace override.
   first and both read its result.
 - `Reactivity.mutation(keys, effect)` invalidates after the effect;
   `invalidate`/`invalidateUnsafe` fire listeners directly.
+- Inside `sql.withTransaction` only the Reactivity read from the fiber's
+  context waits for the outermost commit (and is dropped on rollback); a
+  Reactivity a layer captured at build time fires at once, mid-transaction
+  and for writes that roll back. Repos and services invalidate through
+  `yield* committedReactivity` (`packages/db/src/committedReactivity.ts`),
+  never a captured `yield* Reactivity`; a service that only listens
+  (`stream`, `registerUnsafe`) keeps the plain one.
 
 ## rpc (effect/rpc)
 

@@ -6,6 +6,7 @@ import {
 } from '@calendar/apple-calendar';
 import { APPLE_CALENDAR_ACCOUNT_ID, type EventRecord, isMirrorUrl, Temporal } from '@calendar/core';
 import { AccountRepo, CalendarRepo } from '@calendar/db';
+import { committedReactivity } from '@calendar/db/committedReactivity';
 import { EVENTS_KEY } from '@calendar/db/keys';
 import { Clock, Context, Effect, Layer, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
@@ -61,7 +62,7 @@ const make: Effect.Effect<
   const client: AppleCalendarClientShape = yield* AppleCalendarClient;
   const accountRepo = yield* AccountRepo;
   const calendarRepo = yield* CalendarRepo;
-  const reactivity = yield* Reactivity;
+  const reactivity = yield* committedReactivity;
   const invalidate = Effect.ignore(reactivity.invalidate([EVENTS_KEY]));
 
   // The read itself: fails when EventKit (or the calendar list) cannot be

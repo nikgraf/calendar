@@ -1,6 +1,7 @@
 import { type Contact, type GoogleContact } from '@calendar/core';
 import { Context, Effect, Layer } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { CONTACTS_KEY } from './keys.ts';
@@ -46,7 +47,7 @@ const escapeLike = (text: string): string => text.replaceAll(/[\\%_]/g, String.r
 const makeContactRepo: Effect.Effect<ContactRepoShape, never, Reactivity | SqlClient> = Effect.gen(
   function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     const mutation = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       reactivity.mutation([CONTACTS_KEY], effect);
 

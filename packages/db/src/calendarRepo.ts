@@ -1,6 +1,7 @@
 import { type CalendarInfo } from '@calendar/core';
 import { Context, Effect, Layer } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { CALENDARS_KEY, EVENTS_KEY, SYNC_STATE_KEY } from './keys.ts';
@@ -44,7 +45,7 @@ export interface CalendarRepoShape {
 const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | SqlClient> =
   Effect.gen(function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     const invalidating = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       reactivity.mutation([CALENDARS_KEY], effect);
     // Changes that alter which events a window returns (getWindow joins on
