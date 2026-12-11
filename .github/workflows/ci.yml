@@ -23,10 +23,10 @@ jobs:
   # Docs-only pushes used to run every macOS job — up to ~125 wall minutes
   # per push at the private-repo multiplier (the spending limit was hit on
   # 2026-09-05). Classify the change once; the macOS jobs run only when
-  # code changed. A job skipped by `if:` still reports (as skipped, which
-  # branch protection accepts) — `paths-ignore` on the workflow would make
-  # a required check never report at all. Anything unclassifiable counts
-  # as code for both platforms.
+  # code changed. A job skipped by `if:` still reports, and the `result`
+  # job checks each skip against these outputs — `paths-ignore` on the
+  # workflow would make a required check never report at all. Anything
+  # unclassifiable counts as code for both platforms.
   #
   # Code is split by platform too: a change only under apps/ios/ cannot
   # affect the desktop jobs, and one only under apps/desktop/ or
@@ -499,21 +499,32 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The check branch protection requires, under the name the single job
-  # had before it was sharded. Skipped shards (a docs-only or desktop-only
-  # change) pass, as a skipped job did.
-  ios-e2e:
-    name: iOS e2e (Maestro, real Reminders)
-    needs: [ios-e2e-shards]
-    if: always()
+  # The one check that says whether this run passed, "CI result"
+  # (scripts/ciResult.ts): every job below succeeded, or skipped where
+  # `changes` said the change had nothing for it. GitHub counts a skipped
+  # job as passing, so job by job a guard that went wrong looked green,
+  # and so did everything when `changes` itself failed and skipped the
+  # rest. Require this check rather than the jobs: a job added, renamed or
+  # sharded needs no change to the branch rules. Every job but the
+  # release ones goes into `needs` (scripts/ciResult.test.ts fails
+  # otherwise). Not on a cancelled run: the run that replaced it reports.
+  result:
+    name: CI result
+    needs: [changes, gate, e2e, e2e-reminders, ios-e2e-shards, package-smoke]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - env:
-          RESULT: ${{ needs.ios-e2e-shards.result }}
-        run: |
-          echo "shards: $RESULT"
-          [ "$RESULT" = success ] || [ "$RESULT" = skipped ]
+          EVENT: ${{ github.event_name }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci-result.ts
 
   # PR-only unsigned packaging smoke: Forge packaging broke twice with
   # failures only a real package run reveals (a retired native module's

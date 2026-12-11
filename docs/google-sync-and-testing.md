@@ -229,8 +229,14 @@ The live workflow runs nightly when main changed, manually, and on PRs with
 
 [ci.yml](../.github/workflows/ci.yml) runs the shared gate and selects Mac and
 iOS jobs by path. Markdown-only changes skip macOS jobs. CI repacks a matching
-EAS simulator build with fixture JavaScript, without Metro. The iOS summary
-reports the shards' result. Open the failed shard for the actual error.
+EAS simulator build with fixture JavaScript, without Metro.
+
+**CI result** is the one check that covers the whole run. It fails when a job
+failed, or was skipped although the change needed it. Its log names the job:
+open that one for the actual error. GitHub counts a skipped job as passed, so
+the other checks alone can look green when nothing ran. When you add a job to
+`ci.yml`, add it to the `result` job's `needs` and give it a rule in
+[ciResult.ts](../scripts/ciResult.ts).
 
 ### Reading a red macOS job
 

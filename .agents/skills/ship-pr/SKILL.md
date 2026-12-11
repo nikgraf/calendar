@@ -244,6 +244,8 @@ the next number.
   `workflow`-scope push, an EAS build for a new fingerprint, a red
   `main`).
 - CI: the gate, the macOS desktop e2e, the iOS e2e and `PR complete`.
+  `CI result` sums up `ci.yml`: red when a job failed, or skipped though
+  the change needed it; its log names the job.
   `PR complete` is a commit status, set by the `Post PR complete` job: a
   body edit runs it again and the new verdict replaces the old one. That
   job itself goes red only when its run broke; rerun it.
