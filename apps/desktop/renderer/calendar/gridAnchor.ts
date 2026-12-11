@@ -5,17 +5,18 @@ import { useEffect, useState } from 'react';
  * key or a wheel anywhere in the window) or the code (the grid's opening
  * scroll, a search result's reveal). While it was the person, the grid
  * holds still as the all-day lane changes (`usePinnedLane`). After code
- * scrolled it to an hour, a lane that changes moves the grid with it
- * instead, so that hour stays where the code put it below the lane: the
- * lane fills in as the new days' data arrives, after the scroll.
+ * scrolled it to an offset, every change of the lane scrolls it there
+ * again, so the hour it chose stays at the grid's top below the lane: the
+ * lane fills in as the new days' data arrives, after the scroll, and an
+ * offset past the end of the range is reachable once the lane has grown.
  */
 export interface GridAnchor {
-  /** Code scrolled the grid to an hour: keep it there under the lane. */
-  readonly byCode: () => void;
+  /** Code scrolls the grid to `scrollTop`: keep it there as the lane changes. */
+  readonly byCode: (scrollTop: number) => void;
   /** The person did something: hold the grid still. */
   readonly byPerson: () => void;
-  /** Whether the grid holds still as the lane changes. */
-  readonly held: () => boolean;
+  /** The offset the code chose, or `null` while the person holds the grid. */
+  readonly codeTop: () => number | null;
 }
 
 const PERSON_INPUT = ['keydown', 'pointerdown', 'wheel'] as const;
@@ -23,15 +24,15 @@ const PERSON_INPUT = ['keydown', 'pointerdown', 'wheel'] as const;
 /** The window's grid anchor, for the scroller of the same lifetime. */
 export const useGridAnchor = (): GridAnchor => {
   const [anchor] = useState((): GridAnchor => {
-    let person = false;
+    let chosen: number | null = null;
     return {
-      byCode: () => {
-        person = false;
+      byCode: (scrollTop) => {
+        chosen = scrollTop;
       },
       byPerson: () => {
-        person = true;
+        chosen = null;
       },
-      held: () => person,
+      codeTop: () => chosen,
     };
   });
   useEffect(() => {

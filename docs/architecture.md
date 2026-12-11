@@ -2604,8 +2604,12 @@ gateway carries all of it. Details, limits and the threat model:
   last (desktop `GridAnchor`: a press, key or wheel in the window; iOS a
   touch in the timeline, a drag or a swipe). After code scrolled it to an
   hour (the opening scroll, a search result on the desktop, a draft's
-  reveal on iOS), the grid moves with the lane instead, so the hour stays
-  in view: the lane fills in as the days' data arrives, after the scroll.
+  reveal on iOS), it keeps that hour instead: the lane fills in as the
+  days' data arrives, after the scroll. The desktop scrolls back to the
+  code's offset at each change of the lane (reachable once a growing lane
+  has stretched the range); iOS lets the grid move with the lane. A search
+  result on other days is always scrolled to, whether or not it shows
+  before their lane is in.
   On today, two or more
   overdue or undated tasks fold into one chip per group
   (`foldTaskBacklog`) that opens their list: a popover on the desktop

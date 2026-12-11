@@ -168,9 +168,9 @@ export function WeekView({
   /** The drag hook, owned by the app so the side panel's rows can drag too. */
   drag: ReturnType<typeof useEventDrag>;
   events: ReadonlyArray<EventRecord>;
-  /** The timed strip, the all-day lane and the scroller: the drag hook reads their rects. */
   /** Who chose the grid's scroll position last (the app's, beside the scroller). */
   gridAnchor: GridAnchor;
+  /** The timed strip, the all-day lane and the scroller: the drag hook reads their rects. */
   gridRef: RefObject<HTMLDivElement | null>;
   isEventReadOnly: (event: EventRecord) => boolean;
   isTaskReadOnly: (task: TaskRecord) => boolean;
@@ -271,7 +271,7 @@ export function WeekView({
   // The opening hour is the code's: until the person acts, it stays at the
   // grid's top as the lane fills in.
   useEffect(() => {
-    gridAnchor.byCode();
+    gridAnchor.byCode(7.5 * HOUR_HEIGHT);
     scrollRef.current?.scrollTo({ top: 7.5 * HOUR_HEIGHT });
   }, [gridAnchor, scrollRef]);
 

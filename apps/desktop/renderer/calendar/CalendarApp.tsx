@@ -20,6 +20,7 @@ import {
   Temporal,
   toZonedDateTime,
   utcMsToPlainDate,
+  weekStart,
 } from '@calendar/core';
 import {
   type AskActOpening,
@@ -837,20 +838,29 @@ function CalendarBody({
   // out of the time grid's view is scrolled into it, so its outlined block
   // shows (the grid rests on the morning).
   const openSearchEvent = (event: EventRecord) => {
-    goToDay(eventStartDay(event, timeZone));
+    const day = eventStartDay(event, timeZone);
+    goToDay(day);
     setPanel({ event, fromSearch: true, kind: 'inspector' });
     const scroller = scrollRef.current;
     if (scroller && !event.isAllDay && view !== 'month') {
-      // The grid's place is the code's now: the result's hour stays where
-      // this puts it as the week's all-day lane fills in.
-      gridAnchor.byCode();
       const start = toZonedDateTime(event.startUtc, timeZone);
       const top = (start.hour + start.minute / 60) * HOUR_HEIGHT;
+      // Other days than these bring an all-day lane of their own, still to
+      // be laid out: whether the block shows now says nothing, so it goes
+      // an hour below the grid's top anyway.
+      const sameDays =
+        isNonEmpty(days) &&
+        Temporal.PlainDate.compare(view === 'week' ? weekStart(day) : day, days[0]) === 0;
       if (
+        !sameDays ||
         top < scroller.scrollTop ||
         top + HOUR_HEIGHT > scroller.scrollTop + scroller.clientHeight
       ) {
-        scroller.scrollTo({ top: Math.max(0, top - HOUR_HEIGHT) });
+        // The grid's place is the code's now: as the lane fills in, the
+        // grid goes back to this offset, so the hour stays where it is put.
+        const scrollTop = Math.max(0, top - HOUR_HEIGHT);
+        gridAnchor.byCode(scrollTop);
+        scroller.scrollTo({ top: scrollTop });
       }
     }
   };

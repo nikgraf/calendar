@@ -2447,8 +2447,12 @@ describe('collapsible all-day lane', () => {
     // expanded and caps at three (two chips + "+3 more") when collapsed.
     laneApp = await launchApp({
       ...seed,
-      // A night shift today: a search result to open from another week.
-      events: [timedEvent('evt-night', 'cal-work', 'Night shift', todayAt(2), todayAt(3))],
+      // Today's night shift and evening review: search results to open
+      // from another week, one far above the grid's view, one inside it.
+      events: [
+        timedEvent('evt-night', 'cal-work', 'Night shift', todayAt(2), todayAt(3)),
+        timedEvent('evt-evening', 'cal-work', 'Evening review', todayAt(19, 30), todayAt(20, 30)),
+      ],
       tasks: Array.from({ length: 5 }, (_, index) => {
         const n = index + 1;
         return TaskRecord.make({
@@ -2577,25 +2581,47 @@ describe('collapsible all-day lane', () => {
     expect(await atEnd()).toEqual(end);
 
     // A search result in the busy week, opened from the empty one: the
-    // grid scrolls the night shift an hour below its top, and the lane
-    // filling in for the busy week moves the grid with it rather than
-    // holding it, so the block stays in view under the lane.
-    await cdp.clickTestId('nav-next');
-    await laneIs(LANE_ROW + LANE_PADDING);
-    await cdp.clickTestId('search-toggle');
-    await cdp.type('[data-testid="search-input"]', 'Night shift');
-    await cdp.waitUntil(($) => $.has('[data-search-result]'));
-    const result = await cdp.locate('[data-search-result]');
-    await cdp.click(result.x, result.y);
-    await laneIs(busy.lane);
-    const shown = await cdp.evaluate(($) => {
-      const block = $.el('[title^="Night shift"]')!.getBoundingClientRect();
-      const grid = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
-      return { bottom: block.bottom <= grid.bottom, top: Math.round(block.top - grid.top) };
-    });
-    expect(shown).toEqual({ bottom: true, top: HOUR_HEIGHT });
-    await cdp.pressEscape();
-    await cdp.pressEscape();
+    // grid scrolls the block an hour below its top, and as the lane fills
+    // in for the busy week, the grid keeps that offset (or reaches it, at
+    // the end of the day) rather than holding still, so the block shows.
+    const openFromNextWeek = async (title: string, scrollTop?: number) => {
+      await cdp.clickTestId('nav-next');
+      await laneIs(LANE_ROW + LANE_PADDING);
+      if (scrollTop !== undefined) {
+        await cdp.evaluate(($, top: number) => {
+          $.el('[data-testid="week-scroller"]')!.scrollTop = top;
+        }, scrollTop);
+      }
+      await cdp.clickTestId('search-toggle');
+      await cdp.evaluate(($) => $.el<HTMLInputElement>('[data-testid="search-input"]')!.select());
+      await cdp.type('[data-testid="search-input"]', title);
+      const index = Number(
+        await cdp.waitForValue(($, want: string) => {
+          const at = $.all('[data-search-result]').findIndex(
+            (row) => row.querySelector('[data-testid="search-title"]')?.textContent === want,
+          );
+          return at === -1 ? null : at;
+        }, title),
+      );
+      const result = await cdp.locate('[data-search-result]', { index });
+      await cdp.click(result.x, result.y);
+      await laneIs(busy.lane);
+      const shown = await cdp.evaluate(($, want: string) => {
+        const block = $.el(`[data-testid="week-grid"] [title^="${want}"]`)!.getBoundingClientRect();
+        const grid = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
+        return {
+          below: Math.round(block.top - grid.top),
+          inView: block.top >= grid.top && block.bottom <= grid.bottom,
+        };
+      }, title);
+      await cdp.pressEscape();
+      await cdp.pressEscape();
+      return shown;
+    };
+    expect(await openFromNextWeek('Night shift')).toEqual({ below: HOUR_HEIGHT, inView: true });
+    // In the evening, in view on the empty week with the grid on the
+    // morning: its own week's taller lane would push it out below.
+    expect((await openFromNextWeek('Evening review', 7.5 * HOUR_HEIGHT)).inView).toBe(true);
   });
 
   it('collapses to three rows with "+N more", persists the choice and expands again', async () => {

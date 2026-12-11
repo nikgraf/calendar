@@ -25,10 +25,11 @@ export interface LaneGeometry {
  * uncover, does a shrinking lane pull the grid up.
  *
  * That holds while the person chose the grid's position last
- * (`GridAnchor`). After code scrolled it to an hour (the opening scroll, a
- * search result), the grid moves with the lane instead, so that hour stays
- * where the code put it: the lane fills in as the days' data arrives,
- * after the scroll, and holding the grid then would hide the hour under it.
+ * (`GridAnchor`). After code scrolled it (the opening scroll, a search
+ * result), each change of the lane scrolls it to the code's offset again,
+ * so the hour it chose stays at the grid's top: the lane fills in as the
+ * days' data arrives, after the scroll, and holding the grid then would
+ * hide that hour under it.
  *
  * Imperative, as the pan is: a wheel event or a settle frame moves the
  * strip without a render, and the lane follows in the same frame
@@ -75,10 +76,11 @@ export const usePinnedLane = ({
       // would then move by the difference twice.
       const scrollTop = scroller?.scrollTop ?? 0;
       lane.style.height = `${String(height)}px`;
-      if (anchor.held() && applied !== null && scroller !== null) {
+      const codeTop = anchor.codeTop();
+      if (applied !== null && scroller !== null) {
         // Within the new range, which grew or shrank by as much: a grid
         // scrolled to its end stays at its end.
-        scroller.scrollTop = scrollTop + height - applied;
+        scroller.scrollTop = codeTop ?? scrollTop + height - applied;
       }
       applied = height;
     };

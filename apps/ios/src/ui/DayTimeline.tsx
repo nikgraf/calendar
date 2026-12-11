@@ -430,6 +430,12 @@ export function DayTimeline({
   const laneScrolls = !collapsed && rowsNeeded > laneRows;
   const maxChips = collapsed ? MAX_ALL_DAY_ROWS : Number.POSITIVE_INFINITY;
 
+  const contentHeight = useSharedValue(0);
+  const viewportHeight = useSharedValue(0);
+  // The grid takes an offset past its range (`scrollToOverflowEnabled`), so
+  // the lane's compensation is never clamped to the range the lane is
+  // about to change. Every other scroll by code keeps inside it itself
+  // (the opening hour is well inside any phone's range).
   useEffect(() => {
     scrollRef.current?.scrollTo({ animated: false, y: 7.5 * HOUR_HEIGHT });
   }, [scrollRef]);
@@ -444,12 +450,14 @@ export function DayTimeline({
   useEffect(() => {
     if (revealMinute !== undefined) {
       setShared(anchored, false);
+      const end = 24 * HOUR_HEIGHT - viewportHeight.value;
+      const y = (revealMinute / 60 - 1) * HOUR_HEIGHT;
       scrollRef.current?.scrollTo({
         animated: true,
-        y: Math.max(0, (revealMinute / 60 - 1) * HOUR_HEIGHT),
+        y: Math.max(0, viewportHeight.value > 0 ? Math.min(y, end) : y),
       });
     }
-  }, [anchored, revealKey, revealMinute, scrollRef]);
+  }, [anchored, revealKey, revealMinute, scrollRef, viewportHeight]);
 
   // Geometry the task drag judges drops against; measured, never rendered.
   // (The chip drags and this swipe are exclusive in the gesture arena: a
@@ -470,8 +478,6 @@ export function DayTimeline({
       setShared(scrollY, scroll.contentOffset.y);
     },
   });
-  const contentHeight = useSharedValue(0);
-  const viewportHeight = useSharedValue(0);
   const edgeScroll = useEdgeScroll({
     containerHeight,
     containerY,
@@ -594,7 +600,10 @@ export function DayTimeline({
   // and events stay put and only the lane's lower edge moves over them.
   // Only with the grid at its top, nothing above to uncover, does a
   // shrinking lane pull it up. (Nothing to clamp at the bottom: the
-  // range grows and shrinks with the lane by as much.) After code chose
+  // range grows and shrinks with the lane by as much. React Native would
+  // clamp to the range as it stands, before the lane's new height is laid
+  // out in this frame: the grid takes the offset as given instead,
+  // `scrollToOverflowEnabled`.) After code chose
   // the grid's place (`anchored` false), the grid moves with the lane
   // instead: the lane fills in as the days' data arrives, after the
   // scroll, and holding the grid would hide that hour under it.
@@ -744,6 +753,7 @@ export function DayTimeline({
           onScroll={onScroll}
           ref={scrollRef}
           scrollEventThrottle={16}
+          scrollToOverflowEnabled
           style={styles.scroll}
         >
           <View style={{ height: 24 * HOUR_HEIGHT }}>
