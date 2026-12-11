@@ -10,7 +10,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Exit, Layer, Scope, Stream } from 'effect';
+import { Clock, Effect, Exit, Layer, Scope, Stream } from 'effect';
 import { make as makeReactivity, Reactivity } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
@@ -47,6 +47,35 @@ const tracker = () => {
 };
 
 type Track = ReturnType<typeof tracker>['track'];
+
+/**
+ * The fiber's clock, counting the sleeps under way. The timer loops (the
+ * engine's poll, the notifications' wait for the next delivery, the
+ * mirrors' heartbeat) sleep between rounds, which no stream shows.
+ */
+const sleepCounter = (clock: Clock.Clock) => {
+  const asleep = { count: 0 };
+  const counting: Clock.Clock = {
+    currentTimeMillis: clock.currentTimeMillis,
+    currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe(),
+    currentTimeNanos: clock.currentTimeNanos,
+    currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe(),
+    monotonicTimeNanos: clock.monotonicTimeNanos,
+    monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+    sleep: (duration) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          asleep.count += 1;
+        }),
+        () => clock.sleep(duration),
+        () =>
+          Effect.sync(() => {
+            asleep.count -= 1;
+          }),
+      ),
+  };
+  return { asleep, counting };
+};
 
 const trackedReactivity = (track: Track): Layer.Layer<Reactivity> =>
   Layer.effect(Reactivity)(
@@ -114,6 +143,8 @@ const BUILT = 3;
 // Started: the engine's EventKit and Reminders feeds, the notifications'
 // change stream, the mirrors' change and sync-pass streams.
 const STARTED = 5;
+// Asleep once started: the engine's poll, the notifications' loop, the mirrors' heartbeat.
+const TIMERS = 3;
 
 describe('background lifetimes', () => {
   it.effect('a second start of each service starts nothing more', () => {
@@ -135,11 +166,18 @@ describe('background lifetimes', () => {
     const { counts, track } = tracker();
     return Effect.gen(function* () {
       const scope = yield* Scope.make();
-      const context = yield* Layer.buildWithScope(backgroundLayer(track), scope);
-      yield* Effect.andThen(startAll, settle).pipe(Effect.provideContext(context));
-      expect([counts.started, counts.ended]).toEqual([BUILT + STARTED, 0]);
+      const { asleep, counting } = sleepCounter(yield* Clock.Clock);
+      // Built on it too: the mirrors run their heartbeat in the context they were built in.
+      const context = yield* Layer.buildWithScope(backgroundLayer(track), scope).pipe(
+        Effect.provideService(Clock.Clock, counting),
+      );
+      yield* Effect.andThen(startAll, settle).pipe(
+        Effect.provideService(Clock.Clock, counting),
+        Effect.provideContext(context),
+      );
+      expect([counts.started, counts.ended, asleep.count]).toEqual([BUILT + STARTED, 0, TIMERS]);
       yield* Scope.close(scope, Exit.void);
-      expect(counts.ended).toBe(BUILT + STARTED);
+      expect([counts.ended, asleep.count]).toEqual([BUILT + STARTED, 0]);
     });
   });
 });
