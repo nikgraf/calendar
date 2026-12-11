@@ -792,7 +792,7 @@ was cut (pruned 2026-11-17).
   a new event's date or a to-do's due day; repeats use the occurrence
   nearest the current view, preferring one already drawn and later on a
   tie. Keep the current window when any part of an item is visible,
-  including a month grid's outer rows. Undated to-dos leave the view
+  the month view's weeks on screen included (#457). Undated to-dos leave the view
   alone. Rejected: relying on Assistant previews (manual form edits do not
   reveal their date),
   or always jumping to a series' first occurrence or to today. Editing
@@ -1368,6 +1368,15 @@ was cut (pruned 2026-11-17).
   act on), a title slot as wide as the widest title (a gap after short
   titles, a rule for narrow windows), a centered title (collides with
   the view switcher in a narrow window).
+- **The month view is one scrolling list of weeks** (2026-12-11, #457)
+  — on both apps; the title is the month of the third row's Thursday,
+  the arrows and Today align a month's first week, a picked day or new
+  item on screen leaves it in place. The Mac's cells show what fits and
+  "+N more" for the rest. Grouping asks the zone once per offset change
+  (a month took Hermes 2.9 s). Rejected: a page per month, an endless
+  list that re-anchors under a running scroll, CSS scroll snapping
+  (Chromium re-snaps to a row it last snapped to). Open: the iPhone's
+  header truncates the month's name.
 
 ## Invitees, contacts and birthdays
 
