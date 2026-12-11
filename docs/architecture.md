@@ -983,8 +983,8 @@ Rules a change to the queue keeps (each broke once):
   (iOS), throttled to one per 15 s (`syncKicker.ts`). Kicks, a new
   account and a connected Apple account ask for a pass through
   `requestSync` / `requestSyncNow` (one trigger, `trigger.ts`): a pass
-  under way and one waiting at most; the poll and the "Sync now" rpc run
-  `syncAll` / `syncNow` and wait for them.
+  under way and one waiting at most. The poll and the "Sync now" rpc run
+  `syncAll` and wait for it; an invitation answer waits for `syncNow`.
 - `syncAll` is semaphore-serialized and always **pushes pending ops before
   pulling**, which keeps conflicts few; a pull never overwrites a pending
   row whatever the order (below). A calendar's color has no such guard,

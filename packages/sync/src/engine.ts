@@ -176,7 +176,12 @@ export interface SyncEngineShape {
    * and however many ask while it runs get one more pass after it.
    */
   readonly requestSync: Effect.Effect<void>;
-  /** `requestSync` for a pass the user caused: queued changes backing off go in it, as in `syncNow`. */
+  /**
+   * `requestSync` for a pass the user caused — the app came back, the
+   * machine woke, an account reconnected: queued changes waiting out a
+   * backoff (up to 30 minutes) are made due first, so they go in it
+   * rather than sit it out. The timed poll keeps the backoff.
+   */
   readonly requestSyncNow: Effect.Effect<void>;
   /**
    * Starts the polling scheduler (a pass now and every 90 s) and the Apple
@@ -187,10 +192,9 @@ export interface SyncEngineShape {
   /** Full pass over every account; failures are logged, not thrown. */
   readonly syncAll: Effect.Effect<void>;
   /**
-   * A pass the user caused — the app came back, the machine woke, an
-   * account reconnected: queued changes waiting out a backoff (up to 30
-   * minutes) are tried in it rather than sat out. The timed poll keeps
-   * the backoff.
+   * A pass with queued changes backing off made due first, as in
+   * `requestSyncNow`, for a caller that waits for it: an invitation
+   * answer that has to reach Google.
    */
   readonly syncNow: Effect.Effect<void>;
 }
