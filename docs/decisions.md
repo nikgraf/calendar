@@ -714,6 +714,16 @@ was cut (pruned 2026-11-17).
 
 ## Calendar: editing, gestures, views
 
+- **Held titles close up as their events end** (2026-12-11, #449) —
+  scrolled past their starts, the titles of a day's long events are held
+  under those of the events that started before them, and each follows
+  the one above it up as that leaves with its event's end. So a title
+  stays at the top until its own event ends, and the one that started
+  first is on top, whatever its line. Rejected: #448's fixed row per line
+  (a title waited under an empty row and left 45 or 90 minutes early), a
+  jump up the moment the event above ends, on the Mac a position written
+  with every scroll event (a frame behind the scroll). Open, as below:
+  how many titles to hold at once.
 - **A crowded day: lines with a title block, then overlap** (2026-12-10,
   #448, replacing #400's titles on their side) — one layout that follows
   the column's width (`layoutDayColumn`): below 68 pt a column, the

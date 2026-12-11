@@ -254,6 +254,16 @@ The class found in the most PRs (54), almost all by Opus.
   stacking context the z-index counts in. A declined event's fade put its
   head under every block (#448).
 
+- A z-index taken from a count behind a cap (`15 - min(rank, 4)`): what
+  lets the count grow past the cap? A rank handed on along a chain (one
+  more than the item before, which overlaps the one before it) grows with
+  the day, not with how many overlap at once, and the two items past the
+  cap then stack in paint order. Count only the items this one can
+  actually meet, and give the cap every level that is free (#449).
+- Taking a z-index off an element to free a descendant's (a selected
+  rail's line, for its head): what else did that z-index bring up? Its
+  resize edge went back under another rail's head (#449).
+
 ## Resources, upgrades and hot paths
 
 - Is each resource (mic, recorder, camera, the helper, `llama-server`, a

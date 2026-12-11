@@ -39,7 +39,7 @@ describe('headTravel', () => {
     expect(headTravel(10 * HOUR_HEIGHT, 0, rail, 42)).toBe(HOUR_HEIGHT);
   });
 
-  it("holds a second lane's head a row lower, so it starts moving a row sooner", () => {
+  it('holds a head a row lower where it is pinned under another, so it starts moving a row sooner', () => {
     expect(headTravel(9 * HOUR_HEIGHT - 42, 42, rail, 42)).toBe(0);
     expect(headTravel(9 * HOUR_HEIGHT, 42, rail, 42)).toBe(42);
   });
@@ -51,14 +51,21 @@ describe('headTravel', () => {
 
 describe('heldHeadZ', () => {
   it('is over every block and under a drag', () => {
-    for (const lane of [0, 1, 4, 12]) {
-      expect(heldHeadZ(lane)).toBeGreaterThan(9);
-      expect(heldHeadZ(lane)).toBeLessThan(20);
+    for (const rank of [0, 1, 4, 12]) {
+      expect(heldHeadZ(rank)).toBeGreaterThan(9);
+      expect(heldHeadZ(rank)).toBeLessThan(20);
     }
   });
 
-  it('puts the first lane on top, so a head leaving with its rail goes under it', () => {
+  it('puts the rail that started first on top, so a head leaving with its rail goes under it', () => {
     expect(heldHeadZ(0)).toBeGreaterThan(heldHeadZ(1));
+  });
+
+  it('keeps nine ranks apart: a chain of long events that each start while the last runs', () => {
+    // Every level between the now line (10) and a drag (20).
+    const levels = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((rank) => heldHeadZ(rank));
+    expect(new Set(levels).size).toBe(9);
+    expect(levels).toEqual([...levels].sort((a, b) => b - a));
   });
 });
 

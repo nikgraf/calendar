@@ -1,6 +1,8 @@
+import { heldHeadPin } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   clearPixels,
+  headHold,
   headIsHeld,
   headOffset,
   heldHeadZ,
@@ -50,7 +52,7 @@ describe('headIsHeld', () => {
     expect(headIsHeld(13 * HOUR, 0, rail)).toBe(false);
   });
 
-  it("stays held while a second lane's head is still in view, leaving with its rail", () => {
+  it('stays held while a head pinned a row down is still in view, leaving with its rail', () => {
     // Held a row down, it is pushed up through that row by its rail's end:
     // in view until the rail itself has scrolled out.
     expect(headIsHeld(13 * HOUR - 35, 36, rail)).toBe(true);
@@ -58,7 +60,7 @@ describe('headIsHeld', () => {
     expect(headIsHeld(13 * HOUR, 36, rail)).toBe(false);
   });
 
-  it("holds a second lane's head a row lower, so a row sooner", () => {
+  it('holds a head pinned under another a row lower, so a row sooner', () => {
     expect(headIsHeld(9 * HOUR - 36, 36, rail)).toBe(false);
     expect(headIsHeld(9 * HOUR - 35, 36, rail)).toBe(true);
   });
@@ -82,6 +84,89 @@ describe('headOffset', () => {
   });
 });
 
+describe('headHold', () => {
+  // A rail from 10:00 to 18:00, its head 36 px tall.
+  const HEAD = 36;
+  const rail = { bottom: 18 * HOUR, top: 10 * HOUR };
+  /** Where sticky puts the head in the view, given a hold: what the browser does with it. */
+  const stuck = (scrollTop: number, hold: ReturnType<typeof headHold>): number => {
+    const limit = hold.room === null ? rail.bottom : Math.min(rail.top + hold.room, rail.bottom);
+    return Math.min(Math.max(rail.top, scrollTop + hold.top), limit - HEAD) - scrollTop;
+  };
+  /** Where the head belongs: at its start, or held at its pin, and never out of its rail. */
+  const wanted = (scrollTop: number, earlierEnds: ReadonlyArray<number>): number =>
+    Math.min(
+      Math.max(rail.top - scrollTop, heldHeadPin(scrollTop, HEAD, earlierEnds)),
+      rail.bottom - HEAD - scrollTop,
+    );
+
+  it('sticks the head at the top with no earlier rail, in the whole of its rail', () => {
+    expect(headHold(12 * HOUR, HEAD, [], rail.top)).toEqual({ room: null, top: 0 });
+  });
+
+  it('sticks it a row lower for each earlier rail that still runs', () => {
+    expect(headHold(12 * HOUR, HEAD, [17 * HOUR], rail.top)).toEqual({ room: null, top: HEAD });
+    expect(headHold(12 * HOUR, HEAD, [17 * HOUR, 16 * HOUR], rail.top)).toEqual({
+      room: null,
+      top: 2 * HEAD,
+    });
+  });
+
+  it('ends its room under the head above while that one leaves, the same at every scroll of the move', () => {
+    // The earlier rail ends at 14:00: its head leaves over the 36 px before.
+    const ends = [14 * HOUR];
+    const during = headHold(14 * HOUR - 20, HEAD, ends, rail.top);
+    expect(during).toEqual({ room: 4 * HOUR + HEAD, top: HEAD });
+    expect(headHold(14 * HOUR - 5.5, HEAD, ends, rail.top)).toEqual(during);
+    expect(headHold(14 * HOUR - 35.25, HEAD, ends, rail.top)).toEqual(during);
+    // Before and after: a plain sticky, a row lower and at the top.
+    expect(headHold(14 * HOUR - HEAD, HEAD, ends, rail.top)).toEqual({ room: null, top: HEAD });
+    expect(headHold(14 * HOUR, HEAD, ends, rail.top)).toEqual({ room: null, top: 0 });
+  });
+
+  it('lets sticky put the head where it belongs at every scroll, also a little past where it was read', () => {
+    // Rows that close one by one, two at once, and one while a row above stays held.
+    for (const ends of [
+      [14 * HOUR],
+      [13 * HOUR, 15 * HOUR],
+      [14 * HOUR, 14 * HOUR],
+      [17 * HOUR, 12 * HOUR],
+      [9 * HOUR, 10.5 * HOUR, 11 * HOUR],
+    ]) {
+      for (let scrollTop = 8 * HOUR; scrollTop <= 18.5 * HOUR; scrollTop += 0.5) {
+        const hold = headHold(scrollTop, HEAD, ends, rail.top);
+        expect(stuck(scrollTop, hold)).toBeCloseTo(wanted(scrollTop, ends), 1);
+        // The browser scrolls on before the next read: inside one move
+        // the hold already says where the head goes.
+        const next = scrollTop + 0.5;
+        const moving = hold.room !== null && headHold(next, HEAD, ends, rail.top).room !== null;
+        if (moving) {
+          expect(stuck(next, hold)).toBeCloseTo(wanted(next, ends), 1);
+        }
+      }
+    }
+  });
+
+  it('changes only where a row is reached, not with every scroll', () => {
+    const ends = [13 * HOUR, 15 * HOUR];
+    const holds = new Set<string>();
+    for (let scrollTop = 8 * HOUR; scrollTop <= 18.5 * HOUR; scrollTop += 0.25) {
+      holds.add(JSON.stringify(headHold(scrollTop, HEAD, ends, rail.top)));
+    }
+    // Two rows, one row, the top, and a move between each: five, with a
+    // sixth for the head still at its start while the first row closes.
+    expect(holds.size).toBeLessThanOrEqual(6);
+  });
+
+  it('leaves a head at its start no room to move while a row closes above it', () => {
+    // Scrolled to 8:00: a rail that ends at 8:20 has its head leaving,
+    // this one's start is two hours down.
+    const hold = headHold(8 * HOUR, HEAD, [8 * HOUR + 20], rail.top);
+    expect(hold.room).toBe(HEAD);
+    expect(stuck(8 * HOUR, hold)).toBe(2 * HOUR);
+  });
+});
+
 describe('OVER_BLOCKS_Z', () => {
   it('is over every block, however deep its layer, and under a selected one', () => {
     for (const layer of [0, 5, 8, 9, 40]) {
@@ -93,15 +178,22 @@ describe('OVER_BLOCKS_Z', () => {
 
 describe('heldHeadZ', () => {
   it('is over a selected block and under a drag', () => {
-    for (const lane of [0, 1, 4, 12]) {
-      expect(heldHeadZ(lane)).toBeGreaterThan(10);
-      expect(heldHeadZ(lane)).toBeLessThan(20);
+    for (const rank of [0, 1, 4, 12]) {
+      expect(heldHeadZ(rank)).toBeGreaterThan(10);
+      expect(heldHeadZ(rank)).toBeLessThan(20);
     }
   });
 
-  it('puts the first lane on top, so a head leaving with its rail goes under it', () => {
+  it('puts the rail that started first on top, so a head leaving with its rail goes under it', () => {
     expect(heldHeadZ(0)).toBeGreaterThan(heldHeadZ(1));
     expect(heldHeadZ(1)).toBeGreaterThan(heldHeadZ(2));
+  });
+
+  it('keeps nine ranks apart: a chain of long events that each start while the last runs', () => {
+    // Every level between a selected block (10) and a drag (20).
+    const levels = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((rank) => heldHeadZ(rank));
+    expect(new Set(levels).size).toBe(9);
+    expect(levels).toEqual([...levels].sort((a, b) => b - a));
   });
 });
 

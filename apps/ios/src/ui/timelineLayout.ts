@@ -40,8 +40,9 @@ export const HEAD_MINUTES = 45;
 /**
  * How far a rail's head sits below its rail's top to stay in view: none
  * until the grid has scrolled the rail's start past `pin` (where in the
- * view the head is held: a second lane's head sits under the first's),
- * then as far as the scroll, and never out of the rail.
+ * view the head is held at that scroll: core's `heldHeadPin`, under the
+ * heads of the rails that started before it), then as far as the scroll,
+ * and never out of the rail.
  */
 export const headTravel = (
   scrollY: number,
@@ -66,13 +67,17 @@ export const layerZ = (layer: number): number => {
 
 /**
  * A held head's place in the column's stacking: over every block and
- * under a drag. The first lane's is on top: a head leaving with its rail
- * slides up through the rows above it, and goes under the heads held
- * there, not over their words.
+ * under a drag. `rank` is the layout's: a head ranks under every earlier
+ * rail whose head it can meet, so the one that started first is on top. A
+ * head leaving with its rail slides up through the rows above it, and
+ * goes under the heads held there, not over their words. Nine ranks are
+ * told apart, every level up to a drag's: a chain of long events that
+ * each start while the last one runs, and end within a head of it, takes
+ * a rank each.
  */
-export const heldHeadZ = (lane: number): number => {
+export const heldHeadZ = (rank: number): number => {
   'worklet';
-  return 15 - Math.min(lane, 4);
+  return 19 - Math.min(rank, 8);
 };
 
 /**
