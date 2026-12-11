@@ -18,11 +18,13 @@ import {
   formatPlainTime,
   type FreeSlot,
   isShadedDay,
+  laneRowsByDay,
   layoutAllDayLane,
   layoutDayColumn,
   MAX_ALL_DAY_ROWS,
   type NonEmpty,
   PAN_BUFFER_DAYS,
+  pageMaxima,
   partitionCalendarTasks,
   taskCalendarDate,
   taskFoldKey,
@@ -41,15 +43,17 @@ import {
   zoneSlug,
 } from '@calendar/core';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AllDayLane, type FoldEntry, LANE_ROW_PX } from './AllDayLane.tsx';
+import { AllDayLane, type FoldEntry, LANE_ROW_PX, laneHeights } from './AllDayLane.tsx';
 import { type ColorLookup } from './colors.ts';
 import { DayHeaders } from './DayHeaders.tsx';
 import { HEAD_MINUTES } from './blockText.ts';
 import { DraftBlock, DraftTrace } from './DraftBlock.tsx';
+import type { GridAnchor } from './gridAnchor.ts';
 import { NowIndicator } from './NowIndicator.tsx';
 import { TimedEventBlock } from './TimedEventBlock.tsx';
 import { TimedTaskBlock } from './TimedTaskBlock.tsx';
 import { useDropTarget, type useEventDrag } from './useEventDrag.ts';
+import { usePinnedLane } from './usePinnedLane.ts';
 import { useSlotDrag } from './useSlotDrag.ts';
 import { useWheelPan } from './useWheelPan.ts';
 import { zoneInk } from './zoneInk.ts';
@@ -132,6 +136,7 @@ export function WeekView({
   drafts,
   drag,
   events,
+  gridAnchor,
   gridRef,
   isEventReadOnly,
   isTaskReadOnly,
@@ -163,6 +168,8 @@ export function WeekView({
   /** The drag hook, owned by the app so the side panel's rows can drag too. */
   drag: ReturnType<typeof useEventDrag>;
   events: ReadonlyArray<EventRecord>;
+  /** Who chose the grid's scroll position last (the app's, beside the scroller). */
+  gridAnchor: GridAnchor;
   /** The timed strip, the all-day lane and the scroller: the drag hook reads their rects. */
   gridRef: RefObject<HTMLDivElement | null>;
   isEventReadOnly: (event: EventRecord) => boolean;
@@ -239,11 +246,19 @@ export function WeekView({
 
   const slot = useSlotDrag({ hourHeight: HOUR_HEIGHT, onCreate: onSlotDrag });
 
-  useWheelPan({
+  const laneContentRef = useRef<HTMLDivElement>(null);
+  const pinnedLane = usePinnedLane({
+    anchor: gridAnchor,
+    contentRef: laneContentRef,
+    laneRef,
+    scrollerRef: scrollRef,
+  });
+  const pan = useWheelPan({
     // Mid-drag day jumps would corrupt the drop target (or the drawn slot's day).
     enabled: drag.preview === null && slot.selection === null,
     firstDay: days[0],
     onCommitDays: onNavigate,
+    onPan: pinnedLane.follow,
     onSlideEnd,
     rootRef,
     scrollerRef: scrollRef,
@@ -253,9 +268,12 @@ export function WeekView({
   });
 
   // The ref object is stable (the app owns it); listing it keeps the lint honest.
+  // The opening hour is the code's: until the person acts, it stays at the
+  // grid's top as the lane fills in.
   useEffect(() => {
+    gridAnchor.byCode(7.5 * HOUR_HEIGHT);
     scrollRef.current?.scrollTo({ top: 7.5 * HOUR_HEIGHT });
-  }, [scrollRef]);
+  }, [gridAnchor, scrollRef]);
 
   // Header and all-day rows pad their right edge by the timed scroller's
   // actual scrollbar width (0 for macOS overlay scrollbars) so all three
@@ -374,7 +392,7 @@ export function WeekView({
   });
   const birthdayById = new Map(birthdays.map((birthday) => [birthdayKey(birthday), birthday]));
 
-  const { placed: allDayPlaced, rowCount } = layoutAllDayLane(
+  const { placed: allDayPlaced } = layoutAllDayLane(
     backlogSpans.concat(
       taskSpans,
       birthdaySpans,
@@ -410,6 +428,33 @@ export function WeekView({
   const updateViewPreferences = useUpdateViewPreferences();
   const collapsed = preferences?.allDayLaneCollapsed ?? false;
   const capped = collapsed ? capAllDayLane(allDayPlaced, strip.length, MAX_ALL_DAY_ROWS) : null;
+  // The lane fits the days on screen, not every drawn day: per page of the
+  // strip what its busiest day needs, the page on screen at rest being the
+  // one that starts at the first visible day. Mid-pan `usePinnedLane`
+  // blends between pages and holds the grid still.
+  const fullRows = pageMaxima(laneRowsByDay(allDayPlaced, strip.length), days.length);
+  const pageRows = capped
+    ? pageMaxima(
+        laneRowsByDay(capped.visible, strip.length, {
+          maxRows: MAX_ALL_DAY_ROWS,
+          moreByDay: capped.moreByDay,
+        }),
+        days.length,
+      )
+    : fullRows;
+  const maxLaneRows = expandedAllDayRows(viewHeight, LANE_ROW_PX);
+  const pageHeights = pageRows.map((rows) => laneHeights(rows, maxLaneRows));
+  // After useWheelPan's layout effect, which re-anchors the offset to this
+  // render's days: the lane reads the two together.
+  useLayoutEffect(() => {
+    pinnedLane.sync({
+      dayWidth: columnWidth,
+      offset: pan.offset,
+      pageContent: pageHeights.map((heights) => heights.content),
+      pageLane: pageHeights.map((heights) => heights.lane),
+      restPage: leading,
+    });
+  });
   // The weekend's columns carry their own background through the lane and the grid.
   const shaded = useShadedWeekdays();
   const weekendColumns = strip.flatMap((day, dayIndex) =>
@@ -451,8 +496,9 @@ export function WeekView({
         allDayById={allDayById}
         birthdayById={birthdayById}
         collapsed={collapsed}
-        collapsible={rowCount > MAX_ALL_DAY_ROWS}
+        collapsible={(fullRows[leading] ?? 0) > MAX_ALL_DAY_ROWS}
         colorOf={colorOf}
+        contentRef={laneContentRef}
         draftById={draftByKey}
         drag={drag}
         foldById={foldById}
@@ -460,7 +506,7 @@ export function WeekView({
         isTaskReadOnly={isTaskReadOnly}
         laneRef={laneRef}
         listColorOf={listColorOf}
-        maxRows={expandedAllDayRows(viewHeight, LANE_ROW_PX)}
+        maxRows={maxLaneRows}
         moreByDay={capped?.moreByDay ?? []}
         onBirthdayClick={onBirthdayClick}
         onDraftClick={onDraftClick}
@@ -469,8 +515,8 @@ export function WeekView({
         onTaskClick={onTaskClick}
         onToggleTask={onToggleTask}
         overdueKeys={overdueKeys}
+        pageRows={pageRows[leading] ?? 0}
         placed={capped?.visible ?? allDayPlaced}
-        rowCount={capped?.rowCount ?? rowCount}
         scrollbarWidth={scrollbarWidth}
         selectedKey={selectedKey}
         stripLength={strip.length}

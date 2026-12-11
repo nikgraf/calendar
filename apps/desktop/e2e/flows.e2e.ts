@@ -2447,7 +2447,12 @@ describe('collapsible all-day lane', () => {
     // expanded and caps at three (two chips + "+3 more") when collapsed.
     laneApp = await launchApp({
       ...seed,
-      events: [],
+      // Today's night shift and evening review: search results to open
+      // from another week, one far above the grid's view, one inside it.
+      events: [
+        timedEvent('evt-night', 'cal-work', 'Night shift', todayAt(2), todayAt(3)),
+        timedEvent('evt-evening', 'cal-work', 'Evening review', todayAt(19, 30), todayAt(20, 30)),
+      ],
       tasks: Array.from({ length: 5 }, (_, index) => {
         const n = index + 1;
         return TaskRecord.make({
@@ -2472,6 +2477,151 @@ describe('collapsible all-day lane', () => {
 
   afterAll(async () => {
     await laneApp?.stop();
+  });
+
+  it('fits the days on screen and holds the grid still while it changes', async () => {
+    const { cdp } = laneApp;
+    const geometry = () =>
+      cdp.evaluate(($) => ({
+        grid: $.el('[data-testid="week-grid"]')!.getBoundingClientRect().top,
+        lane: $.el('[data-testid="all-day-lane"]')!.getBoundingClientRect().height,
+        title: $.text('h1'),
+      }));
+    // This week holds today's five chores; the next one is empty.
+    await cdp.locate('[title="Chore 5"]');
+    const busy = await geometry();
+    expect(busy.lane).toBe(5 * LANE_ROW + LANE_PADDING);
+    // Before the person did anything, the grid keeps the hour it opened on
+    // (7:30) at its top: the lane filled in after the opening scroll.
+    expect(await cdp.evaluate(($) => $.el('[data-testid="week-scroller"]')!.scrollTop)).toBe(
+      7.5 * HOUR_HEIGHT,
+    );
+
+    // A page to the next week: the lane shrinks to its one empty row, and
+    // its lower edge moves up over a grid that stays where it was.
+    // (On a weekend today stays drawn in the next week's leading buffer
+    // days, off screen: wait for the week and the lane, not for the chips.)
+    const laneIs = (height: number) =>
+      cdp.waitUntil(
+        ($, lane: number) =>
+          $.el('[data-testid="all-day-lane"]')!.getBoundingClientRect().height === lane,
+        height,
+      );
+    await cdp.clickTestId('nav-next');
+    await cdp.waitUntil(($, title: string) => $.text('h1') !== title, busy.title);
+    await laneIs(LANE_ROW + LANE_PADDING);
+    expect((await geometry()).grid).toBe(busy.grid);
+
+    // A trackpad pan back, a week's columns a quarter at a time: the lane
+    // blends toward the busy week frame by frame, and in every frame the
+    // grid is where it was.
+    const frames = await cdp.evaluate(async ($) => {
+      const grid = $.el('[data-testid="week-grid"]')!;
+      const lane = $.el('[data-testid="all-day-lane"]')!;
+      const scroller = $.el('[data-testid="week-scroller"]')!;
+      const column = grid.parentElement!.clientWidth / 7;
+      const tops: Array<number> = [];
+      const lanes: Array<number> = [];
+      let sampling = true;
+      const sample = () => {
+        tops.push(grid.getBoundingClientRect().top);
+        lanes.push(lane.getBoundingClientRect().height);
+        if (sampling) {
+          requestAnimationFrame(sample);
+        }
+      };
+      requestAnimationFrame(sample);
+      const box = scroller.getBoundingClientRect();
+      for (let step = 0; step < 28; step += 1) {
+        scroller.dispatchEvent(
+          new WheelEvent('wheel', {
+            bubbles: true,
+            cancelable: true,
+            clientX: Math.floor(box.x + box.width / 2),
+            clientY: Math.floor(box.y + box.height / 2),
+            deltaX: -column / 4,
+            deltaY: 0,
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      // The gesture gap, then the settle onto the nearest day.
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      sampling = false;
+      return { lanes, tops };
+    });
+    const back = await geometry();
+    expect(back).toEqual(busy);
+    expect(new Set(frames.tops)).toEqual(new Set([busy.grid]));
+    // Heights between the two weeks' own: the lane followed the pan.
+    expect(
+      frames.lanes.some((height) => height > LANE_ROW + LANE_PADDING && height < busy.lane),
+    ).toBe(true);
+    // Scrolled to its end, the grid stays at its end as the lane shrinks
+    // and grows again: the room the lane gives up or takes is the range's.
+    const atEnd = () =>
+      cdp.evaluate(($) => {
+        const scroller = $.el('[data-testid="week-scroller"]')!;
+        return {
+          end: scroller.scrollTop + scroller.clientHeight === scroller.scrollHeight,
+          grid: $.el('[data-testid="week-grid"]')!.getBoundingClientRect().top,
+        };
+      });
+    await cdp.evaluate(($) => {
+      const scroller = $.el('[data-testid="week-scroller"]')!;
+      scroller.scrollTop = scroller.scrollHeight;
+    });
+    const end = await atEnd();
+    expect(end.end).toBe(true);
+    await cdp.clickTestId('nav-next');
+    await laneIs(LANE_ROW + LANE_PADDING);
+    expect(await atEnd()).toEqual(end);
+    await cdp.clickTestId('nav-prev');
+    await laneIs(busy.lane);
+    expect(await atEnd()).toEqual(end);
+
+    // A search result in the busy week, opened from the empty one: the
+    // grid scrolls the block an hour below its top, and as the lane fills
+    // in for the busy week, the grid keeps that offset (or reaches it, at
+    // the end of the day) rather than holding still, so the block shows.
+    const openFromNextWeek = async (title: string, scrollTop?: number) => {
+      await cdp.clickTestId('nav-next');
+      await laneIs(LANE_ROW + LANE_PADDING);
+      if (scrollTop !== undefined) {
+        await cdp.evaluate(($, top: number) => {
+          $.el('[data-testid="week-scroller"]')!.scrollTop = top;
+        }, scrollTop);
+      }
+      await cdp.clickTestId('search-toggle');
+      await cdp.evaluate(($) => $.el<HTMLInputElement>('[data-testid="search-input"]')!.select());
+      await cdp.type('[data-testid="search-input"]', title);
+      const index = Number(
+        await cdp.waitForValue(($, want: string) => {
+          const at = $.all('[data-search-result]').findIndex(
+            (row) => row.querySelector('[data-testid="search-title"]')?.textContent === want,
+          );
+          return at === -1 ? null : at;
+        }, title),
+      );
+      const result = await cdp.locate('[data-search-result]', { index });
+      await cdp.click(result.x, result.y);
+      await laneIs(busy.lane);
+      const shown = await cdp.evaluate(($, want: string) => {
+        const block = $.el(`[data-testid="week-grid"] [title^="${want}"]`)!.getBoundingClientRect();
+        const grid = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
+        return {
+          below: Math.round(block.top - grid.top),
+          inView: block.top >= grid.top && block.bottom <= grid.bottom,
+        };
+      }, title);
+      await cdp.pressEscape();
+      await cdp.pressEscape();
+      return shown;
+    };
+    expect(await openFromNextWeek('Night shift')).toEqual({ below: HOUR_HEIGHT, inView: true });
+    // In the evening, in view on the empty week with the grid on the
+    // morning: its own week's taller lane would push it out below.
+    expect((await openFromNextWeek('Evening review', 7.5 * HOUR_HEIGHT)).inView).toBe(true);
   });
 
   it('collapses to three rows with "+N more", persists the choice and expands again', async () => {

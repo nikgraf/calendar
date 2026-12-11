@@ -166,6 +166,13 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   insets 116 on an iPhone 18 Pro; React Native's own `SafeAreaView` reads
   the view's own safe area, the bar included, and pads by it once iOS has
   said (`AskScreen.tsx`).
+- **`scrollTo` clamps to the range as it stands, also from a worklet.**
+  Reanimated's `scrollTo` reaches React Native's command, which clamps to
+  the frame and content laid out so far: an offset meant for a layout
+  that changes in the same frame (a view above the `ScrollView` growing)
+  is cut to the old range. `scrollToOverflowEnabled` takes the offset as
+  given; every other scroll by code then keeps inside the range itself
+  (`DayTimeline.tsx`, the lane's compensation).
 - **Maestro cannot find a `Text` nested in a `Text` by its `testID`.**
   iOS gets one element for the paragraph; VoiceOver still reaches a
   nested `button` or `link` as a part of it, but without the `testID`.

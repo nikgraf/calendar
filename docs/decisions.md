@@ -739,6 +739,16 @@ was cut (pruned 2026-11-17).
 
 ## Calendar: editing, gestures, views
 
+- **The grid holds still while the all-day lane changes** (2026-12-11,
+  #456) — the lane fits the days on screen, blended mid-pan, and each
+  change in its height goes into the grid's scroll offset in the same
+  frame, so only its lower edge moves. Only while the person chose the
+  grid's place last: after code scrolled it (the opening hour, a search
+  result, a draft's reveal) it keeps that hour as the lane fills in.
+  Rejected: a lane drawn over the grid per day, a lane height you set,
+  to-dos in a day summary or a bottom tray. Open: a grid at its very top
+  still moves up as the lane shrinks; an iOS reveal near the day's end can
+  be pushed down by a lane that fills in after it.
 - **Held titles close up as their events end** (2026-12-11, #449) —
   scrolled past their starts, the titles of a day's long events are held
   under those of the events that started before them, and each follows
@@ -1185,8 +1195,7 @@ was cut (pruned 2026-11-17).
   would break the all-day spans and the range). Search results,
   notification taps and Today still jump; the month view highlights
   nothing. Codex review: a held press keeps the slide's columns, a second
-  pick continues mid-slide. Open: the all-day lane can resize when a slide
-  ends.
+  pick continues mid-slide.
 - **iOS event notes** (2026-10-13) — the iOS event form gets the Notes
   field the desktop editor has had since #135, last in the form after
   notifications as there. The shared model already loaded and saved

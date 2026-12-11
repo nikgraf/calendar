@@ -46,6 +46,8 @@ import {
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
+  scrollTo,
+  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -69,7 +71,7 @@ import { ALL_DAY_ROW_HEIGHT, EDGE_INSET, gutterWidth, HOUR_HEIGHT } from './time
  * keeps the write off a hook-owned local, which the React Compiler treats as
  * immutable.
  */
-const setShared = (shared: SharedValue<number>, value: number) => {
+const setShared = <A,>(shared: SharedValue<A>, value: A) => {
   'worklet';
   shared.value = value;
 };
@@ -384,8 +386,8 @@ export function DayTimeline({
   );
 
   // The lane fits the visible page's busiest day. Mid-swipe it blends
-  // toward the page coming in, so the grid below moves with the finger
-  // and is already in place when the swipe lands. (Sized to every drawn
+  // toward the page coming in, its lower edge moving with the finger over
+  // a grid that holds still (`laneHeightNow`). (Sized to every drawn
   // day instead, the lane changed whenever a neighbour entered or left
   // the strip, and the grid jumped a row after the swipe had settled.)
   const pageRows = useMemo(
@@ -428,19 +430,34 @@ export function DayTimeline({
   const laneScrolls = !collapsed && rowsNeeded > laneRows;
   const maxChips = collapsed ? MAX_ALL_DAY_ROWS : Number.POSITIVE_INFINITY;
 
+  const contentHeight = useSharedValue(0);
+  const viewportHeight = useSharedValue(0);
+  // The grid takes an offset past its range (`scrollToOverflowEnabled`), so
+  // the lane's compensation is never clamped to the range the lane is
+  // about to change. Every other scroll by code keeps inside it itself
+  // (the opening hour is well inside any phone's range).
   useEffect(() => {
     scrollRef.current?.scrollTo({ animated: false, y: 7.5 * HOUR_HEIGHT });
   }, [scrollRef]);
+  // Who chose the grid's position last: the person (a touch in the
+  // timeline, a drag, a swipe) or the code (the opening scroll, a reveal).
+  // While it was the person, the grid holds still as the lane changes
+  // (`laneHeightNow` below).
+  const anchored = useSharedValue(false);
   // A draft the editor focused (made, moved, paged to): its start an hour
-  // below the top of the grid.
+  // below the top of the grid. That place is the code's: it stays under
+  // the lane as the days' lane fills in.
   useEffect(() => {
     if (revealMinute !== undefined) {
+      setShared(anchored, false);
+      const end = 24 * HOUR_HEIGHT - viewportHeight.value;
+      const y = (revealMinute / 60 - 1) * HOUR_HEIGHT;
       scrollRef.current?.scrollTo({
         animated: true,
-        y: Math.max(0, (revealMinute / 60 - 1) * HOUR_HEIGHT),
+        y: Math.max(0, viewportHeight.value > 0 ? Math.min(y, end) : y),
       });
     }
-  }, [revealKey, revealMinute, scrollRef]);
+  }, [anchored, revealKey, revealMinute, scrollRef, viewportHeight]);
 
   // Geometry the task drag judges drops against; measured, never rendered.
   // (The chip drags and this swipe are exclusive in the gesture arena: a
@@ -453,11 +470,14 @@ export function DayTimeline({
   // Kept on the UI thread: a drag reads it in the same frame the edge
   // scroll moved the grid.
   const scrollY = useSharedValue(7.5 * HOUR_HEIGHT);
-  const onScroll = useAnimatedScrollHandler((scroll) => {
-    setShared(scrollY, scroll.contentOffset.y);
+  const onScroll = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      setShared(anchored, true);
+    },
+    onScroll: (scroll) => {
+      setShared(scrollY, scroll.contentOffset.y);
+    },
   });
-  const contentHeight = useSharedValue(0);
-  const viewportHeight = useSharedValue(0);
   const edgeScroll = useEdgeScroll({
     containerHeight,
     containerY,
@@ -573,7 +593,40 @@ export function DayTimeline({
     'worklet';
     return columnWidth > 0 ? (navigatedPx.value - panX.value - stripLeft) / columnWidth : buffer;
   };
-  const laneStyle = useAnimatedStyle(() => ({ height: interpolatePages(pageHeights, pageAt()) }));
+  const laneHeightNow = useDerivedValue(() => interpolatePages(pageHeights, pageAt()));
+  const laneStyle = useAnimatedStyle(() => ({ height: laneHeightNow.value }));
+  // The grid holds still while the lane changes: what the lane gains or
+  // loses goes into the grid's offset too, in the same frame, so the hours
+  // and events stay put and only the lane's lower edge moves over them.
+  // Only with the grid at its top, nothing above to uncover, does a
+  // shrinking lane pull it up. (Nothing to clamp at the bottom: the
+  // range grows and shrinks with the lane by as much. React Native would
+  // clamp to the range as it stands, before the lane's new height is laid
+  // out in this frame: the grid takes the offset as given instead,
+  // `scrollToOverflowEnabled`.) After code chose
+  // the grid's place (`anchored` false), the grid moves with the lane
+  // instead: the lane fills in as the days' data arrives, after the
+  // scroll, and holding the grid would hide that hour under it.
+  useAnimatedReaction(
+    // `swiped`: how far a swipe has moved the strip, 0 until the first one.
+    () => ({ height: laneHeightNow.value, swiped: navigatedPx.value - panX.value }),
+    (now, previous) => {
+      if (previous === null) {
+        return;
+      }
+      if (now.swiped !== previous.swiped) {
+        setShared(anchored, true);
+      }
+      if (!anchored.value || now.height === previous.height) {
+        return;
+      }
+      const y = Math.max(scrollY.value + now.height - previous.height, 0);
+      if (y !== scrollY.value) {
+        scrollTo(scrollRef, 0, y, false);
+        setShared(scrollY, y);
+      }
+    },
+  );
   // The scrolled content blends the same way, uncapped.
   const laneContentStyle = useAnimatedStyle(() => ({
     height: interpolatePages(pageContentHeights, pageAt()),
@@ -582,6 +635,8 @@ export function DayTimeline({
   return (
     <View
       onLayout={measureContainer}
+      // Any touch in the timeline: the person, not the code, chose what it shows.
+      onTouchStart={() => setShared(anchored, true)}
       ref={containerRef}
       style={styles.container}
       testID="day-timeline"
@@ -698,6 +753,7 @@ export function DayTimeline({
           onScroll={onScroll}
           ref={scrollRef}
           scrollEventThrottle={16}
+          scrollToOverflowEnabled
           style={styles.scroll}
         >
           <View style={{ height: 24 * HOUR_HEIGHT }}>
