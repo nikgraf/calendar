@@ -204,9 +204,10 @@ jobs:
       - id: fingerprint
         name: Native fingerprint
         working-directory: apps/ios
+        # Fails on a fingerprint that left native sources out: its hash
+        # would name the previous build (e2e/ci/fingerprint.ts).
         run: |
-          HASH=$(npx expo-updates fingerprint:generate --platform ios | jq -r '.hash // empty')
-          test -n "$HASH" || { echo "::error::fingerprint generation failed"; exit 1; }
+          HASH=$(node e2e/ci/fingerprint.ts)
           echo "fingerprint: $HASH"
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
       - id: devclient

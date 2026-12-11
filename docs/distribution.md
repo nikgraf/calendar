@@ -114,15 +114,22 @@ on `main` with the latest finished main-channel build, not the version on a
 particular phone. A labelled PR build can change that baseline.
 
 - **Match:** publish an over-the-air update. One launch downloads it and the next cold start runs it. Launch never waits for the check.
-- **Mismatch, missing result or manual run:** request a native EAS build and submit to TestFlight. Ask Nik before pushing a fingerprint change. Cloud builds use a limited quota.
+- **Mismatch, no finished build, failed lookup or manual run:** request a native EAS build and submit to TestFlight. Ask Nik before pushing a fingerprint change. Cloud builds use a limited quota.
+- **Fingerprint that can't be trusted:** stop with an error. Nothing is built or published until it is fixed.
 - **PR push:** publish to `--channel pr-<number>`. Publishing only a branch does not create a channel. Cleanup leaves channels with builds alone.
 
 Native dependencies, plugins, icons, `Info.plist`, Swift bridges and even iOS
 package scripts can change the fingerprint. App version and `eas.json` alone
-do not. Rebuild manually after a profile-only change if needed. Compare
-`.sources` from the command below on both revisions with the **same variant**.
+do not. Rebuild manually after a profile-only change if needed. To find the
+cause, run `npx expo-updates fingerprint:generate --platform ios` on both
+revisions with the **same variant** and compare `.sources`.
 Keep [extra Swift sources](../apps/ios/fingerprint.config.cjs): hashing symlinks
 alone misses bridge changes.
+
+Get the hash from [fingerprint.ts](../apps/ios/e2e/ci/fingerprint.ts), not from
+Expo's `fingerprint:generate`. When autolinking or the app config fails to load,
+Expo prints a different hash and still exits 0. The script
+[checks the sources](../apps/ios/e2e/ci/nativeFingerprint.ts) and fails instead.
 
 ### Simulator dev client
 
@@ -132,7 +139,7 @@ the repo root, reuse the matching EAS build before requesting a new one:
 ```sh
 cd apps/ios
 pnpm exec eas login
-FP=$(APP_VARIANT=development npx expo-updates fingerprint:generate --platform ios | jq -er .hash)
+FP=$(APP_VARIANT=development node e2e/ci/fingerprint.ts)
 bash e2e/ci/fetch-eas-build.sh "$FP" development-simulator build/devclient --wait-only
 xcrun simctl install booted build/devclient/Solunivo.app
 pnpm start

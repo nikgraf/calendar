@@ -19,7 +19,7 @@ a PR on a phone) are in [PROBES.md](PROBES.md).
 cd apps/ios
 UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][]] | .[0].udid // empty')
 APP=com.solunivo.app.dev   # every e2e and dev build is the dev variant
-FP=$(APP_VARIANT=development npx expo-updates fingerprint:generate --platform ios | jq -r .hash)
+FP=$(APP_VARIANT=development node e2e/ci/fingerprint.ts)
 SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
 ```
 
