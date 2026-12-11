@@ -515,6 +515,13 @@ was cut (pruned 2026-11-17).
   every repo method. EventKit, in-memory and notice keys stay immediate:
   a SQL rollback does not undo them. Open: committed writes still send
   each key on its own, and the UI-side mutation keys add their own.
+- **Background loops live in their layer's scope** (2026-12-11, #453) —
+  a service's long-lived loop forks into its layer's scope (`forkScoped`
+  while it builds, `forkIn(scope)` from `start`), and each `start` is
+  `Effect.cached`, so a second call starts nothing. Rejected:
+  `runtime.dispose()` on quit (Electron exits right after `will-quit`,
+  and a killed process loses nothing a disposed one keeps). Open: the
+  one-off triggers (`kick`, `forkDetach(engine.syncAll)`) stay detached.
 - **Migrations** — a hand-rolled runner (effect's `Migrator` is
   Metro-incompatible), each migration transactional with its bookkeeping
   row, duplicate-id, climbing-id and identity guards (an applied row must
