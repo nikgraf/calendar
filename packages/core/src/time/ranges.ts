@@ -9,6 +9,48 @@ export interface UtcRange {
 const startOfDayMs = (date: Temporal.PlainDate, timeZone: string): EpochMs =>
   date.toZonedDateTime({ timeZone }).startOfDay().toInstant().epochMilliseconds;
 
+const DAY_MS = 86_400_000;
+
+/**
+ * Where stepping by 24 hours from a day's start stops holding: its zone's
+ * next transition — or at once, from a day a transition starts after
+ * midnight (at 01:00), which is no step to the next one.
+ */
+const stepsUntil = (anchor: Temporal.ZonedDateTime): EpochMs | undefined =>
+  anchor.hour === 0 && anchor.minute === 0
+    ? anchor.getTimeZoneTransition('next')?.epochMilliseconds
+    : anchor.epochMilliseconds;
+
+/**
+ * The starts of `count` consecutive days from `first` and of the day after
+ * them, as epoch ms: day i is [starts[i], starts[i + 1]). The zone is asked
+ * once per offset change instead of once per day, as a conversion is the
+ * costly step (on Hermes, a month of them took seconds): a day starts 24
+ * hours after the one before until a transition passes.
+ */
+export const dayStarts = (
+  first: Temporal.PlainDate,
+  count: number,
+  timeZone: string,
+): Array<EpochMs> => {
+  const starts: Array<EpochMs> = [];
+  let anchor = first.toZonedDateTime({ timeZone });
+  let anchorIndex = 0;
+  let limit = stepsUntil(anchor);
+  for (let index = 0; index <= count; index += 1) {
+    const guess = anchor.epochMilliseconds + (index - anchorIndex) * DAY_MS;
+    if (limit !== undefined && guess >= limit) {
+      anchor = first.add({ days: index }).toZonedDateTime({ timeZone });
+      anchorIndex = index;
+      limit = stepsUntil(anchor);
+      starts.push(anchor.epochMilliseconds);
+    } else {
+      starts.push(guess);
+    }
+  }
+  return starts;
+};
+
 /** [start of day, start of next day) in the given zone. */
 export const dayRange = (date: Temporal.PlainDate, timeZone: string): UtcRange => ({
   endUtc: startOfDayMs(date.add({ days: 1 }), timeZone),
