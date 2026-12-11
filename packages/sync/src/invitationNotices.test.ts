@@ -288,6 +288,31 @@ describe('invitation notifications', () => {
     }).pipe(Effect.provide(testLayer(sink)));
   });
 
+  it.effect('keep a finished series whose last occurrence was moved past its end', () => {
+    const { posted, sink } = scheduledSink();
+    return Effect.gen(function* () {
+      yield* signIn(calendar('work'));
+      yield* listed('work');
+      yield* pass;
+      // Three daily occurrences, the last two days ago; its last one moved
+      // to tomorrow. By its rule the series ended two days ago.
+      const lastSlot = now - 48 * HOUR;
+      yield* (yield* EventRepo).upsertMany(
+        [
+          event('daily', -96, { recurrence: ['RRULE:FREQ=DAILY;COUNT=3'], startTimeZone: 'UTC' }),
+          event('daily_moved', 24, { originalStartUtc: lastSlot, recurringEventId: 'daily' }),
+        ],
+        { mode: 'pull' },
+      );
+      yield* pass;
+      expect(
+        posted.map((plan) => [plan.key, plan.target?.kind === 'event' ? plan.target.eventId : '']),
+      ).toEqual([['invitation:acc/work/daily', 'daily_moved']]);
+      const listedInvitations = yield* loadInvitations(now, 'Europe/Vienna');
+      expect(listedInvitations.map((invitation) => invitation.answerEventId)).toEqual(['daily']);
+    }).pipe(Effect.provide(testLayer(sink)));
+  });
+
   it.effect('count a series once, by its next occurrence', () => {
     const { posted, sink } = scheduledSink();
     return Effect.gen(function* () {

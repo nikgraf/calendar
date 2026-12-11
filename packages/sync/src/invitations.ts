@@ -73,7 +73,19 @@ export const loadInvitationEntries = (
       );
     });
     const entries: Array<InvitationEntry> = [];
-    const add = (answered: EventRecord, shownOccurrence: EventRecord) =>
+    const added = new Set<string>();
+    // The series among the candidates, which show themselves by their next occurrence.
+    const series = new Set(
+      rows
+        .filter((row) => row.recurrence !== undefined)
+        .map((row) => key(row.accountId, `${row.calendarId}/${row.id}`)),
+    );
+    const add = (answered: EventRecord, shownOccurrence: EventRecord) => {
+      const id = key(answered.accountId, `${answered.calendarId}/${answered.id}`);
+      if (added.has(id)) {
+        return;
+      }
+      added.add(id);
       entries.push({
         invitation: {
           answerEventId: answered.id,
@@ -83,19 +95,39 @@ export const loadInvitationEntries = (
         },
         visible: shown.has(key(answered.accountId, answered.calendarId)),
       });
-    for (const row of rows) {
+    };
+    // Soonest first, so an invitation met twice is shown by its soonest.
+    for (const row of [...rows].sort((a, b) => a.startUtc - b.startUtc)) {
       if (row.recurrence !== undefined) {
         const overrides = yield* eventRepo.listOverrides(row.accountId, row.calendarId, row.id);
         const next = nextOccurrence(row, overrides, now, timeZone);
         if (next) {
           add(row, next);
         }
-      } else if (
-        !isOver(row, now, timeZone) &&
-        (row.recurringEventId === undefined ||
-          (yield* eventRepo.getById(row.accountId, row.calendarId, row.recurringEventId)) === null)
-      ) {
+      } else if (isOver(row, now, timeZone)) {
+        continue;
+      } else if (row.recurringEventId === undefined) {
         add(row, row);
+      } else if (!series.has(key(row.accountId, `${row.calendarId}/${row.recurringEventId}`))) {
+        // Its series is not among the candidates: not stored (an invitation
+        // to this occurrence alone, answered by itself), or over by its rule
+        // while this occurrence was moved past its end (answered for the
+        // series, while the series still awaits a reply).
+        const master = yield* eventRepo.getById(
+          row.accountId,
+          row.calendarId,
+          row.recurringEventId,
+        );
+        if (master === null) {
+          add(row, row);
+        } else if (
+          awaitsReply(master, {
+            accountEmail: google.get(row.accountId),
+            primary: primary.has(key(row.accountId, row.calendarId)),
+          })
+        ) {
+          add(master, row);
+        }
       }
     }
     return entries.sort((a, b) => a.invitation.event.startUtc - b.invitation.event.startUtc);
