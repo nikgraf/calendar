@@ -2954,7 +2954,8 @@ gateway carries all of it. Details, limits and the threat model:
   expo-notifications' `NotificationCenterManager` at launch, writes the
   answer to the user defaults and asks for background time, and
   `src/invitationAnswers.ts` takes the kept answers as the bundle starts,
-  on a button's response and on each return to the foreground. A tap on
+  on a button's response and on each return to the foreground (and puts
+  them back, `restore`, when the backend did not start). A tap on
   one opens its day: the Mac's inspector, the iPhone's card on that day
   (`requestInvitation`).
 - **Event reminders** are data on the record (`EventRecord.reminders`,
