@@ -38,6 +38,9 @@ export const LAYER_GAP = 'shadow-[0_0_0_1.5px_var(--day-surface)]';
 /** A declined event's fill on its column: what `opacity-60` shows, as a color of its own. */
 const fadedFill = (fill: string): string => `color-mix(in srgb, ${fill} 60%, var(--day-surface))`;
 
+/** A selected block's z-index (`z-10`), for the head of a selected rail. */
+const SELECTED_Z = 10;
+
 /** A head's title line (`leading-3`): it holds two, and a line of time under them. */
 const HEAD_LINE = 12;
 
@@ -188,7 +191,9 @@ function EventHead({
           minWidth: rest,
           top: grabbedAt ?? top,
           width: held ? 'max-content' : rest,
-          zIndex: held ? heldHeadZ(head.rank) : layerZ(head.layer),
+          // Selected and at its start it is over every block, as a
+          // selected block is; held it keeps its place among the held.
+          zIndex: held ? heldHeadZ(head.rank) : selected ? SELECTED_Z : layerZ(head.layer),
         }}
       >
         <span
@@ -395,9 +400,12 @@ export function TimedEventBlock({
         dragging
           ? 'z-20 opacity-90 shadow-lg'
           : // The selected block comes to the top: a block lying over its
-            // lower part would otherwise hide its resize edge.
+            // lower part would otherwise hide its resize edge. A rail's
+            // line stays where it is: a z-index on it would make it the
+            // stacking context of its head, and the head, held, would go
+            // under every other held head.
             selected
-            ? `z-10 ${LAYER_GAP}`
+            ? `${rail ? '' : 'z-10'} ${LAYER_GAP}`
             : box.layer > 0
               ? LAYER_GAP
               : ''

@@ -449,6 +449,40 @@ describe('a crowded day', () => {
     await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
   });
 
+  it("slides a leaving head under a selected long event's held head, not over it", async () => {
+    const { cdp } = app;
+    await resize(app, 560);
+    try {
+      await cdp.openInspector(head('evt-workshops'));
+      await cdp.waitUntil(
+        ($, selector) => $.el(selector)?.dataset.selected === '',
+        block('evt-workshops'),
+      );
+      // 18 px before the session's end at 13:00: its head, held a row under
+      // the workshops', is pushed up into that row by its line's end.
+      const start = await cdp.evaluate(scrollGridTo, 13 * HOUR_HEIGHT - 18);
+      await cdp.waitUntilRendered(held, head('evt-workshops'));
+      const first = await cdp.evaluate(boxOf, head('evt-workshops'));
+      const leaving = await cdp.evaluate(boxOf, head('evt-session'));
+      expect(leaving.bottom).toBeGreaterThan(first.top + 10);
+      expect(leaving.top).toBeLessThan(first.top);
+      // Where both are, the words on top are those of the event that started first.
+      const onTop = await cdp.evaluate(
+        (_, x: number, y: number) =>
+          document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-testid^="event-head-"]')
+            ?.dataset.testid ?? '',
+        leaving.left + 10,
+        first.top + 8,
+      );
+      await cdp.evaluate(scrollGridTo, start);
+      await cdp.clickTestId('inspector-close');
+      await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
+      expect(onTop).toBe('event-head-evt-workshops');
+    } finally {
+      await resize(app, 900);
+    }
+  });
+
   it('keeps an event that starts inside a draft in sight over it', async () => {
     const { cdp } = app;
     // A draft from 8:00 to 9:45 (the fixture model's grammar): the 9:00
