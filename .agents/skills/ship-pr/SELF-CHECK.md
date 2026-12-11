@@ -259,7 +259,10 @@ The class found in the most PRs (54), almost all by Opus.
   more than the item before, which overlaps the one before it) grows with
   the day, not with how many overlap at once, and the two items past the
   cap then stack in paint order. Count only the items this one can
-  actually meet (#448's follow-up, held heads).
+  actually meet, and give the cap every level that is free (#449).
+- Taking a z-index off an element to free a descendant's (a selected
+  rail's line, for its head): what else did that z-index bring up? Its
+  resize edge went back under another rail's head (#449).
 
 ## Resources, upgrades and hot paths
 
