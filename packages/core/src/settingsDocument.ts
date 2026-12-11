@@ -296,6 +296,7 @@ const SETTINGS_LEAF_PATHS: ReadonlyArray<readonly [keyof SettingsDocument, strin
   ['eventNotifications', 'dismissWhenOver'],
   ['eventNotifications', 'enabled'],
   ['eventNotifications', 'includeAppleCalendar'],
+  ['eventNotifications', 'invitations'],
   ['newEvents', 'calendar'],
   ['taskNotifications', 'dismissRemindersWhenDone'],
   ['taskNotifications', 'dismissTasksWhenDone'],

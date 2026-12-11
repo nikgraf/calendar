@@ -115,6 +115,8 @@ export interface BackendAtoms {
   readonly eventById: ReturnType<typeof buildAtoms>['eventById'];
   readonly eventNotificationSettings: ReturnType<typeof buildAtoms>['eventNotificationSettings'];
   readonly eventsInRange: ReturnType<typeof buildAtoms>['eventsInRange'];
+  /** The invitations awaiting a reply on shown calendars, soonest first. */
+  readonly invitations: ReturnType<typeof buildAtoms>['invitations'];
   readonly locationGeo: ReturnType<typeof buildAtoms>['locationGeo'];
   readonly mapSnapshot: ReturnType<typeof buildAtoms>['mapSnapshot'];
   readonly mirrors: ReturnType<typeof buildAtoms>['mirrors'];
@@ -296,6 +298,17 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
       }),
     )
     .pipe(reactive([ACCOUNTS_KEY, EVENTS_KEY, SYNC_STATE_KEY]));
+
+  // EVENTS_KEY covers answers, arrivals and a calendar shown or hidden
+  // (the repo invalidates it for those too); ACCOUNTS_KEY a sign-in.
+  const invitations = runtime
+    .atom(
+      Effect.gen(function* () {
+        const backend = yield* AppBackend;
+        return yield* backend.getInvitations(undefined);
+      }),
+    )
+    .pipe(reactive([ACCOUNTS_KEY, EVENTS_KEY]));
 
   const pendingOps = runtime
     .atom(
@@ -668,6 +681,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
     eventById,
     eventNotificationSettings,
     eventsInRange,
+    invitations,
     locationGeo,
     mapSnapshot,
     mirrors,

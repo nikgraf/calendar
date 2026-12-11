@@ -88,6 +88,8 @@ const scheduledSink = (
   const dismissed: Array<string> = [];
   /** Every call to the OS in order, as it was asked. */
   const calls: Array<'dismiss' | 'replace'> = [];
+  /** What was shown at once, outside the schedule (an invitation). */
+  const posted: Array<PlannedNotification> = [];
   let asked = 0;
   const sink: NotificationSinkShape = {
     dismissDelivered: (shouldDismiss) => {
@@ -110,6 +112,11 @@ const scheduledSink = (
       return granted;
     }),
     kind: 'scheduled',
+    post: (planned) =>
+      Effect.sync(() => {
+        posted.push(planned);
+        presented.push({ dismissAt: planned.dismissAt, key: planned.key, target: planned.target });
+      }),
     replaceSchedule: (planned) => {
       calls.push('replace');
       return Effect.andThen(onReplace(planned), () =>
@@ -117,7 +124,7 @@ const scheduledSink = (
       );
     },
   };
-  return { asked: () => asked, calls, dismissed, presented, schedules, sink };
+  return { asked: () => asked, calls, dismissed, posted, presented, schedules, sink };
 };
 
 const testLayer = (
@@ -361,7 +368,11 @@ describe('LocalNotifications', () => {
   it.effect('does not prompt while every producer is off', () => {
     const { asked, sink } = immediateSink();
     return Effect.gen(function* () {
-      yield* writeEventNotificationSettings({ enabled: false, includeAppleCalendar: false });
+      yield* writeEventNotificationSettings({
+        enabled: false,
+        includeAppleCalendar: false,
+        invitations: false,
+      });
       yield* writeTaskNotificationSettings({
         enabled: false,
         includeAppleReminders: true,
@@ -369,6 +380,20 @@ describe('LocalNotifications', () => {
       });
       yield* (yield* LocalNotifications).run;
       expect(asked()).toBe(0);
+    }).pipe(Effect.provide(testLayer(sink)));
+  });
+
+  it.effect('prompts for invitations on their own', () => {
+    const { asked, sink } = immediateSink();
+    return Effect.gen(function* () {
+      yield* writeEventNotificationSettings({ enabled: false, includeAppleCalendar: false });
+      yield* writeTaskNotificationSettings({
+        enabled: false,
+        includeAppleReminders: true,
+        time: '09:00',
+      });
+      yield* (yield* LocalNotifications).run;
+      expect(asked()).toBe(1);
     }).pipe(Effect.provide(testLayer(sink)));
   });
 

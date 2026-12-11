@@ -132,6 +132,7 @@ describe('importSettings', () => {
         dismissDelivered: () => Effect.void,
         ensurePermission: Effect.sync(() => ++asked > 0),
         kind: 'scheduled',
+        post: () => Effect.void,
         replaceSchedule: () => Effect.void,
       },
     });
@@ -358,6 +359,7 @@ describe('importSettings', () => {
             Deferred.await(answer),
           ),
           kind: 'scheduled',
+          post: () => Effect.void,
           replaceSchedule: () => Effect.void,
         },
       });

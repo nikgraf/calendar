@@ -15,6 +15,7 @@ import type {
   EventRecord,
   GeoLocation,
   GeoPoint,
+  Invitation,
   NewEventSettings,
   OnboardingState,
   PendingOpSummary,
@@ -114,6 +115,14 @@ export const usePendingOps = (): ReadonlyArray<PendingOpSummary> =>
  */
 export const usePendingOpsRead = (): ReadonlyArray<PendingOpSummary> | 'failed' | 'loading' =>
   pendingOpsRead(useAtomValue(useBackendAtoms().pendingOps));
+
+/**
+ * The invitations awaiting the user's reply on shown Google calendars,
+ * soonest first: a series once, by its next occurrence, with what each
+ * collides with.
+ */
+export const useInvitations = (): ReadonlyArray<Invitation> =>
+  unwrapList(useAtomValue(useBackendAtoms().invitations));
 
 /** Every calendar mirror with its state on this device. */
 export const useMirrors = (): ReadonlyArray<MirrorView> =>

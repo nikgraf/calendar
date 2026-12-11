@@ -20,9 +20,10 @@ import {
   Temporal,
 } from '@calendar/core';
 import type { ColorLookup } from './colors.ts';
+import { EnvelopeIcon } from '../ui/icons.tsx';
 import { DraftMonthChip } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
-import { eventLook, stripes, useTint } from './tint.ts';
+import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
 
 const MAX_CHIPS = 3;
 
@@ -205,7 +206,7 @@ export function MonthView({
         style={
           event.isAllDay
             ? {
-                backgroundColor: tint.fill,
+                backgroundColor: look.awaiting ? awaitingFill(tint.fill) : tint.fill,
                 backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
                 color: tint.text,
               }
@@ -226,6 +227,14 @@ export function MonthView({
             </span>
           </>
         )}
+        {look.awaiting ? (
+          <EnvelopeIcon
+            aria-label="Awaiting your reply"
+            className="shrink-0"
+            role="img"
+            size={11}
+          />
+        ) : null}
         <span className={`truncate ${look.declined ? 'line-through' : ''}`}>{event.title}</span>
       </button>
     );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CALENDAR_PALETTE } from '../color.ts';
-import { eventTint } from './eventTint.ts';
+import { eventTint, mixHex } from './eventTint.ts';
 
 // WCAG relative luminance and contrast, written out here so the test does
 // not trust the helper it checks.
@@ -48,5 +48,14 @@ describe('eventTint', () => {
   it('tints an unparsable color like the fallback blue', () => {
     expect(eventTint('not a color', 'light')).toEqual(eventTint('#4285f4', 'light'));
     expect(eventTint('', 'dark')).toEqual(eventTint('#4285f4', 'dark'));
+  });
+});
+
+describe('mixHex', () => {
+  it('mixes as color-mix in sRGB does, and leaves an unparsable color alone', () => {
+    expect(mixHex('#000000', '#ffffff', 0.5)).toBe('#808080');
+    expect(mixHex('#d7eae0', '#ffffff', 1)).toBe('#d7eae0');
+    expect(mixHex('#d7eae0', '#ffffff', 0)).toBe('#ffffff');
+    expect(mixHex('teal', '#ffffff', 0.5)).toBe('teal');
   });
 });

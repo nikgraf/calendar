@@ -24,13 +24,19 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
-import { ChevronDownIcon, ChevronUpIcon, ListIcon, RepeatIcon } from '../ui/icons.tsx';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  EnvelopeIcon,
+  ListIcon,
+  RepeatIcon,
+} from '../ui/icons.tsx';
 import { pressOn } from '../ui/pressOn.ts';
 import type { ColorLookup } from './colors.ts';
 import { DraftChip, DraftLaneTrace } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { FOLD_POPOVER_WIDTH, TaskFoldPopover } from './TaskFoldPopover.tsx';
-import { eventLook, stripes, useTint } from './tint.ts';
+import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
 import { useDropTarget, type useEventDrag } from './useEventDrag.ts';
 
 /** One lane row: a 20 px chip and the 4 px gap under it. */
@@ -491,7 +497,7 @@ export function AllDayLane({
                   onKeyDown={pressOn(() => onEventClick(event))}
                   role="button"
                   style={{
-                    backgroundColor: tint.fill,
+                    backgroundColor: look.awaiting ? awaitingFill(tint.fill) : tint.fill,
                     backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
                     color: tint.text,
                     left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
@@ -501,6 +507,14 @@ export function AllDayLane({
                   tabIndex={0}
                   title={event.title}
                 >
+                  {look.awaiting ? (
+                    <EnvelopeIcon
+                      aria-label="Awaiting your reply"
+                      className="shrink-0"
+                      role="img"
+                      size={11}
+                    />
+                  ) : null}
                   <span className={`truncate ${look.declined ? 'line-through' : ''}`}>
                     {event.title}
                   </span>

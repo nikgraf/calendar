@@ -20,6 +20,13 @@ export const EventNotificationSettings = Schema.Struct({
    * system-wide; on means Solunivo shows them too (twice, for most people).
    */
   includeAppleCalendar: Schema.Boolean,
+  /**
+   * A notification when a Google invitation arrives that awaits a reply,
+   * whether or not event reminders are on. Absent reads as on
+   * (`notifiesInvitations`) and stays absent until someone flips the
+   * switch, as `dismissWhenOver` does.
+   */
+  invitations: Schema.optional(Schema.Boolean),
 });
 export type EventNotificationSettings = typeof EventNotificationSettings.Type;
 
@@ -33,6 +40,11 @@ export const dismissesWhenOver = (
   settings: Pick<EventNotificationSettings, 'dismissWhenOver'>,
 ): boolean => settings.dismissWhenOver !== false;
 
+/** Whether arriving invitations notify: on unless switched off. */
+export const notifiesInvitations = (
+  settings: Pick<EventNotificationSettings, 'invitations'>,
+): boolean => settings.invitations !== false;
+
 /** Whether two settings do the same, whether "on" is stored or left out. */
 export const sameEventNotificationSettings = (
   a: EventNotificationSettings,
@@ -40,7 +52,8 @@ export const sameEventNotificationSettings = (
 ): boolean =>
   a.enabled === b.enabled &&
   a.includeAppleCalendar === b.includeAppleCalendar &&
-  dismissesWhenOver(a) === dismissesWhenOver(b);
+  dismissesWhenOver(a) === dismissesWhenOver(b) &&
+  notifiesInvitations(a) === notifiesInvitations(b);
 
 /**
  * `incoming` over `current`, in one key order so equal settings compare
@@ -53,10 +66,12 @@ export const mergeEventNotificationSettings = (
   incoming: EventNotificationSettings,
 ): EventNotificationSettings => {
   const dismissWhenOver = incoming.dismissWhenOver ?? current.dismissWhenOver;
+  const invitations = incoming.invitations ?? current.invitations;
   return {
     ...(dismissWhenOver === undefined ? {} : { dismissWhenOver }),
     enabled: incoming.enabled,
     includeAppleCalendar: incoming.includeAppleCalendar,
+    ...(invitations === undefined ? {} : { invitations }),
   };
 };
 

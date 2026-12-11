@@ -11,6 +11,7 @@ import { MoveLoss } from './editor/moveLoss.ts';
 import { SeriesEditLoss } from './editor/seriesEditLoss.ts';
 import { TaskMoveLoss } from './editor/taskMoveLoss.ts';
 import { failureText } from './failureText.ts';
+import { Invitation } from './invitations.ts';
 import { PlaceCandidate } from './geo/candidates.ts';
 import { PlaceSuggestion } from './geo/location.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
@@ -531,6 +532,15 @@ export class AppBackendRpcs extends RpcGroup.make(
     success: Schema.Array(EventRecord),
   }),
   /** The calendar new events start in (travels in the settings document). */
+  /**
+   * The invitations awaiting the user's reply on shown Google calendars,
+   * soonest first (`loadInvitations`): a series once, by its next
+   * occurrence, with the titles of what each collides with.
+   */
+  Rpc.make('getInvitations', {
+    error: BackendError,
+    success: Schema.Array(Invitation),
+  }),
   Rpc.make('getNewEventSettings', {
     error: BackendError,
     success: NewEventSettings,
