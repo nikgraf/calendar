@@ -32,7 +32,7 @@ export * from './editorModel.ts';
 export * from './mirrorEditorModel.ts';
 export * from './taskEditorModel.ts';
 export * from './taskDetailActions.ts';
-export * from './modelAvailability.ts';
+export * from './assistantChoice.ts';
 export * from './mutationGuard.ts';
 export * from './notices.ts';
 export * from './notificationTarget.ts';

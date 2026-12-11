@@ -15,7 +15,7 @@ and tooling, on zsh).
 
 | Variable                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MODEL_BENCH_HELPER`          | The desktop helper binary; default the package's own `helper/.build/release` build (`pnpm --filter @calendar/desktop build:helper`). `MODEL_BENCH_APPLE=0` leaves Apple's model out; `MODEL_BENCH_APPLE_REQUIRED=1` adds it a second time as `apple-required`, asked for every field (empty where the words give nothing): asked with optional fields it answers a first phrase with the title alone.                                                                                                                                                                                                                                                                                                                                                                              |
+| `MODEL_BENCH_HELPER`          | The desktop helper binary, which hears the recordings and asks MapKit; default the package's own `helper/.build/release` build (`pnpm --filter @calendar/desktop build:helper`). Apple's model left the bench on 2026-12-08; its reports, `apple` and `apple-required`, stay comparable by name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `MODEL_BENCH_OLLAMA`          | Ollama models, comma-separated (`gemma3:4b,gemma3:12b`); `MODEL_BENCH_OLLAMA_URL` the server (`http://localhost:11434`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `MODEL_BENCH_OPENAI`          | Models behind an OpenAI-compatible endpoint, comma-separated; `MODEL_BENCH_OPENAI_URL` the base up to `/v1` (`http://localhost:1234/v1`; Ollama's is `http://localhost:11434/v1`), `MODEL_BENCH_OPENAI_KEY` its key, `MODEL_BENCH_OPENAI_EXTRA` JSON joined to every request body (`{"reasoning_effort":"none"}` stops a reasoning model thinking aloud on Ollama); it may not name the model, the messages or the response format, and the report keeps it with the endpoint (`settings`). This path sends the strict schema: every field required, an optional one nullable. `MODEL_BENCH_OPENAI_JSON=object` is for a server with JSON mode only (DeepSeek's API): the schema then goes into the prompt; a busy server (429, 5xx) and a blank JSON-mode answer are asked again. |
 | `MODEL_BENCH_PIPELINE`        | What runs around the model, comma-separated: `tuned` (the default), `plain`. See Arms.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -27,7 +27,7 @@ and tooling, on zsh).
 | `MODEL_BENCH_PLACE_NAMES`     | `cases`: the places the run's cases mean (each `expect.place`'s first name) are Parakeet's names beside the address book's people, as the calendar of someone who has been to each hands them on. Without it Parakeet listens for the people alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `MODEL_BENCH_PLACES`          | `mapkit`: each place a case says is meant (`expect.place`) is asked of the app's place lookup against MapKit (the helper's), with the hearing's other readings of it, as a dictated turn asks. Without it the location's text decides. MapKit lets through about forty calls a minute, so a run of the recordings takes a quarter of an hour longer; a lookup that the network or the limit let down is asked again, three times in all, and what still failed is counted with the places (its miss may be that).                                                                                                                                                                                                                                                                  |
 | `MODEL_BENCH_CONTAINERS`      | `default`: every case that lists no calendars or to-do lists of its own is shown the default ones (`DEFAULT_CONTAINERS` in `cases.ts`, the ask bench's names), without a name that shares a word with what the case says. What names in the prompt do to phrases that say nothing of them: a calendar the model invents fails the unsaid or the unchanged rule. Without it such a case's prompts list none, as before model v5.                                                                                                                                                                                                                                                                                                                                                    |
-| `MODEL_BENCH_COMPARE`         | An earlier report (JSON) to print the difference to: the cases that flipped, the fields that moved, and how often chance alone would flip as many cases one way. A run of several models or arms compares each with its own earlier report; a run of one model on one arm (`MODEL_BENCH_APPLE=0`, one pipeline) compares it with whatever report is named, another model's too (v2 beside v3).                                                                                                                                                                                                                                                                                                                                                                                     |
+| `MODEL_BENCH_COMPARE`         | An earlier report (JSON) to print the difference to: the cases that flipped, the fields that moved, and how often chance alone would flip as many cases one way. A run of several models or arms compares each with its own earlier report; a run of one model on one arm (one served model, one pipeline) compares it with whatever report is named, another model's too (v2 beside v3).                                                                                                                                                                                                                                                                                                                                                                                          |
 | `MODEL_BENCH_BLIND`           | `show`: the blind cases are printed like the open ones. For fixing an expectation, never while briefs or prompts are written (see Blind cases).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `MODEL_BENCH_TODAY`           | The day the run reads its phrases on (`YYYY-MM-DD`); default the clock's. What "this week" and "Friday" mean moves with the day, so two runs are compared on one day: name the earlier run's (its report's `today`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `MODEL_BENCH_RESCORE`         | Earlier reports (files, or a folder of them, comma-separated) scored again by the checks as they are now, without asking any model; each is written as a new report that names the run it came from, in its file name too. A recorded turn's "the transcript passes" is scored again where the report kept the transcript's outcome, and left out where it did not: a heard turn that passed when it ran and fails now is counted as not judged, since its transcript was never read. A place is scored by the lookup the report kept. A case that is gone, or has other turns or words than the model answered, stays as the report had it and is named. For a change to the checks or to an expectation alone; a changed address book, recording or place name needs a run.      |
@@ -55,8 +55,9 @@ A model is one half of a result; what runs around it is the other.
   model that was not trained for it has nothing to go by. Data, training and serving: `train/README.md`.
 - `plain`: one prompt per turn that states the product's conventions in
   prose and asks for the whole draft, the same code after it
-  (`plain.ts`). It is what a capable general model does on its own, and
-  the arm the training data's teacher answers.
+  (`generalPhrase.ts` in `@calendar/ai`, `plain.ts` here). It is what a
+  capable general model does on its own, the arm the training data's
+  teacher answers, and what the app asks a model server.
 
 The app's former arms (`app`: the rules pipeline over Apple's or a
 served model; `raw`: its prompts without the rules) left with the rules
@@ -70,14 +71,12 @@ asks it:
 
 ```bash
 apps/desktop/llama/.build/llama-server -m solunivo-assistant-q8_0.gguf -c 4096 -n 1024 -np 1 -ngl 99 --port 8090 --offline --reasoning off
-MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v1 pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
+MODEL_BENCH=1 E2E=1 MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v1 pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 
 The bundled server is the llama.cpp the phone runs: all 70 answers of
 each published file (Q4_K_M and Q8_0) on an iPhone 16 matched the same
 file's on the Mac, so the Mac's score of a GGUF stands for the phone's.
-Apple's model is the opposite: its Mac and iPhone versions answer
-differently (`docs/platform-notes.md` → On-device models).
 
 General models on the plain arm run through Ollama's OpenAI-compatible
 endpoint, so they get the strict schema, with thinking switched off (a
@@ -85,11 +84,11 @@ reasoning model answers in a second instead of twenty, and the smallest
 never stops thinking):
 
 ```bash
-MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=plain MODEL_BENCH_OPENAI_URL=http://127.0.0.1:11434/v1 MODEL_BENCH_OPENAI_EXTRA='{"reasoning_effort":"none"}' MODEL_BENCH_OPENAI=gemma4:e2b-it-q4_K_M,qwen3.5:2b-q4_K_M pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
+MODEL_BENCH=1 E2E=1 MODEL_BENCH_PIPELINE=plain MODEL_BENCH_OPENAI_URL=http://127.0.0.1:11434/v1 MODEL_BENCH_OPENAI_EXTRA='{"reasoning_effort":"none"}' MODEL_BENCH_OPENAI=gemma4:e2b-it-q4_K_M,qwen3.5:2b-q4_K_M pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
 ```
 
 `MODEL_BENCH_OLLAMA` asks Ollama the way the app's own setting does: the
-request `electron/servedRequest.ts` builds, the strict schema as
+request `ollamaChatRequest` (`served.ts` in `@calendar/ai`) builds, the strict schema as
 `format` and `think: false`, except find a time's sentences, which go
 without the switch so a model that can reason does (the finder bench
 measures them that way). Ollama's `/v1` hands the command above the
@@ -361,7 +360,7 @@ took one more (2026-12-05):
   to-do. A name that is not one of the user's ("my fitness calendar")
   names none, and the words that say it are not the title's.
 
-The plain arm's prompt states them (`plain.ts`), since it is the prompt
+The plain arm's prompt states them (`generalPhrase.ts`), since it is the prompt
 the training data's teacher answers. A convention that changes later
 changes there, in the cases that hold the other reading and in this
 list, in one PR.
@@ -409,18 +408,16 @@ broke, which is what chance alone gives.
 Find a time reads a sentence ("find 90 min for focus next week,
 mornings", "wann habe ich morgen Nachmittag eine Stunde Zeit?") into
 the constraints the solver searches with. `finderBench.e2e.ts` runs the
-cases in `finder.json` through the app's finder prompt and schema on the
-same models (the MODEL_BENCH_* variables above), and reads each answer
-two ways:
-
-- `rules`: as the app does today, held to the words by the code
-  (`normalizeFindTime` given the phrase, `grounding.ts`), the finder's
-  own length where the words say none;
-- `raw`: the model's answer without the word rules (`normalizeFindTime`
-  without the phrase), what a model has to get right once the rules go.
-  The code's defaults still fill what the model leaves out (the coming
-  week for a window, as the prompt asks), and a case whose words give no
-  length passes any: the schema has the model write one.
+cases in `finder.json` on the same models (the MODEL_BENCH_* variables
+above), asked as the app asks a model server: the general prompt
+(`buildGeneralFinderPrompt`) under its schema, the model let think. The
+answer is read as the app reads it (`raw`, the one arm): no word rule
+holds it to the sentence, and the code's defaults fill what the model
+leaves out (the coming week for a window, the finder's own length where
+the words say none, which the model has to leave out too). Reports from
+before the rules went also hold a `rules` arm (the answer held to the
+words by `grounding.ts`) and were asked the rules' prompt (`app`), whose
+schema had the model write a length: there an unsaid length passes any.
 
 ```bash
 MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/finderBench.e2e.ts
@@ -428,10 +425,8 @@ MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/finderBench.e2e
 
 `MODEL_BENCH_PIPELINE=tuned` asks the Assistant's own model instead, on
 its finder prompt (`buildTunedFinderPrompt`: "Free time as JSON.", the
-days and the sentence) without a schema. The app reads that answer as
-the `raw` arm does, so `raw` is the app's path there, and a length the
-words do not give has to be left out (the finder then searches its
-own). The report's name ends in `-tuned`.
+days and the sentence) without a schema, read the same way. The
+report's name ends in `-tuned`.
 
 A case states every part a person means (`finder.ts` says how):
 the length (`"default"`: the finder's own, 60), the window by its name
@@ -443,8 +438,7 @@ Wednesday and the coming week on Wednesdays are the same search. The
 bounds are scored as the solver searches them, its own 08:00–20:00 where
 one end is not set, and only the dates from today on (the solver offers
 no slot in the past). Each report says what an empty answer scores: the
-floor the code's defaults give, 33 of the 124 with the rules on a
-weekday and none without. On a Saturday or Sunday "this week" has no
+floor the code's defaults give: none. On a Saturday or Sunday "this week" has no
 weekday left, so the four cases that ask for a weekday this week search
 no dates: the table says so, and a run meant to be compared names a
 weekday (`MODEL_BENCH_TODAY`).
@@ -477,7 +471,7 @@ MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/askBench.e2e.ts
 ```
 
 `MODEL_BENCH_PIPELINE=teacher` asks the teacher's prompt instead
-(`train/askLabel.ts`: the job spelled out), for a model that was not
+(`generalAsk.ts` in `@calendar/ai`: the job spelled out), for a model that was not
 trained on it — what the training labels are worth. A case states every
 part (`ask.ts` says how): the answer, the words (any of a few readings,
 each a set of words), the days as said (worked out by the app's date
@@ -899,7 +893,7 @@ A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:
 
 ```bash
-MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_TODAY=2026-11-25 \
+MODEL_BENCH=1 E2E=1 MODEL_BENCH_TODAY=2026-11-25 \
   MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v6 \
   MODEL_BENCH_COMPARE=<v5's report> \
   pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts
@@ -1002,7 +996,7 @@ address book among others who are not said. They measure the whole way
 from the voice to the draft, and say which step lost a phrase:
 
 ```bash
-MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_CASES=voice-place,voice-turn \
+MODEL_BENCH=1 E2E=1 MODEL_BENCH_CASES=voice-place,voice-turn \
   MODEL_BENCH_OPENAI_URL=http://127.0.0.1:8090/v1 MODEL_BENCH_OPENAI=assistant-v2 \
   MODEL_BENCH_LANGUAGE=en-US MODEL_BENCH_PARAKEET=<folder> MODEL_BENCH_PLACES=mapkit \
   pnpm exec vp test run apps/desktop/e2e/bench/modelBench.e2e.ts

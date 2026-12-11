@@ -2,19 +2,20 @@ import type { CaptureState } from '@calendar/app-state';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  assistantDownload,
-  runAssistantModelAction,
-  useAssistantModelState,
-} from '../assistantRuntime.ts';
+import { useAssistant } from '../assistantRuntime.ts';
 import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles } from './theme.ts';
 import { announce, NOTICE_GAP } from './Toast.tsx';
 
-const MODEL_LEAD =
-  'Events are found in a share by the Assistant’s model, which is not on this iPhone.';
-const READY_LEAD =
-  'The Assistant’s model is on this iPhone now. Share the text or image again to find its events.';
+/** What the card says above the notice, and once the model answers. */
+const leadOf = (served: boolean, ready: boolean): string =>
+  served
+    ? ready
+      ? 'The model server answers now. Share the text or image again to find its events.'
+      : 'Events are found in a share by the model server, which does not answer.'
+    : ready
+      ? 'The Assistant’s model is on this iPhone now. Share the text or image again to find its events.'
+      : 'Events are found in a share by the Assistant’s model, which is not on this iPhone.';
 
 /**
  * Progress and errors of a capture, as a banner rather than a sheet: a
@@ -74,17 +75,16 @@ export function CaptureBanner({
 }
 
 /**
- * The Assistant's model is not on this iPhone: its notice, as Ask your
- * calendar shows it (the download, its progress, a retry), under a line
- * saying why, with Close. The share is not kept: once the download
- * lands the line says so and asks for it again.
+ * The Assistant's model cannot answer: its notice, as Ask your calendar
+ * shows it (the download, its progress, a retry; or the server that does
+ * not answer), under a line saying why, with Close. The share is not
+ * kept: once the model answers the line says so and asks for it again.
  */
 function ModelCard({ onDismiss, top }: { readonly onDismiss: () => void; readonly top: number }) {
   const styles = useStyles(makeStyles);
-  const state = useAssistantModelState();
-  const download = assistantDownload();
-  const ready = state.kind === 'ready';
-  const lead = ready ? READY_LEAD : MODEL_LEAD;
+  const assistant = useAssistant();
+  const ready = assistant.status === 'ready';
+  const lead = leadOf(assistant.kind === 'served', ready);
   useEffect(() => {
     announce(lead);
   }, [lead]);
@@ -93,14 +93,7 @@ function ModelCard({ onDismiss, top }: { readonly onDismiss: () => void; readonl
       <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.cardLead}>
         {lead}
       </Text>
-      {ready ? null : (
-        <AssistantModelNotice
-          network={download.network()}
-          onAction={runAssistantModelAction}
-          size={download.size()}
-          state={state}
-        />
-      )}
+      {ready ? null : <AssistantModelNotice assistant={assistant} />}
       <Pressable
         accessibilityRole="button"
         onPress={onDismiss}

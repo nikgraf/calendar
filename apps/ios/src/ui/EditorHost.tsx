@@ -37,7 +37,7 @@ import {
   useState,
 } from 'react';
 import { AppState, Linking } from 'react-native';
-import { assistantCaptureModel, showAssistantAbsent } from '../assistantRuntime.ts';
+import { showAssistantAbsent, useAssistant } from '../assistantRuntime.ts';
 import { backendClient } from '../backend.ts';
 import { fixtureShareFromUrl, settingsCodeOf, takeIncomingShare } from '../incomingShare.ts';
 import { launchUrl } from '../launchUrl.ts';
@@ -344,8 +344,9 @@ export function EditorHostProvider({ children }: { children: ReactNode }) {
       },
     });
   };
+  const { jobs } = useAssistant();
   const capture = useCaptureModel({
-    model: assistantCaptureModel(),
+    capture: jobs.capture,
     onMany: (prefills, missingNote, notes) => openThread(prefills, notes, missingNote),
     onSingle: (prefill, notes) => openThread([prefill], notes),
     recognizer: textRecognizer,

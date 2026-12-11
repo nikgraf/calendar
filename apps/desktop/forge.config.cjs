@@ -69,7 +69,7 @@ module.exports = {
     appBundleId: bundleId,
     asar: false,
     icon: join(__dirname, icon),
-    // The Swift model helper (Foundation Models + SpeechAnalyzer over
+    // The Swift helper (SpeechAnalyzer, Vision, EventKit and the rest over
     // stdio) rides in Resources; osx-sign signs Mach-O binaries it finds
     // in the bundle, and CI's codesign --verify --deep covers it via the
     // resource seal.

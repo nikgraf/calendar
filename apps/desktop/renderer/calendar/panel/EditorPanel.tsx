@@ -10,11 +10,13 @@ import {
 } from '@calendar/ai';
 import {
   CONVERT_SCOPE_HINT,
+  demoesLesson,
   type EditorSeed,
   type EditorSourceKind,
   type EditorView,
   editorTitle,
   openingWords,
+  ownStateOf,
   stepName,
   stepSource,
   useLatched,
@@ -32,12 +34,7 @@ import {
   type TaskRecord,
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import {
-  assistantStatusOf,
-  desktopAssistantModel,
-  useAssistantModelState,
-  useFinder,
-} from '../../ai/assistantModel.ts';
+import { useAssistant } from '../../ai/assistantModel.ts';
 import { useParakeetState } from '../../ai/parakeetModel.ts';
 import { sessionSink } from '../../ai/assistantSessions.ts';
 import { backend } from '../../backend.ts';
@@ -58,8 +55,6 @@ import { ReminderEditorForm } from '../ReminderEditorForm.tsx';
 import { TaskEditorForm } from '../TaskEditorForm.tsx';
 import { FieldFlashContext, useFlash } from '../../ui/useFlash.ts';
 
-/** The Assistant reads phrases with its own model (electron/assistantModel/), as on the iPhone. */
-const assistantReader = tunedReader(desktopAssistantModel);
 /**
  * The Create lesson while the Assistant's model is not on this Mac: the
  * real editor over v2's answers to the lesson's two phrases
@@ -320,13 +315,11 @@ export function EditorPanel({
     }
   });
   useEffect(() => () => leaveLesson(), []);
-  const { finder } = useFinder();
-  // Where the Assistant's own model stands; null until main has answered.
-  const modelState = useAssistantModelState();
-  const availability = { state: modelState, status: assistantStatusOf(modelState) };
-  // The Create lesson without the model: its demo, on the real editor.
-  const demo =
-    lesson === 'create' && availability.status !== null && availability.status !== 'ready';
+  // The model the Assistant asks (its own, or a server), where it stands
+  // and its jobs; the status is null until known.
+  const availability = useAssistant();
+  const { finder, reader } = availability.jobs;
+  const demo = demoesLesson(lesson, availability);
   const editor = useThreadEditor({
     backend,
     calendars,
@@ -338,7 +331,7 @@ export function EditorPanel({
       lessonDone();
       onSaved?.();
     },
-    reader: demo ? demoReader : assistantReader,
+    reader: demo ? demoReader : reader,
     seed,
     // The lesson's demo answers from a script: nothing of it is the user's.
     sessions: demo ? undefined : SESSIONS,
@@ -391,7 +384,7 @@ export function EditorPanel({
   const lessonBanner = lesson ? (
     <LessonFrame
       id={lesson}
-      model={demoed ? modelState : undefined}
+      model={demoed ? ownStateOf(availability) : undefined}
       onSkip={lessonOpen ? onCancel : undefined}
     />
   ) : null;

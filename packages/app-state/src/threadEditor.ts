@@ -483,7 +483,7 @@ export const useThreadEditor = ({
   readonly backend: BackendClient;
   readonly calendars: ReadonlyArray<CalendarInfo>;
   readonly confirm: (request: EditorConfirmRequest) => Promise<boolean>;
-  /** How a finder phrase is read (`tunedFinder` or `rulesFinder`). */
+  /** How a finder phrase is read: the job set's `finder` (`tunedFinder` or `generalFinder`). */
   readonly finder: FinderReader;
   /** The kind to open on: a to-do for a "+" that wants one, or Convert. */
   readonly initialKind?: ItemKind | undefined;
@@ -1270,7 +1270,7 @@ export const useThreadEditor = ({
       });
     } catch (error) {
       return Schema.is(ModelUnavailableError)(error)
-        ? 'On-device model unavailable.'
+        ? 'The Assistant’s model is not available.'
         : "That couldn't be read — try rephrasing.";
     }
   };

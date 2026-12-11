@@ -11,12 +11,16 @@ import { fileURLToPath } from 'node:url';
 import {
   type AskContext,
   askReadingOf,
-  askTurnAfter,
   askSaid,
   type AskTurn,
+  askTurnAfter,
+  buildGeneralAskPrompt,
+  buildGeneralCapturePrompt,
+  buildGeneralFinderPrompt,
   buildTunedAskPrompt,
   buildTunedFinderPrompt,
   capturePieces,
+  GENERAL_FINDER_SCHEMA,
   type LanguageModel,
   prepareCaptureText,
   tunedAskAnswer,
@@ -52,13 +56,7 @@ import {
   type SaidForm,
   saidOf,
 } from './asSaid.ts';
-import { buildAskLabelPrompt } from './askLabel.ts';
-import {
-  buildCaptureLabelPrompt,
-  captureExample,
-  captureVoteKey,
-  isCurrentLabel,
-} from './captureLabel.ts';
+import { captureExample, captureVoteKey, isCurrentLabel } from './captureLabel.ts';
 import { leftOutForItsName } from './namesSaid.ts';
 import {
   buildCaptureGeneratorPrompt,
@@ -68,7 +66,6 @@ import {
   captureDateOf,
   captureTextsOf,
 } from './captureTexts.ts';
-import { buildFinderLabelPrompt, FINDER_LABEL_SCHEMA } from './finderLabel.ts';
 import {
   type AskBrief,
   askBriefExamples,
@@ -142,7 +139,7 @@ import { agreedAnswer } from './votes.ts';
  *             now and then with follow-ups, one batch per ask brief
  *                                                      → askThreads.jsonl
  *   askLabel  the teacher writes each question's plan on its own prompt
- *             (`askLabel.ts`), a follow-up shown the plan before it as
+ *             (`generalAsk.ts`), a follow-up shown the plan before it as
  *             the app keeps it; asked TRAIN_VOTES times like a turn
  *                                                     → askLabelled.jsonl
  *   captureGenerate  the generator writes texts for capture, one batch
@@ -890,8 +887,8 @@ const finderLabel = async (dir: string, log: (line: string) => void): Promise<vo
     let error: string | undefined;
     try {
       answer = await labeller.model.generateJson({
-        jsonSchema: FINDER_LABEL_SCHEMA,
-        prompt: buildFinderLabelPrompt({
+        jsonSchema: GENERAL_FINDER_SCHEMA,
+        prompt: buildGeneralFinderPrompt({
           phrase: sentence.text,
           referenceDate,
           timeZone: TIME_ZONE,
@@ -1076,7 +1073,7 @@ const askLabel = async (dir: string, log: (line: string) => void): Promise<void>
     const turns: Array<AskLabelledTurn> = [];
     let before: AskTurn | undefined;
     for (const text of thread.turns) {
-      const prompt = buildAskLabelPrompt({ before, question: text });
+      const prompt = buildGeneralAskPrompt({ before, question: text });
       const answerOnce = async (): Promise<Readonly<Record<string, unknown>> | undefined> => {
         try {
           return tunedAskAnswer(
@@ -1276,7 +1273,7 @@ const captureLabel = async (dir: string, log: (line: string) => void): Promise<v
   await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (written) => {
     const { briefIndex, id, piece, text, ...brief } = written;
     const referenceDate = captureDateOf(briefIndex);
-    const prompt = buildCaptureLabelPrompt({ referenceDate, text });
+    const prompt = buildGeneralCapturePrompt({ referenceDate, text });
     const answerOnce = async (): Promise<unknown> => {
       try {
         const answer = await labeller.model.generateJson({ jsonSchema: undefined, prompt });

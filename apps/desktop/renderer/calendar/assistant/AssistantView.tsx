@@ -1,11 +1,6 @@
+import { type CaptureSource, guideNames, type Heard, type ModelStatus } from '@calendar/ai';
 import {
-  type AssistantModelState,
-  type CaptureSource,
-  guideNames,
-  type Heard,
-  type ModelStatus,
-} from '@calendar/ai';
-import {
+  type Assistant,
   changedLine,
   containerNames,
   draftContainers,
@@ -215,11 +210,8 @@ export function AssistantView({
 }: {
   /** The view is the one on show: it takes the focus and follows its newest row only then. */
   readonly active: boolean;
-  /** The Assistant's own model: where it stands, and the status that says whether it answers. */
-  readonly availability: {
-    readonly state: AssistantModelState | undefined;
-    readonly status: ModelStatus | null;
-  };
+  /** The Assistant: the model it asks, and the status that says whether it answers. */
+  readonly availability: Assistant;
   /** Above the conversation: the lesson's frame. */
   readonly banner?: ReactNode;
   readonly calendars: ReadonlyArray<CalendarInfo>;
@@ -371,8 +363,8 @@ export function AssistantView({
         >
           {banner}
           {/* The lesson's banner offers the model in the demo; the notice would say it twice. */}
-          {unavailable && availability.state && demo === undefined ? (
-            <AssistantModelNotice state={availability.state} />
+          {unavailable && demo === undefined ? (
+            <AssistantModelNotice assistant={availability} />
           ) : null}
           {!started && demo !== undefined && !saying ? (
             <div
@@ -472,7 +464,7 @@ export function AssistantView({
 
       <AssistantInput
         demo={demo}
-        fieldCopy={assistantFieldCopy(availability.state)}
+        fieldCopy={assistantFieldCopy(availability)}
         hasDrafts={drafts.length > 0}
         inputRef={inputRef}
         onCapture={onCapture}

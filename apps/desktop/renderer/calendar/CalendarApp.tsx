@@ -67,7 +67,7 @@ import {
   useState,
 } from 'react';
 import { backend } from '../backend.ts';
-import { desktopAssistantModel } from '../ai/assistantModel.ts';
+import { useAssistant } from '../ai/assistantModel.ts';
 import { desktopTextRecognizer } from '../ai/desktopTextRecognizer.ts';
 import { Dialog, isDialogOpen, openDialogCount } from '../Dialog.tsx';
 import { NoticeStack } from '../NoticeStack.tsx';
@@ -405,8 +405,9 @@ function CalendarBody({
   };
   // Several events found: the same thread, with a draft each (the review
   // list the dialog used to show), and its warning when some may be missing.
+  const { jobs } = useAssistant();
   const capture = useCaptureModel({
-    model: desktopAssistantModel,
+    capture: jobs.capture,
     onMany: (prefills, missingNote, notes) =>
       openThread(
         prefills.map((prefill) => ({ kind: 'event', prefill })),

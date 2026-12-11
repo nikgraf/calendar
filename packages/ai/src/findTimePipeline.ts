@@ -1,26 +1,18 @@
-import { parseFindTime } from './findTime.ts';
-import type { LanguageModel } from './model.ts';
 import { Effect } from 'effect';
 import {
   type EventRecord,
   findFreeSlots,
   plainDateToUtcMs,
-  Temporal,
   type BackendClient,
   type FindSlotsConstraints,
   type FreeSlot,
 } from '@calendar/core';
 
-export interface FindTimeOutcome {
-  readonly slots: ReadonlyArray<FreeSlot>;
-  readonly title?: string | undefined;
-}
-
 /**
  * The search half of find-a-time, no model involved: the backend supplies
  * the assembled event window and the pure solver lists the free slots.
- * The event form's finder runs this from its presets; a parsed phrase
- * (`parseFindTime`) feeds the same constraints.
+ * The event form's finder runs this from its presets; a sentence read
+ * by a model (a `FinderReader`) feeds the same constraints.
  */
 export const findSlotsFor = async (
   backend: BackendClient,
@@ -69,23 +61,3 @@ export const findSlotsFor = async (
     timeZone,
   });
 };
-
-/**
- * The whole find-a-time pipeline: the model parses the constraint
- * sentence, then `findSlotsFor` searches. Each stage stays independently
- * testable.
- */
-export const makeFindSlots =
-  (model: LanguageModel, backend: BackendClient, timeZone: string) =>
-  async (phrase: string): Promise<FindTimeOutcome | { readonly reason: string }> => {
-    const referenceDate = Temporal.Now.plainDateISO(timeZone).toString();
-    const parsed = await parseFindTime(model, { phrase, referenceDate, timeZone });
-    if (parsed.kind === 'rejected') {
-      return { reason: parsed.reason };
-    }
-    const slots = await findSlotsFor(backend, parsed.constraints, timeZone);
-    if ('reason' in slots) {
-      return slots;
-    }
-    return { slots, ...(parsed.title === undefined ? {} : { title: parsed.title }) };
-  };

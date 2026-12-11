@@ -199,13 +199,9 @@ was written; re-verify before starting one.
       `docs/decisions.md` → AI) — a copy made from an answer takes no
       guests; deleting or completing what an answer found is a tap on
       its row, not words.
-- [ ] Served-model follow-ups (shipped in #184, #405 and #408,
-      `docs/decisions.md` → AI) — a served model now answers only find
-      a time until the Assistant's model is here (capture moved to that
-      model in #421). Then: removing Apple's model and the served one
-      altogether once find a time no longer needs them; until then, the
-      model's own context from Ollama's `/api/show` instead of the fixed
-      `num_ctx`.
+- [ ] Model server follow-ups (`docs/decisions.md` → AI, "The
+      Assistant's model, or a server you choose") — the model's own
+      context from Ollama's `/api/show` instead of the fixed `num_ctx`.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.

@@ -140,15 +140,13 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('capture bench', () => {
         }
         return;
       }
-      // Served models only: Apple's model never reads the job's prompt.
-      const available = await benchProviders(undefined, log);
+      const available = benchProviders();
       if (available.length === 0) {
         log('No model to bench: name a served model (MODEL_BENCH_OPENAI, MODEL_BENCH_OLLAMA).');
       }
       for (const provider of available) {
         const recorded = recording(provider.model);
-        const model =
-          provider.around === undefined ? recorded.model : provider.around(recorded.model);
+        const { model } = recorded;
         const reports: Array<CaptureCaseReport> = [];
         for (const captureCase of cases) {
           const started = Date.now();

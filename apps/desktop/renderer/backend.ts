@@ -23,8 +23,8 @@ export interface PrivacyState {
   readonly visibleUntil?: number;
 }
 
-/** Which model answers the AI features (electron/modelProvider.ts). */
-export type ModelProviderKind = 'apple' | 'ollama' | 'openai';
+/** Which model the Assistant asks: its own, or a server (electron/modelProvider.ts). */
+export type ModelProviderKind = 'ollama' | 'openai' | 'own';
 
 /** The provider as Settings shows it: whether a key is set, never the key. */
 export interface ModelProviderView {
@@ -34,7 +34,7 @@ export interface ModelProviderView {
   readonly model: string;
 }
 
-/** The model's status with who answered and, for a served model, where. */
+/** The chosen server's status and where it is; `own` when no server is chosen. */
 export interface ModelStatusReply {
   readonly detail?: string;
   readonly endpoint?: string;
@@ -102,7 +102,7 @@ declare global {
       ) => Promise<{ codes: ReadonlyArray<string>; error?: string }>;
       contactsStatus: () => Promise<string>;
       logError?: (text: string) => void;
-      /** `think`: a served model may reason first (find a time); Apple's model ignores it. */
+      /** Asks the chosen server; `think`: it may reason first (find a time). */
       modelGenerate: (schema: unknown, prompt: string, think: boolean) => Promise<{ json: string }>;
       modelHelperStatus: () => Promise<{ helper: boolean }>;
       modelPrepareSpeech: (

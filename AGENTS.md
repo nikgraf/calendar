@@ -8,12 +8,14 @@ APIs with syncToken (events) and updatedMin-watermark (tasks) polling
 plus an offline-tolerant pending-op queue. The editor's Assistant reads
 what is said with a model of the app's own (a fine-tuned Qwen3.5 0.8B,
 downloaded once when asked for, run by llama.cpp: llama.rn on the iPhone,
-a bundled `llama-server` on the Mac), which then also runs find a time,
-Ask your calendar (a question the model plans and code answers) and
-capture (the events in a shared text, or in what Vision reads off a
-photo). Apple's on-device AI (Foundation Models + SpeechAnalyzer +
-Vision) powers find-a-time until then, dictation and text recognition.
-Search uses no model: a text index over everything stored.
+a bundled `llama-server` on the Mac), which also runs find a time, Ask
+your calendar (a question the model plans and code answers) and capture
+(the events in a shared text, or in what Vision reads off a photo). One
+choice per device sends all four jobs to a model server instead (Ollama
+or an OpenAI-compatible endpoint), asked with general prompts. Apple's
+language model is not used; Apple's SpeechAnalyzer and Vision do
+dictation and text recognition. Search uses no model: a text index over
+everything stored.
 
 This file is read whole by every agent; Codex stops at 32 KB
 (`scripts/agentsSize.test.ts` fails past 30 KB). Keep each rule to what
@@ -44,8 +46,11 @@ to do and where it lives; the mechanism goes in the doc under Deep docs.
   model's release (`assistantModel.ts`) and Parakeet's
   (`parakeetModel.ts`, `parakeetStore.ts`); `assistantFlow.ts`; the
   find-time, capture (`tunedCapture.ts`, `parseCapture.ts`), Ask
-  (`tunedAsk.ts`) and search-date pipelines; the deterministic fixture
-  model both e2e suites run on. Pure TS; adapters live in the apps. Its
+  (`tunedAsk.ts`) and search-date pipelines; the general prompts a model
+  server is asked (`general*.ts`, shared with the bench and the training
+  data), the four jobs as one set (`assistantJobs.ts`: `tunedJobs` /
+  `generalJobs`) and the server request (`served.ts`); the deterministic
+  fixture model both e2e suites run on. Pure TS; adapters live in the apps. Its
   Swift sources (`swift/OcrBridge.swift`, `SpeechBridge.swift`,
   `ParakeetBridge.swift`) are symlinked like the bridges below.
 - `packages/reminders`, `apple-calendar`, `contacts`, `geo` — one seam
@@ -60,8 +65,9 @@ to do and where it lives; the mechanism goes in the doc under Deep docs.
 - `packages/agent` — the agent gateway's logic (desktop-only): grants
   (`AgentPolicy`), opaque refs, the tool contract, ask-first approvals,
   its own `agents.db`. `callTool` is the single entry point.
-- `packages/app-state` — `@effect/atom-react` atoms, React hooks and the
-  editor models both apps share.
+- `packages/app-state` — `@effect/atom-react` atoms, React hooks, the
+  editor models both apps share, and the Assistant's model choice
+  (`assistantChoice.ts`: which jobs a device asks, the server watch).
 - `apps/desktop` — Electron (Forge, vite, `vp pack`); rpc over an IPC
   frame channel; the Swift helper (`helper/`, over stdio, owned by
   `electron/helperProcess.ts`); macOS 27 is the floor of both, so neither
@@ -72,7 +78,8 @@ to do and where it lives; the mechanism goes in the doc under Deep docs.
 - `apps/ios` — Expo dev client on expo-router (`app/`: native tabs
   Calendar · Tasks · Search, Settings as a modal stack; `src/ui/EditorHost.tsx`
   owns every sheet); `@expo/ui` for native controls; zero-hop backend;
-  `@react-native-ai/apple` and llama.rn (`src/assistantRuntime.ts`);
+  llama.rn (`src/assistantRuntime.ts`) or a chosen model server
+  (`src/modelChoice.ts`: the key in the Keychain, sent only to its origin);
   local Expo modules under `modules/`; `expo-maps`.
 - `apps/web` — solunivo.com: Astro, static React, Tailwind on the brand
   tokens, one inline script; imports nothing from the packages. Its
@@ -294,8 +301,10 @@ the PR that learned it.
   design canvas is no reason to restyle shipped screens.
 - Never describe the app by comparison to another calendar product, or
   name one, anywhere in the repo.
-- Apple's on-device models are on their way out: their own paths get no
-  polish (name a gap and leave it), but keep them working.
+- No Apple language model: the Assistant's jobs run on its own model or
+  on a model server the person chose. Apple's SpeechAnalyzer and Vision
+  stay for dictation and text recognition; replacing them is not on the
+  backlog.
 - Build on a Google or EventKit behaviour only once verified (the
   "Verified …" sections of docs/google-sync-and-testing.md, or a live
   probe — ask Nik before the first live run). A series' semantics never

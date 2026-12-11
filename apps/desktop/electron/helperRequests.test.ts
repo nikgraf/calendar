@@ -43,9 +43,9 @@ describe('makeHelperRequests', () => {
     expect(helper.written.map((entry) => entry.method)).toEqual([
       'reminders.requestAccess',
       'geo.search',
-      'status',
+      'ping',
     ]);
-    helper.answer('status', { status: 'ready' });
+    helper.answer('ping', { ok: true });
     await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS);
     expect(helper.kills()).toBe(0);
 
@@ -64,7 +64,7 @@ describe('makeHelperRequests', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     await failed;
     // Two timeouts at once still send one probe.
-    expect(helper.written.filter((entry) => entry.method === 'status')).toHaveLength(1);
+    expect(helper.written.filter((entry) => entry.method === 'ping')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS);
     expect(helper.kills()).toBe(1);
   });

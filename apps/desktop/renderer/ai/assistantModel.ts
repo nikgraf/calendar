@@ -1,50 +1,79 @@
 import {
   type AssistantModelState,
-  type FinderReader,
+  generalJobs,
   type LanguageModel,
   type ModelStatus,
-  rulesFinder,
+  type ServedProblem,
+  serverFieldCopy,
   statusOf,
-  tunedFinder,
+  tunedJobs,
 } from '@calendar/ai';
+import {
+  type Assistant,
+  assistantOf,
+  createServerWatch,
+  readingOf,
+  type ServerReading,
+} from '@calendar/app-state';
+import { isOneOf } from '@calendar/core';
 import { useSyncExternalStore } from 'react';
-import { desktopLanguageModel } from './desktopModel.ts';
+import type { ModelProviderView, ModelStatusReply } from '../backend.ts';
+import { onWindowFocus } from './modelFocus.ts';
 
 /**
- * The Assistant's own model as this window sees it (electron/assistantModel/):
- * where it stands, followed over `onAssistantModel`, and the
- * `LanguageModel` the Assistant's tuned reader asks. Find a time asks it
- * too once it is here (`useFinder`), and Ask your calendar (`useAskMode`)
- * and capture (`CalendarApp`) only it; Apple's model and a served one stay
- * `desktopLanguageModel`, for find a time until then.
+ * The Assistant as this window has it: the model chosen in Settings › AI
+ * Model (electron/modelProvider.ts) — its own, downloaded once
+ * (electron/assistantModel/), or a model server — where that model
+ * stands, and the Assistant's four jobs on it (`useAssistant`): phrases
+ * in the editor, find a time, Ask your calendar and capture. Its own
+ * model is asked the tuned prompts; a server, the general ones.
  */
 
-let state: AssistantModelState | undefined;
-const listeners = new Set<() => void>();
-let following = false;
-
-const follow = () => {
-  if (following) {
-    return;
-  }
-  following = true;
-  window.calendarBridge.onAssistantModel((next) => {
-    state = next;
+/** Something main reports, kept for this window, with the components that read it. */
+const store = <T>(start: (set: (next: T) => void) => void) => {
+  let value: T | undefined;
+  let started = false;
+  const listeners = new Set<() => void>();
+  const set = (next: T) => {
+    value = next;
     for (const listener of listeners) {
       listener();
     }
-  });
+  };
+  return {
+    get: () => value,
+    start: () => {
+      if (!started) {
+        started = true;
+        start(set);
+      }
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 };
 
-const subscribe = (listener: () => void) => {
-  follow();
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
+/** A store's subscription for `useSyncExternalStore`, which starts it on first use. */
+const subscribing =
+  (target: {
+    readonly start: () => void;
+    readonly subscribe: (listener: () => void) => () => void;
+  }) =>
+  (listener: () => void) => {
+    target.start();
+    return target.subscribe(listener);
+  };
 
-/** Where the Assistant's model stands; undefined until main has answered. */
+const ownState = store<AssistantModelState>((set) => {
+  window.calendarBridge.onAssistantModel(set);
+});
+const subscribeOwn = subscribing(ownState);
+
+/** Where the Assistant's own model stands; undefined until main has answered. */
 export const useAssistantModelState = (): AssistantModelState | undefined =>
-  useSyncExternalStore(subscribe, () => state);
+  useSyncExternalStore(subscribeOwn, ownState.get);
 
 /** The status the Assistant shows: the test model counts as ready; null until known. */
 export const assistantStatusOf = (current: AssistantModelState | undefined): ModelStatus | null =>
@@ -54,9 +83,121 @@ export const assistantStatusOf = (current: AssistantModelState | undefined): Mod
       ? 'ready'
       : statusOf(current);
 
-/** Fits the Assistant's field while its model is not on this Mac. */
-export const assistantFieldCopy = (current: AssistantModelState | undefined): string => {
-  switch (current?.kind) {
+const desktopAssistantModel: LanguageModel = {
+  generateJson: async ({ prompt }) => {
+    const result = await window.calendarBridge.assistantGenerate(prompt);
+    return JSON.parse(result.json) as unknown;
+  },
+  status: async () => {
+    ownState.start();
+    const current = ownState.get() ?? (await window.calendarBridge.assistantState());
+    return assistantStatusOf(current) ?? 'not-ready';
+  },
+};
+
+const choice = store<ModelProviderView>((set) => {
+  let changed = false;
+  window.calendarBridge.onModelProviderChanged((view) => {
+    changed = true;
+    set(view);
+  });
+  void window.calendarBridge.modelProviderGet().then((view) => {
+    // A change that arrived meanwhile is newer than this reply.
+    if (!changed) {
+      set(view);
+    }
+  });
+});
+const subscribeChoice = subscribing(choice);
+
+/** The model chosen in Settings › AI Model; undefined until main has answered. */
+export const useModelChoice = (): ModelProviderView | undefined =>
+  useSyncExternalStore(subscribeChoice, choice.get);
+
+const PROBLEMS: ReadonlyArray<ServedProblem> = [
+  'authRejected',
+  'endpointUnreachable',
+  'modelMissing',
+];
+
+/** Main's status reply as a reading of the server it was for; none while the own model is chosen. */
+export const replyReading = (reply: ModelStatusReply): ServerReading | undefined => {
+  if (reply.provider === 'own' || reply.endpoint === undefined) {
+    return undefined;
+  }
+  const server = { baseUrl: reply.endpoint, kind: reply.provider, model: reply.model ?? '' };
+  if (reply.status === 'ready') {
+    return readingOf(server, { status: 'ready' });
+  }
+  return readingOf(server, {
+    problem: isOneOf(PROBLEMS, reply.detail) ? reply.detail : 'endpointUnreachable',
+    status: 'unavailable',
+  });
+};
+
+const askStatus = async (): Promise<ModelStatusReply> => {
+  try {
+    return await window.calendarBridge.modelStatus();
+  } catch {
+    return { provider: 'own', status: 'unavailable' };
+  }
+};
+
+/**
+ * The chosen server's last reading, for every part of this window
+ * (`createServerWatch`): checked again when the window comes to the front
+ * and when the choice changes (`onWindowFocus`).
+ */
+const server = createServerWatch({
+  chosen: () => choice.get(),
+  read: async () => replyReading(await askStatus()),
+  start: (check) => {
+    onWindowFocus(check);
+  },
+});
+
+/**
+ * A model server the Assistant asks (main's `model:generate`); its status
+ * is a check of the server, which every screen then reads (`take`), and a
+ * question that failed checks it again: a server that stopped answering
+ * shows as such everywhere, not only to the job that asked.
+ */
+const servedModel: LanguageModel = {
+  generateJson: async ({ jsonSchema, prompt, think }) => {
+    try {
+      const result = await window.calendarBridge.modelGenerate(jsonSchema, prompt, think === true);
+      return JSON.parse(result.json) as unknown;
+    } catch (error) {
+      server.check();
+      throw error;
+    }
+  },
+  status: async () => {
+    const reading = replyReading(await askStatus());
+    server.take(reading);
+    return reading?.status ?? 'unavailable';
+  },
+};
+
+const JOBS = { own: tunedJobs(desktopAssistantModel), served: generalJobs(servedModel) };
+
+/** The Assistant as this window has it now (`assistantOf`). */
+export const useAssistant = (): Assistant => {
+  const state = useAssistantModelState();
+  return assistantOf({
+    chosen: useModelChoice(),
+    jobs: JOBS,
+    own: { state, status: assistantStatusOf(state) },
+    reading: useSyncExternalStore(server.subscribe, server.get),
+  });
+};
+
+/** Fits the Assistant's field while its model cannot answer. */
+export const assistantFieldCopy = (assistant: Assistant): string => {
+  if (assistant.kind === 'served') {
+    return serverFieldCopy(assistant.problem);
+  }
+  switch (assistant.state?.kind) {
     case 'downloading':
     case 'verifying':
       return 'The Assistant will be available soon';
@@ -72,39 +213,3 @@ export const assistantFieldCopy = (current: AssistantModelState | undefined): st
       return 'The Assistant needs its model';
   }
 };
-
-export const desktopAssistantModel: LanguageModel = {
-  generateJson: async ({ prompt }) => {
-    const result = await window.calendarBridge.assistantGenerate(prompt);
-    return JSON.parse(result.json) as unknown;
-  },
-  status: async () => {
-    follow();
-    const current = state ?? (await window.calendarBridge.assistantState());
-    return assistantStatusOf(current) ?? 'not-ready';
-  },
-};
-
-/** Find a time on a model: how a sentence is read, and the model whose status says whether it can be now. */
-export interface FinderChoice {
-  readonly finder: FinderReader;
-  readonly model: LanguageModel;
-}
-
-const ON_ASSISTANT: FinderChoice = {
-  finder: tunedFinder(desktopAssistantModel),
-  model: desktopAssistantModel,
-};
-const WITH_RULES: FinderChoice = {
-  finder: rulesFinder(desktopLanguageModel),
-  model: desktopLanguageModel,
-};
-
-/**
- * How find a time reads a sentence on this Mac: with the Assistant's
- * model once it is here (the test model too), so the words stay on the
- * Mac; until then with Apple's or the served model, held to the words by
- * the rules.
- */
-export const useFinder = (): FinderChoice =>
-  assistantStatusOf(useAssistantModelState()) === 'ready' ? ON_ASSISTANT : WITH_RULES;

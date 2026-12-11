@@ -1,14 +1,15 @@
-import { FLOW_DOWNLOADS, FLOW_MODELS, type FlowModel, flowSteps, sizeLabel } from '@calendar/ai';
+import { FLOW_MODELS, type FlowModel, flowDownloads, flowSteps, sizeLabel } from '@calendar/ai';
 import { StyleSheet, Text, View } from 'react-native';
+import { useModelChoice } from '../../modelChoice.ts';
 import { type ThemeColors, useStyles } from '../theme.ts';
 
 /**
  * How the Assistant works, as steps down a rail: what is said, the speech
- * model, the phrases model, the card to save (`flowSteps`). A step that
- * runs on a download carries that model's size (and "optional" for the
- * speech model). `compact` for the Create
- * lesson's "How it works", with where the downloads come from under it
- * (Settings › Assistant says that in its footer); full size there.
+ * model, the phrases model (or the model server chosen), the card to save
+ * (`flowSteps`). A step that runs on a download carries that model's size
+ * (and "optional" for the speech model). `compact` for the Create lesson's
+ * "How it works", with where the downloads come from under it (Settings ›
+ * Assistant says that in its footer); full size there.
  */
 export function AssistantFlow({
   compact = false,
@@ -19,7 +20,9 @@ export function AssistantFlow({
   sizes: Readonly<Record<FlowModel, number>>;
 }) {
   const styles = useStyles(makeStyles);
-  const steps = flowSteps('iPhone');
+  const choice = useModelChoice();
+  const server = choice.kind === 'own' ? undefined : choice.baseUrl;
+  const steps = flowSteps('iPhone', server);
   return (
     <View accessibilityRole="list" testID="assistant-flow">
       {steps.map((step, index) => {
@@ -57,7 +60,9 @@ export function AssistantFlow({
         );
       })}
       {compact ? (
-        <Text style={[styles.text, styles.textCompact, styles.note]}>{FLOW_DOWNLOADS}</Text>
+        <Text style={[styles.text, styles.textCompact, styles.note]}>
+          {flowDownloads(server !== undefined)}
+        </Text>
       ) : null}
     </View>
   );

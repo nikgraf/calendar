@@ -12,7 +12,6 @@ import {
   getModelProvider,
   providerGenerate,
   providerStatus,
-  servedModelActive,
   setModelProvider,
   testModelProvider,
 } from './modelProvider.ts';
@@ -21,10 +20,10 @@ import {
  * Exposes the model seam to the renderer over plain preload IPC — model
  * calls are a window-level concern, not calendar data, so they stay off
  * the rpc seam by design. `model:generate` and `model:status` go to the
- * active provider (modelProvider.ts): the Swift helper's Foundation
- * Models by default, or a model served over HTTP; dictation and text
- * recognition always go to the helper. The process itself lives in
- * helperProcess.ts.
+ * model server chosen in Settings › AI Model (modelProvider.ts), when one
+ * is; the Assistant's own model answers over `assistant:*`
+ * (assistantModel/). Dictation and text recognition always go to the
+ * helper. The process itself lives in helperProcess.ts.
  */
 /**
  * Input bounds for the renderer-facing handlers. `privacy:set` allowlists
@@ -32,8 +31,12 @@ import {
  * unbounded audio payload — straight onto the helper's stdin.
  */
 const MAX_SCHEMA_CHARS = 64_000;
-/** Room for find a time's prompt, the one asked here, many times over. */
-const MAX_PROMPT_CHARS = 20_000;
+/**
+ * Room for the longest prompt a server is asked: capture's, with up to
+ * 4,000 characters of pasted text, or a phrase with its draft and the
+ * turns before.
+ */
+const MAX_PROMPT_CHARS = 40_000;
 /** One block of the microphone: the renderer sends 100 ms (3,200 bytes); a second is plenty. */
 const MAX_AUDIO_BLOCK_BYTES = 32_000;
 /** ~18 MB of image: a full Retina screenshot as PNG is a few. */
@@ -45,9 +48,9 @@ const isSecondLanguage = (value: unknown): value is string =>
 
 /**
  * CALENDAR_MODEL=fixture (the e2e harness): the deterministic model and
- * recognizer from @calendar/ai answer in place of any provider, after the
- * same validation, so preload and IPC stay on the tested path while a run
- * no longer depends on the machine having Apple Intelligence.
+ * recognizer from @calendar/ai answer in place of a chosen server, after
+ * the same validation, so preload and IPC stay on the tested path while a
+ * run depends on no server.
  */
 const fixture =
   process.env['CALENDAR_MODEL'] === 'fixture'
@@ -57,45 +60,39 @@ const fixture =
 const invalid = (what: string): Promise<never> =>
   Promise.reject(new Error(`model: invalid ${what}`));
 
-/** The helper's status, or what its absence means (no binary, a crash): the renderer maps both. */
-const appleStatus = async (): Promise<{ detail?: string; status: string }> => {
-  try {
-    const reply = await callHelper('status');
-    const detail = isRecord(reply) ? reply['detail'] : undefined;
-    const status = isRecord(reply) ? reply['status'] : undefined;
-    return {
-      ...(typeof detail === 'string' ? { detail } : {}),
-      // Anything but 'ready' reads as unavailable (`providerStatus`).
-      status: typeof status === 'string' ? status : 'unavailable',
-    };
-  } catch {
-    return { detail: 'helperUnavailable', status: 'unavailable' };
-  }
-};
-
 export const registerModelHelper = (): void => {
   ipcMain.handle('model:status', async () => {
     if (fixture) {
-      return { provider: 'apple', status: 'ready' };
+      // The fixture stands in for any server chosen, ready at once.
+      const { baseUrl, kind, model } = getModelProvider();
+      return kind === 'own'
+        ? { provider: 'own', status: 'unavailable' }
+        : { endpoint: baseUrl, model, provider: kind, status: 'ready' };
     }
-    return providerStatus(appleStatus);
+    return providerStatus();
   });
-  // The helper itself, whatever provider answers generation: dictation and
-  // text recognition are its alone, so their support is read here. The
-  // reply is only whether the binary answered: SpeechAnalyzer needs the
-  // helper, not Apple Intelligence, so the model's availability never
-  // reaches dictation's support check.
+  // The helper itself, whatever model the Assistant asks: dictation and
+  // text recognition are its alone, so their support is read here — only
+  // whether the binary answered (no binary, a crash).
   ipcMain.handle('model:helper-status', async () => {
     if (fixture) {
       return { helper: true };
     }
-    const apple = await appleStatus();
-    return { helper: apple.detail !== 'helperUnavailable' };
+    try {
+      await callHelper('ping');
+      return { helper: true };
+    } catch {
+      return { helper: false };
+    }
   });
   ipcMain.handle(
     'model:generate',
     async (_event, schema: unknown, prompt: unknown, think: unknown) => {
-      if (!isRecord(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS) {
+      // No schema is a question whose prompt spells the answer out (Ask, capture).
+      if (
+        schema !== undefined &&
+        (!isRecord(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS)
+      ) {
         return invalid('schema');
       }
       if (typeof prompt !== 'string' || prompt.length > MAX_PROMPT_CHARS) {
@@ -109,10 +106,7 @@ export const registerModelHelper = (): void => {
           json: JSON.stringify(await fixture.model.generateJson({ jsonSchema: schema, prompt })),
         };
       }
-      if (servedModelActive()) {
-        return providerGenerate(schema, prompt, { think: think === true });
-      }
-      return callHelper('generateJson', { prompt, schema });
+      return providerGenerate(schema, prompt, { think: think === true });
     },
   );
   ipcMain.handle('model:prepare-speech', async (_event, locale: unknown, other: unknown) => {

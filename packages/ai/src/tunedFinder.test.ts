@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { LanguageModel, ModelStatus } from './model.ts';
-import {
-  buildTunedFinderPrompt,
-  tunedFinder,
-  tunedFinderAnswer,
-  tunedFindTime,
-} from './tunedFinder.ts';
+import { buildTunedFinderPrompt, tunedFinder, tunedFinderAnswer } from './tunedFinder.ts';
 
 // A Friday; every date below is relative to it.
 const TODAY = '2026-11-13';
@@ -69,7 +64,7 @@ describe('tunedFinderAnswer', () => {
   });
 });
 
-describe('tunedFindTime', () => {
+describe('tunedFinder', () => {
   const input = {
     fallbackDurationMinutes: 45,
     phrase: 'an hour tomorrow',
@@ -83,7 +78,7 @@ describe('tunedFindTime', () => {
       windowEndDate: '2026-11-14',
       windowStartDate: '2026-11-14',
     });
-    await expect(tunedFindTime(model, input)).resolves.toEqual({
+    await expect(tunedFinder(model)(input)).resolves.toEqual({
       constraints: {
         durationMinutes: 60,
         windowEndDate: '2026-11-14',
@@ -106,7 +101,7 @@ describe('tunedFindTime', () => {
 
   it('reads only what has its type, as an answer without a schema may not', async () => {
     const { model } = modelOf({ daysOfWeek: 2, earliestTime: 9, title: 5 });
-    await expect(tunedFindTime(model, input)).resolves.toEqual({
+    await expect(tunedFinder(model)(input)).resolves.toEqual({
       constraints: { durationMinutes: 45, windowEndDate: '2026-11-19', windowStartDate: TODAY },
       kind: 'parsed',
     });
@@ -114,20 +109,20 @@ describe('tunedFindTime', () => {
 
   it('searches the finder’s own length for an answer of none', async () => {
     const { model } = modelOf({ durationMinutes: 0 });
-    await expect(tunedFindTime(model, input)).resolves.toMatchObject({
+    await expect(tunedFinder(model)(input)).resolves.toMatchObject({
       constraints: { durationMinutes: 45 },
     });
   });
 
   it('turns down an answer that is no object, a failed call, and empty words', async () => {
-    await expect(tunedFindTime(modelOf('soon').model, input)).resolves.toMatchObject({
+    await expect(tunedFinder(modelOf('soon').model)(input)).resolves.toMatchObject({
       kind: 'rejected',
     });
-    await expect(tunedFindTime(modelOf(new Error('gone')).model, input)).resolves.toMatchObject({
+    await expect(tunedFinder(modelOf(new Error('gone')).model)(input)).resolves.toMatchObject({
       kind: 'rejected',
     });
     const { asked, model } = modelOf({});
-    await expect(tunedFindTime(model, { ...input, phrase: '  ' })).resolves.toMatchObject({
+    await expect(tunedFinder(model)({ ...input, phrase: '  ' })).resolves.toMatchObject({
       kind: 'rejected',
     });
     expect(asked).toEqual([]);
@@ -135,7 +130,7 @@ describe('tunedFindTime', () => {
 
   it('asks nothing of a model that is not ready, and says so', async () => {
     const { asked, model } = modelOf({}, 'not-ready');
-    await expect(tunedFindTime(model, input)).rejects.toMatchObject({
+    await expect(tunedFinder(model)(input)).rejects.toMatchObject({
       _tag: 'ModelUnavailableError',
     });
     expect(asked).toEqual([]);

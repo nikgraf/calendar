@@ -25,7 +25,6 @@
     "@effect/sql-sqlite-react-native": "catalog:",
     "@expo/ui": "~58.1.0",
     "@op-engineering/op-sqlite": "18.2.5",
-    "@react-native-ai/apple": "^0.13.0",
     "@react-native-community/datetimepicker": "9.2.2",
     "effect": "catalog:",
     "expo": "~58.1.1",

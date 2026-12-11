@@ -243,17 +243,19 @@ describe('readAnswer and rescoreFinder', () => {
     text: 'Find some time',
   };
 
-  it('fills a length the model left out with the finder’s own, without the rules too', () => {
-    const arms = readAnswer({}, unsaid, FRIDAY);
-    expect(arms.rules.failed).toEqual([]);
-    expect(arms.raw.failed).toEqual([]);
-    // Something that is no answer is refused in both arms.
+  it('fills a length the model left out with the finder’s own', () => {
+    expect(readAnswer({}, unsaid, FRIDAY).raw.failed).toEqual([]);
+    // Something that is no answer is refused.
     expect(readAnswer(undefined, unsaid, FRIDAY).raw.failed).toHaveLength(4);
   });
 
-  it('holds the Assistant’s own model to leaving an unsaid length out', () => {
+  it('holds a model to leaving an unsaid length out, but for the word rules’ prompt', () => {
     const length = { durationMinutes: 30 };
+    // Asked the word rules' prompt (a report from before), the schema had the model write one.
     expect(readAnswer(length, unsaid, FRIDAY).raw.failed).toEqual([]);
+    expect(readAnswer(length, unsaid, FRIDAY, { pipeline: 'general' }).raw.failed).toEqual([
+      'duration',
+    ]);
     expect(readAnswer(length, unsaid, FRIDAY, { pipeline: 'tuned' }).raw.failed).toEqual([
       'duration',
     ]);
@@ -378,7 +380,7 @@ describe('formatFinderReport and compareFinderReports', () => {
       pipeline: 'tuned',
     });
     const text = compareFinderReports(before, after);
-    expect(text).toContain('   vs old0000 (2026-11-12T09:00): rules 0/2 → 2/2, raw 0/2 → 2/2');
+    expect(text).toContain('   vs old0000 (2026-11-12T09:00): raw 0/2 → 2/2');
     expect(text).toContain('   asked differently: app → tuned');
     expect(text).toContain('   raw:\n   fixed: walk · 1 blind');
     expect(text).toContain('2 fixed, 0 broke: by chance alone p = 0.50');

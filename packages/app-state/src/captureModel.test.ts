@@ -1,4 +1,4 @@
-import type { LanguageModel, TextRecognizer } from '@calendar/ai';
+import { type LanguageModel, type TextRecognizer, tunedJobs } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   applyCaptureEvent,
@@ -27,8 +27,10 @@ const ahead = (days: number) => {
 
 const eventsOf = async (model: LanguageModel, source = { kind: 'text', text: 'mail' } as const) => {
   const events: Array<CaptureEvent> = [];
-  await runCapture({ model, recognizer, timeZone: TIME_ZONE }, source, (event) =>
-    events.push(event),
+  await runCapture(
+    { capture: tunedJobs(model).capture, recognizer, timeZone: TIME_ZONE },
+    source,
+    (event) => events.push(event),
   );
   return events;
 };

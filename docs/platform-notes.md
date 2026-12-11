@@ -404,38 +404,15 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   means no engine, not a bad file. Dictation is checked on a device or
   on the Mac.
 
-## On-device models
+## The Assistant's models
 
-- **`@react-native-ai/apple` 0.13 changed the native model API.**
-  `getModelInfo()` replaces `isAvailable()` and answers asynchronously
-  with an `availability` string. Call the native method with both optional
-  arguments (`undefined, undefined` for the defaults): React Native puts
-  its promise callbacks after the arguments actually passed.
-  `generateText()` returns `{ content,
-  usage }`, with text, reasoning and tool parts inside `content`;
-  `appleModel.ts` joins only the text parts before parsing JSON.
-- **The Mac's and the iPhone's Apple models differ.** At temperature 0 a
-  phrase got a short title on the Mac and the whole sentence on the
-  iPhone, and the bench scored 49 on the Mac against 55 on an iPhone 16:
-  a Mac score of Apple's model says nothing about the phone's. (The app's
-  own GGUF answers alike on both: bench README.)
-- **Apple's model can run for minutes.** On an iPhone, 6 of 70 phrases
-  ran into `appleModel.ts`'s 60 s timeout (`GENERATE_TIMEOUT_MS`), which
-  does not stop the generation: `@react-native-ai/apple` runs an
-  uncancelled `Task` and the app passes no `maxTokens`. Each runaway ran
-  70–80 s, and the next request waited 12–23 s behind it. On the Mac the
-  model ran past its context on 10 of 40 find-a-time sentences, after
-  about 170 s. A known gap while Apple's model still answers search,
-  capture and the find-a-time fallback.
-- **No warm-up prompt**: the first request to Apple's model must be a
-  real one. A made-up warm-up failed on the simulator with
-  `com.apple.SensitiveContentAnalysisML` error 15.
-- **"Apple Intelligence unavailable" on a Mac**: decisions.md has the
-  cause (Siri's language differs from the Mac's); `defaults read
-  com.apple.assistant.backedup` shows the "Session Language" and when it
-  changed.
-- **No adapters for Apple's model**: Foundation Models adapters are not
-  supported from OS 27 on (toolkit 26.0.0 was the last).
+- **A model server from the iPhone**: App Transport Security lets the app
+  reach plain http only on the local network (the Expo template's
+  `NSAllowsLocalNetworking`: `.local` names, IP addresses, unqualified
+  hosts); a server elsewhere needs https, which Settings › Assistant
+  says. The first request to a host on the network asks for Local
+  Network access (`NSLocalNetworkUsageDescription` in `app.json`); the
+  simulator never asks and reaches the Mac at `localhost`.
 - **llama.rn's answers and calls** (`openModel.ts` handles the first):
   `completion().text` begins with the chat template's
   `<|im_start|>assistant`, and with no grammar `content` comes back as

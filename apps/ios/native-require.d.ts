@@ -5,7 +5,6 @@
 // Overloads on a string literal take precedence over Metro's `any` one.
 declare namespace NodeJS {
   interface Require {
-    (path: '@react-native-ai/apple'): typeof import('@react-native-ai/apple');
     (path: 'expo-background-task'): typeof import('expo-background-task');
     (path: 'expo-camera'): typeof import('expo-camera');
     (path: 'expo-clipboard'): typeof import('expo-clipboard');

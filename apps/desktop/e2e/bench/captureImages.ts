@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildTunedCapturePrompt } from '@calendar/ai';
-import { servedAnswer } from '../../electron/servedRequest.ts';
+import { buildTunedCapturePrompt, servedAnswer } from '@calendar/ai';
 import {
   captureAsk,
   type CaptureCase,

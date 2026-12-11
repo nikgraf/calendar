@@ -1,7 +1,15 @@
-import { type AskTurn, tunedAskAnswer } from '@calendar/ai';
+import type { LanguageModel } from './model.ts';
+import {
+  type AskQuestion,
+  type AskReading,
+  type AskTurn,
+  askOn,
+  tunedAskAnswer,
+} from './tunedAsk.ts';
 
 /**
- * Ask your calendar as the teacher is asked it: the job spelled out (the
+ * Ask your calendar as a general model is asked it (the training data's
+ * teacher, and a model server the user picked): the job spelled out (the
  * tuned prompt only names it, `buildTunedAskPrompt`), the question, and
  * in a follow-up the question before it with its plan. The teacher
  * answers in the short form the Assistant's model is trained to write
@@ -59,7 +67,7 @@ const JOB = [
   'Answer with the JSON object only.',
 ].join('\n');
 
-export const buildAskLabelPrompt = ({
+export const buildGeneralAskPrompt = ({
   before,
   question,
 }: {
@@ -77,3 +85,7 @@ export const buildAskLabelPrompt = ({
           `Follow-up: ${question}`,
         ]),
   ].join('\n');
+
+/** One question (and the turn before it, for a follow-up) through a general model. */
+export const generalAsk = (model: LanguageModel, input: AskQuestion): Promise<AskReading> =>
+  askOn(model, buildGeneralAskPrompt)(input);
