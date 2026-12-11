@@ -1,6 +1,6 @@
 # Effect v4 notes
 
-Every `effect*` package is pinned exactly to **4.1.4** through the pnpm
+Every `effect*` package is pinned exactly to **4.2.1** through the pnpm
 catalog, and Dependabot ignores them: the modules this app leans on
 hardest (rpc, sql, http, reactivity) are still tagged `@stability
 unstable` and may break in a minor release, so every bump is a deliberate,
@@ -63,7 +63,7 @@ resolves the same `vitest` through the workspace override.
   `cause` field is `Schema.Defect()`.
 - JSON inside Effect code goes through Schema:
   `Schema.fromJsonString(schema)`. `Schema.UnknownFromJsonString` is
-  internal in 4.1.4 and missing from the types; use
+  internal in 4.2.1 and missing from the types; use
   `Schema.fromJsonString(Schema.Unknown)`.
 - `Schema.Class` instances spread cleanly (`X.make({ ...existing, field })`)
   — used everywhere for record updates.
