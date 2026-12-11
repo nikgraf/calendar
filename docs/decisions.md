@@ -148,6 +148,16 @@ was cut (pruned 2026-11-17).
 
 ## CI and dependencies
 
+- **The Google scenarios run on the fake too** (2026-12-11, #450) — the
+  live suite's scenarios ran only nightly, and the fake's own "other
+  device" shared nothing with them. Their other device (`OtherDevice`, was
+  `LiveScratch`) now sends the same REST calls over the app's HttpClient,
+  so every scenario runs in `pnpm test` on the fake and nightly on Google,
+  and fails on the fake at any answer it reports as unrecorded. Rejected:
+  a second, synchronous copy of the other device inside the fake. Open:
+  four steps run on Google only; the fake names the account the organizer
+  on every calendar until a probe records what `events.move` does to it.
+
 - **AGENTS.md fits what Codex reads** (2026-12-10, #445) — Codex reads
   only the first 32 KiB of `AGENTS.md`, and at 41.8 KB every Codex
   session missed its last sections. The file keeps each rule short and
