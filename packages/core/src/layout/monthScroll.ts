@@ -90,21 +90,38 @@ export const monthCellChips = (
 const GLIDE_ROWS = 12;
 
 /**
- * How the list goes to a month the title moved to by other means (the
- * arrows, Today, a picked day): it glides to the month's first row when
- * that is near, lands there at once when it is far, and is rebuilt around
- * the month when the list does not reach it.
+ * How the view was sent to a day: `align` (the arrows, Today) puts its
+ * month's first week on top; `reveal` (a picked day, a new item, a draft)
+ * moves the list only when that day's week is not on screen.
+ */
+export type MonthJumpKind = 'align' | 'reveal';
+
+/**
+ * How the list goes to a day the view was sent to: it stays when a
+ * `reveal`'s day is on screen already, glides to the month's first row
+ * when that is near, lands there at once when it is far, and is rebuilt
+ * around the month when the list does not reach it.
  */
 export type MonthScrollJump =
   | { readonly base: Temporal.PlainDate; readonly kind: 'rebuild'; readonly row: number }
-  | { readonly kind: 'glide' | 'land'; readonly row: number };
+  | { readonly kind: 'glide' | 'land'; readonly row: number }
+  | { readonly kind: 'stay' };
 
 export const monthScrollJump = (
   base: Temporal.PlainDate,
-  yearMonth: Temporal.PlainYearMonth,
+  day: Temporal.PlainDate,
+  how: MonthJumpKind,
+  /** Where the list is, in rows from the top (fractional while it moves). */
   fromRows: number,
+  /** The rows the screen shows whole. */
   rowsInView: number,
 ): MonthScrollJump => {
+  const dayRow = Math.floor(base.until(day).days / 7);
+  const top = Math.round(fromRows);
+  if (how === 'reveal' && dayRow >= top && dayRow < top + rowsInView) {
+    return { kind: 'stay' };
+  }
+  const yearMonth = Temporal.PlainYearMonth.from(day);
   if (!monthScrollFits(base, yearMonth, rowsInView)) {
     const rebuilt = monthScrollBase(yearMonth.toPlainDate({ day: 1 }));
     return { base: rebuilt, kind: 'rebuild', row: monthScrollRow(rebuilt, yearMonth) };

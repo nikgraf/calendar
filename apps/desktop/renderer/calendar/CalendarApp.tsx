@@ -241,7 +241,7 @@ function CalendarBody({
     focused,
     goToDay,
     goToday,
-    jumps,
+    jump,
     panByDays,
     range,
     scrollToDay,
@@ -913,7 +913,7 @@ function CalendarBody({
               drafts={drafts}
               events={events}
               focused={focused}
-              jumps={jumps}
+              jump={jump}
               listColorOf={listColorOf}
               onBirthdayClick={(birthday) => setViewBirthday(birthday)}
               onDraftClick={requestDraftFocus}

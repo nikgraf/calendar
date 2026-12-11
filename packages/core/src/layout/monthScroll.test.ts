@@ -15,6 +15,7 @@ import {
 
 const base = monthScrollBase(Temporal.PlainDate.from('2026-12-11'));
 const month = (iso: string) => Temporal.PlainYearMonth.from(iso);
+const day = (iso: string) => Temporal.PlainDate.from(iso);
 
 describe('month scroll', () => {
   it('numbers the weeks from a Monday ten years back', () => {
@@ -73,19 +74,41 @@ describe('month scroll', () => {
 
   it('glides to a near month, lands on a far one and rebuilds past the ends', () => {
     const december = monthScrollRow(base, month('2026-12'));
-    expect(monthScrollJump(base, month('2027-01'), december, 6)).toEqual({
+    expect(monthScrollJump(base, day('2027-01-20'), 'align', december, 6)).toEqual({
       kind: 'glide',
       row: december + 4,
     });
-    expect(monthScrollJump(base, month('2027-06'), december, 6)).toEqual({
+    expect(monthScrollJump(base, day('2027-06-02'), 'align', december, 6)).toEqual({
       kind: 'land',
       row: monthScrollRow(base, month('2027-06')),
     });
-    const jump = monthScrollJump(base, month('2040-03'), december, 6);
+    const jump = monthScrollJump(base, day('2040-03-10'), 'align', december, 6);
     expect(jump.kind).toBe('rebuild');
     if (jump.kind === 'rebuild') {
       expect(monthScrollWeek(jump.base, jump.row).toString()).toBe('2040-02-27');
       expect(monthScrollFits(jump.base, month('2040-03'), 6)).toBe(true);
     }
+  });
+
+  it('leaves a revealed day on screen where it is, and aligns its month otherwise', () => {
+    const december = monthScrollRow(base, month('2026-12'));
+    // Two weeks down, the screen shows Dec 14 – Jan 24 under December's title.
+    const scrolled = december + 2;
+    expect(monthScrollJump(base, day('2026-12-14'), 'reveal', scrolled, 6)).toEqual({
+      kind: 'stay',
+    });
+    expect(monthScrollJump(base, day('2027-01-24'), 'reveal', scrolled, 6)).toEqual({
+      kind: 'stay',
+    });
+    // Dec 11 is a row above: December goes back to its first week.
+    expect(monthScrollJump(base, day('2026-12-11'), 'reveal', scrolled, 6)).toEqual({
+      kind: 'glide',
+      row: december,
+    });
+    // Today and the arrows align even a month the screen shows.
+    expect(monthScrollJump(base, day('2026-12-15'), 'align', scrolled, 6)).toEqual({
+      kind: 'glide',
+      row: december,
+    });
   });
 });

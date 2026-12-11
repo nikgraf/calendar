@@ -172,6 +172,35 @@ describe('the calendar after creating an item', () => {
     expect(await app.cdp.evaluate(($) => $.text('[data-testid="toolbar-title"]'))).toBe(month);
   });
 
+  it('brings a new event back on screen after a scroll within the month', async () => {
+    await app.cdp.clickTestId('view-month');
+    const first = today.with({ day: 1 });
+    const topWeek = () =>
+      app.cdp.evaluate(($) => {
+        const top = $.el('[data-testid="month-scroller"]')?.scrollTop ?? 0;
+        return (
+          $.all('[data-testid="month-grid"] [data-week]').find(
+            (row) => Math.abs(row.offsetTop - top) < 1,
+          )?.dataset['week'] ?? null
+        );
+      });
+    const firstWeek = first.subtract({ days: first.dayOfWeek - 1 });
+    await expect.poll(topWeek).toBe(firstWeek.toString());
+    // One week down: the month's first week leaves the screen, its title stays.
+    const rowHeight = await app.cdp.evaluate(
+      ($) => $.el('[data-testid="month-grid"] [data-week]')?.getBoundingClientRect().height ?? 0,
+    );
+    const box = await app.cdp.locate('[data-testid="month-scroller"]');
+    await app.cdp.wheel(box.x, box.y, 0, rowHeight);
+    await expect.poll(topWeek).toBe(firstWeek.add({ days: 7 }).toString());
+    const month = titleFor('month', first, first, 'long');
+    expect(await app.cdp.evaluate(($) => $.text('[data-testid="toolbar-title"]'))).toBe(month);
+    await setEvent('First of the month', first);
+    await save();
+    await expect.poll(topWeek).toBe(firstWeek.toString());
+    expect(await app.cdp.evaluate(($) => $.text('[data-testid="toolbar-title"]'))).toBe(month);
+  });
+
   it.each(['leading', 'trailing', 'repeat'])(
     'keeps the month when an occurrence is in its %s outer row',
     async (padding) => {

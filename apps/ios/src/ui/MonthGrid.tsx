@@ -1,4 +1,4 @@
-import { useLatest, useShadedWeekdays } from '@calendar/app-state';
+import { type MonthJump, useLatest, useShadedWeekdays } from '@calendar/app-state';
 import {
   BIRTHDAY_ACCENT,
   type BirthdayOccurrence,
@@ -67,15 +67,15 @@ interface MonthData {
 /**
  * The month as one list of weeks that scrolls up and down (core
  * `monthScroll`): it settles on a week, its title follows the month in
- * view through `onShowMonth`, and a jump (the chevrons, Today, a picked
- * day) scrolls it to the focused month. Only the rows near the screen are drawn.
+ * view through `onShowMonth`, and a jump scrolls it to the focused day's
+ * month (core `monthScrollJump`). Only the rows near the screen are drawn.
  */
 export function MonthGrid({
   birthdays,
   colorOf,
   events,
   focused,
-  jumps,
+  jump,
   listColorOf,
   onSelectDay,
   onShowMonth,
@@ -89,8 +89,8 @@ export function MonthGrid({
   events: ReadonlyArray<EventRecord>;
   /** The titled day: its month is the one in view. */
   focused: Temporal.PlainDate;
-  /** Bumped each time the view is sent to `focused`: the list scrolls to its month. */
-  jumps: number;
+  /** The last time the view was sent to `focused`: the list moves to it (core `monthScrollJump`). */
+  jump: MonthJump;
   listColorOf: (task: TaskRecord) => string | undefined;
   onSelectDay: (date: Temporal.PlainDate) => void;
   /** Scrolling brought another month into view: it takes the title. */
@@ -127,32 +127,52 @@ export function MonthGrid({
   const onSelectDayLatest = useLatest(onSelectDay);
   const [selectDay] = useState(() => (date: Temporal.PlainDate) => onSelectDayLatest.current(date));
 
+  /** The title becomes the month the list shows at `rows` rows down. */
+  const report = (rows: number) => {
+    const inView = monthAtScroll(base, rows);
+    if (inView.toString() !== shown.current) {
+      shown.current = inView.toString();
+      onShowMonthLatest.current(inView);
+    }
+  };
+
   const jumpTo = useEffectEvent(() => {
-    shown.current = monthKey;
-    const rowsInView = Math.max(1, Math.ceil(viewHeight / ROW_HEIGHT));
-    const jump = monthScrollJump(base, month, position.current, rowsInView);
-    position.current = jump.row;
-    if (jump.kind === 'rebuild') {
-      glidingTo.current = null;
-      setList({ base: jump.base, row: jump.row });
+    const rowsInView = Math.max(1, Math.floor(viewHeight / ROW_HEIGHT));
+    const target = monthScrollJump(base, focused, jump.kind, position.current, rowsInView);
+    if (target.kind === 'stay') {
+      // The day is on screen: the title stays the month in view.
+      if (glidingTo.current === null) {
+        shown.current = '';
+        report(position.current);
+      }
       return;
     }
-    const offset = jump.row * ROW_HEIGHT;
+    shown.current = monthKey;
+    if (target.kind === 'rebuild') {
+      glidingTo.current = null;
+      position.current = target.row;
+      setList({ base: target.base, row: target.row });
+      return;
+    }
+    const offset = target.row * ROW_HEIGHT;
+    // Already there: no scroll would come to end the glide.
+    if (Math.abs(offset - position.current * ROW_HEIGHT) < 1) {
+      glidingTo.current = null;
+      return;
+    }
     glidingTo.current = offset;
     listRef.current?.scrollToOffset({
-      animated: jump.kind === 'glide' && !reduceMotion,
+      animated: target.kind === 'glide' && !reduceMotion,
       offset,
     });
   });
-  // Sent to the focused day: to its month's first row, also when the list
-  // already titles that month (Today after scrolling within it).
-  const handledJumps = useRef(jumps);
+  const handledJump = useRef(jump.count);
   useEffect(() => {
-    if (jumps !== handledJumps.current) {
-      handledJumps.current = jumps;
+    if (jump.count !== handledJump.current) {
+      handledJump.current = jump.count;
       jumpTo();
     }
-  }, [jumps]);
+  }, [jump.count]);
 
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offset = nativeEvent.contentOffset.y;
@@ -163,11 +183,7 @@ export function MonthGrid({
       }
       glidingTo.current = null;
     }
-    const inView = monthAtScroll(base, position.current);
-    if (inView.toString() !== shown.current) {
-      shown.current = inView.toString();
-      onShowMonthLatest.current(inView);
-    }
+    report(position.current);
   };
 
   // One pass over each kind for the days the navigation loads, not one per
@@ -244,6 +260,9 @@ export function MonthGrid({
           <WeekRow data={data} monday={monthScrollWeek(base, item).toString()} />
         )}
         scrollEventThrottle={16}
+        // The status bar's tap would send it to the list's first row, ten
+        // years back.
+        scrollsToTop={false}
         showsVerticalScrollIndicator={false}
         snapToInterval={ROW_HEIGHT}
         testID="month-list"

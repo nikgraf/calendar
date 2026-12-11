@@ -172,6 +172,14 @@ describe('the month view', () => {
     // on its way, so they land a month before this one.
     const previous = today.with({ day: 1 }).subtract({ months: 1 });
     await app.cdp.clickTestId('nav-prev');
+    // The second click once the first glide has left the week it started
+    // from: under way, as a rule (the glide takes 300 ms), so a report of a
+    // month it passes would make the second step start from there.
+    await app.cdp.waitUntil(($, left: string) => {
+      const top = $.el('[data-testid="month-scroller"]')?.scrollTop ?? 0;
+      const row = $.el(`[data-testid="month-grid"] [data-week="${left}"]`);
+      return row === null || Math.abs(row.offsetTop - top) >= 1;
+    }, firstWeek(next));
     await app.cdp.clickTestId('nav-prev');
     await resting(firstWeek(previous), monthTitle(previous));
   });

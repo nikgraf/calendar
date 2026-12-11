@@ -189,7 +189,7 @@ function CalendarBody({
     focused,
     goToDay,
     goToday,
-    jumps,
+    jump,
     panByDays,
     range,
     setFocused,
@@ -458,7 +458,7 @@ function CalendarBody({
           colorOf={colorOf}
           events={events}
           focused={focused}
-          jumps={jumps}
+          jump={jump}
           listColorOf={listColorOf}
           onSelectDay={(date) => {
             setFocused(date);

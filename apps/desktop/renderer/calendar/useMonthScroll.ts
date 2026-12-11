@@ -1,4 +1,4 @@
-import { useLatest } from '@calendar/app-state';
+import { type MonthJump, useLatest } from '@calendar/app-state';
 import {
   MONTH_SCROLL_ROWS,
   monthAtScroll,
@@ -13,8 +13,8 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 export const MONTH_ROWS_IN_VIEW = 6;
 /** Rows drawn above and below the viewport, so a glide never shows a gap. */
 const OVERSCAN_ROWS = 3;
-/** A row never shrinks below a day number and two chips. */
-const MIN_ROW_PX = 64;
+/** A row never shrinks below a day number and two chips (`MonthView`'s 29 + 2 × 18). */
+const MIN_ROW_PX = 65;
 
 // A glide to a month: quick for the next one, longer the farther it goes.
 const GLIDE_BASE_MS = 240;
@@ -22,6 +22,8 @@ const GLIDE_ROW_MS = 12;
 const GLIDE_MAX_MS = 400;
 /** Quiet after the last scroll that counts as the list at rest. */
 const SCROLL_REST_MS = 150;
+/** Quiet between two wheel events that ends a trackpad stream (its momentum included). */
+const WHEEL_GAP_MS = 150;
 /** The settle onto the nearest week. */
 const SETTLE_MS = 200;
 
@@ -35,19 +37,20 @@ const prefersReducedMotion = (): boolean =>
  * scrolls natively, so a trackpad moves it 1:1 with its momentum, and once
  * it rests it settles onto the nearest week with an ease-out. (Not CSS
  * snapping: Chromium re-snaps to the row it last snapped to when rows
- * mount and unmount, which threw the list's own jumps off by rows.) Only the rows near the viewport are
- * drawn. The month in view goes up through `onShowMonth` as the title's;
- * a jump (the arrows, Today, a picked day) scrolls the list to the
- * focused month, and the months it glides past stay unreported.
+ * mount and unmount, which threw the list's own jumps off by rows.) Only
+ * the rows near the viewport are drawn. The month in view goes up through
+ * `onShowMonth` as the title's; a jump scrolls the list to the focused
+ * day's month (core `monthScrollJump`), and the months it glides past
+ * stay unreported.
  */
 export const useMonthScroll = ({
   focused,
-  jumps,
+  jump,
   onShowMonth,
 }: {
   focused: Temporal.PlainDate;
-  /** Bumped each time the view is sent to `focused` (the navigation's `jumps`). */
-  jumps: number;
+  /** The last time the view was sent to `focused` (the navigation's `jump`). */
+  jump: MonthJump;
   onShowMonth: (month: Temporal.PlainYearMonth) => void;
 }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -88,12 +91,17 @@ export const useMonthScroll = ({
     }
   }, [base, rowHeight]);
 
-  // The list's own motion: the glide to a month the title moved to, and
+  // The list's own motion: the glide to a month the view was sent to, and
   // the settle onto a week once scrolling goes quiet, both eased by hand.
   // What a glide passes is not reported; where it lands is.
   const [motion] = useState(() => {
     let frame: number | null = null;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastWheelMs = Number.NEGATIVE_INFINITY;
+    // A trackpad stream running when a jump began (a flick still coasting):
+    // its events are swallowed until it ends, or its momentum would take
+    // the list back from the jump.
+    let swallowing = false;
     const report = () => {
       const month = monthAtScroll(latest.current.base, position.current);
       if (month.toString() !== shown.current) {
@@ -116,7 +124,8 @@ export const useMonthScroll = ({
       const from = scroller.scrollTop;
       const startedAt = performance.now();
       const step = (nowMs: number) => {
-        const t = Math.min((nowMs - startedAt) / durationMs, 1);
+        // A frame's time can come before the glide began.
+        const t = Math.min(Math.max((nowMs - startedAt) / durationMs, 0), 1);
         scroller.scrollTop = from + (to - from) * easeOutCubic(t);
         if (t < 1) {
           frame = requestAnimationFrame(step);
@@ -127,65 +136,90 @@ export const useMonthScroll = ({
       };
       frame = requestAnimationFrame(step);
     };
+    /** The list scrolled: report it unless a glide moved it, and settle once it rests. */
+    const scrolled = (scroller: HTMLElement) => {
+      if (frame !== null) {
+        return;
+      }
+      report();
+      if (settleTimer !== null) {
+        clearTimeout(settleTimer);
+      }
+      settleTimer = setTimeout(() => {
+        settleTimer = null;
+        const { rowHeight: height } = latest.current;
+        const row = Math.round(scroller.scrollTop / height);
+        const to = Math.min(row * height, scroller.scrollHeight - scroller.clientHeight);
+        if (height > 0 && Math.abs(to - scroller.scrollTop) >= 0.5) {
+          glide(scroller, to, SETTLE_MS);
+        }
+      }, SCROLL_REST_MS);
+    };
     return {
-      /** Glides to `to`, `rows` rows away. */
-      glide: (scroller: HTMLElement, to: number, rows: number) =>
-        glide(scroller, to, Math.min(GLIDE_BASE_MS + GLIDE_ROW_MS * rows, GLIDE_MAX_MS)),
-      /** The list scrolled: report it unless a glide moved it, and settle once it rests. */
-      scrolled: (scroller: HTMLElement) => {
-        if (frame !== null) {
-          return;
-        }
-        report();
-        if (settleTimer !== null) {
-          clearTimeout(settleTimer);
-        }
-        settleTimer = setTimeout(() => {
-          settleTimer = null;
-          const { rowHeight: height } = latest.current;
-          const row = Math.round(scroller.scrollTop / height);
-          const to = Math.min(row * height, scroller.scrollHeight - scroller.clientHeight);
-          if (height > 0 && Math.abs(to - scroller.scrollTop) >= 0.5) {
-            glide(scroller, to, SETTLE_MS);
-          }
-        }, SCROLL_REST_MS);
+      gliding: () => frame !== null,
+      /** Jumps: glides to `to`, `rows` rows away. */
+      jump: (scroller: HTMLElement, to: number, rows: number) => {
+        swallowing = performance.now() - lastWheelMs < WHEEL_GAP_MS;
+        glide(scroller, to, Math.min(GLIDE_BASE_MS + GLIDE_ROW_MS * rows, GLIDE_MAX_MS));
       },
+      report,
+      scrolled,
       stop,
+      /** Another input took over: the list follows it, reports and settles. */
+      takeOver: (scroller: HTMLElement) => {
+        stop();
+        scrolled(scroller);
+      },
+      /** A wheel event: whether it continues a stream to swallow. */
+      wheel: (timeMs: number): 'swallow' | 'take' => {
+        const gap = timeMs - lastWheelMs;
+        lastWheelMs = timeMs;
+        if (swallowing && gap < WHEEL_GAP_MS) {
+          return 'swallow';
+        }
+        swallowing = false;
+        return 'take';
+      },
     };
   });
 
   const jumpTo = useEffectEvent(() => {
-    const month = Temporal.PlainYearMonth.from(focused);
-    shown.current = month.toString();
     const scroller = scrollerRef.current;
-    const jump = monthScrollJump(base, month, position.current, MONTH_ROWS_IN_VIEW);
-    motion.stop();
-    if (jump.kind === 'rebuild' || !scroller || rowHeight === 0) {
-      position.current = jump.row;
-      setTopRow(jump.row);
-      if (jump.kind === 'rebuild') {
-        setBase(jump.base);
+    const target = monthScrollJump(base, focused, jump.kind, position.current, MONTH_ROWS_IN_VIEW);
+    if (target.kind === 'stay') {
+      // The day is on screen: the title stays the month in view.
+      if (!motion.gliding()) {
+        shown.current = '';
+        motion.report();
       }
       return;
     }
-    const target = Math.min(jump.row * rowHeight, scroller.scrollHeight - scroller.clientHeight);
-    if (jump.kind === 'land' || prefersReducedMotion()) {
-      position.current = target / rowHeight;
-      setTopRow(Math.floor(position.current));
-      scroller.scrollTop = target;
+    shown.current = Temporal.PlainYearMonth.from(focused).toString();
+    motion.stop();
+    if (target.kind === 'rebuild' || !scroller || rowHeight === 0) {
+      position.current = target.row;
+      setTopRow(target.row);
+      if (target.kind === 'rebuild') {
+        setBase(target.base);
+      }
       return;
     }
-    motion.glide(scroller, target, Math.abs(target - scroller.scrollTop) / rowHeight);
+    const offset = Math.min(target.row * rowHeight, scroller.scrollHeight - scroller.clientHeight);
+    if (target.kind === 'land' || prefersReducedMotion()) {
+      position.current = offset / rowHeight;
+      setTopRow(Math.floor(position.current));
+      scroller.scrollTop = offset;
+      return;
+    }
+    motion.jump(scroller, offset, Math.abs(offset - scroller.scrollTop) / rowHeight);
   });
-  // Sent to the focused day: to its month's first row, also when the list
-  // already titles that month (Today after scrolling within it).
-  const handledJumps = useRef(jumps);
+  const handledJump = useRef(jump.count);
   useLayoutEffect(() => {
-    if (jumps !== handledJumps.current) {
-      handledJumps.current = jumps;
+    if (jump.count !== handledJump.current) {
+      handledJump.current = jump.count;
       jumpTo();
     }
-  }, [jumps]);
+  }, [jump.count]);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -201,19 +235,28 @@ export const useMonthScroll = ({
       setTopRow(Math.floor(position.current));
       motion.scrolled(scroller);
     };
-    // The trackpad, the scroll bar or the keys take over from the list's
-    // own motion; it settles again once they let go.
-    const takeOver = () => motion.stop();
-    const inputs = ['keydown', 'pointerdown', 'wheel'] as const;
+    // The trackpad takes over from the list's own motion, unless it is a
+    // stream that was coasting when a jump began.
+    const onWheel = (event: WheelEvent) => {
+      if (motion.wheel(event.timeStamp) === 'swallow') {
+        event.preventDefault();
+      } else {
+        motion.takeOver(scroller);
+      }
+    };
+    // So does a press on the scroll bar (on the scroller itself, not a cell).
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target === scroller) {
+        motion.takeOver(scroller);
+      }
+    };
     scroller.addEventListener('scroll', onScroll, { passive: true });
-    for (const type of inputs) {
-      scroller.addEventListener(type, takeOver, { passive: true });
-    }
+    scroller.addEventListener('wheel', onWheel, { passive: false });
+    scroller.addEventListener('pointerdown', onPointerDown, { passive: true });
     return () => {
       scroller.removeEventListener('scroll', onScroll);
-      for (const type of inputs) {
-        scroller.removeEventListener(type, takeOver);
-      }
+      scroller.removeEventListener('wheel', onWheel);
+      scroller.removeEventListener('pointerdown', onPointerDown);
       motion.stop();
     };
   }, [latest, motion]);

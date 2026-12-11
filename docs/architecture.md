@@ -1966,12 +1966,19 @@ iOS uses a `FlatList` with fixed row heights).
 
 - **Title**: the month of the Thursday of the third row in view
   (`monthAtScroll`), so a month scrolled to its first row keeps it
-  however tall the screen. Scrolling sets the focused day to that month;
-  the chevrons, Today and a picked day move the focused day, and the
-  list goes to that month's first row (`monthScrollJump`: a glide when
-  it is near, at once when far). What a glide passes is never reported,
-  or quick arrow clicks would undo each other.
-- **Settling**: iOS snaps natively (`snapToInterval`). The desktop
+  however tall the screen. Scrolling sets the focused day to that month
+  (`showMonth`); it is no jump.
+- **Jumps**: the navigation counts the times the view is sent to the
+  focused day (`MonthJump`). The arrows and Today `align`: the list goes
+  to the month's first row, also for the month it already titles. A
+  picked day, a new item or a draft `reveal`: the list stays when the
+  day's week is on screen. `monthScrollJump` glides when the row is near
+  and lands at once when far. What a glide passes is never reported, or
+  quick arrow clicks would undo each other; a trackpad stream still
+  coasting when a jump began is swallowed until it ends, while a new
+  wheel stream or the scroll bar takes over and settles.
+- **Settling**: iOS snaps natively (`snapToInterval`; `scrollsToTop` is
+  off, as row 0 is ten years back). The desktop
   scrolls natively and, once the scroll rests for 150 ms, eases onto
   the nearest week itself (`useMonthScroll`), like the week view's
   wheel pan. Not CSS snapping: Chromium re-snaps to the row it last
@@ -2149,9 +2156,11 @@ gateway carries all of it. Details, limits and the threat model:
   its saved event fields or to-do due day from `useThreadEditor` through
   `createdItem.ts`. `useCalendarNavigation` shows that date; a repeating
   event uses the occurrence nearest the visible days (one in view first,
-  later on a tie), including a month grid's outer rows and excluding the
-  fetched buffer. An occurrence overlapping any drawn day preserves the
-  current window, including multi-day and overnight events. An undated
+  later on a tie), the titled month's grid in the month view, and
+  excluding the fetched buffer. An occurrence overlapping any drawn day
+  preserves the current window, including multi-day and overnight
+  events; the month list gets every day and stays put for one whose week
+  is on screen (Month view, below). An undated
   to-do or an invalid due date leaves the view alone. Edits, conversions,
   deletes and failed writes do not publish a creation reveal; a reply
   after the editor unmounts is ignored.

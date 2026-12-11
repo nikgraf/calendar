@@ -1,4 +1,9 @@
-import { type DraftOccurrence, useAwaitingReply, useShadedWeekdays } from '@calendar/app-state';
+import {
+  type DraftOccurrence,
+  type MonthJump,
+  useAwaitingReply,
+  useShadedWeekdays,
+} from '@calendar/app-state';
 import {
   type BirthdayOccurrence,
   birthdayChipLabel,
@@ -60,7 +65,7 @@ export function MonthView({
   drafts,
   events,
   focused,
-  jumps,
+  jump,
   listColorOf,
   onBirthdayClick,
   onDraftClick,
@@ -86,8 +91,8 @@ export function MonthView({
   events: ReadonlyArray<EventRecord>;
   /** The titled day: its month is the one in view. */
   focused: Temporal.PlainDate;
-  /** Bumped each time the view is sent to `focused`: the list scrolls to its month. */
-  jumps: number;
+  /** The last time the view was sent to `focused`: the list moves to it (core `monthScrollJump`). */
+  jump: MonthJump;
   listColorOf: (task: TaskRecord) => string | undefined;
   onBirthdayClick: (birthday: BirthdayOccurrence) => void;
   /** A draft's chip was clicked: the editor focuses that draft. */
@@ -110,7 +115,7 @@ export function MonthView({
   const awaitingReply = useAwaitingReply();
   const shaded = useShadedWeekdays();
   const yearMonth = Temporal.PlainYearMonth.from(focused);
-  const { base, rowHeight, rows, scrollerRef } = useMonthScroll({ focused, jumps, onShowMonth });
+  const { base, rowHeight, rows, scrollerRef } = useMonthScroll({ focused, jump, onShowMonth });
 
   // One pass over each kind for the days the navigation loads, not one
   // filter + sort per cell, nor one per row scrolled into view.
