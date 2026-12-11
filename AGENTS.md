@@ -148,7 +148,7 @@ split commits by staging deliberately.
 
 ## Hard rules (each learned the hard way — details in docs/)
 
-- Effect is pinned exactly to **4.1.4** (all `effect*` via the catalog;
+- Effect is pinned exactly to **4.2.1** (all `effect*` via the catalog;
   rpc/sql/http/reactivity are unstable). `Effect.fork`/`forkDaemon` do
   not exist: `forkChild`/`forkDetach`/`forkIn`. `Context.Service` is
   two-stage: `class X extends Context.Service<X, Shape>()('id')`.
