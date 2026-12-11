@@ -298,11 +298,12 @@ export interface FakeGoogleOptions {
    */
   readonly live?: boolean;
   /**
-   * The signed-in account's address. Google makes the organizer (`self`)
-   * of an event it inserts without one the account on the primary
-   * calendar and the calendar itself on any other (verified live:
-   * `attendees.live.ts`), which is what lets a created event be moved
-   * later. Absent, an insert stores no organizer.
+   * The signed-in account's address: Google makes it the organizer
+   * (`self`) of an event it inserts without one, which is what lets a
+   * created event be moved later. Absent, an insert stores no organizer.
+   * On a secondary calendar Google names the calendar instead
+   * (`attendees.live.ts`); the fake keeps the account there, since what
+   * `events.move` then makes the organizer is not recorded.
    */
   readonly organizerEmail?: string;
   /** Events per list page (Google's cap is 2,500); small values exercise pagination. */
@@ -390,13 +391,16 @@ export class FakeGoogle {
   private readonly tookExceptions = new Map<string, Set<string>>();
   /** Exceptions (`calendarId|id`) that came with their series' move and were not written since. */
   private readonly movedAlong = new Set<string>();
-  private readonly organizerEmail: string | undefined;
+  private readonly organizer: GcalEvent['organizer'];
   private lastReply: { readonly json: unknown; readonly status: number } | undefined;
 
   constructor(options: FakeGoogleOptions) {
     this.calendars = [...options.calendars];
     this.calendarCreation = options.calendarCreation ?? 'allowed';
-    this.organizerEmail = options.organizerEmail;
+    this.organizer =
+      options.organizerEmail === undefined
+        ? undefined
+        : { email: options.organizerEmail, self: true };
     this.live = options.live ?? false;
     this.run = this.live ? crypto.randomUUID() : '';
     this.pageSize = options.pageSize ?? 2500;
@@ -717,7 +721,13 @@ export class FakeGoogle {
     const [, listedCalendar] =
       /^\/calendar\/v3\/users\/me\/calendarList\/([^/]+)$/.exec(path) ?? [];
     if (listedCalendar !== undefined) {
-      return this.calendarListEntryRoute(method, decodeURIComponent(listedCalendar), body, reply);
+      return this.calendarListEntryRoute(
+        method,
+        url,
+        decodeURIComponent(listedCalendar),
+        body,
+        reply,
+      );
     }
     const [, ownCalendar] = /^\/calendar\/v3\/calendars\/([^/]+)$/.exec(path) ?? [];
     if (ownCalendar !== undefined && method === 'DELETE') {
@@ -856,10 +866,12 @@ export class FakeGoogle {
   /**
    * calendarList.get and .patch: the account's entry for one calendar. A
    * patch takes the colors it is sent (Google's casing of them is not
-   * recorded; the app stores them lowercase either way).
+   * recorded; the app stores them lowercase either way). One without
+   * `colorRgbFormat=true` is not recorded, and is reported as such.
    */
   private calendarListEntryRoute(
     method: string,
+    url: URL,
     calendarId: string,
     body: Record<string, unknown> | undefined,
     reply: (status: number, json?: unknown) => HttpClientResponse.HttpClientResponse,
@@ -875,23 +887,20 @@ export class FakeGoogle {
     if (method !== 'PATCH') {
       return reply(405, {});
     }
+    if (url.searchParams.get('colorRgbFormat') !== 'true') {
+      this.unverified.push(`calendarList.patch of ${calendarId} without colorRgbFormat=true`);
+    }
     const color = (key: string) => (typeof body?.[key] === 'string' ? { [key]: body[key] } : {});
     const patched = { ...entry, ...color('backgroundColor'), ...color('foregroundColor') };
     this.calendars[index] = patched;
     return reply(200, patched);
   }
 
-  /** Who Google names the organizer of an event inserted on `calendarId`. */
-  private organizerOf(calendarId: string, account: string): GcalEvent['organizer'] {
-    const primary = this.calendars.find((entry) => entry.id === calendarId)?.primary === true;
-    return { email: primary ? account : calendarId, self: true };
-  }
-
   /**
    * events.instances: the series' occurrences in [timeMin, timeMax), one
    * page. Without bounds, from its start for two years. What Google lists
-   * for a series with no end, or for an event that is no series, is not
-   * recorded, and is reported as such.
+   * for a series with no end, a deleted one or an event that is no series
+   * is not recorded, and is reported as such.
    */
   private instancesRoute(
     calendarId: string,
@@ -901,8 +910,8 @@ export class FakeGoogle {
   ): HttpClientResponse.HttpClientResponse {
     const master = this.seriesOf(calendarId, masterId);
     if (master === undefined) {
-      if (this.storeOf(calendarId).get(masterId)?.event.status === 'confirmed') {
-        this.unverified.push(`events.instances of ${masterId}, not a series`);
+      if (this.storeOf(calendarId).has(masterId)) {
+        this.unverified.push(`events.instances of ${masterId}, a deleted event or no series`);
       }
       return reply(404, { error: { message: 'Not Found' } });
     }
@@ -1012,8 +1021,8 @@ export class FakeGoogle {
       this.putEvent(calendarId, {
         ...inserted,
         id,
-        ...(inserted.organizer === undefined && this.organizerEmail !== undefined
-          ? { organizer: this.organizerOf(calendarId, this.organizerEmail) }
+        ...(inserted.organizer === undefined && this.organizer !== undefined
+          ? { organizer: this.organizer }
           : {}),
       });
       return reply(200, this.eventOf(calendarId, id));

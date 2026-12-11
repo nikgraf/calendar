@@ -829,10 +829,12 @@ hides a watermark bug, so set the clock past it
 The `fault` hook decides a request's fate before the routes
 see it: `refused` (a 503 that changes nothing) or `lost` (answered — the
 write lands — while the client sees the connection drop); `onAnswer`
-sees every answer and whether it was lost. `organizerEmail` gives an
-event it inserts an organizer, as Google does: the account on the
-primary calendar, the calendar itself on any other (so a created event
-can be moved). It keeps an event as Google answers it: `confirmed`
+sees every answer and whether it was lost. `organizerEmail` makes the
+account the organizer of an event it inserts, as Google does, so a
+created event can be moved. On a secondary calendar Google names the
+calendar itself; the fake keeps the account there, since what
+`events.move` then makes the organizer is not recorded (a probe for the
+live suite). It keeps an event as Google answers it: `confirmed`
 unless told otherwise, a UTC time without a zero fraction
 (`…T16:00:00Z`). Besides the app's own requests it answers the other
 device's in the Google scenarios (below): `events.instances`,
@@ -973,20 +975,21 @@ guest-side RSVP (needs a second account).
   (real `Clock`); never `TestClock`. `vite.config.ts` switches on
   `GOOGLE_LIVE=1`: only `live/**/*.live.ts`, one file at a time, 120 s
   hooks, 300 s tests (`calendarList.live.ts` 480 s), no retry (a retry
-  repeats real writes).
+  repeats real writes). `drain` in `live/support.ts` keeps draining
+  until only parked ops are left and fails after two minutes, listing
+  each op still queued.
 - **On the fake.** Without `GOOGLE_LIVE`, each file's `googleScenario()`
   (`live/support.ts`) builds one fake Google in the account's shape (a
   primary and two other calendars, two lists, `live` stamps), the app
   over it (`scenario.engine`, fresh per test) and the other device over
   its HTTP routes, so the scenario runs among the unit tests in about a
-  second. A scenario on the fake fails on any `unverified` answer: a step
-  that needs one Google was never seen giving runs on Google alone
-  (`scenario.kind === 'live'`, or `it.live.skipIf(scenario.kind ===
-  'fake')` for the whole test), with a comment naming the answer. Where a
-  scenario finds the fake wrong, fix the fake to what Google answered,
-  since the scenario's Google run is the verification. `drain` in `live/support.ts` keeps draining until
-  only parked ops are left and fails after two minutes, listing each op
-  still queued.
+  second. A scenario on the fake fails on any answer the fake reports as
+  unrecorded (`unverified`, `goneWithExceptions`): a step that needs one
+  runs on Google alone (`scenario.kind === 'live'`, or
+  `it.live.skipIf(scenario.kind === 'fake')` for the whole test), with a
+  comment naming the answer. Where a scenario finds the fake wrong, fix
+  the fake to what Google answered, since the scenario's Google run is
+  the verification.
 - **Desktop.** `CALENDAR_GOOGLE=live` + `CALENDAR_GOOGLE_LIVE=<json>`
   (`{email, refreshToken, tasksEnabled, contactsEnabled}` — the harness
   writes it into the run's temp profile, mode 600, deleted with it) and

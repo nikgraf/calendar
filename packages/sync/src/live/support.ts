@@ -127,7 +127,7 @@ const fakeScenario = (): GoogleScenario => {
   // Google alone (`scenario.kind === 'live'`, or `skipIf(scenario.kind ===
   // 'fake')` for a whole test), saying which answer.
   afterEach(() => {
-    expect(google.unverified.splice(0)).toEqual([]);
+    expect([...google.unverified.splice(0), ...google.goneWithExceptions.splice(0)]).toEqual([]);
   });
   afterAll(async () => {
     await runtime.dispose();

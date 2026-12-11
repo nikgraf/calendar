@@ -94,7 +94,9 @@ describe('Google: moves between calendars', () => {
     }).pipe(Effect.provide(scenario.engine)),
   );
 
-  it.live('a moved master takes its exception along', () =>
+  // On Google alone: what the source's list reports for the exception of a
+  // series that moved away is not recorded, so the fake does not answer it.
+  it.live.skipIf(scenario.kind === 'fake')('a moved master takes its exception along', () =>
     Effect.gen(function* () {
       const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
       const master = yield* mutations.createEvent(
