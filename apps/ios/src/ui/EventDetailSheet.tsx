@@ -3,6 +3,7 @@ import {
   eventReadout,
   RSVP_OPTIONS,
   SCOPE_OPTIONS,
+  useAwaitingReply,
   useCurrentEvent,
   useEventEditorModel,
   useEventPlace,
@@ -105,11 +106,14 @@ export function EventDetailSheet({
   });
   const { secondary: secondaryZones } = useTimeZones();
   const place = useEventPlace(event);
+  const awaitingReply = useAwaitingReply();
   const { canRsvp, error, isRecurring, joinUrl, readOnly, remove, respond, rsvp, scope, setScope } =
     model;
   const convertBlocked = isRecurring && !seriesConvertsAt(event, scope);
-  // An invitation not answered yet: its answer moves up, under the time.
-  const awaiting = canRsvp && rsvp === 'needsAction';
+  // An invitation not answered yet, on the user's own calendar (a
+  // coworker's lists the coworker as `self`): its answer moves up, under
+  // the time.
+  const awaiting = canRsvp && rsvp === 'needsAction' && awaitingReply(event);
   const organizer = invitationOrganizer(event);
   const { attendees, date, description, endTime, isAllDay, location, startTime, title } =
     eventReadout(event, timeZone);

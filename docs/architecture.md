@@ -2911,22 +2911,28 @@ gateway carries all of it. Details, limits and the threat model:
   handler as usual. Only a device launches an app for the task; the
   simulator cannot.
 - **Invitations awaiting a reply**: `awaitsReply` (core) holds for a
-  Google event whose own guest entry (`isSelf`, else the account's
-  address) is still `needsAction` and is not the organizer's; Apple
-  events never (EventKit cannot answer). `loadInvitationEntries` (sync)
-  reads the candidates with `EventRepo.listAwaitingReply` (a `LIKE` on
-  the attendees JSON, every calendar, not over) and makes one
-  `Invitation` per answer: a series' master, shown by its next
-  occurrence (`nextOccurrence`, a year and a month ahead), its exceptions
-  left to it; an occurrence whose master is not stored stands alone. The
-  `getInvitations` rpc gives the shown calendars' ones, soonest first,
-  with the titles they overlap (`invitationOverlaps`: `blocksTime`, not
-  the same series). The iPhone draws them as a card under the week strip
+  Google event on the account's primary calendar (where Google puts every
+  invitation; on another calendar, a coworker's, Google's `self` is that
+  calendar's owner) whose own guest entry (the `self` one, else the
+  account's address on a row without marks) is still `needsAction` and is
+  not the organizer's; Apple events never (EventKit cannot answer). An
+  all-day one is over at its last day's end on the clock asked for
+  (`isOver`, `endsAt`), since its stored end is UTC midnight.
+  `loadInvitationEntries` (sync) reads the candidates with
+  `EventRepo.listAwaitingReply` (a `LIKE` on the attendees JSON, every
+  calendar, ending after a day ago) and makes one `Invitation` per
+  answer: a series' master, shown by its next occurrence
+  (`nextOccurrence`, a year and a month ahead), its exceptions left to
+  it; an occurrence whose master is not stored stands alone. The
+  `getInvitations` rpc (in the primary zone) gives the shown calendars'
+  ones, soonest first, with the titles they overlap
+  (`invitationOverlaps`: `blocksTime`, not a copy of the same meeting on
+  any calendar). The iPhone draws them as a card under the week strip
   (`apps/ios/src/ui/invitation/`, its modes a reducer), the Mac in the
   Today rail (`InvitationsSection`); both grids draw one paler with an
-  envelope, and the event sheet and the inspector put the answer under
-  the time while it is unanswered. An answer is the `rsvp` op, to
-  `answerEventId`.
+  envelope (`useAwaitingReply`), and the event sheet and the inspector
+  put the answer under the time while it is unanswered. An answer is the
+  `rsvp` op, to `answerEventId`.
   The notification pass tells each one as it arrives
   (`invitationNotices.ts`, after the hand-over): `localNotifications.
   invitationCalendars` records the Google calendars whose first full list

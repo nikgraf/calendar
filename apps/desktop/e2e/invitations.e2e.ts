@@ -61,6 +61,17 @@ const seed = {
   ],
   calendars: [
     CalendarInfo.make({
+      accessRole: 'reader',
+      accountId: 'acc-e2e',
+      colorHex: '#33b679',
+      id: 'kim@example.com',
+      isPrimary: false,
+      isVisible: true,
+      provider: 'google',
+      summary: 'Kim',
+      timeZone: 'UTC',
+    }),
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#7986cb',
@@ -73,6 +84,17 @@ const seed = {
     }),
   ],
   events: [
+    // Kim's calendar, shared with the user: Google marks Kim `self` on it,
+    // so Kim's unanswered invitation is not the user's.
+    EventRecord.make({
+      ...event('evt-kim', 'Kim and Anna', localDayAt(1, 9), 30, false),
+      attendees: [
+        anna,
+        Attendee.make({ email: 'kim@example.com', isSelf: true, responseStatus: 'needsAction' }),
+      ],
+      calendarId: 'kim@example.com',
+      organizerEmail: anna.email,
+    }),
     event('evt-sync', 'Design sync', localDayAt(1, 14), 60, true),
     event('evt-budget', 'Budget review', localDayAt(1, 14), 45, false),
     event('evt-planning', 'Quarterly planning', localDayAt(3, 10), 90, true),
@@ -126,6 +148,17 @@ describe('invitations awaiting a reply', () => {
         $.has('[data-testid="timed-event-evt-budget"] [aria-label="Awaiting your reply"]'),
       ),
     ).toBe(false);
+    // A coworker's invitation on the same day: neither marked nor answerable on top.
+    expect(
+      await cdp.evaluate(($) =>
+        $.has('[data-testid="timed-event-evt-kim"] [aria-label="Awaiting your reply"]'),
+      ),
+    ).toBe(false);
+    await cdp.openInspector('[data-testid="timed-event-evt-kim"]');
+    await cdp.waitUntil(() => document.body.textContent.includes('Kim and Anna'));
+    expect(await cdp.evaluate(($) => $.has('[data-testid="inspector-invitation"]'))).toBe(false);
+    await cdp.openInspector('[data-testid="timed-event-evt-sync"]');
+    await cdp.waitUntil(($) => $.has('[data-testid="inspector-invitation"]'));
   });
 
   it('takes an answered invitation off the list and stores the answer', async () => {
