@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { Temporal } from '../time/temporal.ts';
 import { EventRecord } from '../types.ts';
 import { groupByDate, groupEventsByDay } from './dayGrouping.ts';
@@ -92,6 +92,34 @@ describe('groupEventsByDay', () => {
     expect(grouped.get('2026-07-09')?.map((event) => event.id)).toEqual(['multi-day']);
     expect(grouped.get('2026-07-10')?.map((event) => event.id)).toEqual([]);
     expect(grouped.get('2026-07-11')?.map((event) => event.id)).toEqual(['single-all-day']);
+  });
+
+  it('asks the zone once per offset, not once per event and day', () => {
+    // A busy month: 150 timed events over six weeks crossing Vienna's
+    // autumn change. A conversion per event and day was 12,600 of them,
+    // seconds on Hermes.
+    const month = Array.from({ length: 42 }, (_, index) =>
+      Temporal.PlainDate.from('2026-10-05').add({ days: index }),
+    );
+    const busy = Array.from({ length: 150 }, (_, index) =>
+      record({
+        endUtc: instant('2026-10-05T08:00:00Z') + index * 6.5 * 3_600_000 + 3_600_000,
+        id: `busy-${String(index)}`,
+        startUtc: instant('2026-10-05T08:00:00Z') + index * 6.5 * 3_600_000,
+      }),
+    );
+    const conversions = vi.spyOn(Temporal.PlainDate.prototype, 'toZonedDateTime');
+    try {
+      const grouped = groupEventsByDay(busy, month, 'Europe/Vienna');
+      expect(conversions.mock.calls.length).toBeLessThanOrEqual(3);
+      for (const day of [month[0], month[20], month[41]]) {
+        expect(grouped.get(day?.toString() ?? '')?.map((event) => event.id)).toEqual(
+          day ? eventsOnDay(busy, day, 'Europe/Vienna').map((event) => event.id) : [],
+        );
+      }
+    } finally {
+      conversions.mockRestore();
+    }
   });
 });
 

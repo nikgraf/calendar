@@ -189,9 +189,12 @@ function CalendarBody({
     focused,
     goToDay,
     goToday,
+    jump,
+    onMonthWeeks,
     panByDays,
     range,
     setFocused,
+    showMonth,
     step,
     switchView,
     title,
@@ -455,16 +458,19 @@ function CalendarBody({
           birthdays={birthdays}
           colorOf={colorOf}
           events={events}
+          focused={focused}
+          jump={jump}
           listColorOf={listColorOf}
           onSelectDay={(date) => {
             setFocused(date);
             changeView('day');
           }}
+          onShowMonth={showMonth}
+          onWeeks={onMonthWeeks}
           overdue={overdue}
           tasks={tasks}
           timeZone={timeZone}
           today={today}
-          yearMonth={Temporal.PlainYearMonth.from(focused)}
         />
       ) : view === 'agenda' ? (
         <AgendaView

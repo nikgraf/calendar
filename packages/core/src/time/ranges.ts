@@ -9,6 +9,51 @@ export interface UtcRange {
 const startOfDayMs = (date: Temporal.PlainDate, timeZone: string): EpochMs =>
   date.toZonedDateTime({ timeZone }).startOfDay().toInstant().epochMilliseconds;
 
+const DAY_MS = 86_400_000;
+
+/**
+ * Where stepping by 24 hours from a day's start stops holding: its zone's
+ * next transition — or at once, from a day a transition starts after
+ * midnight (at 01:00), which is no step to the next one.
+ */
+const stepsUntil = (anchor: Temporal.ZonedDateTime): EpochMs | undefined =>
+  anchor.hour === 0 && anchor.minute === 0
+    ? anchor.getTimeZoneTransition('next')?.epochMilliseconds
+    : anchor.epochMilliseconds;
+
+/**
+ * The starts of `count` consecutive days from `first` and of the day after
+ * them, as epoch ms: day i is [starts[i], starts[i + 1]). The zone is asked
+ * once per offset change instead of once per day, as a conversion is the
+ * costly step (on Hermes, a month of them took seconds): a day starts 24
+ * hours after the one before until a transition passes.
+ */
+export const dayStarts = (
+  first: Temporal.PlainDate,
+  count: number,
+  timeZone: string,
+): Array<EpochMs> => {
+  const starts: Array<EpochMs> = [];
+  let anchor = first.toZonedDateTime({ timeZone });
+  let anchorIndex = 0;
+  let limit = stepsUntil(anchor);
+  for (let index = 0; index <= count; index += 1) {
+    const guess = anchor.epochMilliseconds + (index - anchorIndex) * DAY_MS;
+    if (limit !== undefined && guess >= limit) {
+      const date = first.add({ days: index });
+      anchor = date.toZonedDateTime({ timeZone });
+      anchorIndex = index;
+      // A date the zone skipped altogether (Samoa's 30 December 2011)
+      // starts where the next one does: that one is asked for again.
+      limit = anchor.toPlainDate().equals(date) ? stepsUntil(anchor) : anchor.epochMilliseconds;
+      starts.push(anchor.epochMilliseconds);
+    } else {
+      starts.push(guess);
+    }
+  }
+  return starts;
+};
+
 /** [start of day, start of next day) in the given zone. */
 export const dayRange = (date: Temporal.PlainDate, timeZone: string): UtcRange => ({
   endUtc: startOfDayMs(date.add({ days: 1 }), timeZone),
@@ -79,22 +124,4 @@ export const weekRun = (
   );
   const from = inside.indexOf(true);
   return from === -1 ? null : { from, to: inside.lastIndexOf(true) };
-};
-
-export const monthGridRange = (
-  yearMonth: Temporal.PlainYearMonth,
-  today: Temporal.PlainDate,
-  timeZone: string,
-): UtcRange => {
-  const weeks = buildMonthGrid(yearMonth, today);
-  const first = weeks[0]?.[0]?.date;
-  const last = weeks.at(-1)?.[6]?.date;
-  if (!first || !last) {
-    // buildMonthGrid always emits full 7-day weeks; make the assumption loud.
-    throw new Error(`month grid for ${yearMonth.toString()} has no full week`);
-  }
-  return {
-    endUtc: startOfDayMs(last.add({ days: 1 }), timeZone),
-    startUtc: startOfDayMs(first, timeZone),
-  };
 };

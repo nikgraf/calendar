@@ -1015,6 +1015,15 @@ describe('The draft thread', () => {
     // The test before may leave the calendar on another week (a +1 draft on a Sunday).
     await cdp.clickButtonWithText('Today');
     const CELL = `[data-testid="month-grid"] [data-day="${Temporal.Now.plainDateISO().toString()}"]`;
+    // A cell shows what its height holds: pin the viewport, so today's
+    // two drafts and the outline fit beside what the day already has,
+    // whatever the runner's screen allows the window.
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 1,
+      height: 900,
+      mobile: false,
+      width: 1440,
+    });
     await cdp.clickTestId('view-month');
     await cdp.waitUntil(($) => $.has('[data-testid="month-grid"]'));
     try {
@@ -1073,6 +1082,7 @@ describe('The draft thread', () => {
       );
     } finally {
       await cdp.clickTestId('view-week');
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
     }
   });
 });

@@ -1,8 +1,13 @@
-import { type DraftOccurrence, useAwaitingReply, useShadedWeekdays } from '@calendar/app-state';
+import {
+  type DraftOccurrence,
+  type MonthJump,
+  type MonthWeeks,
+  useAwaitingReply,
+  useShadedWeekdays,
+} from '@calendar/app-state';
 import {
   type BirthdayOccurrence,
   birthdayChipLabel,
-  buildMonthGrid,
   calendarTaskKey,
   eventIdentity,
   type EventRecord,
@@ -10,7 +15,11 @@ import {
   groupByDate,
   groupEventsByDay,
   isShadedDay,
+  MONTH_SCROLL_ROWS,
+  monthCellChips,
   monthCellLabel,
+  monthScrollWeek,
+  monthScrollWindow,
   overdueLabel,
   partitionCalendarTasks,
   taskCalendarDate,
@@ -19,18 +28,26 @@ import {
   taskRepeats,
   Temporal,
 } from '@calendar/core';
+import { useMemo } from 'react';
 import type { ColorLookup } from './colors.ts';
 import { EnvelopeIcon } from '../ui/icons.tsx';
 import { DraftMonthChip } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
+import { useMonthScroll } from './useMonthScroll.ts';
 
-const MAX_CHIPS = 3;
+// A cell's height around its chips: the padding (4 + 4), the bottom
+// hairline and the day number's line. Each chip takes 16 px and the 2 px
+// gap above it; the "+N more" line 12 px and its gap.
+const CELL_CHROME_PX = 29;
+const CHIP_SLOT_PX = 18;
+const MORE_LINE_PX = 14;
 
 // A cell's items: the editor's drafts on the day and where the focused
 // one was, then the day's events (all-day first), then birthdays, then
-// tasks. Drafts lead because they are what the editor beside is making:
-// "+N more" hides everything else first. Events come next because they carry the
+// tasks. A cell shows as many chips as its height holds, and "+N more"
+// only for what does not fit. Drafts lead because they are what the editor
+// beside is making: "+N more" hides everything else first. Events come next because they carry the
 // calendar's color and are what the month grid showed before; a day full
 // of tasks must not push them into "+N more". Each chip opens its own
 // item (a draft's focuses it in the editor); the cell (and "+N more")
@@ -42,26 +59,29 @@ type CellItem =
   | { readonly kind: 'task'; readonly task: TaskRecord };
 
 const CHIP =
-  'flex h-4 w-full items-center gap-1 truncate rounded-event px-1 text-left text-[11px] leading-4';
+  'flex h-4 w-full shrink-0 items-center gap-1 truncate rounded-event px-1 text-left text-[11px] leading-4';
 
 export function MonthView({
   birthdays,
   colorOf,
   drafts,
   events,
+  focused,
+  jump,
   listColorOf,
   onBirthdayClick,
   onDraftClick,
   onEventClick,
   onSelectDay,
+  onShowMonth,
   onTaskClick,
   onToggleTask,
+  onWeeks,
   overdue,
   selectedKey,
   tasks,
   timeZone,
   today: todayIso,
-  yearMonth,
 }: {
   birthdays: ReadonlyArray<BirthdayOccurrence>;
   colorOf: ColorLookup;
@@ -72,14 +92,22 @@ export function MonthView({
    */
   drafts: ReadonlyArray<DraftOccurrence>;
   events: ReadonlyArray<EventRecord>;
+  /** The titled day: its month is the one in view. */
+  focused: Temporal.PlainDate;
+  /** The last time the view was sent to `focused`: the list moves to it (core `monthScrollJump`). */
+  jump: MonthJump;
   listColorOf: (task: TaskRecord) => string | undefined;
   onBirthdayClick: (birthday: BirthdayOccurrence) => void;
   /** A draft's chip was clicked: the editor focuses that draft. */
   onDraftClick: (draftId: string) => void;
   onEventClick: (event: EventRecord) => void;
   onSelectDay: (date: Temporal.PlainDate) => void;
+  /** Scrolling brought another month into view: it takes the title. */
+  onShowMonth: (month: Temporal.PlainYearMonth) => void;
   onTaskClick: (task: TaskRecord) => void;
   onToggleTask: (task: TaskRecord) => void;
+  /** The weeks on screen changed (the navigation places a new item against them). */
+  onWeeks: (weeks: MonthWeeks) => void;
   /** Open tasks due before today; listed on today's cell, not on their past day. */
   overdue: ReadonlyArray<TaskRecord>;
   /** `calendarId:id` of the event open in the side panel. */
@@ -87,29 +115,42 @@ export function MonthView({
   tasks: ReadonlyArray<TaskRecord>;
   timeZone: string;
   today: string;
-  yearMonth: Temporal.PlainYearMonth;
 }) {
   const tintOf = useTint();
   const awaitingReply = useAwaitingReply();
   const shaded = useShadedWeekdays();
-  const today = Temporal.PlainDate.from(todayIso);
-  const weeks = buildMonthGrid(yearMonth, today);
+  const yearMonth = Temporal.PlainYearMonth.from(focused);
+  const { base, rowHeight, rows, scrollerRef } = useMonthScroll({
+    focused,
+    jump,
+    onShowMonth,
+    onWeeks,
+  });
 
-  // One pass over each kind, not one filter + sort per cell.
-  const cellDays = weeks.flat().map((cell) => cell.date);
-  const eventsByDay = groupEventsByDay(events, cellDays, timeZone);
-  // Grouped apart, as grouping sorts a day by time: the drafts lead a
-  // cell, the trace of where the focused one was follows them.
-  const draftsByDay = groupEventsByDay(
-    drafts.filter((draft) => draft.kind === 'draft'),
-    cellDays,
-    timeZone,
-  );
-  const tracesByDay = groupEventsByDay(
-    drafts.filter((draft) => draft.kind === 'was'),
-    cellDays,
-    timeZone,
-  );
+  // One pass over each kind for the days the navigation loads, not one
+  // filter + sort per cell, nor one per row scrolled into view.
+  const { days: windowDays, first: windowFirst } = monthScrollWindow(yearMonth);
+  const windowKey = windowFirst.toString();
+  const { draftsByDay, eventsByDay, tracesByDay } = useMemo(() => {
+    const cellDays = Array.from({ length: windowDays }, (_, index) =>
+      Temporal.PlainDate.from(windowKey).add({ days: index }),
+    );
+    return {
+      // Grouped apart, as grouping sorts a day by time: the drafts lead a
+      // cell, the trace of where the focused one was follows them.
+      draftsByDay: groupEventsByDay(
+        drafts.filter((draft) => draft.kind === 'draft'),
+        cellDays,
+        timeZone,
+      ),
+      eventsByDay: groupEventsByDay(events, cellDays, timeZone),
+      tracesByDay: groupEventsByDay(
+        drafts.filter((draft) => draft.kind === 'was'),
+        cellDays,
+        timeZone,
+      ),
+    };
+  }, [drafts, events, timeZone, windowDays, windowKey]);
   const calendarTasks = partitionCalendarTasks([...tasks, ...overdue], todayIso, timeZone);
   const tasksByDay = groupByDate(calendarTasks.allDay.concat(calendarTasks.timed), (task) =>
     taskCalendarDate(task, todayIso, timeZone),
@@ -241,6 +282,81 @@ export function MonthView({
     );
   };
 
+  const room = {
+    fits: Math.floor((rowHeight - CELL_CHROME_PX) / CHIP_SLOT_PX),
+    fitsWithMore: Math.floor((rowHeight - CELL_CHROME_PX - MORE_LINE_PX) / CHIP_SLOT_PX),
+  };
+
+  const cell = (date: Temporal.PlainDate) => {
+    const iso = date.toString();
+    const isToday = iso === todayIso;
+    const inMonth = date.month === yearMonth.month && date.year === yearMonth.year;
+    const dayEvents = eventsByDay.get(iso) ?? [];
+    const dayBirthdays = birthdaysByDay.get(iso) ?? [];
+    const dayTasks = (isToday ? todayTasks : []).concat(tasksByDay.get(iso) ?? []);
+    const items: ReadonlyArray<CellItem> = [
+      ...(draftsByDay.get(iso) ?? [])
+        .concat(tracesByDay.get(iso) ?? [])
+        .map((draft): CellItem => ({ draft, kind: 'draft' })),
+      ...dayEvents.map((event): CellItem => ({ event, kind: 'event' })),
+      ...dayBirthdays.map((birthday): CellItem => ({ birthday, kind: 'birthday' })),
+      ...dayTasks.map((task): CellItem => ({ kind: 'task', task })),
+    ];
+    const { more, shown } = monthCellChips(items.length, room);
+    const weekend = isShadedDay(shaded, date);
+    return (
+      // A div, not a button: the chips inside are buttons of their own.
+      <div
+        aria-label={monthCellLabel(date, {
+          birthdays: dayBirthdays.length,
+          events: dayEvents.length,
+          tasks: dayTasks.length,
+        })}
+        // A weekend day outside the month keeps the weekend shade; its
+        // dimmed number already says it is outside.
+        className={`flex min-h-0 cursor-default flex-col items-stretch gap-0.5 overflow-hidden border-r border-b border-hairline p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${
+          weekend ? 'bg-weekend' : inMonth ? 'bg-surface' : 'bg-surface-subtle'
+        } hover:bg-selection`}
+        data-day={iso}
+        data-weekend={weekend ? 'true' : undefined}
+        key={iso}
+        onClick={() => onSelectDay(date)}
+        onKeyDown={(key) => {
+          if (key.target === key.currentTarget && (key.key === 'Enter' || key.key === ' ')) {
+            key.preventDefault();
+            onSelectDay(date);
+          }
+        }}
+        role="button"
+        tabIndex={0}
+      >
+        {/* The first of a month names it: the list runs on past its end. */}
+        <span
+          className={`flex h-5 shrink-0 items-center gap-1 self-start text-xs font-semibold ${
+            inMonth ? 'text-ink-secondary' : 'text-ink-secondary/70'
+          }`}
+        >
+          {date.day === 1 ? <span>{date.toLocaleString('en-US', { month: 'short' })}</span> : null}
+          <span
+            className={
+              isToday
+                ? 'flex size-5 items-center justify-center rounded-full bg-primary text-on-primary'
+                : undefined
+            }
+          >
+            {date.day}
+          </span>
+        </span>
+        {items.slice(0, shown).map(chip)}
+        {more > 0 ? (
+          <span className="h-3 shrink-0 px-1 text-[10px] leading-3 text-ink-secondary">
+            +{more} more
+          </span>
+        ) : null}
+      </div>
+    );
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="month-grid">
       <div className="grid shrink-0 grid-cols-7 border-b border-hairline bg-surface">
@@ -250,69 +366,30 @@ export function MonthView({
           </div>
         ))}
       </div>
+      {/* Scrolls natively, then settles on a week; only the rows near the
+          viewport are drawn, each where it sits in the whole list. */}
       <div
-        className="grid min-h-0 flex-1 grid-cols-7"
-        style={{ gridTemplateRows: `repeat(${weeks.length}, 1fr)` }}
+        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+        data-testid="month-scroller"
+        ref={scrollerRef}
       >
-        {weeks.flat().map(({ date, inMonth, isToday }) => {
-          const iso = date.toString();
-          const dayEvents = eventsByDay.get(iso) ?? [];
-          const dayBirthdays = birthdaysByDay.get(iso) ?? [];
-          const dayTasks = (isToday ? todayTasks : []).concat(tasksByDay.get(iso) ?? []);
-          const items: ReadonlyArray<CellItem> = [
-            ...(draftsByDay.get(iso) ?? [])
-              .concat(tracesByDay.get(iso) ?? [])
-              .map((draft): CellItem => ({ draft, kind: 'draft' })),
-            ...dayEvents.map((event): CellItem => ({ event, kind: 'event' })),
-            ...dayBirthdays.map((birthday): CellItem => ({ birthday, kind: 'birthday' })),
-            ...dayTasks.map((task): CellItem => ({ kind: 'task', task })),
-          ];
-          const overflow = items.length - MAX_CHIPS;
-          const weekend = isShadedDay(shaded, date);
-          return (
-            // A div, not a button: the chips inside are buttons of their own.
-            <div
-              aria-label={monthCellLabel(date, {
-                birthdays: dayBirthdays.length,
-                events: dayEvents.length,
-                tasks: dayTasks.length,
-              })}
-              // A weekend day outside the month keeps the weekend shade; its
-              // dimmed number already says it is outside.
-              className={`flex min-h-0 cursor-default flex-col items-stretch gap-0.5 border-r border-b border-hairline p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${
-                weekend ? 'bg-weekend' : inMonth ? 'bg-surface' : 'bg-surface-subtle'
-              } hover:bg-selection`}
-              data-day={iso}
-              data-weekend={weekend ? 'true' : undefined}
-              key={iso}
-              onClick={() => onSelectDay(date)}
-              onKeyDown={(key) => {
-                if (key.target === key.currentTarget && (key.key === 'Enter' || key.key === ' ')) {
-                  key.preventDefault();
-                  onSelectDay(date);
-                }
-              }}
-              role="button"
-              tabIndex={0}
-            >
-              <span
-                className={`self-start text-xs font-semibold ${
-                  isToday
-                    ? 'flex size-5 items-center justify-center rounded-full bg-primary text-on-primary'
-                    : inMonth
-                      ? 'text-ink-secondary'
-                      : 'text-ink-secondary/70'
-                }`}
-              >
-                {date.day}
-              </span>
-              {items.slice(0, MAX_CHIPS).map(chip)}
-              {overflow > 0 ? (
-                <span className="px-1 text-[10px] text-ink-secondary">+{overflow} more</span>
-              ) : null}
-            </div>
-          );
-        })}
+        <div className="relative" style={{ height: MONTH_SCROLL_ROWS * rowHeight }}>
+          {rowHeight > 0
+            ? rows.map((row) => {
+                const monday = monthScrollWeek(base, row);
+                return (
+                  <div
+                    className="absolute inset-x-0 grid grid-cols-7"
+                    data-week={monday.toString()}
+                    key={monday.toString()}
+                    style={{ height: rowHeight, top: row * rowHeight }}
+                  >
+                    {Array.from({ length: 7 }, (_, index) => cell(monday.add({ days: index })))}
+                  </div>
+                );
+              })
+            : null}
+        </div>
       </div>
     </div>
   );

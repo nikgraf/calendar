@@ -25,6 +25,7 @@ export * from './hooks.ts';
 export * from './invitations.ts';
 export * from './inviteeField.ts';
 export * from './latched.ts';
+export * from './latest.ts';
 export * from './lessonTried.ts';
 export * from './micLevel.ts';
 export * from './locationField.ts';
