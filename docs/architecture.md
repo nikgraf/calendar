@@ -2944,9 +2944,10 @@ gateway carries all of it. Details, limits and the threat model:
   stops awaiting a reply is forgotten, so asked again it is told again.
   Desktop shows it like a reminder; iOS `post`s it at once (a `null`
   trigger, outside the schedule) under the `solunivo.invitation`
-  category. Its target carries `answerEventId`; the dismissal pass drops
-  a delivered one once that event no longer awaits a reply, switch or
-  not. Its buttons (Accept, Maybe, Decline, `INVITATION_BUTTONS`) answer
+  category. Its target carries `answerEventId`; on iOS the dismissal
+  pass drops a delivered one once that event no longer awaits a reply,
+  switch or not (the Mac removes no notification: a banner answered
+  elsewhere keeps its buttons, and pressing one answers again). Its buttons (Accept, Maybe, Decline, `INVITATION_BUTTONS`) answer
   without opening the app: on the Mac an Electron `action` calls
   `answerInvitations` in main (queue, then `syncNow` within 30 s, then a
   pass); on iOS `solunivo-invitation-answers` adds a delegate to

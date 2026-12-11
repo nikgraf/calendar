@@ -154,8 +154,10 @@ export const nextOccurrence = (
 
 /**
  * The titles of `events` that take the invitation's time — timed, busy,
- * not declined (`blocksTime`) — other than the invitation's own meeting,
- * on whichever calendar a copy of it shows.
+ * not declined (`blocksTime`) — other than the invitation's own meeting
+ * on any Google calendar that shows a copy of it (one id for every
+ * guest's copy). A copy EventKit reads through (the same Google account
+ * added to Apple Calendar) has an id of its own and still counts.
  * An all-day invitation marks a day and overlaps nothing.
  */
 export const invitationOverlaps = (

@@ -811,12 +811,18 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: { location: Schema.String, suggestion: Schema.optional(PlaceSuggestion) },
     success: Schema.NullOr(GeoLocation),
   }),
+  /**
+   * The user's answer to an invitation: to the series `eventId` names, or
+   * to `occurrenceId` (the stored occurrence answered from) when that
+   * series is not stored, an invitation to the one occurrence.
+   */
   Rpc.make('respondToEvent', {
     error: BackendError,
     payload: {
       accountId: Schema.String,
       calendarId: Schema.String,
       eventId: Schema.String,
+      occurrenceId: Schema.optional(Schema.String),
       response: RsvpResponse,
     },
   }),

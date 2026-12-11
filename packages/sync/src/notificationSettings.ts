@@ -93,11 +93,12 @@ export const applyEventNotificationSettings = (
     // A field the caller leaves out (an older file or client) keeps its value.
     const merged = mergeEventNotificationSettings(previous, settings);
     yield* writeEventNotificationSettings(merged);
-    // Either kind notifying is a reason to ask.
-    return yield* applyWithPermission(
-      merged.enabled || notifiesInvitations(merged),
-      previous.enabled || notifiesInvitations(previous),
-    );
+    // Each kind on its own: one switched on is a reason to ask (an
+    // immediate sink asks only then), the other being on already is not.
+    const turnedOn =
+      (merged.enabled && !previous.enabled) ||
+      (notifiesInvitations(merged) && !notifiesInvitations(previous));
+    return yield* applyWithPermission(merged.enabled || notifiesInvitations(merged), !turnedOn);
   });
 
 export const applyTaskNotificationSettings = (

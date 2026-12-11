@@ -125,6 +125,45 @@ describe('importSettings', () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect('a Mac asks again when either kind is switched back on, not when one stays on', () => {
+    let asked = 0;
+    const { layer } = makeSettingsTestLayer({
+      sink: {
+        ensurePermission: Effect.sync(() => {
+          asked += 1;
+          return false;
+        }),
+        kind: 'immediate',
+        show: () => Effect.void,
+      },
+    });
+    return Effect.gen(function* () {
+      // Reminders off, invitations on (absent reads as on).
+      yield* applyEventNotificationSettings({ enabled: false, includeAppleCalendar: false });
+      asked = 0;
+      const back = yield* applyEventNotificationSettings({
+        enabled: true,
+        includeAppleCalendar: false,
+      });
+      expect(asked).toBe(1);
+      expect(back.notificationsGranted).toBe(false);
+      // Saving again with both on asks nothing: nothing was switched on.
+      yield* applyEventNotificationSettings({ enabled: true, includeAppleCalendar: true });
+      expect(asked).toBe(1);
+      yield* applyEventNotificationSettings({
+        enabled: true,
+        includeAppleCalendar: true,
+        invitations: false,
+      });
+      yield* applyEventNotificationSettings({
+        enabled: true,
+        includeAppleCalendar: true,
+        invitations: true,
+      });
+      expect(asked).toBe(2);
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect('an "on" spelled out is no change where it was left out, and stays left out', () => {
     let asked = 0;
     const { layer } = makeSettingsTestLayer({
