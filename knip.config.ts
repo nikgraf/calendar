@@ -71,8 +71,6 @@ export default {
       includeEntryExports: true,
     },
     'packages/sync': {
-      // Under GOOGLE_LIVE=1 only, which knip does not set.
-      entry: ['src/live/**/*.live.ts'],
       // Vitest reads globalSetup's default export.
       ignoreIssues: { 'src/live/globalSetup.ts': ['exports'] },
       includeEntryExports: true,

@@ -461,14 +461,17 @@ export default defineConfig({
     // caps calendar creation per account and day).
     globalSetup: process.env['GOOGLE_LIVE'] ? ['packages/sync/src/live/globalSetup.ts'] : [],
     hookTimeout: process.env['GOOGLE_LIVE'] ? 120_000 : 10_000,
-    // `GOOGLE_LIVE=1`: the real-account suite (packages/sync/src/live), never
-    // part of `pnpm test` — it needs a refresh token and writes to Google.
+    // `GOOGLE_LIVE=1`: the Google scenarios (packages/sync/src/live) alone,
+    // on the real test account (a refresh token, writes to Google). Without
+    // it they run on the fake Google among the unit tests.
     include: process.env['E2E']
       ? ['apps/desktop/e2e/**/*.e2e.ts']
       : process.env['GOOGLE_LIVE']
         ? ['packages/sync/src/live/**/*.live.ts']
         : [
             'packages/*/src/**/*.test.{ts,tsx}',
+            // The Google scenarios, on the fake here (`googleScenario`).
+            'packages/sync/src/live/**/*.live.ts',
             'apps/desktop/e2e/**/*.test.ts',
             'apps/desktop/electron/**/*.test.{ts,tsx}',
             'apps/desktop/renderer/**/*.test.{ts,tsx}',

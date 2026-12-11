@@ -82,6 +82,12 @@ const fakeGoogle = (
 
 const LIVE = 'live-account@example.com';
 
+/** The stubbed global `fetch`, read when the call is made. */
+const stubbed = () => ({
+  fetch: (url: string, init: RequestInit) => fetch(url, init),
+  token: 'token',
+});
+
 /** Stale leftovers of two runs next to everything a sweep must leave alone. */
 const account: FakeAccount = {
   calendars: [
@@ -119,7 +125,7 @@ describe('live scratch sweep', () => {
 
   it('a token for another account is refused before anything is listed', async () => {
     const google = fakeGoogle({ ...account, email: 'someone-else@example.com' });
-    await expect(sweep('token', { email: LIVE, maxAgeMs: MAX_AGE, now: NOW })).rejects.toThrow(
+    await expect(sweep(stubbed(), { email: LIVE, maxAgeMs: MAX_AGE, now: NOW })).rejects.toThrow(
       /does not sign in as GOOGLE_LIVE_EMAIL: nothing was deleted/,
     );
     expect(google.requests).toEqual(['GET openidconnect.googleapis.com/v1/userinfo']);
@@ -127,7 +133,7 @@ describe('live scratch sweep', () => {
 
   it('the refusal names neither address', async () => {
     fakeGoogle({ ...account, email: 'someone-else@example.com' });
-    const refusal: unknown = await sweep('token', {
+    const refusal: unknown = await sweep(stubbed(), {
       email: LIVE,
       maxAgeMs: MAX_AGE,
       now: NOW,
@@ -141,7 +147,7 @@ describe('live scratch sweep', () => {
 
   it('a token Google names no address for is refused too', async () => {
     const google = fakeGoogle({ ...account, email: undefined });
-    await expect(sweep('token', { email: LIVE, maxAgeMs: MAX_AGE, now: NOW })).rejects.toThrow(
+    await expect(sweep(stubbed(), { email: LIVE, maxAgeMs: MAX_AGE, now: NOW })).rejects.toThrow(
       /names no address/,
     );
     expect(google.deleted()).toEqual([]);
@@ -151,13 +157,13 @@ describe('live scratch sweep', () => {
     vi.useFakeTimers();
     try {
       const google = fakeGoogle({ ...account, calendars: [], lists: [] }, [503, 'no answer']);
-      const swept = sweep('token', { email: LIVE, maxAgeMs: MAX_AGE, now: NOW });
+      const swept = sweep(stubbed(), { email: LIVE, maxAgeMs: MAX_AGE, now: NOW });
       await vi.runAllTimersAsync();
       expect(await swept).toEqual({ calendars: 0, lists: 0 });
       expect(google.requests.filter((line) => line.endsWith('/userinfo'))).toHaveLength(3);
 
       const refused = fakeGoogle(account, [401]);
-      const failed = sweep('token', { email: LIVE, maxAgeMs: MAX_AGE, now: NOW }).then(
+      const failed = sweep(stubbed(), { email: LIVE, maxAgeMs: MAX_AGE, now: NOW }).then(
         () => undefined,
         (error: unknown) => error,
       );
@@ -172,7 +178,7 @@ describe('live scratch sweep', () => {
   it('the live account loses only what a run named and left behind', async () => {
     // Google spells the address its own way: case and padding are not a mismatch.
     const google = fakeGoogle({ ...account, email: 'Live-Account@Example.com' });
-    const swept = await sweep('token', { email: ` ${LIVE}`, maxAgeMs: MAX_AGE, now: NOW });
+    const swept = await sweep(stubbed(), { email: ` ${LIVE}`, maxAgeMs: MAX_AGE, now: NOW });
     expect(swept).toEqual({ calendars: 2, lists: 1 });
     expect(google.deleted()).toEqual(['stale-ci', 'stale-local', 'stale-list', 'stale-task']);
   });

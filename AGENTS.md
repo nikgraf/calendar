@@ -127,8 +127,8 @@ split commits by staging deliberately.
   briefs, prompts or checks, and a review round leaves them unopened.
   `apps/desktop/e2e/bench/README.md`.
 - `GOOGLE_LIVE=1 pnpm exec vp test run` — the live Google suite (desktop
-  and iOS variants too): docs/google-sync-and-testing.md → "Live Google
-  suite".
+  and iOS variants too; its Node scenarios also run on the fake Google in
+  `pnpm test`): docs/google-sync-and-testing.md → "Live Google suite".
 - `pnpm dev:desktop` + `pnpm --filter @calendar/desktop dev:app` — a run
   from source (the dev variant, its own profile, settings file, socket
   and MCP name). Apple data is the Mac's: start it with

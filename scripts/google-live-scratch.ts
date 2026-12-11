@@ -95,14 +95,15 @@ const setup = async (): Promise<void> => {
   const runTag = checkedRunTag(live.runTag);
   const suffix = flags.get('suffix') ?? 'ios';
   const token = await mintAccessToken(live);
+  const access = { fetch, token };
   // Before anything is created: a token for another account stops the run here.
-  const swept = await sweep(token, { email: live.email, maxAgeMs: SWEEP_MAX_AGE_MS });
+  const swept = await sweep(access, { email: live.email, maxAgeMs: SWEEP_MAX_AGE_MS });
   console.error(`swept ${swept.calendars} stale calendars, ${swept.lists} stale lists`);
   const calendarName = scratchName(runTag, suffix);
   const listName = scratchName(runTag, `${suffix}-tasks`);
   // Each id lands in the state file as soon as it exists, so a setup that
   // dies halfway still leaves teardown something to delete.
-  const { calendarId, listId } = await allocateScratch(api, token, statePath, {
+  const { calendarId, listId } = await allocateScratch(api, access, statePath, {
     calendar: calendarName,
     list: listName,
   });
@@ -141,7 +142,11 @@ const teardown = async (): Promise<void> => {
     console.error(`nothing to tear down (${statePath} records nothing)`);
     return;
   }
-  const { failures } = await releaseScratch(api, await mintAccessToken(config()), statePath);
+  const { failures } = await releaseScratch(
+    api,
+    { fetch, token: await mintAccessToken(config()) },
+    statePath,
+  );
   if (failures.length > 0) {
     // Red, not "torn down": a leaked calendar counts against Google's daily
     // creation cap. The ids stay in the state file for the next teardown.

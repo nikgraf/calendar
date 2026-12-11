@@ -814,6 +814,11 @@ Each is a probe for the live suite to settle:
 - a write on the etag an exception had before its series moved (the
   move gives the event a new etag; here its exceptions get one too);
 - `events.update` of an occurrence, or of a series with exceptions;
+- `events.instances` of a series with no end without `timeMax` (the fake:
+  two years from its start), of a deleted event or of an event that is
+  no series (the fake: 404);
+- `calendarList.patch` without `colorRgbFormat=true` (the fake takes the
+  colours as sent);
 - what a list reports for the live exceptions of a series that left the
   calendar, deleted or moved away. The fake names the series alone and
   says so in `goneWithExceptions`. The app drops the rows of such
@@ -831,7 +836,14 @@ see it: `refused` (a 503 that changes nothing) or `lost` (answered — the
 write lands — while the client sees the connection drop); `onAnswer`
 sees every answer and whether it was lost. `organizerEmail` makes the
 account the organizer of an event it inserts, as Google does, so a
-created event can be moved. Its etags name their calendar
+created event can be moved. On a secondary calendar Google names the
+calendar itself; the fake keeps the account there, since what
+`events.move` then makes the organizer is not recorded (a probe for the
+live suite). It keeps an event as Google answers it: `confirmed`
+unless told otherwise, a UTC time without a zero fraction
+(`…T16:00:00Z`). Besides the app's own requests it answers the other
+device's in the Google scenarios (below): `events.instances`,
+`tasks.get`, `calendarList.get`/`patch` and `calendars.delete`. Its etags name their calendar
 (`"cal-1/v4"`): versions count per calendar, and a moved event's old
 etag must not match an unrelated one in its destination.
 
@@ -869,9 +881,11 @@ three levels: the Node engine suite (`packages/sync/src/live/*.live.ts`
 — the real clients, request core, `SyncEngine` and `EventMutations` over
 `FetchHttpClient` with a fresh in-memory database per test), the desktop
 spec `apps/desktop/e2e/googleLive.e2e.ts` and the iOS flows under
-`apps/ios/e2e/live/`. None of them run in `pnpm test`, `pnpm test:e2e` or
-`pnpm test:e2e:ios`: they need the token, they write to the account, and
-they take minutes. `.github/workflows/google-live.yml` runs all three
+`apps/ios/e2e/live/`. On Google, none of them run in `pnpm test`,
+`pnpm test:e2e` or `pnpm test:e2e:ios`: they need the token, they write
+to the account, and they take minutes. The Node scenarios run in
+`pnpm test` all the same, on the fake Google (`googleScenario`, below),
+so a scenario is checked on every change and against Google nightly. `.github/workflows/google-live.yml` runs all three
 nightly when `main` moved since the last completed run, on
 `workflow_dispatch`, and on PRs labelled `google-live`, one run at a time
 (`concurrency: google-live`). A labelled PR runs it again on every push
@@ -958,15 +972,29 @@ guest-side RSVP (needs a second account).
   host half (`liveWireLayer`: `FetchHttpClient` + a memory `TokenStore`
   holding the refresh token with `expiresAt: 0`, so the very first
   request goes through the `TokenManager` refresh; `seedLiveAccount`) —
-  free of Node imports so the iOS bundle can carry it. `liveGoogle.ts`
-  adds the Effect `LiveScratch` service, `liveEngineLayer` and
-  `makeScratchRuntime` for `beforeAll`/`afterAll`. Tests use `it.live`
+  free of Node imports so the iOS bundle can carry it. `otherDevice.ts`
+  is the Effect `OtherDevice` service: those calls sent over the app's
+  own `HttpClient` (`fetchOver`), so one scenario reaches whichever Google
+  the app talks to. `liveGoogle.ts` holds the config, `liveGoogleLayer`
+  and `makeScratchRuntime` for `beforeAll`/`afterAll`. Tests use `it.live`
   (real `Clock`); never `TestClock`. `vite.config.ts` switches on
   `GOOGLE_LIVE=1`: only `live/**/*.live.ts`, one file at a time, 120 s
   hooks, 300 s tests (`calendarList.live.ts` 480 s), no retry (a retry
-  repeats real writes). `drain` in `live/support.ts` keeps draining until
-  only parked ops are left and fails after two minutes, listing each op
-  still queued.
+  repeats real writes). `drain` in `live/support.ts` keeps draining
+  until only parked ops are left and fails after two minutes, listing
+  each op still queued.
+- **On the fake.** Without `GOOGLE_LIVE`, each file's `googleScenario()`
+  (`live/support.ts`) builds one fake Google in the account's shape (a
+  primary and two other calendars, two lists, `live` stamps), the app
+  over it (`scenario.engine`, fresh per test) and the other device over
+  its HTTP routes, so the scenario runs among the unit tests in about a
+  second. A scenario on the fake fails on any answer the fake reports as
+  unrecorded (`unverified`, `goneWithExceptions`): a step that needs one
+  runs on Google alone (`scenario.kind === 'live'`, or
+  `it.live.skipIf(scenario.kind === 'fake')` for the whole test), with a
+  comment naming the answer. Where a scenario finds the fake wrong, fix
+  the fake to what Google answered, since the scenario's Google run is
+  the verification.
 - **Desktop.** `CALENDAR_GOOGLE=live` + `CALENDAR_GOOGLE_LIVE=<json>`
   (`{email, refreshToken, tasksEnabled, contactsEnabled}` — the harness
   writes it into the run's temp profile, mode 600, deleted with it) and

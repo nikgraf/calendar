@@ -35,14 +35,14 @@ const SWEEP_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
 const prepare = async (project: TestProject): Promise<() => Promise<void>> => {
   const config = liveGoogleConfigFromEnv();
-  const token = () => mintAccessToken(config);
-  const first = await token();
+  const access = async () => ({ fetch, token: await mintAccessToken(config) });
+  const first = await access();
   // Before anything is created: a token for another account stops the run here.
   await sweep(first, { email: config.email, maxAgeMs: SWEEP_MAX_AGE_MS });
   const created: { calendars: Array<string>; lists: Array<string> } = { calendars: [], lists: [] };
   const cleanUp = async () => {
     // A fresh token: the run may have outlived the first one.
-    const last = await token();
+    const last = await access();
     for (const id of created.calendars) {
       await deleteCalendar(last, id).catch(() => undefined);
     }

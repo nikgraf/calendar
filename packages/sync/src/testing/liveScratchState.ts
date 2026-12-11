@@ -11,7 +11,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { LiveScratchError } from './liveScratchRest.ts';
+import { LiveScratchError, type RestAccess } from './liveScratchRest.ts';
 
 export interface ScratchIds {
   readonly calendars: ReadonlyArray<string>;
@@ -20,10 +20,13 @@ export interface ScratchIds {
 
 /** The admin calls, injectable so the failure paths can be tested offline. */
 export interface ScratchApi {
-  readonly createCalendar: (token: string, summary: string) => Promise<{ readonly id: string }>;
-  readonly createTaskList: (token: string, title: string) => Promise<{ readonly id: string }>;
-  readonly deleteCalendar: (token: string, calendarId: string) => Promise<void>;
-  readonly deleteTaskList: (token: string, listId: string) => Promise<void>;
+  readonly createCalendar: (
+    access: RestAccess,
+    summary: string,
+  ) => Promise<{ readonly id: string }>;
+  readonly createTaskList: (access: RestAccess, title: string) => Promise<{ readonly id: string }>;
+  readonly deleteCalendar: (access: RestAccess, calendarId: string) => Promise<void>;
+  readonly deleteTaskList: (access: RestAccess, listId: string) => Promise<void>;
 }
 
 const EMPTY: ScratchIds = { calendars: [], lists: [] };
@@ -71,13 +74,13 @@ const record = (statePath: string, add: Partial<ScratchIds>): void => {
  */
 export const allocateScratch = async (
   api: ScratchApi,
-  token: string,
+  access: RestAccess,
   statePath: string,
   names: { readonly calendar: string; readonly list: string },
 ): Promise<{ readonly calendarId: string; readonly listId: string }> => {
-  const calendar = await api.createCalendar(token, names.calendar);
+  const calendar = await api.createCalendar(access, names.calendar);
   record(statePath, { calendars: [calendar.id] });
-  const list = await api.createTaskList(token, names.list);
+  const list = await api.createTaskList(access, names.list);
   record(statePath, { lists: [list.id] });
   return { calendarId: calendar.id, listId: list.id };
 };
@@ -91,20 +94,20 @@ const gone = (error: unknown): boolean =>
  */
 export const releaseScratch = async (
   api: ScratchApi,
-  token: string,
+  access: RestAccess,
   statePath: string,
 ): Promise<{ readonly failures: ReadonlyArray<string>; readonly left: ScratchIds }> => {
   const state = readScratchState(statePath);
   const failures: Array<string> = [];
   const attempt = async (
     ids: ReadonlyArray<string>,
-    remove: (token: string, id: string) => Promise<void>,
+    remove: (access: RestAccess, id: string) => Promise<void>,
     what: string,
   ): Promise<ReadonlyArray<string>> => {
     const left: Array<string> = [];
     for (const id of ids) {
       try {
-        await remove(token, id);
+        await remove(access, id);
       } catch (error) {
         if (!gone(error)) {
           left.push(id);

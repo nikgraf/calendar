@@ -3,31 +3,35 @@ import { CalendarRepo, EventRepo, SyncStateRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
 import { Clock, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
+import { LIVE_ACCOUNT_ID, scratchName } from '../testing/liveGoogle.ts';
 import {
-  LIVE_ACCOUNT_ID,
-  liveEngineLayer,
-  liveGoogleConfigFromEnv,
-  scratchName,
-} from '../testing/liveGoogle.ts';
-import { bootstrap, deletedStatus, drain, hoursFromNow, httpStatus, titleFor } from './support.ts';
+  bootstrap,
+  deletedStatus,
+  drain,
+  hoursFromNow,
+  httpStatus,
+  titleFor,
+  googleScenario,
+} from './support.ts';
 
 /**
- * The calendarList sync token on the real API: a calendar created after
+ * The calendarList sync token over the API: a calendar created after
  * the first pass arrives incrementally, and one deleted on Google takes
  * its events and its events sync state with it once Google lets go of it.
  */
 
-const config = liveGoogleConfigFromEnv();
+const scenario = googleScenario();
+const { config } = scenario;
 // This file creates (and deletes) its own calendar inside the test —
 // creating one is what it tests.
 
 // Six minutes of polling plus the setup: past the 300 s default.
-describe('live Google: calendarList', { timeout: 480_000 }, () => {
+describe('Google: calendarList', { timeout: 480_000 }, () => {
   it.live('a calendar created after the first pass arrives, and its removal cascades', (ctx) =>
     Effect.gen(function* () {
-      const { engine, mutations, scratch } = yield* bootstrap(config);
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
       const calendars = yield* CalendarRepo;
-      const { id } = yield* scratch.createCalendar(scratchName(config, 'list'));
+      const { id } = yield* google.createCalendar(scratchName(config, 'list'));
       // Effect.ensuring, not try/finally: a failing yield* never resumes
       // the generator, so a finally block would skip the cleanup.
       yield* Effect.gen(function* () {
@@ -52,7 +56,7 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
         const state = yield* SyncStateRepo;
         expect((yield* state.get(LIVE_ACCOUNT_ID, eventsScope(id)))?.syncToken).toBeTruthy();
 
-        yield* scratch.deleteCalendar(id);
+        yield* google.deleteCalendar(id);
         const deletedAt = yield* Clock.currentTimeMillis;
         const purged = Effect.map(
           calendars.list(LIVE_ACCOUNT_ID),
@@ -77,13 +81,13 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
           // Still here: ask Google itself. While it lists the calendar or
           // serves its event, there is nothing to purge yet — that is a
           // skip, not an engine failure.
-          const listed = yield* scratch.getCalendarListEntry(id).pipe(
+          const listed = yield* google.getCalendarListEntry(id).pipe(
             Effect.as(true),
-            Effect.catchTag('LiveGoogleError', (error) =>
+            Effect.catchTag('OtherDeviceError', (error) =>
               httpStatus(error) === 404 ? Effect.succeed(false) : Effect.fail(error),
             ),
           );
-          const served = (yield* deletedStatus(scratch, id, record.id)) === 'confirmed';
+          const served = (yield* deletedStatus(google, id, record.id)) === 'confirmed';
           if (listed || served) {
             const seconds = Math.round(((yield* Clock.currentTimeMillis) - deletedAt) / 1000);
             ctx.skip(
@@ -99,7 +103,7 @@ describe('live Google: calendarList', { timeout: 480_000 }, () => {
         expect(removed, 'the calendar is purged once Google no longer has it').toBe(true);
         expect(yield* (yield* EventRepo).getById(LIVE_ACCOUNT_ID, id, record.id)).toBeNull();
         expect(yield* state.get(LIVE_ACCOUNT_ID, eventsScope(id))).toBeNull();
-      }).pipe(Effect.ensuring(Effect.ignore(scratch.deleteCalendar(id))));
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+      }).pipe(Effect.ensuring(Effect.ignore(google.deleteCalendar(id))));
+    }).pipe(Effect.provide(scenario.engine)),
   );
 });
