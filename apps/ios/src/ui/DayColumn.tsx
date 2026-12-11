@@ -37,19 +37,16 @@ const headPlace = (box: PositionedBox, width: number, ground: string): HeadPlace
   if (box.head === undefined) {
     return null;
   }
-  const height = box.head.height * 24 * HOUR_HEIGHT;
-  const lane = Math.round(box.left / box.width);
   return {
     clearHeight: box.head.clearHeight * 24 * HOUR_HEIGHT,
+    earlierEnds: box.head.earlierEnds.map((end) => end * 24 * HOUR_HEIGHT),
     ground,
-    height,
+    height: box.head.height * 24 * HOUR_HEIGHT,
     joined: box.head.joined,
-    lane,
     layer: box.head.layer,
     left: box.head.left * width,
     most: (1 - box.left) * width - 3,
-    // The lanes' heads are held one under the other.
-    pin: lane * height,
+    rank: box.head.rank,
     width: box.head.width * width - 3,
   };
 };

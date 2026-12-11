@@ -194,7 +194,11 @@ describe('a block another lies over', () => {
   });
 });
 
-/** A four-hour rail in the second lane, with its head: 42 pt tall, as wide as the column leaves. */
+/**
+ * A four-hour rail in the second lane, from 9:00, with its head: 42 pt
+ * tall, as wide as the column leaves, and held under the head of a rail
+ * that runs until 16:00.
+ */
 const rail = (
   head: Partial<HeadPlace> = {},
   edge: ReturnType<typeof edgeScroll> = edgeScroll(),
@@ -213,14 +217,14 @@ const rail = (
     event: { endUtc: 0, recurrence: null, startUtc: 0, title: 'Offsite' } as unknown as EventRecord,
     head: {
       clearHeight: 42,
+      earlierEnds: [896],
       ground: '#f8f7f4',
       height: 42,
       joined: true,
-      lane: 1,
       layer: 0,
       left: 15,
       most: 150,
-      pin: 42,
+      rank: 1,
       width: 150,
       ...head,
     },
@@ -239,6 +243,14 @@ const rail = (
     width: 13,
   });
   return { onCommitMove, onCommitResize, onPress, pans: [...pans], rendered };
+};
+
+/** How far down its rail the head is drawn with the grid scrolled to `scrollY`. */
+const offsetAt = (scrollY: number, earlierEnds: ReadonlyArray<number>) => {
+  const edge = edgeScroll();
+  edge.scrollY.value = scrollY;
+  rail({ earlierEnds }, edge);
+  return (animatedStyles[1]!()['transform'] as Array<{ translateY?: number }>)[0]!.translateY;
 };
 
 describe('a rail with its head', () => {
@@ -330,6 +342,17 @@ describe('a rail with its head', () => {
     }
     expect(offset()).toBe(138 + 56);
     headPan!['onFinalize']!({ canceled: true });
+  });
+
+  it('holds the head under one that is still held, and at the top once that rail has ended', () => {
+    // Scrolled to 600, the rail starts at 504: a row (42 pt) under the top
+    // while the earlier rail runs on.
+    expect(offsetAt(600, [896])).toBe(96 + 42);
+    // The earlier rail ends at 616: 16 pt of its head still show, this one is right under them.
+    expect(offsetAt(600, [616])).toBe(96 + 16);
+    // It has ended: at the top, not a row under it.
+    expect(offsetAt(620, [616])).toBe(116);
+    expect(offsetAt(600, [])).toBe(96);
   });
 
   it('has no head to draw for a block', () => {

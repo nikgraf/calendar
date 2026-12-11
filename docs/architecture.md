@@ -1924,17 +1924,24 @@ drag; a rail resizes by its line's bottom edge.
 
 **A head stays in view.** Scrolled past its rail's start, a head stays at
 the top of the grid until the rail ends, over everything that passes
-under it and about as wide as its words; a second lane's head is held one
-row lower. On the desktop the head is `position: sticky` inside its rail
-(which is why the strip's viewport clips with `overflow: clip`, both
-ways: a hidden overflow would make it the scroller the head keeps to,
-and clipping across only would let a block dragged past midnight make
-the grid longer), and a
-scroll listener tells it only that it is held (`headIsHeld`), for its
-stacking and width. On iOS the head is a view of its own beside the line,
-moved by the grid's scroll offset on the UI thread (`headTravel`). A
-head that stands apart from its line at the start comes back to it while
-held.
+under it and about as wide as its words. Where it is held is core's
+`heldHeadPin`: under the heads of the day's rails that started before it
+(`head.earlierEnds`), one row each while they run, and up into a row as
+the head in it leaves with its rail's end. So the rail that started
+first is on top (`head.rank` is the stacking order, not the lane), no
+head waits under a row whose event is over, and each stays until its own
+rail has only the head's height left in view. On the desktop the head is
+`position: sticky` inside its rail (which is why the strip's viewport
+clips with `overflow: clip`, both ways: a hidden overflow would make it
+the scroller the head keeps to, and clipping across only would let a
+block dragged past midnight make the grid longer). Sticky has one `top`,
+so a head between two rows is sticky a row lower inside a box that ends
+under the head above (`headHold`): the browser scrolls it with the grid,
+and the scroll listener re-renders only where a row is reached and where
+the head becomes held (`headIsHeld`, for its stacking and width). On iOS
+the head is a view of its own beside the line, moved by the grid's
+scroll offset on the UI thread (`headTravel` at that pin). A head that
+stands apart from its line at the start comes back to it while held.
 
 A timed reminder takes `TIMED_TASK_LAYOUT_MINUTES` (45) in the layout and
 is drawn that tall: its box, and its title beside the box and on under

@@ -58,13 +58,49 @@ export interface TimedBox {
 export interface RailHead {
   /** How much of the head, from its top, no later box lies over. */
   readonly clearHeight: number;
+  /**
+   * Where the day's rails that start before this one end, in the order
+   * they start: held in view, the head sits under theirs (`heldHeadPin`).
+   */
+  readonly earlierEnds: ReadonlyArray<number>;
   readonly height: number;
   /** It starts at its rail's left edge: head and line draw as one shape. */
   readonly joined: boolean;
   readonly layer: number;
   readonly left: number;
+  /**
+   * How many heads deep it is held: 0 with no earlier rail still running
+   * where its own starts, else one more than the deepest of those. Of two
+   * rails that run together the one that started first has the lower rank.
+   */
+  readonly rank: number;
   readonly width: number;
 }
+
+/**
+ * How far below the top of the view a rail's head is held once the grid
+ * has scrolled past the rail's start: under the heads of the rails that
+ * started before it, each `headHeight` tall, and up into their place as
+ * each one's end scrolls by. So a head stays at the top of the view until
+ * its own rail ends, and never waits under a row whose event is over.
+ * `earlierEnds` and `scroll` are in the caller's units from the grid's
+ * top; a rail that ended before this one starts never holds it down.
+ */
+export const heldHeadPin = (
+  scroll: number,
+  headHeight: number,
+  earlierEnds: ReadonlyArray<number>,
+): number => {
+  'worklet';
+  // The lowest bottom edge of the heads so far, from the view's top: the
+  // next head's pin. A head leaves with its rail's end, so its edge is
+  // never below that.
+  let edge = 0;
+  for (const end of earlierEnds) {
+    edge = Math.max(edge, Math.min(edge + headHeight, end - scroll));
+  }
+  return edge;
+};
 
 export interface PositionedBox {
   /**
@@ -488,17 +524,43 @@ const railsFor = (
  * a second one, whose rail starts while the first's head runs, stays
  * where it stands.
  */
-const headOf = (laid: Laid, railLeft: number): RailHead => {
+const headOf = (
+  laid: Laid,
+  railLeft: number,
+  held: Pick<RailHead, 'earlierEnds' | 'rank'>,
+): RailHead => {
   const joined = laid.column === 0;
   const right = laid.box.left + laid.box.width;
   return {
     clearHeight: laid.box.clearHeight,
+    earlierEnds: held.earlierEnds,
     height: laid.box.height,
     joined,
     layer: laid.box.layer,
     left: joined ? railLeft : laid.box.left,
+    rank: held.rank,
     width: joined ? right - railLeft : laid.box.width,
   };
+};
+
+/**
+ * What holding each rail's head in view needs of the rails before it, the
+ * rails in the order they start.
+ */
+const heldOrder = (
+  rails: ReadonlyArray<Entry>,
+): ReadonlyMap<Entry, Pick<RailHead, 'earlierEnds' | 'rank'>> => {
+  const before: Array<{ readonly end: number; readonly rank: number }> = [];
+  const held = new Map<Entry, Pick<RailHead, 'earlierEnds' | 'rank'>>();
+  for (const rail of rails) {
+    const rank = before.reduce(
+      (deepest, other) => (other.end > rail.start ? Math.max(deepest, other.rank + 1) : deepest),
+      0,
+    );
+    held.set(rail, { earlierEnds: before.map((other) => other.end / DAY_MINUTES), rank });
+    before.push({ end: rail.end, rank });
+  }
+  return held;
 };
 
 /**
@@ -553,11 +615,13 @@ export const layoutDayColumn = (
           tier.step / width,
         );
   });
+  const held = heldOrder(railed.map(([entry]) => entry));
   const headByRail = new Map<Entry, RailHead>();
   for (const item of laid) {
     const owner = heads.get(item.entry);
-    if (owner) {
-      headByRail.set(owner, headOf(item, ((lanes.get(owner) ?? 0) * rail) / width));
+    const order = owner && held.get(owner);
+    if (owner && order) {
+      headByRail.set(owner, headOf(item, ((lanes.get(owner) ?? 0) * rail) / width, order));
     }
   }
   const rails = railed.map(([entry, lane]): PositionedBox => {

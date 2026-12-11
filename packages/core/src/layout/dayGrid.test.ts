@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { timedTaskSlot } from '../taskTiming.ts';
 import { Temporal } from '../time/temporal.ts';
-import { layoutDayColumn, timedEventBox, wallClockMinutes } from './dayGrid.ts';
+import { heldHeadPin, layoutDayColumn, timedEventBox, wallClockMinutes } from './dayGrid.ts';
 
 const box = (id: string, startHour: number, endHour: number) => ({
   endMinute: endHour * 60,
@@ -340,6 +340,44 @@ describe('layoutDayColumn', () => {
       expect(placed['offsite']!.head!.height).toBeCloseTo(placed['offsite']!.height);
     });
 
+    it('tells a head which rails it is held under: those that start before it', () => {
+      const placed = byId(layoutDayColumn(day, 104, 45));
+      expect(placed['offsite']!.head).toMatchObject({ earlierEnds: [], rank: 0 });
+      const later = placed['on-call']!.head!;
+      expect(later.rank).toBe(1);
+      expect(later.earlierEnds).toHaveLength(1);
+      expect(later.earlierEnds[0]).toBeCloseTo(minutes(17 * 60));
+    });
+
+    it('ranks a head under every rail that runs where its own starts, and under no other', () => {
+      // `night` is over when `trip` starts, `party` still runs.
+      const placed = byId(
+        layoutDayColumn(
+          [
+            at('night', '08:00', '11:00'),
+            at('breakfast', '09:00', '09:30'),
+            at('party', '10:00', '16:00'),
+            at('trip', '12:00', '18:00'),
+            at('flight', '13:00', '13:30'),
+            at('later', '19:00', '21:00'),
+            at('dinner', '19:30', '20:00'),
+            at('call', '19:45', '20:15'),
+          ],
+          104,
+          45,
+        ),
+      );
+      expect(placed['night']!.head!.rank).toBe(0);
+      expect(placed['party']!.head!.rank).toBe(1);
+      expect(placed['trip']!.head!.rank).toBe(2);
+      expect(placed['trip']!.head!.earlierEnds.map((end) => Math.round(end * 24))).toEqual([
+        11, 16,
+      ]);
+      // Nothing runs where `later` starts: on top again, the day's earlier ends still listed.
+      expect(placed['later']!.head!.rank).toBe(0);
+      expect(placed['later']!.head!.earlierEnds).toHaveLength(3);
+    });
+
     it('keeps every block where it was drawn once', () => {
       const placed = layoutDayColumn(day, 104, 45);
       expect(placed.map((entry) => entry.id).toSorted()).toEqual(
@@ -553,5 +591,53 @@ describe('wallClockMinutes', () => {
   it('reads the local minute on a 23-hour day', () => {
     const nine = Temporal.ZonedDateTime.from('2026-03-29T09:15:00+02:00[Europe/Vienna]');
     expect(wallClockMinutes(nine.epochMilliseconds, 'Europe/Vienna')).toBe(9 * 60 + 15);
+  });
+});
+
+describe('heldHeadPin', () => {
+  // A grid of 56 points an hour, heads of 42.
+  const hour = 56;
+  const head = 42;
+
+  it('holds the first head at the top of the view', () => {
+    expect(heldHeadPin(500, head, [])).toBe(0);
+  });
+
+  it('holds a head under those of the rails that still run', () => {
+    expect(heldHeadPin(12 * hour, head, [17 * hour])).toBe(head);
+    expect(heldHeadPin(12 * hour, head, [17 * hour, 18 * hour])).toBe(2 * head);
+  });
+
+  it('moves a head up with the one above it as that one leaves with its rail, then holds it at the top', () => {
+    const ends = [11 * hour];
+    // The earlier rail's last 28 points are in view: its head shows that much.
+    expect(heldHeadPin(11 * hour - head, head, ends)).toBe(head);
+    expect(heldHeadPin(11 * hour - 28, head, ends)).toBe(28);
+    expect(heldHeadPin(11 * hour, head, ends)).toBe(0);
+    expect(heldHeadPin(14 * hour, head, ends)).toBe(0);
+  });
+
+  it('closes the row of a rail that ended, whatever rows are held above it', () => {
+    // The second rail ends at 11:00, the first runs on: the third head
+    // moves from the third row into the second and stays under the first.
+    const ends = [17 * hour, 11 * hour];
+    expect(heldHeadPin(9 * hour, head, ends)).toBe(2 * head);
+    expect(heldHeadPin(11 * hour - head - 10, head, ends)).toBe(head + 10);
+    expect(heldHeadPin(11 * hour, head, ends)).toBe(head);
+  });
+
+  it('follows two heads that leave together up through both rows', () => {
+    const ends = [11 * hour, 11 * hour];
+    expect(heldHeadPin(11 * hour - 2 * head, head, ends)).toBe(2 * head);
+    expect(heldHeadPin(11 * hour - 50, head, ends)).toBe(50);
+    expect(heldHeadPin(11 * hour - 10, head, ends)).toBe(10);
+  });
+
+  it('never holds a head down for a rail that ended before its own started', () => {
+    // Scrolled to 8:00, a rail that ends at 9:00 has its head held; one
+    // that starts at 10:00 is further down than any pin it could ask for.
+    const start = 10 * hour;
+    const scroll = 8 * hour;
+    expect(heldHeadPin(scroll, head, [9 * hour])).toBeLessThanOrEqual(start - scroll);
   });
 });

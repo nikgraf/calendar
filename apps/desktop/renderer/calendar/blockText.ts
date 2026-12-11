@@ -1,4 +1,4 @@
-import type { PositionedBox } from '@calendar/core';
+import { heldHeadPin, type PositionedBox } from '@calendar/core';
 
 /** Below this many pixels of clear head a block writes its title alone. */
 const COMPACT_BELOW = 28;
@@ -29,9 +29,9 @@ export const HEAD_MINUTES = 45;
  * Whether a rail's head is held at the top of the view: the grid has
  * scrolled the rail's start past where the head is held, and the rail
  * itself is not yet out of view. `pin` is how far below the view's top
- * edge the head is held (a second lane's head sits under the first's);
- * the rail's end pushes it up through that row, still held, until the
- * rail has gone.
+ * edge the head is held at that scroll (core's `heldHeadPin`: under the
+ * heads of the rails that started before it); the rail's end pushes it up
+ * and out, still held, until the rail has gone.
  */
 export const headIsHeld = (
   scrollTop: number,
@@ -54,12 +54,42 @@ export const headOffset = (
   Math.min(Math.max(scrollTop + pin - rail.top, 0), Math.max(rail.bottom - rail.top - height, 0));
 
 /**
- * A held head's place in the column's stacking: over every block, a
- * selected one included, and under a drag. The first lane's is on top: a
- * head leaving with its rail slides up through the rows above it, and goes
- * under the heads held there, not over their words.
+ * How `position: sticky` holds a head at one scroll position. The place a
+ * head is held at moves: it is under the heads of the rails that started
+ * earlier, and goes up a row when one of them leaves with its rail. Sticky
+ * knows one `top`, so the move is given to it as a limit instead: while
+ * the head above leaves, this one stays right under it, which is a fixed
+ * place in the grid, so the head is sticky a row lower (`top`) inside a
+ * box that ends there (`room`, from the rail's top; null is the whole
+ * rail). The browser then scrolls it with the grid, and the answer only
+ * changes where a row is reached, not with every scroll.
  */
-export const heldHeadZ = (lane: number): number => 15 - Math.min(lane, 4);
+export const headHold = (
+  scrollTop: number,
+  height: number,
+  earlierEnds: ReadonlyArray<number>,
+  railTop: number,
+): { readonly room: number | null; readonly top: number } => {
+  const pin = heldHeadPin(scrollTop, height, earlierEnds);
+  const row = Math.round(pin / height);
+  if (Math.abs(pin - row * height) < 0.01) {
+    return { room: null, top: row * height };
+  }
+  // Between two rows. To the hundredth: the sum is the same place at
+  // every scroll of the move, give or take the arithmetic.
+  const bottom = Math.round((scrollTop + pin + height - railTop) * 100) / 100;
+  // A head still at its rail's start has nowhere to go.
+  return { room: Math.max(bottom, height), top: Math.ceil(pin / height) * height };
+};
+
+/**
+ * A held head's place in the column's stacking: over every block, a
+ * selected one included, and under a drag. `rank` is the head's depth
+ * among the rails that run with it (the layout's), so the one that started
+ * first is on top: a head leaving with its rail slides up through the rows
+ * above it, and goes under the heads held there, not over their words.
+ */
+export const heldHeadZ = (rank: number): number => 15 - Math.min(rank, 4);
 
 /**
  * A block's or a head's place in the column's stacking: by its layer,

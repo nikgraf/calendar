@@ -117,6 +117,11 @@ const besideEvent = (
     updatedAt: 1,
   });
 const besideEvents = [
+  // Two long events before the day begins, the one that starts first over
+  // first: the second one's head moves up into its place.
+  besideEvent('next-night', 'Night build', [3, 0], [5, 15]),
+  besideEvent('next-watch', 'Release watch', [3, 30], [7, 30]),
+  besideEvent('next-ping', 'Status ping', [4, 0], [4, 30]),
   besideEvent('next-early', 'Breakfast briefing', [8, 30], [10, 0]),
   besideEvent('next-declined', 'Vendor fair', [9, 15], [13, 0], true),
   besideEvent('next-inside', 'Booth check', [10, 30], [11, 0]),
@@ -321,7 +326,7 @@ describe('a crowded day', () => {
       const scroller = await cdp.evaluate(boxOf, '[data-testid="week-scroller"]');
       const first = await cdp.evaluate(boxOf, head('evt-workshops'));
       const second = await cdp.evaluate(boxOf, head('evt-session'));
-      // The first lane's head at the view's top edge, the second's under it.
+      // The head of the one that started first at the view's top edge, the other's under it.
       expect(first.top).toBeCloseTo(scroller.top, 0);
       expect(second.top).toBeCloseTo(first.bottom, 0);
       // On top of what passes under it, out to its right end.
@@ -336,6 +341,52 @@ describe('a crowded day', () => {
       );
       const rail = await cdp.evaluate(boxOf, block('evt-session'));
       expect((await cdp.evaluate(boxOf, head('evt-session'))).top).toBeCloseTo(rail.top, 0);
+    } finally {
+      await resize(app, 900);
+    }
+  });
+
+  it('moves a held head up to the top when the long event above it has ended', async () => {
+    const { cdp } = app;
+    await resize(app, 560);
+    try {
+      await cdp.locate(head('next-watch'));
+      const top = (await cdp.evaluate(boxOf, '[data-testid="week-scroller"]')).top;
+      // 4:30: both run. The one that started first is on top, the other under it.
+      const start = await cdp.evaluate(scrollGridTo, 4.5 * HOUR_HEIGHT);
+      await cdp.waitUntil(held, head('next-watch'));
+      const both = {
+        first: await cdp.evaluate(boxOf, head('next-night')),
+        second: await cdp.evaluate(boxOf, head('next-watch')),
+      };
+      expect(both.first.top).toBeCloseTo(top, 0);
+      expect(both.second.top).toBeCloseTo(both.first.bottom, 0);
+      // 18 px before the first one's end: half its head is left, and the
+      // second follows right under it, not a row lower.
+      await cdp.evaluate(scrollGridTo, 5.25 * HOUR_HEIGHT - 18);
+      await cdp.waitUntilRendered(() => true);
+      const leaving = {
+        first: await cdp.evaluate(boxOf, head('next-night')),
+        second: await cdp.evaluate(boxOf, head('next-watch')),
+      };
+      expect(leaving.first.bottom).toBeCloseTo(top + 18, 0);
+      expect(leaving.second.top).toBeCloseTo(leaving.first.bottom, 0);
+      // A pixel on, still inside the move: the browser scrolls the head
+      // with the grid by itself.
+      await cdp.evaluate(scrollGridTo, 5.25 * HOUR_HEIGHT - 17);
+      await cdp.waitUntilRendered(() => true);
+      expect((await cdp.evaluate(boxOf, head('next-watch'))).top).toBeCloseTo(top + 17, 0);
+      // 6:00: the first is over. The second is at the top, and stays
+      // there until its own end.
+      await cdp.evaluate(scrollGridTo, 6 * HOUR_HEIGHT);
+      await cdp.waitUntilRendered(() => true);
+      expect((await cdp.evaluate(boxOf, head('next-watch'))).top).toBeCloseTo(top, 0);
+      expect(await cdp.evaluate(held, head('next-watch'))).toBe(true);
+      // And back down a row when the grid scrolls back.
+      await cdp.evaluate(scrollGridTo, 4.5 * HOUR_HEIGHT);
+      await cdp.waitUntilRendered(() => true);
+      expect((await cdp.evaluate(boxOf, head('next-watch'))).top).toBeCloseTo(both.second.top, 0);
+      await cdp.evaluate(scrollGridTo, start);
     } finally {
       await resize(app, 900);
     }

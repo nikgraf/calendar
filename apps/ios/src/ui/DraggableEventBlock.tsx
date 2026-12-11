@@ -5,6 +5,7 @@ import {
   type EventRecord,
   formatClockTime,
   formatZoneRange,
+  heldHeadPin,
   type PositionedBox,
 } from '@calendar/core';
 import { useLayoutEffect, useState } from 'react';
@@ -55,6 +56,8 @@ const TITLE_LINE_COMPACT = 13;
 const HEAD_TITLE_LINE = 13;
 /** Below this width, in points, a head gives its time's line to the title. */
 const NARROW_HEAD = 48;
+/** A block has no head, so no rails it would be held under. */
+const NO_ENDS: ReadonlyArray<number> = [];
 
 /**
  * A rail's head in points, as the column places it: where the event's
@@ -63,19 +66,22 @@ const NARROW_HEAD = 48;
 export interface HeadPlace {
   /** How much of it, from its top, no later block lies over. */
   readonly clearHeight: number;
+  /**
+   * Where the day's rails that start before its own end, in points from
+   * the grid's top: held, it sits under their heads while they run.
+   */
+  readonly earlierEnds: ReadonlyArray<number>;
   /** The column's own color: the line around a head that lies over others. */
   readonly ground: string;
   readonly height: number;
   /** It starts at its rail's left edge: head and line draw as one shape. */
   readonly joined: boolean;
-  /** Its rail's lane, the first at the column's edge. */
-  readonly lane: number;
   readonly layer: number;
   readonly left: number;
   /** The widest it may be, held: from the rail to the column's edge. */
   readonly most: number;
-  /** How far below the view's top it is held: a second lane's head sits under the first's. */
-  readonly pin: number;
+  /** How many heads deep it is held; the one on top is 0. */
+  readonly rank: number;
   readonly width: number;
 }
 
@@ -176,12 +182,19 @@ export function DraggableEventBlock({
   const startScroll = useSharedValue(0);
   const lastTranslation = useSharedValue(0);
   // The head stays in view while its rail runs past: how far below the
-  // rail's top that puts it, on the UI thread, with the scroll.
+  // rail's top that puts it, on the UI thread, with the scroll. It is
+  // held under the heads of the rails that started earlier, and moves up
+  // as their ends scroll by.
   const headHeight = head?.height ?? 0;
-  const pin = head?.pin ?? 0;
-  const travelled = useDerivedValue(() =>
-    head === null ? 0 : headTravel(edgeScroll.scrollY.value, pin, { height, top }, headHeight),
-  );
+  const earlierEnds = head?.earlierEnds ?? NO_ENDS;
+  const travelled = useDerivedValue(() => {
+    if (head === null) {
+      return 0;
+    }
+    const scrollY = edgeScroll.scrollY.value;
+    const pin = heldHeadPin(scrollY, headHeight, earlierEnds);
+    return headTravel(scrollY, pin, { height, top }, headHeight);
+  });
   // Where the head was when a drag took its event: it keeps that place on
   // its rail until the event is redrawn. The drag already moves the event
   // by what the grid scrolls under the finger; a head that followed the
@@ -369,7 +382,7 @@ export function DraggableEventBlock({
 
   // React hears only that the head is held, to give it its held shape.
   const headLayer = layerZ(head?.layer ?? 0);
-  const heldZ = heldHeadZ(head?.lane ?? 0);
+  const heldZ = heldHeadZ(head?.rank ?? 0);
   const [headHeld, setHeadHeld] = useState(false);
   useAnimatedReaction(
     () => travelled.value > 0.5,

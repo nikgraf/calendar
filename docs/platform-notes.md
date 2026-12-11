@@ -471,7 +471,16 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   is stuck in a way that changes its own z-index (a `scroll-state`
   container query styles descendants only). A head that must lie under
   some siblings at rest and over all of them while stuck hears it from a
-  scroll listener (`useHeld` in `TimedEventBlock.tsx`).
+  scroll listener (`useHeadHold` in `TimedEventBlock.tsx`).
+- **A sticky element whose `top` has to move with the scroll.** Writing
+  `top` from a scroll listener runs a frame behind the compositor's
+  scroll, and the element trembles against what it should follow. While
+  it moves it is at a fixed place in the content, so say that to the
+  browser instead: keep `top` at the value the move started from and end
+  the element's containing block where it has to stop (a wrapper with
+  `height: min(100%, <px>)`, `pointer-events: none`, no position or
+  z-index of its own). The listener then changes something only where a
+  move starts or ends (`headHold` in `blockText.ts`).
 
 - **A run hangs at the first token read or saved key.** A SecurityAgent
   dialog ("… wants to use … Safe Storage") is waiting: npm's Electron is
