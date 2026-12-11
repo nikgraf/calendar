@@ -1185,8 +1185,7 @@ was cut (pruned 2026-11-17).
   would break the all-day spans and the range). Search results,
   notification taps and Today still jump; the month view highlights
   nothing. Codex review: a held press keeps the slide's columns, a second
-  pick continues mid-slide. Open: the all-day lane can resize when a slide
-  ends.
+  pick continues mid-slide.
 - **iOS event notes** (2026-10-13) — the iOS event form gets the Notes
   field the desktop editor has had since #135, last in the form after
   notifications as there. The shared model already loaded and saved

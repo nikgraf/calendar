@@ -2593,7 +2593,14 @@ gateway carries all of it. Details, limits and the threat model:
   the lane takes at most a third of the view (`expandedAllDayRows`) and
   then scrolls inside itself, stopping halfway into the next chip;
   collapsed, it shows three rows with "+N more". The chevron under
-  "all-day" switches the two (a device setting). On today, two or more
+  "all-day" switches the two (a device setting). The lane fits the days
+  on screen (`laneRowsByDay` → `pageMaxima`), blended between pages
+  mid-pan (`interpolatePages`), and the timed grid holds still while it
+  changes: each change in the lane's height goes into the grid's scroll
+  offset in the same frame (desktop `usePinnedLane`, fed by the wheel
+  pan's `onPan`; iOS a UI-thread reaction in `DayTimeline`), so only the
+  lane's lower edge moves. Only with the grid at its top does a shrinking
+  lane pull it up. On today, two or more
   overdue or undated tasks fold into one chip per group
   (`foldTaskBacklog`) that opens their list: a popover on the desktop
   (rows tick, open, or drag onto the calendar), a page sheet on iOS

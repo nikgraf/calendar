@@ -46,6 +46,8 @@ import {
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
+  scrollTo,
+  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -384,8 +386,8 @@ export function DayTimeline({
   );
 
   // The lane fits the visible page's busiest day. Mid-swipe it blends
-  // toward the page coming in, so the grid below moves with the finger
-  // and is already in place when the swipe lands. (Sized to every drawn
+  // toward the page coming in, its lower edge moving with the finger over
+  // a grid that holds still (`laneHeightNow`). (Sized to every drawn
   // day instead, the lane changed whenever a neighbour entered or left
   // the strip, and the grid jumped a row after the swipe had settled.)
   const pageRows = useMemo(
@@ -573,7 +575,27 @@ export function DayTimeline({
     'worklet';
     return columnWidth > 0 ? (navigatedPx.value - panX.value - stripLeft) / columnWidth : buffer;
   };
-  const laneStyle = useAnimatedStyle(() => ({ height: interpolatePages(pageHeights, pageAt()) }));
+  const laneHeightNow = useDerivedValue(() => interpolatePages(pageHeights, pageAt()));
+  const laneStyle = useAnimatedStyle(() => ({ height: laneHeightNow.value }));
+  // The grid holds still while the lane changes: what the lane gains or
+  // loses goes into the grid's offset too, in the same frame, so the hours
+  // and events stay put and only the lane's lower edge moves over them.
+  // Only with the grid at its top, nothing above to uncover, does a
+  // shrinking lane pull it up. (Nothing to clamp at the bottom: the
+  // range grows and shrinks with the lane by as much.)
+  useAnimatedReaction(
+    () => laneHeightNow.value,
+    (height, previous) => {
+      if (previous === null || height === previous) {
+        return;
+      }
+      const y = Math.max(scrollY.value + height - previous, 0);
+      if (y !== scrollY.value) {
+        scrollTo(scrollRef, 0, y, false);
+        setShared(scrollY, y);
+      }
+    },
+  );
   // The scrolled content blends the same way, uncapped.
   const laneContentStyle = useAnimatedStyle(() => ({
     height: interpolatePages(pageContentHeights, pageAt()),

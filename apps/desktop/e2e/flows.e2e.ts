@@ -2525,6 +2525,77 @@ describe('collapsible all-day lane', () => {
     await cdp.waitUntil(($) => $.count('[title^="Chore "]') === 5);
     expect(await toggle()).toBe('true');
   });
+
+  it('fits the days on screen and holds the grid still while it changes', async () => {
+    const { cdp } = laneApp;
+    const geometry = () =>
+      cdp.evaluate(($) => ({
+        grid: $.el('[data-testid="week-grid"]')!.getBoundingClientRect().top,
+        lane: $.el('[data-testid="all-day-lane"]')!.getBoundingClientRect().height,
+        title: $.text('h1'),
+      }));
+    // This week holds today's five chores; the next one is empty.
+    await cdp.locate('[title="Chore 5"]');
+    const busy = await geometry();
+    expect(busy.lane).toBe(5 * LANE_ROW + LANE_PADDING);
+
+    // A page to the next week: the lane shrinks to its one empty row, and
+    // its lower edge moves up over a grid that stays where it was.
+    await cdp.clickTestId('nav-next');
+    await cdp.waitUntil(($) => !$.has('[title="Chore 5"]'));
+    await cdp.waitUntil(
+      ($, lane: number) =>
+        $.el('[data-testid="all-day-lane"]')!.getBoundingClientRect().height === lane,
+      LANE_ROW + LANE_PADDING,
+    );
+    expect((await geometry()).grid).toBe(busy.grid);
+
+    // A trackpad pan back, a week's columns a quarter at a time: the lane
+    // blends toward the busy week frame by frame, and in every frame the
+    // grid is where it was.
+    const frames = await cdp.evaluate(async ($) => {
+      const grid = $.el('[data-testid="week-grid"]')!;
+      const lane = $.el('[data-testid="all-day-lane"]')!;
+      const scroller = $.el('[data-testid="week-scroller"]')!;
+      const column = grid.parentElement!.clientWidth / 7;
+      const tops: Array<number> = [];
+      const lanes: Array<number> = [];
+      let sampling = true;
+      const sample = () => {
+        tops.push(grid.getBoundingClientRect().top);
+        lanes.push(lane.getBoundingClientRect().height);
+        if (sampling) {
+          requestAnimationFrame(sample);
+        }
+      };
+      requestAnimationFrame(sample);
+      const box = scroller.getBoundingClientRect();
+      for (let step = 0; step < 28; step += 1) {
+        scroller.dispatchEvent(
+          new WheelEvent('wheel', {
+            bubbles: true,
+            cancelable: true,
+            clientX: Math.floor(box.x + box.width / 2),
+            clientY: Math.floor(box.y + box.height / 2),
+            deltaX: -column / 4,
+            deltaY: 0,
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      // The gesture gap, then the settle onto the nearest day.
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      sampling = false;
+      return { lanes, tops };
+    });
+    const back = await geometry();
+    expect(back).toEqual(busy);
+    expect(new Set(frames.tops)).toEqual(new Set([busy.grid]));
+    // Heights between the two weeks' own: the lane followed the pan.
+    expect(
+      frames.lanes.some((height) => height > LANE_ROW + LANE_PADDING && height < busy.lane),
+    ).toBe(true);
+  });
 });
 
 /** An open Google task in the seed's list; `undefined` leaves it undated. */

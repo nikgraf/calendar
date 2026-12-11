@@ -46,6 +46,24 @@ const PEEK_PX = 10;
 /** The lane's bottom hairline, inside its fixed height (border-box). */
 const BORDER_PX = 1;
 
+/**
+ * A lane holding `rows` rows: the box of chips inside it, and the lane
+ * itself, which stops halfway into the next chip once the rows pass
+ * `maxRows` (`expandedAllDayRows`) and scrolls the rest. Empty, it keeps
+ * one row.
+ */
+export const laneHeights = (
+  rows: number,
+  maxRows: number,
+): { readonly content: number; readonly lane: number } => {
+  const fitted = Math.max(rows, 1) * LANE_ROW_PX + 8;
+  return {
+    // Exactly the room inside the hairline: a lane that fits has nothing to scroll.
+    content: fitted - BORDER_PX,
+    lane: rows > maxRows ? maxRows * LANE_ROW_PX + 4 + PEEK_PX + BORDER_PX : fitted,
+  };
+};
+
 /** A fold's chip in the lane. */
 export type FoldEntry = Extract<TaskBacklogEntry, { kind: 'fold' }>;
 
@@ -232,7 +250,9 @@ function LaneDropIndicator({
 /**
  * Packed all-day chips (events spanning days, one-day task and birthday
  * rows, today's folded backlog) over the strip. Always rendered, even
- * empty, so the timed grid never jumps. Collapsed, `placed` is already
+ * empty. Its height and its box of chips are the view's to write
+ * (`laneHeights`, `usePinnedLane`): they follow the days on screen as
+ * the strip pans, a render at a time being too slow. Collapsed, `placed` is already
  * capped and `moreByDay` says which columns hide chips behind a "+N more"
  * chip on the last row. Expanded, the lane grows to `maxRows` and then
  * scrolls inside itself, stopping halfway into the next chip, so the
@@ -246,6 +266,7 @@ export function AllDayLane({
   collapsed,
   collapsible,
   colorOf,
+  contentRef,
   draftById,
   drag,
   foldById,
@@ -262,8 +283,8 @@ export function AllDayLane({
   onTaskClick,
   onToggleTask,
   overdueKeys,
+  pageRows,
   placed,
-  rowCount,
   scrollbarWidth,
   selectedKey,
   stripLength,
@@ -278,6 +299,8 @@ export function AllDayLane({
   /** Whether the uncapped lane would exceed the collapsed rows — only then is the chevron offered. */
   collapsible: boolean;
   colorOf: ColorLookup;
+  /** The box of chips inside the lane's scroller: the view writes its height. */
+  contentRef: RefObject<HTMLDivElement | null>;
   /** The editor's all-day drafts in the lane, and where the focused one was, by span id. */
   draftById: ReadonlyMap<string, DraftOccurrence>;
   drag: ReturnType<typeof useEventDrag>;
@@ -286,7 +309,7 @@ export function AllDayLane({
   /** The hour gutter's width class, so the lane's label cell matches it. */
   gutterClassName: string;
   isTaskReadOnly: (task: TaskRecord) => boolean;
-  /** The lane's root, so the drag hook can tell a release inside it. */
+  /** The lane's root, so the drag hook can tell a release inside it; the view writes its height. */
   laneRef: RefObject<HTMLDivElement | null>;
   listColorOf: (task: TaskRecord) => string | undefined;
   /** Rows the expanded lane shows before it scrolls (`expandedAllDayRows`). */
@@ -301,8 +324,9 @@ export function AllDayLane({
   onToggleTask: (task: TaskRecord) => void;
   /** Task keys drawn on today because their due day has passed. */
   overdueKeys: ReadonlySet<string>;
+  /** Rows the days on screen need at rest (collapsed: at most MAX_ALL_DAY_ROWS). */
+  pageRows: number;
   placed: ReadonlyArray<PlacedSpan>;
-  rowCount: number;
   scrollbarWidth: number;
   /** The all-day event open in the side panel, as `calendarId:id`. */
   selectedKey: string | undefined;
@@ -317,9 +341,8 @@ export function AllDayLane({
   const tintOf = useTint();
   const awaitingReply = useAwaitingReply();
   const [openFold, setOpenFold] = useState<OpenFold | null>(null);
-  const contentHeight = Math.max(rowCount, 1) * LANE_ROW_PX + 8;
-  // Collapsed, `rowCount` is at most MAX_ALL_DAY_ROWS, never past `maxRows`.
-  const scrolls = rowCount > maxRows;
+  // Collapsed, `pageRows` is at most MAX_ALL_DAY_ROWS, never past `maxRows`.
+  const scrolls = pageRows > maxRows;
   const showFold = (entry: FoldEntry, chip: HTMLElement) => {
     const box = chip.getBoundingClientRect();
     setOpenFold({
@@ -338,10 +361,7 @@ export function AllDayLane({
       data-scrolls={scrolls ? '' : undefined}
       data-testid="all-day-lane"
       ref={laneRef}
-      style={{
-        height: scrolls ? maxRows * LANE_ROW_PX + 4 + PEEK_PX + BORDER_PX : contentHeight,
-        paddingRight: scrollbarWidth,
-      }}
+      style={{ paddingRight: scrollbarWidth }}
     >
       <div
         className={`flex shrink-0 flex-col items-end gap-1 py-1 pr-2 text-[10px] text-ink-secondary ${gutterClassName}`}
@@ -368,8 +388,7 @@ export function AllDayLane({
         data-testid="all-day-scroller"
         data-wheel-scroll
       >
-        {/* Exactly the room inside the hairline: a lane that fits has nothing to scroll. */}
-        <div className="relative overflow-hidden" style={{ height: contentHeight - BORDER_PX }}>
+        <div className="relative overflow-hidden" ref={contentRef}>
           <div className="relative h-full" style={stripStyle}>
             {weekendColumns.map(({ dayIndex, iso }) => (
               <div
