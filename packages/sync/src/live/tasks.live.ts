@@ -3,11 +3,7 @@ import type { EventMutationsShape } from '../mutationTypes.ts';
 import { expect, it } from '@effect/vitest';
 import { Clock, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
-import {
-  LIVE_ACCOUNT_ID,
-  liveEngineLayer,
-  liveGoogleConfigFromEnv,
-} from '../testing/liveGoogle.ts';
+import { LIVE_ACCOUNT_ID } from '../testing/liveGoogle.ts';
 import {
   bootstrap,
   httpStatus,
@@ -16,12 +12,12 @@ import {
   pendingOps,
   syncUntil,
   titleFor,
-  scratchFor,
   drain,
+  googleScenario,
 } from './support.ts';
 
 /**
- * Google Tasks on the real API: server-assigned ids and the temp-id swap,
+ * Google Tasks over its API: server-assigned ids and the temp-id swap,
  * date-only dues (and taking one away), completion, the `updatedMin` watermark with deleted
  * tombstones, adopt-before-retry for a create whose response was lost,
  * a move between lists that keeps the id and takes subtasks along, a
@@ -30,10 +26,10 @@ import {
  * its move to another list, which the old list sends no tombstone for.
  */
 
-const config = liveGoogleConfigFromEnv();
-const scratch = scratchFor(config);
-const listA = () => scratch.lists[0]!;
-const listB = () => scratch.lists[1]!;
+const scenario = googleScenario();
+const { config } = scenario;
+const listA = () => scenario.lists[0]!;
+const listB = () => scenario.lists[1]!;
 
 const create = (
   mutations: Pick<EventMutationsShape, 'createTask'>,
@@ -55,10 +51,10 @@ const localByTitle = (listId: string, title: string) =>
     return rows.find((row) => row.listId === listId && row.title === title);
   });
 
-describe('live Google: tasks', () => {
+describe('Google: tasks', () => {
   it.live('both lists arrive; a create swaps its temp id for Google’s', () =>
     Effect.gen(function* () {
-      const { mutations, scratch: google } = yield* bootstrap(config);
+      const { mutations, otherDevice: google } = yield* bootstrap(config);
       const lists = yield* (yield* TaskRepo).listLists(LIVE_ACCOUNT_ID);
       expect(lists.map((list) => list.id)).toEqual(expect.arrayContaining([listA(), listB()]));
       const temp = yield* create(mutations, 'create');
@@ -70,12 +66,12 @@ describe('live Google: tasks', () => {
       expect(server.title).toBe(temp.title);
       expect(server.due?.slice(0, 10)).toBe(isoDay(1));
       expect(yield* pendingOps).toEqual([]);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('title, notes and due edits patch through; complete and un-complete round-trip', () =>
     Effect.gen(function* () {
-      const { mutations, scratch: google } = yield* bootstrap(config);
+      const { mutations, otherDevice: google } = yield* bootstrap(config);
       const temp = yield* create(mutations, 'edit');
       yield* drain(mutations);
       const row = (yield* localByTitle(listA(), temp.title))!;
@@ -132,12 +128,12 @@ describe('live Google: tasks', () => {
       expect(server.status).toBe('needsAction');
       expect(server.completed).toBeUndefined();
       expect(yield* pendingOps).toEqual([]);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('the watermark pass picks up a rename and a deleted tombstone', () =>
     Effect.gen(function* () {
-      const { engine, mutations, scratch: google } = yield* bootstrap(config);
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
       const kept = yield* create(mutations, 'wm-kept');
       const gone = yield* create(mutations, 'wm-gone');
       yield* drain(mutations);
@@ -155,12 +151,12 @@ describe('live Google: tasks', () => {
         }),
       );
       expect(settled).toBe(true);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('a task completed here and reopened on Google comes back open', () =>
     Effect.gen(function* () {
-      const { engine, mutations, scratch: google } = yield* bootstrap(config);
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
       const temp = yield* create(mutations, 'reopen');
       yield* drain(mutations);
       const row = (yield* localByTitle(listA(), temp.title))!;
@@ -183,12 +179,12 @@ describe('live Google: tasks', () => {
         ),
       );
       expect(reopened).toBe(true);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('a local delete reaches Google', () =>
     Effect.gen(function* () {
-      const { mutations, scratch: google } = yield* bootstrap(config);
+      const { mutations, otherDevice: google } = yield* bootstrap(config);
       const temp = yield* create(mutations, 'delete');
       yield* drain(mutations);
       const row = (yield* localByTitle(listA(), temp.title))!;
@@ -202,15 +198,15 @@ describe('live Google: tasks', () => {
       // Pins the answer: a deleted task reads back as `deleted: true` or 404.
       const after = yield* google.getTask(listA(), row.id).pipe(
         Effect.map((task) => (task.deleted ? 'deleted' : task.status)),
-        Effect.catchTag('LiveGoogleError', (error) => Effect.succeed(`http ${httpStatus(error)}`)),
+        Effect.catchTag('OtherDeviceError', (error) => Effect.succeed(`http ${httpStatus(error)}`)),
       );
       expect(['deleted', 'http 404']).toContain(after);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('a create whose first attempt landed is adopted instead of duplicated', () =>
     Effect.gen(function* () {
-      const { mutations, scratch: google } = yield* bootstrap(config);
+      const { mutations, otherDevice: google } = yield* bootstrap(config);
       const title = titleFor(config, 'adopt');
       // "The first attempt": the identical task already on Google.
       yield* google.insertTask(listA(), { due: `${isoDay(1)}T00:00:00.000Z`, title });
@@ -231,14 +227,14 @@ describe('live Google: tasks', () => {
       expect(onGoogle).toHaveLength(1);
       expect((yield* localByTitle(listA(), title))?.id).toBe(onGoogle[0]!.id);
       expect(yield* pendingOps).toEqual([]);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live(
     'moving a task to another list moves it on Google: the id stays and its subtasks come along',
     () =>
       Effect.gen(function* () {
-        const { engine, mutations, scratch: google } = yield* bootstrap(config);
+        const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
         const repo = yield* TaskRepo;
         const temp = yield* create(mutations, 'move');
         yield* drain(mutations);
@@ -284,14 +280,14 @@ describe('live Google: tasks', () => {
         expect((yield* repo.get(LIVE_ACCOUNT_ID, listB(), row.id))?.title).toBe(temp.title);
         expect((yield* repo.get(LIVE_ACCOUNT_ID, listB(), step.id))?.parentId).toBe(row.id);
         expect(yield* repo.get(LIVE_ACCOUNT_ID, listA(), step.id)).toBeUndefined();
-      }).pipe(Effect.provide(liveEngineLayer(config))),
+      }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live(
     'a task nests, reorders and leaves its parent inside its list, and Google’s order comes back',
     () =>
       Effect.gen(function* () {
-        const { mutations, scratch: google } = yield* bootstrap(config);
+        const { mutations, otherDevice: google } = yield* bootstrap(config);
         const repo = yield* TaskRepo;
         const titles = [];
         for (const name of ['order-parent', 'order-a', 'order-b']) {
@@ -334,12 +330,12 @@ describe('live Google: tasks', () => {
         expect((yield* repo.get(LIVE_ACCOUNT_ID, listA(), second))?.position).toBe(
           (yield* google.getTask(listA(), second)).position,
         );
-      }).pipe(Effect.provide(liveEngineLayer(config))),
+      }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('another device’s move and insert reach the order here on the next pass', () =>
     Effect.gen(function* () {
-      const { engine, scratch: google } = yield* bootstrap(config);
+      const { engine, otherDevice: google } = yield* bootstrap(config);
       const repo = yield* TaskRepo;
       const task = (name: string) => ({
         due: `${isoDay(1)}T00:00:00.000Z`,
@@ -375,12 +371,12 @@ describe('live Google: tasks', () => {
 
       const c = yield* google.insertTask(listA(), task('elsewhere-c'), parent.id);
       expect(yield* syncUntil(engine, agrees([c.id, a.id, b.id]))).toBe(true);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('another device’s move to another list leaves the old list on the next pass', () =>
     Effect.gen(function* () {
-      const { engine, scratch: google } = yield* bootstrap(config);
+      const { engine, otherDevice: google } = yield* bootstrap(config);
       const repo = yield* TaskRepo;
       const task = (name: string) => ({
         due: `${isoDay(1)}T00:00:00.000Z`,
@@ -415,6 +411,6 @@ describe('live Google: tasks', () => {
         return leftBehind.length === 0 && (yield* nestedIn(listB()));
       });
       expect(yield* syncUntil(engine, moved)).toBe(true);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 });

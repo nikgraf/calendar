@@ -2,12 +2,18 @@ import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 import { describe } from 'vite-plus/test';
 import {
-  type LiveGoogleError,
-  liveGoogleConfigFromEnv,
-  LiveScratch,
-  type LiveScratchShape,
-} from '../testing/liveGoogle.ts';
-import { deletedStatus, GONE, hoursFromNow, httpStatus, scratchFor, titleFor } from './support.ts';
+  deletedStatus,
+  GONE,
+  hoursFromNow,
+  httpStatus,
+  titleFor,
+  googleScenario,
+} from './support.ts';
+import {
+  type OtherDeviceError,
+  OtherDevice,
+  type OtherDeviceShape,
+} from '../testing/otherDevice.ts';
 
 /**
  * What a calendar mirror relies on, against the real Calendar API: a copy
@@ -17,9 +23,9 @@ import { deletedStatus, GONE, hoursFromNow, httpStatus, scratchFor, titleFor } f
  * user switched off) and can come back after it was deleted.
  */
 
-const config = liveGoogleConfigFromEnv();
-const scratch = scratchFor(config);
-const calendar = () => scratch.calendars[0]!;
+const scenario = googleScenario();
+const { config } = scenario;
+const calendar = () => scenario.calendars[0]!;
 
 const MARKER_KEY = 'solunivo.mirror';
 
@@ -40,24 +46,24 @@ const copyBody = (name: string, hour: number, extra: Record<string, unknown> = {
 
 /** 'ok', or how Google refused: `http <status>` (a token failure reads as its tag). */
 const outcome = <A, E extends { readonly _tag: string }>(
-  effect: Effect.Effect<A, E | LiveGoogleError>,
+  effect: Effect.Effect<A, E | OtherDeviceError>,
 ): Effect.Effect<string> =>
   effect.pipe(
     Effect.as('ok'),
     Effect.catch((error) =>
       Effect.succeed(
-        error._tag === 'LiveGoogleError'
-          ? `http ${httpStatus(error as LiveGoogleError)}`
+        error._tag === 'OtherDeviceError'
+          ? `http ${httpStatus(error as OtherDeviceError)}`
           : error._tag,
       ),
     ),
   );
 
-/** These probes need no engine or database: just the scratch service over the live wire. */
-const run = <A, E>(body: (google: LiveScratchShape) => Effect.Effect<A, E>) =>
-  Effect.promise(() => scratch.run(Effect.flatMap(LiveScratch, body)));
+/** These probes need no engine or database: just the other device on this file's Google. */
+const run = <A, E>(body: (google: OtherDeviceShape) => Effect.Effect<A, E>) =>
+  Effect.promise(() => scenario.run(Effect.flatMap(OtherDevice, body)));
 
-describe('live Google: mirror copies', () => {
+describe('Google: mirror copies', () => {
   it.live('a copy keeps its derived id, its marker and an empty reminder list', () =>
     run((google) =>
       Effect.gen(function* () {

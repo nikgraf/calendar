@@ -153,6 +153,26 @@ const plainOccurrence = (master: GcalEvent, ref: OccurrenceRef, eventId: string)
   };
 };
 
+/** A UTC time as Google answers it: a zero fraction dropped (verified live: `recurring.live.ts`). */
+const googleTime = (time: EventTime): EventTime =>
+  time?.dateTime?.endsWith('.000Z') === true
+    ? { ...time, dateTime: time.dateTime.replace('.000Z', 'Z') }
+    : time;
+
+/**
+ * An event as Google keeps it: `confirmed` unless it says otherwise, and
+ * its times in Google's form (verified live: `recurring.live.ts`).
+ */
+const asGoogleKeeps = (event: GcalEvent): GcalEvent => ({
+  ...event,
+  ...(event.start === undefined ? {} : { start: googleTime(event.start) }),
+  ...(event.end === undefined ? {} : { end: googleTime(event.end) }),
+  ...(event.originalStartTime === undefined
+    ? {}
+    : { originalStartTime: googleTime(event.originalStartTime) }),
+  status: event.status ?? 'confirmed',
+});
+
 /** The fields of a master Google copies onto its exceptions when a PATCH changes them. */
 const CARRIED_FIELDS = ['summary', 'description', 'location'] as const;
 
@@ -278,9 +298,11 @@ export interface FakeGoogleOptions {
    */
   readonly live?: boolean;
   /**
-   * The signed-in account's address: Google makes it the organizer
-   * (`self`) of an event it inserts without one, which is what lets a
-   * created event be moved later. Absent, an insert stores no organizer.
+   * The signed-in account's address. Google makes the organizer (`self`)
+   * of an event it inserts without one the account on the primary
+   * calendar and the calendar itself on any other (verified live:
+   * `attendees.live.ts`), which is what lets a created event be moved
+   * later. Absent, an insert stores no organizer.
    */
   readonly organizerEmail?: string;
   /** Events per list page (Google's cap is 2,500); small values exercise pagination. */
@@ -368,16 +390,13 @@ export class FakeGoogle {
   private readonly tookExceptions = new Map<string, Set<string>>();
   /** Exceptions (`calendarId|id`) that came with their series' move and were not written since. */
   private readonly movedAlong = new Set<string>();
-  private readonly organizer: GcalEvent['organizer'];
+  private readonly organizerEmail: string | undefined;
   private lastReply: { readonly json: unknown; readonly status: number } | undefined;
 
   constructor(options: FakeGoogleOptions) {
     this.calendars = [...options.calendars];
     this.calendarCreation = options.calendarCreation ?? 'allowed';
-    this.organizer =
-      options.organizerEmail === undefined
-        ? undefined
-        : { email: options.organizerEmail, self: true };
+    this.organizerEmail = options.organizerEmail;
     this.live = options.live ?? false;
     this.run = this.live ? crypto.randomUUID() : '';
     this.pageSize = options.pageSize ?? 2500;
@@ -396,7 +415,7 @@ export class FakeGoogle {
     this.movedAlong.delete(`${calendarId}|${event.id}`);
     const version = this.bump(calendarId);
     this.storeOf(calendarId).set(event.id, {
-      event: { ...event, etag: etagOf(calendarId, version) },
+      event: { ...asGoogleKeeps(event), etag: etagOf(calendarId, version) },
       version,
     });
   }
@@ -677,6 +696,66 @@ export class FakeGoogle {
 
   // ---- routing ----
 
+  /**
+   * The account's calendars: calendarList (a delta reports removed ones as
+   * `deleted`), one entry, calendars.insert and .delete, the palette.
+   * Undefined for any other path.
+   */
+  private calendarsRoute(
+    method: string,
+    url: URL,
+    body: Record<string, unknown> | undefined,
+    reply: (status: number, json?: unknown) => HttpClientResponse.HttpClientResponse,
+  ): HttpClientResponse.HttpClientResponse | undefined {
+    const path = url.pathname;
+    if (path === '/calendar/v3/users/me/calendarList') {
+      const tombstones = url.searchParams.has('syncToken')
+        ? this.removedCalendars.map((id) => ({ deleted: true, id }))
+        : [];
+      return reply(200, { items: [...this.calendars, ...tombstones], nextSyncToken: 'cal-sync' });
+    }
+    const [, listedCalendar] =
+      /^\/calendar\/v3\/users\/me\/calendarList\/([^/]+)$/.exec(path) ?? [];
+    if (listedCalendar !== undefined) {
+      return this.calendarListEntryRoute(method, decodeURIComponent(listedCalendar), body, reply);
+    }
+    const [, ownCalendar] = /^\/calendar\/v3\/calendars\/([^/]+)$/.exec(path) ?? [];
+    if (ownCalendar !== undefined && method === 'DELETE') {
+      const calendarId = decodeURIComponent(ownCalendar);
+      if (!this.calendars.some((entry) => entry.id === calendarId)) {
+        return reply(404, { error: { message: 'Not Found' } });
+      }
+      this.removeCalendar(calendarId);
+      return reply(204);
+    }
+    if (path === '/calendar/v3/colors') {
+      return reply(200, { calendar: {} });
+    }
+    if (path === '/calendar/v3/calendars' && method === 'POST') {
+      if (this.calendarCreation === 'forbidden') {
+        return reply(403, {
+          error: {
+            code: 403,
+            errors: [{ reason: 'insufficientPermissions' }],
+            message: 'Request had insufficient authentication scopes.',
+            status: 'PERMISSION_DENIED',
+          },
+        });
+      }
+      // A secondary calendar the account owns; it joins calendarList at once.
+      this.calendarSeq += 1;
+      const entry: GcalCalendarListEntry = {
+        accessRole: 'owner',
+        id: `created-${this.calendarSeq}@group.calendar.google.com`,
+        summary: typeof body?.['summary'] === 'string' ? body['summary'] : '',
+        timeZone: typeof body?.['timeZone'] === 'string' ? body['timeZone'] : 'UTC',
+      };
+      this.calendars.push(entry);
+      return reply(200, { id: entry.id, summary: entry.summary, timeZone: entry.timeZone });
+    }
+    return undefined;
+  }
+
   private handle(
     request: HttpClientRequest.HttpClientRequest,
   ): HttpClientResponse.HttpClientResponse {
@@ -698,36 +777,9 @@ export class FakeGoogle {
     };
 
     if (url.hostname === 'www.googleapis.com') {
-      if (path === '/calendar/v3/users/me/calendarList') {
-        const tombstones = url.searchParams.has('syncToken')
-          ? this.removedCalendars.map((id) => ({ deleted: true, id }))
-          : [];
-        return reply(200, { items: [...this.calendars, ...tombstones], nextSyncToken: 'cal-sync' });
-      }
-      if (path === '/calendar/v3/colors') {
-        return reply(200, { calendar: {} });
-      }
-      if (path === '/calendar/v3/calendars' && request.method === 'POST') {
-        if (this.calendarCreation === 'forbidden') {
-          return reply(403, {
-            error: {
-              code: 403,
-              errors: [{ reason: 'insufficientPermissions' }],
-              message: 'Request had insufficient authentication scopes.',
-              status: 'PERMISSION_DENIED',
-            },
-          });
-        }
-        // A secondary calendar the account owns; it joins calendarList at once.
-        this.calendarSeq += 1;
-        const entry: GcalCalendarListEntry = {
-          accessRole: 'owner',
-          id: `created-${this.calendarSeq}@group.calendar.google.com`,
-          summary: typeof body?.['summary'] === 'string' ? body['summary'] : '',
-          timeZone: typeof body?.['timeZone'] === 'string' ? body['timeZone'] : 'UTC',
-        };
-        this.calendars.push(entry);
-        return reply(200, { id: entry.id, summary: entry.summary, timeZone: entry.timeZone });
+      const calendars = this.calendarsRoute(request.method, url, body, reply);
+      if (calendars !== undefined) {
+        return calendars;
       }
       const [, moveCalendar, moveEvent] =
         /^\/calendar\/v3\/calendars\/([^/]+)\/events\/([^/]+)\/move$/.exec(path) ?? [];
@@ -736,6 +788,16 @@ export class FakeGoogle {
           decodeURIComponent(moveCalendar),
           decodeURIComponent(moveEvent),
           url.searchParams.get('destination'),
+          reply,
+        );
+      }
+      const [, instancesCalendar, instancesEvent] =
+        /^\/calendar\/v3\/calendars\/([^/]+)\/events\/([^/]+)\/instances$/.exec(path) ?? [];
+      if (instancesCalendar !== undefined && instancesEvent !== undefined) {
+        return this.instancesRoute(
+          decodeURIComponent(instancesCalendar),
+          decodeURIComponent(instancesEvent),
+          url,
           reply,
         );
       }
@@ -789,6 +851,69 @@ export class FakeGoogle {
       }
     }
     return reply(404, { error: { message: `no fake route for ${request.method} ${path}` } });
+  }
+
+  /**
+   * calendarList.get and .patch: the account's entry for one calendar. A
+   * patch takes the colors it is sent (Google's casing of them is not
+   * recorded; the app stores them lowercase either way).
+   */
+  private calendarListEntryRoute(
+    method: string,
+    calendarId: string,
+    body: Record<string, unknown> | undefined,
+    reply: (status: number, json?: unknown) => HttpClientResponse.HttpClientResponse,
+  ): HttpClientResponse.HttpClientResponse {
+    const index = this.calendars.findIndex((entry) => entry.id === calendarId);
+    const entry = this.calendars[index];
+    if (entry === undefined) {
+      return reply(404, { error: { message: 'Not Found' } });
+    }
+    if (method === 'GET') {
+      return reply(200, entry);
+    }
+    if (method !== 'PATCH') {
+      return reply(405, {});
+    }
+    const color = (key: string) => (typeof body?.[key] === 'string' ? { [key]: body[key] } : {});
+    const patched = { ...entry, ...color('backgroundColor'), ...color('foregroundColor') };
+    this.calendars[index] = patched;
+    return reply(200, patched);
+  }
+
+  /** Who Google names the organizer of an event inserted on `calendarId`. */
+  private organizerOf(calendarId: string, account: string): GcalEvent['organizer'] {
+    const primary = this.calendars.find((entry) => entry.id === calendarId)?.primary === true;
+    return { email: primary ? account : calendarId, self: true };
+  }
+
+  /**
+   * events.instances: the series' occurrences in [timeMin, timeMax), one
+   * page. Without bounds, from its start for two years. What Google lists
+   * for a series with no end, or for an event that is no series, is not
+   * recorded, and is reported as such.
+   */
+  private instancesRoute(
+    calendarId: string,
+    masterId: string,
+    url: URL,
+    reply: (status: number, json?: unknown) => HttpClientResponse.HttpClientResponse,
+  ): HttpClientResponse.HttpClientResponse {
+    const master = this.seriesOf(calendarId, masterId);
+    if (master === undefined) {
+      if (this.storeOf(calendarId).get(masterId)?.event.status === 'confirmed') {
+        this.unverified.push(`events.instances of ${masterId}, not a series`);
+      }
+      return reply(404, { error: { message: 'Not Found' } });
+    }
+    const timeMin = url.searchParams.get('timeMin');
+    const timeMax = url.searchParams.get('timeMax');
+    const from = timeMin === null ? (timeMs(master.start) ?? 0) : Date.parse(timeMin);
+    if (timeMax === null && !master.recurrence?.some((line) => /COUNT=|UNTIL=/.test(line))) {
+      this.unverified.push(`events.instances of ${masterId}, a series with no end, unbounded`);
+    }
+    const to = timeMax === null ? from + 2 * 365 * 24 * 3_600_000 : Date.parse(timeMax);
+    return reply(200, { items: this.instancesOf(calendarId, masterId, from, to) });
   }
 
   /** events.list: a full list, or what changed since a sync token (410 once it expired), in pages. */
@@ -887,8 +1012,8 @@ export class FakeGoogle {
       this.putEvent(calendarId, {
         ...inserted,
         id,
-        ...(inserted.organizer === undefined && this.organizer !== undefined
-          ? { organizer: this.organizer }
+        ...(inserted.organizer === undefined && this.organizerEmail !== undefined
+          ? { organizer: this.organizerOf(calendarId, this.organizerEmail) }
           : {}),
       });
       return reply(200, this.eventOf(calendarId, id));
@@ -931,6 +1056,16 @@ export class FakeGoogle {
       method === 'PUT' &&
       existing?.event.status === 'cancelled' &&
       body?.['status'] === 'confirmed';
+    // A PATCH of a deleted event on the etag it had before is a 412
+    // (verified live: `conflicts.live.ts`).
+    const staleOnDeleted =
+      method === 'PATCH' &&
+      existing?.event.status === 'cancelled' &&
+      ifMatch !== undefined &&
+      ifMatch !== existing.event.etag;
+    if (staleOnDeleted) {
+      return { json: { error: { message: 'Precondition Failed' } }, status: 412 };
+    }
     if (!existing || (existing.event.status === 'cancelled' && !revives)) {
       return { json: { error: { message: 'Not Found' } }, status: 404 };
     }
@@ -1299,6 +1434,9 @@ export class FakeGoogle {
       const existing = store.get(taskId);
       if (!existing || existing.task.deleted) {
         return reply(404, { error: { message: 'Not Found' } });
+      }
+      if (request.method === 'GET') {
+        return reply(200, wire(existing));
       }
       if (request.method === 'PATCH') {
         if (this.failTaskPatches > 0) {

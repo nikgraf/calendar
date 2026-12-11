@@ -1,25 +1,46 @@
-import { AccountRepo, PendingOpRepo } from '@calendar/db';
-import { Clock, Effect, Scheduler } from 'effect';
-import { afterAll, inject } from 'vite-plus/test';
+import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
+import { AccountRepo, PendingOpRepo, reposLayer, runMigrations } from '@calendar/db';
+import {
+  GoogleCalendarClient,
+  GooglePeopleClient,
+  GoogleTasksClient,
+  type TokenManager,
+} from '@calendar/google';
+import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
+import { SqliteClient } from '@effect/sql-sqlite-node';
+import { Clock, Effect, Layer, ManagedRuntime, Scheduler } from 'effect';
+import type { HttpClient } from 'effect/http';
+import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
+import { afterAll, afterEach, expect, inject } from 'vite-plus/test';
+import { appleCalendarServicesLayer } from '../appleCalendarEvents.ts';
 import { SyncEngine } from '../engine.ts';
 import { EventMutations } from '../mutations.ts';
+import { FakeGoogle } from '../testing/fakeGoogle.ts';
 import {
   LIVE_ACCOUNT_ID,
   type LiveGoogleConfig,
-  LiveGoogleError,
-  LiveScratch,
-  type LiveScratchShape,
+  liveGoogleConfigFromEnv,
+  liveGoogleLayer,
   makeScratchRuntime,
   seedLiveAccount,
 } from '../testing/liveGoogle.ts';
 import { redactSecrets } from '../testing/liveRedact.ts';
 import { LiveScratchError } from '../testing/liveScratchRest.ts';
+import {
+  OtherDevice,
+  type OtherDeviceError,
+  type OtherDeviceShape,
+} from '../testing/otherDevice.ts';
 
 /**
- * Shared by the live files (`*.live.ts`, run with GOOGLE_LIVE=1): one
- * scratch calendar/list set per file, a fresh engine per test, and the
- * helpers that keep assertions date-independent and tolerant of what other
- * runs left in the account. See docs/google-sync-and-testing.md.
+ * The Google scenarios (`*.live.ts`): what the app does against Google,
+ * written once and run twice — against the in-process fake under
+ * `pnpm test`, against the dedicated live account under `GOOGLE_LIVE=1`.
+ * Each file gets one Google (`googleScenario`), each test a fresh app on
+ * it (`engine`), and a test acts behind the app's back as `OtherDevice`.
+ * The helpers below keep assertions date-independent and tolerant of what
+ * other tests and runs left in the account. See
+ * docs/google-sync-and-testing.md.
  */
 
 export const HOUR = 3_600_000;
@@ -33,43 +54,127 @@ export const hoursFromNow = (hours: number): number =>
 export const isoDay = (days: number): string =>
   new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 
-/** Every title a live test writes carries the run tag, so leftovers are attributable. */
+/** Every title a scenario writes carries the run tag, so leftovers are attributable. */
 export const titleFor = (config: LiveGoogleConfig, name: string): string =>
   `live-${config.runTag}-${name}`;
 
-export interface ScratchHandle {
-  /** Ids in the order of `spec.calendars`. */
-  readonly calendars: Array<string>;
-  readonly lists: Array<string>;
-  readonly run: <A, E>(effect: Effect.Effect<A, E, LiveScratch>) => Promise<A>;
+/**
+ * A fresh app on `google` (its wire and tokens): an in-memory database,
+ * the real Google clients, request core, engine and mutations, the Apple
+ * and on-device seams stubbed as unavailable, and the other device.
+ */
+const engineOver = (google: Layer.Layer<HttpClient.HttpClient | TokenManager>) =>
+  SyncEngine.layer.pipe(
+    Layer.provideMerge(EventMutations.layer),
+    Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('scenario'))),
+    Layer.provideMerge(reposLayer),
+    Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+    Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+    Layer.provideMerge(reactivityLayer),
+    Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('scenario'))),
+    Layer.provideMerge(GoogleCalendarClient.layer),
+    Layer.provideMerge(GoogleTasksClient.layer),
+    Layer.provideMerge(GooglePeopleClient.layer),
+    Layer.provideMerge(OtherDevice.layer),
+    Layer.provideMerge(google),
+  );
+
+export interface GoogleScenario {
+  /** [main, second] — the second is the move destination. */
+  readonly calendars: ReadonlyArray<string>;
+  readonly config: LiveGoogleConfig;
+  /** An app on this file's Google: each test it is provided to builds a fresh one. */
+  readonly engine: ReturnType<typeof engineOver>;
+  /** Which Google answers: the in-process fake, or the live test account. */
+  readonly kind: 'fake' | 'live';
+  readonly lists: ReadonlyArray<string>;
+  /** The other device outside a test's app (beforeAll/afterAll). */
+  readonly run: <A, E>(effect: Effect.Effect<A, E, OtherDevice>) => Promise<A>;
 }
 
+/** The fake's account: `local-0` is a run tag's shape, so titles read as the live run's do. */
+const FAKE_CONFIG: LiveGoogleConfig = {
+  clientId: 'fake-client',
+  email: 'scenario@example.com',
+  guestEmail: 'guest-local-0@example.com',
+  refreshToken: 'fake-refresh',
+  runTag: 'local-0',
+};
+
 /**
- * This run's shared scratch calendars and lists (created once by
- * globalSetup.ts — Google caps calendar creation per day), plus a scratch
- * runtime for the file's own admin calls, disposed after the file.
+ * One fake per file, like the live run's one account: what a test leaves
+ * stays for the next, and each test asserts only on its own ids. `live`
+ * stamps task writes with the wall clock, as the app's watermark needs.
  */
-export const scratchFor = (config: LiveGoogleConfig): ScratchHandle => {
+const fakeScenario = (): GoogleScenario => {
+  const calendars = [
+    'scenario-main@group.calendar.google.com',
+    'scenario-second@group.calendar.google.com',
+  ];
+  const lists = ['scenario-tasks', 'scenario-tasks-2'];
+  const google = new FakeGoogle({
+    calendars: [
+      { accessRole: 'owner', id: FAKE_CONFIG.email, primary: true, summary: FAKE_CONFIG.email },
+      ...calendars.map((id) => ({ accessRole: 'owner', id, summary: id })),
+    ],
+    live: true,
+    organizerEmail: FAKE_CONFIG.email,
+    taskLists: lists.map((id) => ({ id, title: id })),
+  });
+  const runtime = ManagedRuntime.make(OtherDevice.layer.pipe(Layer.provideMerge(google.layer)));
+  // A scenario judges the app by the fake only where the fake answers as
+  // Google was seen to: a step that needs an unrecorded answer runs on
+  // Google alone (`scenario.kind === 'live'`, or `skipIf(scenario.kind ===
+  // 'fake')` for a whole test), saying which answer.
+  afterEach(() => {
+    expect(google.unverified.splice(0)).toEqual([]);
+  });
+  afterAll(async () => {
+    await runtime.dispose();
+  });
+  return {
+    calendars,
+    config: FAKE_CONFIG,
+    engine: engineOver(google.layer),
+    kind: 'fake',
+    lists,
+    run: (effect) => runtime.runPromise(effect),
+  };
+};
+
+/**
+ * The live account, with this run's shared scratch calendars and lists
+ * (created once by globalSetup.ts — Google caps calendar creation per day).
+ */
+const liveScenario = (): GoogleScenario => {
+  const config = liveGoogleConfigFromEnv();
   const runtime = makeScratchRuntime(config);
   const { calendars, lists } = inject('liveScratch');
   afterAll(async () => {
     await runtime.dispose();
   });
   return {
-    calendars: [...calendars],
-    lists: [...lists],
+    calendars,
+    config,
+    engine: engineOver(liveGoogleLayer(config)),
+    kind: 'live',
+    lists,
     run: (effect) => runtime.runPromise(effect),
   };
 };
+
+/** This file's Google: the live account under `GOOGLE_LIVE=1`, the fake otherwise. */
+export const googleScenario = (): GoogleScenario =>
+  process.env['GOOGLE_LIVE'] ? liveScenario() : fakeScenario();
 
 /** Keeps the current fiber from yielding, so a detached drain cannot run in between. */
 export const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
 /**
- * Seeds the live account, runs the first pass and checks the token still
- * works — a dead refresh token would otherwise fail every assertion with
- * an unrelated message.
+ * Seeds the account, runs the first pass and checks the token still works
+ * — on Google, a dead refresh token would otherwise fail every assertion
+ * with an unrelated message.
  */
 export const bootstrap = (
   config: LiveGoogleConfig,
@@ -83,7 +188,7 @@ export const bootstrap = (
     });
     const engine = yield* SyncEngine;
     const mutations = yield* EventMutations;
-    const scratch = yield* LiveScratch;
+    const otherDevice = yield* OtherDevice;
     yield* engine.syncAll;
     const account = yield* (yield* AccountRepo).get(LIVE_ACCOUNT_ID);
     if (account?.status !== 'ok') {
@@ -94,7 +199,7 @@ export const bootstrap = (
         ),
       );
     }
-    return { engine, mutations, scratch };
+    return { engine, mutations, otherDevice };
   });
 
 export const pendingOps = Effect.flatMap(PendingOpRepo, (repo) => repo.listAll);
@@ -152,7 +257,7 @@ export const syncUntil = <E, R>(
     return false;
   });
 
-export const httpStatus = (error: LiveGoogleError): number | undefined =>
+export const httpStatus = (error: OtherDeviceError): number | undefined =>
   error.cause instanceof LiveScratchError ? error.cause.status : undefined;
 
 /**
@@ -160,14 +265,14 @@ export const httpStatus = (error: LiveGoogleError): number | undefined =>
  * (the documented tombstone) or an `http 404`/`410`. Pins the answer.
  */
 export const deletedStatus = (
-  scratch: LiveScratchShape,
+  google: OtherDeviceShape,
   calendarId: string,
   eventId: string,
 ): Effect.Effect<string> =>
-  scratch.getEvent(calendarId, eventId).pipe(
+  google.getEvent(calendarId, eventId).pipe(
     Effect.map((event) => event.status ?? 'confirmed'),
     Effect.catchTags({
-      LiveGoogleError: (error) => Effect.succeed(`http ${httpStatus(error)}`),
+      OtherDeviceError: (error) => Effect.succeed(`http ${httpStatus(error)}`),
       ReauthRequiredError: () => Effect.succeed('reauth'),
       TokenRefreshError: () => Effect.succeed('reauth'),
     }),
