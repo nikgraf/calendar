@@ -138,11 +138,14 @@ export function MonthGrid({
 
   const jumpTo = useEffectEvent(() => {
     const rowsInView = Math.max(1, Math.floor(viewHeight / ROW_HEIGHT));
-    const target = monthScrollJump(base, focused, jump.kind, position.current, rowsInView);
+    // Where the list will rest: a glide's end while one runs.
+    const resting = glidingTo.current === null ? position.current : glidingTo.current / ROW_HEIGHT;
+    const target = monthScrollJump(base, focused, jump.kind, resting, rowsInView);
     if (target.kind === 'stay') {
-      // The day is on screen: the title stays the month in view.
+      // The day is on screen there: the title stays the month in view,
+      // reported now or as the glide ends.
+      shown.current = '';
       if (glidingTo.current === null) {
-        shown.current = '';
         report(position.current);
       }
       return;

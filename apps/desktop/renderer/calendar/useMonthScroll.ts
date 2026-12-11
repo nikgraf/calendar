@@ -102,6 +102,10 @@ export const useMonthScroll = ({
     // its events are swallowed until it ends, or its momentum would take
     // the list back from the jump.
     let swallowing = false;
+    // Where the running glide ends, as a scroll offset.
+    let glideTo = 0;
+    // The scroll bar's thumb is held: the list does not settle under it.
+    let held = false;
     const report = () => {
       const month = monthAtScroll(latest.current.base, position.current);
       if (month.toString() !== shown.current) {
@@ -121,6 +125,7 @@ export const useMonthScroll = ({
     };
     const glide = (scroller: HTMLElement, to: number, durationMs: number) => {
       stop();
+      glideTo = to;
       const from = scroller.scrollTop;
       const startedAt = performance.now();
       const step = (nowMs: number) => {
@@ -144,6 +149,10 @@ export const useMonthScroll = ({
       report();
       if (settleTimer !== null) {
         clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      if (held) {
+        return;
       }
       settleTimer = setTimeout(() => {
         settleTimer = null;
@@ -156,13 +165,28 @@ export const useMonthScroll = ({
       }, SCROLL_REST_MS);
     };
     return {
+      /** Glides to `to`, `rows` rows away. */
+      glide: (scroller: HTMLElement, to: number, rows: number) =>
+        glide(scroller, to, Math.min(GLIDE_BASE_MS + GLIDE_ROW_MS * rows, GLIDE_MAX_MS)),
       gliding: () => frame !== null,
-      /** Jumps: glides to `to`, `rows` rows away. */
-      jump: (scroller: HTMLElement, to: number, rows: number) => {
+      /** The scroll bar's thumb is pressed or let go. */
+      hold: (scroller: HTMLElement, on: boolean) => {
+        held = on;
+        if (on) {
+          stop();
+        }
+        scrolled(scroller);
+      },
+      /**
+       * The list moves for a jump: a trackpad stream still coasting is
+       * swallowed until it ends, or its momentum would carry the list on.
+       */
+      jumped: () => {
         swallowing = performance.now() - lastWheelMs < WHEEL_GAP_MS;
-        glide(scroller, to, Math.min(GLIDE_BASE_MS + GLIDE_ROW_MS * rows, GLIDE_MAX_MS));
       },
       report,
+      /** Where the list will rest, in rows: a glide's end while one runs. */
+      restingRows: (height: number) => (frame !== null ? glideTo / height : position.current),
       scrolled,
       stop,
       /** Another input took over: the list follows it, reports and settles. */
@@ -185,17 +209,30 @@ export const useMonthScroll = ({
 
   const jumpTo = useEffectEvent(() => {
     const scroller = scrollerRef.current;
-    const target = monthScrollJump(base, focused, jump.kind, position.current, MONTH_ROWS_IN_VIEW);
+    const measured = scroller !== null && rowHeight > 0;
+    // A short window shows fewer weeks than the six a row is sized for.
+    const rowsInView = measured
+      ? Math.max(1, Math.floor(scroller.clientHeight / rowHeight))
+      : MONTH_ROWS_IN_VIEW;
+    const target = monthScrollJump(
+      base,
+      focused,
+      jump.kind,
+      measured ? motion.restingRows(rowHeight) : position.current,
+      rowsInView,
+    );
     if (target.kind === 'stay') {
-      // The day is on screen: the title stays the month in view.
+      // The day is on screen (where a glide ends, while one runs): the
+      // title stays the month in view, reported now or as the glide ends.
+      shown.current = '';
       if (!motion.gliding()) {
-        shown.current = '';
         motion.report();
       }
       return;
     }
     shown.current = Temporal.PlainYearMonth.from(focused).toString();
     motion.stop();
+    motion.jumped();
     if (target.kind === 'rebuild' || !scroller || rowHeight === 0) {
       position.current = target.row;
       setTopRow(target.row);
@@ -211,7 +248,7 @@ export const useMonthScroll = ({
       scroller.scrollTop = offset;
       return;
     }
-    motion.jump(scroller, offset, Math.abs(offset - scroller.scrollTop) / rowHeight);
+    motion.glide(scroller, offset, Math.abs(offset - scroller.scrollTop) / rowHeight);
   });
   const handledJump = useRef(jump.count);
   useLayoutEffect(() => {
@@ -244,19 +281,32 @@ export const useMonthScroll = ({
         motion.takeOver(scroller);
       }
     };
-    // So does a press on the scroll bar (on the scroller itself, not a cell).
+    // So does a press on the scroll bar (on the scroller itself, not a
+    // cell), and the list settles once it is let go.
+    let holding = false;
     const onPointerDown = (event: PointerEvent) => {
       if (event.target === scroller) {
-        motion.takeOver(scroller);
+        holding = true;
+        motion.hold(scroller, true);
+      }
+    };
+    const onPointerUp = () => {
+      if (holding) {
+        holding = false;
+        motion.hold(scroller, false);
       }
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
     scroller.addEventListener('wheel', onWheel, { passive: false });
     scroller.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('pointercancel', onPointerUp, true);
     return () => {
       scroller.removeEventListener('scroll', onScroll);
       scroller.removeEventListener('wheel', onWheel);
       scroller.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp, true);
+      window.removeEventListener('pointercancel', onPointerUp, true);
       motion.stop();
     };
   }, [latest, motion]);

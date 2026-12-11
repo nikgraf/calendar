@@ -163,7 +163,11 @@ describe('the month view', () => {
     expect(after.title).toBe(monthTitle(third));
   });
 
-  it('glides to the month the arrows pick, its first week on top', async () => {
+  it('glides to the month the arrows pick, its first week on top', async ({ onTestFinished }) => {
+    // The machine's own setting may ask for reduced motion (CI's macOS
+    // runner does), which lands each jump at once: ask for the glide.
+    await app.cdp.reducedMotion('no-preference');
+    onTestFinished(() => app.cdp.reducedMotion());
     await showThisMonth();
     const next = today.with({ day: 1 }).add({ months: 1 });
     await app.cdp.clickTestId('nav-next');

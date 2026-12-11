@@ -221,12 +221,11 @@ describe('the calendar after creating an item', () => {
         title,
       );
       const day = padding === 'leading' ? first.subtract({ days: 1 }) : first.add({ months: 1 });
-      expect(
-        await app.cdp.evaluate(
-          ($, date: string) => $.has(`[data-testid="month-grid"] [data-day="${date}"]`),
-          day.toString(),
-        ),
-      ).toBe(true);
+      // The title moves at the click; the list may still be gliding there.
+      await app.cdp.waitUntil(
+        ($, date: string) => $.has(`[data-testid="month-grid"] [data-day="${date}"]`),
+        day.toString(),
+      );
       await setEvent(
         `Outer row ${padding}`,
         padding === 'repeat' ? day.subtract({ years: 1 }) : day,
