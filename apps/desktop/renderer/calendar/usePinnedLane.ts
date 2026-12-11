@@ -1,10 +1,9 @@
 import { interpolatePages } from '@calendar/core';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useState } from 'react';
+import type { GridAnchor } from './gridAnchor.ts';
 
 /** What the lane's height is read from: one render's pages and the pan's live offset. */
 export interface LaneGeometry {
-  /** The days on screen (first day and count): another means the person navigated. */
-  readonly days: string;
   /** One visible day's width in px. */
   readonly dayWidth: number;
   /** The strip's offset as `--pan-x` shows it now. */
@@ -25,10 +24,11 @@ export interface LaneGeometry {
  * with the grid scrolled to its top, where there is nothing above to
  * uncover, does a shrinking lane pull the grid up.
  *
- * Until the person first moves the grid (scrolls it, pans, or goes to
- * other days), the grid keeps the hour it opened on at its top instead:
- * the lane fills in as the window's data arrives, after the grid's
- * opening scroll, and holding the grid then would hide that hour under it.
+ * That holds while the person chose the grid's position last
+ * (`GridAnchor`). After code scrolled it to an hour (the opening scroll, a
+ * search result), the grid moves with the lane instead, so that hour stays
+ * where the code put it: the lane fills in as the days' data arrives,
+ * after the scroll, and holding the grid then would hide the hour under it.
  *
  * Imperative, as the pan is: a wheel event or a settle frame moves the
  * strip without a render, and the lane follows in the same frame
@@ -37,10 +37,12 @@ export interface LaneGeometry {
  * offset to the render's days first.
  */
 export const usePinnedLane = ({
+  anchor,
   contentRef,
   laneRef,
   scrollerRef,
 }: {
+  anchor: GridAnchor;
   /** The box inside the lane's scroller, as tall as the rows it holds. */
   contentRef: RefObject<HTMLElement | null>;
   laneRef: RefObject<HTMLElement | null>;
@@ -51,8 +53,6 @@ export const usePinnedLane = ({
     let geometry: LaneGeometry | null = null;
     // The height last written: the grid moves by the difference.
     let applied: number | null = null;
-    // The person has moved the grid: from now on it holds still.
-    let anchored = false;
     const apply = () => {
       const lane = laneRef.current;
       const content = contentRef.current;
@@ -69,49 +69,27 @@ export const usePinnedLane = ({
       if (height === applied) {
         return;
       }
-      lane.style.height = `${String(height)}px`;
       const scroller = scrollerRef.current;
-      if (anchored && applied !== null && scroller !== null) {
-        // After the height: the scroller's range is the new one, so a
-        // grid scrolled to its end stays at its end.
-        scroller.scrollTop += height - applied;
+      // Read before the height changes: the read after it would come back
+      // already clamped to the new range, and a grid scrolled to its end
+      // would then move by the difference twice.
+      const scrollTop = scroller?.scrollTop ?? 0;
+      lane.style.height = `${String(height)}px`;
+      if (anchor.held() && applied !== null && scroller !== null) {
+        // Within the new range, which grew or shrank by as much: a grid
+        // scrolled to its end stays at its end.
+        scroller.scrollTop = scrollTop + height - applied;
       }
       applied = height;
     };
-    const anchor = () => {
-      anchored = true;
-    };
     return {
-      anchor,
-      /** The pan drew an offset: the person is moving the strip. */
-      follow: () => {
-        anchored = true;
-        apply();
-      },
+      /** The pan drew an offset. */
+      follow: apply,
       sync: (next: LaneGeometry) => {
-        if (geometry !== null && geometry.days !== next.days) {
-          anchored = true;
-        }
         geometry = next;
         apply();
       },
     };
   });
-  // A scroll by wheel, scrollbar or key anchors the grid; the opening
-  // scroll and the lane's own adjustments come from code, not from these.
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (scroller === null) {
-      return;
-    }
-    for (const type of ['wheel', 'pointerdown', 'keydown'] as const) {
-      scroller.addEventListener(type, pinned.anchor, { passive: true });
-    }
-    return () => {
-      for (const type of ['wheel', 'pointerdown', 'keydown'] as const) {
-        scroller.removeEventListener(type, pinned.anchor);
-      }
-    };
-  }, [pinned, scrollerRef]);
   return pinned;
 };

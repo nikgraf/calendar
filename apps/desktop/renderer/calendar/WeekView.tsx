@@ -48,6 +48,7 @@ import { type ColorLookup } from './colors.ts';
 import { DayHeaders } from './DayHeaders.tsx';
 import { HEAD_MINUTES } from './blockText.ts';
 import { DraftBlock, DraftTrace } from './DraftBlock.tsx';
+import type { GridAnchor } from './gridAnchor.ts';
 import { NowIndicator } from './NowIndicator.tsx';
 import { TimedEventBlock } from './TimedEventBlock.tsx';
 import { TimedTaskBlock } from './TimedTaskBlock.tsx';
@@ -135,6 +136,7 @@ export function WeekView({
   drafts,
   drag,
   events,
+  gridAnchor,
   gridRef,
   isEventReadOnly,
   isTaskReadOnly,
@@ -167,6 +169,8 @@ export function WeekView({
   drag: ReturnType<typeof useEventDrag>;
   events: ReadonlyArray<EventRecord>;
   /** The timed strip, the all-day lane and the scroller: the drag hook reads their rects. */
+  /** Who chose the grid's scroll position last (the app's, beside the scroller). */
+  gridAnchor: GridAnchor;
   gridRef: RefObject<HTMLDivElement | null>;
   isEventReadOnly: (event: EventRecord) => boolean;
   isTaskReadOnly: (task: TaskRecord) => boolean;
@@ -243,7 +247,12 @@ export function WeekView({
   const slot = useSlotDrag({ hourHeight: HOUR_HEIGHT, onCreate: onSlotDrag });
 
   const laneContentRef = useRef<HTMLDivElement>(null);
-  const pinnedLane = usePinnedLane({ contentRef: laneContentRef, laneRef, scrollerRef: scrollRef });
+  const pinnedLane = usePinnedLane({
+    anchor: gridAnchor,
+    contentRef: laneContentRef,
+    laneRef,
+    scrollerRef: scrollRef,
+  });
   const pan = useWheelPan({
     // Mid-drag day jumps would corrupt the drop target (or the drawn slot's day).
     enabled: drag.preview === null && slot.selection === null,
@@ -259,9 +268,12 @@ export function WeekView({
   });
 
   // The ref object is stable (the app owns it); listing it keeps the lint honest.
+  // The opening hour is the code's: until the person acts, it stays at the
+  // grid's top as the lane fills in.
   useEffect(() => {
+    gridAnchor.byCode();
     scrollRef.current?.scrollTo({ top: 7.5 * HOUR_HEIGHT });
-  }, [scrollRef]);
+  }, [gridAnchor, scrollRef]);
 
   // Header and all-day rows pad their right edge by the timed scroller's
   // actual scrollbar width (0 for macOS overlay scrollbars) so all three
@@ -436,7 +448,6 @@ export function WeekView({
   // render's days: the lane reads the two together.
   useLayoutEffect(() => {
     pinnedLane.sync({
-      days: `${days[0].toString()}/${String(days.length)}`,
       dayWidth: columnWidth,
       offset: pan.offset,
       pageContent: pageHeights.map((heights) => heights.content),

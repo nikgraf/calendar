@@ -2600,10 +2600,13 @@ gateway carries all of it. Details, limits and the threat model:
   offset in the same frame (desktop `usePinnedLane`, fed by the wheel
   pan's `onPan`; iOS a UI-thread reaction in `DayTimeline`), so only the
   lane's lower edge moves. Only with the grid at its top does a shrinking
-  lane pull it up. Until the person first moves the grid (scrolls it,
-  swipes or pans, goes to other days) it keeps its opening hour at its
-  top instead: the lane fills in as the data arrives, after the opening
-  scroll. On today, two or more
+  lane pull it up. That holds while the person chose the grid's place
+  last (desktop `GridAnchor`: a press, key or wheel in the window; iOS a
+  touch in the timeline, a drag or a swipe). After code scrolled it to an
+  hour (the opening scroll, a search result on the desktop, a draft's
+  reveal on iOS), the grid moves with the lane instead, so the hour stays
+  in view: the lane fills in as the days' data arrives, after the scroll.
+  On today, two or more
   overdue or undated tasks fold into one chip per group
   (`foldTaskBacklog`) that opens their list: a popover on the desktop
   (rows tick, open, or drag onto the calendar), a page sheet on iOS

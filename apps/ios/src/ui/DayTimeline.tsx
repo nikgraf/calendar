@@ -433,16 +433,23 @@ export function DayTimeline({
   useEffect(() => {
     scrollRef.current?.scrollTo({ animated: false, y: 7.5 * HOUR_HEIGHT });
   }, [scrollRef]);
+  // Who chose the grid's position last: the person (a touch in the
+  // timeline, a drag, a swipe) or the code (the opening scroll, a reveal).
+  // While it was the person, the grid holds still as the lane changes
+  // (`laneHeightNow` below).
+  const anchored = useSharedValue(false);
   // A draft the editor focused (made, moved, paged to): its start an hour
-  // below the top of the grid.
+  // below the top of the grid. That place is the code's: it stays under
+  // the lane as the days' lane fills in.
   useEffect(() => {
     if (revealMinute !== undefined) {
+      setShared(anchored, false);
       scrollRef.current?.scrollTo({
         animated: true,
         y: Math.max(0, (revealMinute / 60 - 1) * HOUR_HEIGHT),
       });
     }
-  }, [revealKey, revealMinute, scrollRef]);
+  }, [anchored, revealKey, revealMinute, scrollRef]);
 
   // Geometry the task drag judges drops against; measured, never rendered.
   // (The chip drags and this swipe are exclusive in the gesture arena: a
@@ -455,9 +462,6 @@ export function DayTimeline({
   // Kept on the UI thread: a drag reads it in the same frame the edge
   // scroll moved the grid.
   const scrollY = useSharedValue(7.5 * HOUR_HEIGHT);
-  // The person has moved the grid (dragged it, swiped, gone to other
-  // days): from then on it holds still while the lane changes.
-  const anchored = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       setShared(anchored, true);
@@ -590,23 +594,18 @@ export function DayTimeline({
   // and events stay put and only the lane's lower edge moves over them.
   // Only with the grid at its top, nothing above to uncover, does a
   // shrinking lane pull it up. (Nothing to clamp at the bottom: the
-  // range grows and shrinks with the lane by as much.) Until the person
-  // first moves the grid, it keeps the hour it opened on at its top
+  // range grows and shrinks with the lane by as much.) After code chose
+  // the grid's place (`anchored` false), the grid moves with the lane
   // instead: the lane fills in as the days' data arrives, after the
-  // opening scroll, and holding the grid would hide that hour under it.
-  const shownDays = `${firstIso}/${String(days.length)}`;
+  // scroll, and holding the grid would hide that hour under it.
   useAnimatedReaction(
     // `swiped`: how far a swipe has moved the strip, 0 until the first one.
-    () => ({
-      days: shownDays,
-      height: laneHeightNow.value,
-      swiped: navigatedPx.value - panX.value,
-    }),
+    () => ({ height: laneHeightNow.value, swiped: navigatedPx.value - panX.value }),
     (now, previous) => {
       if (previous === null) {
         return;
       }
-      if (now.days !== previous.days || now.swiped !== previous.swiped) {
+      if (now.swiped !== previous.swiped) {
         setShared(anchored, true);
       }
       if (!anchored.value || now.height === previous.height) {
@@ -627,6 +626,8 @@ export function DayTimeline({
   return (
     <View
       onLayout={measureContainer}
+      // Any touch in the timeline: the person, not the code, chose what it shows.
+      onTouchStart={() => setShared(anchored, true)}
       ref={containerRef}
       style={styles.container}
       testID="day-timeline"

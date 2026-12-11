@@ -80,6 +80,7 @@ import { CaptureDialog } from './CaptureDialog.tsx';
 import { requestCodeImport } from '../settingsCode/codeImportRequests.ts';
 import { captureSourceOf, isCapturable, readPaste, settingsCodeOf } from './captureClipboard.ts';
 import { makeColorLookup } from './colors.ts';
+import { useGridAnchor } from './gridAnchor.ts';
 import { MonthView } from './MonthView.tsx';
 import { DragGhost } from './panel/DragGhost.tsx';
 import { closeEnded, closeWaits, type PendingClose } from './editorClose.ts';
@@ -579,6 +580,7 @@ function CalendarBody({
   const gridRef = useRef<HTMLDivElement>(null);
   const laneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const gridAnchor = useGridAnchor();
   const strip = useWeekStrip(days, slide);
   const drag = useEventDrag({
     gridRef,
@@ -839,6 +841,9 @@ function CalendarBody({
     setPanel({ event, fromSearch: true, kind: 'inspector' });
     const scroller = scrollRef.current;
     if (scroller && !event.isAllDay && view !== 'month') {
+      // The grid's place is the code's now: the result's hour stays where
+      // this puts it as the week's all-day lane fills in.
+      gridAnchor.byCode();
       const start = toZonedDateTime(event.startUtc, timeZone);
       const top = (start.hour + start.minute / 60) * HOUR_HEIGHT;
       if (
@@ -935,6 +940,7 @@ function CalendarBody({
               drafts={drafts}
               drag={drag}
               events={events}
+              gridAnchor={gridAnchor}
               gridRef={gridRef}
               isEventReadOnly={isEventReadOnly}
               isTaskReadOnly={isTaskReadOnly}
