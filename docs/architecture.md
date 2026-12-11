@@ -2222,8 +2222,9 @@ gateway carries all of it. Details, limits and the threat model:
   `actionText(colors)` (`src/ui/theme.ts`), with Cancel / Close in
   secondary text.
 - **Desktop shell** (`renderer/calendar/`): a toolbar (`Toolbar.tsx`:
-  sidebar toggle, title, ‹ Today ›, Day/Week/Month, Search, New, the
-  Today toggle), a collapsible sidebar (mini month, calendars and
+  sidebar toggle and title on the left; ‹ Today ›, Day/Week/Month,
+  Search, New and the Today toggle on the right, so a title that changes
+  width never moves the arrows), a collapsible sidebar (mini month, calendars and
   lists per account — a click anywhere on a row shows or hides it, and
   a calendar's color changes in Settings › Accounts — the sync footer
   with the unsynced changes), the grid, and two 360 px columns on the

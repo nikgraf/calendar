@@ -1360,6 +1360,14 @@ was cut (pruned 2026-11-17).
   Rejected: a wait in the test; drafts drawn on after the close; keeping
   the 400 ms cache. Open: the iPhone's sheet still closes on the reply;
   the effect issue is not filed yet (todo.md).
+- **The Mac's ‹ Today › sits on the right** (2026-12-11, #454) — the
+  title stands alone on the left and the arrows sit beside the view
+  switcher, as on iOS, so a title that changes width (July → August)
+  never moves them from under the pointer. Nik picked it from four
+  mock-ups. Rejected: arrows before the title (controls before what they
+  act on), a title slot as wide as the widest title (a gap after short
+  titles, a rule for narrow windows), a centered title (collides with
+  the view switcher in a narrow window).
 
 ## Invitees, contacts and birthdays
 
