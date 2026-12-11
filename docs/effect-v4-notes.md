@@ -93,7 +93,11 @@ resolves the same `vitest` through the workspace override.
   and for writes that roll back. Repos and services invalidate through
   `yield* committedReactivity` (`packages/db/src/committedReactivity.ts`),
   never a captured `yield* Reactivity`; a service that only listens
-  (`stream`, `registerUnsafe`) keeps the plain one.
+  (`stream`, `registerUnsafe`) keeps the plain one. A fiber forked inside
+  a transaction carries it: once the transaction ended, its invalidation
+  dies ("the transaction has already ended", which `Effect.ignore` does
+  not catch), as its SQL would. Fork after the transaction, as the
+  op-queue kick does.
 
 ## rpc (effect/rpc)
 
