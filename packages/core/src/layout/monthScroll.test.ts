@@ -105,6 +105,16 @@ describe('month scroll', () => {
       kind: 'glide',
       row: december,
     });
+    // Four rows on screen: Dec 31 is in December's fifth week, so the
+    // list goes as far as keeps it in view; the arrows still align.
+    expect(monthScrollJump(base, day('2026-12-31'), 'reveal', december - 6, 4)).toEqual({
+      kind: 'glide',
+      row: december + 1,
+    });
+    expect(monthScrollJump(base, day('2026-12-31'), 'align', december - 6, 4)).toEqual({
+      kind: 'glide',
+      row: december,
+    });
     // Today and the arrows align even a month the screen shows.
     expect(monthScrollJump(base, day('2026-12-15'), 'align', scrolled, 6)).toEqual({
       kind: 'glide',

@@ -1,6 +1,5 @@
 import {
   bufferedRange,
-  type MonthJumpKind,
   type CalendarViewKind,
   monthScrollRange,
   nextSlide,
@@ -17,15 +16,15 @@ import { createdItemDay, useOnCreatedItem } from './createdItem.ts';
 export type { CalendarViewKind } from '@calendar/core';
 
 /**
- * The view was sent to the focused day, the `count`-th time: `align` (the
- * arrows, Today) puts its month's first week on top of the month list;
- * `reveal` (a picked day, a new item, a draft) moves it only when that
- * day's week is not on screen.
+ * The view was sent somewhere, the `count`-th time: `align` (the arrows,
+ * Today) puts the focused day's month's first week on top of the month
+ * list; `reveal` (a picked day, a draft) moves it only when the focused
+ * day's week is not on screen; `show` (a new item) does the same for
+ * `day`, which leaves the focus alone while it is on screen.
  */
-export interface MonthJump {
-  readonly count: number;
-  readonly kind: MonthJumpKind;
-}
+export type MonthJump =
+  | { readonly count: number; readonly kind: 'align' | 'reveal' }
+  | { readonly count: number; readonly day: Temporal.PlainDate; readonly kind: 'show' };
 
 /** Days the agenda lists from the focused day on. */
 export const AGENDA_DAYS = 14;
@@ -229,19 +228,19 @@ export const useCalendarNavigation = ({
     // Use drawn days, excluding fetched neighbours and a slide's extra
     // days; rolled weeks start at windowStart, not focused's Monday. The
     // month list knows which of its weeks are on screen, so it gets every
-    // day and leaves one it shows where it is (a `reveal`); the titled
-    // month's grid only picks a repeating event's occurrence.
+    // day (a `show`) and stays, the focus too, for one it shows; the
+    // titled month's grid only picks a repeating event's occurrence.
     const first = view === 'month' ? weekStart(focused.with({ day: 1 })) : windowStart;
     const last =
       view === 'month'
         ? weekStart(focused.with({ day: focused.daysInMonth })).add({ days: 6 })
         : first.add({ days: dayCount - 1 });
     const day = createdItemDay(item, first, last, timeZone);
-    if (
+    if (day && view === 'month') {
+      setJump((current) => ({ count: current.count + 1, day, kind: 'show' }));
+    } else if (
       day &&
-      (view === 'month' ||
-        Temporal.PlainDate.compare(day, first) < 0 ||
-        Temporal.PlainDate.compare(day, last) > 0)
+      (Temporal.PlainDate.compare(day, first) < 0 || Temporal.PlainDate.compare(day, last) > 0)
     ) {
       goToDay(day);
     }

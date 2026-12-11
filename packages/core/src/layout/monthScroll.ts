@@ -99,6 +99,7 @@ export type MonthJumpKind = 'align' | 'reveal';
 /**
  * How the list goes to a day the view was sent to: it stays when a
  * `reveal`'s day is on screen already, glides to the month's first row
+ * (or, for a reveal on a short screen, the row that keeps the day in view)
  * when that is near, lands there at once when it is far, and is rebuilt
  * around the month when the list does not reach it.
  */
@@ -126,6 +127,9 @@ export const monthScrollJump = (
     const rebuilt = monthScrollBase(yearMonth.toPlainDate({ day: 1 }));
     return { base: rebuilt, kind: 'rebuild', row: monthScrollRow(rebuilt, yearMonth) };
   }
-  const row = monthScrollRow(base, yearMonth);
+  // A reveal on a screen too short for the whole month keeps the day's
+  // week in view: it goes as far as the month's first row allows.
+  const monthRow = monthScrollRow(base, yearMonth);
+  const row = how === 'reveal' ? Math.max(monthRow, dayRow - rowsInView + 1) : monthRow;
   return { kind: Math.abs(row - fromRows) > GLIDE_ROWS ? 'land' : 'glide', row };
 };

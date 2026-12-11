@@ -83,14 +83,6 @@ export const useMonthScroll = ({
     return () => observer.disconnect();
   }, []);
 
-  // A new row height or a rebuilt list: back to the same place, before paint.
-  useLayoutEffect(() => {
-    const scroller = scrollerRef.current;
-    if (scroller && rowHeight > 0) {
-      scroller.scrollTop = position.current * rowHeight;
-    }
-  }, [base, rowHeight]);
-
   // The list's own motion: the glide to a month the view was sent to, and
   // the settle onto a week once scrolling goes quiet, both eased by hand.
   // What a glide passes is not reported; where it lands is.
@@ -102,8 +94,8 @@ export const useMonthScroll = ({
     // its events are swallowed until it ends, or its momentum would take
     // the list back from the jump.
     let swallowing = false;
-    // Where the running glide ends, as a scroll offset.
-    let glideTo = 0;
+    // Where the running glide ends, in rows (a resize keeps its target).
+    let glideToRows = 0;
     // The scroll bar's thumb is held: the list does not settle under it.
     let held = false;
     const report = () => {
@@ -125,7 +117,7 @@ export const useMonthScroll = ({
     };
     const glide = (scroller: HTMLElement, to: number, durationMs: number) => {
       stop();
-      glideTo = to;
+      glideToRows = to / latest.current.rowHeight;
       const from = scroller.scrollTop;
       const startedAt = performance.now();
       const step = (nowMs: number) => {
@@ -168,7 +160,6 @@ export const useMonthScroll = ({
       /** Glides to `to`, `rows` rows away. */
       glide: (scroller: HTMLElement, to: number, rows: number) =>
         glide(scroller, to, Math.min(GLIDE_BASE_MS + GLIDE_ROW_MS * rows, GLIDE_MAX_MS)),
-      gliding: () => frame !== null,
       /** The scroll bar's thumb is pressed or let go. */
       hold: (scroller: HTMLElement, on: boolean) => {
         held = on;
@@ -184,9 +175,15 @@ export const useMonthScroll = ({
       jumped: () => {
         swallowing = performance.now() - lastWheelMs < WHEEL_GAP_MS;
       },
-      report,
       /** Where the list will rest, in rows: a glide's end while one runs. */
-      restingRows: (height: number) => (frame !== null ? glideTo / height : position.current),
+      restingRows: () => (frame !== null ? glideToRows : position.current),
+      /** The rows change height: a running glide lands where it was going. */
+      resized: () => {
+        if (frame !== null) {
+          position.current = glideToRows;
+          stop();
+        }
+      },
       scrolled,
       stop,
       /** Another input took over: the list follows it, reports and settles. */
@@ -207,6 +204,15 @@ export const useMonthScroll = ({
     };
   });
 
+  // A new row height or a rebuilt list: back to the same place, before paint.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller && rowHeight > 0) {
+      motion.resized();
+      scroller.scrollTop = position.current * rowHeight;
+    }
+  }, [base, motion, rowHeight]);
+
   const jumpTo = useEffectEvent(() => {
     const scroller = scrollerRef.current;
     const measured = scroller !== null && rowHeight > 0;
@@ -214,23 +220,30 @@ export const useMonthScroll = ({
     const rowsInView = measured
       ? Math.max(1, Math.floor(scroller.clientHeight / rowHeight))
       : MONTH_ROWS_IN_VIEW;
+    // A new item's day (`show`) leaves the focus alone; the others go to it.
+    const day = jump.kind === 'show' ? jump.day : focused;
     const target = monthScrollJump(
       base,
-      focused,
-      jump.kind,
-      measured ? motion.restingRows(rowHeight) : position.current,
+      day,
+      jump.kind === 'align' ? 'align' : 'reveal',
+      measured ? motion.restingRows() : position.current,
       rowsInView,
     );
+    const month = Temporal.PlainYearMonth.from(day);
     if (target.kind === 'stay') {
       // The day is on screen (where a glide ends, while one runs): the
-      // title stays the month in view, reported now or as the glide ends.
-      shown.current = '';
-      if (!motion.gliding()) {
-        motion.report();
+      // list stays. A picked day keeps the focus, its month the title,
+      // until a scroll reports the month in view (a picked Jan 1 in
+      // December's last row stays Jan 1); a new item changes nothing.
+      if (jump.kind === 'reveal') {
+        shown.current = month.toString();
       }
       return;
     }
-    shown.current = Temporal.PlainYearMonth.from(focused).toString();
+    shown.current = month.toString();
+    if (jump.kind === 'show') {
+      onShowMonthLatest.current(month);
+    }
     motion.stop();
     motion.jumped();
     if (target.kind === 'rebuild' || !scroller || rowHeight === 0) {

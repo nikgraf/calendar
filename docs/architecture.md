@@ -1971,9 +1971,13 @@ iOS uses a `FlatList` with fixed row heights).
 - **Jumps**: the navigation counts the times the view is sent to the
   focused day (`MonthJump`). The arrows and Today `align`: the list goes
   to the month's first row, also for the month it already titles. A
-  picked day, a new item or a draft `reveal`: the list stays when the
-  day's week is on screen. `monthScrollJump` glides when the row is near
-  and lands at once when far. What a glide passes is never reported, or
+  picked day or a draft `reveal`: the list stays when the day's week is
+  on screen, the day keeping the focus (so a picked Jan 1 in December's
+  last row opens a new event on Jan 1). A new item is a `show` of its
+  day, which leaves the focus alone while the day is on screen. A
+  reveal on a window too short for the month goes as far as keeps the
+  day in view. `monthScrollJump` glides when the row is near and lands
+  at once when far; a resize lands a running glide. What a glide passes is never reported, or
   quick arrow clicks would undo each other; a trackpad stream still
   coasting when a jump began is swallowed until it ends, while a new
   wheel stream or the scroll bar takes over and settles.
@@ -2159,8 +2163,8 @@ gateway carries all of it. Details, limits and the threat model:
   later on a tie), the titled month's grid in the month view, and
   excluding the fetched buffer. An occurrence overlapping any drawn day
   preserves the current window, including multi-day and overnight
-  events; the month list gets every day and stays put for one whose week
-  is on screen (Month view, below). An undated
+  events; in the month view every day goes to the list (a `show`), which
+  stays put for one whose week is on screen (Month view, below). An undated
   to-do or an invalid due date leaves the view alone. Edits, conversions,
   deletes and failed writes do not publish a creation reveal; a reply
   after the editor unmounts is ignored.

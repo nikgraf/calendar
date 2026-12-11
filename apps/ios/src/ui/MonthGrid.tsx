@@ -140,17 +140,25 @@ export function MonthGrid({
     const rowsInView = Math.max(1, Math.floor(viewHeight / ROW_HEIGHT));
     // Where the list will rest: a glide's end while one runs.
     const resting = glidingTo.current === null ? position.current : glidingTo.current / ROW_HEIGHT;
-    const target = monthScrollJump(base, focused, jump.kind, resting, rowsInView);
+    // A new item's day (`show`) leaves the focus alone; the others go to it.
+    const day = jump.kind === 'show' ? jump.day : focused;
+    const how = jump.kind === 'align' ? 'align' : 'reveal';
+    const target = monthScrollJump(base, day, how, resting, rowsInView);
+    const dayMonth = Temporal.PlainYearMonth.from(day);
     if (target.kind === 'stay') {
-      // The day is on screen there: the title stays the month in view,
-      // reported now or as the glide ends.
-      shown.current = '';
-      if (glidingTo.current === null) {
-        report(position.current);
+      // The day is on screen there: the list stays. A picked day keeps the
+      // focus, its month the title, until a scroll reports the month in
+      // view (a picked Jan 1 in December's last row stays Jan 1); a new
+      // item changes nothing.
+      if (jump.kind === 'reveal') {
+        shown.current = dayMonth.toString();
       }
       return;
     }
-    shown.current = monthKey;
+    shown.current = dayMonth.toString();
+    if (jump.kind === 'show') {
+      onShowMonthLatest.current(dayMonth);
+    }
     if (target.kind === 'rebuild') {
       glidingTo.current = null;
       position.current = target.row;

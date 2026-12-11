@@ -188,6 +188,24 @@ describe('the month view', () => {
     await resting(firstWeek(previous), monthTitle(previous));
   });
 
+  it('leaves the list in place for a picked day on screen, and creates on that day', async () => {
+    await showThisMonth();
+    // Next month's first day is always among the six weeks on screen.
+    const next = today.with({ day: 1 }).add({ months: 1 });
+    await app.cdp.evaluate(($) =>
+      $.el('[data-testid="sidebar"] button[aria-label="Next month"]')?.click(),
+    );
+    await app.cdp.clickTestId(`mini-day-${next.toString()}`);
+    // The day takes the title; the list stays on this month's first week.
+    await resting(firstWeek(today), monthTitle(next));
+    await app.cdp.clickTestId('new-event');
+    await app.cdp.showEditorView('form');
+    expect(await app.cdp.evaluate(($) => $.value('input[aria-label="Date"]'))).toBe(
+      next.toString(),
+    );
+    await app.cdp.discardEditor();
+  });
+
   it('brings this month back to the top on Today after a scroll within it', async () => {
     await showThisMonth();
     const box = await app.cdp.locate('[data-testid="month-scroller"]');
