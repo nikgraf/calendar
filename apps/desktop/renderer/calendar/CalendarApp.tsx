@@ -1072,6 +1072,11 @@ function CalendarBody({
               drag={drag}
               onEditTask={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onOpenEvent={(event) => setPanel({ event, kind: 'inspector' })}
+              onShowInvitation={({ event }) =>
+                setPanel({ event, kind: 'inspector' }, () =>
+                  goToDay(eventStartDay(event, timeZone)),
+                )
+              }
               timeZone={timeZone}
             />
           </aside>

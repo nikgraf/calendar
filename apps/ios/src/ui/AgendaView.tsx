@@ -15,7 +15,7 @@ import {
 import { useMemo } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { TaskCheck } from './TaskCheck.tsx';
-import { type ThemeColors, useEventTint, useStyles } from './theme.ts';
+import { blockTitle, type ThemeColors, useEventColors, useStyles } from './theme.ts';
 
 /**
  * The agenda: two weeks from the focused day as a list, one section per
@@ -127,23 +127,14 @@ function AgendaRow({
 }) {
   const styles = useStyles(makeStyles);
   const listColorOf = useListColorLookup();
-  const tint = useEventTint(item.kind === 'event' ? colorOf(item.event) : '#4285f4');
   if (item.kind === 'event') {
-    const { event } = item;
     return (
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => onEventPress(event)}
-        style={[styles.row, { backgroundColor: tint.fill }]}
-        testID="agenda-event"
-      >
-        <Text style={[styles.time, { color: tint.text }]}>
-          {event.isAllDay ? 'all day' : formatClockTime(event.startUtc, timeZone)}
-        </Text>
-        <Text numberOfLines={1} style={[styles.title, { color: tint.text }]}>
-          {event.title}
-        </Text>
-      </Pressable>
+      <AgendaEventRow
+        color={colorOf(item.event)}
+        event={item.event}
+        onEventPress={onEventPress}
+        timeZone={timeZone}
+      />
     );
   }
   if (item.kind === 'birthday') {
@@ -185,6 +176,37 @@ function AgendaRow({
         </Text>
       </Pressable>
     </View>
+  );
+}
+
+/** An event's row: its calendar's tint, an invitation awaiting a reply paler and marked. */
+function AgendaEventRow({
+  color,
+  event,
+  onEventPress,
+  timeZone,
+}: {
+  color: string;
+  event: EventRecord;
+  onEventPress: (event: EventRecord) => void;
+  timeZone: string;
+}) {
+  const styles = useStyles(makeStyles);
+  const tint = useEventColors(event, color);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => onEventPress(event)}
+      style={[styles.row, { backgroundColor: tint.fill }]}
+      testID="agenda-event"
+    >
+      <Text style={[styles.time, { color: tint.text }]}>
+        {event.isAllDay ? 'all day' : formatClockTime(event.startUtc, timeZone)}
+      </Text>
+      <Text numberOfLines={1} style={[styles.title, { color: tint.text }]}>
+        {blockTitle(event.title, tint.awaiting)}
+      </Text>
+    </Pressable>
   );
 }
 

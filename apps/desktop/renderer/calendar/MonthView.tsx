@@ -1,4 +1,4 @@
-import { type DraftOccurrence, useShadedWeekdays } from '@calendar/app-state';
+import { type DraftOccurrence, useAwaitingReply, useShadedWeekdays } from '@calendar/app-state';
 import {
   type BirthdayOccurrence,
   birthdayChipLabel,
@@ -20,9 +20,10 @@ import {
   Temporal,
 } from '@calendar/core';
 import type { ColorLookup } from './colors.ts';
+import { EnvelopeIcon } from '../ui/icons.tsx';
 import { DraftMonthChip } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
-import { eventLook, stripes, useTint } from './tint.ts';
+import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
 
 const MAX_CHIPS = 3;
 
@@ -89,6 +90,7 @@ export function MonthView({
   yearMonth: Temporal.PlainYearMonth;
 }) {
   const tintOf = useTint();
+  const awaitingReply = useAwaitingReply();
   const shaded = useShadedWeekdays();
   const today = Temporal.PlainDate.from(todayIso);
   const weeks = buildMonthGrid(yearMonth, today);
@@ -191,7 +193,7 @@ export function MonthView({
     const { event } = item;
     const color = colorOf(event);
     const tint = tintOf(color);
-    const look = eventLook(event);
+    const look = eventLook(event, awaitingReply(event));
     const selected = selectedKey === eventIdentity(event);
     return (
       <button
@@ -205,7 +207,7 @@ export function MonthView({
         style={
           event.isAllDay
             ? {
-                backgroundColor: tint.fill,
+                backgroundColor: look.awaiting ? awaitingFill(tint.fill) : tint.fill,
                 backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
                 color: tint.text,
               }
@@ -226,6 +228,14 @@ export function MonthView({
             </span>
           </>
         )}
+        {look.awaiting ? (
+          <EnvelopeIcon
+            aria-label="Awaiting your reply"
+            className="shrink-0"
+            role="img"
+            size={11}
+          />
+        ) : null}
         <span className={`truncate ${look.declined ? 'line-through' : ''}`}>{event.title}</span>
       </button>
     );

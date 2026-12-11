@@ -6,6 +6,7 @@ import {
   dismissesWhenOver,
   mergeEventNotificationSettings,
   mergeTaskNotificationSettings,
+  notifiesInvitations,
   sameEventNotificationSettings,
   sameTaskNotificationSettings,
 } from './settings.ts';
@@ -19,12 +20,22 @@ describe('dismissesWhenOver', () => {
   });
 });
 
+describe('notifiesInvitations', () => {
+  it('is on unless switched off, also when the field is missing', () => {
+    expect(notifiesInvitations({})).toBe(true);
+    expect(notifiesInvitations({ invitations: false })).toBe(false);
+    expect(notifiesInvitations(DEFAULT_EVENT_NOTIFICATION_SETTINGS)).toBe(true);
+  });
+});
+
 describe('sameEventNotificationSettings', () => {
   it('compares what the settings do, an "on" spelled out or left out alike', () => {
     const base = { enabled: true, includeAppleCalendar: false };
     expect(sameEventNotificationSettings(base, { ...base, dismissWhenOver: true })).toBe(true);
     expect(sameEventNotificationSettings(base, { ...base, dismissWhenOver: false })).toBe(false);
     expect(sameEventNotificationSettings(base, { ...base, enabled: false })).toBe(false);
+    expect(sameEventNotificationSettings(base, { ...base, invitations: true })).toBe(true);
+    expect(sameEventNotificationSettings(base, { ...base, invitations: false })).toBe(false);
   });
 });
 
@@ -35,6 +46,12 @@ describe('mergeEventNotificationSettings', () => {
     expect(
       mergeEventNotificationSettings(off, { enabled: false, includeAppleCalendar: true }),
     ).toEqual({ dismissWhenOver: false, enabled: false, includeAppleCalendar: true });
+    expect(
+      mergeEventNotificationSettings(
+        { ...off, invitations: false },
+        { enabled: true, includeAppleCalendar: false },
+      ),
+    ).toEqual({ ...off, invitations: false });
     expect(
       mergeEventNotificationSettings(
         { enabled: true, includeAppleCalendar: false },

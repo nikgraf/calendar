@@ -82,6 +82,7 @@ const stubHandlers: BackendHandlers = {
   getEventNotificationSettings: () =>
     Effect.succeed({ enabled: true, includeAppleCalendar: false }),
   getEventsInRange: () => Effect.succeed([]),
+  getInvitations: () => Effect.succeed([]),
   getNewEventSettings: () => Effect.succeed({ calendar: 'lastUsed' as const }),
   getOnboarding: () => Effect.succeed({ card: 'expanded' as const, lessons: {} }),
   getOverdueTasks: () => Effect.succeed([]),

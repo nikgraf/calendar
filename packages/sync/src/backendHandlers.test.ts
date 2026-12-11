@@ -249,6 +249,7 @@ const birthdaySetup = (kind: 'immediate' | 'scheduled', granted = true) => {
           dismissDelivered: () => Effect.void,
           ensurePermission: Effect.suspend(ensurePermission),
           kind,
+          post: () => Effect.void,
           replaceSchedule: () => Effect.void,
         };
   const layer = Layer.mergeAll(

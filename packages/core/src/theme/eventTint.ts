@@ -95,3 +95,19 @@ export const eventTint = (hex: string, scheme: ThemeScheme): EventTint => {
     text: hslToHex(hue, chroma, targets.text),
   };
 };
+
+/**
+ * `share` of `hex` over `ground` (two `#rrggbb` colors), as CSS's
+ * `color-mix(in srgb, hex share, ground)` draws it: an invitation awaiting
+ * a reply is its calendar's fill made paler toward the canvas. An
+ * unparsable color is returned as it came.
+ */
+export const mixHex = (hex: string, ground: string, share: number): string => {
+  const top = parseHex(hex);
+  const bottom = parseHex(ground);
+  if (!top || !bottom) {
+    return hex;
+  }
+  const mix = (index: 0 | 1 | 2) => top[index] * share + bottom[index] * (1 - share);
+  return `#${channel(mix(0))}${channel(mix(1))}${channel(mix(2))}`;
+};

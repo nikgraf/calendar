@@ -16,6 +16,7 @@ import {
   TokenManager,
 } from '@calendar/google';
 import {
+  answerInvitations,
   AppleCalendarEvents,
   backgroundRefresh,
   commonBackendHandlers,
@@ -23,6 +24,7 @@ import {
   DeviceContacts,
   EventMutations,
   finishAddAccount,
+  type InvitationAnswer,
   LocalNotifications,
   makeSyncKicker,
   Mirrors,
@@ -261,6 +263,14 @@ export const kickSync = makeSyncKicker(() =>
  */
 export const runBackgroundRefresh = (): Promise<void> =>
   runtime.runPromise(backgroundRefresh('20 seconds', '20 seconds'));
+
+/**
+ * Answers given with an invitation notification's buttons: queued, then
+ * synced within 20 s — about what iOS grants an app woken for a button —
+ * and the answered notifications cleared (`answerInvitations`).
+ */
+export const runInvitationAnswers = (answers: ReadonlyArray<InvitationAnswer>): Promise<void> =>
+  runtime.runPromise(answerInvitations(answers, '20 seconds'));
 
 /** Refreshes the OS notification schedule now — on return to the foreground, next to kickSync. */
 export const runLocalNotifications = (): void => {

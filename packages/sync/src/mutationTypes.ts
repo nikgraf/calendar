@@ -428,11 +428,17 @@ export interface EventMutationsShape {
     readonly choice: ConflictChoice;
     readonly opId: string;
   }) => Effect.Effect<void, ConflictNotResolvableError | GoogleRequestError | SqlError>;
-  /** Updates the caller's own attendee responseStatus (series-wide). */
+  /**
+   * Updates the caller's own attendee responseStatus (series-wide).
+   * `occurrenceId`: the stored occurrence answered from, which answers
+   * for itself when the series `eventId` names is not stored (an
+   * invitation to that one occurrence).
+   */
   readonly respondToEvent: (params: {
     readonly accountId: string;
     readonly calendarId: string;
     readonly eventId: string;
+    readonly occurrenceId?: string | undefined;
     readonly response: RsvpResponse;
   }) => Effect.Effect<void, EventNotFoundError | EventProviderError | NotAttendeeError | SqlError>;
   /**

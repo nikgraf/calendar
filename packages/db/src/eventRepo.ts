@@ -102,6 +102,16 @@ export interface EventRepoShape {
     rangeStartUtc: number,
     rangeEndUtc: number,
   ) => Effect.Effect<EventWindow, SqlError>;
+  /**
+   * Rows that may hold an invitation still to be answered: a guest list
+   * with a `needsAction` reply, not cancelled, not a mirror's copy, and
+   * ending after `sinceUtc` (a series: not ended by then). Every calendar,
+   * shown or not; which reply is the user's own is core's `awaitsReply`,
+   * and whether it is over (an all-day end is UTC midnight) core's `isOver`.
+   */
+  readonly listAwaitingReply: (
+    nowUtc: number,
+  ) => Effect.Effect<ReadonlyArray<EventRecord>, SqlError>;
   /** The mirror copies a calendar holds that start inside [rangeStartUtc, rangeEndUtc). */
   readonly listMirrorCopies: (
     accountId: string,
@@ -349,6 +359,17 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
             singles: singles.map(eventFromRow),
           };
         }),
+      listAwaitingReply: (sinceUtc) =>
+        Effect.map(
+          sql`SELECT * FROM events
+            WHERE attendees LIKE '%"needsAction"%'
+            AND status != 'cancelled' AND mirror IS NULL
+            AND (CASE WHEN recurrence IS NULL THEN end_utc > ${sinceUtc}
+                 ELSE recurrence_end_utc IS NULL OR recurrence_end_utc > ${sinceUtc} END)`.pipe(
+            rowsOf(EventRow),
+          ),
+          (rows) => rows.map(eventFromRow),
+        ),
       listMirrorCopies: (accountId, calendarId, rangeStartUtc, rangeEndUtc) =>
         Effect.map(
           sql`SELECT * FROM events WHERE account_id = ${accountId}

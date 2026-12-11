@@ -2267,6 +2267,16 @@ was cut (pruned 2026-11-17).
   predates it, never one created past it. Rejected: a settings-free
   reconcile. Open: an offline create whose id lands late stays silent.
 
+- **Invitations awaiting a reply** (2026-12-11, #452) — an unanswered
+  Google invitation on the account's primary calendar notifies as it
+  arrives (never what a calendar's first full list brought), lists on the
+  iPhone's calendar card and the Mac's Today rail, draws paler with an
+  envelope and answers from there or the notification's buttons (iOS keeps
+  a closed app's answer natively); an Invitations switch, on by default.
+  Rejected: a Tasks section, a header button (Nik picked the card); `self`
+  as the user (a shared calendar's owner); buttons that open the app.
+  Open: the Mac keeps answered banners; the iPhone card has no swipe or
+  ring; an Apple copy overlaps; the closed-app answer is checked on a simulator only.
 - **Complete a to-do from its iOS notification** (2026-11-05,
   `todo/ios-reminder-editor-completion`) — the task or reminder editor
   offers a checkbox at the top. Checking it closes the sheet once the

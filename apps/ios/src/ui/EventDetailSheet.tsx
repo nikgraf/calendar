@@ -3,6 +3,7 @@ import {
   eventReadout,
   RSVP_OPTIONS,
   SCOPE_OPTIONS,
+  useAwaitingReply,
   useCurrentEvent,
   useEventEditorModel,
   useEventPlace,
@@ -13,6 +14,7 @@ import {
   draftZoneRanges,
   type EventRecord,
   formatPlainTime,
+  invitationOrganizer,
   nameAndAddress,
   type RecurringScope,
   seriesConvertsAt,
@@ -22,6 +24,7 @@ import {
 import { useEffect, useEffectEvent, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { confirmEditorRequest } from './EventEditSheet.tsx';
+import { AnswerButtons } from './invitation/AnswerButtons.tsx';
 import { LocationMap } from './LocationMap.tsx';
 import { SheetButton } from './SheetButton.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useEventTint, useStyles } from './theme.ts';
@@ -103,9 +106,15 @@ export function EventDetailSheet({
   });
   const { secondary: secondaryZones } = useTimeZones();
   const place = useEventPlace(event);
+  const awaitingReply = useAwaitingReply();
   const { canRsvp, error, isRecurring, joinUrl, readOnly, remove, respond, rsvp, scope, setScope } =
     model;
   const convertBlocked = isRecurring && !seriesConvertsAt(event, scope);
+  // An invitation not answered yet, on the user's own calendar (a
+  // coworker's lists the coworker as `self`): its answer moves up, under
+  // the time.
+  const awaiting = canRsvp && rsvp === 'needsAction' && awaitingReply(event);
+  const organizer = invitationOrganizer(event);
   const { attendees, date, description, endTime, isAllDay, location, startTime, title } =
     eventReadout(event, timeZone);
   const calendar = calendars.find(
@@ -151,6 +160,19 @@ export function EventDetailSheet({
           {zoneLines ? <ZoneLines lines={zoneLines} textStyle={styles.secondaryLine} /> : null}
           {isRecurring ? <Text style={styles.secondaryLine}>Repeating event</Text> : null}
         </View>
+        {awaiting ? (
+          // While unanswered, the answer is the first thing after the time.
+          <View style={styles.section} testID="event-invitation">
+            <Text style={styles.primaryLine}>
+              {organizer ? `${organizer} invited you` : 'You are invited'}
+            </Text>
+            <AnswerButtons
+              ground="canvas"
+              onAnswer={(response) => void respond(response)}
+              testIDPrefix="rsvp"
+            />
+          </View>
+        ) : null}
         {readOnly ? (
           <Text style={styles.note} testID="event-read-only">
             This calendar is read-only.
@@ -179,7 +201,7 @@ export function EventDetailSheet({
         {attendees.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.label}>INVITEES</Text>
-            {canRsvp ? (
+            {canRsvp && !awaiting ? (
               <View style={styles.chipRow}>
                 {RSVP_OPTIONS.map((option) => {
                   const active = rsvp === option.value;

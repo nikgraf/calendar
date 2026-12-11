@@ -2912,6 +2912,54 @@ gateway carries all of it. Details, limits and the threat model:
   while expo-updates is still launching gets the app from expo-updates'
   handler as usual. Only a device launches an app for the task; the
   simulator cannot.
+- **Invitations awaiting a reply**: `awaitsReply` (core) holds for a
+  Google event on the account's primary calendar (where Google puts every
+  invitation; on another calendar, a coworker's, Google's `self` is that
+  calendar's owner) whose own guest entry (the `self` one, else the
+  account's address on a row without marks) is still `needsAction` and is
+  not the organizer's; Apple events never (EventKit cannot answer). An
+  all-day one is over at its last day's end on the clock asked for
+  (`isOver`, `endsAt`), since its stored end is UTC midnight.
+  `loadInvitationEntries` (sync) reads the candidates with
+  `EventRepo.listAwaitingReply` (a `LIKE` on the attendees JSON, every
+  calendar, ending after a day ago) and makes one `Invitation` per
+  answer: a series' master, shown by its next occurrence
+  (`nextOccurrence`, a year and a month ahead), its exceptions left to
+  it; an occurrence whose master is not stored stands alone. The
+  `getInvitations` rpc (in the primary zone) gives the shown calendars'
+  ones, soonest first, with the titles they overlap
+  (`invitationOverlaps`: `blocksTime`, not a copy of the same meeting on
+  any calendar). The iPhone draws them as a card under the week strip
+  (`apps/ios/src/ui/invitation/`, its modes a reducer), the Mac in the
+  Today rail (`InvitationsSection`); both grids draw one paler with an
+  envelope (`useAwaitingReply`), and the event sheet and the inspector
+  put the answer under the time while it is unanswered. An answer is the
+  `rsvp` op, to `answerEventId`.
+  The notification pass tells each one as it arrives
+  (`invitationNotices.ts`, after the hand-over): `localNotifications.
+  invitationCalendars` records the Google calendars whose first full list
+  is done (`lastFullSyncAt`), from the first pass that sees it, and
+  `localNotifications.invitationsSeen` the invitations met; one met on a
+  calendar told before, shown, with `EventNotificationSettings.invitations`
+  on (absent reads as on), is new. What a first list brings, and what a
+  hidden calendar or the switch off meets, is only remembered; one that
+  stops awaiting a reply is forgotten, so asked again it is told again.
+  Desktop shows it like a reminder; iOS `post`s it at once (a `null`
+  trigger, outside the schedule) under the `solunivo.invitation`
+  category. Its target carries `answerEventId`; on iOS the dismissal
+  pass drops a delivered one once that event no longer awaits a reply,
+  switch or not (the Mac removes no notification: a banner answered
+  elsewhere keeps its buttons, and pressing one answers again). Its buttons (Accept, Maybe, Decline, `INVITATION_BUTTONS`) answer
+  without opening the app: on the Mac an Electron `action` calls
+  `answerInvitations` in main (queue, then `syncNow` within 30 s, then a
+  pass); on iOS `solunivo-invitation-answers` adds a delegate to
+  expo-notifications' `NotificationCenterManager` at launch, writes the
+  answer to the user defaults and asks for background time, and
+  `src/invitationAnswers.ts` takes the kept answers as the bundle starts,
+  on a button's response and on each return to the foreground (and puts
+  them back, `restore`, when the backend did not start). A tap on
+  one opens its day: the Mac's inspector, the iPhone's card on that day
+  (`requestInvitation`).
 - **Event reminders** are data on the record (`EventRecord.reminders`,
   Google's `useDefault`/`overrides` shape; `useDefault:false` with no
   overrides is "none", distinct from the field being absent), mirrored

@@ -2188,12 +2188,20 @@ const make: Effect.Effect<
 
     resolveConflict,
 
-    respondToEvent: ({ accountId, calendarId, eventId, response }) =>
+    respondToEvent: ({ accountId, calendarId, eventId: requested, occurrenceId, response }) =>
       Effect.gen(function* () {
-        const existing = yield* eventRepo.getById(accountId, calendarId, eventId);
+        // The series, answered from one of its occurrences; an occurrence
+        // the user was invited to alone (its series not stored here)
+        // answers for itself.
+        const existing =
+          (yield* eventRepo.getById(accountId, calendarId, requested)) ??
+          (occurrenceId === undefined || occurrenceId === requested
+            ? null
+            : yield* eventRepo.getById(accountId, calendarId, occurrenceId));
         if (!existing) {
-          return yield* EventNotFoundError.make({ eventId });
+          return yield* EventNotFoundError.make({ eventId: requested });
         }
+        const eventId = existing.id;
         const accounts = yield* accountRepo.list;
         const ownEmail = accounts.find((account) => account.id === accountId)?.email.toLowerCase();
         const isOwn = (attendee: Attendee) =>

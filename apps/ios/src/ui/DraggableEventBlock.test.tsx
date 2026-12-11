@@ -55,8 +55,9 @@ vi.mock('react-native-worklets', () => ({
   scheduleOnUI: (callback: Callback, ...args: Array<unknown>) => callback(...args),
 }));
 vi.mock('./theme.ts', () => ({
+  blockTitle: (title: string) => title,
   BOX_FONT_SCALE: 1.35,
-  useEventTint: () => ({ fill: '#ffffff', text: '#000000' }),
+  useEventColors: () => ({ fill: '#ffffff', text: '#000000' }),
 }));
 
 const { DraggableEventBlock, titleLines } = await import('./DraggableEventBlock.tsx');

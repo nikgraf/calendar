@@ -15,7 +15,7 @@ import {
   type TaskRecord,
   taskRepeats,
 } from '@calendar/core';
-import type { DraftOccurrence } from '@calendar/app-state';
+import { type DraftOccurrence, useAwaitingReply } from '@calendar/app-state';
 import { createPortal } from 'react-dom';
 import {
   useCallback,
@@ -24,13 +24,19 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
-import { ChevronDownIcon, ChevronUpIcon, ListIcon, RepeatIcon } from '../ui/icons.tsx';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  EnvelopeIcon,
+  ListIcon,
+  RepeatIcon,
+} from '../ui/icons.tsx';
 import { pressOn } from '../ui/pressOn.ts';
 import type { ColorLookup } from './colors.ts';
 import { DraftChip, DraftLaneTrace } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { FOLD_POPOVER_WIDTH, TaskFoldPopover } from './TaskFoldPopover.tsx';
-import { eventLook, stripes, useTint } from './tint.ts';
+import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
 import { useDropTarget, type useEventDrag } from './useEventDrag.ts';
 
 /** One lane row: a 20 px chip and the 4 px gap under it. */
@@ -309,6 +315,7 @@ export function AllDayLane({
   weekendColumns: ReadonlyArray<{ readonly dayIndex: number; readonly iso: string }>;
 }) {
   const tintOf = useTint();
+  const awaitingReply = useAwaitingReply();
   const [openFold, setOpenFold] = useState<OpenFold | null>(null);
   const contentHeight = Math.max(rowCount, 1) * LANE_ROW_PX + 8;
   // Collapsed, `rowCount` is at most MAX_ALL_DAY_ROWS, never past `maxRows`.
@@ -478,7 +485,7 @@ export function AllDayLane({
               }
               const color = colorOf(event);
               const tint = tintOf(color);
-              const look = eventLook(event);
+              const look = eventLook(event, awaitingReply(event));
               const selected = selectedKey === eventIdentity(event);
               return (
                 <div
@@ -491,7 +498,7 @@ export function AllDayLane({
                   onKeyDown={pressOn(() => onEventClick(event))}
                   role="button"
                   style={{
-                    backgroundColor: tint.fill,
+                    backgroundColor: look.awaiting ? awaitingFill(tint.fill) : tint.fill,
                     backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
                     color: tint.text,
                     left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
@@ -501,6 +508,14 @@ export function AllDayLane({
                   tabIndex={0}
                   title={event.title}
                 >
+                  {look.awaiting ? (
+                    <EnvelopeIcon
+                      aria-label="Awaiting your reply"
+                      className="shrink-0"
+                      role="img"
+                      size={11}
+                    />
+                  ) : null}
                   <span className={`truncate ${look.declined ? 'line-through' : ''}`}>
                     {event.title}
                   </span>
