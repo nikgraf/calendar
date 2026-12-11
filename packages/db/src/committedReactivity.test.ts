@@ -2,7 +2,7 @@ import { Account } from '@calendar/core';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Context, Effect, Exit, Layer } from 'effect';
-import { Reactivity } from 'effect/reactivity/Reactivity';
+import { make as makeReactivity, Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
 import { committedReactivity } from './committedReactivity.ts';
@@ -99,22 +99,35 @@ describe('committedReactivity', () => {
   });
 
   it.effect(
-    'a fiber with no Reactivity of its own goes through the one the service was built with',
+    'a transaction opened by a fiber with no Reactivity of its own still holds the keys',
     () => {
-      const { layer, told } = bridged();
+      const { layer, mark, told } = bridged();
       return Effect.gen(function* () {
-        const reactivity = yield* committedReactivity;
-        yield* reactivity
-          .invalidate([BIRTHDAYS_KEY])
+        const sql = yield* SqlClient;
+        const accounts = yield* AccountRepo;
+        yield* sql
+          .withTransaction(
+            Effect.andThen(accounts.upsert(account), mark('written, transaction open')),
+          )
           .pipe(
             Effect.updateContext((context: Context.Context<Reactivity>) =>
               Context.omit(Reactivity)(context),
             ),
           );
-        expect(told).toEqual([`told ${BIRTHDAYS_KEY}`]);
+        expect(told).toEqual(['written, transaction open', `told ${ACCOUNTS_KEY}`]);
       }).pipe(Effect.provide(layer));
     },
   );
+
+  it.effect('the keys reach the UI even when the writing fiber carries another Reactivity', () => {
+    const { layer, told } = bridged();
+    return Effect.gen(function* () {
+      const accounts = yield* AccountRepo;
+      const other = yield* makeReactivity;
+      yield* accounts.upsert(account).pipe(Effect.provideService(Reactivity, other));
+      expect(told).toEqual([`told ${ACCOUNTS_KEY}`]);
+    }).pipe(Effect.provide(layer));
+  });
 
   it.effect('a plain invalidate in a transaction waits for the commit too', () => {
     const { layer, mark, told } = bridged();

@@ -50,7 +50,6 @@ import {
   projectInstance,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, EventRepo, PendingOpRepo, TaskRepo } from '@calendar/db';
-import { committedReactivity } from '@calendar/db/committedReactivity';
 import { DROPPED_NOTICE_KEY } from '@calendar/db/keys';
 import {
   type GcalEvent,
@@ -571,7 +570,7 @@ const make: Effect.Effect<
   | TaskRepo
 > = Effect.gen(function* () {
   const sql = yield* SqlClient;
-  const reactivity = yield* committedReactivity;
+  const reactivity = yield* Reactivity;
   const remindersClient = yield* RemindersClient;
   const appleClient: AppleCalendarClientShape = yield* AppleCalendarClient;
   const appleEvents = yield* AppleCalendarEvents;

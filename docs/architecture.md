@@ -409,8 +409,9 @@ to also publish every key to an in-process invalidation bus; the bus feeds
 the `stream: true` `invalidations` rpc, and `bindInvalidations` (atoms.ts)
 replays keys into the UI runtime's Reactivity. A change written by the
 sync engine in the Electron main process repaints React in the renderer
-with no polling. Keys written inside a transaction go out once it commits,
-and not at all when it rolls back (`committedReactivity`).
+with no polling. The repos' keys for rows written inside a transaction go
+out once it commits, and not at all when it rolls back
+(`committedReactivity`, on `sql.afterCommit`).
 
 ## Pending-op queue (offline-tolerant writes)
 

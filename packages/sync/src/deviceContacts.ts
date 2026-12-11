@@ -1,6 +1,5 @@
 import { BirthdayRecord, BirthdaySourceRef, Contact } from '@calendar/core';
 import { ContactsClient, contactsReadable, type DeviceBirthdayJson } from '@calendar/contacts';
-import { committedReactivity } from '@calendar/db/committedReactivity';
 import { BIRTHDAYS_KEY } from '@calendar/db/keys';
 import { Clock, Context, Effect, Layer, Ref, Semaphore, Stream } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
@@ -65,7 +64,7 @@ const digest = (birthdays: ReadonlyArray<BirthdayRecord>): string =>
 const make: Effect.Effect<DeviceContactsShape, never, ContactsClient | Reactivity> = Effect.gen(
   function* () {
     const client = yield* ContactsClient;
-    const reactivity = yield* committedReactivity;
+    const reactivity = yield* Reactivity;
     const state = yield* Ref.make<Snapshot>(EMPTY);
     // One snapshot at a time: a typeahead burst against a stale cache used
     // to fire one CNContactStore enumeration per keystroke.

@@ -1,9 +1,10 @@
-import { Effect, Option } from 'effect';
+import { Effect } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { SqlClient } from 'effect/sql/SqlClient';
 
 type Keys = Parameters<Reactivity['invalidate']>[0];
 
-/** The invalidating half of Reactivity, as repos and services use it. */
+/** The invalidating half of Reactivity, as the repos use it. */
 export interface CommittedReactivity {
   readonly invalidate: (keys: Keys) => Effect.Effect<void>;
   readonly mutation: <A, E, R>(
@@ -13,27 +14,26 @@ export interface CommittedReactivity {
 }
 
 /**
- * The Reactivity a repo or service invalidates through, in place of the
- * one it would capture at build time: each call goes through the
- * Reactivity of the fiber that writes, and through the built one when that
- * fiber has none.
- * Inside `sql.withTransaction` the fiber's Reactivity is the transaction's
- * own: it holds the keys until the outermost transaction commits and drops
- * them when it rolls back. The instance a layer captured at build time
- * fires at once, so the UI refetched while the writes were still open and
- * again for writes that never landed.
+ * Invalidation for rows written to SQLite. Each key goes out through
+ * `sql.afterCommit`: at once outside a transaction, once the outermost
+ * transaction commits inside one, and never when it rolls back. A Reactivity
+ * a layer captured at build time fires at once, so the UI refetched while
+ * the writes were still open and again for writes that never landed.
+ *
+ * Only for what a rollback undoes: state kept elsewhere (EventKit, an
+ * in-memory snapshot, a notice) invalidates through the plain Reactivity.
  */
-const fromBuilt = (built: Reactivity): CommittedReactivity => {
-  const current = Effect.map(
-    Effect.serviceOption(Reactivity),
-    Option.getOrElse(() => built),
-  );
+export const committedReactivity: Effect.Effect<
+  CommittedReactivity,
+  never,
+  Reactivity | SqlClient
+> = Effect.gen(function* () {
+  const sql = yield* SqlClient;
+  const reactivity = yield* Reactivity;
+  const invalidate = (keys: Keys) => sql.afterCommit(reactivity.invalidate(keys));
   return {
-    invalidate: (keys) => Effect.flatMap(current, (reactivity) => reactivity.invalidate(keys)),
-    mutation: (keys, effect) =>
-      Effect.flatMap(current, (reactivity) => reactivity.mutation(keys, effect)),
+    invalidate,
+    // As Reactivity's own `mutation`: nothing goes out when the write fails.
+    mutation: (keys, effect) => Effect.tap(effect, () => invalidate(keys)),
   };
-};
-
-export const committedReactivity: Effect.Effect<CommittedReactivity, never, Reactivity> =
-  Effect.map(Reactivity, fromBuilt);
+});
