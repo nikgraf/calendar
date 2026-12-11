@@ -2258,7 +2258,7 @@ was cut (pruned 2026-11-17).
   Rejected: a Tasks section, a header button (Nik picked the card); `self`
   as the user (a shared calendar's owner); buttons that open the app.
   Open: the Mac keeps answered banners; the iPhone card has no swipe or
-  ring; an Apple copy overlaps; the closed-app answer is unverified on a device.
+  ring; an Apple copy overlaps; the closed-app answer is checked on a simulator only.
 - **Complete a to-do from its iOS notification** (2026-11-05,
   `todo/ios-reminder-editor-completion`) — the task or reminder editor
   offers a checkbox at the top. Checking it closes the sheet once the
