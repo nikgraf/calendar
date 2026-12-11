@@ -3,7 +3,6 @@ import {
   type BirthdayOccurrence,
   birthdayChipLabel,
   calendarTaskKey,
-  eventIdentity,
   type EventRecord,
   groupByDate,
   groupEventsByDay,
@@ -16,9 +15,6 @@ import {
   monthScrollRow,
   monthScrollWeek,
   monthScrollWindow,
-  type MonthWeekChip,
-  monthWeekLayout,
-  monthWeekSpans,
   partitionCalendarTasks,
   taskCalendarDate,
   taskChipLabel,
@@ -48,6 +44,7 @@ import {
   useStyles,
   useTheme,
 } from './theme.ts';
+import { type WeekChip, weekChips } from './monthWeekChips.ts';
 
 /** A week's height: the day number and five lines of chips at the default text size. */
 const ROW_HEIGHT = 120;
@@ -59,24 +56,9 @@ const CHIP_GAP = 2;
 /** Every row in the list, by index: what the list virtualizes over. */
 const ROWS = Array.from({ length: MONTH_SCROLL_ROWS }, (_, index) => index);
 
-// A week's chips: each day's events (all-day first), then birthdays, then
-// tasks, as on the Mac. Events lead because they carry the calendar's
-// color, so a day full of tasks pushes none of them into "+N". An item on
-// several days of the week is one chip across them (core `monthWeek`).
-// Chips are read-only summaries: a cell is too narrow for a target of its
-// own per chip, so the cell opens the day, where the full chips with
-// toggle and editor live.
-type WeekItem =
-  | { readonly birthday: BirthdayOccurrence; readonly kind: 'birthday' }
-  | { readonly event: EventRecord; readonly kind: 'event' }
-  | { readonly kind: 'task'; readonly task: TaskRecord };
-
-const weekItemKey = (item: WeekItem): string =>
-  item.kind === 'event'
-    ? `event:${eventIdentity(item.event)}`
-    : item.kind === 'birthday'
-      ? `birthday:${item.birthday.record.id}:${item.birthday.date}`
-      : calendarTaskKey(item.task);
+// A week's chips (`monthWeekChips.ts`) are read-only summaries: a cell is
+// too narrow for a target of its own per chip, so the cell opens the day,
+// where the full chips with toggle and editor live.
 
 /** A share of the week's width, for a chip's left edge and its width. */
 const columns = (count: number): `${number}%` => `${(count * 100) / 7}%`;
@@ -362,37 +344,7 @@ const WeekRow = memo(function WeekRow({ data, monday }: { data: MonthData; monda
   const shaded = useShadedWeekdays();
   const first = Temporal.PlainDate.from(monday);
 
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = first.add({ days: index });
-    const iso = date.toString();
-    const isToday = iso === data.today;
-    return {
-      birthdays: data.birthdaysByDay.get(iso) ?? [],
-      date,
-      events: data.eventsByDay.get(iso) ?? [],
-      iso,
-      isToday,
-      tasks: (isToday ? data.todayTasks : []).concat(data.tasksByDay.get(iso) ?? []),
-    };
-  });
-  const { chips, more } = monthWeekLayout(
-    monthWeekSpans(
-      days.map((day): ReadonlyArray<WeekItem> => [
-        ...day.events.map((event): WeekItem => ({ event, kind: 'event' })),
-        ...day.birthdays.map((birthday): WeekItem => ({ birthday, kind: 'birthday' })),
-        ...day.tasks.map((task): WeekItem => ({ kind: 'task', task })),
-      ]),
-      weekItemKey,
-    ),
-    data.lanes,
-  );
-  /** Whether an event is also on a day of the week before or after: its chip's end stays square there. */
-  const onDay = (date: Temporal.PlainDate, event: EventRecord): boolean => {
-    const key = eventIdentity(event);
-    return (data.eventsByDay.get(date.toString()) ?? []).some(
-      (other) => eventIdentity(other) === key,
-    );
-  };
+  const { chips, days, more } = weekChips(first, data, data.lanes);
   const slot = data.chipHeight + CHIP_GAP;
 
   return (
@@ -438,7 +390,7 @@ const WeekRow = memo(function WeekRow({ data, monday }: { data: MonthData; monda
       >
         {chips.map((chip) => (
           <View
-            key={`${weekItemKey(chip.item)}:${String(chip.first)}`}
+            key={chip.key}
             style={[
               styles.chipSlot,
               {
@@ -449,21 +401,7 @@ const WeekRow = memo(function WeekRow({ data, monday }: { data: MonthData; monda
               },
             ]}
           >
-            <WeekChip
-              chip={chip}
-              data={data}
-              // A span the week before or after carries on: that end is square.
-              fromBefore={
-                chip.item.kind === 'event' &&
-                chip.first === 0 &&
-                onDay(first.subtract({ days: 1 }), chip.item.event)
-              }
-              intoNext={
-                chip.item.kind === 'event' &&
-                chip.last === 6 &&
-                onDay(first.add({ days: 7 }), chip.item.event)
-              }
-            />
+            <ChipBody chip={chip} data={data} />
           </View>
         ))}
         {more.map((count, column) =>
@@ -499,17 +437,7 @@ const WeekRow = memo(function WeekRow({ data, monday }: { data: MonthData; monda
 });
 
 /** One chip of a week, by what it stands for. */
-function WeekChip({
-  chip,
-  data,
-  fromBefore,
-  intoNext,
-}: {
-  chip: MonthWeekChip<WeekItem>;
-  data: MonthData;
-  fromBefore: boolean;
-  intoNext: boolean;
-}) {
+function ChipBody({ chip, data }: { chip: WeekChip; data: MonthData }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const { item } = chip;
@@ -518,11 +446,10 @@ function WeekChip({
       <EventChip
         color={data.colorOf(item.event)}
         event={item.event}
-        // A span reads as one line only when it is filled; a timed event
-        // on one day is a dot and its title, as on the Mac.
-        filled={item.event.isAllDay || chip.last > chip.first}
-        fromBefore={fromBefore}
-        intoNext={intoNext}
+        filled={chip.filled}
+        // A span the week before or after carries on: that end is square.
+        fromBefore={chip.fromBefore}
+        intoNext={chip.intoNext}
       />
     );
   }

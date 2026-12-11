@@ -1996,6 +1996,19 @@ iOS uses a `FlatList` with fixed row heights).
 - **Desktop cells** show as many chips as the row height holds and
   "+N more" only for the rest (`monthCellChips`); the first of a month
   names it ("Dec 1"). `apps/desktop/e2e/monthView.e2e.ts` drives both.
+- **iOS rows** list each day's items by title, in lines a week shares
+  (core `layout/monthWeek.ts`), since a column is too narrow for chips
+  of its own: `monthWeekSpans` makes one span of an item listed on
+  consecutive days (an all-day event over several days, a timed one
+  across midnight), `monthWeekLayout` gives each span the first lane
+  free on all its columns, and a column with more than the lanes hold
+  gives its last one to "+N". An all-day event and a span are filled in
+  the calendar's tint, a span with a square end where the week before
+  or after carries it on; a timed event on one day is a dot and its
+  title (`apps/ios/src/ui/monthWeekChips.ts`). The row's height is
+  fixed and the chips grow with the text size, so a larger size shows
+  fewer lanes. The chips take no taps and stay out of the accessibility
+  tree: a cell opens its day and speaks its counts (`monthCellLabel`).
 
 ## Time-grid gestures
 
