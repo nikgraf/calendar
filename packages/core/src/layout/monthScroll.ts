@@ -1,0 +1,114 @@
+import { daySpanRange, type UtcRange, weekStart } from '../time/ranges.ts';
+import { Temporal } from '../time/temporal.ts';
+
+/**
+ * The month view is one list of weeks that scrolls up and down, the same
+ * on both platforms: row 0 is a Monday ten years before the week the list
+ * opened on, and every row after it the next week. A jump past either end
+ * rebuilds the list around the day it jumps to.
+ */
+const REACH_WEEKS = 522;
+
+/** Rows in the month view's list. */
+export const MONTH_SCROLL_ROWS = 2 * REACH_WEEKS + 1;
+
+/** Row 0's Monday, for a list built around `date`. */
+export const monthScrollBase = (date: Temporal.PlainDate): Temporal.PlainDate =>
+  weekStart(date).subtract({ weeks: REACH_WEEKS });
+
+/** The Monday of a row. */
+export const monthScrollWeek = (base: Temporal.PlainDate, row: number): Temporal.PlainDate =>
+  base.add({ weeks: row });
+
+/** The row a month starts on: the week holding its first day (outside the list when far). */
+export const monthScrollRow = (
+  base: Temporal.PlainDate,
+  yearMonth: Temporal.PlainYearMonth,
+): number => Math.floor(base.until(yearMonth.toPlainDate({ day: 1 })).days / 7);
+
+/** Whether a month can lead the list: its row and the `rowsInView` after it all exist. */
+export const monthScrollFits = (
+  base: Temporal.PlainDate,
+  yearMonth: Temporal.PlainYearMonth,
+  rowsInView: number,
+): boolean => {
+  const row = monthScrollRow(base, yearMonth);
+  return row >= 0 && row + rowsInView <= MONTH_SCROLL_ROWS;
+};
+
+/**
+ * The month the title names for a list scrolled `rows` rows down
+ * (fractional while it moves): the month of the Thursday of the third row
+ * in view. A month leading the list holds its third row whole, so it keeps
+ * the title however tall the screen; the next month takes it over once it
+ * reaches that row.
+ */
+export const monthAtScroll = (base: Temporal.PlainDate, rows: number): Temporal.PlainYearMonth =>
+  Temporal.PlainYearMonth.from(monthScrollWeek(base, Math.floor(rows + 2.5)).add({ days: 3 }));
+
+/**
+ * The days the month view loads while `yearMonth` has the title: whole
+ * weeks from the month before it to the second month after, which is what
+ * a tall list shows while that month leads it, and what it scrolls into
+ * before the title (and so this window) moves on.
+ */
+export const monthScrollWindow = (
+  yearMonth: Temporal.PlainYearMonth,
+): { readonly days: number; readonly first: Temporal.PlainDate } => {
+  const first = weekStart(yearMonth.subtract({ months: 1 }).toPlainDate({ day: 1 }));
+  const lastMonth = yearMonth.add({ months: 2 });
+  const last = weekStart(lastMonth.toPlainDate({ day: lastMonth.daysInMonth })).add({ days: 6 });
+  return { days: first.until(last).days + 1, first };
+};
+
+/** `monthScrollWindow` as the range the month view fetches. */
+export const monthScrollRange = (
+  yearMonth: Temporal.PlainYearMonth,
+  timeZone: string,
+): UtcRange => {
+  const { days, first } = monthScrollWindow(yearMonth);
+  return daySpanRange(first, days, timeZone);
+};
+
+/**
+ * What a month cell with room for `slots` chips shows of `count` items:
+ * every one when they fit, else as many as leave the last slot to
+ * "+N more" — never a "+N more" while a chip would still fit.
+ */
+export const monthCellChips = (
+  count: number,
+  slots: number,
+): { readonly more: number; readonly shown: number } => {
+  if (count <= slots) {
+    return { more: 0, shown: count };
+  }
+  const shown = Math.max(slots - 1, 0);
+  return { more: count - shown, shown };
+};
+
+/** Rows a jump glides across at most; a farther one lands at once. */
+const GLIDE_ROWS = 12;
+
+/**
+ * How the list goes to a month the title moved to by other means (the
+ * arrows, Today, a picked day): it glides to the month's first row when
+ * that is near, lands there at once when it is far, and is rebuilt around
+ * the month when the list does not reach it.
+ */
+export type MonthScrollJump =
+  | { readonly base: Temporal.PlainDate; readonly kind: 'rebuild'; readonly row: number }
+  | { readonly kind: 'glide' | 'land'; readonly row: number };
+
+export const monthScrollJump = (
+  base: Temporal.PlainDate,
+  yearMonth: Temporal.PlainYearMonth,
+  fromRows: number,
+  rowsInView: number,
+): MonthScrollJump => {
+  if (!monthScrollFits(base, yearMonth, rowsInView)) {
+    const rebuilt = monthScrollBase(yearMonth.toPlainDate({ day: 1 }));
+    return { base: rebuilt, kind: 'rebuild', row: monthScrollRow(rebuilt, yearMonth) };
+  }
+  const row = monthScrollRow(base, yearMonth);
+  return { kind: Math.abs(row - fromRows) > GLIDE_ROWS ? 'land' : 'glide', row };
+};

@@ -1,7 +1,7 @@
 import {
   bufferedRange,
   type CalendarViewKind,
-  monthGridRange,
+  monthScrollRange,
   nextSlide,
   NO_SLIDE,
   type Slide,
@@ -108,6 +108,10 @@ export const useCalendarNavigation = ({
   // navigation clears it, so a first day that changes while it is set is
   // that slide's, never a jump's.
   const [slide, setSlide] = useState<Slide>(NO_SLIDE);
+  // Counts the times the view was sent to the focused day (the arrows,
+  // Today, a picked day): the month list scrolls there on each, also to
+  // the month it already titles, and never for a month it scrolled to.
+  const [jumps, setJumps] = useState(0);
 
   const windowStart = useMemo(
     () => (view === 'week' ? (weekWindowStart ?? weekStart(focused)) : focused),
@@ -127,11 +131,8 @@ export const useCalendarNavigation = ({
 
   const range: UtcRange = useMemo(() => {
     if (view === 'month') {
-      return monthGridRange(
-        Temporal.PlainYearMonth.from(focused),
-        Temporal.Now.plainDateISO(timeZone),
-        timeZone,
-      );
+      // The month scrolls: the months around the titled one load with it.
+      return monthScrollRange(Temporal.PlainYearMonth.from(focused), timeZone);
     }
     // A slide draws the days it travels across too.
     const span = slideSpan(windowStart, dayCount, slide);
@@ -156,9 +157,19 @@ export const useCalendarNavigation = ({
         setWeekWindowStart((current) => current?.add({ days: 7 * direction }) ?? null);
       }
       setSlide(NO_SLIDE);
+      setJumps((count) => count + 1);
     },
     [view, dayCount],
   );
+
+  /**
+   * The month list scrolled another month into view: it takes the title,
+   * the focused day keeping its day of the month. Not a jump: the list is
+   * already there.
+   */
+  const showMonth = useCallback((month: Temporal.PlainYearMonth) => {
+    setFocused((current) => month.toPlainDate({ day: Math.min(current.day, month.daysInMonth) }));
+  }, []);
 
   /**
    * Pan commits: whole days crossed by a wheel pan or a swipe. Two can
@@ -186,6 +197,7 @@ export const useCalendarNavigation = ({
     setFocused(Temporal.Now.plainDateISO(timeZone));
     setWeekWindowStart(null);
     setSlide(NO_SLIDE);
+    setJumps((count) => count + 1);
   }, [timeZone]);
 
   /**
@@ -198,6 +210,7 @@ export const useCalendarNavigation = ({
     setFocused(date);
     setWeekWindowStart(null);
     setSlide(NO_SLIDE);
+    setJumps((count) => count + 1);
   }, []);
 
   useOnCreatedItem((item) => {
@@ -254,10 +267,13 @@ export const useCalendarNavigation = ({
     focused,
     goToDay,
     goToday,
+    /** Bumped each time the view is sent to the focused day: the month list scrolls there. */
+    jumps,
     panByDays,
     range,
     scrollToDay,
     setFocused,
+    showMonth,
     /** The extra days the view draws while it slides to a picked first day. */
     slide,
     step,

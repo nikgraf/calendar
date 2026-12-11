@@ -1956,6 +1956,35 @@ at its end can still be resized; iOS has no selection on the grid and no
 such way (#400). `apps/desktop/e2e/crowdedDay.e2e.ts` drives a day six
 abreast in both views.
 
+## Month view (core `layout/monthScroll.ts`)
+
+The month view is one list of weeks on both platforms, scrolling up and
+down: row 0 is a Monday ten years before the week it opened on, and a
+jump past either end rebuilds the list around its target. Only the rows
+near the viewport are drawn (the desktop positions them absolutely,
+iOS uses a `FlatList` with fixed row heights).
+
+- **Title**: the month of the Thursday of the third row in view
+  (`monthAtScroll`), so a month scrolled to its first row keeps it
+  however tall the screen. Scrolling sets the focused day to that month;
+  the chevrons, Today and a picked day move the focused day, and the
+  list goes to that month's first row (`monthScrollJump`: a glide when
+  it is near, at once when far). What a glide passes is never reported,
+  or quick arrow clicks would undo each other.
+- **Settling**: iOS snaps natively (`snapToInterval`). The desktop
+  scrolls natively and, once the scroll rests for 150 ms, eases onto
+  the nearest week itself (`useMonthScroll`), like the week view's
+  wheel pan. Not CSS snapping: Chromium re-snaps to the row it last
+  snapped to as rows mount and unmount, which threw jumps off by rows.
+- **Data**: the navigation loads the month before the titled one to
+  the second after (`monthScrollWindow`), grouped once per window rather
+  than per row. Grouping finds each day's bounds with `dayStarts`, one
+  zone lookup per offset change: a conversion per day and event took
+  Hermes about three seconds for a busy month.
+- **Desktop cells** show as many chips as the row height holds and
+  "+N more" only for the rest (`monthCellChips`); the first of a month
+  names it ("Dec 1"). `apps/desktop/e2e/monthView.e2e.ts` drives both.
+
 ## Time-grid gestures
 
 - **Move and resize an event**: desktop `useEventDrag` (pointer capture,

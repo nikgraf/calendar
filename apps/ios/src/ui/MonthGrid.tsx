@@ -1,24 +1,45 @@
-import { useShadedWeekdays } from '@calendar/app-state';
+import { useLatest, useShadedWeekdays } from '@calendar/app-state';
 import {
   BIRTHDAY_ACCENT,
   type BirthdayOccurrence,
-  buildMonthGrid,
   calendarTaskKey,
   eventIdentity,
   type EventRecord,
   groupByDate,
   groupEventsByDay,
   isShadedDay,
+  MONTH_SCROLL_ROWS,
+  monthAtScroll,
   monthCellLabel,
+  monthScrollBase,
+  monthScrollJump,
+  monthScrollRow,
+  monthScrollWeek,
+  monthScrollWindow,
   partitionCalendarTasks,
   taskCalendarDate,
   type TaskRecord,
   Temporal,
 } from '@calendar/core';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import {
+  FlatList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from './theme.ts';
 
 const MAX_DOTS = 4;
+/** A week's height: the day number and a row of dots, with room around them. */
+const ROW_HEIGHT = 60;
+/** Every row in the list, by index: what the list virtualizes over. */
+const ROWS = Array.from({ length: MONTH_SCROLL_ROWS }, (_, index) => index);
 
 // A cell's dots: the day's events, then birthdays, then tasks. Events
 // lead the rest
@@ -28,65 +49,170 @@ const MAX_DOTS = 4;
 // where the full chips with toggle and editor live.
 type Dot = { readonly key: string; readonly style: ViewStyle };
 
+/** What every row reads, grouped once for the days the navigation loads. */
+interface MonthData {
+  readonly birthdaysByDay: ReadonlyMap<string, ReadonlyArray<BirthdayOccurrence>>;
+  readonly colorOf: (event: EventRecord) => string;
+  readonly eventsByDay: ReadonlyMap<string, ReadonlyArray<EventRecord>>;
+  readonly listColorOf: (task: TaskRecord) => string | undefined;
+  /** The month the title names: the days outside it are dimmed. */
+  readonly month: Temporal.PlainYearMonth;
+  readonly onSelectDay: (date: Temporal.PlainDate) => void;
+  readonly overdueKeys: ReadonlySet<string>;
+  readonly tasksByDay: ReadonlyMap<string, ReadonlyArray<TaskRecord>>;
+  readonly today: string;
+  readonly todayTasks: ReadonlyArray<TaskRecord>;
+}
+
+/**
+ * The month as one list of weeks that scrolls up and down (core
+ * `monthScroll`): it settles on a week, its title follows the month in
+ * view through `onShowMonth`, and a jump (the chevrons, Today, a picked
+ * day) scrolls it to the focused month. Only the rows near the screen are drawn.
+ */
 export function MonthGrid({
   birthdays,
   colorOf,
   events,
+  focused,
+  jumps,
   listColorOf,
   onSelectDay,
+  onShowMonth,
   overdue,
   tasks,
   timeZone,
   today: todayIso,
-  yearMonth,
 }: {
   birthdays: ReadonlyArray<BirthdayOccurrence>;
   colorOf: (event: EventRecord) => string;
   events: ReadonlyArray<EventRecord>;
+  /** The titled day: its month is the one in view. */
+  focused: Temporal.PlainDate;
+  /** Bumped each time the view is sent to `focused`: the list scrolls to its month. */
+  jumps: number;
   listColorOf: (task: TaskRecord) => string | undefined;
   onSelectDay: (date: Temporal.PlainDate) => void;
+  /** Scrolling brought another month into view: it takes the title. */
+  onShowMonth: (month: Temporal.PlainYearMonth) => void;
   /** Open tasks due before today; dotted on today's cell, not on their past day. */
   overdue: ReadonlyArray<TaskRecord>;
   tasks: ReadonlyArray<TaskRecord>;
   timeZone: string;
   today: string;
-  yearMonth: Temporal.PlainYearMonth;
 }) {
-  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const shaded = useShadedWeekdays();
-  const today = Temporal.PlainDate.from(todayIso);
-  const weeks = buildMonthGrid(yearMonth, today);
+  const reduceMotion = useReducedMotion();
+  const month = Temporal.PlainYearMonth.from(focused);
+  const monthKey = month.toString();
 
-  // One pass over each kind, not one filter + sort per cell.
-  const eventsByDay = groupEventsByDay(
-    events,
-    weeks.flat().map((cell) => cell.date),
-    timeZone,
-  );
-  const calendarTasks = partitionCalendarTasks([...tasks, ...overdue], todayIso, timeZone);
-  const tasksByDay = groupByDate(calendarTasks.allDay.concat(calendarTasks.timed), (task) =>
-    taskCalendarDate(task, todayIso, timeZone),
-  );
-  // Overdue and undated tasks lead today's cell until they are done.
-  const todayTasks = calendarTasks.overdue.concat(calendarTasks.undated);
-  const overdueKeys = new Set(calendarTasks.overdue.map(calendarTaskKey));
-  const birthdaysByDay = groupByDate(birthdays, (birthday) => birthday.date);
-
-  // An outlined ring, like the lane's task checkbox: a task is not a
-  // calendar color. The ring takes the Reminders list color where the lane
-  // draws that accent; Google lists stay neutral. Done tasks fade; an
-  // overdue task on today's cell rings red like its chip.
-  const taskDot = (task: TaskRecord): ViewStyle => ({
-    backgroundColor: 'transparent',
-    borderColor:
-      task.status === 'completed'
-        ? colors['text-secondary']
-        : overdueKeys.has(calendarTaskKey(task))
-          ? colors.danger
-          : (listColorOf(task) ?? colors['text-secondary']),
-    borderWidth: 1,
+  // The list's first Monday and the row it opens on; a jump past its ends
+  // builds a new list (its key is its base).
+  const [list, setList] = useState(() => {
+    const first = monthScrollBase(focused);
+    return { base: first, row: monthScrollRow(first, month) };
   });
+  const { base } = list;
+  const [viewHeight, setViewHeight] = useState(0);
+  const listRef = useRef<FlatList<number>>(null);
+  // Where the list is, in rows from the top, and the month the title
+  // names as the list last reported or was sent to.
+  const position = useRef(list.row);
+  const shown = useRef(monthKey);
+  // The offset the list is gliding to: what it passes is not reported.
+  const glidingTo = useRef<number | null>(null);
+  const onShowMonthLatest = useLatest(onShowMonth);
+  // The screen passes a new handler each render; the rows keep one, so a
+  // render of the screen does not redraw every week.
+  const onSelectDayLatest = useLatest(onSelectDay);
+  const [selectDay] = useState(() => (date: Temporal.PlainDate) => onSelectDayLatest.current(date));
+
+  const jumpTo = useEffectEvent(() => {
+    shown.current = monthKey;
+    const rowsInView = Math.max(1, Math.ceil(viewHeight / ROW_HEIGHT));
+    const jump = monthScrollJump(base, month, position.current, rowsInView);
+    position.current = jump.row;
+    if (jump.kind === 'rebuild') {
+      glidingTo.current = null;
+      setList({ base: jump.base, row: jump.row });
+      return;
+    }
+    const offset = jump.row * ROW_HEIGHT;
+    glidingTo.current = offset;
+    listRef.current?.scrollToOffset({
+      animated: jump.kind === 'glide' && !reduceMotion,
+      offset,
+    });
+  });
+  // Sent to the focused day: to its month's first row, also when the list
+  // already titles that month (Today after scrolling within it).
+  const handledJumps = useRef(jumps);
+  useEffect(() => {
+    if (jumps !== handledJumps.current) {
+      handledJumps.current = jumps;
+      jumpTo();
+    }
+  }, [jumps]);
+
+  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const offset = nativeEvent.contentOffset.y;
+    position.current = offset / ROW_HEIGHT;
+    if (glidingTo.current !== null) {
+      if (Math.abs(offset - glidingTo.current) >= 1) {
+        return;
+      }
+      glidingTo.current = null;
+    }
+    const inView = monthAtScroll(base, position.current);
+    if (inView.toString() !== shown.current) {
+      shown.current = inView.toString();
+      onShowMonthLatest.current(inView);
+    }
+  };
+
+  // One pass over each kind for the days the navigation loads, not one per
+  // cell, nor one per row scrolled into view.
+  const { days: windowDays, first: windowFirst } = monthScrollWindow(month);
+  const windowKey = windowFirst.toString();
+  const eventsByDay = useMemo(
+    () =>
+      groupEventsByDay(
+        events,
+        Array.from({ length: windowDays }, (_, index) =>
+          Temporal.PlainDate.from(windowKey).add({ days: index }),
+        ),
+        timeZone,
+      ),
+    [events, timeZone, windowDays, windowKey],
+  );
+  const taskData = useMemo(() => {
+    const calendarTasks = partitionCalendarTasks([...tasks, ...overdue], todayIso, timeZone);
+    return {
+      overdueKeys: new Set(calendarTasks.overdue.map(calendarTaskKey)),
+      tasksByDay: groupByDate(calendarTasks.allDay.concat(calendarTasks.timed), (task) =>
+        taskCalendarDate(task, todayIso, timeZone),
+      ),
+      // Overdue and undated tasks lead today's cell until they are done.
+      todayTasks: calendarTasks.overdue.concat(calendarTasks.undated),
+    };
+  }, [overdue, tasks, timeZone, todayIso]);
+  const birthdaysByDay = useMemo(
+    () => groupByDate(birthdays, (birthday) => birthday.date),
+    [birthdays],
+  );
+  const data: MonthData = useMemo(
+    () => ({
+      birthdaysByDay,
+      colorOf,
+      eventsByDay,
+      listColorOf,
+      month: Temporal.PlainYearMonth.from(monthKey),
+      onSelectDay: selectDay,
+      today: todayIso,
+      ...taskData,
+    }),
+    [birthdaysByDay, colorOf, eventsByDay, listColorOf, monthKey, selectDay, taskData, todayIso],
+  );
 
   return (
     <View style={styles.container}>
@@ -97,66 +223,118 @@ export function MonthGrid({
           </Text>
         ))}
       </View>
-      {weeks.map((week, weekIndex) => (
-        <View key={weekIndex} style={styles.weekRow}>
-          {week.map(({ date, inMonth, isToday }) => {
-            const iso = date.toString();
-            const dayEvents = eventsByDay.get(iso) ?? [];
-            const dayBirthdays = birthdaysByDay.get(iso) ?? [];
-            const dayTasks = (isToday ? todayTasks : []).concat(tasksByDay.get(iso) ?? []);
-            const weekend = isShadedDay(shaded, date);
-            const dots: Array<Dot> = [
-              ...dayEvents.map((event) => ({
-                key: eventIdentity(event),
-                style: { backgroundColor: colorOf(event) },
-              })),
-              ...dayBirthdays.map((birthday) => ({
-                key: `birthday:${birthday.record.id}`,
-                style: styles.birthdayDot,
-              })),
-              ...dayTasks.map((task) => ({
-                key: calendarTaskKey(task),
-                style: taskDot(task),
-              })),
-            ];
-            return (
-              <Pressable
-                accessibilityLabel={monthCellLabel(date, {
-                  birthdays: dayBirthdays.length,
-                  events: dayEvents.length,
-                  tasks: dayTasks.length,
-                })}
-                accessibilityRole="button"
-                key={iso}
-                onPress={() => onSelectDay(date)}
-                style={[styles.dayCell, weekend && styles.weekend]}
-                testID={weekend ? `month-weekend-${iso}` : undefined}
-              >
-                <View style={[styles.dayNumberWrap, isToday && styles.todayWrap]}>
-                  <Text
-                    maxFontSizeMultiplier={BOX_FONT_SCALE}
-                    style={[
-                      styles.dayNumber,
-                      !inMonth && styles.outsideMonth,
-                      isToday && styles.todayText,
-                    ]}
-                  >
-                    {date.day}
-                  </Text>
-                </View>
-                <View style={styles.dotsRow}>
-                  {dots.slice(0, MAX_DOTS).map((dot) => (
-                    <View key={dot.key} style={[styles.dot, dot.style]} />
-                  ))}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+      <FlatList
+        data={ROWS}
+        decelerationRate="fast"
+        extraData={data}
+        getItemLayout={(_, index) => ({ index, length: ROW_HEIGHT, offset: ROW_HEIGHT * index })}
+        initialNumToRender={14}
+        initialScrollIndex={list.row}
+        key={base.toString()}
+        keyExtractor={String}
+        maxToRenderPerBatch={8}
+        onLayout={({ nativeEvent }) => setViewHeight(nativeEvent.layout.height)}
+        onScroll={onScroll}
+        onScrollBeginDrag={() => {
+          // A finger takes a glide over: what it shows is reported again.
+          glidingTo.current = null;
+        }}
+        ref={listRef}
+        renderItem={({ item }) => (
+          <WeekRow data={data} monday={monthScrollWeek(base, item).toString()} />
+        )}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={ROW_HEIGHT}
+        testID="month-list"
+        windowSize={5}
+      />
     </View>
   );
 }
+
+const WeekRow = memo(function WeekRow({ data, monday }: { data: MonthData; monday: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  const shaded = useShadedWeekdays();
+  const first = Temporal.PlainDate.from(monday);
+
+  // An outlined ring, like the lane's task checkbox: a task is not a
+  // calendar color. The ring takes the Reminders list color where the lane
+  // draws that accent; Google lists stay neutral. Done tasks fade; an
+  // overdue task on today's cell rings red like its chip.
+  const taskDot = (task: TaskRecord): ViewStyle => ({
+    backgroundColor: 'transparent',
+    borderColor:
+      task.status === 'completed'
+        ? colors['text-secondary']
+        : data.overdueKeys.has(calendarTaskKey(task))
+          ? colors.danger
+          : (data.listColorOf(task) ?? colors['text-secondary']),
+    borderWidth: 1,
+  });
+
+  return (
+    <View style={styles.weekRow}>
+      {Array.from({ length: 7 }, (_, index) => {
+        const date = first.add({ days: index });
+        const iso = date.toString();
+        const isToday = iso === data.today;
+        const inMonth = date.month === data.month.month && date.year === data.month.year;
+        const dayEvents = data.eventsByDay.get(iso) ?? [];
+        const dayBirthdays = data.birthdaysByDay.get(iso) ?? [];
+        const dayTasks = (isToday ? data.todayTasks : []).concat(data.tasksByDay.get(iso) ?? []);
+        const weekend = isShadedDay(shaded, date);
+        const dots: Array<Dot> = [
+          ...dayEvents.map((event) => ({
+            key: eventIdentity(event),
+            style: { backgroundColor: data.colorOf(event) },
+          })),
+          ...dayBirthdays.map((birthday) => ({
+            key: `birthday:${birthday.record.id}`,
+            style: styles.birthdayDot,
+          })),
+          ...dayTasks.map((task) => ({
+            key: calendarTaskKey(task),
+            style: taskDot(task),
+          })),
+        ];
+        return (
+          <Pressable
+            accessibilityLabel={monthCellLabel(date, {
+              birthdays: dayBirthdays.length,
+              events: dayEvents.length,
+              tasks: dayTasks.length,
+            })}
+            accessibilityRole="button"
+            key={iso}
+            onPress={() => data.onSelectDay(date)}
+            style={[styles.dayCell, weekend && styles.weekend]}
+            testID={weekend ? `month-weekend-${iso}` : undefined}
+          >
+            <View style={[styles.dayNumberWrap, isToday && styles.todayWrap]}>
+              <Text
+                maxFontSizeMultiplier={BOX_FONT_SCALE}
+                style={[
+                  styles.dayNumber,
+                  !inMonth && styles.outsideMonth,
+                  isToday && styles.todayText,
+                ]}
+              >
+                {date.day}
+              </Text>
+            </View>
+            <View style={styles.dotsRow}>
+              {dots.slice(0, MAX_DOTS).map((dot) => (
+                <View key={dot.key} style={[styles.dot, dot.style]} />
+              ))}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+});
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
@@ -171,7 +349,7 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       flex: 1,
       gap: 3,
-      paddingVertical: 10,
+      justifyContent: 'center',
     },
     dayNumber: {
       color: colors.text,
@@ -220,5 +398,6 @@ const makeStyles = (colors: ThemeColors) =>
     },
     weekRow: {
       flexDirection: 'row',
+      height: ROW_HEIGHT,
     },
   });

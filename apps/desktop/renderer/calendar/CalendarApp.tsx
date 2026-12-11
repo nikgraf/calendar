@@ -241,10 +241,12 @@ function CalendarBody({
     focused,
     goToDay,
     goToday,
+    jumps,
     panByDays,
     range,
     scrollToDay,
     setFocused,
+    showMonth,
     slide,
     step,
     switchView,
@@ -910,6 +912,8 @@ function CalendarBody({
               colorOf={colorOf}
               drafts={drafts}
               events={events}
+              focused={focused}
+              jumps={jumps}
               listColorOf={listColorOf}
               onBirthdayClick={(birthday) => setViewBirthday(birthday)}
               onDraftClick={requestDraftFocus}
@@ -918,6 +922,7 @@ function CalendarBody({
                 setFocused(date);
                 changeView('day');
               }}
+              onShowMonth={showMonth}
               onTaskClick={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onToggleTask={toggleTask}
               overdue={overdue}
@@ -925,7 +930,6 @@ function CalendarBody({
               tasks={tasks}
               timeZone={timeZone}
               today={today}
-              yearMonth={Temporal.PlainYearMonth.from(focused)}
             />
           ) : isNonEmpty(days) ? (
             <WeekView

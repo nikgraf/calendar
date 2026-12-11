@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { Temporal } from '../time/temporal.ts';
+import {
+  MONTH_SCROLL_ROWS,
+  monthAtScroll,
+  monthCellChips,
+  monthScrollBase,
+  monthScrollFits,
+  monthScrollJump,
+  monthScrollRange,
+  monthScrollRow,
+  monthScrollWeek,
+  monthScrollWindow,
+} from './monthScroll.ts';
+
+const base = monthScrollBase(Temporal.PlainDate.from('2026-12-11'));
+const month = (iso: string) => Temporal.PlainYearMonth.from(iso);
+
+describe('month scroll', () => {
+  it('numbers the weeks from a Monday ten years back', () => {
+    expect(base.dayOfWeek).toBe(1);
+    expect(base.year).toBe(2016);
+    // December 2026 starts on a Tuesday: its row is the week of Nov 30.
+    expect(monthScrollWeek(base, monthScrollRow(base, month('2026-12'))).toString()).toBe(
+      '2026-11-30',
+    );
+    // A month starting on a Monday starts its own row.
+    expect(monthScrollWeek(base, monthScrollRow(base, month('2026-06'))).toString()).toBe(
+      '2026-06-01',
+    );
+  });
+
+  it('keeps the title on a month from its first row until the next reaches the third', () => {
+    const december = monthScrollRow(base, month('2026-12'));
+    expect(monthAtScroll(base, december).toString()).toBe('2026-12');
+    expect(monthAtScroll(base, december - 0.4).toString()).toBe('2026-12');
+    // December 2026 spans five rows (Nov 30 – Jan 3): January's first full
+    // week is its sixth, which reaches the third row three rows on.
+    expect(monthAtScroll(base, december + 2).toString()).toBe('2026-12');
+    expect(monthAtScroll(base, december + 2.4).toString()).toBe('2026-12');
+    expect(monthAtScroll(base, december + 3).toString()).toBe('2027-01');
+    // Upwards, November takes it back once its last week is third: the
+    // week of Nov 30 counts as December's, its Thursday being Dec 3.
+    expect(monthAtScroll(base, december - 2).toString()).toBe('2026-12');
+    expect(monthAtScroll(base, december - 3).toString()).toBe('2026-11');
+  });
+
+  it('knows which months can lead the list', () => {
+    expect(monthScrollFits(base, month('2026-12'), 6)).toBe(true);
+    expect(monthScrollFits(base, month('2015-01'), 6)).toBe(false);
+    expect(monthScrollFits(base, month('2037-01'), 6)).toBe(false);
+    const last = monthScrollWeek(base, MONTH_SCROLL_ROWS - 1);
+    expect(monthScrollFits(base, Temporal.PlainYearMonth.from(last), 1)).toBe(true);
+  });
+
+  it('loads from the month before to the second month after, in whole weeks', () => {
+    const window = monthScrollWindow(month('2026-12'));
+    expect(window.first.toString()).toBe('2026-10-26');
+    expect(window.first.add({ days: window.days - 1 }).toString()).toBe('2027-02-28');
+    expect(window.days % 7).toBe(0);
+    const range = monthScrollRange(month('2026-12'), 'UTC');
+    expect(range.startUtc).toBe(Date.parse('2026-10-26T00:00:00Z'));
+    expect(range.endUtc).toBe(Date.parse('2027-03-01T00:00:00Z'));
+  });
+
+  it('shows every chip that fits and gives "+N more" the last slot only when they do not', () => {
+    expect(monthCellChips(3, 5)).toEqual({ more: 0, shown: 3 });
+    expect(monthCellChips(5, 5)).toEqual({ more: 0, shown: 5 });
+    expect(monthCellChips(8, 5)).toEqual({ more: 4, shown: 4 });
+    expect(monthCellChips(2, 1)).toEqual({ more: 2, shown: 0 });
+    expect(monthCellChips(2, 0)).toEqual({ more: 2, shown: 0 });
+  });
+
+  it('glides to a near month, lands on a far one and rebuilds past the ends', () => {
+    const december = monthScrollRow(base, month('2026-12'));
+    expect(monthScrollJump(base, month('2027-01'), december, 6)).toEqual({
+      kind: 'glide',
+      row: december + 4,
+    });
+    expect(monthScrollJump(base, month('2027-06'), december, 6)).toEqual({
+      kind: 'land',
+      row: monthScrollRow(base, month('2027-06')),
+    });
+    const jump = monthScrollJump(base, month('2040-03'), december, 6);
+    expect(jump.kind).toBe('rebuild');
+    if (jump.kind === 'rebuild') {
+      expect(monthScrollWeek(jump.base, jump.row).toString()).toBe('2040-02-27');
+      expect(monthScrollFits(jump.base, month('2040-03'), 6)).toBe(true);
+    }
+  });
+});
