@@ -1,0 +1,72 @@
+name: Native change
+
+# Every PR: does it move the iOS native fingerprint, and which sources move
+# it (apps/ios/e2e/ci/fingerprint-diff.ts)? A moved fingerprint costs EAS
+# builds (CI's e2e build on the PR, TestFlight on merge), so the PR carries
+# the `native-change` label while it does, and the job summary lists the
+# sources. Advisory: nothing waits on it. Linux only, and a workflow of its
+# own so that it runs whatever ci.yml's classifier decides.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-change-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fingerprint:
+    name: iOS native fingerprint against the base
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The label: created on first use, then added and removed.
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The merge commit and its first parent: the base as it merges.
+          fetch-depth: 2
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: diff
+        name: Compare the fingerprints with the base
+        working-directory: apps/ios
+        run: >-
+          node e2e/ci/fingerprint-diff.ts HEAD^1
+          --summary "$GITHUB_STEP_SUMMARY" --output "$GITHUB_OUTPUT"
+      # The issues API, not `gh pr edit`: that one also reads the PR's
+      # projects, which this token may not. Dependabot's PRs get a read-only
+      # token: the summary still says it, the label stays as it was.
+      - name: Label the PR
+        env:
+          CHANGED: ${{ steps.diff.outputs.changed }}
+          GH_TOKEN: ${{ github.token }}
+          LABEL: native-change
+          NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          has=$(gh api "repos/$REPO/issues/$NUMBER/labels" --jq ".[] | select(.name == \"$LABEL\") | .name")
+          if [ "$CHANGED" = true ] && [ -z "$has" ]; then
+            if ! gh api "repos/$REPO/labels/$LABEL" > /dev/null 2>&1; then
+              gh label create "$LABEL" --repo "$REPO" --color D93F0B \
+                --description "Moves the iOS native fingerprint, so it costs EAS builds (native-change.yml)" ||
+                echo "::warning::could not create the $LABEL label"
+            fi
+            gh api -X POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$LABEL" > /dev/null ||
+              echo "::warning::could not add the $LABEL label (a read-only token?)"
+          elif [ "$CHANGED" != true ] && [ -n "$has" ]; then
+            gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/$LABEL" > /dev/null ||
+              echo "::warning::could not remove the $LABEL label (a read-only token?)"
+          fi
