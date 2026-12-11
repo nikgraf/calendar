@@ -204,7 +204,7 @@ function AgendaEventRow({
         {event.isAllDay ? 'all day' : formatClockTime(event.startUtc, timeZone)}
       </Text>
       <Text numberOfLines={1} style={[styles.title, { color: tint.text }]}>
-        {blockTitle(event)}
+        {blockTitle(event.title, tint.awaiting)}
       </Text>
     </Pressable>
   );

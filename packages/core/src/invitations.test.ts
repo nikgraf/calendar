@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   awaitsReply,
+  endsAt,
   invitationKey,
   invitationOrganizer,
   invitationOverlaps,
   invitationWhen,
+  isOver,
   nextOccurrence,
   overlapLine,
   ownAttendee,
@@ -42,42 +44,77 @@ const event = (id: string, startOffsetH: number, overrides: Partial<EventRecord>
     ...overrides,
   });
 
+const mine = { accountEmail: ME, primary: true };
+
 describe('awaitsReply', () => {
-  it('holds for a guest who has not answered', () => {
-    expect(awaitsReply(event('sync', 2, { attendees: [anna, guest('needsAction')] }), ME)).toBe(
+  it('holds for a guest who has not answered, on the account’s primary calendar', () => {
+    expect(awaitsReply(event('sync', 2, { attendees: [anna, guest('needsAction')] }), mine)).toBe(
       true,
     );
   });
 
-  it('finds the user by address when Google has not marked them yet', () => {
+  it('finds the user by address while no guest carries Google’s mark', () => {
     const invited = event('sync', 2, {
       attendees: [anna, Attendee.make({ email: 'Me@Example.com', responseStatus: 'needsAction' })],
     });
-    expect(awaitsReply(invited, ME)).toBe(true);
-    expect(awaitsReply(invited, undefined)).toBe(false);
+    expect(awaitsReply(invited, mine)).toBe(true);
+    expect(awaitsReply(invited, { accountEmail: undefined, primary: true })).toBe(false);
     expect(ownAttendee(invited, ME)?.email).toBe('Me@Example.com');
+    // An alias of the user's, marked by Google, is the user.
+    const alias = event('alias', 2, {
+      attendees: [
+        anna,
+        Attendee.make({
+          email: 'me.alias@example.com',
+          isSelf: true,
+          responseStatus: 'needsAction',
+        }),
+      ],
+    });
+    expect(awaitsReply(alias, mine)).toBe(true);
+  });
+
+  it('never holds on another calendar: Google’s `self` there is that calendar’s owner', () => {
+    const kim = Attendee.make({
+      email: 'kim@example.com',
+      isSelf: true,
+      responseStatus: 'needsAction',
+    });
+    const kimsMeeting = event('kim-1on1', 2, {
+      attendees: [anna, kim],
+      calendarId: 'kim@example.com',
+    });
+    expect(awaitsReply(kimsMeeting, { accountEmail: ME, primary: false })).toBe(false);
+    // Kim's copy of a meeting the user is invited to as well: the user's
+    // entry there is not marked, Kim's is, so it is not the user's.
+    const both = event('team', 2, {
+      attendees: [anna, kim, Attendee.make({ email: ME, responseStatus: 'needsAction' })],
+      calendarId: 'kim@example.com',
+    });
+    expect(ownAttendee(both, ME)?.email).toBe('kim@example.com');
+    expect(awaitsReply(both, { accountEmail: ME, primary: false })).toBe(false);
   });
 
   it('is over once answered, and never for an organizer, a cancelled or an Apple event', () => {
     for (const status of ['accepted', 'declined', 'tentative'] as const) {
-      expect(awaitsReply(event('sync', 2, { attendees: [anna, guest(status)] }), ME)).toBe(false);
+      expect(awaitsReply(event('sync', 2, { attendees: [anna, guest(status)] }), mine)).toBe(false);
     }
     expect(
       awaitsReply(
         event('own', 2, { attendees: [guest('needsAction', { isOrganizer: true })] }),
-        ME,
+        mine,
       ),
     ).toBe(false);
     expect(
       awaitsReply(
         event('own', 2, { attendees: [guest('needsAction')], organizerEmail: 'ME@example.com' }),
-        ME,
+        mine,
       ),
     ).toBe(false);
     expect(
       awaitsReply(
         event('gone', 2, { attendees: [anna, guest('needsAction')], status: 'cancelled' }),
-        ME,
+        mine,
       ),
     ).toBe(false);
     expect(
@@ -86,10 +123,38 @@ describe('awaitsReply', () => {
           accountId: APPLE_CALENDAR_ACCOUNT_ID,
           attendees: [anna, guest('needsAction')],
         }),
-        ME,
+        mine,
       ),
     ).toBe(false);
-    expect(awaitsReply(event('alone', 2), ME)).toBe(false);
+    expect(awaitsReply(event('alone', 2), mine)).toBe(false);
+  });
+});
+
+const trip = (startDate: string, endDate: string) =>
+  event('trip', 0, {
+    endDate,
+    endUtc: Date.parse(`${endDate}T00:00:00Z`),
+    isAllDay: true,
+    startDate,
+    startUtc: Date.parse(`${startDate}T00:00:00Z`),
+  });
+
+describe('isOver', () => {
+  it('ends an all-day event at midnight after its last day on the given clock', () => {
+    // Fri, Dec 11 all day; `now` is 09:00 UTC on it.
+    const today = trip('2026-12-11', '2026-12-12');
+    expect(isOver(today, now, 'America/Los_Angeles')).toBe(false);
+    // 4 PM in Los Angeles is UTC midnight: still Dec 11 there.
+    expect(isOver(today, Date.parse('2026-12-12T01:00:00Z'), 'America/Los_Angeles')).toBe(false);
+    expect(isOver(today, Date.parse('2026-12-12T08:00:00Z'), 'America/Los_Angeles')).toBe(true);
+    // Tokyo is past midnight at 15:00 UTC.
+    expect(isOver(today, Date.parse('2026-12-11T16:00:00Z'), 'Asia/Tokyo')).toBe(true);
+    expect(endsAt(today, 'Europe/Vienna')).toBe(Date.parse('2026-12-11T23:00:00Z'));
+  });
+
+  it('ends a timed event at its end', () => {
+    expect(isOver(event('sync', -2), now, 'UTC')).toBe(true);
+    expect(isOver(event('sync', 2), now, 'UTC')).toBe(false);
   });
 });
 
@@ -102,7 +167,7 @@ describe('nextOccurrence', () => {
 
   it('is the first occurrence that has not ended', () => {
     // Started two days ago at 07:00: today's is the third, still ahead.
-    const next = nextOccurrence(weekly, [], now);
+    const next = nextOccurrence(weekly, [], now, 'UTC');
     expect(next?.startUtc).toBe(now - 48 * HOUR + 2 * DAY);
     expect(next?.recurringEventId).toBe('series');
   });
@@ -115,16 +180,16 @@ describe('nextOccurrence', () => {
       startUtc: today,
       status: 'cancelled',
     });
-    expect(nextOccurrence(weekly, [cancelled], now)?.startUtc).toBe(today + DAY);
+    expect(nextOccurrence(weekly, [cancelled], now, 'UTC')?.startUtc).toBe(today + DAY);
     const moved = event('series_today', 5, {
       originalStartUtc: today,
       recurringEventId: 'series',
     });
-    expect(nextOccurrence(weekly, [moved], now)?.id).toBe('series_today');
+    expect(nextOccurrence(weekly, [moved], now, 'UTC')?.id).toBe('series_today');
   });
 
   it('is nothing once the series is over', () => {
-    expect(nextOccurrence(weekly, [], now + 10 * DAY)).toBeUndefined();
+    expect(nextOccurrence(weekly, [], now + 10 * DAY, 'UTC')).toBeUndefined();
   });
 });
 
@@ -147,6 +212,18 @@ describe('invitationOverlaps', () => {
       new Map([['acc', ME]]),
     );
     expect(titles).toEqual(['Earlier', 'Budget review']);
+  });
+
+  it('leaves out its own copies on other calendars and accounts', () => {
+    const kimsCopy = event('sync', 2, { calendarId: 'kim@example.com' });
+    const otherAccount = event('sync', 2, { accountId: 'acc-2' });
+    expect(
+      invitationOverlaps(
+        invitation,
+        [kimsCopy, otherAccount, event('Budget review', 2.5)],
+        new Map(),
+      ),
+    ).toEqual(['Budget review']);
   });
 
   it('leaves out what blocks no time and the invitation’s own series', () => {

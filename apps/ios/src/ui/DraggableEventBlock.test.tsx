@@ -55,7 +55,7 @@ vi.mock('react-native-worklets', () => ({
   scheduleOnUI: (callback: Callback, ...args: Array<unknown>) => callback(...args),
 }));
 vi.mock('./theme.ts', () => ({
-  blockTitle: (event: { readonly title: string }) => event.title,
+  blockTitle: (title: string) => title,
   BOX_FONT_SCALE: 1.35,
   useEventColors: () => ({ fill: '#ffffff', text: '#000000' }),
 }));

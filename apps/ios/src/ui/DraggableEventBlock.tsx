@@ -446,7 +446,7 @@ export function DraggableEventBlock({
                     { color: tint.text },
                   ]}
                 >
-                  {blockTitle(event)}
+                  {blockTitle(event.title, tint.awaiting)}
                 </Text>
                 {!compact && room > 32 ? (
                   <Text
@@ -499,7 +499,7 @@ export function DraggableEventBlock({
                 top,
                 width: headHeld
                   ? heldHeadWidth(
-                      blockTitle(event),
+                      blockTitle(event.title, tint.awaiting),
                       {
                         most: head.joined ? head.most : head.most - lineWidth - 2,
                         rest: head.joined ? head.width : 0,
@@ -521,7 +521,7 @@ export function DraggableEventBlock({
               narrow={!headHeld && head.width < NARROW_HEAD}
               onPress={onPress}
               time={`${formatClockTime(event.startUtc, timeZone)} – ${formatClockTime(event.endUtc, timeZone)}`}
-              title={blockTitle(event)}
+              title={blockTitle(event.title, tint.awaiting)}
             />
             {head.layer > 0 || headHeld ? (
               // The gap to what it lies over, left out along its own line.

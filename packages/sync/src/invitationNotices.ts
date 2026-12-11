@@ -1,4 +1,5 @@
 import {
+  endsAt,
   eventNotificationTarget,
   eventsScope,
   type Invitation,
@@ -54,12 +55,13 @@ export const invitationNotification = (
 ): PlannedNotification => {
   const { event } = invitation;
   const overlap = overlapLine(invitation.overlaps);
+  // The event's end (an all-day one's on this clock): an invitation still
+  // in Notification Center after its event is over is cleared like a reminder.
+  const end = endsAt(event, timeZone);
   return {
     body: [event.title, invitationWhen(event, timeZone), ...(overlap ? [overlap] : [])].join('\n'),
-    // The event's end: an invitation still in Notification Center after
-    // its event is over is cleared like a reminder.
-    dismissAt: event.endUtc,
-    expiresAt: event.endUtc,
+    dismissAt: end,
+    expiresAt: end,
     fireAt: now,
     key: `invitation:${invitationKey(invitation)}`,
     target: { ...eventNotificationTarget(event), answerEventId: invitation.answerEventId },
@@ -81,6 +83,7 @@ export const invitationNotification = (
  */
 export const takeNewInvitations = (
   now: number,
+  timeZone: string,
 ): Effect.Effect<
   ReadonlyArray<Omit<Invitation, 'overlaps'>>,
   SqlError,
@@ -113,7 +116,7 @@ export const takeNewInvitations = (
       }
     }
 
-    const entries = yield* loadInvitationEntries(now);
+    const entries = yield* loadInvitationEntries(now, timeZone);
     const nextSeen: Record<string, number> = {};
     const fresh: Array<Omit<Invitation, 'overlaps'>> = [];
     for (const { invitation, visible } of entries) {
@@ -150,7 +153,7 @@ export const loadInvitationNotifications = (
   AccountRepo | AppleCalendarEvents | CalendarRepo | DeviceSettingsRepo | EventRepo | SyncStateRepo
 > =>
   Effect.gen(function* () {
-    const fresh = yield* takeNewInvitations(now);
+    const fresh = yield* takeNewInvitations(now, timeZone);
     if (fresh.length === 0) {
       return [];
     }

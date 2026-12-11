@@ -331,7 +331,7 @@ function AllDayEventChip({
         numberOfLines={1}
         style={[styles.allDayText, compact && styles.allDayTextCompact, { color: tint.text }]}
       >
-        {blockTitle(event)}
+        {blockTitle(event.title, tint.awaiting)}
       </Text>
     </Pressable>
   );

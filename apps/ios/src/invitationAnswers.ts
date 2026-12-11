@@ -24,6 +24,8 @@ const parseTarget = (json: string): unknown => {
 };
 
 let queue: Promise<void> = Promise.resolve();
+/** Runs asked for and not finished: the background time ends with the last. */
+let running = 0;
 
 /** Sends the answers kept since the last call, one run after another. */
 export const sendInvitationAnswers = (): Promise<void> => {
@@ -31,6 +33,7 @@ export const sendInvitationAnswers = (): Promise<void> => {
   if (!module) {
     return Promise.resolve();
   }
+  running += 1;
   queue = queue.then(async () => {
     const answers = module.take().flatMap((kept) => {
       const answer = readInvitationAnswer(kept.action, parseTarget(kept.target));
@@ -41,8 +44,12 @@ export const sendInvitationAnswers = (): Promise<void> => {
         await runInvitationAnswers(answers);
       }
     } finally {
-      // The answers went out or wait in the queue: iOS may suspend again.
-      await module.finish().catch(() => undefined);
+      running -= 1;
+      // The answers went out or wait in the queue: iOS may suspend again,
+      // unless another button's run is waiting behind this one.
+      if (running === 0) {
+        await module.finish().catch(() => undefined);
+      }
     }
   });
   return queue.catch(() => undefined);

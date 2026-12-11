@@ -214,11 +214,12 @@ describe('invitation notifications', () => {
   it.effect('stay silent for a hidden calendar or with the switch off, also afterwards', () => {
     const { posted, sink } = scheduledSink();
     return Effect.gen(function* () {
-      yield* signIn(calendar('work'), calendar('team', false));
+      yield* signIn(calendar('work', false));
       yield* listed('work');
-      yield* listed('team');
       yield* pass;
-      yield* arrive(event('hidden', 4, { calendarId: 'team' }));
+      yield* arrive(event('hidden', 4));
+      yield* pass;
+      yield* (yield* CalendarRepo).upsertMany([calendar('work')]);
       yield* writeEventNotificationSettings({
         enabled: true,
         includeAppleCalendar: false,
@@ -226,10 +227,40 @@ describe('invitation notifications', () => {
       });
       yield* arrive(event('muted', 5));
       yield* pass;
-      yield* (yield* CalendarRepo).upsertMany([calendar('team')]);
       yield* writeEventNotificationSettings({ enabled: true, includeAppleCalendar: false });
       yield* pass;
       expect(posted).toEqual([]);
+    }).pipe(Effect.provide(testLayer(sink)));
+  });
+
+  it.effect('never take a coworker’s invitations for the user’s', () => {
+    const { posted, sink } = scheduledSink();
+    const kim = Attendee.make({
+      email: 'kim@example.com',
+      isSelf: true,
+      responseStatus: 'needsAction',
+    });
+    return Effect.gen(function* () {
+      // Kim's calendar, shared with the user: Google marks Kim `self` there.
+      yield* signIn(calendar('work'), calendar('kim@example.com'));
+      yield* listed('work');
+      yield* listed('kim@example.com');
+      yield* pass;
+      yield* arrive(
+        event('Kim and Anna', 4, { attendees: [anna, kim], calendarId: 'kim@example.com' }),
+        // A meeting both are invited to: Kim's copy lists the user unmarked.
+        event('Team sync', 6, {
+          attendees: [anna, kim, Attendee.make({ email: ME, responseStatus: 'needsAction' })],
+          calendarId: 'kim@example.com',
+        }),
+        event('Team sync', 6),
+      );
+      yield* pass;
+      expect(posted.map((plan) => plan.key)).toEqual(['invitation:acc/work/Team sync']);
+      const listedInvitations = yield* loadInvitations(now, 'Europe/Vienna');
+      expect(listedInvitations.map((invitation) => invitation.event.calendarId)).toEqual(['work']);
+      // Kim's copy of the same meeting is not something it overlaps.
+      expect(listedInvitations[0]?.overlaps).toEqual([]);
     }).pipe(Effect.provide(testLayer(sink)));
   });
 
@@ -289,7 +320,7 @@ describe('invitation notifications', () => {
           },
         ],
       ]);
-      const listedInvitations = yield* loadInvitations(now);
+      const listedInvitations = yield* loadInvitations(now, 'Europe/Vienna');
       expect(listedInvitations.map((invitation) => invitation.repeats)).toEqual([true]);
     }).pipe(Effect.provide(testLayer(sink)));
   });

@@ -15,7 +15,7 @@ import {
   type TaskRecord,
   taskRepeats,
 } from '@calendar/core';
-import type { DraftOccurrence } from '@calendar/app-state';
+import { type DraftOccurrence, useAwaitingReply } from '@calendar/app-state';
 import { createPortal } from 'react-dom';
 import {
   useCallback,
@@ -315,6 +315,7 @@ export function AllDayLane({
   weekendColumns: ReadonlyArray<{ readonly dayIndex: number; readonly iso: string }>;
 }) {
   const tintOf = useTint();
+  const awaitingReply = useAwaitingReply();
   const [openFold, setOpenFold] = useState<OpenFold | null>(null);
   const contentHeight = Math.max(rowCount, 1) * LANE_ROW_PX + 8;
   // Collapsed, `rowCount` is at most MAX_ALL_DAY_ROWS, never past `maxRows`.
@@ -484,7 +485,7 @@ export function AllDayLane({
               }
               const color = colorOf(event);
               const tint = tintOf(color);
-              const look = eventLook(event);
+              const look = eventLook(event, awaitingReply(event));
               const selected = selectedKey === eventIdentity(event);
               return (
                 <div

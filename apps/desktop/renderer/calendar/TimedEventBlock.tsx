@@ -9,6 +9,7 @@ import {
   type RailHead,
   resizeEventEnd,
 } from '@calendar/core';
+import { useAwaitingReply } from '@calendar/app-state';
 import { type RefObject, useCallback, useState, useSyncExternalStore } from 'react';
 import { EnvelopeIcon, RepeatIcon, VideoIcon } from '../ui/icons.tsx';
 import {
@@ -389,7 +390,8 @@ export function TimedEventBlock({
   timeZone: string;
 }) {
   const tint = useTint()(color);
-  const look = eventLook(event);
+  const awaitingReply = useAwaitingReply();
+  const look = eventLook(event, awaitingReply(event));
   const { preview } = drag;
   const mine = preview?.itemKey === box.id;
   const { getDeltas, subscribeDeltas } = drag;

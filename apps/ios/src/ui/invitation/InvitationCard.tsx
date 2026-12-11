@@ -61,8 +61,14 @@ export function InvitationCard({
   if (!current) {
     return null;
   }
+  // On to the next only once stored: a failure keeps the card where it
+  // was, with the error under it.
   const respond = (invitation: Invitation, response: RsvpResponse) =>
-    void answer(invitation, response).then(() => dispatch({ kind: 'answered' }));
+    void answer(invitation, response).then((stored) => {
+      if (stored) {
+        dispatch({ kind: 'answered' });
+      }
+    });
   const keys = invitations.map(invitationKey);
   const position = `${String(keys.indexOf(invitationKey(current)) + 1)} of ${String(keys.length)}`;
   const failure = error ? (

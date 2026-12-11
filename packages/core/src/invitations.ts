@@ -6,39 +6,85 @@ import { Temporal } from './time/temporal.ts';
 import { type Attendee, EventRecord, isAppleCalendarAccount } from './types.ts';
 
 /**
- * The user's own entry among an event's guests: Google marks it `self`;
- * a row written here before the next pull may carry only the address.
+ * Where an event sits, as `awaitsReply` reads it: whether its calendar is
+ * the account's primary one, and the account's address.
+ */
+export interface InvitationCalendar {
+  readonly accountEmail: string | undefined;
+  readonly primary: boolean;
+}
+
+/**
+ * The user's own entry among the guests of an event on their primary
+ * calendar: the one Google marks `self` (on that calendar, the user; an
+ * address that is an alias of theirs too), else, on a row written here
+ * before Google answered with the mark, the one with the account's address.
  */
 export const ownAttendee = (
   event: Pick<EventRecord, 'attendees'>,
-  accountEmail?: string,
+  accountEmail: string | undefined,
 ): Attendee | undefined => {
-  const own = accountEmail?.toLowerCase();
-  return event.attendees?.find(
-    (attendee) =>
-      attendee.isSelf === true || (own !== undefined && attendee.email.toLowerCase() === own),
-  );
+  const attendees = event.attendees ?? [];
+  const marked = attendees.find((attendee) => attendee.isSelf === true);
+  if (marked || accountEmail === undefined) {
+    return marked;
+  }
+  const own = accountEmail.toLowerCase();
+  return attendees.find((attendee) => attendee.email.toLowerCase() === own);
 };
 
 /**
  * Whether `event` is an invitation the user has not answered: a Google
- * event they are a guest of, not its organizer, with their reply still
- * `needsAction`, and not cancelled. Apple events are left out: EventKit
- * cannot write an answer.
+ * event on the account's primary calendar, where Google puts every
+ * invitation, that lists the user as a guest, not its organizer, with
+ * their reply still `needsAction`, and not cancelled. On any other
+ * calendar (a coworker's shared with them) Google's `self` is that
+ * calendar's owner, so its guests' replies are never the user's to give.
+ * Apple events are left out: EventKit cannot write an answer.
  */
 export const awaitsReply = (
   event: Pick<EventRecord, 'accountId' | 'attendees' | 'organizerEmail' | 'status'>,
-  accountEmail?: string,
+  calendar: InvitationCalendar,
 ): boolean => {
-  if (event.status === 'cancelled' || isAppleCalendarAccount({ id: event.accountId })) {
+  if (
+    !calendar.primary ||
+    event.status === 'cancelled' ||
+    isAppleCalendarAccount({ id: event.accountId })
+  ) {
     return false;
   }
-  const own = ownAttendee(event, accountEmail);
+  const own = ownAttendee(event, calendar.accountEmail);
   if (own?.responseStatus !== 'needsAction' || own.isOrganizer === true) {
     return false;
   }
   const organizer = event.organizerEmail?.toLowerCase();
   return organizer === undefined || organizer !== own.email.toLowerCase();
+};
+
+/**
+ * Whether an event is over by `now`: a timed one at its end, an all-day
+ * one once its last day has passed on `timeZone`'s clock (its stored end
+ * is UTC midnight, hours off a day's end anywhere else).
+ */
+export const isOver = (
+  event: Pick<EventRecord, 'endDate' | 'endUtc' | 'isAllDay' | 'startDate'>,
+  now: number,
+  timeZone: string,
+): boolean => endsAt(event, timeZone) <= now;
+
+/** When an event ends: a timed one at its end, an all-day one at midnight after its last day in `timeZone`. */
+export const endsAt = (
+  event: Pick<EventRecord, 'endDate' | 'endUtc' | 'isAllDay' | 'startDate'>,
+  timeZone: string,
+): number => {
+  if (!event.isAllDay || event.startDate === undefined) {
+    return event.endUtc;
+  }
+  const start = Temporal.PlainDate.from(event.startDate);
+  const end = event.endDate === undefined ? undefined : Temporal.PlainDate.from(event.endDate);
+  const last =
+    end !== undefined && Temporal.PlainDate.compare(end, start) > 0 ? end : start.add({ days: 1 });
+  return last.toZonedDateTime({ timeZone }).epochMilliseconds;
 };
 
 /**
@@ -75,11 +121,13 @@ export const invitationOrganizer = (
   return organizer?.displayName ?? organizer?.email ?? event.organizerEmail;
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** How far ahead a series' next occurrence is looked for. */
 const NEXT_OCCURRENCE_HORIZON_MS = 400 * 24 * 60 * 60 * 1000;
 
 /**
- * A series' next occurrence that has not ended by `now`, its moved or
+ * A series' next occurrence that is not over by `now` (`isOver`), its moved or
  * edited ones (`overrides`) included and its cancelled ones skipped; none
  * within a year and a month means nothing is left to answer for.
  */
@@ -87,22 +135,27 @@ export const nextOccurrence = (
   master: EventRecord,
   overrides: ReadonlyArray<EventRecord>,
   now: number,
+  timeZone: string,
 ): EventRecord | undefined => {
+  // A day back too: an all-day occurrence of today starts at UTC midnight,
+  // which can be hours before `now` and still not over here.
+  const from = now - DAY_MS;
   const until = now + NEXT_OCCURRENCE_HORIZON_MS;
   return assembleWindow(
     {
       masters: [master],
       overrides,
-      singles: overrides.filter((override) => override.endUtc > now && override.startUtc < until),
+      singles: overrides.filter((override) => override.endUtc > from && override.startUtc < until),
     },
-    now,
+    from,
     until,
-  ).find((occurrence) => occurrence.status !== 'cancelled' && occurrence.endUtc > now);
+  ).find((occurrence) => occurrence.status !== 'cancelled' && !isOver(occurrence, now, timeZone));
 };
 
 /**
  * The titles of `events` that take the invitation's time — timed, busy,
- * not declined (`blocksTime`) — other than the invitation's own series.
+ * not declined (`blocksTime`) — other than the invitation's own meeting,
+ * on whichever calendar a copy of it shows.
  * An all-day invitation marks a day and overlaps nothing.
  */
 export const invitationOverlaps = (
@@ -114,10 +167,12 @@ export const invitationOverlaps = (
   if (event.isAllDay) {
     return [];
   }
+  // Its own copies too: Google gives every guest's copy of a meeting the
+  // same id, so a coworker's calendar or another account shows it again.
   const own = (other: EventRecord) =>
-    other.accountId === event.accountId &&
-    other.calendarId === event.calendarId &&
-    (other.id === invitation.answerEventId || other.recurringEventId === invitation.answerEventId);
+    other.id === invitation.answerEventId ||
+    other.id === event.id ||
+    other.recurringEventId === invitation.answerEventId;
   return events
     .filter(
       (other) =>

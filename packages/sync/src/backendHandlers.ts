@@ -317,10 +317,10 @@ export const commonBackendHandlers = {
       ? loadEventsInRangeOrFail(rangeStartUtc, rangeEndUtc)
       : loadEventsInRange(rangeStartUtc, rangeEndUtc),
 
-  getInvitations: () =>
+  getInvitations: ({ timeZone }) =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      return yield* loadInvitations(now);
+      return yield* loadInvitations(now, timeZone);
     }),
 
   getNewEventSettings: () => readNewEventSettings,

@@ -531,16 +531,19 @@ export class AppBackendRpcs extends RpcGroup.make(
     },
     success: Schema.Array(EventRecord),
   }),
-  /** The calendar new events start in (travels in the settings document). */
   /**
-   * The invitations awaiting the user's reply on shown Google calendars,
-   * soonest first (`loadInvitations`): a series once, by its next
-   * occurrence, with the titles of what each collides with.
+   * The invitations awaiting the user's reply on the accounts' primary
+   * Google calendars, when shown, soonest first (`loadInvitations`): a
+   * series once, by its next occurrence, with the titles of what each
+   * collides with. An all-day one is over at the end of its day in
+   * `timeZone` (the primary zone).
    */
   Rpc.make('getInvitations', {
     error: BackendError,
+    payload: { timeZone: Schema.String },
     success: Schema.Array(Invitation),
   }),
+  /** The calendar new events start in (travels in the settings document). */
   Rpc.make('getNewEventSettings', {
     error: BackendError,
     success: NewEventSettings,

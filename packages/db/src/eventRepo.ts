@@ -104,8 +104,9 @@ export interface EventRepoShape {
   /**
    * Rows that may hold an invitation still to be answered: a guest list
    * with a `needsAction` reply, not cancelled, not a mirror's copy, and
-   * not over by `nowUtc` (a series: not ended). Every calendar, shown or
-   * not; which reply is the user's own is core's `awaitsReply`.
+   * ending after `sinceUtc` (a series: not ended by then). Every calendar,
+   * shown or not; which reply is the user's own is core's `awaitsReply`,
+   * and whether it is over (an all-day end is UTC midnight) core's `isOver`.
    */
   readonly listAwaitingReply: (
     nowUtc: number,
@@ -357,13 +358,13 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
             singles: singles.map(eventFromRow),
           };
         }),
-      listAwaitingReply: (nowUtc) =>
+      listAwaitingReply: (sinceUtc) =>
         Effect.map(
           sql`SELECT * FROM events
             WHERE attendees LIKE '%"needsAction"%'
             AND status != 'cancelled' AND mirror IS NULL
-            AND (CASE WHEN recurrence IS NULL THEN end_utc > ${nowUtc}
-                 ELSE recurrence_end_utc IS NULL OR recurrence_end_utc > ${nowUtc} END)`.pipe(
+            AND (CASE WHEN recurrence IS NULL THEN end_utc > ${sinceUtc}
+                 ELSE recurrence_end_utc IS NULL OR recurrence_end_utc > ${sinceUtc} END)`.pipe(
             rowsOf(EventRow),
           ),
           (rows) => rows.map(eventFromRow),

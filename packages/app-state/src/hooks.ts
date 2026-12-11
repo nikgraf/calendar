@@ -27,6 +27,7 @@ import type {
   ViewPreferences,
 } from '@calendar/core';
 import {
+  awaitsReply,
   birthdayMergeKey,
   canonicalBirthdayReminders,
   findBirthdayOverride,
@@ -121,8 +122,33 @@ export const usePendingOpsRead = (): ReadonlyArray<PendingOpSummary> | 'failed' 
  * soonest first: a series once, by its next occurrence, with what each
  * collides with.
  */
-export const useInvitations = (): ReadonlyArray<Invitation> =>
-  unwrapList(useAtomValue(useBackendAtoms().invitations));
+export const useInvitations = (timeZone: string): ReadonlyArray<Invitation> =>
+  unwrapList(useAtomValue(useBackendAtoms().invitations(timeZone)));
+
+/**
+ * Whether a drawn event is an invitation awaiting the user's reply
+ * (`awaitsReply`): on its account's primary calendar, by the account's
+ * address. The grids draw such an event paler, with an envelope.
+ */
+export const useAwaitingReply = (): ((
+  event: Pick<EventRecord, 'accountId' | 'attendees' | 'calendarId' | 'organizerEmail' | 'status'>,
+) => boolean) => {
+  const calendars = useCalendars();
+  const accounts = useAccounts();
+  return useMemo(() => {
+    const primary = new Set(
+      calendars
+        .filter((calendar) => calendar.isPrimary)
+        .map((calendar) => `${calendar.accountId}/${calendar.id}`),
+    );
+    const emails = new Map(accounts.map((account) => [account.id, account.email] as const));
+    return (event) =>
+      awaitsReply(event, {
+        accountEmail: emails.get(event.accountId),
+        primary: primary.has(`${event.accountId}/${event.calendarId}`),
+      });
+  }, [accounts, calendars]);
+};
 
 /** Every calendar mirror with its state on this device. */
 export const useMirrors = (): ReadonlyArray<MirrorView> =>

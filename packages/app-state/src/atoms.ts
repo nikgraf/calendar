@@ -299,16 +299,20 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
     )
     .pipe(reactive([ACCOUNTS_KEY, EVENTS_KEY, SYNC_STATE_KEY]));
 
-  // EVENTS_KEY covers answers, arrivals and a calendar shown or hidden
-  // (the repo invalidates it for those too); ACCOUNTS_KEY a sign-in.
-  const invitations = runtime
-    .atom(
-      Effect.gen(function* () {
-        const backend = yield* AppBackend;
-        return yield* backend.getInvitations(undefined);
-      }),
-    )
-    .pipe(reactive([ACCOUNTS_KEY, EVENTS_KEY]));
+  // Keyed by the primary zone (an all-day invitation is over at its day's
+  // end there). EVENTS_KEY covers answers, arrivals and a calendar shown
+  // or hidden (the repo invalidates it for those too); ACCOUNTS_KEY a
+  // sign-in.
+  const invitations = boundedAtomCache((timeZone) =>
+    runtime
+      .atom(
+        Effect.gen(function* () {
+          const backend = yield* AppBackend;
+          return yield* backend.getInvitations({ timeZone });
+        }),
+      )
+      .pipe(reactive([ACCOUNTS_KEY, EVENTS_KEY])),
+  );
 
   const pendingOps = runtime
     .atom(

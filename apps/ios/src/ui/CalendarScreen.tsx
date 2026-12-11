@@ -240,7 +240,7 @@ function CalendarBody({
 
   // The invitations awaiting a reply: a card at the top of the calendar,
   // which can take it to an invitation's day and back.
-  const invitations = useInvitations();
+  const invitations = useInvitations(timeZone);
   const [cardMode, dispatchCard] = useReducer(cardReducer, INITIAL_CARD);
   const showInvitationDay = (day: Temporal.PlainDate, invitation?: Invitation) => {
     if (invitation) {

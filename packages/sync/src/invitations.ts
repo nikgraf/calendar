@@ -4,6 +4,7 @@ import {
   type Invitation,
   invitationOrganizer,
   invitationOverlaps,
+  isOver,
   nextOccurrence,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, EventRepo } from '@calendar/db';
@@ -19,15 +20,23 @@ export interface InvitationEntry {
   readonly visible: boolean;
 }
 
+/** A calendar's identity across accounts. */
+const key = (accountId: string, calendarId: string) => `${accountId}/${calendarId}`;
+
+/** A day: what an all-day end, stored as UTC midnight, can be off by on a clock. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
- * Every invitation still awaiting the user's reply, on every Google
- * calendar, soonest first. A series counts once: its master is the
- * invitation, shown by its next occurrence, and its exceptions are left
- * to it; an occurrence whose series is not stored here stands on its
- * own and is answered by its own id.
+ * Every invitation still awaiting the user's reply on the accounts'
+ * primary Google calendars, not over on `timeZone`'s clock, soonest first.
+ * A series counts once: its master is the invitation, shown by its next
+ * occurrence, and its exceptions are left to it; an occurrence whose
+ * series is not stored here stands on its own and is answered by its own
+ * id.
  */
 export const loadInvitationEntries = (
   now: number,
+  timeZone: string,
 ): Effect.Effect<
   ReadonlyArray<InvitationEntry>,
   SqlError,
@@ -42,14 +51,26 @@ export const loadInvitationEntries = (
         .map((account) => [account.id, account.email] as const),
     );
     const calendars = yield* (yield* CalendarRepo).list();
+    const primary = new Set(
+      calendars
+        .filter((calendar) => calendar.isPrimary)
+        .map((calendar) => key(calendar.accountId, calendar.id)),
+    );
     const shown = new Set(
       calendars
         .filter((calendar) => calendar.isVisible)
-        .map((calendar) => `${calendar.accountId}/${calendar.id}`),
+        .map((calendar) => key(calendar.accountId, calendar.id)),
     );
-    const rows = (yield* eventRepo.listAwaitingReply(now)).filter((row) => {
+    const candidates = yield* eventRepo.listAwaitingReply(now - DAY_MS);
+    const rows = candidates.filter((row) => {
       const email = google.get(row.accountId);
-      return email !== undefined && awaitsReply(row, email);
+      return (
+        email !== undefined &&
+        awaitsReply(row, {
+          accountEmail: email,
+          primary: primary.has(key(row.accountId, row.calendarId)),
+        })
+      );
     });
     const entries: Array<InvitationEntry> = [];
     const add = (answered: EventRecord, shownOccurrence: EventRecord) =>
@@ -60,18 +81,19 @@ export const loadInvitationEntries = (
           organizer: invitationOrganizer(answered),
           repeats: answered.recurrence !== undefined,
         },
-        visible: shown.has(`${answered.accountId}/${answered.calendarId}`),
+        visible: shown.has(key(answered.accountId, answered.calendarId)),
       });
     for (const row of rows) {
       if (row.recurrence !== undefined) {
         const overrides = yield* eventRepo.listOverrides(row.accountId, row.calendarId, row.id);
-        const next = nextOccurrence(row, overrides, now);
+        const next = nextOccurrence(row, overrides, now, timeZone);
         if (next) {
           add(row, next);
         }
       } else if (
-        row.recurringEventId === undefined ||
-        (yield* eventRepo.getById(row.accountId, row.calendarId, row.recurringEventId)) === null
+        !isOver(row, now, timeZone) &&
+        (row.recurringEventId === undefined ||
+          (yield* eventRepo.getById(row.accountId, row.calendarId, row.recurringEventId)) === null)
       ) {
         add(row, row);
       }
@@ -86,13 +108,14 @@ export const loadInvitationEntries = (
  */
 export const loadInvitations = (
   now: number,
+  timeZone: string,
 ): Effect.Effect<
   ReadonlyArray<Invitation>,
   SqlError,
   AccountRepo | AppleCalendarEvents | CalendarRepo | EventRepo
 > =>
   Effect.gen(function* () {
-    const entries = (yield* loadInvitationEntries(now)).filter((entry) => entry.visible);
+    const entries = (yield* loadInvitationEntries(now, timeZone)).filter((entry) => entry.visible);
     const accounts = yield* (yield* AccountRepo).list;
     const emails = new Map(accounts.map((account) => [account.id, account.email] as const));
     return yield* Effect.forEach(

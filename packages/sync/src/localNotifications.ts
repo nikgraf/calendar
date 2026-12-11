@@ -286,10 +286,12 @@ const make = (options: {
                 eventRepo.getById(target.accountId, target.calendarId, answerEventId),
                 (row) =>
                   row === null ||
-                  !awaitsReply(
-                    row,
-                    accounts.find((account) => account.id === target.accountId)?.email,
-                  ),
+                  // Only told for a primary calendar's (`awaitsReply`).
+                  !awaitsReply(row, {
+                    accountEmail: accounts.find((account) => account.id === target.accountId)
+                      ?.email,
+                    primary: true,
+                  }),
               );
             // Stored, so a background pass counts toward the grace too.
             const absentStored = yield* settingsRepo.get(ABSENT_KEY);

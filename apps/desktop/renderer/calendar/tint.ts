@@ -1,10 +1,4 @@
-import {
-  awaitsReply,
-  type EventRecord,
-  eventTint,
-  type EventTint,
-  meetingUrl,
-} from '@calendar/core';
+import { type EventRecord, eventTint, type EventTint, meetingUrl } from '@calendar/core';
 import { useCallback } from 'react';
 import { useColorScheme } from '../theme.ts';
 
@@ -30,8 +24,9 @@ export interface EventLook {
   readonly tentative: boolean;
 }
 
-export const eventLook = (event: EventRecord): EventLook => ({
-  awaiting: awaitsReply(event),
+/** `awaiting`: `useAwaitingReply`'s answer for the event. */
+export const eventLook = (event: EventRecord, awaiting: boolean): EventLook => ({
+  awaiting,
   declined: event.attendees?.find((attendee) => attendee.isSelf)?.responseStatus === 'declined',
   hasMeeting: meetingUrl(event) !== undefined,
   repeats: event.recurrence !== undefined || event.recurringEventId !== undefined,

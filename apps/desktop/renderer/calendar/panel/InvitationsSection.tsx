@@ -17,7 +17,7 @@ export function InvitationsSection({
   onShow: (invitation: Invitation) => void;
   timeZone: string;
 }) {
-  const invitations = useInvitations();
+  const invitations = useInvitations(timeZone);
   const { answer, busy, error } = useAnswerInvitation();
   if (invitations.length === 0) {
     return null;

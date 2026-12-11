@@ -1,4 +1,4 @@
-import { type DraftOccurrence, useShadedWeekdays } from '@calendar/app-state';
+import { type DraftOccurrence, useAwaitingReply, useShadedWeekdays } from '@calendar/app-state';
 import {
   type BirthdayOccurrence,
   birthdayChipLabel,
@@ -90,6 +90,7 @@ export function MonthView({
   yearMonth: Temporal.PlainYearMonth;
 }) {
   const tintOf = useTint();
+  const awaitingReply = useAwaitingReply();
   const shaded = useShadedWeekdays();
   const today = Temporal.PlainDate.from(todayIso);
   const weeks = buildMonthGrid(yearMonth, today);
@@ -192,7 +193,7 @@ export function MonthView({
     const { event } = item;
     const color = colorOf(event);
     const tint = tintOf(color);
-    const look = eventLook(event);
+    const look = eventLook(event, awaitingReply(event));
     const selected = selectedKey === eventIdentity(event);
     return (
       <button
