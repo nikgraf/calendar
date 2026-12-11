@@ -507,6 +507,14 @@ was cut (pruned 2026-11-17).
   The rpc plumbing is derived: adding a method is the `Rpc.make`, its
   handler and a reactivity-keys entry — everything else follows or
   type-errors.
+- **Invalidations wait for the commit** (2026-12-11, #451) — the repos
+  send the keys of the rows they write through `sql.afterCommit`
+  (`committedReactivity`): after the outermost commit, never on rollback.
+  Rejected: the writing fiber's Reactivity (the transaction swaps in a
+  deferring one only when the fiber carries one), and `Reactivity` on
+  every repo method. EventKit, in-memory and notice keys stay immediate:
+  a SQL rollback does not undo them. Open: committed writes still send
+  each key on its own, and the UI-side mutation keys add their own.
 - **Migrations** — a hand-rolled runner (effect's `Migrator` is
   Metro-incompatible), each migration transactional with its bookkeeping
   row, duplicate-id, climbing-id and identity guards (an applied row must

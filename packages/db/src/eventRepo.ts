@@ -1,6 +1,7 @@
 import { type EventRecord } from '@calendar/core';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { EVENTS_KEY, eventsKey } from './keys.ts';
@@ -134,7 +135,7 @@ export interface EventRepoShape {
 const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient> = Effect.gen(
   function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
 
     const upsertOne = (event: EventRecord, mode: 'ack' | 'pull') => {
       const row = eventToRow(event);

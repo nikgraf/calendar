@@ -1,6 +1,7 @@
 import { type SyncState } from '@calendar/core';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SYNC_STATE_KEY } from './keys.ts';
@@ -33,7 +34,7 @@ const SummaryRow = Schema.Struct({ account_id: Schema.String, importing: Schema.
 const makeSyncStateRepo: Effect.Effect<SyncStateRepoShape, never, Reactivity | SqlClient> =
   Effect.gen(function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     return {
       get: (accountId, scope) =>
         Effect.map(

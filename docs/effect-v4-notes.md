@@ -87,6 +87,19 @@ resolves the same `vitest` through the workspace override.
   first and both read its result.
 - `Reactivity.mutation(keys, effect)` invalidates after the effect;
   `invalidate`/`invalidateUnsafe` fire listeners directly.
+- A Reactivity a layer captured at build time fires at once inside
+  `sql.withTransaction`: mid-transaction, and for writes that roll back.
+  Invalidations of rows written to SQLite go through
+  `yield* committedReactivity` (`packages/db/src/committedReactivity.ts`),
+  which sends each key through `sql.afterCommit`: at once outside a
+  transaction, after the outermost commit inside one, never on rollback.
+  State a rollback does not undo (EventKit, an in-memory snapshot, a
+  notice) invalidates through the plain Reactivity, at once; so does a
+  service that only listens (`stream`, `registerUnsafe`). A fiber forked
+  inside a transaction that runs on after it ended can't use either: its
+  SQL fails with a typed `SqlError`, and an invalidation it registers
+  dies ("the transaction has already ended", which `Effect.ignore` does
+  not catch). Fork after the transaction, as the op-queue kick does.
 
 ## rpc (effect/rpc)
 
