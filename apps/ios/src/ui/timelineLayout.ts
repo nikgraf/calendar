@@ -70,11 +70,14 @@ export const layerZ = (layer: number): number => {
  * under a drag. `rank` is the layout's: a head ranks under every earlier
  * rail whose head it can meet, so the one that started first is on top. A
  * head leaving with its rail slides up through the rows above it, and
- * goes under the heads held there, not over their words.
+ * goes under the heads held there, not over their words. Nine ranks are
+ * told apart, every level up to a drag's: a chain of long events that
+ * each start while the last one runs, and end within a head of it, takes
+ * a rank each.
  */
 export const heldHeadZ = (rank: number): number => {
   'worklet';
-  return 15 - Math.min(rank, 4);
+  return 19 - Math.min(rank, 8);
 };
 
 /**

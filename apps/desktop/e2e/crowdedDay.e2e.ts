@@ -122,6 +122,13 @@ const besideEvents = [
   besideEvent('next-night', 'Night build', [3, 0], [5, 15]),
   besideEvent('next-watch', 'Release watch', [3, 30], [7, 30]),
   besideEvent('next-ping', 'Status ping', [4, 0], [4, 30]),
+  // Three long events in the evening, the third on the first one's line:
+  // its head lies over the end of the second one's line.
+  besideEvent('next-dinner', 'Team dinner', [19, 15], [21, 30]),
+  besideEvent('next-toast', 'Toast', [19, 30], [20, 0]),
+  besideEvent('next-show', 'Evening show', [19, 45], [22, 15]),
+  besideEvent('next-late', 'Late deploy', [21, 45], [23, 59]),
+  besideEvent('next-check', 'Smoke check', [22, 45], [23, 15]),
   besideEvent('next-early', 'Breakfast briefing', [8, 30], [10, 0]),
   besideEvent('next-declined', 'Vendor fair', [9, 15], [13, 0], true),
   besideEvent('next-inside', 'Booth check', [10, 30], [11, 0]),
@@ -481,6 +488,28 @@ describe('a crowded day', () => {
     } finally {
       await resize(app, 900);
     }
+  });
+
+  it("brings a selected long event's resize edge over a head that lies on its end", async () => {
+    const { cdp } = app;
+    await cdp.locate(head('next-late'));
+    // The show's line ends a quarter of an hour into the head of the late
+    // deploy, which reaches across it to its own line.
+    const line = await cdp.evaluate(boxOf, block('next-show'));
+    const over = await cdp.evaluate(boxOf, head('next-late'));
+    expect(over.left).toBeLessThan(line.left);
+    expect(over.top).toBeLessThan(line.bottom - 4);
+    expect(await cdp.evaluate(blockAtFootOf, block('next-show'))).toBe('timed-event-next-late');
+    await cdp.openInspector(head('next-show'));
+    await cdp.waitUntil(
+      ($, selector) => $.el(selector)?.dataset.selected === '',
+      block('next-show'),
+    );
+    await cdp.locate(head('next-late'));
+    const foot = await cdp.evaluate(blockAtFootOf, block('next-show'));
+    await cdp.clickTestId('inspector-close');
+    await cdp.waitUntil(($) => !$.has('[data-testid="inspector"]'));
+    expect(foot).toBe('timed-event-next-show');
   });
 
   it('keeps an event that starts inside a draft in sight over it', async () => {

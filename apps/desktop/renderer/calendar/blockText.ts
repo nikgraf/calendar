@@ -88,9 +88,11 @@ export const headHold = (
  * ranks under every earlier rail whose head it can meet, so the one that
  * started first is on top. A head leaving with its rail slides up through
  * the rows above it, and goes under the heads held there, not over their
- * words.
+ * words. Nine ranks are told apart, every level between a selected block
+ * and a drag: a chain of long events that each start while the last one
+ * runs, and end within a head of it, takes a rank each.
  */
-export const heldHeadZ = (rank: number): number => 15 - Math.min(rank, 4);
+export const heldHeadZ = (rank: number): number => 19 - Math.min(rank, 8);
 
 /**
  * A block's or a head's place in the column's stacking: by its layer,

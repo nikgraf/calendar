@@ -188,6 +188,13 @@ describe('heldHeadZ', () => {
     expect(heldHeadZ(0)).toBeGreaterThan(heldHeadZ(1));
     expect(heldHeadZ(1)).toBeGreaterThan(heldHeadZ(2));
   });
+
+  it('keeps nine ranks apart: a chain of long events that each start while the last runs', () => {
+    // Every level between a selected block (10) and a drag (20).
+    const levels = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((rank) => heldHeadZ(rank));
+    expect(new Set(levels).size).toBe(9);
+    expect(levels).toEqual([...levels].sort((a, b) => b - a));
+  });
 });
 
 describe('layerZ', () => {

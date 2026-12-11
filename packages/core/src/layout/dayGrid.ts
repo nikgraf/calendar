@@ -549,8 +549,9 @@ const headOf = (
  * rails in the order they start. A head meets an earlier one only on its
  * way out: that one has to run where this rail starts, and to end later
  * than a head's length before this rail does, or its head has left first.
- * Ranking under those alone keeps the ranks as low as the rails are deep,
- * however many follow one another through the day.
+ * Ranking under those alone keeps the ranks low however many rails follow
+ * one another through the day; only a chain of rails that each end within
+ * a head of the one before takes a rank each.
  */
 const heldOrder = (
   rails: ReadonlyArray<Entry>,

@@ -60,6 +60,13 @@ describe('heldHeadZ', () => {
   it('puts the rail that started first on top, so a head leaving with its rail goes under it', () => {
     expect(heldHeadZ(0)).toBeGreaterThan(heldHeadZ(1));
   });
+
+  it('keeps nine ranks apart: a chain of long events that each start while the last runs', () => {
+    // Every level between the now line (10) and a drag (20).
+    const levels = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((rank) => heldHeadZ(rank));
+    expect(new Set(levels).size).toBe(9);
+    expect(levels).toEqual([...levels].sort((a, b) => b - a));
+  });
 });
 
 describe('layerZ', () => {
