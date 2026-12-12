@@ -115,4 +115,21 @@ describe('month week layout', () => {
     expect(layout.chips).toEqual([]);
     expect(layout.more[2]).toBe(2);
   });
+
+  it('lays out a backlog of thousands on one day without searching a lane for each', () => {
+    // Today's cell lists every overdue and undated task: only the lanes
+    // drawn are searched, the rest is counted.
+    const backlog = Array.from({ length: 30_000 }, (_, index) => ({
+      first: 4,
+      item: `task ${String(index)}`,
+      last: 4,
+    }));
+    const started = performance.now();
+    const layout = monthWeekLayout(backlog, 5);
+    const took = performance.now() - started;
+    expect(layout.chips.map((chip) => chip.item)).toEqual(['task 0', 'task 1', 'task 2', 'task 3']);
+    expect(layout.more).toEqual([0, 0, 0, 0, 29_996, 0, 0]);
+    // A lane per item took seconds here; this takes a few milliseconds.
+    expect(took).toBeLessThan(400);
+  });
 });

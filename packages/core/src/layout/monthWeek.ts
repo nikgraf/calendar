@@ -78,42 +78,50 @@ export const monthWeekLayout = <T>(
   spans: ReadonlyArray<MonthWeekSpan<T>>,
   lanes: number,
 ): MonthWeekLayout<T> => {
-  const taken: Array<Array<boolean>> = [];
-  const placed = spans.map((span): MonthWeekChip<T> => {
-    const columns = Array.from({ length: span.last - span.first + 1 }, (_, i) => span.first + i);
-    let lane = 0;
-    while (columns.some((column) => taken[lane]?.[column] === true)) {
-      lane += 1;
+  // Only the lanes drawn are searched: a day with thousands of items
+  // (a backlog on today) would else take a lane, and a search, for each.
+  const taken = Array.from({ length: Math.max(lanes, 0) }, () =>
+    Array.from({ length: COLUMNS }, () => false),
+  );
+  const columnsOf = (span: MonthWeekSpan<T>) =>
+    Array.from({ length: span.last - span.first + 1 }, (_, index) => span.first + index);
+  const chips: Array<MonthWeekChip<T>> = [];
+  // Per column, the items not drawn.
+  const more = Array.from({ length: COLUMNS }, () => 0);
+  const hide = (span: MonthWeekSpan<T>) => {
+    for (const column of columnsOf(span)) {
+      more[column] = (more[column] ?? 0) + 1;
     }
-    const row = (taken[lane] ??= Array.from({ length: COLUMNS }, () => false));
+  };
+  for (const span of spans) {
+    const columns = columnsOf(span);
+    const lane = taken.findIndex((row) => columns.every((column) => row[column] !== true));
+    const row = taken[lane];
+    if (row === undefined) {
+      hide(span);
+      continue;
+    }
     for (const column of columns) {
       row[column] = true;
     }
-    return { ...span, lane };
-  });
+    chips.push({ ...span, lane });
+  }
 
-  const covers = (chip: MonthWeekChip<T>, column: number) =>
-    chip.first <= column && column <= chip.last;
   // A hidden span makes each of its columns one that says "+N", which
   // takes that column's last lane from the chip there: until nothing moves.
-  const hidden = new Set<MonthWeekChip<T>>(placed.filter((chip) => chip.lane >= lanes));
-  for (let changed = hidden.size > 0; changed;) {
+  const hidden = new Set<MonthWeekChip<T>>();
+  for (let changed = true; changed;) {
     changed = false;
-    for (const chip of placed) {
+    for (const chip of chips) {
       if (hidden.has(chip) || chip.lane !== lanes - 1) {
         continue;
       }
-      if ([...hidden].some((other) => other.first <= chip.last && chip.first <= other.last)) {
+      if (columnsOf(chip).some((column) => (more[column] ?? 0) > 0)) {
         hidden.add(chip);
+        hide(chip);
         changed = true;
       }
     }
   }
-  return {
-    chips: placed.filter((chip) => !hidden.has(chip)),
-    more: Array.from(
-      { length: COLUMNS },
-      (_, column) => [...hidden].filter((chip) => covers(chip, column)).length,
-    ),
-  };
+  return { chips: chips.filter((chip) => !hidden.has(chip)), more };
 };
