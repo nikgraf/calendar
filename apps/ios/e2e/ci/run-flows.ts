@@ -233,7 +233,7 @@ const main = async (): Promise<number> => {
   // The flow the driver died in (or the screen went black in, or the
   // simulator dropped a touch in) stopped halfway: what it had changed (a
   // primary time zone in the app's data, a reminder in the device's
-  // EventKit) would break its own first check. With E2E_APP (ios-e2e) the
+  // EventKit) would break its own first check. With E2E_APP (ios-e2e-shards) the
   // second run starts from an erased simulator with the app installed and
   // set up again, as the first did. The reboot also brings up a fresh
   // SpringBoard and backboardd: a relaunch alone is where the black screen

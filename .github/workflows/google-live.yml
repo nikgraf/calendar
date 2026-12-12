@@ -152,7 +152,7 @@ jobs:
     name: iOS e2e over the real API (Maestro)
     needs: [decide, live-node]
     if: ${{ !cancelled() && needs.decide.outputs.run == 'true' }}
-    # xcode-27 and Xcode 27.2, as in ci.yml's ios-e2e: iOS 27.2 on an
+    # xcode-27 and Xcode 27.2, as in ci.yml's ios-e2e-shards: iOS 27.2 on an
     # iPhone 18 Pro.
     runs-on: xcode-27
     # 27–35 min green (11–14 of them the live flows, which wait on Google);
@@ -162,9 +162,9 @@ jobs:
     env:
       CI: 1
       EXPO_NO_TELEMETRY: 1
-      # The dev variant, as in ci.yml's ios-e2e.
+      # The dev variant, as in ci.yml's ios-e2e-shards.
       APP_VARIANT: development
-      # As in ci.yml's ios-e2e: the image's default Xcode 27.1 has no
+      # As in ci.yml's ios-e2e-shards: the image's default Xcode 27.1 has no
       # iPhone 18 Pro on its runtime.
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       # Pinned + checksum-verified below; keep in step with ci.yml.
@@ -181,7 +181,7 @@ jobs:
       GOOGLE_LIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_LIVE_REFRESH_TOKEN }}
     steps:
       - uses: actions/checkout@v7
-      # First, in the background, as in ci.yml's ios-e2e: the boot overlaps
+      # First, in the background, as in ci.yml's ios-e2e-shards: the boot overlaps
       # the install and the dev client fetch. Booting and installing in one
       # step raced the boot just started — CoreSimulator refused the second
       # boot and three nightlies died before any flow ran.
@@ -249,7 +249,7 @@ jobs:
       - name: Start Metro (live Google)
         working-directory: apps/ios
         env:
-          # Read by app.config.js (see ci.yml's ios-e2e).
+          # Read by app.config.js (see ci.yml's ios-e2e-shards).
           EXPO_RUNTIME_VERSION_PIN: ${{ steps.fingerprint.outputs.hash }}
           # Inlined into this dev bundle at Metro start: the real API signed
           # in as the live account, refreshed with the desktop OAuth client,

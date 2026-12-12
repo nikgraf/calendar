@@ -19,5 +19,5 @@ for (const { line, ok } of judged) {
   process.stdout.write(ok ? `  ok  ${line}\n` : `::error::${line}\n`);
 }
 if (judged.some(({ ok }) => !ok)) {
-  process.exit(1);
+  process.exitCode = 1;
 }
