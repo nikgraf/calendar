@@ -40,8 +40,8 @@ pnpm --filter @calendar/desktop build:llama
 
 ### iPhone simulator
 
-Install the [simulator dev client](docs/distribution.md#simulator-dev-client),
-then run `pnpm --filter @calendar/ios start` to start Metro. To build locally
+Run `pnpm ios:devclient` to install the [simulator dev client](docs/distribution.md#simulator-dev-client),
+then `pnpm --filter @calendar/ios start` to start Metro. To build locally
 with Xcode 27 instead, run `pnpm ios`.
 
 ## Set up Google sign-in

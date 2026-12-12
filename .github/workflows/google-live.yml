@@ -18,10 +18,19 @@ permissions:
   contents: read
   # `gh run list` in the decide job.
   actions: read
+  # `gh api …/pulls/<n>` in the decide job.
+  pull-requests: read
 
+# One run at a time, and every run waits its turn: by default a group
+# holds one pending run and the next one replaces it, so a PR's requested
+# run vanished whenever the nightly or another PR's queued behind it. A
+# queued PR run whose push is no longer the PR's head skips itself in
+# `decide` (the newer push's run is queued too), so queueing every push
+# costs no extra live run.
 concurrency:
   group: google-live
   cancel-in-progress: false
+  queue: max
 
 jobs:
   decide:
@@ -55,9 +64,23 @@ jobs:
       - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # The PR as it is now, not as it was when this run queued. A
+            # failed lookup runs: a wasted run is visible, a skipped one not.
+            now=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.state) \(.head.sha)"') || now=""
+            if [ "$now" = "open $HEAD_SHA" ] || [ -z "$now" ]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "PR #$PR is now '$now', not 'open $HEAD_SHA': closed, or a newer push's run is queued — skipping"
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
