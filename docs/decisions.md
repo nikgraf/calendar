@@ -1379,13 +1379,23 @@ was cut (pruned 2026-11-17).
   the view switcher in a narrow window).
 - **The month view is one scrolling list of weeks** (2026-12-11, #457)
   — on both apps; the title is the month of the third row's Thursday,
-  the arrows and Today align a month's first week, a picked day or new
-  item on screen leaves it in place. The Mac's cells show what fits and
+  the arrows align a month's first week (Today too, see #459), a picked
+  day or new item on screen leaves it in place. The Mac's cells show what fits and
   "+N more" for the rest. Grouping asks the zone once per offset change
   (a month took Hermes 2.9 s). Rejected: a page per month, an endless
   list that re-anchors under a running scroll, CSS scroll snapping
   (Chromium re-snaps to a row it last snapped to). Open: the iPhone's
   header truncates the month's name.
+- **The iPhone's month lists each day's items by title** (2026-12-12,
+  #459) — in lines a week shares, so an event over several days is one
+  bar; a week is 120 pt with five lines (four at larger text) and "+N"
+  for the rest. Nik picked it from four mock-ups. Chips take no taps: a
+  day opens its Day view. Today keeps today's week in view where the
+  screen holds fewer weeks than the month has. Rejected: a day list
+  under the grid, tiny day timelines, a grid that pulls open; a list
+  per cell; chips as targets. Open: on a three-row list a day in a
+  month's last week can rest below the fold; today's backlog is listed
+  one by one.
 
 ## Invitees, contacts and birthdays
 
