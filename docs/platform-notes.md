@@ -689,6 +689,31 @@ Oxlint's rules that fit and why the rest stay off.
   `@effect-diagnostics-next-line` directive is read by the lint, the
   server and the hook; an `oxlint-disable` naming an `effecttsgo/` rule
   hides it from the lint only, and the test fails on one.
+- **A session that starts above the checkouts loads neither.** T3 starts
+  Claude Code and Codex in the workspace folder holding `calendar/` and
+  its worktrees, where no folder is trusted: the repo's plugin and
+  `.codex/hooks.json` never load there. `node
+  scripts/install-agent-tooling.ts` installs both per user, once per
+  machine and again after `scripts/agent-tooling/` or
+  `scripts/agentTooling.ts` changes (a reinstall brings the hook's
+  handler up to date): the plugin in
+  `~/.claude/skills/effect-language-service/` (a user-level plugin loads
+  without trust), whose `launch.ts` starts one relay, and with it one
+  `@effect/tsgo`, for every checkout: the session folder's, its
+  `calendar/`'s, or else the sibling's that changed it last; and the hook
+  in `~/.codex/hooks.json`, whose `hook.ts` runs each touched checkout's
+  own hook. In a session started inside a trusted checkout both run:
+  Codex checks each patch twice (the user hook cannot tell whether the
+  project hook's approval is current, and a report twice beats none),
+  and Claude Code uses one of the two plugins claiming `.ts` and lists
+  the other under `/plugin`'s errors. The user-level plugin starts in
+  every Claude Code session on the machine: outside a calendar workspace
+  it finds no checkout and fails (a language-server error, and no other
+  `.ts` server there); remove `~/.claude/skills/effect-language-service/`
+  on a machine that also works on other TypeScript. Codex runs a user hook only once approved for its
+  current hash: the installer approves it through `codex app-server`
+  (`hooks/list`, then `config/batchWrite` to `hooks.state`, as `/hooks`
+  does), so editing `hooks.json` by hand revokes it.
 - **`useLatest`** (`packages/app-state/src/latest.ts`) exists because
   writing `ref.current = value` during render fails the React Compiler
   rules below.

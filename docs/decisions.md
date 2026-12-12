@@ -406,6 +406,14 @@ was cut (pruned 2026-11-17).
   settings marketplace (absolute path or GitHub fetch); a warm server or
   an MCP bridge for Codex. Open: editors (`effect-tsgo tsc --lsp
   --stdio` as the server).
+- **The agents' Effect checks, installed per user** (2026-12-10, #447) —
+  sessions T3 starts above the checkouts load neither the repo's plugin
+  nor its hook, so
+  `scripts/install-agent-tooling.ts` installs both per user and approves
+  the Codex hook: Claude Code runs one checkout's relay for all of them,
+  Codex each touched checkout's own hook. Rejected: trusting each
+  workspace folder (one per T3 worktree, and Codex still wants the hook
+  approved); copying the scripts out of the repo (they would drift).
 - **Effect's rules beyond the preset** (2026-12-09, #438) — the rules of
   Effect's other presets that hold Effect code to Effect's tools come on
   as errors, `lazy-effect` too (members without arguments are Effect

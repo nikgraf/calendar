@@ -184,7 +184,10 @@ split commits by staging deliberately.
     comes from `vite.config.ts` (`scripts/effectLanguageService.test.ts`
     prints it). Switch an Effect rule off with
     `// @effect-diagnostics-next-line <rule>:off -- <reason>`, never an
-    `oxlint-disable`;
+    `oxlint-disable`. A session that starts above the checkouts (T3's)
+    needs `node scripts/install-agent-tooling.ts` once per machine, and
+    again after `scripts/agent-tooling/` or `scripts/agentTooling.ts`
+    change;
   - add rules in `vite.config.ts`, never with `--deny` flags.
 - `pnpm knip` fails on unreached files, unread exports and undeclared or
   unused dependencies. Delete dead code; an entry point knip cannot see
