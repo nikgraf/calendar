@@ -143,6 +143,13 @@ describe('ci.yml', () => {
     ).toEqual(jobs.filter((job) => job !== 'result' && !releases.includes(job)).toSorted());
   });
 
+  it('runs the result job on a cancelled run too', () => {
+    // Skipped by its condition, a required check counts as passing: a run
+    // cancelled by hand would let its PR merge untested.
+    const condition = /^ {2}result:\n(?:.*\n)*? {4}if: (.*)$/m.exec(text)?.[1];
+    expect(condition).toBe('always()');
+  });
+
   it('has a rule for each job the result job waits for', () => {
     expect(Object.keys(NEEDED).toSorted()).toEqual(
       jobs.filter((job) => job !== 'result' && !releases.includes(job)).toSorted(),

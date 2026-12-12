@@ -505,13 +505,17 @@ jobs:
   # job as passing, so job by job a guard that went wrong looked green,
   # and so did everything when `changes` itself failed and skipped the
   # rest. Require this check rather than the jobs: a job added, renamed or
-  # sharded needs no change to the branch rules. Every job but the
-  # release ones goes into `needs` (scripts/ciResult.test.ts fails
-  # otherwise). Not on a cancelled run: the run that replaced it reports.
+  # sharded needs no change to the branch rules (it replaced the required
+  # "iOS e2e (Maestro, real Reminders)", which the rule had to swap for
+  # it once). Every job but the release ones goes into `needs`
+  # (scripts/ciResult.test.ts fails otherwise). On a cancelled run too:
+  # skipped by its condition, a required check counts as passing, so a run
+  # cancelled by hand would have let its PR merge untested. A cancelled
+  # job fails it; on a commit a newer push superseded, that blocks nothing.
   result:
     name: CI result
     needs: [changes, gate, e2e, e2e-reminders, ios-e2e-shards, package-smoke]
-    if: ${{ !cancelled() }}
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
