@@ -1378,8 +1378,11 @@ Rules a change to the queue keeps (each broke once):
   hides RSVP for Apple events and shows existing guests read-only; the
   desktop also keeps the invitee field in sight, disabled, with a note
   whose "Open Calendar" brings Calendar.app forward
-  (`appleCalendar:open`; nothing opens under the e2e fixture); the
-  mutation layer rejects both. A `reader` calendar opens as a viewer, on
+  (`appleCalendar:open`; given an `eventIdentifier` it opens that event
+  through `ical://ekevent/…`; nothing opens under the e2e fixture); the
+  mutation layer rejects both. An invitation on an Apple calendar is
+  answered in Apple's own UI instead (Invitations awaiting a reply, under
+  Platform seams). A `reader` calendar opens as a viewer, on
   either provider (`writable` guard, `CalendarNotWritableError`; both
   apps also refuse to start a drag there).
 - **Moving between calendars** (`moveEvent`, always the whole series):
@@ -2996,7 +2999,9 @@ gateway carries all of it. Details, limits and the threat model:
   invitation; on another calendar, a coworker's, Google's `self` is that
   calendar's owner) whose own guest entry (the `self` one, else the
   account's address on a row without marks) is still `needsAction` and is
-  not the organizer's; Apple events never (EventKit cannot answer). An
+  not the organizer's, and for an Apple Calendar event whose guest
+  EventKit marks as the current user with a pending reply, on any
+  calendar. An
   all-day one is over at its last day's end on the clock asked for
   (`isOver`, `endsAt`), since its stored end is UTC midnight.
   `loadInvitationEntries` (sync) reads the candidates with
@@ -3006,14 +3011,28 @@ gateway carries all of it. Details, limits and the threat model:
   (`nextOccurrence`, a year and a month ahead), its exceptions left to
   it; an occurrence whose master is not stored stands alone. The
   `getInvitations` rpc (in the primary zone) gives the shown calendars'
-  ones, soonest first, with the titles they overlap
+  ones, with Apple Calendar's read through EventKit for 60 days ahead
+  (`appleInvitations`: a series once, by its soonest occurrence),
+  soonest first, with the titles they overlap
   (`invitationOverlaps`: `blocksTime`, not a copy of the same meeting on
   any calendar). The iPhone draws them as a card under the week strip
   (`apps/ios/src/ui/invitation/`, its modes a reducer), the Mac in the
   Today rail (`InvitationsSection`); both grids draw one paler with an
   envelope (`useAwaitingReply`), and the event sheet and the inspector
   put the answer under the time while it is unanswered. An answer is the
-  `rsvp` op, to `answerEventId`.
+  `rsvp` op, to `answerEventId`. An Apple invitation is answered outside
+  the app (`answersInApp`), since EventKit keeps the reply read-only: the
+  iPhone's "Respond…" presents EventKitUI's `EKEventViewController`
+  (`showEvent` in `solunivo-apple-calendar`, `AppleEventView.swift`: the
+  occurrence with that identifier nearest its start, a day either side,
+  an all-day one by its local midnight), whose buttons have the system
+  send the reply; the Mac's "Answer in Calendar" opens it in Calendar.app
+  (`appleCalendar:open` with its `eventIdentifier` and slot). Both first
+  resolve the occurrence's own identifier at its slot (`eventKitId`),
+  since one changed on its own has a `/RID=` identifier the records never
+  carry, and one moved onto another occurrence's start shares it. The
+  answer comes back as an EventKit change, which repaints the list. Apple
+  invitations are never notified: the system already does.
   The notification pass tells each one as it arrives
   (`invitationNotices.ts`, after the hand-over): `localNotifications.
   invitationCalendars` records the Google calendars whose first full list

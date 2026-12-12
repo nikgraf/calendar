@@ -484,6 +484,26 @@ iCloud or Exchange source.
   `UnsupportedForProviderError`.
 - **Exchange** drops the URL field, which is why an Exchange calendar
   cannot be a mirror destination.
+- **The user's reply is read-only** (`EKParticipant.participantStatus`,
+  like every attendee field): an app cannot answer an invitation through
+  EventKit. On iOS, EventKitUI's `EKEventViewController` shows Apple's
+  Accept / Maybe / Decline for an invitation and the system sends the
+  reply through the calendar's account; the app hears it as an
+  `EKEventStoreChanged`. AppKit has no such view. On the iOS 27.2
+  simulator (local source, 2026-12-11) the app's `showEvent` presents it
+  over an event sheet in a navigation controller, filled in a moment
+  later, and it closes by Done or a swipe down and opens again;
+  `allowsEditing = false` still offers Delete Event. Its invitation
+  buttons need a server calendar, so they are unprobed: an invitation on
+  an iCloud calendar on a device is the check.
+- **Opening one event in Calendar.app (macOS)**: `open
+  "ical://ekevent/<eventIdentifier>?method=show&options=more"` brings
+  Calendar forward on that event, its details open. Probed on this repo's
+  macOS 27 Mac on 2026-12-11 with a throwaway event in a local calendar,
+  watched by Nik: the full `eventIdentifier` (`<store id>:<item id>`)
+  works; `calendarItemExternalIdentifier` only brings Calendar forward
+  (checked twice, the second time from another week). A series' link
+  opens its first occurrence: every occurrence shares the identifier.
 
 ## Testing conventions
 

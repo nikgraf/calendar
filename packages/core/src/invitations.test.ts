@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  answersInApp,
+  appleInvitations,
   awaitsReply,
   endsAt,
   invitationKey,
@@ -95,7 +97,7 @@ describe('awaitsReply', () => {
     expect(awaitsReply(both, { accountEmail: ME, primary: false })).toBe(false);
   });
 
-  it('is over once answered, and never for an organizer, a cancelled or an Apple event', () => {
+  it('is over once answered, and never for an organizer or a cancelled event', () => {
     for (const status of ['accepted', 'declined', 'tentative'] as const) {
       expect(awaitsReply(event('sync', 2, { attendees: [anna, guest(status)] }), mine)).toBe(false);
     }
@@ -117,15 +119,6 @@ describe('awaitsReply', () => {
         mine,
       ),
     ).toBe(false);
-    expect(
-      awaitsReply(
-        event('apple', 2, {
-          accountId: APPLE_CALENDAR_ACCOUNT_ID,
-          attendees: [anna, guest('needsAction')],
-        }),
-        mine,
-      ),
-    ).toBe(false);
     expect(awaitsReply(event('alone', 2), mine)).toBe(false);
   });
 });
@@ -138,6 +131,57 @@ const trip = (startDate: string, endDate: string) =>
     startDate,
     startUtc: Date.parse(`${startDate}T00:00:00Z`),
   });
+
+const apple = (id: string, startOffsetH: number, overrides: Partial<EventRecord> = {}) =>
+  event(id, startOffsetH, {
+    accountId: APPLE_CALENDAR_ACCOUNT_ID,
+    attendees: [anna, guest('needsAction')],
+    calendarId: 'icloud-work',
+    ...overrides,
+  });
+
+describe('invitations on an Apple calendar', () => {
+  const notPrimary = { accountEmail: undefined, primary: false };
+
+  it('await a reply by EventKit’s mark alone, on any calendar, and are answered outside the app', () => {
+    expect(awaitsReply(apple('meet', 2), notPrimary)).toBe(true);
+    expect(answersInApp(apple('meet', 2))).toBe(false);
+    expect(answersInApp(event('google', 2))).toBe(true);
+    // No marked guest: nothing is the user's, whatever the addresses.
+    expect(
+      awaitsReply(
+        apple('meet', 2, {
+          attendees: [anna, Attendee.make({ email: ME, responseStatus: 'needsAction' })],
+        }),
+        { accountEmail: ME, primary: false },
+      ),
+    ).toBe(false);
+    expect(
+      awaitsReply(apple('meet', 2, { attendees: [anna, guest('accepted')] }), notPrimary),
+    ).toBe(false);
+  });
+
+  it('list a series once, by its soonest occurrence not over, answered by the series', () => {
+    const listed = appleInvitations(
+      [
+        apple('series__3', 50, { originalStartUtc: 3, recurringEventId: 'series' }),
+        apple('series__1', -5, { originalStartUtc: 1, recurringEventId: 'series' }),
+        apple('series__2', 26, { originalStartUtc: 2, recurringEventId: 'series' }),
+        apple('single', 4),
+        apple('answered', 3, { attendees: [anna, guest('declined')] }),
+        event('google', 1, { attendees: [anna, guest('needsAction')] }),
+      ],
+      now,
+      'UTC',
+    );
+    expect(listed.map((invitation) => [invitation.answerEventId, invitation.event.id])).toEqual([
+      ['single', 'single'],
+      ['series', 'series__2'],
+    ]);
+    expect(listed.map((invitation) => invitation.repeats)).toEqual([false, true]);
+    expect(listed[0]?.organizer).toBe('Anna Lee');
+  });
+});
 
 describe('isOver', () => {
   it('ends an all-day event at midnight after its last day on the given clock', () => {

@@ -532,8 +532,9 @@ export class AppBackendRpcs extends RpcGroup.make(
     success: Schema.Array(EventRecord),
   }),
   /**
-   * The invitations awaiting the user's reply on the accounts' primary
-   * Google calendars, when shown, soonest first (`loadInvitations`): a
+   * The invitations awaiting the user's reply on shown calendars, soonest
+   * first (`loadInvitations`): Google's on the accounts' primary calendars,
+   * Apple Calendar's on any (answered in Apple's UI). A
    * series once, by its next occurrence, with the titles of what each
    * collides with. An all-day one is over at the end of its day in
    * `timeZone` (the primary zone).

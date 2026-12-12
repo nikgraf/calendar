@@ -3,8 +3,8 @@ import {
   appleCalendarClientFrom,
   type AppleCalendarClientShape,
 } from '@calendar/apple-calendar';
-import type { BridgeTransport } from '@calendar/core';
-import { Layer } from 'effect';
+import type { BridgeTransport, EventRecord } from '@calendar/core';
+import { Effect, Layer } from 'effect';
 import { loadAppleCalendarModule } from '../modules/solunivo-apple-calendar/index.ts';
 
 /**
@@ -32,3 +32,42 @@ export const iosAppleCalendarLayer: Layer.Layer<AppleCalendarClient> = Layer.suc
   AppleCalendarClient,
   iosAppleCalendarClient,
 );
+
+/** Whether this build can show Apple's event view (one built before it cannot). */
+export const canShowAppleEvent = native?.showEvent !== undefined;
+
+/** How Apple's event view closed; `unavailable` on a build without it. */
+export type AppleEventViewOutcome = 'deleted' | 'done' | 'missing' | 'responded' | 'unavailable';
+
+/**
+ * Apple's own view of an Apple Calendar event (EventKitUI), where an
+ * invitation on an Apple calendar is answered: EventKit cannot write the
+ * user's reply, and the system sends it through the calendar's account.
+ * The answer comes back as an EventKit change, like an edit in Calendar.
+ */
+export const showAppleEvent = async (
+  event: Pick<EventRecord, 'id' | 'originalStartUtc' | 'recurringEventId' | 'startUtc'>,
+): Promise<AppleEventViewOutcome> => {
+  const show = native?.showEvent;
+  if (!show) {
+    return 'unavailable';
+  }
+  const seriesId = event.recurringEventId;
+  if (seriesId === undefined) {
+    return show(event.id, null).catch((): AppleEventViewOutcome => 'missing');
+  }
+  // An occurrence's EventKit identifier is its series' (`appleEventRecordId`),
+  // one changed on its own has one of its own: read it at its slot, so one
+  // moved onto another occurrence's start opens as itself.
+  const slot = event.originalStartUtc;
+  const eventKitId =
+    slot === undefined
+      ? seriesId
+      : await Effect.runPromise(
+          iosAppleCalendarClient.eventKitId({ id: seriesId, originalStartUtc: slot }).pipe(
+            Effect.map((id) => id ?? seriesId),
+            Effect.orElseSucceed(() => seriesId),
+          ),
+        );
+  return show(eventKitId, event.startUtc).catch((): AppleEventViewOutcome => 'missing');
+};
