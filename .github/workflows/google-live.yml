@@ -26,7 +26,9 @@ permissions:
 # run vanished whenever the nightly or another PR's queued behind it. A
 # queued PR run whose push is no longer the PR's head skips itself in
 # `decide` while the PR still carries the label (the newer push's run is
-# queued too), so queueing every push costs no extra live run.
+# queued too). Once the label is off, every run still queued for the PR
+# runs: the one asked for, and any older one queued behind it — a rare
+# extra run, never a lost one.
 concurrency:
   group: google-live
   cancel-in-progress: false
@@ -74,8 +76,10 @@ jobs:
             # state, its head and whether it still carries the label. A
             # newer head skips only while the label is on, since then that
             # push queued its own run; with the label taken off before the
-            # push (as the docs advise) this run is the only one. A failed
-            # lookup runs: a wasted run is visible, a skipped one not.
+            # push (as the docs advise) the new head queued none, so this
+            # run covers the request (an older run still queued runs too).
+            # A failed lookup runs: a wasted run is visible, a skipped one
+            # not.
             now=$(gh api "repos/$REPO/pulls/$PR" \
               --jq '"\(.state) \(.head.sha) \(any(.labels[]; .name == "google-live"))"') || now=""
             read -r state head labelled <<< "$now"
