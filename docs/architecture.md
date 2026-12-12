@@ -1973,7 +1973,8 @@ iOS uses a `FlatList` with fixed row heights).
   month's first row, also for the month it already titles. Today does
   too (`alignDay`), but where the screen is too short for the month (the
   iPhone's rows hold five weeks, a short Mac window fewer) it goes as
-  far down as keeps today's week in view; the iPhone's list does the
+  far down as keeps today's week in view, never past where the month
+  keeps the title; a reveal stops there too. The iPhone's list does the
   same for the day it opens on, once it knows its height. A
   picked day, a new item or a draft `reveal`: the list stays when the
   day's week is on screen, the day keeping the focus (so a picked Jan 1

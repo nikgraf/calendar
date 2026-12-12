@@ -94,7 +94,7 @@ const GLIDE_ROWS = 12;
  * How the view was sent to a day: `align` (the arrows) puts its month's
  * first week on top; `alignDay` (Today, the day the view opens on) does
  * too, but on a screen too short for the month it goes as far down as
- * keeps the day's week in view; `reveal` (a picked day, a new item, a
+ * keeps the day's week in view while the month keeps the title; `reveal` (a picked day, a new item, a
  * draft) moves the list only when that day's week is not on screen.
  */
 export type MonthJumpKind = 'align' | 'alignDay' | 'reveal';
@@ -131,8 +131,18 @@ export const monthScrollJump = (
   const yearMonth = Temporal.PlainYearMonth.from(day);
   const rowFor = (listBase: Temporal.PlainDate): number => {
     const monthRow = monthScrollRow(listBase, yearMonth);
+    if (how === 'align') {
+      return monthRow;
+    }
     const weekRow = Math.floor(listBase.until(day).days / 7);
-    return how === 'align' ? monthRow : Math.max(monthRow, weekRow - rowsInView + 1);
+    let row = Math.max(monthRow, weekRow - rowsInView + 1);
+    // Never past where the month keeps the title (three rows, a last week
+    // whose Thursday is the next month's): the list would rest under the
+    // day's month with the next one in view and never retitle on a scroll.
+    while (row > monthRow && !monthAtScroll(listBase, row).equals(yearMonth)) {
+      row -= 1;
+    }
+    return row;
   };
   if (!monthScrollFits(base, yearMonth, rowsInView)) {
     const rebuilt = monthScrollBase(yearMonth.toPlainDate({ day: 1 }));

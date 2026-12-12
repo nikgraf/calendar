@@ -166,6 +166,19 @@ describe('month scroll', () => {
       kind: 'glide',
       row: august,
     });
+    // Three rows: Sep 29's week is September's fifth, and with it last the
+    // third row's Thursday is Oct 1, so October would take the title and
+    // the list would never say so. It stops a row short, where September
+    // still has the title; a revealed day does too.
+    const september = monthScrollRow(base, month('2026-09'));
+    for (const how of ['alignDay', 'reveal'] as const) {
+      expect(monthScrollJump(base, day('2026-09-29'), how, september + 9, 3)).toEqual({
+        kind: 'glide',
+        row: september + 1,
+      });
+    }
+    expect(monthAtScroll(base, september + 1).toString()).toBe('2026-09');
+    expect(monthAtScroll(base, september + 2).toString()).toBe('2026-10');
     // A rebuilt list keeps the day in view too.
     const far = monthScrollJump(base, day('2040-03-31'), 'alignDay', august, 4);
     expect(far.kind).toBe('rebuild');
