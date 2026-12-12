@@ -131,9 +131,27 @@ const compare = (base: string): ReadonlyArray<Compared> | undefined => {
   }
 };
 
+/**
+ * Whether this checkout's install is not the one its lockfile describes (a
+ * rebase or a pull moved the lockfile): the branch side counts native
+ * packages by the versions installed, the base by a fresh install. pnpm
+ * keeps the lockfile it installed from in node_modules/.pnpm/lock.yaml:
+ * pnpm-lock.yaml's last YAML document, byte for byte.
+ */
+const installIsStale = (root: string): boolean => {
+  try {
+    const lockfile = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8');
+    const installed = readFileSync(join(root, 'node_modules/.pnpm/lock.yaml'), 'utf8');
+    return lockfile.slice(lockfile.lastIndexOf('\n---\n') + '\n---\n'.length) !== installed;
+  } catch {
+    return false;
+  }
+};
+
 const report = (
   base: string,
   compared: ReadonlyArray<Compared>,
+  stale: boolean,
 ): { readonly moved: boolean; readonly text: string } => {
   const moved = compared.filter(({ base: before, head: after }) => before.hash !== after.hash);
 
@@ -178,6 +196,13 @@ const report = (
         ]
       : ['CI reuses the e2e build, and merging into main ships as an OTA update.']),
     '',
+    ...(stale
+      ? [
+          "> This checkout's install does not match `pnpm-lock.yaml`, and this branch was " +
+            'fingerprinted with it: run `pnpm install` and compare again.',
+          '',
+        ]
+      : []),
   ].join('\n');
 
   return { moved: moved.length > 0, text };
@@ -196,7 +221,8 @@ if (parsed.kind === 'refused') {
     process.stderr.write('::error::could not fingerprint both sides (the output above says why)\n');
     process.exitCode = 1;
   } else {
-    const { moved, text } = report(base, compared);
+    const root = run('git', ['rev-parse', '--show-toplevel'], app).trim();
+    const { moved, text } = report(base, compared, installIsStale(root));
     process.stdout.write(text);
     if (parsed.summary !== undefined) {
       appendFileSync(parsed.summary, text);

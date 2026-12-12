@@ -115,7 +115,8 @@ describe('diffSources', () => {
     const head = {
       hash: 'head',
       sources: [
-        source('expoConfig', 'a1', ['expoConfig']),
+        // Generated contents go by their id: an app config change.
+        source('expoConfig', 'a2', ['expoConfig']),
         source('modules/solunivo-geo/ios', 'b2', ['expoAutolinkingIos']),
         // A source two reasons hold is listed with each once.
         source('../../node_modules/expo-maps', 'd1', [
@@ -132,6 +133,7 @@ describe('diffSources', () => {
         reasons: ['expoAutolinkingIos', 'expoConfigPlugins'],
       },
       { change: 'removed', name: '../../node_modules/llama.rn', reasons: ['rncoreAutolinkingIos'] },
+      { change: 'changed', name: 'expoConfig', reasons: ['expoConfig'] },
       { change: 'changed', name: 'modules/solunivo-geo/ios', reasons: ['expoAutolinkingIos'] },
     ]);
   });

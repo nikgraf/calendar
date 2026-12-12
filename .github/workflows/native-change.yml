@@ -46,7 +46,7 @@ jobs:
           node e2e/ci/fingerprint-diff.ts HEAD^1
           --summary "$GITHUB_STEP_SUMMARY" --output "$GITHUB_OUTPUT"
       # The issues API, not `gh pr edit`: that one also reads the PR's
-      # projects, which this token may not. Dependabot's PRs get a read-only
+      # projects, which this token may not. A fork's PR gets a read-only
       # token: the summary still says it, the label stays as it was.
       - name: Label the PR
         env:
