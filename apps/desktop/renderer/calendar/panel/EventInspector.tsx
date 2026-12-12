@@ -178,7 +178,10 @@ export function EventInspector({
               className="w-full"
               data-testid="inspector-open-calendar"
               onClick={() =>
-                void window.calendarBridge.appleCalendarOpen(event.recurringEventId ?? event.id)
+                void window.calendarBridge.appleCalendarOpen(
+                  event.recurringEventId ?? event.id,
+                  event.originalStartUtc,
+                )
               }
               variant="primary"
             >

@@ -1,5 +1,11 @@
+import {
+  appleDetachedId,
+  makeFakeAppleCalendarClient,
+  unavailableAppleCalendarClient,
+} from '@calendar/apple-calendar';
+import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
-import { calendarOpenArgs } from './calendarLink.ts';
+import { calendarOpenArgs, occurrenceId } from './calendarLink.ts';
 
 const link = (id: string) => [`ical://ekevent/${id}?method=show&options=more`];
 const bare = ['-b', 'com.apple.iCal'];
@@ -25,5 +31,67 @@ describe('calendarOpenArgs', () => {
     }
     expect(calendarOpenArgs(undefined)).toEqual(bare);
     expect(calendarOpenArgs(42)).toEqual(bare);
+  });
+});
+
+describe('occurrenceId', () => {
+  const HOUR = 3_600_000;
+  const first = Date.UTC(2026, 6, 6, 9);
+  const slot = first + 7 * 24 * HOUR;
+  const weekly = () =>
+    makeFakeAppleCalendarClient({
+      calendars: [
+        {
+          allowsModifications: true,
+          id: 'cal-work',
+          isDefault: true,
+          sourceTitle: 'iCloud',
+          sourceType: 'calDAV',
+          title: 'Work',
+          type: 'calDAV',
+        },
+      ],
+      events: [
+        {
+          event: {
+            calendarId: 'cal-work',
+            endUtc: first + HOUR,
+            hasRecurrence: true,
+            id: 'ek-series',
+            isAllDay: false,
+            isDetached: false,
+            occurrenceStartUtc: first,
+            startUtc: first,
+            status: 'confirmed',
+            timeZone: 'UTC',
+            title: 'Standup',
+            updatedAt: 1,
+          },
+          recurrence: ['RRULE:FREQ=WEEKLY;COUNT=6'],
+        },
+      ],
+    }).client;
+
+  it("opens an occurrence moved on its own by its own identifier, not the series'", async () => {
+    const client = weekly();
+    // The organizer moved one occurrence: EventKit detaches it.
+    await Effect.runPromise(
+      client.update({
+        changes: { endUtc: slot + 3 * HOUR, startUtc: slot + 2 * HOUR },
+        ref: { id: 'ek-series', originalStartUtc: slot },
+        span: 'thisEvent',
+      }),
+    );
+    expect(await occurrenceId(client, 'ek-series', slot)).toBe(appleDetachedId('ek-series', slot));
+    // One the rule draws, and a single event, keep the identifier given.
+    expect(await occurrenceId(client, 'ek-series', first)).toBe('ek-series');
+    expect(await occurrenceId(client, 'ek-single', undefined)).toBe('ek-single');
+  });
+
+  it('keeps the identifier given when the occurrence is gone or EventKit cannot be read', async () => {
+    expect(await occurrenceId(weekly(), 'ek-series', slot + 1)).toBe('ek-series');
+    expect(await occurrenceId(unavailableAppleCalendarClient('test'), 'ek-series', slot)).toBe(
+      'ek-series',
+    );
   });
 });

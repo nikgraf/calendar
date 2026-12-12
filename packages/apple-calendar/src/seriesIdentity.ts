@@ -95,6 +95,25 @@ export const withSeriesIdentity = (
     );
   };
 
+  /** The occurrence at `slot` as EventKit names it (`occurrence`'s reach). */
+  const atSlot = ({
+    id,
+    originalStartUtc: slot,
+  }: {
+    readonly id: string;
+    readonly originalStartUtc: number;
+  }): Effect.Effect<AppleEventJson | undefined, AppleCalendarError> =>
+    Effect.gen(function* () {
+      const seriesId = appleSeriesId(id);
+      return (
+        (yield* around(slot)).find(
+          (event) =>
+            event.occurrenceStartUtc === slot &&
+            (event.id === seriesId || isChangedAt(event, seriesId, slot)),
+        ) ?? (yield* guessed(seriesId, slot))
+      );
+    });
+
   return {
     ...bridge,
     create: (params) => Effect.map(bridge.create(params), underSeriesId),
@@ -106,19 +125,11 @@ export const withSeriesIdentity = (
             bridge.delete({ ref: found, span }),
           );
     },
+    eventKitId: (ref) => Effect.map(atSlot(ref), (found) => found?.id),
     events: (range) => Effect.map(bridge.events(range), (events) => events.map(underSeriesId)),
     move: (params) => Effect.map(bridge.move(params), underSeriesId),
-    occurrence: ({ id, originalStartUtc: slot }) =>
-      Effect.gen(function* () {
-        const seriesId = appleSeriesId(id);
-        const found =
-          (yield* around(slot)).find(
-            (event) =>
-              event.occurrenceStartUtc === slot &&
-              (event.id === seriesId || isChangedAt(event, seriesId, slot)),
-          ) ?? (yield* guessed(seriesId, slot));
-        return found === undefined ? undefined : underSeriesId(found);
-      }),
+    occurrence: (ref) =>
+      Effect.map(atSlot(ref), (found) => (found === undefined ? undefined : underSeriesId(found))),
     series: ({ id }) =>
       Effect.map(bridge.series({ id }), ({ first, rules }) => ({
         first: underSeriesId(first),

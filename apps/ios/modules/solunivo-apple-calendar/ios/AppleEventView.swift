@@ -62,9 +62,15 @@ final class AppleEventView: NSObject, EKEventViewDelegate, UIAdaptivePresentatio
 
   private func find(eventId: String, startUtc: Double?) -> EKEvent? {
     if let startUtc {
-      // A day either side: an all-day occurrence's start is midnight here,
-      // the app's is UTC midnight. The nearest of the series' occurrences.
+      // The nearest of the series' occurrences, a day either side. An
+      // all-day one starts at its date's midnight here, the app's at that
+      // date's UTC midnight: compared at the local one, or east of UTC+12
+      // the next day's would be nearer.
       let start = Date(timeIntervalSince1970: startUtc / 1000)
+      let day = Self.localMidnight(ofUTCDate: start)
+      let distance = { (event: EKEvent) in
+        abs(event.startDate.timeIntervalSince(event.isAllDay ? day : start))
+      }
       let predicate = store.predicateForEvents(
         withStart: start.addingTimeInterval(-86_400), end: start.addingTimeInterval(86_400),
         calendars: nil)
@@ -72,12 +78,20 @@ final class AppleEventView: NSObject, EKEventViewDelegate, UIAdaptivePresentatio
       // `<series id>/RID=<n>`; the app names it by its series.
       let nearest = store.events(matching: predicate)
         .filter { $0.eventIdentifier == eventId || $0.eventIdentifier.hasPrefix(eventId + "/RID=") }
-        .min { abs($0.startDate.timeIntervalSince(start)) < abs($1.startDate.timeIntervalSince(start)) }
+        .min { distance($0) < distance($1) }
       if let nearest {
         return nearest
       }
     }
     return store.event(withIdentifier: eventId)
+  }
+
+  /// Midnight here of the date `instant` falls on in UTC.
+  private static func localMidnight(ofUTCDate instant: Date) -> Date {
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = .gmt
+    return Calendar.current.date(from: utc.dateComponents([.year, .month, .day], from: instant))
+      ?? instant
   }
 
   private func finish(_ outcome: String) {

@@ -1,3 +1,6 @@
+import type { AppleCalendarClientShape } from '@calendar/apple-calendar';
+import { Effect } from 'effect';
+
 /**
  * EventKit's `eventIdentifier`, `<calendar store id>:<item id>`, whose item
  * part is the invitation's own UID (`…@google.com`, a long Exchange hex) or
@@ -17,3 +20,23 @@ export const calendarOpenArgs = (eventId: unknown): ReadonlyArray<string> =>
   typeof eventId === 'string' && EVENT_IDENTIFIER.test(eventId)
     ? [`ical://ekevent/${eventId}?method=show&options=more`]
     : ['-b', 'com.apple.iCal'];
+
+/**
+ * The EventKit identifier Calendar.app opens `eventId`'s occurrence at
+ * `slot` by: an occurrence changed on its own has one of its own
+ * (`eventKitId`), which the app's records never carry. `eventId` itself
+ * without a slot, or when the read finds nothing or fails.
+ */
+export const occurrenceId = (
+  client: Pick<AppleCalendarClientShape, 'eventKitId'>,
+  eventId: unknown,
+  slot: unknown,
+): Promise<unknown> =>
+  typeof eventId === 'string' && typeof slot === 'number'
+    ? Effect.runPromise(
+        client.eventKitId({ id: eventId, originalStartUtc: slot }).pipe(
+          Effect.map((id) => id ?? eventId),
+          Effect.orElseSucceed(() => eventId),
+        ),
+      )
+    : Promise.resolve(eventId);

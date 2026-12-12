@@ -14,7 +14,8 @@ contextBridge.exposeInMainWorld('calendarBridge', {
   agentsState: () => ipcRenderer.invoke('agents:state'),
   agentsUpdate: (id: string, changes: unknown) => ipcRenderer.invoke('agents:update', id, changes),
   /** Brings Calendar.app forward (false under the e2e fixture, which opens nothing). */
-  appleCalendarOpen: (eventId?: string) => ipcRenderer.invoke('appleCalendar:open', eventId),
+  appleCalendarOpen: (eventId?: string, originalStartUtc?: number) =>
+    ipcRenderer.invoke('appleCalendar:open', eventId, originalStartUtc),
   appleCalendarStatus: () => ipcRenderer.invoke('appleCalendar:status'),
   /** The Create lesson's or the Assistant's Download button: the person agrees, the download starts. */
   assistantDownload: () => ipcRenderer.invoke('assistant:download'),

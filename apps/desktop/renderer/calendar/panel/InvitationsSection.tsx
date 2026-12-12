@@ -84,7 +84,10 @@ export function InvitationsSection({
                   className="mt-2 w-full"
                   data-testid="invitation-open-calendar"
                   onClick={() =>
-                    void window.calendarBridge.appleCalendarOpen(invitation.answerEventId)
+                    void window.calendarBridge.appleCalendarOpen(
+                      invitation.answerEventId,
+                      invitation.event.originalStartUtc,
+                    )
                   }
                   size="sm"
                   variant="raised"

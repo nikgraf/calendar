@@ -84,12 +84,13 @@ declare global {
         id: string,
         changes: { name?: string; policy?: AgentPolicy },
       ) => Promise<AgentView | undefined>;
-      /** Brings Calendar.app forward; false when nothing opened (the e2e fixture). */
       /**
        * Brings Calendar.app forward; given an event's EventKit identifier,
-       * opens that event there (a series: its first occurrence).
+       * opens that event there (a series: its first occurrence), and with
+       * an occurrence's slot the occurrence there, changed on its own too.
+       * False when nothing opened (the e2e fixture).
        */
-      appleCalendarOpen: (eventId?: string) => Promise<boolean>;
+      appleCalendarOpen: (eventId?: string, originalStartUtc?: number) => Promise<boolean>;
       appleCalendarStatus: () => Promise<string>;
       /** The person agrees to the Assistant's model: its download starts. */
       assistantDownload: () => Promise<void>;
