@@ -1,4 +1,4 @@
-import { type BridgeTransport, bridgeMessage, changesFromSubscription } from '@calendar/core';
+import { type BridgeTransport, invokeAndDecode, changesFromSubscription } from '@calendar/core';
 import { Context, Effect, Schema, Stream } from 'effect';
 import {
   ListListsResult,
@@ -121,9 +121,10 @@ export const makeRemindersClient = (
     result: Schema.Codec<A, I>,
     params?: Record<string, unknown>,
   ): Effect.Effect<A, RemindersError> =>
-    Effect.tryPromise({
-      catch: (error): RemindersError => {
-        const message = bridgeMessage(error instanceof Error ? error.message : String(error));
+    invokeAndDecode(
+      () => invoke(method, params),
+      result,
+      (message): RemindersError => {
         // The native sides prefix access failures (see RemindersBridgeError)
         // so they surface as the typed error the sync engine acts on.
         if (message.startsWith('accessDenied: ')) {
@@ -147,15 +148,7 @@ export const makeRemindersClient = (
         }
         return RemindersRequestError.make({ message, method });
       },
-      try: () => invoke(method, params),
-    }).pipe(
-      Effect.flatMap((raw) =>
-        Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError((error) =>
-            RemindersRequestError.make({ message: `bad response: ${String(error)}`, method }),
-          ),
-        ),
-      ),
+      (message) => RemindersRequestError.make({ message, method }),
     );
 
   return {

@@ -1,3 +1,4 @@
+import type { SqlError } from 'effect/sql/SqlError';
 import { createHash } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import {
@@ -8,7 +9,7 @@ import {
   type SettingsImportSummary,
 } from '@calendar/core';
 import { SETTINGS_DOCUMENT_KEYS } from '@calendar/db';
-import { Effect } from 'effect';
+import { Effect, Semaphore } from 'effect';
 import { type AppVariant, variantNames } from './variantNames.ts';
 
 /**
@@ -90,17 +91,22 @@ export interface SettingsFileFs {
   readonly writeTextAtomic: (path: string, text: string) => void;
 }
 
-export interface SettingsFileDeps {
+export interface SettingsFileDeps<Services = never> {
   readonly debounceMs?: number;
-  readonly exportDocument: () => Promise<SettingsDocument>;
+  readonly exportDocument: Effect.Effect<SettingsDocument, SqlError, Services>;
   readonly fs: SettingsFileFs;
-  readonly importDocument: (document: SettingsDocument) => Promise<SettingsImportSummary>;
+  readonly importDocument: (
+    document: SettingsDocument,
+  ) => Effect.Effect<SettingsImportSummary, SqlError, Services>;
   readonly log?: (message: string, meta?: Record<string, unknown>) => void;
   readonly now?: () => number;
   /** How often the file is re-checked without a watcher event. */
   readonly pollMs?: number;
-  readonly readLastApplied: () => Promise<SettingsFileApplied | null>;
-  readonly writeLastApplied: (applied: SettingsFileApplied) => Promise<void>;
+  readonly readLastApplied: Effect.Effect<SettingsFileApplied | null, SqlError, Services>;
+  readonly run: <Value>(task: Effect.Effect<Value, SqlError, Services>) => Promise<Value>;
+  readonly writeLastApplied: (
+    applied: SettingsFileApplied,
+  ) => Effect.Effect<void, SqlError, Services>;
 }
 
 export interface SettingsFileStatus {
@@ -135,7 +141,10 @@ export interface SettingsFileSync {
   readonly writeBack: () => Promise<void>;
 }
 
-export const makeSettingsFileSync = (path: string, deps: SettingsFileDeps): SettingsFileSync => {
+export const makeSettingsFileSync = <Services>(
+  path: string,
+  deps: SettingsFileDeps<Services>,
+): SettingsFileSync => {
   const debounceMs = deps.debounceMs ?? 300;
   const pollMs = deps.pollMs ?? 5000;
   const now = deps.now ?? (() => Date.now());
@@ -154,14 +163,9 @@ export const makeSettingsFileSync = (path: string, deps: SettingsFileDeps): Sett
   let pollTimer: NodeJS.Timeout | null = null;
   let applyTimer: NodeJS.Timeout | null = null;
   let writeTimer: NodeJS.Timeout | null = null;
-  // Every disk/backend operation runs on this chain so an apply and a
-  // write-back never interleave.
-  let chain: Promise<void> = Promise.resolve();
-  const enqueue = (task: () => Promise<void>): Promise<void> => {
-    const next = chain.then(task, task);
-    chain = next.catch(() => {});
-    return next;
-  };
+  const gate = Semaphore.makeUnsafe(1);
+  const enqueue = (task: Effect.Effect<void, SqlError, Services>) =>
+    deps.run(gate.withPermits(1)(task));
 
   let status: SettingsFileStatus = { exists: false, path };
   const listeners = new Set<(status: SettingsFileStatus) => void>();
@@ -182,99 +186,102 @@ export const makeSettingsFileSync = (path: string, deps: SettingsFileDeps): Sett
     });
   };
 
-  const recordApplied = async (hash: string) => {
-    lastApplied = hash;
-    const appliedAt = now();
-    await deps.writeLastApplied({ appliedAt, hash });
-    update({ exists: true, lastAppliedAt: appliedAt });
-  };
-
-  const applyText = async (text: string) => {
-    const hash = settingsTextHash(text);
-    const parsed = await Effect.runPromise(
-      parseSettingsDocument(text).pipe(
-        Effect.match({
-          onFailure: (error): { readonly error: string } => ({ error: error.message }),
-          onSuccess: (document): { readonly document: SettingsDocument } => ({ document }),
-        }),
-      ),
-    );
-    if ('error' in parsed) {
-      log('settings file not applied', { error: parsed.error });
-      // The hash is not recorded: the next good save still applies.
-      update({ exists: true }, parsed.error);
-      return;
-    }
-    try {
-      const summary = await deps.importDocument(parsed.document);
-      log('settings file applied', { ...summary });
-      await recordApplied(hash);
-    } catch (error) {
-      log('settings file import failed', { error: String(error) });
-      update({ exists: true }, String(error));
-    }
-  };
-
-  const applyFromDisk = () =>
-    enqueue(async () => {
-      if (stopped) {
-        return;
-      }
-      const text = deps.fs.readText(path);
-      if (text === null) {
-        update({ exists: false });
-        return;
-      }
-      const hash = settingsTextHash(text);
-      if (hash === lastApplied) {
-        update({ exists: true });
-        return;
-      }
-      await applyText(text);
-    });
-
-  const writeBack = () =>
-    enqueue(async () => {
-      if (stopped) {
-        return;
-      }
-      const text = deps.fs.readText(path);
-      if (text === null) {
-        update({ exists: false });
-        return;
-      }
-      if (settingsTextHash(text) !== lastApplied) {
-        // An edit on disk we have not applied wins over what we would
-        // write; its import re-triggers the write-back.
-        await applyText(text);
-        return;
-      }
-      const document = await deps.exportDocument();
-      // A save that landed while the export ran must not be overwritten:
-      // the watcher's callback is still queued behind this task and would
-      // only see our replacement. Take the edit instead; its import
-      // re-triggers the write-back.
-      const latest = deps.fs.readText(path);
-      if (latest === null) {
-        update({ exists: false });
-        return;
-      }
-      if (latest !== text) {
-        await applyText(latest);
-        return;
-      }
-      const merged = mergeSettingsDocument(text, document);
-      if (merged === text) {
-        return;
-      }
-      const mergedHash = settingsTextHash(merged);
-      // Set before the rename so the watcher's event finds it known.
-      lastApplied = mergedHash;
-      deps.fs.writeTextAtomic(deps.fs.realPath(path), merged);
+  const recordApplied = (hash: string) =>
+    Effect.gen(function* () {
+      lastApplied = hash;
       const appliedAt = now();
-      await deps.writeLastApplied({ appliedAt, hash: mergedHash });
+      yield* deps.writeLastApplied({ appliedAt, hash });
       update({ exists: true, lastAppliedAt: appliedAt });
     });
+
+  const applyText = (text: string) =>
+    Effect.gen(function* () {
+      const hash = settingsTextHash(text);
+      const parsed = yield* Effect.result(parseSettingsDocument(text));
+      if (parsed._tag === 'Failure') {
+        log('settings file not applied', { error: parsed.failure.message });
+        // The hash is not recorded: the next good save still applies.
+        update({ exists: true }, parsed.failure.message);
+        return;
+      }
+      yield* Effect.gen(function* () {
+        const summary = yield* deps.importDocument(parsed.success);
+        log('settings file applied', { ...summary });
+        yield* recordApplied(hash);
+      }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            log('settings file import failed', { error: String(cause) });
+            update({ exists: true }, String(cause));
+          }),
+        ),
+      );
+    });
+
+  const applyFromDisk = () =>
+    enqueue(
+      Effect.gen(function* () {
+        if (stopped) {
+          return;
+        }
+        const text = deps.fs.readText(path);
+        if (text === null) {
+          update({ exists: false });
+          return;
+        }
+        const hash = settingsTextHash(text);
+        if (hash === lastApplied) {
+          update({ exists: true });
+          return;
+        }
+        yield* applyText(text);
+      }),
+    );
+
+  const writeBack = () =>
+    enqueue(
+      Effect.gen(function* () {
+        if (stopped) {
+          return;
+        }
+        const text = deps.fs.readText(path);
+        if (text === null) {
+          update({ exists: false });
+          return;
+        }
+        if (settingsTextHash(text) !== lastApplied) {
+          // An edit on disk we have not applied wins over what we would
+          // write; its import re-triggers the write-back.
+          yield* applyText(text);
+          return;
+        }
+        const document = yield* deps.exportDocument;
+        // A save that landed while the export ran must not be overwritten:
+        // the watcher's callback is still queued behind this task and would
+        // only see our replacement. Take the edit instead; its import
+        // re-triggers the write-back.
+        const latest = deps.fs.readText(path);
+        if (latest === null) {
+          update({ exists: false });
+          return;
+        }
+        if (latest !== text) {
+          yield* applyText(latest);
+          return;
+        }
+        const merged = mergeSettingsDocument(text, document);
+        if (merged === text) {
+          return;
+        }
+        const mergedHash = settingsTextHash(merged);
+        // Set before the rename so the watcher's event finds it known.
+        lastApplied = mergedHash;
+        deps.fs.writeTextAtomic(deps.fs.realPath(path), merged);
+        const appliedAt = now();
+        yield* deps.writeLastApplied({ appliedAt, hash: mergedHash });
+        update({ exists: true, lastAppliedAt: appliedAt });
+      }),
+    );
 
   const onWatchEvent = (expected: string) => (file: string | null) => {
     if (file !== null && file !== expected) {
@@ -368,31 +375,34 @@ export const makeSettingsFileSync = (path: string, deps: SettingsFileDeps): Sett
     applyFromDisk,
     checkNow,
     createFromState: () =>
-      enqueue(async () => {
-        if (stopped) {
-          return;
-        }
-        const text = formatSettingsDocument(await deps.exportDocument());
-        const existing = deps.fs.readText(path);
-        if (existing !== null) {
-          // Appeared while the export ran (another app instance, a sync
-          // client): apply it rather than replace it.
-          await applyText(existing);
+      enqueue(
+        Effect.gen(function* () {
+          if (stopped) {
+            return;
+          }
+          const document = yield* deps.exportDocument;
+          const text = formatSettingsDocument(document);
+          const existing = deps.fs.readText(path);
+          if (existing !== null) {
+            // Appeared while the export ran (another app instance, a sync
+            // client): apply it rather than replace it.
+            yield* applyText(existing);
+            ensureWatchers();
+            return;
+          }
+          const hash = settingsTextHash(text);
+          lastApplied = hash;
+          deps.fs.mkdir(dir);
+          // A dangling symlink at the path: create its target, keep the link.
+          const target = deps.fs.realPath(path);
+          deps.fs.mkdir(dirname(target));
+          deps.fs.writeTextAtomic(target, text);
+          const appliedAt = now();
+          yield* deps.writeLastApplied({ appliedAt, hash });
+          update({ exists: true, lastAppliedAt: appliedAt });
           ensureWatchers();
-          return;
-        }
-        const hash = settingsTextHash(text);
-        lastApplied = hash;
-        deps.fs.mkdir(dir);
-        // A dangling symlink at the path: create its target, keep the link.
-        const target = deps.fs.realPath(path);
-        deps.fs.mkdir(dirname(target));
-        deps.fs.writeTextAtomic(target, text);
-        const appliedAt = now();
-        await deps.writeLastApplied({ appliedAt, hash });
-        update({ exists: true, lastAppliedAt: appliedAt });
-        ensureWatchers();
-      }),
+        }),
+      ),
     onInvalidation: (keys) => {
       if (keys.some((key) => SETTINGS_FILE_TRIGGER_KEYS.has(key))) {
         scheduleWriteBack();
@@ -400,7 +410,7 @@ export const makeSettingsFileSync = (path: string, deps: SettingsFileDeps): Sett
     },
     onPlatformChange: scheduleWriteBack,
     start: async () => {
-      const applied = await deps.readLastApplied();
+      const applied = await deps.run(deps.readLastApplied);
       lastApplied = applied?.hash ?? null;
       if (applied) {
         update({ exists: status.exists, lastAppliedAt: applied.appliedAt });

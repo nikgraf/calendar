@@ -37,22 +37,20 @@ const broadcast = (status: SettingsFileStatus) => {
 export const startSettingsFile = (host: BackendHost): void => {
   const path = settingsFilePath({ env: process.env, home: homedir(), variant: APP_VARIANT });
   const sync = makeSettingsFileSync(path, {
-    exportDocument: () => host.run(buildSettingsDocument),
+    exportDocument: buildSettingsDocument,
     fs: nodeSettingsFileFs,
-    importDocument: (document) => host.run(importSettings(document)),
+    importDocument: importSettings,
     log: (message, meta) => console.log(`[settings-file] ${message}`, meta ?? ''),
-    readLastApplied: () =>
-      host.run(
-        Effect.map(
-          Effect.flatMap(DeviceSettingsRepo, (repo) => repo.get(SETTINGS_FILE_KEY)),
-          (raw): SettingsFileApplied | null => {
-            const decoded = decodeApplied(raw);
-            return decoded._tag === 'Some' ? decoded.value : null;
-          },
-        ),
-      ),
+    readLastApplied: Effect.map(
+      Effect.flatMap(DeviceSettingsRepo, (repo) => repo.get(SETTINGS_FILE_KEY)),
+      (raw): SettingsFileApplied | null => {
+        const decoded = decodeApplied(raw);
+        return decoded._tag === 'Some' ? decoded.value : null;
+      },
+    ),
+    run: host.run,
     writeLastApplied: (applied) =>
-      host.run(Effect.flatMap(DeviceSettingsRepo, (repo) => repo.set(SETTINGS_FILE_KEY, applied))),
+      Effect.flatMap(DeviceSettingsRepo, (repo) => repo.set(SETTINGS_FILE_KEY, applied)),
   });
   sync.subscribeStatus(broadcast);
 

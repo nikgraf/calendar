@@ -137,9 +137,11 @@ describe('findSlotsFor (the model-free half)', () => {
     const own = busyEvent(atWallClock(tomorrow, 9), atWallClock(tomorrow, 10));
     const other = busyEvent(atWallClock(tomorrow, 10), atWallClock(tomorrow, 11));
     const backend = backendWith(() => Effect.succeed([own, other]));
-    expect(await findSlotsFor(backend, constraints, TZ)).toEqual([]);
+    expect(await Effect.runPromise(findSlotsFor(backend, constraints, TZ))).toEqual([]);
     expect(
-      await findSlotsFor(backend, constraints, TZ, { exclude: (event) => event.id === own.id }),
+      await Effect.runPromise(
+        findSlotsFor(backend, constraints, TZ, { exclude: (event) => event.id === own.id }),
+      ),
     ).toEqual([{ date: tomorrow.toString(), endTime: '10:00', startTime: '09:00' }]);
   });
 
@@ -157,10 +159,12 @@ describe('findSlotsFor (the model-free half)', () => {
       attendees: [Attendee.make({ email: 'ME@example.com', responseStatus: 'declined' })],
     });
     expect(
-      await findSlotsFor(
-        backendWith(() => Effect.succeed([declined])),
-        constraints,
-        TZ,
+      await Effect.runPromise(
+        findSlotsFor(
+          backendWith(() => Effect.succeed([declined])),
+          constraints,
+          TZ,
+        ),
       ),
     ).toEqual([{ date: tomorrow.toString(), endTime: '10:00', startTime: '09:00' }]);
   });

@@ -76,17 +76,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const refreshPermissions = useCallback(async () => {
     const version = ++refreshVersion.current;
-    const [contactsStatus, remindersStatus, calendarStatus] = await Promise.all([
-      Effect.runPromise(
-        iosContactsClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
+    const check = <Status, Failure>(status: Effect.Effect<Status, Failure>) =>
+      status.pipe(Effect.orElseSucceed(() => 'Could not check access.'));
+    const [contactsStatus, remindersStatus, calendarStatus] = await Effect.runPromise(
+      Effect.all(
+        [
+          check(iosContactsClient.status),
+          check(iosRemindersClient.status),
+          check(iosAppleCalendarClient.status),
+        ],
+        { concurrency: 'unbounded' },
       ),
-      Effect.runPromise(
-        iosRemindersClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
-      ),
-      Effect.runPromise(
-        iosAppleCalendarClient.status.pipe(Effect.orElseSucceed(() => 'Could not check access.')),
-      ),
-    ]);
+    );
     if (version === refreshVersion.current) {
       setContacts(contactsStatus);
       setReminders(remindersStatus);

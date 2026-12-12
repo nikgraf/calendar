@@ -63,3 +63,10 @@ Custom protocols must declare `supportsNotifications` and forward
 `serialization.codecFor`. The [desktop transport](../packages/sync/src/rpcDuplex.ts)
 uses newline-delimited JSON. Track each request's client until `Exit` and
 broadcast notifications to all clients.
+
+## Execution boundaries
+
+Keep workflows as Effects. Adapt native Promises once with `Effect.tryPromise`
+and run the workflow at the UI or host boundary. For in-process requests,
+provide the managed runtime's `contextEffect` so caller interruption reaches
+the handler. Keep long-lived workers in the service layer's scope instead.

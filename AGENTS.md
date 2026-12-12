@@ -116,3 +116,4 @@ Shared packages export TypeScript source. No separate build is needed.
 - [Distribution](docs/distribution.md): builds, signing, updates, previews and the website.
 - [Agent gateway](docs/agent-gateway.md): CLI, MCP and permissions.
 - [Decisions](docs/decisions.md): why the project works this way.
+- Keep Effects composable until the execution boundary. Wrap third-party Promises at the adapter. Do not run an Effect as a Promise to wrap it back into an Effect.

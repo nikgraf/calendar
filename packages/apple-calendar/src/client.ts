@@ -1,4 +1,4 @@
-import { type BridgeTransport, bridgeMessage, changesFromSubscription } from '@calendar/core';
+import { type BridgeTransport, invokeAndDecode, changesFromSubscription } from '@calendar/core';
 import { Context, Effect, Schema, Stream } from 'effect';
 import {
   AppleCalendarAccessError,
@@ -179,9 +179,10 @@ export const makeAppleCalendarBridge = (
     result: Schema.Codec<A, I>,
     params?: Record<string, unknown>,
   ): Effect.Effect<A, AppleCalendarError> =>
-    Effect.tryPromise({
-      catch: (error): AppleCalendarError => {
-        const message = bridgeMessage(error instanceof Error ? error.message : String(error));
+    invokeAndDecode(
+      () => invoke(method, params),
+      result,
+      (message): AppleCalendarError => {
         if (message.startsWith('accessDenied: ')) {
           const status = message.slice('accessDenied: '.length);
           // The bridge checks the same lagging status before every read and
@@ -203,15 +204,7 @@ export const makeAppleCalendarBridge = (
         }
         return AppleCalendarRequestError.make({ message, method });
       },
-      try: () => invoke(method, params),
-    }).pipe(
-      Effect.flatMap((raw) =>
-        Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError((error) =>
-            AppleCalendarRequestError.make({ message: `bad response: ${String(error)}`, method }),
-          ),
-        ),
-      ),
+      (message) => AppleCalendarRequestError.make({ message, method }),
     );
 
   return {

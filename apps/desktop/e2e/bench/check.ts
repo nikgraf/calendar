@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import type { QuickAddResult, RefineResult, ReminderChange } from '@calendar/ai';
 import {
   alertMinutesOf,
@@ -193,8 +194,8 @@ export const applyResult = async (
   let guests = previous?.guests ?? [];
   let choices = previous?.choices ?? [];
   if (item.kind === 'event' && (invite.length > 0 || uninvite.length > 0)) {
-    const found = await resolveInvitees(invite, (name) =>
-      Promise.resolve(contactsNamed(name, book)),
+    const found = await Effect.runPromise(
+      resolveInvitees(invite, (name) => Effect.succeed(contactsNamed(name, book))),
     );
     const applied = applyGuestChange(guests, choices, {
       ...found,
