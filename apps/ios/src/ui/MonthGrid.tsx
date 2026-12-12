@@ -11,6 +11,7 @@ import {
   monthAtScroll,
   monthCellLabel,
   monthScrollBase,
+  type MonthJumpKind,
   monthScrollJump,
   monthScrollRow,
   monthScrollWeek,
@@ -181,11 +182,13 @@ export function MonthGrid({
     }
   };
 
-  const jumpTo = useEffectEvent(() => {
+  /** Sends the list to the focused day: as the last jump asks, or for the day it opened on. */
+  const jumpTo = useEffectEvent((opening: boolean) => {
+    const how: MonthJumpKind = opening ? 'alignDay' : jump.kind;
     const rowsInView = Math.max(1, Math.floor(viewHeight / ROW_HEIGHT));
     // Where the list will rest: a glide's end while one runs.
     const resting = glidingTo.current === null ? position.current : glidingTo.current / ROW_HEIGHT;
-    const target = monthScrollJump(base, focused, jump.kind, resting, rowsInView);
+    const target = monthScrollJump(base, focused, how, resting, rowsInView);
     if (target.kind === 'stay') {
       // The day is on screen there: the list stays, and the day keeps the
       // focus, its month the title, until a scroll brings another month
@@ -210,7 +213,7 @@ export function MonthGrid({
     }
     glidingTo.current = offset;
     listRef.current?.scrollToOffset({
-      animated: target.kind === 'glide' && !reduceMotion,
+      animated: !opening && target.kind === 'glide' && !reduceMotion,
       offset,
     });
   });
@@ -218,9 +221,18 @@ export function MonthGrid({
   useEffect(() => {
     if (jump.count !== handledJump.current) {
       handledJump.current = jump.count;
-      jumpTo();
+      jumpTo(false);
     }
   }, [jump.count]);
+  // The list opens on the month's first week before it knows its height.
+  // Once it does, a screen too short for the month goes on to the week of
+  // the day it opened on, at once: nothing was shown to glide from.
+  const measured = viewHeight > 0;
+  useEffect(() => {
+    if (measured) {
+      jumpTo(true);
+    }
+  }, [measured]);
 
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offset = nativeEvent.contentOffset.y;

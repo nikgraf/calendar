@@ -18,9 +18,10 @@ export type { CalendarViewKind } from '@calendar/core';
 
 /**
  * The view was sent to the focused day, the `count`-th time: `align` (the
- * arrows, Today) puts its month's first week on top of the month list;
- * `reveal` (a picked day, a new item, a draft) moves it only when that
- * day's week is not on screen.
+ * arrows) puts its month's first week on top of the month list;
+ * `alignDay` (Today) does too, as far as a short screen keeps the day's
+ * week in view; `reveal` (a picked day, a new item, a draft) moves it
+ * only when that day's week is not on screen.
  */
 export interface MonthJump {
   readonly count: number;
@@ -221,7 +222,7 @@ export const useCalendarNavigation = ({
     setFocused(Temporal.Now.plainDateISO(timeZone));
     setWeekWindowStart(null);
     setSlide(NO_SLIDE);
-    setJump((current) => ({ count: current.count + 1, kind: 'align' }));
+    setJump((current) => ({ count: current.count + 1, kind: 'alignDay' }));
   }, [timeZone]);
 
   /**

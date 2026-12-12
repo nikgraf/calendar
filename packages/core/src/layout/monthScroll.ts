@@ -91,17 +91,19 @@ export const monthCellChips = (
 const GLIDE_ROWS = 12;
 
 /**
- * How the view was sent to a day: `align` (the arrows, Today) puts its
- * month's first week on top; `reveal` (a picked day, a new item, a draft)
- * moves the list only when that day's week is not on screen.
+ * How the view was sent to a day: `align` (the arrows) puts its month's
+ * first week on top; `alignDay` (Today, the day the view opens on) does
+ * too, but on a screen too short for the month it goes as far down as
+ * keeps the day's week in view; `reveal` (a picked day, a new item, a
+ * draft) moves the list only when that day's week is not on screen.
  */
-export type MonthJumpKind = 'align' | 'reveal';
+export type MonthJumpKind = 'align' | 'alignDay' | 'reveal';
 
 /**
  * How the list goes to a day the view was sent to: it stays when a
  * `reveal`'s day is on screen already, glides to the month's first row
- * (or, for a reveal on a short screen, the row that keeps the day in view)
- * when that is near, lands there at once when it is far, and is rebuilt
+ * (or, on a short screen for all but `align`, the row that keeps the day
+ * in view) when that is near, lands there at once when it is far, and is rebuilt
  * around the month when the list does not reach it.
  */
 export type MonthScrollJump =
@@ -123,13 +125,14 @@ export const monthScrollJump = (
   if (how === 'reveal' && dayRow >= top && dayRow < top + rowsInView) {
     return { kind: 'stay' };
   }
-  // A reveal on a screen too short for the whole month keeps the day's
-  // week in view: it goes as far as the month's first row allows.
+  // On a screen too short for the whole month, a day the view was sent to
+  // stays in view: the list goes as far as the month's first row allows.
+  // The arrows name a month, not a day: they keep its first week on top.
   const yearMonth = Temporal.PlainYearMonth.from(day);
   const rowFor = (listBase: Temporal.PlainDate): number => {
     const monthRow = monthScrollRow(listBase, yearMonth);
     const weekRow = Math.floor(listBase.until(day).days / 7);
-    return how === 'reveal' ? Math.max(monthRow, weekRow - rowsInView + 1) : monthRow;
+    return how === 'align' ? monthRow : Math.max(monthRow, weekRow - rowsInView + 1);
   };
   if (!monthScrollFits(base, yearMonth, rowsInView)) {
     const rebuilt = monthScrollBase(yearMonth.toPlainDate({ day: 1 }));
