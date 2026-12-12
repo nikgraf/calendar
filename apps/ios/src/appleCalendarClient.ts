@@ -4,7 +4,7 @@ import {
   type AppleCalendarClientShape,
 } from '@calendar/apple-calendar';
 import type { BridgeTransport, EventRecord } from '@calendar/core';
-import { Layer } from 'effect';
+import { Effect, Layer } from 'effect';
 import { loadAppleCalendarModule } from '../modules/solunivo-apple-calendar/index.ts';
 
 /**
@@ -45,16 +45,29 @@ export type AppleEventViewOutcome = 'deleted' | 'done' | 'missing' | 'responded'
  * user's reply, and the system sends it through the calendar's account.
  * The answer comes back as an EventKit change, like an edit in Calendar.
  */
-export const showAppleEvent = (
-  event: Pick<EventRecord, 'id' | 'recurringEventId' | 'startUtc'>,
+export const showAppleEvent = async (
+  event: Pick<EventRecord, 'id' | 'originalStartUtc' | 'recurringEventId' | 'startUtc'>,
 ): Promise<AppleEventViewOutcome> => {
   const show = native?.showEvent;
   if (!show) {
-    return Promise.resolve('unavailable');
+    return 'unavailable';
   }
-  // EventKit's eventIdentifier is the series' for an occurrence (`appleEventRecordId`).
-  return show(
-    event.recurringEventId ?? event.id,
-    event.recurringEventId === undefined ? null : event.startUtc,
-  ).catch((): AppleEventViewOutcome => 'missing');
+  const seriesId = event.recurringEventId;
+  if (seriesId === undefined) {
+    return show(event.id, null).catch((): AppleEventViewOutcome => 'missing');
+  }
+  // An occurrence's EventKit identifier is its series' (`appleEventRecordId`),
+  // one changed on its own has one of its own: read it at its slot, so one
+  // moved onto another occurrence's start opens as itself.
+  const slot = event.originalStartUtc;
+  const eventKitId =
+    slot === undefined
+      ? seriesId
+      : await Effect.runPromise(
+          iosAppleCalendarClient.eventKitId({ id: seriesId, originalStartUtc: slot }).pipe(
+            Effect.map((id) => id ?? seriesId),
+            Effect.orElseSucceed(() => seriesId),
+          ),
+        );
+  return show(eventKitId, event.startUtc).catch((): AppleEventViewOutcome => 'missing');
 };

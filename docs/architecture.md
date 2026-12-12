@@ -3024,12 +3024,13 @@ gateway carries all of it. Details, limits and the threat model:
   the app (`answersInApp`), since EventKit keeps the reply read-only: the
   iPhone's "Respond…" presents EventKitUI's `EKEventViewController`
   (`showEvent` in `solunivo-apple-calendar`, `AppleEventView.swift`: the
-  occurrence nearest its start, a day either side, an all-day one by its
-  local midnight), whose buttons have the system send the reply; the
-  Mac's "Answer in Calendar" opens it in Calendar.app (`appleCalendar:open`
-  with its `eventIdentifier` and slot: main resolves the occurrence's own
-  identifier, `eventKitId`, since one changed on its own has a `/RID=`
-  identifier the records never carry). The
+  occurrence with that identifier nearest its start, a day either side,
+  an all-day one by its local midnight), whose buttons have the system
+  send the reply; the Mac's "Answer in Calendar" opens it in Calendar.app
+  (`appleCalendar:open` with its `eventIdentifier` and slot). Both first
+  resolve the occurrence's own identifier at its slot (`eventKitId`),
+  since one changed on its own has a `/RID=` identifier the records never
+  carry, and one moved onto another occurrence's start shares it. The
   answer comes back as an EventKit change, which repaints the list. Apple
   invitations are never notified: the system already does.
   The notification pass tells each one as it arrives

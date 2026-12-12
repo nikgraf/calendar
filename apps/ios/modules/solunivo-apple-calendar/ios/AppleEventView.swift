@@ -20,7 +20,9 @@ final class AppleEventView: NSObject, EKEventViewDelegate, UIAdaptivePresentatio
 
   /// Presents the event with EventKit's `eventId`; for an occurrence of a
   /// series the one starting at `startUtc` (milliseconds), which the
-  /// identifier alone does not pick. False when it is not found or nothing
+  /// identifier alone does not pick. For an occurrence changed on its own
+  /// the app passes that one's `<series id>/RID=<n>` (`eventKitId`), so one
+  /// moved onto another occurrence's start is told from it. False when it is not found or nothing
   /// can present it. `done` hears how it closed: `responded` (an answer
   /// went out), `deleted`, or `done`.
   static func show(
@@ -74,24 +76,28 @@ final class AppleEventView: NSObject, EKEventViewDelegate, UIAdaptivePresentatio
       let predicate = store.predicateForEvents(
         withStart: start.addingTimeInterval(-86_400), end: start.addingTimeInterval(86_400),
         calendars: nil)
-      // An occurrence changed on its own has an identifier of its own,
-      // `<series id>/RID=<n>`; the app names it by its series.
-      let nearest = store.events(matching: predicate)
-        .filter { $0.eventIdentifier == eventId || $0.eventIdentifier.hasPrefix(eventId + "/RID=") }
-        .min { distance($0) < distance($1) }
-      if let nearest {
+      let around = store.events(matching: predicate)
+      let exact = around.filter { $0.eventIdentifier == eventId }
+      // Given its series' id when that read found nothing: then any of the
+      // series' occurrences, one changed on its own included.
+      let candidates =
+        exact.isEmpty ? around.filter { $0.eventIdentifier.hasPrefix(eventId + "/RID=") } : exact
+      if let nearest = candidates.min(by: { distance($0) < distance($1) }) {
         return nearest
       }
     }
     return store.event(withIdentifier: eventId)
   }
 
-  /// Midnight here of the date `instant` falls on in UTC.
+  /// Midnight here of the date `instant` falls on in UTC. Both calendars
+  /// Gregorian: `Calendar.current` may be another (Buddhist, Japanese),
+  /// which would read the year as its own.
   private static func localMidnight(ofUTCDate instant: Date) -> Date {
     var utc = Calendar(identifier: .gregorian)
     utc.timeZone = .gmt
-    return Calendar.current.date(from: utc.dateComponents([.year, .month, .day], from: instant))
-      ?? instant
+    var local = Calendar(identifier: .gregorian)
+    local.timeZone = .current
+    return local.date(from: utc.dateComponents([.year, .month, .day], from: instant)) ?? instant
   }
 
   private func finish(_ outcome: String) {
