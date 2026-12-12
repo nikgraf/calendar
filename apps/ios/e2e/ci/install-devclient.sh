@@ -34,7 +34,9 @@ if [ -z "$UDID" ]; then
   # boot hands its simulator over the way a CI job reads it, as a line
   # in $GITHUB_ENV.
   handover=$(mktemp)
-  GITHUB_ENV="$handover" bash e2e/ci/prepare-simulator.sh boot
+  # Without CI: with it set, boot switches the Mac's firewall off, which
+  # only a runner may do.
+  env -u CI GITHUB_ENV="$handover" bash e2e/ci/prepare-simulator.sh boot
   UDID=$(sed -n 's/^SIMULATOR_UDID=//p' "$handover")
   rm -f "$handover"
 fi
