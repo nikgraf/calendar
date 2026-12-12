@@ -1,9 +1,8 @@
 import { type MonthJump, type MonthWeeks, useLatest, useShadedWeekdays } from '@calendar/app-state';
 import {
-  BIRTHDAY_ACCENT,
   type BirthdayOccurrence,
+  birthdayChipLabel,
   calendarTaskKey,
-  eventIdentity,
   type EventRecord,
   groupByDate,
   groupEventsByDay,
@@ -12,13 +11,16 @@ import {
   monthAtScroll,
   monthCellLabel,
   monthScrollBase,
+  type MonthJumpKind,
   monthScrollJump,
   monthScrollRow,
   monthScrollWeek,
   monthScrollWindow,
   partitionCalendarTasks,
   taskCalendarDate,
+  taskChipLabel,
   type TaskRecord,
+  taskRepeats,
   Temporal,
 } from '@calendar/core';
 import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
@@ -27,33 +29,50 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
+  type StyleProp,
   StyleSheet,
   Text,
+  type TextStyle,
+  useWindowDimensions,
   View,
-  type ViewStyle,
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from './theme.ts';
+import {
+  blockTitle,
+  BOX_FONT_SCALE,
+  type ThemeColors,
+  useEventColors,
+  useStyles,
+  useTheme,
+} from './theme.ts';
+import { type WeekChip, weekChips } from './monthWeekChips.ts';
 
-const MAX_DOTS = 4;
-/** A week's height: the day number and a row of dots, with room around them. */
-const ROW_HEIGHT = 60;
+/** A week's height: the day number and five lines of chips at the default text size. */
+const ROW_HEIGHT = 120;
+/** Where a week's first line of chips starts, under the day numbers. */
+const CHIPS_TOP = 29;
+/** A chip's height at the default text size; it grows with the text, up to `BOX_FONT_SCALE`. */
+const CHIP_HEIGHT = 15;
+const CHIP_GAP = 2;
 /** Every row in the list, by index: what the list virtualizes over. */
 const ROWS = Array.from({ length: MONTH_SCROLL_ROWS }, (_, index) => index);
 
-// A cell's dots: the day's events, then birthdays, then tasks. Events
-// lead the rest
-// because they carry the calendar's color and are what the grid showed
-// before; there is no "+N more" here, so a day full of tasks must not
-// push them out. Dots are read-only summaries — the cell opens the day,
+// A week's chips (`monthWeekChips.ts`) are read-only summaries: a cell is
+// too narrow for a target of its own per chip, so the cell opens the day,
 // where the full chips with toggle and editor live.
-type Dot = { readonly key: string; readonly style: ViewStyle };
+
+/** A share of the week's width, for a chip's left edge and its width. */
+const columns = (count: number): `${number}%` => `${(count * 100) / 7}%`;
 
 /** What every row reads, grouped once for the days the navigation loads. */
 interface MonthData {
   readonly birthdaysByDay: ReadonlyMap<string, ReadonlyArray<BirthdayOccurrence>>;
+  /** A chip's height at the current text size. */
+  readonly chipHeight: number;
   readonly colorOf: (event: EventRecord) => string;
   readonly eventsByDay: ReadonlyMap<string, ReadonlyArray<EventRecord>>;
+  /** The lines of chips a week has room for. */
+  readonly lanes: number;
   readonly listColorOf: (task: TaskRecord) => string | undefined;
   /** The month the title names: the days outside it are dimmed. */
   readonly month: Temporal.PlainYearMonth;
@@ -98,7 +117,7 @@ export function MonthGrid({
   onShowMonth: (month: Temporal.PlainYearMonth) => void;
   /** The weeks on screen changed (the navigation places a new item against them). */
   onWeeks: (weeks: MonthWeeks) => void;
-  /** Open tasks due before today; dotted on today's cell, not on their past day. */
+  /** Open tasks due before today; listed on today's cell, not on their past day. */
   overdue: ReadonlyArray<TaskRecord>;
   tasks: ReadonlyArray<TaskRecord>;
   timeZone: string;
@@ -106,6 +125,14 @@ export function MonthGrid({
 }) {
   const styles = useStyles(makeStyles);
   const reduceMotion = useReducedMotion();
+  // The chips' text stops growing at BOX_FONT_SCALE, and their boxes grow
+  // with it: a larger text size shows fewer lines, never cut ones.
+  const { fontScale } = useWindowDimensions();
+  const chipHeight = Math.round(CHIP_HEIGHT * Math.min(fontScale, BOX_FONT_SCALE));
+  const lanes = Math.max(
+    0,
+    Math.floor((ROW_HEIGHT - CHIPS_TOP - CHIP_GAP) / (chipHeight + CHIP_GAP)),
+  );
   const month = Temporal.PlainYearMonth.from(focused);
   const monthKey = month.toString();
 
@@ -155,11 +182,13 @@ export function MonthGrid({
     }
   };
 
-  const jumpTo = useEffectEvent(() => {
+  /** Sends the list to the focused day: as the last jump asks, or for the day it opened on. */
+  const jumpTo = useEffectEvent((opening: boolean) => {
+    const how: MonthJumpKind = opening ? 'alignDay' : jump.kind;
     const rowsInView = Math.max(1, Math.floor(viewHeight / ROW_HEIGHT));
     // Where the list will rest: a glide's end while one runs.
     const resting = glidingTo.current === null ? position.current : glidingTo.current / ROW_HEIGHT;
-    const target = monthScrollJump(base, focused, jump.kind, resting, rowsInView);
+    const target = monthScrollJump(base, focused, how, resting, rowsInView);
     if (target.kind === 'stay') {
       // The day is on screen there: the list stays, and the day keeps the
       // focus, its month the title, until a scroll brings another month
@@ -184,7 +213,7 @@ export function MonthGrid({
     }
     glidingTo.current = offset;
     listRef.current?.scrollToOffset({
-      animated: target.kind === 'glide' && !reduceMotion,
+      animated: !opening && target.kind === 'glide' && !reduceMotion,
       offset,
     });
   });
@@ -192,9 +221,18 @@ export function MonthGrid({
   useEffect(() => {
     if (jump.count !== handledJump.current) {
       handledJump.current = jump.count;
-      jumpTo();
+      jumpTo(false);
     }
   }, [jump.count]);
+  // The list opens on the month's first week before it knows its height.
+  // Once it does, a screen too short for the month goes on to the week of
+  // the day it opened on, at once: nothing was shown to glide from.
+  const measured = viewHeight > 0;
+  useEffect(() => {
+    if (measured) {
+      jumpTo(true);
+    }
+  }, [measured]);
 
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offset = nativeEvent.contentOffset.y;
@@ -247,15 +285,28 @@ export function MonthGrid({
   const data: MonthData = useMemo(
     () => ({
       birthdaysByDay,
+      chipHeight,
       colorOf,
       eventsByDay,
+      lanes,
       listColorOf,
       month: Temporal.PlainYearMonth.from(monthKey),
       onSelectDay: selectDay,
       today: todayIso,
       ...taskData,
     }),
-    [birthdaysByDay, colorOf, eventsByDay, listColorOf, monthKey, selectDay, taskData, todayIso],
+    [
+      birthdaysByDay,
+      chipHeight,
+      colorOf,
+      eventsByDay,
+      lanes,
+      listColorOf,
+      monthKey,
+      selectDay,
+      taskData,
+      todayIso,
+    ],
   );
 
   return (
@@ -272,7 +323,7 @@ export function MonthGrid({
         decelerationRate="fast"
         extraData={data}
         getItemLayout={(_, index) => ({ index, length: ROW_HEIGHT, offset: ROW_HEIGHT * index })}
-        initialNumToRender={14}
+        initialNumToRender={8}
         initialScrollIndex={list.row}
         key={base.toString()}
         keyExtractor={String}
@@ -301,57 +352,24 @@ export function MonthGrid({
 }
 
 const WeekRow = memo(function WeekRow({ data, monday }: { data: MonthData; monday: string }) {
-  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const shaded = useShadedWeekdays();
   const first = Temporal.PlainDate.from(monday);
 
-  // An outlined ring, like the lane's task checkbox: a task is not a
-  // calendar color. The ring takes the Reminders list color where the lane
-  // draws that accent; Google lists stay neutral. Done tasks fade; an
-  // overdue task on today's cell rings red like its chip.
-  const taskDot = (task: TaskRecord): ViewStyle => ({
-    backgroundColor: 'transparent',
-    borderColor:
-      task.status === 'completed'
-        ? colors['text-secondary']
-        : data.overdueKeys.has(calendarTaskKey(task))
-          ? colors.danger
-          : (data.listColorOf(task) ?? colors['text-secondary']),
-    borderWidth: 1,
-  });
+  const { chips, days, more } = weekChips(first, data, data.lanes);
+  const slot = data.chipHeight + CHIP_GAP;
 
   return (
     <View style={styles.weekRow}>
-      {Array.from({ length: 7 }, (_, index) => {
-        const date = first.add({ days: index });
-        const iso = date.toString();
-        const isToday = iso === data.today;
+      {days.map(({ birthdays, date, events, iso, isToday, tasks }) => {
         const inMonth = date.month === data.month.month && date.year === data.month.year;
-        const dayEvents = data.eventsByDay.get(iso) ?? [];
-        const dayBirthdays = data.birthdaysByDay.get(iso) ?? [];
-        const dayTasks = (isToday ? data.todayTasks : []).concat(data.tasksByDay.get(iso) ?? []);
         const weekend = isShadedDay(shaded, date);
-        const dots: Array<Dot> = [
-          ...dayEvents.map((event) => ({
-            key: eventIdentity(event),
-            style: { backgroundColor: data.colorOf(event) },
-          })),
-          ...dayBirthdays.map((birthday) => ({
-            key: `birthday:${birthday.record.id}`,
-            style: styles.birthdayDot,
-          })),
-          ...dayTasks.map((task) => ({
-            key: calendarTaskKey(task),
-            style: taskDot(task),
-          })),
-        ];
         return (
           <Pressable
             accessibilityLabel={monthCellLabel(date, {
-              birthdays: dayBirthdays.length,
-              events: dayEvents.length,
-              tasks: dayTasks.length,
+              birthdays: birthdays.length,
+              events: events.length,
+              tasks: tasks.length,
             })}
             accessibilityRole="button"
             key={iso}
@@ -371,22 +389,211 @@ const WeekRow = memo(function WeekRow({ data, monday }: { data: MonthData; monda
                 {date.day}
               </Text>
             </View>
-            <View style={styles.dotsRow}>
-              {dots.slice(0, MAX_DOTS).map((dot) => (
-                <View key={dot.key} style={[styles.dot, dot.style]} />
-              ))}
-            </View>
           </Pressable>
         );
       })}
+      {/* Over the cells and out of the way of their taps; VoiceOver reads
+          a cell's counts and opens the day, not a column's cut titles. */}
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+      >
+        {chips.map((chip) => (
+          <View
+            key={chip.key}
+            style={[
+              styles.chipSlot,
+              {
+                height: data.chipHeight,
+                left: columns(chip.first),
+                top: CHIPS_TOP + chip.lane * slot,
+                width: columns(chip.last - chip.first + 1),
+              },
+            ]}
+          >
+            <ChipBody chip={chip} data={data} />
+          </View>
+        ))}
+        {more.map((count, column) =>
+          count > 0 ? (
+            <View
+              key={`more:${String(column)}`}
+              style={[
+                styles.chipSlot,
+                {
+                  height: data.chipHeight,
+                  left: columns(column),
+                  top: CHIPS_TOP + (data.lanes - 1) * slot,
+                  width: columns(1),
+                },
+              ]}
+            >
+              <View style={styles.chip}>
+                <Text
+                  ellipsizeMode="clip"
+                  maxFontSizeMultiplier={BOX_FONT_SCALE}
+                  numberOfLines={1}
+                  style={[styles.chipText, styles.moreText]}
+                >
+                  +{count}
+                </Text>
+              </View>
+            </View>
+          ) : null,
+        )}
+      </View>
     </View>
   );
 });
 
+/** One chip of a week, by what it stands for. */
+function ChipBody({ chip, data }: { chip: WeekChip; data: MonthData }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  const { item } = chip;
+  if (item.kind === 'event') {
+    return (
+      <EventChip
+        color={data.colorOf(item.event)}
+        event={item.event}
+        filled={chip.filled}
+        // A span the week before or after carries on: that end is square.
+        fromBefore={chip.fromBefore}
+        intoNext={chip.intoNext}
+      />
+    );
+  }
+  if (item.kind === 'birthday') {
+    // No calendar color: the lane's neutral text on its fixed accent.
+    return (
+      <View style={[styles.chip, styles.birthdayChip]}>
+        <ChipText style={styles.filledText}>{birthdayChipLabel(item.birthday)}</ChipText>
+      </View>
+    );
+  }
+  const { task } = item;
+  const done = task.status === 'completed';
+  const overdue = data.overdueKeys.has(calendarTaskKey(task));
+  return (
+    <View style={styles.chip}>
+      {/* An outlined ring, like the lane's task checkbox: a task is not a
+          calendar color. It takes the Reminders list color where the lane
+          draws that accent; Google lists stay neutral. Done tasks fade; an
+          overdue task on today's cell rings red like its chip. */}
+      <View
+        style={[
+          styles.taskRing,
+          {
+            borderColor: done
+              ? colors['text-secondary']
+              : overdue
+                ? colors.danger
+                : (data.listColorOf(task) ?? colors['text-secondary']),
+          },
+        ]}
+      />
+      <ChipText style={[overdue && styles.overdueText, done && styles.doneText]}>
+        {taskChipLabel(task, { overdue, repeats: taskRepeats(task) })}
+      </ChipText>
+    </View>
+  );
+}
+
+/** An event's chip in its calendar's tint: a component of its own, since the tint is a hook. */
+function EventChip({
+  color,
+  event,
+  filled,
+  fromBefore,
+  intoNext,
+}: {
+  color: string;
+  event: EventRecord;
+  filled: boolean;
+  fromBefore: boolean;
+  intoNext: boolean;
+}) {
+  const styles = useStyles(makeStyles);
+  const tint = useEventColors(event, color);
+  const title = blockTitle(event.title, tint.awaiting);
+  if (!filled) {
+    return (
+      <View style={styles.chip}>
+        <View style={[styles.eventDot, { backgroundColor: tint.edge }]} />
+        <ChipText>{title}</ChipText>
+      </View>
+    );
+  }
+  return (
+    <View
+      style={[
+        styles.chip,
+        { backgroundColor: tint.fill },
+        fromBefore && styles.chipFromBefore,
+        intoNext && styles.chipIntoNext,
+      ]}
+    >
+      <ChipText style={[styles.filledText, { color: tint.text }]}>{title}</ChipText>
+    </View>
+  );
+}
+
+/** A chip's one line, cut at the chip's edge: an ellipsis would cost a column two of its letters. */
+function ChipText({
+  children,
+  style,
+}: {
+  children: string;
+  style?: StyleProp<TextStyle> | undefined;
+}) {
+  const styles = useStyles(makeStyles);
+  return (
+    <Text
+      ellipsizeMode="clip"
+      maxFontSizeMultiplier={BOX_FONT_SCALE}
+      numberOfLines={1}
+      style={[styles.chipText, style]}
+    >
+      {children}
+    </Text>
+  );
+}
+
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    birthdayDot: {
-      backgroundColor: BIRTHDAY_ACCENT,
+    birthdayChip: {
+      backgroundColor: colors['event-blush'],
+    },
+    chip: {
+      alignItems: 'center',
+      borderRadius: 4,
+      flex: 1,
+      flexDirection: 'row',
+      gap: 3,
+      overflow: 'hidden',
+      paddingHorizontal: 3,
+    },
+    chipFromBefore: {
+      borderBottomLeftRadius: 0,
+      borderTopLeftRadius: 0,
+    },
+    chipIntoNext: {
+      borderBottomRightRadius: 0,
+      borderTopRightRadius: 0,
+    },
+    // A chip's place in the week: the lane sets its top, the columns its
+    // left edge and width, a point of air on either side.
+    chipSlot: {
+      paddingHorizontal: 1,
+      position: 'absolute',
+    },
+    chipText: {
+      color: colors.text,
+      flexShrink: 1,
+      fontSize: 10,
+      fontWeight: '500',
     },
     container: {
       flex: 1,
@@ -395,33 +602,47 @@ const makeStyles = (colors: ThemeColors) =>
     dayCell: {
       alignItems: 'center',
       flex: 1,
-      gap: 3,
-      justifyContent: 'center',
+      paddingTop: 3,
     },
     dayNumber: {
       color: colors.text,
-      fontSize: 15,
+      fontSize: 13,
       fontWeight: '500',
     },
     dayNumberWrap: {
       alignItems: 'center',
-      borderRadius: 14,
-      height: 28,
+      borderRadius: 12,
+      height: 24,
       justifyContent: 'center',
-      width: 28,
+      width: 24,
     },
-    dot: {
+    doneText: {
+      color: colors['text-secondary'],
+      textDecorationLine: 'line-through',
+    },
+    eventDot: {
       borderRadius: 2.5,
       height: 5,
       width: 5,
     },
-    dotsRow: {
-      flexDirection: 'row',
-      gap: 3,
-      height: 6,
+    filledText: {
+      fontWeight: '600',
+    },
+    moreText: {
+      color: colors['text-secondary'],
+      fontWeight: '600',
     },
     outsideMonth: {
       color: colors['text-secondary'],
+    },
+    overdueText: {
+      color: colors.danger,
+    },
+    taskRing: {
+      borderRadius: 3.5,
+      borderWidth: 1,
+      height: 7,
+      width: 7,
     },
     todayText: {
       color: colors['on-primary'],
@@ -443,7 +664,11 @@ const makeStyles = (colors: ThemeColors) =>
     weekend: {
       backgroundColor: colors.weekend,
     },
+    // The hairline is the weeks' only rule: with five lines of titles a
+    // week needs an edge the dots never did.
     weekRow: {
+      borderTopColor: colors.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
       flexDirection: 'row',
       height: ROW_HEIGHT,
     },

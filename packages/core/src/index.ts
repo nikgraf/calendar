@@ -12,6 +12,7 @@ export * from './layout/dayMembership.ts';
 export * from './layout/dayStrip.ts';
 export * from './layout/monthCellLabel.ts';
 export * from './layout/monthScroll.ts';
+export * from './layout/monthWeek.ts';
 export * from './color.ts';
 export * from './contacts/email.ts';
 export * from './contacts/met.ts';

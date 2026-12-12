@@ -1969,8 +1969,13 @@ iOS uses a `FlatList` with fixed row heights).
   however tall the screen. Scrolling sets the focused day to that month
   (`showMonth`); it is no jump.
 - **Jumps**: the navigation counts the times the view is sent to the
-  focused day (`MonthJump`). The arrows and Today `align`: the list goes
-  to the month's first row, also for the month it already titles. A
+  focused day (`MonthJump`). The arrows `align`: the list goes to the
+  month's first row, also for the month it already titles. Today does
+  too (`alignDay`), but where the screen is too short for the month (the
+  iPhone's rows hold five weeks, a short Mac window fewer) it goes as
+  far down as keeps today's week in view, never past where the month
+  keeps the title; a reveal stops there too. The iPhone's list does the
+  same for the day it opens on, once it knows its height. A
   picked day, a new item or a draft `reveal`: the list stays when the
   day's week is on screen, the day keeping the focus (so a picked Jan 1
   in December's last row opens a new event on Jan 1). The list tells
@@ -1996,6 +2001,19 @@ iOS uses a `FlatList` with fixed row heights).
 - **Desktop cells** show as many chips as the row height holds and
   "+N more" only for the rest (`monthCellChips`); the first of a month
   names it ("Dec 1"). `apps/desktop/e2e/monthView.e2e.ts` drives both.
+- **iOS rows** list each day's items by title, in lines a week shares
+  (core `layout/monthWeek.ts`), since a column is too narrow for chips
+  of its own: `monthWeekSpans` makes one span of an item listed on
+  consecutive days (an all-day event over several days, a timed one
+  across midnight), `monthWeekLayout` gives each span the first lane
+  free on all its columns, and a column with more than the lanes hold
+  gives its last one to "+N". An all-day event and a span are filled in
+  the calendar's tint, a span with a square end where the week before
+  or after carries it on; a timed event on one day is a dot and its
+  title (`apps/ios/src/ui/monthWeekChips.ts`). The row's height is
+  fixed and the chips grow with the text size, so a larger size shows
+  fewer lanes. The chips take no taps and stay out of the accessibility
+  tree: a cell opens its day and speaks its counts (`monthCellLabel`).
 
 ## Time-grid gestures
 

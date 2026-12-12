@@ -131,5 +131,59 @@ describe('month scroll', () => {
       kind: 'glide',
       row: december,
     });
+    expect(monthScrollJump(base, day('2026-12-15'), 'alignDay', scrolled, 6)).toEqual({
+      kind: 'glide',
+      row: december,
+    });
+  });
+
+  it('keeps today’s week in view on a screen too short for its month', () => {
+    // August 2026 starts on a Saturday: six rows, the 31st alone in the last.
+    const august = monthScrollRow(base, month('2026-08'));
+    // Six rows on screen hold the month: its first week leads.
+    expect(monthScrollJump(base, day('2026-08-31'), 'alignDay', august + 9, 6)).toEqual({
+      kind: 'glide',
+      row: august,
+    });
+    // Five rows: one row down, also from where the month already leads.
+    expect(monthScrollJump(base, day('2026-08-31'), 'alignDay', august + 9, 5)).toEqual({
+      kind: 'glide',
+      row: august + 1,
+    });
+    expect(monthScrollJump(base, day('2026-08-31'), 'alignDay', august, 5)).toEqual({
+      kind: 'glide',
+      row: august + 1,
+    });
+    // The title is still August's there: its third row in view is Aug 17's.
+    expect(monthAtScroll(base, august + 1).toString()).toBe('2026-08');
+    // A day in a week the five rows hold leaves the first week on top.
+    expect(monthScrollJump(base, day('2026-08-28'), 'alignDay', august + 9, 5)).toEqual({
+      kind: 'glide',
+      row: august,
+    });
+    // The arrows name the month, not the day: its first week leads.
+    expect(monthScrollJump(base, day('2026-08-31'), 'align', august + 9, 5)).toEqual({
+      kind: 'glide',
+      row: august,
+    });
+    // Three rows: Sep 29's week is September's fifth, and with it last the
+    // third row's Thursday is Oct 1, so October would take the title and
+    // the list would never say so. It stops a row short, where September
+    // still has the title; a revealed day does too.
+    const september = monthScrollRow(base, month('2026-09'));
+    for (const how of ['alignDay', 'reveal'] as const) {
+      expect(monthScrollJump(base, day('2026-09-29'), how, september + 9, 3)).toEqual({
+        kind: 'glide',
+        row: september + 1,
+      });
+    }
+    expect(monthAtScroll(base, september + 1).toString()).toBe('2026-09');
+    expect(monthAtScroll(base, september + 2).toString()).toBe('2026-10');
+    // A rebuilt list keeps the day in view too.
+    const far = monthScrollJump(base, day('2040-03-31'), 'alignDay', august, 4);
+    expect(far.kind).toBe('rebuild');
+    if (far.kind === 'rebuild') {
+      expect(monthScrollWeek(far.base, far.row).toString()).toBe('2040-03-05');
+    }
   });
 });
