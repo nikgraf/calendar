@@ -1645,7 +1645,8 @@ was cut (pruned 2026-11-17).
   a missing field read as a bug. Rejected: writing attendees through
   private EventKit API (fragile, no reliable invitation) and AppleScript
   (attendees are read-only there too). The button opens Calendar.app, not
-  the event: no deep link is verified. Open: the same on iOS.
+  the event (an invitation's opens the event since #NNN). Open: the same
+  on iOS.
 - **A delete by slot never takes a miss for "already gone"** (2026-11-05,
   #289) — EventKit keeps an occurrence moved any distance (probed on the
   simulator), the bridge finds it 31 days around its slot, and the delete

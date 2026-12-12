@@ -118,9 +118,9 @@ export const usePendingOpsRead = (): ReadonlyArray<PendingOpSummary> | 'failed' 
   pendingOpsRead(useAtomValue(useBackendAtoms().pendingOps));
 
 /**
- * The invitations awaiting the user's reply on shown Google calendars,
- * soonest first: a series once, by its next occurrence, with what each
- * collides with.
+ * The invitations awaiting the user's reply on shown calendars (Google's
+ * primary ones, Apple Calendar's), soonest first: a series once, by its
+ * next occurrence, with what each collides with.
  */
 export const useInvitations = (timeZone: string): ReadonlyArray<Invitation> => {
   const atom = useBackendAtoms().invitations(timeZone);
@@ -137,8 +137,9 @@ export const useInvitations = (timeZone: string): ReadonlyArray<Invitation> => {
 
 /**
  * Whether a drawn event is an invitation awaiting the user's reply
- * (`awaitsReply`): on its account's primary calendar, by the account's
- * address. The grids draw such an event paler, with an envelope.
+ * (`awaitsReply`): a Google one on its account's primary calendar, by the
+ * account's address; an Apple one by EventKit's mark of the current user.
+ * The grids draw such an event paler, with an envelope.
  */
 export const useAwaitingReply = (): ((
   event: Pick<EventRecord, 'accountId' | 'attendees' | 'calendarId' | 'organizerEmail' | 'status'>,

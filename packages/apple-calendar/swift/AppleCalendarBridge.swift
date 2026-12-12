@@ -361,11 +361,15 @@ private func ekRule(_ rule: RuleDTO) throws -> EKRecurrenceRule {
     daysOfTheYear: numbers(rule.byYearDay), setPositions: numbers(rule.bySetPos), end: end)
 }
 
+/// Only a pending reply reads as one still to give (an invitation awaiting
+/// it): a delegated one was passed on, a completed or in-process one is a
+/// to-do's. `.unknown` has no word of its own in the domain and stays
+/// "needsAction".
 private func participantStatus(_ status: EKParticipantStatus) -> String {
   switch status {
-  case .accepted: return "accepted"
-  case .declined: return "declined"
-  case .tentative: return "tentative"
+  case .accepted, .completed: return "accepted"
+  case .declined, .delegated: return "declined"
+  case .tentative, .inProcess: return "tentative"
   default: return "needsAction"
   }
 }

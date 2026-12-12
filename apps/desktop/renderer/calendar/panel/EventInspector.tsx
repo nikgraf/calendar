@@ -13,6 +13,7 @@ import {
   type CalendarInfo,
   draftZoneRanges,
   type EventRecord,
+  answersInApp,
   formatPlainTime,
   invitationOrganizer,
   type RecurringScope,
@@ -112,6 +113,8 @@ export function EventInspector({
   // coworker's lists the coworker as `self`): its answer moves up, under
   // the time.
   const awaiting = canRsvp && rsvp === 'needsAction' && awaitingReply(event);
+  // An Apple calendar's: answered in Calendar.app, EventKit cannot write it.
+  const awaitingInCalendar = !answersInApp(event) && awaitingReply(event);
   const organizer = invitationOrganizer(event);
   // A series converts whole or one occurrence at a time, never "this and following".
   const convertBlocked = isRecurring && !seriesConvertsAt(event, scope);
@@ -165,6 +168,24 @@ export function EventInspector({
           </p>
           {zoneLines ? <ZoneLines lines={zoneLines} /> : null}
         </div>
+        {awaitingInCalendar ? (
+          <div className="flex flex-col gap-2" data-testid="inspector-invitation">
+            <p className="flex items-center gap-1.5 text-sm">
+              <EnvelopeIcon className="shrink-0 text-ink-secondary" size={14} />
+              {organizer ? `${organizer} invited you` : 'You are invited'}
+            </p>
+            <Button
+              className="w-full"
+              data-testid="inspector-open-calendar"
+              onClick={() =>
+                void window.calendarBridge.appleCalendarOpen(event.recurringEventId ?? event.id)
+              }
+              variant="primary"
+            >
+              Answer in Calendar
+            </Button>
+          </div>
+        ) : null}
         {awaiting ? (
           // While unanswered, the answer is the first thing after the time.
           <div className="flex flex-col gap-2" data-testid="inspector-invitation">

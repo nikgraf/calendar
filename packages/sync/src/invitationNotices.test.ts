@@ -1,7 +1,12 @@
-import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
+import {
+  type AppleCalendarClientShape,
+  makeFakeAppleCalendarClient,
+  unavailableAppleCalendarClient,
+} from '@calendar/apple-calendar';
 import { ContactsClient, makeFakeContactsClient } from '@calendar/contacts';
 import {
   Account,
+  APPLE_CALENDAR_ACCOUNT_ID,
   Attendee,
   CalendarInfo,
   EventRecord,
@@ -67,9 +72,12 @@ const scheduledSink = () => {
   return { dismissed, posted, presented, sink };
 };
 
-const testLayer = (sink: NotificationSinkShape) =>
+const testLayer = (
+  sink: NotificationSinkShape,
+  apple: AppleCalendarClientShape = unavailableAppleCalendarClient('test'),
+) =>
   LocalNotifications.layer({ timeZone: () => 'Europe/Vienna' }).pipe(
-    Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
+    Layer.provideMerge(appleCalendarServicesLayer(apple)),
     Layer.provideMerge(DeviceContacts.layer),
     Layer.provideMerge(Layer.succeed(ContactsClient, makeFakeContactsClient({}).client)),
     Layer.provideMerge(Layer.succeed(NotificationSink, sink)),
@@ -348,5 +356,89 @@ describe('invitation notifications', () => {
       const listedInvitations = yield* loadInvitations(now, 'Europe/Vienna');
       expect(listedInvitations.map((invitation) => invitation.repeats)).toEqual([true]);
     }).pipe(Effect.provide(testLayer(sink)));
+  });
+
+  it.effect('list an Apple calendar’s invitation, and leave its notification to the system', () => {
+    const { posted, sink } = scheduledSink();
+    const apple = makeFakeAppleCalendarClient({
+      authorization: 'fullAccess',
+      calendars: [
+        {
+          allowsModifications: true,
+          colorHex: '#1badf8',
+          id: 'ek-work',
+          isDefault: true,
+          sourceTitle: 'iCloud',
+          sourceType: 'calDAV',
+          title: 'Work',
+          type: 'calDAV',
+        },
+      ],
+      events: [
+        {
+          event: {
+            attendees: [
+              {
+                email: 'tom@example.com',
+                isOrganizer: true,
+                isSelf: false,
+                name: 'Tom Becker',
+                status: 'accepted',
+              },
+              { email: ME, isOrganizer: false, isSelf: true, status: 'needsAction' },
+            ],
+            calendarId: 'ek-work',
+            endUtc: now + 5 * HOUR,
+            hasRecurrence: false,
+            id: 'ek-review',
+            isAllDay: false,
+            isDetached: false,
+            organizerEmail: 'tom@example.com',
+            startUtc: now + 4 * HOUR,
+            status: 'confirmed',
+            timeZone: 'UTC',
+            title: 'Quarterly review',
+            updatedAt: 1,
+          },
+        },
+      ],
+    });
+    return Effect.gen(function* () {
+      yield* signIn(calendar('work'));
+      yield* listed('work');
+      yield* (yield* AccountRepo).upsert(
+        Account.make({
+          contactsEnabled: false,
+          createdAt: 1,
+          displayName: 'Apple Calendar',
+          email: '',
+          id: APPLE_CALENDAR_ACCOUNT_ID,
+          provider: 'apple',
+          status: 'ok',
+          tasksEnabled: false,
+        }),
+      );
+      yield* (yield* CalendarRepo).upsertMany([
+        CalendarInfo.make({
+          accessRole: 'owner',
+          accountId: APPLE_CALENDAR_ACCOUNT_ID,
+          colorHex: '#1badf8',
+          id: 'ek-work',
+          isPrimary: true,
+          isVisible: true,
+          provider: 'apple',
+          summary: 'Work',
+          timeZone: 'UTC',
+        }),
+      ]);
+      yield* pass;
+      yield* pass;
+      // Listed, answered in Apple's own UI; never notified (the system does).
+      const invitations = yield* loadInvitations(now, 'Europe/Vienna');
+      expect(
+        invitations.map((invitation) => [invitation.answerEventId, invitation.organizer]),
+      ).toEqual([['ek-review', 'Tom Becker']]);
+      expect(posted).toEqual([]);
+    }).pipe(Effect.provide(testLayer(sink, apple.client)));
   });
 });
