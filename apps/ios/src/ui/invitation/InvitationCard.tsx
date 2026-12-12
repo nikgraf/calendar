@@ -1,5 +1,6 @@
 import { eventStartDay, useAnswerInvitation } from '@calendar/app-state';
 import {
+  answersInApp,
   type Invitation,
   invitationKey,
   invitationWhen,
@@ -9,7 +10,8 @@ import {
 } from '@calendar/core';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles } from '../theme.ts';
-import { AnswerButtons } from './AnswerButtons.tsx';
+import { canShowAppleEvent, showAppleEvent } from '../../appleCalendarClient.ts';
+import { AnswerButtons, RespondButton } from './AnswerButtons.tsx';
 import { type CardEvent, type CardMode, currentInvitation } from './invitationCard.ts';
 
 const ENVELOPE = '✉︎';
@@ -107,12 +109,11 @@ export function InvitationCard({
                   timeZone={timeZone}
                 />
               </View>
-              <AnswerButtons
-                disabled={busy}
-                ground="fill"
-                onAnswer={(response) => respond(invitation, response)}
-                size="compact"
-                testIDPrefix="invitation"
+              <Answers
+                busy={busy}
+                invitation={invitation}
+                onAnswered={() => dispatch({ kind: 'answered' })}
+                respond={respond}
               />
             </View>
           ))}
@@ -202,17 +203,59 @@ export function InvitationCard({
         />
       )}
       <View style={styles.answers}>
-        <AnswerButtons
-          disabled={busy}
-          ground="fill"
-          onAnswer={(response) => respond(current, response)}
-          size="compact"
-          testIDPrefix="invitation"
+        <Answers
+          busy={busy}
+          invitation={current}
+          onAnswered={() => dispatch({ kind: 'answered' })}
+          respond={respond}
         />
       </View>
       {failure}
     </View>
   );
+}
+
+/**
+ * An invitation's answers: Accept, Maybe and Decline for a Google one; for
+ * an Apple calendar's, "Respond…", which opens Apple's view of it (none on
+ * a build without that view). An answer given there comes back through
+ * EventKit, and the list moves on.
+ */
+function Answers({
+  busy,
+  invitation,
+  onAnswered,
+  respond,
+}: {
+  busy: boolean;
+  invitation: Invitation;
+  onAnswered: () => void;
+  respond: (invitation: Invitation, response: RsvpResponse) => void;
+}) {
+  if (answersInApp(invitation.event)) {
+    return (
+      <AnswerButtons
+        disabled={busy}
+        ground="fill"
+        onAnswer={(response) => respond(invitation, response)}
+        size="compact"
+        testIDPrefix="invitation"
+      />
+    );
+  }
+  return canShowAppleEvent ? (
+    <RespondButton
+      onPress={() =>
+        void showAppleEvent(invitation.event).then((outcome) => {
+          if (outcome === 'responded') {
+            onAnswered();
+          }
+        })
+      }
+      size="compact"
+      testID="invitation-respond"
+    />
+  ) : null;
 }
 
 /** One invitation in full: its title (opens it), who sent it and when, what it collides with, "Show day". */

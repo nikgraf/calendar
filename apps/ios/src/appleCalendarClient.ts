@@ -3,7 +3,7 @@ import {
   appleCalendarClientFrom,
   type AppleCalendarClientShape,
 } from '@calendar/apple-calendar';
-import type { BridgeTransport } from '@calendar/core';
+import type { BridgeTransport, EventRecord } from '@calendar/core';
 import { Layer } from 'effect';
 import { loadAppleCalendarModule } from '../modules/solunivo-apple-calendar/index.ts';
 
@@ -32,3 +32,29 @@ export const iosAppleCalendarLayer: Layer.Layer<AppleCalendarClient> = Layer.suc
   AppleCalendarClient,
   iosAppleCalendarClient,
 );
+
+/** Whether this build can show Apple's event view (one built before it cannot). */
+export const canShowAppleEvent = native?.showEvent !== undefined;
+
+/** How Apple's event view closed; `unavailable` on a build without it. */
+export type AppleEventViewOutcome = 'deleted' | 'done' | 'missing' | 'responded' | 'unavailable';
+
+/**
+ * Apple's own view of an Apple Calendar event (EventKitUI), where an
+ * invitation on an Apple calendar is answered: EventKit cannot write the
+ * user's reply, and the system sends it through the calendar's account.
+ * The answer comes back as an EventKit change, like an edit in Calendar.
+ */
+export const showAppleEvent = (
+  event: Pick<EventRecord, 'id' | 'recurringEventId' | 'startUtc'>,
+): Promise<AppleEventViewOutcome> => {
+  const show = native?.showEvent;
+  if (!show) {
+    return Promise.resolve('unavailable');
+  }
+  // EventKit's eventIdentifier is the series' for an occurrence (`appleEventRecordId`).
+  return show(
+    event.recurringEventId ?? event.id,
+    event.recurringEventId === undefined ? null : event.startUtc,
+  ).catch((): AppleEventViewOutcome => 'missing');
+};
