@@ -11,7 +11,7 @@ const SETTINGS_PATH = 'System Settings › Privacy & Security';
 
 /**
  * Calendar-app permission state + the connect action, like Reminders: the
- * permission *status* comes over preload IPC; connecting goes through the
+ * permission *status* comes over desktop RPC; connecting goes through the
  * `connectAppleCalendar` rpc so the account row and the first calendar
  * mirror happen too. Calendars come from the same atoms the sidebar uses.
  */

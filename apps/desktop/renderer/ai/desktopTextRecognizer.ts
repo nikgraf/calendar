@@ -2,7 +2,7 @@ import { TextRecognitionError, type TextRecognizer } from '@calendar/ai';
 
 /**
  * The desktop TextRecognizer: Vision in the bundled Swift helper, reached
- * over the same preload IPC as the model. The renderer only ever holds the
+ * over the same desktop RPC as the model. The renderer only ever holds the
  * pasted bytes, so a URI is refused here rather than turned into a file
  * read in the helper.
  */

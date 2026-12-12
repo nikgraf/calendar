@@ -23,7 +23,7 @@ const noticeOf = (state: ActionState<string | null>): string | null =>
 /**
  * One-off Export/Import of the settings document: a copy to carry to
  * another device, nothing watched. Files are a window concern (dialogs go
- * through the preload bridge); the document itself only travels over the
+ * through desktop RPC); the document itself only travels over the
  * rpc seam, decoded before it goes (`settingsTransfer.ts`, shared with
  * the setup dialog's copy door and the "Set up your iPhone" lesson).
  */

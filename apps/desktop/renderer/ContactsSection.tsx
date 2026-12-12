@@ -10,7 +10,7 @@ const SETTINGS_PATH = 'System Settings › Privacy & Security';
 
 /**
  * Contacts permission state + the ask, mirroring RemindersSection. The
- * status is a window-level concern (preload IPC); the ask goes through
+ * status is a window-level concern (desktop RPC); the ask goes through
  * the `connectContacts` rpc so the typeahead cache loads right after a
  * grant. Google contacts need no prompt, only the re-consented scopes.
  */

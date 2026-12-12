@@ -11,7 +11,7 @@ const SETTINGS_PATH = 'System Settings › Privacy & Security';
 
 /**
  * Reminders permission state + the connect action. The permission *status*
- * is a window-level concern and comes over preload IPC; connecting goes
+ * is a window-level concern and comes over desktop RPC; connecting goes
  * through the `connectReminders` rpc so the account row and the first sync
  * happen too (a bare TCC grant on its own shows nothing). Lists come from
  * the same atoms the sidebar uses.

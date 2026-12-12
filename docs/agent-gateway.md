@@ -116,7 +116,7 @@ CLI calls enter [the same gateway](../packages/agent/src/gateway.ts). Keep
 
 - Listen only while agents exist. Create the directory with mode `0700` and socket with `0600`. Authenticate on connection and recheck on every call. Removing an agent closes its connections.
 - Limit the handshake to 64 KiB in five seconds and each MCP message to 1 MiB. Allow 32 connections total, eight per agent, 120 calls per minute per agent and ten pending approvals per agent. Destroy finished or rejected sockets.
-- Keep grants in the profile's `agents.db`, managed over `agents:*` IPC. Store only SHA-256 token hashes. Never sync or export grants. Keep replay input only while pending or approved. Retain the newest 500 finished records and 100 refusals separately.
+- Keep grants in the profile's `agents.db`, managed through desktop RPC. Store only SHA-256 token hashes. Never sync or export grants. Keep replay input only while pending or approved. Retain the newest 500 finished records and 100 refusals separately.
 - In tests, put `CALENDAR_AGENT_SOCKET` and `CALENDAR_COMMAND_DIR` under the temporary profile. Test the relay end to end in [agentGateway.e2e.ts](../apps/desktop/e2e/agentGateway.e2e.ts).
 
 ## Threat model

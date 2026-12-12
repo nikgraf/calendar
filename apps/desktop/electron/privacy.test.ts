@@ -10,14 +10,12 @@ const window = {
   setContentProtection: (value: boolean) => {
     window.protected = value;
   },
-  webContents: { send: () => {} },
 };
 // The Mac waking from sleep ('resume') or the screen unlocking.
 const powerMonitor = new EventEmitter();
 vi.mock('electron', () => ({
   app: { whenReady: () => Promise.resolve() },
   BrowserWindow: { getAllWindows: () => [window] },
-  ipcMain: { handle: () => {} },
   powerMonitor,
 }));
 
