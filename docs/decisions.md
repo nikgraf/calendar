@@ -1645,7 +1645,7 @@ was cut (pruned 2026-11-17).
   a missing field read as a bug. Rejected: writing attendees through
   private EventKit API (fragile, no reliable invitation) and AppleScript
   (attendees are read-only there too). The button opens Calendar.app, not
-  the event (an invitation's opens the event since #NNN). Open: the same
+  the event (an invitation's opens the event since #461). Open: the same
   on iOS.
 - **A delete by slot never takes a miss for "already gone"** (2026-11-05,
   #289) — EventKit keeps an occurrence moved any distance (probed on the
@@ -2321,6 +2321,15 @@ was cut (pruned 2026-11-17).
   as the user (a shared calendar's owner); buttons that open the app.
   Open: the Mac keeps answered banners; the iPhone card has no swipe or
   ring; an Apple copy overlaps; the closed-app answer is checked on a simulator only.
+- **Apple invitations, answered in Apple's UI** (2026-12-12, #461) — an
+  Apple calendar's invitation awaiting a reply lists and draws like
+  Google's (EventKit's mark, any calendar, 60 days ahead), is never
+  notified (the system does), and is answered where the system sends the
+  reply: iOS presents `EKEventViewController`, the Mac opens it in
+  Calendar.app (`ical://ekevent/…`). Rejected: private EventKit API,
+  AppleScript, replying over CalDAV/EWS ourselves (native accounts).
+  Open: a `.unknown` reply reads as awaiting one; the Mac opens a drawn
+  occurrence at its series' first; iOS's answer buttons await a device check.
 - **Complete a to-do from its iOS notification** (2026-11-05,
   `todo/ios-reminder-editor-completion`) — the task or reminder editor
   offers a checkbox at the top. Checking it closes the sheet once the
