@@ -93,7 +93,7 @@ describe.each([
     expect(requestAccess).toHaveBeenCalledOnce();
     expect(result).toMatchObject({
       _tag: 'Failure',
-      failure: { message: expect.stringContaining('Database is ahead of this build') },
+      failure: { message: 'Error: Database is ahead of this build' },
     });
   });
 

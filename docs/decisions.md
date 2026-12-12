@@ -50,6 +50,12 @@ These choices still shape Solunivo. For how they work, see the
 
 ## Architecture and sync path
 
+- **Async boundaries** (2026-12-12, #463). Run composed Effects at the host
+  boundary. Starting a Promise for each in-process request detached the
+  work from caller cancellation and required a second error translation.
+  Share native response decoding, not provider error policy. Keep Promise
+  interfaces for native APIs and UI callbacks that need them.
+
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.
@@ -196,8 +202,3 @@ These choices still shape Solunivo. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
-- **Async boundaries** (2026-12-12, #463). Run composed Effects at the host
-  boundary. Starting a Promise for each in-process request detached the
-  work from caller cancellation and required a second error translation.
-  Share native response decoding, not provider error policy. Keep Promise
-  interfaces for native APIs and UI callbacks that need them.

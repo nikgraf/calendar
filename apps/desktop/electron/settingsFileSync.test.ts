@@ -167,6 +167,16 @@ describe('makeSettingsFileSync', () => {
     vi.useRealTimers();
   });
 
+  it('reports an import crash without Effect internals', async () => {
+    const { deps } = makeWorld({ file: '{ "version": 1 }' });
+    sync = makeSettingsFileSync(PATH, {
+      ...deps,
+      importDocument: () => Effect.die(new Error('disk I/O error')),
+    });
+    await sync.applyFromDisk();
+    expect(sync.status().error).toBe('Error: disk I/O error');
+  });
+
   it('applies an existing file on start when it is not what was last applied', async () => {
     const { deps, world } = makeWorld({
       file: '{ "version": 1, "view": { "allDayLaneCollapsed": true } }',

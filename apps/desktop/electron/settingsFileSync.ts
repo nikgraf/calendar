@@ -2,6 +2,7 @@ import type { SqlError } from 'effect/sql/SqlError';
 import { createHash } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import {
+  failureText,
   formatSettingsDocument,
   mergeSettingsDocument,
   parseSettingsDocument,
@@ -9,7 +10,7 @@ import {
   type SettingsImportSummary,
 } from '@calendar/core';
 import { SETTINGS_DOCUMENT_KEYS } from '@calendar/db';
-import { Effect, Semaphore } from 'effect';
+import { Cause, Effect, Semaphore } from 'effect';
 import { type AppVariant, variantNames } from './variantNames.ts';
 
 /**
@@ -211,8 +212,9 @@ export const makeSettingsFileSync = <Services>(
       }).pipe(
         Effect.catchCause((cause) =>
           Effect.sync(() => {
-            log('settings file import failed', { error: String(cause) });
-            update({ exists: true }, String(cause));
+            const error = failureText(Cause.squash(cause));
+            log('settings file import failed', { error });
+            update({ exists: true }, error);
           }),
         ),
       );
