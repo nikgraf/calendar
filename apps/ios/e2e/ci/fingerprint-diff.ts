@@ -23,26 +23,34 @@ import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { diffSources, type SourceChange } from './nativeFingerprint.ts';
 
-function fail(message: string): never {
-  process.stderr.write(`::error::${message}\n`);
-  process.exit(1);
-}
+/** What the command line asks for, or why it cannot be read. */
+type Args =
+  | {
+      readonly kind: 'compare';
+      readonly output: string | undefined;
+      readonly ref: string;
+      readonly summary: string | undefined;
+    }
+  | { readonly kind: 'refused'; readonly reason: string };
 
-/** The value after `flag`, when the flag is given. */
+const USAGE = 'usage: fingerprint-diff.ts <ref> [--summary <file>] [--output <file>]';
+
+/** The value after `flag`; undefined when the flag is absent or last. */
 const option = (flag: string): string | undefined => {
   const index = process.argv.indexOf(flag);
-  if (index === -1) {
-    return undefined;
-  }
-  return process.argv[index + 1] ?? fail(`${flag} needs a value`);
+  return index === -1 ? undefined : process.argv[index + 1];
 };
 
-const ref = process.argv[2];
-if (ref === undefined || ref.startsWith('--')) {
-  fail('usage: fingerprint-diff.ts <ref> [--summary <file>] [--output <file>]');
-}
-const summary = option('--summary');
-const output = option('--output');
+const args = (): Args => {
+  const [ref] = process.argv.slice(2);
+  const missing = ['--summary', '--output'].find(
+    (flag) => process.argv.includes(flag) && option(flag) === undefined,
+  );
+  if (ref === undefined || ref.startsWith('--') || missing !== undefined) {
+    return { kind: 'refused', reason: USAGE };
+  }
+  return { kind: 'compare', output: option('--output'), ref, summary: option('--summary') };
+};
 
 const app = fileURLToPath(new URL('../..', import.meta.url));
 const script = fileURLToPath(new URL('fingerprint.ts', import.meta.url));
@@ -86,92 +94,111 @@ interface Compared {
   readonly variant: Variant;
 }
 
-const base = run('git', ['merge-base', ref, 'HEAD'], app).trim();
-const scratch = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'fingerprint-base-'));
-const checkout = join(scratch, 'repo');
-// Unset until both sides are fingerprinted. `fail` exits at once, which
-// would skip the `finally`, so it comes after the cleanup.
-let compared: ReadonlyArray<Compared> | undefined;
-try {
-  runQuietly('git', ['worktree', 'add', '--detach', checkout, base], app);
-  runQuietly(
-    'pnpm',
-    ['install', '--frozen-lockfile', '--ignore-scripts', '--prefer-offline'],
-    checkout,
-  );
-  compared = VARIANTS.map((variant) => {
-    const before = fingerprintOf(join(checkout, 'apps/ios'), variant, join(scratch, 'base.json'));
-    const after = fingerprintOf(app, variant, join(scratch, 'head.json'));
-    return {
-      base: before,
-      changes: diffSources(before.json, after.json),
-      head: after,
-      variant,
-    };
-  });
-} catch {
-  // Reported below, after the cleanup.
-} finally {
+/** Both variants fingerprinted at `base` and here, or undefined when a side failed (stderr says why). */
+const compare = (base: string): ReadonlyArray<Compared> | undefined => {
+  const scratch = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'fingerprint-base-'));
+  const checkout = join(scratch, 'repo');
   try {
-    runQuietly('git', ['worktree', 'remove', '--force', checkout], app);
+    runQuietly('git', ['worktree', 'add', '--detach', checkout, base], app);
+    runQuietly(
+      'pnpm',
+      ['install', '--frozen-lockfile', '--ignore-scripts', '--prefer-offline'],
+      checkout,
+    );
+    return VARIANTS.map((variant) => {
+      const before = fingerprintOf(join(checkout, 'apps/ios'), variant, join(scratch, 'base.json'));
+      const after = fingerprintOf(app, variant, join(scratch, 'head.json'));
+      return {
+        base: before,
+        changes: diffSources(before.json, after.json),
+        head: after,
+        variant,
+      };
+    });
   } catch {
-    // Never added: nothing to remove.
-  }
-  rmSync(scratch, { force: true, recursive: true });
-}
-if (compared === undefined) {
-  fail('could not fingerprint both sides (the output above says why)');
-}
-
-const moved = compared.filter(({ base: before, head: after }) => before.hash !== after.hash);
-
-/** Each changed source once, with the variants it moved when not both. */
-const changeLines = (): ReadonlyArray<string> => {
-  const variantsOf = new Map<string, { change: SourceChange; variants: Array<string> }>();
-  for (const { changes, variant } of moved) {
-    for (const change of changes) {
-      const key = `${change.change} ${change.name}`;
-      const seen = variantsOf.get(key);
-      if (seen === undefined) {
-        variantsOf.set(key, { change, variants: [variant.name] });
-      } else {
-        seen.variants.push(variant.name);
-      }
+    return undefined;
+  } finally {
+    try {
+      runQuietly('git', ['worktree', 'remove', '--force', checkout], app);
+    } catch {
+      // Never added: nothing to remove.
     }
+    rmSync(scratch, { force: true, recursive: true });
   }
-  return [...variantsOf.values()].map(
-    ({ change, variants }) =>
-      `- ${change.change} \`${change.name}\` (${change.reasons.join(', ')})` +
-      (variants.length < moved.length ? ` — ${variants.join(', ')} only` : ''),
-  );
 };
 
-const report = [
-  `### iOS native fingerprint: ${moved.length > 0 ? 'moved' : 'unchanged'}`,
-  '',
-  `| Variant | Builds | Base (${base.slice(0, 7)}) | This branch |`,
-  '| --- | --- | --- | --- |',
-  ...compared.map(
-    ({ base: before, head: after, variant }) =>
-      `| ${variant.name} | ${variant.builds} | \`${before.hash.slice(0, 12)}\` | \`${after.hash.slice(0, 12)}\` |`,
-  ),
-  '',
-  ...(moved.length > 0
-    ? [
-        'Each moved fingerprint costs an EAS build: CI requests the e2e build for the ' +
-          'development one, and merging builds TestFlight for the production one. ' +
-          'Sources that moved:',
-        '',
-        ...changeLines(),
-      ]
-    : ['CI reuses the e2e build, and merging ships as an OTA update.']),
-  '',
-].join('\n');
+const report = (
+  base: string,
+  compared: ReadonlyArray<Compared>,
+): { readonly moved: boolean; readonly text: string } => {
+  const moved = compared.filter(({ base: before, head: after }) => before.hash !== after.hash);
 
-process.stdout.write(report);
-if (summary !== undefined) {
-  appendFileSync(summary, report);
-}
-if (output !== undefined) {
-  appendFileSync(output, `changed=${moved.length > 0}\n`);
+  /** Each changed source once, with the variants it moved when not both. */
+  const changeLines = (): ReadonlyArray<string> => {
+    const variantsOf = new Map<string, { change: SourceChange; variants: Array<string> }>();
+    for (const { changes, variant } of moved) {
+      for (const change of changes) {
+        const key = `${change.change} ${change.name}`;
+        const seen = variantsOf.get(key);
+        if (seen === undefined) {
+          variantsOf.set(key, { change, variants: [variant.name] });
+        } else {
+          seen.variants.push(variant.name);
+        }
+      }
+    }
+    return [...variantsOf.values()].map(
+      ({ change, variants }) =>
+        `- ${change.change} \`${change.name}\` (${change.reasons.join(', ')})` +
+        (variants.length < moved.length ? ` — ${variants.join(', ')} only` : ''),
+    );
+  };
+
+  const text = [
+    `### iOS native fingerprint: ${moved.length > 0 ? 'moved' : 'unchanged'}`,
+    '',
+    `| Variant | Builds | Base (${base.slice(0, 7)}) | This branch |`,
+    '| --- | --- | --- | --- |',
+    ...compared.map(
+      ({ base: before, head: after, variant }) =>
+        `| ${variant.name} | ${variant.builds} | \`${before.hash.slice(0, 12)}\` | \`${after.hash.slice(0, 12)}\` |`,
+    ),
+    '',
+    ...(moved.length > 0
+      ? [
+          'Each moved fingerprint costs an EAS build: CI requests the e2e build for the ' +
+            'development one, and merging builds TestFlight for the production one. ' +
+            'Sources that moved:',
+          '',
+          ...changeLines(),
+        ]
+      : ['CI reuses the e2e build, and merging ships as an OTA update.']),
+    '',
+  ].join('\n');
+
+  return { moved: moved.length > 0, text };
+};
+
+// The process ends on its own: on a pipe, stdout and stderr write
+// asynchronously, and `process.exit` could drop the report or the reason.
+const parsed = args();
+if (parsed.kind === 'refused') {
+  process.stderr.write(`::error::${parsed.reason}\n`);
+  process.exitCode = 1;
+} else {
+  const base = run('git', ['merge-base', parsed.ref, 'HEAD'], app).trim();
+  const compared = compare(base);
+  if (compared === undefined) {
+    process.stderr.write('::error::could not fingerprint both sides (the output above says why)\n');
+    process.exitCode = 1;
+  } else {
+    const { moved, text } = report(base, compared);
+    process.stdout.write(text);
+    if (parsed.summary !== undefined) {
+      appendFileSync(parsed.summary, text);
+    }
+    if (parsed.output !== undefined) {
+      appendFileSync(parsed.output, `changed=${moved}\n`);
+    }
+  }
 }
