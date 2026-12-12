@@ -46,10 +46,16 @@ try {
 }
 let local;
 try {
-  const json = run('npx', ['expo-updates', 'fingerprint:generate', '--platform', 'ios']);
-  local = JSON.parse(json).hash;
+  // The checked fingerprint (e2e/ci/fingerprint.ts); its reason for
+  // failing goes to stderr.
+  local = execFileSync(process.execPath, ['e2e/ci/fingerprint.ts'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, APP_VARIANT: 'development' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  }).trim();
 } catch {
-  warn('[check-devclient] fingerprint generation failed — skipping');
+  warn("[check-devclient] the working tree's fingerprint failed (above) — skipping");
   process.exit(0);
 }
 if (installed !== local) {
