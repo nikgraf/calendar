@@ -285,6 +285,10 @@ export const makeSettingsFileSync = <Services>(
       }),
     );
 
+  const background = (task: Promise<void>) => {
+    void task.catch((error) => log('settings file sync failed', { error: failureText(error) }));
+  };
+
   const onWatchEvent = (expected: string) => (file: string | null) => {
     if (file !== null && file !== expected) {
       return;
@@ -294,7 +298,7 @@ export const makeSettingsFileSync = <Services>(
     }
     applyTimer = setTimeout(() => {
       applyTimer = null;
-      void applyFromDisk();
+      background(applyFromDisk());
     }, debounceMs);
   };
 
@@ -369,7 +373,7 @@ export const makeSettingsFileSync = <Services>(
     }
     writeTimer = setTimeout(() => {
       writeTimer = null;
-      void writeBack();
+      background(writeBack());
     }, debounceMs);
   };
 
@@ -425,7 +429,7 @@ export const makeSettingsFileSync = <Services>(
       await writeBack();
       const info = deps.fs.stat(path);
       lastSeen = info === null ? null : `${info.ino}:${info.mtimeMs}:${info.size}`;
-      pollTimer = setInterval(() => void checkNow(), pollMs);
+      pollTimer = setInterval(() => background(checkNow()), pollMs);
       pollTimer.unref?.();
     },
     status: () => status,

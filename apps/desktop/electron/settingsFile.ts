@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { failureText } from '@calendar/core';
 import { DeviceSettingsRepo } from '@calendar/db';
 import { buildSettingsDocument, importSettings } from '@calendar/sync';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
@@ -106,6 +107,10 @@ export const startSettingsFile = (host: BackendHost): void => {
     });
   // Coming back to the app after running a setup script or editing the
   // file elsewhere: check right away instead of waiting for the next poll.
-  app.on('browser-window-focus', () => void sync.checkNow());
+  app.on('browser-window-focus', () => {
+    void sync
+      .checkNow()
+      .catch((error) => console.warn('[settings-file] check failed', failureText(error)));
+  });
   app.on('will-quit', () => sync.stop());
 };

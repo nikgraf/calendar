@@ -229,6 +229,27 @@ describe('makeSettingsFileSync', () => {
     expect(sync.status().error).toBeUndefined();
   });
 
+  it('logs background failures but still rejects an awaited write', async () => {
+    const { deps } = makeWorld({ file: '{ "version": 1 }' });
+    const log = vi.fn();
+    let fail = false;
+    sync = makeSettingsFileSync(PATH, {
+      ...deps,
+      exportDocument: Effect.suspend(() =>
+        fail ? Effect.die(new Error('disk unavailable')) : deps.exportDocument,
+      ),
+      log,
+    });
+    await sync.start();
+    fail = true;
+    sync.onPlatformChange();
+    await settle();
+    expect(log).toHaveBeenCalledWith('settings file sync failed', {
+      error: 'Error: disk unavailable',
+    });
+    await expect(sync.writeBack()).rejects.toThrow('disk unavailable');
+  });
+
   it('writes settings changes back into the file, keeping comments', async () => {
     const { deps, world } = makeWorld({
       file: '// keep me\n{ "version": 1, "view": { "allDayLaneCollapsed": false } }\n',
