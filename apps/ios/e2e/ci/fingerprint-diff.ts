@@ -4,19 +4,19 @@
  * move it: this checkout's fingerprint (its working tree, so before a push
  * too) against its merge base with <ref>, for both variants. A moved
  * fingerprint costs EAS builds: CI requests an `e2e-simulator` build for
- * the development one, and merging builds TestFlight for the production
- * one. native-change.yml runs it on every PR.
+ * the development one, and merging into main builds TestFlight for the
+ * production one. native-change.yml runs it on every PR.
  *
  *   node apps/ios/e2e/ci/fingerprint-diff.ts <ref> [--summary <file>] [--output <file>]
  *
  * Prints a Markdown report, appended to <file> too with --summary (CI:
  * $GITHUB_STEP_SUMMARY); --output appends `changed=true|false` to <file>
- * (CI: $GITHUB_OUTPUT). The base is checked out into a temporary worktree
+ * (CI: $GITHUB_OUTPUT). The base is exported into a temporary directory
  * with its own `pnpm install` (no lifecycle scripts): autolinking reads
  * node_modules, so the base's own packages decide its fingerprint.
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -99,7 +99,16 @@ const compare = (base: string): ReadonlyArray<Compared> | undefined => {
   const scratch = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'fingerprint-base-'));
   const checkout = join(scratch, 'repo');
   try {
-    runQuietly('git', ['worktree', 'add', '--detach', checkout, base], app);
+    // An export, not a worktree: a run cut short (Ctrl-C skips the
+    // `finally`) leaves only a temporary directory, never a worktree
+    // registered in the developer's repo. From the top: run in a
+    // subdirectory, `git archive` exports only that one.
+    mkdirSync(checkout);
+    runQuietly(
+      'bash',
+      ['-o', 'pipefail', '-c', 'git archive "$1" | tar -x -C "$2"', 'bash', base, checkout],
+      run('git', ['rev-parse', '--show-toplevel'], app).trim(),
+    );
     runQuietly(
       'pnpm',
       ['install', '--frozen-lockfile', '--ignore-scripts', '--prefer-offline'],
@@ -118,11 +127,6 @@ const compare = (base: string): ReadonlyArray<Compared> | undefined => {
   } catch {
     return undefined;
   } finally {
-    try {
-      runQuietly('git', ['worktree', 'remove', '--force', checkout], app);
-    } catch {
-      // Never added: nothing to remove.
-    }
     rmSync(scratch, { force: true, recursive: true });
   }
 };
@@ -167,12 +171,12 @@ const report = (
     ...(moved.length > 0
       ? [
           'Each moved fingerprint costs an EAS build: CI requests the e2e build for the ' +
-            'development one, and merging builds TestFlight for the production one. ' +
+            'development one, and merging into main builds TestFlight for the production one. ' +
             'Sources that moved:',
           '',
           ...changeLines(),
         ]
-      : ['CI reuses the e2e build, and merging ships as an OTA update.']),
+      : ['CI reuses the e2e build, and merging into main ships as an OTA update.']),
     '',
   ].join('\n');
 

@@ -17,7 +17,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { checkFingerprint, extraSourcePaths } from './nativeFingerprint.ts';
@@ -72,7 +72,9 @@ const outcome = (): Outcome => {
   }
   const out = outFlag.kind === 'given' ? outFlag.value : undefined;
   const app =
-    appFlag.kind === 'given' ? appFlag.value : fileURLToPath(new URL('../..', import.meta.url));
+    appFlag.kind === 'given'
+      ? resolve(appFlag.value)
+      : fileURLToPath(new URL('../..', import.meta.url));
   const json = generate(app);
   if (json === undefined) {
     return refused('expo-updates fingerprint:generate failed (its output is above)');
