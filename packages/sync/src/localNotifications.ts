@@ -43,6 +43,7 @@ import { loadEventPlans } from './eventReminders.ts';
 import { loadInvitationNotifications } from './invitationNotices.ts';
 import { NotificationSink } from './notificationSink.ts';
 import { loadTaskPlans } from './taskReminders.ts';
+import { makeTrigger } from './trigger.ts';
 
 /** Fired keys are remembered this long — past every producer's catch-up window plus slack. */
 const FIRED_TTL_MS = 48 * 60 * 60 * 1000;
@@ -72,6 +73,11 @@ const ABSENT_KEY = 'localNotifications.absent';
 const PERMISSION_ASKED_KEY = 'localNotifications.permissionAsked';
 
 export interface LocalNotificationsShape {
+  /**
+   * Asks for a pass without waiting for it (a settings save, an import):
+   * one runs at a time, and however many ask while it runs get one more.
+   */
+  readonly requestRun: Effect.Effect<void>;
   /**
    * One pass: deliver what is due (desktop), or refresh the OS schedule and
    * clear delivered reminders past their `dismissAt` (iOS). Never fails.
@@ -463,7 +469,9 @@ const make = (options: {
       ),
     );
 
-    return { run, start };
+    const { request: requestRun } = yield* makeTrigger('notifications pass', run);
+
+    return { requestRun, run, start };
   });
 
 export class LocalNotifications extends Context.Service<

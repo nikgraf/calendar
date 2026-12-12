@@ -462,7 +462,7 @@ export const importSettings = (
         yield* updateBirthdayReminderOverrides((current) =>
           joinOverrides(current, incomingOverrides),
         );
-        yield* Effect.forkDetach((yield* LocalNotifications).run);
+        yield* (yield* LocalNotifications).requestRun;
       }
       if (plan.screenPrivacy) {
         yield* platform.apply({ screenPrivacy: plan.screenPrivacy });

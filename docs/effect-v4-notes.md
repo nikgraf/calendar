@@ -107,7 +107,8 @@ resolves the same `vitest` through the workspace override.
   inside a transaction that runs on after it ended can't use either: its
   SQL fails with a typed `SqlError`, and an invalidation it registers
   dies ("the transaction has already ended", which `Effect.ignore` does
-  not catch). Fork after the transaction, as the op-queue kick does.
+  not catch). Ask for work after the transaction, as the op-queue kick
+  does (`transactional`).
 
 ## rpc (effect/rpc)
 
@@ -156,6 +157,12 @@ resolves the same `vitest` through the workspace override.
 
 - `Semaphore.makeUnsafe(1)` + `withPermits(1)(effect)` is the single-flight
   pattern (op queue, syncAll).
+- "Run it again" without waiting is a trigger (`makeTrigger`,
+  `packages/sync/src/trigger.ts`): one scoped worker over a sliding
+  queue of one, so at most one run is under way and one waits. Never
+  `forkDetach(effect)` per request: each parked one fiber on the gate,
+  and a burst of N writes ran N drains (`mutations.test.ts`, "drain
+  requests").
 - `Stream.callback` + `Queue.offerUnsafe` + `Effect.acquireRelease` is the
   bridge from callback-world into a stream (the invalidations rpc).
 - `cause.reasons` + `Cause.isFailReason` to dig typed failures out of a

@@ -249,9 +249,9 @@ export const startSync = (): void => {
 };
 
 // Immediate refresh when the app returns to the foreground; queued
-// changes backing off go out with it too (syncNow).
+// changes backing off go out with it too (requestSyncNow).
 export const kickSync = makeSyncKicker(() =>
-  runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow)),
+  runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.requestSyncNow)),
 );
 
 /**

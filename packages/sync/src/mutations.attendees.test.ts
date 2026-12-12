@@ -35,7 +35,7 @@ const stubTasksClient: GoogleTasksClientShape = {
 };
 
 /**
- * Mutations fork the queue drain detached; a fiber yield between two
+ * Mutations kick the queue drain, whose worker runs when this fiber yields; a yield between two
  * mutations would let it push the first before the second coalesces it.
  * The default yield cadence moves with every migration, so pin it: each
  * test body runs to its own explicit processPendingOps without yielding.

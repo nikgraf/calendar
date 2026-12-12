@@ -74,6 +74,7 @@ import {
   updateMirrorLocal,
 } from './mirrorSettings.ts';
 import { loadMirrorItems } from './mirrorSources.ts';
+import { makeTrigger } from './trigger.ts';
 
 /**
  * Keeps every mirror's destination in step with its sources. A run is a
@@ -516,7 +517,9 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
     }));
   });
 
-  const kick = Effect.forkDetach(run());
+  // A request for a pass: one runs at a time and one more waits, however
+  // many switches, saves and starts ask meanwhile.
+  const { request: kick } = yield* makeTrigger('mirrors pass', run());
 
   // Cached: a second call joins the first and starts nothing more.
   const start: Effect.Effect<void> = yield* Effect.cached(

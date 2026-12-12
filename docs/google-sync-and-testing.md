@@ -599,8 +599,9 @@ separate: it also covers tasks, moves, discards and other-device writes.
 - The engine reads `Clock`, and `it.effect` runs under `TestClock` —
   advance it between passes or `passStartedAt` never moves. Two-mutation
   queue tests pin the fiber yield point with the `noYield` helper (a
-  migration can move it and flip the test): `kick` forks the drain
-  detached once the write's transaction committed, Effect yields every 2048 ops, and `Effect.provide(layer)`
+  migration can move it and flip the test): `kick` asks the drain's
+  trigger once the write's transaction committed, its worker runs when the
+  test's fiber yields, Effect yields every 2048 ops, and `Effect.provide(layer)`
   runs the migrations in the same fiber, so a new migration lets the drain
   run between two calls and a coalescing test reads "expected 1 op, got
   2" with nothing wrong in the code.

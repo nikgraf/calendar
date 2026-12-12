@@ -37,7 +37,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Clock, Effect, Exit, Fiber, Layer, Scheduler } from 'effect';
+import { Clock, Deferred, Effect, Exit, Fiber, Layer, Scheduler } from 'effect';
 import { layer as reactivityLayer, type Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
@@ -1960,4 +1960,71 @@ describe('an edit made while an earlier one of the event is out', () => {
       expect(echoed.get(record.id)?.summary).toBe('Original');
     }).pipe(noYield, Effect.provide(mutationsLayer(client)));
   });
+});
+
+describe('drain requests', () => {
+  /** Lets every fiber run up to the point where it waits again. */
+  const settle = Effect.gen(function* () {
+    for (let turn = 0; turn < 200; turn++) {
+      yield* Effect.yieldNow;
+    }
+  });
+
+  it.effect(
+    'a burst of edits while a drain waits on Google runs one more drain, not one each',
+    () => {
+      let drains = 0;
+      let inserts = 0;
+      const held = Deferred.makeUnsafe<void>();
+      const client = stubClient({
+        insertEvent: ({ event }) =>
+          Effect.gen(function* () {
+            inserts += 1;
+            if (inserts === 1) {
+              yield* Deferred.await(held);
+            }
+            return echo(event, event.id ?? 'x', '"server-1"');
+          }),
+      });
+      // Every drain lists what is due first: one list, one drain.
+      const countedDrains = Layer.effect(PendingOpRepo)(
+        Effect.map(PendingOpRepo, (repo) => ({
+          ...repo,
+          listDue: (now: number) =>
+            Effect.tap(
+              repo.listDue(now),
+              Effect.sync(() => {
+                drains += 1;
+              }),
+            ),
+        })),
+      );
+      const layer = EventMutations.layer.pipe(
+        Layer.provideMerge(countedDrains),
+        Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
+        Layer.provideMerge(reposLayer),
+        Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+        Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+        Layer.provideMerge(reactivityLayer),
+        Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
+        Layer.provideMerge(Layer.succeed(GoogleCalendarClient, client)),
+        Layer.provideMerge(Layer.succeed(GoogleTasksClient, stubTasksClient)),
+      );
+      return Effect.gen(function* () {
+        yield* seedCalendar;
+        const mutations = yield* EventMutations;
+        yield* mutations.createEvent(draft);
+        yield* settle;
+        expect([drains, inserts]).toEqual([1, 1]);
+        for (let edit = 0; edit < 5; edit++) {
+          yield* mutations.createEvent({ ...draft, title: `Edit ${edit}` });
+        }
+        yield* settle;
+        Deferred.doneUnsafe(held, Exit.void);
+        yield* settle;
+        expect([drains, inserts]).toEqual([2, 6]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
+      }).pipe(Effect.provide(layer));
+    },
+  );
 });
