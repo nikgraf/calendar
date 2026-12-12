@@ -12,6 +12,7 @@ const fingerprint = (
 ): { readonly hash: string; readonly sources: ReadonlyArray<Record<string, unknown>> } => ({
   hash: 'aee210b2',
   sources: [
+    { id: 'expoConfig', reasons: ['expoConfig'], type: 'contents' },
     { filePath: 'assets/icon-dev.png', reasons: ['expoConfigExternalFile'], type: 'file' },
     { id: 'expoAutolinkingConfig:ios', reasons: ['expoAutolinkingIos'], type: 'contents' },
     { filePath: 'modules/solunivo-reminders/ios', reasons: ['expoAutolinkingIos'], type: 'dir' },
@@ -44,6 +45,15 @@ describe('checkFingerprint', () => {
     const checked = checkFingerprint(fingerprint(['rncoreAutolinkingConfig:ios']), expected);
     expect(checked.kind === 'incomplete' && checked.problems).toEqual([
       "no community modules (React Native's autolinking): the rncoreAutolinkingConfig:ios source is missing, so their autolinking call failed",
+    ]);
+  });
+
+  it('refuses one whose app config did not load (no config plugins either)', () => {
+    // A third child process; an app.config.js that throws there (an
+    // unknown APP_VARIANT) drops the config and every plugin file.
+    const checked = checkFingerprint(fingerprint(['expoConfig', 'assets/icon-dev.png']), expected);
+    expect(checked.kind === 'incomplete' && checked.problems).toEqual([
+      'no app config (app.config.js and its config plugins): the expoConfig source is missing, so loading it failed',
     ]);
   });
 
