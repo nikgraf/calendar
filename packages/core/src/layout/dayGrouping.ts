@@ -1,6 +1,6 @@
 import { isNonEmpty, lastOf } from '../guards.ts';
 import { utcMsToPlainDate } from '../time/convert.ts';
-import { dayRange } from '../time/ranges.ts';
+import { dayStarts } from '../time/ranges.ts';
 import { Temporal } from '../time/temporal.ts';
 import type { EventRecord } from '../types.ts';
 
@@ -27,6 +27,13 @@ export const groupEventsByDay = <
   const push = (iso: string, event: T) => {
     buckets.get(iso)?.push(event);
   };
+  // Each day's bounds once, not once per event and cell: a zone
+  // conversion is the costly step, and Hermes spent seconds on a month.
+  const starts = dayStarts(first, first.until(last).days + 1, timeZone);
+  const dayRanges = days.map((day) => {
+    const index = first.until(day).days;
+    return { endUtc: starts[index + 1] ?? 0, iso: day.toString(), startUtc: starts[index] ?? 0 };
+  });
 
   for (const event of events) {
     if (event.isAllDay) {
@@ -51,10 +58,9 @@ export const groupEventsByDay = <
       continue;
     }
     // Timed: every local day the [start, end) span touches.
-    for (const day of days) {
-      const range = dayRange(day, timeZone);
+    for (const range of dayRanges) {
       if (event.startUtc < range.endUtc && event.endUtc > range.startUtc) {
-        push(day.toString(), event);
+        push(range.iso, event);
       }
     }
   }

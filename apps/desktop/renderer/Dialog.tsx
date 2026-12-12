@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { makeDialogStack } from './dialogStack.ts';
 import { FocusTrap } from './ui/FocusTrap.tsx';
 
@@ -52,17 +52,9 @@ export function Dialog({
   const panelRef = useRef<HTMLDivElement>(null);
   // Callers pass inline closures; the dialog registers once per mount, or
   // every render would move it to the top of the stack among its zIndex.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(
-    () => dialogs.open(zIndex, () => onCloseRef.current()),
-    // zIndex is fixed per call site; re-running would re-open the dialog.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  // zIndex is fixed per call site.
+  const close = useEffectEvent(() => onClose());
+  useEffect(() => dialogs.open(zIndex, () => close()), [zIndex]);
 
   // The scrim is black in both appearances, not a token: it dims whatever
   // is under it, light or dark.

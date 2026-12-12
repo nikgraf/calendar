@@ -1,6 +1,6 @@
 # Effect v4 notes
 
-Every `effect*` package is pinned exactly to **4.1.4** through the pnpm
+Every `effect*` package is pinned exactly to **4.2.1** through the pnpm
 catalog, and Dependabot ignores them: the modules this app leans on
 hardest (rpc, sql, http, reactivity) are still tagged `@stability
 unstable` and may break in a minor release, so every bump is a deliberate,
@@ -41,6 +41,14 @@ resolves the same `vitest` through the workspace override.
 - `Layer.mergeAll(a, b)` does **not** feed dependencies between siblings —
   use `Layer.provide` / `Layer.provideMerge` chains when one layer needs
   another.
+- A service's long-lived loop (a poll, a native change feed, a
+  `Reactivity.stream` consumer) forks into its layer's scope:
+  `Effect.forkScoped` while the layer builds, or `Effect.forkIn(scope)`
+  from a later `start`, with `scope = yield* Effect.scope` taken in
+  `make` (`Layer.effect` supplies it). A `start` is `Effect.cached`, so a
+  second call starts nothing. A `forkDetach`ed loop outlived its layer
+  (a test's kept running after the test) and every `start` added another
+  set (`packages/sync/src/lifetimes.test.ts`).
 
 ## Schema
 
@@ -55,7 +63,7 @@ resolves the same `vitest` through the workspace override.
   `cause` field is `Schema.Defect()`.
 - JSON inside Effect code goes through Schema:
   `Schema.fromJsonString(schema)`. `Schema.UnknownFromJsonString` is
-  internal in 4.1.4 and missing from the types; use
+  internal in 4.2.1 and missing from the types; use
   `Schema.fromJsonString(Schema.Unknown)`.
 - `Schema.Class` instances spread cleanly (`X.make({ ...existing, field })`)
   — used everywhere for record updates.
@@ -87,6 +95,19 @@ resolves the same `vitest` through the workspace override.
   first and both read its result.
 - `Reactivity.mutation(keys, effect)` invalidates after the effect;
   `invalidate`/`invalidateUnsafe` fire listeners directly.
+- A Reactivity a layer captured at build time fires at once inside
+  `sql.withTransaction`: mid-transaction, and for writes that roll back.
+  Invalidations of rows written to SQLite go through
+  `yield* committedReactivity` (`packages/db/src/committedReactivity.ts`),
+  which sends each key through `sql.afterCommit`: at once outside a
+  transaction, after the outermost commit inside one, never on rollback.
+  State a rollback does not undo (EventKit, an in-memory snapshot, a
+  notice) invalidates through the plain Reactivity, at once; so does a
+  service that only listens (`stream`, `registerUnsafe`). A fiber forked
+  inside a transaction that runs on after it ended can't use either: its
+  SQL fails with a typed `SqlError`, and an invalidation it registers
+  dies ("the transaction has already ended", which `Effect.ignore` does
+  not catch). Fork after the transaction, as the op-queue kick does.
 
 ## rpc (effect/rpc)
 

@@ -71,6 +71,12 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 - **VoiceOver reads "add, Forward" on a row**: an accessible row reads the
   labels of the SF Symbol images inside it. Wrap the symbols in a view
   with `accessibilityElementsHidden`.
+- **Text that runs beside a box and on under it**: put an empty inline
+  `View` of the box's width first in the `Text` and draw the box over it
+  (`TimedTaskBlock.tsx`). Follow the spacer with a word joiner (U+2060):
+  a first word too long for the rest of that line otherwise moves down
+  whole, the line holds only the spacer, iOS draws it no taller than the
+  spacer, and the title lands on the box.
 
 ## Gestures, Reanimated and the React Compiler
 
@@ -128,6 +134,13 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   the Fabric mount, so keep resets out of render-driven paths.
 - Worklets must not default a parameter to a module binding: see
   effect-v4-notes.md → Misc.
+- **"'SpreadElement' as to-be workletized argument is not supported for
+  object hooks"** (Metro, at bundle time; the unit tests and `tsc` pass):
+  a gesture hook's object was built with a spread. The worklets plugin
+  marks only functions written inside the object literal a hook is called
+  with. Two gestures that share handlers name them, give each its own
+  `'worklet'` directive, and pass them in two literals
+  (`DraggableEventBlock.tsx`).
 
 ## expo-router and react-native-screens
 
@@ -153,6 +166,13 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   insets 116 on an iPhone 18 Pro; React Native's own `SafeAreaView` reads
   the view's own safe area, the bar included, and pads by it once iOS has
   said (`AskScreen.tsx`).
+- **`scrollTo` clamps to the range as it stands, also from a worklet.**
+  Reanimated's `scrollTo` reaches React Native's command, which clamps to
+  the frame and content laid out so far: an offset meant for a layout
+  that changes in the same frame (a view above the `ScrollView` growing)
+  is cut to the old range. `scrollToOverflowEnabled` takes the offset as
+  given; every other scroll by code then keeps inside the range itself
+  (`DayTimeline.tsx`, the lane's compensation).
 - **Maestro cannot find a `Text` nested in a `Text` by its `testID`.**
   iOS gets one element for the paragraph; VoiceOver still reaches a
   nested `button` or `link` as a part of it, but without the `testID`.
@@ -177,6 +197,20 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
   `incomingShare.ts` uses `copySync`, keeps a unique copy per capture, and
   deletes that copy when capture settles; a copy failure keeps the inbox
   for retry and reports a toast.
+- **A notification button that does not open the app reaches no
+  JavaScript after a terminated launch.** expo-notifications 58 hands a
+  response to its emitter's listeners, and its background task gets
+  action taps on Android only (`registerTaskAsync`'s doc); with
+  `opensAppToForeground: false` and the app killed, iOS launches it
+  without a scene, the manager calls the completion handler at once, and
+  React Native starts two seconds later (`solunivo-background-launch`) if
+  iOS has not suspended the app by then. So the invitation buttons'
+  answer is written natively before anything waits: a delegate added to
+  `NotificationCenterManager.shared` at launch (`addDelegate` also offers
+  a response that came before), plus a `beginBackgroundTask`
+  (`solunivo-invitation-answers`). A local notification's `data` is its
+  `userInfo` as is. A trigger of `null` shows a notification at once,
+  and `cancelAllScheduledNotificationsAsync` leaves it alone.
 - **A cold start waited up to 3 s for an update.** With
   `updates.fallbackToCacheTimeout` above 0, expo-updates keeps the launch
   screen up until it has asked EAS for a newer update and downloaded it,
@@ -424,6 +458,37 @@ in the `ios-simulator` skill (`.agents/skills/ios-simulator/SKILL.md`).
 
 ## Electron (desktop)
 
+- **Notification buttons on macOS need a signed app.** Electron 45 posts
+  through `UNUserNotificationCenter`: an unsigned build (a run from
+  source) gets `failed` for every notification, so the invitation
+  buttons can only be tried on a packaged, signed app. Electron's docs:
+  the first action is the button, the others additional actions on
+  hover; the
+  `action` event's `details.actionIndex` names the one pressed. A
+  notification is kept referenced until it is answered or closed, or its
+  events may never arrive (`awaitingAnswer` in `electron/notifications.ts`).
+- **A `position: sticky` element never sticks.** An ancestor between it
+  and the scroller has `overflow: hidden` (or `auto`), which makes that
+  ancestor the scroll container the element keeps to. Clip with
+  `overflow: clip` instead, which is no scroll container (the week
+  strip's viewport: `WeekView.tsx`).
+- **A sticky element is always a stacking context**, so its z-index
+  counts among its container's siblings only if no ancestor in between
+  is one too, and a sticky child can never be told by CSS alone that it
+  is stuck in a way that changes its own z-index (a `scroll-state`
+  container query styles descendants only). A head that must lie under
+  some siblings at rest and over all of them while stuck hears it from a
+  scroll listener (`useHeadHold` in `TimedEventBlock.tsx`).
+- **A sticky element whose `top` has to move with the scroll.** Writing
+  `top` from a scroll listener runs a frame behind the compositor's
+  scroll, and the element trembles against what it should follow. While
+  it moves it is at a fixed place in the content, so say that to the
+  browser instead: keep `top` at the value the move started from and end
+  the element's containing block where it has to stop (a wrapper with
+  `height: min(100%, <px>)`, `pointer-events: none`, no position or
+  z-index of its own). The listener then changes something only where a
+  move starts or ends (`headHold` in `blockText.ts`).
+
 - **A run hangs at the first token read or saved key.** A SecurityAgent
   dialog ("… wants to use … Safe Storage") is waiting: npm's Electron is
   ad-hoc signed, and the login keychain's "<app name> Safe Storage" item
@@ -581,6 +646,26 @@ Oxlint's rules that fit and why the rest stay off.
   "Supported Package Versions"), so it moves with vite-plus, by hand:
   0.76.0 takes vite-plus 1.9's Oxlint 1.96 and tsrs 7.1.0-beta.tsrs7, and
   Oxlint 1.97 (vite-plus 1.10) waits for a release that names it.
+- **The Effect language service runs the lint's Effect rules** for
+  agents and editors: the `@effect/language-service` plugin in
+  `tsconfig.base.json` (repeated in `apps/ios/tsconfig.json`, which
+  extends Expo's base; a project's own `plugins` replace inherited ones)
+  turns on exactly the Effect rules the lint holds as errors, with its
+  per-file overrides, whose globs start from the declaring tsconfig's
+  folder. `scripts/effectLanguageService.test.ts` derives both blocks
+  from `vite.config.ts` and prints them on a mismatch: change a rule
+  there, then paste. Claude Code loads the server from
+  `.claude/skills/effect-language-service/` once the folder is trusted:
+  the errors after each edit, and an `LSP` tool that hovers, jumps and
+  finds references on Effect-aware types (an Effect's Success, Failure
+  and Requirements), through `scripts/effect-language-server.ts` (see
+  Shell and tooling: tsgo pushes no file diagnostics). Codex's
+  `PostToolUse` hook (`.codex/hooks.json`) runs
+  `scripts/effect-diagnostics-hook.ts` after each `apply_patch`: the
+  Effect-patched `tsc` on each project the patch touched. The
+  `@effect-diagnostics-next-line` directive is read by the lint, the
+  server and the hook; an `oxlint-disable` naming an `effecttsgo/` rule
+  hides it from the lint only, and the test fails on one.
 - **`useLatest`** (`packages/app-state/src/latest.ts`) exists because
   writing `ref.current = value` during render fails the React Compiler
   rules below.
@@ -606,6 +691,23 @@ Oxlint's rules that fit and why the rest stay off.
 
 ## Shell and tooling
 
+- **TypeScript 7's language server pushes no file diagnostics**: tsgo
+  (and @effect/tsgo on it) answers `textDocument/diagnostic` (pull) and
+  pushes only a tsconfig's, whatever the client's capabilities, and
+  Claude Code shows only pushed ones after an edit (it never asks). An
+  edit there showed nothing until `scripts/effect-language-server.ts`
+  pulled for it. A Claude Code plugin's LSP server starts only for a
+  trusted folder; `claude --plugin-dir <folder> -p …` loads one without
+  trust for a probe.
+- **Codex (0.172) has no language server, and project hooks need two
+  trusts**: `.codex/hooks.json` loads only in a trusted project, and
+  each hook only once `/hooks` approved its current hash (an edited hook
+  is skipped until approved again). A hook passed with `-c hooks…` is
+  skipped the same way; `codex exec --dangerously-bypass-hook-trust`
+  runs it for one probe without saving trust. `PostToolUse` matches
+  `apply_patch`, and `tool_input.command` is the patch's text (`*** Update
+  File: <path>` lines); only `hookSpecificOutput.additionalContext`
+  reaches the model.
 - **zsh does not word-split `$VAR`**: `env $COMMON …` passed one giant
   assignment, so `MODEL_BENCH` was not "1" and the bench skipped itself
   silently. `export` the variables instead.

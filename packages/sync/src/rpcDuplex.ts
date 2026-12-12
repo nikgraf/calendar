@@ -29,7 +29,7 @@ export const duplexServerProtocol = (
   Layer.effect(RpcServer.Protocol)(
     RpcServer.Protocol.make((writeRequest) =>
       Effect.gen(function* () {
-        const effectContext = yield* Effect.context<never>();
+        const effectContext = yield* Effect.context();
 
         const serialization = yield* RpcSerialization.RpcSerialization;
         const disconnects = yield* Queue.make<number>();
@@ -95,7 +95,7 @@ export const duplexClientProtocol = (
   Layer.effect(RpcClient.Protocol)(
     RpcClient.Protocol.make((writeResponse, clientIds) =>
       Effect.gen(function* () {
-        const effectContext = yield* Effect.context<never>();
+        const effectContext = yield* Effect.context();
 
         const serialization = yield* RpcSerialization.RpcSerialization;
         const parser = serialization.makeUnsafe();

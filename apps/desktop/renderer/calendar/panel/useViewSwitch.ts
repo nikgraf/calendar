@@ -6,7 +6,7 @@ import {
   viewShown,
   viewSwitchAfter,
 } from '@calendar/app-state';
-import { useLayoutEffect, useReducer, useRef } from 'react';
+import { useEffectEvent, useLayoutEffect, useReducer, useRef } from 'react';
 
 /** How long a switch takes, and under Reduce Motion (a crossfade only). */
 const SWITCH_MS = 280;
@@ -111,26 +111,18 @@ export const useViewSwitch = (initial: EditorView) => {
     dispatch({ to, type: 'snap' });
   };
 
-  useLayoutEffect(() => {
-    if (flight === null) {
-      // The pane that left is hidden now: its held end can go.
-      for (const animation of ended.current) {
-        animation.cancel();
-      }
-      ended.current = [];
-      return;
-    }
+  const start = useEffectEvent((started: Flight) => {
     if (running.current !== null) {
       return;
     }
     const form = formPane.current;
     const assistant = assistantPane.current;
     if (form === null || assistant === null) {
-      dispatch({ type: 'settled', view: flight.to });
+      dispatch({ type: 'settled', view: started.to });
       return;
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const toForm = flight.to === 'form';
+    const toForm = started.to === 'form';
     const arriving = topOf(toForm ? form : assistant);
     const [card, title] = toForm ? [leavingTop.current, arriving] : [arriving, leavingTop.current];
     const rect = frame.current?.getBoundingClientRect();
@@ -155,11 +147,22 @@ export const useViewSwitch = (initial: EditorView) => {
       animations,
       backwards: false,
       timer: setTimeout(settle, Number(options.duration) + GRACE_MS),
-      to: flight.to,
+      to: started.to,
     };
     // A reversed run finishes too, back at its start: either end settles.
     void Promise.all(animations.map((animation) => animation.finished)).then(settle, () => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a flight is handled once, when it starts
+  });
+  // A flight is handled once, when it starts.
+  useLayoutEffect(() => {
+    if (flight === null) {
+      // The pane that left is hidden now: its held end can go.
+      for (const animation of ended.current) {
+        animation.cancel();
+      }
+      ended.current = [];
+      return;
+    }
+    start(flight);
   }, [flight]);
 
   return { assistantPane, flight, flip, formPane, frame, snap, view };

@@ -210,7 +210,7 @@ was written; re-verify before starting one.
       the op queue so it stays inspectable and undoable. Weakest fit for a
       small model: keep the solving deterministic (`findFreeSlots` exists).
 - [ ] Invite triage (desktop) — summarize a backlog of invitations, suggest
-      accept/decline (per-event RSVP exists; no inbox view).
+      accept/decline (the list with its answers shipped in #452).
 
 ## Tier 2 — features (near-term, well-scoped)
 
@@ -323,7 +323,7 @@ was written; re-verify before starting one.
       trigger by it, taking the trigger's own margin off the trigger's
       width, so the content is clipped (the view menu's "▾"; SDK 57's
       `matchContents` host ignored the margin instead).
-- [ ] File an effect issue (worked around here; not filed yet): in 4.1.4
+- [ ] File an effect issue (worked around here; not filed yet): in 4.2.1
       the atom `Atom.withReactivity` makes stops listening as soon as
       nothing reads it, while the atom beneath keeps its value for the
       registry's idle time, so an invalidation in that time is lost and a

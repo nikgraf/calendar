@@ -146,6 +146,7 @@ export function TaskFoldPopover({
           }
         }}
         ref={listRef}
+        role="presentation"
       >
         <h3 className="px-1 pb-1 text-[11px] font-semibold tracking-wide text-ink-secondary uppercase">
           {title}

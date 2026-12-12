@@ -210,26 +210,26 @@ describe('todoPreview', () => {
     ]);
   });
 
-  it('draws it at its time, in the half hour a stored reminder takes, where its list keeps one', () => {
+  it('draws it at its time, in the slot a stored reminder takes, where its list keeps one', () => {
     const preview = todoPreview('d1', bank, { ...shown, color: '#ff9500', keepsTime: true })!;
     expect(preview).toMatchObject({
       color: '#ff9500',
-      endTime: '10:45',
+      endTime: '11:00',
       isAllDay: false,
       startTime: '10:15',
     });
     expect(draftOccurrences([preview], range.start, range.end, TZ)).toMatchObject([
       {
-        endUtc: wallClock('2026-08-28', '10:45'),
+        endUtc: wallClock('2026-08-28', '11:00'),
         startUtc: wallClock('2026-08-28', '10:15'),
       },
     ]);
-    // A reminder late in the day sits in the day's last half hour, as its
+    // A reminder late in the day sits in the day's last slot, as its
     // stored block does, and still says its own time.
     const late = todoPreview('d2', { ...bank, time: '23:50' }, { ...shown, keepsTime: true })!;
-    expect([late.startTime, late.endTime, late.dueTime]).toEqual(['23:30', '23:59', '23:50']);
+    expect([late.startTime, late.endTime, late.dueTime]).toEqual(['23:15', '23:59', '23:50']);
     expect(draftOccurrences([late], range.start, range.end, TZ)).toMatchObject([
-      { due: { date: '2026-08-28', time: '23:50' }, startUtc: wallClock('2026-08-28', '23:30') },
+      { due: { date: '2026-08-28', time: '23:50' }, startUtc: wallClock('2026-08-28', '23:15') },
     ]);
   });
 
@@ -245,7 +245,7 @@ describe('todoPreview', () => {
     const [occurrence] = draftOccurrences([gap], night.start, night.end, TZ);
     const day = Temporal.PlainDate.from('2026-03-29');
     expect(draftBox(occurrence!, 'k', day, TZ)).toEqual({
-      endMinute: 165,
+      endMinute: 180,
       id: 'k',
       startMinute: 135,
     });

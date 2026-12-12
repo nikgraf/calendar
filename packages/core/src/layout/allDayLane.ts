@@ -17,7 +17,7 @@ export interface PlacedSpan extends AllDaySpan {
 export const layoutAllDayLane = (
   spans: ReadonlyArray<AllDaySpan>,
   dayCount: number,
-): { placed: Array<PlacedSpan>; rowCount: number } => {
+): { placed: Array<PlacedSpan> } => {
   const sorted = [...spans]
     .map((span) => ({
       ...span,
@@ -45,14 +45,12 @@ export const layoutAllDayLane = (
     placed.push(entry);
   }
 
-  return { placed, rowCount: rows.length };
+  return { placed };
 };
 
 export interface CappedAllDayLane {
   /** Hidden chips per day column; a count above zero draws a "+N more" chip at row maxRows - 1. */
   readonly moreByDay: ReadonlyArray<number>;
-  /** Rows the capped lane draws: the packed count, at most maxRows. */
-  readonly rowCount: number;
   readonly visible: ReadonlyArray<PlacedSpan>;
 }
 
@@ -71,9 +69,7 @@ export const capAllDayLane = (
 ): CappedAllDayLane => {
   const covering = Array.from({ length: dayCount }, () => 0);
   const overflowing = Array.from({ length: dayCount }, () => false);
-  let packedRows = 0;
   for (const span of placed) {
-    packedRows = Math.max(packedRows, span.row + 1);
     for (let day = span.startDayIndex; day < span.endDayIndex; day += 1) {
       covering[day] = (covering[day] ?? 0) + 1;
       if (span.row >= maxRows) {
@@ -99,5 +95,32 @@ export const capAllDayLane = (
       moreByDay[day] = (moreByDay[day] ?? 0) + 1;
     }
   }
-  return { moreByDay, rowCount: Math.min(packedRows, maxRows), visible };
+  return { moreByDay, visible };
+};
+
+/**
+ * Rows each day column of a packed lane draws: one past the lowest chip
+ * covering it, 0 where none does. A capped lane passes its `moreByDay`,
+ * whose "+N more" chip sits on the last row (`maxRows`). Fed to
+ * `pageMaxima`, it sizes the lane to the days on screen rather than to
+ * every drawn day, so paging past a busy day does not keep its rows.
+ */
+export const laneRowsByDay = (
+  placed: ReadonlyArray<PlacedSpan>,
+  dayCount: number,
+  capped?: { readonly maxRows: number; readonly moreByDay: ReadonlyArray<number> },
+): Array<number> => {
+  const rows = Array.from({ length: dayCount }, (_, day) =>
+    capped !== undefined && (capped.moreByDay[day] ?? 0) > 0 ? capped.maxRows : 0,
+  );
+  for (const span of placed) {
+    for (
+      let day = Math.max(span.startDayIndex, 0);
+      day < Math.min(span.endDayIndex, dayCount);
+      day += 1
+    ) {
+      rows[day] = Math.max(rows[day] ?? 0, span.row + 1);
+    }
+  }
+  return rows;
 };

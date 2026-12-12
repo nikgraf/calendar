@@ -1,15 +1,27 @@
 import {
   type EventRecord,
+  type EventTint,
   formatClockTime,
   formatZoneRange,
+  heldHeadPin,
   moveEventTimes,
   type PositionedBox,
+  type RailHead,
   resizeEventEnd,
 } from '@calendar/core';
-import { useCallback, useSyncExternalStore } from 'react';
-import { RepeatIcon, VideoIcon } from '../ui/icons.tsx';
-import { clearPixels, isCompact } from './blockText.ts';
-import { eventLook, stripes, useTint } from './tint.ts';
+import { useAwaitingReply } from '@calendar/app-state';
+import { type RefObject, useCallback, useState, useSyncExternalStore } from 'react';
+import { EnvelopeIcon, RepeatIcon, VideoIcon } from '../ui/icons.tsx';
+import {
+  clearPixels,
+  headHold,
+  headIsHeld,
+  headOffset,
+  heldHeadZ,
+  isCompact,
+  layerZ,
+} from './blockText.ts';
+import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
 import type { useEventDrag } from './useEventDrag.ts';
 
 /** The title's line height (`leading-4`). */
@@ -25,28 +37,238 @@ const NARROW_BLOCK = 48;
 export const LAYER_GAP = 'shadow-[0_0_0_1.5px_var(--day-surface)]';
 
 /**
- * A rail's title, set on its side: one line as wide as the rail, so it
- * runs down the rail's middle. `pt`/`pb`, not `py`: that one is
- * padding-block, which lies sideways in vertical text.
+ * Where a block or a rail's line stands among the others, as classes. A
+ * dragged one is on top. The selected block comes up too: a block lying
+ * over its lower part would otherwise hide its resize edge. A selected
+ * rail's line stays where it is: a z-index on it would make it the
+ * stacking context of its head, and the head, held, would go under every
+ * other held head; its resize edge comes up by itself instead.
  */
-function RailTitle({
-  declined,
+const stacking = (state: {
+  readonly dragging: boolean;
+  readonly layered: boolean;
+  readonly rail: boolean;
+  readonly selected: boolean;
+}): string => {
+  if (state.dragging) {
+    return 'z-20 opacity-90 shadow-lg';
+  }
+  if (state.selected) {
+    return `${state.rail ? '' : 'z-10'} ${LAYER_GAP}`;
+  }
+  return state.layered ? LAYER_GAP : '';
+};
+
+/** A declined event's fill on its column: what `opacity-60` shows, as a color of its own. */
+const fadedFill = (fill: string): string => `color-mix(in srgb, ${fill} 60%, var(--day-surface))`;
+
+/** A selected block's z-index (`z-10`), for the head of a selected rail. */
+const SELECTED_Z = 10;
+
+/** A head's title line (`leading-3`): it holds two, and a line of time under them. */
+const HEAD_LINE = 12;
+
+/**
+ * Something read off the grid's scroll position. Only a change of the
+ * answer re-renders, not every scroll.
+ */
+const useScrolled = <Answer extends boolean | number | null>(
+  scrollerRef: RefObject<HTMLElement | null>,
+  read: (scrollTop: number) => Answer,
+): Answer => {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const scroller = scrollerRef.current;
+      scroller?.addEventListener('scroll', listener, { passive: true });
+      return () => scroller?.removeEventListener('scroll', listener);
+    },
+    [scrollerRef],
+  );
+  return useSyncExternalStore(subscribe, () => read(scrollerRef.current?.scrollTop ?? 0));
+};
+
+/** A rail's head, the rail it is held in and the rails it is held under, in the grid's pixels. */
+interface HeadPlace {
+  /** Where the day's rails that start before this one end. */
+  readonly earlierEnds: ReadonlyArray<number>;
+  readonly height: number;
+  readonly rail: { readonly bottom: number; readonly top: number };
+}
+
+const headPlace = (box: PositionedBox, head: RailHead, hourHeight: number): HeadPlace => {
+  const dayPixels = 24 * hourHeight;
+  return {
+    earlierEnds: head.earlierEnds.map((end) => end * dayPixels),
+    height: head.height * dayPixels,
+    rail: { bottom: (box.top + box.height) * dayPixels, top: box.top * dayPixels },
+  };
+};
+
+/**
+ * Where a head is held as the grid scrolls: whether it is (its start has
+ * scrolled out of view while its rail runs), and what sticky is given for
+ * it (`headHold`).
+ */
+const useHeadHold = (
+  scrollerRef: RefObject<HTMLElement | null>,
+  { earlierEnds, height, rail }: HeadPlace,
+): { readonly held: boolean; readonly room: number | null; readonly top: number } => ({
+  held: useScrolled(scrollerRef, (scrollTop) =>
+    headIsHeld(scrollTop, heldHeadPin(scrollTop, height, earlierEnds), rail),
+  ),
+  room: useScrolled(
+    scrollerRef,
+    (scrollTop) => headHold(scrollTop, height, earlierEnds, rail.top).room,
+  ),
+  top: useScrolled(
+    scrollerRef,
+    (scrollTop) => headHold(scrollTop, height, earlierEnds, rail.top).top,
+  ),
+});
+
+/**
+ * A rail's head: the title and the time, where the event starts. Joined
+ * to its line it is one shape with it (the gap around it leaves the line
+ * out); a second head in the same row stands apart. It is sticky inside
+ * the rail: scrolled past the start it stays at the top of the view, on
+ * top of what passes under it and as wide as its words, until the rail
+ * ends. Under the head of a rail that started earlier it is held a row
+ * lower, and moves up when that one leaves.
+ */
+function EventHead({
+  box,
+  columnWidth,
+  dragging,
+  endUtc,
+  eventId,
+  fill,
+  grabbedAt,
+  head,
+  hourHeight,
+  look,
+  scrollerRef,
+  selected,
+  startUtc,
+  timeZone,
+  tint,
   title,
-  wide,
 }: {
-  declined: boolean;
+  box: PositionedBox;
+  columnWidth: number;
+  dragging: boolean;
+  endUtc: number;
+  eventId: string;
+  /** The head's fill: its rail's, faded with it. */
+  fill: string;
+  /** While its event is dragged: how far below the rail's top the head was when the drag began. */
+  grabbedAt: number | null;
+  head: RailHead;
+  hourHeight: number;
+  look: ReturnType<typeof eventLook>;
+  scrollerRef: RefObject<HTMLElement | null>;
+  selected: boolean;
+  startUtc: number;
+  timeZone: string;
+  tint: EventTint;
   title: string;
-  /** A 22-point rail, in a roomy column; a week's is 15. */
-  wide: boolean;
 }) {
+  const dayPixels = 24 * hourHeight;
+  const place = headPlace(box, head, hourHeight);
+  const { height } = place;
+  const { held, room: stickyRoom, top } = useHeadHold(scrollerRef, place);
+  const line = box.width * columnWidth - 2;
+  // A head that stands apart from its line at the start comes back to it
+  // once it is held: nothing is in its row's way there.
+  const inset = held && !head.joined ? line + 2 : (head.left - box.left) * columnWidth;
+  const rest = head.width * columnWidth - 3;
+  // A head a few letters wide gives its third line to the title too.
+  const narrow = !held && rest < NARROW_BLOCK;
+  // Held or dragged it lies on top; otherwise it shows what no later block covers.
+  const room = Math.max(
+    (held || dragging ? height : Math.min(height, head.clearHeight * dayPixels)) - 1,
+    HEAD_LINE,
+  );
+  const gap = selected ? 'ring-2 ring-primary' : head.layer > 0 || held ? LAYER_GAP : '';
   return (
-    <p
-      className={`h-full truncate pt-1.5 pb-1 font-medium [writing-mode:vertical-rl] ${
-        wide ? 'text-[11px] leading-5' : 'text-[10px] leading-[13px]'
-      } ${declined ? 'line-through' : ''}`}
+    // What the head is sticky in: its rail, or as much of it as the head
+    // may go down while the one above it leaves. No box of its own to
+    // click, and no stacking context: the head's z-index counts in the
+    // column.
+    <div
+      className="pointer-events-none"
+      style={{ height: stickyRoom === null ? '100%' : `min(100%, ${stickyRoom}px)` }}
     >
-      {title}
-    </p>
+      <div
+        // A dragged head keeps the place on its rail it was grabbed at:
+        // sticky would hold it at the top while its event moves away.
+        className={`pointer-events-auto ${grabbedAt === null ? 'sticky' : 'relative'} [interpolate-size:allow-keywords] motion-safe:transition-[width,margin-left] motion-safe:duration-150 ${
+          head.joined ? 'rounded-tl-sm rounded-r-event' : 'rounded-event'
+        }`}
+        data-held={held ? '' : undefined}
+        data-testid={`event-head-${eventId}`}
+        style={{
+          backgroundColor: fill,
+          backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
+          height,
+          marginLeft: inset,
+          maxWidth: (1 - box.left) * columnWidth - inset - 3,
+          minWidth: rest,
+          top: grabbedAt ?? top,
+          width: held ? 'max-content' : rest,
+          // Selected and at its start it is over every block, as a
+          // selected block is; held it keeps its place among the held.
+          zIndex: held ? heldHeadZ(head.rank) : selected ? SELECTED_Z : layerZ(head.layer),
+        }}
+      >
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute inset-y-0 right-0 group-focus-visible:ring-2 group-focus-visible:ring-focus ${gap} ${
+            head.joined
+              ? 'rounded-r-event [clip-path:inset(-3px_-3px_-3px_0)]'
+              : 'left-0 rounded-event'
+          }`}
+          style={head.joined ? { left: line } : undefined}
+        />
+        {/* The padding is outside the wrapping column: a line wrapped into
+          its second column would show in the column's own padding. */}
+        <div className={`px-1 pt-px ${look.declined ? 'opacity-60' : ''}`}>
+          <div
+            className="flex flex-col flex-wrap content-start overflow-hidden"
+            style={{ height: room }}
+          >
+            <p
+              className={`w-full text-[11px] leading-3 font-medium ${look.declined ? 'line-through' : ''}`}
+            >
+              <span
+                className="overflow-hidden [-webkit-box-orient:vertical] [overflow-wrap:anywhere]"
+                style={{
+                  display: '-webkit-box',
+                  WebkitLineClamp: Math.max(
+                    1,
+                    Math.min(narrow ? 3 : 2, Math.floor(room / HEAD_LINE)),
+                  ),
+                }}
+              >
+                {look.awaiting ? (
+                  <EnvelopeIcon
+                    aria-label="Awaiting your reply"
+                    className="mr-0.5 inline align-[-1px]"
+                    role="img"
+                    size={10}
+                  />
+                ) : null}
+                {title}
+              </span>
+            </p>
+            {narrow ? null : (
+              <p className="w-full truncate text-[9px] leading-[11px] opacity-80">
+                {formatClockTime(startUtc, timeZone)} – {formatClockTime(endUtc, timeZone)}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -95,6 +317,14 @@ function BlockText({
             WebkitLineClamp: Math.floor(room / TITLE_LINE),
           }}
         >
+          {look.awaiting ? (
+            <EnvelopeIcon
+              aria-label="Awaiting your reply"
+              className="mr-1 inline align-[-1px]"
+              role="img"
+              size={11}
+            />
+          ) : null}
           {title}
         </span>
         {look.repeats ? <RepeatIcon className="mt-[3px] shrink-0 opacity-70" size={10} /> : null}
@@ -123,8 +353,9 @@ function BlockText({
  *
  * A block's title wraps into the room no later block covers; the time
  * follows only where it still fits. On a crowded day the layout hands a
- * long event a rail instead (`box.kind`): the same item, as tall as its
- * hours, with the title on its side, or none where the rail is a stripe.
+ * long event a rail instead (`box.kind`): the same item, a line as tall
+ * as its hours with its words in a head at its start (`EventHead`), or
+ * none where the rail is a stripe.
  */
 export function TimedEventBlock({
   box,
@@ -135,6 +366,7 @@ export function TimedEventBlock({
   hourHeight,
   onEventClick,
   readOnly,
+  scrollerRef,
   secondaryZones,
   selected,
   timeZone,
@@ -149,6 +381,8 @@ export function TimedEventBlock({
   onEventClick: (event: EventRecord) => void;
   /** In a calendar we cannot write: opens on click, offers no move or resize. */
   readOnly: boolean;
+  /** The grid's scroller: a rail's head stays in its view. */
+  scrollerRef: RefObject<HTMLElement | null>;
   /** The non-primary zones; a tall block adds their start–end as a third line. */
   secondaryZones: ReadonlyArray<string>;
   /** Open in the side panel (inspector or editor). */
@@ -156,7 +390,8 @@ export function TimedEventBlock({
   timeZone: string;
 }) {
   const tint = useTint()(color);
-  const look = eventLook(event);
+  const awaitingReply = useAwaitingReply();
+  const look = eventLook(event, awaitingReply(event));
   const { preview } = drag;
   const mine = preview?.itemKey === box.id;
   const { getDeltas, subscribeDeltas } = drag;
@@ -185,29 +420,30 @@ export function TimedEventBlock({
   const clearPx = clearPixels(box, pixelHeight, hourHeight, dragging !== null);
   const draggable = !event.recurrence && !readOnly;
   const rail = box.kind !== 'block';
-  const drawnWidth = box.width * columnWidth;
-  // A rail is 22 points wide in a roomy column and 15 in a week's.
-  const wideRail = drawnWidth >= 20;
   // A block a few letters wide spends its width on them, not on padding.
-  const narrow = drawnWidth < NARROW_BLOCK;
+  const narrow = box.width * columnWidth < NARROW_BLOCK;
+  // A declined event is faded. A rail with a head fades its fill, not
+  // itself: an opacity on the rail would make it the stacking context
+  // its head's z-index counts in, and the head would go under every
+  // block drawn after the rail.
+  const headed = box.head !== undefined;
+  const [headGrab, setHeadGrab] = useState(0);
+  const fill = look.awaiting ? awaitingFill(tint.fill) : tint.fill;
+  const railFill = look.declined ? fadedFill(fill) : fill;
   return (
     <div
       aria-label={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
-      className={`absolute touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
-        box.kind === 'stripe' ? 'rounded-xs' : rail && !wideRail ? 'rounded-sm' : 'rounded-event'
+      // A rail's head reaches out of its line, so a rail clips nothing.
+      className={`group absolute touch-none outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+        box.kind === 'stripe' ? 'rounded-xs' : rail ? 'rounded-sm' : 'overflow-hidden rounded-event'
       } ${rail ? '' : narrow ? 'px-[3px] py-0.5' : 'px-1.5 py-0.5'} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${
         selected ? 'ring-2 ring-primary' : ''
-      } ${look.declined ? 'opacity-60' : ''} ${
-        dragging
-          ? 'z-20 opacity-90 shadow-lg'
-          : // The selected block comes to the top: a block lying over its
-            // lower part would otherwise hide its resize edge.
-            selected
-            ? `z-10 ${LAYER_GAP}`
-            : box.layer > 0
-              ? LAYER_GAP
-              : ''
-      }`}
+      } ${look.declined && !headed ? 'opacity-60' : ''} ${stacking({
+        dragging: dragging !== null,
+        layered: box.layer > 0,
+        rail,
+        selected,
+      })}`}
       data-color={color}
       data-kind={box.kind}
       data-selected={selected ? '' : undefined}
@@ -221,12 +457,22 @@ export function TimedEventBlock({
         }
       }}
       onPointerCancel={drag.onPointerCancel}
-      onPointerDown={(pointerEvent) => drag.onPointerDown(event, box.id, pointerEvent, 'move')}
+      onPointerDown={(pointerEvent) => {
+        if (box.head) {
+          // Where the head is now, should this press become a drag.
+          const { earlierEnds, height, rail: extent } = headPlace(box, box.head, hourHeight);
+          const scrollTop = scrollerRef.current?.scrollTop ?? 0;
+          setHeadGrab(
+            headOffset(scrollTop, heldHeadPin(scrollTop, height, earlierEnds), extent, height),
+          );
+        }
+        drag.onPointerDown(event, box.id, pointerEvent, 'move');
+      }}
       onPointerMove={drag.onPointerMove}
       onPointerUp={drag.onPointerUp}
       role="button"
       style={{
-        backgroundColor: tint.fill,
+        backgroundColor: headed ? railFill : fill,
         backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
         color: tint.text,
         height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,
@@ -234,12 +480,36 @@ export function TimedEventBlock({
         top: `${(topMinutes / dayMinutes) * 100}%`,
         // A rail keeps a narrower gap to its neighbour than a block does.
         width: `calc(${box.width * 100}% - ${rail ? 2 : 3}px)`,
+        // A block lies in its layer, so a rail's head can lie between two
+        // of them. A rail's line has no place of its own: its head's
+        // counts in the column, not inside the line, and every head and
+        // block is over every line.
+        zIndex: rail || dragging || selected ? undefined : layerZ(box.layer),
       }}
       tabIndex={0}
       title={`${event.title} · ${formatClockTime(event.startUtc, timeZone)}`}
     >
-      {box.kind === 'rail' ? (
-        <RailTitle declined={look.declined} title={event.title} wide={wideRail} />
+      {box.head ? (
+        <EventHead
+          box={box}
+          columnWidth={columnWidth}
+          dragging={dragging !== null}
+          endUtc={previewEnd}
+          eventId={event.id}
+          fill={railFill}
+          // Only a move takes the head along. A resize leaves the rail's
+          // start where it is, and the held head goes on saying the new end.
+          grabbedAt={dragging?.mode === 'move' ? headGrab : null}
+          head={box.head}
+          hourHeight={hourHeight}
+          look={look}
+          scrollerRef={scrollerRef}
+          selected={selected}
+          startUtc={previewStart}
+          timeZone={timeZone}
+          tint={tint}
+          title={event.title}
+        />
       ) : null}
       {box.kind === 'block' ? (
         <BlockText
@@ -255,7 +525,11 @@ export function TimedEventBlock({
       ) : null}
       {draggable ? (
         <div
-          className="absolute right-0 bottom-0 left-0 h-2 cursor-ns-resize"
+          // A selected rail's resize edge comes up by itself, the line
+          // staying where it is: another rail's head may lie on its end.
+          className={`absolute right-0 bottom-0 left-0 h-2 cursor-ns-resize ${
+            rail && selected ? 'z-10' : ''
+          }`}
           onPointerDown={(pointerEvent) =>
             drag.onPointerDown(event, box.id, pointerEvent, 'resize')
           }

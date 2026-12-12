@@ -1,5 +1,6 @@
 import { Clock, Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { deviceSettingsKey } from './keys.ts';
@@ -25,7 +26,7 @@ const makeDeviceSettingsRepo: Effect.Effect<
   Reactivity | SqlClient
 > = Effect.gen(function* () {
   const sql = yield* SqlClient;
-  const reactivity = yield* Reactivity;
+  const reactivity = yield* committedReactivity;
   return {
     get: (key) =>
       Effect.map(

@@ -592,7 +592,7 @@ describe('completeTask', () => {
   it.effect('a retry after a dispatched-but-lost insert adopts, not duplicates', () => {
     let attempts = 0;
     const client: GoogleTasksClientShape = tasksClient({
-      insertTask: ({ task }) => {
+      insertTask: () => {
         attempts += 1;
         // The first request "lands" on Google but the response is lost.
         return attempts === 1

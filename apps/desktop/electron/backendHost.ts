@@ -10,6 +10,7 @@ import {
   TokenManager,
 } from '@calendar/google';
 import {
+  answerInvitations,
   AppleCalendarEvents,
   commonBackendHandlers,
   type CommonBackendServices,
@@ -40,7 +41,7 @@ import {
   desktopGoogleLayer,
   seedDesktopGoogleAccounts,
 } from './googleClient.ts';
-import { desktopNotificationSink } from './notifications.ts';
+import { desktopNotificationSink, setInvitationAnswerHandler } from './notifications.ts';
 import { desktopRemindersLayer } from './remindersClient.ts';
 import { rpcServerProtocol } from './rpcProtocol.ts';
 
@@ -169,6 +170,13 @@ export const startBackendHost = (): BackendHost => {
   );
 
   const runtime = ManagedRuntime.make(Layer.provideMerge(rpcLayer, appLayer));
+  // An invitation answered with its notification's button: queued, then
+  // synced at once, as the inspector's answer would be.
+  setInvitationAnswerHandler((answer) => {
+    runtime.runPromise(answerInvitations([answer], '30 seconds')).catch(() => {
+      // answerInvitations never fails; a runtime that is shutting down must not surface here.
+    });
+  });
 
   // Building the runtime starts the rpc server; then start the scheduler.
   const ready = runtime.runPromise(

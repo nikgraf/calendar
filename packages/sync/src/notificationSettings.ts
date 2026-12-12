@@ -4,6 +4,7 @@ import {
   type EventNotificationSettings,
   mergeEventNotificationSettings,
   mergeTaskNotificationSettings,
+  notifiesInvitations,
   type TaskNotificationSettings,
   type TimeZoneSettings,
   withBirthdayOverride,
@@ -90,8 +91,14 @@ export const applyEventNotificationSettings = (
   Effect.gen(function* () {
     const previous = yield* readEventNotificationSettings;
     // A field the caller leaves out (an older file or client) keeps its value.
-    yield* writeEventNotificationSettings(mergeEventNotificationSettings(previous, settings));
-    return yield* applyWithPermission(settings.enabled, previous.enabled);
+    const merged = mergeEventNotificationSettings(previous, settings);
+    yield* writeEventNotificationSettings(merged);
+    // Each kind on its own: one switched on is a reason to ask (an
+    // immediate sink asks only then), the other being on already is not.
+    const turnedOn =
+      (merged.enabled && !previous.enabled) ||
+      (notifiesInvitations(merged) && !notifiesInvitations(previous));
+    return yield* applyWithPermission(merged.enabled || notifiesInvitations(merged), !turnedOn);
   });
 
 export const applyTaskNotificationSettings = (

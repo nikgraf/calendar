@@ -18,6 +18,9 @@ export default {
       // macOS's own tool, run by brand:build.
       ignoreBinaries: ['iconutil'],
       ignoreDependencies: [
+        // The tsconfig.base.json plugin's name, which @effect/tsgo's language
+        // server answers to: no package of that name is installed.
+        '@effect/language-service',
         // Added with the EAS pipeline (#22); nothing here imports it, and
         // EAS's cloud install is not part of the gate.
         'tslib',
@@ -68,8 +71,6 @@ export default {
       includeEntryExports: true,
     },
     'packages/sync': {
-      // Under GOOGLE_LIVE=1 only, which knip does not set.
-      entry: ['src/live/**/*.live.ts'],
       // Vitest reads globalSetup's default export.
       ignoreIssues: { 'src/live/globalSetup.ts': ['exports'] },
       includeEntryExports: true,

@@ -425,7 +425,9 @@ to also publish every key to an in-process invalidation bus; the bus feeds
 the `stream: true` `invalidations` rpc, and `bindInvalidations` (atoms.ts)
 replays keys into the UI runtime's Reactivity. A change written by the
 sync engine in the Electron main process repaints React in the renderer
-with no polling.
+with no polling. The repos' keys for rows written inside a transaction go
+out once it commits, and not at all when it rolls back
+(`committedReactivity`, on `sql.afterCommit`).
 
 ## Pending-op queue (offline-tolerant writes)
 
@@ -1890,41 +1892,126 @@ details, or Custom), so a calendar can be shared without the details.
 
 ## Day-column layout (core `layout/dayGrid.ts`)
 
-`layoutDayColumn(boxes, columnWidth)` places a day's timed events, timed
-reminders and (on the desktop) drafts. It is pure and shared; the desktop
-measures the strip's viewport (`WeekView`), iOS passes the column width
-it already has. A width of 0 (not measured yet) lays out as plain
-columns.
+`layoutDayColumn(boxes, columnWidth, headMinutes)` places a day's timed
+events, timed reminders and (on the desktop) drafts. It is pure and
+shared; the desktop measures the strip's viewport (`WeekView`), iOS passes
+the column width it already has. A width of 0 (not measured yet) lays out
+as plain columns.
 
 - **Columns**: overlapping boxes form clusters; each box takes the
-  leftmost column free at its start and grows into the free columns to
-  its right.
+  leftmost column free for it and grows into the free columns to its
+  right.
 - **Rails**: while a cluster's columns would be narrower than 68 pt, its
   longest event of two hours or more that another box starts inside
   leaves the columns for a lane at the column's left edge, and the rest
   share what is left. Lanes are reused once a rail ends; together they
-  take at most two fifths of the column. A rail is 22 pt wide from a
-  200-pt column up, 15 pt from 80 pt up (`kind: 'rail'`, the title set on
-  its side), and a 6-pt `stripe` without words below that. A draft never
-  becomes one (`keepsColumn`), and has no stacking of its own: an event
-  that starts inside it lies over it like over any block.
+  take at most two fifths of the column. A rail is a line 15 pt wide from
+  an 80-pt column up (`kind: 'rail'`), and a 6-pt `stripe` below that. A
+  day with more long events than fit at 15 pt draws every lane 8 pt wide
+  instead, so they all fit. The rails come back in the order they start.
+  A draft never becomes one (`keepsColumn`).
+- **Heads**: a rail has no room for words, so its event starts as a block
+  among the others, `headMinutes` long, that holds them (`box.head`; a
+  stripe has none). The apps ask for 45 minutes: two lines of title and
+  one of time at their hour heights. A head is laid out like any block,
+  with two differences: in its row it chooses its column first, so it
+  stands leftmost, and it then reaches back to its own lane (`joined`),
+  which makes head and line one shape. A joined head lies over the line
+  of any other rail between it and its lane. When two heads share a row,
+  only the one whose rail starts first is joined (of two that start
+  together, the one in the lane next to the blocks); the other stands
+  beside it.
 - **Overlap**: a cluster still too narrow is not split further. Boxes
   whose starts are less than 30 minutes apart share the width; a box
   that starts later lies one `layer` over the ones it starts inside,
-  indented 12, 8 or 4 pt per layer by the same three widths (never past
+  indented 12, 8 or 4 pt per layer by the column's width (never past
   half the room). `clearHeight` is how much of a box no later one
-  covers, and the list comes back in paint order.
+  covers, and the blocks come back in paint order.
 
 The blocks draw from that: `TimedEventBlock` (desktop) and
 `DraggableEventBlock` (iOS) wrap the title into the clear height and
 show the time only where it still fits (a wrapping flex column: a line
 without room wraps into a second, clipped column instead of being cut),
-draw a rail's title rotated, and set a block that lies over others apart
-with a line in the column's own color. A rail or stripe is the same
-item with the same click, drag and resize. On the desktop the selected
-block comes to the top, so a block covered at its end can still be
-resized; iOS has no selection on the grid and no such way (#400). `apps/desktop/e2e/crowdedDay.e2e.ts`
-drives a day six abreast in both views.
+and set a block that lies over others apart with a line in the column's
+own color. Every block and head carries its layer as its z-index, since
+a head is drawn with its rail but lies between the blocks' layers; a
+rail's line is under all of them, so a head is over the line of a rail
+that starts while it runs. A
+rail, its head or a stripe is the same item with the same click and
+drag; a rail resizes by its line's bottom edge.
+
+**A head stays in view.** Scrolled past its rail's start, a head stays at
+the top of the grid until the rail ends, over everything that passes
+under it and about as wide as its words. Where it is held is core's
+`heldHeadPin`: under the heads of the day's rails that started before it
+(`head.earlierEnds`), one row each while they run, and up into a row as
+the head in it leaves with its rail's end. So the rail that started
+first is on top (`head.rank`, a head's place under the earlier heads it
+can meet on its way out, is the stacking order, not the lane), no
+head waits under a row whose event is over, and each stays until its own
+rail has only the head's height left in view. On the desktop the head is
+`position: sticky` inside its rail (which is why the strip's viewport
+clips with `overflow: clip`, both ways: a hidden overflow would make it
+the scroller the head keeps to, and clipping across only would let a
+block dragged past midnight make the grid longer). Sticky has one `top`,
+so a head between two rows is sticky a row lower inside a box that ends
+under the head above (`headHold`): the browser scrolls it with the grid,
+and the scroll listener re-renders only where a row is reached and where
+the head becomes held (`headIsHeld`, for its stacking and width). On iOS
+the head is a view of its own beside the line, moved by the grid's
+scroll offset on the UI thread (`headTravel` at that pin). A head that
+stands apart from its line at the start comes back to it while held.
+
+A timed reminder takes `TIMED_TASK_LAYOUT_MINUTES` (45) in the layout and
+is drawn that tall: its box, and its title beside the box and on under
+it, two lines or the one a block lying over it leaves clear. A calendar
+mirror's copy of a reminder keeps its own length (30 minutes).
+
+On the desktop the selected block comes to the top, so a block covered
+at its end can still be resized; iOS has no selection on the grid and no
+such way (#400). `apps/desktop/e2e/crowdedDay.e2e.ts` drives a day six
+abreast in both views.
+
+## Month view (core `layout/monthScroll.ts`)
+
+The month view is one list of weeks on both platforms, scrolling up and
+down: row 0 is a Monday ten years before the week it opened on, and a
+jump past either end rebuilds the list around its target. Only the rows
+near the viewport are drawn (the desktop positions them absolutely,
+iOS uses a `FlatList` with fixed row heights).
+
+- **Title**: the month of the Thursday of the third row in view
+  (`monthAtScroll`), so a month scrolled to its first row keeps it
+  however tall the screen. Scrolling sets the focused day to that month
+  (`showMonth`); it is no jump.
+- **Jumps**: the navigation counts the times the view is sent to the
+  focused day (`MonthJump`). The arrows and Today `align`: the list goes
+  to the month's first row, also for the month it already titles. A
+  picked day, a new item or a draft `reveal`: the list stays when the
+  day's week is on screen, the day keeping the focus (so a picked Jan 1
+  in December's last row opens a new event on Jan 1). The list tells
+  the navigation which weeks it has on screen (`onMonthWeeks`, a ref, no
+  render), and a new item is placed against them as in the week view:
+  only an item with nothing on screen moves it. A reveal on a window too
+  short for the month goes as far as keeps the day in view. `monthScrollJump` glides when the row is near and lands
+  at once when far; a resize lands a running glide. What a glide passes is never reported, or
+  quick arrow clicks would undo each other; a trackpad stream still
+  coasting when a jump began is swallowed until it ends, while a new
+  wheel stream or the scroll bar takes over and settles.
+- **Settling**: iOS snaps natively (`snapToInterval`; `scrollsToTop` is
+  off, as row 0 is ten years back). The desktop
+  scrolls natively and, once the scroll rests for 150 ms, eases onto
+  the nearest week itself (`useMonthScroll`), like the week view's
+  wheel pan. Not CSS snapping: Chromium re-snaps to the row it last
+  snapped to as rows mount and unmount, which threw jumps off by rows.
+- **Data**: the navigation loads the month before the titled one to
+  the second after (`monthScrollWindow`), grouped once per window rather
+  than per row. Grouping finds each day's bounds with `dayStarts`, one
+  zone lookup per offset change: a conversion per day and event took
+  Hermes about three seconds for a busy month.
+- **Desktop cells** show as many chips as the row height holds and
+  "+N more" only for the rest (`monthCellChips`); the first of a month
+  names it ("Dec 1"). `apps/desktop/e2e/monthView.e2e.ts` drives both.
 
 ## Time-grid gestures
 
@@ -2090,9 +2177,11 @@ gateway carries all of it. Details, limits and the threat model:
   its saved event fields or to-do due day from `useThreadEditor` through
   `createdItem.ts`. `useCalendarNavigation` shows that date; a repeating
   event uses the occurrence nearest the visible days (one in view first,
-  later on a tie), including a month grid's outer rows and excluding the
-  fetched buffer. An occurrence overlapping any drawn day preserves the
-  current window, including multi-day and overnight events. An undated
+  later on a tie), the titled month's grid in the month view, and
+  excluding the fetched buffer. An occurrence overlapping any drawn day
+  preserves the current window, including multi-day and overnight
+  events; the month view's drawn days are the weeks its list has on
+  screen (Month view, below). An undated
   to-do or an invalid due date leaves the view alone. Edits, conversions,
   deletes and failed writes do not publish a creation reveal; a reply
   after the editor unmounts is ignored.
@@ -2192,8 +2281,9 @@ gateway carries all of it. Details, limits and the threat model:
   `actionText(colors)` (`src/ui/theme.ts`), with Cancel / Close in
   secondary text.
 - **Desktop shell** (`renderer/calendar/`): a toolbar (`Toolbar.tsx`:
-  sidebar toggle, title, ‹ Today ›, Day/Week/Month, Search, New, the
-  Today toggle), a collapsible sidebar (mini month, calendars and
+  sidebar toggle and title on the left; ‹ Today ›, Day/Week/Month,
+  Search, New and the Today toggle on the right, so a title that changes
+  width never moves the arrows), a collapsible sidebar (mini month, calendars and
   lists per account — a click anywhere on a row shows or hides it, and
   a calendar's color changes in Settings › Accounts — the sync footer
   with the unsynced changes), the grid, and two 360 px columns on the
@@ -2562,7 +2652,24 @@ gateway carries all of it. Details, limits and the threat model:
   the lane takes at most a third of the view (`expandedAllDayRows`) and
   then scrolls inside itself, stopping halfway into the next chip;
   collapsed, it shows three rows with "+N more". The chevron under
-  "all-day" switches the two (a device setting). On today, two or more
+  "all-day" switches the two (a device setting). The lane fits the days
+  on screen (`laneRowsByDay` → `pageMaxima`), blended between pages
+  mid-pan (`interpolatePages`), and the timed grid holds still while it
+  changes: each change in the lane's height goes into the grid's scroll
+  offset in the same frame (desktop `usePinnedLane`, fed by the wheel
+  pan's `onPan`; iOS a UI-thread reaction in `DayTimeline`), so only the
+  lane's lower edge moves. Only with the grid at its top does a shrinking
+  lane pull it up. That holds while the person chose the grid's place
+  last (desktop `GridAnchor`: a press, key or wheel in the window; iOS a
+  touch in the timeline, a drag or a swipe). After code scrolled it to an
+  hour (the opening scroll, a search result on the desktop, a draft's
+  reveal on iOS), it keeps that hour instead: the lane fills in as the
+  days' data arrives, after the scroll. The desktop scrolls back to the
+  code's offset at each change of the lane (reachable once a growing lane
+  has stretched the range); iOS lets the grid move with the lane. A search
+  result on other days is always scrolled to, whether or not it shows
+  before their lane is in.
+  On today, two or more
   overdue or undated tasks fold into one chip per group
   (`foldTaskBacklog`) that opens their list: a popover on the desktop
   (rows tick, open, or drag onto the calendar), a page sheet on iOS
@@ -2882,6 +2989,54 @@ gateway carries all of it. Details, limits and the threat model:
   while expo-updates is still launching gets the app from expo-updates'
   handler as usual. Only a device launches an app for the task; the
   simulator cannot.
+- **Invitations awaiting a reply**: `awaitsReply` (core) holds for a
+  Google event on the account's primary calendar (where Google puts every
+  invitation; on another calendar, a coworker's, Google's `self` is that
+  calendar's owner) whose own guest entry (the `self` one, else the
+  account's address on a row without marks) is still `needsAction` and is
+  not the organizer's; Apple events never (EventKit cannot answer). An
+  all-day one is over at its last day's end on the clock asked for
+  (`isOver`, `endsAt`), since its stored end is UTC midnight.
+  `loadInvitationEntries` (sync) reads the candidates with
+  `EventRepo.listAwaitingReply` (a `LIKE` on the attendees JSON, every
+  calendar, ending after a day ago) and makes one `Invitation` per
+  answer: a series' master, shown by its next occurrence
+  (`nextOccurrence`, a year and a month ahead), its exceptions left to
+  it; an occurrence whose master is not stored stands alone. The
+  `getInvitations` rpc (in the primary zone) gives the shown calendars'
+  ones, soonest first, with the titles they overlap
+  (`invitationOverlaps`: `blocksTime`, not a copy of the same meeting on
+  any calendar). The iPhone draws them as a card under the week strip
+  (`apps/ios/src/ui/invitation/`, its modes a reducer), the Mac in the
+  Today rail (`InvitationsSection`); both grids draw one paler with an
+  envelope (`useAwaitingReply`), and the event sheet and the inspector
+  put the answer under the time while it is unanswered. An answer is the
+  `rsvp` op, to `answerEventId`.
+  The notification pass tells each one as it arrives
+  (`invitationNotices.ts`, after the hand-over): `localNotifications.
+  invitationCalendars` records the Google calendars whose first full list
+  is done (`lastFullSyncAt`), from the first pass that sees it, and
+  `localNotifications.invitationsSeen` the invitations met; one met on a
+  calendar told before, shown, with `EventNotificationSettings.invitations`
+  on (absent reads as on), is new. What a first list brings, and what a
+  hidden calendar or the switch off meets, is only remembered; one that
+  stops awaiting a reply is forgotten, so asked again it is told again.
+  Desktop shows it like a reminder; iOS `post`s it at once (a `null`
+  trigger, outside the schedule) under the `solunivo.invitation`
+  category. Its target carries `answerEventId`; on iOS the dismissal
+  pass drops a delivered one once that event no longer awaits a reply,
+  switch or not (the Mac removes no notification: a banner answered
+  elsewhere keeps its buttons, and pressing one answers again). Its buttons (Accept, Maybe, Decline, `INVITATION_BUTTONS`) answer
+  without opening the app: on the Mac an Electron `action` calls
+  `answerInvitations` in main (queue, then `syncNow` within 30 s, then a
+  pass); on iOS `solunivo-invitation-answers` adds a delegate to
+  expo-notifications' `NotificationCenterManager` at launch, writes the
+  answer to the user defaults and asks for background time, and
+  `src/invitationAnswers.ts` takes the kept answers as the bundle starts,
+  on a button's response and on each return to the foreground (and puts
+  them back, `restore`, when the backend did not start). A tap on
+  one opens its day: the Mac's inspector, the iPhone's card on that day
+  (`requestInvitation`).
 - **Event reminders** are data on the record (`EventRecord.reminders`,
   Google's `useDefault`/`overrides` shape; `useDefault:false` with no
   overrides is "none", distinct from the field being absent), mirrored

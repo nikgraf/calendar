@@ -106,8 +106,10 @@ async action on its own is `useAction`
 a test, are a pure function beside the hook (`actionReducer`,
 `voiceLoop.ts`): nothing here renders hooks in a test. A value a handler
 or an await reads from the latest render is `useLatest`, never
-`ref.current = value` during render. One independent value stays a
-plain `useState`.
+`ref.current = value` during render. An effect that runs on fewer values
+than it reads lists only its trigger and reads the rest through
+`useEffectEvent`, never a dependency left out under a disable. One
+independent value stays a plain `useState`.
 
 ## Commands
 
@@ -132,8 +134,8 @@ split commits by staging deliberately.
   briefs, prompts or checks, and a review round leaves them unopened.
   `apps/desktop/e2e/bench/README.md`.
 - `GOOGLE_LIVE=1 pnpm exec vp test run` — the live Google suite (desktop
-  and iOS variants too): docs/google-sync-and-testing.md → "Live Google
-  suite".
+  and iOS variants too; its Node scenarios also run on the fake Google in
+  `pnpm test`): docs/google-sync-and-testing.md → "Live Google suite".
 - `pnpm dev:desktop` + `pnpm --filter @calendar/desktop dev:app` — a run
   from source (the dev variant, its own profile, settings file, socket
   and MCP name). Apple data is the Mac's: start it with
@@ -153,7 +155,7 @@ split commits by staging deliberately.
 
 ## Hard rules (each learned the hard way — details in docs/)
 
-- Effect is pinned exactly to **4.1.4** (all `effect*` via the catalog;
+- Effect is pinned exactly to **4.2.1** (all `effect*` via the catalog;
   rpc/sql/http/reactivity are unstable). `Effect.fork`/`forkDaemon` do
   not exist: `forkChild`/`forkDetach`/`forkIn`. `Context.Service` is
   two-stage: `class X extends Context.Service<X, Shape>()('id')`.
@@ -172,7 +174,8 @@ split commits by staging deliberately.
   - object keys and interface members sorted alphabetically;
   - cyclomatic complexity ≤ 40, no exceptions: split along a seam the
     code already names, never into numbered parts, never a disable
-    (`scripts/complexityCap.test.ts`);
+    (`scripts/noExceptions.test.ts`, which refuses one of
+    `exhaustive-deps` too);
   - a promise is awaited, or `void`ed where the callee handles failure; a
     failure value becomes text through `failureText`, not `String()`;
   - a switch over a union names every case; no `any`, no narrowing `as`,
@@ -182,6 +185,13 @@ split commits by staging deliberately.
     value, not a thunk (`lazy-effect`); a Schema class is built with
     `X.make(...)`. They need the `prepare` patch, which pins
     `@effect/tsgo` to vite-plus's Oxlint and tsrs: move them together;
+  - the Effect language service runs exactly those Effect rules for
+    agents and editors (Claude Code after each edit, Codex after each
+    patch): its block in `tsconfig.base.json` and `apps/ios/tsconfig.json`
+    comes from `vite.config.ts` (`scripts/effectLanguageService.test.ts`
+    prints it). Switch an Effect rule off with
+    `// @effect-diagnostics-next-line <rule>:off -- <reason>`, never an
+    `oxlint-disable`;
   - add rules in `vite.config.ts`, never with `--deny` flags.
 - `pnpm knip` fails on unreached files, unread exports and undeclared or
   unused dependencies. Delete dead code; an entry point knip cannot see

@@ -676,7 +676,7 @@ export class Cdp {
     const { args, page, timeoutMs } = splitWait(call);
     const expression = pageExpression(page, args);
     const deadline = Date.now() + timeoutMs;
-    let lastError = '';
+    let lastError: string;
     for (;;) {
       try {
         if (drawFrame) {

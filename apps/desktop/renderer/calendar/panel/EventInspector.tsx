@@ -3,6 +3,7 @@ import {
   eventReadout,
   RSVP_OPTIONS,
   SCOPE_OPTIONS,
+  useAwaitingReply,
   useEventEditorModel,
   useEventPlace,
   useMoveConfirmation,
@@ -13,6 +14,7 @@ import {
   draftZoneRanges,
   type EventRecord,
   formatPlainTime,
+  invitationOrganizer,
   type RecurringScope,
   type RsvpResponse,
   seriesConvertsAt,
@@ -23,6 +25,7 @@ import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
 import {
   ChevronLeftIcon,
+  EnvelopeIcon,
   MapPinIcon,
   RepeatIcon,
   UsersIcon,
@@ -90,6 +93,7 @@ export function EventInspector({
     timeZone,
   });
   const place = useEventPlace(event);
+  const awaitingReply = useAwaitingReply();
   const { secondary: secondaryZones } = useTimeZones();
   const {
     busy,
@@ -104,6 +108,11 @@ export function EventInspector({
     scope,
     setScope,
   } = model;
+  // An invitation not answered yet, on the user's own calendar (a
+  // coworker's lists the coworker as `self`): its answer moves up, under
+  // the time.
+  const awaiting = canRsvp && rsvp === 'needsAction' && awaitingReply(event);
+  const organizer = invitationOrganizer(event);
   // A series converts whole or one occurrence at a time, never "this and following".
   const convertBlocked = isRecurring && !seriesConvertsAt(event, scope);
   const { attendees, date, description, endTime, isAllDay, location, startTime, title } =
@@ -156,6 +165,28 @@ export function EventInspector({
           </p>
           {zoneLines ? <ZoneLines lines={zoneLines} /> : null}
         </div>
+        {awaiting ? (
+          // While unanswered, the answer is the first thing after the time.
+          <div className="flex flex-col gap-2" data-testid="inspector-invitation">
+            <p className="flex items-center gap-1.5 text-sm">
+              <EnvelopeIcon className="shrink-0 text-ink-secondary" size={14} />
+              {organizer ? `${organizer} invited you` : 'You are invited'}
+            </p>
+            <div className="flex gap-1.5">
+              {RSVP_OPTIONS.map((option) => (
+                <Button
+                  className="flex-1"
+                  data-testid={`inspector-rsvp-${option.value}`}
+                  key={option.value}
+                  onClick={() => void respond(option.value)}
+                  variant={option.value === 'accepted' ? 'primary' : 'secondary'}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {readOnly ? (
           <p
             className="rounded-control bg-fill p-2 text-sm text-ink-secondary"
@@ -214,7 +245,7 @@ export function EventInspector({
               <UsersIcon size={14} />
               Invitees
             </p>
-            {canRsvp ? (
+            {canRsvp && !awaiting ? (
               <SegmentedControl
                 className="w-full"
                 grow

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { capAllDayLane, layoutAllDayLane } from './allDayLane.ts';
+import { capAllDayLane, laneRowsByDay, layoutAllDayLane } from './allDayLane.ts';
 
 describe('layoutAllDayLane', () => {
   it('packs non-overlapping chips into one row and overlapping ones below', () => {
-    const { placed, rowCount } = layoutAllDayLane(
+    const { placed } = layoutAllDayLane(
       [
         { endDayIndex: 2, id: 'a', startDayIndex: 0 },
         { endDayIndex: 4, id: 'b', startDayIndex: 2 },
@@ -13,7 +13,7 @@ describe('layoutAllDayLane', () => {
     );
     const rowOf = Object.fromEntries(placed.map((span) => [span.id, span.row]));
     expect(rowOf).toEqual({ a: 0, b: 0, c: 1 });
-    expect(rowCount).toBe(2);
+    expect(laneRowsByDay(placed, 7)).toEqual([1, 2, 2, 1, 0, 0, 0]);
   });
 
   it('gives longer spans the first rows when they start on the same day', () => {
@@ -30,7 +30,7 @@ describe('layoutAllDayLane', () => {
   });
 
   it('clips spans to the strip and drops those entirely outside it', () => {
-    const { placed, rowCount } = layoutAllDayLane(
+    const { placed } = layoutAllDayLane(
       [
         { endDayIndex: 10, id: 'runs-past', startDayIndex: 5 },
         { endDayIndex: 2, id: 'starts-before', startDayIndex: -3 },
@@ -42,11 +42,10 @@ describe('layoutAllDayLane', () => {
       ['starts-before', 0, 2],
       ['runs-past', 5, 7],
     ]);
-    expect(rowCount).toBe(1);
   });
 
   it('is empty for no spans', () => {
-    expect(layoutAllDayLane([], 7)).toEqual({ placed: [], rowCount: 0 });
+    expect(layoutAllDayLane([], 7)).toEqual({ placed: [] });
   });
 });
 
@@ -62,7 +61,6 @@ describe('capAllDayLane', () => {
     const placed = [oneDay('a', 0, 0), oneDay('b', 0, 1), oneDay('c', 0, 2), oneDay('d', 3, 0)];
     expect(capAllDayLane(placed, 7, 3)).toEqual({
       moreByDay: [0, 0, 0, 0, 0, 0, 0],
-      rowCount: 3,
       visible: placed,
     });
   });
@@ -79,7 +77,6 @@ describe('capAllDayLane', () => {
     const capped = capAllDayLane(placed, 7, 3);
     expect(capped.visible.map((span) => span.id)).toEqual(['a', 'b', 'f']);
     expect(capped.moreByDay).toEqual([0, 0, 3, 0, 0, 0, 0]);
-    expect(capped.rowCount).toBe(3);
   });
 
   it('hides a multi-day chip on the cap row once any covered column overflows, counting it in each', () => {
@@ -104,6 +101,54 @@ describe('capAllDayLane', () => {
   });
 
   it('is empty for an empty lane', () => {
-    expect(capAllDayLane([], 3, 3)).toEqual({ moreByDay: [0, 0, 0], rowCount: 0, visible: [] });
+    expect(capAllDayLane([], 3, 3)).toEqual({ moreByDay: [0, 0, 0], visible: [] });
+  });
+});
+
+describe('laneRowsByDay', () => {
+  it('counts one past the lowest chip covering each day, multi-day chips in every day they cover', () => {
+    const { placed } = layoutAllDayLane(
+      [
+        { endDayIndex: 4, id: 'trip', startDayIndex: 1 },
+        { endDayIndex: 3, id: 'task', startDayIndex: 2 },
+        { endDayIndex: 3, id: 'birthday', startDayIndex: 2 },
+      ],
+      5,
+    );
+    expect(laneRowsByDay(placed, 5)).toEqual([0, 1, 3, 1, 0]);
+  });
+
+  it('counts the rows above a chip packed lower, also on a day nothing else covers', () => {
+    // "late" lands on row 1 under "long", so day 3 draws two rows for one chip.
+    const { placed } = layoutAllDayLane(
+      [
+        { endDayIndex: 3, id: 'long', startDayIndex: 0 },
+        { endDayIndex: 2, id: 'early', startDayIndex: 1 },
+        { endDayIndex: 4, id: 'late', startDayIndex: 2 },
+      ],
+      4,
+    );
+    expect(placed.find((span) => span.id === 'late')?.row).toBe(1);
+    expect(laneRowsByDay(placed, 4)).toEqual([1, 2, 2, 2]);
+  });
+
+  it('gives a capped day its "+N more" row', () => {
+    const spans = Array.from({ length: 5 }, (_, index) => ({
+      endDayIndex: 2,
+      id: `chore-${String(index)}`,
+      startDayIndex: 1,
+    }));
+    const { placed } = layoutAllDayLane(spans, 3);
+    const capped = capAllDayLane(placed, 3, 3);
+    expect(capped.visible).toHaveLength(2);
+    expect(laneRowsByDay(capped.visible, 3, { maxRows: 3, moreByDay: capped.moreByDay })).toEqual([
+      0, 3, 0,
+    ]);
+  });
+
+  it('clips a span to the drawn days', () => {
+    expect(laneRowsByDay([{ endDayIndex: 9, id: 'long', row: 1, startDayIndex: -2 }], 3)).toEqual([
+      2, 2, 2,
+    ]);
   });
 });

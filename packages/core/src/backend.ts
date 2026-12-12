@@ -11,6 +11,7 @@ import { MoveLoss } from './editor/moveLoss.ts';
 import { SeriesEditLoss } from './editor/seriesEditLoss.ts';
 import { TaskMoveLoss } from './editor/taskMoveLoss.ts';
 import { failureText } from './failureText.ts';
+import { Invitation } from './invitations.ts';
 import { PlaceCandidate } from './geo/candidates.ts';
 import { PlaceSuggestion } from './geo/location.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
@@ -530,6 +531,18 @@ export class AppBackendRpcs extends RpcGroup.make(
     },
     success: Schema.Array(EventRecord),
   }),
+  /**
+   * The invitations awaiting the user's reply on the accounts' primary
+   * Google calendars, when shown, soonest first (`loadInvitations`): a
+   * series once, by its next occurrence, with the titles of what each
+   * collides with. An all-day one is over at the end of its day in
+   * `timeZone` (the primary zone).
+   */
+  Rpc.make('getInvitations', {
+    error: BackendError,
+    payload: { timeZone: Schema.String },
+    success: Schema.Array(Invitation),
+  }),
   /** The calendar new events start in (travels in the settings document). */
   Rpc.make('getNewEventSettings', {
     error: BackendError,
@@ -798,12 +811,18 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: { location: Schema.String, suggestion: Schema.optional(PlaceSuggestion) },
     success: Schema.NullOr(GeoLocation),
   }),
+  /**
+   * The user's answer to an invitation: to the series `eventId` names, or
+   * to `occurrenceId` (the stored occurrence answered from) when that
+   * series is not stored, an invitation to the one occurrence.
+   */
   Rpc.make('respondToEvent', {
     error: BackendError,
     payload: {
       accountId: Schema.String,
       calendarId: Schema.String,
       eventId: Schema.String,
+      occurrenceId: Schema.optional(Schema.String),
       response: RsvpResponse,
     },
   }),

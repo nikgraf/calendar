@@ -2,12 +2,11 @@ import {
   LIVE_ACCOUNT_ID,
   type LiveGoogleConfig,
   liveGoogleConfigFromEnv,
-  LiveScratch,
-  type LiveScratchShape,
   makeScratchRuntime,
   scratchName,
 } from '@calendar/sync/testing/liveGoogle';
 import { LiveScratchError } from '@calendar/sync/testing/liveScratchRest';
+import { OtherDevice, type OtherDeviceShape } from '@calendar/sync/testing/otherDevice';
 import { Effect, type ManagedRuntime } from 'effect';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
@@ -46,7 +45,7 @@ const bannerShows = ($: PageKit, text: string) =>
 
 describe.skipIf(!LIVE)('Google live (real account)', { retry: 0, timeout: 120_000 }, () => {
   let config: LiveGoogleConfig;
-  let runtime: ManagedRuntime.ManagedRuntime<LiveScratch, never>;
+  let runtime: ManagedRuntime.ManagedRuntime<OtherDevice, never>;
   let app: App;
   let calendarId = '';
   let calendarName = '';
@@ -54,8 +53,8 @@ describe.skipIf(!LIVE)('Google live (real account)', { retry: 0, timeout: 120_00
   let listName = '';
   const tag = () => `live-${config.runTag}`;
 
-  const google = <A, E>(use: (scratch: LiveScratchShape) => Effect.Effect<A, E>): Promise<A> =>
-    runtime.runPromise(Effect.flatMap(LiveScratch, use));
+  const google = <A, E>(use: (scratch: OtherDeviceShape) => Effect.Effect<A, E>): Promise<A> =>
+    runtime.runPromise(Effect.flatMap(OtherDevice, use));
 
   /** `events.get` as a status string: `confirmed`/`cancelled`, or `http 404`/`410`. */
   const serverStatus = (eventId: string): Promise<string> =>
@@ -63,7 +62,7 @@ describe.skipIf(!LIVE)('Google live (real account)', { retry: 0, timeout: 120_00
       scratch.getEvent(calendarId, eventId).pipe(
         Effect.map((event) => event.status ?? 'confirmed'),
         Effect.catchTags({
-          LiveGoogleError: (error) =>
+          OtherDeviceError: (error) =>
             Effect.succeed(
               `http ${error.cause instanceof LiveScratchError ? error.cause.status : '?'}`,
             ),

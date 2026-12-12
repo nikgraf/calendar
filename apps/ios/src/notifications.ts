@@ -73,6 +73,24 @@ export const subscribeNotificationTaps = (
   return () => subscription.remove();
 };
 
+/**
+ * Calls `listener` whenever a notification's button (not the
+ * notification itself) is pressed while the JavaScript runs: the answer
+ * the native side kept for it can be sent at once (`invitationAnswers.ts`).
+ */
+export const subscribeNotificationButtons = (listener: () => void): (() => void) => {
+  const notifications = native;
+  if (!notifications) {
+    return () => {};
+  }
+  const subscription = notifications.addNotificationResponseReceivedListener((response) => {
+    if (response.actionIdentifier !== notifications.DEFAULT_ACTION_IDENTIFIER) {
+      listener();
+    }
+  });
+  return () => subscription.remove();
+};
+
 export type NotificationPermission = 'denied' | 'granted' | 'undetermined' | 'unavailable';
 
 /** What iOS allows now, without asking: a denial only the Settings app can undo. */

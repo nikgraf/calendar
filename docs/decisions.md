@@ -148,6 +148,16 @@ was cut (pruned 2026-11-17).
 
 ## CI and dependencies
 
+- **The Google scenarios run on the fake too** (2026-12-11, #450) — the
+  live suite's scenarios ran only nightly, and the fake's own "other
+  device" shared nothing with them. Their other device (`OtherDevice`, was
+  `LiveScratch`) now sends the same REST calls over the app's HttpClient,
+  so every scenario runs in `pnpm test` on the fake and nightly on Google,
+  and fails on the fake at any answer it reports as unrecorded. Rejected:
+  a second, synchronous copy of the other device inside the fake. Open:
+  four steps run on Google only; the fake names the account the organizer
+  on every calendar until a probe records what `events.move` does to it.
+
 - **AGENTS.md fits what Codex reads** (2026-12-10, #445) — Codex reads
   only the first 32 KiB of `AGENTS.md`, and at 41.8 KB every Codex
   session missed its last sections. The file keeps each rule short and
@@ -385,7 +395,17 @@ was cut (pruned 2026-11-17).
   pinned exactly and moves with vite-plus, by hand (#436; the pair in
   `docs/platform-notes.md`). `unstable-api-usage` (rpc/sql by design) is off.
   Rejected: `@enfect/oxlint`; vite-plus 1.10 (#436: its Oxlint 1.97 is
-  past 0.76.0). Open: the Effect language-service plugin for editors.
+  past 0.76.0).
+- **The Effect language service for agents** (2026-12-10, #446) — the
+  `@effect/language-service` plugin runs the lint's Effect rules as
+  errors, no others (a test holds it to `vite.config.ts`); Claude Code
+  gets the server as a plugin under `.claude/skills/` behind a relay
+  that pushes tsgo's pulled diagnostics, Codex a `PostToolUse` hook
+  running the patched `tsc`. Rejected: the plugin's defaults (32 of 133
+  rules); `patch --typescript` (the rules twice in `pnpm typecheck`); a
+  settings marketplace (absolute path or GitHub fetch); a warm server or
+  an MCP bridge for Codex. Open: editors (`effect-tsgo tsc --lsp
+  --stdio` as the server).
 - **Effect's rules beyond the preset** (2026-12-09, #438) — the rules of
   Effect's other presets that hold Effect code to Effect's tools come on
   as errors, `lazy-effect` too (members without arguments are Effect
@@ -414,6 +434,15 @@ was cut (pruned 2026-11-17).
   helper (a `!` by another name), and the rules in tests (1,610 findings
   that would fail the test anyway). Scripts run from a `scripts/`-only
   checkout keep their own copy of `isRecord`.
+- **Effects name their trigger; fewer lint exceptions** (2026-12-10, #444)
+  — an effect lists only what triggers it and reads the rest through
+  `useEffectEvent`; a disable of `exhaustive-deps` fails a test, as one
+  of `complexity` does. `no-unused-vars` checks arguments (@nkzw's
+  `'none'` let a dead prop through). Rejected: `prefer-tag-over-role`
+  (it misreads custom widgets built on ARIA) and
+  `jsx-no-constructed-context-values` (the desktop's React Compiler
+  covers it). Open: the React Compiler on iOS, and Tab reaching chips in
+  the week view's hidden buffer days.
 - **The PR workflow in the repo** (2026-11-16, #337) — sessions start on
   fresh machines, so the rules and recipes one Mac's agent memory held
   moved in: the `ship-pr` skill with a self-check from 1,072 review
@@ -478,6 +507,21 @@ was cut (pruned 2026-11-17).
   The rpc plumbing is derived: adding a method is the `Rpc.make`, its
   handler and a reactivity-keys entry — everything else follows or
   type-errors.
+- **Invalidations wait for the commit** (2026-12-11, #451) — the repos
+  send the keys of the rows they write through `sql.afterCommit`
+  (`committedReactivity`): after the outermost commit, never on rollback.
+  Rejected: the writing fiber's Reactivity (the transaction swaps in a
+  deferring one only when the fiber carries one), and `Reactivity` on
+  every repo method. EventKit, in-memory and notice keys stay immediate:
+  a SQL rollback does not undo them. Open: committed writes still send
+  each key on its own, and the UI-side mutation keys add their own.
+- **Background loops live in their layer's scope** (2026-12-11, #453) —
+  a service's long-lived loop forks into its layer's scope (`forkScoped`
+  while it builds, `forkIn(scope)` from `start`), and each `start` is
+  `Effect.cached`, so a second call starts nothing. Rejected:
+  `runtime.dispose()` on quit (Electron exits right after `will-quit`,
+  and a killed process loses nothing a disposed one keeps). Open: the
+  one-off triggers (`kick`, `forkDetach(engine.syncAll)`) stay detached.
 - **Migrations** — a hand-rolled runner (effect's `Migrator` is
   Metro-incompatible), each migration transactional with its bookkeeping
   row, duplicate-id, climbing-id and identity guards (an applied row must
@@ -695,16 +739,40 @@ was cut (pruned 2026-11-17).
 
 ## Calendar: editing, gestures, views
 
-- **A crowded day: rails, then overlap** (2026-12-04, #400) — one layout
-  that follows the column's width (`layoutDayColumn`): below 68 pt a
-  column, the longest event others start inside moves to a rail at the
-  left edge (two fifths at most, a stripe without words below 80 pt), and
-  what still does not fit lies over the earlier blocks a step in. The day
-  view keeps plain columns (on an iPhone, up to four abreast). Rejected: a
-  design per view (a day rearranged on every switch or resize), a count
-  for what does not fit, lanes with a label per event, overlap alone.
-  Open: what a tap on an iPhone week's stripe should open (the event, or
-  the day).
+- **The grid holds still while the all-day lane changes** (2026-12-11,
+  #456) — the lane fits the days on screen, blended mid-pan, and each
+  change in its height goes into the grid's scroll offset in the same
+  frame, so only its lower edge moves. Only while the person chose the
+  grid's place last: after code scrolled it (the opening hour, a search
+  result, a draft's reveal) it keeps that hour as the lane fills in.
+  Rejected: a lane drawn over the grid per day, a lane height you set,
+  to-dos in a day summary or a bottom tray. Open: a grid at its very top
+  still moves up as the lane shrinks; an iOS reveal near the day's end can
+  be pushed down by a lane that fills in after it.
+- **Held titles close up as their events end** (2026-12-11, #449) —
+  scrolled past their starts, the titles of a day's long events are held
+  under those of the events that started before them, and each follows
+  the one above it up as that leaves with its event's end. So a title
+  stays at the top until its own event ends, and the one that started
+  first is on top, whatever its line. Rejected: #448's fixed row per line
+  (a title waited under an empty row and left 45 or 90 minutes early), a
+  jump up the moment the event above ends, on the Mac a position written
+  with every scroll event (a frame behind the scroll). Open, as below:
+  how many titles to hold at once.
+- **A crowded day: lines with a title block, then overlap** (2026-12-10,
+  #448, replacing #400's titles on their side) — one layout that follows
+  the column's width (`layoutDayColumn`): below 68 pt a column, the
+  longest event others start inside becomes a line at the left edge that
+  starts with a block for its title and time, joined to it, and what
+  still does not fit lies over the earlier blocks a step in. The title
+  block stays at the top of the grid while its event runs past. Rejected:
+  a title on its side, a wider line with wrapped words, a key above the
+  day, a title on the first free row, initials, a design per view. Open:
+  how many titles to hold at once; a tap on an iPhone week's stripe.
+- **A timed reminder is two lines on the grid** (2026-12-10, #448) — it
+  takes 45 minutes in a day column, its title beside its box and on under
+  it; a mirror's copy keeps 30 minutes. Rejected: three lines (an hour
+  for a point in time).
 - **iOS chevrons only where nothing else pages** (2026-11-30, #391) —
   Day, 2 Days and Week page by swiping, so their header drops ‹ › and
   keeps Today, which Nik found useful in every view; Month and Agenda
@@ -734,7 +802,7 @@ was cut (pruned 2026-11-17).
   a new event's date or a to-do's due day; repeats use the occurrence
   nearest the current view, preferring one already drawn and later on a
   tie. Keep the current window when any part of an item is visible,
-  including a month grid's outer rows. Undated to-dos leave the view
+  the month view's weeks on screen included (#457). Undated to-dos leave the view
   alone. Rejected: relying on Assistant previews (manual form edits do not
   reveal their date),
   or always jumping to a series' first occurrence or to today. Editing
@@ -1127,8 +1195,7 @@ was cut (pruned 2026-11-17).
   would break the all-day spans and the range). Search results,
   notification taps and Today still jump; the month view highlights
   nothing. Codex review: a held press keeps the slide's columns, a second
-  pick continues mid-slide. Open: the all-day lane can resize when a slide
-  ends.
+  pick continues mid-slide.
 - **iOS event notes** (2026-10-13) — the iOS event form gets the Notes
   field the desktop editor has had since #135, last in the form after
   notifications as there. The shared model already loaded and saved
@@ -1302,6 +1369,23 @@ was cut (pruned 2026-11-17).
   Rejected: a wait in the test; drafts drawn on after the close; keeping
   the 400 ms cache. Open: the iPhone's sheet still closes on the reply;
   the effect issue is not filed yet (todo.md).
+- **The Mac's ‹ Today › sits on the right** (2026-12-11, #454) — the
+  title stands alone on the left and the arrows sit beside the view
+  switcher, as on iOS, so a title that changes width (July → August)
+  never moves them from under the pointer. Nik picked it from four
+  mock-ups. Rejected: arrows before the title (controls before what they
+  act on), a title slot as wide as the widest title (a gap after short
+  titles, a rule for narrow windows), a centered title (collides with
+  the view switcher in a narrow window).
+- **The month view is one scrolling list of weeks** (2026-12-11, #457)
+  — on both apps; the title is the month of the third row's Thursday,
+  the arrows and Today align a month's first week, a picked day or new
+  item on screen leaves it in place. The Mac's cells show what fits and
+  "+N more" for the rest. Grouping asks the zone once per offset change
+  (a month took Hermes 2.9 s). Rejected: a page per month, an endless
+  list that re-anchors under a running scroll, CSS scroll snapping
+  (Chromium re-snaps to a row it last snapped to). Open: the iPhone's
+  header truncates the month's name.
 
 ## Invitees, contacts and birthdays
 
@@ -2195,6 +2279,16 @@ was cut (pruned 2026-11-17).
   predates it, never one created past it. Rejected: a settings-free
   reconcile. Open: an offline create whose id lands late stays silent.
 
+- **Invitations awaiting a reply** (2026-12-11, #452) — an unanswered
+  Google invitation on the account's primary calendar notifies as it
+  arrives (never what a calendar's first full list brought), lists on the
+  iPhone's calendar card and the Mac's Today rail, draws paler with an
+  envelope and answers from there or the notification's buttons (iOS keeps
+  a closed app's answer natively); an Invitations switch, on by default.
+  Rejected: a Tasks section, a header button (Nik picked the card); `self`
+  as the user (a shared calendar's owner); buttons that open the app.
+  Open: the Mac keeps answered banners; the iPhone card has no swipe or
+  ring; an Apple copy overlaps; the closed-app answer is checked on a simulator only.
 - **Complete a to-do from its iOS notification** (2026-11-05,
   `todo/ios-reminder-editor-completion`) — the task or reminder editor
   offers a checkbox at the top. Checking it closes the sheet once the

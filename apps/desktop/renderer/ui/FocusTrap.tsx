@@ -26,10 +26,10 @@ const tabbables = (panel: HTMLElement): Array<HTMLElement> =>
 function FocusGuard({ onFocus }: { onFocus: (from: Element | null) => void }) {
   return (
     <span
-      aria-hidden
       className="pointer-events-none fixed top-0 left-0 size-px opacity-0"
       data-focus-guard
       onFocus={(focusEvent) => onFocus(focusEvent.relatedTarget)}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a focus guard: Tab lands here only to be handed on at once
       tabIndex={0}
     />
   );

@@ -3,8 +3,13 @@ import { toZonedDateTime } from './time/convert.ts';
 import { snapMinutes } from './time/dragMath.ts';
 import { Temporal } from './time/temporal.ts';
 
-/** Timed reminders are points; this synthetic span only reserves overlap space. */
-export const TIMED_TASK_LAYOUT_MINUTES = 30;
+/**
+ * Timed reminders are points; this synthetic span only reserves overlap
+ * space in a day column. Three quarters of an hour is two lines of title
+ * at both apps' hour heights: one line said too little of a reminder
+ * that shares its row.
+ */
+export const TIMED_TASK_LAYOUT_MINUTES = 45;
 
 export const calendarTaskKey = (task: Pick<TaskRecord, 'accountId' | 'id' | 'listId'>): string =>
   `task:${task.accountId}:${task.listId}:${task.id}`;

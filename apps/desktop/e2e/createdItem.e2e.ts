@@ -172,6 +172,62 @@ describe('the calendar after creating an item', () => {
     expect(await app.cdp.evaluate(($) => $.text('[data-testid="toolbar-title"]'))).toBe(month);
   });
 
+  const monthTop = () =>
+    app.cdp.evaluate(($) => {
+      const top = $.el('[data-testid="month-scroller"]')?.scrollTop ?? 0;
+      return (
+        $.all('[data-testid="month-grid"] [data-week]').find(
+          (row) => Math.abs(row.offsetTop - top) < 1,
+        )?.dataset['week'] ?? null
+      );
+    });
+  const toolbarTitle = () => app.cdp.evaluate(($) => $.text('[data-testid="toolbar-title"]'));
+  /** This month in the month view, scrolled a week down: its first week off screen, its title kept. */
+  const scrolledMonth = async () => {
+    await app.cdp.clickTestId('view-month');
+    const first = today.with({ day: 1 });
+    const firstWeek = first.subtract({ days: first.dayOfWeek - 1 });
+    await expect.poll(monthTop).toBe(firstWeek.toString());
+    const rowHeight = await app.cdp.evaluate(
+      ($) => $.el('[data-testid="month-grid"] [data-week]')?.getBoundingClientRect().height ?? 0,
+    );
+    const box = await app.cdp.locate('[data-testid="month-scroller"]');
+    await app.cdp.wheel(box.x, box.y, 0, rowHeight);
+    await expect.poll(monthTop).toBe(firstWeek.add({ days: 7 }).toString());
+    const title = titleFor('month', first, first, 'long');
+    expect(await toolbarTitle()).toBe(title);
+    return { first, firstWeek, title };
+  };
+
+  it('brings a new event back on screen after a scroll within the month', async () => {
+    const { first, firstWeek, title } = await scrolledMonth();
+    await setEvent('First of the month', first);
+    await save();
+    await expect.poll(monthTop).toBe(firstWeek.toString());
+    expect(await toolbarTitle()).toBe(title);
+  });
+
+  it('keeps a scrolled month where it is for a weekly series with days on screen', async () => {
+    const { first, firstWeek, title } = await scrolledMonth();
+    // Its first day is off screen, its next ones are not.
+    await setEvent('Weekly from the first', first);
+    await app.cdp.evaluate(($) => $.setValue('select[aria-label="Repeat"]', 'weekly'));
+    await save();
+    await expect.poll(monthTop).toBe(firstWeek.add({ days: 7 }).toString());
+    expect(await toolbarTitle()).toBe(title);
+  });
+
+  it('goes to a new event off screen and keeps its day for the next one', async () => {
+    await scrolledMonth();
+    const day = today.add({ months: 3 }).with({ day: 20 });
+    await setEvent('Three months on', day);
+    await save();
+    await expect.poll(toolbarTitle).toBe(titleFor('month', day, day, 'long'));
+    await app.cdp.clickTestId('new-event');
+    await app.cdp.showEditorView('form');
+    expect(await app.cdp.evaluate(($) => $.value('input[aria-label="Date"]'))).toBe(day.toString());
+  });
+
   it.each(['leading', 'trailing', 'repeat'])(
     'keeps the month when an occurrence is in its %s outer row',
     async (padding) => {
@@ -192,12 +248,11 @@ describe('the calendar after creating an item', () => {
         title,
       );
       const day = padding === 'leading' ? first.subtract({ days: 1 }) : first.add({ months: 1 });
-      expect(
-        await app.cdp.evaluate(
-          ($, date: string) => $.has(`[data-testid="month-grid"] [data-day="${date}"]`),
-          day.toString(),
-        ),
-      ).toBe(true);
+      // The title moves at the click; the list may still be gliding there.
+      await app.cdp.waitUntil(
+        ($, date: string) => $.has(`[data-testid="month-grid"] [data-day="${date}"]`),
+        day.toString(),
+      );
       await setEvent(
         `Outer row ${padding}`,
         padding === 'repeat' ? day.subtract({ years: 1 }) : day,

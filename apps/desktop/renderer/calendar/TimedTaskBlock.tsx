@@ -8,11 +8,17 @@ import {
   taskRepeats,
 } from '@calendar/core';
 import { useCallback, useSyncExternalStore } from 'react';
+import { clearPixels, layerZ } from './blockText.ts';
 import { TaskCheck } from './TaskCheck.tsx';
+import { TaskLines, taskLines } from './TaskLines.tsx';
 import { LAYER_GAP } from './TimedEventBlock.tsx';
 import type { useEventDrag } from './useEventDrag.ts';
 
-/** A point-in-time Apple Reminder rendered as a compact, move-only block. */
+/**
+ * A point-in-time Apple Reminder: a move-only block as tall as the slot
+ * the layout gives it, two lines of title, or the one a block lying over
+ * it leaves clear.
+ */
 export function TimedTaskBlock({
   box,
   dayIndex,
@@ -54,11 +60,12 @@ export function TimedTaskBlock({
     return null;
   }
   const dueLabel = formatPlainTime(task.dueTime);
+  const pixelHeight = box.height * 24 * hourHeight;
 
   return (
     <div
       aria-label={`${task.title}, due ${dueLabel}${repeats ? ', repeats' : ''}`}
-      className={`absolute flex h-[22px] touch-none items-center gap-0.5 overflow-hidden rounded-event bg-fill pr-1.5 pl-px text-xs text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute touch-none overflow-hidden rounded-event bg-fill py-0.5 pr-1.5 pl-px text-xs leading-4 text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
         readOnly ? 'cursor-pointer' : 'cursor-grab'
       } ${dragging ? 'z-20 shadow-lg' : box.layer > 0 ? LAYER_GAP : ''}`}
       data-testid={`timed-task-${task.id}`}
@@ -77,29 +84,38 @@ export function TimedTaskBlock({
       onPointerUp={drag.onPointerUp}
       role="button"
       style={{
+        height: pixelHeight,
         left: `calc(${(box.left + (dragging?.deltaDays ?? 0)) * 100}% + 1px)`,
         top: `calc(${box.top * 100}% + ${((dragging?.deltaMinutes ?? 0) / 60) * hourHeight}px)`,
         width: `calc(${box.width * 100}% - 3px)`,
+        zIndex: dragging ? undefined : layerZ(box.layer),
       }}
       tabIndex={0}
       title={`${task.title} · ${dueLabel}`}
     >
-      <TaskCheck
-        aria-label={done ? `Reopen reminder ${task.title}` : `Complete reminder ${task.title}`}
-        checked={done}
-        listColor={listColor}
-        onClick={(event) => {
-          event.stopPropagation();
-          onToggleTask(task);
-        }}
-        onPointerDown={(event) => event.stopPropagation()}
-      />
-      <span className={`truncate ${done ? 'text-ink-secondary line-through' : ''}`}>{label}</span>
-      {repeats ? (
-        <span aria-hidden className="shrink-0 text-ink-secondary">
-          {REPEAT_MARKER}
-        </span>
-      ) : null}
+      <TaskLines
+        check={
+          <TaskCheck
+            aria-label={done ? `Reopen reminder ${task.title}` : `Complete reminder ${task.title}`}
+            checked={done}
+            listColor={listColor}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleTask(task);
+            }}
+            onPointerDown={(event) => event.stopPropagation()}
+          />
+        }
+        lines={taskLines(clearPixels(box, pixelHeight, hourHeight, dragging !== null))}
+      >
+        <span className={done ? 'text-ink-secondary line-through' : ''}>{label}</span>
+        {repeats ? (
+          <span aria-hidden className="text-ink-secondary">
+            {' '}
+            {REPEAT_MARKER}
+          </span>
+        ) : null}
+      </TaskLines>
     </div>
   );
 }

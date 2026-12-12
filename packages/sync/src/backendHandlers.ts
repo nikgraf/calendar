@@ -45,6 +45,7 @@ import { DeviceContacts } from './deviceContacts.ts';
 import { loadDictationVocabulary } from './dictationVocabulary.ts';
 import { loadRecentEvents } from './recentEvents.ts';
 import { loadEventsInRange, loadEventsInRangeOrFail } from './eventsInRange.ts';
+import { loadInvitations } from './invitations.ts';
 import { LocalNotifications } from './localNotifications.ts';
 import {
   readBirthdayReminderOverrides,
@@ -315,6 +316,12 @@ export const commonBackendHandlers = {
     strictApple === true
       ? loadEventsInRangeOrFail(rangeStartUtc, rangeEndUtc)
       : loadEventsInRange(rangeStartUtc, rangeEndUtc),
+
+  getInvitations: ({ timeZone }) =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* loadInvitations(now, timeZone);
+    }),
 
   getNewEventSettings: () => readNewEventSettings,
 

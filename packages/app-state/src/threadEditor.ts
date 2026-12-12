@@ -14,12 +14,11 @@ import {
   type FreeSlot,
   type PlaceCandidate,
   type ItemKind,
-  type RecurringScope,
   type TaskListInfo,
   type TaskRecord,
   Temporal,
 } from '@calendar/core';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { draftCalendarKey, draftListKey, planAddAll } from './addAll.ts';
 import { useDraftFocusRequest, useRevealDraftDay, useSetDraftPreviews } from './draftAtoms.ts';
 import { type CreatedItem, useRevealCreatedItem } from './createdItem.ts';
@@ -145,12 +144,18 @@ export const useSaidOnOpen = ({
 }): void => {
   const sent = useRef(false);
   const due = said !== undefined && editor.drafts.length > 0 && !editor.applying;
-  useEffect(() => {
-    if (due && said !== undefined && !sent.current) {
-      sent.current = true;
+  // The sender is the latest render's.
+  const sendSaid = useEffectEvent(() => {
+    if (said !== undefined) {
       void send(said);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the draft is there; the sender is the latest render's
+  });
+  // Once, when the draft is there.
+  useEffect(() => {
+    if (due && !sent.current) {
+      sent.current = true;
+      sendSaid();
+    }
   }, [due]);
 };
 
@@ -397,14 +402,15 @@ export const threadPreviews = (
  * right only under a value of the form's: the scope its free slots were
  * searched at, the rule its states were seeded with.
  */
-const useOnChange = (value: RecurringScope | string | undefined, then: () => void): void => {
+const useOnChange = <A>(value: A, then: () => void): void => {
   const seen = useRef(value);
+  const changed = useEffectEvent(() => then());
+  // A change is handled once, when it happens.
   useEffect(() => {
     if (seen.current !== value) {
       seen.current = value;
-      then();
+      changed();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a change is handled once, when it happens
   }, [value]);
 };
 
@@ -654,7 +660,7 @@ export const useThreadEditor = ({
 
   // Drafts the editor opened with (a capture) start the thread once.
   const { start } = thread;
-  useEffect(() => {
+  const startSeeded = useEffectEvent(() => {
     if (seed.thread) {
       const { copyOf, extras, items, origin, source, utterance } = seed.thread;
       start(
@@ -665,8 +671,9 @@ export const useThreadEditor = ({
           : { source },
       );
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor is keyed per opening; the seed is read once
-  }, []);
+  });
+  // The editor is keyed per opening; the seed is read once.
+  useEffect(() => startSeeded(), []);
 
   // A saved item is the first state of its own thread (`openThread`): a
   // phrase changes it, an edit by hand is a step from the start, and the
@@ -697,11 +704,13 @@ export const useThreadEditor = ({
     }),
   });
   const { open } = thread;
+  // The readers are the latest render's.
+  const openSaved = useEffectEvent(() => open(readForm()));
+  // Once, when the form has settled.
   useEffect(() => {
     if (seedReady) {
-      open(readForm());
+      openSaved();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form has settled; the readers are the latest render's
   }, [seedReady]);
 
   // A to-do whose due date the form had cleared: a turn that leaves its
@@ -812,12 +821,7 @@ export const useThreadEditor = ({
   // version, and applies can settle out of order.
   const [seenVersion, setSeenVersion] = useState(version);
   const [openApplies, setOpenApplies] = useState(0);
-  useLayoutEffect(() => {
-    if (version === applied.current) {
-      return;
-    }
-    applied.current = version;
-    setSeenVersion(version);
+  const takeIn = useEffectEvent(() => {
     // A step put on show (`stepTo`: an older one, or forward again out of
     // a preview) is taken over exactly as it was — its kind, what the form
     // held for it — like another draft: nothing is carried over or asked.
@@ -826,7 +830,7 @@ export const useThreadEditor = ({
     if (focusedDraft) {
       const another = shown.current !== undefined && shown.current !== focusedDraft.id;
       shown.current = focusedDraft.id;
-      // eslint-disable-next-line react/set-state-in-effect -- with the fields applyDraft sets, in the take-in's own commit (above)
+      // With the fields applyDraft sets, in the take-in's own commit.
       setFormOf(focusedDraft.id);
       if (another || restored) {
         showDraft(focusedDraft);
@@ -863,7 +867,15 @@ export const useThreadEditor = ({
         taskModel.clearDueDate?.();
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the version names exactly what the form must take over
+  });
+  // The version names exactly what the form must take over.
+  useLayoutEffect(() => {
+    if (version === applied.current) {
+      return;
+    }
+    applied.current = version;
+    setSeenVersion(version);
+    takeIn();
   }, [version]);
 
   // Each edit made by hand in the form, counted: hands-free dictation
@@ -879,13 +891,8 @@ export const useThreadEditor = ({
   const { record, update } = thread;
   const wasApplying = useRef(false);
   const endedPreview = useRef(false);
-  useEffect(() => {
-    const tookIn = (wasApplying.current && !applying) || (endedPreview.current && !previewing);
-    wasApplying.current = applying;
-    endedPreview.current = previewing;
-    if (applying) {
-      return;
-    }
+  // The readers are the latest render's.
+  const readEdits = useEffectEvent((tookIn: boolean) => {
     const how = takeUnread();
     // An older step on show is locked: there is nothing by hand to read,
     // and what it holds stays as the thread kept it.
@@ -898,7 +905,15 @@ export const useThreadEditor = ({
     } else if (tookIn) {
       update(threadRef.current.focused, form.item, form.extras);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the count names the edits; the readers are the latest render's
+  });
+  // The count names the edits.
+  useEffect(() => {
+    const tookIn = (wasApplying.current && !applying) || (endedPreview.current && !previewing);
+    wasApplying.current = applying;
+    endedPreview.current = previewing;
+    if (!applying) {
+      readEdits(tookIn);
+    }
   }, [userEdits, applying, previewing]);
 
   // The steps: one back or forward, or to one by its position; "Use this"
@@ -1060,7 +1075,7 @@ export const useThreadEditor = ({
     thread.update(focused, currentItem(), currentExtras());
     thread.focus(index);
   };
-  useEffect(() => {
+  const takeFocusRequest = useEffectEvent(() => {
     if (!focusRequest) {
       return;
     }
@@ -1073,8 +1088,9 @@ export const useThreadEditor = ({
         moveToSlot(focusRequest.slot);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a click is handled once, when it arrives
-  }, [focusRequest?.nonce]);
+  });
+  // A click is handled once, when it arrives.
+  useEffect(() => takeFocusRequest(), [focusRequest?.nonce]);
 
   // The phrase goes to the thread: the first makes the draft(s), the rest
   // change them, one that asks for free time proposes slots. The model's
@@ -1290,17 +1306,12 @@ export const useThreadEditor = ({
     undated: liveItem.kind === 'task' && !taskModel.dated,
   });
   const previewKey = JSON.stringify(previews);
-  useEffect(() => {
-    setPreviews(previews);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is the previews' content
-  }, [previewKey]);
-  useEffect(
-    () => () => {
-      setPreviews([]);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the editor going is what clears the drafts
-    [],
-  );
+  const sendPreviews = useEffectEvent(() => setPreviews(previews));
+  // The key is the previews' content.
+  useEffect(() => sendPreviews(), [previewKey]);
+  const clearPreviews = useEffectEvent(() => setPreviews([]));
+  // The editor going is what clears the drafts.
+  useEffect(() => () => clearPreviews(), []);
 
   // "Add all": the other drafts as they stand, events and to-dos alike,
   // each into the calendar or list picked for it (`planAddAll`) — each

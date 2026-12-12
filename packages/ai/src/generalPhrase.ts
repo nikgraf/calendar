@@ -116,7 +116,7 @@ const containerConventions = ({ calendars, lists }: TunedContainers): ReadonlyAr
 const conventions = (
   referenceDate: string,
   timeZone: string,
-  fallbackDate?: string | undefined,
+  fallbackDate?: string,
 ): ReadonlyArray<string> => [
   'Conventions:',
   `- date: YYYY-MM-DD. Today is ${referenceDate} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}. No day said means ${fallbackDate === undefined || fallbackDate === referenceDate ? 'today' : fallbackDate}.`,

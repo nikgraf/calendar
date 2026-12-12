@@ -39,7 +39,7 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Effect, Fiber, Layer } from 'effect';
+import { Deferred, Effect, Fiber, Layer, Scheduler } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
@@ -155,6 +155,12 @@ const engineLayer = (
     Layer.provideMerge(Layer.succeed(GoogleTasksClient, tasksClient)),
     Layer.provideMerge(Layer.succeed(GooglePeopleClient, inertPeopleClient)),
   );
+
+// For a test whose point is that the drain a write kicked has not run yet:
+// the detached drain otherwise runs whenever this fiber yields, and how many
+// steps a write takes moves that point (see docs/effect-v4-notes.md).
+const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
 const seedAccount = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
@@ -1759,6 +1765,7 @@ describe('SyncEngine', () => {
               scope: 'series',
             });
             expect(yield* shown).toEqual(yoga);
+            // Discarded before the drain the delete kicked tried it (`noYield`).
             yield* mutations.discardPendingOp((yield* seriesDelete)!.id);
             expect(yield* shown).toEqual(firstSeries);
             online = true;
@@ -1768,7 +1775,7 @@ describe('SyncEngine', () => {
             expect(removal.deleted).toEqual([]);
             expect(yield* shown).toEqual(firstSeries);
             expect(yield* strays).toEqual([]);
-          }).pipe(Effect.provide(engineLayer(client)));
+          }).pipe(noYield, Effect.provide(engineLayer(client)));
         });
 
         it.effect('keep-theirs on a parked series delete that replaced it', () => {

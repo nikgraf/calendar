@@ -43,7 +43,7 @@ interface PreviewFields {
   readonly date: string;
   /**
    * A timed to-do's own time. Its row may start earlier: a reminder late
-   * in the day takes the day's last half hour.
+   * in the day takes the day's last slot.
    */
   readonly dueTime?: string | undefined;
   /** The day it ends on, when not `date` (a multi-day or overnight draft). */
@@ -145,7 +145,7 @@ const clockTime = (minute: number): string => {
 /**
  * A to-do draft's preview in a stored to-do's shape, on its due day: on
  * the day, or — where its list keeps a time (a Reminders list) and it has
- * one — in the half hour a stored reminder takes at its time. A past due
+ * one — in the slot a stored reminder takes at its time. A past due
  * day stays where it is, though a stored open to-do would be on today:
  * the draft shows the day it was given. None while it has no due day:
  * there is nowhere on the calendar to draw it.

@@ -7,6 +7,12 @@ import type { EventRecord, TaskRecord } from '../types.ts';
  */
 export const EventNotificationTarget = Schema.Struct({
   accountId: Schema.String,
+  /**
+   * Set on an invitation's notification only: the stored event its
+   * answers go to (the series' master for an occurrence). Its buttons
+   * answer it, and it leaves Notification Center once it is answered.
+   */
+  answerEventId: Schema.optional(Schema.String),
   calendarId: Schema.String,
   eventId: Schema.String,
   kind: Schema.Literal('event'),

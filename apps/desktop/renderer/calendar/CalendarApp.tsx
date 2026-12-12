@@ -20,6 +20,7 @@ import {
   Temporal,
   toZonedDateTime,
   utcMsToPlainDate,
+  weekStart,
 } from '@calendar/core';
 import {
   type AskActOpening,
@@ -80,6 +81,7 @@ import { CaptureDialog } from './CaptureDialog.tsx';
 import { requestCodeImport } from '../settingsCode/codeImportRequests.ts';
 import { captureSourceOf, isCapturable, readPaste, settingsCodeOf } from './captureClipboard.ts';
 import { makeColorLookup } from './colors.ts';
+import { useGridAnchor } from './gridAnchor.ts';
 import { MonthView } from './MonthView.tsx';
 import { DragGhost } from './panel/DragGhost.tsx';
 import { closeEnded, closeWaits, type PendingClose } from './editorClose.ts';
@@ -241,10 +243,13 @@ function CalendarBody({
     focused,
     goToDay,
     goToday,
+    jump,
+    onMonthWeeks,
     panByDays,
     range,
     scrollToDay,
     setFocused,
+    showMonth,
     slide,
     step,
     switchView,
@@ -580,6 +585,7 @@ function CalendarBody({
   const gridRef = useRef<HTMLDivElement>(null);
   const laneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const gridAnchor = useGridAnchor();
   const strip = useWeekStrip(days, slide);
   const drag = useEventDrag({
     gridRef,
@@ -836,17 +842,29 @@ function CalendarBody({
   // out of the time grid's view is scrolled into it, so its outlined block
   // shows (the grid rests on the morning).
   const openSearchEvent = (event: EventRecord) => {
-    goToDay(eventStartDay(event, timeZone));
+    const day = eventStartDay(event, timeZone);
+    goToDay(day);
     setPanel({ event, fromSearch: true, kind: 'inspector' });
     const scroller = scrollRef.current;
     if (scroller && !event.isAllDay && view !== 'month') {
       const start = toZonedDateTime(event.startUtc, timeZone);
       const top = (start.hour + start.minute / 60) * HOUR_HEIGHT;
+      // Other days than these bring an all-day lane of their own, still to
+      // be laid out: whether the block shows now says nothing, so it goes
+      // an hour below the grid's top anyway.
+      const sameDays =
+        isNonEmpty(days) &&
+        Temporal.PlainDate.compare(view === 'week' ? weekStart(day) : day, days[0]) === 0;
       if (
+        !sameDays ||
         top < scroller.scrollTop ||
         top + HOUR_HEIGHT > scroller.scrollTop + scroller.clientHeight
       ) {
-        scroller.scrollTo({ top: Math.max(0, top - HOUR_HEIGHT) });
+        // The grid's place is the code's now: as the lane fills in, the
+        // grid goes back to this offset, so the hour stays where it is put.
+        const scrollTop = Math.max(0, top - HOUR_HEIGHT);
+        gridAnchor.byCode(scrollTop);
+        scroller.scrollTo({ top: scrollTop });
       }
     }
   };
@@ -911,6 +929,8 @@ function CalendarBody({
               colorOf={colorOf}
               drafts={drafts}
               events={events}
+              focused={focused}
+              jump={jump}
               listColorOf={listColorOf}
               onBirthdayClick={(birthday) => setViewBirthday(birthday)}
               onDraftClick={requestDraftFocus}
@@ -919,14 +939,15 @@ function CalendarBody({
                 setFocused(date);
                 changeView('day');
               }}
+              onShowMonth={showMonth}
               onTaskClick={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onToggleTask={toggleTask}
+              onWeeks={onMonthWeeks}
               overdue={overdue}
               selectedKey={selectedKey}
               tasks={tasks}
               timeZone={timeZone}
               today={today}
-              yearMonth={Temporal.PlainYearMonth.from(focused)}
             />
           ) : isNonEmpty(days) ? (
             <WeekView
@@ -936,6 +957,7 @@ function CalendarBody({
               drafts={drafts}
               drag={drag}
               events={events}
+              gridAnchor={gridAnchor}
               gridRef={gridRef}
               isEventReadOnly={isEventReadOnly}
               isTaskReadOnly={isTaskReadOnly}
@@ -1073,6 +1095,11 @@ function CalendarBody({
               drag={drag}
               onEditTask={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onOpenEvent={(event) => setPanel({ event, kind: 'inspector' })}
+              onShowInvitation={({ event }) =>
+                setPanel({ event, kind: 'inspector' }, () =>
+                  goToDay(eventStartDay(event, timeZone)),
+                )
+              }
               timeZone={timeZone}
             />
           </aside>

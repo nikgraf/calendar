@@ -599,6 +599,7 @@ const makeScheduledSink = () => {
       }),
     ensurePermission: Effect.succeed(true),
     kind: 'scheduled',
+    post: () => Effect.void,
     replaceSchedule: (plans) =>
       Effect.sync(() => {
         os.pending = [...plans];

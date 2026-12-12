@@ -16,7 +16,8 @@ export class NotificationSinkError extends Schema.TaggedError<
 >()('NotificationSinkError', { cause: Schema.Defect(), message: Schema.String }) {}
 
 /**
- * How a host delivers local notifications (event and birthday reminders).
+ * How a host delivers local notifications (event, task and birthday
+ * reminders, and invitations as they arrive).
  * Desktop shows a notification the moment it is due (the app is running,
  * or nothing fires); iOS hands the OS a schedule of upcoming ones so they
  * arrive with the app closed, and clears delivered ones whose moment has
@@ -45,6 +46,14 @@ export type NotificationSinkShape =
       ) => Effect.Effect<void, E | NotificationSinkError>;
       readonly ensurePermission: Effect.Effect<boolean>;
       readonly kind: 'scheduled';
+      /**
+       * Shows one notification now, outside the schedule: an invitation's,
+       * which is due when a pull brings it in, not at a planned moment.
+       * Fails when the OS refused.
+       */
+      readonly post: (
+        notification: PlannedNotification,
+      ) => Effect.Effect<void, NotificationSinkError>;
       /**
        * Replaces every pending notification with these. Must fail when the
        * OS refused: the scheduler only records a schedule as delivered

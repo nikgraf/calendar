@@ -1714,7 +1714,7 @@ export type Refuse = (
   after: QuickAddItem,
   guests: boolean,
   reminders: ReminderChange | undefined,
-  container?: ContainerChange | undefined,
+  container?: ContainerChange,
 ) => string | undefined;
 
 /** What a phrase is said with. */
@@ -1779,7 +1779,7 @@ const popupMinutesOf = (reminders: EventReminders | undefined): ReadonlyArray<nu
 export const turnDraftOf = (
   draft: Draft,
   prefill: QuickAddPrefill,
-  defaults?: ReadonlyArray<number> | undefined,
+  defaults?: ReadonlyArray<number>,
 ): TurnDraft => {
   const task = draft.item.kind === 'task';
   const notes = task ? draft.extras?.taskNotes : draft.extras?.description;
