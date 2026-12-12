@@ -521,6 +521,16 @@ was cut (pruned 2026-11-17).
   `Effect.cached`, so a second call starts nothing. Rejected:
   `runtime.dispose()` on quit (Electron exits right after `will-quit`,
   and a killed process loses nothing a disposed one keeps).
+- **Repeated requests collapse into one more run** (2026-12-11, #460) —
+  the op-queue kick, the engine's asked-for passes (`requestSync` /
+  `requestSyncNow`), the notifications' rerun and the mirrors' kick go
+  to one worker per job in the layer's scope (`makeTrigger`, a sliding
+  queue of one): one run under way, one waiting, and every request gets
+  a run that starts after it. Callers that wait (the poll, Sync now,
+  invitation answers) still run the pass themselves. Rejected:
+  `forkDetach` per request (a fiber each, repeating the same work), and
+  a busy flag that drops requests during a run. Open: the rpc protocol's
+  per-message forks.
 - **Migrations** — a hand-rolled runner (effect's `Migrator` is
   Metro-incompatible), each migration transactional with its bookkeeping
   row, duplicate-id, climbing-id and identity guards (an applied row must
