@@ -53,6 +53,11 @@ These choices still shape Solunivo. For how they work, see the
   change could ship as an over-the-air update. Stop instead of building, since
   the cause stays until someone fixes it and each push would use up a build.
   Counting sources instead was rejected: it misses half of the failures.
+- **Native change label** (2026-12-13, #468). Compare each PR's fingerprint
+  with its base and label the PR when it moves. This shows the cost of a build
+  before a merge, and the same script answers before a push. It is advisory.
+  PRs from forks get a summary but no label. A second workflow for them was
+  rejected, since all PRs come from this repository.
 
 ## Architecture and sync path
 
