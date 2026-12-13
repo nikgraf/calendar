@@ -82,9 +82,12 @@ describe('built website', () => {
 
   it('explains on-device processing and the optional model server in the privacy section', () => {
     const section = home.slice(home.indexOf('id="privacy"'), home.indexOf('id="roadmap"'));
-    for (const term of [/quick add/i, /capture/i, /iPhone/, /Mac/, /on-device/i, /model server/i]) {
-      expect(section).toMatch(term);
+    const ai = section.match(/<li\b[^>]*>.*?<\/li>/gs)?.find((item) => /quick add/i.test(item));
+    const processing = ai?.replaceAll(/<[^>]+>/g, ' ').split('.')[0];
+    for (const term of [/capture/i, /iPhone/, /\bMac\b/, /on-device/i]) {
+      expect(processing).toMatch(term);
     }
+    expect(ai).toMatch(/model server/i);
   });
 
   it('says Outlook and CalDAV work through Apple Calendar, and native support is on the roadmap', () => {

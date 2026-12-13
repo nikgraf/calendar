@@ -99,7 +99,7 @@ EXPO_PUBLIC_CALENDAR_GEO=off EXPO_PUBLIC_CALENDAR_GOOGLE=fixture \
 xcrun simctl uninstall "$UDID" $APP
 SIMULATOR_UDID=$UDID bash e2e/ci/prepare-simulator.sh install build/e2e-repacked/Solunivo.app
 SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts permissions e2e/flows/04a-device-permissions.yaml
-SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts shard1 $(node e2e/ci/shard-flows.mjs 1 2)
+MAESTRO_REQUIRE_FIXTURES=true SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts shard1 $(node e2e/ci/shard-flows.mjs 1 2)
 ```
 
 - The env block is the one in `.github/workflows/ci.yml`'s "Embed this
@@ -109,7 +109,9 @@ SIMULATOR_UDID=$UDID node e2e/ci/run-flows.ts shard1 $(node e2e/ci/shard-flows.m
   repack again after every app-code change.
 - CI's simulator is freshly booted and empty. For CI's exact start, erase
   first (Clean state, step 3): EventKit data survives an uninstall.
-- One flow: `maestro --device "$UDID" test e2e/flows/<flow>.yaml; echo
+- Keep `MAESTRO_REQUIRE_FIXTURES=true` when reproducing a shard failure.
+  Without it, a missing fixture can skip the scenario and still pass.
+- One flow: `MAESTRO_REQUIRE_FIXTURES=true maestro --device "$UDID" test e2e/flows/<flow>.yaml; echo
   $?`. Without `E2E_APP`, `run-flows.ts` reruns a lost flow without
   resetting anything; each attempt's output is in
   `~/.maestro/tests/<label>-<n>/`.
