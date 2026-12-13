@@ -291,7 +291,7 @@ describe('Apple Reminders UI', () => {
     );
     expect(tooltip).toMatch(/Call mom · 2:00 PM/i);
     expect(await cdp.evaluate(($) => $.has('[title="Call mom"]'))).toBe(false);
-    expect(await cdp.locate('[title="Bin day"]')).toBeTruthy();
+    await cdp.locate('[title="Bin day"]');
     const sidebar = await cdp.waitForValue(() => document.body.textContent ?? '');
     expect(sidebar).toContain('Apple Reminders');
   });

@@ -438,6 +438,8 @@ jobs:
       - name: Maestro flows
         working-directory: apps/ios
         env:
+          # Required on both attempts. Local runs can use an app without fixtures.
+          MAESTRO_REQUIRE_FIXTURES: 'true'
           E2E_APP: build/e2e-repacked/Solunivo.app
         run: |
           set -euo pipefail

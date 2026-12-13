@@ -76,6 +76,9 @@ tags:
           notVisible: 'Solunivo e2e all-day to delete'
           timeout: 20000
       - evalScript: ${output.sheetClosed = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.sheetClosed === true}
+    label: Saved and deleted the all-day event
 # Keyed on the sheet still being open, by a flag (see 08).
 - runFlow:
     when:
