@@ -9,18 +9,26 @@ name: Native change
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # `edited` for a new base (a stacked PR is retargeted as the one below it
+    # merges), which changes the answer without a push.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
 
+# An edit of the title or the body gets a group of its own: its job skips,
+# and in the PR's group it would cancel a comparison and leave none.
 concurrency:
-  group: native-change-${{ github.event.pull_request.number }}
+  group: >-
+    native-change-${{ github.event.pull_request.number }}${{
+    github.event.action == 'edited' && !github.event.changes.base
+    && format('-edit-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   fingerprint:
     name: iOS native fingerprint against the base
+    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
