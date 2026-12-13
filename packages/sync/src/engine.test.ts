@@ -157,7 +157,7 @@ const engineLayer = (
   );
 
 // For a test whose point is that the drain a write kicked has not run yet:
-// the detached drain otherwise runs whenever this fiber yields, and how many
+// the drain's worker otherwise runs whenever this fiber yields, and how many
 // steps a write takes moves that point (see docs/effect-v4-notes.md).
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
@@ -4434,4 +4434,50 @@ describe('SyncEngine', () => {
       expect(accounts[0]!.status).toBe('reauth_required');
     }).pipe(Effect.provide(engineLayer(client)));
   });
+});
+
+describe('sync requests', () => {
+  /** Lets the request's worker run its pass up to where it waits again. */
+  const settle = Effect.gen(function* () {
+    for (let turn = 0; turn < 200; turn++) {
+      yield* Effect.yieldNow;
+    }
+  });
+
+  it.effect(
+    'requestSyncNow sends a change that was backing off; requestSync leaves it waiting',
+    () => {
+      let online = false;
+      const insertion = inserting(() => online);
+      const client: GoogleCalendarClientShape = {
+        ...stubClient([]),
+        insertEvent: insertion.insertEvent,
+      };
+      return Effect.gen(function* () {
+        yield* seedAccount;
+        const engine = yield* SyncEngine;
+        yield* engine.syncAll;
+        yield* (yield* EventMutations).createEvent({
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          endUtc: Date.parse('2026-07-03T11:00:00Z'),
+          isAllDay: false,
+          startTimeZone: 'Europe/Vienna',
+          startUtc: Date.parse('2026-07-03T10:00:00Z'),
+          title: 'Written offline',
+        });
+        // Offline: the drain it kicked failed, and the create backs off.
+        yield* settle;
+        const [op] = yield* (yield* PendingOpRepo).listAll;
+        expect(op?.attempts).toBe(1);
+        online = true;
+        yield* engine.requestSync;
+        yield* settle;
+        expect(insertion.inserted).toEqual([]);
+        yield* engine.requestSyncNow;
+        yield* settle;
+        expect(insertion.inserted).toEqual(['Written offline']);
+      }).pipe(Effect.provide(engineLayer(client)));
+    },
+  );
 });

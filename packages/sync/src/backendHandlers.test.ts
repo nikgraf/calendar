@@ -66,6 +66,8 @@ const remindersSetup = (client: RemindersClientShape) => {
     Layer.succeed(RemindersClient, client),
     Layer.succeed(SyncEngine, {
       exclusive: (effect) => effect,
+      requestSync: Effect.sync(syncAll),
+      requestSyncNow: Effect.sync(syncAll),
       start: Effect.void,
       syncAll: Effect.sync(syncAll),
       syncNow: Effect.sync(syncAll),
@@ -104,8 +106,6 @@ describe('connectReminders', () => {
           tasksEnabled: true,
         },
       ]);
-      // The pass runs on a detached fiber: let it start.
-      yield* Effect.yieldNow;
       expect(syncAll).toHaveBeenCalledOnce();
     }).pipe(Effect.provide(layer));
   });
@@ -121,8 +121,6 @@ describe('connectReminders', () => {
       expect(yield* connectReminders).toEqual({ granted: false });
       expect(requestAccess).toHaveBeenCalledOnce();
       expect(yield* (yield* AccountRepo).list).toEqual([]);
-      // A pass would run on a detached fiber: give it the chance.
-      yield* Effect.yieldNow;
       expect(syncAll).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
   });
@@ -144,8 +142,6 @@ describe('connectReminders', () => {
         expect(result.failure).toBe(error);
       }
       expect(yield* (yield* AccountRepo).list).toEqual([]);
-      // A pass would run on a detached fiber: give it the chance.
-      yield* Effect.yieldNow;
       expect(syncAll).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
   });
@@ -173,8 +169,6 @@ describe('connectReminders', () => {
         expect(yield* accounts.list).toMatchObject([
           { createdAt: 123, id: APPLE_REMINDERS_ACCOUNT_ID, status: 'ok' },
         ]);
-        // The pass runs on a detached fiber: let it start.
-        yield* Effect.yieldNow;
         expect(syncAll).toHaveBeenCalledOnce();
       }).pipe(Effect.provide(layer));
     },
@@ -259,7 +253,11 @@ const birthdaySetup = (kind: 'immediate' | 'scheduled', granted = true) => {
       Layer.provideMerge(reactivityLayer),
     ),
     Layer.succeed(NotificationSink, sink),
-    Layer.succeed(LocalNotifications, { run: Effect.sync(run), start: Effect.void }),
+    Layer.succeed(LocalNotifications, {
+      requestRun: Effect.sync(run),
+      run: Effect.sync(run),
+      start: Effect.void,
+    }),
   );
   return { ensurePermission, layer, run };
 };
@@ -292,8 +290,6 @@ describe('setBirthdayReminderOverride', () => {
       ]);
       yield* setBirthdayReminderOverride({ ...alice, reminders: null });
       expect(yield* getBirthdayReminderOverrides).toEqual([]);
-      // Each pass runs on a detached fiber: let them start.
-      yield* Effect.yieldNow;
       expect(run).toHaveBeenCalledTimes(3);
       expect(ensurePermission).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
@@ -357,8 +353,6 @@ describe('setTimeZoneSettings', () => {
       const settings = { primary: 'Europe/Vienna', zones: ['device', 'Europe/Vienna'] };
       yield* setTimeZoneSettings(settings);
       expect(yield* readTimeZoneSettings).toEqual(settings);
-      // The pass runs on a detached fiber: let it start.
-      yield* Effect.yieldNow;
       expect(run).toHaveBeenCalledOnce();
       expect(ensurePermission).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));

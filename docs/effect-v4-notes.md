@@ -19,6 +19,7 @@ class Foo extends Context.Service<Foo, FooShape>()('pkg/Foo') {}
 
 - Build with `Layer.effect(Foo)(makeEffect)`. `Layer.mergeAll` combines siblings but does not supply dependencies between them. Use `Layer.provide` or `Layer.provideMerge` for that.
 - Use `Effect.forkChild` for work tied to the parent. For service loops, use `Effect.forkScoped` during construction. For a later `start`, capture `yield* Effect.scope` in the layer, use `Effect.forkIn(scope)` and cache the start with `Effect.cached`. Detaching a loop lets it outlive the service.
+- To ask for a run again without waiting, use [makeTrigger](../packages/sync/src/trigger.ts): one scoped worker over a sliding queue of one, so one run is under way and one waits at most. Never `forkDetach` per request: each parks a fiber and repeats the same work.
 - To serialize work, use `Semaphore.makeUnsafe(1)` with `withPermits(1)`. For callback streams, register and release the listener with `Effect.acquireRelease` inside `Stream.callback`.
 - Use `it.effect` from `@effect/vitest` for scoped tests. Import the regular runner from `vite-plus/test`.
 
@@ -48,7 +49,7 @@ Choose when to notify listeners based on what can roll back:
 
 - **SQLite writes:** use `yield* committedReactivity`. It calls `sql.afterCommit` so listeners see only committed data. Outside a transaction it notifies immediately.
 - **EventKit, memory and notices:** use plain Reactivity. A SQL rollback cannot undo these changes. Use it for listeners too.
-- **Background work:** fork after the transaction ends. A fiber that inherits a finished transaction cannot query it or register notifications.
+- **Background work:** ask for it after the transaction ends, as `transactional` asks the op-queue drain. A fiber that inherits a finished transaction cannot query it or register notifications.
 
 In [atoms.ts](../packages/app-state/src/atoms.ts), use `reactive([keys])`
 for queries. It sets idle time to zero so an unobserved query cannot miss an

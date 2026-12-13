@@ -30,8 +30,10 @@ See [Effect lifetimes and reactivity](effect-v4-notes.md).
 ## Pending-op queue
 
 A Google edit changes the visible row and records the work to send in one
-transaction. After commit, `processPendingOps` sends due operations oldest
-first. The queue survives restarts. A pending row is **not** a server snapshot.
+transaction. After commit, it asks the drain's [trigger](../packages/sync/src/trigger.ts)
+to run, and `processPendingOps` sends due operations oldest first. One drain
+runs at a time and one more waits, however many writes ask. The queue survives
+restarts. A pending row is **not** a server snapshot.
 
 ### How local and remote edits combine
 
@@ -117,6 +119,10 @@ when their stored shape changes.
 [SyncEngine](../packages/sync/src/engine.ts) serializes passes and **pushes
 before pulling**. It polls every 90 seconds. Wake, focus and foreground events
 can request earlier passes, throttled by [syncKicker](../packages/sync/src/syncKicker.ts).
+These requests, a new account and a connected Apple account use `requestSync`
+or `requestSyncNow`: one pass runs and one more waits at most. `requestSyncNow`
+first makes changes waiting out a backoff due. The poll, Sync now and
+invitation answers run their pass and wait for it.
 A pass must stop writing if its account was removed while a request was pending.
 
 - **Events:** fetch full history first, then use one sync token per calendar. Commit one page at a time and yield between pages. Save the new token and prune stale synced rows only after the full list succeeds. Never remove pending work. If a token expires, fetch full history again.

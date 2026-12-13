@@ -59,7 +59,7 @@ import {
   mapGcalEvent,
 } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
-import { Cause, Clock, Context, Effect, Layer, Schema, Semaphore } from 'effect';
+import { Cause, Clock, Context, Effect, Layer, Schema, type Scope, Semaphore } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
@@ -110,6 +110,7 @@ import {
 } from './takenExceptions.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
 import { makeTaskMutations } from './taskMutations.ts';
+import { makeTrigger } from './trigger.ts';
 
 export * from './mutationTypes.ts';
 
@@ -566,6 +567,7 @@ const make: Effect.Effect<
   | PendingOpRepo
   | Reactivity
   | RemindersClient
+  | Scope.Scope
   | SqlClient
   | TaskRepo
 > = Effect.gen(function* () {
@@ -786,7 +788,12 @@ const make: Effect.Effect<
       );
     });
 
-  const kick = Effect.suspend(() => Effect.forkDetach(processPendingOps));
+  // A request for a drain: one runs at a time and one more waits, however
+  // many writes ask meanwhile (suspended: the drain is defined below).
+  const { request: kick } = yield* makeTrigger(
+    'pending-op drain',
+    Effect.suspend(() => processPendingOps),
+  );
   /**
    * A mutation's local write and its queue changes (coalesce old ops,
    * enqueue the new one) commit together: a crash between the two used

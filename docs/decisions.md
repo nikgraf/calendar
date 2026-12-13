@@ -81,6 +81,13 @@ These choices still shape Solunivo. For how they work, see the
 - **When updates become visible** (2026-12-11, #451, #453). Notify readers
   only after a transaction commits. Otherwise they can read stale data and
   miss the change. Stop each background loop when its owning service closes.
+- **Repeated background requests** (2026-12-11, #460). A burst of requests for
+  the same job (sending queued changes, a sync pass, notifications, mirrors)
+  runs it once more after the current run, not once per request. Callers that
+  need the result (the poll, Sync now, invitation answers) still run the pass
+  and wait. Rejected: a fiber per request, which repeated the same work, and a
+  busy flag, which drops a request made during a run. Open: the RPC protocol
+  still starts a fiber per message.
 
 ## Calendar: editing, gestures, views
 

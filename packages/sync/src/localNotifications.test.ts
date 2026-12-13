@@ -1203,6 +1203,8 @@ const stubEngine = <E>(syncAll: Effect.Effect<void, E, EventRepo>) =>
   Layer.effect(SyncEngine)(
     Effect.map(Effect.context<EventRepo>(), (context) => ({
       exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
+      requestSync: Effect.orDie(Effect.provide(syncAll, context)),
+      requestSyncNow: Effect.orDie(Effect.provide(syncAll, context)),
       start: Effect.void,
       syncAll: Effect.orDie(Effect.provide(syncAll, context)),
       syncNow: Effect.orDie(Effect.provide(syncAll, context)),

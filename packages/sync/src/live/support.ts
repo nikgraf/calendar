@@ -167,7 +167,7 @@ const liveScenario = (): GoogleScenario => {
 export const googleScenario = (): GoogleScenario =>
   process.env['GOOGLE_LIVE'] ? liveScenario() : fakeScenario();
 
-/** Keeps the current fiber from yielding, so a detached drain cannot run in between. */
+/** Keeps the current fiber from yielding, so the drain's worker cannot run in between. */
 export const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
