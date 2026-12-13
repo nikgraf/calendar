@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { Contact, contactsNamed } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
@@ -48,10 +49,14 @@ describe('pickContact', () => {
 describe('resolveInvitees', () => {
   it('makes guests of addresses and names that mean one contact, and choices of the rest', async () => {
     const asked: Array<string> = [];
-    const result = await resolveInvitees(['Tom Baker', 'Anna', 'bo@example.com'], async (name) => {
-      asked.push(name);
-      return name === 'Tom Baker' ? [tomBaker, tomLee] : [];
-    });
+    const result = await Effect.runPromise(
+      resolveInvitees(['Tom Baker', 'Anna', 'bo@example.com'], (name) =>
+        Effect.sync(() => {
+          asked.push(name);
+          return name === 'Tom Baker' ? [tomBaker, tomLee] : [];
+        }),
+      ),
+    );
     expect(result).toEqual({
       add: [
         { displayName: 'Tom Baker', email: 'tom.baker@example.com' },
@@ -67,7 +72,7 @@ describe('resolveInvitees', () => {
     const many = Array.from({ length: 7 }, (_, index) =>
       contact(`Tom ${String(index)}`, `tom${String(index)}@example.com`),
     );
-    const result = await resolveInvitees(['Tom'], async () => many);
+    const result = await Effect.runPromise(resolveInvitees(['Tom'], () => Effect.succeed(many)));
     expect(result.choices[0]?.contacts).toEqual(many.slice(0, 5));
   });
 
@@ -75,15 +80,17 @@ describe('resolveInvitees', () => {
     const many = Array.from({ length: 7 }, (_, index) =>
       contact(`Tom ${String(index)}`, `tom${String(index)}@example.com`),
     );
-    const result = await resolveInvitees(['Tom'], async () => many, [
-      { email: 'TOM0@example.com' },
-      { email: 'tom1@example.com' },
-    ]);
+    const result = await Effect.runPromise(
+      resolveInvitees(['Tom'], () => Effect.succeed(many), [
+        { email: 'TOM0@example.com' },
+        { email: 'tom1@example.com' },
+      ]),
+    );
     expect(result.choices[0]?.contacts).toEqual(many.slice(2, 7));
   });
 
   it('reads a failing lookup as finding no one', async () => {
-    const result = await resolveInvitees(['Tom'], () => Promise.reject(new Error('offline')));
+    const result = await Effect.runPromise(resolveInvitees(['Tom'], () => Effect.fail('offline')));
     expect(result).toEqual({ add: [], choices: [{ contacts: [], name: 'Tom' }] });
   });
 });
@@ -147,10 +154,12 @@ describe('an open choice and the turns after it', () => {
     },
     people: ReadonlyArray<Contact> = book,
   ) => {
-    const found = await resolveInvitees(
-      names,
-      (name) => Promise.resolve(contactsNamed(name, people)),
-      before.attendees,
+    const found = await Effect.runPromise(
+      resolveInvitees(
+        names,
+        (name) => Effect.succeed(contactsNamed(name, people)),
+        before.attendees,
+      ),
     );
     return applyGuestChange(before.attendees, before.choices, {
       ...found,

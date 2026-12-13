@@ -68,6 +68,7 @@ Shared packages export TypeScript source. No separate build is needed.
 
 ### TypeScript and Effect
 
+- Keep Effects composable until the execution boundary. Wrap third-party Promises at the adapter. Do not run an Effect as a Promise to wrap it back into an Effect.
 - Use Effect services and layers for I/O, orchestration and validation. Do not throw in shared code. Use plain TypeScript for calculations and React components.
 - Sort object keys and interface members. Handle every union case. No `any`, narrowing casts or non-null assertions in source. Decode, narrow with guards or fix the producer.
 - Keep complexity at 40 or less. Split by responsibility. Never disable complexity or `exhaustive-deps`. Explain any other necessary exception.

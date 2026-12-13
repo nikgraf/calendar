@@ -1,6 +1,6 @@
 import {
   type BridgeTransport,
-  bridgeMessage,
+  invokeAndDecode,
   type GeoRegion,
   type PlaceSuggestion,
 } from '@calendar/core';
@@ -75,22 +75,14 @@ export const makeGeoClient = (
     params: Record<string, unknown>,
     result: Schema.Codec<A, I>,
   ): Effect.Effect<A, GeoError> =>
-    Effect.tryPromise({
-      catch: (error): GeoError => {
-        const message = bridgeMessage(error instanceof Error ? error.message : String(error));
-        return message.includes('helper unavailable')
+    invokeAndDecode(
+      () => invoke(method, params),
+      result,
+      (message): GeoError =>
+        message.includes('helper unavailable')
           ? GeoUnavailableError.make({ message })
-          : GeoRequestError.make({ message, method });
-      },
-      try: () => invoke(method, params),
-    }).pipe(
-      Effect.flatMap((raw) =>
-        Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError((error) =>
-            GeoRequestError.make({ message: `bad response: ${String(error)}`, method }),
-          ),
-        ),
-      ),
+          : GeoRequestError.make({ message, method }),
+      (message) => GeoRequestError.make({ message, method }),
     );
 
   return {

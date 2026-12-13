@@ -1,7 +1,6 @@
 import {
   makeDirectBackendClient,
   mapToBackendError,
-  SignInCancelledError,
   Temporal,
   type BackendClient,
   type BackendHandlers,
@@ -36,7 +35,7 @@ import {
 import { layer as sqliteLayer } from '@effect/sql-sqlite-react-native/SqliteClient';
 import Constants from 'expo-constants';
 import { AFTER_FIRST_UNLOCK, deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
-import { Duration, Effect, Layer, ManagedRuntime, Schema } from 'effect';
+import { Duration, Effect, Layer, ManagedRuntime } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import {
   fixtureSignIn,
@@ -45,18 +44,13 @@ import {
 } from '@calendar/sync/testing/googleFixture';
 import { liveWireLayer, seedLiveAccount } from '@calendar/sync/testing/liveWire';
 import { googleFixture } from '../e2e/fixtures/google.ts';
-import { signInWithGoogle } from './googleAuth.ts';
+import { OAuthNotConfiguredError, signInWithGoogle } from './googleAuth.ts';
 import { makeKeychainTokenStore } from './tokenStore.ts';
 import { iosNotificationSink } from './notifications.ts';
 import { iosContactsClient, iosContactsLayer } from './contactsClient.ts';
 import { iosAppleCalendarClient, iosAppleCalendarLayer } from './appleCalendarClient.ts';
 import { iosGeoLayer } from './geoClient.ts';
 import { iosRemindersClient, iosRemindersLayer } from './remindersClient.ts';
-
-class OAuthNotConfiguredError extends Schema.TaggedError<
-  OAuthNotConfiguredError,
-  { readonly brand: unique symbol }
->()('OAuthNotConfiguredError', { message: Schema.String }) {}
 
 export const iosClientId: string | undefined = (
   Constants.expoConfig?.extra as { googleIosClientId?: string } | undefined
@@ -175,19 +169,13 @@ const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
         });
       }
       const tokenManager = yield* TokenManager;
-      const grant = yield* Effect.tryPromise({
-        catch: (error) =>
-          Schema.is(SignInCancelledError)(error)
-            ? error
-            : OAuthNotConfiguredError.make({ message: String(error) }),
-        try: () => signInWithGoogle(iosClientId ?? '', { loginHint, tasks }),
-      });
+      const grant = yield* signInWithGoogle(iosClientId, { loginHint, tasks });
       const result = yield* tokenManager.exchangeCode(grant);
       return yield* finishAddAccount(result, () => crypto.randomUUID());
     }),
 };
 
-const directClient = makeDirectBackendClient(handlers, (effect) => runtime.runPromise(effect));
+const directClient = makeDirectBackendClient(handlers, runtime.contextEffect);
 
 // Permission belongs to the device, not the database runtime. Ask first so
 // an initialization failure cannot prevent the OS prompt. After a grant,

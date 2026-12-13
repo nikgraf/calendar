@@ -4,6 +4,13 @@ Update the Effect packages together in [the catalog](../pnpm-workspace.yaml).
 RPC, SQL, HTTP and Reactivity can change in minor releases. For lint and editor
 setup, see [platform notes](platform-notes.md#lint-and-type-checks).
 
+## Execution boundaries
+
+Keep workflows as Effects. Adapt native Promises once with `Effect.tryPromise`
+and run the workflow at the UI or host boundary. For in-process requests,
+provide the managed runtime's `contextEffect` so caller interruption reaches
+the handler. Keep long-lived workers in the service layer's scope instead.
+
 ## Services and lifetimes
 
 ```ts

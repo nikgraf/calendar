@@ -1,4 +1,4 @@
-import { Cause, Effect, Schema } from 'effect';
+import { Cause, Context, Effect, Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import {
@@ -1075,7 +1075,7 @@ export const mapToBackendError = <A, E, R>(
       typeof error === 'object' && error !== null && '_tag' in error
         ? String(error._tag)
         : 'UnknownError';
-    const message = error === undefined || error === null ? String(cause) : failureText(error);
+    const message = failureText(error ?? Cause.squash(cause));
     return Effect.fail(BackendError.make({ message, tag }));
   });
 
@@ -1083,20 +1083,18 @@ export const mapToBackendError = <A, E, R>(
  * In-process client: wraps handlers directly (no serialization hop) — used on
  * iOS where the backend runs inside the app.
  */
-export const makeDirectBackendClient = <R, E>(
+export const makeDirectBackendClient = <R, E, Failure>(
   handlers: BackendHandlers<R, E>,
-  run: <A>(effect: Effect.Effect<A, BackendError, R>) => Promise<A>,
+  services: Effect.Effect<Context.Context<R>, Failure>,
 ): BackendClient => {
   const method =
     <M extends BackendMethodName>(name: M) =>
     (payload: BackendPayload<M>): Effect.Effect<BackendSuccess<M>, BackendError> =>
-      Effect.tryPromise({
-        catch: (error) =>
-          Schema.is(BackendError)(error)
-            ? error
-            : BackendError.make({ message: String(error), tag: 'UnknownError' }),
-        try: () => run(mapToBackendError(handlers[name](payload))),
-      });
+      mapToBackendError(
+        Effect.flatMap(services, (context) =>
+          Effect.provideContext(handlers[name](payload), context),
+        ),
+      );
   // Derived record: per-method types are guaranteed by `method` itself; the
   // cast only reassembles them into the mapped BackendClient shape.
   // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries cannot type a record mapped over the method names.

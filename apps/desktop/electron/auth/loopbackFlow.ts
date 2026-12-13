@@ -7,7 +7,7 @@ import {
   type CodeExchangeResult,
 } from '@calendar/google';
 import { shell } from 'electron';
-import { Cause, Effect, Exit, Schema } from 'effect';
+import { Cause, Deferred, Effect, Exit, Schema } from 'effect';
 
 const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 
@@ -77,34 +77,24 @@ export const runGoogleSignIn = (
 ): Effect.Effect<CodeExchangeResult, AuthFlowError | SignInCancelledError, TokenManager> =>
   Effect.gen(function* () {
     const tokenManager = yield* TokenManager;
-    const pkce = yield* Effect.promise(() => generatePkcePair());
+    const pkce = yield* generatePkcePair;
     const state = generateStateToken();
     // One flow at a time: a new one ends the one still waiting.
     cancelGoogleSignIn();
 
-    const callback = yield* Effect.callback<Callback, AuthFlowError | SignInCancelledError>(
-      (resume) => {
+    const pending = yield* Deferred.make<Callback, AuthFlowError | SignInCancelledError>();
+    const finish = (outcome: Effect.Effect<Callback, AuthFlowError | SignInCancelledError>) => {
+      Deferred.doneUnsafe(pending, outcome);
+    };
+    const cancel = () =>
+      finish(Effect.fail(SignInCancelledError.make({ message: 'sign-in cancelled' })));
+    const callback = yield* Effect.acquireUseRelease(
+      Effect.sync(() => {
         let port = 0;
-        let settled = false;
-        const close = () => {
-          settled = true;
-          server.close();
-          if (cancelCurrent === cancel) {
-            cancelCurrent = undefined;
-          }
-        };
-        const finish = (outcome: Effect.Effect<Callback, AuthFlowError | SignInCancelledError>) => {
-          if (!settled) {
-            close();
-            resume(outcome);
-          }
-        };
-        const cancel = () =>
-          finish(Effect.fail(SignInCancelledError.make({ message: 'sign-in cancelled' })));
 
         const server = createServer((request, response) => {
           const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`);
-          if (url.pathname !== '/callback' || settled) {
+          if (url.pathname !== '/callback' || Deferred.isDoneUnsafe(pending)) {
             response.writeHead(404).end();
             return;
           }
@@ -137,7 +127,14 @@ export const runGoogleSignIn = (
 
         cancelCurrent = cancel;
 
+        server.once('error', (error) =>
+          finish(Effect.fail(AuthFlowError.make({ reason: error.message }))),
+        );
         server.listen(0, '127.0.0.1', () => {
+          if (Deferred.isDoneUnsafe(pending) || cancelCurrent !== cancel) {
+            server.close();
+            return;
+          }
           const address = server.address();
           // Listening on a TCP port, the server always has one.
           if (address === null || typeof address === 'string') {
@@ -159,12 +156,20 @@ export const runGoogleSignIn = (
             scope: googleScopes({ tasks: options.tasks ?? true }).join(' '),
             state,
           }).toString();
-          void shell.openExternal(authUrl.toString());
+          void shell
+            .openExternal(authUrl.toString())
+            .catch((error) => finish(Effect.fail(AuthFlowError.make({ reason: String(error) }))));
         });
-        // Interrupted (the app quitting, or the timeout below): close the
-        // server, answer nothing.
-        return Effect.sync(close);
-      },
+        return { cancel, server };
+      }),
+      () => Deferred.await(pending),
+      ({ cancel, server }) =>
+        Effect.sync(() => {
+          if (cancelCurrent === cancel) {
+            cancelCurrent = undefined;
+          }
+          server.close();
+        }),
     ).pipe(
       Effect.timeoutOrElse({
         duration: FLOW_TIMEOUT_MS,
@@ -175,10 +180,10 @@ export const runGoogleSignIn = (
     // Cancel stays in force through the code exchange — Accounts still
     // offers it, and a slow token endpoint must not add the account after
     // it was pressed: the exchange races the Cancel.
-    let cancelExchange: (() => void) | undefined;
-    const cancelled = new Promise<void>((resolve) => {
-      cancelExchange = resolve;
-    });
+    const cancelled = yield* Deferred.make<void>();
+    const cancelExchange = () => {
+      Deferred.doneUnsafe(cancelled, Effect.void);
+    };
     cancelCurrent = cancelExchange;
     const exchange = tokenManager
       .exchangeCode({
@@ -194,7 +199,7 @@ export const runGoogleSignIn = (
     return yield* Effect.raceFirst(
       exchange,
       Effect.andThen(
-        Effect.promise(() => cancelled),
+        Deferred.await(cancelled),
         Effect.fail(SignInCancelledError.make({ message: 'sign-in cancelled' })),
       ),
     ).pipe(
