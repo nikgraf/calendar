@@ -6,11 +6,12 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 const SCRIPT = join(import.meta.dirname, 'prune-worktrees.sh');
@@ -84,7 +85,7 @@ beforeEach(() => {
   mkdirSync(main);
   mkdirSync(join(root, 'bin'));
   git(main, 'init', '-q', '-b', 'main');
-  writeFileSync(join(main, '.gitignore'), 'dist/\noutput/bench/\n*.local.json\n');
+  writeFileSync(join(main, '.gitignore'), 'dist/\noutput/bench/\n*.local.json\n.env\n.env.*\n');
   git(main, 'add', '.gitignore');
   git(main, 'commit', '-q', '-m', 'first');
   setPrs({});
@@ -150,32 +151,35 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
     expect([dirty, locked, detached].every((tree) => existsSync(tree))).toBe(true);
   });
 
-  it('keeps ignored files nobody can build again', () => {
-    const bench = `${main}-bench`;
-    const secret = `${main}-secret`;
-    const copy = `${main}-copy`;
-    setPrs({
-      'todo/bench': merged(addWorktree(bench, 'todo/bench')),
-      'todo/copy': merged(addWorktree(copy, 'todo/copy')),
-      'todo/secret': merged(addWorktree(secret, 'todo/secret')),
-    });
-    mkdirSync(join(bench, 'output/bench/finetune'), { recursive: true });
-    writeFileSync(join(bench, 'output/bench/finetune/adapters'), '');
-    const oauth = 'apps/desktop/google-oauth.local.json';
-    for (const [tree, content] of [
-      [main, 'shared'],
-      [copy, 'shared'],
-      [secret, 'its own'],
-    ] as const) {
-      mkdirSync(join(tree, 'apps/desktop'), { recursive: true });
-      writeFileSync(join(tree, oauth), content);
-    }
+  it.each([
+    'output/bench/finetune/adapters',
+    'google-live.local.json',
+    'apps/desktop/google-oauth.local.json',
+    '.env',
+    'apps/ios/.env.production.local',
+  ])('keeps %s until the main checkout has it', (file) => {
+    const tree = `${main}-holds`;
+    setPrs({ 'todo/holds': merged(addWorktree(tree, 'todo/holds')) });
+    const write = (checkout: string, content: string) => {
+      mkdirSync(dirname(join(checkout, file)), { recursive: true });
+      writeFileSync(join(checkout, file), content);
+    };
+    write(tree, 'its own');
+    expect(prune().stdout).toContain(`kept     ${tree}: holds ${file}`);
+    write(main, 'another');
+    expect(prune().stdout).toContain(`kept     ${tree}: holds ${file}`);
+    write(main, 'its own');
+    expect(prune().stdout).toContain(`removed  ${tree}`);
+  });
 
-    const { stdout } = prune();
-    expect(stdout).toContain(`kept     ${bench}: holds output/bench`);
-    expect(stdout).toContain(`kept     ${secret}: holds ${oauth}`);
-    expect(stdout).toContain(`removed  ${copy}`);
-    expect(existsSync(bench) && existsSync(secret)).toBe(true);
+  it('finds the siblings of a main checkout with another name', () => {
+    const tree = `${main}-done`;
+    setPrs({ 'todo/done': merged(addWorktree(tree, 'todo/done')) });
+    const renamed = join(root, 'solunivo');
+    renameSync(main, renamed);
+    main = renamed;
+    git(main, 'worktree', 'repair', tree);
+    expect(prune().stdout).toContain(`removed  ${tree}`);
   });
 
   it('says so when a removal stops halfway', () => {

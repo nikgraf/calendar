@@ -26,6 +26,7 @@ esac
 
 # The main checkout is the first entry, whichever worktree this runs in.
 MAIN="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+SIBLING="$(dirname "$MAIN")/calendar-"
 HERE="$(git rev-parse --show-toplevel)"
 
 # Every process's working directory, once: `lsof +D` would walk node_modules.
@@ -43,15 +44,19 @@ in_use() {
   return 1
 }
 
-# Prints the first ignored file that exists nowhere else.
+# Prints the first such file whose content the main checkout lacks.
 precious() {
-  local file
-  for file in output/bench apps/desktop/google-oauth.local.json google-live.local.json \
-    .env .env.local apps/{desktop,ios,web}/.env apps/{desktop,ios,web}/.env.local; do
-    if [ -e "$1/$file" ] && ! cmp -s "$1/$file" "$MAIN/$file"; then
-      echo "$file"
-      return
-    fi
+  local found file
+  for found in "$1"/output/bench "$1"/google-live.local.json \
+    "$1"/apps/desktop/google-oauth.local.json "$1"/.env* "$1"/apps/*/.env*; do
+    [ -e "$found" ] || continue
+    while IFS= read -r file; do
+      file="${file#"$1"/}"
+      if ! cmp -s "$1/$file" "$MAIN/$file"; then
+        echo "$file"
+        return
+      fi
+    done < <(find "$found" ! -type d)
   done
 }
 
@@ -76,8 +81,8 @@ keep_reason() {
 prune() {
   local tree="$1" branch="$2" reason
   case "$tree" in
-    "$MAIN"-*/*) return 0 ;;
-    "$MAIN"-*) ;;
+    "$SIBLING"*/*) return 0 ;;
+    "$SIBLING"*) ;;
     *) return 0 ;;
   esac
   reason="$(keep_reason "$@")"
