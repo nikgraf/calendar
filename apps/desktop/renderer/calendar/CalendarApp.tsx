@@ -792,7 +792,7 @@ function CalendarBody({
     setSearchFocus((count) => count + 1);
   };
   // A Getting started lesson, from the sidebar card or the settings
-  // window (`lesson:open`): Create with AI is the editor on today with
+  // window (`openLesson`): Create with AI is the editor on today with
   // the phrase in its quick-add field; Ask your calendar is the Ask
   // thread asking its question; the rest frame a settings section in the panel.
   const openLesson = (id: LessonId) => {

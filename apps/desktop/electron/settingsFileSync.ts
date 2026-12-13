@@ -1,4 +1,5 @@
 import type { SqlError } from 'effect/sql/SqlError';
+import type { SettingsFileStatus } from '../hostRpcs.ts';
 import { createHash } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import {
@@ -108,14 +109,6 @@ export interface SettingsFileDeps<Services = never> {
   readonly writeLastApplied: (
     applied: SettingsFileApplied,
   ) => Effect.Effect<void, SqlError, Services>;
-}
-
-export interface SettingsFileStatus {
-  /** The last parse or import failure; cleared by the next successful apply. */
-  readonly error?: string;
-  readonly exists: boolean;
-  readonly lastAppliedAt?: number;
-  readonly path: string;
 }
 
 /** The invalidation keys after which the file is brought up to date. */

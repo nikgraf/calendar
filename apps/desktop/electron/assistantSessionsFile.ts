@@ -1,3 +1,4 @@
+import type { SessionsState } from '../hostRpcs.ts';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendSession, type AssistantSession, sessionCount } from '@calendar/ai';
@@ -10,11 +11,6 @@ import { isRecord } from '@calendar/core';
  * oldest dropped. Off unless switched on; nothing here is sent anywhere.
  * No Electron: `assistantSessions.ts` puts it behind IPC.
  */
-
-export interface SessionsState {
-  readonly count: number;
-  readonly on: boolean;
-}
 
 export interface SessionsFile {
   readonly delete: () => SessionsState;

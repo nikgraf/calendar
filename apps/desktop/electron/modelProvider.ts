@@ -1,11 +1,18 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isRecord } from '@calendar/core';
-import { BrowserWindow, safeStorage } from 'electron';
+import { feed } from './host.ts';
+import type {
+  ModelProviderKind,
+  ModelProviderView,
+  EndpointProbe,
+  ProviderStatusReply,
+} from '../hostRpcs.ts';
+import { safeStorage } from 'electron';
 import { ollamaChatRequest, openAiChatRequest, servedAnswer } from './servedRequest.ts';
 
 /**
- * Which model answers the renderer's `model:generate`: Apple's on-device
+ * Which model answers the renderer's `modelGenerate`: Apple's on-device
  * Foundation Models through the Swift helper (the default, nothing to
  * configure), or a model served over HTTP on this Mac — Ollama's own API
  * with its preset, or any OpenAI-compatible endpoint (LM Studio,
@@ -20,7 +27,7 @@ import { ollamaChatRequest, openAiChatRequest, servedAnswer } from './servedRequ
  * microphone.
  */
 
-export type ModelProviderKind = 'apple' | 'ollama' | 'openai';
+export const providerChanges = feed<ModelProviderView>();
 
 export interface ModelProviderSettings {
   /** The server's base URL; for an OpenAI-compatible one, up to and including `/v1`. */
@@ -28,30 +35,6 @@ export interface ModelProviderSettings {
   readonly kind: ModelProviderKind;
   /** The model as the server names it ("gemma3:4b"). */
   readonly model: string;
-}
-
-/** The settings as the window sees them: whether a key is set, never the key. */
-export interface ModelProviderView extends ModelProviderSettings {
-  readonly hasApiKey: boolean;
-}
-
-/** What a probe of an endpoint found. */
-export interface EndpointProbe {
-  readonly error?: string | undefined;
-  /** The models the server lists; empty when it does not say. */
-  readonly models: ReadonlyArray<string>;
-  readonly reachable: boolean;
-  /** The server refused the API key (or wants one). */
-  readonly unauthorized?: boolean | undefined;
-}
-
-/** The status reply the renderer maps to `ModelStatus`, with who answered. */
-export interface ProviderStatusReply {
-  readonly detail?: string | undefined;
-  readonly endpoint?: string | undefined;
-  readonly model?: string | undefined;
-  readonly provider: ModelProviderKind;
-  readonly status: 'ready' | 'unavailable';
 }
 
 export const PROVIDER_DEFAULTS: Readonly<Record<ModelProviderKind, ModelProviderSettings>> = {
@@ -222,9 +205,7 @@ const applyChanges = async (next: unknown): Promise<ModelProviderView> => {
   stored = draft;
   persist();
   const view = getModelProvider();
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send('model:providerChanged', view);
-  }
+  providerChanges.publish(view);
   return view;
 };
 

@@ -1,4 +1,4 @@
-import type { PlannedNotification } from '@calendar/core';
+import type { PlannedNotification, NotificationTarget } from '@calendar/core';
 import {
   INVITATION_BUTTONS,
   type InvitationAnswer,
@@ -6,10 +6,11 @@ import {
   noopNotificationSink,
   type NotificationSinkShape,
 } from '@calendar/sync';
-import { ipcMain, Notification } from 'electron';
-import { Effect, Layer } from 'effect';
+import { Notification } from 'electron';
+import { Effect, Layer, Stream } from 'effect';
 import { makeNotificationTargets } from './notificationTargets.ts';
-import { isOwnPage, mainWindowContents, showMainWindow } from './windows.ts';
+import { changes, type Handlers } from './host.ts';
+import { mainWindowContents, showMainWindow } from './windows.ts';
 
 /**
  * Local notifications on macOS (event reminders, birthdays, invitations): a plain
@@ -49,28 +50,32 @@ const ensurePermission = Effect.callback<boolean>((resume) => {
   notification.show();
 }).pipe(Effect.timeoutOrElse({ duration: PERMISSION_WAIT, orElse: () => Effect.succeed(true) }));
 
+let take: (() => void) | undefined;
 const targets = makeNotificationTargets({
-  push: () => mainWindowContents()?.send('notifications:open'),
+  push: () => take?.(),
   showWindow: showMainWindow,
 });
 
-/**
- * `notifications:take` — the calendar window collects the clicked
- * notification (preload `onNotificationOpen`). Only that window's page: the
- * settings window has no calendar to show it in.
- */
-export const registerNotificationIpc = (): void => {
-  ipcMain.handle('notifications:take', (event) => {
-    if (
-      !event.senderFrame ||
-      !isOwnPage(event.senderFrame.url) ||
-      event.sender !== mainWindowContents()
-    ) {
-      throw new Error('notifications: untrusted sender');
-    }
-    return targets.take();
-  });
-};
+export const registerNotificationIpc = () =>
+  ({
+    onNotificationOpen: (_, { client }) =>
+      client.id !== mainWindowContents()?.id
+        ? Stream.empty
+        : changes<NotificationTarget>((emit) => {
+            const receive = () => {
+              const target = targets.take();
+              if (target) {
+                emit(target);
+              }
+            };
+            take = receive;
+            return () => {
+              if (take === receive) {
+                take = undefined;
+              }
+            };
+          }, targets.take),
+  }) satisfies Handlers;
 
 /** What answers an invitation from its notification's buttons; set once the backend runs. */
 let answerInvitation: ((answer: InvitationAnswer) => void) | undefined;

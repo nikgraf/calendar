@@ -1,10 +1,13 @@
-import { app, ipcMain, session, shell } from 'electron';
+import { app, session, shell } from 'electron';
 import { startAgentHost } from './agent/agentHost.ts';
 import { startBackendHost } from './backendHost.ts';
 import { startSettingsFile } from './settingsFile.ts';
 import { initFileLogging, logRendererError } from './log.ts';
 import { installApplicationMenu } from './menu.ts';
-import { initPrivacy } from './privacy.ts';
+import type { HostHandlers } from '../hostRpcs.ts';
+import { Deferred, Effect } from 'effect';
+import { changes } from './host.ts';
+import { getPrivacyState, setPrivacyChoice, subscribePrivacy, initPrivacy } from './privacy.ts';
 import { startCaptureHint } from './captureHint.ts';
 import { showStartupFailure } from './startupFailure.ts';
 import { registerAssistantSessions } from './assistantSessions.ts';
@@ -89,13 +92,6 @@ app.on('second-instance', (_event, argv) => {
 initFileLogging(app.getPath('userData'));
 initPrivacy(app.getPath('userData'));
 initModelProvider(app.getPath('userData'));
-ipcMain.on('renderer-error', (_event, text: unknown) => {
-  logRendererError(String(text).slice(0, MAX_RENDERER_ERROR_CHARS));
-});
-// Accounts › Cancel: the sign-in waiting on the browser fails as cancelled.
-ipcMain.handle('auth:cancel', () => {
-  cancelGoogleSignIn();
-});
 
 /**
  * Every web contents this app creates stays on its own page: a
@@ -141,25 +137,40 @@ void app.whenReady().then(() => {
       });
     });
   }
-  const host = startBackendHost();
+  // The host controls use the same runtime they are served on. Install them
+  // synchronously before opening a window, without waiting for the first sync.
+  const controls = Deferred.makeUnsafe<HostHandlers>();
+  const host = startBackendHost(Deferred.await(controls));
   host.ready.catch(showStartupFailure);
-  startSettingsFile(host);
-  startAgentHost(host);
-  registerModelHelper();
-  registerAssistantModel(app.getPath('userData'));
-  registerAssistantSessions(app.getPath('userData'));
-  registerParakeetModel(app.getPath('userData'), () =>
-    host.run(commonBackendHandlers.dictationVocabulary()),
+  const profile = app.getPath('userData');
+  Deferred.doneUnsafe(
+    controls,
+    Effect.succeed<HostHandlers>({
+      ...startSettingsFile(host),
+      ...startAgentHost(host),
+      ...registerModelHelper(),
+      ...registerAssistantModel(profile),
+      ...registerAssistantSessions(profile),
+      ...registerParakeetModel(profile, () =>
+        host.run(commonBackendHandlers.dictationVocabulary()),
+      ),
+      ...registerRemindersIpc(),
+      ...registerContactsIpc(),
+      ...registerAppleCalendarIpc(),
+      ...registerSettingsIpc(),
+      ...registerNotificationIpc(),
+      ...registerOnboardingIpc(),
+      ...registerCameraIpc(),
+      ...startCaptureHint(profile),
+      ...registerUpdater(),
+      authCancel: () => Effect.sync(cancelGoogleSignIn),
+      logError: ({ text }) =>
+        Effect.sync(() => logRendererError(text.slice(0, MAX_RENDERER_ERROR_CHARS))),
+      onPrivacyChanged: () => changes(subscribePrivacy, getPrivacyState),
+      privacyGet: () => Effect.sync(getPrivacyState),
+      privacySet: ({ choice }) => Effect.sync(() => setPrivacyChoice(choice)),
+    }),
   );
-  registerRemindersIpc();
-  registerContactsIpc();
-  registerAppleCalendarIpc();
-  registerSettingsIpc();
-  registerNotificationIpc();
-  registerOnboardingIpc();
-  registerCameraIpc();
-  startCaptureHint(app.getPath('userData'));
-  registerUpdater();
   installApplicationMenu();
   if (!startInBackground) {
     createMainWindow();

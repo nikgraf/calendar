@@ -56,6 +56,13 @@ These choices still shape Solunivo. For how they work, see the
   Share native response decoding, not provider error policy. Keep Promise
   interfaces for native APIs and UI callbacks that need them.
 
+- **Mac host controls** (2026-12-12, #464). Keep window controls, device
+  access and agent management in a desktop-only Effect RPC group. Sharing
+  the calendar connection gives both processes the same schemas and ties
+  subscriptions to each page. Separate preload handlers duplicated the
+  contract, and adding Mac controls to the shared group would burden iOS.
+  Electron supplies the sender identity. Agent tool calls still enter
+  through the gateway.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.

@@ -268,7 +268,7 @@ visible calendars, soonest first. Show each series once.
 
 ## Platform seams
 
-- **Mac:** the calendar and Settings windows load one renderer bundle but have separate RPC clients. Use [windows.ts](../apps/desktop/electron/windows.ts) for window ownership. Preload IPC handles host controls, not calendar records. Other programs go through the [agent gateway](agent-gateway.md).
+- **Mac:** the calendar and Settings windows load one renderer bundle but have separate RPC clients. Use [windows.ts](../apps/desktop/electron/windows.ts) for window ownership. The [desktop RPC group](../apps/desktop/hostRpcs.ts) adds host controls and streams to the calendar RPCs on Mac. Preload carries frames. The main process checks the sending frame and supplies the window ID. Other programs go through the [agent gateway](agent-gateway.md).
 - **iOS:** Expo Router owns navigation. `EditorHost.tsx` owns sheets. A completed async action can close only the editor that started it.
 - **Native services:** both apps share Swift bridge sources through symlinks. Mac uses a helper over standard I/O. iOS uses local Expo modules. Keep the shared protocol, fake and both adapters in sync.
 - **Locations:** match coordinates to the exact location text. Use `withConsistentGeo` on writes and geocode on demand only. Keep a local cache for places that cannot be written back. See [MapKit](platform-notes.md#mapkit).
