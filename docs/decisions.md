@@ -47,6 +47,12 @@ These choices still shape Solunivo. For how they work, see the
 - **iOS test builds** (2026-12-07, #117, #420). Reuse a simulator build for
   each native fingerprint and replace its JavaScript bundle. This avoids
   rebuilding native code for every change or depending on Metro during CI.
+- **Checked native fingerprints** (2026-12-13, #466). Take the fingerprint from
+  one script that fails when a source is missing. Expo's own command hides a
+  failed autolinking or config step and prints a different hash, so a native
+  change could ship as an over-the-air update. Stop instead of building, since
+  the cause stays until someone fixes it and each push would use up a build.
+  Counting sources instead was rejected: it misses half of the failures.
 
 ## Architecture and sync path
 
