@@ -1,6 +1,14 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
@@ -31,15 +39,30 @@ const git = (cwd: string, ...args: ReadonlyArray<string>) => {
   return result.stdout.trim();
 };
 
-/** A stand-in for `gh pr list`: prints the commits of the branch's merged PRs. */
-const setMerged = (commits: Readonly<Record<string, string>>) => {
-  const cases = Object.entries(commits).map(([branch, oid]) => `*" ${branch} "*) echo ${oid} ;;`);
+/** A stand-in for `gh pr list`: prints the commits of the branch's PRs in the asked state (gh's own default is open). */
+const setPrs = (
+  prs: Readonly<Record<string, { readonly oid: string; readonly state: 'merged' | 'open' }>>,
+) => {
+  const answers = Object.entries(prs).map(
+    ([branch, { oid, state }]) =>
+      `[ "$head" = '${branch}' ] && { [ "$state" = ${state} ] || [ "$state" = all ]; } && echo ${oid}`,
+  );
   writeFileSync(
     join(root, 'bin/gh'),
-    `#!/bin/sh\ncase " $* " in\n${cases.join('\n')}\n*) ;;\nesac\n`,
+    `#!/bin/sh
+state=open
+while [ $# -gt 0 ]; do
+  case "$1" in --head) head="$2" ;; --state) state="$2" ;; esac
+  shift
+done
+${answers.join('\n')}
+exit 0
+`,
     { mode: 0o755 },
   );
 };
+
+const merged = (oid: string) => ({ oid, state: 'merged' }) as const;
 
 /** A worktree with one commit of its own, as a session leaves it. */
 const addWorktree = (path: string, branch: string) => {
@@ -61,10 +84,10 @@ beforeEach(() => {
   mkdirSync(main);
   mkdirSync(join(root, 'bin'));
   git(main, 'init', '-q', '-b', 'main');
-  writeFileSync(join(main, '.gitignore'), 'dist/\n');
+  writeFileSync(join(main, '.gitignore'), 'dist/\noutput/bench/\n*.local.json\n');
   git(main, 'add', '.gitignore');
   git(main, 'commit', '-q', '-m', 'first');
-  setMerged({});
+  setPrs({});
 });
 
 afterEach(() => {
@@ -75,7 +98,7 @@ afterEach(() => {
 describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
   it('removes a merged sibling, its ignored files and its branch', () => {
     const tree = `${main}-done`;
-    setMerged({ 'todo/done': addWorktree(tree, 'todo/done') });
+    setPrs({ 'todo/done': merged(addWorktree(tree, 'todo/done')) });
     mkdirSync(join(tree, 'dist'));
     writeFileSync(join(tree, 'dist/out.js'), '');
 
@@ -90,26 +113,31 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
   });
 
   it('keeps work that is not in a merged PR', () => {
+    const unpushed = `${main}-unpushed`;
     const open = `${main}-open`;
     const ahead = `${main}-ahead`;
-    addWorktree(open, 'todo/open');
-    setMerged({ 'todo/ahead': addWorktree(ahead, 'todo/ahead') });
+    addWorktree(unpushed, 'todo/unpushed');
+    setPrs({
+      'todo/ahead': merged(addWorktree(ahead, 'todo/ahead')),
+      'todo/open': { oid: addWorktree(open, 'todo/open'), state: 'open' },
+    });
     git(ahead, 'commit', '-q', '--allow-empty', '-m', 'after the merge');
 
     const { stdout } = prune();
-    expect(stdout).toContain(`kept     ${open}: its last commit is in no merged PR`);
-    expect(stdout).toContain(`kept     ${ahead}: its last commit is in no merged PR`);
-    expect(existsSync(open) && existsSync(ahead)).toBe(true);
+    for (const tree of [unpushed, open, ahead]) {
+      expect(stdout).toContain(`kept     ${tree}: its last commit is in no merged PR`);
+      expect(existsSync(tree)).toBe(true);
+    }
   });
 
   it('keeps a merged worktree that still holds something', () => {
     const dirty = `${main}-dirty`;
     const locked = `${main}-locked`;
     const detached = `${main}-detached`;
-    setMerged({
-      'todo/detached': addWorktree(detached, 'todo/detached'),
-      'todo/dirty': addWorktree(dirty, 'todo/dirty'),
-      'todo/locked': addWorktree(locked, 'todo/locked'),
+    setPrs({
+      'todo/detached': merged(addWorktree(detached, 'todo/detached')),
+      'todo/dirty': merged(addWorktree(dirty, 'todo/dirty')),
+      'todo/locked': merged(addWorktree(locked, 'todo/locked')),
     });
     writeFileSync(join(dirty, 'notes.md'), 'untracked');
     git(main, 'worktree', 'lock', locked);
@@ -122,9 +150,46 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
     expect([dirty, locked, detached].every((tree) => existsSync(tree))).toBe(true);
   });
 
+  it('keeps ignored files nobody can build again', () => {
+    const bench = `${main}-bench`;
+    const secret = `${main}-secret`;
+    const copy = `${main}-copy`;
+    setPrs({
+      'todo/bench': merged(addWorktree(bench, 'todo/bench')),
+      'todo/copy': merged(addWorktree(copy, 'todo/copy')),
+      'todo/secret': merged(addWorktree(secret, 'todo/secret')),
+    });
+    mkdirSync(join(bench, 'output/bench/finetune'), { recursive: true });
+    writeFileSync(join(bench, 'output/bench/finetune/adapters'), '');
+    writeFileSync(join(main, 'google-oauth.local.json'), 'shared');
+    writeFileSync(join(copy, 'google-oauth.local.json'), 'shared');
+    writeFileSync(join(secret, 'google-oauth.local.json'), 'its own');
+
+    const { stdout } = prune();
+    expect(stdout).toContain(`kept     ${bench}: holds output/bench`);
+    expect(stdout).toContain(`kept     ${secret}: holds google-oauth.local.json`);
+    expect(stdout).toContain(`removed  ${copy}`);
+    expect(existsSync(bench) && existsSync(secret)).toBe(true);
+  });
+
+  it('says so when a removal stops halfway', () => {
+    const tree = `${main}-stuck`;
+    setPrs({ 'todo/stuck': merged(addWorktree(tree, 'todo/stuck')) });
+    mkdirSync(join(tree, 'dist'));
+    writeFileSync(join(tree, 'dist/out.js'), '');
+    chmodSync(join(tree, 'dist'), 0o500);
+    try {
+      const { status, stderr } = prune();
+      expect(stderr).toContain(`LEFT OVER ${tree}`);
+      expect(status).toBe(1);
+    } finally {
+      chmodSync(join(tree, 'dist'), 0o700);
+    }
+  });
+
   it('keeps a merged worktree a process runs in', async () => {
     const tree = `${main}-busy`;
-    setMerged({ 'todo/busy': addWorktree(tree, 'todo/busy') });
+    setPrs({ 'todo/busy': merged(addWorktree(tree, 'todo/busy')) });
     const child = spawn('sleep', ['60'], { cwd: tree });
     await once(child, 'spawn');
     try {
@@ -145,7 +210,7 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
 
   it('leaves the worktrees other tools made', () => {
     const tree = join(root, 't3/calendar');
-    setMerged({ 'todo/t3': addWorktree(tree, 'todo/t3') });
+    setPrs({ 'todo/t3': merged(addWorktree(tree, 'todo/t3')) });
 
     expect(prune().stdout).toBe('');
     expect(existsSync(tree)).toBe(true);

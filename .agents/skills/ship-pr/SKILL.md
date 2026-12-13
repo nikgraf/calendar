@@ -23,15 +23,16 @@ file is lost with the machine.
   A red `main` makes every new PR red; fix that first, as its own PR.
 - Branch `todo/<slug>` from `origin/main`, in a checkout no other session
   works in. Which one depends on where the session runs:
-  - **Already in a worktree of its own** (`git rev-parse --git-dir` and
-    `--git-common-dir` differ: a T3 Code worktree thread,
-    `claude --worktree`, the Codex app): work there, not in the original
-    checkout. In Claude or Codex, `git switch -c todo/<slug> origin/main`.
-    In T3 Code (`T3CODE_THREAD_ID` is set) keep the `todo/…` branch the
-    thread came with, whatever its slug, and link the PR to the thread. The
-    merge then settles the thread, and T3 deletes the worktree a day later,
-    but only while it is on that branch. After a second PR from the same
-    thread, switch back to it.
+  - **Already in a worktree of its own** (a T3 Code worktree thread,
+    `claude --worktree`, the Codex app;
+    `git rev-parse --path-format=absolute --git-dir --git-common-dir`
+    prints two different paths): work there, not in the original checkout.
+    In Claude or Codex, `git switch -c todo/<slug> origin/main`. In T3 Code
+    (`T3CODE_THREAD_ID` is set) keep the branch the thread came with,
+    whatever its name, and link the PR to the thread. The merge then
+    settles the thread, and T3 deletes the worktree a day later, but only
+    while it is on that branch. After a second PR from the same thread,
+    switch back to it.
   - **A T3 Code thread in the shared checkout**: `t3_worktree_handoff` with
     the branch `todo/<slug>`, as the turn's last call.
   - **Plain Claude or Codex in a checkout other sessions share** (several
@@ -40,7 +41,9 @@ file is lost with the machine.
     `git worktree add ../calendar-<slug> -b todo/<slug> origin/main`.
 
   A new worktree needs `pnpm install --frozen-lockfile`. Work by absolute
-  path; never `cd` into a worktree another session made.
+  path; never `cd` into a worktree another session made. T3 deletes ignored
+  files with the worktree: copy bench reports and training runs
+  (`output/bench/`) to the main checkout before the PR is merged.
 - One PR per task. A feature that spans packages and both apps is one PR
   with ordered commits (risky or spike work first, each commit green), not
   a stack. A batch of related fixes from one origin (one review, one

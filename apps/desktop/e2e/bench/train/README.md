@@ -31,6 +31,9 @@ here runs each of its steps the way v6's ran; `ROUND` names the version
 it makes, and its files go to `output/bench/finetune/data-$ROUND` and
 `output/bench/finetune/$ROUND`, which git ignores. It needs a Mac with
 Apple silicon and 48 GB, on power with its lid open while it trains.
+T3 Code deletes a thread's worktree, ignored files included, a day after
+its PR is merged: run the round in the main checkout, or copy both folders
+there first.
 
 Before the first step:
 

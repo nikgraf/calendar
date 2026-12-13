@@ -8,9 +8,10 @@
 # A worktree goes only when its last commit is part of a merged PR of its
 # branch: Nik squash-merges, so git alone cannot tell. It stays, with the
 # reason printed, when it has uncommitted or untracked files, a lock, a
-# detached HEAD or a process running in it. Ignored files (build output,
-# node_modules) go with it. Worktrees elsewhere are left to the tool that
-# made them (T3 Code, Claude, Codex).
+# detached HEAD, a process running in it, or an ignored file nobody can
+# build again (bench reports and training runs, credentials the main
+# checkout lacks). Every other ignored file goes with it. Worktrees
+# elsewhere are left to the tool that made them (T3 Code, Claude, Codex).
 set -euo pipefail
 
 DRY_RUN=
@@ -28,7 +29,7 @@ MAIN="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 HERE="$(git rev-parse --show-toplevel)"
 
 # Every process's working directory, once: `lsof +D` would walk node_modules.
-# lsof exits 1 when it could not read some process, which is always.
+# lsof may exit 1 and still list what it could read.
 CWDS="$(lsof -a -d cwd -Fn 2> /dev/null | sed -n 's/^n//p' || true)"
 if [ -z "$CWDS" ]; then
   echo "cannot list the running processes (lsof), so nothing is removed" >&2
@@ -42,15 +43,29 @@ in_use() {
   return 1
 }
 
+# Prints the first ignored file that exists nowhere else.
+precious() {
+  local file
+  for file in output/bench google-oauth.local.json google-live.local.json \
+    .env .env.local apps/{desktop,ios,web}/.env apps/{desktop,ios,web}/.env.local; do
+    if [ -e "$1/$file" ] && ! cmp -s "$1/$file" "$MAIN/$file"; then
+      echo "$file"
+      return
+    fi
+  done
+}
+
 # Prints why the worktree stays, or nothing when it can go.
 keep_reason() {
-  local tree="$1" branch="$2" locked="$3" status head merged
+  local tree="$1" branch="$2" locked="$3" status file head merged
   [ "$tree" != "$HERE" ] || { echo "this worktree"; return; }
   [ -d "$tree" ] || { echo "its folder is gone (git worktree prune)"; return; }
   [ -z "$locked" ] || { echo "locked"; return; }
   [ -n "$branch" ] || { echo "detached HEAD"; return; }
   status="$(git -C "$tree" status --porcelain)" || { echo "git status failed"; return; }
   [ -z "$status" ] || { echo "uncommitted changes"; return; }
+  file="$(precious "$tree")"
+  [ -z "$file" ] || { echo "holds $file"; return; }
   ! in_use "$tree" || { echo "a process runs in it"; return; }
   head="$(git -C "$tree" rev-parse HEAD)" || { echo "no commit"; return; }
   merged="$(cd "$MAIN" && gh pr list --head "$branch" --state merged --json commits \
@@ -70,11 +85,16 @@ prune() {
   elif git -C "$MAIN" worktree remove "$tree"; then
     git -C "$MAIN" branch -q -D "$branch"
     echo "removed  $tree ($branch)"
-  else
+  # A removal that fails partway still makes git forget the worktree.
+  elif git -C "$MAIN" worktree list --porcelain | grep -qxF "worktree $tree"; then
     echo "kept     $tree: git could not remove it"
+  else
+    echo "LEFT OVER $tree: git no longer lists it, delete the folder and the branch $branch by hand" >&2
+    FAILED=1
   fi
 }
 
+FAILED=0
 TREE= BRANCH= LOCKED=
 while IFS= read -r line; do
   case "$line" in
@@ -85,3 +105,4 @@ while IFS= read -r line; do
   esac
 done <<< "$(git worktree list --porcelain)
 "
+exit "$FAILED"
