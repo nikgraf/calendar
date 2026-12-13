@@ -193,6 +193,9 @@ tags:
                 notVisible: 'Planning.*'
                 timeout: 20000
             - evalScript: ${output.sheetClosed = true}
+      - assertTrue:
+          condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.sheetClosed === true}
+          label: Saved both captured drafts using the fixture model and a writable calendar
       # No writable calendar: leave the sheet as we found it (keyed on the
       # sheet still being open, by a flag, see 08).
       - runFlow:
@@ -246,3 +249,7 @@ tags:
           timeout: 5000
       - assertVisible:
           id: 'day-timeline'
+      - evalScript: ${output.checkedNotice = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.checkedNotice === true}
+    label: Opened the captured drafts and checked the missing model notice

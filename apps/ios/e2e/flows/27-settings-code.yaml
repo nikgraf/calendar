@@ -162,6 +162,10 @@ tags:
       - assertVisible:
           id: 'settings-page-read-code'
       - runFlow: ../common/close-settings.yaml
+      - evalScript: ${output.readCode = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.readCode === true}
+    label: Read the settings code during setup
 # Settings › Settings File › Show Code for Your Mac: the code at once,
 # what it carries, and its text to copy.
 - runFlow: ../common/open-settings.yaml

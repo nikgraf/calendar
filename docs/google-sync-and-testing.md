@@ -175,7 +175,9 @@ pnpm --filter @calendar/ios start
 ```
 
 In another terminal run `pnpm test:e2e:ios`. Missing Google fixtures can leave
-parts of a flow untested. CI also sets `EXPO_PUBLIC_CALENDAR_GEO=off`. Leave it
+parts of a flow untested. The CI shards set `MAESTRO_REQUIRE_FIXTURES=true`
+so a skipped fixture scenario fails the flow. Set it locally to check the
+same paths. CI also sets `EXPO_PUBLIC_CALENDAR_GEO=off`. Leave it
 unset for local MapKit flows. Use `EXPO_PUBLIC_CALENDAR_PARAKEET=fixture` to
 exercise that speech path. Restart Metro after changing bundle flags.
 

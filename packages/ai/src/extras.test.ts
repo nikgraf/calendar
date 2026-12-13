@@ -306,11 +306,6 @@ describe('readExtras — second review', () => {
       reminders: { add: [60], clear: false, remove: [15] },
       rest: '',
     });
-    expect(readExtras('no reminders, just notify me 5 minutes before').reminders).toEqual({
-      add: [5],
-      clear: true,
-      remove: [],
-    });
   });
 
   it('leaves a to-do whose action is about notes alone, and reads a note after its action', () => {

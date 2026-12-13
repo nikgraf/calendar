@@ -203,7 +203,7 @@ describe('Converting tasks between Google Tasks and Reminders', () => {
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'createTask' && op.taskTitle === 'Call mom')).toBe(true);
     // Date-only now: an all-day chip, no timed block.
-    expect(await cdp.locate('[title="Call mom"]')).toBeTruthy();
+    await cdp.locate('[title="Call mom"]');
     expect(await cdp.evaluate(($) => $.has('[data-testid="timed-task-ek-rem-1"]'))).toBe(false);
   });
 
@@ -237,7 +237,7 @@ describe('Converting tasks between Google Tasks and Reminders', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="move-confirm"]'))).toBe(false);
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'deleteTask' && op.eventId === 'task-rent')).toBe(true);
-    expect(await cdp.locate('[data-testid^="timed-task-"][title^="Pay rent"]')).toBeTruthy();
+    await cdp.locate('[data-testid^="timed-task-"][title^="Pay rent"]');
   });
 
   it('moves a Google task to another Google list through the queue, keeping its id', async () => {

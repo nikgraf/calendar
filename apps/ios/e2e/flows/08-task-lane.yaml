@@ -92,6 +92,9 @@ tags:
           notVisible: 'Solunivo e2e task to delete'
           timeout: 20000
       - evalScript: ${output.sheetClosed = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.sheetClosed === true}
+    label: Saved and deleted the task using a writable list
 # The fallback keys on the sheet still being open, not on the list rows:
 # after the branch above the sheet is closed, so "no list rows" would be
 # true for the wrong reason and the Cancel tap would fail. The branch
