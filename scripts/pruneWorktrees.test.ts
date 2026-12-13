@@ -161,13 +161,19 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
     });
     mkdirSync(join(bench, 'output/bench/finetune'), { recursive: true });
     writeFileSync(join(bench, 'output/bench/finetune/adapters'), '');
-    writeFileSync(join(main, 'google-oauth.local.json'), 'shared');
-    writeFileSync(join(copy, 'google-oauth.local.json'), 'shared');
-    writeFileSync(join(secret, 'google-oauth.local.json'), 'its own');
+    const oauth = 'apps/desktop/google-oauth.local.json';
+    for (const [tree, content] of [
+      [main, 'shared'],
+      [copy, 'shared'],
+      [secret, 'its own'],
+    ] as const) {
+      mkdirSync(join(tree, 'apps/desktop'), { recursive: true });
+      writeFileSync(join(tree, oauth), content);
+    }
 
     const { stdout } = prune();
     expect(stdout).toContain(`kept     ${bench}: holds output/bench`);
-    expect(stdout).toContain(`kept     ${secret}: holds google-oauth.local.json`);
+    expect(stdout).toContain(`kept     ${secret}: holds ${oauth}`);
     expect(stdout).toContain(`removed  ${copy}`);
     expect(existsSync(bench) && existsSync(secret)).toBe(true);
   });
@@ -209,10 +215,16 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
   });
 
   it('leaves the worktrees other tools made', () => {
-    const tree = join(root, 't3/calendar');
-    setPrs({ 'todo/t3': merged(addWorktree(tree, 'todo/t3')) });
+    const t3 = join(root, 't3/calendar');
+    const outer = `${main}-outer`;
+    const nested = join(outer, '.claude/worktrees/inner');
+    addWorktree(outer, 'todo/outer');
+    setPrs({
+      'todo/nested': merged(addWorktree(nested, 'todo/nested')),
+      'todo/t3': merged(addWorktree(t3, 'todo/t3')),
+    });
 
-    expect(prune().stdout).toBe('');
-    expect(existsSync(tree)).toBe(true);
+    expect(prune().stdout).not.toContain('removed');
+    expect(existsSync(t3) && existsSync(nested)).toBe(true);
   });
 });

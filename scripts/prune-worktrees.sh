@@ -46,7 +46,7 @@ in_use() {
 # Prints the first ignored file that exists nowhere else.
 precious() {
   local file
-  for file in output/bench google-oauth.local.json google-live.local.json \
+  for file in output/bench apps/desktop/google-oauth.local.json google-live.local.json \
     .env .env.local apps/{desktop,ios,web}/.env apps/{desktop,ios,web}/.env.local; do
     if [ -e "$1/$file" ] && ! cmp -s "$1/$file" "$MAIN/$file"; then
       echo "$file"
@@ -75,7 +75,11 @@ keep_reason() {
 
 prune() {
   local tree="$1" branch="$2" reason
-  case "$tree" in "$MAIN"-*) ;; *) return 0 ;; esac
+  case "$tree" in
+    "$MAIN"-*/*) return 0 ;;
+    "$MAIN"-*) ;;
+    *) return 0 ;;
+  esac
   reason="$(keep_reason "$@")"
   if [ -n "$reason" ]; then
     echo "kept     $tree: $reason"
