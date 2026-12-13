@@ -20,6 +20,21 @@ public class SolunivoAppleCalendarModule: Module {
       }
     }
 
+    // Apple's event view, where an invitation on an Apple calendar is
+    // answered (AppleEventView.swift). Resolves with how it closed, or
+    // "missing" when the event is gone or nothing can present it.
+    AsyncFunction("showEvent") { (eventId: String, startUtc: Double?, promise: Promise) in
+      MainActor.assumeIsolated {
+        let presenter = appContext?.utilities?.currentViewController()
+        let shown = AppleEventView.show(eventId: eventId, startUtc: startUtc, from: presenter) {
+          promise.resolve($0)
+        }
+        if !shown {
+          promise.resolve("missing")
+        }
+      }
+    }.runOnQueue(.main)
+
     AsyncFunction("invoke") { (method: String, params: [String: Any]?) async throws -> [String: Any] in
       do {
         return try await AppleCalendarDispatch.invoke(method: method, params: params ?? [:])

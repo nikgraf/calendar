@@ -10,6 +10,7 @@ import {
   useTimeZones,
 } from '@calendar/app-state';
 import {
+  answersInApp,
   type CalendarInfo,
   draftZoneRanges,
   type EventRecord,
@@ -23,8 +24,9 @@ import {
 } from '@calendar/core';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { canShowAppleEvent, showAppleEvent } from '../appleCalendarClient.ts';
 import { confirmEditorRequest } from './EventEditSheet.tsx';
-import { AnswerButtons } from './invitation/AnswerButtons.tsx';
+import { AnswerButtons, RespondButton } from './invitation/AnswerButtons.tsx';
 import { LocationMap } from './LocationMap.tsx';
 import { SheetButton } from './SheetButton.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useEventTint, useStyles } from './theme.ts';
@@ -114,6 +116,9 @@ export function EventDetailSheet({
   // coworker's lists the coworker as `self`): its answer moves up, under
   // the time.
   const awaiting = canRsvp && rsvp === 'needsAction' && awaitingReply(event);
+  // An Apple calendar's: answered in Apple's own view, EventKit cannot
+  // write the reply (none on a build without that view).
+  const awaitingInApple = canShowAppleEvent && !answersInApp(event) && awaitingReply(event);
   const organizer = invitationOrganizer(event);
   const { attendees, date, description, endTime, isAllDay, location, startTime, title } =
     eventReadout(event, timeZone);
@@ -171,6 +176,15 @@ export function EventDetailSheet({
               onAnswer={(response) => void respond(response)}
               testIDPrefix="rsvp"
             />
+          </View>
+        ) : null}
+        {awaitingInApple ? (
+          // The answer comes back as an EventKit change, and this block goes.
+          <View style={styles.section} testID="event-invitation">
+            <Text style={styles.primaryLine}>
+              {organizer ? `${organizer} invited you` : 'You are invited'}
+            </Text>
+            <RespondButton onPress={() => void showAppleEvent(event)} testID="event-respond" />
           </View>
         ) : null}
         {readOnly ? (

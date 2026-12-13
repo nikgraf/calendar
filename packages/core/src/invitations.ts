@@ -34,32 +34,44 @@ export const ownAttendee = (
 };
 
 /**
- * Whether `event` is an invitation the user has not answered: a Google
- * event on the account's primary calendar, where Google puts every
- * invitation, that lists the user as a guest, not its organizer, with
- * their reply still `needsAction`, and not cancelled. On any other
- * calendar (a coworker's shared with them) Google's `self` is that
- * calendar's owner, so its guests' replies are never the user's to give.
- * Apple events are left out: EventKit cannot write an answer.
+ * Whether `event` is an invitation the user has not answered. A Google
+ * event counts on the account's primary calendar, where Google puts every
+ * invitation (on any other calendar, a coworker's, Google's `self` is that
+ * calendar's owner), with the user's own guest entry still `needsAction`
+ * and not the organizer's. An Apple event counts when EventKit marks a
+ * guest as the current user (`isCurrentUser`, the user whatever the
+ * calendar) whose reply is pending; it is answered in Apple's own UI,
+ * since EventKit cannot write the reply (`answersInApp`). Never a
+ * cancelled event.
  */
 export const awaitsReply = (
   event: Pick<EventRecord, 'accountId' | 'attendees' | 'organizerEmail' | 'status'>,
   calendar: InvitationCalendar,
 ): boolean => {
-  if (
-    !calendar.primary ||
-    event.status === 'cancelled' ||
-    isAppleCalendarAccount({ id: event.accountId })
-  ) {
+  if (event.status === 'cancelled') {
     return false;
   }
-  const own = ownAttendee(event, calendar.accountEmail);
+  const apple = isAppleCalendarAccount({ id: event.accountId });
+  if (!apple && !calendar.primary) {
+    return false;
+  }
+  const own = apple
+    ? event.attendees?.find((attendee) => attendee.isSelf === true)
+    : ownAttendee(event, calendar.accountEmail);
   if (own?.responseStatus !== 'needsAction' || own.isOrganizer === true) {
     return false;
   }
   const organizer = event.organizerEmail?.toLowerCase();
   return organizer === undefined || organizer !== own.email.toLowerCase();
 };
+
+/**
+ * Whether the app answers an invitation itself (Google, through its API)
+ * rather than handing it to Apple's own UI (an Apple calendar's: EventKit
+ * keeps the reply read-only).
+ */
+export const answersInApp = (event: Pick<EventRecord, 'accountId'>): boolean =>
+  !isAppleCalendarAccount({ id: event.accountId });
 
 /**
  * Whether an event is over by `now`: a timed one at its end, an all-day
@@ -150,6 +162,37 @@ export const nextOccurrence = (
     from,
     until,
   ).find((occurrence) => occurrence.status !== 'cancelled' && !isOver(occurrence, now, timeZone));
+};
+
+/**
+ * The invitations among Apple Calendar events (read through EventKit,
+ * already expanded): one per series, by its soonest occurrence not over on
+ * `timeZone`'s clock, answered by the series' EventKit identifier
+ * (`recurringEventId` for an occurrence), soonest first.
+ */
+export const appleInvitations = (
+  events: ReadonlyArray<EventRecord>,
+  now: number,
+  timeZone: string,
+): ReadonlyArray<Omit<Invitation, 'overlaps'>> => {
+  const soonest = new Map<string, EventRecord>();
+  for (const event of [...events].sort((a, b) => a.startUtc - b.startUtc)) {
+    const series = `${event.calendarId}/${event.recurringEventId ?? event.id}`;
+    if (
+      !soonest.has(series) &&
+      isAppleCalendarAccount({ id: event.accountId }) &&
+      awaitsReply(event, { accountEmail: undefined, primary: false }) &&
+      !isOver(event, now, timeZone)
+    ) {
+      soonest.set(series, event);
+    }
+  }
+  return [...soonest.values()].map((event) => ({
+    answerEventId: event.recurringEventId ?? event.id,
+    event,
+    organizer: invitationOrganizer(event),
+    repeats: event.recurringEventId !== undefined,
+  }));
 };
 
 /**
