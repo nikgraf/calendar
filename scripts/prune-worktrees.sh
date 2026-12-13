@@ -8,9 +8,9 @@
 # A worktree goes only when its last commit is part of a merged PR of its
 # branch: Nik squash-merges, so git alone cannot tell. It stays, with the
 # reason printed, when it has uncommitted or untracked files, a lock, a
-# detached HEAD, a process running in it, or an ignored file nobody can
-# build again (bench reports and training runs, credentials the main
-# checkout lacks). Every other ignored file goes with it. Worktrees
+# detached HEAD, another worktree or a process in it, or an ignored file
+# nobody can build again (bench reports and training runs, credentials the
+# main checkout lacks). Every other ignored file goes with it. Worktrees
 # elsewhere are left to the tool that made them (T3 Code, Claude, Codex).
 set -euo pipefail
 
@@ -25,7 +25,8 @@ case "${1:-}" in
 esac
 
 # The main checkout is the first entry, whichever worktree this runs in.
-MAIN="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+WORKTREES="$(git worktree list --porcelain)"
+MAIN="$(sed -n '1s/^worktree //p' <<< "$WORKTREES")"
 SIBLING="$(dirname "$MAIN")/calendar-"
 HERE="$(git rev-parse --show-toplevel)"
 
@@ -69,12 +70,13 @@ keep_reason() {
   [ -n "$branch" ] || { echo "detached HEAD"; return; }
   status="$(git -C "$tree" status --porcelain)" || { echo "git status failed"; return; }
   [ -z "$status" ] || { echo "uncommitted changes"; return; }
+  ! grep -qF "worktree $tree/" <<< "$WORKTREES" || { echo "holds another worktree"; return; }
   file="$(precious "$tree")"
   [ -z "$file" ] || { echo "holds $file"; return; }
   ! in_use "$tree" || { echo "a process runs in it"; return; }
   head="$(git -C "$tree" rev-parse HEAD)" || { echo "no commit"; return; }
-  merged="$(cd "$MAIN" && gh pr list --head "$branch" --state merged --json commits \
-    --jq '.[].commits[].oid')" || { echo "GitHub did not answer"; return; }
+  merged="$(cd "$MAIN" && gh pr list --head "$branch" --state merged \
+    --json commits,headRefOid --jq '.[] | .headRefOid, .commits[].oid')" || { echo "GitHub did not answer"; return; }
   grep -qx "$head" <<< "$merged" || echo "its last commit is in no merged PR"
 }
 
@@ -112,6 +114,6 @@ while IFS= read -r line; do
     locked*) LOCKED=1 ;;
     '') prune "$TREE" "$BRANCH" "$LOCKED" < /dev/null ;;
   esac
-done <<< "$(git worktree list --porcelain)
+done <<< "$WORKTREES
 "
 exit "$FAILED"

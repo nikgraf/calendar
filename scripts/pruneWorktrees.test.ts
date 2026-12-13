@@ -222,13 +222,18 @@ describe('prune-worktrees.sh', { timeout: 60_000 }, () => {
     const t3 = join(root, 't3/calendar');
     const outer = `${main}-outer`;
     const nested = join(outer, '.claude/worktrees/inner');
-    addWorktree(outer, 'todo/outer');
+    const outerHead = addWorktree(outer, 'todo/outer');
+    // As Claude's own worktrees are: the outer one's status stays clean.
+    writeFileSync(join(main, '.git/info/exclude'), '.claude/worktrees/\n');
     setPrs({
       'todo/nested': merged(addWorktree(nested, 'todo/nested')),
+      'todo/outer': merged(outerHead),
       'todo/t3': merged(addWorktree(t3, 'todo/t3')),
     });
 
-    expect(prune().stdout).not.toContain('removed');
+    const { stdout } = prune();
+    expect(stdout).toContain(`kept     ${outer}: holds another worktree`);
+    expect(stdout).not.toContain('removed');
     expect(existsSync(t3) && existsSync(nested)).toBe(true);
   });
 });
