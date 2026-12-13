@@ -47,6 +47,13 @@ These choices still shape Solunivo. For how they work, see the
 - **iOS test builds** (2026-12-07, #117, #420). Reuse a simulator build for
   each native fingerprint and replace its JavaScript bundle. This avoids
   rebuilding native code for every change or depending on Metro during CI.
+- **Worktree cleanup** (2026-12-13, #470). The tool that made a worktree
+  removes it once its pull request is merged. T3 Code does so by its project
+  settings, a day after the thread settles, and only while the worktree is on
+  the thread's own branch. `scripts/prune-worktrees.sh` removes the siblings
+  made by Claude and Codex outside T3. Rejected: a settle script in T3, which
+  would repeat its checks. Open: T3 also deletes ignored files, so training
+  runs have to be copied out first.
 
 ## Architecture and sync path
 
