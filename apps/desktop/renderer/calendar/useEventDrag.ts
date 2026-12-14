@@ -9,6 +9,7 @@ import {
   EDGE_SCROLL_IDLE,
   type EdgeScrollState,
   edgeScrollStep,
+  minutesWithinDay,
   moveEventTimes,
   moveTimedTask,
   resizeEventEnd,
@@ -398,9 +399,15 @@ export const useEventDrag = ({
       ((clientY - origin.startClientY + scrolled) / hourHeight) * 60,
     );
     if (origin.target.kind === 'draft') {
+      const deltaDays = draftDays(origin, origin.target, clientX);
+      const { isAllDay, startTime } = origin.target.occurrence;
+      if (isAllDay) {
+        return { deltaDays, deltaMinutes: 0, target: null };
+      }
       return {
-        deltaDays: draftDays(origin, origin.target, clientX),
-        deltaMinutes: origin.target.occurrence.isAllDay ? 0 : deltaMinutes,
+        deltaDays,
+        deltaMinutes:
+          origin.mode === 'move' ? minutesWithinDay(startTime, deltaMinutes) : deltaMinutes,
         target: null,
       };
     }

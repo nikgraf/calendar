@@ -125,12 +125,13 @@ describe('Dragging a new event', () => {
       hour,
       HOUR_HEIGHT,
     );
-  /** Clicks 10 AM of a day, and waits for the panel beside the grid to stand still. */
-  const newAtTen = async (index: number) => {
-    await app.cdp.click((await day(index)).x, (await hourY(10)) + 5);
+  /** Clicks an hour of a day, and waits for the panel beside the grid to stand still. */
+  const newAt = async (index: number, hour: number) => {
+    await app.cdp.click((await day(index)).x, (await hourY(hour)) + 5);
     await app.cdp.waitUntil(($, draft: string) => $.has(draft), DRAFT);
     return app.cdp.locate(DRAFT);
   };
+  const newAtTen = (index: number) => newAt(index, 10);
   const laneY = () =>
     app.cdp.evaluate(($) =>
       Math.round($.el('[data-testid="all-day-scroller"]')!.getBoundingClientRect().bottom - 5),
@@ -204,6 +205,21 @@ describe('Dragging a new event', () => {
     await cdp.drag(edge, { x: edge.x, y: edge.y + 1.5 * HOUR_HEIGHT });
     await cdp.waitUntil(($) => $.value('input[aria-label="End time"]') === '12:30');
     expect(await times()).toEqual(['10:00', '12:30']);
+  });
+
+  it('stops at midnight, and keeps a repeating draft on its day', async () => {
+    const { cdp } = app;
+    const at = await newAt(0, 1);
+    const [first, next] = [await day(0), await day(1)];
+    const header = await cdp.evaluate(($) =>
+      Math.round($.el('[data-testid="week-scroller"]')!.getBoundingClientRect().top + 2),
+    );
+    await cdp.evaluate(($) => $.setValue('select[aria-label="Repeat"]', 'weekly'));
+    // Pressed in its middle, so the grid's top is more than an hour up.
+    await cdp.drag(at, { x: next.x, y: header });
+    await cdp.waitUntil(($) => $.value('input[aria-label="Start time"]') === '00:00');
+    expect(await times()).toEqual(['00:00', '01:00']);
+    expect(await dates()).toEqual([first.day, first.day]);
   });
 
   it('goes back on Escape, with its editor still open, and is not the next draft’s', async () => {

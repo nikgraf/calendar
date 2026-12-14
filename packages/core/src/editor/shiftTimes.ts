@@ -18,6 +18,21 @@ const DAY_END = '23:59';
 const wallClock = (date: string, time: string): Temporal.PlainDateTime =>
   Temporal.PlainDate.from(date).toPlainDateTime(Temporal.PlainTime.from(time));
 
+/** The last row of a day a draft can start in. */
+const LAST_START = 24 * 60 - DRAG_SNAP_MINUTES;
+
+/**
+ * How far a move may go in minutes: its start stays on its day. The days
+ * of a drag are counted apart (`DraftShift.days`), and a start carried over
+ * midnight would leave the days on screen, or the days a rule names.
+ */
+export const minutesWithinDay = (startTime: string, minutes: number): number => {
+  const { hour, minute } = Temporal.PlainTime.from(startTime);
+  const start = hour * 60 + minute;
+  // Started later than the last row: it stays there, or moves up.
+  return Math.min(Math.max(minutes, -start), Math.max(LAST_START - start, 0));
+};
+
 /**
  * The editor's fields after a drag, in wall-clock time as the fields are:
  * the draft keeps its length as it moves, and a resized one at least a

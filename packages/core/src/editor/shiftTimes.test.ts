@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { type DraftShift, shiftEditorTimes } from './shiftTimes.ts';
+import { type DraftShift, minutesWithinDay, shiftEditorTimes } from './shiftTimes.ts';
 
 const timed = {
   date: '2026-12-14',
@@ -72,5 +72,19 @@ describe('an all-day draft', () => {
   it('is stretched over more days, and shrinks to its first', () => {
     expect(shiftEditorTimes(days, resize(0, 2))).toEqual({ ...days, endDate: '2026-12-17' });
     expect(shiftEditorTimes(days, resize(0, -4))).toEqual({ ...days, endDate: '2026-12-14' });
+  });
+});
+
+describe('how far a move goes', () => {
+  it('keeps the start on its day', () => {
+    expect(minutesWithinDay('01:00', -45)).toBe(-45);
+    expect(minutesWithinDay('01:00', -75)).toBe(-60);
+    expect(minutesWithinDay('22:30', 60)).toBe(60);
+    expect(minutesWithinDay('22:30', 120)).toBe(75);
+  });
+
+  it('lets a start after the last row move up only', () => {
+    expect(minutesWithinDay('23:50', 15)).toBe(0);
+    expect(minutesWithinDay('23:50', -15)).toBe(-15);
   });
 });
