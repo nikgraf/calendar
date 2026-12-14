@@ -4,6 +4,7 @@ import {
   calendarTaskKey,
   eventIdentity,
   type EventRecord,
+  formatDays,
   MAX_ALL_DAY_ROWS,
   overdueLabel,
   type PlacedSpan,
@@ -36,13 +37,15 @@ import type { ColorLookup } from './colors.ts';
 import { DraftChip, DraftLaneTrace } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { FOLD_POPOVER_WIDTH, TaskFoldPopover } from './TaskFoldPopover.tsx';
+import { LANE_ROW_PX, laneSpanStyle } from './laneSpan.ts';
 import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
 import { useDropTarget, type useEventDrag } from './useEventDrag.ts';
+import type { LaneSelection, useLaneDrag } from './useLaneDrag.ts';
 
-/** One lane row: a 20 px chip and the 4 px gap under it. */
-export const LANE_ROW_PX = 24;
 /** How much of the first chip below the fold a scrolling lane shows: half of it, so the cut reads as "more". */
 const PEEK_PX = 10;
+/** Room left under the lowest chip: a day with a chip in every row still takes a click. */
+const FREE_PX = 6;
 /** The lane's bottom hairline, inside its fixed height (border-box). */
 const BORDER_PX = 1;
 
@@ -56,13 +59,19 @@ export const laneHeights = (
   rows: number,
   maxRows: number,
 ): { readonly content: number; readonly lane: number } => {
-  const fitted = Math.max(rows, 1) * LANE_ROW_PX + 8;
+  const fitted = Math.max(rows, 1) * LANE_ROW_PX + 8 + (rows > 0 ? FREE_PX : 0);
   return {
     // Exactly the room inside the hairline: a lane that fits has nothing to scroll.
     content: fitted - BORDER_PX,
     lane: rows > maxRows ? maxRows * LANE_ROW_PX + 4 + PEEK_PX + BORDER_PX : fitted,
   };
 };
+
+/** The new event being drawn: its days, and the lane row it is in. */
+export interface DrawnSpan {
+  readonly days: LaneSelection;
+  readonly span: Pick<PlacedSpan, 'endDayIndex' | 'row' | 'startDayIndex'>;
+}
 
 /** A fold's chip in the lane. */
 export type FoldEntry = Extract<TaskBacklogEntry, { kind: 'fold' }>;
@@ -269,9 +278,11 @@ export function AllDayLane({
   contentRef,
   draftById,
   drag,
+  drawn,
   foldById,
   gutterClassName,
   isTaskReadOnly,
+  laneDrag,
   laneRef,
   listColorOf,
   maxRows,
@@ -304,11 +315,15 @@ export function AllDayLane({
   /** The editor's all-day drafts in the lane, and where the focused one was, by span id. */
   draftById: ReadonlyMap<string, DraftOccurrence>;
   drag: ReturnType<typeof useEventDrag>;
+  /** The new event being drawn on the lane's empty space, if any. */
+  drawn: DrawnSpan | null;
   /** Today's folded backlog, by span id (`taskFoldKey`). */
   foldById: ReadonlyMap<string, FoldEntry>;
   /** The hour gutter's width class, so the lane's label cell matches it. */
   gutterClassName: string;
   isTaskReadOnly: (task: TaskRecord) => boolean;
+  /** Draws a new event on the lane's empty space. */
+  laneDrag: ReturnType<typeof useLaneDrag>;
   /** The lane's root, so the drag hook can tell a release inside it; the view writes its height. */
   laneRef: RefObject<HTMLDivElement | null>;
   listColorOf: (task: TaskRecord) => string | undefined;
@@ -389,7 +404,12 @@ export function AllDayLane({
         data-wheel-scroll
       >
         <div className="relative overflow-hidden" ref={contentRef}>
-          <div className="relative h-full" style={stripStyle}>
+          <div
+            className="relative h-full"
+            data-testid="all-day-space"
+            style={stripStyle}
+            {...laneDrag.handlers}
+          >
             {weekendColumns.map(({ dayIndex, iso }) => (
               <div
                 aria-hidden
@@ -457,19 +477,20 @@ export function AllDayLane({
               }
               const draft = draftById.get(span.id);
               if (draft) {
-                const style = {
-                  left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
-                  top: span.row * LANE_ROW_PX + 4,
-                  width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,
-                };
                 return draft.kind === 'was' ? (
-                  <DraftLaneTrace key={span.id} occurrence={draft} style={style} />
+                  <DraftLaneTrace
+                    key={span.id}
+                    occurrence={draft}
+                    style={laneSpanStyle(span, stripLength)}
+                  />
                 ) : (
                   <DraftChip
+                    drag={drag}
                     key={span.id}
                     occurrence={draft}
                     onClick={onDraftClick}
-                    style={style}
+                    span={span}
+                    stripLength={stripLength}
                   />
                 );
               }
@@ -542,6 +563,15 @@ export function AllDayLane({
                 </div>
               );
             })}
+            {drawn ? (
+              <div
+                className="pointer-events-none absolute z-10 truncate rounded-event bg-selection px-1.5 text-[11px] leading-5 font-medium text-on-selection ring-2 ring-primary ring-inset"
+                data-testid="lane-selection"
+                style={laneSpanStyle(drawn.span, stripLength)}
+              >
+                {formatDays(drawn.days.first, drawn.days.last)}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

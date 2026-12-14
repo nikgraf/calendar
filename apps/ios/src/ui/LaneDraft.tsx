@@ -1,4 +1,4 @@
-import type { Temporal } from '@calendar/core';
+import { formatDays, type Temporal } from '@calendar/core';
 import type { ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -8,18 +8,6 @@ import { type LaneDraft, type LaneDraftDays, useLaneDraftGesture } from './useLa
 
 /** What a draft leaves free at each side of its day, as the events do. */
 const SIDE_GAP = 2;
-
-const dayLabel = (date: Temporal.PlainDate): string =>
-  date.toLocaleString('en-US', { day: 'numeric', month: 'short' });
-
-/** "Dec 14", "Dec 14 – 16", "Dec 30 – Jan 2". */
-const daysLabel = (first: Temporal.PlainDate, last: Temporal.PlainDate): string => {
-  if (first.equals(last)) {
-    return dayLabel(first);
-  }
-  const sameMonth = first.month === last.month && first.year === last.year;
-  return `${dayLabel(first)} – ${sameMonth ? String(last.day) : dayLabel(last)}`;
-};
 
 /** The new all-day event being drawn, over the days it covers. */
 export function LaneDraftChip({
@@ -56,7 +44,7 @@ export function LaneDraftChip({
       {/* One week-narrow day has no room for its date, and needs none. */}
       {first === undefined || last === undefined || (compact && days.first === days.last) ? null : (
         <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.label}>
-          {daysLabel(first, last)}
+          {formatDays(first, last)}
         </Text>
       )}
     </View>

@@ -1,17 +1,24 @@
 import {
+  DRAG_SNAP_MINUTES,
+  type DraftShift,
+  editorDatesOf,
   type EventTint,
   formatClockTime,
   formatPlainTime,
   type FreeSlot,
+  type PlacedSpan,
   type PositionedBox,
+  shiftEditorTimes,
 } from '@calendar/core';
 import type { DraftOccurrence } from '@calendar/app-state';
 import { useCallback, type CSSProperties } from 'react';
 import { pressOn } from '../ui/pressOn.ts';
 import { clearPixels, isCompact, layerZ, OVER_BLOCKS_Z } from './blockText.ts';
+import { laneSpanStyle } from './laneSpan.ts';
 import { TaskCheckMark } from './TaskCheck.tsx';
 import { TaskLines, taskLines } from './TaskLines.tsx';
 import { useTint } from './tint.ts';
+import { useDraftDrag, type useEventDrag } from './useEventDrag.ts';
 
 /**
  * The hatched fill of a draft, over the tint's edge color: pattern, not
@@ -43,7 +50,6 @@ function DraftTag({ label = 'Draft' }: { label?: 'Draft' | 'Option' }) {
   );
 }
 
-/** Enter or Space on a draft does what its click does, and goes no further. */
 /** A draft's own hatched fill and dashed edge, in its tint. */
 const draftFill = (tint: EventTint): CSSProperties => ({
   backgroundColor: tint.fill,
@@ -52,11 +58,43 @@ const draftFill = (tint: EventTint): CSSProperties => ({
   color: tint.text,
 });
 
+/** A draft's hours as its block prints them: while it is dragged, the ones it would have there. */
+const timesLabel = (
+  occurrence: DraftOccurrence,
+  shift: DraftShift | null,
+  timeZone: string,
+): string => {
+  const moved =
+    shift === null
+      ? undefined
+      : shiftEditorTimes(
+          {
+            ...editorDatesOf(occurrence, timeZone),
+            endTime: occurrence.endTime,
+            isAllDay: false,
+            startTime: occurrence.startTime,
+          },
+          shift,
+        );
+  return moved
+    ? `${formatPlainTime(moved.startTime)} – ${formatPlainTime(moved.endTime)}`
+    : `${formatClockTime(occurrence.startUtc, timeZone)} – ${formatClockTime(occurrence.endUtc, timeZone)}`;
+};
+
+/** A press on the draft leaves the focus in the form: the title can be typed on after a drag. */
+const keepFocus = (mouseEvent: React.MouseEvent) => mouseEvent.preventDefault();
+
+/** The focused draft's look under the pointer: to be moved, or on its way. */
+const dragLook = (draggable: boolean, shift: DraftShift | null): string =>
+  `${draggable ? 'touch-none cursor-grab' : 'cursor-pointer'} ${shift ? 'shadow-lg' : ''}`;
+
 /**
  * A draft from the thread in a day column: hatched, dashed, in the
  * calendar's hue, tagged "Draft" — unmistakably not an event yet. The
  * focused one carries the outline. A click focuses its draft in the
  * panel; the press never reaches the column, so no slot opens under it.
+ * The focused one drags like a stored event, to another time or day, and
+ * its bottom edge resizes it: the form takes the times it lands on.
  * A candidate — a free slot a finder phrase offered beside the draft —
  * is the same block fainter: plain fill, dotted, tagged "Option"; a
  * click moves the draft into it. A to-do draft at a time is a stored
@@ -64,12 +102,14 @@ const draftFill = (tint: EventTint): CSSProperties => ({
  */
 export function DraftBlock({
   box,
+  drag,
   hourHeight,
   occurrence,
   onClick,
   timeZone,
 }: {
   box: PositionedBox;
+  drag: ReturnType<typeof useEventDrag>;
   hourHeight: number;
   occurrence: DraftOccurrence;
   /** The draft to focus, and for a candidate the slot to move it into. */
@@ -77,6 +117,7 @@ export function DraftBlock({
   timeZone: string;
 }) {
   const tint = useDraftTint()(occurrence.color);
+  const shift = useDraftDrag(drag, box.id);
   if (occurrence.item === 'todo') {
     return (
       <DraftTodoBlock
@@ -90,12 +131,18 @@ export function DraftBlock({
     );
   }
   const dayMinutes = 24 * 60;
-  const pixelHeight = box.height * dayMinutes * (hourHeight / 60);
+  const moved = shift?.kind === 'move' ? shift : null;
+  const heightMinutes = Math.max(
+    box.height * dayMinutes + (shift?.kind === 'resize' ? shift.minutes : 0),
+    Math.min(box.height * dayMinutes, DRAG_SNAP_MINUTES),
+  );
+  const pixelHeight = heightMinutes * (hourHeight / 60);
   // An event that starts inside the draft lies over it: the time line goes
   // where it would be cut.
-  const compact = isCompact(clearPixels(box, pixelHeight, hourHeight));
-  const times = `${formatClockTime(occurrence.startUtc, timeZone)} – ${formatClockTime(occurrence.endUtc, timeZone)}`;
+  const compact = isCompact(clearPixels(box, pixelHeight, hourHeight, shift !== null));
+  const times = timesLabel(occurrence, shift, timeZone);
   const candidate = occurrence.kind === 'candidate' ? occurrence.slot : undefined;
+  const draggable = occurrence.focused && candidate === undefined;
   const pick = () => onClick(occurrence.draftId, candidate);
   return (
     <div
@@ -103,7 +150,7 @@ export function DraftBlock({
       // In its layer like any block (`zIndex` below), never above them:
       // an event that starts inside a draft lies over it, and stays in
       // sight while the editor is open.
-      className={`absolute cursor-pointer overflow-hidden rounded-event border px-1.5 py-0.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute overflow-hidden rounded-event border px-1.5 py-0.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${dragLook(draggable, shift)} ${
         candidate ? 'border-dotted opacity-70' : 'border-dashed'
       } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
       data-color={occurrence.color}
@@ -117,17 +164,27 @@ export function DraftBlock({
         pick();
       }}
       onKeyDown={pressOn(pick)}
-      onPointerDown={(pointerEvent) => pointerEvent.stopPropagation()}
+      onMouseDown={draggable ? keepFocus : undefined}
+      onPointerCancel={drag.onPointerCancel}
+      onPointerDown={(pointerEvent) => {
+        if (draggable) {
+          drag.onDraftPointerDown(occurrence, box.id, pointerEvent, 'move');
+        } else {
+          pointerEvent.stopPropagation();
+        }
+      }}
+      onPointerMove={drag.onPointerMove}
+      onPointerUp={drag.onPointerUp}
       role="button"
       style={{
         ...(candidate
           ? { backgroundColor: tint.fill, borderColor: tint.edge, color: tint.text }
           : draftFill(tint)),
-        height: `max(${box.height * 100}%, 14px)`,
-        left: `calc(${box.left * 100}% + 1px)`,
-        top: `${box.top * 100}%`,
+        height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,
+        left: `calc(${(box.left + (moved?.days ?? 0)) * 100}% + 1px)`,
+        top: `${(box.top + (moved?.minutes ?? 0) / dayMinutes) * 100}%`,
         width: `calc(${box.width * 100}% - 3px)`,
-        zIndex: layerZ(box.layer),
+        zIndex: shift ? OVER_BLOCKS_Z : layerZ(box.layer),
       }}
       tabIndex={0}
       title={
@@ -141,6 +198,15 @@ export function DraftBlock({
         <DraftTag label={candidate ? 'Option' : 'Draft'} />
       </p>
       {compact ? null : <p className="truncate text-[10px] opacity-80">{times}</p>}
+      {draggable ? (
+        <div
+          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+          data-testid="draft-resize"
+          onPointerDown={(pointerEvent) =>
+            drag.onDraftPointerDown(occurrence, box.id, pointerEvent, 'resize')
+          }
+        />
+      ) : null}
     </div>
   );
 }
@@ -226,21 +292,30 @@ function DraftTodoBlock({
 /**
  * A draft in the all-day lane: the same hatch and tag as a block, one row
  * high; a to-do draft leads with its box, as a stored to-do's chip does.
+ * The focused event draft drags to other days, and its right edge over
+ * more of them.
  */
 export function DraftChip({
+  drag,
   occurrence,
   onClick,
-  style,
+  span,
+  stripLength,
 }: {
+  drag: ReturnType<typeof useEventDrag>;
   occurrence: DraftOccurrence;
   onClick: (draftId: string) => void;
-  style: { readonly left: string; readonly top: number; readonly width: string };
+  span: PlacedSpan;
+  stripLength: number;
 }) {
   const tint = useDraftTint()(occurrence.color);
+  const shift = useDraftDrag(drag, span.id);
   const todo = occurrence.item === 'todo';
+  const draggable = occurrence.focused && !todo;
+  const days = shift?.days ?? 0;
   return (
     <div
-      className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event border border-dashed text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute flex items-center gap-1 truncate rounded-event border border-dashed text-xs leading-5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${dragLook(draggable, shift)} ${
         todo ? 'pr-1.5' : 'px-1.5'
       } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
       data-color={occurrence.color}
@@ -254,9 +329,30 @@ export function DraftChip({
         onClick(occurrence.draftId);
       }}
       onKeyDown={pressOn(() => onClick(occurrence.draftId))}
-      onPointerDown={(pointerEvent) => pointerEvent.stopPropagation()}
+      onMouseDown={draggable ? keepFocus : undefined}
+      onPointerCancel={drag.onPointerCancel}
+      onPointerDown={(pointerEvent) => {
+        if (draggable) {
+          drag.onDraftPointerDown(occurrence, span.id, pointerEvent, 'move');
+        } else {
+          pointerEvent.stopPropagation();
+        }
+      }}
+      onPointerMove={drag.onPointerMove}
+      onPointerUp={drag.onPointerUp}
       role="button"
-      style={{ ...draftFill(tint), ...style }}
+      style={{
+        ...draftFill(tint),
+        ...laneSpanStyle(
+          {
+            endDayIndex: span.endDayIndex + days,
+            row: span.row,
+            startDayIndex: span.startDayIndex + (shift?.kind === 'move' ? days : 0),
+          },
+          stripLength,
+        ),
+        zIndex: shift ? OVER_BLOCKS_Z : undefined,
+      }}
       tabIndex={0}
       title={`Draft: ${occurrence.title}`}
     >
@@ -267,6 +363,15 @@ export function DraftChip({
       ) : null}
       <span className="truncate">{occurrence.title || 'Untitled'}</span>
       <DraftTag />
+      {draggable ? (
+        <div
+          className="absolute inset-y-0 right-0 w-2 cursor-ew-resize"
+          data-testid="draft-stretch"
+          onPointerDown={(pointerEvent) =>
+            drag.onDraftPointerDown(occurrence, span.id, pointerEvent, 'resize')
+          }
+        />
+      ) : null}
     </div>
   );
 }

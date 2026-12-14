@@ -48,6 +48,25 @@ export const layoutAllDayLane = (
   return { placed };
 };
 
+/** The first row with room for a span beside chips that stay where they are. */
+export const freeLaneRow = (
+  placed: ReadonlyArray<PlacedSpan>,
+  span: Pick<AllDaySpan, 'endDayIndex' | 'startDayIndex'>,
+): number => {
+  const taken = new Set(
+    placed
+      .filter(
+        (chip) => chip.startDayIndex < span.endDayIndex && chip.endDayIndex > span.startDayIndex,
+      )
+      .map((chip) => chip.row),
+  );
+  let row = 0;
+  while (taken.has(row)) {
+    row += 1;
+  }
+  return row;
+};
+
 export interface CappedAllDayLane {
   /** Hidden chips per day column; a count above zero draws a "+N more" chip at row maxRows - 1. */
   readonly moreByDay: ReadonlyArray<number>;

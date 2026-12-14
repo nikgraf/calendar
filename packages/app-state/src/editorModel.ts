@@ -23,6 +23,7 @@ import {
   meetingUrl,
   openInMapsUrl,
   placeSuggestionLabel,
+  shiftEditorTimes,
   slotTimes,
   toZonedDateTime,
   validateEventDraft,
@@ -32,6 +33,7 @@ import {
   type ByDay,
   type CalendarInfo,
   type DraftEventTimes,
+  type DraftShift,
   type EditorTimeFields,
   type EventConvertValues,
   type EventDraft,
@@ -859,6 +861,24 @@ export const useEventEditorModel = ({
     setError(null);
   };
 
+  /** A drag of the draft on the calendar: its days and times follow, as if typed. */
+  const shiftTimes = (shift: DraftShift) => {
+    const next = shiftEditorTimes({ date, endDate, endTime, isAllDay, startTime }, shift);
+    if (next === undefined) {
+      return;
+    }
+    setDate(next.date);
+    setEndDate(next.endDate);
+    spanDays.current = daysFrom(next.date, next.endDate) ?? 0;
+    setStartTime(next.startTime);
+    setEndTime(next.endTime);
+    if (!isAllDay) {
+      setTimeChosen(true);
+      setAssumedTime(false);
+    }
+    setError(null);
+  };
+
   /**
    * What the form holds beyond the prefill — guests, notes, notifications
    * (as edited, else undefined) — for a thread to keep with its draft.
@@ -1420,6 +1440,7 @@ export const useEventEditorModel = ({
     },
     setTitle,
     setUseDefaultReminders,
+    shiftTimes,
     /**
      * Says on the event form why something outside it did not happen (a
      * conversion the stored event refused); null takes the message away.

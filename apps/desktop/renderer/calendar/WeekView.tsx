@@ -16,6 +16,7 @@ import {
   expandedAllDayRows,
   foldTaskBacklog,
   formatPlainTime,
+  freeLaneRow,
   type FreeSlot,
   isShadedDay,
   laneRowsByDay,
@@ -25,6 +26,7 @@ import {
   type NonEmpty,
   PAN_BUFFER_DAYS,
   pageMaxima,
+  type PlacedSpan,
   partitionCalendarTasks,
   taskCalendarDate,
   taskFoldKey,
@@ -43,16 +45,18 @@ import {
   zoneSlug,
 } from '@calendar/core';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AllDayLane, type FoldEntry, LANE_ROW_PX, laneHeights } from './AllDayLane.tsx';
+import { AllDayLane, type DrawnSpan, type FoldEntry, laneHeights } from './AllDayLane.tsx';
 import { type ColorLookup } from './colors.ts';
 import { DayHeaders } from './DayHeaders.tsx';
 import { HEAD_MINUTES } from './blockText.ts';
 import { DraftBlock, DraftTrace } from './DraftBlock.tsx';
 import type { GridAnchor } from './gridAnchor.ts';
+import { LANE_ROW_PX } from './laneSpan.ts';
 import { NowIndicator } from './NowIndicator.tsx';
 import { TimedEventBlock } from './TimedEventBlock.tsx';
 import { TimedTaskBlock } from './TimedTaskBlock.tsx';
-import { useDropTarget, type useEventDrag } from './useEventDrag.ts';
+import { useDropTarget, type useEventDrag, type VisibleColumns } from './useEventDrag.ts';
+import { useLaneDrag } from './useLaneDrag.ts';
 import { usePinnedLane } from './usePinnedLane.ts';
 import { useSlotDrag } from './useSlotDrag.ts';
 import { useWheelPan } from './useWheelPan.ts';
@@ -113,6 +117,12 @@ function GridDropIndicator({
   );
 }
 
+/** The columns of `useWeekStrip` on screen at rest. */
+export const visibleColumns = (dayCount: number, slide: Slide): VisibleColumns => {
+  const first = PAN_BUFFER_DAYS + slide.lead;
+  return { first, last: first + Math.max(dayCount, 1) - 1 };
+};
+
 /**
  * The rendered day columns, buffer and a slide's travelled days included —
  * what the drag hook and the strip share. Empty in the month view, which
@@ -142,6 +152,7 @@ export function WeekView({
   isTaskReadOnly,
   laneRef,
   listColorOf,
+  onAllDayDrag,
   onBirthdayClick,
   onDraftClick,
   onEventClick,
@@ -159,6 +170,7 @@ export function WeekView({
   tasks,
   timeZone,
   today: todayIso,
+  visible,
 }: {
   birthdays: ReadonlyArray<BirthdayOccurrence>;
   colorOf: ColorLookup;
@@ -176,6 +188,8 @@ export function WeekView({
   isTaskReadOnly: (task: TaskRecord) => boolean;
   laneRef: RefObject<HTMLDivElement | null>;
   listColorOf: (task: TaskRecord) => string | undefined;
+  /** Days drawn on the all-day lane's empty space: one for a click, more for a drag. */
+  onAllDayDrag: (first: Temporal.PlainDate, last: Temporal.PlainDate) => void;
   onBirthdayClick: (birthday: BirthdayOccurrence) => void;
   /** A draft block was clicked: the editor focuses that draft — and moves it into the slot, for a candidate. */
   onDraftClick: (draftId: string, slot?: FreeSlot) => void;
@@ -204,6 +218,8 @@ export function WeekView({
   timeZone: string;
   /** Today's ISO date (rolls at local midnight). */
   today: string;
+  /** The strip columns on screen. */
+  visible: VisibleColumns;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -217,7 +233,7 @@ export function WeekView({
   // sit shifted left by the columns before the first visible day;
   // `--pan-x` (set imperatively by useWheelPan on the root) adds the live
   // gesture or slide offset.
-  const leading = PAN_BUFFER_DAYS + slide.lead;
+  const leading = visible.first;
   const stripStyle = {
     transform: `translateX(calc(${-(leading / strip.length) * 100}% + var(--pan-x, 0px)))`,
     width: `${(strip.length / days.length) * 100}%`,
@@ -245,6 +261,7 @@ export function WeekView({
   }, [calendarTasks.timed]);
 
   const slot = useSlotDrag({ hourHeight: HOUR_HEIGHT, onCreate: onSlotDrag });
+  const laneDrag = useLaneDrag({ days: strip, onCreate: onAllDayDrag, visible });
 
   const laneContentRef = useRef<HTMLDivElement>(null);
   const pinnedLane = usePinnedLane({
@@ -255,7 +272,7 @@ export function WeekView({
   });
   const pan = useWheelPan({
     // Mid-drag day jumps would corrupt the drop target (or the drawn slot's day).
-    enabled: drag.preview === null && slot.selection === null,
+    enabled: drag.preview === null && slot.selection === null && laneDrag.selection === null,
     firstDay: days[0],
     onCommitDays: onNavigate,
     onPan: pinnedLane.follow,
@@ -428,6 +445,25 @@ export function WeekView({
   const updateViewPreferences = useUpdateViewPreferences();
   const collapsed = preferences?.allDayLaneCollapsed ?? false;
   const capped = collapsed ? capAllDayLane(allDayPlaced, strip.length, MAX_ALL_DAY_ROWS) : null;
+  // A new event being drawn takes the first row free on its days, and the
+  // chips stay where they are. Collapsed, it lies over the last row at most.
+  const drawn = ((): DrawnSpan | null => {
+    const picked = laneDrag.selection;
+    if (picked === null || !stripFirst) {
+      return null;
+    }
+    const days = {
+      endDayIndex: stripFirst.until(picked.last).days + 1,
+      startDayIndex: stripFirst.until(picked.first).days,
+    };
+    const row = freeLaneRow(allDayPlaced, days);
+    return {
+      days: picked,
+      span: { ...days, row: capped ? Math.min(row, MAX_ALL_DAY_ROWS - 1) : row },
+    };
+  })();
+  const withDrawn = (placed: ReadonlyArray<PlacedSpan>): ReadonlyArray<PlacedSpan> =>
+    drawn === null ? placed : [...placed, { ...drawn.span, id: 'drawn' }];
   // The lane fits the days on screen, not every drawn day: per page of the
   // strip what its busiest day needs, the page on screen at rest being the
   // one that starts at the first visible day. Mid-pan `usePinnedLane`
@@ -435,13 +471,13 @@ export function WeekView({
   const fullRows = pageMaxima(laneRowsByDay(allDayPlaced, strip.length), days.length);
   const pageRows = capped
     ? pageMaxima(
-        laneRowsByDay(capped.visible, strip.length, {
+        laneRowsByDay(withDrawn(capped.visible), strip.length, {
           maxRows: MAX_ALL_DAY_ROWS,
           moreByDay: capped.moreByDay,
         }),
         days.length,
       )
-    : fullRows;
+    : pageMaxima(laneRowsByDay(withDrawn(allDayPlaced), strip.length), days.length);
   const maxLaneRows = expandedAllDayRows(viewHeight, LANE_ROW_PX);
   const pageHeights = pageRows.map((rows) => laneHeights(rows, maxLaneRows));
   // After useWheelPan's layout effect, which re-anchors the offset to this
@@ -501,9 +537,11 @@ export function WeekView({
         contentRef={laneContentRef}
         draftById={draftByKey}
         drag={drag}
+        drawn={drawn}
         foldById={foldById}
         gutterClassName={gutterClassName}
         isTaskReadOnly={isTaskReadOnly}
+        laneDrag={laneDrag}
         laneRef={laneRef}
         listColorOf={listColorOf}
         maxRows={maxLaneRows}
@@ -666,6 +704,7 @@ export function WeekView({
                         return (
                           <DraftBlock
                             box={box}
+                            drag={drag}
                             hourHeight={HOUR_HEIGHT}
                             key={box.id}
                             occurrence={draft}
