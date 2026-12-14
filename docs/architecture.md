@@ -230,7 +230,7 @@ reminders and local notifications follow the device zone, not the grid.
 
 - **Day grid:** [dayGrid.ts](../packages/core/src/layout/dayGrid.ts) groups overlaps into columns. When space is tight, long events become narrow lines with title blocks before boxes overlap. Keep titles visible until events end. Size the all-day lane from visible days without shifting the time grid during a gesture.
 - **Month:** [monthScroll.ts](../packages/core/src/layout/monthScroll.ts) scrolls a virtual list of weeks. The Thursday of the third visible row sets the title. Scrolling updates focus without requesting another jump. Mac fits chips per cell. [iOS](../packages/core/src/layout/monthWeek.ts) shares title lanes across the week and reserves the last lane for overflow. Tapping a day opens it.
-- **Gestures:** use pointer capture on Mac and a single long-press pan per iOS block. Choose move or resize at the start. A gesture on an event never creates a new one. Include edge scrolling in the drop calculation so the saved time matches the preview.
+- **Gestures:** use pointer capture on Mac and a single long-press pan per iOS block. Choose move or resize at the start. A gesture on an event never creates a new one. On iOS, a hold on free space draws the new event and the drag places it: in the grid it keeps its hour and follows the finger to a time and a visible day ([useSlotDraft.ts](../apps/ios/src/ui/useSlotDraft.ts)), in the all-day lane it stretches over days ([useLaneDraft.ts](../apps/ios/src/ui/useLaneDraft.ts)). Include edge scrolling in the drop calculation so the saved time matches the preview.
 
 ## Settings and onboarding
 

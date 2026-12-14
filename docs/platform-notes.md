@@ -19,6 +19,8 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 ## Gestures and animation
 
 - **A drag stays active.** Two long-press pans can activate before UIKit chooses a winner. The losing pan may never finalize. Use one pan and choose move or resize from the touch position in `onBegin`, before the finger drifts.
+- **A drag is cancelled the moment it starts.** Its `onDeactivate` reports `canceled`. A parent restyled on activation (an `opacity` below 1, a first `transform`) becomes a stacking context, and Fabric moves its children to a new native parent, which ends their touches. Set `collapsable={false}` on that parent.
+- **Empty space around controls must take a hold.** Do not nest a second long-press pan around theirs. Lay a view with its own pan underneath and set `pointerEvents="box-none"` on the containers above it.
 - **The pager jumps one column.** React positions the strips. The UI thread applies the pan transform. Do not reset that transform from a layout effect that can race the native mount.
 - **A worklet crashes only on device.** Resolve defaults that use imported constants inside the function. Captured values are not available during parameter initialization. Do not spread gesture options into workletized object hooks. Use literal objects and mark shared callbacks with `'worklet'`.
 - **Reanimated warns about reading `.value` during render.** Check whether the React Compiler memoized a closure over a shared prop. If confirmed, opt that hook out with `'use no memo'` and memoize gesture configs manually. A new config object resets native state.
