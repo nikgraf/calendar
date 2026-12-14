@@ -5,7 +5,7 @@ import { minuteOfDay, slotFromHold, slotTimes, type Temporal } from '@calendar/c
 import { usePanGesture } from 'react-native-gesture-handler';
 import { useAnimatedReaction, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { HOUR_HEIGHT, pxToMinutes } from './timelineLayout.ts';
+import { HOLD_DRIFT_PX, HOUR_HEIGHT, pxToMinutes } from './timelineLayout.ts';
 import type { DayColumns } from './useDayColumns.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 
@@ -51,7 +51,8 @@ export const useSlotDraft = ({
 
   const place = () => {
     'worklet';
-    const travel = lastTranslation.value + edge.scrollY.value - startScroll.value;
+    const moved = Math.abs(lastTranslation.value) < HOLD_DRIFT_PX ? 0 : lastTranslation.value;
+    const travel = moved + edge.scrollY.value - startScroll.value;
     const slot = slotFromHold(anchor.value, pxToMinutes(travel));
     startMinute.value = slot.startMinute;
     endMinute.value = slot.endMinute;

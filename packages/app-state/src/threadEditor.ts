@@ -45,9 +45,8 @@ import {
 } from './draftThread.ts';
 import {
   type EditorConfirmRequest,
+  blankPrefill,
   type EventEditorSeed,
-  seedDayFields,
-  seedTimeFields,
   useEventEditorModel,
 } from './editorModel.ts';
 import { useEditorKinds } from './editorKinds.ts';
@@ -847,17 +846,7 @@ export const useThreadEditor = ({
     } else if (version > 0 && sourceKind === 'new') {
       shown.current = undefined;
       setFormOf(undefined);
-      const times = seedTimeFields({
-        initialDate: seed.initialDate,
-        ...(seed.initialHour === undefined ? {} : { initialHour: seed.initialHour }),
-        ...(seed.initialTimes === undefined ? {} : { initialTimes: seed.initialTimes }),
-      });
-      eventModel.applyPrefill({
-        ...seedDayFields(seed),
-        endTime: times.endTime,
-        startTime: times.startTime,
-        title: '',
-      });
+      eventModel.applyPrefill(blankPrefill(seed));
       eventModel.restoreExtras(undefined);
       // The to-do form too, back to the blank it opened as.
       taskModel.applyPrefill({ date: seed.initialDate.toString(), title: '' });

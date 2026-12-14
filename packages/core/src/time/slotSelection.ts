@@ -60,8 +60,8 @@ const HELD_SLOT_MINUTES = 60;
  * quarter the finger touched down in, moved by the finger's travel since
  * then, in whole steps. It keeps its length as it moves; only the end of
  * the day cuts it, so a hold (or a drag) can still reach the last quarter.
- * The travel is rounded, so the few points a finger drifts during a hold
- * (a minute is about one point on the phone) leave the slot alone.
+ * The travel is rounded; what a finger drifts during the hold itself is the
+ * caller's to leave out.
  */
 export const slotFromHold = (
   anchorMinute: number,

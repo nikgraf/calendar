@@ -18,6 +18,12 @@ export const pxToMinutes = (px: number): number => {
   return (px / HOUR_HEIGHT) * 60;
 };
 
+/**
+ * How far a finger may drift while a hold completes, the recognizer's own
+ * allowance: nearer its press than this, it has not asked for anything yet.
+ */
+export const HOLD_DRIFT_PX = 10;
+
 /** The shortest an event block is drawn, however few minutes it lasts. */
 const MIN_BLOCK_HEIGHT = 22;
 

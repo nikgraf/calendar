@@ -1,6 +1,11 @@
 import { Temporal, TaskRecord, validateEventDraft } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import { initialCalendarKey, seedDayFields, seedTimeFields } from './editorModel.ts';
+import {
+  blankPrefill,
+  initialCalendarKey,
+  openingTimeFields,
+  seedTimeFields,
+} from './editorModel.ts';
 import { seedDueTiming } from './taskEditorModel.ts';
 
 const initialDate = Temporal.PlainDate.from('2026-09-16');
@@ -51,20 +56,40 @@ describe('seedTimeFields', () => {
   });
 });
 
-describe('seedDayFields', () => {
-  it('opens on the seed’s one day, with times', () => {
-    expect(seedDayFields({ initialDate })).toEqual({
+describe('a new event’s days', () => {
+  const drawn = { initialAllDay: { endDate: '2026-09-18' }, initialDate };
+
+  it('are the seed’s one day, with times', () => {
+    expect(openingTimeFields({ initialDate }, 'UTC')).toMatchObject({
       date: '2026-09-16',
       endDate: '2026-09-16',
       isAllDay: false,
     });
   });
 
-  it('opens all-day over the days drawn in the all-day lane', () => {
-    expect(seedDayFields({ initialAllDay: { endDate: '2026-09-18' }, initialDate })).toEqual({
+  it('are all the days drawn in the all-day lane', () => {
+    expect(openingTimeFields(drawn, 'UTC')).toMatchObject({
       date: '2026-09-16',
       endDate: '2026-09-18',
       isAllDay: true,
+    });
+  });
+
+  it('are the drawn ones again once its phrases are undone', () => {
+    const prefill = {
+      date: '2026-10-01',
+      endTime: '13:00',
+      isAllDay: false,
+      startTime: '12:00',
+      title: 'Lunch',
+    };
+    expect(blankPrefill({ ...drawn, prefill })).toEqual({
+      date: '2026-09-16',
+      endDate: '2026-09-18',
+      endTime: '10:00',
+      isAllDay: true,
+      startTime: '09:00',
+      title: '',
     });
   });
 });

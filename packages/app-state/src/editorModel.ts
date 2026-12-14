@@ -199,7 +199,7 @@ export const seedTimeFields = (seed: EventEditorSeed): { endTime: string; startT
  * The days a new event opens on when nothing is read from a phrase: the
  * ones drawn in the all-day lane, else the seed's one day with its times.
  */
-export const seedDayFields = (
+const seedDayFields = (
   seed: EventEditorSeed,
 ): { date: string; endDate: string; isAllDay: boolean } => {
   const date = seed.initialDate.toString();
@@ -208,6 +208,12 @@ export const seedDayFields = (
     endDate: seed.initialAllDay?.endDate ?? date,
     isAllDay: seed.initialAllDay !== undefined,
   };
+};
+
+/** The blank form a new event opened as, whatever a phrase made of it since. */
+export const blankPrefill = (seed: EventEditorSeed): EventEditorPrefill => {
+  const { prefill: _phrase, ...drawn } = seed;
+  return { ...seedDayFields(drawn), ...seedTimeFields(drawn), title: '' };
 };
 
 /**
@@ -449,7 +455,7 @@ const openingTextFields = (seed: EventEditorSeed) => ({
  * quick-add result's, else the seed's day and slot (`seedTimeFields`).
  * `openedDate` is an existing event's first day.
  */
-const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
+export const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
   const existing = seed.event;
   const prefill = seed.prefill;
   // An existing event's span in days: a multi-day event ends on a later

@@ -136,7 +136,7 @@ describe('a new event held in the grid', () => {
     expect(edge.end).toHaveBeenCalledOnce();
   });
 
-  it('starts on the day the finger touched down on, however the hold drifted', () => {
+  it('starts where the finger touched down, however the hold drifted', () => {
     const { draft, pan } = gridHold();
     const gesture = pan();
     gesture['onBegin']!({ absoluteX: 202, y: TEN });
@@ -144,6 +144,14 @@ describe('a new event held in the grid', () => {
     expect(draft.column.value).toBe(2);
     gesture['onUpdate']!(at(0, 190));
     expect(draft.column.value).toBe(1);
+    gesture['onFinalize']!({});
+    gesture['onBegin']!({ absoluteX: 250, y: TEN + 7 });
+    gesture['onActivate']!(at(9));
+    expect(draft.startMinute.value).toBe(600);
+    gesture['onUpdate']!(at(-9));
+    expect(draft.startMinute.value).toBe(600);
+    gesture['onUpdate']!(at(10));
+    expect(draft.startMinute.value).toBe(615);
   });
 
   it('waits for the page of a swipe to be drawn', () => {

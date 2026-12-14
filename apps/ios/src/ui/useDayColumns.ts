@@ -3,6 +3,7 @@
    them from hook state. */
 import { dayColumnAt } from '@calendar/core';
 import { type SharedValue, useSharedValue } from 'react-native-reanimated';
+import { HOLD_DRIFT_PX } from './timelineLayout.ts';
 
 /** Where the strip's day columns are, for a drag that goes from one to another. */
 export interface DayColumnsLayout {
@@ -17,12 +18,6 @@ export interface DayColumnsLayout {
   /** The strip's offset from its centred position (the swipe's pan). */
   readonly stripOffset: Readonly<SharedValue<number>>;
 }
-
-/**
- * How far sideways the finger goes before a drag changes day: as far as a
- * hold lets it drift. A press by a column's edge would change it otherwise.
- */
-const DAY_SLOP_PX = 10;
 
 /**
  * The day columns as an event's drag sees them. A drag takes the day under
@@ -64,10 +59,13 @@ export const useDayColumns = ({
     'worklet';
     return Math.abs(stripOffset.value) < 1;
   };
-  /** The day of a drag that started on `home`: the one under the finger, once it has left its press. */
+  /**
+   * The day of a drag that started on `home`: the one under the finger, once
+   * it has left its press. One by a column's edge would change it otherwise.
+   */
   const over = (home: number, pressX: number, windowX: number): number => {
     'worklet';
-    return Math.abs(windowX - pressX) < DAY_SLOP_PX || !settled() ? home : at(windowX);
+    return Math.abs(windowX - pressX) < HOLD_DRIFT_PX || !settled() ? home : at(windowX);
   };
   const raise = (key: string) => {
     'worklet';

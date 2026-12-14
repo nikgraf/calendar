@@ -23,6 +23,17 @@ tags:
 - assertVisible:
     id: 'event-all-day'
     checked: true
+# The days it was stretched over reach the form: it ends on another than it starts.
+- copyTextFrom:
+    text: 'Date Picker'
+    index: 0
+- evalScript: ${output.firstDay = maestro.copiedText}
+- copyTextFrom:
+    text: 'Date Picker'
+    index: 1
+- assertTrue:
+    condition: ${output.firstDay !== maestro.copiedText}
+    label: The all-day event covers more than one day
 - tapOn: 'Cancel'
 - extendedWaitUntil:
     notVisible: 'New Event'
