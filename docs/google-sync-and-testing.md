@@ -187,8 +187,11 @@ exercise that speech path. Restart Metro after changing bundle flags.
 - Branch on a script flag when you know which path ran. A negative visibility check can wait several seconds. Verify typed text before saving. A fast passing flow may have skipped its branch.
 - For build checks, clean state, single flows and CI reproduction, use the [simulator guide](../.agents/skills/ios-simulator/SKILL.md).
 
-**Device check:** Maestro cannot reliably hold and drag. On a test list, drag
-a 9:00 reminder to 10:00. Reopen it, restart the app and check Apple Reminders.
+- To hold and drag, use a slow `swipe`: under about 25 pt a second the finger stays close enough for the long press to count (`duration: 8000` across a third of the screen). Coordinates are points or whole percentages. Faster, the hold fails and the swipe pages or does nothing.
+
+**Device check:** Maestro's drag starts moving at once and releases without a
+pause, so check edge scrolling by hand. On a test list, drag a 9:00 reminder
+to 10:00. Reopen it, restart the app and check Apple Reminders.
 Then hold it near the bottom until the grid scrolls past 18:00. Release just
 above the edge and check the slot under your finger. Repeat with an event and
 its resize handle before claiming drag coverage.

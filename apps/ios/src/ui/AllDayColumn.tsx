@@ -27,7 +27,9 @@ import {
   useStyles,
   useTheme,
 } from './theme.ts';
+import { LaneHold } from './LaneDraft.tsx';
 import { ALL_DAY_ROW_HEIGHT } from './timelineLayout.ts';
+import type { LaneDraft } from './useLaneDraft.ts';
 import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';
 
 /**
@@ -35,7 +37,9 @@ import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';
  * them, then birthdays and events), one chip per row. Past `maxChips` the column shows the first rows and a
  * "+N more" chip that expands the lane. A task chip's body long-presses
  * into a drag (another day, or a time in the grid); the chip dims while
- * its ghost travels.
+ * its ghost travels. A hold on any other kind of chip draws a new all-day
+ * event, as one on the empty lane does (`LaneHold`): on one day with a chip
+ * in every row there is no empty space to hold on.
  */
 export function AllDayColumn({
   birthdays,
@@ -45,6 +49,7 @@ export function AllDayColumn({
   entries,
   events,
   isTaskReadOnly,
+  laneDraft,
   listColorOf,
   maxChips,
   onBirthdayPress,
@@ -69,6 +74,7 @@ export function AllDayColumn({
   /** All-day events on this day. */
   events: ReadonlyArray<EventRecord>;
   isTaskReadOnly: (task: TaskRecord) => boolean;
+  laneDraft: LaneDraft;
   listColorOf: (task: TaskRecord) => string | undefined;
   maxChips: number;
   onBirthdayPress: (birthday: BirthdayOccurrence) => void;
@@ -98,7 +104,8 @@ export function AllDayColumn({
   );
   const hidden = total - visibleTasks.length - visibleBirthdays.length - visibleEvents.length;
   return (
-    <View style={[styles.allDayColumn, { width }]}>
+    // Only the chips take touches: what is empty is the lane's own to hold on.
+    <View pointerEvents="box-none" style={[styles.allDayColumn, { width }]}>
       {visibleTasks.map((entry) => {
         if (entry.kind === 'fold') {
           return (
@@ -106,6 +113,7 @@ export function AllDayColumn({
               compact={compact}
               entry={entry}
               key={taskFoldKey(entry.fold)}
+              laneDraft={laneDraft}
               onPress={onFoldPress}
             />
           );
@@ -122,7 +130,12 @@ export function AllDayColumn({
         const listColor = listColorOf(task);
         return (
           <View
+            // Dimming a view makes it a stacking context, and Fabric then moves
+            // its children to a new parent: the title's drag would be cancelled
+            // the moment it starts.
+            collapsable={false}
             key={calendarTaskKey(task)}
+            pointerEvents="box-none"
             style={[
               styles.allDayChip,
               styles.taskChip,
@@ -188,23 +201,24 @@ export function AllDayColumn({
         // Birthdays carry no calendar color: the neutral task treatment
         // with a fixed accent says "not an event".
         return (
-          <Pressable
-            accessibilityLabel={label}
-            accessibilityRole="button"
-            hitSlop={4}
-            key={`birthday:${birthday.record.id}`}
-            onPress={() => onBirthdayPress(birthday)}
-            style={[styles.allDayChip, styles.taskChip, styles.birthdayChip]}
-            testID="birthday-chip"
-          >
-            <Text
-              maxFontSizeMultiplier={BOX_FONT_SCALE}
-              numberOfLines={1}
-              style={[styles.allDayText, compact && styles.allDayTextCompact, styles.taskText]}
+          <LaneHold draft={laneDraft} key={`birthday:${birthday.record.id}`}>
+            <Pressable
+              accessibilityLabel={label}
+              accessibilityRole="button"
+              hitSlop={4}
+              onPress={() => onBirthdayPress(birthday)}
+              style={[styles.allDayChip, styles.taskChip, styles.birthdayChip]}
+              testID="birthday-chip"
             >
-              {label}
-            </Text>
-          </Pressable>
+              <Text
+                maxFontSizeMultiplier={BOX_FONT_SCALE}
+                numberOfLines={1}
+                style={[styles.allDayText, compact && styles.allDayTextCompact, styles.taskText]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          </LaneHold>
         );
       })}
       {visibleEvents.map((event) => (
@@ -213,26 +227,29 @@ export function AllDayColumn({
           compact={compact}
           event={event}
           key={eventIdentity(event)}
+          laneDraft={laneDraft}
           onPress={onEventPress}
         />
       ))}
       {hidden > 0 ? (
-        <Pressable
-          accessibilityLabel={`${String(hidden)} more all-day items, show all`}
-          accessibilityRole="button"
-          hitSlop={4}
-          onPress={onShowMore}
-          style={[styles.allDayChip, styles.moreChip]}
-          testID="all-day-more"
-        >
-          <Text
-            maxFontSizeMultiplier={BOX_FONT_SCALE}
-            numberOfLines={1}
-            style={[styles.allDayText, styles.moreText]}
+        <LaneHold draft={laneDraft}>
+          <Pressable
+            accessibilityLabel={`${String(hidden)} more all-day items, show all`}
+            accessibilityRole="button"
+            hitSlop={4}
+            onPress={onShowMore}
+            style={[styles.allDayChip, styles.moreChip]}
+            testID="all-day-more"
           >
-            +{hidden} more
-          </Text>
-        </Pressable>
+            <Text
+              maxFontSizeMultiplier={BOX_FONT_SCALE}
+              numberOfLines={1}
+              style={[styles.allDayText, styles.moreText]}
+            >
+              +{hidden} more
+            </Text>
+          </Pressable>
+        </LaneHold>
       ) : null}
     </View>
   );
@@ -245,10 +262,12 @@ export function AllDayColumn({
 function FoldChip({
   compact,
   entry,
+  laneDraft,
   onPress,
 }: {
   compact: boolean;
   entry: Extract<TaskBacklogEntry, { kind: 'fold' }>;
+  laneDraft: LaneDraft;
   onPress: (fold: TaskFold, tasks: ReadonlyArray<TaskRecord>) => void;
 }) {
   const styles = useStyles(makeStyles);
@@ -256,34 +275,36 @@ function FoldChip({
   const count = entry.tasks.length;
   const overdue = entry.fold === 'overdue';
   return (
-    <Pressable
-      accessibilityLabel={`${taskFoldDescription(entry.fold, count)}, show the list`}
-      accessibilityRole="button"
-      hitSlop={4}
-      onPress={() => onPress(entry.fold, entry.tasks)}
-      style={[styles.allDayChip, styles.taskChip]}
-      testID={`all-day-fold-${entry.fold}`}
-    >
-      {/* The overdue label carries its own warning marker. */}
-      {overdue ? null : (
-        <SymbolView name="list.bullet" size={11} tintColor={colors.text} weight="semibold" />
-      )}
-      <Text
-        maxFontSizeMultiplier={BOX_FONT_SCALE}
-        numberOfLines={1}
-        // Shrinks beside the icon, so a week-narrow chip cuts the label
-        // inside itself instead of running into the next column.
-        style={[
-          styles.allDayText,
-          compact && styles.allDayTextCompact,
-          styles.taskText,
-          styles.taskBody,
-          overdue && styles.taskTextOverdue,
-        ]}
+    <LaneHold draft={laneDraft}>
+      <Pressable
+        accessibilityLabel={`${taskFoldDescription(entry.fold, count)}, show the list`}
+        accessibilityRole="button"
+        hitSlop={4}
+        onPress={() => onPress(entry.fold, entry.tasks)}
+        style={[styles.allDayChip, styles.taskChip]}
+        testID={`all-day-fold-${entry.fold}`}
       >
-        {taskFoldLabel(entry.fold, count)}
-      </Text>
-    </Pressable>
+        {/* The overdue label carries its own warning marker. */}
+        {overdue ? null : (
+          <SymbolView name="list.bullet" size={11} tintColor={colors.text} weight="semibold" />
+        )}
+        <Text
+          maxFontSizeMultiplier={BOX_FONT_SCALE}
+          numberOfLines={1}
+          // Shrinks beside the icon, so a week-narrow chip cuts the label
+          // inside itself instead of running into the next column.
+          style={[
+            styles.allDayText,
+            compact && styles.allDayTextCompact,
+            styles.taskText,
+            styles.taskBody,
+            overdue && styles.taskTextOverdue,
+          ]}
+        >
+          {taskFoldLabel(entry.fold, count)}
+        </Text>
+      </Pressable>
+    </LaneHold>
   );
 }
 
@@ -308,32 +329,36 @@ function AllDayEventChip({
   color,
   compact,
   event,
+  laneDraft,
   onPress,
 }: {
   color: string;
   compact: boolean;
   event: EventRecord;
+  laneDraft: LaneDraft;
   onPress: (event: EventRecord) => void;
 }) {
   const styles = useStyles(makeStyles);
   const tint = useEventColors(event, color);
   return (
-    <Pressable
-      accessibilityLabel={event.title}
-      accessibilityRole="button"
-      hitSlop={4}
-      onPress={() => onPress(event)}
-      style={[styles.allDayChip, { backgroundColor: tint.fill }]}
-      testID="all-day-event-chip"
-    >
-      <Text
-        maxFontSizeMultiplier={BOX_FONT_SCALE}
-        numberOfLines={1}
-        style={[styles.allDayText, compact && styles.allDayTextCompact, { color: tint.text }]}
+    <LaneHold draft={laneDraft}>
+      <Pressable
+        accessibilityLabel={event.title}
+        accessibilityRole="button"
+        hitSlop={4}
+        onPress={() => onPress(event)}
+        style={[styles.allDayChip, { backgroundColor: tint.fill }]}
+        testID="all-day-event-chip"
       >
-        {blockTitle(event.title, tint.awaiting)}
-      </Text>
-    </Pressable>
+        <Text
+          maxFontSizeMultiplier={BOX_FONT_SCALE}
+          numberOfLines={1}
+          style={[styles.allDayText, compact && styles.allDayTextCompact, { color: tint.text }]}
+        >
+          {blockTitle(event.title, tint.awaiting)}
+        </Text>
+      </Pressable>
+    </LaneHold>
   );
 }
 

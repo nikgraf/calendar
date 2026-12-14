@@ -54,6 +54,7 @@ describe('previewOfPrefill and draftOccurrences', () => {
         item: 'event',
         key: 'd1',
         kind: 'draft',
+        repeats: false,
         startTime: '19:00',
         startUtc: wallClock('2026-08-28', '19:00'),
         title: 'Dinner with Teo',
@@ -94,6 +95,7 @@ describe('previewOfPrefill and draftOccurrences', () => {
     );
     expect(weekly.recurrence).toEqual(['RRULE:FREQ=WEEKLY']);
     const occurrences = draftOccurrences([weekly], range.start, range.end, TZ);
+    expect(occurrences.every((occurrence) => occurrence.repeats)).toBe(true);
     expect(occurrences.map((occurrence) => occurrence.key)).toEqual([
       `d1:${String(wallClock('2026-08-28', '19:00'))}`,
       `d1:${String(wallClock('2026-09-04', '19:00'))}`,

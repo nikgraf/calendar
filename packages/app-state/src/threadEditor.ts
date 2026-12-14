@@ -11,6 +11,7 @@ import {
   type BackendClient,
   type CalendarInfo,
   type Contact,
+  type DraftShift,
   type FreeSlot,
   type PlaceCandidate,
   type ItemKind,
@@ -20,7 +21,12 @@ import {
 } from '@calendar/core';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { draftCalendarKey, draftListKey, planAddAll } from './addAll.ts';
-import { useDraftFocusRequest, useRevealDraftDay, useSetDraftPreviews } from './draftAtoms.ts';
+import {
+  type DraftFocusRequest,
+  useDraftFocusRequest,
+  useRevealDraftDay,
+  useSetDraftPreviews,
+} from './draftAtoms.ts';
 import { type CreatedItem, useRevealCreatedItem } from './createdItem.ts';
 import {
   candidatePreviews,
@@ -45,8 +51,8 @@ import {
 } from './draftThread.ts';
 import {
   type EditorConfirmRequest,
+  blankPrefill,
   type EventEditorSeed,
-  seedTimeFields,
   useEventEditorModel,
 } from './editorModel.ts';
 import { useEditorKinds } from './editorKinds.ts';
@@ -428,7 +434,8 @@ const useOnChange = <A>(value: A, then: () => void): void => {
  * events and to-dos alike, then the focused one through its form. The
  * drafts are published for the calendar to draw (`useDraftPreviews`), the
  * focused draft's day is asked to be shown (`useOnDraftReveal`), and a
- * click on a draft block focuses it (`useRequestDraftFocus`).
+ * click on a draft block focuses it (`useRequestDraftFocus`), a drag of
+ * the focused one moves the form's times (`useRequestDraftShift`).
  *
  * The platforms render it: the form, the turns, the pager, the chips.
  */
@@ -460,6 +467,25 @@ const useHandEdits = () => {
     return how;
   };
   return { count, edited, take };
+};
+
+/**
+ * Runs `onShift` for each drag of a draft block made while this editor is
+ * open. The last editor's drag is still the latest request when another
+ * opens, and both call their form by one id (`FORM_DRAFT_ID`).
+ */
+const useDraftShifts = (
+  request: DraftFocusRequest | null,
+  onShift: (id: string, shift: DraftShift) => void,
+): void => {
+  const [atOpen] = useState(request?.nonce);
+  const take = useEffectEvent(() => {
+    if (request?.shift && request.nonce !== atOpen) {
+      onShift(request.id, request.shift);
+    }
+  });
+  // The nonce names the drag.
+  useEffect(() => take(), [request?.nonce]);
 };
 
 export const useThreadEditor = ({
@@ -846,18 +872,7 @@ export const useThreadEditor = ({
     } else if (version > 0 && sourceKind === 'new') {
       shown.current = undefined;
       setFormOf(undefined);
-      const times = seedTimeFields({
-        initialDate: seed.initialDate,
-        ...(seed.initialHour === undefined ? {} : { initialHour: seed.initialHour }),
-        ...(seed.initialTimes === undefined ? {} : { initialTimes: seed.initialTimes }),
-      });
-      eventModel.applyPrefill({
-        date: seed.initialDate.toString(),
-        endTime: times.endTime,
-        isAllDay: false,
-        startTime: times.startTime,
-        title: '',
-      });
+      eventModel.applyPrefill(blankPrefill(seed));
       eventModel.restoreExtras(undefined);
       // The to-do form too, back to the blank it opened as.
       taskModel.applyPrefill({ date: seed.initialDate.toString(), title: '' });
@@ -1091,6 +1106,14 @@ export const useThreadEditor = ({
   });
   // A click is handled once, when it arrives.
   useEffect(() => takeFocusRequest(), [focusRequest?.nonce]);
+  // The focused draft, or the form itself before the first phrase: an edit
+  // by hand, dropped mid-write like a click.
+  useDraftShifts(focusRequest, (id, shift) => {
+    if (id === (focusedDraft?.id ?? FORM_DRAFT_ID) && mode === 'event' && settled && !applying) {
+      edited();
+      eventModel.shiftTimes(shift);
+    }
+  });
 
   // The phrase goes to the thread: the first makes the draft(s), the rest
   // change them, one that asks for free time proposes slots. The model's

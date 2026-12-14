@@ -276,9 +276,11 @@ With a simulator tool, if the session has one, or `simctl`:
 - Event move and resize drive with a touch path: a first sample, the same
   point again 600 ms later, moves 100 ms apart, then repeated samples to
   hold before the lift; a screenshot afterwards shows the committed time.
-  Nothing here starts a task chip's long-press drag, on main either, so
-  "no change" proves nothing: report the drag as unverified and ask for
-  the device check in `docs/google-sync-and-testing.md` (end of iOS e2e).
+  Without such a tool, a slow Maestro `swipe` holds and drags anything,
+  task chips included: stay under about 25 pt a second (`duration: 15000`
+  over 200 pt), or the finger leaves before the long press counts. Record
+  it and read the frames (Motion, below) to see the drag itself. A press in
+  an event's last 16 pt resizes it.
 - Typing: a tool's text action pastes and mangles non-ASCII ("ü" →
   "√∞"), so use ASCII phrases. Text typed into the quick-add field while
   its sheet still expands loses its tail: wait ~3 s after tapping the

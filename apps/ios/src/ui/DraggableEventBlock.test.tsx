@@ -61,6 +61,9 @@ vi.mock('./theme.ts', () => ({
 }));
 
 const { DraggableEventBlock, titleLines } = await import('./DraggableEventBlock.tsx');
+// Called as a plain function: with the mocks above there is no render.
+const { useDayColumns: layoutColumns } = await import('./useDayColumns.ts');
+const shared = <T,>(value: T) => ({ value }) as never;
 type HeadPlace = import('./DraggableEventBlock.tsx').HeadPlace;
 
 /** The timeline's edge scroll as a block sees it: the grid's offset and the drag's calls. */
@@ -72,15 +75,35 @@ const edgeScroll = () => ({
   ticks: { value: 0 },
 });
 
+/** A strip of 100-pt columns from x 0, of which 1 to 7 are on screen: the block is in the second. */
+const dayColumns = (stripOffset = 0) => {
+  const columns = layoutColumns({
+    buffer: 1,
+    columnWidth: 100,
+    containerX: shared(0),
+    dayCount: 7,
+    gutterWidth: 100,
+    stripOffset: shared(stripOffset),
+  });
+  return { ...columns, lower: vi.fn(columns.lower), raise: vi.fn(columns.raise) };
+};
+const COLUMN = { columnDate: '2026-12-15', columnIndex: 2 };
+
 /** Builds a 56-pt block once and hands back its pans and the commits it makes. */
-const block = (edge: ReturnType<typeof edgeScroll> = edgeScroll()) => {
+const block = (
+  edge: ReturnType<typeof edgeScroll> = edgeScroll(),
+  columns: ReturnType<typeof dayColumns> = dayColumns(),
+) => {
   pans.length = 0;
   reactions.length = 0;
-  const onCommitMove = vi.fn((_deltaMinutes: number) => Promise.resolve());
+  animatedStyles.length = 0;
+  const onCommitMove = vi.fn((_deltaMinutes: number, _deltaDays: number) => Promise.resolve());
   const onCommitResize = vi.fn((_deltaMinutes: number) => Promise.resolve());
   DraggableEventBlock({
     clearHeight: 56,
     color: '#3366ff',
+    ...COLUMN,
+    columns,
     compact: true,
     edgeScroll: edge as never,
     event: { recurrence: null } as unknown as EventRecord,
@@ -105,14 +128,29 @@ const block = (edge: ReturnType<typeof edgeScroll> = edgeScroll()) => {
 /**
  * A touch at `y` in the block, held until the pan starts (at `startY`: a
  * held finger may drift a little first), dragged half an hour down and let
- * go (or cancelled).
+ * go (or cancelled). `toX` takes it to another day's column.
  */
-const drag = (pan: PanMock, y: number, options: { canceled?: boolean; startY?: number } = {}) => {
+const drag = (
+  pan: PanMock,
+  y: number,
+  options: {
+    canceled?: boolean;
+    fromX?: number;
+    startY?: number;
+    toX?: number;
+    translationY?: number;
+  } = {},
+) => {
+  const translationY = options.translationY ?? 28;
   const canceled = options.canceled ?? false;
-  pan['onBegin']!({ y });
+  pan['onBegin']!({ absoluteX: options.fromX ?? 250, y });
   pan['onActivate']!({ absoluteY: 300, y: options.startY ?? y });
-  pan['onUpdate']!({ absoluteY: 328, translationY: 28 });
-  pan['onDeactivate']!({ canceled, translationY: 28 });
+  pan['onUpdate']!({
+    absoluteX: options.toX ?? options.fromX ?? 250,
+    absoluteY: 300 + translationY,
+    translationY,
+  });
+  pan['onDeactivate']!({ canceled, translationY });
   pan['onFinalize']!({ canceled });
 };
 
@@ -153,6 +191,8 @@ const covered = () =>
   DraggableEventBlock({
     clearHeight: 28,
     color: '#3366ff',
+    ...COLUMN,
+    columns: dayColumns(),
     compact: true,
     edgeScroll: edgeScroll() as never,
     event: { recurrence: null, title: 'Planning' } as unknown as EventRecord,
@@ -207,12 +247,14 @@ const rail = (
   pans.length = 0;
   reactions.length = 0;
   animatedStyles.length = 0;
-  const onCommitMove = vi.fn((_deltaMinutes: number) => Promise.resolve());
+  const onCommitMove = vi.fn((_deltaMinutes: number, _deltaDays: number) => Promise.resolve());
   const onCommitResize = vi.fn((_deltaMinutes: number) => Promise.resolve());
   const onPress = vi.fn();
   const rendered = DraggableEventBlock({
     clearHeight: 224,
     color: '#3366ff',
+    ...COLUMN,
+    columns: dayColumns(),
     compact: false,
     edgeScroll: edge as never,
     event: { endUtc: 0, recurrence: null, startUtc: 0, title: 'Offsite' } as unknown as EventRecord,
@@ -251,7 +293,7 @@ const offsetAt = (scrollY: number, earlierEnds: ReadonlyArray<number>) => {
   const edge = edgeScroll();
   edge.scrollY.value = scrollY;
   rail({ earlierEnds }, edge);
-  return (animatedStyles[1]!()['transform'] as Array<{ translateY?: number }>)[0]!.translateY;
+  return (animatedStyles[1]!()['transform'] as Array<{ translateY?: number }>)[1]!.translateY;
 };
 
 describe('a rail with its head', () => {
@@ -285,7 +327,7 @@ describe('a rail with its head', () => {
     // Low in the head: on a block that would be the resize edge.
     drag(headPan!, 40);
     vi.useRealTimers();
-    expect(onCommitMove).toHaveBeenCalledWith(30);
+    expect(onCommitMove).toHaveBeenCalledWith(30, 0);
     expect(onCommitResize).not.toHaveBeenCalled();
   });
 
@@ -331,9 +373,9 @@ describe('a rail with its head', () => {
     } = rail({}, edge);
     const headStyle = animatedStyles[1]!;
     const offset = () =>
-      (headStyle()['transform'] as Array<{ translateY?: number }>)[0]!.translateY;
+      (headStyle()['transform'] as Array<{ translateY?: number }>)[1]!.translateY;
     expect(offset()).toBe(138);
-    headPan!['onBegin']!({ y: 10 });
+    headPan!['onBegin']!({ absoluteX: 250, y: 10 });
     headPan!['onActivate']!({ absoluteY: 300, y: 10 });
     // An hour scrolls under a still finger: the drag takes the event along
     // by that hour, once. The head must not add the scroll a second time.
@@ -414,7 +456,7 @@ describe('DraggableEventBlock', () => {
       pans: [pan],
     } = block();
     drag(pan!, 20);
-    expect(onCommitMove).toHaveBeenCalledWith(30);
+    expect(onCommitMove).toHaveBeenCalledWith(30, 0);
     expect(onCommitResize).not.toHaveBeenCalled();
   });
 
@@ -427,8 +469,68 @@ describe('DraggableEventBlock', () => {
       pans: [pan],
     } = block();
     drag(pan!, 35, { startY: 40 });
-    expect(onCommitMove).toHaveBeenCalledWith(30);
+    expect(onCommitMove).toHaveBeenCalledWith(30, 0);
     expect(onCommitResize).not.toHaveBeenCalled();
+  });
+
+  it('moves to the day under the finger, at its time or another', () => {
+    const {
+      onCommitMove,
+      pans: [pan],
+    } = block();
+    drag(pan!, 20, { toX: 510, translationY: 0 });
+    expect(onCommitMove).toHaveBeenLastCalledWith(0, 3);
+    // A dropped block takes no drag until it is redrawn, so a new one.
+    const back = block();
+    drag(back.pans[0]!, 20, { toX: 40 });
+    expect(back.onCommitMove).toHaveBeenLastCalledWith(30, -1);
+  });
+
+  it('keeps its day for a press just outside its column', () => {
+    // A week's rail is 4 pt wide and takes touches 6 pt to its left.
+    const {
+      onCommitMove,
+      pans: [pan],
+    } = block();
+    drag(pan!, 20, { fromX: 197, toX: 195 });
+    expect(onCommitMove).toHaveBeenCalledExactlyOnceWith(30, 0);
+  });
+
+  it('keeps its day while the page of a swipe is not drawn yet', () => {
+    const {
+      onCommitMove,
+      pans: [pan],
+    } = block(edgeScroll(), dayColumns(-700));
+    drag(pan!, 20, { toX: 510 });
+    expect(onCommitMove).toHaveBeenCalledExactlyOnceWith(30, 0);
+  });
+
+  it('draws the move over the other days', () => {
+    const columns = dayColumns();
+    const {
+      pans: [pan],
+    } = block(edgeScroll(), columns);
+    pan!['onBegin']!({ absoluteX: 250, y: 20 });
+    pan!['onActivate']!({ absoluteY: 300, y: 20 });
+    expect(columns.raise).toHaveBeenCalledWith(expect.stringMatching(/^2026-12-15\//));
+    pan!['onUpdate']!({ absoluteX: 410, absoluteY: 328, translationY: 28 });
+    expect(animatedStyles[0]!()['transform']).toEqual([
+      { translateX: 200 },
+      { translateY: 28 },
+      { scale: 1.02 },
+    ]);
+    pan!['onFinalize']!({ canceled: true });
+  });
+
+  it('resizes on its own day, wherever the finger goes', () => {
+    const {
+      onCommitMove,
+      onCommitResize,
+      pans: [pan],
+    } = block();
+    drag(pan!, 50, { toX: 510 });
+    expect(onCommitResize).toHaveBeenCalledWith(30);
+    expect(onCommitMove).not.toHaveBeenCalled();
   });
 
   it('commits nothing for a cancelled drag, and takes the next one', () => {
@@ -454,10 +556,10 @@ describe('DraggableEventBlock', () => {
     } = block(edge);
     const handlers = pan!;
 
-    handlers['onBegin']!({ y: 20 });
+    handlers['onBegin']!({ absoluteX: 250, y: 20 });
     handlers['onActivate']!({ absoluteY: 300, y: 20 });
     expect(edge.begin).toHaveBeenCalledOnce();
-    handlers['onUpdate']!({ absoluteY: 728, translationY: 28 });
+    handlers['onUpdate']!({ absoluteX: 250, absoluteY: 728, translationY: 28 });
     expect(edge.follow).toHaveBeenLastCalledWith(728);
     // Two hours scrolled while the finger held still at the bottom edge.
     edge.scrollY.value += 112;
@@ -467,7 +569,7 @@ describe('DraggableEventBlock', () => {
     handlers['onDeactivate']!({ canceled: false, translationY: 28 });
     handlers['onFinalize']!({ canceled: false });
 
-    expect(onCommitMove).toHaveBeenCalledWith(150);
+    expect(onCommitMove).toHaveBeenCalledWith(150, 0);
     expect(edge.end).toHaveBeenCalledOnce();
   });
 
@@ -476,7 +578,7 @@ describe('DraggableEventBlock', () => {
     const {
       pans: [pan],
     } = block(edge);
-    pan!['onBegin']!({ y: 20 });
+    pan!['onBegin']!({ absoluteX: 250, y: 20 });
     pan!['onFinalize']!({ canceled: true });
     expect(edge.begin).not.toHaveBeenCalled();
     expect(edge.end).not.toHaveBeenCalled();

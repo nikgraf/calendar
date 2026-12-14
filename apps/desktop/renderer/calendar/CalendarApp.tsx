@@ -46,6 +46,7 @@ import {
   useOverdueTasksStable,
   useGridRefreshing,
   useRequestDraftFocus,
+  useRequestDraftShift,
   useSearch,
   useSearchField,
   useTaskLists,
@@ -94,7 +95,7 @@ import { TodayRail } from './panel/TodayRail.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
 import { useEventDrag } from './useEventDrag.ts';
-import { HOUR_HEIGHT, useWeekStrip, WeekView } from './WeekView.tsx';
+import { HOUR_HEIGHT, useWeekStrip, visibleColumns, WeekView } from './WeekView.tsx';
 
 type MainView = 'day' | 'month' | 'week';
 
@@ -586,16 +587,20 @@ function CalendarBody({
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridAnchor = useGridAnchor();
   const strip = useWeekStrip(days, slide);
+  const visible = visibleColumns(days.length, slide);
+  const requestDraftShift = useRequestDraftShift();
   const drag = useEventDrag({
     gridRef,
     hourHeight: HOUR_HEIGHT,
     isEventReadOnly,
     laneRef,
+    onDraftShift: requestDraftShift,
     onEventClick: (event) => setPanel({ event, kind: 'inspector' }),
     onTaskClick: (task) => setPanel({ kind: 'editTask', opening: nextOpening(), task }),
     scrollerRef: scrollRef,
     strip,
     timeZone,
+    visible,
   });
 
   const captureOpen = capture.state.kind !== 'idle';
@@ -962,6 +967,9 @@ function CalendarBody({
               isTaskReadOnly={isTaskReadOnly}
               laneRef={laneRef}
               listColorOf={listColorOf}
+              onAllDayDrag={(first, last) =>
+                openEditor({ initialAllDay: { endDate: last.toString() }, initialDate: first })
+              }
               onBirthdayClick={(birthday) => setViewBirthday(birthday)}
               onDraftClick={requestDraftFocus}
               onEventClick={(event) => setPanel({ event, kind: 'inspector' })}
@@ -979,6 +987,7 @@ function CalendarBody({
               tasks={tasks}
               timeZone={timeZone}
               today={today}
+              visible={visible}
             />
           ) : null}
           <NoticeStack conflicts dropped placement="column" />

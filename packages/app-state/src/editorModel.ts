@@ -23,6 +23,7 @@ import {
   meetingUrl,
   openInMapsUrl,
   placeSuggestionLabel,
+  shiftEditorTimes,
   slotTimes,
   toZonedDateTime,
   validateEventDraft,
@@ -32,6 +33,7 @@ import {
   type ByDay,
   type CalendarInfo,
   type DraftEventTimes,
+  type DraftShift,
   type EditorTimeFields,
   type EventConvertValues,
   type EventDraft,
@@ -108,6 +110,11 @@ export interface EventEditorSeed {
    */
   readonly convertFromTask?: TaskRecord | undefined;
   readonly event?: EventRecord;
+  /**
+   * Days drawn in the all-day lane, from `initialDate` to this last one:
+   * the event opens as all-day over them.
+   */
+  readonly initialAllDay?: { readonly endDate: string };
   readonly initialDate: Temporal.PlainDate;
   readonly initialHour?: number;
   /**
@@ -188,6 +195,27 @@ export const seedTimeFields = (seed: EventEditorSeed): { endTime: string; startT
     endTime: seed.prefill?.endTime ?? seed.initialTimes?.endTime ?? clicked.endTime,
     startTime: seed.prefill?.startTime ?? seed.initialTimes?.startTime ?? clicked.startTime,
   };
+};
+
+/**
+ * The days a new event opens on when nothing is read from a phrase: the
+ * ones drawn in the all-day lane, else the seed's one day with its times.
+ */
+const seedDayFields = (
+  seed: EventEditorSeed,
+): { date: string; endDate: string; isAllDay: boolean } => {
+  const date = seed.initialDate.toString();
+  return {
+    date,
+    endDate: seed.initialAllDay?.endDate ?? date,
+    isAllDay: seed.initialAllDay !== undefined,
+  };
+};
+
+/** The blank form a new event opened as, whatever a phrase made of it since. */
+export const blankPrefill = (seed: EventEditorSeed): EventEditorPrefill => {
+  const { prefill: _phrase, ...drawn } = seed;
+  return { ...seedDayFields(drawn), ...seedTimeFields(drawn), title: '' };
 };
 
 /**
@@ -429,22 +457,22 @@ const openingTextFields = (seed: EventEditorSeed) => ({
  * quick-add result's, else the seed's day and slot (`seedTimeFields`).
  * `openedDate` is an existing event's first day.
  */
-const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
+export const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
   const existing = seed.event;
   const prefill = seed.prefill;
   // An existing event's span in days: a multi-day event ends on a later
   // day, an overnight one on the next.
   const openedDates = existing ? editorDatesOf(existing, timeZone) : undefined;
   const openedDate = openedDates?.date;
+  const seeded = seedDayFields(seed);
   return {
-    date: openedDate ?? prefill?.date ?? seed.initialDate.toString(),
-    endDate:
-      openedDates?.endDate ?? prefill?.endDate ?? prefill?.date ?? seed.initialDate.toString(),
+    date: openedDate ?? prefill?.date ?? seeded.date,
+    endDate: openedDates?.endDate ?? prefill?.endDate ?? prefill?.date ?? seeded.endDate,
     endTime:
       existing && !existing.isAllDay
         ? timeString(existing.endUtc, timeZone)
         : seedTimeFields(seed).endTime,
-    isAllDay: existing?.isAllDay ?? prefill?.isAllDay ?? false,
+    isAllDay: existing?.isAllDay ?? prefill?.isAllDay ?? seeded.isAllDay,
     openedDate,
     startTime:
       existing && !existing.isAllDay
@@ -830,6 +858,24 @@ export const useEventEditorModel = ({
     setEndTime(slot.endTime);
     setTimeChosen(true);
     setAssumedTime(false);
+    setError(null);
+  };
+
+  /** A drag of the draft on the calendar: its days and times follow, as if typed. */
+  const shiftTimes = (shift: DraftShift) => {
+    const next = shiftEditorTimes({ date, endDate, endTime, isAllDay, startTime }, shift);
+    if (next === undefined) {
+      return;
+    }
+    setDate(next.date);
+    setEndDate(next.endDate);
+    spanDays.current = daysFrom(next.date, next.endDate) ?? 0;
+    setStartTime(next.startTime);
+    setEndTime(next.endTime);
+    if (!isAllDay) {
+      setTimeChosen(true);
+      setAssumedTime(false);
+    }
     setError(null);
   };
 
@@ -1394,6 +1440,7 @@ export const useEventEditorModel = ({
     },
     setTitle,
     setUseDefaultReminders,
+    shiftTimes,
     /**
      * Says on the event form why something outside it did not happen (a
      * conversion the stored event refused); null takes the message away.

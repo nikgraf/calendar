@@ -2,6 +2,7 @@
    refs by design (`.value =` is the API); the React Compiler lint cannot tell
    them from hook state. */
 import {
+  eventIdentity,
   type EventRecord,
   formatClockTime,
   formatZoneRange,
@@ -35,6 +36,7 @@ import {
   pxToMinutes,
   SNAP_PX,
 } from './timelineLayout.ts';
+import type { DayColumns } from './useDayColumns.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 
 /**
@@ -42,6 +44,9 @@ import type { EdgeScroll } from './useEdgeScroll.ts';
  * back: a failed write (a toast says so) changes nothing.
  */
 const DROP_SETTLE_MS = 1500;
+
+/** How long a moved block takes to slide into the next day's column. */
+const DAY_SLIDE_MS = 120;
 
 /** What a drag does: a hold on the bottom edge resizes the block, anywhere else moves it. */
 const MOVE = 1;
@@ -99,7 +104,8 @@ const snapPx = (px: number): number => {
 
 /**
  * A timed event in a timeline column: long-press-drag moves it (15-minute
- * snap), a long press on the bottom edge resizes it, a tap opens it. Held
+ * snap, and to the visible day under the finger), a long press on the
+ * bottom edge resizes it, a tap opens it. Held
  * near the grid's top or bottom edge, either drag scrolls the grid, and the
  * block moves by the finger's travel plus the scroll since the press.
  *
@@ -114,6 +120,9 @@ const snapPx = (px: number): number => {
 export function DraggableEventBlock({
   clearHeight,
   color,
+  columnDate,
+  columnIndex,
+  columns,
   compact,
   edgeScroll,
   event,
@@ -135,6 +144,10 @@ export function DraggableEventBlock({
   /** How much of the block, from its top, no later block lies over. */
   clearHeight: number;
   color: string;
+  /** The day of the column it is drawn in, and that column's place in the strip. */
+  columnDate: string;
+  columnIndex: number;
+  columns: DayColumns;
   /** Seven columns on a phone: smaller type, no time line. */
   compact: boolean;
   edgeScroll: EdgeScroll;
@@ -149,7 +162,7 @@ export function DraggableEventBlock({
   layerGap: string | null;
   left: DimensionValue;
   /** Resolves once the write is done (a failure has shown its toast). */
-  onCommitMove: (deltaMinutes: number) => Promise<void>;
+  onCommitMove: (deltaMinutes: number, deltaDays: number) => Promise<void>;
   onCommitResize: (deltaMinutes: number) => Promise<void>;
   onPress: () => void;
   /** In a calendar we cannot write: opens on tap, offers no move or resize. */
@@ -160,8 +173,12 @@ export function DraggableEventBlock({
   top: number;
   width: DimensionValue;
 }) {
+  const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
+  // The whole days a move has taken it: `translateX` is on its way there.
+  const dayShift = useSharedValue(0);
   const extraHeight = useSharedValue(0);
+  const pressX = useSharedValue(0);
   const lifted = useSharedValue(0);
   // Bumped by every drag, so a drop's late fallback leaves a newer drag alone.
   const drags = useSharedValue(0);
@@ -206,17 +223,48 @@ export function DraggableEventBlock({
 
   // A drop stays where the finger left it until the block is drawn at its
   // new time: going back first and jumping forward when the write's
-  // refetch lands read as a failed drop. New geometry lets go of it.
+  // refetch lands read as a failed drop. New geometry lets go of it, and so
+  // do new times: an event over several days can look the same in a column
+  // after a move by whole days. One moved out of the column unmounts here.
+  const raiseKey = `${columnDate}/${eventIdentity(event)}`;
+  const { raised } = columns;
   useLayoutEffect(() => {
+    translateX.value = 0;
     translateY.value = 0;
+    dayShift.value = 0;
     extraHeight.value = 0;
     held.value = 0;
-  }, [top, height, translateY, extraHeight, held]);
+  }, [
+    top,
+    height,
+    event.startUtc,
+    event.endUtc,
+    translateX,
+    translateY,
+    dayShift,
+    extraHeight,
+    held,
+  ]);
+
+  useLayoutEffect(
+    () => () => {
+      if (raised.value === raiseKey) {
+        raised.value = '';
+      }
+    },
+    [top, height, event.startUtc, event.endUtc, raised, raiseKey],
+  );
 
   const goBack = (drag: number) => {
     'worklet';
     if (drags.value === drag) {
       held.value = 0;
+      dayShift.value = 0;
+      translateX.value = withTiming(0, { duration: 160 }, (finished) => {
+        if (finished) {
+          columns.lower(raiseKey);
+        }
+      });
       translateY.value = withTiming(0, { duration: 160 });
       extraHeight.value = withTiming(0, { duration: 160 });
     }
@@ -227,6 +275,7 @@ export function DraggableEventBlock({
       return;
     }
     dragging.value = kind;
+    columns.raise(raiseKey);
     grabbedTravel.value = travelled.value;
     drags.value += 1;
     lifted.value = withTiming(1, { duration: 120 });
@@ -258,12 +307,22 @@ export function DraggableEventBlock({
       extraHeight.value = shift;
     }
   };
-  const update = (translationY: number, windowY: number) => {
+  /** A move goes to the day under the finger: the block slides over by whole columns. */
+  const placeDay = (windowX: number) => {
+    'worklet';
+    const days = columns.over(columnIndex, pressX.value, windowX) - columnIndex;
+    if (dragging.value === MOVE && days !== dayShift.value) {
+      dayShift.value = days;
+      translateX.value = withTiming(days * columns.width, { duration: DAY_SLIDE_MS });
+    }
+  };
+  const update = (translationY: number, windowX: number, windowY: number) => {
     'worklet';
     if (dragging.value !== 0) {
       lastTranslation.value = translationY;
       edgeScroll.follow(windowY);
       place();
+      placeDay(windowX);
     }
   };
   // The edge scroll moved the grid under a still finger.
@@ -284,13 +343,13 @@ export function DraggableEventBlock({
     });
   };
 
-  const commitMove = (translationPx: number, drag: number) => {
+  const commitMove = (translationPx: number, deltaDays: number, drag: number) => {
     const deltaMinutes = pxToMinutes(translationPx);
-    if (Math.round(deltaMinutes / 15) === 0) {
+    if (Math.round(deltaMinutes / 15) === 0 && deltaDays === 0) {
       scheduleOnUI(goBack, drag);
       return;
     }
-    settle(onCommitMove(deltaMinutes), drag);
+    settle(onCommitMove(deltaMinutes, deltaDays), drag);
   };
   const commitResize = (translationPx: number, drag: number) => {
     const deltaMinutes = pxToMinutes(translationPx);
@@ -329,7 +388,7 @@ export function DraggableEventBlock({
     }
     held.value = 1;
     if (dragging.value === MOVE) {
-      scheduleOnRN(commitMove, travel(end.translationY), drags.value);
+      scheduleOnRN(commitMove, travel(end.translationY), dayShift.value, drags.value);
     } else {
       scheduleOnRN(commitResize, travel(end.translationY), drags.value);
     }
@@ -338,15 +397,20 @@ export function DraggableEventBlock({
     'worklet';
     finish();
   };
-  const onUpdate = (change: { readonly absoluteY: number; readonly translationY: number }) => {
+  const onUpdate = (change: {
+    readonly absoluteX: number;
+    readonly absoluteY: number;
+    readonly translationY: number;
+  }) => {
     'worklet';
-    update(change.translationY, change.absoluteY);
+    update(change.translationY, change.absoluteX, change.absoluteY);
   };
   const pan = usePanGesture({
     activateAfterLongPress: 250,
     enabled: draggable,
     onActivate,
     onBegin: (down) => {
+      pressX.value = down.absoluteX;
       onEdge.value = down.y >= drawnHeight - RESIZE_EDGE;
     },
     onDeactivate,
@@ -358,7 +422,8 @@ export function DraggableEventBlock({
     activateAfterLongPress: 250,
     enabled: draggable && head !== null,
     onActivate,
-    onBegin: () => {
+    onBegin: (down) => {
+      pressX.value = down.absoluteX;
       onEdge.value = false;
     },
     onDeactivate,
@@ -376,8 +441,12 @@ export function DraggableEventBlock({
   const animatedStyle = useAnimatedStyle(() => ({
     height: Math.max(height - 2 + extraHeight.value, SNAP_PX),
     shadowOpacity: lifted.value * 0.3,
-    transform: [{ translateY: translateY.value }, { scale: 1 + lifted.value * 0.02 }],
-    zIndex: translateY.value !== 0 || lifted.value > 0 ? 20 : restZ,
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: 1 + lifted.value * 0.02 },
+    ],
+    zIndex: translateX.value !== 0 || translateY.value !== 0 || lifted.value > 0 ? 20 : restZ,
   }));
 
   // React hears only that the head is held, to give it its held shape.
@@ -395,6 +464,7 @@ export function DraggableEventBlock({
   const headStyle = useAnimatedStyle(() => ({
     shadowOpacity: lifted.value * 0.3,
     transform: [
+      { translateX: translateX.value },
       {
         translateY:
           translateY.value +
@@ -403,7 +473,11 @@ export function DraggableEventBlock({
       { scale: 1 + lifted.value * 0.02 },
     ],
     zIndex:
-      translateY.value !== 0 || lifted.value > 0 ? 20 : travelled.value > 0.5 ? heldZ : headLayer,
+      translateX.value !== 0 || translateY.value !== 0 || lifted.value > 0
+        ? 20
+        : travelled.value > 0.5
+          ? heldZ
+          : headLayer,
   }));
   const lineWidth = typeof width === 'number' ? width : 0;
   const lineLeft = typeof left === 'number' ? left : 0;

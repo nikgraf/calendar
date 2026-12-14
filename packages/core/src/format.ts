@@ -32,3 +32,15 @@ export const formatSlotLabel = (slot: FreeSlot): string => {
   });
   return `${day} · ${slot.startTime}–${slot.endTime}`;
 };
+
+const shortDay = (date: Temporal.PlainDate): string =>
+  date.toLocaleString('en-US', { day: 'numeric', month: 'short' });
+
+/** "Dec 14", "Dec 14 – 16", "Dec 30 – Jan 2": the days a new all-day event is drawn over. */
+export const formatDays = (first: Temporal.PlainDate, last: Temporal.PlainDate): string => {
+  if (first.equals(last)) {
+    return shortDay(first);
+  }
+  const sameMonth = first.month === last.month && first.year === last.year;
+  return `${shortDay(first)} – ${sameMonth ? String(last.day) : shortDay(last)}`;
+};

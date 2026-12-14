@@ -1,11 +1,15 @@
-import { commitTaskDrop, useGuardedMutations } from '@calendar/app-state';
+import { commitTaskDrop, type DraftOccurrence, useGuardedMutations } from '@calendar/app-state';
 import {
+  dayColumnAt,
+  daysBetweenPlainDates,
+  type DraftShift,
   type DropTarget,
   dropTargetAt,
   EDGE_SCROLL_HOURS_PER_SECOND,
   EDGE_SCROLL_IDLE,
   type EdgeScrollState,
   edgeScrollStep,
+  minutesWithinDay,
   moveEventTimes,
   moveTimedTask,
   resizeEventEnd,
@@ -76,6 +80,12 @@ const sameTarget = (a: DropTarget | null, b: DropTarget | null): boolean =>
     a.dayIndex === b.dayIndex &&
     (a.kind !== 'timed' || b.kind !== 'timed' || a.minute === b.minute));
 
+/** Columns of the rendered strip, both included. */
+export interface VisibleColumns {
+  readonly first: number;
+  readonly last: number;
+}
+
 interface DragOrigin {
   active: boolean;
   /** Which grid edges this drag may scroll (`edgeScrollStep`). */
@@ -91,6 +101,13 @@ interface DragOrigin {
   /** The grid's scroll offset at the press: a scroll since then moves the drag by as much as the pointer. */
   readonly startScrollTop: number;
   readonly target:
+    | {
+        /** The strip column the press landed in. */
+        readonly column: number;
+        readonly kind: 'draft';
+        readonly occurrence: DraftOccurrence;
+        readonly readOnly: false;
+      }
     | { readonly event: EventRecord; readonly kind: 'event'; readonly readOnly: boolean }
     | {
         /** The strip column the chip or block started in. */
@@ -107,8 +124,12 @@ interface DragOrigin {
 // cannot write moves.
 const isDraggable = (origin: DragOrigin): boolean =>
   !origin.target.readOnly &&
-  (origin.target.kind === 'task' ||
+  (origin.target.kind !== 'event' ||
     (!origin.target.event.isAllDay && !origin.target.event.recurrence));
+
+/** The days an all-day draft covers. */
+const daysCovered = ({ endDate, startDate }: DraftOccurrence): number =>
+  startDate === undefined || endDate === undefined ? 1 : daysBetweenPlainDates(startDate, endDate);
 
 /**
  * Pointer-event drag for week/day event blocks: vertical movement shifts
@@ -119,6 +140,11 @@ const isDraggable = (origin: DragOrigin): boolean =>
  * Task chips also drag between the all-day lane and the grid: their drop is
  * judged by where the pointer is released (`DragDeltas.target`), so a lane
  * chip can take a time and a timed block can lose one.
+ *
+ * The editor's focused draft drags as an event does, to the days on screen
+ * only: its drop goes to the form (`onDraftShift`), which is still open
+ * beside it. An all-day one moves along the lane, and its end is dragged
+ * over more days.
  *
  * Held near the grid's top or bottom edge, a drag scrolls the grid
  * (`edgeScrollStep`), and every offset counts the scroll since the press,
@@ -135,11 +161,13 @@ export const useEventDrag = ({
   hourHeight,
   isEventReadOnly,
   laneRef,
+  onDraftShift,
   onEventClick,
   onTaskClick,
   scrollerRef,
   strip,
   timeZone,
+  visible,
 }: {
   /** The timed strip: its rect gives the column width and where minute 0 sits. */
   gridRef: RefObject<HTMLDivElement | null>;
@@ -148,6 +176,8 @@ export const useEventDrag = ({
   isEventReadOnly: (event: EventRecord) => boolean;
   /** The all-day lane; a release inside it drops as all-day. */
   laneRef: RefObject<HTMLDivElement | null>;
+  /** The editor's draft was dragged and let go. */
+  onDraftShift: (draftId: string, shift: DraftShift) => void;
   onEventClick: (event: EventRecord) => void;
   onTaskClick: (task: TaskRecord) => void;
   /** The grid's vertical scroller: the visible extent a release counts inside. */
@@ -156,6 +186,8 @@ export const useEventDrag = ({
   strip: ReadonlyArray<Temporal.PlainDate>;
   /** The zone the grid draws in: a drop lands on its row there. */
   timeZone: string;
+  /** The strip columns on screen, first and last. */
+  visible: VisibleColumns;
 }) => {
   const { updateEvent, updateRecurring, updateTask } = useGuardedMutations();
   const [preview, setPreview] = useState<DragPreview | null>(null);
@@ -242,6 +274,16 @@ export const useEventDrag = ({
         abandonPress();
       }
     };
+    // An open editor takes Escape too: a draft's drag ends, not its editor.
+    // Captured here, ahead of the app's own Escape.
+    const onDraftEscape = (keyEvent: KeyboardEvent) => {
+      const origin = originRef.current;
+      if (keyEvent.key === 'Escape' && origin?.active && origin.target.kind === 'draft') {
+        keyEvent.preventDefault();
+        keyEvent.stopPropagation();
+        abandonPress();
+      }
+    };
     // Enter and Space open the focused block, chip or row, and a press
     // focuses what it lands on: hit mid-drag, they would open its editor,
     // whose panel narrows the grid under the pointer and so moves the drop.
@@ -269,6 +311,7 @@ export const useEventDrag = ({
       suppressClickRef.current = false;
     };
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onDraftEscape, true);
     window.addEventListener('keydown', onActivationKey, true);
     window.addEventListener('lostpointercapture', onLostCapture, true);
     window.addEventListener('pointerdown', onPressStart, true);
@@ -277,6 +320,7 @@ export const useEventDrag = ({
         cancelAnimationFrame(edgeFrameRef.current);
       }
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onDraftEscape, true);
       window.removeEventListener('keydown', onActivationKey, true);
       window.removeEventListener('lostpointercapture', onLostCapture, true);
       window.removeEventListener('pointerdown', onPressStart, true);
@@ -318,6 +362,34 @@ export const useEventDrag = ({
     return scroller !== undefined && clientX >= scroller.left && clientX <= scroller.right;
   };
 
+  /**
+   * The days a draft's drag spans. It stays on the days on screen: let go
+   * over the sidebar or the panel, it would be out of sight while its
+   * editor is open. A move goes by whole columns from its press, as an
+   * event's does; a stretched end is the column under the pointer.
+   */
+  const draftDays = (
+    { mode, startClientX }: DragOrigin,
+    { column, occurrence }: { readonly column: number; readonly occurrence: DraftOccurrence },
+    clientX: number,
+  ): number => {
+    const grid = gridRef.current?.getBoundingClientRect();
+    if (!grid || grid.width <= 0 || (mode === 'resize' && !occurrence.isAllDay)) {
+      return 0;
+    }
+    const columnWidth = grid.width / strip.length;
+    if (mode === 'resize') {
+      const last = dayColumnAt(clientX, { columnWidth, ...visible, stripLeft: grid.left });
+      return Math.max(last - column, 1 - daysCovered(occurrence));
+    }
+    // Its rule says which days a repeating draft is on.
+    if (occurrence.repeats) {
+      return 0;
+    }
+    const days = Math.round((clientX - startClientX) / columnWidth);
+    return Math.min(Math.max(days, visible.first - column), visible.last - column);
+  };
+
   const deltasFor = (origin: DragOrigin, clientX: number, clientY: number): DragDeltas => {
     // The block is drawn in the scrolled content: a scroll since the press
     // (the edge scroll, the wheel) moves it as far as the pointer would.
@@ -326,6 +398,19 @@ export const useEventDrag = ({
     const deltaMinutes = snapMinutes(
       ((clientY - origin.startClientY + scrolled) / hourHeight) * 60,
     );
+    if (origin.target.kind === 'draft') {
+      const deltaDays = draftDays(origin, origin.target, clientX);
+      const { isAllDay, startTime } = origin.target.occurrence;
+      if (isAllDay) {
+        return { deltaDays, deltaMinutes: 0, target: null };
+      }
+      return {
+        deltaDays,
+        deltaMinutes:
+          origin.mode === 'move' ? minutesWithinDay(startTime, deltaMinutes) : deltaMinutes,
+        target: null,
+      };
+    }
     if (origin.mode === 'resize') {
       return { deltaDays: 0, deltaMinutes, target: null };
     }
@@ -351,10 +436,11 @@ export const useEventDrag = ({
     return { deltaDays, deltaMinutes, target };
   };
 
-  /** The edge scroll at the pointer's last position; none while a panel row is outside the calendar. */
+  /** The edge scroll at the pointer's last position; none for what stays in the lane, nor while a panel row is outside the calendar. */
   const edgeStepAt = (origin: DragOrigin) => {
     const scroller = scrollerRef.current?.getBoundingClientRect();
-    if (!scroller || !insideCalendar(origin, origin.lastClientX)) {
+    const inLane = origin.target.kind === 'draft' && origin.target.occurrence.isAllDay;
+    if (!scroller || inLane || !insideCalendar(origin, origin.lastClientX)) {
       return { state: origin.edge, velocity: 0 };
     }
     return edgeScrollStep(
@@ -431,6 +517,43 @@ export const useEventDrag = ({
     // a drag does nothing — instead of landing on the grid as a slot click.
     domEvent.currentTarget.setPointerCapture(domEvent.pointerId);
     originRef.current = origin;
+  };
+
+  /** A press on the editor's focused draft; its click stays the block's own. */
+  const onDraftPointerDown = (
+    occurrence: DraftOccurrence,
+    itemKey: string,
+    domEvent: React.PointerEvent,
+    mode: DragMode,
+  ) => {
+    domEvent.stopPropagation();
+    const grid = gridRef.current?.getBoundingClientRect();
+    if (domEvent.button !== 0 || !grid || grid.width <= 0) {
+      return;
+    }
+    domEvent.currentTarget.setPointerCapture(domEvent.pointerId);
+    originRef.current = {
+      active: false,
+      edge: EDGE_SCROLL_IDLE,
+      itemKey,
+      lastClientX: domEvent.clientX,
+      lastClientY: domEvent.clientY,
+      mode,
+      pointerId: domEvent.pointerId,
+      startClientX: domEvent.clientX,
+      startClientY: domEvent.clientY,
+      startScrollTop: scrollerRef.current?.scrollTop ?? 0,
+      target: {
+        column: dayColumnAt(domEvent.clientX, {
+          columnWidth: grid.width / strip.length,
+          ...visible,
+          stripLeft: grid.left,
+        }),
+        kind: 'draft',
+        occurrence,
+        readOnly: false,
+      },
+    };
   };
 
   const onTaskPointerDown = (
@@ -544,6 +667,9 @@ export const useEventDrag = ({
       setPreview(null);
       publishDeltas(NO_DELTAS);
       activeItemKeyRef.current = null;
+      if (origin.target.kind === 'draft') {
+        return;
+      }
       if (origin.mode === 'move') {
         if (origin.target.kind === 'event') {
           onEventClick(origin.target.event);
@@ -569,6 +695,16 @@ export const useEventDrag = ({
       domEvent.clientX,
       domEvent.clientY,
     );
+    if (origin.target.kind === 'draft') {
+      if (deltaMinutes !== 0 || deltaDays !== 0) {
+        onDraftShift(origin.target.occurrence.draftId, {
+          days: deltaDays,
+          kind: origin.mode,
+          minutes: deltaMinutes,
+        });
+      }
+      return;
+    }
     if (origin.target.kind === 'task') {
       const { from, task } = origin.target;
       const commit = (changes: Parameters<typeof updateTask>[0]['changes']) =>
@@ -650,6 +786,7 @@ export const useEventDrag = ({
     getDeltas,
     /** The pointer of a panel drag; pair with `subscribeGhost`. */
     getPointer,
+    onDraftPointerDown,
     onPointerCancel,
     onPointerDown,
     onPointerMove,
@@ -661,6 +798,27 @@ export const useEventDrag = ({
     subscribeDropTarget,
     subscribeGhost,
   };
+};
+
+/**
+ * The live drag of one draft block, or null: as a stored event's block,
+ * only the one being dragged hears the pointer (`TimedEventBlock`).
+ */
+export const useDraftDrag = (
+  drag: ReturnType<typeof useEventDrag>,
+  itemKey: string,
+): DraftShift | null => {
+  const { getDeltas, preview, subscribeDeltas } = drag;
+  const mode = preview?.itemKey === itemKey ? preview.mode : null;
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeDeltas(itemKey, listener),
+    [itemKey, subscribeDeltas],
+  );
+  const snapshot = useCallback(() => (mode === null ? null : getDeltas()), [getDeltas, mode]);
+  const deltas = useSyncExternalStore(subscribe, snapshot);
+  return mode === null || deltas === null
+    ? null
+    : { days: deltas.deltaDays, kind: mode, minutes: deltas.deltaMinutes };
 };
 
 /** Where a panel row's ghost sits: null unless a panel drag is under way. */
