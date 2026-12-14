@@ -1,6 +1,6 @@
 import { Temporal, TaskRecord, validateEventDraft } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
-import { initialCalendarKey, seedTimeFields } from './editorModel.ts';
+import { initialCalendarKey, seedDayFields, seedTimeFields } from './editorModel.ts';
 import { seedDueTiming } from './taskEditorModel.ts';
 
 const initialDate = Temporal.PlainDate.from('2026-09-16');
@@ -48,6 +48,24 @@ describe('seedTimeFields', () => {
         },
       }),
     ).toEqual({ endTime: '13:00', startTime: '12:00' });
+  });
+});
+
+describe('seedDayFields', () => {
+  it('opens on the seed’s one day, with times', () => {
+    expect(seedDayFields({ initialDate })).toEqual({
+      date: '2026-09-16',
+      endDate: '2026-09-16',
+      isAllDay: false,
+    });
+  });
+
+  it('opens all-day over the days drawn in the all-day lane', () => {
+    expect(seedDayFields({ initialAllDay: { endDate: '2026-09-18' }, initialDate })).toEqual({
+      date: '2026-09-16',
+      endDate: '2026-09-18',
+      isAllDay: true,
+    });
   });
 });
 

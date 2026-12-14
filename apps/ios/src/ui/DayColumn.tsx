@@ -2,31 +2,26 @@ import {
   calendarTaskKey,
   eventIdentity,
   type EventRecord,
-  formatPlainTime,
   layoutDayColumn,
-  minuteOfDay,
   moveEventTimes,
   type PositionedBox,
   resizeEventEnd,
-  slotFromHold,
-  type SlotRange,
-  slotTimes,
   type TaskRecord,
   Temporal,
   timedEventBox,
   timedTaskSlot,
 } from '@calendar/core';
-import { useState } from 'react';
-import { StyleSheet, Text, View, type DimensionValue } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { StyleSheet, View, type DimensionValue } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { DraggableEventBlock, type HeadPlace } from './DraggableEventBlock.tsx';
 import { NowIndicator } from './NowIndicator.tsx';
 import { TimedTaskBlock } from './TimedTaskBlock.tsx';
-import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from './theme.ts';
+import { type ThemeColors, useStyles, useTheme } from './theme.ts';
 import { blockHeights, HEAD_MINUTES, HOUR_HEIGHT } from './timelineLayout.ts';
+import type { DayColumns } from './useDayColumns.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
+import { type SlotDraft, useSlotDraftGesture } from './useSlotDraft.ts';
 import type { TaskDrag } from './useTaskDrag.ts';
 
 /** What a rail leaves free to its right, so two side by side stay two. */
@@ -51,21 +46,11 @@ const headPlace = (box: PositionedBox, width: number, ground: string): HeadPlace
   };
 };
 
-/** Hold this long on empty space before a drag draws a slot instead of scrolling. */
-const HOLD_TO_CREATE_MS = 300;
-
-/**
- * Writes a shared value from a gesture callback; a helper keeps the write
- * off a hook-owned local, which the React Compiler treats as immutable.
- */
-const setShared = (shared: SharedValue<number>, value: number) => {
-  'worklet';
-  shared.value = value;
-};
-
 /** One day's timed events, sized against that day's own range. */
 export function DayColumn({
   colorOf,
+  columnIndex,
+  columns,
   compact,
   date,
   divided,
@@ -77,18 +62,22 @@ export function DayColumn({
   isToday,
   listColorOf,
   onCommit,
-  onCreateSlot,
   onEventPress,
   onTaskPress,
   onToggleTask,
   secondaryZones,
   shaded,
+  slotDraft,
   taskDrag,
   timedTasks,
   timeZone,
   width,
 }: {
   colorOf: (event: EventRecord) => string;
+  /** This column's place in the strip. */
+  columnIndex: number;
+  /** The strip's columns, for an event dragged to another day. */
+  columns: DayColumns;
   /** Week-narrow column: smaller block text, no slot time label. */
   compact: boolean;
   date: Temporal.PlainDate;
@@ -105,11 +94,6 @@ export function DayColumn({
   isToday: boolean;
   listColorOf: (task: TaskRecord) => string | undefined;
   onCommit: (event: EventRecord, changes: { endUtc?: number; startUtc?: number }) => Promise<void>;
-  /** A slot drawn by holding on empty space (and dragging to stretch it). */
-  onCreateSlot: (
-    date: Temporal.PlainDate,
-    times: { readonly endTime: string; readonly startTime: string },
-  ) => void;
   /** A draft block tapped: the editor focuses it (a free slot: moves the draft there). */
   onEventPress: (event: EventRecord) => void;
   onTaskPress: (task: TaskRecord) => void;
@@ -118,6 +102,8 @@ export function DayColumn({
   secondaryZones: ReadonlyArray<string>;
   /** A weekend column: drawn on the weekend's ground, not the canvas. */
   shaded: boolean;
+  /** The new event a hold on empty space places. */
+  slotDraft: SlotDraft;
   taskDrag: TaskDrag;
   timedTasks: ReadonlyArray<TaskRecord>;
   timeZone: string;
@@ -142,62 +128,18 @@ export function DayColumn({
   const byId = new Map(events.map((event) => [eventIdentity(event), event]));
   const tasksById = new Map(timedTasks.map((task) => [calendarTaskKey(task), task]));
 
-  // The slot being drawn. React state only changes when the snapped slot
-  // does, so a stretch re-renders this column at most once per quarter hour.
-  const [selection, setSelection] = useState<SlotRange | null>(null);
-  const anchor = useSharedValue(0);
-  const shownStart = useSharedValue(-1);
-  const shownEnd = useSharedValue(-1);
-
-  const clearSelection = () => setSelection(null);
-  const createSlot = (startMinute: number, endMinute: number) => {
-    setSelection(null);
-    onCreateSlot(date, slotTimes({ endMinute, startMinute }));
-  };
-
-  // Hold on empty space, then drag to stretch. A finger that moves before
-  // the hold completes fails this gesture, so the timeline scrolls and the
-  // day swipe pages exactly as before — the arrangement the event blocks'
-  // own long-press drag relies on. Blocks are drawn above this layer, so a
-  // touch on an event never reaches it.
-  const createPan = usePanGesture({
-    activateAfterLongPress: HOLD_TO_CREATE_MS,
-    onActivate: (start) => {
-      const slot = slotFromHold(anchor.value, minuteOfDay(start.y, HOUR_HEIGHT));
-      setShared(shownStart, slot.startMinute);
-      setShared(shownEnd, slot.endMinute);
-      scheduleOnRN(setSelection, slot);
-    },
-    // The anchor is where the finger touched down, not where it rests once
-    // the hold completes: the recognizer tolerates a few points of drift
-    // during the hold, which is a couple of minutes on this grid.
-    onBegin: (begin) => {
-      setShared(anchor, minuteOfDay(begin.y, HOUR_HEIGHT));
-    },
-    // Create exactly the slot on screen, not one recomputed from where the
-    // finger lifts: lifting drifts too.
-    onDeactivate: (end) => {
-      if (!end.canceled && shownStart.value >= 0) {
-        scheduleOnRN(createSlot, shownStart.value, shownEnd.value);
-      }
-    },
-    onFinalize: () => {
-      setShared(shownStart, -1);
-      setShared(shownEnd, -1);
-      scheduleOnRN(clearSelection);
-    },
-    onUpdate: (update) => {
-      const slot = slotFromHold(anchor.value, minuteOfDay(update.y, HOUR_HEIGHT));
-      if (slot.startMinute !== shownStart.value || slot.endMinute !== shownEnd.value) {
-        setShared(shownStart, slot.startMinute);
-        setShared(shownEnd, slot.endMinute);
-        scheduleOnRN(setSelection, slot);
-      }
-    },
-  });
+  const createPan = useSlotDraftGesture(slotDraft);
+  // The column a block is dragged out of is drawn over its neighbours.
+  const iso = date.toString();
+  const { raised } = columns;
+  const raisedStyle = useAnimatedStyle(() => ({
+    zIndex: raised.value.startsWith(`${iso}/`) ? 1 : 0,
+  }));
 
   return (
-    <View style={[styles.dayColumn, divided && styles.dayColumnDivided, { width }]}>
+    <Animated.View
+      style={[styles.dayColumn, divided && styles.dayColumnDivided, { width }, raisedStyle]}
+    >
       <GestureDetector gesture={createPan}>
         <View style={StyleSheet.absoluteFill} />
       </GestureDetector>
@@ -238,6 +180,9 @@ export function DayColumn({
           <DraggableEventBlock
             clearHeight={heights.clearHeight}
             color={colorOf(event)}
+            columnDate={iso}
+            columnIndex={columnIndex}
+            columns={columns}
             compact={compact}
             edgeScroll={edgeScroll}
             event={event}
@@ -248,8 +193,8 @@ export function DayColumn({
             layer={box.layer}
             layerGap={box.layer > 0 ? ground : null}
             left={rail ? box.left * width : (`${box.left * 100}%` as DimensionValue)}
-            onCommitMove={(deltaMinutes) =>
-              onCommit(event, moveEventTimes(event, timeZone, deltaMinutes))
+            onCommitMove={(deltaMinutes, deltaDays) =>
+              onCommit(event, moveEventTimes(event, timeZone, deltaMinutes, deltaDays))
             }
             onCommitResize={(deltaMinutes) =>
               onCommit(event, resizeEventEnd(event, timeZone, deltaMinutes))
@@ -265,28 +210,7 @@ export function DayColumn({
       })}
 
       {isToday ? <NowIndicator date={date} timeZone={timeZone} /> : null}
-
-      {selection ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.slot,
-            {
-              height: ((selection.endMinute - selection.startMinute) / 60) * HOUR_HEIGHT,
-              top: (selection.startMinute / 60) * HOUR_HEIGHT,
-            },
-          ]}
-          testID="slot-selection"
-        >
-          {compact ? null : (
-            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.slotLabel}>
-              {formatPlainTime(slotTimes(selection).startTime)} –{' '}
-              {formatPlainTime(slotTimes(selection).endTime)}
-            </Text>
-          )}
-        </View>
-      ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -298,21 +222,5 @@ const makeStyles = (colors: ThemeColors) =>
     dayColumnDivided: {
       borderLeftColor: colors.border,
       borderLeftWidth: StyleSheet.hairlineWidth,
-    },
-    slot: {
-      backgroundColor: colors.selection,
-      borderColor: colors.primary,
-      borderRadius: 6,
-      borderWidth: 1,
-      left: 2,
-      paddingHorizontal: 4,
-      position: 'absolute',
-      right: 2,
-      zIndex: 20,
-    },
-    slotLabel: {
-      color: colors['primary-hover'],
-      fontSize: 11,
-      fontWeight: '600',
     },
   });

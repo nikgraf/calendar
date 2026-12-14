@@ -13,7 +13,10 @@ export const EDGE_INSET = 8;
 /** One all-day chip row: a 20-pt chip plus the 4-pt gap below it. */
 export const ALL_DAY_ROW_HEIGHT = 24;
 
-export const pxToMinutes = (px: number): number => (px / HOUR_HEIGHT) * 60;
+export const pxToMinutes = (px: number): number => {
+  'worklet';
+  return (px / HOUR_HEIGHT) * 60;
+};
 
 /** The shortest an event block is drawn, however few minutes it lasts. */
 const MIN_BLOCK_HEIGHT = 22;

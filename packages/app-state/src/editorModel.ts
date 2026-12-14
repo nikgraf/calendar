@@ -108,6 +108,11 @@ export interface EventEditorSeed {
    */
   readonly convertFromTask?: TaskRecord | undefined;
   readonly event?: EventRecord;
+  /**
+   * Days drawn in the all-day lane, from `initialDate` to this last one:
+   * the event opens as all-day over them.
+   */
+  readonly initialAllDay?: { readonly endDate: string };
   readonly initialDate: Temporal.PlainDate;
   readonly initialHour?: number;
   /**
@@ -187,6 +192,21 @@ export const seedTimeFields = (seed: EventEditorSeed): { endTime: string; startT
   return {
     endTime: seed.prefill?.endTime ?? seed.initialTimes?.endTime ?? clicked.endTime,
     startTime: seed.prefill?.startTime ?? seed.initialTimes?.startTime ?? clicked.startTime,
+  };
+};
+
+/**
+ * The days a new event opens on when nothing is read from a phrase: the
+ * ones drawn in the all-day lane, else the seed's one day with its times.
+ */
+export const seedDayFields = (
+  seed: EventEditorSeed,
+): { date: string; endDate: string; isAllDay: boolean } => {
+  const date = seed.initialDate.toString();
+  return {
+    date,
+    endDate: seed.initialAllDay?.endDate ?? date,
+    isAllDay: seed.initialAllDay !== undefined,
   };
 };
 
@@ -436,15 +456,15 @@ const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
   // day, an overnight one on the next.
   const openedDates = existing ? editorDatesOf(existing, timeZone) : undefined;
   const openedDate = openedDates?.date;
+  const seeded = seedDayFields(seed);
   return {
-    date: openedDate ?? prefill?.date ?? seed.initialDate.toString(),
-    endDate:
-      openedDates?.endDate ?? prefill?.endDate ?? prefill?.date ?? seed.initialDate.toString(),
+    date: openedDate ?? prefill?.date ?? seeded.date,
+    endDate: openedDates?.endDate ?? prefill?.endDate ?? prefill?.date ?? seeded.endDate,
     endTime:
       existing && !existing.isAllDay
         ? timeString(existing.endUtc, timeZone)
         : seedTimeFields(seed).endTime,
-    isAllDay: existing?.isAllDay ?? prefill?.isAllDay ?? false,
+    isAllDay: existing?.isAllDay ?? prefill?.isAllDay ?? seeded.isAllDay,
     openedDate,
     startTime:
       existing && !existing.isAllDay

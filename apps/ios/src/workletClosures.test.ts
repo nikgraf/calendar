@@ -62,9 +62,9 @@ describe('core worklets on the UI runtime', () => {
 
   it('runs the slot helpers with their defaults, as the iOS gestures call them', () => {
     expect(onUiRuntime(slots.minuteOfDay!)(96, 48)).toBe(120);
-    expect(onUiRuntime(slots.slotFromHold!)(607, 610)).toEqual({
-      endMinute: 660,
-      startMinute: 600,
+    expect(onUiRuntime(slots.slotFromHold!)(607, 32)).toEqual({
+      endMinute: 690,
+      startMinute: 630,
     });
     expect(onUiRuntime(slots.slotFromDrag!)(607, 680)).toEqual({
       endMinute: 690,

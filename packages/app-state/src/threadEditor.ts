@@ -46,6 +46,7 @@ import {
 import {
   type EditorConfirmRequest,
   type EventEditorSeed,
+  seedDayFields,
   seedTimeFields,
   useEventEditorModel,
 } from './editorModel.ts';
@@ -852,9 +853,8 @@ export const useThreadEditor = ({
         ...(seed.initialTimes === undefined ? {} : { initialTimes: seed.initialTimes }),
       });
       eventModel.applyPrefill({
-        date: seed.initialDate.toString(),
+        ...seedDayFields(seed),
         endTime: times.endTime,
-        isAllDay: false,
         startTime: times.startTime,
         title: '',
       });
