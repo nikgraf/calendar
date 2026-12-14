@@ -59,8 +59,9 @@ export const shiftEditorTimes = (
     const start = wallClock(date, startTime)
       .add({ days: startDays })
       .add({ minutes: shift.kind === 'move' ? shift.minutes : 0 });
+    const atDayEnd = fields.endTime === DAY_END;
     const dragged = wallClock(endDate, fields.endTime)
-      .add({ minutes: fields.endTime === DAY_END ? 1 : 0 })
+      .add({ minutes: atDayEnd ? 1 : 0 })
       .add({ days: shift.days })
       .add({ minutes: shift.minutes });
     const shortest = start.add({ minutes: DRAG_SNAP_MINUTES });
@@ -69,11 +70,13 @@ export const shiftEditorTimes = (
         ? shortest
         : dragged;
     const atMidnight = end.hour === 0 && end.minute === 0;
-    const endsItsDay = atMidnight && end.toPlainDate().equals(start.toPlainDate().add({ days: 1 }));
+    const dayBefore = end.toPlainDate().subtract({ days: 1 });
+    // A one-day event's midnight, and that of a longer one written so.
+    const endsItsDay = atMidnight && (atDayEnd || dayBefore.equals(start.toPlainDate()));
     return {
       ...fields,
       date: start.toPlainDate().toString(),
-      endDate: (endsItsDay ? start : end).toPlainDate().toString(),
+      endDate: (endsItsDay ? dayBefore : end.toPlainDate()).toString(),
       endTime: endsItsDay ? DAY_END : end.toPlainTime().toString({ smallestUnit: 'minute' }),
       startTime: start.toPlainTime().toString({ smallestUnit: 'minute' }),
     };

@@ -86,7 +86,7 @@ const keepFocus = (mouseEvent: React.MouseEvent) => mouseEvent.preventDefault();
 
 /** The focused draft's look under the pointer: to be moved, or on its way. */
 const dragLook = (draggable: boolean, shift: DraftShift | null): string =>
-  `${draggable ? 'touch-none cursor-grab' : 'cursor-pointer'} ${shift ? 'shadow-lg' : ''}`;
+  `${draggable ? 'touch-none cursor-grab' : 'cursor-pointer'} ${shift ? 'z-20 shadow-lg' : ''}`;
 
 /**
  * A draft from the thread in a day column: hatched, dashed, in the
@@ -184,7 +184,8 @@ export function DraftBlock({
         left: `calc(${(box.left + (moved?.days ?? 0)) * 100}% + 1px)`,
         top: `${(box.top + (moved?.minutes ?? 0) / dayMinutes) * 100}%`,
         width: `calc(${box.width * 100}% - 3px)`,
-        zIndex: shift ? OVER_BLOCKS_Z : layerZ(box.layer),
+        // Dragged, it is over everything, as a dragged event is (`dragLook`).
+        zIndex: shift ? undefined : layerZ(box.layer),
       }}
       tabIndex={0}
       title={
@@ -351,7 +352,6 @@ export function DraftChip({
           },
           stripLength,
         ),
-        zIndex: shift ? OVER_BLOCKS_Z : undefined,
       }}
       tabIndex={0}
       title={`Draft: ${occurrence.title}`}

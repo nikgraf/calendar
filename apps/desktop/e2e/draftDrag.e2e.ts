@@ -158,6 +158,7 @@ describe('Dragging a new event', () => {
     // Half an hour down, still held: the block is there and says so.
     const held = {
       form: await times(),
+      level: await cdp.evaluate(($, draft: string) => getComputedStyle($.el(draft)!).zIndex, DRAFT),
       moved: (await cdp.evaluate(top, DRAFT)) - before,
       text: await cdp.evaluate(($, draft: string) => $.text(draft), DRAFT),
     };
@@ -180,7 +181,8 @@ describe('Dragging a new event', () => {
       requestAnimationFrame(sample);
     }, DRAFT);
     await cdp.mouse('mouseReleased', target.x, target.y);
-    expect(held).toMatchObject({ form: ['10:00', '11:00'], moved: HOUR_HEIGHT / 2 });
+    // Over a selected event and the held heads, as a dragged event is.
+    expect(held).toMatchObject({ form: ['10:00', '11:00'], level: '20', moved: HOUR_HEIGHT / 2 });
     expect(held.text).toContain('10:30 AM – 11:30 AM');
     await cdp.waitUntil(($) => $.value('input[aria-label="Start time"]') === '10:30');
     expect(await times()).toEqual(['10:30', '11:30']);

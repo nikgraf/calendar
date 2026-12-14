@@ -27,6 +27,19 @@ describe('a timed draft', () => {
     });
   });
 
+  it('keeps the last minute of its last day over several days', () => {
+    const long = { ...timed, endDate: '2026-12-15', endTime: '23:59' };
+    expect(shiftEditorTimes(long, move(0, 1))).toEqual({
+      ...long,
+      date: '2026-12-15',
+      endDate: '2026-12-16',
+    });
+    expect(shiftEditorTimes(long, move(-60))).toMatchObject({
+      endDate: '2026-12-15',
+      endTime: '23:00',
+    });
+  });
+
   it('runs over midnight, and back', () => {
     const late = shiftEditorTimes(timed, move(14.5 * 60))!;
     expect(late).toMatchObject({
