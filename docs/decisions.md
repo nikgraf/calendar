@@ -38,6 +38,11 @@ These choices still shape Solunivo. For how they work, see the
 - **Short contributor guide** (2026-12-10, #445). Keep `AGENTS.md` under
   30 KiB so the 32 KiB reader limit doesn't cut off project rules. Put examples
   and troubleshooting in the relevant guides.
+- **One CI result** (2026-12-13, #467). GitHub counts a skipped job as passed,
+  so a broken condition or a cancelled run looked green. One job now compares
+  every result with what the change needed. Listing every job in a branch rule
+  was rejected: skips still pass there and each new job needs a settings change.
+  Still open: the rule on `main` requires no check yet.
 - **Provider tests** (2026-12-11, #450). Run the same Google scenarios against
   the fake and the live service. The fake gives fast feedback on PRs. Only a
   live run can tell us whether the fake still matches Google.
