@@ -2837,8 +2837,14 @@ describe("today's backlog and a long all-day lane", () => {
 
     // A diagonal swipe that starts a pan scrolls the lane it began over,
     // not the hours. (Synthetic events: the app's listener moves both.)
-    await cdp.evaluate(($) => {
+    // It goes the way that keeps today's column on screen: with the long
+    // column leaving, the lane would shrink, and the grid's scrollTop moves
+    // by as much. On the week's first day that is back, on its last forward.
+    const deltaX = await cdp.evaluate(($) => {
       $.el('[data-testid="all-day-scroller"]')!.scrollTop = 0;
+      const today = $.el('[data-testid="today-header"]')!.getBoundingClientRect();
+      const grid = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
+      return today.left + today.width / 2 < grid.left + grid.width / 2 ? -12 : 12;
     });
     const scrollTops = () =>
       cdp.evaluate(($) => ({
@@ -2848,7 +2854,7 @@ describe("today's backlog and a long all-day lane", () => {
     const start = await scrollTops();
     await cdp.wheelBurst('[data-testid="all-day-scroller"]', {
       count: 2,
-      deltaX: 12,
+      deltaX,
       deltaY: 10,
       gapMs: 16,
     });
