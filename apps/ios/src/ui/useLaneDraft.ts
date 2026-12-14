@@ -37,6 +37,7 @@ export const useLaneDraft = ({
   const active = useSharedValue(false);
   const anchor = useSharedValue(0);
   const current = useSharedValue(0);
+  const pressX = useSharedValue(0);
 
   const show = (from: number, to: number) =>
     setDays({ first: Math.min(from, to), last: Math.max(from, to) });
@@ -50,23 +51,25 @@ export const useLaneDraft = ({
   };
 
   /**
-   * A hold completed, its finger down at `pressX`. False while another
-   * finger has a draft: there is one at a time.
+   * A hold completed, its finger down at `downX`. False while another
+   * finger has a draft (there is one at a time) or a swipe's page is not
+   * drawn yet.
    */
-  const lift = (pressX: number, windowX: number): boolean => {
+  const lift = (downX: number, windowX: number): boolean => {
     'worklet';
-    if (active.value) {
+    if (active.value || !columns.settled()) {
       return false;
     }
     active.value = true;
-    anchor.value = columns.at(pressX);
-    current.value = columns.at(windowX);
+    pressX.value = downX;
+    anchor.value = columns.at(downX);
+    current.value = columns.over(anchor.value, downX, windowX);
     scheduleOnRN(show, anchor.value, current.value);
     return true;
   };
   const follow = (windowX: number) => {
     'worklet';
-    const next = columns.at(windowX);
+    const next = columns.over(anchor.value, pressX.value, windowX);
     if (next !== current.value) {
       current.value = next;
       scheduleOnRN(show, anchor.value, next);

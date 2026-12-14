@@ -40,10 +40,12 @@ export const useSlotDraft = ({
   const column = useSharedValue(0);
   const startMinute = useSharedValue(0);
   const endMinute = useSharedValue(0);
-  // The minute the finger touched down on and the grid's offset then, and
-  // the drag's last translation: the edge scroll moves the grid under a
-  // finger that sends no updates.
+  // The day and the minute the finger touched down on, where that was and
+  // the grid's offset then, and the drag's last translation: the edge
+  // scroll moves the grid under a finger that sends no updates.
   const anchor = useSharedValue(0);
+  const homeColumn = useSharedValue(0);
+  const pressX = useSharedValue(0);
   const startScroll = useSharedValue(0);
   const lastTranslation = useSharedValue(0);
 
@@ -58,24 +60,28 @@ export const useSlotDraft = ({
     'worklet';
     edge.follow(windowY);
     lastTranslation.value = translationY;
-    column.value = columns.at(windowX);
+    column.value = columns.over(homeColumn.value, pressX.value, windowX);
     place();
   };
   /**
-   * A hold completed, its finger down at `pressY` of the grid's content.
-   * False while another finger has a draft: there is one at a time.
+   * A hold completed, its finger down at `downX` of the window and `downY`
+   * of the grid's content. False while another finger has a draft (there is
+   * one at a time) or a swipe's page is not drawn yet.
    */
   const lift = (
-    pressY: number,
+    downX: number,
+    downY: number,
     translationY: number,
     windowX: number,
     windowY: number,
   ): boolean => {
     'worklet';
-    if (active.value) {
+    if (active.value || !columns.settled()) {
       return false;
     }
-    anchor.value = minuteOfDay(pressY, HOUR_HEIGHT);
+    anchor.value = minuteOfDay(downY, HOUR_HEIGHT);
+    pressX.value = downX;
+    homeColumn.value = columns.at(downX);
     startScroll.value = edge.scrollY.value;
     edge.begin();
     follow(translationY, windowX, windowY);
@@ -131,16 +137,24 @@ export type SlotDraft = ReturnType<typeof useSlotDraft>;
  * reaches it.
  */
 export const useSlotDraftGesture = ({ drop, follow, lift, settle }: SlotDraft) => {
+  const pressX = useSharedValue(0);
   const pressY = useSharedValue(0);
   const mine = useSharedValue(false);
   return usePanGesture({
     activateAfterLongPress: HOLD_TO_CREATE_MS,
     onActivate: (start) => {
-      mine.value = lift(pressY.value, start.translationY, start.absoluteX, start.absoluteY);
+      mine.value = lift(
+        pressX.value,
+        pressY.value,
+        start.translationY,
+        start.absoluteX,
+        start.absoluteY,
+      );
     },
     // The slot starts where the finger touched down, not where it rests
     // once the hold completes.
     onBegin: (down) => {
+      pressX.value = down.absoluteX;
       pressY.value = down.y;
     },
     onDeactivate: (end) => {

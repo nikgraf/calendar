@@ -61,6 +61,9 @@ vi.mock('./theme.ts', () => ({
 }));
 
 const { DraggableEventBlock, titleLines } = await import('./DraggableEventBlock.tsx');
+// Called as a plain function: with the mocks above there is no render.
+const { useDayColumns: layoutColumns } = await import('./useDayColumns.ts');
+const shared = <T,>(value: T) => ({ value }) as never;
 type HeadPlace = import('./DraggableEventBlock.tsx').HeadPlace;
 
 /** The timeline's edge scroll as a block sees it: the grid's offset and the drag's calls. */
@@ -73,13 +76,17 @@ const edgeScroll = () => ({
 });
 
 /** A strip of 100-pt columns from x 0, of which 1 to 7 are on screen: the block is in the second. */
-const dayColumns = () => ({
-  at: (windowX: number) => Math.min(Math.max(Math.floor(windowX / 100), 1), 7),
-  lower: vi.fn(),
-  raise: vi.fn(),
-  raised: { value: '' },
-  width: 100,
-});
+const dayColumns = (stripOffset = 0) => {
+  const columns = layoutColumns({
+    buffer: 1,
+    columnWidth: 100,
+    containerX: shared(0),
+    dayCount: 7,
+    gutterWidth: 100,
+    stripOffset: shared(stripOffset),
+  });
+  return { ...columns, lower: vi.fn(columns.lower), raise: vi.fn(columns.raise) };
+};
 const COLUMN = { columnDate: '2026-12-15', columnIndex: 2 };
 
 /** Builds a 56-pt block once and hands back its pans and the commits it makes. */
@@ -96,7 +103,7 @@ const block = (
     clearHeight: 56,
     color: '#3366ff',
     ...COLUMN,
-    columns: columns as never,
+    columns,
     compact: true,
     edgeScroll: edge as never,
     event: { recurrence: null } as unknown as EventRecord,
@@ -126,13 +133,23 @@ const block = (
 const drag = (
   pan: PanMock,
   y: number,
-  options: { canceled?: boolean; startY?: number; toX?: number; translationY?: number } = {},
+  options: {
+    canceled?: boolean;
+    fromX?: number;
+    startY?: number;
+    toX?: number;
+    translationY?: number;
+  } = {},
 ) => {
   const translationY = options.translationY ?? 28;
   const canceled = options.canceled ?? false;
-  pan['onBegin']!({ y });
+  pan['onBegin']!({ absoluteX: options.fromX ?? 250, y });
   pan['onActivate']!({ absoluteY: 300, y: options.startY ?? y });
-  pan['onUpdate']!({ absoluteX: options.toX ?? 250, absoluteY: 300 + translationY, translationY });
+  pan['onUpdate']!({
+    absoluteX: options.toX ?? options.fromX ?? 250,
+    absoluteY: 300 + translationY,
+    translationY,
+  });
   pan['onDeactivate']!({ canceled, translationY });
   pan['onFinalize']!({ canceled });
 };
@@ -175,7 +192,7 @@ const covered = () =>
     clearHeight: 28,
     color: '#3366ff',
     ...COLUMN,
-    columns: dayColumns() as never,
+    columns: dayColumns(),
     compact: true,
     edgeScroll: edgeScroll() as never,
     event: { recurrence: null, title: 'Planning' } as unknown as EventRecord,
@@ -237,7 +254,7 @@ const rail = (
     clearHeight: 224,
     color: '#3366ff',
     ...COLUMN,
-    columns: dayColumns() as never,
+    columns: dayColumns(),
     compact: false,
     edgeScroll: edge as never,
     event: { endUtc: 0, recurrence: null, startUtc: 0, title: 'Offsite' } as unknown as EventRecord,
@@ -358,7 +375,7 @@ describe('a rail with its head', () => {
     const offset = () =>
       (headStyle()['transform'] as Array<{ translateY?: number }>)[1]!.translateY;
     expect(offset()).toBe(138);
-    headPan!['onBegin']!({ y: 10 });
+    headPan!['onBegin']!({ absoluteX: 250, y: 10 });
     headPan!['onActivate']!({ absoluteY: 300, y: 10 });
     // An hour scrolls under a still finger: the drag takes the event along
     // by that hour, once. The head must not add the scroll a second time.
@@ -469,12 +486,31 @@ describe('DraggableEventBlock', () => {
     expect(back.onCommitMove).toHaveBeenLastCalledWith(30, -1);
   });
 
+  it('keeps its day for a press just outside its column', () => {
+    // A week's rail is 4 pt wide and takes touches 6 pt to its left.
+    const {
+      onCommitMove,
+      pans: [pan],
+    } = block();
+    drag(pan!, 20, { fromX: 197, toX: 195 });
+    expect(onCommitMove).toHaveBeenCalledExactlyOnceWith(30, 0);
+  });
+
+  it('keeps its day while the page of a swipe is not drawn yet', () => {
+    const {
+      onCommitMove,
+      pans: [pan],
+    } = block(edgeScroll(), dayColumns(-700));
+    drag(pan!, 20, { toX: 510 });
+    expect(onCommitMove).toHaveBeenCalledExactlyOnceWith(30, 0);
+  });
+
   it('draws the move over the other days', () => {
     const columns = dayColumns();
     const {
       pans: [pan],
     } = block(edgeScroll(), columns);
-    pan!['onBegin']!({ y: 20 });
+    pan!['onBegin']!({ absoluteX: 250, y: 20 });
     pan!['onActivate']!({ absoluteY: 300, y: 20 });
     expect(columns.raise).toHaveBeenCalledWith(expect.stringMatching(/^2026-12-15\//));
     pan!['onUpdate']!({ absoluteX: 410, absoluteY: 328, translationY: 28 });
@@ -520,7 +556,7 @@ describe('DraggableEventBlock', () => {
     } = block(edge);
     const handlers = pan!;
 
-    handlers['onBegin']!({ y: 20 });
+    handlers['onBegin']!({ absoluteX: 250, y: 20 });
     handlers['onActivate']!({ absoluteY: 300, y: 20 });
     expect(edge.begin).toHaveBeenCalledOnce();
     handlers['onUpdate']!({ absoluteX: 250, absoluteY: 728, translationY: 28 });
@@ -542,7 +578,7 @@ describe('DraggableEventBlock', () => {
     const {
       pans: [pan],
     } = block(edge);
-    pan!['onBegin']!({ y: 20 });
+    pan!['onBegin']!({ absoluteX: 250, y: 20 });
     pan!['onFinalize']!({ canceled: true });
     expect(edge.begin).not.toHaveBeenCalled();
     expect(edge.end).not.toHaveBeenCalled();

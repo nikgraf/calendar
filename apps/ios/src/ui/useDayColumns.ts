@@ -19,6 +19,12 @@ export interface DayColumnsLayout {
 }
 
 /**
+ * How far sideways the finger goes before a drag changes day: as far as a
+ * hold lets it drift. A press by a column's edge would change it otherwise.
+ */
+const DAY_SLOP_PX = 10;
+
+/**
  * The day columns as an event's drag sees them. A drag takes the day under
  * the finger, and only a visible one: let go over a buffer column, an
  * event would leave the screen.
@@ -49,6 +55,20 @@ export const useDayColumns = ({
       stripLeft: gutterWidth - buffer * columnWidth + stripOffset.value,
     });
   };
+  /**
+   * Whether the days are drawn where the strip is. A swipe moves the strip
+   * first, and until React has drawn its page, an index means another day
+   * than it will a moment later.
+   */
+  const settled = (): boolean => {
+    'worklet';
+    return Math.abs(stripOffset.value) < 1;
+  };
+  /** The day of a drag that started on `home`: the one under the finger, once it has left its press. */
+  const over = (home: number, pressX: number, windowX: number): number => {
+    'worklet';
+    return Math.abs(windowX - pressX) < DAY_SLOP_PX || !settled() ? home : at(windowX);
+  };
   const raise = (key: string) => {
     'worklet';
     raised.value = key;
@@ -61,7 +81,7 @@ export const useDayColumns = ({
     }
   };
 
-  return { at, lower, raise, raised, width: columnWidth };
+  return { at, lower, over, raise, raised, settled, width: columnWidth };
 };
 
 export type DayColumns = ReturnType<typeof useDayColumns>;

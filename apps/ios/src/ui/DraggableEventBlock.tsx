@@ -178,6 +178,7 @@ export function DraggableEventBlock({
   // The whole days a move has taken it: `translateX` is on its way there.
   const dayShift = useSharedValue(0);
   const extraHeight = useSharedValue(0);
+  const pressX = useSharedValue(0);
   const lifted = useSharedValue(0);
   // Bumped by every drag, so a drop's late fallback leaves a newer drag alone.
   const drags = useSharedValue(0);
@@ -309,7 +310,7 @@ export function DraggableEventBlock({
   /** A move goes to the day under the finger: the block slides over by whole columns. */
   const placeDay = (windowX: number) => {
     'worklet';
-    const days = columns.at(windowX) - columnIndex;
+    const days = columns.over(columnIndex, pressX.value, windowX) - columnIndex;
     if (dragging.value === MOVE && days !== dayShift.value) {
       dayShift.value = days;
       translateX.value = withTiming(days * columns.width, { duration: DAY_SLIDE_MS });
@@ -409,6 +410,7 @@ export function DraggableEventBlock({
     enabled: draggable,
     onActivate,
     onBegin: (down) => {
+      pressX.value = down.absoluteX;
       onEdge.value = down.y >= drawnHeight - RESIZE_EDGE;
     },
     onDeactivate,
@@ -420,7 +422,8 @@ export function DraggableEventBlock({
     activateAfterLongPress: 250,
     enabled: draggable && head !== null,
     onActivate,
-    onBegin: () => {
+    onBegin: (down) => {
+      pressX.value = down.absoluteX;
       onEdge.value = false;
     },
     onDeactivate,

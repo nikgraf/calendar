@@ -50,14 +50,15 @@ export function SlotDraftBlock({ compact, draft }: { compact: boolean; draft: Sl
       style={[styles.draft, styles.slot, { width: columnWidth - 2 * SIDE_GAP }, place]}
       testID="slot-selection"
     >
-      {/* A week-narrow day has room for the start alone, over two lines. */}
+      {/* A week-narrow day has room for the start alone, its AM or PM under
+          it: the no-break space between them would break the number instead. */}
       <Text
         maxFontSizeMultiplier={BOX_FONT_SCALE}
         numberOfLines={compact ? 2 : 1}
         style={styles.label}
       >
         {compact
-          ? formatPlainTime(times.startTime)
+          ? formatPlainTime(times.startTime).replace(/\s/u, '\n')
           : `${formatPlainTime(times.startTime)} – ${formatPlainTime(times.endTime)}`}
       </Text>
     </Animated.View>

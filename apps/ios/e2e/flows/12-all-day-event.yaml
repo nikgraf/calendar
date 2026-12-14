@@ -5,7 +5,7 @@ tags:
 ---
 - runFlow: ../common/launch.yaml
 # A hold in the lane draws an all-day event, and dragging stretches it over
-# days. A slow swipe holds long enough; a fast one would page the week. The
+# days. The swipe has to be slow: a fast one never becomes a hold. The
 # press lands in the lane's middle: empty, or on a Thursday the middle one of
 # today's chips, a task fold, which takes the hold too.
 - runFlow:

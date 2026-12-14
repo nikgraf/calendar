@@ -35,14 +35,22 @@ const { useSlotDraft: slotDraft, useSlotDraftGesture: slotDraftGesture } =
 const { useLaneDraft: laneDraft, useLaneDraftGesture: laneDraftGesture } =
   await import('./useLaneDraft.ts');
 
+const { useDayColumns: layoutColumns } = await import('./useDayColumns.ts');
+const shared = <T>(value: T) => ({ value }) as never;
+
 /** Seven days, the first and last off screen: 100-pt columns from x 0. */
 const strip = Array.from({ length: 7 }, (_, index) =>
   Temporal.PlainDate.from('2026-12-14').add({ days: index }),
 );
-const columns = {
-  at: (windowX: number) => Math.min(Math.max(Math.floor(windowX / 100), 1), 5),
-  width: 100,
-};
+const dayColumns = (stripOffset = 0) =>
+  layoutColumns({
+    buffer: 1,
+    columnWidth: 100,
+    containerX: shared(0),
+    dayCount: 5,
+    gutterWidth: 100,
+    stripOffset: shared(stripOffset),
+  });
 /** 10:00, an hour being 56 pt. */
 const TEN = 560;
 
@@ -51,7 +59,7 @@ beforeEach(() => {
   reactions.length = 0;
 });
 
-const gridHold = () => {
+const gridHold = (columns = dayColumns()) => {
   const edge = {
     begin: vi.fn(),
     end: vi.fn(),
@@ -61,7 +69,7 @@ const gridHold = () => {
   };
   const onCreate = vi.fn();
   const draft = slotDraft({
-    columns: columns as never,
+    columns,
     edge: edge as never,
     onCreate,
     strip,
@@ -76,9 +84,9 @@ const at = (translationY: number, absoluteX = 250) => ({
   translationY,
 });
 
-const laneHold = () => {
+const laneHold = (columns = dayColumns()) => {
   const onCreate = vi.fn();
-  const draft = laneDraft({ columns: columns as never, onCreate, strip });
+  const draft = laneDraft({ columns, onCreate, strip });
   const gesture = laneDraftGesture(draft) as unknown as Record<string, Callback>;
   return { gesture, onCreate, setDays: setters[0]! };
 };
@@ -87,7 +95,7 @@ describe('a new event held in the grid', () => {
   it('moves with the finger while it is dragged, by less than its own hour too', () => {
     const { draft, onCreate, pan } = gridHold();
     const gesture = pan();
-    gesture['onBegin']!({ y: TEN + 3 });
+    gesture['onBegin']!({ absoluteX: 250, y: TEN + 3 });
     gesture['onActivate']!(at(0));
     expect(draft.active.value).toBe(true);
     expect([draft.startMinute.value, draft.endMinute.value]).toEqual([600, 660]);
@@ -105,7 +113,7 @@ describe('a new event held in the grid', () => {
   it('goes to the day under the finger, and no further than the days on screen', () => {
     const { draft, onCreate, pan } = gridHold();
     const gesture = pan();
-    gesture['onBegin']!({ y: TEN });
+    gesture['onBegin']!({ absoluteX: 250, y: TEN });
     gesture['onActivate']!(at(0));
     gesture['onUpdate']!(at(0, 690));
     expect(draft.column.value).toBe(5);
@@ -117,7 +125,7 @@ describe('a new event held in the grid', () => {
   it('moves with the grid the edge scroll moves under a still finger', () => {
     const { draft, edge, pan } = gridHold();
     const gesture = pan();
-    gesture['onBegin']!({ y: TEN });
+    gesture['onBegin']!({ absoluteX: 250, y: TEN });
     gesture['onActivate']!(at(0));
     edge.scrollY.value += 112;
     for (const react of reactions) {
@@ -128,13 +136,34 @@ describe('a new event held in the grid', () => {
     expect(edge.end).toHaveBeenCalledOnce();
   });
 
+  it('starts on the day the finger touched down on, however the hold drifted', () => {
+    const { draft, pan } = gridHold();
+    const gesture = pan();
+    gesture['onBegin']!({ absoluteX: 202, y: TEN });
+    gesture['onActivate']!(at(0, 196));
+    expect(draft.column.value).toBe(2);
+    gesture['onUpdate']!(at(0, 190));
+    expect(draft.column.value).toBe(1);
+  });
+
+  it('waits for the page of a swipe to be drawn', () => {
+    const { draft, onCreate, pan } = gridHold(dayColumns(-100));
+    const gesture = pan();
+    gesture['onBegin']!({ absoluteX: 250, y: TEN });
+    gesture['onActivate']!(at(0));
+    gesture['onDeactivate']!({ canceled: false });
+    gesture['onFinalize']!({});
+    expect(draft.active.value).toBe(false);
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   it('makes nothing of a cancelled hold or of a touch that never became one', () => {
     const { edge, onCreate, pan } = gridHold();
     const gesture = pan();
-    gesture['onBegin']!({ y: TEN });
+    gesture['onBegin']!({ absoluteX: 250, y: TEN });
     gesture['onFinalize']!({});
     expect(edge.end).not.toHaveBeenCalled();
-    gesture['onBegin']!({ y: TEN });
+    gesture['onBegin']!({ absoluteX: 250, y: TEN });
     gesture['onActivate']!(at(0));
     gesture['onDeactivate']!({ canceled: true });
     gesture['onFinalize']!({});
@@ -145,9 +174,9 @@ describe('a new event held in the grid', () => {
     const { draft, onCreate, pan } = gridHold();
     const first = pan();
     const second = pan();
-    first['onBegin']!({ y: TEN });
+    first['onBegin']!({ absoluteX: 250, y: TEN });
     first['onActivate']!(at(0));
-    second['onBegin']!({ y: 0 });
+    second['onBegin']!({ absoluteX: 510, y: 0 });
     second['onActivate']!(at(0, 510));
     second['onUpdate']!(at(56, 510));
     second['onDeactivate']!({ canceled: false });
@@ -182,6 +211,22 @@ describe('a new event held in the all-day lane', () => {
     gesture['onUpdate']!({ absoluteX: 10 });
     gesture['onDeactivate']!({ canceled: false });
     expect(onCreate).toHaveBeenCalledWith(strip[1], strip[3]);
+  });
+
+  it('covers one day while the finger is by its press', () => {
+    const { gesture, setDays } = laneHold();
+    gesture['onBegin']!({ absoluteX: 202 });
+    gesture['onActivate']!({ absoluteX: 196 });
+    expect(setDays).toHaveBeenLastCalledWith({ first: 2, last: 2 });
+  });
+
+  it('waits for the page of a swipe to be drawn', () => {
+    const { gesture, onCreate, setDays } = laneHold(dayColumns(-100));
+    gesture['onBegin']!({ absoluteX: 250 });
+    gesture['onActivate']!({ absoluteX: 250 });
+    gesture['onDeactivate']!({ canceled: false });
+    expect(setDays).not.toHaveBeenCalled();
+    expect(onCreate).not.toHaveBeenCalled();
   });
 
   it('makes nothing of a cancelled hold', () => {

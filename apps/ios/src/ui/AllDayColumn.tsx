@@ -37,9 +37,9 @@ import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';
  * them, then birthdays and events), one chip per row. Past `maxChips` the column shows the first rows and a
  * "+N more" chip that expands the lane. A task chip's body long-presses
  * into a drag (another day, or a time in the grid); the chip dims while
- * its ghost travels. A hold anywhere else draws a new all-day event
- * (`LaneHold`), over the other chips too: on one day with a chip in every
- * row there is no empty space to hold on.
+ * its ghost travels. A hold on any other kind of chip draws a new all-day
+ * event, as one on the empty lane does (`LaneHold`): on one day with a chip
+ * in every row there is no empty space to hold on.
  */
 export function AllDayColumn({
   birthdays,
