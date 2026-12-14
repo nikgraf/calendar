@@ -58,6 +58,13 @@ These choices still shape Solunivo. For how they work, see the
   before a merge, and the same script answers before a push. It is advisory.
   PRs from forks get a summary but no label. A second workflow for them was
   rejected, since all PRs come from this repository.
+- **Simulator dev client in one command** (2026-12-13, #469). Install the
+  existing EAS build that matches the working tree. The command never orders a
+  build, because the monthly quota is small. A branch that changed native code
+  still needs its own build first.
+- **Live test queue** (2026-12-13, #469). Let every requested live Google run
+  wait its turn. GitHub used to drop a waiting run when the next one arrived.
+  Runs for closed PRs and outdated pushes skip themselves.
 
 ## Architecture and sync path
 

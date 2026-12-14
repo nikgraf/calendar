@@ -138,23 +138,22 @@ Expo prints a different hash and still exits 0. The script
 
 ### Simulator dev client
 
-Use an Apple Silicon Mac, Xcode 27, `jq` and one booted iOS simulator. From
-the repo root, reuse the matching EAS build before requesting a new one:
+Use an Apple Silicon Mac, Xcode 27 and `jq`. Sign in once with
+`pnpm exec eas login` in `apps/ios`, or set `EXPO_TOKEN`. Then, from the repo
+root:
 
 ```sh
-cd apps/ios
-pnpm exec eas login
-FP=$(APP_VARIANT=development node e2e/ci/fingerprint.ts)
-bash e2e/ci/fetch-eas-build.sh "$FP" development-simulator build/devclient --wait-only
-xcrun simctl install booted build/devclient/Solunivo.app
-pnpm start
+pnpm ios:devclient
+pnpm --filter @calendar/ios start
 ```
 
-Skip login if already signed in or using `EXPO_TOKEN`. `--wait-only` never
-orders a build. If none exists, build locally or, with approval, run
-`pnpm exec eas build --platform ios --profile development-simulator` and repeat
-the fetch and install. Run `pnpm --filter @calendar/ios check:devclient` from
-the repo root to check the installed version.
+[install-devclient.sh](../apps/ios/e2e/ci/install-devclient.sh) finds the EAS
+build that matches your working tree, downloads it and installs it. It keeps the
+app's data. It uses `SIMULATOR_UDID`, the booted simulator or the iPhone CI uses,
+which it boots. It never orders a build. If none matches, build locally or, with
+approval, run `pnpm exec eas build --platform ios --profile development-simulator`
+in `apps/ios` and start again. Run `pnpm --filter @calendar/ios check:devclient`
+to check the installed version.
 
 CI uses `e2e-simulator` for [fixture tests](google-sync-and-testing.md#ios-e2e).
 That release build embeds JavaScript and ignores Metro. The live Google job
