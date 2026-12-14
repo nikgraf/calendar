@@ -130,6 +130,10 @@ export function AllDayColumn({
         const listColor = listColorOf(task);
         return (
           <View
+            // Dimming a view makes it a stacking context, and Fabric then moves
+            // its children to a new parent: the title's drag would be cancelled
+            // the moment it starts.
+            collapsable={false}
             key={calendarTaskKey(task)}
             pointerEvents="box-none"
             style={[
