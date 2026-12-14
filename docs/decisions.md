@@ -110,7 +110,7 @@ These choices still shape Solunivo. For how they work, see the
 - **Dragging on iOS** (2026-10-25, #216, #250). One gesture handles moving
   and resizing so two recognizers can't both take control. Use the preview's
   position for the drop, including after the grid scrolls.
-- **Drags across days on iOS** (2026-12-14, `todo/ios-draft-drag`). A held new event moves with
+- **Drags across days on iOS** (2026-12-14, #471). A held new event moves with
   the finger as a fixed hour. Dragging used to stretch it, which showed nothing
   until the finger passed its end. Set the length in the editor. Events and
   drafts move between visible days only, never to an offscreen day. A hold in
