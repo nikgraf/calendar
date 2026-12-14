@@ -103,6 +103,7 @@ const dragLook = (draggable: boolean, shift: DraftShift | null): string =>
 export function DraftBlock({
   box,
   drag,
+  endsHere,
   hourHeight,
   occurrence,
   onClick,
@@ -110,6 +111,8 @@ export function DraftBlock({
 }: {
   box: PositionedBox;
   drag: ReturnType<typeof useEventDrag>;
+  /** Whether the draft ends on this column's day: an overnight one is resized there only. */
+  endsHere: boolean;
   hourHeight: number;
   occurrence: DraftOccurrence;
   /** The draft to focus, and for a candidate the slot to move it into. */
@@ -118,6 +121,7 @@ export function DraftBlock({
 }) {
   const tint = useDraftTint()(occurrence.color);
   const shift = useDraftDrag(drag, box.id);
+  const resizedMinutes = shift?.kind === 'resize' && endsHere ? shift.minutes : 0;
   if (occurrence.item === 'todo') {
     return (
       <DraftTodoBlock
@@ -133,7 +137,7 @@ export function DraftBlock({
   const dayMinutes = 24 * 60;
   const moved = shift?.kind === 'move' ? shift : null;
   const heightMinutes = Math.max(
-    box.height * dayMinutes + (shift?.kind === 'resize' ? shift.minutes : 0),
+    box.height * dayMinutes + resizedMinutes,
     Math.min(box.height * dayMinutes, DRAG_SNAP_MINUTES),
   );
   const pixelHeight = heightMinutes * (hourHeight / 60);
@@ -199,7 +203,7 @@ export function DraftBlock({
         <DraftTag label={candidate ? 'Option' : 'Draft'} />
       </p>
       {compact ? null : <p className="truncate text-[10px] opacity-80">{times}</p>}
-      {draggable ? (
+      {draggable && endsHere ? (
         <div
           className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
           data-testid="draft-resize"

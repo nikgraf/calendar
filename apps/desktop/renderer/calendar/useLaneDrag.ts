@@ -29,7 +29,8 @@ const daysBetween = (pressed: Temporal.PlainDate, pointed: Temporal.PlainDate): 
  * A new all-day event drawn in the all-day lane, as `useSlotDrag` draws a
  * timed one in the grid: a press on the lane's empty space is that day, a
  * drag stretches it over the days on screen, and the release hands them to
- * `onCreate`. Escape abandons it. A press on a chip is the chip's.
+ * `onCreate`. Escape abandons it, and so do other days coming on screen.
+ * A press on a chip is the chip's.
  */
 export const useLaneDrag = ({
   days: strip,
@@ -63,6 +64,11 @@ export const useLaneDrag = ({
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
+
+  // The pressed day is of the days that were on screen: an arrow key that
+  // pages mid-draw would leave the pointer over days a week from it.
+  const firstShown = strip[visible.first]?.toString();
+  useEffect(() => abandon, [firstShown]);
 
   const dayAt = (lane: HTMLElement, clientX: number): Temporal.PlainDate | undefined => {
     const { left, width } = lane.getBoundingClientRect();

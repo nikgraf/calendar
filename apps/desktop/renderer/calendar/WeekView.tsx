@@ -705,6 +705,7 @@ export function WeekView({
                           <DraftBlock
                             box={box}
                             drag={drag}
+                            endsHere={draft.endUtc <= range.endUtc}
                             hourHeight={HOUR_HEIGHT}
                             key={box.id}
                             occurrence={draft}

@@ -20,6 +20,8 @@ import { type DraftOccurrence, useAwaitingReply } from '@calendar/app-state';
 import { createPortal } from 'react-dom';
 import {
   useCallback,
+  useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -257,6 +259,40 @@ function LaneDropIndicator({
 }
 
 /**
+ * The new event being drawn, with its days. Its row is the first one free
+ * on all of them, which a lane that scrolls can have out of sight: the lane
+ * scrolls to it. By hand, as `scrollIntoView` would move the strip sideways.
+ */
+function DrawnEvent({
+  drawn,
+  scrollerRef,
+  stripLength,
+}: {
+  drawn: DrawnSpan;
+  scrollerRef: RefObject<HTMLDivElement | null>;
+  stripLength: number;
+}) {
+  const { row } = drawn.span;
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller) {
+      const top = row * LANE_ROW_PX;
+      const lowest = top + LANE_ROW_PX + 4 - scroller.clientHeight;
+      scroller.scrollTop = Math.min(Math.max(scroller.scrollTop, lowest), top);
+    }
+  }, [row, scrollerRef]);
+  return (
+    <div
+      className="pointer-events-none absolute z-10 truncate rounded-event bg-selection px-1.5 text-[11px] leading-5 font-medium text-on-selection ring-2 ring-primary ring-inset"
+      data-testid="lane-selection"
+      style={laneSpanStyle(drawn.span, stripLength)}
+    >
+      {formatDays(drawn.days.first, drawn.days.last)}
+    </div>
+  );
+}
+
+/**
  * Packed all-day chips (events spanning days, one-day task and birthday
  * rows, today's folded backlog) over the strip. Always rendered, even
  * empty. Its height and its box of chips are the view's to write
@@ -356,6 +392,7 @@ export function AllDayLane({
   const tintOf = useTint();
   const awaitingReply = useAwaitingReply();
   const [openFold, setOpenFold] = useState<OpenFold | null>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   // Collapsed, `pageRows` is at most MAX_ALL_DAY_ROWS, never past `maxRows`.
   const scrolls = pageRows > maxRows;
   const showFold = (entry: FoldEntry, chip: HTMLElement) => {
@@ -402,6 +439,7 @@ export function AllDayLane({
         className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none]"
         data-testid="all-day-scroller"
         data-wheel-scroll
+        ref={scrollerRef}
       >
         <div className="relative overflow-hidden" ref={contentRef}>
           <div
@@ -564,13 +602,7 @@ export function AllDayLane({
               );
             })}
             {drawn ? (
-              <div
-                className="pointer-events-none absolute z-10 truncate rounded-event bg-selection px-1.5 text-[11px] leading-5 font-medium text-on-selection ring-2 ring-primary ring-inset"
-                data-testid="lane-selection"
-                style={laneSpanStyle(drawn.span, stripLength)}
-              >
-                {formatDays(drawn.days.first, drawn.days.last)}
-              </div>
+              <DrawnEvent drawn={drawn} scrollerRef={scrollerRef} stripLength={stripLength} />
             ) : null}
           </div>
         </div>

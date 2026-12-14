@@ -37,6 +37,11 @@ const allDay = (id: string, title: string) => {
   });
 };
 
+/** More all-day events than the lane shows at once. */
+const crowd = Array.from({ length: 22 }, (_, index) =>
+  allDay(`evt-crowd-${String(index + 1)}`, `Crowd ${String(index + 1)}`),
+);
+
 const seed = {
   accounts: [
     Account.make({
@@ -224,6 +229,25 @@ describe('Dragging a new event', () => {
     expect(await dates()).toEqual([first.day, first.day]);
   });
 
+  it('resizes an overnight draft where it ends', async () => {
+    const { cdp } = app;
+    await newAt(1, 22);
+    const next = await day(2);
+    await cdp.evaluate(($, day: string) => {
+      $.setValue('input[aria-label="End date"]', day);
+      $.setValue('input[aria-label="End time"]', '01:00');
+    }, next.day);
+    await cdp.waitUntil(($, draft: string) => $.count(draft) === 2, DRAFT);
+    await hourY(1);
+    // One edge, on the second day.
+    expect(await cdp.evaluate(($) => $.count('[data-testid="draft-resize"]'))).toBe(1);
+    const edge = await cdp.locate('[data-testid="draft-resize"]');
+    expect(Math.abs(edge.x - next.x)).toBeLessThan(next.width / 2);
+    await cdp.drag(edge, { x: edge.x, y: edge.y + HOUR_HEIGHT });
+    await cdp.waitUntil(($) => $.value('input[aria-label="End time"]') === '02:00');
+    expect(await times()).toEqual(['22:00', '02:00']);
+  });
+
   it('goes back on Escape, with its editor still open, and is not the next draft’s', async () => {
     const { cdp } = app;
     const at = await newAtTen(3);
@@ -292,6 +316,29 @@ describe('Dragging a new event', () => {
       .toMatchObject({ isAllDay: true, startDate: (await day(2)).day });
   });
 
+  it('gives up an all-day event being drawn when the week changes', async () => {
+    const { cdp } = app;
+    const [from, to] = [await day(1), await day(3)];
+    const y = await laneY();
+    await cdp.mouse('mousePressed', from.x, y);
+    await move({ x: from.x, y }, { x: to.x, y });
+    const drawn = await cdp.evaluate(($, drawn: string) => $.has(drawn), DRAWN);
+    const title = await cdp.evaluate(($) => $.text('h1'));
+    await cdp.send('Input.dispatchKeyEvent', {
+      code: 'ArrowRight',
+      key: 'ArrowRight',
+      type: 'keyDown',
+      windowsVirtualKeyCode: 39,
+    });
+    await cdp.waitUntil(($, title: string) => $.text('h1') !== title, title);
+    await cdp.mouse('mouseReleased', to.x, y);
+    await pause(300);
+    expect(drawn).toBe(true);
+    expect(await cdp.evaluate(editorOpen)).toBe(false);
+    await cdp.clickTestId('nav-prev');
+    await cdp.waitUntil(($, title: string) => $.text('h1') === title, title);
+  });
+
   it('opens a one-day event for a click, under a full column too', async () => {
     const { cdp } = app;
     const today = await cdp.locate('[data-testid="all-day-lane"] [title="Offsite"]');
@@ -300,5 +347,51 @@ describe('Dragging a new event', () => {
     await cdp.click(today.x, await laneY());
     await cdp.waitUntil(($, chip: string) => $.has(chip), CHIP);
     expect(await dates()).toEqual([iso, iso]);
+  });
+});
+
+describe('Drawing over a day with more than the lane shows', () => {
+  let app: App;
+  beforeAll(async () => {
+    app = await launchApp({ ...seed, events: crowd });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  it('keeps the new event in sight', async () => {
+    const { cdp } = app;
+    await cdp.locate('[title="Crowd 1"]');
+    const days = await cdp.waitForValue(week);
+    const now = new Date();
+    const iso = `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const today = days.findIndex((day) => day.day === iso);
+    // From the empty day beside today, onto today.
+    const from = days[today === 0 ? 1 : today - 1]!;
+    const to = days[today]!;
+    const y = await cdp.evaluate(($) => {
+      const box = $.el('[data-testid="all-day-scroller"]')!.getBoundingClientRect();
+      return Math.round(box.top + box.height / 2);
+    });
+    const shown = ($: PageKit, drawn: string) => {
+      const box = $.el(drawn)?.getBoundingClientRect();
+      const lane = $.el('[data-testid="all-day-scroller"]')!.getBoundingClientRect();
+      return box !== undefined && box.top >= lane.top && box.bottom <= lane.bottom;
+    };
+    await cdp.mouse('mousePressed', from.x, y);
+    await cdp.mouse('mouseMoved', from.x + 8, y);
+    await cdp.waitUntil(shown, DRAWN);
+    await cdp.mouse('mouseMoved', to.x, y);
+    await cdp.waitUntil(
+      ($, drawn: string, width: number) => $.el(drawn)!.getBoundingClientRect().width > 1.5 * width,
+      DRAWN,
+      from.width,
+    );
+    await pause(100);
+    const visible = await cdp.evaluate(shown, DRAWN);
+    await cdp.pressEscape();
+    await cdp.mouse('mouseReleased', to.x, y);
+    expect(visible).toBe(true);
+    expect(await cdp.evaluate(editorOpen)).toBe(false);
   });
 });
