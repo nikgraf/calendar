@@ -110,12 +110,10 @@ These choices still shape Solunivo. For how they work, see the
 - **Dragging on iOS** (2026-10-25, #216, #250). One gesture handles moving
   and resizing so two recognizers can't both take control. Use the preview's
   position for the drop, including after the grid scrolls.
-- **Drags across days on iOS** (2026-12-14, #471). A held new event moves with
-  the finger as a fixed hour. Dragging used to stretch it, which showed nothing
-  until the finger passed its end. Set the length in the editor. Events and
-  drafts move between visible days only, never to an offscreen day. A hold in
-  the all-day lane draws a multi-day event, over other chips too, because a
-  full lane has no free space. Open: dragging an existing all-day event.
+- **Drags across days on iOS** (2026-12-14, #471). Events and new all-day events
+  move between visible days only, never to an offscreen day. A hold in the
+  all-day lane draws a multi-day event, over other chips too, because a full
+  lane has no free space. Open: dragging an existing all-day event.
 - **A crowded day: rails, then overlap** (2026-12-11, #448, #449, replacing
   #400). In narrow columns, draw long events as lines with a horizontal title
   instead of rotating text. Pin the title while the event is in view. Overlap

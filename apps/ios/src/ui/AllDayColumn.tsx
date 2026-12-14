@@ -27,7 +27,7 @@ import {
   useStyles,
   useTheme,
 } from './theme.ts';
-import { LaneHold } from './NewEventDrafts.tsx';
+import { LaneHold } from './LaneDraft.tsx';
 import { ALL_DAY_ROW_HEIGHT } from './timelineLayout.ts';
 import type { LaneDraft } from './useLaneDraft.ts';
 import { type TaskDrag, useTaskDragGesture } from './useTaskDrag.ts';

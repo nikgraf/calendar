@@ -59,12 +59,11 @@ import Animated, {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { AllDayColumn } from './AllDayColumn.tsx';
 import { DayColumn } from './DayColumn.tsx';
-import { LaneDraftChip, LaneHold, SlotDraftBlock } from './NewEventDrafts.tsx';
+import { LaneDraftChip, LaneHold } from './LaneDraft.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme, zoneColor } from './theme.ts';
 import { useDayColumns } from './useDayColumns.ts';
 import { useEdgeScroll } from './useEdgeScroll.ts';
 import { useLaneDraft } from './useLaneDraft.ts';
-import { useSlotDraft } from './useSlotDraft.ts';
 import { useTaskDrag } from './useTaskDrag.ts';
 import { WeekStripCell } from './WeekStrip.tsx';
 import { ZoneCities } from './ZoneCities.tsx';
@@ -223,7 +222,7 @@ export function DayTimeline({
   onBirthdayPress: (birthday: BirthdayOccurrence) => void;
   /** Days drawn by holding in the all-day lane, first and last. */
   onCreateAllDay: (first: Temporal.PlainDate, last: Temporal.PlainDate) => void;
-  /** An hour placed by holding on empty timeline space. */
+  /** A slot drawn by holding on empty timeline space. */
   onCreateSlot: (
     date: Temporal.PlainDate,
     times: { readonly endTime: string; readonly startTime: string },
@@ -325,7 +324,7 @@ export function DayTimeline({
   const zoneCities = secondaryZones.length === 0 ? null : [timeZone, ...secondaryZones];
 
   const strip = useMemo(() => bufferedDays(days[0], days.length, buffer), [days, buffer]);
-  // What an event's drag, or a new event's, goes by to change days.
+  // What an event's drag, or a new all-day event's, goes by to change days.
   const containerX = useSharedValue(0);
   const columns = useDayColumns({
     buffer,
@@ -533,7 +532,6 @@ export function DayTimeline({
     strip,
     stripOffset,
   });
-  const slotDraft = useSlotDraft({ columns, edge: edgeScroll, onCreate: onCreateSlot, strip });
   const measureContainer = () => {
     containerRef.current?.measureInWindow((x, y, _width, height) => {
       setViewHeight(height);
@@ -874,7 +872,6 @@ export function DayTimeline({
                     taskDrag.gridIndicatorStyle,
                   ]}
                 />
-                <SlotDraftBlock compact={compact} draft={slotDraft} />
                 {strip.map((day, columnIndex) => {
                   const iso = day.toString();
                   return (
@@ -894,12 +891,12 @@ export function DayTimeline({
                       key={iso}
                       listColorOf={listColorOf}
                       onCommit={commitChange}
+                      onCreateSlot={onCreateSlot}
                       onEventPress={onEventPress}
                       onTaskPress={onTaskPress}
                       onToggleTask={onToggleTask}
                       secondaryZones={secondaryZones}
                       shaded={isShadedDay(shaded, day)}
-                      slotDraft={slotDraft}
                       taskDrag={taskDrag}
                       timedTasks={timedTasksByDay.get(iso) ?? []}
                       timeZone={timeZone}

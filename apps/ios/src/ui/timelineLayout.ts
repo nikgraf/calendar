@@ -13,10 +13,10 @@ export const EDGE_INSET = 8;
 /** One all-day chip row: a 20-pt chip plus the 4-pt gap below it. */
 export const ALL_DAY_ROW_HEIGHT = 24;
 
-export const pxToMinutes = (px: number): number => {
-  'worklet';
-  return (px / HOUR_HEIGHT) * 60;
-};
+export const pxToMinutes = (px: number): number => (px / HOUR_HEIGHT) * 60;
+
+/** Hold this long on empty space before a drag draws a new event instead of scrolling. */
+export const HOLD_TO_CREATE_MS = 300;
 
 /**
  * How far a finger may drift while a hold completes, the recognizer's own

@@ -9,7 +9,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-symbols', () => ({ SymbolView: 'SymbolView' }));
 vi.mock('react-native-gesture-handler', () => ({ GestureDetector: 'GestureDetector' }));
-vi.mock('./NewEventDrafts.tsx', () => ({ LaneHold: 'LaneHold' }));
+vi.mock('./LaneDraft.tsx', () => ({ LaneHold: 'LaneHold' }));
 vi.mock('./TaskCheck.tsx', () => ({ TaskCheck: 'TaskCheck' }));
 vi.mock('./useTaskDrag.ts', () => ({ useTaskDragGesture: () => ({}) }));
 vi.mock('./theme.ts', () => ({

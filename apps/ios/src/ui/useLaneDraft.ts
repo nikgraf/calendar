@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { usePanGesture } from 'react-native-gesture-handler';
 import { useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { HOLD_TO_CREATE_MS } from './timelineLayout.ts';
 import type { DayColumns } from './useDayColumns.ts';
-import { HOLD_TO_CREATE_MS } from './useSlotDraft.ts';
 
 /** The strip columns a new all-day event covers, both included. */
 export interface LaneDraftDays {

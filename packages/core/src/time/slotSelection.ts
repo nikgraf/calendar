@@ -52,27 +52,34 @@ export const slotFromDrag = (
   };
 };
 
-/** How long a slot a hold draws is: the length a new event opens with. */
-const HELD_SLOT_MINUTES = 60;
-
 /**
- * The slot a press-and-hold draws on a touch screen: an hour from the
- * quarter the finger touched down in, moved by the finger's travel since
- * then, in whole steps. It keeps its length as it moves; only the end of
- * the day cuts it, so a hold (or a drag) can still reach the last quarter.
- * The travel is rounded; what a finger drifts during the hold itself is the
- * caller's to leave out.
+ * The slot a press-and-hold selects on a touch screen. Holding shows a
+ * `defaultMinutes` slot from the quarter the finger touched down in (Apple
+ * Calendar's one-hour default); dragging while still holding only ever
+ * grows it: down past that slot's end moves the end to the finger, and a
+ * finger at least one `step` above the touch-down point moves the start to
+ * it. Nothing smaller than that changes the slot, so the few points a
+ * finger drifts during a hold (a minute is about one point on the phone)
+ * can neither shorten the default nor shift it by a quarter.
  */
 export const slotFromHold = (
   anchorMinute: number,
-  travelMinutes: number,
+  currentMinute: number,
   stepMinutes?: number,
+  defaultMinutes = 60,
 ): SlotRange => {
   'worklet';
   const step = stepMinutes ?? DRAG_SNAP_MINUTES;
-  const moved = Math.floor(anchorMinute / step) * step + Math.round(travelMinutes / step) * step;
-  const startMinute = Math.min(Math.max(moved, 0), DAY_MINUTES - step);
-  return { endMinute: Math.min(startMinute + HELD_SLOT_MINUTES, DAY_MINUTES), startMinute };
+  const lastStart = DAY_MINUTES - step;
+  const anchorStart = Math.min(Math.max(Math.floor(anchorMinute / step) * step, 0), lastStart);
+  const defaultEnd = Math.min(anchorStart + defaultMinutes, DAY_MINUTES);
+  const pointerEnd = Math.min(Math.ceil(currentMinute / step) * step, DAY_MINUTES);
+  const pointerStart = Math.max(Math.floor(currentMinute / step) * step, 0);
+  return {
+    endMinute: Math.max(defaultEnd, pointerEnd),
+    startMinute:
+      currentMinute <= anchorMinute - step ? Math.min(anchorStart, pointerStart) : anchorStart,
+  };
 };
 
 const clock = (minute: number): string => {
