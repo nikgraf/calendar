@@ -35,7 +35,7 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 ## Expo, Metro and the dev client
 
 1. **Wrong JS or flags:** start Metro with `pnpm --filter @calendar/ios start --clear` and the intended `EXPO_PUBLIC_*` values. They are embedded at bundle time. `CI=1` disables watching. Relaunch after restarting Metro. The repacked CI app never reads Metro.
-2. **Missing module or crash at bundle load:** run `pnpm --filter @calendar/ios check:devclient`. Install the [matching build](distribution.md#simulator-dev-client). For local builds, install pods after adding a native module.
+2. **Missing module or crash at bundle load:** run `pnpm --filter @calendar/ios check:devclient`. Install the [matching build](distribution.md#simulator-dev-client) with `pnpm ios:devclient`. For local builds, install pods after adding a native module.
 3. **No logs:** Metro shows `console.log` and `console.warn` from development bundles, not the Effect logger or production bundles. Use the [simulator probes](../.agents/skills/ios-simulator/PROBES.md) for native logs.
 4. **Crash before JS starts:** check the iOS 27 scene lifecycle. A normal scene starts React Native. `solunivo-background-launch` starts a headless host for a launch without a scene. The simulator does not run `BGTaskScheduler` like a phone.
 
