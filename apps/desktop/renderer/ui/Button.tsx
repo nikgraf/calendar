@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { CONTROL_CLASS } from './buttonStyles.ts';
 
 export type ButtonVariant = 'danger' | 'destructive' | 'primary' | 'secondary';
@@ -33,6 +33,7 @@ export function Button({
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
   readonly children: ReactNode;
+  readonly ref?: Ref<HTMLButtonElement>;
   readonly size?: keyof typeof SIZE;
   /** A form's submit button; everything else is a plain button. */
   readonly submit?: boolean;

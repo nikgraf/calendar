@@ -2,6 +2,7 @@ import { searchTimeZones, type TimeZoneMatch, zoneSlug } from '@calendar/core';
 import { useState } from 'react';
 import { revealOption, SuggestionList } from './calendar/SuggestionList.tsx';
 import { Button } from './ui/Button.tsx';
+import { FIELD_CLASS } from './ui/fieldStyles.ts';
 
 const LIST_ID = 'time-zone-options';
 
@@ -37,7 +38,7 @@ export function TimeZonePicker({
             aria-expanded={matches.length > 0}
             aria-label="Search time zones"
             autoFocus
-            className="w-full rounded-lg border border-hairline bg-surface px-3 py-1.5 text-sm"
+            className={FIELD_CLASS}
             onChange={(change) => {
               setQuery(change.target.value);
               setHighlight(0);

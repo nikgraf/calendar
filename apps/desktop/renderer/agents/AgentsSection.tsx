@@ -30,8 +30,10 @@ import { type AgentAction, agentActionQuestion } from './agentActions.ts';
 import { CommandLinkLine } from './CommandLinkLine.tsx';
 import { useAgentsLoad } from './useAgentsState.ts';
 import { TEXT_LINK_CLASS } from '../ui/buttonStyles.ts';
+import { FIELD_CLASS } from '../ui/fieldStyles.ts';
 
-const SELECT = 'w-44 shrink-0 rounded-md border border-hairline bg-surface px-1.5 py-1 text-xs';
+const SELECT =
+  'w-44 shrink-0 rounded-md bg-fill px-1.5 py-1 text-xs outline-none focus:ring-2 focus:ring-focus';
 const DEFAULT = '__default__';
 
 const shortPath = (path: string): string => path.replace(/^\/Users\/[^/]+/, '~');
@@ -507,7 +509,7 @@ export function AgentsSection() {
       >
         <input
           aria-label="Agent name"
-          className="w-full rounded-lg border border-hairline bg-surface px-3 py-1.5 text-sm"
+          className={FIELD_CLASS}
           data-testid="agent-name"
           maxLength={60}
           onChange={(event) => setName(event.target.value)}

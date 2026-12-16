@@ -18,6 +18,7 @@ import {
 import { ConflictActions } from '../ConflictBanner.tsx';
 import { UpdateCard } from './UpdateCard.tsx';
 import { Button } from '../../ui/Button.tsx';
+import { CONTROL_CLASS } from '../../ui/buttonStyles.ts';
 
 /** One field of a change: what it was (struck through) and what it becomes. */
 interface DetailLine {
@@ -160,7 +161,7 @@ export function SyncFooter({ onManageAccounts }: { onManageAccounts: () => void 
       <div className="flex h-11 items-center justify-between gap-2 pr-2 pl-4">
         {ops.length > 0 ? (
           <button
-            className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-warning"
+            className={`-ml-2 flex h-6 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-warning ${CONTROL_CLASS}`}
             onClick={() => setOpen((current) => !current)}
             type="button"
           >

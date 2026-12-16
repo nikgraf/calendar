@@ -36,7 +36,6 @@ import { assistantFieldCopy } from '../../ai/assistantModel.ts';
 import { desktopSpeech } from '../../ai/desktopSpeech.ts';
 import { requestCodeImport } from '../../settingsCode/codeImportRequests.ts';
 import { Button } from '../../ui/Button.tsx';
-import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
 import { ArrowUpIcon, EqualCircleIcon, SparkleIcon, SpinnerIcon } from '../../ui/icons.tsx';
 import {
   captureSourceOf,
@@ -310,7 +309,7 @@ export function AssistantView({
   // "What can I say?": the guide in the conversation's place, until a
   // phrase is on its way or an example is picked.
   const [guide, setGuide] = useState(false);
-  // Back goes back to the link it came from, once the empty conversation is there again.
+  // Back goes back to the button it came from, once the empty conversation is there again.
   const guideLink = useRef<HTMLButtonElement>(null);
   const backToLink = useRef(false);
   useEffect(() => {
@@ -395,15 +394,15 @@ export function AssistantView({
               {banner === undefined || banner === null ? (
                 <GuideChips disabled={!quick.canSay} names={names} onPick={pick} />
               ) : null}
-              <button
-                className={`mt-3 text-sm ${TEXT_LINK_CLASS}`}
+              <Button
+                className="mt-3"
                 data-testid="assistant-guide-open"
                 onClick={() => setGuide(true)}
                 ref={guideLink}
-                type="button"
+                size="sm"
               >
                 What can I say?
-              </button>
+              </Button>
             </div>
           ) : null}
           {assistant === 'saved' && steps.at > 0 ? (
