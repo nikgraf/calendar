@@ -16,7 +16,7 @@ const SIZE = {
 
 /**
  * One choice among a few, drawn as a soft-filled track with the chosen
- * segment lifted onto a surface — the view switcher, Event/Task, "Apply
+ * segment on the control face (ui/buttonStyles.ts) — the view switcher, Event/Task, "Apply
  * to", Add/Find, priority. A radiogroup for assistive tech; `label` names
  * it.
  */

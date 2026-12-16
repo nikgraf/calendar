@@ -14,14 +14,15 @@ const RAW_PALETTE =
   /-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)\b|\b(?:bg|text|border|ring|outline|fill|stroke|from|via|to|divide|decoration|caret)-white\b/;
 
 /**
- * A text action that draws its own hover underline (`text-primary
- * hover:underline`, the look before the shared ones): since `primary` is
- * the text's own charcoal, that reads as plain text until hovered. The
- * link and action looks in `ui/buttonStyles.ts` add the missing cue. A
- * bare `text-primary` button still passes; this only keeps the old idiom
- * from coming back.
+ * An action drawn as text that underlines under the pointer
+ * (`text-primary hover:underline`): since `primary` is the text's own
+ * charcoal, it reads as plain text until hovered. An action is a `Button`
+ * (ui/Button.tsx), which always has a face; the one text link, inside a
+ * sentence, is underlined all the time (`TEXT_LINK_CLASS`). A bare
+ * `text-primary` button still passes; this only keeps the old idiom from
+ * coming back.
  */
-const OWN_TEXT_ACTION = /\bhover:underline\b/;
+const HOVER_ONLY_UNDERLINE = /\bhover:underline\b/;
 
 const sources = (): ReadonlyArray<string> =>
   readdirSync(import.meta.dirname, { encoding: 'utf8', recursive: true }).filter(
@@ -44,9 +45,8 @@ describe('renderer colors', () => {
   });
 });
 
-describe('renderer text actions', () => {
-  it('leave hover underlines to the shared link and action looks', () => {
-    const paths = sources().filter((path) => path !== join('ui', 'buttonStyles.ts'));
-    expect(linesMatching(OWN_TEXT_ACTION, paths)).toEqual([]);
+describe('renderer actions', () => {
+  it('are never text that underlines only under the pointer', () => {
+    expect(linesMatching(HOVER_ONLY_UNDERLINE, sources())).toEqual([]);
   });
 });
