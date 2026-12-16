@@ -57,3 +57,36 @@ export const countAppleChangedOccurrences = (
       ).length,
   );
 };
+
+/**
+ * Whether any occurrence of a series was changed on its own, from four
+ * years before its first slot (EventKit finds a moved occurrence where it
+ * sits now, also before the first) through the four years after
+ * `throughUtc` (today, or the edited slot when later), read four years at
+ * a time: what refuses a
+ * series-wide switch between timed and all-day, which EventKit would
+ * draw such an occurrence twice for. A long series is not cut at its
+ * first four years, as the preview count is. Stops at the first found.
+ */
+export const hasAppleChangedOccurrence = (
+  client: Pick<AppleCalendarClientShape, 'events'>,
+  first: AppleEventJson,
+  throughUtc: number,
+): Effect.Effect<boolean, AppleCalendarError> =>
+  Effect.gen(function* () {
+    for (
+      let from = (first.occurrenceStartUtc ?? first.startUtc) - MODIFIED_WINDOW_MS;
+      from <= throughUtc;
+      from += MODIFIED_WINDOW_MS
+    ) {
+      const events = yield* client.events({ endUtc: from + MODIFIED_WINDOW_MS, startUtc: from });
+      if (
+        events.some(
+          (event) => event.id === first.id && event.isDetached && event.status !== 'cancelled',
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  });

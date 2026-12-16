@@ -149,8 +149,11 @@ still covers those slots, discard the new series to avoid duplicates. When a
 rule or start changes, [hold displaced exceptions](../packages/sync/src/takenExceptions.ts)
 for undo. Google cancels them itself. Do not queue extra deletes.
 
-Do not switch an existing series between timed and all-day. Move an all-day
-series one occurrence at a time. Local expansion skips nonexistent spring
+A series switches between timed and all-day on the days it has, in its own
+zone, with its rule's end rewritten ([kindSwitch](../packages/core/src/recurrence/kindSwitch.ts)).
+Google cancels every exception then, so they are held for undo like a new
+start. A rule naming dates or hours of its own, or a timed series whose days
+in its zone differ from the user's, switches one occurrence at a time. Move an all-day series one occurrence at a time. Local expansion skips nonexistent spring
 hours and uses the earlier instant for repeated hours. Google behavior for the
 skipped hour has not been verified.
 

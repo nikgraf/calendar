@@ -372,8 +372,15 @@ export const useEventMaster = (
    * there will be.
    */
   readonly answered: boolean;
+  /**
+   * The series' own kind: an occurrence switched on its own can be the
+   * other one. Undefined until read.
+   */
+  readonly isAllDay: boolean | undefined;
   readonly loaded: boolean;
   readonly recurrence: ReadonlyArray<string> | undefined;
+  /** The series' zone: a timed one's days are read there. */
+  readonly startTimeZone: string | undefined;
   /** The series' first start: a "following" edit from there is a series edit. */
   readonly startUtc: number | undefined;
 } => {
@@ -383,19 +390,30 @@ export const useEventMaster = (
   if (key === '') {
     return {
       answered: true,
+      isAllDay: event?.isAllDay,
       loaded: true,
       recurrence: event?.recurrence,
+      startTimeZone: event?.startTimeZone,
       startUtc: event?.startUtc,
     };
   }
   return AsyncResult.isSuccess(result)
     ? {
         answered: true,
+        isAllDay: result.value?.isAllDay,
         loaded: result.value !== null,
         recurrence: result.value?.recurrence,
+        startTimeZone: result.value?.startTimeZone,
         startUtc: result.value?.startUtc,
       }
-    : { answered: false, loaded: false, recurrence: undefined, startUtc: undefined };
+    : {
+        answered: false,
+        isAllDay: undefined,
+        loaded: false,
+        recurrence: undefined,
+        startTimeZone: undefined,
+        startUtc: undefined,
+      };
 };
 
 /**

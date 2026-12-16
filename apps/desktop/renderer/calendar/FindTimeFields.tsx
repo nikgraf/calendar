@@ -44,10 +44,6 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
     timeZone: model.timeZone,
   });
 
-  // An all-day series keeps its kind: no slot could be applied.
-  if (model.isAllDay && !model.canSwitchAllDay) {
-    return null;
-  }
   if (!finder.open) {
     return (
       <div>

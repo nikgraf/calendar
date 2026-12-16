@@ -59,16 +59,25 @@ export class RecurringSplitUnsupportedError extends Schema.TaggedError<
 }
 
 /**
- * A repeating event keeps its kind: Google keys a series' occurrences and
- * exceptions by a date or a date-time to match it, so an edit cannot
- * switch the series, or one occurrence, between timed and all-day. The
- * agent gateway refuses the same edit before it gets here.
+ * A series that cannot switch between timed and all-day as a whole (or
+ * from an occurrence on): its rule names dates or hours of its own
+ * (`switchesKindAsWhole`), or, in Apple Calendar, some occurrence was
+ * changed on its own (EventKit switches it too but leaves it off its
+ * slot). One occurrence can still switch. The agent gateway passes the
+ * message on.
  */
 export class RecurringAllDaySwitchError extends Schema.TaggedError<
   RecurringAllDaySwitchError,
   { readonly brand: unique symbol }
->()('RecurringAllDaySwitchError', { eventId: Schema.String }) {
-  override readonly message = 'A repeating event cannot switch between all-day and timed.';
+>()('RecurringAllDaySwitchError', {
+  eventId: Schema.String,
+  reason: Schema.Literals(['changedOccurrences', 'ruleDatesOrHours']),
+}) {
+  override get message(): string {
+    return this.reason === 'changedOccurrences'
+      ? 'Some occurrences of this repeating event were changed on their own, so Apple Calendar can’t switch it between all-day and timed as a whole. Choose “This event”.'
+      : 'This repeating event’s rule names dates or hours of its own, so it can’t switch between all-day and timed as a whole. Choose “This event”.';
+  }
 }
 
 /**
@@ -225,6 +234,8 @@ export interface UpdateEventParams {
     /** Full replacement (see UpdateEventChanges): undefined leaves the reminders alone. */
     readonly reminders?: EventReminders | undefined;
     readonly startDate?: string | undefined;
+    /** The zone a timed start is read in (see UpdateEventChanges). */
+    readonly startTimeZone?: string | undefined;
     readonly startUtc?: number | undefined;
     readonly title?: string | undefined;
   };

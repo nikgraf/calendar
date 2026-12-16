@@ -42,7 +42,6 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
     canInvite,
     canMoveCalendar,
     canRsvp,
-    canSwitchAllDay,
     date,
     description,
     endDate,
@@ -157,11 +156,9 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
         <label
           className="-mx-1 flex items-center gap-2 rounded-control px-1 text-sm"
           ref={allDayFlash}
-          title={canSwitchAllDay ? undefined : 'A repeating event stays timed or all-day'}
         >
           <input
             checked={isAllDay}
-            disabled={!canSwitchAllDay}
             onChange={(changeEvent) => setIsAllDay(changeEvent.target.checked)}
             type="checkbox"
           />

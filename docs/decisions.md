@@ -137,6 +137,15 @@ These choices still shape Solunivo. For how they work, see the
 - **All-day events** (2026-12-11, #456). Size the all-day area for the visible
   dates. Adjust the scroll position as its height changes so the same hour
   stays under the user's finger.
+- **A repeating event switches between all-day and timed** (2026-12-16, #473).
+  One occurrence or the series. A series keeps its days in its own zone, so
+  its rule stays true, and its end is rewritten (no provider retypes `UNTIL`).
+  Google drops changed occurrences on a series switch, so the editor asks
+  first. One occurrence at a time: rules with listed dates or hours, timed
+  series whose days differ from the user's, and Apple series with changed
+  occurrences (EventKit duplicates them). Rejected: moving the days along,
+  re-creating dropped changes. Open: Apple on macOS, iCloud and Exchange is
+  unprobed; Repeat still says "Does not repeat" for rules it can't show.
 - **Month view** (2026-12-12, #457, #459). Scroll through weeks instead of
   paging between months. On iPhone, show titles and a count of hidden events.
   Tap a day to see its events instead of aiming at a tiny title.

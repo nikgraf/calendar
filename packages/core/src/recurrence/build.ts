@@ -61,7 +61,7 @@ export const buildRecurrenceRule = (
 };
 
 /** The last second of `date` in `timeZone`, as `YYYYMMDDTHHMMSSZ`. */
-const endOfDayUtc = (date: string, timeZone: string): string =>
+export const endOfDayUtc = (date: string, timeZone: string): string =>
   compactUtc(
     Temporal.PlainDate.from(date).add({ days: 1 }).toZonedDateTime({ timeZone }).epochMilliseconds -
       1000,
