@@ -2116,7 +2116,7 @@ describe('an exception of a series whose delete waits', () => {
   );
 });
 
-describe('EventMutations: a series keeps its kind', () => {
+describe('EventMutations: switching a series between timed and all-day', () => {
   /** The July 4 occurrence as the editor sends it after the all-day switch. */
   const allDayTimes = {
     endDate: '2026-07-05',
@@ -2126,19 +2126,199 @@ describe('EventMutations: a series keeps its kind', () => {
     startUtc: plainDateToUtcMs('2026-07-04'),
   };
 
-  it.effect('refuses to switch an occurrence or the series between timed and all-day', () =>
+  it.effect('switches one occurrence: its exception keeps the timed slot’s id', () =>
     Effect.gen(function* () {
       yield* seedMaster;
-      const mutations = yield* EventMutations;
-      for (const scope of ['instance', 'following', 'series'] as const) {
+      yield* (yield* EventMutations).updateRecurring({
+        ...target,
+        changes: allDayTimes,
+        scope: 'instance',
+      });
+      const exception = yield* rowOf(instanceId);
+      expect(exception).toMatchObject({
+        endDate: '2026-07-05',
+        isAllDay: true,
+        originalStartUtc: occurrence,
+        recurringEventId: 'master1',
+        startDate: '2026-07-04',
+      });
+      expect(yield* rowOf('master1')).toEqual(master);
+      const ops = yield* listOps;
+      expect(ops.map((op) => `${op.kind}:${op.eventId}`)).toEqual([`update:${instanceId}`]);
+      expect(ops[0]!.payload?.isAllDay).toBe(true);
+
+      // And back: a timed exception carries no dates.
+      yield* (yield* EventMutations).updateRecurring({
+        ...target,
+        changes: {
+          endUtc: Date.parse('2026-07-04T15:00:00Z'),
+          isAllDay: false,
+          startTimeZone: 'UTC',
+          startUtc: Date.parse('2026-07-04T14:00:00Z'),
+        },
+        scope: 'instance',
+      });
+      expect(yield* rowOf(instanceId)).toMatchObject({
+        endDate: undefined,
+        isAllDay: false,
+        startDate: undefined,
+        startUtc: Date.parse('2026-07-04T14:00:00Z'),
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('switches the series on its own days and drops every exception', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      const events = yield* EventRepo;
+      // A series at midnight UTC: its July 3 slot is the same instant as
+      // the all-day July 3, and Google still cancels the exception.
+      const midnight = EventRecord.make({
+        ...master,
+        endUtc: Date.parse('2026-07-01T01:00:00Z'),
+        id: 'mid1',
+        recurrence: ['RRULE:FREQ=DAILY;UNTIL=20260710T235959Z'],
+        startUtc: Date.parse('2026-07-01T00:00:00Z'),
+      });
+      const renamed = EventRecord.make({
+        ...midnight,
+        endUtc: Date.parse('2026-07-03T01:00:00Z'),
+        etag: '"e-1"',
+        id: 'mid1_20260703T000000Z',
+        originalStartUtc: Date.parse('2026-07-03T00:00:00Z'),
+        recurrence: undefined,
+        recurringEventId: 'mid1',
+        startUtc: Date.parse('2026-07-03T00:00:00Z'),
+        title: 'Renamed',
+      });
+      yield* events.upsertMany([midnight, renamed]);
+      yield* (yield* EventMutations).updateRecurring({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: allDayTimes,
+        masterId: 'mid1',
+        originalStartUtc: Date.parse('2026-07-04T00:00:00Z'),
+        scope: 'series',
+      });
+      expect(yield* rowOf('mid1')).toMatchObject({
+        endDate: '2026-07-02',
+        isAllDay: true,
+        recurrence: ['RRULE:FREQ=DAILY;UNTIL=20260710'],
+        startDate: '2026-07-01',
+        startTimeZone: undefined,
+        startUtc: plainDateToUtcMs('2026-07-01'),
+      });
+      expect(yield* events.listOverrides('acc-1', 'cal-1', 'mid1')).toEqual([]);
+      const [op] = yield* listOps;
+      expect(op).toMatchObject({ dropsFrom: 0, eventId: 'mid1', kind: 'update' });
+      expect(op!.beforeOverrides?.map((copy) => copy.id)).toEqual(['mid1_20260703T000000Z']);
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('turns an all-day series timed at the picked time, its end on its last day', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      const events = yield* EventRepo;
+      yield* events.upsertMany([
+        EventRecord.make({
+          ...master,
+          endDate: '2026-07-02',
+          endUtc: plainDateToUtcMs('2026-07-02'),
+          id: 'allday1',
+          isAllDay: true,
+          recurrence: ['RRULE:FREQ=DAILY;UNTIL=20260710'],
+          startDate: '2026-07-01',
+          startTimeZone: undefined,
+          startUtc: plainDateToUtcMs('2026-07-01'),
+        }),
+      ]);
+      // 20:00–21:00 in Los Angeles on July 4 (03:00Z the next day).
+      yield* (yield* EventMutations).updateRecurring({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: {
+          endUtc: Date.parse('2026-07-05T04:00:00Z'),
+          isAllDay: false,
+          startTimeZone: 'America/Los_Angeles',
+          startUtc: Date.parse('2026-07-05T03:00:00Z'),
+        },
+        masterId: 'allday1',
+        originalStartUtc: plainDateToUtcMs('2026-07-04'),
+        scope: 'series',
+      });
+      expect(yield* rowOf('allday1')).toMatchObject({
+        endDate: undefined,
+        endUtc: Date.parse('2026-07-02T04:00:00Z'),
+        isAllDay: false,
+        // July 10's evening occurrence is still before the bound.
+        recurrence: ['RRULE:FREQ=DAILY;UNTIL=20260711T065959Z'],
+        startDate: undefined,
+        startTimeZone: 'America/Los_Angeles',
+        startUtc: Date.parse('2026-07-02T03:00:00Z'),
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('starts an all-day half on the occurrence’s day for this and following', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      yield* (yield* EventMutations).updateRecurring({
+        ...target,
+        changes: allDayTimes,
+        scope: 'following',
+      });
+      expect((yield* rowOf('master1'))!.recurrence).toEqual([
+        'RRULE:FREQ=DAILY;UNTIL=20260704T085959Z',
+      ]);
+      const window = yield* (yield* EventRepo).getWindow(0, plainDateToUtcMs('2030-01-01'));
+      const half = window.masters.find((event) => event.id !== 'master1');
+      expect(half).toMatchObject({
+        endDate: '2026-07-05',
+        isAllDay: true,
+        recurrence: ['RRULE:FREQ=DAILY;COUNT=7'],
+        startDate: '2026-07-04',
+        startUtc: plainDateToUtcMs('2026-07-04'),
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('makes the occurrence a single all-day event when the half repeats no more', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      yield* (yield* EventMutations).updateRecurring({
+        ...target,
+        changes: { ...allDayTimes, recurrence: null },
+        scope: 'following',
+      });
+      const window = yield* (yield* EventRepo).getWindow(0, plainDateToUtcMs('2030-01-01'));
+      const single = [...window.masters, ...window.singles].find((event) => event.id !== 'master1');
+      expect(single).toMatchObject({
+        endDate: '2026-07-05',
+        endUtc: plainDateToUtcMs('2026-07-05'),
+        isAllDay: true,
+        recurrence: undefined,
+        startDate: '2026-07-04',
+        startUtc: plainDateToUtcMs('2026-07-04'),
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('refuses to switch a series whose rule lists dates of its own', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      const events = yield* EventRepo;
+      const listed = EventRecord.make({
+        ...master,
+        recurrence: ['RRULE:FREQ=DAILY;COUNT=10', 'EXDATE:20260703T090000Z'],
+      });
+      yield* events.upsertMany([listed]);
+      for (const scope of ['following', 'series'] as const) {
         const error = yield* Effect.flip(
-          mutations.updateRecurring({ ...target, changes: allDayTimes, scope }),
+          (yield* EventMutations).updateRecurring({ ...target, changes: allDayTimes, scope }),
         );
         expect(error._tag).toBe('RecurringAllDaySwitchError');
       }
-      const events = yield* EventRepo;
-      expect(yield* events.getById('acc-1', 'cal-1', 'master1')).toEqual(master);
-      expect(yield* events.getById('acc-1', 'cal-1', instanceId)).toBeNull();
+      expect(yield* rowOf('master1')).toEqual(listed);
       expect(yield* listOps).toEqual([]);
     }).pipe(Effect.provide(testLayer)),
   );

@@ -107,6 +107,12 @@ export const UpdateEventChanges = Schema.Struct({
    */
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
+  /**
+   * The zone a timed start's wall clock is read in (IANA). It rides with
+   * the times; what a repeating series turning timed keeps its time of day
+   * in across DST.
+   */
+  startTimeZone: Schema.optional(Schema.String),
   startUtc: Schema.optional(Schema.Finite),
   title: Schema.optional(Schema.String),
 });

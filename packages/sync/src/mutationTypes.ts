@@ -225,6 +225,8 @@ export interface UpdateEventParams {
     /** Full replacement (see UpdateEventChanges): undefined leaves the reminders alone. */
     readonly reminders?: EventReminders | undefined;
     readonly startDate?: string | undefined;
+    /** The zone a timed start is read in (see UpdateEventChanges). */
+    readonly startTimeZone?: string | undefined;
     readonly startUtc?: number | undefined;
     readonly title?: string | undefined;
   };

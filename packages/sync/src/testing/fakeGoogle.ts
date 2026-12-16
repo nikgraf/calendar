@@ -1257,8 +1257,8 @@ export class FakeGoogle {
    * a title, description or location the PATCH changed is copied onto
    * them, their own values included, while a field sent with its old
    * value leaves theirs alone; and the series it leaves (its rule, its
-   * start) keeps an exception whose slot it still draws as it was, moved
-   * or cancelled, and cancels the others.
+   * start, its kind) keeps an exception whose slot it still draws as it
+   * was, moved or cancelled, and cancels the others.
    */
   private patchExceptions(calendarId: string, before: GcalEvent, after: GcalEvent): void {
     const exceptions = this.exceptionsOf(calendarId, after.id);
@@ -1277,16 +1277,23 @@ export class FakeGoogle {
     // exception, a cancelled one's day comes back; its end alone moved,
     // it keeps them).
     const cleared = !after.recurrence?.length;
+    // A series that switched between timed and all-day names its slots
+    // the other way (by date, or by instant): it draws none of the old
+    // ones and cancels every exception, a cancelled one's day coming back,
+    // and the tombstones it lists carry no originalStartTime (verified
+    // live 2026-12-16, both ways, and back again).
+    const switched = (after.start?.date !== undefined) !== (before.start?.date !== undefined);
     for (const exception of exceptions) {
       const tombstone = {
         id: exception.id,
-        originalStartTime: exception.originalStartTime,
+        ...(switched ? {} : { originalStartTime: exception.originalStartTime }),
         recurringEventId: after.id,
         status: 'cancelled',
         updated,
       };
       const slot = timeMs(exception.originalStartTime);
-      const drawn = !cleared && slot !== undefined && this.draws(calendarId, after, slot);
+      const drawn =
+        !cleared && !switched && slot !== undefined && this.draws(calendarId, after, slot);
       const wasDrawn = slot !== undefined && this.draws(calendarId, before, slot);
       if (!drawn) {
         this.putEvent(calendarId, tombstone);
