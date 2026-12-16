@@ -19,7 +19,7 @@ const SIZE = {
 
 /**
  * A text button, always drawn as one: the filled ink action of a surface
- * (`primary`), every other action on the light face with the fine edge
+ * (`primary`), every other action on the control face with the fine edge
  * (`secondary`), one that offers to remove something in red on that face
  * (`danger`), and the red fill that confirms a removal already asked
  * about (`destructive`). Always `type="button"` unless told otherwise.

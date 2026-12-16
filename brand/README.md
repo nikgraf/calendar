@@ -47,8 +47,8 @@ plum for the identity. Use `primary` for actions.
 On the Mac every action is a button with a shape: one `primary` fill per
 surface, and every other action on the `control` face with a fine edge. Only
 an underlined link inside a sentence, a toolbar icon and a row of a menu go
-without one. A field is the opposite of a button: a `fill` darker than its
-ground, with no edge. On iOS use semibold for standalone actions.
+without one. A field is `fill`, a tone off its ground, and never has an
+edge. On iOS use semibold for standalone actions.
 
 - Aim for at least 4.5:1 contrast for normal text and 3:1 for focus rings and essential borders. Pair color with labels or another visible state cue.
 - Use [Inter](fonts/) with tabular numbers for dates and times. Keep its [license](fonts/LICENSE.txt) when redistributing it. See the tokens for type, spacing and radii.

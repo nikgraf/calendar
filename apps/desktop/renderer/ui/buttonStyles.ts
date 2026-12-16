@@ -1,9 +1,11 @@
 /**
  * The face every button but the main one is drawn on, and with it the
- * segmented control's thumb and a chip inside a field: lighter than the
- * ground, with the fine edge (App.css). A field is the opposite, a fill
- * darker than its ground with no edge (ui/fieldStyles.ts), so the two
- * are told apart by tone.
+ * segmented control's thumb and a chip inside a field: `control`, the
+ * lightest tone of the appearance, always with the fine edge (App.css).
+ * On a white ground the face is the ground's own white and the edge
+ * alone marks it. A field is `fill`, a tone off its ground, and never
+ * has an edge (ui/fieldStyles.ts): the edge and the tone tell the two
+ * apart.
  */
 export const CONTROL_FACE_CLASS = 'bg-control shadow-edge';
 
