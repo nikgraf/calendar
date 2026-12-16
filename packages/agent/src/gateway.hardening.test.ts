@@ -457,6 +457,38 @@ describe('recurring events', () => {
     }).pipe(Effect.provide(world.layer));
   });
 
+  it.effect('a series switches on the day the user sees, not its own zone’s', () => {
+    // Review (Opus): the agent read the day in the series' zone, the
+    // editor in the user's, so the two refused each other's day.
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const agent = writer();
+      // 15:00 UTC is midnight in Tokyo: there each occurrence is a day later.
+      yield* (yield* EventRepo).upsertMany([
+        EventRecord.make({ ...(yield* master), startTimeZone: 'Asia/Tokyo' }),
+      ]);
+      const next = refs.occurrence('work', 'weekly', slot + 7 * DAY);
+      expect(
+        yield* failureOf(
+          callTool(agent, 'update_event', {
+            ref: next,
+            scope: 'series',
+            startDate: utcMsToPlainDate(slot + 8 * DAY),
+          }),
+        ),
+      ).toMatchObject({
+        _tag: 'InvalidInput',
+        message: expect.stringMatching(/on the days it has/u),
+      });
+      yield* callTool(agent, 'update_event', {
+        ref: next,
+        scope: 'series',
+        startDate: utcMsToPlainDate(slot + 7 * DAY),
+      });
+      expect((yield* master).isAllDay).toBe(true);
+    }).pipe(Effect.provide(world.layer));
+  });
+
   it.effect(
     'a series that lists dates switches one occurrence at a time, refused before approval',
     () => {
@@ -560,6 +592,35 @@ describe('recurring events', () => {
           );
         }
         expect(world.apple.state.series.has('ek-dentist')).toBe(true);
+      }).pipe(Effect.provide(world.layer));
+    },
+  );
+
+  it.effect(
+    'Apple: a series with a changed occurrence switches one at a time, refused before approval',
+    () => {
+      // Review (Opus): EventKit's refusal came after the user approved.
+      const world = makeWorld({ appleEvents: [appleDailySeries] });
+      return Effect.gen(function* () {
+        const agent = writer();
+        const day2 = appleSeriesStart + DAY;
+        yield* callTool(agent, 'update_event', {
+          ref: refs.occurrence('ek-home', 'ek-walk', day2, APPLE_CALENDAR_ACCOUNT_ID),
+          title: 'Late walk',
+        });
+        const day3 = refs.occurrence('ek-home', 'ek-walk', day2 + DAY, APPLE_CALENDAR_ACCOUNT_ID);
+        expect(
+          yield* failureOf(
+            callTool(agent, 'update_event', {
+              ref: day3,
+              scope: 'series',
+              startDate: utcMsToPlainDate(day2 + DAY),
+            }),
+          ),
+        ).toMatchObject({
+          _tag: 'InvalidInput',
+          message: expect.stringMatching(/changed on their own.*scope "instance"/u),
+        });
       }).pipe(Effect.provide(world.layer));
     },
   );

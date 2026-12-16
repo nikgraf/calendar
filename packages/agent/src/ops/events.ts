@@ -191,12 +191,13 @@ export const planCreateEvent = (
 
 /**
  * Whether new times of the other kind keep an occurrence on the day it
- * has: its date in its own zone (the series' days are read there).
+ * has, as the user sees it (`timeZone`), the day the editor holds too.
+ * The series then keeps its days in its own zone (`kindSwitchedSeries`).
  */
 const keepsDay = (times: EventTimes, base: ExistingTimes, timeZone: string): boolean =>
   times.isAllDay
-    ? times.startDate === dayIn(base.startUtc, base.startTimeZone ?? timeZone)
-    : dayIn(times.startUtc, times.startTimeZone) === base.startDate;
+    ? times.startDate === dayIn(base.startUtc, timeZone)
+    : dayIn(times.startUtc, timeZone) === base.startDate;
 
 /** `YYYY-MM-DD` of an instant in a zone. */
 const dayIn = (utc: number, timeZone: string): string =>
@@ -364,17 +365,27 @@ export const planUpdateEvent = (
         return yield* recurringSplitError();
       }
     }
-    if (
+    // A series-wide switch the mutation would refuse after approval is
+    // refused here, before it: listed dates, or on Apple Calendar
+    // occurrences changed on their own (those near the slot; the
+    // mutation's four-year count stays the backstop).
+    const switchesSeries =
       ref.kind === 'occurrence' &&
       scope !== 'instance' &&
       edit.times !== undefined &&
-      edit.times.isAllDay !== base.isAllDay &&
-      series?.recurrence &&
-      !switchesKindAsWhole(series.recurrence)
-    ) {
-      // Refused here, before approval: the mutation would refuse it after.
+      edit.times.isAllDay !== base.isAllDay;
+    if (switchesSeries && series?.recurrence && !switchesKindAsWhole(series.recurrence)) {
       return yield* invalid(
         'This repeating event lists extra or skipped dates, so it switches between timed and all-day one occurrence at a time (scope "instance").',
+      );
+    }
+    if (
+      switchesSeries &&
+      isAppleCalendarAccount({ id: ref.accountId }) &&
+      (resolved.exceptions?.length ?? 0) > 0
+    ) {
+      return yield* invalid(
+        'Some occurrences of this repeating event were changed on their own, so Apple Calendar can’t switch it between timed and all-day as a whole: change one occurrence (scope "instance").',
       );
     }
     const { attendees, times, title } = edit;

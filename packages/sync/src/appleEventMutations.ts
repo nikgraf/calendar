@@ -340,6 +340,30 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
           // One occurrence cannot carry its own rule.
           return yield* RecurringEditUnsupportedError.make({ eventId: masterId });
         }
+        if (scope === 'instance') {
+          const ref = { id: masterId, originalStartUtc };
+          // Read against the occurrence's own kind: one switched on its
+          // own before is the other kind than its series.
+          const current =
+            changes.isAllDay === undefined ? undefined : yield* findAppleOccurrence(client, ref);
+          const switches = current !== undefined && changes.isAllDay !== current.isAllDay;
+          // Only an occurrence turning timed takes the edit's zone: a timed
+          // one keeps its own (floating, or another zone), as on Google.
+          const write: EventWrite = {
+            ...toEventWrite(changes),
+            ...(switches && changes.isAllDay === false
+              ? { timeZone: changes.startTimeZone ?? deviceTimeZone() }
+              : {}),
+          };
+          yield* client.update({ changes: write, ref, span: 'thisEvent' });
+          if (switches) {
+            // EventKit detaches the occurrence and lands the switch a day
+            // long, or shifted by the zone's offset; written again, the
+            // detached occurrence takes it (simulator, both ways).
+            yield* client.update({ changes: write, ref, span: 'thisEvent' });
+          }
+          return;
+        }
         // A rule edit needs the series: its kind and zone shape the rules,
         // and so does a switch of kind.
         const series =
@@ -350,25 +374,6 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
           series !== undefined &&
           changes.isAllDay !== undefined &&
           changes.isAllDay !== series.first.isAllDay;
-        if (scope === 'instance') {
-          const ref = { id: masterId, originalStartUtc };
-          // Only an occurrence turning timed takes the edit's zone: a timed
-          // one keeps its own (floating, or another zone), as on Google.
-          const write: EventWrite = {
-            ...toEventWrite(changes),
-            ...(switchesKind && changes.isAllDay === false
-              ? { timeZone: changes.startTimeZone ?? deviceTimeZone() }
-              : {}),
-          };
-          yield* client.update({ changes: write, ref, span: 'thisEvent' });
-          if (switchesKind) {
-            // EventKit detaches the occurrence and lands the switch a day
-            // long, or shifted by the zone's offset; written again, the
-            // detached occurrence takes it (simulator, both ways).
-            yield* client.update({ changes: write, ref, span: 'thisEvent' });
-          }
-          return;
-        }
         const switched =
           switchesKind && series ? yield* appleKindSwitch(series, changes, masterId) : undefined;
         if (scope !== 'series' || !series) {

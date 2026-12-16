@@ -531,16 +531,27 @@ const popupDefaults = (calendar: CalendarInfo | undefined) =>
  */
 const repeatSeedOf = (
   existing: EventRecord | undefined,
-  master: { readonly recurrence: ReadonlyArray<string> | undefined },
+  master: {
+    readonly isAllDay: boolean | undefined;
+    readonly recurrence: ReadonlyArray<string> | undefined;
+    readonly startUtc: number | undefined;
+  },
   prefill: EventEditorPrefill | undefined,
   startTime: string,
   timeZone: string,
 ) => {
   const masterLines = existing ? master.recurrence : undefined;
+  // The rule is the series': read in its kind, and a timed one's end at
+  // its own start time, also from an occurrence switched on its own.
+  const isAllDay = master.isAllDay ?? existing?.isAllDay ?? false;
+  const seriesTime =
+    !isAllDay && existing?.isAllDay && master.startUtc !== undefined
+      ? toZonedDateTime(master.startUtc, timeZone).toPlainTime().toString().slice(0, 5)
+      : startTime;
   return {
     key: existing ? (masterLines?.join('\n') ?? '') : undefined,
     seed: existing
-      ? taskRecurrenceFromLines(masterLines, { isAllDay: existing.isAllDay, startTime, timeZone })
+      ? taskRecurrenceFromLines(masterLines, { isAllDay, startTime: seriesTime, timeZone })
       : prefill?.recurrence,
   };
 };
@@ -630,7 +641,8 @@ export const useEventEditorModel = ({
       ? {
           date: openedDate,
           endDate: openedTimes.endDate,
-          isAllDay: existing.isAllDay,
+          // The series' kind: what a series or following save switches from.
+          isAllDay: master.isAllDay ?? existing.isAllDay,
           listsDates: !switchesKindAsWhole(master.recurrence ?? existing.recurrence ?? []),
         }
       : undefined;
@@ -1142,8 +1154,19 @@ export const useEventEditorModel = ({
     built: DraftEventTimes,
     masterId: string | undefined,
     spec: TaskRecurrence | undefined,
-  ) =>
-    eventEditorChanges({
+  ) => {
+    // A title-only edit must not rebuild the span: untouched times
+    // stay out of an update, and the stored ones are kept as they are.
+    const sendsTimes = updateSendsTimes({
+      changed: timeFieldsChanged(fields, openedTimes),
+      isRecurring,
+      scope,
+    });
+    // The rule is written for the kind the series ends up: the form's when
+    // its times go along (a switch), else the series' own, which an
+    // occurrence switched on its own does not show.
+    const ruleAllDay = sendsTimes ? isAllDay : (master.isAllDay ?? isAllDay);
+    return eventEditorChanges({
       current: {
         attendees,
         description: description.trim(),
@@ -1157,19 +1180,12 @@ export const useEventEditorModel = ({
       recurrence:
         masterId && ruleChanged
           ? spec
-            ? [buildRecurrenceRule(spec, isAllDay, timeZone)]
+            ? [buildRecurrenceRule(spec, ruleAllDay, timeZone)]
             : null
           : undefined,
-      // A title-only edit must not rebuild the span: untouched times
-      // stay out of an update, and the stored ones are kept as they are.
-      times: updateSendsTimes({
-        changed: timeFieldsChanged(fields, openedTimes),
-        isRecurring,
-        scope,
-      })
-        ? { ...built, isAllDay }
-        : undefined,
+      times: sendsTimes ? { ...built, isAllDay } : undefined,
     });
+  };
 
   /**
    * The event a Save creates in `accountId`/`calendarId`: what the picked

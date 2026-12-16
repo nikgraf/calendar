@@ -722,6 +722,43 @@ describe('Apple Calendar mutations', () => {
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
+  it.effect('turns an occurrence switched on its own back, in the edit’s zone', () => {
+    // Review (Opus): the switch was read against the series' first
+    // occurrence, timed, so turning the all-day occurrence back wrote no zone.
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const mutations = yield* EventMutations;
+      const slot = seriesStart + 7 * DAY;
+      const day = utcMsToPlainDate(slot);
+      yield* mutations.updateRecurring({
+        ...standup,
+        changes: {
+          endDate: addDaysToPlainDate(day, 1),
+          endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+          isAllDay: true,
+          startDate: day,
+          startUtc: plainDateToUtcMs(day),
+        },
+        originalStartUtc: slot,
+        scope: 'instance',
+      });
+      yield* mutations.updateRecurring({
+        ...standup,
+        changes: {
+          endUtc: slot + 2 * HOUR,
+          isAllDay: false,
+          startTimeZone: 'Asia/Tokyo',
+          startUtc: slot + HOUR,
+        },
+        originalStartUtc: slot,
+        scope: 'instance',
+      });
+      const back = series(fake).find((entry) => entry.startUtc === slot + HOUR);
+      expect(back).toMatchObject({ isAllDay: false, timeZone: 'Asia/Tokyo' });
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
   it.effect('refuses a series-wide switch while an occurrence was changed on its own', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {

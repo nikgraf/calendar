@@ -372,6 +372,11 @@ export const useEventMaster = (
    * there will be.
    */
   readonly answered: boolean;
+  /**
+   * The series' own kind: an occurrence switched on its own can be the
+   * other one. Undefined until read.
+   */
+  readonly isAllDay: boolean | undefined;
   readonly loaded: boolean;
   readonly recurrence: ReadonlyArray<string> | undefined;
   /** The series' first start: a "following" edit from there is a series edit. */
@@ -383,6 +388,7 @@ export const useEventMaster = (
   if (key === '') {
     return {
       answered: true,
+      isAllDay: event?.isAllDay,
       loaded: true,
       recurrence: event?.recurrence,
       startUtc: event?.startUtc,
@@ -391,11 +397,18 @@ export const useEventMaster = (
   return AsyncResult.isSuccess(result)
     ? {
         answered: true,
+        isAllDay: result.value?.isAllDay,
         loaded: result.value !== null,
         recurrence: result.value?.recurrence,
         startUtc: result.value?.startUtc,
       }
-    : { answered: false, loaded: false, recurrence: undefined, startUtc: undefined };
+    : {
+        answered: false,
+        isAllDay: undefined,
+        loaded: false,
+        recurrence: undefined,
+        startUtc: undefined,
+      };
 };
 
 /**
