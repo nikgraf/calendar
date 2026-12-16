@@ -73,13 +73,15 @@ export function TimeZonesSection() {
               ) : (
                 <span className="w-3.5 shrink-0" />
               )}
-              <span className="font-medium" data-testid="time-zone-city">
-                {city}
+              {/* In the lesson's narrow panel the zone goes under its city, and is cut before a button is. */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                <span className="max-w-full truncate font-medium" data-testid="time-zone-city">
+                  {city}
+                </span>
+                <span className="max-w-full truncate text-xs text-ink-secondary">
+                  {device ? 'Current time zone' : zone}
+                </span>
               </span>
-              <span className="text-xs text-ink-secondary">
-                {device ? 'Current time zone' : zone}
-              </span>
-              <span className="flex-1" />
               {primary ? (
                 <span className="rounded-full bg-fill px-2 py-0.5 text-xs text-ink-secondary">
                   Primary
