@@ -7,7 +7,9 @@ import {
   CalendarInfo,
   EventRecord,
   GeoLocation,
+  googleInstanceId,
   plainDateToUtcMs,
+  Temporal,
 } from '@calendar/core';
 import {
   AccountRepo,
@@ -2116,6 +2118,13 @@ describe('an exception of a series whose delete waits', () => {
   );
 });
 
+/** 00:30 in Tokyo on `day`: the day before in UTC. */
+const tokyo = (day: string): number =>
+  Temporal.PlainDate.from(day).toZonedDateTime({
+    plainTime: Temporal.PlainTime.from('00:30'),
+    timeZone: 'Asia/Tokyo',
+  }).epochMilliseconds;
+
 describe('EventMutations: switching a series between timed and all-day', () => {
   /** The July 4 occurrence as the editor sends it after the all-day switch. */
   const allDayTimes = {
@@ -2256,6 +2265,103 @@ describe('EventMutations: switching a series between timed and all-day', () => {
         startTimeZone: 'America/Los_Angeles',
         startUtc: Date.parse('2026-07-02T03:00:00Z'),
       });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('asks about the exceptions a switch drops on the days either side of UTC', () =>
+    // A weekly series names one weekday: the question must find an
+    // exception's day in the zone its slot was drawn in, not in the
+    // switched series' frame, where it can fall on the day before.
+    Effect.gen(function* () {
+      const HOUR = 3_600_000;
+      yield* seedMaster;
+      const events = yield* EventRepo;
+      // Wednesdays, all-day: July 8 renamed, July 15 deleted.
+      const wednesdays = EventRecord.make({
+        ...master,
+        endDate: '2026-07-02',
+        endUtc: plainDateToUtcMs('2026-07-02'),
+        id: 'wed1',
+        isAllDay: true,
+        recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=6'],
+        startDate: '2026-07-01',
+        startTimeZone: undefined,
+        startUtc: plainDateToUtcMs('2026-07-01'),
+      });
+      const allDayException = (day: string, fields: Partial<EventRecord>) =>
+        EventRecord.make({
+          ...wednesdays,
+          ...fields,
+          endDate: Temporal.PlainDate.from(day).add({ days: 1 }).toString(),
+          endUtc: plainDateToUtcMs(Temporal.PlainDate.from(day).add({ days: 1 }).toString()),
+          id: googleInstanceId('wed1', plainDateToUtcMs(day), true),
+          originalStartUtc: plainDateToUtcMs(day),
+          recurrence: undefined,
+          recurringEventId: 'wed1',
+          startDate: day,
+          startUtc: plainDateToUtcMs(day),
+        });
+      // Wednesdays at 00:30 in Tokyo, timed (Tuesday in UTC).
+      const early = EventRecord.make({
+        ...master,
+        endUtc: tokyo('2026-07-01') + HOUR,
+        id: 'tok1',
+        recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=6'],
+        startTimeZone: 'Asia/Tokyo',
+        startUtc: tokyo('2026-07-01'),
+      });
+      const timedException = (day: string, fields: Partial<EventRecord>) =>
+        EventRecord.make({
+          ...early,
+          ...fields,
+          endUtc: tokyo(day) + HOUR,
+          id: googleInstanceId('tok1', tokyo(day), false),
+          originalStartUtc: tokyo(day),
+          recurrence: undefined,
+          recurringEventId: 'tok1',
+          startUtc: tokyo(day),
+        });
+      yield* events.upsertMany([
+        wednesdays,
+        allDayException('2026-07-08', { title: 'Renamed' }),
+        allDayException('2026-07-15', { status: 'cancelled' }),
+        early,
+        timedException('2026-07-08', { title: 'Renamed' }),
+        timedException('2026-07-15', { status: 'cancelled' }),
+      ]);
+      const mutations = yield* EventMutations;
+      // To 20:00 in Los Angeles: Thursday in UTC.
+      expect(
+        yield* mutations.previewSeriesEdit({
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          changes: {
+            endUtc: Date.parse('2026-07-09T04:00:00Z'),
+            isAllDay: false,
+            startTimeZone: 'America/Los_Angeles',
+            startUtc: Date.parse('2026-07-09T03:00:00Z'),
+          },
+          masterId: 'wed1',
+          originalStartUtc: plainDateToUtcMs('2026-07-08'),
+          scope: 'series',
+        }),
+      ).toEqual({ changed: 1, deleted: 1 });
+      expect(
+        yield* mutations.previewSeriesEdit({
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          changes: {
+            endDate: '2026-07-09',
+            endUtc: plainDateToUtcMs('2026-07-09'),
+            isAllDay: true,
+            startDate: '2026-07-08',
+            startUtc: plainDateToUtcMs('2026-07-08'),
+          },
+          masterId: 'tok1',
+          originalStartUtc: tokyo('2026-07-08'),
+          scope: 'series',
+        }),
+      ).toEqual({ changed: 1, deleted: 1 });
     }).pipe(Effect.provide(testLayer)),
   );
 

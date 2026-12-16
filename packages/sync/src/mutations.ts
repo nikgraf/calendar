@@ -184,20 +184,25 @@ const inheritedPark = (
     : { conflictAt: parked.conflictAt, lastError: parked.lastError ?? 'changed on Google' };
 };
 
+/** The zone a series' slots and days are read in: UTC for all-day ones. */
+const seriesZone = (series: EventRecord): string =>
+  series.isAllDay ? 'UTC' : (series.startTimeZone ?? 'UTC');
+
 /**
  * Whether the edited series resets this exception to a plain occurrence:
- * it no longer draws the exception's slot, and still draws that day (in
- * the series' zone). An exception whose day is gone goes with the edit.
+ * it no longer draws the exception's slot, and still draws that day. The
+ * day is the slot's in the series as it was, so a switch between timed
+ * and all-day finds it on the same date. An exception whose day is gone
+ * goes with the edit.
  */
-const resetBy = (edited: EventRecord, exception: EventRecord): boolean => {
+const resetBy = (original: EventRecord, edited: EventRecord, exception: EventRecord): boolean => {
   const slot = exception.originalStartUtc;
   if (slot === undefined || !edited.recurrence || drawsSlot(edited, exception)) {
     return false;
   }
-  const day = toZonedDateTime(
-    slot,
-    edited.isAllDay ? 'UTC' : (edited.startTimeZone ?? 'UTC'),
-  ).startOfDay();
+  const day = toZonedDateTime(slot, seriesZone(original))
+    .toPlainDate()
+    .toZonedDateTime({ timeZone: seriesZone(edited) });
   return (
     expandRecurringEvent(
       recurrenceMasterOf(edited),
@@ -2980,7 +2985,7 @@ const make: Effect.Effect<
             const before = yield* eventRepo.listOverrides(accountId, calendarId, masterId);
             yield* shape.updateRecurring(params);
             const edited = yield* eventRepo.getById(accountId, calendarId, masterId);
-            const reset = edited ? before.filter((row) => resetBy(edited, row)) : [];
+            const reset = edited ? before.filter((row) => resetBy(master, edited, row)) : [];
             return yield* PreviewedSeriesEdit.make({
               loss: {
                 changed: reset.filter((row) => row.status !== 'cancelled').length,
