@@ -99,6 +99,16 @@ const picked = ($: PageKit) =>
     .filter((radio) => radio.checked)
     .map((radio) => radio.dataset['testid']);
 const focused = () => document.activeElement?.getAttribute('data-testid') ?? null;
+type Edges = ReturnType<typeof edges>;
+/**
+ * Whether the popover sits right beside the block: the arrow's gap (10 px)
+ * from one of its sides, and level with it. The one over the Delete
+ * button is neither, wherever the block is.
+ */
+const isBeside = (panel: Edges, block: Edges): boolean =>
+  (Math.abs(panel.left - block.right - 10) < 1 || Math.abs(block.left - panel.right - 10) < 1) &&
+  panel.top <= block.bottom &&
+  panel.bottom >= block.top;
 const master = async (app: App, id: string) =>
   (await readEvents(app.userDataDir)).find((event) => event.id === id);
 
@@ -123,7 +133,7 @@ describe('The question before a delete', () => {
     // Beside the block, never over it: the pointer that selected it is still there.
     const panel = await cdp.evaluate(edges, PANEL);
     const selected = await cdp.evaluate(edges, '[data-selected]');
-    expect(panel.left >= selected.right || panel.right <= selected.left).toBe(true);
+    expect(isBeside(panel, selected)).toBe(true);
     // With nothing to pick, Return is Delete's.
     expect(await cdp.evaluate(focused)).toBe('delete-confirm-yes');
     await cdp.click(block.x, block.y);
@@ -221,7 +231,7 @@ describe('The question before a delete', () => {
       await cdp.waitUntil(($, question: string) => $.has(question), QUESTION);
       const panel = await cdp.evaluate(edges, PANEL);
       const selected = await cdp.evaluate(edges, '[data-selected]');
-      expect(panel.left >= selected.right || panel.right <= selected.left).toBe(true);
+      expect(isBeside(panel, selected)).toBe(true);
       // An all-day event's line is its day alone.
       expect(await cdp.evaluate(($, question: string) => $.text(question), QUESTION)).not.toContain(
         ' · ',

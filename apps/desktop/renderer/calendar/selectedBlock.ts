@@ -3,7 +3,11 @@ import type { AnchorRect } from '../ui/popoverPlacement.ts';
 /** The least of a block that must show for a popover to point at it, in px. */
 const MIN_SHOWN = 8;
 
-/** The part of `rect` inside `clip`, or null when less than `MIN_SHOWN` of it is. */
+/** Whether enough of a side shows: `MIN_SHOWN` of it, or all of a side shorter than that (a long event drawn as a thin line). */
+const enough = (shown: number, whole: number): boolean =>
+  whole > 0 && shown >= Math.min(MIN_SHOWN, whole);
+
+/** The part of `rect` inside `clip`, or null when too little of it is (`enough`). */
 export const clipRect = (rect: AnchorRect, clip: AnchorRect): AnchorRect | null => {
   const shown = {
     bottom: Math.min(rect.bottom, clip.bottom),
@@ -11,7 +15,8 @@ export const clipRect = (rect: AnchorRect, clip: AnchorRect): AnchorRect | null 
     right: Math.min(rect.right, clip.right),
     top: Math.max(rect.top, clip.top),
   };
-  return shown.bottom - shown.top >= MIN_SHOWN && shown.right - shown.left >= MIN_SHOWN
+  return enough(shown.bottom - shown.top, rect.bottom - rect.top) &&
+    enough(shown.right - shown.left, rect.right - rect.left)
     ? shown
     : null;
 };
