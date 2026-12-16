@@ -72,7 +72,7 @@ export function CaptureHint() {
           your own display.
         </p>
         <div className="mt-2 flex gap-2">
-          <Button onClick={() => setPhase('off')} size="sm" variant="ghost">
+          <Button onClick={() => setPhase('off')} size="sm">
             Keep hidden
           </Button>
           <Button

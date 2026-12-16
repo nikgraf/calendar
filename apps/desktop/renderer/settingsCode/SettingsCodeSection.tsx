@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { SETTINGS_BUTTON_CLASS } from '../ui/buttonStyles.ts';
 import { CodeImportDialog } from './CodeImportDialog.tsx';
 import { SettingsCodeCard } from './SettingsCodeCard.tsx';
+import { Button } from '../ui/Button.tsx';
 
 /**
  * Settings › Settings File's first card: this Mac's settings as a code for
@@ -28,14 +28,9 @@ export function SettingsCodeSection() {
           On the iPhone, open Settings › Settings File › Show Code for Your Mac, then read it here
           with the camera or paste it.
         </p>
-        <button
-          className={`${SETTINGS_BUTTON_CLASS} mt-2`}
-          data-testid="settings-code-read"
-          onClick={() => setReading(true)}
-          type="button"
-        >
+        <Button className="mt-2" data-testid="settings-code-read" onClick={() => setReading(true)}>
           Copy from iPhone…
-        </button>
+        </Button>
       </div>
       {reading ? <CodeImportDialog camera onClose={() => setReading(false)} /> : null}
     </section>

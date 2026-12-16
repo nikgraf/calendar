@@ -37,16 +37,9 @@ import {
 import { useEffect, useEffectEvent, useState } from 'react';
 import { Dialog } from './Dialog.tsx';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
-import {
-  SETTINGS_BUTTON_CLASS as BUTTON,
-  TEXT_ACTION_CLASS,
-  TEXT_LINK_CLASS,
-} from './ui/buttonStyles.ts';
-
-const PRIMARY =
-  'rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50';
-const FIELD = 'w-full rounded-lg border border-hairline bg-surface px-3 py-1.5 text-sm';
-const LABEL = 'text-xs font-medium text-ink-secondary';
+import { TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
+import { Button } from './ui/Button.tsx';
+import { FIELD_CLASS, LABEL_CLASS } from './ui/fieldStyles.ts';
 
 const zoned = (ms: number, timeZone: string): Temporal.ZonedDateTime =>
   Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(timeZone);
@@ -122,17 +115,10 @@ function MirrorRow({
           />
           On this device
         </label>
-        <button className={BUTTON} onClick={onEdit} type="button">
-          Edit
-        </button>
-        <button
-          className={BUTTON}
-          data-testid={`mirror-delete-${definition.id}`}
-          onClick={onDelete}
-          type="button"
-        >
+        <Button onClick={onEdit}>Edit</Button>
+        <Button data-testid={`mirror-delete-${definition.id}`} onClick={onDelete} variant="danger">
           Delete
-        </button>
+        </Button>
       </div>
       <p className={`mt-2 text-xs ${tone}`} data-testid={`mirror-status-${definition.id}`}>
         {describeMirrorStatus(status)}
@@ -182,20 +168,20 @@ function NewCalendarDialog({
       <p className="mt-1 text-sm text-ink-secondary">
         A calendar of its own for the copies. {MIRROR_COPY.sharing}
       </p>
-      <label className={`${LABEL} mt-3 block`}>
+      <label className={`${LABEL_CLASS} mt-3 block`}>
         Name
         <input
           autoFocus
-          className={`${FIELD} mt-1`}
+          className={`${FIELD_CLASS} mt-1`}
           data-testid="mirror-new-calendar-title"
           onChange={(input) => setTitle(input.target.value)}
           value={title}
         />
       </label>
-      <label className={`${LABEL} mt-3 block`}>
+      <label className={`${LABEL_CLASS} mt-3 block`}>
         Where
         <select
-          className={`${FIELD} mt-1`}
+          className={`${FIELD_CLASS} mt-1`}
           data-testid="mirror-new-calendar-where"
           onChange={(input) => setWhere(input.target.value)}
           value={where}
@@ -210,18 +196,15 @@ function NewCalendarDialog({
       </label>
       {creating.error ? <p className="mt-2 text-sm text-danger">{creating.error}</p> : null}
       <div className="mt-4 flex justify-end gap-2">
-        <button className={BUTTON} onClick={onClose} type="button">
-          Cancel
-        </button>
-        <button
-          className={PRIMARY}
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
           data-testid="mirror-new-calendar-create"
           disabled={creating.busy || title.trim() === ''}
           onClick={() => void create()}
-          type="button"
+          variant="primary"
         >
           Create
-        </button>
+        </Button>
       </div>
     </Dialog>
   );
@@ -296,11 +279,11 @@ function MirrorEditor({
       className="mt-3 rounded-lg border border-hairline bg-surface-subtle p-3"
       data-testid="mirror-editor"
     >
-      <label className={`${LABEL} block`}>
+      <label className={`${LABEL_CLASS} block`}>
         Name
         <input
           autoFocus
-          className={`${FIELD} mt-1`}
+          className={`${FIELD_CLASS} mt-1`}
           data-testid="mirror-name"
           onChange={(input) => setDraft({ ...draft, name: input.target.value })}
           placeholder="Family calendar"
@@ -308,7 +291,7 @@ function MirrorEditor({
         />
       </label>
 
-      <p className={`${LABEL} mt-3`}>Copy from</p>
+      <p className={`${LABEL_CLASS} mt-3`}>Copy from</p>
       <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1">
         {groups.map((group) => (
           <div key={group}>
@@ -330,11 +313,11 @@ function MirrorEditor({
         ))}
       </div>
 
-      <label className={`${LABEL} mt-3 block`}>
+      <label className={`${LABEL_CLASS} mt-3 block`}>
         Copy into
         <div className="mt-1 flex gap-2">
           <select
-            className={FIELD}
+            className={FIELD_CLASS}
             data-testid="mirror-destination"
             onChange={(input) =>
               setDraft({
@@ -356,14 +339,13 @@ function MirrorEditor({
               </option>
             ))}
           </select>
-          <button
-            className={`${BUTTON} shrink-0`}
+          <Button
+            className="shrink-0"
             data-testid="mirror-new-calendar"
             onClick={() => setCreating(true)}
-            type="button"
           >
             New calendar…
-          </button>
+          </Button>
         </div>
       </label>
       <p className="mt-1 text-xs text-ink-secondary">{MIRROR_COPY.dedicated}</p>
@@ -378,7 +360,7 @@ function MirrorEditor({
         </p>
       ) : null}
 
-      <p className={`${LABEL} mt-3`}>What others see</p>
+      <p className={`${LABEL_CLASS} mt-3`}>What others see</p>
       <div className="mt-1 grid grid-cols-3 gap-2" role="radiogroup">
         {MIRROR_PRESET_ORDER.map((id: MirrorPreset) => (
           <button
@@ -400,18 +382,18 @@ function MirrorEditor({
         ))}
       </div>
 
-      <button
-        className={`mt-2 text-xs ${TEXT_ACTION_CLASS.primary}`}
+      <Button
+        className="mt-2"
         data-testid="mirror-advanced"
         onClick={() => setAdvanced(!advanced)}
-        type="button"
+        size="xs"
       >
         {advanced ? 'Hide advanced' : 'Advanced…'}
-      </button>
+      </Button>
       {advanced ? (
         <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg border border-hairline bg-surface p-3 text-sm">
           <div>
-            <p className={LABEL}>Fields</p>
+            <p className={LABEL_CLASS}>Fields</p>
             {(['title', 'location', 'description'] as const).map((field) => (
               <label className="mt-1 flex items-center gap-1.5" key={field}>
                 <input
@@ -432,19 +414,19 @@ function MirrorEditor({
                     : 'Description and meeting link'}
               </label>
             ))}
-            <label className={`${LABEL} mt-2 block`}>
+            <label className={`${LABEL_CLASS} mt-2 block`}>
               Busy label
               <input
-                className={`${FIELD} mt-1`}
+                className={`${FIELD_CLASS} mt-1`}
                 data-testid="mirror-busy-label"
                 onChange={(input) => setDraft({ ...draft, busyLabel: input.target.value })}
                 value={draft.busyLabel}
               />
             </label>
-            <label className={`${LABEL} mt-2 block`}>
+            <label className={`${LABEL_CLASS} mt-2 block`}>
               Months ahead
               <input
-                className={`${FIELD} mt-1`}
+                className={`${FIELD_CLASS} mt-1`}
                 data-testid="mirror-months"
                 max={MIRROR_MAX_MONTHS}
                 min={1}
@@ -463,7 +445,7 @@ function MirrorEditor({
             </label>
           </div>
           <div>
-            <p className={LABEL}>Leave out</p>
+            <p className={LABEL_CLASS}>Leave out</p>
             {(
               [
                 ['declined', 'Events I declined'],
@@ -489,10 +471,10 @@ function MirrorEditor({
                 {label}
               </label>
             ))}
-            <label className={`${LABEL} mt-2 block`}>
+            <label className={`${LABEL_CLASS} mt-2 block`}>
               Private events
               <select
-                className={`${FIELD} mt-1`}
+                className={`${FIELD_CLASS} mt-1`}
                 data-testid="mirror-filter-private"
                 onChange={(input) =>
                   setDraft({
@@ -551,18 +533,15 @@ function MirrorEditor({
       {saving.error ? <p className="mt-2 text-sm text-danger">{saving.error}</p> : null}
       <div className="mt-3 flex items-center justify-end gap-2">
         {issue ? <span className="flex-1 text-xs text-ink-secondary">{issue}</span> : null}
-        <button className={BUTTON} onClick={onClose} type="button">
-          Cancel
-        </button>
-        <button
-          className={PRIMARY}
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
           data-testid="mirror-save"
           disabled={issue !== undefined || saving.busy}
           onClick={() => void save()}
-          type="button"
+          variant="primary"
         >
           Save
-        </button>
+        </Button>
       </div>
       {creating ? (
         <NewCalendarDialog
@@ -607,18 +586,15 @@ function DeleteDialog({ onClose, view }: { onClose: () => void; view: MirrorView
       </label>
       {removing.error ? <p className="mt-2 text-sm text-danger">{removing.error}</p> : null}
       <div className="mt-4 flex justify-end gap-2">
-        <button className={BUTTON} onClick={onClose} type="button">
-          Cancel
-        </button>
-        <button
-          className={PRIMARY}
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
           data-testid="mirror-delete-confirm"
           disabled={removing.busy}
           onClick={() => void remove()}
-          type="button"
+          variant="destructive"
         >
           Delete
-        </button>
+        </Button>
       </div>
     </Dialog>
   );
@@ -652,14 +628,13 @@ export function MirrorsSection() {
           onClose={() => setEditing(null)}
         />
       ) : (
-        <button
-          className={`${BUTTON} mt-3`}
+        <Button
+          className="mt-3"
           data-testid="mirror-add"
           onClick={() => setEditing(newMirrorDraft(timeZone))}
-          type="button"
         >
           Add mirror…
-        </button>
+        </Button>
       )}
       <div className="mt-4 flex flex-col gap-1 text-xs text-ink-secondary">
         <p>{MIRROR_COPY.hidden}</p>

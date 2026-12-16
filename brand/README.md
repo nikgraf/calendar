@@ -42,8 +42,13 @@ and open `http://127.0.0.1:8765/solunivo-brand-kit/preview/`.
 
 Use the semantic light and dark tokens, not the logo colors. Desktop and web
 use [Tailwind utilities](tokens/tailwind.css). iOS uses `useTheme`. Reserve
-plum for the identity. Use `primary` for actions, underline inline links and
-use medium weight for standalone actions (semibold on iOS).
+plum for the identity. Use `primary` for actions.
+
+On the Mac every action is a button with a shape: one `primary` fill per
+surface, and every other action on the `control` face with a fine edge. Only
+an underlined link inside a sentence, a toolbar icon and a row of a menu go
+without one. A field is the opposite of a button: a `fill` darker than its
+ground, with no edge. On iOS use semibold for standalone actions.
 
 - Aim for at least 4.5:1 contrast for normal text and 3:1 for focus rings and essential borders. Pair color with labels or another visible state cue.
 - Use [Inter](fonts/) with tabular numbers for dates and times. Keep its [license](fonts/LICENSE.txt) when redistributing it. See the tokens for type, spacing and radii.

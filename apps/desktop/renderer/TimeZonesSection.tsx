@@ -17,8 +17,8 @@ import {
 } from '@calendar/core';
 import { useState } from 'react';
 import { TimeZonePicker } from './TimeZonePicker.tsx';
-import { SETTINGS_BUTTON_CLASS, TEXT_ACTION_CLASS } from './ui/buttonStyles.ts';
 import { LocationIcon } from './ui/icons.tsx';
+import { Button } from './ui/Button.tsx';
 
 /**
  * The zones this device draws: the primary one is what the grid, "today"
@@ -55,7 +55,7 @@ export function TimeZonesSection() {
         The calendar is drawn in the primary zone; the others appear under each hour and on events.
         The first zone is this Mac&apos;s own and follows it when you travel.
       </p>
-      <ul className="mt-3 flex flex-col gap-1">
+      <ul className="mt-3 flex flex-col gap-2">
         {settings.zones.map((zone) => {
           const primary = zone === settings.primary;
           const device = isDeviceZone(zone);
@@ -85,24 +85,23 @@ export function TimeZonesSection() {
                   Primary
                 </span>
               ) : (
-                <button
+                <Button
                   aria-label={`Make ${name} primary`}
-                  className={`text-xs ${TEXT_ACTION_CLASS.primary}`}
                   onClick={() => save(withPrimary(settings, zone))}
-                  type="button"
+                  size="xs"
                 >
                   Make primary
-                </button>
+                </Button>
               )}
               {device ? null : (
-                <button
+                <Button
                   aria-label={`Remove ${city}`}
-                  className={`text-xs ${TEXT_ACTION_CLASS.danger}`}
                   onClick={() => save(withZoneRemoved(settings, zone))}
-                  type="button"
+                  size="xs"
+                  variant="danger"
                 >
                   Remove
-                </button>
+                </Button>
               )}
             </li>
           );
@@ -118,16 +117,15 @@ export function TimeZonesSection() {
           }}
         />
       ) : (
-        <button
+        <Button
           aria-label="Add time zone"
-          className={`${SETTINGS_BUTTON_CLASS} mt-3`}
+          className="mt-3"
           disabled={full}
           onClick={() => setPicking(true)}
           title={full ? `Up to ${MAX_TIME_ZONES} time zones.` : undefined}
-          type="button"
         >
           Add time zone…
-        </button>
+        </Button>
       )}
       {notice ? (
         <p className="mt-3 text-sm text-warning" data-testid="time-zones-notice" role="status">

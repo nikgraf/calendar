@@ -106,13 +106,7 @@ function VersionRow({
           {summary}
         </p>
       </div>
-      <Button
-        data-testid="assistant-restore"
-        disabled={disabled}
-        onClick={onRestore}
-        size="sm"
-        variant="ghost"
-      >
+      <Button data-testid="assistant-restore" disabled={disabled} onClick={onRestore} size="sm">
         Restore
       </Button>
     </div>
@@ -592,12 +586,11 @@ function CardFooter({
             disabled={steps.locked}
             onClick={steps.back}
             size="sm"
-            variant="ghost"
           >
             Undo
           </Button>
         ) : null}
-        <Button data-testid="assistant-edit" onClick={onEdit} size="sm" variant="ghost">
+        <Button data-testid="assistant-edit" onClick={onEdit} size="sm">
           Edit
         </Button>
       </div>

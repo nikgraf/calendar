@@ -16,8 +16,8 @@ import {
   SlidersIcon,
 } from '../../ui/icons.tsx';
 import { ConflictActions } from '../ConflictBanner.tsx';
-import { TEXT_ACTION_CLASS } from '../../ui/buttonStyles.ts';
 import { UpdateCard } from './UpdateCard.tsx';
+import { Button } from '../../ui/Button.tsx';
 
 /** One field of a change: what it was (struck through) and what it becomes. */
 interface DetailLine {
@@ -136,17 +136,17 @@ export function SyncFooter({ onManageAccounts }: { onManageAccounts: () => void 
                       {isParkedOp(op) ? (
                         <ConflictActions op={op} size="sm" />
                       ) : (
-                        <button
-                          className={`text-xs ${TEXT_ACTION_CLASS.danger}`}
+                        <Button
                           data-testid="pending-op-discard"
                           onClick={() => {
                             setExpandedId(null);
                             void discardPendingOp({ opId: op.id });
                           }}
-                          type="button"
+                          size="xs"
+                          variant="danger"
                         >
                           Discard change
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>

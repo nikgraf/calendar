@@ -8,7 +8,7 @@ import {
 import { FIELD_CLASS as field } from '../ui/fieldStyles.ts';
 import { useFieldFlash } from '../ui/useFlash.ts';
 import { FormSection } from './FormSection.tsx';
-import { TEXT_ACTION_CLASS } from '../ui/buttonStyles.ts';
+import { Button } from '../ui/Button.tsx';
 
 /**
  * The event's reminders. Google: a "calendar default" checkbox (what it
@@ -118,16 +118,16 @@ export function RemindersFields({ model }: { model: ReturnType<typeof useEventEd
           {reminders.overrides.length === 0 ? (
             <p className="text-sm text-ink-secondary">None</p>
           ) : null}
-          <button
-            className={`self-start text-sm ${TEXT_ACTION_CLASS.primary}`}
+          <Button
+            className="self-start"
             data-testid="event-reminder-add"
             disabled={full || nextPreset === undefined}
             onClick={() => nextPreset !== undefined && addReminder(nextPreset)}
+            size="xs"
             title={full ? `At most ${String(MAX_REMINDER_OVERRIDES)} notifications` : undefined}
-            type="button"
           >
             Add notification
-          </button>
+          </Button>
         </div>
       )}
     </FormSection>

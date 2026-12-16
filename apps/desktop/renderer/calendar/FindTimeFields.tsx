@@ -61,7 +61,7 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-primary">Find a time</span>
-        <Button data-testid="find-time-close" onClick={finder.close} size="sm" variant="ghost">
+        <Button data-testid="find-time-close" onClick={finder.close} size="sm">
           Close
         </Button>
       </div>

@@ -2,6 +2,7 @@ import type { AgentRequestView } from '@calendar/agent/view';
 import { useEffect, useState } from 'react';
 import { Dialog } from '../Dialog.tsx';
 import { useAgentsState } from './useAgentsState.ts';
+import { Button } from '../ui/Button.tsx';
 
 /** A request's buttons stay inert this long after it appears. */
 export const ARM_DELAY_MS = 700;
@@ -55,31 +56,22 @@ function ApprovalPanel({
         ))}
       </ul>
       <div className="mt-4 flex justify-end gap-2">
-        <button
-          className="rounded-lg px-3 py-1.5 text-sm text-ink-secondary hover:bg-fill"
-          onClick={onLater}
-          type="button"
-        >
-          Later
-        </button>
-        <button
-          className="rounded-lg border border-hairline-strong px-3 py-1.5 text-sm hover:bg-surface-subtle disabled:opacity-50"
+        <Button onClick={onLater}>Later</Button>
+        <Button
           data-testid="agent-deny"
           disabled={busy || !armed}
           onClick={() => void decide('deny')}
-          type="button"
         >
           Decline
-        </button>
-        <button
-          className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50"
+        </Button>
+        <Button
           data-testid="agent-approve"
           disabled={busy || !armed}
           onClick={() => void decide('approve')}
-          type="button"
+          variant="primary"
         >
           Approve
-        </button>
+        </Button>
       </div>
     </div>
   );

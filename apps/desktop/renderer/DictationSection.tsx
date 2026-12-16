@@ -16,8 +16,9 @@ import {
 } from './ai/dictationSettings.ts';
 import { useParakeetState } from './ai/parakeetModel.ts';
 import { SETTINGS_HASH } from './settingsPanes.ts';
-import { SETTINGS_BUTTON_CLASS, TEXT_ACTION_CLASS, TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
+import { TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
 import { FIELD_CLASS, LABEL_CLASS } from './ui/fieldStyles.ts';
+import { Button } from './ui/Button.tsx';
 
 /** What the recogniser has, for the language listened in. */
 interface SpeechLanguages {
@@ -125,24 +126,18 @@ function ParakeetSection() {
       )}
       <div className="mt-3 flex items-center gap-4">
         {copy.action === undefined ? null : (
-          <button
-            className={SETTINGS_BUTTON_CLASS}
-            data-testid="parakeet-action"
-            onClick={act}
-            type="button"
-          >
+          <Button data-testid="parakeet-action" onClick={act}>
             {copy.action.label}
-          </button>
+          </Button>
         )}
         {files.kind === 'ready' ? (
-          <button
-            className={`text-sm ${TEXT_ACTION_CLASS.danger}`}
+          <Button
             data-testid="parakeet-delete"
             onClick={() => void window.calendarBridge.parakeetRemove()}
-            type="button"
+            variant="danger"
           >
             Delete Speech Model
-          </button>
+          </Button>
         ) : null}
       </div>
     </section>

@@ -1,7 +1,7 @@
 import { useOnboarding, useUpdateOnboarding } from '@calendar/app-state';
 import { DEFAULT_ONBOARDING_STATE, LESSON_IDS, lessonCopy, lessonProgress } from '@calendar/core';
-import { SETTINGS_BUTTON_CLASS, TEXT_ACTION_CLASS } from './ui/buttonStyles.ts';
 import { CheckCircleIcon } from './ui/icons.tsx';
+import { Button } from './ui/Button.tsx';
 
 /**
  * Settings › Getting Started: whether the card shows in the sidebar,
@@ -70,14 +70,13 @@ export function GettingStartedSection() {
                   <span className="block text-sm">{copy.title}</span>
                   <span className="block text-xs text-ink-secondary">{copy.subtitle}</span>
                 </span>
-                <button
-                  className={`text-sm ${TEXT_ACTION_CLASS.primary}`}
+                <Button
                   data-testid={`getting-started-open-${id}`}
                   onClick={() => void window.calendarBridge.openLesson(id)}
-                  type="button"
+                  size="sm"
                 >
                   Open
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -91,14 +90,13 @@ export function GettingStartedSection() {
         <p className="mt-1 text-sm text-ink-secondary">
           Clears the ticks and shows the card again. Nothing else changes.
         </p>
-        <button
-          className={`${SETTINGS_BUTTON_CLASS} mt-3`}
+        <Button
+          className="mt-3"
           data-testid="getting-started-start-over"
           onClick={() => void update({ reset: 'lessons' })}
-          type="button"
         >
           Start Over
-        </button>
+        </Button>
       </section>
     </>
   );

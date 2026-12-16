@@ -138,7 +138,7 @@ export function EventInspector({
     <div className="flex min-h-0 flex-1 flex-col" data-testid="inspector">
       {onBack ? (
         <div className="px-2 pt-2">
-          <Button data-testid="inspector-back" onClick={onBack} size="sm" variant="ghost">
+          <Button data-testid="inspector-back" onClick={onBack} size="sm">
             <ChevronLeftIcon size={14} />
             Results
           </Button>
@@ -320,7 +320,6 @@ export function EventInspector({
             onClick={() => onConvert(scope)}
             size="sm"
             title={convertBlocked ? CONVERT_SCOPE_HINT : undefined}
-            variant="ghost"
           >
             Convert to task
           </Button>

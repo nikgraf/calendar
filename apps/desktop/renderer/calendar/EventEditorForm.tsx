@@ -267,7 +267,7 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
             <>
               <input
                 aria-label="Invitees"
-                className="w-full rounded-lg border border-hairline bg-surface px-3 py-1 text-sm outline-none placeholder:text-ink-secondary disabled:opacity-50"
+                className={`${field} disabled:opacity-50`}
                 disabled
                 placeholder="Add guests"
               />

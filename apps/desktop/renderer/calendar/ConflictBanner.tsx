@@ -13,29 +13,29 @@ import {
 } from '@calendar/core';
 import { useEffect, useId, useState } from 'react';
 import { makeAnnouncer } from '../announcer.ts';
+import { Button } from '../ui/Button.tsx';
 import { CALLOUT_CLASS } from '../ui/calloutStyles.ts';
 
 /** Keep-mine / take-theirs for one parked op (the banner and the queue panel). */
 export function ConflictActions({ op, size = 'md' }: { op: ParkedOpSummary; size?: 'md' | 'sm' }) {
   const { resolveConflict } = useGuardedMutations();
   const labels = conflictChoiceLabels(op);
-  const padding = size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1';
+  const buttonSize = size === 'sm' ? 'xs' : 'sm';
   return (
     <div className="flex shrink-0 gap-2">
-      <button
-        className={`rounded-control ${padding} text-ink hover:bg-fill`}
+      <Button
         onClick={() => void resolveConflict({ choice: 'theirs', opId: op.id })}
-        type="button"
+        size={buttonSize}
       >
         {labels.theirs}
-      </button>
-      <button
-        className={`rounded-control bg-primary ${padding} font-medium text-on-primary hover:bg-primary-hover`}
+      </Button>
+      <Button
         onClick={() => void resolveConflict({ choice: 'mine', opId: op.id })}
-        type="button"
+        size={buttonSize}
+        variant="primary"
       >
         {labels.mine}
-      </button>
+      </Button>
     </div>
   );
 }

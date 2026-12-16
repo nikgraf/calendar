@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TEXT_ACTION_CLASS } from './buttonStyles.ts';
+import { Button } from './Button.tsx';
 
 /**
  * A line of text the user copies (an agent token, a config snippet, a
@@ -33,13 +33,9 @@ export function Copyable({
     <div className="mt-2">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-ink-secondary">{label}</span>
-        <button
-          className={`text-xs ${TEXT_ACTION_CLASS.primary}`}
-          onClick={() => void copy()}
-          type="button"
-        >
+        <Button onClick={() => void copy()} size="xs">
           {copied ? 'Copied' : 'Copy'}
-        </button>
+        </Button>
       </div>
       <pre
         className="mt-1 max-h-72 overflow-auto rounded-lg border border-hairline bg-fill p-2 text-xs break-all whitespace-pre-wrap text-ink select-text"

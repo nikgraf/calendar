@@ -1,7 +1,7 @@
 import { searchTimeZones, type TimeZoneMatch, zoneSlug } from '@calendar/core';
 import { useState } from 'react';
 import { revealOption, SuggestionList } from './calendar/SuggestionList.tsx';
-import { SETTINGS_BUTTON_CLASS } from './ui/buttonStyles.ts';
+import { Button } from './ui/Button.tsx';
 
 const LIST_ID = 'time-zone-options';
 
@@ -89,15 +89,14 @@ export function TimeZonePicker({
             />
           ) : null}
         </div>
-        <button
-          className={`${SETTINGS_BUTTON_CLASS} shrink-0`}
+        <Button
+          className="shrink-0"
           data-testid="time-zone-cancel"
           onClick={onCancel}
           onMouseDown={(mouseEvent) => mouseEvent.preventDefault()}
-          type="button"
         >
           Cancel
-        </button>
+        </Button>
       </div>
       {matches.length === 0 ? (
         <p className="mt-2 text-xs text-ink-secondary" data-testid="time-zone-no-match">
