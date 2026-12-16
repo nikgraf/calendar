@@ -108,7 +108,9 @@ export function Popover({
     };
   }, [open]);
 
-  // Measured before paint, and again whenever the panel's content resizes.
+  // Measured before paint, and again whenever the panel's content or the
+  // window resizes: a window made shorter would leave the panel's end
+  // past its bottom.
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!anchor || !panel) {
@@ -119,7 +121,11 @@ export function Popover({
     place();
     const observer = new ResizeObserver(place);
     observer.observe(panel);
-    return () => observer.disconnect();
+    window.addEventListener('resize', place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    };
   }, [anchor]);
 
   if (!anchor) {

@@ -345,4 +345,37 @@ describe('The question before a delete', () => {
     await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
     expect(await master(app, workshops.id)).toBeDefined();
   });
+
+  it('stays inside a window made shorter under it', async () => {
+    const { cdp } = app;
+    await cdp.openInspector('[title^="Haircut"]');
+    await cdp.waitUntil(still);
+    await cdp.pressDelete();
+    await cdp.waitUntil(besideSelected, PANEL, null);
+    const panel = await cdp.evaluate(edges, PANEL);
+    const block = await cdp.evaluate(edges, '[data-selected]');
+    const width = await cdp.evaluate(() => window.innerWidth);
+    // Short enough to cut the answers off, with the block itself still whole:
+    // nothing it points at moved, and the question has to move all the same.
+    const height = Math.round(panel.bottom) - 24;
+    expect(height).toBeGreaterThan(block.bottom + 8);
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 0,
+      height,
+      mobile: false,
+      width,
+    });
+    try {
+      await cdp.waitUntil((_, wanted: number) => window.innerHeight === wanted, height);
+      await cdp.waitUntil(($, selector: string) => {
+        const now = $.el(selector)?.getBoundingClientRect();
+        return now !== undefined && now.top >= 8 && now.bottom <= window.innerHeight - 8;
+      }, PANEL);
+      expect(await cdp.evaluate(edges, '[data-selected]')).toEqual(block);
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+    }
+    await cdp.pressEscape();
+    await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
+  });
 });
