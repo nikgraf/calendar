@@ -60,9 +60,8 @@ export class RecurringSplitUnsupportedError extends Schema.TaggedError<
 
 /**
  * A series that cannot switch between timed and all-day as a whole (or
- * from an occurrence on): its rule lists dates of its own (RDATE/EXDATE
- * values are typed like the start, and no provider was seen moving them
- * to the other kind's slots), or, in Apple Calendar, some occurrence was
+ * from an occurrence on): its rule names dates or hours of its own
+ * (`switchesKindAsWhole`), or, in Apple Calendar, some occurrence was
  * changed on its own (EventKit switches it too but leaves it off its
  * slot). One occurrence can still switch. The agent gateway passes the
  * message on.
@@ -72,12 +71,12 @@ export class RecurringAllDaySwitchError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()('RecurringAllDaySwitchError', {
   eventId: Schema.String,
-  reason: Schema.Literals(['changedOccurrences', 'listedDates']),
+  reason: Schema.Literals(['changedOccurrences', 'ruleDatesOrHours']),
 }) {
   override get message(): string {
     return this.reason === 'changedOccurrences'
       ? 'Some occurrences of this repeating event were changed on their own, so Apple Calendar can’t switch it between all-day and timed as a whole. Choose “This event”.'
-      : 'This repeating event’s rule lists extra or skipped dates, so it can’t switch between all-day and timed as a whole. Choose “This event”.';
+      : 'This repeating event’s rule names dates or hours of its own, so it can’t switch between all-day and timed as a whole. Choose “This event”.';
   }
 }
 

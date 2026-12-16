@@ -22,7 +22,7 @@ import type { AccountRepoShape, CalendarRepoShape } from '@calendar/db';
 import { Clock, Effect } from 'effect';
 import type { AppleCalendarEventsShape } from './appleCalendarEvents.ts';
 import { deviceTimeZone } from './appleCalendarEvents.ts';
-import { countAppleChangedOccurrences, findAppleOccurrence } from './appleOccurrence.ts';
+import { findAppleOccurrence, hasAppleChangedOccurrence } from './appleOccurrence.ts';
 import {
   type EventMutationsShape,
   EventNotFoundError,
@@ -187,6 +187,7 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
     series: AppleSeries,
     changes: UpdateEventParams['changes'],
     masterId: string,
+    slotUtc: number,
   ) =>
     Effect.gen(function* () {
       const first = series.first;
@@ -207,9 +208,13 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
         changes,
       );
       if (switched === undefined) {
-        return yield* RecurringAllDaySwitchError.make({ eventId: masterId, reason: 'listedDates' });
+        return yield* RecurringAllDaySwitchError.make({
+          eventId: masterId,
+          reason: 'ruleDatesOrHours',
+        });
       }
-      if ((yield* countAppleChangedOccurrences(client, first)) > 0) {
+      const now = yield* Clock.currentTimeMillis;
+      if (yield* hasAppleChangedOccurrence(client, first, Math.max(now, slotUtc))) {
         return yield* RecurringAllDaySwitchError.make({
           eventId: masterId,
           reason: 'changedOccurrences',
@@ -375,7 +380,9 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
           changes.isAllDay !== undefined &&
           changes.isAllDay !== series.first.isAllDay;
         const switched =
-          switchesKind && series ? yield* appleKindSwitch(series, changes, masterId) : undefined;
+          switchesKind && series
+            ? yield* appleKindSwitch(series, changes, masterId, originalStartUtc)
+            : undefined;
         if (scope !== 'series' || !series) {
           // A switch carries the edited rule, read as the kind it switches to.
           const rule = series && !switched ? yield* ruleWrite(changes, series.first) : {};

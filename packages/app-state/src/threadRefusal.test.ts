@@ -27,7 +27,12 @@ const with_ = (prefill: Record<string, unknown>): QuickAddItem => ({
   prefill: { ...standup.prefill, ...prefill },
 });
 const weekly = with_({ recurrence: { freq: 'weekly' } });
-const opened = { date: '2026-08-28', endDate: '2026-08-28', isAllDay: false, listsDates: false };
+const opened = {
+  date: '2026-08-28',
+  endDate: '2026-08-28',
+  isAllDay: false,
+  switchesByOccurrence: false,
+};
 
 const single: TurnLimits = { canInvite: true, canMoveCalendar: true, repeatEditable: false };
 const series = (scope: 'following' | 'instance' | 'series'): TurnLimits => ({

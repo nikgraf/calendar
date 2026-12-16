@@ -81,17 +81,29 @@ describe('editorCapabilities', () => {
 const dates = (date: string, endDate = date) => ({ date, endDate });
 
 describe('recurringTimesError', () => {
-  const opened = { date: '2026-07-04', endDate: '2026-07-04', isAllDay: true, listsDates: false };
+  const opened = {
+    date: '2026-07-04',
+    endDate: '2026-07-04',
+    isAllDay: true,
+    switchesByOccurrence: false,
+  };
 
   it('switches one occurrence freely, and a series on the days it has', () => {
     for (const isAllDay of [true, false]) {
       const kind = { ...opened, isAllDay: !isAllDay };
       expect(
-        recurringTimesError({ ...dates('2026-07-05'), isAllDay, opened: kind, scope: 'instance' }),
+        recurringTimesError({
+          timesChanged: true,
+          ...dates('2026-07-05'),
+          isAllDay,
+          opened: kind,
+          scope: 'instance',
+        }),
       ).toBeUndefined();
       for (const scope of ['following', 'series'] as const) {
         expect(
           recurringTimesError({
+            timesChanged: true,
             ...dates('2026-07-04', '2026-07-06'),
             isAllDay,
             opened: kind,
@@ -99,24 +111,32 @@ describe('recurringTimesError', () => {
           }),
         ).toBeUndefined();
         expect(
-          recurringTimesError({ ...dates('2026-07-05'), isAllDay, opened: kind, scope }),
+          recurringTimesError({
+            timesChanged: true,
+            ...dates('2026-07-05'),
+            isAllDay,
+            opened: kind,
+            scope,
+          }),
         ).toMatch(/on the days it has/);
       }
     }
   });
 
-  it('switches a series that lists dates one occurrence at a time', () => {
-    const listing = { ...opened, listsDates: true };
+  it('switches a series whose rule names dates or hours one occurrence at a time', () => {
+    const listing = { ...opened, switchesByOccurrence: true };
     expect(
       recurringTimesError({
+        timesChanged: true,
         ...dates('2026-07-04'),
         isAllDay: false,
         opened: listing,
         scope: 'series',
       }),
-    ).toMatch(/extra or skipped dates/);
+    ).toMatch(/dates or hours of its own/);
     expect(
       recurringTimesError({
+        timesChanged: true,
         ...dates('2026-07-04'),
         isAllDay: false,
         opened: listing,
@@ -125,21 +145,65 @@ describe('recurringTimesError', () => {
     ).toBeUndefined();
   });
 
-  it('moves an all-day occurrence only on its own', () => {
+  it('lets untouched times be, from an occurrence of the other kind', () => {
+    // Review (Codex): an all-day occurrence of a timed series whose rule
+    // switches one at a time refused a title-only save for all events,
+    // which sends no times and switches nothing.
+    const timedSeries = { ...opened, isAllDay: false, switchesByOccurrence: true };
     expect(
-      recurringTimesError({ ...dates('2026-07-05'), isAllDay: true, opened, scope: 'series' }),
-    ).toMatch(/one occurrence at a time/);
-    expect(
-      recurringTimesError({ ...dates('2026-07-05'), isAllDay: true, opened, scope: 'instance' }),
+      recurringTimesError({
+        ...dates('2026-07-04'),
+        isAllDay: true,
+        opened: timedSeries,
+        scope: 'series',
+        timesChanged: false,
+      }),
     ).toBeUndefined();
     expect(
-      recurringTimesError({ ...dates('2026-07-04'), isAllDay: true, opened, scope: 'series' }),
+      recurringTimesError({
+        ...dates('2026-07-04'),
+        isAllDay: true,
+        opened: timedSeries,
+        scope: 'series',
+        timesChanged: true,
+      }),
+    ).toMatch(/dates or hours of its own/);
+  });
+
+  it('moves an all-day occurrence only on its own', () => {
+    expect(
+      recurringTimesError({
+        timesChanged: true,
+        ...dates('2026-07-05'),
+        isAllDay: true,
+        opened,
+        scope: 'series',
+      }),
+    ).toMatch(/one occurrence at a time/);
+    expect(
+      recurringTimesError({
+        timesChanged: true,
+        ...dates('2026-07-05'),
+        isAllDay: true,
+        opened,
+        scope: 'instance',
+      }),
+    ).toBeUndefined();
+    expect(
+      recurringTimesError({
+        timesChanged: true,
+        ...dates('2026-07-04'),
+        isAllDay: true,
+        opened,
+        scope: 'series',
+      }),
     ).toBeUndefined();
   });
 
   it('changes an all-day occurrence’s last day only on its own', () => {
     expect(
       recurringTimesError({
+        timesChanged: true,
         ...dates('2026-07-04', '2026-07-06'),
         isAllDay: true,
         opened,
@@ -148,6 +212,7 @@ describe('recurringTimesError', () => {
     ).toMatch(/one occurrence at a time/);
     expect(
       recurringTimesError({
+        timesChanged: true,
         ...dates('2026-07-04', '2026-07-06'),
         isAllDay: true,
         opened,
@@ -159,6 +224,7 @@ describe('recurringTimesError', () => {
   it('lets a timed series move by its wall-clock delta', () => {
     expect(
       recurringTimesError({
+        timesChanged: true,
         ...dates('2026-07-05', '2026-07-06'),
         isAllDay: false,
         opened: { ...opened, isAllDay: false },

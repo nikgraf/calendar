@@ -2490,7 +2490,7 @@ const make: Effect.Effect<
           // RDATE or EXDATE lines: their values are of the old kind.
           return yield* RecurringAllDaySwitchError.make({
             eventId: masterId,
-            reason: 'listedDates',
+            reason: 'ruleDatesOrHours',
           });
         }
         // The series and following edits below replace a queued delete.

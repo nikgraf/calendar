@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { kindSwitchedRecurrence, kindSwitchedSeries } from './kindSwitch.ts';
+import { kindSwitchedRecurrence, kindSwitchedSeries, switchesKindAsWhole } from './kindSwitch.ts';
 
 describe('kindSwitchedRecurrence', () => {
   it('ends a timed series turned all-day on the last day it occurred', () => {
@@ -130,5 +130,26 @@ describe('kindSwitchedSeries', () => {
         {},
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('switchesKindAsWhole', () => {
+  it('takes rules by days', () => {
+    expect(switchesKindAsWhole(['RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'])).toBe(true);
+    expect(switchesKindAsWhole(['RRULE:FREQ=MONTHLY;BYDAY=2TU'])).toBe(true);
+  });
+
+  it('refuses listed dates, hours, and rules more often than daily', () => {
+    // Review (Codex): carried onto an all-day series, BYHOUR drew one
+    // day several times.
+    for (const lines of [
+      ['RRULE:FREQ=DAILY', 'EXDATE:20260704T090000Z'],
+      ['RRULE:FREQ=DAILY', 'RDATE:20260704T090000Z'],
+      ['RRULE:FREQ=DAILY;BYHOUR=10,14;COUNT=4'],
+      ['RRULE:FREQ=WEEKLY;BYMINUTE=30'],
+      ['RRULE:FREQ=HOURLY;INTERVAL=6'],
+    ]) {
+      expect(switchesKindAsWhole(lines)).toBe(false);
+    }
   });
 });

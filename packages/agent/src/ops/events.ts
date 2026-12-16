@@ -191,13 +191,15 @@ export const planCreateEvent = (
 
 /**
  * Whether new times of the other kind keep an occurrence on the day it
- * has, as the user sees it (`timeZone`), the day the editor holds too.
- * The series then keeps its days in its own zone (`kindSwitchedSeries`).
+ * has. Turning all-day: its day as the user sees it (`timeZone`), the day
+ * the editor holds too; the series then keeps its days in its own zone
+ * (`kindSwitchedSeries`). Turning timed: the start's day in the zone it
+ * is given in, which the mutation puts that time of day on.
  */
 const keepsDay = (times: EventTimes, base: ExistingTimes, timeZone: string): boolean =>
   times.isAllDay
     ? times.startDate === dayIn(base.startUtc, timeZone)
-    : dayIn(times.startUtc, timeZone) === base.startDate;
+    : dayIn(times.startUtc, times.startTimeZone) === base.startDate;
 
 /** `YYYY-MM-DD` of an instant in a zone. */
 const dayIn = (utc: number, timeZone: string): string =>
@@ -376,7 +378,7 @@ export const planUpdateEvent = (
       edit.times.isAllDay !== base.isAllDay;
     if (switchesSeries && series?.recurrence && !switchesKindAsWhole(series.recurrence)) {
       return yield* invalid(
-        'This repeating event lists extra or skipped dates, so it switches between timed and all-day one occurrence at a time (scope "instance").',
+        'This repeating event’s rule names dates or hours of its own, so it switches between timed and all-day one occurrence at a time (scope "instance").',
       );
     }
     if (

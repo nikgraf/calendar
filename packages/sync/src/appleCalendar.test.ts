@@ -796,6 +796,58 @@ describe('Apple Calendar mutations', () => {
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
+  it.effect('finds an occurrence changed on its own years into a long series', () => {
+    // Review (Codex): the count read the series' first four years only,
+    // so a weekly series from five years back switched over a changed
+    // occurrence of this year, which EventKit duplicates.
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const mutations = yield* EventMutations;
+      const weeks = 5 * 53;
+      const created = yield* mutations.createEvent({
+        accountId: APPLE_CALENDAR_ACCOUNT_ID,
+        calendarId: 'ek-home',
+        endUtc: seriesStart - weeks * 7 * DAY + HOUR,
+        isAllDay: false,
+        recurrence: ['RRULE:FREQ=WEEKLY'],
+        startTimeZone: 'UTC',
+        startUtc: seriesStart - weeks * 7 * DAY,
+        title: 'Old standup',
+      });
+      const long = {
+        accountId: APPLE_CALENDAR_ACCOUNT_ID,
+        calendarId: 'ek-home',
+        masterId: created.recurringEventId ?? created.id,
+      };
+      yield* mutations.updateRecurring({
+        ...long,
+        changes: { title: 'Old standup (moved room)' },
+        originalStartUtc: seriesStart,
+        scope: 'instance',
+      });
+      const day = utcMsToPlainDate(seriesStart + 7 * DAY);
+      const error = yield* Effect.flip(
+        mutations.updateRecurring({
+          ...long,
+          changes: {
+            endDate: addDaysToPlainDate(day, 1),
+            endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+            isAllDay: true,
+            startDate: day,
+            startUtc: plainDateToUtcMs(day),
+          },
+          originalStartUtc: seriesStart + 7 * DAY,
+          scope: 'series',
+        }),
+      );
+      expect(error).toMatchObject({
+        _tag: 'RecurringAllDaySwitchError',
+        reason: 'changedOccurrences',
+      });
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
   it.effect('a series time edit on a later occurrence shifts the whole series by its delta', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {

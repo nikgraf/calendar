@@ -296,11 +296,11 @@ export interface OpenedOccurrence {
   readonly endDate: string;
   readonly isAllDay: boolean;
   /**
-   * The series' rule lists dates of its own (RDATE, EXDATE), so it
-   * switches between timed and all-day one occurrence at a time
+   * The series' rule names dates or hours of its own, so it switches
+   * between timed and all-day one occurrence at a time
    * (`switchesKindAsWhole`). False until the series is read.
    */
-  readonly listsDates: boolean;
+  readonly switchesByOccurrence: boolean;
 }
 
 /**
@@ -316,6 +316,7 @@ export const recurringTimesError = ({
   isAllDay,
   opened,
   scope,
+  timesChanged,
 }: {
   /** The editor's date field now. */
   readonly date: string;
@@ -325,15 +326,21 @@ export const recurringTimesError = ({
   /** The occurrence as the editor opened it. */
   readonly opened: OpenedOccurrence;
   readonly scope: RecurringScope;
+  /**
+   * The time fields differ from how the form opened. Untouched times are
+   * not sent, so they switch and move nothing, also where the form shows
+   * an occurrence switched on its own, the other kind than its series.
+   */
+  readonly timesChanged: boolean;
 }): string | undefined => {
-  if (scope === 'instance') {
+  if (scope === 'instance' || !timesChanged) {
     return undefined;
   }
   // A switch keeps each occurrence's day (`kindSwitchedSeries`): a new
   // first day would be dropped there. Its length is the edit's.
   if (isAllDay !== opened.isAllDay) {
-    if (opened.listsDates) {
-      return 'This repeating event lists extra or skipped dates, so it switches between all-day and timed one occurrence at a time: choose “This event”.';
+    if (opened.switchesByOccurrence) {
+      return 'This repeating event’s rule names dates or hours of its own, so it switches between all-day and timed one occurrence at a time: choose “This event”.';
     }
     return date === opened.date
       ? undefined
@@ -643,7 +650,9 @@ export const useEventEditorModel = ({
           endDate: openedTimes.endDate,
           // The series' kind: what a series or following save switches from.
           isAllDay: master.isAllDay ?? existing.isAllDay,
-          listsDates: !switchesKindAsWhole(master.recurrence ?? existing.recurrence ?? []),
+          switchesByOccurrence: !switchesKindAsWhole(
+            master.recurrence ?? existing.recurrence ?? [],
+          ),
         }
       : undefined;
   // How many days the end follows the start, as last seen whole: a start
@@ -1118,6 +1127,7 @@ export const useEventEditorModel = ({
           isAllDay,
           opened: openedOccurrence,
           scope,
+          timesChanged: timeFieldsChanged(fields, openedTimes),
         })
       : undefined) ??
     repeatScopeError({

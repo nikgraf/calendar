@@ -39,9 +39,8 @@ const MODIFIED_WINDOW_MS = 4 * 365 * 24 * 60 * 60 * 1000;
  * EventKit draws in the four years from its first slot: what a copy to
  * another account drops. One changed occurrence that was moved to before
  * that slot is not seen; a cancelled one is not drawn and not counted.
- * Also what refuses a series-wide switch between timed and all-day. One
- * range read across every calendar, so only a move or conversion preview
- * (`loadSource`) and such a switch ask. (The bridge's own `detachedCount` compares
+ * One range read across every calendar, so only a move or conversion
+ * preview asks (`loadSource`). (The bridge's own `detachedCount` compares
  * the series id with identifiers that never equal it; it is 0 on a real
  * store.)
  */
@@ -58,3 +57,34 @@ export const countAppleChangedOccurrences = (
       ).length,
   );
 };
+
+/**
+ * Whether any occurrence of a series was changed on its own, from its
+ * first slot through the four years after `throughUtc` (today, or the
+ * edited slot when later), read four years at a time: what refuses a
+ * series-wide switch between timed and all-day, which EventKit would
+ * draw such an occurrence twice for. A long series is not cut at its
+ * first four years, as the preview count is. Stops at the first found.
+ */
+export const hasAppleChangedOccurrence = (
+  client: Pick<AppleCalendarClientShape, 'events'>,
+  first: AppleEventJson,
+  throughUtc: number,
+): Effect.Effect<boolean, AppleCalendarError> =>
+  Effect.gen(function* () {
+    for (
+      let from = first.occurrenceStartUtc ?? first.startUtc;
+      from <= throughUtc;
+      from += MODIFIED_WINDOW_MS
+    ) {
+      const events = yield* client.events({ endUtc: from + MODIFIED_WINDOW_MS, startUtc: from });
+      if (
+        events.some(
+          (event) => event.id === first.id && event.isDetached && event.status !== 'cancelled',
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  });

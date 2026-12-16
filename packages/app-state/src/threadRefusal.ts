@@ -160,6 +160,18 @@ export const turnInvites = ({
 const ruleOf = (item: QuickAddItem): string =>
   recurrenceKey(item.kind === 'event' ? item.prefill.recurrence : undefined);
 
+/** An event's time fields, as a turn compares them. */
+const timesOf = (item: QuickAddItem): string =>
+  item.kind === 'event'
+    ? [
+        item.prefill.date,
+        item.prefill.endDate ?? item.prefill.date,
+        item.prefill.isAllDay,
+        item.prefill.startTime,
+        item.prefill.endTime,
+      ].join('|')
+    : '';
+
 /**
  * Why a turn on a stored event cannot be taken, in the sentence Save
  * would refuse it with, or undefined: a changed rule where none can be
@@ -191,6 +203,8 @@ export const turnRefusal = (
               isAllDay: after.prefill.isAllDay,
               opened: series.opened,
               scope: series.scope,
+              // What this turn changed: Save checks the form as a whole.
+              timesChanged: timesOf(before) !== timesOf(after),
             })
           : undefined));
   return (

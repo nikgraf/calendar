@@ -1,4 +1,5 @@
 import {
+  addDaysToPlainDate,
   APPLE_CALENDAR_ACCOUNT_ID,
   Attendee,
   compactUtc,
@@ -457,6 +458,34 @@ describe('recurring events', () => {
     }).pipe(Effect.provide(world.layer));
   });
 
+  it.effect('an all-day series turns timed on its day in the zone the times are given in', () => {
+    // Review (Codex): read in the user's zone (UTC), Monday 20:00 in Los
+    // Angeles passed as Tuesday, and the series landed a day later than
+    // the approval said.
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const agent = writer();
+      const second = plainDateToUtcMs(baseDate) + 8 * DAY;
+      const ref = refs.occurrence('work', 'review', second);
+      const dayBefore = addDaysToPlainDate(baseDate, 7);
+      const day = addDaysToPlainDate(baseDate, 8);
+      const timed = (date: string) => ({
+        end: `${date}T21:00`,
+        ref,
+        scope: 'series' as const,
+        start: `${date}T20:00`,
+        timeZone: 'America/Los_Angeles',
+      });
+      expect(yield* failureOf(callTool(agent, 'update_event', timed(dayBefore)))).toMatchObject({
+        _tag: 'InvalidInput',
+        message: expect.stringMatching(/on the days it has/u),
+      });
+      yield* callTool(agent, 'update_event', timed(day));
+      const review = (yield* (yield* EventRepo).getById(ACCOUNT, 'work', 'review'))!;
+      expect(review).toMatchObject({ isAllDay: false, startTimeZone: 'America/Los_Angeles' });
+    }).pipe(Effect.provide(world.layer));
+  });
+
   it.effect('a series switches on the day the user sees, not its own zone’s', () => {
     // Review (Opus): the agent read the day in the series' zone, the
     // editor in the user's, so the two refused each other's day.
@@ -516,7 +545,7 @@ describe('recurring events', () => {
           ),
         ).toMatchObject({
           _tag: 'InvalidInput',
-          message: expect.stringMatching(/extra or skipped dates.*scope "instance"/u),
+          message: expect.stringMatching(/dates or hours of its own.*scope "instance"/u),
         });
         expect((yield* master).isAllDay).toBe(false);
       }).pipe(Effect.provide(world.layer));

@@ -4,17 +4,32 @@ import { endOfDayUtc } from './build.ts';
 import { parseRuleParts, rewriteRule } from './editing.ts';
 import { lastDayOf } from './taskRecurrence.ts';
 
+/** Rule parts that name times of day: an all-day series has none. */
+const TIME_PARTS = ['BYHOUR', 'BYMINUTE', 'BYSECOND'];
+const SUB_DAILY = new Set(['HOURLY', 'MINUTELY', 'SECONDLY']);
+
 /**
  * Whether a series' rule can switch between timed and all-day as a
- * whole: RRULE lines only. RDATE and EXDATE values are typed like the
- * start, and no provider was seen to retype them (`kindSwitchedRecurrence`).
+ * whole: RRULE lines only, by days. RDATE and EXDATE values are typed
+ * like the start, and no provider was seen to retype them
+ * (`kindSwitchedRecurrence`); hours, or a rule more often than daily,
+ * would draw one all-day day several times.
  */
 export const switchesKindAsWhole = (lines: ReadonlyArray<string>): boolean =>
-  lines.every((line) => line.toUpperCase().startsWith('RRULE:'));
+  lines.every((line) => {
+    if (!line.toUpperCase().startsWith('RRULE:')) {
+      return false;
+    }
+    const parts = parseRuleParts(line);
+    return (
+      !SUB_DAILY.has(parts.get('FREQ')?.toUpperCase() ?? '') &&
+      TIME_PARTS.every((part) => !parts.has(part))
+    );
+  });
 
 /**
  * A series' rule lines for the other kind (timed ↔ all-day), or undefined
- * when they hold more than RRULE lines. RFC 5545 types UNTIL like the
+ * when they cannot switch as a whole (`switchesKindAsWhole`). RFC 5545 types UNTIL like the
  * start, and Google rewrites nothing on a kind switch (verified live): a
  * date UNTIL left on a timed series ends at that day's midnight UTC, so
  * the last day's occurrence is dropped. A timed series' UNTIL becomes the
