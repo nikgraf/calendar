@@ -22,17 +22,22 @@ html[data-theme='dark'] {
 
 /*
  * Keyboard focus, drawn as the Mac draws it: 3 px hugging the control, in
- * the color AppKit derives from the accent chosen in System Settings
- * (theme.ts sets `--focus-ring` once main has answered; the brand's grey
- * until then). One rule for every control, so none is left with the
- * engine's own ring, an orange nobody chose. It sits in the base layer:
- * `outline-none` still opts a control out, where a wrapper draws the ring
- * for its field (`has-[input:focus]:focus-ring`) or a panel takes the
- * focus without showing it. Checkboxes take the accent itself.
+ * the color AppKit derives from the accent chosen in System Settings,
+ * which is brighter in the dark appearance (theme.ts sets both once main
+ * has answered; the brand's grey until then). One rule for every control,
+ * so none is left with the engine's own ring, an orange nobody chose. It
+ * sits in the base layer: `outline-none` still opts a control out, where
+ * a wrapper draws the ring for its field (`has-[input:focus]:focus-ring`)
+ * or a panel takes the focus without showing it. Checkboxes take the
+ * accent itself.
  */
 :root {
-  --focus-ring: var(--focus);
+  --focus-ring: var(--focus-ring-light, var(--focus));
   accent-color: var(--system-accent, auto);
+}
+
+html[data-theme='dark'] {
+  --focus-ring: var(--focus-ring-dark, var(--focus));
 }
 
 @utility focus-ring {

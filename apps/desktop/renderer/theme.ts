@@ -32,15 +32,18 @@ export const applyThemeAttribute = (): void => {
 };
 
 /**
- * Keeps the two custom properties App.css draws focus rings and
- * checkboxes with in step with System Settings › Appearance. Unlike the
- * appearance these do need main (electron/systemColors.ts): until it has
- * answered, App.css falls back to the brand's grey ring.
+ * Keeps the custom properties App.css draws focus rings and checkboxes
+ * with in step with System Settings › Appearance. Unlike the appearance
+ * these do need main (electron/systemColors.ts): until it has answered,
+ * App.css falls back to the brand's grey ring. Both appearances' rings
+ * are kept, and `data-theme` picks one in App.css, so a flip of the
+ * appearance changes the ring in the same frame as everything else.
  */
 export const followSystemColors = (): void => {
   window.calendarBridge.onSystemColors(({ accent, focusRing }) => {
     const { style } = document.documentElement;
     style.setProperty('--system-accent', accent);
-    style.setProperty('--focus-ring', focusRing);
+    style.setProperty('--focus-ring-dark', focusRing.dark);
+    style.setProperty('--focus-ring-light', focusRing.light);
   });
 };

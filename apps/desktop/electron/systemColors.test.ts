@@ -18,7 +18,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-const { registerSystemColors } = await import('./systemColors.ts');
+const { focusRingPair, registerSystemColors } = await import('./systemColors.ts');
 
 describe('the Mac’s colors', () => {
   it('reach a window as CSS colors when it subscribes, again when they change, and no longer once it is gone', async () => {
@@ -33,8 +33,11 @@ describe('the Mac’s colors', () => {
       ),
     );
     await arrived(1);
-    // The accent comes without its `#`; the focus color with it.
-    expect(seen).toEqual([{ accent: '#007AFFFF', focusRing: '#0067F47F' }]);
+    // The accent comes without its `#`; the focus color with it, for one
+    // appearance, and the other's is looked up.
+    expect(seen).toEqual([
+      { accent: '#007AFFFF', focusRing: { dark: '#1AA9FF7F', light: '#0067F47F' } },
+    ]);
 
     // Orange chosen in System Settings: `nativeTheme` says something changed.
     mac.accent = 'F7821BFF';
@@ -44,9 +47,27 @@ describe('the Mac’s colors', () => {
       listener();
     }
     await arrived(2);
-    expect(seen[1]).toEqual({ accent: '#F7821BFF', focusRing: '#EC70027F' });
+    expect(seen[1]).toEqual({
+      accent: '#F7821BFF',
+      focusRing: { dark: '#FFB33A7F', light: '#EC70027F' },
+    });
 
     await Effect.runPromise(Fiber.interrupt(fiber));
     expect(mac.listeners.size).toBe(0);
+  });
+});
+
+describe('the focus color in both appearances', () => {
+  const blue = { dark: '#1AA9FF7F', light: '#0067F47F' };
+
+  it('is found from either one, however the hex is cased', () => {
+    expect(focusRingPair('#0067F47F')).toEqual(blue);
+    expect(focusRingPair('#1AA9FF7F')).toEqual(blue);
+    expect(focusRingPair('#1aa9ff7f')).toEqual(blue);
+    expect(focusRingPair('#8787877F')).toEqual({ dark: '#C3C3C37F', light: '#8787877F' });
+  });
+
+  it('is the reported color twice for an accent the list does not know', () => {
+    expect(focusRingPair('#12345680')).toEqual({ dark: '#12345680', light: '#12345680' });
   });
 });

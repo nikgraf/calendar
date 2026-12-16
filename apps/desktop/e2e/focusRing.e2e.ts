@@ -5,11 +5,11 @@ import type { PageKit } from './page.ts';
 
 // Keyboard focus is drawn as the Mac draws it, on every control: 3 px in
 // the color AppKit derives from the accent chosen in System Settings,
-// which main sends to the page (electron/systemColors.ts). A control with
-// no ring of its own (a segment of the editor's switches) used to show
-// the engine's: `auto`, in an orange nobody chose. The spec reads the
-// colors the page was sent, whatever this Mac's accent is, and compares
-// what is drawn with them.
+// which main sends to the page (electron/systemColors.ts), one for each
+// appearance. A control with no ring of its own (a segment of the
+// editor's switches) used to show the engine's: `auto`, in an orange
+// nobody chose. The spec reads the colors the page was sent, whatever
+// this Mac's accent is, and compares what is drawn with them.
 const TZ = 'Europe/Vienna';
 
 const seed = {
@@ -45,12 +45,13 @@ const commandN = () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true }));
 };
 
-/** The two colors main sent, as the page keeps them: '' until they arrive. */
+/** The colors main sent, as the page keeps them: '' until they arrive. */
 const sentColors = () => {
   const { style } = document.documentElement;
   const accent = style.getPropertyValue('--system-accent');
-  const focusRing = style.getPropertyValue('--focus-ring');
-  return accent === '' || focusRing === '' ? null : { accent, focusRing };
+  const dark = style.getPropertyValue('--focus-ring-dark');
+  const light = style.getPropertyValue('--focus-ring-light');
+  return accent === '' || dark === '' || light === '' ? null : { accent, dark, light };
 };
 
 /** A color the page was sent, as the engine writes a computed color. */
@@ -108,32 +109,55 @@ describe('keyboard focus', () => {
 
   it('is drawn in the Mac’s focus color, on a control with no ring of its own and on a field', async () => {
     const { cdp } = app;
+    const appearance = async (scheme: 'dark' | 'light') => {
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value: scheme }],
+      });
+      await cdp.waitUntilRendered(
+        (_, wanted: string) => document.documentElement.dataset['theme'] === wanted,
+        scheme,
+      );
+    };
     const sent = await openForm();
     // AppKit's focus color carries its own strength; the accent is solid.
-    expect(sent.focusRing).toMatch(/^#[0-9a-f]{8}$/i);
+    expect(sent.light).toMatch(/^#[0-9a-f]{8}$/i);
+    expect(sent.dark).toMatch(/^#[0-9a-f]{8}$/i);
     expect(sent.accent).toMatch(/^#[0-9a-f]{6}ff$/i);
-    const ring = await cdp.evaluate(computedColor, '--focus-ring');
+    try {
+      // Whatever appearance this Mac is in: the light one first.
+      await appearance('light');
+      const ring = await cdp.evaluate(computedColor, '--focus-ring-light');
 
-    // Tab from the title to the next field, then back up to the switch
-    // above it (Event, Task, Reminder): its segments are plain buttons.
-    await cdp.evaluate(($) => $.el('input[placeholder="Title"]')!.focus());
-    await cdp.pressTab();
-    await cdp.waitUntil(($) => document.activeElement !== $.el('input[placeholder="Title"]'));
-    for (let step = 0; step < 8 && (await cdp.evaluate(focusedRole)) !== 'radio'; step += 1) {
-      await cdp.pressTab(true);
-    }
-    expect(await cdp.evaluate(focusedRole)).toBe('radio');
-    // Read at once: the ring is there in full, not fading in with the
-    // segment's own color transition.
-    const drawn = { color: ring, offset: '0px', style: 'solid', width: '3px' };
-    expect(await cdp.evaluate(focusedOutline)).toEqual(drawn);
-
-    // A text field: the same ring, where the form drew its own grey one.
-    for (let step = 0; step < 8 && (await cdp.evaluate(focusedTag)) !== 'INPUT'; step += 1) {
+      // Tab from the title to the next field, then back up to the nearest
+      // switch above it: a switch's segments are plain buttons.
+      await cdp.evaluate(($) => $.el('input[placeholder="Title"]')!.focus());
       await cdp.pressTab();
+      await cdp.waitUntil(($) => document.activeElement !== $.el('input[placeholder="Title"]'));
+      for (let step = 0; step < 8 && (await cdp.evaluate(focusedRole)) !== 'radio'; step += 1) {
+        await cdp.pressTab(true);
+      }
+      expect(await cdp.evaluate(focusedRole)).toBe('radio');
+      // Read at once: the ring is there in full, not fading in with the
+      // segment's own color transition.
+      const drawn = { color: ring, offset: '0px', style: 'solid', width: '3px' };
+      expect(await cdp.evaluate(focusedOutline)).toEqual(drawn);
+
+      // A text field: the same ring, where the form drew its own grey one.
+      for (let step = 0; step < 8 && (await cdp.evaluate(focusedTag)) !== 'INPUT'; step += 1) {
+        await cdp.pressTab();
+      }
+      expect(await cdp.evaluate(focusedTag)).toBe('INPUT');
+      expect(await cdp.evaluate(focusedOutline)).toEqual(drawn);
+
+      // The dark appearance: the ring is the one AppKit draws there.
+      await appearance('dark');
+      expect(await cdp.evaluate(focusedOutline)).toEqual({
+        ...drawn,
+        color: await cdp.evaluate(computedColor, '--focus-ring-dark'),
+      });
+    } finally {
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
     }
-    expect(await cdp.evaluate(focusedTag)).toBe('INPUT');
-    expect(await cdp.evaluate(focusedOutline)).toEqual(drawn);
   }, 60_000);
 
   it('gives checkboxes the Mac’s accent color', async () => {

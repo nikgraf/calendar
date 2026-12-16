@@ -34,8 +34,11 @@ export const SettingsFileStatus = Schema.Struct({
   path: text,
 });
 export const SessionsState = Schema.Struct({ count: number, on: flag });
-/** CSS colors: the accent chosen in System Settings, and the focus ring AppKit draws with it. */
-export const SystemColors = Schema.Struct({ accent: text, focusRing: text });
+/** CSS colors: the accent chosen in System Settings, and the focus ring AppKit draws with it in each appearance. */
+export const SystemColors = Schema.Struct({
+  accent: text,
+  focusRing: Schema.Struct({ dark: text, light: text }),
+});
 export const ModelProviderKind = Schema.Literals(['apple', 'ollama', 'openai']);
 export const ModelProviderView = Schema.Struct({
   baseUrl: text,
