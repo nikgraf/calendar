@@ -242,6 +242,15 @@ These choices still shape Solunivo. For how they work, see the
 
 - **App icons** (2026-12-09, #427, #439). Tuck the 24 behind the fold. Give
   Beta an ultramarine corner instead of a label that disappears at Dock size.
+- **Focus ring on the Mac** (2026-12-16, #474). Draw keyboard focus as
+  macOS does: 3 px in the system's focus color, which follows the accent
+  chosen in System Settings, from one rule for every control. Checkboxes
+  take the accent. Nik chose this over a brand grey, charcoal, a soft halo
+  and mint. Main sends the colors because a page cannot read them, and
+  looks up the dark appearance's ring, which Electron does not report.
+  Rings around a chosen or highlighted item stay the grey `focus` token.
+  Open: an app accent of its own for Macs left at Multicolor, and a click
+  in System Settings (the live change was checked with a written setting).
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.

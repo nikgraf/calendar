@@ -744,7 +744,7 @@ function AssistantInput({
       <div className="flex items-center gap-2">
         <label
           // Over the microphone's halo, which reaches past its button.
-          className={`relative z-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill pr-2 pl-3 text-sm has-[input:focus]:ring-2 has-[input:focus]:ring-focus ${
+          className={`relative z-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill pr-2 pl-3 text-sm has-[input:focus]:focus-ring ${
             locked ? 'opacity-70' : ''
           }`}
           title={locked ? fieldCopy : undefined}

@@ -651,7 +651,7 @@ export function WeekView({
                     // The hour-line gradient paints over the weekend background.
                     // `--day-surface` is the column's own color, for the gap
                     // around a block that lies over another.
-                    className={`relative border-l border-hairline outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${weekend ? 'bg-weekend [--day-surface:var(--weekend)]' : '[--day-surface:var(--canvas)]'}`}
+                    className={`relative border-l border-hairline -outline-offset-3 ${weekend ? 'bg-weekend [--day-surface:var(--weekend)]' : '[--day-surface:var(--canvas)]'}`}
                     data-day={iso}
                     data-weekend={weekend ? 'true' : undefined}
                     key={iso}

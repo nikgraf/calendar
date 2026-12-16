@@ -13,7 +13,7 @@ import { ChevronLeftIcon, ListIcon } from '../../ui/icons.tsx';
 
 /** An example to try: the words, and what they show under them. */
 const EXAMPLE =
-  'flex w-full flex-col gap-0.5 rounded-lg bg-fill px-3 py-2 text-left text-sm text-ink not-disabled:hover:bg-hairline disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none';
+  'flex w-full flex-col gap-0.5 rounded-lg bg-fill px-3 py-2 text-left text-sm text-ink not-disabled:hover:bg-hairline disabled:opacity-50';
 
 /**
  * The empty conversation's examples (`guideChips`): a click puts one in
@@ -159,7 +159,7 @@ export function AssistantGuide({
         <div className="flex items-center gap-1">
           <button
             aria-label="Back to the Assistant"
-            className="-ml-1.5 flex size-7 items-center justify-center rounded-md text-ink-secondary hover:bg-fill focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+            className="-ml-1.5 flex size-7 items-center justify-center rounded-md text-ink-secondary hover:bg-fill"
             data-testid="assistant-guide-back"
             onClick={onBack}
             ref={back}
