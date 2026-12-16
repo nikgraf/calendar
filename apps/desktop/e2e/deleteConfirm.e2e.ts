@@ -331,19 +331,33 @@ describe('The question before a delete', () => {
   it('opens clear of the words of a long event drawn as a line', async () => {
     const { cdp } = app;
     const HEAD = `[data-testid="event-head-${workshops.id}"]`;
-    await cdp.openInspector(HEAD);
-    await cdp.waitUntil(still);
-    await cdp.pressDelete();
-    await cdp.waitUntil(($, question: string) => $.has(question), QUESTION);
-    // The words are what was clicked, and they reach past their line: the
-    // question is past them, not on them.
-    const head = await cdp.evaluate(edges, HEAD);
-    const line = await cdp.evaluate(edges, '[data-selected]');
-    expect(head.right).toBeGreaterThan(line.right + 10);
-    await cdp.waitUntil(besideSelected, PANEL, HEAD);
-    await cdp.pressEscape();
-    await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
-    expect(await master(app, workshops.id)).toBeDefined();
+    // A pinned viewport, as in `crowdedDay.e2e.ts`: how a crowded day is
+    // drawn depends on its column's width, and macOS keeps a window inside
+    // the screen. At 1280 a week's column has room for a line's words; at
+    // CI's 1024 the line stands alone, with nothing to aim at.
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 0,
+      height: 900,
+      mobile: false,
+      width: 1280,
+    });
+    try {
+      await cdp.openInspector(HEAD);
+      await cdp.waitUntil(still);
+      await cdp.pressDelete();
+      await cdp.waitUntil(($, question: string) => $.has(question), QUESTION);
+      // The words are what was clicked, and they reach past their line: the
+      // question is past them, not on them.
+      const head = await cdp.evaluate(edges, HEAD);
+      const line = await cdp.evaluate(edges, '[data-selected]');
+      expect(head.right).toBeGreaterThan(line.right + 10);
+      await cdp.waitUntil(besideSelected, PANEL, HEAD);
+      await cdp.pressEscape();
+      await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
+      expect(await master(app, workshops.id)).toBeDefined();
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+    }
   });
 
   it('stays inside a window made shorter under it', async () => {
