@@ -55,7 +55,7 @@ import {
   type Temporal,
 } from '@calendar/core';
 import { useCallback, useRef, useState } from 'react';
-import { deleteQuestion } from './deleteQuestion.ts';
+import { deleteQuestion, deleteScope } from './deleteQuestion.ts';
 import { keptAsSaid, latestWord, locationToLookUp } from './editorLocation.ts';
 import {
   eventEditorChanges,
@@ -393,11 +393,28 @@ export const repeatScopeError = ({
  */
 export interface EditorConfirmRequest {
   readonly kind: 'allEvents' | 'convert' | 'delete' | 'move' | 'switch';
+  /**
+   * A `delete` of a series' occurrence, for a platform that asks which
+   * events go in the question itself (the Mac): the question without a
+   * scope, and the scope the form holds. Its answer may name another
+   * (`EditorConfirmAnswer`).
+   */
+  readonly series?: { readonly question: string; readonly scope: RecurringScope } | undefined;
   readonly subject: 'event' | 'reminder' | 'task';
   readonly summary: string;
   /** A `switch`: the kind being switched to (the dialog names it). */
   readonly target?: ItemKind | undefined;
 }
+
+/**
+ * An editor's question answered: yes or no. A series' delete may be
+ * answered yes with the scope picked in the question itself, which the
+ * delete then runs with in place of the form's.
+ */
+export type EditorConfirmAnswer = boolean | { readonly scope: RecurringScope };
+
+/** How an editor asks before a write that drops something. */
+export type EditorConfirm = (request: EditorConfirmRequest) => Promise<EditorConfirmAnswer>;
 
 /**
  * A promise-shaped yes/no for the move and conversion confirmations, for
@@ -409,21 +426,21 @@ export interface EditorConfirmRequest {
 export const useMoveConfirmation = () => {
   const [pending, setPending] = useState<{
     readonly request: EditorConfirmRequest;
-    readonly resolve: (ok: boolean) => void;
+    readonly resolve: (answer: EditorConfirmAnswer) => void;
   } | null>(null);
-  const open = useRef<((ok: boolean) => void) | null>(null);
+  const open = useRef<((answer: EditorConfirmAnswer) => void) | null>(null);
   const request = useCallback(
     (question: EditorConfirmRequest) =>
-      new Promise<boolean>((resolve) => {
+      new Promise<EditorConfirmAnswer>((resolve) => {
         open.current?.(false);
         open.current = resolve;
         setPending({ request: question, resolve });
       }),
     [],
   );
-  const answer = (ok: boolean) => {
+  const answer = (given: EditorConfirmAnswer) => {
     open.current = null;
-    pending?.resolve(ok);
+    pending?.resolve(given);
     setPending(null);
   };
   return { answer, pending: pending?.request ?? null, request };
@@ -611,7 +628,7 @@ export const useEventEditorModel = ({
    * and resolves whether to go ahead. Writes that lose nothing are not
    * asked about.
    */
-  confirm: (request: EditorConfirmRequest) => Promise<boolean>;
+  confirm: EditorConfirm;
   /**
    * The editor's own close, once Save or Delete went through. A promise
    * keeps the write in force until it settles: Save and Delete stay taken,
@@ -1386,13 +1403,13 @@ export const useEventEditorModel = ({
       return;
     }
     const series = isRecurring && existing.recurringEventId !== undefined;
-    if (
-      !(await confirm({
-        kind: 'delete',
-        subject: 'event',
-        summary: deleteQuestion(existing.title, series ? scope : undefined),
-      }))
-    ) {
+    const answer = await confirm({
+      kind: 'delete',
+      series: series ? { question: deleteQuestion(existing.title), scope } : undefined,
+      subject: 'event',
+      summary: deleteQuestion(existing.title, series ? scope : undefined),
+    });
+    if (!answer) {
       return;
     }
     try {
@@ -1402,7 +1419,7 @@ export const useEventEditorModel = ({
           calendarId: existing.calendarId,
           masterId: existing.recurringEventId,
           originalStartUtc: existing.originalStartUtc ?? existing.startUtc,
-          scope,
+          scope: deleteScope(answer, scope),
         });
       } else {
         await mutations.deleteEvent({

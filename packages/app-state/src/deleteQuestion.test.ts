@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { deleteQuestion, deleteTaskQuestion } from './deleteQuestion.ts';
+import { deleteQuestion, deleteScope, deleteTaskQuestion } from './deleteQuestion.ts';
 
 describe('deleteQuestion', () => {
   it('names the item, and for a series how much of it goes', () => {
@@ -9,6 +9,12 @@ describe('deleteQuestion', () => {
       'Delete “Standup” from this occurrence on?',
     );
     expect(deleteQuestion(' Standup ', 'series')).toBe('Delete every occurrence of “Standup”?');
+  });
+
+  it('deletes with the scope the question was answered with, else the form’s', () => {
+    expect(deleteScope(true, 'following')).toBe('following');
+    expect(deleteScope({ scope: 'series' }, 'instance')).toBe('series');
+    expect(deleteScope({ scope: 'instance' }, 'series')).toBe('instance');
   });
 
   it('names the subtasks a task takes with it', () => {

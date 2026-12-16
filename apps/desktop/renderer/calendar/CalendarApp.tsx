@@ -87,7 +87,7 @@ import { MonthView } from './MonthView.tsx';
 import { DragGhost } from './panel/DragGhost.tsx';
 import { closeEnded, closeWaits, type PendingClose } from './editorClose.ts';
 import { EditorPanel } from './panel/EditorPanel.tsx';
-import { EventInspector } from './panel/EventInspector.tsx';
+import { EventInspector, type InspectorActions } from './panel/EventInspector.tsx';
 import { LessonPanel, type PanelLessonId } from './panel/LessonPanel.tsx';
 import { SearchOrAsk, useAskMode } from './panel/SearchOrAsk.tsx';
 import { type TodayColumnInputs, todayScope, todayShown } from './panel/todayColumn.ts';
@@ -585,6 +585,8 @@ function CalendarBody({
   const gridRef = useRef<HTMLDivElement>(null);
   const laneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The open inspector, for the Delete key.
+  const inspector = useRef<InspectorActions>(null);
   const gridAnchor = useGridAnchor();
   const strip = useWeekStrip(days, slide);
   const visible = visibleColumns(days.length, slide);
@@ -675,6 +677,14 @@ function CalendarBody({
         step(-1);
       } else if (!command && key.key === 'ArrowRight') {
         step(1);
+      } else if ((key.key === 'Backspace' || key.key === 'Delete') && !key.repeat) {
+        // Delete on the selected event (the one its inspector shows) asks
+        // first, beside its block: the eyes and the pointer are there.
+        // Without one, the key is left alone.
+        if (inspector.current) {
+          key.preventDefault();
+          inspector.current.askDelete();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1031,6 +1041,7 @@ function CalendarBody({
                 />
               ) : panel.kind === 'inspector' ? (
                 <EventInspector
+                  actions={inspector}
                   calendars={calendars}
                   event={panel.event}
                   onBack={panel.fromSearch ? () => setPanel(RESULTS) : undefined}

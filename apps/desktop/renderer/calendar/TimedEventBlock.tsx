@@ -204,6 +204,8 @@ function EventHead({
         className={`pointer-events-auto ${grabbedAt === null ? 'sticky' : 'relative'} [interpolate-size:allow-keywords] motion-safe:transition-[width,margin-left] motion-safe:duration-150 ${
           head.joined ? 'rounded-tl-sm rounded-r-event' : 'rounded-event'
         }`}
+        // Outside its rail's box, and part of the event all the same (`selectedBlockRect`).
+        data-block-part=""
         data-held={held ? '' : undefined}
         data-testid={`event-head-${eventId}`}
         style={{

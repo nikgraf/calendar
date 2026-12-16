@@ -50,6 +50,8 @@ import {
   useDraftThread,
 } from './draftThread.ts';
 import {
+  type EditorConfirm,
+  type EditorConfirmAnswer,
   type EditorConfirmRequest,
   blankPrefill,
   type EventEditorSeed,
@@ -508,7 +510,7 @@ export const useThreadEditor = ({
   /** The events a finder phrase searches between. */
   readonly backend: BackendClient;
   readonly calendars: ReadonlyArray<CalendarInfo>;
-  readonly confirm: (request: EditorConfirmRequest) => Promise<boolean>;
+  readonly confirm: EditorConfirm;
   /** How a finder phrase is read (`tunedFinder` or `rulesFinder`). */
   readonly finder: FinderReader;
   /** The kind to open on: a to-do for a "+" that wants one, or Convert. */
@@ -586,7 +588,7 @@ export const useThreadEditor = ({
   // while it is asked, leaving would lose what the form holds (`writing`).
   const [asking, setAsking] = useState(0);
   const askFirst = useCallback(
-    async (request: EditorConfirmRequest): Promise<boolean> => {
+    async (request: EditorConfirmRequest): Promise<EditorConfirmAnswer> => {
       setAsking((open) => open + 1);
       try {
         return await confirm(request);

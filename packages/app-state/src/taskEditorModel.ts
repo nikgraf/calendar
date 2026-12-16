@@ -23,7 +23,7 @@ import { useState } from 'react';
 import { deleteTaskQuestion } from './deleteQuestion.ts';
 import type { CreatedItem } from './createdItem.ts';
 import { reminderAlarmLabel } from './draftExtras.ts';
-import type { EditorConfirmRequest } from './editorModel.ts';
+import type { EditorConfirm } from './editorModel.ts';
 import { CONVERT_SCOPE_HINT } from './editorOptions.ts';
 import { useBackendMutations, useTaskReadOnlyLookup } from './hooks.ts';
 import { useOneWrite } from './oneWrite.ts';
@@ -173,7 +173,7 @@ export const useTaskEditorModel = ({
   taskLists,
 }: {
   /** Asks before a move or conversion that drops fields; resolves false to leave things as they are. */
-  confirm: (request: EditorConfirmRequest) => Promise<boolean>;
+  confirm: EditorConfirm;
   /** The editor's own close (see the event model): a promise keeps the write in force until it settles. */
   onClose: () => void | Promise<void>;
   /** Save went through (see the event model); not called for a delete. */

@@ -1,4 +1,5 @@
 import type { RecurringScope } from '@calendar/core';
+import type { EditorConfirmAnswer } from './editorModel.ts';
 
 /**
  * What a delete asks before it runs, naming what goes. A delete used to be
@@ -33,3 +34,13 @@ export const deleteTaskQuestion = (title: string, subtasks: number): string => {
     ? `Delete ${name} and its subtask?`
     : `Delete ${name} and its ${String(subtasks)} subtasks?`;
 };
+
+/**
+ * The scope a series' delete runs with, once its question is answered
+ * yes: the one picked in the question itself (the Mac's asks which events
+ * go), else the form's.
+ */
+export const deleteScope = (
+  answer: EditorConfirmAnswer,
+  formScope: RecurringScope,
+): RecurringScope => (typeof answer === 'object' ? answer.scope : formScope);
