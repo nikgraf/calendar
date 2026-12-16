@@ -240,6 +240,7 @@ export function MonthView({
       <button
         className={`${CHIP} ${selected ? 'ring-2 ring-primary' : ''} ${look.declined ? 'opacity-60' : ''}`}
         data-color={color}
+        data-selected={selected ? '' : undefined}
         key={eventIdentity(event)}
         onClick={(mouse) => {
           mouse.stopPropagation();

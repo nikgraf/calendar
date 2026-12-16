@@ -13,7 +13,7 @@ import {
   type TodoKind,
 } from '@calendar/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { EditorConfirmRequest, useEventEditorModel } from './editorModel.ts';
+import type { EditorConfirm, useEventEditorModel } from './editorModel.ts';
 import { type EditorMode, type EditorSourceKind, switchEditorMode } from './editorSwitch.ts';
 import { convertQuickAddItem, type QuickAddItem } from './quickAddItem.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
@@ -70,7 +70,7 @@ export const useEditorKinds = ({
   timeZone,
 }: {
   readonly calendars: ReadonlyArray<CalendarInfo>;
-  readonly confirm: (request: EditorConfirmRequest) => Promise<boolean>;
+  readonly confirm: EditorConfirm;
   readonly eventModel: ReturnType<typeof useEventEditorModel>;
   /**
    * The kind to open on. For a new item the task model's seed decides the

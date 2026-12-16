@@ -571,6 +571,7 @@ export function AllDayLane({
                     selected ? 'ring-2 ring-primary' : ''
                   } ${look.declined ? 'opacity-60' : ''}`}
                   data-color={color}
+                  data-selected={selected ? '' : undefined}
                   key={span.id}
                   onClick={() => onEventClick(event)}
                   onKeyDown={pressOn(() => onEventClick(event))}

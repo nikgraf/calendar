@@ -3,29 +3,30 @@ import { CALLOUT_CLASS } from '../ui/calloutStyles.ts';
 
 /**
  * The buttons for each question. The e2e suite relies on the test ids and
- * on the move labels ("Keep here" / "Move anyway"); a delete's answer is
- * "Delete" like the editor's own button, so tests press it by test id.
+ * on the move labels ("Keep here" / "Move anyway").
  */
-const labels = (request: EditorConfirmRequest): { readonly no: string; readonly yes: string } => {
-  switch (request.kind) {
+const labels = (
+  kind: Exclude<EditorConfirmRequest['kind'], 'delete'>,
+  subject: EditorConfirmRequest['subject'],
+): { readonly no: string; readonly yes: string } => {
+  switch (kind) {
     case 'allEvents':
       return { no: 'Keep editing', yes: 'Save anyway' };
     case 'move':
       return { no: 'Keep here', yes: 'Move anyway' };
     case 'convert':
-      return { no: `Keep as ${request.subject}`, yes: 'Convert anyway' };
-    case 'delete':
-      return { no: 'Keep', yes: 'Delete' };
+      return { no: `Keep as ${subject}`, yes: 'Convert anyway' };
     case 'switch':
-      return { no: `Keep as ${request.subject}`, yes: 'Switch' };
+      return { no: `Keep as ${subject}`, yes: 'Switch' };
   }
 };
 
 /**
  * The inline question the editor shows before a lossy move, conversion
- * or create-mode switch, and before a delete. The panel renders it as a
- * footer below the scrolling form, so it is on screen wherever the form
- * is scrolled to; the footer never grows past a few lines of text.
+ * or create-mode switch. The panel renders it as a footer below the
+ * scrolling form, so it is on screen wherever the form is scrolled to;
+ * the footer never grows past a few lines of text. A delete asks in a
+ * popover of its own, where it was asked for (`DeleteConfirm`).
  */
 export function MoveConfirm({
   moveConfirmation,
@@ -33,18 +34,17 @@ export function MoveConfirm({
   moveConfirmation: ReturnType<typeof useMoveConfirmation>;
 }) {
   const { pending } = moveConfirmation;
-  if (pending === null) {
+  if (pending === null || pending.kind === 'delete') {
     return null;
   }
-  const { no, yes } = labels(pending);
+  const { no, yes } = labels(pending.kind, pending.subject);
   return (
     <div
       className={`${CALLOUT_CLASS.warning} p-3 text-sm`}
       data-testid="move-confirm"
       role="alertdialog"
     >
-      {/* A delete question carries the whole title: the text scrolls past
-          a few lines so the answers stay in view at the smallest window. */}
+      {/* The text scrolls past a few lines, so the answers stay in view at the smallest window. */}
       <p className="max-h-24 overflow-y-auto">{pending.summary}</p>
       <div className="mt-2 flex justify-end gap-2">
         <button

@@ -1,9 +1,11 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
-export type ButtonVariant = 'danger' | 'ghost' | 'primary' | 'raised' | 'secondary';
+export type ButtonVariant = 'danger' | 'destructive' | 'ghost' | 'primary' | 'raised' | 'secondary';
 
 const VARIANT: Record<ButtonVariant, string> = {
   danger: 'text-danger hover:bg-fill',
+  /** The answer that deletes, in a question that asks first. */
+  destructive: 'bg-danger text-on-danger hover:bg-danger/90',
   ghost: 'text-ink-secondary hover:bg-fill hover:text-ink',
   primary: 'bg-primary text-on-primary hover:bg-primary-hover',
   /** The secondary on a surface already drawn in `fill` (the lesson banner). */
@@ -19,8 +21,9 @@ const SIZE = {
 /**
  * A text button in one of the roles the design uses: the one filled ink
  * action of a surface, a soft-filled secondary (`raised` on a surface
- * already drawn in `fill`), a quiet ghost, and a red-text destructive
- * one. Always `type="button"` unless told otherwise.
+ * already drawn in `fill`), a quiet ghost, a red-text destructive one
+ * and, where a question asks before deleting, its filled red answer.
+ * Always `type="button"` unless told otherwise.
  */
 export function Button({
   children,
@@ -31,6 +34,7 @@ export function Button({
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
   readonly children: ReactNode;
+  readonly ref?: Ref<HTMLButtonElement> | undefined;
   readonly size?: keyof typeof SIZE;
   /** A form's submit button; everything else is a plain button. */
   readonly submit?: boolean;

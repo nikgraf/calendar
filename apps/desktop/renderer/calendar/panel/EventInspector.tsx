@@ -22,6 +22,7 @@ import {
   Temporal,
   utcMsToPlainDate,
 } from '@calendar/core';
+import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
 import {
@@ -33,10 +34,11 @@ import {
   VideoIcon,
   XIcon,
 } from '../../ui/icons.tsx';
+import type { AnchorRect, PopoverPlace } from '../../ui/popoverPlacement.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
+import { DeleteConfirm, deleteDetail, deletePlace } from '../DeleteConfirm.tsx';
 import { InviteeName } from '../InviteeName.tsx';
 import { LocationMap } from '../LocationMap.tsx';
-import { MoveConfirm } from '../MoveConfirm.tsx';
 import { ZoneLines } from '../ZoneLines.tsx';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -46,12 +48,23 @@ const STATUS_LABEL: Record<string, string> = {
   tentative: 'maybe',
 };
 
+/** What the calendar asks of the open inspector from outside it. */
+export interface InspectorActions {
+  /**
+   * The Delete key on the calendar: asks before deleting, beside the
+   * event's block on the grid (`block`, as `selectedBlockRect` found it),
+   * or over the Delete button when the block is not on show.
+   */
+  readonly askDelete: (block: AnchorRect | null) => void;
+}
+
 /**
  * The read-first view of an event, in the side panel: a click on the
  * grid or a search result opens it, Edit opens the editor. It answers the
  * quick questions without a form — when, where, who, the meeting link,
  * the notes — and carries the two actions that need no form: RSVP and
- * Delete (with the series scope, when the event repeats).
+ * Delete, which asks first in a popover (`DeleteConfirm`) and, when the
+ * event repeats, asks there which events go.
  *
  * `event` is the record as it is now — the panel follows it through
  * refreshes — so everything shown is read from it. The editor model seeds
@@ -59,6 +72,7 @@ const STATUS_LABEL: Record<string, string> = {
  * state (the scope, the reply just given, an error).
  */
 export function EventInspector({
+  actions,
   calendars,
   event,
   onBack,
@@ -68,6 +82,8 @@ export function EventInspector({
   onEdit,
   timeZone,
 }: {
+  /** Filled in while the inspector is open: the calendar's Delete key goes through it. */
+  actions?: Ref<InspectorActions> | undefined;
   calendars: ReadonlyArray<CalendarInfo>;
   event: EventRecord;
   /** Opened from search: "Results" goes back there. */
@@ -84,12 +100,14 @@ export function EventInspector({
   timeZone: string;
 }) {
   const moveConfirmation = useMoveConfirmation();
+  // The scope a series' delete was answered with, in its question.
+  const answeredScope = useRef<RecurringScope | null>(null);
   const model = useEventEditorModel({
     calendars,
     confirm: moveConfirmation.request,
-    // Called only after Delete, from the render it was pressed in: that
-    // render's scope is the one the delete ran with.
-    onClose: () => onDeleted(model.scope),
+    // Called only after Delete: a series' question was answered with the
+    // scope the delete ran with; any other event goes whole.
+    onClose: () => onDeleted(answeredScope.current ?? model.scope),
     seed: { event, initialDate: Temporal.PlainDate.from(utcMsToPlainDate(event.startUtc)) },
     timeZone,
   });
@@ -109,6 +127,23 @@ export function EventInspector({
     scope,
     setScope,
   } = model;
+  // Where the delete's question opens: beside the block, or over the button.
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const [deleteAt, setDeleteAt] = useState<PopoverPlace | null>(null);
+  const askDelete = (block: AnchorRect | null) => {
+    const button = deleteButton.current;
+    if (readOnly || !button) {
+      return;
+    }
+    setDeleteAt(
+      block ? deletePlace.beside(block) : deletePlace.over(button.getBoundingClientRect()),
+    );
+    void remove();
+  };
+  useImperativeHandle(actions, () => ({ askDelete }));
+  // The inspector's model only ever asks before a delete.
+  const deleteRequest =
+    moveConfirmation.pending?.kind === 'delete' ? moveConfirmation.pending : null;
   // An invitation not answered yet, on the user's own calendar (a
   // coworker's lists the coworker as `self`): its answer moves up, under
   // the time.
@@ -304,11 +339,28 @@ export function EventInspector({
             {description}
           </p>
         ) : null}
-        <MoveConfirm moveConfirmation={moveConfirmation} />
       </div>
+      {deleteRequest && deleteAt ? (
+        <DeleteConfirm
+          detail={deleteDetail(event, timeZone)}
+          onAnswer={(answer) => {
+            answeredScope.current = typeof answer === 'object' ? answer.scope : null;
+            moveConfirmation.answer(answer);
+          }}
+          place={deleteAt}
+          request={deleteRequest}
+        />
+      ) : null}
       <div className="flex items-center gap-2 border-t border-hairline px-4 py-3">
         {readOnly ? null : (
-          <Button aria-busy={busy} onClick={() => void remove()} size="sm" variant="danger">
+          <Button
+            aria-busy={busy}
+            data-testid="inspector-delete"
+            onClick={() => askDelete(null)}
+            ref={deleteButton}
+            size="sm"
+            variant="danger"
+          >
             Delete
           </Button>
         )}

@@ -1136,13 +1136,13 @@ describe('calendar desktop e2e', () => {
     const { cdp } = app;
     await cdp.openEditor('[title^="Coffee chat (moved)"]');
     await cdp.clickButtonWithText('Delete');
-    // Asked first, naming what goes; Keep leaves it alone.
-    const question = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    // Asked first, naming what goes; Cancel leaves it alone.
+    const question = await cdp.waitForValue(($) => $.text('[data-testid="delete-confirm"]'));
     expect(question).toContain('Delete “Coffee chat (moved)”?');
     await cdp.evaluate(($) => {
-      $.el('[data-testid="move-confirm-no"]')!.click();
+      $.el('[data-testid="delete-confirm-no"]')!.click();
     });
-    await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
+    await cdp.waitUntil(($) => !$.has('[data-testid="delete-confirm"]'));
     expect(
       (await readEvents(app.userDataDir)).some((event) => event.title === 'Coffee chat (moved)'),
     ).toBe(true);
