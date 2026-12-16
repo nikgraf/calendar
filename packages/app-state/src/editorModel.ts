@@ -283,8 +283,6 @@ export const editorCapabilities = ({
     canInvite: takesGuests(targetCalendar) && (!isExisting || takesGuests(sourceCalendar)),
     canMoveCalendar: isExisting && !readOnly && (!isRecurring || scope === 'series'),
     canRsvp: (sourceCalendar?.provider ?? 'google') === 'google' && hasOwnAttendee,
-    /** A repeating event keeps its kind (see `recurringTimesError`). */
-    canSwitchAllDay: !(isExisting && isRecurring),
     /** "Calendar default" is a Google concept; EventKit alarms are always explicit. */
     canUseDefaultReminders: (targetCalendar?.provider ?? 'google') === 'google',
     readOnly,
@@ -293,9 +291,10 @@ export const editorCapabilities = ({
 
 /**
  * Why a time edit of an existing repeating event cannot be saved, or
- * undefined. A series keeps its kind (timed or all-day), and an all-day
- * one moves one occurrence at a time — the rules EventMutations and the
- * agent gateway enforce, checked here so the editor can say so in words.
+ * undefined. A series switches between timed and all-day on the days it
+ * has, and an all-day one moves one occurrence at a time — the rules
+ * EventMutations and the agent gateway enforce, checked here so the
+ * editor can say so in words. One occurrence takes any change.
  */
 export const recurringTimesError = ({
   date,
@@ -313,12 +312,19 @@ export const recurringTimesError = ({
   readonly opened: { readonly date: string; readonly endDate: string; readonly isAllDay: boolean };
   readonly scope: RecurringScope;
 }): string | undefined => {
+  if (scope === 'instance') {
+    return undefined;
+  }
+  // A switch keeps each occurrence's day (`kindSwitchedSeries`): a new
+  // first day would be dropped there. Its length is the edit's.
   if (isAllDay !== opened.isAllDay) {
-    return 'A repeating event cannot switch between all-day and timed.';
+    return date === opened.date
+      ? undefined
+      : 'A repeating event switches between all-day and timed on the days it has: keep this date, or choose “This event”.';
   }
   // A series write keeps an all-day master's dates (EventMutations), so a
   // new first or last day would be dropped there.
-  if (isAllDay && scope !== 'instance' && (date !== opened.date || endDate !== opened.endDate)) {
+  if (isAllDay && (date !== opened.date || endDate !== opened.endDate)) {
     return 'An all-day repeating event moves one occurrence at a time: choose “This event”.';
   }
   return undefined;
@@ -841,15 +847,8 @@ export const useEventEditorModel = ({
     setCarried({ url: next.url });
   };
 
-  /**
-   * A free slot the finder found: the event moves to its day and times.
-   * An all-day series keeps its kind (`canSwitchAllDay`), so a slot
-   * cannot make it timed; the forms hide the finder there.
-   */
+  /** A free slot the finder found: the event moves to its day and times. */
   const applySlot = (slot: FreeSlot) => {
-    if (isAllDay && !capabilities.canSwitchAllDay) {
-      return;
-    }
     setIsAllDay(false);
     setDate(slot.date);
     setEndDate(slot.date);

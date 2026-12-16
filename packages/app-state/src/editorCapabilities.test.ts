@@ -76,14 +76,6 @@ describe('editorCapabilities', () => {
     ).toBe(true);
     expect(editorCapabilities({ ...base, isExisting: false }).canMoveCalendar).toBe(false);
   });
-
-  it('keeps an existing repeating event timed or all-day', () => {
-    expect(editorCapabilities({ ...base, isRecurring: true }).canSwitchAllDay).toBe(false);
-    expect(editorCapabilities(base).canSwitchAllDay).toBe(true);
-    expect(
-      editorCapabilities({ ...base, isExisting: false, isRecurring: true }).canSwitchAllDay,
-    ).toBe(true);
-  });
 });
 
 const dates = (date: string, endDate = date) => ({ date, endDate });
@@ -91,11 +83,25 @@ const dates = (date: string, endDate = date) => ({ date, endDate });
 describe('recurringTimesError', () => {
   const opened = { date: '2026-07-04', endDate: '2026-07-04', isAllDay: true };
 
-  it('refuses a switch between timed and all-day in any scope', () => {
-    for (const scope of ['instance', 'following', 'series'] as const) {
+  it('switches one occurrence freely, and a series on the days it has', () => {
+    for (const isAllDay of [true, false]) {
+      const kind = { ...opened, isAllDay: !isAllDay };
       expect(
-        recurringTimesError({ ...dates('2026-07-04'), isAllDay: false, opened, scope }),
-      ).toMatch(/cannot switch/);
+        recurringTimesError({ ...dates('2026-07-05'), isAllDay, opened: kind, scope: 'instance' }),
+      ).toBeUndefined();
+      for (const scope of ['following', 'series'] as const) {
+        expect(
+          recurringTimesError({
+            ...dates('2026-07-04', '2026-07-06'),
+            isAllDay,
+            opened: kind,
+            scope,
+          }),
+        ).toBeUndefined();
+        expect(
+          recurringTimesError({ ...dates('2026-07-05'), isAllDay, opened: kind, scope }),
+        ).toMatch(/on the days it has/);
+      }
     }
   });
 
