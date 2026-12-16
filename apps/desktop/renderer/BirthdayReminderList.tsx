@@ -73,7 +73,7 @@ export function ReminderTimeInput({
   return (
     <input
       aria-label={label}
-      className="rounded-control bg-fill px-2 py-0.5 text-sm text-ink outline-none focus:ring-2 focus:ring-focus"
+      className="rounded-control bg-fill px-2 py-0.5 text-sm text-ink"
       onBlur={commit}
       onChange={(change) => {
         const time = change.target.value;

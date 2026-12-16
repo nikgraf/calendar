@@ -76,6 +76,18 @@ const borderedFields = (paths: ReadonlyArray<string>): ReadonlyArray<string> =>
     });
   });
 
+/**
+ * A control's own keyboard-focus ring (`focus-visible:ring-2
+ * focus-visible:ring-focus`, the look before App.css drew one ring for
+ * every control): it is not the Mac's, and the controls without one were
+ * left with the engine's. `outline-none` stays the way to opt out, and a
+ * wrapper that draws the ring for its field uses the `focus-ring` utility.
+ * Any focus variant counts (`focus:`, `has-[input:focus-visible]:`,
+ * `[&:focus-visible]:`), before a ring, an inset ring or an outline.
+ */
+const OWN_FOCUS_RING =
+  /focus(?:-visible|-within)?\]?:(?:inset-)?(?:ring|outline)\b(?!-(?:none|hidden)\b)/;
+
 const sources = (): ReadonlyArray<string> =>
   readdirSync(import.meta.dirname, { encoding: 'utf8', recursive: true }).filter(
     (path) => /\.tsx?$/.test(path) && !path.includes('.test.'),
@@ -106,5 +118,41 @@ describe('renderer actions', () => {
 describe('renderer fields', () => {
   it('never have an edge', () => {
     expect(borderedFields(sources())).toEqual([]);
+  });
+});
+
+describe('renderer focus rings', () => {
+  it('are left to the one rule in App.css', () => {
+    expect(linesMatching(OWN_FOCUS_RING, sources())).toEqual([]);
+  });
+
+  it('are recognised in the forms a control used to draw its own with', () => {
+    for (const own of [
+      'focus:ring-2 focus:ring-focus',
+      'outline-none focus-visible:ring-2',
+      'focus-visible:outline-2 focus-visible:outline-focus',
+      'focus-within:ring-focus',
+      'has-[input:focus]:ring-2',
+      'has-[input:focus-visible]:ring-2',
+      'has-[:focus-within]:ring-2',
+      '[&:focus-visible]:ring-focus',
+      'group-focus-visible:ring-focus',
+      'focus-visible:inset-ring-2',
+      'focus-visible:ring',
+      'focus-visible:outline',
+    ]) {
+      expect(own).toMatch(OWN_FOCUS_RING);
+    }
+    for (const fine of [
+      'focus-visible:outline-none',
+      'focus-visible:outline-hidden',
+      'has-[input:focus]:focus-ring',
+      'focus-within:focus-ring',
+      'group-focus-visible:focus-ring',
+      'outline-none focus-visible:underline',
+      'ring-2 ring-focus',
+    ]) {
+      expect(fine).not.toMatch(OWN_FOCUS_RING);
+    }
   });
 });

@@ -314,7 +314,7 @@ export function MonthView({
         })}
         // A weekend day outside the month keeps the weekend shade; its
         // dimmed number already says it is outside.
-        className={`flex min-h-0 cursor-default flex-col items-stretch gap-0.5 overflow-hidden border-r border-b border-hairline p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${
+        className={`flex min-h-0 cursor-default flex-col items-stretch gap-0.5 overflow-hidden border-r border-b border-hairline p-1 text-left -outline-offset-3 ${
           weekend ? 'bg-weekend' : inMonth ? 'bg-surface' : 'bg-surface-subtle'
         } hover:bg-selection`}
         data-day={iso}

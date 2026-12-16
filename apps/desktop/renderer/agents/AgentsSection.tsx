@@ -32,8 +32,7 @@ import { useAgentsLoad } from './useAgentsState.ts';
 import { TEXT_LINK_CLASS } from '../ui/buttonStyles.ts';
 import { FIELD_CLASS } from '../ui/fieldStyles.ts';
 
-const SELECT =
-  'w-44 shrink-0 rounded-md bg-fill px-1.5 py-1 text-xs outline-none focus:ring-2 focus:ring-focus';
+const SELECT = 'w-44 shrink-0 rounded-md bg-fill px-1.5 py-1 text-xs';
 const DEFAULT = '__default__';
 
 const shortPath = (path: string): string => path.replace(/^\/Users\/[^/]+/, '~');

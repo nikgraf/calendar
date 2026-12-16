@@ -280,7 +280,7 @@ export function SearchTokenField({
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       <div
-        className="flex min-w-0 flex-wrap items-center gap-1 rounded-control bg-fill py-1 pr-2 pl-2.5 has-[input:focus]:ring-2 has-[input:focus]:ring-focus"
+        className="flex min-w-0 flex-wrap items-center gap-1 rounded-control bg-fill py-1 pr-2 pl-2.5 has-[input:focus]:focus-ring"
         data-testid="search-chips"
       >
         <SearchIcon className="shrink-0 text-ink-secondary" size={14} />
@@ -291,7 +291,7 @@ export function SearchTokenField({
             key={searchChipId(chip)}
           >
             <button
-              className="min-w-0 truncate rounded-l-md py-0.5 pr-1 pl-2 hover:bg-hairline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+              className="min-w-0 truncate rounded-l-md py-0.5 pr-1 pl-2 hover:bg-hairline"
               data-testid={`search-chip-${chip.field}${chip.key === undefined ? '' : `-${chip.key}`}`}
               onClick={(click) => open(chip.field, click.currentTarget)}
               type="button"
@@ -300,7 +300,7 @@ export function SearchTokenField({
             </button>
             <button
               aria-label={`Remove ${chip.label}`}
-              className="rounded-r-md px-1 py-0.5 text-ink-secondary hover:bg-hairline hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+              className="rounded-r-md px-1 py-0.5 text-ink-secondary hover:bg-hairline hover:text-ink"
               data-testid="search-chip-remove"
               onClick={() => onChange(withoutSearchFilter(query, chip.field, chip.key))}
               type="button"

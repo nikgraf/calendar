@@ -34,6 +34,11 @@ export const SettingsFileStatus = Schema.Struct({
   path: text,
 });
 export const SessionsState = Schema.Struct({ count: number, on: flag });
+/** CSS colors: the accent chosen in System Settings, and the focus ring AppKit draws with it in each appearance. */
+export const SystemColors = Schema.Struct({
+  accent: text,
+  focusRing: Schema.Struct({ dark: text, light: text }),
+});
 export const ModelProviderKind = Schema.Literals(['apple', 'ollama', 'openai']);
 export const ModelProviderView = Schema.Struct({
   baseUrl: text,
@@ -254,6 +259,7 @@ export const HostRpcs = RpcGroup.make(
   Rpc.make('onSettingsFileChanged', { stream: true, success: SettingsFileStatus }),
   Rpc.make('onSpeechLost', { stream: true, success: Schema.Struct(session) }),
   Rpc.make('onSpeechWords', { stream: true, success: Schema.Struct({ ...session, source, text }) }),
+  Rpc.make('onSystemColors', { stream: true, success: SystemColors }),
   Rpc.make('onUpdate', { stream: true, success: update }),
   Rpc.make('openLesson', { error, payload: { id: LessonId } }),
   Rpc.make('openSettings', { error, payload: { pane: Schema.optional(text) } }),
@@ -291,6 +297,7 @@ export type ProviderStatusReply = typeof ProviderStatusReply.Type;
 export type PrivacyState = typeof PrivacyState.Type;
 export type SettingsFileStatus = typeof SettingsFileStatus.Type;
 export type SessionsState = typeof SessionsState.Type;
+export type SystemColors = typeof SystemColors.Type;
 export type ModelProviderKind = typeof ModelProviderKind.Type;
 export type ModelProviderView = typeof ModelProviderView.Type;
 export type EndpointProbe = typeof EndpointProbe.Type;

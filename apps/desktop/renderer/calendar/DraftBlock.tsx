@@ -154,7 +154,7 @@ export function DraftBlock({
       // In its layer like any block (`zIndex` below), never above them:
       // an event that starts inside a draft lies over it, and stays in
       // sight while the editor is open.
-      className={`absolute overflow-hidden rounded-event border px-1.5 py-0.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${dragLook(draggable, shift)} ${
+      className={`absolute overflow-hidden rounded-event border px-1.5 py-0.5 select-none ${dragLook(draggable, shift)} ${
         candidate ? 'border-dotted opacity-70' : 'border-dashed'
       } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
       data-color={occurrence.color}
@@ -252,7 +252,7 @@ function DraftTodoBlock({
   return (
     <div
       aria-label={`Draft to-do: ${occurrence.title}, ${due}`}
-      className={`absolute cursor-pointer overflow-hidden rounded-event border border-dashed py-px pr-1.5 pl-px text-xs leading-4 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute cursor-pointer overflow-hidden rounded-event border border-dashed py-px pr-1.5 pl-px text-xs leading-4 select-none ${
         occurrence.focused ? 'ring-2 ring-primary' : ''
       }`}
       data-color={occurrence.color}
@@ -320,7 +320,7 @@ export function DraftChip({
   const days = shift?.days ?? 0;
   return (
     <div
-      className={`absolute flex items-center gap-1 truncate rounded-event border border-dashed text-xs leading-5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${dragLook(draggable, shift)} ${
+      className={`absolute flex items-center gap-1 truncate rounded-event border border-dashed text-xs leading-5 select-none ${dragLook(draggable, shift)} ${
         todo ? 'pr-1.5' : 'px-1.5'
       } ${occurrence.focused ? 'ring-2 ring-primary' : ''}`}
       data-color={occurrence.color}
@@ -508,7 +508,7 @@ export function DraftMonthChip({
   return (
     <span
       aria-label={`Draft: ${occurrence.title}${time ? `, ${time}` : ''}`}
-      className={`${className} cursor-pointer border border-dashed outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`${className} cursor-pointer border border-dashed ${
         occurrence.focused ? 'ring-2 ring-primary' : ''
       }`}
       data-color={occurrence.color}

@@ -109,7 +109,7 @@ export function InviteeCombobox({
 
   return (
     <div className="relative">
-      <div className="flex flex-wrap items-center gap-1 rounded-control bg-fill px-2 py-1 has-[input:focus]:ring-2 has-[input:focus]:ring-focus">
+      <div className="flex flex-wrap items-center gap-1 rounded-control bg-fill px-2 py-1 has-[input:focus]:focus-ring">
         {attendees.map((attendee) => {
           const status = attendeeStatus(attendee.email);
           return (

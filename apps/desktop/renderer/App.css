@@ -44,6 +44,46 @@ html[data-theme='dark'] {
   color-scheme: dark;
 }
 
+/*
+ * Keyboard focus, drawn as the Mac draws it: 3 px hugging the control, in
+ * the color AppKit derives from the accent chosen in System Settings,
+ * which is brighter in the dark appearance (theme.ts sets both once main
+ * has answered; the brand's grey until then). One rule for every control,
+ * so none is left with the engine's own ring, an orange nobody chose. It
+ * sits in the base layer: `outline-none` still opts a control out, where
+ * a wrapper draws the ring for its field (`has-[input:focus]:focus-ring`)
+ * or a panel takes the focus without showing it. Checkboxes take the
+ * accent itself.
+ */
+:root {
+  --focus-ring: var(--focus-ring-light, var(--focus));
+  accent-color: var(--system-accent, auto);
+}
+
+html[data-theme='dark'] {
+  --focus-ring: var(--focus-ring-dark, var(--focus));
+}
+
+@utility focus-ring {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 0;
+}
+
+@layer base {
+  /*
+   * The ring's color is held on every element, focused or not: a
+   * control's `transition-colors` covers its outline's color too, and the
+   * ring would fade in from the text's color instead of appearing.
+   */
+  * {
+    outline-color: var(--focus-ring);
+  }
+
+  :focus-visible {
+    @apply focus-ring;
+  }
+}
+
 /* Native-app feel: UI text is not selectable… */
 body {
   user-select: none;
@@ -147,9 +187,9 @@ button:enabled:active > .task-check {
     transform 100ms ease-out;
 }
 
+/* The button's ring is drawn around its check alone. */
 button:focus-visible > .task-check {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  @apply focus-ring;
 }
 
 /* The microphone's halo: two rings behind the disc (MicButton), sized and
