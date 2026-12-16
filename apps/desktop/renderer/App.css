@@ -10,6 +10,30 @@
  */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
+/*
+ * The edge of a control (ui/Button.tsx, the segmented control's thumb, a
+ * chip inside a field): half a pixel of the text color, so one rule
+ * serves both appearances. A 1x display cannot draw half a pixel, so a
+ * full one at half the strength stands in. `shadow-edge` is a Tailwind
+ * shadow, which a `ring-*` on the same element adds to.
+ */
+:root {
+  --edge: 0 0 0 0.5px color-mix(in srgb, var(--text) 22%, transparent);
+  --edge-hover: 0 0 0 0.5px color-mix(in srgb, var(--text) 36%, transparent);
+}
+
+@media (max-resolution: 1.5dppx) {
+  :root {
+    --edge: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
+    --edge-hover: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent);
+  }
+}
+
+@theme inline {
+  --shadow-edge: var(--edge);
+  --shadow-edge-hover: var(--edge-hover);
+}
+
 html {
   background: var(--canvas);
   color: var(--text);

@@ -71,7 +71,7 @@ export function InvitationsSection({
                       key={option.value}
                       onClick={() => void answer(invitation, option.value)}
                       size="sm"
-                      variant={option.value === 'accepted' ? 'primary' : 'raised'}
+                      variant={option.value === 'accepted' ? 'primary' : 'secondary'}
                     >
                       {option.label}
                     </Button>
@@ -90,7 +90,6 @@ export function InvitationsSection({
                     )
                   }
                   size="sm"
-                  variant="raised"
                 >
                   Answer in Calendar
                 </Button>

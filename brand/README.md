@@ -42,8 +42,14 @@ and open `http://127.0.0.1:8765/solunivo-brand-kit/preview/`.
 
 Use the semantic light and dark tokens, not the logo colors. Desktop and web
 use [Tailwind utilities](tokens/tailwind.css). iOS uses `useTheme`. Reserve
-plum for the identity. Use `primary` for actions, underline inline links and
-use medium weight for standalone actions (semibold on iOS).
+plum for the identity. Use `primary` for actions.
+
+On the Mac every action is a button with a shape: one `primary` fill per
+surface, a `danger` or `warning` fill only for the answer that confirms a
+removal or a loss, and every other action on the `control` face with a fine
+edge. Only an underlined link inside a sentence, an icon button and a row of
+a menu or list go without one. A field is `fill`, a tone off its ground, and
+never has an edge. On iOS use semibold for standalone actions.
 
 - Aim for at least 4.5:1 contrast for normal text and 3:1 for essential borders and for rings drawn in `focus`. Pair color with labels or another visible state cue.
 - The Mac app draws keyboard focus as macOS does: 3 px around the control in the system's focus color, which follows the accent chosen in System Settings. Checkboxes take that accent too. One rule in the renderer's `App.css` covers every control, so do not give a control a ring of its own. The system's color is the system's own strength, so the 3:1 aim does not cover it. `focus` is the fallback, the website's ring and the ring around a chosen or highlighted item.

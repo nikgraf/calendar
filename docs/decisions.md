@@ -254,3 +254,11 @@ These choices still shape Solunivo. For how they work, see the
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
+- **Buttons and fields on the Mac** (2026-12-16, #475). Every action is a
+  button with a shape: a light `control` face with a half-pixel edge, one
+  `primary` fill per surface, a red fill only for the answer that confirms a
+  removal. Fields stay a grey `fill` with no edge, so the two never look
+  alike. Text-only and ghost buttons hid what could be clicked. Rejected: a
+  grey fill for buttons (it is a field's look), a 1 px outline, a raised
+  face with a shadow, an edge on fields too, capsules. Open: iOS keeps its
+  own buttons, and a dark field is only slightly lighter than its panel.

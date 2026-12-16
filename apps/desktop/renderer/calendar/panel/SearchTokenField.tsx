@@ -13,6 +13,7 @@ import {
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
+import { CONTROL_FACE_CLASS } from '../../ui/buttonStyles.ts';
 import { FIELD_CLASS } from '../../ui/fieldStyles.ts';
 import { PlusIcon, SearchIcon, XIcon } from '../../ui/icons.tsx';
 import { Popover } from '../../ui/Popover.tsx';
@@ -285,7 +286,7 @@ export function SearchTokenField({
         <SearchIcon className="shrink-0 text-ink-secondary" size={14} />
         {chips.map((chip) => (
           <span
-            className="inline-flex max-w-full items-center rounded-md bg-surface text-xs shadow-sm"
+            className={`inline-flex max-w-full items-center rounded-md text-xs ${CONTROL_FACE_CLASS}`}
             data-testid="search-token"
             key={searchChipId(chip)}
           >
@@ -311,17 +312,16 @@ export function SearchTokenField({
         {input}
       </div>
       <div className="flex items-center gap-1">
-        <button
-          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-secondary hover:bg-fill hover:text-ink"
+        <Button
           data-testid="search-add-filter"
           onClick={(click) => open('add', click.currentTarget)}
-          type="button"
+          size="xs"
         >
           <PlusIcon size={10} />
           Filter
-        </button>
+        </Button>
         {showClear ? (
-          <Button data-testid="search-clear" onClick={onClear} size="sm" variant="ghost">
+          <Button data-testid="search-clear" onClick={onClear} size="xs">
             Clear
           </Button>
         ) : null}

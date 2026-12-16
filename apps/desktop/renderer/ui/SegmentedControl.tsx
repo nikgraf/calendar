@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import { CONTROL_FACE_CLASS } from './buttonStyles.ts';
 
 export interface SegmentedOption<T extends string> {
   readonly disabled?: boolean | undefined;
@@ -15,7 +16,7 @@ const SIZE = {
 
 /**
  * One choice among a few, drawn as a soft-filled track with the chosen
- * segment lifted onto a surface — the view switcher, Event/Task, "Apply
+ * segment on the control face (ui/buttonStyles.ts) — the view switcher, Event/Task, "Apply
  * to", Add/Find, priority. A radiogroup for assistive tech; `label` names
  * it.
  */
@@ -54,7 +55,7 @@ export function SegmentedControl<T extends string>({
             aria-checked={active}
             className={`rounded-md font-medium whitespace-nowrap transition-colors disabled:cursor-default disabled:opacity-50 ${
               grow ? 'flex-1' : ''
-            } ${active ? 'bg-surface text-ink shadow-sm' : 'text-ink-secondary hover:text-ink'} ${
+            } ${active ? `text-ink ${CONTROL_FACE_CLASS}` : 'text-ink-secondary hover:text-ink'} ${
               SIZE[size]
             }`}
             data-testid={option.testId}

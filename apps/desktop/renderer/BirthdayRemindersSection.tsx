@@ -12,7 +12,7 @@ import {
 } from '@calendar/core';
 import { useState } from 'react';
 import { BirthdayReminderList } from './BirthdayReminderList.tsx';
-import { TEXT_ACTION_CLASS } from './ui/buttonStyles.ts';
+import { Button } from './ui/Button.tsx';
 
 /**
  * Birthday notifications: the lead times, each at its own time of day.
@@ -85,19 +85,18 @@ export function BirthdayRemindersSection() {
                     {birthdayRemindersSummary(override.reminders)}
                   </span>
                 </span>
-                <button
+                <Button
                   aria-label={`Reset reminders for ${override.displayName}`}
-                  className={`text-xs ${TEXT_ACTION_CLASS.primary}`}
                   onClick={() =>
                     void setBirthdayReminderOverride({ ...override, reminders: null }).catch(
                       (error: unknown) =>
                         setNotice(error instanceof Error ? error.message : String(error)),
                     )
                   }
-                  type="button"
+                  size="xs"
                 >
                   Reset
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

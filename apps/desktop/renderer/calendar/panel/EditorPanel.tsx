@@ -717,7 +717,7 @@ function EditorFooter({
         ) : null}
         <StepControl steps={steps} />
         <div className="flex-1" />
-        <Button onClick={onCancel} size="sm" variant="ghost">
+        <Button onClick={onCancel} size="sm">
           Cancel
         </Button>
         {current.readOnly ? null : (

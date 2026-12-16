@@ -29,13 +29,10 @@ import { ARM_DELAY_MS } from './AgentApprovalDialog.tsx';
 import { type AgentAction, agentActionQuestion } from './agentActions.ts';
 import { CommandLinkLine } from './CommandLinkLine.tsx';
 import { useAgentsLoad } from './useAgentsState.ts';
-import {
-  SETTINGS_BUTTON_CLASS as BUTTON,
-  TEXT_ACTION_CLASS,
-  TEXT_LINK_CLASS,
-} from '../ui/buttonStyles.ts';
+import { TEXT_LINK_CLASS } from '../ui/buttonStyles.ts';
+import { FIELD_CLASS } from '../ui/fieldStyles.ts';
 
-const SELECT = 'w-44 shrink-0 rounded-md border border-hairline bg-surface px-1.5 py-1 text-xs';
+const SELECT = 'w-44 shrink-0 rounded-md bg-fill px-1.5 py-1 text-xs';
 const DEFAULT = '__default__';
 
 const shortPath = (path: string): string => path.replace(/^\/Users\/[^/]+/, '~');
@@ -101,9 +98,9 @@ function TokenPanel({
         testId="agent-cli-example"
         text={cliExample(command, token)}
       />
-      <button className={`${BUTTON} mt-3`} onClick={onDone} type="button">
+      <Button className="mt-3" onClick={onDone}>
         Done
-      </button>
+      </Button>
     </div>
   );
 }
@@ -347,14 +344,9 @@ export function AgentsSection() {
         <p className="mt-1 text-sm text-ink-secondary" data-testid="agents-error" role="alert">
           The agents could not be loaded: {error}
         </p>
-        <button
-          className={`${BUTTON} mt-3`}
-          data-testid="agents-retry"
-          onClick={retry}
-          type="button"
-        >
+        <Button className="mt-3" data-testid="agents-retry" onClick={retry}>
           Try again
-        </button>
+        </Button>
       </section>
     );
   }
@@ -440,34 +432,32 @@ export function AgentsSection() {
                       : `Last used ${timeLabel(agent.lastUsedAt)}`}
                   </p>
                 </div>
-                <button
+                <Button
                   aria-expanded={openId === agent.id}
-                  className={`text-xs ${TEXT_ACTION_CLASS.primary}`}
                   data-testid="agent-edit"
                   onClick={() => setOpenId(openId === agent.id ? null : agent.id)}
-                  type="button"
+                  size="xs"
                 >
                   {openId === agent.id ? 'Close' : 'Access…'}
-                </button>
-                <button
-                  className={`text-xs ${TEXT_ACTION_CLASS.primary}`}
+                </Button>
+                <Button
                   data-testid="agent-rotate"
                   disabled={busy}
                   onClick={() => setAsking({ action: 'rotate', id: agent.id })}
-                  type="button"
+                  size="xs"
                 >
                   New token
-                </button>
-                <button
+                </Button>
+                <Button
                   aria-label={`Remove ${agent.name}`}
-                  className={`text-xs ${TEXT_ACTION_CLASS.danger}`}
                   data-testid="agent-remove"
                   disabled={busy}
                   onClick={() => setAsking({ action: 'remove', id: agent.id })}
-                  type="button"
+                  size="xs"
+                  variant="danger"
                 >
                   Remove
-                </button>
+                </Button>
               </div>
               {asking?.id === agent.id ? (
                 <AgentActionConfirm
@@ -518,21 +508,21 @@ export function AgentsSection() {
       >
         <input
           aria-label="Agent name"
-          className="w-full rounded-lg border border-hairline bg-surface px-3 py-1.5 text-sm"
+          className={FIELD_CLASS}
           data-testid="agent-name"
           maxLength={60}
           onChange={(event) => setName(event.target.value)}
           placeholder="Name, e.g. Hermes"
           value={name}
         />
-        <button
-          className={`${BUTTON} shrink-0`}
+        <Button
+          className="shrink-0"
           data-testid="agent-create"
           disabled={busy || name.trim() === ''}
-          type="submit"
+          submit
         >
           Add agent
-        </button>
+        </Button>
       </form>
 
       {state.pending.length > 0 ? (
@@ -618,24 +608,17 @@ function PendingChoice({
   }, []);
   return (
     <div className="mt-2 flex gap-2">
-      <button
-        className={BUTTON}
-        data-testid="agent-pending-decline"
-        disabled={busy || !armed}
-        onClick={onDecline}
-        type="button"
-      >
+      <Button data-testid="agent-pending-decline" disabled={busy || !armed} onClick={onDecline}>
         Decline
-      </button>
-      <button
-        className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50"
+      </Button>
+      <Button
         data-testid="agent-pending-approve"
         disabled={busy || !armed}
         onClick={onApprove}
-        type="button"
+        variant="primary"
       >
         Approve
-      </button>
+      </Button>
     </div>
   );
 }
@@ -679,13 +662,7 @@ function AgentActionConfirm({
         {question.detail}
       </p>
       <div className="mt-2 flex justify-end gap-2">
-        <Button
-          autoFocus
-          data-testid="agent-confirm-no"
-          onClick={onCancel}
-          size="sm"
-          variant="ghost"
-        >
+        <Button autoFocus data-testid="agent-confirm-no" onClick={onCancel} size="sm">
           Cancel
         </Button>
         <Button
@@ -693,7 +670,7 @@ function AgentActionConfirm({
           disabled={busy}
           onClick={onConfirm}
           size="sm"
-          variant="danger"
+          variant="destructive"
         >
           {question.confirm}
         </Button>

@@ -70,7 +70,6 @@ export function PlaceChoices({
           disabled={disabled}
           onClick={onKeep}
           size="sm"
-          variant="ghost"
         >
           As said: “{choice.text}”
         </Button>

@@ -8,6 +8,7 @@ import {
   type Contact,
 } from '@calendar/core';
 import { useEffect, useId, useState } from 'react';
+import { CONTROL_FACE_CLASS } from '../ui/buttonStyles.ts';
 import { SuggestionList } from './SuggestionList.tsx';
 
 const STATUS_DOT: Record<Attendee['responseStatus'], string> = {
@@ -108,12 +109,12 @@ export function InviteeCombobox({
 
   return (
     <div className="relative">
-      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-surface px-2 py-1 has-[input:focus]:focus-ring">
+      <div className="flex flex-wrap items-center gap-1 rounded-control bg-fill px-2 py-1 has-[input:focus]:focus-ring">
         {attendees.map((attendee) => {
           const status = attendeeStatus(attendee.email);
           return (
             <span
-              className="inline-flex max-w-full items-center gap-1 rounded-md bg-fill px-2 py-0.5 text-xs"
+              className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs ${CONTROL_FACE_CLASS}`}
               data-invitee={attendee.email}
               key={emailKey(attendee.email)}
               title={`${attendee.email}${status ? ` · ${status.responseStatus}` : ''}`}
