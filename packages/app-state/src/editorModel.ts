@@ -25,6 +25,7 @@ import {
   placeSuggestionLabel,
   shiftEditorTimes,
   slotTimes,
+  switchesKindAsWhole,
   toZonedDateTime,
   validateEventDraft,
   type Account,
@@ -289,6 +290,19 @@ export const editorCapabilities = ({
   };
 };
 
+/** A stored series' occurrence as the editor opened it. */
+export interface OpenedOccurrence {
+  readonly date: string;
+  readonly endDate: string;
+  readonly isAllDay: boolean;
+  /**
+   * The series' rule lists dates of its own (RDATE, EXDATE), so it
+   * switches between timed and all-day one occurrence at a time
+   * (`switchesKindAsWhole`). False until the series is read.
+   */
+  readonly listsDates: boolean;
+}
+
 /**
  * Why a time edit of an existing repeating event cannot be saved, or
  * undefined. A series switches between timed and all-day on the days it
@@ -309,7 +323,7 @@ export const recurringTimesError = ({
   readonly endDate: string;
   readonly isAllDay: boolean;
   /** The occurrence as the editor opened it. */
-  readonly opened: { readonly date: string; readonly endDate: string; readonly isAllDay: boolean };
+  readonly opened: OpenedOccurrence;
   readonly scope: RecurringScope;
 }): string | undefined => {
   if (scope === 'instance') {
@@ -318,6 +332,9 @@ export const recurringTimesError = ({
   // A switch keeps each occurrence's day (`kindSwitchedSeries`): a new
   // first day would be dropped there. Its length is the edit's.
   if (isAllDay !== opened.isAllDay) {
+    if (opened.listsDates) {
+      return 'This repeating event lists extra or skipped dates, so it switches between all-day and timed one occurrence at a time: choose “This event”.';
+    }
     return date === opened.date
       ? undefined
       : 'A repeating event switches between all-day and timed on the days it has: keep this date, or choose “This event”.';
@@ -608,6 +625,15 @@ export const useEventEditorModel = ({
   const [endTime, setEndTime] = useState(openingTimes.endTime);
   // The time fields as the form opened (`timeFieldsChanged`).
   const [openedTimes] = useState(() => ({ date, endDate, endTime, isAllDay, startTime }));
+  const openedOccurrence: OpenedOccurrence | undefined =
+    existing && isRecurring && openedDate !== undefined
+      ? {
+          date: openedDate,
+          endDate: openedTimes.endDate,
+          isAllDay: existing.isAllDay,
+          listsDates: !switchesKindAsWhole(master.recurrence ?? existing.recurrence ?? []),
+        }
+      : undefined;
   // How many days the end follows the start, as last seen whole: a start
   // field cleared mid-edit (desktop) still carries the end to the next date.
   const spanDays = useRef(daysFrom(date, endDate) ?? 0);
@@ -1073,12 +1099,12 @@ export const useEventEditorModel = ({
     (spec && (!existing || ruleChanged)
       ? (byDayError(spec) ?? repeatUntilError(spec, date))
       : undefined) ??
-    (existing && isRecurring && openedDate !== undefined
+    (openedOccurrence
       ? recurringTimesError({
           date,
           endDate,
           isAllDay,
-          opened: { date: openedDate, endDate: openedTimes.endDate, isAllDay: existing.isAllDay },
+          opened: openedOccurrence,
           scope,
         })
       : undefined) ??
@@ -1384,10 +1410,7 @@ export const useEventEditorModel = ({
      * A stored series' occurrence as the form opened it: what its times
      * may change to depends on it (`recurringTimesError`).
      */
-    openedOccurrence:
-      existing && isRecurring && openedDate !== undefined
-        ? { date: openedDate, endDate: openedTimes.endDate, isAllDay: existing.isAllDay }
-        : undefined,
+    openedOccurrence,
     ownAttendee,
     pickPlace,
     reminders: resolvedReminders,

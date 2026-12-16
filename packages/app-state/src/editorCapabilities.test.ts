@@ -81,7 +81,7 @@ describe('editorCapabilities', () => {
 const dates = (date: string, endDate = date) => ({ date, endDate });
 
 describe('recurringTimesError', () => {
-  const opened = { date: '2026-07-04', endDate: '2026-07-04', isAllDay: true };
+  const opened = { date: '2026-07-04', endDate: '2026-07-04', isAllDay: true, listsDates: false };
 
   it('switches one occurrence freely, and a series on the days it has', () => {
     for (const isAllDay of [true, false]) {
@@ -103,6 +103,26 @@ describe('recurringTimesError', () => {
         ).toMatch(/on the days it has/);
       }
     }
+  });
+
+  it('switches a series that lists dates one occurrence at a time', () => {
+    const listing = { ...opened, listsDates: true };
+    expect(
+      recurringTimesError({
+        ...dates('2026-07-04'),
+        isAllDay: false,
+        opened: listing,
+        scope: 'series',
+      }),
+    ).toMatch(/extra or skipped dates/);
+    expect(
+      recurringTimesError({
+        ...dates('2026-07-04'),
+        isAllDay: false,
+        opened: listing,
+        scope: 'instance',
+      }),
+    ).toBeUndefined();
   });
 
   it('moves an all-day occurrence only on its own', () => {
@@ -141,7 +161,7 @@ describe('recurringTimesError', () => {
       recurringTimesError({
         ...dates('2026-07-05', '2026-07-06'),
         isAllDay: false,
-        opened: { date: '2026-07-04', endDate: '2026-07-04', isAllDay: false },
+        opened: { ...opened, isAllDay: false },
         scope: 'series',
       }),
     ).toBeUndefined();

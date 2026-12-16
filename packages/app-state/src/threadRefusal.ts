@@ -1,7 +1,7 @@
 import type { ReminderChange } from '@calendar/ai';
 import { isTaskMoveLossy, type RecurringScope, taskMoveLossSummary } from '@calendar/core';
 import { applyAlarmChange } from './draftExtras.ts';
-import { recurringTimesError, repeatScopeError } from './editorModel.ts';
+import { type OpenedOccurrence, recurringTimesError, repeatScopeError } from './editorModel.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
 import { recurrenceKey } from './repeatState.ts';
 import type { ReminderFields } from './taskEditorModel.ts';
@@ -31,11 +31,7 @@ export interface TurnLimits {
   /** A stored series: the occurrence as the form opened it, and the scope it is at. */
   readonly series?:
     | {
-        readonly opened: {
-          readonly date: string;
-          readonly endDate: string;
-          readonly isAllDay: boolean;
-        };
+        readonly opened: OpenedOccurrence;
         readonly scope: RecurringScope;
       }
     | undefined;

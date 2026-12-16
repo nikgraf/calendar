@@ -5,6 +5,14 @@ import { parseRuleParts, rewriteRule } from './editing.ts';
 import { lastDayOf } from './taskRecurrence.ts';
 
 /**
+ * Whether a series' rule can switch between timed and all-day as a
+ * whole: RRULE lines only. RDATE and EXDATE values are typed like the
+ * start, and no provider was seen to retype them (`kindSwitchedRecurrence`).
+ */
+export const switchesKindAsWhole = (lines: ReadonlyArray<string>): boolean =>
+  lines.every((line) => line.toUpperCase().startsWith('RRULE:'));
+
+/**
  * A series' rule lines for the other kind (timed ↔ all-day), or undefined
  * when they hold more than RRULE lines. RFC 5545 types UNTIL like the
  * start, and Google rewrites nothing on a kind switch (verified live): a
@@ -32,7 +40,7 @@ export const kindSwitchedRecurrence = (
     readonly toAllDay: boolean;
   },
 ): Array<string> | undefined => {
-  if (lines.some((line) => !line.toUpperCase().startsWith('RRULE:'))) {
+  if (!switchesKindAsWhole(lines)) {
     return undefined;
   }
   return lines.map((line) => {
