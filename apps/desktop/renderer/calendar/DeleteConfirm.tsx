@@ -5,27 +5,36 @@ import {
   SCOPE_OPTIONS,
 } from '@calendar/app-state';
 import { type EventRecord, formatPlainTime, type RecurringScope, Temporal } from '@calendar/core';
-import { useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { Popover } from '../ui/Popover.tsx';
-import {
-  type AnchorRect,
-  placeBeside,
-  placeOver,
-  type PopoverPlace,
-} from '../ui/popoverPlacement.ts';
+import { placeBeside, placeOver, type PopoverPlace, samePlace } from '../ui/popoverPlacement.ts';
+import { selectedBlockRect } from './selectedBlock.ts';
 
 /** The popover's width (`w-68`), in px: `placeBeside` needs it before the panel is drawn. */
 const WIDTH = 272;
 
+/** What asked for a delete: the Delete key on the calendar, for the selected event's block, or a Delete button. */
+export type DeleteFrom = 'block' | 'button';
+
 /**
- * Where a delete's question opens: beside the event's block on the grid
- * when the Delete key asked, over the Delete button when that was
- * pressed.
+ * Where a delete's question opens, as the window is now: beside the
+ * event's block on the grid when the Delete key asked and the block is on
+ * show, else over the Delete button. With neither to point at, in the
+ * window's middle.
  */
-export const deletePlace = {
-  beside: (block: AnchorRect): PopoverPlace => placeBeside(block, WIDTH, window.innerWidth),
-  over: (button: AnchorRect): PopoverPlace => placeOver(button),
+export const locateDelete = (from: DeleteFrom, button: Element | null): PopoverPlace => {
+  const block = from === 'block' ? selectedBlockRect() : null;
+  if (block) {
+    return placeBeside(block, WIDTH, window.innerWidth);
+  }
+  if (button) {
+    return placeOver(button.getBoundingClientRect());
+  }
+  return {
+    align: 'start',
+    anchor: { x: (window.innerWidth - WIDTH) / 2, y: window.innerHeight / 3 },
+  };
 };
 
 /** When the event is, under the question: its day, and its start unless it is all day. */
@@ -41,9 +50,16 @@ export const deleteDetail = (event: EventRecord, timeZone: string): string => {
 
 /**
  * The question before a delete, in a popover that points at what was
- * acted on (`place`): the event's block, or the Delete button. It never
+ * acted on (`locate`): the event's block, or the Delete button. It never
  * opens under the pointer, so a second click where the first one landed
  * cannot delete; a click anywhere else, Escape and Cancel keep the item.
+ * It is placed before the first paint, and it follows what it points at:
+ * measured again every frame while it is open, it moves when that moved.
+ * The grid gives way to the panel that opens as an event is selected, a
+ * long event's words settle a moment after their column, the window is
+ * resized; no one of them says when it is done. A frame's measure reads
+ * the layout the frame has anyway, and nothing is drawn again for a
+ * place that stayed.
  *
  * A series' occurrence asks which events go here, in the question
  * itself: it opens on the scope the form holds, and Delete answers with
@@ -53,18 +69,36 @@ export const deleteDetail = (event: EventRecord, timeZone: string): string => {
  */
 export function DeleteConfirm({
   detail,
+  locate,
   onAnswer,
-  place,
   request,
 }: {
   /** A line under the question: when the event is. */
   readonly detail?: string | undefined;
+  /** Where it opens, measured now (`locateDelete`). */
+  readonly locate: () => PopoverPlace;
   readonly onAnswer: (answer: EditorConfirmAnswer) => void;
-  readonly place: PopoverPlace;
   readonly request: EditorConfirmRequest;
 }) {
   const { series } = request;
   const [scope, setScope] = useState<RecurringScope>(series?.scope ?? 'instance');
+  const [place, setPlace] = useState<PopoverPlace | null>(null);
+  const measure = useEffectEvent(() => {
+    const now = locate();
+    setPlace((was) => (was && samePlace(was, now) ? was : now));
+  });
+  useLayoutEffect(() => {
+    let frame = 0;
+    const follow = () => {
+      measure();
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  if (!place) {
+    return null;
+  }
   return (
     <Popover
       align={place.align}

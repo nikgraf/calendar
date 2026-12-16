@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { placeBeside, placeOver, popoverTop } from './popoverPlacement.ts';
+import { placeBeside, placeOver, popoverTop, samePlace } from './popoverPlacement.ts';
 
 describe('popoverTop', () => {
   it('opens under the opener when the panel fits', () => {
@@ -74,5 +74,43 @@ describe('placeOver', () => {
       anchor: { above: 700, prefer: 'above', x: 916, y: 748 },
       arrow: { x: 943 },
     });
+  });
+});
+
+describe('samePlace', () => {
+  const block = { bottom: 464, left: 436, right: 526, top: 434 };
+  const button = { bottom: 738, left: 916, right: 970, top: 710 };
+
+  it('is the same place for the same block or button, measured again', () => {
+    expect(samePlace(placeBeside(block, 272, 1200), placeBeside({ ...block }, 272, 1200))).toBe(
+      true,
+    );
+    expect(samePlace(placeOver(button), placeOver({ ...button }))).toBe(true);
+  });
+
+  it('is another place once what it points at moved, grew or changed sides', () => {
+    const beside = placeBeside(block, 272, 1200);
+    expect(samePlace(beside, placeBeside({ ...block, left: 430, right: 520 }, 272, 1200))).toBe(
+      false,
+    );
+    // Longer: the panel's corner stays, the arrow goes to the new middle.
+    expect(samePlace(beside, placeBeside({ ...block, bottom: 494 }, 272, 1200))).toBe(false);
+    // The same block in a narrower window: the panel is on its left now.
+    expect(samePlace(beside, placeBeside(block, 272, 800))).toBe(false);
+    expect(samePlace(beside, placeOver(button))).toBe(false);
+    expect(samePlace(placeOver(button), placeOver({ ...button, top: 700 }))).toBe(false);
+    // An arrow down the side is not one along the top, at the same number.
+    expect(
+      samePlace(
+        { align: 'start', anchor: { x: 0, y: 0 }, arrow: { x: 40 } },
+        { align: 'start', anchor: { x: 0, y: 0 }, arrow: { y: 40 } },
+      ),
+    ).toBe(false);
+    expect(
+      samePlace(
+        { align: 'start', anchor: { x: 0, y: 0 } },
+        { align: 'start', anchor: { x: 0, y: 0 } },
+      ),
+    ).toBe(true);
   });
 });

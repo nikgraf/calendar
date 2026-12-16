@@ -94,7 +94,6 @@ import { type TodayColumnInputs, todayScope, todayShown } from './panel/todayCol
 import { TodayRail } from './panel/TodayRail.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
-import { selectedBlockRect } from './selectedBlock.ts';
 import { useEventDrag } from './useEventDrag.ts';
 import { HOUR_HEIGHT, useWeekStrip, visibleColumns, WeekView } from './WeekView.tsx';
 
@@ -684,7 +683,7 @@ function CalendarBody({
         // Without one, the key is left alone.
         if (inspector.current) {
           key.preventDefault();
-          inspector.current.askDelete(selectedBlockRect());
+          inspector.current.askDelete();
         }
       }
     };

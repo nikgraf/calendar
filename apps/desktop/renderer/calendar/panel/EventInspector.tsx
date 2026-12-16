@@ -34,9 +34,8 @@ import {
   VideoIcon,
   XIcon,
 } from '../../ui/icons.tsx';
-import type { AnchorRect, PopoverPlace } from '../../ui/popoverPlacement.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
-import { DeleteConfirm, deleteDetail, deletePlace } from '../DeleteConfirm.tsx';
+import { DeleteConfirm, deleteDetail, type DeleteFrom, locateDelete } from '../DeleteConfirm.tsx';
 import { InviteeName } from '../InviteeName.tsx';
 import { LocationMap } from '../LocationMap.tsx';
 import { ZoneLines } from '../ZoneLines.tsx';
@@ -52,10 +51,10 @@ const STATUS_LABEL: Record<string, string> = {
 export interface InspectorActions {
   /**
    * The Delete key on the calendar: asks before deleting, beside the
-   * event's block on the grid (`block`, as `selectedBlockRect` found it),
-   * or over the Delete button when the block is not on show.
+   * event's block on the grid, or over the Delete button when the block
+   * is not on show.
    */
-  readonly askDelete: (block: AnchorRect | null) => void;
+  readonly askDelete: () => void;
 }
 
 /**
@@ -127,20 +126,17 @@ export function EventInspector({
     scope,
     setScope,
   } = model;
-  // Where the delete's question opens: beside the block, or over the button.
+  // What the delete's question points at: the block for the key, the button for a click on it.
   const deleteButton = useRef<HTMLButtonElement>(null);
-  const [deleteAt, setDeleteAt] = useState<PopoverPlace | null>(null);
-  const askDelete = (block: AnchorRect | null) => {
-    const button = deleteButton.current;
-    if (readOnly || !button) {
+  const [deleteFrom, setDeleteFrom] = useState<DeleteFrom>('button');
+  const askDelete = (from: DeleteFrom) => {
+    if (readOnly) {
       return;
     }
-    setDeleteAt(
-      block ? deletePlace.beside(block) : deletePlace.over(button.getBoundingClientRect()),
-    );
+    setDeleteFrom(from);
     void remove();
   };
-  useImperativeHandle(actions, () => ({ askDelete }));
+  useImperativeHandle(actions, () => ({ askDelete: () => askDelete('block') }));
   // The inspector's model only ever asks before a delete.
   const deleteRequest =
     moveConfirmation.pending?.kind === 'delete' ? moveConfirmation.pending : null;
@@ -340,14 +336,14 @@ export function EventInspector({
           </p>
         ) : null}
       </div>
-      {deleteRequest && deleteAt ? (
+      {deleteRequest ? (
         <DeleteConfirm
           detail={deleteDetail(event, timeZone)}
+          locate={() => locateDelete(deleteFrom, deleteButton.current)}
           onAnswer={(answer) => {
             answeredScope.current = typeof answer === 'object' ? answer.scope : null;
             moveConfirmation.answer(answer);
           }}
-          place={deleteAt}
           request={deleteRequest}
         />
       ) : null}
@@ -356,7 +352,7 @@ export function EventInspector({
           <Button
             aria-busy={busy}
             data-testid="inspector-delete"
-            onClick={() => askDelete(null)}
+            onClick={() => askDelete('button')}
             ref={deleteButton}
             size="sm"
             variant="danger"

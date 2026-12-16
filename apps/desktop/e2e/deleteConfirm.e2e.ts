@@ -1,5 +1,5 @@
 import { Account, CalendarInfo, EventRecord, Temporal } from '@calendar/core';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, readEvents } from './harness.ts';
 import type { PageKit } from './page.ts';
 
@@ -42,6 +42,7 @@ const daily = (id: string, title: string, hour: number) =>
 
 const dentist = single('evt-dentist', 'Dentist', 9);
 const review = single('evt-review', 'Budget review', 11);
+const haircut = single('evt-haircut', 'Haircut', 7);
 const sync = daily('evt-sync', 'Daily sync', 13);
 const standup = daily('evt-standup', 'Standup', 15);
 // All day today. Such a row keeps UTC midnight of its date as the instant.
@@ -54,6 +55,25 @@ const offsite = EventRecord.make({
   startTimeZone: undefined,
   startUtc: Date.parse(`${today.toString()}T00:00:00Z`),
 });
+// A crowded evening: the long one steps aside into a line at the column's
+// edge, its words in a head beside the line (`crowdedDay.e2e.ts`).
+const evening = (id: string, title: string, start: number, end: number) =>
+  EventRecord.make({
+    ...single(id, title, 0),
+    endUtc: at(0, 17) + end,
+    startUtc: at(0, 17) + start,
+  });
+const MINUTE = 60_000;
+const workshops = evening('evt-workshops', 'Workshops', 0, 360 * MINUTE);
+const crowd = [
+  workshops,
+  evening('evt-call', 'Supplier call', 0, 45 * MINUTE),
+  evening('evt-arrival', 'Arrival', 0, 30 * MINUTE),
+  evening('evt-session', 'Prototype session', 30 * MINUTE, 240 * MINUTE),
+  evening('evt-web', 'Web sync', 60 * MINUTE, 120 * MINUTE),
+  evening('evt-defaults', 'Repo defaults', 60 * MINUTE, 120 * MINUTE),
+  evening('evt-invoice', 'Fix the invoice', 90 * MINUTE, 150 * MINUTE),
+];
 /** Today's occurrence of a series, as the grid draws it (`<series>__<start>`). */
 const todayOf = (series: EventRecord, hour: number) =>
   `[data-testid="timed-event-${series.id}__${String(at(0, hour))}"]`;
@@ -83,7 +103,7 @@ const seed = {
       timeZone: TZ,
     }),
   ],
-  events: [dentist, review, sync, standup, offsite],
+  events: [dentist, review, haircut, sync, standup, offsite, ...crowd],
 };
 
 const QUESTION = '[data-testid="delete-confirm"]';
@@ -99,16 +119,32 @@ const picked = ($: PageKit) =>
     .filter((radio) => radio.checked)
     .map((radio) => radio.dataset['testid']);
 const focused = () => document.activeElement?.getAttribute('data-testid') ?? null;
-type Edges = ReturnType<typeof edges>;
 /**
- * Whether the popover sits right beside the block: the arrow's gap (10 px)
- * from one of its sides, and level with it. The one over the Delete
- * button is neither, wherever the block is.
+ * In the page: whether the popover sits right beside the selected event,
+ * the arrow's gap (10 px) from one of its sides and level with it. The one
+ * over the Delete button is neither, wherever the block is. `part` is a
+ * piece of the event drawn outside its box, to the right (a line's words).
+ * Read in one go and waited for: the popover follows its block a frame
+ * behind while the grid still moves.
  */
-const isBeside = (panel: Edges, block: Edges): boolean =>
-  (Math.abs(panel.left - block.right - 10) < 1 || Math.abs(block.left - panel.right - 10) < 1) &&
-  panel.top <= block.bottom &&
-  panel.bottom >= block.top;
+const besideSelected = ($: PageKit, panelSelector: string, part: string | null) => {
+  const panel = $.el(panelSelector)?.getBoundingClientRect();
+  const block = $.el('[data-selected]')?.getBoundingClientRect();
+  if (!panel || !block) {
+    return false;
+  }
+  const right = Math.max(
+    block.right,
+    (part ? $.el(part) : null)?.getBoundingClientRect().right ?? 0,
+  );
+  return (
+    (Math.abs(panel.left - right - 10) < 1 || Math.abs(block.left - panel.right - 10) < 1) &&
+    panel.top <= block.bottom &&
+    panel.bottom >= block.top
+  );
+};
+/** No side column is sliding: the grid beside one moves with it. */
+const still = ($: PageKit) => !$.has('[data-sliding]');
 const master = async (app: App, id: string) =>
   (await readEvents(app.userDataDir)).find((event) => event.id === id);
 
@@ -119,6 +155,13 @@ describe('The question before a delete', () => {
   }, 60_000);
   afterAll(async () => {
     await app.stop();
+  });
+  // A test that failed with the question open leaves the next one a calendar it can press.
+  afterEach(async () => {
+    if (await app.cdp.evaluate(($, question: string) => $.has(question), QUESTION)) {
+      await app.cdp.pressEscape();
+      await app.cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
+    }
   });
 
   it('opens beside the selected event on the Delete key, and a click where the pointer is keeps the event', async () => {
@@ -131,9 +174,8 @@ describe('The question before a delete', () => {
       'Delete “Dentist”?',
     );
     // Beside the block, never over it: the pointer that selected it is still there.
-    const panel = await cdp.evaluate(edges, PANEL);
-    const selected = await cdp.evaluate(edges, '[data-selected]');
-    expect(isBeside(panel, selected)).toBe(true);
+    await cdp.waitUntil(still);
+    await cdp.waitUntil(besideSelected, PANEL, null);
     // With nothing to pick, Return is Delete's.
     expect(await cdp.evaluate(focused)).toBe('delete-confirm-yes');
     await cdp.click(block.x, block.y);
@@ -145,6 +187,7 @@ describe('The question before a delete', () => {
 
   it('is left by Escape with the inspector still open, and Return deletes', async () => {
     const { cdp } = app;
+    await cdp.openInspector('[title^="Dentist"]');
     await cdp.pressDelete();
     await cdp.waitUntil(($, question: string) => $.has(question), QUESTION);
     await cdp.pressEscape();
@@ -229,9 +272,8 @@ describe('The question before a delete', () => {
     const beside = async () => {
       await cdp.pressDelete();
       await cdp.waitUntil(($, question: string) => $.has(question), QUESTION);
-      const panel = await cdp.evaluate(edges, PANEL);
-      const selected = await cdp.evaluate(edges, '[data-selected]');
-      expect(isBeside(panel, selected)).toBe(true);
+      await cdp.waitUntil(still);
+      await cdp.waitUntil(besideSelected, PANEL, null);
       // An all-day event's line is its day alone.
       expect(await cdp.evaluate(($, question: string) => $.text(question), QUESTION)).not.toContain(
         ' · ',
@@ -249,5 +291,58 @@ describe('The question before a delete', () => {
     await cdp.openInspector('[data-testid="month-grid"] [title="Offsite"]');
     await beside();
     expect(await master(app, offsite.id)).toBeDefined();
+  });
+
+  it('follows the block while the side panel slides open under it', async () => {
+    const { cdp } = app;
+    await cdp.clickTestId('view-week');
+    await cdp.pressEscape();
+    await cdp.waitUntil(($, inspector: string) => !$.has(inspector), INSPECTOR);
+    // The machine may ask for less motion (CI's runner does): the slide is what this is about.
+    await cdp.reducedMotion('no-preference');
+    try {
+      // With Today shut, the panel has a column to open, and the grid gives way to it.
+      if (await cdp.evaluate(($) => $.has('[data-panel-kind="rail"]'))) {
+        await cdp.clickTestId('panel-toggle');
+        await cdp.waitUntil(($) => !$.has('[data-panel-kind="rail"]'));
+      }
+      const block = await cdp.locate('[title^="Haircut"]');
+      const closed = await cdp.evaluate(edges, '[title^="Haircut"]');
+      await cdp.click(block.x, block.y);
+      await cdp.waitUntil(($, inspector: string) => $.has(inspector), INSPECTOR);
+      // At once: the grid is still giving way to the panel, and the block with it.
+      await cdp.pressDelete();
+      await cdp.waitUntil(($, question: string) => $.has(question), QUESTION);
+      await cdp.waitUntil(still);
+      // The block is not where it was pressed: its day got narrower.
+      const selected = await cdp.evaluate(edges, '[data-selected]');
+      expect(selected.right).toBeLessThan(closed.right);
+      await cdp.waitUntil(besideSelected, PANEL, null);
+      // Moved along, the question kept the keyboard where it put it.
+      expect(await cdp.evaluate(focused)).toBe('delete-confirm-yes');
+      await cdp.pressEscape();
+      await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
+      expect(await master(app, haircut.id)).toBeDefined();
+    } finally {
+      await cdp.reducedMotion();
+    }
+  });
+
+  it('opens clear of the words of a long event drawn as a line', async () => {
+    const { cdp } = app;
+    const HEAD = `[data-testid="event-head-${workshops.id}"]`;
+    await cdp.openInspector(HEAD);
+    await cdp.waitUntil(still);
+    await cdp.pressDelete();
+    await cdp.waitUntil(($, question: string) => $.has(question), QUESTION);
+    // The words are what was clicked, and they reach past their line: the
+    // question is past them, not on them.
+    const head = await cdp.evaluate(edges, HEAD);
+    const line = await cdp.evaluate(edges, '[data-selected]');
+    expect(head.right).toBeGreaterThan(line.right + 10);
+    await cdp.waitUntil(besideSelected, PANEL, HEAD);
+    await cdp.pressEscape();
+    await cdp.waitUntil(($, question: string) => !$.has(question), QUESTION);
+    expect(await master(app, workshops.id)).toBeDefined();
   });
 });

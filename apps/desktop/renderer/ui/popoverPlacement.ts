@@ -47,12 +47,25 @@ export const popoverTop = (
  */
 export type PopoverArrow = { readonly x: number } | { readonly y: number };
 
-/** A popover's place beside or over what it is about (`placeBeside`, `placeOver`). */
+/** A popover's place beside or over what it is about (`placeBeside`, `placeOver`); no arrow with nothing to point at. */
 export interface PopoverPlace {
   readonly align: 'end' | 'start';
   readonly anchor: PopoverAnchor;
-  readonly arrow: PopoverArrow;
+  readonly arrow?: PopoverArrow | undefined;
 }
+
+/** An arrow's side and point as one value, to compare two by. */
+const arrowKey = (arrow: PopoverArrow | undefined): string =>
+  arrow === undefined ? '' : 'x' in arrow ? `x${String(arrow.x)}` : `y${String(arrow.y)}`;
+
+/** Whether two places are the same one: a popover that follows what it points at moves only when that did. */
+export const samePlace = (one: PopoverPlace, other: PopoverPlace): boolean =>
+  one.align === other.align &&
+  one.anchor.above === other.anchor.above &&
+  one.anchor.prefer === other.anchor.prefer &&
+  one.anchor.x === other.anchor.x &&
+  one.anchor.y === other.anchor.y &&
+  arrowKey(one.arrow) === arrowKey(other.arrow);
 
 /** The edges of what a popover points at, in viewport px (a `DOMRect` fits). */
 export interface AnchorRect {

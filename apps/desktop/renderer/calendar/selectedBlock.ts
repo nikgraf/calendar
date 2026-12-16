@@ -21,10 +21,31 @@ export const clipRect = (rect: AnchorRect, clip: AnchorRect): AnchorRect | null 
     : null;
 };
 
-/** What of an element its scrolling ancestors leave on show. */
-const shownRect = (element: Element): AnchorRect | null => {
-  let shown: AnchorRect | null = element.getBoundingClientRect();
-  for (let parent = element.parentElement; shown && parent; parent = parent.parentElement) {
+/** The smallest rect around both. */
+export const joinRects = (one: AnchorRect, other: AnchorRect): AnchorRect => ({
+  bottom: Math.max(one.bottom, other.bottom),
+  left: Math.min(one.left, other.left),
+  right: Math.max(one.right, other.right),
+  top: Math.min(one.top, other.top),
+});
+
+/**
+ * An event's box on the grid with the parts of it drawn outside that box
+ * (`data-block-part`): a long event drawn as a line has its words beside
+ * the line, and they are what was clicked.
+ */
+const wholeRect = (block: Element): AnchorRect => {
+  let whole: AnchorRect = block.getBoundingClientRect();
+  for (const part of block.querySelectorAll('[data-block-part]')) {
+    whole = joinRects(whole, part.getBoundingClientRect());
+  }
+  return whole;
+};
+
+/** What of an event's block its scrolling ancestors leave on show. */
+const shownRect = (block: Element): AnchorRect | null => {
+  let shown: AnchorRect | null = wholeRect(block);
+  for (let parent = block.parentElement; shown && parent; parent = parent.parentElement) {
     const { overflowX, overflowY } = getComputedStyle(parent);
     if (overflowX !== 'visible' || overflowY !== 'visible') {
       shown = clipRect(shown, parent.getBoundingClientRect());
@@ -37,8 +58,8 @@ const shownRect = (element: Element): AnchorRect | null => {
  * The selected event's block as the grid shows it now (`data-selected`:
  * the week's blocks, the all-day lane's bars, the month's chips), for a
  * popover to open beside. The first piece on show, of an event drawn in
- * several; null when none is: the event is scrolled away, in another
- * week, or was opened from search.
+ * several; null when none is: the event is scrolled away or in another
+ * week.
  */
 export const selectedBlockRect = (): AnchorRect | null => {
   for (const block of document.querySelectorAll('[data-selected]')) {

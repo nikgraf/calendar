@@ -45,12 +45,11 @@ import { LessonBanner } from '../../onboarding/LessonBanner.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
 import { RedoIcon, UndoIcon, VideoIcon, XIcon } from '../../ui/icons.tsx';
-import type { PopoverPlace } from '../../ui/popoverPlacement.ts';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
 import { AssistantFlow } from '../assistant/AssistantFlow.tsx';
 import { AssistantView } from '../assistant/AssistantView.tsx';
 import { EventEditorForm } from '../EventEditorForm.tsx';
-import { DeleteConfirm, deleteDetail, deletePlace } from '../DeleteConfirm.tsx';
+import { DeleteConfirm, deleteDetail, locateDelete } from '../DeleteConfirm.tsx';
 import { DiscardConfirm } from '../DiscardConfirm.tsx';
 import { MoveConfirm } from '../MoveConfirm.tsx';
 import { DraftPager } from './DraftPager.tsx';
@@ -670,8 +669,8 @@ function EditorFooter({
 }) {
   const { eventModel, kinds, previewing, steps, taskModel, write } = editor;
   const { pending } = moveConfirmation;
-  // Where the delete's question opens: over the Delete button that asked.
-  const [deleteAt, setDeleteAt] = useState<PopoverPlace | null>(null);
+  // What the delete's question opens over: the Delete button that asked.
+  const deleteButton = useRef<HTMLButtonElement>(null);
   // The footer's actions act on the form that is showing.
   const current =
     kinds.mode === 'todo'
@@ -709,15 +708,15 @@ function EditorFooter({
           <MoveConfirm moveConfirmation={moveConfirmation} />
         </div>
       ) : null}
-      {pending?.kind === 'delete' && deleteAt ? (
+      {pending?.kind === 'delete' ? (
         <DeleteConfirm
           detail={
             pending.subject === 'event' && eventModel.existing
               ? deleteDetail(eventModel.existing, timeZone)
               : undefined
           }
+          locate={() => locateDelete('button', deleteButton.current)}
           onAnswer={moveConfirmation.answer}
-          place={deleteAt}
           request={pending}
         />
       ) : null}
@@ -731,11 +730,8 @@ function EditorFooter({
           <Button
             aria-busy={current.busy}
             data-testid="editor-delete"
-            onClick={(click) => {
-              // The question opens over the button, clear of the pointer on it.
-              setDeleteAt(deletePlace.over(click.currentTarget.getBoundingClientRect()));
-              void current.remove();
-            }}
+            onClick={() => void current.remove()}
+            ref={deleteButton}
             size="sm"
             variant="danger"
           >
