@@ -13,6 +13,7 @@ import {
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
+import { CONTROL_FACE_CLASS } from '../../ui/buttonStyles.ts';
 import { FIELD_CLASS } from '../../ui/fieldStyles.ts';
 import { PlusIcon, SearchIcon, XIcon } from '../../ui/icons.tsx';
 import { Popover } from '../../ui/Popover.tsx';
@@ -279,18 +280,18 @@ export function SearchTokenField({
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       <div
-        className="flex min-w-0 flex-wrap items-center gap-1 rounded-control bg-fill py-1 pr-2 pl-2.5 has-[input:focus]:ring-2 has-[input:focus]:ring-focus"
+        className="flex min-w-0 flex-wrap items-center gap-1 rounded-control bg-fill py-1 pr-2 pl-2.5 has-[input:focus]:focus-ring"
         data-testid="search-chips"
       >
         <SearchIcon className="shrink-0 text-ink-secondary" size={14} />
         {chips.map((chip) => (
           <span
-            className="inline-flex max-w-full items-center rounded-md bg-surface text-xs shadow-sm"
+            className={`inline-flex max-w-full items-center rounded-md text-xs ${CONTROL_FACE_CLASS}`}
             data-testid="search-token"
             key={searchChipId(chip)}
           >
             <button
-              className="min-w-0 truncate rounded-l-md py-0.5 pr-1 pl-2 hover:bg-hairline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+              className="min-w-0 truncate rounded-l-md py-0.5 pr-1 pl-2 hover:bg-hairline"
               data-testid={`search-chip-${chip.field}${chip.key === undefined ? '' : `-${chip.key}`}`}
               onClick={(click) => open(chip.field, click.currentTarget)}
               type="button"
@@ -299,7 +300,7 @@ export function SearchTokenField({
             </button>
             <button
               aria-label={`Remove ${chip.label}`}
-              className="rounded-r-md px-1 py-0.5 text-ink-secondary hover:bg-hairline hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+              className="rounded-r-md px-1 py-0.5 text-ink-secondary hover:bg-hairline hover:text-ink"
               data-testid="search-chip-remove"
               onClick={() => onChange(withoutSearchFilter(query, chip.field, chip.key))}
               type="button"
@@ -311,17 +312,16 @@ export function SearchTokenField({
         {input}
       </div>
       <div className="flex items-center gap-1">
-        <button
-          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-secondary hover:bg-fill hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+        <Button
           data-testid="search-add-filter"
           onClick={(click) => open('add', click.currentTarget)}
-          type="button"
+          size="xs"
         >
           <PlusIcon size={10} />
           Filter
-        </button>
+        </Button>
         {showClear ? (
-          <Button data-testid="search-clear" onClick={onClear} size="sm" variant="ghost">
+          <Button data-testid="search-clear" onClick={onClear} size="xs">
             Clear
           </Button>
         ) : null}

@@ -128,7 +128,6 @@ export function QuestionCard({ editor }: { readonly editor: ReturnType<typeof us
         disabled={disabled}
         onClick={skipQuestion}
         size="sm"
-        variant="ghost"
       >
         Skip
       </Button>

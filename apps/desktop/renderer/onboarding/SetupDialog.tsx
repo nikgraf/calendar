@@ -300,7 +300,7 @@ function StepFrame({
           <span />
         )}
         {onSkip ? (
-          <Button data-testid="setup-skip" onClick={onSkip} size="sm" variant="ghost">
+          <Button data-testid="setup-skip" onClick={onSkip} size="sm">
             Skip
           </Button>
         ) : null}
@@ -327,7 +327,7 @@ function Welcome({
   return (
     <div className="flex flex-col gap-5" data-testid="setup-welcome">
       <div className="flex h-6 items-center justify-end">
-        <Button data-testid="setup-skip" onClick={onSkip} size="sm" variant="ghost">
+        <Button data-testid="setup-skip" onClick={onSkip} size="sm">
           Skip
         </Button>
       </div>
@@ -495,7 +495,6 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
                 data-testid="setup-cancel-google"
                 onClick={() => void window.calendarBridge.authCancel()}
                 size="sm"
-                variant="ghost"
               >
                 Cancel
               </Button>
@@ -591,7 +590,7 @@ function AppleStep({
           </Button>
         ) : (
           <>
-            <Button data-testid="setup-not-now" disabled={busy} onClick={onNext} variant="ghost">
+            <Button data-testid="setup-not-now" disabled={busy} onClick={onNext}>
               Not now
             </Button>
             <Button
@@ -724,7 +723,6 @@ function CopyStep({
                 }
                 setPending(null);
               }}
-              variant="ghost"
             >
               Cancel
             </Button>
@@ -739,7 +737,7 @@ function CopyStep({
           </>
         ) : (
           <>
-            <Button data-testid="setup-by-hand" onClick={onByHand} variant="ghost">
+            <Button data-testid="setup-by-hand" onClick={onByHand}>
               Set up by hand instead
             </Button>
             <Button data-testid="setup-import-file" disabled={busy} onClick={() => void pick()}>

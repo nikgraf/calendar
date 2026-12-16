@@ -1,5 +1,6 @@
 import type { EditorConfirmRequest, useMoveConfirmation } from '@calendar/app-state';
 import { CALLOUT_CLASS } from '../ui/calloutStyles.ts';
+import { Button } from '../ui/Button.tsx';
 
 /**
  * The buttons for each question. The e2e suite relies on the test ids and
@@ -47,16 +48,15 @@ export function MoveConfirm({
       {/* The text scrolls past a few lines, so the answers stay in view at the smallest window. */}
       <p className="max-h-24 overflow-y-auto">{pending.summary}</p>
       <div className="mt-2 flex justify-end gap-2">
-        <button
-          className="rounded-lg px-3 py-1 hover:bg-fill"
+        <Button
           data-testid="move-confirm-no"
           onClick={() => moveConfirmation.answer(false)}
-          type="button"
+          size="sm"
         >
           {no}
-        </button>
+        </Button>
         <button
-          className="rounded-lg bg-warning px-3 py-1 font-medium text-on-warning hover:bg-warning/90"
+          className="inline-flex h-7 items-center rounded-control bg-warning px-2.5 text-xs font-medium text-on-warning hover:bg-warning/90"
           data-testid="move-confirm-yes"
           onClick={() => moveConfirmation.answer(true)}
           type="button"

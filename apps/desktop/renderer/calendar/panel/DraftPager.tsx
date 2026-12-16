@@ -64,7 +64,6 @@ export function DraftPager({
               disabled={!draftsSettled}
               onClick={() => thread.remove(focused)}
               size="sm"
-              variant="ghost"
             >
               Remove
             </Button>
