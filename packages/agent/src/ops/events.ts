@@ -249,6 +249,20 @@ const checkUpdate = (
     if (
       ref.kind === 'occurrence' &&
       scope !== 'instance' &&
+      switches &&
+      times.value?.isAllDay === true &&
+      !base.isAllDay &&
+      dayIn(base.startUtc, base.startTimeZone ?? timeZone) !== dayIn(base.startUtc, timeZone)
+    ) {
+      // Turned all-day, the series keeps its own zone's days
+      // (`kindSwitchedSeries`): the approval would name another day.
+      return yield* invalid(
+        'In its own time zone this repeating event falls on other days than the user sees, so it turns all-day one occurrence at a time (scope "instance").',
+      );
+    }
+    if (
+      ref.kind === 'occurrence' &&
+      scope !== 'instance' &&
       times.value !== undefined &&
       (switches ? !keepsDay(times.value, base, timeZone) : times.value.isAllDay)
     ) {

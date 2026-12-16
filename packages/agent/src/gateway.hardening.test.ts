@@ -486,37 +486,42 @@ describe('recurring events', () => {
     }).pipe(Effect.provide(world.layer));
   });
 
-  it.effect('a series switches on the day the user sees, not its own zone’s', () => {
-    // Review (Opus): the agent read the day in the series' zone, the
-    // editor in the user's, so the two refused each other's day.
-    const world = makeWorld();
-    return Effect.gen(function* () {
-      const agent = writer();
-      // 15:00 UTC is midnight in Tokyo: there each occurrence is a day later.
-      yield* (yield* EventRepo).upsertMany([
-        EventRecord.make({ ...(yield* master), startTimeZone: 'Asia/Tokyo' }),
-      ]);
-      const next = refs.occurrence('work', 'weekly', slot + 7 * DAY);
-      expect(
-        yield* failureOf(
-          callTool(agent, 'update_event', {
-            ref: next,
-            scope: 'series',
-            startDate: utcMsToPlainDate(slot + 8 * DAY),
-          }),
-        ),
-      ).toMatchObject({
-        _tag: 'InvalidInput',
-        message: expect.stringMatching(/on the days it has/u),
-      });
-      yield* callTool(agent, 'update_event', {
-        ref: next,
-        scope: 'series',
-        startDate: utcMsToPlainDate(slot + 7 * DAY),
-      });
-      expect((yield* master).isAllDay).toBe(true);
-    }).pipe(Effect.provide(world.layer));
-  });
+  it.effect(
+    'a series whose own days differ from the user’s turns all-day one occurrence at a time',
+    () => {
+      // Review (Opus, then Codex): the series keeps its own zone's days, so
+      // either day the agent named, the approval or the write was wrong.
+      const world = makeWorld();
+      return Effect.gen(function* () {
+        const agent = writer();
+        // 15:00 UTC is midnight in Tokyo: there each occurrence is a day later.
+        yield* (yield* EventRepo).upsertMany([
+          EventRecord.make({ ...(yield* master), startTimeZone: 'Asia/Tokyo' }),
+        ]);
+        const next = refs.occurrence('work', 'weekly', slot + 7 * DAY);
+        for (const day of [slot + 7 * DAY, slot + 8 * DAY]) {
+          expect(
+            yield* failureOf(
+              callTool(agent, 'update_event', {
+                ref: next,
+                scope: 'series',
+                startDate: utcMsToPlainDate(day),
+              }),
+            ),
+          ).toMatchObject({
+            _tag: 'InvalidInput',
+            message: expect.stringMatching(/other days than the user sees.*scope "instance"/u),
+          });
+        }
+        // One occurrence still turns all-day, on the day the user sees.
+        yield* callTool(agent, 'update_event', {
+          ref: next,
+          startDate: utcMsToPlainDate(slot + 7 * DAY),
+        });
+        expect((yield* master).isAllDay).toBe(false);
+      }).pipe(Effect.provide(world.layer));
+    },
+  );
 
   it.effect(
     'a series that lists dates switches one occurrence at a time, refused before approval',

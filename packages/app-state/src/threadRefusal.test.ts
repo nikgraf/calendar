@@ -31,6 +31,7 @@ const opened = {
   date: '2026-08-28',
   endDate: '2026-08-28',
   isAllDay: false,
+  otherDayInOwnZone: false,
   switchesByOccurrence: false,
 };
 

@@ -53,7 +53,7 @@ export const taskRecurrenceFromLines = (
  * `timeZone`, or the day before when that day's occurrence would already
  * start after the instant (`UNTIL=…T235959Z` read east of UTC).
  */
-export const lastDayOf = (
+const lastDayOf = (
   untilUtc: number | undefined,
   startTime: string | undefined,
   timeZone: string,

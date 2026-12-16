@@ -296,6 +296,12 @@ export interface OpenedOccurrence {
   readonly endDate: string;
   readonly isAllDay: boolean;
   /**
+   * A timed series whose occurrence falls on another day in the series'
+   * own zone than the user sees: turned all-day it would keep that other
+   * day (`kindSwitchedSeries`), so it turns one occurrence at a time.
+   */
+  readonly otherDayInOwnZone: boolean;
+  /**
    * The series' rule names dates or hours of its own, so it switches
    * between timed and all-day one occurrence at a time
    * (`switchesKindAsWhole`). False until the series is read.
@@ -341,6 +347,9 @@ export const recurringTimesError = ({
   if (isAllDay !== opened.isAllDay) {
     if (opened.switchesByOccurrence) {
       return 'This repeating event’s rule names dates or hours of its own, so it switches between all-day and timed one occurrence at a time: choose “This event”.';
+    }
+    if (isAllDay && opened.otherDayInOwnZone) {
+      return 'In its own time zone this repeating event falls on other days than you see, so it turns all-day one occurrence at a time: choose “This event”.';
     }
     return date === opened.date
       ? undefined
@@ -532,6 +541,25 @@ const popupDefaults = (calendar: CalendarInfo | undefined) =>
   (calendar?.defaultReminders ?? []).filter((override) => override.method === 'popup');
 
 /**
+ * Whether an occurrence's slot falls on another day in its timed series'
+ * own zone than in `timeZone`, the user's (`OpenedOccurrence`).
+ */
+const otherDayInOwnZone = (
+  existing: EventRecord,
+  master: { readonly isAllDay: boolean | undefined; readonly startTimeZone: string | undefined },
+  timeZone: string,
+): boolean => {
+  const seriesZone = master.startTimeZone ?? existing.startTimeZone;
+  if ((master.isAllDay ?? existing.isAllDay) || seriesZone === undefined) {
+    return false;
+  }
+  const slot = existing.originalStartUtc ?? existing.startUtc;
+  return !toZonedDateTime(slot, seriesZone)
+    .toPlainDate()
+    .equals(toZonedDateTime(slot, timeZone).toPlainDate());
+};
+
+/**
  * What the repeat form opens with. An existing series seeds it from its
  * master's lines once they are here (keyed, so the form re-seeds when
  * they land); a new event from the quick-add prefill.
@@ -650,6 +678,7 @@ export const useEventEditorModel = ({
           endDate: openedTimes.endDate,
           // The series' kind: what a series or following save switches from.
           isAllDay: master.isAllDay ?? existing.isAllDay,
+          otherDayInOwnZone: otherDayInOwnZone(existing, master, timeZone),
           switchesByOccurrence: !switchesKindAsWhole(
             master.recurrence ?? existing.recurrence ?? [],
           ),

@@ -24,6 +24,18 @@ describe('kindSwitchedRecurrence', () => {
     ).toEqual(['RRULE:FREQ=DAILY;UNTIL=20270201']);
   });
 
+  it('reads a bound by the start’s seconds too', () => {
+    // Review (Codex): a split leaves the bound a second before the cut
+    // slot, 09:00:29 for a 09:00:30 series; read at 09:00 it took Jan 4 in.
+    expect(
+      kindSwitchedRecurrence(['RRULE:FREQ=DAILY;UNTIL=20270104T090029Z'], {
+        startTime: '09:00:30',
+        timeZone: 'UTC',
+        toAllDay: true,
+      }),
+    ).toEqual(['RRULE:FREQ=DAILY;UNTIL=20270103']);
+  });
+
   it('ends an all-day series turned timed at the last second of its last day in the zone', () => {
     // Feb 8, 23:59:59 in Los Angeles is Feb 9, 07:59:59Z: an evening occurrence still counts.
     expect(

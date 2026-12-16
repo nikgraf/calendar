@@ -152,7 +152,8 @@ for undo. Google cancels them itself. Do not queue extra deletes.
 A series switches between timed and all-day on the days it has, in its own
 zone, with its rule's end rewritten ([kindSwitch](../packages/core/src/recurrence/kindSwitch.ts)).
 Google cancels every exception then, so they are held for undo like a new
-start. Move an all-day series one occurrence at a time. Local expansion skips nonexistent spring
+start. A rule naming dates or hours of its own, or a timed series whose days
+in its zone differ from the user's, switches one occurrence at a time. Move an all-day series one occurrence at a time. Local expansion skips nonexistent spring
 hours and uses the earlier instant for repeated hours. Google behavior for the
 skipped hour has not been verified.
 

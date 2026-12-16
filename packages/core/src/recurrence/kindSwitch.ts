@@ -2,7 +2,6 @@ import { plainDateToUtcMs, utcMsToPlainDate } from '../time/convert.ts';
 import { Temporal } from '../time/temporal.ts';
 import { endOfDayUtc } from './build.ts';
 import { parseRuleParts, rewriteRule } from './editing.ts';
-import { lastDayOf } from './taskRecurrence.ts';
 
 /** Rule parts that name times of day: an all-day series has none. */
 const TIME_PARTS = ['BYHOUR', 'BYMINUTE', 'BYSECOND'];
@@ -28,12 +27,27 @@ export const switchesKindAsWhole = (lines: ReadonlyArray<string>): boolean =>
   });
 
 /**
+ * The last day a timed series starting at `startTime` occurs on by the
+ * bound `untilUtc`, in `timeZone`: the bound's day, or the day before
+ * when that day's start lies past it. To the second (`lastDayOf` reads
+ * minutes): a split bounds a series a second before the cut slot.
+ */
+const lastDayOn = (untilUtc: number, startTime: string, timeZone: string): string => {
+  const until = Temporal.Instant.fromEpochMilliseconds(untilUtc).toZonedDateTimeISO(timeZone);
+  const day = until.toPlainDate();
+  const start = day.toZonedDateTime({ plainTime: Temporal.PlainTime.from(startTime), timeZone });
+  return (
+    Temporal.ZonedDateTime.compare(start, until) > 0 ? day.subtract({ days: 1 }) : day
+  ).toString();
+};
+
+/**
  * A series' rule lines for the other kind (timed ↔ all-day), or undefined
  * when they cannot switch as a whole (`switchesKindAsWhole`). RFC 5545 types UNTIL like the
  * start, and Google rewrites nothing on a kind switch (verified live): a
  * date UNTIL left on a timed series ends at that day's midnight UTC, so
  * the last day's occurrence is dropped. A timed series' UNTIL becomes the
- * last day it occurs on (`lastDayOf`, in its zone); an all-day series'
+ * last day it occurs on (`lastDayOn`, in its zone); an all-day series'
  * becomes the last second of that day in the timed series' zone (as the
  * repeat picker writes it). COUNT, BYDAY and the rest carry over.
  *
@@ -48,7 +62,7 @@ export const kindSwitchedRecurrence = (
     timeZone,
     toAllDay,
   }: {
-    /** The timed side's wall-clock start ('HH:MM') in `timeZone`. */
+    /** The timed side's wall-clock start in `timeZone` ('HH:MM', seconds too when it has them). */
     readonly startTime: string;
     /** The timed side's zone. */
     readonly timeZone: string;
@@ -71,7 +85,7 @@ export const kindSwitchedRecurrence = (
       const instant = Date.parse(
         `${dateTime[1]}-${dateTime[2]}-${dateTime[3]}T${dateTime[4]}:${dateTime[5]}:${dateTime[6]}Z`,
       );
-      next = lastDayOf(instant, startTime, timeZone)?.replaceAll('-', '');
+      next = lastDayOn(instant, startTime, timeZone).replaceAll('-', '');
     } else if (!toAllDay && date) {
       next = endOfDayUtc(`${date[1]}-${date[2]}-${date[3]}`, timeZone);
     }
@@ -137,7 +151,7 @@ export const kindSwitchedSeries = (
     const zone = source.startTimeZone ?? 'UTC';
     const start = Temporal.Instant.fromEpochMilliseconds(source.startUtc).toZonedDateTimeISO(zone);
     const recurrence = kindSwitchedRecurrence(source.recurrence, {
-      startTime: start.toPlainTime().toString().slice(0, 5),
+      startTime: start.toPlainTime().toString(),
       timeZone: zone,
       toAllDay: true,
     });
@@ -164,7 +178,7 @@ export const kindSwitchedSeries = (
   const pickedStart = times.startUtc ?? source.startUtc;
   const time = wallTime(pickedStart, zone);
   const recurrence = kindSwitchedRecurrence(source.recurrence, {
-    startTime: time.toString().slice(0, 5),
+    startTime: time.toString(),
     timeZone: zone,
     toAllDay: false,
   });

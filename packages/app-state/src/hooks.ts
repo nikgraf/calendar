@@ -379,6 +379,8 @@ export const useEventMaster = (
   readonly isAllDay: boolean | undefined;
   readonly loaded: boolean;
   readonly recurrence: ReadonlyArray<string> | undefined;
+  /** The series' zone: a timed one's days are read there. */
+  readonly startTimeZone: string | undefined;
   /** The series' first start: a "following" edit from there is a series edit. */
   readonly startUtc: number | undefined;
 } => {
@@ -391,6 +393,7 @@ export const useEventMaster = (
       isAllDay: event?.isAllDay,
       loaded: true,
       recurrence: event?.recurrence,
+      startTimeZone: event?.startTimeZone,
       startUtc: event?.startUtc,
     };
   }
@@ -400,6 +403,7 @@ export const useEventMaster = (
         isAllDay: result.value?.isAllDay,
         loaded: result.value !== null,
         recurrence: result.value?.recurrence,
+        startTimeZone: result.value?.startTimeZone,
         startUtc: result.value?.startUtc,
       }
     : {
@@ -407,6 +411,7 @@ export const useEventMaster = (
         isAllDay: undefined,
         loaded: false,
         recurrence: undefined,
+        startTimeZone: undefined,
         startUtc: undefined,
       };
 };

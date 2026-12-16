@@ -85,6 +85,7 @@ describe('recurringTimesError', () => {
     date: '2026-07-04',
     endDate: '2026-07-04',
     isAllDay: true,
+    otherDayInOwnZone: false,
     switchesByOccurrence: false,
   };
 
@@ -168,6 +169,30 @@ describe('recurringTimesError', () => {
         timesChanged: true,
       }),
     ).toMatch(/dates or hours of its own/);
+  });
+
+  it('turns a series all-day only where its days are the ones the user sees', () => {
+    // Review (Codex): the series keeps its own zone's days, so a day the
+    // user sees differently would be saved as another than the form shows.
+    const elsewhere = { ...opened, isAllDay: false, otherDayInOwnZone: true };
+    expect(
+      recurringTimesError({
+        ...dates('2026-07-04'),
+        isAllDay: true,
+        opened: elsewhere,
+        scope: 'series',
+        timesChanged: true,
+      }),
+    ).toMatch(/falls on other days than you see/);
+    expect(
+      recurringTimesError({
+        ...dates('2026-07-04'),
+        isAllDay: true,
+        opened: elsewhere,
+        scope: 'instance',
+        timesChanged: true,
+      }),
+    ).toBeUndefined();
   });
 
   it('moves an all-day occurrence only on its own', () => {

@@ -848,6 +848,38 @@ describe('Apple Calendar mutations', () => {
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
+  it.effect('finds an occurrence moved to before the series’ first', () => {
+    // Review (Codex): the read started at the first slot, and EventKit
+    // finds a moved occurrence where it sits now.
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* connected;
+      const mutations = yield* EventMutations;
+      yield* mutations.updateRecurring({
+        ...standup,
+        changes: { endUtc: seriesStart - DAY + HOUR, startUtc: seriesStart - DAY },
+        originalStartUtc: seriesStart + 7 * DAY,
+        scope: 'instance',
+      });
+      const day = utcMsToPlainDate(seriesStart + 14 * DAY);
+      const error = yield* Effect.flip(
+        mutations.updateRecurring({
+          ...standup,
+          changes: {
+            endDate: addDaysToPlainDate(day, 1),
+            endUtc: plainDateToUtcMs(addDaysToPlainDate(day, 1)),
+            isAllDay: true,
+            startDate: day,
+            startUtc: plainDateToUtcMs(day),
+          },
+          originalStartUtc: seriesStart + 14 * DAY,
+          scope: 'series',
+        }),
+      );
+      expect(error).toMatchObject({ reason: 'changedOccurrences' });
+    }).pipe(Effect.provide(testLayer(fake)));
+  });
+
   it.effect('a series time edit on a later occurrence shifts the whole series by its delta', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
