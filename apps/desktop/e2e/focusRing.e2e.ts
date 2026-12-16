@@ -117,6 +117,17 @@ describe('keyboard focus', () => {
         (_, wanted: string) => document.documentElement.dataset['theme'] === wanted,
         scheme,
       );
+      // The switch changes the ring's color on every control, and one with
+      // a color transition fades to it: read once that has ended.
+      await cdp.waitUntil(() =>
+        document
+          .getAnimations()
+          .every(
+            (animation) =>
+              !('transitionProperty' in animation) ||
+              animation.transitionProperty !== 'outline-color',
+          ),
+      );
     };
     const sent = await openForm();
     // AppKit's focus color carries its own strength; the accent is solid.
@@ -149,12 +160,19 @@ describe('keyboard focus', () => {
       expect(await cdp.evaluate(focusedTag)).toBe('INPUT');
       expect(await cdp.evaluate(focusedOutline)).toEqual(drawn);
 
-      // The dark appearance: the ring is the one AppKit draws there.
+      // The dark appearance: the ring is the one AppKit draws there. Back
+      // on the segment first, whose color transition covers the ring's.
+      for (let step = 0; step < 8 && (await cdp.evaluate(focusedRole)) !== 'radio'; step += 1) {
+        await cdp.pressTab(true);
+      }
+      expect(await cdp.evaluate(focusedRole)).toBe('radio');
       await appearance('dark');
-      expect(await cdp.evaluate(focusedOutline)).toEqual({
-        ...drawn,
-        color: await cdp.evaluate(computedColor, '--focus-ring-dark'),
-      });
+      const dark = { ...drawn, color: await cdp.evaluate(computedColor, '--focus-ring-dark') };
+      expect(await cdp.evaluate(focusedOutline)).toEqual(dark);
+      for (let step = 0; step < 8 && (await cdp.evaluate(focusedTag)) !== 'INPUT'; step += 1) {
+        await cdp.pressTab();
+      }
+      expect(await cdp.evaluate(focusedOutline)).toEqual(dark);
     } finally {
       await cdp.send('Emulation.setEmulatedMedia', { features: [] });
     }
