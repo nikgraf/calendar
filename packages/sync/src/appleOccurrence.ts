@@ -39,8 +39,9 @@ const MODIFIED_WINDOW_MS = 4 * 365 * 24 * 60 * 60 * 1000;
  * EventKit draws in the four years from its first slot: what a copy to
  * another account drops. One changed occurrence that was moved to before
  * that slot is not seen; a cancelled one is not drawn and not counted.
- * One range read across every calendar, so only a move or conversion
- * preview asks (`loadSource`). (The bridge's own `detachedCount` compares
+ * Also what refuses a series-wide switch between timed and all-day. One
+ * range read across every calendar, so only a move or conversion preview
+ * (`loadSource`) and such a switch ask. (The bridge's own `detachedCount` compares
  * the series id with identifiers that never equal it; it is 0 on a real
  * store.)
  */

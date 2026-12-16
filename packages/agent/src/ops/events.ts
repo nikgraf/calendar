@@ -1,6 +1,7 @@
 import {
   type AttendeeInput,
   canSplitRecurrence,
+  switchesKindAsWhole,
   type EventDraft,
   type EventRecord,
   isAppleCalendarAccount,
@@ -362,6 +363,19 @@ export const planUpdateEvent = (
       if (!canSplit) {
         return yield* recurringSplitError();
       }
+    }
+    if (
+      ref.kind === 'occurrence' &&
+      scope !== 'instance' &&
+      edit.times !== undefined &&
+      edit.times.isAllDay !== base.isAllDay &&
+      series?.recurrence &&
+      !switchesKindAsWhole(series.recurrence)
+    ) {
+      // Refused here, before approval: the mutation would refuse it after.
+      return yield* invalid(
+        'This repeating event lists extra or skipped dates, so it switches between timed and all-day one occurrence at a time (scope "instance").',
+      );
     }
     const { attendees, times, title } = edit;
     const changes: UpdateEventParams['changes'] = {

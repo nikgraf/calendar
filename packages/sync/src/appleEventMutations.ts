@@ -178,7 +178,8 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
    * the series, its first occurrence's day as the other kind with the
    * rule's bound rewritten (`kindSwitchedSeries`); for a split, the edit's
    * own times, and the rewritten bound when the rule has one (a COUNT is
-   * EventKit's to split). Refused while an occurrence was changed on its
+   * EventKit's to split). A rule edited in the same save replaces the
+   * series' own, read as the kind it switches to. Refused while an occurrence was changed on its
    * own: EventKit switches it too but leaves it off its slot, drawn twice
    * or at midnight (simulator).
    */
@@ -190,12 +191,15 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
     Effect.gen(function* () {
       const first = series.first;
       const zone = first.timeZone ?? deviceTimeZone();
+      // A rule edited in the same save is the editor's, already written
+      // for the kind it switches to: it replaces the series' own.
+      const edited = changes.recurrence !== undefined;
       const switched = kindSwitchedSeries(
         {
           endDate: first.endDate,
           endUtc: first.endUtc,
           isAllDay: first.isAllDay,
-          recurrence: toRRuleLines(series.rules, first.isAllDay),
+          recurrence: edited ? [] : toRRuleLines(series.rules, first.isAllDay),
           startDate: first.startDate,
           startTimeZone: zone,
           startUtc: first.startUtc,
@@ -212,10 +216,13 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
         });
       }
       const target = { isAllDay: switched.isAllDay, timeZone: switched.startTimeZone };
-      const rules = yield* ruleWrite({ recurrence: switched.recurrence }, target);
-      const bounded = series.rules.some(
-        (rule) => rule.untilDate !== undefined || rule.untilUtc !== undefined,
+      const rules = yield* ruleWrite(
+        edited ? changes : { recurrence: switched.recurrence },
+        target,
       );
+      const bounded =
+        edited ||
+        series.rules.some((rule) => rule.untilDate !== undefined || rule.untilUtc !== undefined);
       const timed: EventWrite = switched.isAllDay
         ? {}
         : { timeZone: changes.startTimeZone ?? switched.startTimeZone ?? zone };
@@ -345,9 +352,11 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
           changes.isAllDay !== series.first.isAllDay;
         if (scope === 'instance') {
           const ref = { id: masterId, originalStartUtc };
+          // Only an occurrence turning timed takes the edit's zone: a timed
+          // one keeps its own (floating, or another zone), as on Google.
           const write: EventWrite = {
             ...toEventWrite(changes),
-            ...(changes.isAllDay === false
+            ...(switchesKind && changes.isAllDay === false
               ? { timeZone: changes.startTimeZone ?? deviceTimeZone() }
               : {}),
           };
@@ -363,7 +372,8 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
         const switched =
           switchesKind && series ? yield* appleKindSwitch(series, changes, masterId) : undefined;
         if (scope !== 'series' || !series) {
-          const rule = series ? yield* ruleWrite(changes, series.first) : {};
+          // A switch carries the edited rule, read as the kind it switches to.
+          const rule = series && !switched ? yield* ruleWrite(changes, series.first) : {};
           yield* client.update({
             changes: {
               ...toEventWrite(changes),
@@ -392,7 +402,10 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
           startUtc,
           ...rest
         } = changes;
-        let write: EventWrite = { ...toEventWrite(rest), ...(yield* ruleWrite(changes, first)) };
+        let write: EventWrite = {
+          ...toEventWrite(rest),
+          ...(switched ? {} : yield* ruleWrite(changes, first)),
+        };
         if (switched) {
           write = { ...write, ...switched.series };
         } else if (!first.isAllDay && startUtc !== undefined) {

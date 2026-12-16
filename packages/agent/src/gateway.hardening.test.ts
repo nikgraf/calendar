@@ -457,6 +457,40 @@ describe('recurring events', () => {
     }).pipe(Effect.provide(world.layer));
   });
 
+  it.effect(
+    'a series that lists dates switches one occurrence at a time, refused before approval',
+    () => {
+      // Review (Opus): the plan passed, and the mutation refused it after the
+      // user had approved, in the editor's words.
+      const world = makeWorld();
+      return Effect.gen(function* () {
+        const agent = writer();
+        const events = yield* EventRepo;
+        const weekly = yield* master;
+        yield* events.upsertMany([
+          EventRecord.make({
+            ...weekly,
+            recurrence: [...(weekly.recurrence ?? []), 'EXDATE:20400101T090000Z'],
+          }),
+        ]);
+        const next = refs.occurrence('work', 'weekly', slot + 7 * DAY);
+        expect(
+          yield* failureOf(
+            callTool(agent, 'update_event', {
+              ref: next,
+              scope: 'series',
+              startDate: utcMsToPlainDate(slot + 7 * DAY),
+            }),
+          ),
+        ).toMatchObject({
+          _tag: 'InvalidInput',
+          message: expect.stringMatching(/extra or skipped dates.*scope "instance"/u),
+        });
+        expect((yield* master).isAllDay).toBe(false);
+      }).pipe(Effect.provide(world.layer));
+    },
+  );
+
   it.effect('a slot the series does not have is not an occurrence', () => {
     const world = makeWorld();
     return Effect.gen(function* () {
