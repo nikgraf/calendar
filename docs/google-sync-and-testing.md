@@ -24,6 +24,8 @@ start, even after a move. An **exception** changes or cancels one slot.
 | Edit master text       | A changed title, description or location overwrites that field on **every** exception. Sending the old value leaves overrides intact.                                                          |
 | Change a rule or start | Keeps exceptions whose original slots still exist. Cancels the rest. Restoring a slot later gives a normal occurrence, not the old exception. An old slot ID can return `400`.                 |
 | Change only the end    | Keeps all original slots and exceptions, including their own times.                                                                                                                            |
+| Switch a slot's kind   | Works both ways. The exception keeps its ID and an `originalStartTime` of the series' kind.                                                                                                    |
+| Switch a series' kind  | Cancels **every** exception, deleted slots too, so those days come back. Instances take the new kind's IDs. Tombstones then lack `originalStartTime`. Switching back restores none.            |
 | Patch the master       | Refreshes etags and `updated` for all exceptions. A queued occurrence edit can now get `412` even when its content did not change.                                                             |
 | `events.move`          | Only the organizer can move the whole event within the account. The ID, guests, conference and exceptions move together. A deletion record stays at the source.                                |
 
@@ -34,7 +36,9 @@ and slot from the event fields, not by splitting the ID.
 The event start supplies `DTSTART`. Google includes it even for an `RDATE`-only
 series or when the rule skips that day. In the latter case it does not use up
 `COUNT`. For `UNTIL`, use UTC basic time for timed events and a basic date for
-all-day events. Remove `COUNT` when adding `UNTIL`. See the
+all-day events. Remove `COUNT` when adding `UNTIL`. A kind switch does not
+rewrite `UNTIL`: Google accepts the old type, but a date `UNTIL` on a timed
+series drops its last day, so `kindSwitchedRecurrence` rewrites it. See the
 [recurrence scenarios](../packages/sync/src/live/recurring.live.ts).
 
 ### Guests and reminders
@@ -111,6 +115,7 @@ the iOS 27.2 simulator, not an iCloud or Exchange account. See the
 - A moved event can sit months from its slot. Range reads find it at its actual time. A valid detached ID can find it directly. A lookup around the slot alone searches only 31 days either way.
 - `.thisEvent` detaches one occurrence. `.futureEvents` on a later slot splits the series there. Later edits can follow the new series. A split can also leave a standalone event with an `/RID=` ID but no slot. Do not shorten that ID.
 - `.futureEvents` on the first occurrence edits the series in place. A time change can restore a deleted slot. Changing calendars can move the whole series even with `.thisEvent`. Do not offer a single-occurrence calendar move.
+- Switching an ordinary occurrence between timed and all-day with `.thisEvent` lands wrong: an all-day one spans two days, a timed one is off by the zone offset. Writing the same change again to the now-detached occurrence lands it. A series switch from the first occurrence is clean without detached occurrences and duplicates them otherwise, so the app refuses it then. Rewrite the rule end in the same save, or a timed series loses its last evening.
 - Attendees are read-only. Write structured coordinates before location text because EventKit can rewrite the label. Exchange drops the URL field, so it cannot host a mirror.
 - On iOS, present `EKEventViewController` to let the system send a reply. The simulator verified opening and closing the view, not the reply buttons. Test those on a device with an iCloud invitation.
 - On Mac, use the full `eventIdentifier` in `ical://ekevent/<eventIdentifier>?method=show&options=more`. The external ID only brings Calendar forward. For a series, the link opens the first occurrence.
