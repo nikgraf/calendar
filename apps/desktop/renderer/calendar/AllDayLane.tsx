@@ -147,7 +147,7 @@ function AllDayTaskChip({
   return (
     <div
       aria-label={facts.length > 0 ? `${task.title}, ${facts.join(', ')}` : undefined}
-      className={`absolute flex touch-none items-center gap-0.5 truncate rounded-event bg-fill pr-1.5 text-xs leading-5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute flex touch-none items-center gap-0.5 truncate rounded-event bg-fill pr-1.5 text-xs leading-5 select-none ${
         readOnly ? 'cursor-pointer' : 'cursor-grab'
       } ${overdue ? 'text-danger' : 'text-ink'} ${dragging ? 'z-20 shadow-lg' : ''}`}
       data-overdue={overdue ? '' : undefined}
@@ -218,7 +218,7 @@ function FoldChip({
       aria-expanded={open}
       aria-haspopup="dialog"
       aria-label={`${taskFoldDescription(entry.fold, count)}, show the list`}
-      className={`absolute flex cursor-pointer items-center gap-1 rounded-event bg-fill px-1.5 text-left text-xs leading-5 font-medium outline-none hover:ring-1 hover:ring-hairline-strong focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute flex cursor-pointer items-center gap-1 rounded-event bg-fill px-1.5 text-left text-xs leading-5 font-medium hover:ring-1 hover:ring-hairline-strong ${
         entry.fold === 'overdue' ? 'text-danger' : 'text-ink'
       }`}
       data-testid={`all-day-fold-${entry.fold}`}
@@ -423,7 +423,7 @@ export function AllDayLane({
           <button
             aria-expanded={!collapsed}
             aria-label={collapsed ? 'Show all all-day items' : 'Show fewer all-day items'}
-            className="flex size-5 cursor-pointer items-center justify-center rounded-control border border-hairline text-ink-secondary hover:bg-fill hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+            className="flex size-5 cursor-pointer items-center justify-center rounded-control border border-hairline text-ink-secondary hover:bg-fill hover:text-ink"
             data-testid="all-day-toggle"
             onClick={() => onSetCollapsed(!collapsed)}
             title={collapsed ? 'Show all' : 'Show fewer'}
@@ -539,7 +539,7 @@ export function AllDayLane({
                 return (
                   <div
                     // Birthdays carry no calendar color: the brand's blush says "not an event".
-                    className="absolute cursor-pointer truncate rounded-event bg-event-blush px-1.5 text-xs leading-5 text-on-event-blush outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    className="absolute cursor-pointer truncate rounded-event bg-event-blush px-1.5 text-xs leading-5 text-on-event-blush"
                     data-birthday={birthday.record.id}
                     key={span.id}
                     onClick={() => onBirthdayClick(birthday)}
@@ -567,7 +567,7 @@ export function AllDayLane({
               const selected = selectedKey === eventIdentity(event);
               return (
                 <div
-                  className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event px-1.5 text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                  className={`absolute flex cursor-pointer items-center gap-1 truncate rounded-event px-1.5 text-xs leading-5 ${
                     selected ? 'ring-2 ring-primary' : ''
                   } ${look.declined ? 'opacity-60' : ''}`}
                   data-color={color}

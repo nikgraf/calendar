@@ -30,3 +30,17 @@ export const applyThemeAttribute = (): void => {
   applyScheme();
   subscribeScheme(applyScheme);
 };
+
+/**
+ * Keeps the two custom properties App.css draws focus rings and
+ * checkboxes with in step with System Settings › Appearance. Unlike the
+ * appearance these do need main (electron/systemColors.ts): until it has
+ * answered, App.css falls back to the brand's grey ring.
+ */
+export const followSystemColors = (): void => {
+  window.calendarBridge.onSystemColors(({ accent, focusRing }) => {
+    const { style } = document.documentElement;
+    style.setProperty('--system-accent', accent);
+    style.setProperty('--focus-ring', focusRing);
+  });
+};
