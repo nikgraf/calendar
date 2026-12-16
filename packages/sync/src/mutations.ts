@@ -2483,7 +2483,10 @@ const make: Effect.Effect<
         const switchesKind = changes.isAllDay !== undefined && changes.isAllDay !== master.isAllDay;
         if (switchesKind && kindSwitchedSeries({ ...master, recurrence }, changes) === undefined) {
           // RDATE or EXDATE lines: their values are of the old kind.
-          return yield* RecurringAllDaySwitchError.make({ eventId: masterId });
+          return yield* RecurringAllDaySwitchError.make({
+            eventId: masterId,
+            reason: 'listedDates',
+          });
         }
         // The series and following edits below replace a queued delete.
         yield* restoreTakenExceptions(accountId, calendarId, masterId);

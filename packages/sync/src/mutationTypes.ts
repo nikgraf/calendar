@@ -59,16 +59,26 @@ export class RecurringSplitUnsupportedError extends Schema.TaggedError<
 }
 
 /**
- * A repeating event keeps its kind: Google keys a series' occurrences and
- * exceptions by a date or a date-time to match it, so an edit cannot
- * switch the series, or one occurrence, between timed and all-day. The
- * agent gateway refuses the same edit before it gets here.
+ * A series that cannot switch between timed and all-day as a whole (or
+ * from an occurrence on): its rule lists dates of its own (RDATE/EXDATE
+ * values are typed like the start, and no provider was seen moving them
+ * to the other kind's slots), or, in Apple Calendar, some occurrence was
+ * changed on its own (EventKit switches it too but leaves it off its
+ * slot). One occurrence can still switch. The agent gateway passes the
+ * message on.
  */
 export class RecurringAllDaySwitchError extends Schema.TaggedError<
   RecurringAllDaySwitchError,
   { readonly brand: unique symbol }
->()('RecurringAllDaySwitchError', { eventId: Schema.String }) {
-  override readonly message = 'A repeating event cannot switch between all-day and timed.';
+>()('RecurringAllDaySwitchError', {
+  eventId: Schema.String,
+  reason: Schema.Literals(['changedOccurrences', 'listedDates']),
+}) {
+  override get message(): string {
+    return this.reason === 'changedOccurrences'
+      ? 'Some occurrences of this repeating event were changed on their own, so Apple Calendar can’t switch it between all-day and timed as a whole. Choose “This event”.'
+      : 'This repeating event’s rule lists extra or skipped dates, so it can’t switch between all-day and timed as a whole. Choose “This event”.';
+  }
 }
 
 /**

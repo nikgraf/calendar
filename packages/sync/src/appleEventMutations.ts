@@ -1,6 +1,7 @@
 import {
   type AppleCalendarClientShape,
   type AppleCalendarError,
+  type AppleSeries,
   appleSeriesId,
   draftToEventWrite,
   type EventWrite,
@@ -12,14 +13,16 @@ import {
 import {
   applyWallClockDelta,
   type EventReminders,
+  kindSwitchedSeries,
   normalizeHexColor,
+  toRRuleLines,
   toStructuredRules,
 } from '@calendar/core';
 import type { AccountRepoShape, CalendarRepoShape } from '@calendar/db';
 import { Clock, Effect } from 'effect';
 import type { AppleCalendarEventsShape } from './appleCalendarEvents.ts';
 import { deviceTimeZone } from './appleCalendarEvents.ts';
-import { findAppleOccurrence } from './appleOccurrence.ts';
+import { countAppleChangedOccurrences, findAppleOccurrence } from './appleOccurrence.ts';
 import {
   type EventMutationsShape,
   EventNotFoundError,
@@ -170,6 +173,69 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
   const thenInvalidate = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.tap(effect, () => appleEvents.invalidate);
 
+  /**
+   * What a series-wide or this-and-following switch of kind writes: for
+   * the series, its first occurrence's day as the other kind with the
+   * rule's bound rewritten (`kindSwitchedSeries`); for a split, the edit's
+   * own times, and the rewritten bound when the rule has one (a COUNT is
+   * EventKit's to split). Refused while an occurrence was changed on its
+   * own: EventKit switches it too but leaves it off its slot, drawn twice
+   * or at midnight (simulator).
+   */
+  const appleKindSwitch = (
+    series: AppleSeries,
+    changes: UpdateEventParams['changes'],
+    masterId: string,
+  ) =>
+    Effect.gen(function* () {
+      const first = series.first;
+      const zone = first.timeZone ?? deviceTimeZone();
+      const switched = kindSwitchedSeries(
+        {
+          endDate: first.endDate,
+          endUtc: first.endUtc,
+          isAllDay: first.isAllDay,
+          recurrence: toRRuleLines(series.rules, first.isAllDay),
+          startDate: first.startDate,
+          startTimeZone: zone,
+          startUtc: first.startUtc,
+        },
+        changes,
+      );
+      if (switched === undefined) {
+        return yield* RecurringAllDaySwitchError.make({ eventId: masterId, reason: 'listedDates' });
+      }
+      if ((yield* countAppleChangedOccurrences(client, first)) > 0) {
+        return yield* RecurringAllDaySwitchError.make({
+          eventId: masterId,
+          reason: 'changedOccurrences',
+        });
+      }
+      const target = { isAllDay: switched.isAllDay, timeZone: switched.startTimeZone };
+      const rules = yield* ruleWrite({ recurrence: switched.recurrence }, target);
+      const bounded = series.rules.some(
+        (rule) => rule.untilDate !== undefined || rule.untilUtc !== undefined,
+      );
+      const timed: EventWrite = switched.isAllDay
+        ? {}
+        : { timeZone: changes.startTimeZone ?? switched.startTimeZone ?? zone };
+      const seriesWrite: EventWrite = switched.isAllDay
+        ? {
+            endDate: switched.endDate,
+            isAllDay: true,
+            startDate: switched.startDate,
+            ...rules,
+          }
+        : {
+            endUtc: switched.endUtc,
+            isAllDay: false,
+            startUtc: switched.startUtc,
+            ...timed,
+            ...rules,
+          };
+      return { following: { ...timed, ...(bounded ? rules : {}) }, series: seriesWrite };
+    });
+
   return {
     createEvent: (draft) =>
       Effect.gen(function* () {
@@ -267,21 +333,45 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
           // One occurrence cannot carry its own rule.
           return yield* RecurringEditUnsupportedError.make({ eventId: masterId });
         }
-        // The series keeps its kind, like a Google one (RecurringAllDaySwitchError).
-        // A rule edit needs the series too: its kind and zone shape the rules.
+        // A rule edit needs the series: its kind and zone shape the rules,
+        // and so does a switch of kind.
         const series =
           scope === 'series' || changes.isAllDay !== undefined || changes.recurrence !== undefined
             ? yield* client.series({ id: appleSeriesId(masterId) })
             : undefined;
-        if (changes.isAllDay !== undefined && changes.isAllDay !== series?.first.isAllDay) {
-          return yield* RecurringAllDaySwitchError.make({ eventId: masterId });
+        const switchesKind =
+          series !== undefined &&
+          changes.isAllDay !== undefined &&
+          changes.isAllDay !== series.first.isAllDay;
+        if (scope === 'instance') {
+          const ref = { id: masterId, originalStartUtc };
+          const write: EventWrite = {
+            ...toEventWrite(changes),
+            ...(changes.isAllDay === false
+              ? { timeZone: changes.startTimeZone ?? deviceTimeZone() }
+              : {}),
+          };
+          yield* client.update({ changes: write, ref, span: 'thisEvent' });
+          if (switchesKind) {
+            // EventKit detaches the occurrence and lands the switch a day
+            // long, or shifted by the zone's offset; written again, the
+            // detached occurrence takes it (simulator, both ways).
+            yield* client.update({ changes: write, ref, span: 'thisEvent' });
+          }
+          return;
         }
+        const switched =
+          switchesKind && series ? yield* appleKindSwitch(series, changes, masterId) : undefined;
         if (scope !== 'series' || !series) {
           const rule = series ? yield* ruleWrite(changes, series.first) : {};
           yield* client.update({
-            changes: { ...toEventWrite(changes), ...rule },
+            changes: {
+              ...toEventWrite(changes),
+              ...(switched ? switched.following : {}),
+              ...rule,
+            },
             ref: { id: masterId, originalStartUtc },
-            span: scope === 'instance' ? 'thisEvent' : 'futureEvents',
+            span: 'futureEvents',
           });
           return;
         }
@@ -291,7 +381,8 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
         // Google series path; all-day series take non-time fields only (the
         // editor and the agent gateway refuse a new date before it gets here:
         // an EventKit slot is a device-local midnight, so only they know the
-        // date the occurrence showed).
+        // date the occurrence showed). A switch of kind keeps the series'
+        // days (`kindSwitchedSeries`).
         const first = series.first;
         const {
           endDate: _endDate,
@@ -302,7 +393,9 @@ export const makeAppleEventMutations = (deps: AppleEventMutationDeps): AppleEven
           ...rest
         } = changes;
         let write: EventWrite = { ...toEventWrite(rest), ...(yield* ruleWrite(changes, first)) };
-        if (!first.isAllDay && startUtc !== undefined) {
+        if (switched) {
+          write = { ...write, ...switched.series };
+        } else if (!first.isAllDay && startUtc !== undefined) {
           const zone = first.timeZone ?? deviceTimeZone();
           const shifted = applyWallClockDelta(first.startUtc, zone, originalStartUtc, startUtc);
           const duration = endUtc === undefined ? first.endUtc - first.startUtc : endUtc - startUtc;

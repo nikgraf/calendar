@@ -4,6 +4,7 @@ import {
   compactUtc,
   EventRecord,
   plainDateToUtcMs,
+  utcMsToPlainDate,
 } from '@calendar/core';
 import { EventRepo, PendingOpRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
@@ -416,6 +417,43 @@ describe('recurring events', () => {
       yield* callTool(agent, 'update_event', { ref, startDate: '2030-01-01' });
       const overrides = yield* (yield* EventRepo).listOverrides(ACCOUNT, 'work', 'review');
       expect(overrides).toMatchObject([{ originalStartUtc: reviewSlot, startDate: '2030-01-01' }]);
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('a series switches between timed and all-day on the days it has', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const agent = writer();
+      const day = utcMsToPlainDate(slot);
+      // One occurrence switches on its own.
+      yield* callTool(agent, 'update_event', { ref: weeklyRef, startDate: day });
+      const overrides = yield* (yield* EventRepo).listOverrides(ACCOUNT, 'work', 'weekly');
+      expect(overrides).toMatchObject([{ isAllDay: true, originalStartUtc: slot, startDate: day }]);
+      expect((yield* master).isAllDay).toBe(false);
+
+      // The series switches only on the occurrence's day.
+      const next = refs.occurrence('work', 'weekly', slot + 7 * DAY);
+      expect(
+        yield* failureOf(
+          callTool(agent, 'update_event', {
+            ref: next,
+            scope: 'series',
+            startDate: utcMsToPlainDate(slot + 8 * DAY),
+          }),
+        ),
+      ).toMatchObject({
+        _tag: 'InvalidInput',
+        message: expect.stringMatching(/on the days it has/u),
+      });
+      yield* callTool(agent, 'update_event', {
+        ref: next,
+        scope: 'series',
+        startDate: utcMsToPlainDate(slot + 7 * DAY),
+      });
+      expect(yield* master).toMatchObject({
+        isAllDay: true,
+        startDate: utcMsToPlainDate(seriesStart),
+      });
     }).pipe(Effect.provide(world.layer));
   });
 
