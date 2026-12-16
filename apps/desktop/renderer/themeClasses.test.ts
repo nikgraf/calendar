@@ -29,8 +29,11 @@ const OWN_TEXT_ACTION = /\bhover:underline\b/;
  * every control): it is not the Mac's, and the controls without one were
  * left with the engine's. `outline-none` stays the way to opt out, and a
  * wrapper that draws the ring for its field uses the `focus-ring` utility.
+ * Any focus variant counts (`focus:`, `has-[input:focus-visible]:`,
+ * `[&:focus-visible]:`), before a ring, an inset ring or an outline.
  */
-const OWN_FOCUS_RING = /focus(?:-visible|-within|\])?:(?:ring|outline)-(?!none\b)/;
+const OWN_FOCUS_RING =
+  /focus(?:-visible|-within)?\]?:(?:inset-)?(?:ring|outline)\b(?!-(?:none|hidden)\b)/;
 
 const sources = (): ReadonlyArray<string> =>
   readdirSync(import.meta.dirname, { encoding: 'utf8', recursive: true }).filter(
@@ -72,12 +75,19 @@ describe('renderer focus rings', () => {
       'focus-visible:outline-2 focus-visible:outline-focus',
       'focus-within:ring-focus',
       'has-[input:focus]:ring-2',
+      'has-[input:focus-visible]:ring-2',
+      'has-[:focus-within]:ring-2',
+      '[&:focus-visible]:ring-focus',
       'group-focus-visible:ring-focus',
+      'focus-visible:inset-ring-2',
+      'focus-visible:ring',
+      'focus-visible:outline',
     ]) {
       expect(own).toMatch(OWN_FOCUS_RING);
     }
     for (const fine of [
       'focus-visible:outline-none',
+      'focus-visible:outline-hidden',
       'has-[input:focus]:focus-ring',
       'focus-within:focus-ring',
       'group-focus-visible:focus-ring',
