@@ -1532,7 +1532,13 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // Read again: one released before may have handed its source on to it.
         const op = yield* pendingOpRepo.getById(id);
         if (op) {
-          yield* transaction(Effect.andThen(pendingOpRepo.remove(id), abandonCopy(op))).pipe(
+          // Its row goes too: the account may stay, if another copy does.
+          yield* transaction(
+            Effect.andThen(
+              Effect.andThen(pendingOpRepo.remove(id), abandonCopy(op)),
+              releaseRow(op),
+            ),
+          ).pipe(
             Effect.catchTag('SourceNotRestoredError', (error) =>
               Effect.sync(() => {
                 kept.push(error.message);

@@ -1123,6 +1123,7 @@ describe('a copy toward Google that does not land', () => {
         yield* mutations.moveEvent(
           move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-work', 'ek-lunch'], ['acc-1', 'cal-2']),
         );
+        const [dentistCopy] = yield* queued;
         // Lunch's calendar is gone; Dentist's is still there.
         apple.state.calendars.delete('ek-work');
         const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
@@ -1131,6 +1132,9 @@ describe('a copy toward Google that does not land', () => {
         // Google beside the event made again, or a second removal made it twice.
         expect(dentists(apple)).toHaveLength(1);
         expect((yield* queued).map((op) => op.payload?.title)).toEqual(['Lunch']);
+        // Its row went too: the account stays, and a pending row no op
+        // owns drew Dentist a second time, for good.
+        expect(yield* rowAt('acc-1', 'cal-2', dentistCopy!.eventId)).toBeNull();
         yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
         expect(dentists(apple)).toHaveLength(1);
       }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
