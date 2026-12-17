@@ -1229,6 +1229,50 @@ describe('a copy toward Google answered 409', () => {
     copyMeets409(gone, true, sourceKept),
   );
 
+  it.effect('leaves an Apple source gone when its copy landed and was deleted since', () =>
+    // The Apple item left EventKit when the copy was queued, so other
+    // devices showed only the copy. A 409 at the copy's own random id
+    // means it landed; nothing live there means someone deleted it.
+    Effect.forEach(
+      [gone, held('cancelled')],
+      (found) => {
+        const apple = appleFake();
+        const calls: Array<Call> = [];
+        const google = recordingGoogle(calls, {
+          getEvent: found,
+          insertEvent: ({ calendarId, event }) =>
+            Effect.suspend(() => {
+              calls.push({ calendarId, detail: event.summary, kind: 'insert' });
+              return Effect.fail(
+                calls.length === 1
+                  ? ApiUnavailableError.make({ cause: 'response lost', status: 503 })
+                  : GoogleApiError.make({ message: 'duplicate', status: 409 }),
+              );
+            }),
+        });
+        return Effect.gen(function* () {
+          yield* seed();
+          const mutations = yield* EventMutations;
+          const pending = yield* PendingOpRepo;
+          yield* mutations.moveEvent(
+            move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+          );
+          yield* mutations.processPendingOps;
+          for (const op of yield* queued) {
+            yield* pending.markFailed(op.id, op.attempts, 0, 'test');
+          }
+          yield* mutations.processPendingOps;
+          expect(calls.map((call) => call.kind)).toEqual(['insert', 'insert']);
+          expect(yield* queued).toEqual([]);
+          expect(
+            [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist'),
+          ).toEqual([]);
+        }).pipe(noYield, Effect.provide(testLayer(google, apple)));
+      },
+      { concurrency: 1, discard: true },
+    ),
+  );
+
   it.effect('deletes the source once Google shows it holds the copy', () =>
     copyMeets409(held('confirmed'), false, (calls, copyId) =>
       Effect.gen(function* () {

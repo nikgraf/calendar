@@ -67,8 +67,8 @@ operation they need leaves the queue.
 | Permanent rejection             | Undo the failed change, repair dependent work and broadcast `notice:dropped`. Do not retry a successful write just because its response failed to decode. |
 
 **Creates differ by provider.** Google events have client-generated IDs. On
-`409`, fetch that ID. A move's or conversion's copy counts as landed only if
-the ID holds a live event; otherwise it is dropped and its source stays. Tasks
+`409`, fetch that ID. A copy whose Google source waits to be deleted counts as
+landed only if the ID holds a live event; otherwise the source stays. Tasks
 have server IDs, so a task insert's `409` is a refusal like any other `4xx`.
 Mark a task create as dispatched before sending. Before retrying, scan all
 pages of recent changes for an exact match to adopt. Replace the `local-…` row
