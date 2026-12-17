@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { LanguageModel } from '@calendar/ai';
+import { type LanguageModel, tunedAnswerShape } from '@calendar/ai';
 import { Temporal } from '@calendar/core';
 import { ollamaChatRequest, servedAnswer } from '../../electron/servedRequest.ts';
 import { strictSchema, withoutNulls } from '../../electron/strictSchema.ts';
@@ -373,7 +373,15 @@ export const openAiRequest = ({
   readonly prompt: string;
 }): Record<string, unknown> => {
   if (jsonSchema === undefined) {
-    return { messages: [{ content: prompt, role: 'user' }], model, temperature: 0, ...extra };
+    // The Assistant's model's prompts, held to their answer's shape as both apps hold them; never a JSON-mode server's (the labeller's).
+    const shape = jsonMode === 'schema' ? tunedAnswerShape(prompt) : undefined;
+    return {
+      messages: [{ content: prompt, role: 'user' }],
+      model,
+      ...(shape === undefined ? {} : { response_format: { schema: shape, type: 'json_object' } }),
+      temperature: 0,
+      ...extra,
+    };
   }
   if (jsonMode === 'object') {
     return {

@@ -1,3 +1,4 @@
+import { buildTunedCapturePrompt, tunedAnswerShape } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   MAX_ANSWER_TOKENS,
@@ -77,6 +78,22 @@ describe('openLanguageModel', () => {
       messages: [{ content: 'Phrase: Dinner', role: 'user' }],
       n_predict: MAX_ANSWER_TOKENS,
       temperature: 0,
+    });
+  });
+
+  it('holds an answer to its job’s shape when the prompt is one of the Assistant model’s', async () => {
+    const asked: Array<Record<string, unknown>> = [];
+    const model = openLanguageModel(
+      contextWith(async (params) => {
+        asked.push(params);
+        return { content: '{"events":[]}' };
+      }),
+    );
+    const prompt = buildTunedCapturePrompt({ referenceDate: '2026-11-25', text: 'Nothing here' });
+    expect(await model.generateJson({ jsonSchema: undefined, prompt })).toEqual({ events: [] });
+    expect(asked[0]?.['response_format']).toEqual({
+      schema: tunedAnswerShape(prompt),
+      type: 'json_object',
     });
   });
 

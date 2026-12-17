@@ -43,9 +43,13 @@ A model is one half of a result; what runs around it is the other.
   trained on its answers: the Assistant's model on both apps. The prompt
   is the days, the draft and the words; the code after it checks shapes,
   fills a form's defaults and holds a repeat to the editor's rules, and
-  never reads the phrase. It asks with no schema: the model learnt to
-  write a draft short, and the strict schema would have a server write
-  every field. A day it cannot look up in the days it is shown, and a
+  never reads the phrase. It asks with no schema of the fields: the
+  model learnt to write a draft short, and the strict schema would have
+  a server write every field. It holds the answer to its job's shape
+  as both apps do (`tunedAnswerShape`: one object; a capture answer's
+  events at most `MAX_ANSWER_EVENTS`), which changes no valid answer
+  and keeps an unescaped `"` or a list that runs out of tokens from
+  losing a whole answer. A day it cannot look up in the days it is shown, and a
   repeat with a weekday ruled out, it writes as they were said ("14",
   "03-14", "+2w"; "draft+2w" for a stretch counted from the entry a
   later turn is said to, "two weeks later"; `except` beside the rule),

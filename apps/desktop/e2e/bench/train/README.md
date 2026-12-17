@@ -783,7 +783,9 @@ MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=tuned \
 ```
 
 `serve.py` answers greedily and holds no schema over the answer, so an
-answer that is not JSON counts against the model. If `mlx_lm.server` is
+answer that is not JSON counts against the model: the held-back
+agreement measures the model alone, where the apps and `llama-server`
+hold each answer to its job's shape (`tunedAnswerShape`). If `mlx_lm.server` is
 used instead, it loads whatever model a request's `model` field names
 unless that is its `default_model`: keep `HF_HUB_OFFLINE=1` so nothing is
 downloaded.
