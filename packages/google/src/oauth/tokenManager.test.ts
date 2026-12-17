@@ -65,8 +65,37 @@ const storedTokens = (expiresAt: number): TokenSet =>
     scopes: ['calendar'],
   });
 
-const base64UrlJson = (value: unknown): string =>
-  btoa(JSON.stringify(value)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+/** Base64url of the JSON's UTF-8 bytes, unpadded, as Google writes a JWT segment. */
+const base64UrlJson = (value: unknown): string => {
+  let binary = '';
+  for (const byte of new TextEncoder().encode(JSON.stringify(value))) {
+    binary += String.fromCodePoint(byte);
+  }
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+};
+
+const exchangeWithIdToken = (idToken: string) =>
+  Effect.gen(function* () {
+    const manager = yield* TokenManager;
+    return yield* manager.exchangeCode({
+      code: 'auth-code',
+      codeVerifier: 'verifier-123',
+      redirectUri: 'http://127.0.0.1:1234',
+    });
+  }).pipe(
+    Effect.provide(
+      managerLayer([
+        {
+          body: {
+            access_token: 'access-new',
+            expires_in: 3600,
+            id_token: idToken,
+            refresh_token: 'refresh-new',
+          },
+        },
+      ]),
+    ),
+  );
 
 describe('TokenManager', () => {
   it.effect('returns the stored token while it is fresh', () => {
@@ -194,4 +223,26 @@ describe('TokenManager', () => {
       ),
     );
   });
+
+  it.effect('exchangeCode reads names outside Latin-1 from the id_token', () =>
+    Effect.gen(function* () {
+      // Google writes the claims as UTF-8 and drops the base64 padding.
+      const claims = { email: 'jose@example.com', name: 'José Müller 李雷' };
+      expect(base64UrlJson(claims).length % 4).not.toBe(0);
+
+      const result = yield* exchangeWithIdToken(`x.${base64UrlJson(claims)}.y`);
+      expect(result.profile.displayName).toBe('José Müller 李雷');
+      expect(result.profile.email).toBe('jose@example.com');
+    }),
+  );
+
+  it.effect('exchangeCode refuses an id_token whose payload is not base64url JSON', () =>
+    Effect.gen(function* () {
+      // Not base64url, and base64url of JSON that is not a claims object.
+      for (const payload of ['%%%', base64UrlJson('not claims')]) {
+        const error = yield* exchangeWithIdToken(`x.${payload}.y`).pipe(Effect.flip);
+        expect(error.message).toBe('missing or unparsable id_token');
+      }
+    }),
+  );
 });
