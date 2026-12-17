@@ -1202,17 +1202,54 @@ const make: Effect.Effect<
       );
     });
 
+  /**
+   * Contacts access is gone (consent revoked, or a reconnect without the
+   * scopes): what the People API gave stops being shown, typeahead and
+   * birthdays alike. The tier sync states mark a cache to drop, so they go
+   * last: a pass that fails midway finishes the job next time, a pass
+   * with nothing cached writes nothing, and a later grant starts with a
+   * full pass rather than an increment on the emptied cache.
+   */
+  const dropContacts = (accountId: string): Effect.Effect<void, SqlError> =>
+    Effect.gen(function* () {
+      const states = yield* Effect.forEach(
+        CONTACT_TIERS,
+        (tier) => syncStateRepo.get(accountId, tier.scope),
+        { concurrency: 1 },
+      );
+      if (states.every((state) => state === null)) {
+        return;
+      }
+      const syncedAt = yield* Clock.currentTimeMillis;
+      yield* Effect.forEach(
+        CONTACT_TIERS,
+        (tier) =>
+          contactRepo.replaceTier({ accountId, contacts: [], isOther: tier.isOther, syncedAt }),
+        { concurrency: 1, discard: true },
+      );
+      yield* birthdayRepo.replaceForAccount({ accountId, birthdays: [], syncedAt });
+      yield* Effect.forEach(CONTACT_TIERS, (tier) => syncStateRepo.remove(accountId, tier.scope), {
+        concurrency: 1,
+        discard: true,
+      });
+    });
+
   const syncContacts = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.forEach(CONTACT_TIERS, (tier) => syncContactTier(account, tier), {
       concurrency: 1,
       discard: true,
     }).pipe(
       // Granted without the contacts scopes after all (stale flag, consent
-      // revoked): disable rather than fail the account. A 403 for a People
-      // API that is not enabled in the GCP project is a plain
-      // GoogleApiError and stays visible in the logs instead.
+      // revoked): disable and drop the cache rather than fail the account.
+      // A 403 for a People API that is not enabled in the GCP project is a
+      // plain GoogleApiError and stays visible in the logs instead.
       Effect.catchTag('InsufficientScopeError', () =>
-        Effect.orDie(accountRepo.setContactsEnabled(account.id, false)),
+        Effect.orDie(
+          Effect.andThen(
+            accountRepo.setContactsEnabled(account.id, false),
+            dropContacts(account.id),
+          ),
+        ),
       ),
     );
 
@@ -1435,9 +1472,7 @@ const make: Effect.Effect<
       if (account.tasksEnabled) {
         yield* syncAccountTasks(account);
       }
-      if (account.contactsEnabled) {
-        yield* syncContacts(account);
-      }
+      yield* account.contactsEnabled ? syncContacts(account) : dropContacts(account.id);
     });
 
   const syncAll: Effect.Effect<void> = gate

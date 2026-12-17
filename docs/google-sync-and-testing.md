@@ -72,7 +72,9 @@ See [task scenarios](../packages/sync/src/live/tasks.live.ts).
 
 [Scopes](../packages/google/src/oauth/scopes.ts) apply at sign-in. Use **Add
 Google Account** again with the same address for new permissions. A missing
-Tasks or People scope disables that feature for the account. A `403 SERVICE_DISABLED`
+Tasks or People scope disables that feature for the account. A People scope
+lost later (consent revoked, or a sign-in without it) also drops the
+account's cached contacts, birthdays and People sync tokens. A `403 SERVICE_DISABLED`
 means enable the People API in the project, not that the user denied access.
 
 - `people/me/connections` uses `contacts.readonly` for names, email and birthdays. Prefer the primary structured date. A missing or zero year means unknown.

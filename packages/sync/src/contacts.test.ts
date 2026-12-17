@@ -346,6 +346,76 @@ describe('contacts sync', () => {
     }).pipe(Effect.provide(testLayer(client)));
   });
 
+  it.effect('a revoked scope drops the cached contacts, birthdays and sync tokens', () => {
+    const client = peopleClient({
+      connections: [
+        {
+          connections: [
+            { ...withBirthday('people/c1', 'Alice'), ...person('people/c1', 'alice@example.com') },
+          ],
+          nextSyncToken: 'conn-1',
+        },
+        'scope',
+      ],
+      other: [
+        {
+          nextSyncToken: 'other-1',
+          otherContacts: [person('otherContacts/o1', 'shop@example.com')],
+        },
+      ],
+    });
+    return Effect.gen(function* () {
+      yield* seedAccount(true);
+      const engine = yield* SyncEngine;
+      yield* engine.syncAll;
+      expect(yield* (yield* ContactRepo).listAll).toHaveLength(2);
+      expect(yield* (yield* BirthdayRepo).listAll).toHaveLength(1);
+      yield* engine.syncAll;
+      expect(yield* (yield* ContactRepo).listAll).toEqual([]);
+      expect(yield* (yield* BirthdayRepo).listAll).toEqual([]);
+      const states = yield* SyncStateRepo;
+      expect(yield* states.get('acc-1', 'contacts:connections')).toBeNull();
+      expect(yield* states.get('acc-1', 'contacts:other')).toBeNull();
+    }).pipe(Effect.provide(testLayer(client)));
+  });
+
+  it.effect('a reconnect without the scopes drops the cache; a later grant starts over', () => {
+    const calls: Array<Call> = [];
+    const client = peopleClient(
+      {
+        connections: [
+          { connections: [withBirthday('people/c1', 'Alice')], nextSyncToken: 'conn-1' },
+          { connections: [withBirthday('people/c2', 'Bob')], nextSyncToken: 'conn-2' },
+        ],
+        other: [
+          {
+            nextSyncToken: 'other-1',
+            otherContacts: [person('otherContacts/o1', 'shop@example.com')],
+          },
+          { nextSyncToken: 'other-2' },
+        ],
+      },
+      calls,
+    );
+    return Effect.gen(function* () {
+      yield* seedAccount(true);
+      const engine = yield* SyncEngine;
+      yield* engine.syncAll;
+      // Signed in again with the contacts boxes unticked.
+      yield* seedAccount(false);
+      yield* engine.syncAll;
+      expect(yield* (yield* ContactRepo).listAll).toEqual([]);
+      expect(yield* (yield* BirthdayRepo).listAll).toEqual([]);
+      expect(calls).toHaveLength(2);
+      // Granted again: a full pass, not an increment on the dropped cache.
+      yield* seedAccount(true);
+      yield* engine.syncAll;
+      expect(calls.slice(2).map((call) => call.syncToken)).toEqual([undefined, undefined]);
+      const rows = yield* (yield* BirthdayRepo).listAll;
+      expect(rows.map((row) => row.resourceName)).toEqual(['people/c2']);
+    }).pipe(Effect.provide(testLayer(client)));
+  });
+
   it.effect('does not touch the People API for accounts without the scopes', () => {
     const calls: Array<Call> = [];
     const client = peopleClient({ connections: [], other: [] }, calls);
