@@ -16,6 +16,7 @@ import {
   EventRecord,
   EventReminders,
   eventToTaskLoss,
+  failureText,
   googleInstanceId,
   isCalendarWritable,
   isRecurringSet,
@@ -93,6 +94,7 @@ import {
   RecurringEditUnsupportedError,
   RecurringSplitUnsupportedError,
   retryDelayMs,
+  SourceNotRestoredError,
   TaskNotFoundError,
   UnsupportedForProviderError,
   type UpdateEventParams,
@@ -1047,6 +1049,7 @@ const make: Effect.Effect<
     apply: applyOp,
     dropUndrawn,
     releaseAccountCopies,
+    releaseCopy,
     releaseRow,
     settleDiscardedMove,
   } = makeApplyOp({
@@ -1373,6 +1376,9 @@ const make: Effect.Effect<
             op.kind === 'deleteTask'
               ? (yield* taskRepo.findCopy(op.accountId, op.eventId))?.parentId
               : undefined;
+          // A copy's source first: one EventKit will not make again fails
+          // the discard, and the transaction keeps the copy queued.
+          yield* releaseCopy(op);
           yield* releaseRow(op);
           // The parent's delete, in whatever list it waits: moved since
           // the subtask was deleted, it is queued in the destination, and
@@ -3015,23 +3021,35 @@ const make: Effect.Effect<
    * Google (applyOp releaseCopySource): the copy will not land. A new
    * item — EventKit gives it a new identifier — in the calendar or list it
    * came from; a series without the occurrences changed on their own,
-   * which the copy did not carry either.
+   * which the copy did not carry either. One EventKit will not make fails
+   * (`SourceNotRestoredError`), and its copy stays queued, holding it.
+   * A reminder made but not completed is made: only that is logged.
    */
-  const restoreSource = (source: AppleCopySource): Effect.Effect<void> =>
-    Effect.gen(function* () {
-      if (source.kind === 'appleEvent') {
-        const { event, url } = source;
-        yield* apple.createEvent(
+  const restoreSource = (source: AppleCopySource): Effect.Effect<void, SourceNotRestoredError> => {
+    const notRestored = (cause: Cause.Cause<unknown>) =>
+      SourceNotRestoredError.make({
+        message: `${source.kind === 'appleEvent' ? 'Apple Calendar' : 'Reminders'} did not take “${
+          source.kind === 'appleEvent' ? source.event.title : source.task.title
+        }” back (${failureText(Cause.squash(cause))}), so its copy stays queued`,
+      });
+    if (source.kind === 'appleEvent') {
+      const { event, url } = source;
+      return apple
+        .createEvent(
           copyDraft(
             { defaultReminders: undefined, master: event, modifiedOccurrences: 0, url },
             { accountId: event.accountId, calendarId: event.calendarId },
             'apple',
           ),
+        )
+        .pipe(
+          Effect.asVoid,
+          Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
         );
-        return;
-      }
-      const { task } = source;
-      const created = yield* reminders.createTask({
+    }
+    const { task } = source;
+    return reminders
+      .createTask({
         accountId: task.accountId,
         alarms: task.alarms,
         dueDate: task.dueDate,
@@ -3042,16 +3060,21 @@ const make: Effect.Effect<
         taskListId: task.listId,
         title: task.title,
         url: task.url,
-      });
-      yield* completedLike('apple', created, task);
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning('a copy did not land and its source was not made again', {
-          cause: String(Cause.squash(cause)),
-          kind: source.kind,
-        }),
-      ),
-    );
+      })
+      .pipe(
+        Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
+        Effect.flatMap((created) =>
+          completedLike('apple', created, task).pipe(
+            Effect.asVoid,
+            Effect.catchCause((cause) =>
+              Effect.logWarning('a source made again was not completed like it', {
+                cause: String(Cause.squash(cause)),
+              }),
+            ),
+          ),
+        ),
+      );
+  };
 
   /** A created task completed like its source, if that was done. */
   const completedLike = (provider: 'apple' | 'google', created: TaskRecord, like: TaskRecord) =>

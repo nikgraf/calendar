@@ -967,6 +967,9 @@ const refusing = (calls: Array<Call>) =>
     },
   });
 
+const dentists = (apple: ReturnType<typeof appleFake>) =>
+  [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist');
+
 describe('a copy toward Google that does not land', () => {
   const makeDue = Effect.gen(function* () {
     const ops = yield* PendingOpRepo;
@@ -1014,6 +1017,78 @@ describe('a copy toward Google that does not land', () => {
       expect(
         [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist'),
       ).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  // Calendar access revoked (or the helper down) while the copy waited:
+  // the copy, and what it holds of its source, stay until Apple takes the
+  // event back. Released anyway, the event was in neither place.
+  it.effect('keeps a refused copy queued while Apple will not take its source back', () => {
+    const apple = appleFake();
+    const calls: Array<Call> = [];
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      apple.state.authorization = 'denied';
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert']);
+      const [copy] = yield* queued;
+      expect(copy?.copySource?.kind).toBe('appleEvent');
+      expect(copy?.lastError).toContain('Apple Calendar');
+      expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
+      expect(dentists(apple)).toHaveLength(0);
+      // Access back: refused again, the source is made again this time.
+      apple.state.authorization = 'fullAccess';
+      yield* makeDue;
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert', 'insert']);
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'cal-2', copy!.eventId)).toBeNull();
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
+  });
+
+  it.effect('keeps a discarded copy while Apple will not take its source back', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.authorization = 'denied';
+      const error = yield* Effect.flip(mutations.discardPendingOp(copy!.id));
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
+      apple.state.authorization = 'fullAccess';
+      yield* mutations.discardPendingOp(copy!.id);
+      expect(yield* queued).toEqual([]);
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect('keeps an account with a queued copy while Apple will not take its source back', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.authorization = 'denied';
+      const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      apple.state.authorization = 'fullAccess';
+      yield* mutations.releaseAccountCopies('acc-1');
+      expect(yield* queued).toEqual([]);
+      expect(dentists(apple)).toHaveLength(1);
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 

@@ -116,6 +116,18 @@ export class TaskListNotFoundError extends Schema.TaggedError<
 >()('TaskListNotFoundError', { taskListId: Schema.String }) {}
 
 /**
+ * A copy toward Google will not land (refused, discarded, its account
+ * going), and EventKit would not make its Apple source again (access
+ * revoked, the calendar or list gone, the helper down). The copy stays
+ * queued, and with it what it holds of the source: released, the item
+ * was in neither place.
+ */
+export class SourceNotRestoredError extends Schema.TaggedError<
+  SourceNotRestoredError,
+  { readonly brand: unique symbol }
+>()('SourceNotRestoredError', { message: Schema.String }) {}
+
+/**
  * A Google task cannot move yet: its create (or a subtask's) went out and
  * Google has not answered, so where it will land is not known.
  */
@@ -330,7 +342,9 @@ export interface EventMutationsShape {
    * Removes a queued change the user gave up on and hands its local row
    * back to sync (a dropped create takes its row with it).
    */
-  readonly discardPendingOp: (opId: string) => Effect.Effect<void, SqlError>;
+  readonly discardPendingOp: (
+    opId: string,
+  ) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
   /**
    * A pull's page proved these queued writes landed, their answers lost:
    * it brought the event a queued create inserts, or an event in the
@@ -410,8 +424,12 @@ export interface EventMutationsShape {
    * Before an account is removed, which takes its queued ops with it: a
    * copy a move or a conversion queued there will never land, so what it
    * was copied from stays — put back on Google, or made again in Apple.
+   * An Apple source EventKit will not take back keeps the account, its
+   * copy and all (`SourceNotRestoredError`).
    */
-  readonly releaseAccountCopies: (accountId: string) => Effect.Effect<void, SqlError>;
+  readonly releaseAccountCopies: (
+    accountId: string,
+  ) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
   /**
    * Places a Google task inside its list (`tasks.move` with `parent` /
    * `previous`): the row takes its new parent and a provisional position

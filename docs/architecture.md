@@ -103,7 +103,7 @@ and ask for confirmation. Reject fields a provider cannot store with
 - **Same Google account:** queue the native move. Move the whole event series or the task with its children. Move dependent edits to the destination behind it. Do not send the source etag after an event move. A failed move takes dependent edits back to the source.
 - **Apple to Apple, same item type:** change the calendar or list in EventKit. An event move affects the whole series.
 - **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. When copying to Apple, create there first. A failed delete may leave a duplicate.
-- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
+- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. If EventKit refuses, keep the copy queued with its snapshot: the drain retries, and a discard or account removal fails with `SourceNotRestoredError`. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
 
 An event can become a task for one occurrence or the entire series, not
 “this and following.” Converting one occurrence cancels only that slot.

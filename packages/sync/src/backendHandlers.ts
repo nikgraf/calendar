@@ -557,13 +557,15 @@ export const commonBackendHandlers = {
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
       const account = (yield* accountRepo.list).find((candidate) => candidate.id === accountId);
+      // Its queued ops go with it: the sources of its queued copies stay.
+      // First: an Apple source EventKit will not take back keeps the
+      // account as it was, signed in, its copy still queued.
+      yield* (yield* EventMutations).releaseAccountCopies(accountId);
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
         const tokenStore = yield* TokenStore;
         yield* tokenStore.remove(accountId);
       }
-      // Its queued ops go with it: the sources of its queued copies stay.
-      yield* (yield* EventMutations).releaseAccountCopies(accountId);
       yield* accountRepo.remove(accountId);
       if (account) {
         // Preferences an import parked for it would otherwise keep the
