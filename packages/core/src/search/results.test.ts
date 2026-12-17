@@ -346,6 +346,9 @@ describe('searchResultsExpireAt', () => {
       timeZone: VIENNA,
     });
     expect(searchResultsExpireAt(results, now, VIENNA)).toBe(at('2026-10-24T19:00'));
+    // Read after the running one ended on its way: the moment is already gone, to look again at once.
+    const later = at('2026-10-24T19:00') + 1;
+    expect(searchResultsExpireAt(results, later, VIENNA)).toBe(at('2026-10-24T19:00'));
   });
 
   it('ends an all-day event with its last day in the zone, not at midnight UTC', () => {

@@ -131,21 +131,25 @@ const overAt = (event: Timing, timeZone: string): number =>
     : Math.max(event.endUtc, event.startUtc + 1);
 
 /**
- * When results built at `nowMs` stop matching the clock: the soonest
- * moment an event they list as not over yet is over. It then belongs
- * under Past, or its series to its next occurrence, so a list left open
- * looks again then. Undefined when none listed is upcoming.
+ * When results stop matching the clock: the soonest moment an event they
+ * list as not over yet is over. It then belongs under Past, or its series
+ * to its next occurrence, so a list left open looks again then. Every
+ * Upcoming hit was not over when the results were built: one already over
+ * at `nowMs` (it ended on the way) gives a moment already gone, to look
+ * again at once. The best matches mix both kinds, so only those still
+ * ahead of `nowMs` count. Undefined when none listed is upcoming.
  */
 export const searchResultsExpireAt = (
   results: SearchResults,
   nowMs: number,
   timeZone: string,
 ): number | undefined => {
-  const listed = [
-    ...results.upcoming.hits,
-    ...results.best.flatMap((entry) => (entry.kind === 'event' ? [entry.hit] : [])),
+  const ends = [
+    ...results.upcoming.hits.map((hit) => overAt(hit.event, timeZone)),
+    ...results.best
+      .flatMap((entry) => (entry.kind === 'event' ? [overAt(entry.hit.event, timeZone)] : []))
+      .filter((end) => end > nowMs),
   ];
-  const ends = listed.map((hit) => overAt(hit.event, timeZone)).filter((end) => end > nowMs);
   return ends.length === 0 ? undefined : Math.min(...ends);
 };
 

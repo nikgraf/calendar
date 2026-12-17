@@ -83,7 +83,7 @@ export const useSearch = (query: SearchQuery, timeZone: string): SearchState => 
     if (expiresAt === undefined) {
       return undefined;
     }
-    const timer = setTimeout(refresh, Math.min(expiresAt - Date.now(), MAX_TIMER_MS));
+    const timer = setTimeout(refresh, Math.min(Math.max(expiresAt - Date.now(), 0), MAX_TIMER_MS));
     return () => clearTimeout(timer);
   }, [answer, refresh, timeZone]);
   const [shown, setShown] = useState<SearchResults | null>(null);
