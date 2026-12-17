@@ -85,10 +85,14 @@ These choices still shape Solunivo. For how they work, see the
   change was sent, a lost response doesn't mean it failed. If the user gives
   up while offline, wait for Google before restoring anything it may have
   removed. Otherwise users could edit an item that no longer exists.
-- **Moves to Google** (2026-11-16, #338). Keep enough information to recover
-  the source until Google confirms the copy. Delay Google source deletes. For
-  Apple, save a snapshot before removal so a failed copy can be recreated.
-  The recreated item gets a new ID.
+- **Moves to Google** (2026-11-16, #338, #481). Keep enough information to
+  recover the source until Google confirms the copy. Delay Google source
+  deletes. For Apple, save a snapshot before removal so a failed copy can be
+  recreated. The recreated item gets a new ID. If Apple refuses to recreate
+  it, keep the copy queued and retry; a discard or an account removal fails
+  rather than lose it. Rejected: deleting the Apple original only after the
+  copy lands, which needs queued Apple deletes. Open: a restore whose answer
+  is lost can recreate twice, and a deleted source calendar has no fallback.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
