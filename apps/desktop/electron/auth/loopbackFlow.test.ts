@@ -33,6 +33,7 @@ const tokenManager = (exchange: TokenManagerShape['exchangeCode']) =>
     exchangeCode: exchange,
     getAccessToken: () => Effect.die('not used'),
     invalidateAccessToken: () => Effect.void,
+    removeTokens: () => Effect.die('not used'),
   });
 
 const exchangeOk: TokenManagerShape['exchangeCode'] = () =>

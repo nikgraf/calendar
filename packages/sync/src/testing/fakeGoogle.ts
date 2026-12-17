@@ -694,6 +694,7 @@ export class FakeGoogle {
       exchangeCode: () => Effect.die('not used'),
       getAccessToken: () => Effect.succeed('fake-token'),
       invalidateAccessToken: () => Effect.void,
+      removeTokens: () => Effect.void,
     };
     return Layer.mergeAll(this.httpLayer, Layer.succeed(TokenManager, tokens));
   }

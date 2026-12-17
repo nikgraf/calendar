@@ -71,6 +71,11 @@ export interface TokenManagerShape {
   ) => Effect.Effect<string, ReauthRequiredError | TokenRefreshError>;
   /** Drops the cached expiry so the next call refreshes (after a 401). */
   readonly invalidateAccessToken: (accountId: string) => Effect.Effect<void>;
+  /**
+   * Deletes the account's tokens (on account removal). Waits for a refresh
+   * in flight, so its write cannot bring the tokens back afterwards.
+   */
+  readonly removeTokens: (accountId: string) => Effect.Effect<void>;
 }
 
 /** The id_token claims the profile reads. */
@@ -240,13 +245,19 @@ const make: Effect.Effect<
         }),
       ),
 
+    // Every read-then-write of an account's tokens holds its lock, as does
+    // the removal: a write that read before the removal would restore them.
     invalidateAccessToken: (accountId) =>
-      Effect.gen(function* () {
-        const tokens = yield* store.get(accountId);
-        if (tokens) {
-          yield* store.set(accountId, TokenSet.make({ ...tokens, expiresAt: 0 }));
-        }
-      }),
+      lockFor(accountId).withPermits(1)(
+        Effect.gen(function* () {
+          const tokens = yield* store.get(accountId);
+          if (tokens) {
+            yield* store.set(accountId, TokenSet.make({ ...tokens, expiresAt: 0 }));
+          }
+        }),
+      ),
+
+    removeTokens: (accountId) => lockFor(accountId).withPermits(1)(store.remove(accountId)),
   };
 
   return shape;

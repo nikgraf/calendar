@@ -25,6 +25,7 @@ import {
   runMigrations,
   TaskRepo,
 } from '@calendar/db';
+import { TokenManager } from '@calendar/google';
 import {
   makeFakeRemindersClient,
   RemindersClient,
@@ -36,8 +37,10 @@ import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe, vi } from 'vite-plus/test';
+import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { commonBackendHandlers } from './backendHandlers.ts';
 import { LocalNotifications } from './localNotifications.ts';
+import { EventMutations } from './mutations.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 import { readTimeZoneSettings } from './deviceSettings.ts';
 import { SyncEngine } from './engine.ts';
@@ -573,4 +576,27 @@ describe('listPendingOps', () => {
       expect(place?.diff?.map((line) => line.label)).toEqual(['Location']);
     }).pipe(Effect.provide(queueLayer)),
   );
+});
+
+describe('removeAccount', () => {
+  it.effect("removes a Google account's tokens through the token manager", () => {
+    const removed: Array<string> = [];
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1' });
+      // The manager waits for a refresh in flight; a direct store removal would not.
+      expect(removed).toEqual(['acc-1']);
+      expect(yield* (yield* AccountRepo).list).toEqual([]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        // Required by the handler's type; a Google account never reaches it.
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, { releaseAccountCopies: () => Effect.void }),
+        Layer.mock(TokenManager, {
+          removeTokens: (accountId) => Effect.sync(() => void removed.push(accountId)),
+        }),
+      ]),
+    );
+  });
 });
