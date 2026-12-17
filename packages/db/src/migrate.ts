@@ -93,8 +93,8 @@ export const runMigrationsWith = (
             `${String(stranger.migration_id)} "${stranger.name}", which this build ` +
             (ours === undefined ? `does not know (it knows ${knows}). ` : `names "${ours}". `) +
             'Update the app instead of downgrading it; a database from before the ' +
-            'schema baseline is reset with `pnpm reset:local`, or on an iPhone by deleting ' +
-            'the app.',
+            'schema baseline is reset with `pnpm reset:local` (add `--beta` or ' +
+            '`--production` for those builds), or on an iPhone by deleting the app.',
         }),
       );
     }
