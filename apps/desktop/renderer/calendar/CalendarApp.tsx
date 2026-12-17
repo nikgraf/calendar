@@ -1111,6 +1111,7 @@ function CalendarBody({
             data-testid="today-panel"
           >
             <TodayRail
+              colorOf={colorOf}
               drag={drag}
               onEditTask={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onOpenEvent={(event) => setPanel({ event, kind: 'inspector' })}
