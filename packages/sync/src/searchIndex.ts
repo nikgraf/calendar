@@ -20,7 +20,7 @@ import {
   TASKS_KEY,
   TaskRepo,
 } from '@calendar/db';
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Clock, Context, Deferred, Effect, Layer } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import type { SqlError } from 'effect/sql/SqlError';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -33,8 +33,11 @@ import { AppleCalendarEvents } from './appleCalendarEvents.ts';
  * reads), and every task of the visible lists. Built on the first search
  * and again on the first search after a change (an account, a calendar, a
  * list, an event or a task): the same invalidation that re-runs the UI's
- * search marks it stale first, so a burst of changes costs one build. One
- * built while EventKit failed to answer serves that search only.
+ * search marks it stale first, so a burst of changes costs one build, and
+ * the searches that come while it runs wait for it. A write that changed
+ * no row tells nobody (`committedReactivity.changes`), so a sync pass that
+ * found everything as it was leaves it as it is. One built while EventKit
+ * failed to answer serves the searches that waited for it only.
  */
 export interface SearchCorpus {
   /** Stored rows, then Apple events: index positions 0 … events.length - 1. */
@@ -158,9 +161,18 @@ const build = Effect.fn('SearchIndex.build')(function* (nowMs: number) {
 
 const make = Effect.gen(function* () {
   const reactivity = yield* Reactivity;
+  const scope = yield* Effect.scope;
   const context = yield* Effect.context<AccountRepo | AppleCalendarEvents | EventRepo | TaskRepo>();
   // The corpus built last, and the UTC day it was built on: Apple's window moves with the day.
   let built: { readonly corpus: SearchCorpus; readonly day: number } | undefined;
+  // A build under way, with the change count and the day it started on.
+  let building:
+    | {
+        readonly changes: number;
+        readonly day: number;
+        readonly done: Deferred.Deferred<SearchCorpus, SqlError>;
+      }
+    | undefined;
   let changes = 0;
   yield* Effect.acquireRelease(
     Effect.sync(() =>
@@ -175,20 +187,59 @@ const make = Effect.gen(function* () {
     (unregister) => Effect.sync(unregister),
   );
 
+  /** The build of the data as it is now, forked in the layer's scope, and claimed as under way. */
+  const startBuild = (nowMs: number, day: number) => {
+    const job = { changes, day, done: Deferred.makeUnsafe<SearchCorpus, SqlError>() };
+    building = job;
+    return Effect.as(
+      Effect.forkIn(
+        build(nowMs).pipe(
+          Effect.provide(context),
+          Effect.tap((fresh) =>
+            Effect.sync(() => {
+              // A change while it was built, or Apple events EventKit failed
+              // to give, leave it stale: the next search builds again.
+              if (fresh.kept && changes === job.changes) {
+                built = { corpus: fresh.corpus, day };
+              }
+            }),
+          ),
+          Effect.map((fresh) => fresh.corpus),
+          // Interrupted too (the layer closing): every search waiting hears.
+          Effect.onExit((exit) =>
+            Effect.sync(() => {
+              if (building === job) {
+                building = undefined;
+              }
+            }).pipe(Effect.andThen(Deferred.done(job.done, exit))),
+          ),
+        ),
+        scope,
+      ),
+      job.done,
+    );
+  };
+
   const corpus = Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis;
     const day = Math.floor(nowMs / DAY_MS);
     if (built?.day === day) {
       return built.corpus;
     }
-    const before = changes;
-    const fresh = yield* build(nowMs).pipe(Effect.provide(context));
-    // A change while it was built, or Apple events EventKit failed to
-    // give, leave it stale: the next search builds again.
-    if (fresh.kept && changes === before) {
-      built = { corpus: fresh.corpus, day };
-    }
-    return fresh.corpus;
+    // Claimed and forked in one step that nothing interrupts: a search
+    // that comes while a build of the same data runs waits for it rather
+    // than starting its own, and the keystroke that started it may be
+    // dropped for the next one, which waits for this same build. One that
+    // comes after a change starts afresh: the build under way read the
+    // rows from before it.
+    const done = yield* Effect.uninterruptible(
+      Effect.suspend(() =>
+        building?.changes === changes && building.day === day
+          ? Effect.succeed(building.done)
+          : startBuild(nowMs, day),
+      ),
+    );
+    return yield* Deferred.await(done);
   });
 
   return { corpus } satisfies SearchIndexShape;

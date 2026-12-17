@@ -196,8 +196,10 @@ rewrite history stay on the device.
 [SearchIndex](../packages/sync/src/searchIndex.ts) builds an in-memory index on
 first use. It covers all visible stored Google events and tasks, plus Apple
 events two years either side of today. Account, visibility and item changes
-mark it stale. Rebuild on the next query or a new day. Do not cache an
-incomplete build or one invalidated while it was running.
+mark it stale. Rebuild on the next query or a new day. Searches that arrive
+during a build wait for it. A search after a change starts a new build. Do not cache an
+incomplete build or one invalidated while it was running. A sync pass that
+changed no row marks nothing stale.
 
 Ordinary search uses no model. It folds case and accents, tolerates spelling
 mistakes and returns one result per series. Stop expanding once the next or

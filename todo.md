@@ -221,7 +221,8 @@ was written; re-verify before starting one.
 - [ ] Search follow-ups (the text index and tokens shipped in #407,
       `docs/decisions.md`) — measure on a phone with a large calendar: the
       index is built on the JS thread on iOS, on the first search after
-      every change, and each word scans the whole vocabulary. A list left
+      every change (a quiet sync pass is none since this PR), and each
+      word scans the whole vocabulary. A list left
       open moves an event from Upcoming to Past only when the next change
       re-runs the search.
 - [ ] Reminders follow-ups — subtasks/flags/tags; location alarms shown
