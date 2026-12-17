@@ -6,7 +6,8 @@ import {
   assistantModelManifest,
   makeFixtureLanguageModel,
 } from '@calendar/ai';
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { attempt, feed, type Handlers } from '../host.ts';
+import { app } from 'electron';
 import { modelFolder, nodeFetch, nodeModelFiles } from './files.ts';
 import { createLlamaServer, reapLeftovers, socketPathFor } from './server.ts';
 import { type AssistantStore, createAssistantStore } from './store.ts';
@@ -15,9 +16,9 @@ import { type AssistantStore, createAssistantStore } from './store.ts';
  * The Assistant's own model on the Mac (the release `@calendar/ai` names,
  * the iPhone's too): downloaded into the profile once the person asks for
  * it (the Create lesson's banner, the Assistant's notice, Settings),
- * run by the bundled `llama-server`, asked over `assistant:generate` by the
+ * run by the bundled `llama-server`, asked over `assistantGenerate` by the
  * renderer's tuned reader, find a time, Ask and capture while the person
- * has not chosen a model server instead (`model:*`, modelHelper.ts).
+ * has not chosen a model server instead (`modelGenerate`, modelHelper.ts).
  *
  * Switches: CALENDAR_MODEL=fixture answers with the deterministic model
  * from @calendar/ai and reports ready (the e2e harness);
@@ -87,7 +88,7 @@ const jsonOf = (text: string): string => {
   return text.slice(start);
 };
 
-export const registerAssistantModel = (userDataDir: string): void => {
+export const registerAssistantModel = (userDataDir: string) => {
   const source = sourceOf(userDataDir);
   const binary = llamaServerPath();
   const pidFile = join(userDataDir, 'llama-server.pid');
@@ -109,54 +110,60 @@ export const registerAssistantModel = (userDataDir: string): void => {
       server?.use(state.path);
     }
   };
+  const states = feed<AssistantModelState>();
   follow(stateNow());
 
   if (source.kind === 'store') {
     source.store.subscribe((state) => {
       follow(state);
-      for (const window of BrowserWindow.getAllWindows()) {
-        window.webContents.send('assistant:changed', state);
-      }
+      states.publish(state);
     });
     void source.store.boot();
   }
 
-  ipcMain.handle('assistant:state', () => stateNow());
-  ipcMain.handle('assistant:download', () => {
-    if (source.kind === 'store') {
-      void source.store.agree();
-    }
-  });
-  ipcMain.handle('assistant:retry', () => {
-    if (source.kind === 'store') {
-      void source.store.retry();
-    }
-  });
-  ipcMain.handle('assistant:generate', async (_event, prompt: unknown) => {
-    if (!isPrompt(prompt)) {
-      throw new Error('assistant: invalid prompt');
-    }
-    if (fixture) {
-      return {
-        json: JSON.stringify(await fixture.generateJson({ jsonSchema: undefined, prompt })),
-      };
-    }
-    const state = stateNow();
-    if (state.kind !== 'ready' || server === undefined) {
-      throw new Error('The Assistant’s model is not on this Mac yet.');
-    }
-    // The file went (removed by hand, a cleaner): the store looks again,
-    // and fetches it once more where the person had agreed.
-    if (source.kind === 'store' && !existsSync(state.path)) {
-      void source.store.boot();
-      throw new Error('The Assistant’s model is not on this Mac any more.');
-    }
-    return { json: jsonOf(await server.ask(prompt)) };
-  });
+  const handlers = {
+    assistantDownload: () =>
+      attempt(() => {
+        if (source.kind === 'store') {
+          void source.store.agree();
+        }
+      }),
+    assistantGenerate: ({ prompt }) =>
+      attempt(async () => {
+        if (!isPrompt(prompt)) {
+          throw new Error('assistant: invalid prompt');
+        }
+        if (fixture) {
+          return {
+            json: JSON.stringify(await fixture.generateJson({ jsonSchema: undefined, prompt })),
+          };
+        }
+        const state = stateNow();
+        if (state.kind !== 'ready' || server === undefined) {
+          throw new Error('The Assistant’s model is not on this Mac yet.');
+        }
+        // The file went (removed by hand, a cleaner): the store looks again,
+        // and fetches it once more where the person had agreed.
+        if (source.kind === 'store' && !existsSync(state.path)) {
+          void source.store.boot();
+          throw new Error('The Assistant’s model is not on this Mac any more.');
+        }
+        return { json: jsonOf(await server.ask(prompt)) };
+      }),
+    assistantRetry: () =>
+      attempt(() => {
+        if (source.kind === 'store') {
+          void source.store.retry();
+        }
+      }),
+    assistantState: () => attempt(stateNow),
+    onAssistantModel: () => states.stream(stateNow),
+  } satisfies Handlers;
   app.on('will-quit', () => {
     server?.stop();
     if (source.kind === 'store') {
       source.store.stop();
     }
   });
+  return handlers;
 };

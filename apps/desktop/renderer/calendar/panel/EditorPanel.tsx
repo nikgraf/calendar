@@ -46,6 +46,7 @@ import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
 import { AssistantFlow } from '../assistant/AssistantFlow.tsx';
 import { AssistantView } from '../assistant/AssistantView.tsx';
 import { EventEditorForm } from '../EventEditorForm.tsx';
+import { DeleteConfirm, deleteDetail, locateDelete } from '../DeleteConfirm.tsx';
 import { DiscardConfirm } from '../DiscardConfirm.tsx';
 import { MoveConfirm } from '../MoveConfirm.tsx';
 import { DraftPager } from './DraftPager.tsx';
@@ -202,8 +203,9 @@ const useUnsavedReport = (
  * views' tabs, Join meeting, Close), one of two views of the same draft,
  * and a footer that stays put with the steps, Delete, Cancel and Save,
  * so the way out and the save are in reach from either view. A question
- * before a lossy switch, move, conversion or delete sits above the
- * footer's buttons, on screen whatever is scrolled.
+ * before a lossy switch, move or conversion sits above the footer's
+ * buttons, on screen whatever is scrolled; a delete asks in a popover
+ * over its button (`DeleteConfirm`).
  *
  * Assistant is a conversation (`AssistantView`): a phrase, typed or
  * dictated, makes the draft(s) or changes them, each answer is the item
@@ -552,6 +554,7 @@ export function EditorPanel({
         moveConfirmation={moveConfirmation}
         onCancel={onCancel}
         task={task}
+        timeZone={timeZone}
         view={shown}
       />
     </div>
@@ -634,8 +637,9 @@ function StepPreview({ editor }: { editor: ReturnType<typeof useThreadEditor> })
 /**
  * What stays put under the views: an older step on show with "Use this",
  * why a save failed while the Assistant is on show (the form says so
- * itself), the question a lossy switch, move, conversion or delete waits
- * on, then the steps, Delete, Cancel and Save.
+ * itself), the question a lossy switch, move or conversion waits on, then
+ * the steps, Delete (which asks in a popover over itself, `DeleteConfirm`),
+ * Cancel and Save.
  */
 function EditorFooter({
   discard,
@@ -643,6 +647,7 @@ function EditorFooter({
   moveConfirmation,
   onCancel,
   task,
+  timeZone,
   view,
 }: {
   /** The question before the editor goes, while it is asked: its answer. */
@@ -651,10 +656,14 @@ function EditorFooter({
   moveConfirmation: ReturnType<typeof useMoveConfirmation>;
   onCancel: () => void;
   task: TaskRecord | undefined;
+  timeZone: string;
   /** The view on show: the form says why a save failed itself, the Assistant has the footer say it. */
   view: EditorView;
 }) {
   const { eventModel, kinds, previewing, steps, taskModel, write } = editor;
+  const { pending } = moveConfirmation;
+  // What the delete's question opens over: the Delete button that asked.
+  const deleteButton = useRef<HTMLButtonElement>(null);
   // The footer's actions act on the form that is showing.
   const current =
     kinds.mode === 'todo'
@@ -687,10 +696,22 @@ function EditorFooter({
           {current.error}
         </p>
       ) : null}
-      {moveConfirmation.pending ? (
+      {pending && pending.kind !== 'delete' ? (
         <div className="shrink-0 px-4 pt-2">
           <MoveConfirm moveConfirmation={moveConfirmation} />
         </div>
+      ) : null}
+      {pending?.kind === 'delete' ? (
+        <DeleteConfirm
+          detail={
+            pending.subject === 'event' && eventModel.existing
+              ? deleteDetail(eventModel.existing, timeZone)
+              : undefined
+          }
+          locate={() => locateDelete('button', deleteButton.current)}
+          onAnswer={moveConfirmation.answer}
+          request={pending}
+        />
       ) : null}
       {discard ? (
         <div className="shrink-0 px-4 pt-2">
@@ -701,7 +722,9 @@ function EditorFooter({
         {current.canDelete ? (
           <Button
             aria-busy={current.busy}
+            data-testid="editor-delete"
             onClick={() => void current.remove()}
+            ref={deleteButton}
             size="sm"
             variant="danger"
           >
@@ -710,7 +733,7 @@ function EditorFooter({
         ) : null}
         <StepControl steps={steps} />
         <div className="flex-1" />
-        <Button onClick={onCancel} size="sm" variant="ghost">
+        <Button onClick={onCancel} size="sm">
           Cancel
         </Button>
         {current.readOnly ? null : (

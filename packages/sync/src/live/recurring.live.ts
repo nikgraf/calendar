@@ -1,4 +1,10 @@
-import { assembleWindow, compactUtc, googleInstanceId } from '@calendar/core';
+import {
+  assembleWindow,
+  compactUtc,
+  googleInstanceId,
+  plainDateToUtcMs,
+  Temporal,
+} from '@calendar/core';
 import { EventRepo } from '@calendar/db';
 import { GoogleCalendarClient } from '@calendar/google';
 import type { EventMutationsShape } from '../mutationTypes.ts';
@@ -10,6 +16,7 @@ import {
   bootstrap,
   HOUR,
   hoursFromNow,
+  isoDay,
   noYield,
   pendingOps,
   titleFor,
@@ -819,6 +826,196 @@ describe('Google: an op queued behind a write that moved its etag', () => {
       expect(yield* pendingOps).toEqual([]);
       expect((yield* google.getEvent(calendar(), master.id)).summary).toBe(
         `${master.title} (renamed)`,
+      );
+    }).pipe(Effect.provide(scenario.engine)),
+  );
+});
+
+/** `YYYY-MM-DD` of an instant in UTC: the day the UTC series below fall on. */
+const utcDay = (utc: number): string => new Date(utc).toISOString().slice(0, 10);
+
+/** One occurrence's all-day times, as the editor sends them after the switch. */
+const allDayOn = (utc: number) => ({
+  endDate: utcDay(utc + DAY),
+  endUtc: plainDateToUtcMs(utcDay(utc + DAY)),
+  isAllDay: true,
+  startDate: utcDay(utc),
+  startUtc: plainDateToUtcMs(utcDay(utc)),
+});
+
+/** Where Google draws an all-day series: its instances' dates, in order. */
+const instanceDays = (google: OtherDeviceShape, masterId: string) =>
+  Effect.map(google.listInstances(calendar(), masterId), (instances) =>
+    instances.map((instance) => instance.start?.date ?? '-').sort(),
+  );
+
+/**
+ * Verified 2026-12-16: one occurrence switches kind as an exception that
+ * keeps its slot's instance id and originalStartTime, both ways; a series
+ * that switches draws none of its old slots — every exception is
+ * cancelled, a cancelled occurrence's day comes back, the instances take
+ * the other kind's ids — and Google rewrites nothing in its rule, so a
+ * date UNTIL left on a timed series drops the last day. The app keeps
+ * each occurrence's day and rewrites the bound.
+ */
+describe('Google: switching a series between timed and all-day', () => {
+  it.live('one occurrence switches kind both ways under its slot’s id', () =>
+    Effect.gen(function* () {
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
+      const master = yield* createWeekly(mutations, 'kind-one');
+      yield* drain(mutations);
+      const second = master.startUtc + WEEK;
+      const instanceId = googleInstanceId(master.id, second, false);
+      yield* mutations.updateRecurring({
+        ...target(master.id, second),
+        changes: allDayOn(second),
+        scope: 'instance',
+      });
+      yield* drain(mutations);
+      expect(yield* pendingOps).toEqual([]);
+      const exception = yield* google.getEvent(calendar(), instanceId);
+      expect(exception.start).toEqual({ date: utcDay(second) });
+      expect(Date.parse(exception.originalStartTime?.dateTime ?? '')).toBe(second);
+      yield* engine.syncAll;
+      const events = yield* EventRepo;
+      expect(yield* events.getById(LIVE_ACCOUNT_ID, calendar(), instanceId)).toMatchObject({
+        isAllDay: true,
+        originalStartUtc: second,
+        startDate: utcDay(second),
+      });
+
+      yield* mutations.updateRecurring({
+        ...target(master.id, second),
+        changes: {
+          endUtc: second + 4 * HOUR,
+          isAllDay: false,
+          startTimeZone: 'UTC',
+          startUtc: second + 3 * HOUR,
+        },
+        scope: 'instance',
+      });
+      yield* drain(mutations);
+      expect(yield* pendingOps).toEqual([]);
+      const back = yield* google.getEvent(calendar(), instanceId);
+      expect(Date.parse(back.start?.dateTime ?? '')).toBe(second + 3 * HOUR);
+      expect(back.start?.date).toBeUndefined();
+    }).pipe(Effect.provide(scenario.engine)),
+  );
+
+  it.live('the app’s switch of the series cancels every exception and keeps the days', () =>
+    Effect.gen(function* () {
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
+      const series = yield* appSeriesWithExceptions(engine, mutations, 'kind-series');
+      yield* mutations.updateRecurring({
+        ...target(series.masterId, series.start),
+        changes: allDayOn(series.start),
+        scope: 'series',
+      });
+      yield* drain(mutations);
+      expect(yield* pendingOps).toEqual([]);
+      const master = yield* google.getEvent(calendar(), series.masterId);
+      expect(master.start).toEqual({ date: utcDay(series.start) });
+      expect(master.recurrence).toEqual(['RRULE:FREQ=WEEKLY;COUNT=5']);
+      const state = yield* onGoogle(google, series);
+      expect(state.moved.startsWith('cancelled')).toBe(true);
+      expect(state.cancelled.startsWith('cancelled')).toBe(true);
+      // Five days again: the cancelled occurrence's day is back.
+      const days = [0, 1, 2, 3, 4].map((week) => utcDay(series.start + week * WEEK));
+      expect(yield* instanceDays(google, series.masterId)).toEqual(days);
+      const drawn = days.map((day) => plainDateToUtcMs(day));
+      expect(yield* drawnHere(series)).toEqual(drawn);
+      yield* engine.syncAll;
+      expect(yield* drawnHere(series)).toEqual(drawn);
+      const events = yield* EventRepo;
+      expect(
+        (yield* events.listOverrides(LIVE_ACCOUNT_ID, calendar(), series.masterId)).filter(
+          (row) => row.status !== 'cancelled',
+        ),
+      ).toEqual([]);
+    }).pipe(Effect.provide(scenario.engine)),
+  );
+
+  it.live(
+    'an all-day series with an end date turns timed in the evening and keeps its last day',
+    () =>
+      Effect.gen(function* () {
+        const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
+        const first = isoDay(3);
+        const last = utcDay(plainDateToUtcMs(first) + 3 * WEEK);
+        const master = yield* mutations.createEvent({
+          accountId: LIVE_ACCOUNT_ID,
+          calendarId: calendar(),
+          endDate: utcDay(plainDateToUtcMs(first) + DAY),
+          endUtc: plainDateToUtcMs(first) + DAY,
+          isAllDay: true,
+          recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${last.replaceAll('-', '')}`],
+          startDate: first,
+          startUtc: plainDateToUtcMs(first),
+          title: titleFor(config, 'kind-evening'),
+        });
+        yield* drain(mutations);
+        // 20:00–21:00 in Los Angeles: the next day in UTC.
+        const evening = Temporal.PlainDate.from(first)
+          .toZonedDateTime({ plainTime: '20:00', timeZone: 'America/Los_Angeles' })
+          .toInstant().epochMilliseconds;
+        yield* mutations.updateRecurring({
+          ...target(master.id, master.startUtc),
+          changes: {
+            endUtc: evening + HOUR,
+            isAllDay: false,
+            startTimeZone: 'America/Los_Angeles',
+            startUtc: evening,
+          },
+          scope: 'series',
+        });
+        yield* drain(mutations);
+        expect(yield* pendingOps).toEqual([]);
+        const drawn = [0, 1, 2, 3].map(
+          (week) =>
+            Temporal.PlainDate.from(first)
+              .add({ weeks: week })
+              .toZonedDateTime({ plainTime: '20:00', timeZone: 'America/Los_Angeles' })
+              .toInstant().epochMilliseconds,
+        );
+        expect(yield* instanceStarts(google, master.id)).toEqual(drawn);
+        yield* engine.syncAll;
+        const events = yield* EventRepo;
+        const from = drawn[0]! - DAY;
+        const to = drawn[3]! + DAY;
+        expect(
+          assembleWindow(yield* events.getWindow(from, to), from, to)
+            .filter((event) => event.recurringEventId === master.id)
+            .map((event) => event.startUtc)
+            .sort((a, b) => a - b),
+        ).toEqual(drawn);
+      }).pipe(Effect.provide(scenario.engine)),
+  );
+
+  it.live('this and following from the third occurrence starts an all-day half', () =>
+    Effect.gen(function* () {
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
+      const master = yield* createWeekly(mutations, 'kind-following');
+      yield* drain(mutations);
+      const third = master.startUtc + 2 * WEEK;
+      yield* mutations.updateRecurring({
+        ...target(master.id, third),
+        changes: allDayOn(third),
+        scope: 'following',
+      });
+      yield* drain(mutations);
+      expect(yield* pendingOps).toEqual([]);
+      expect(yield* instanceStarts(google, master.id)).toEqual([
+        master.startUtc,
+        master.startUtc + WEEK,
+      ]);
+      yield* engine.syncAll;
+      const window = yield* (yield* EventRepo).getWindow(master.startUtc - DAY, third + 8 * WEEK);
+      const half = window.masters.find(
+        (event) => event.title === master.title && event.id !== master.id,
+      );
+      expect(half).toMatchObject({ isAllDay: true, startDate: utcDay(third) });
+      expect(yield* instanceDays(google, half!.id)).toEqual(
+        [0, 1, 2, 3].map((week) => utcDay(third + week * WEEK)),
       );
     }).pipe(Effect.provide(scenario.engine)),
   );

@@ -1,4 +1,4 @@
-import { Cause, Effect, Schema } from 'effect';
+import { Cause, Context, Effect, Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import {
@@ -107,6 +107,12 @@ export const UpdateEventChanges = Schema.Struct({
    */
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
+  /**
+   * The zone a timed start's wall clock is read in (IANA). It rides with
+   * the times; what a repeating series turning timed keeps its time of day
+   * in across DST.
+   */
+  startTimeZone: Schema.optional(Schema.String),
   startUtc: Schema.optional(Schema.Finite),
   title: Schema.optional(Schema.String),
 });
@@ -532,8 +538,9 @@ export class AppBackendRpcs extends RpcGroup.make(
     success: Schema.Array(EventRecord),
   }),
   /**
-   * The invitations awaiting the user's reply on the accounts' primary
-   * Google calendars, when shown, soonest first (`loadInvitations`): a
+   * The invitations awaiting the user's reply on shown calendars, soonest
+   * first (`loadInvitations`): Google's on the accounts' primary calendars,
+   * Apple Calendar's on any (answered in Apple's UI). A
    * series once, by its next occurrence, with the titles of what each
    * collides with. An all-day one is over at the end of its day in
    * `timeZone` (the primary zone).
@@ -1074,7 +1081,7 @@ export const mapToBackendError = <A, E, R>(
       typeof error === 'object' && error !== null && '_tag' in error
         ? String(error._tag)
         : 'UnknownError';
-    const message = error === undefined || error === null ? String(cause) : failureText(error);
+    const message = failureText(error ?? Cause.squash(cause));
     return Effect.fail(BackendError.make({ message, tag }));
   });
 
@@ -1082,20 +1089,18 @@ export const mapToBackendError = <A, E, R>(
  * In-process client: wraps handlers directly (no serialization hop) — used on
  * iOS where the backend runs inside the app.
  */
-export const makeDirectBackendClient = <R, E>(
+export const makeDirectBackendClient = <R, E, Failure>(
   handlers: BackendHandlers<R, E>,
-  run: <A>(effect: Effect.Effect<A, BackendError, R>) => Promise<A>,
+  services: Effect.Effect<Context.Context<R>, Failure>,
 ): BackendClient => {
   const method =
     <M extends BackendMethodName>(name: M) =>
     (payload: BackendPayload<M>): Effect.Effect<BackendSuccess<M>, BackendError> =>
-      Effect.tryPromise({
-        catch: (error) =>
-          Schema.is(BackendError)(error)
-            ? error
-            : BackendError.make({ message: String(error), tag: 'UnknownError' }),
-        try: () => run(mapToBackendError(handlers[name](payload))),
-      });
+      mapToBackendError(
+        Effect.flatMap(services, (context) =>
+          Effect.provideContext(handlers[name](payload), context),
+        ),
+      );
   // Derived record: per-method types are guaranteed by `method` itself; the
   // cast only reassembles them into the mapped BackendClient shape.
   // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries cannot type a record mapped over the method names.

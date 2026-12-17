@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { type FinderReader, findSlotsFor } from '@calendar/ai';
 import {
   type BackendClient,
@@ -185,7 +186,9 @@ export const useFindTimeModel = ({
     setBusy(true);
     setError(null);
     try {
-      const found = await findSlotsFor(backend, constraints, timeZone, { exclude: excludeEvent });
+      const found = await Effect.runPromise(
+        findSlotsFor(backend, constraints, timeZone, { exclude: excludeEvent }),
+      );
       if (mine !== request.current) {
         return;
       }

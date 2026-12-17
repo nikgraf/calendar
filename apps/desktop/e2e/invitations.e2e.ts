@@ -1,6 +1,18 @@
-import { Account, Attendee, CalendarInfo, EventRecord } from '@calendar/core';
+import {
+  Account,
+  APPLE_CALENDAR_ACCOUNT_ID,
+  Attendee,
+  CalendarInfo,
+  EventRecord,
+} from '@calendar/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { type App, launchApp, localDayAt, readEvents } from './harness.ts';
+import {
+  type App,
+  type AppleCalendarFixture,
+  launchApp,
+  localDayAt,
+  readEvents,
+} from './harness.ts';
 
 // Invitations awaiting a reply, seeded on a signed-in account without a
 // token (writes stay queued): the Today rail lists them, a click shows
@@ -47,8 +59,63 @@ const event = (
     updatedAt: 1,
   });
 
+// An Apple calendar's invitation (EventKit's fixture): listed, answered in
+// Calendar.app, since EventKit cannot write the reply.
+const appleCalendar: AppleCalendarFixture = {
+  calendars: [
+    {
+      allowsModifications: true,
+      colorHex: '#1badf8',
+      id: 'ek-work',
+      isDefault: true,
+      sourceTitle: 'iCloud',
+      sourceType: 'calDAV',
+      title: 'iCloud Work',
+      type: 'calDAV',
+    },
+  ],
+  events: [
+    {
+      event: {
+        attendees: [
+          {
+            email: 'tom@example.com',
+            isOrganizer: true,
+            isSelf: false,
+            name: 'Tom Becker',
+            status: 'accepted',
+          },
+          { email: ME, isOrganizer: false, isSelf: true, status: 'needsAction' },
+        ],
+        calendarId: 'ek-work',
+        endUtc: localDayAt(2, 12),
+        hasRecurrence: false,
+        id: 'ek-review',
+        isAllDay: false,
+        isDetached: false,
+        organizerEmail: 'tom@example.com',
+        startUtc: localDayAt(2, 11),
+        status: 'confirmed',
+        timeZone: 'UTC',
+        title: 'Quarterly review',
+        updatedAt: 1,
+      },
+    },
+  ],
+};
+
 const seed = {
   accounts: [
+    Account.make({
+      contactsEnabled: false,
+      createdAt: 1,
+      displayName: 'Apple Calendar',
+      email: '',
+      id: APPLE_CALENDAR_ACCOUNT_ID,
+      provider: 'apple',
+      status: 'ok',
+      tasksEnabled: false,
+    }),
     Account.make({
       contactsEnabled: false,
       createdAt: 1,
@@ -60,6 +127,18 @@ const seed = {
     }),
   ],
   calendars: [
+    CalendarInfo.make({
+      accessRole: 'owner',
+      accountId: APPLE_CALENDAR_ACCOUNT_ID,
+      colorHex: '#1badf8',
+      id: 'ek-work',
+      isPrimary: true,
+      isVisible: true,
+      provider: 'apple',
+      sourceTitle: 'iCloud',
+      summary: 'iCloud Work',
+      timeZone: 'UTC',
+    }),
     CalendarInfo.make({
       accessRole: 'reader',
       accountId: 'acc-e2e',
@@ -109,7 +188,10 @@ describe('invitations awaiting a reply', () => {
   beforeAll(async () => {
     // Wide enough for the Today rail beside the week (1180 px). macOS clamps
     // the window to the runner's smaller screen, so the viewport is pinned.
-    app = await launchApp(seed, { window: { height: 900, width: 1400 } });
+    app = await launchApp(seed, {
+      appleCalendar: { fixture: appleCalendar },
+      window: { height: 900, width: 1400 },
+    });
     await app.cdp.send('Emulation.setDeviceMetricsOverride', {
       deviceScaleFactor: 1,
       height: 900,
@@ -123,12 +205,16 @@ describe('invitations awaiting a reply', () => {
 
   it('lists them in the rail, soonest first, with who sent each and what it collides with', async () => {
     const { cdp } = app;
-    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 2, RAIL);
+    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 3, RAIL);
     const rows = await cdp.evaluate(
       ($, selector) => $.all(`${selector} li`).map((item) => item.dataset.invitation ?? ''),
       RAIL,
     );
-    expect(rows).toEqual(['acc-e2e/work/evt-sync', 'acc-e2e/work/evt-planning']);
+    expect(rows).toEqual([
+      'acc-e2e/work/evt-sync',
+      `${APPLE_CALENDAR_ACCOUNT_ID}/ek-work/ek-review`,
+      'acc-e2e/work/evt-planning',
+    ]);
     const sync = await cdp.evaluate(($, selector) => $.text(selector), row('evt-sync'));
     expect(sync).toContain('Design sync');
     expect(sync).toContain('Anna Lee');
@@ -183,7 +269,8 @@ describe('invitations awaiting a reply', () => {
     await cdp.clickTestId('inspector-close');
     const decline = await cdp.locate(`${row('evt-planning')} [data-testid="invitation-declined"]`);
     await cdp.click(decline.x, decline.y);
-    await cdp.waitUntil(($, selector) => !$.has(selector), RAIL);
+    // The Apple calendar's stays: it is answered in Calendar.app.
+    await cdp.waitUntil(($, selector) => $.count(`${selector} li`) === 1, RAIL);
     const planning = (await readEvents(app.userDataDir)).find(
       (candidate) => candidate.id === 'evt-planning',
     );
@@ -196,5 +283,29 @@ describe('invitations awaiting a reply', () => {
         $.has('[data-testid="timed-event-evt-sync"] [aria-label="Awaiting your reply"]'),
       ),
     ).toBe(false);
+  });
+
+  it('offers an Apple calendar’s invitation to Calendar.app instead of answering it', async () => {
+    const { cdp } = app;
+    const apple = row(`ek-review`).replace('acc-e2e/work', `${APPLE_CALENDAR_ACCOUNT_ID}/ek-work`);
+    await cdp.waitUntil(($, selector) => $.has(selector), apple);
+    const buttons = await cdp.evaluate(
+      ($, selector) => $.all(`${selector} button`).map((button) => button.textContent.trim()),
+      apple,
+    );
+    expect(buttons).toContain('Answer in Calendar');
+    expect(buttons).not.toContain('Accept');
+    // The fixture never raises the developer's Calendar: the bridge says so.
+    expect(await cdp.evaluate(() => window.calendarBridge.appleCalendarOpen('A-B:C-D'))).toBe(
+      false,
+    );
+    const show = await cdp.locate(`${apple} [data-testid="invitation-show"]`);
+    await cdp.click(show.x, show.y);
+    await cdp.waitUntil(($) => $.has('[data-testid="inspector-open-calendar"]'));
+    expect(await cdp.evaluate(($) => $.text('[data-testid="inspector-invitation"]'))).toContain(
+      'Tom Becker invited you',
+    );
+    // On the grid it is drawn as an invitation awaiting a reply too.
+    await cdp.waitUntil(($) => $.has('[aria-label="Awaiting your reply"]'));
   });
 });

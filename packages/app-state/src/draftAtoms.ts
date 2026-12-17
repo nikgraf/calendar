@@ -1,4 +1,4 @@
-import { type FreeSlot, Temporal } from '@calendar/core';
+import { type DraftShift, type FreeSlot, Temporal } from '@calendar/core';
 import { useAtomSet, useAtomValue } from '@effect/atom-react';
 import { Atom } from 'effect/reactivity';
 import { useEffect, useRef } from 'react';
@@ -7,15 +7,18 @@ import type { DraftPreview } from './draftPreview.ts';
 /**
  * What passes between an open editor's thread and the calendar behind it
  * — on both apps the calendar and the editor are siblings, not parent
- * and child: the drafts to draw, a day to show, a draft block clicked.
+ * and child: the drafts to draw, a day to show, a draft block clicked
+ * or dragged.
  * Plain atoms, kept alive so a value set before its reader mounts is
  * still there.
  */
 
-/** A click on a draft block: the editor focuses that draft (the nonce makes each click count). */
+/** A click on a draft block, or a drag of one: the nonce makes each count. */
 export interface DraftFocusRequest {
   readonly id: string;
   readonly nonce: number;
+  /** The focused draft was dragged: by how much. */
+  readonly shift?: DraftShift | undefined;
   /** A candidate block was clicked: the free slot to move the draft into. */
   readonly slot?: FreeSlot | undefined;
 }
@@ -74,5 +77,11 @@ export const useRequestDraftFocus = (): ((id: string, slot?: FreeSlot) => void) 
   return (id, slot) => set({ id, nonce: nextNonce(), ...(slot ? { slot } : {}) });
 };
 
-/** The editor's side: the latest click on a draft block, if any. */
+/** The calendar's side: the focused draft's block was dragged and let go. */
+export const useRequestDraftShift = (): ((id: string, shift: DraftShift) => void) => {
+  const set = useAtomSet(draftFocusAtom);
+  return (id, shift) => set({ id, nonce: nextNonce(), shift });
+};
+
+/** The editor's side: the latest click on a draft block or drag of one, if any. */
 export const useDraftFocusRequest = (): DraftFocusRequest | null => useAtomValue(draftFocusAtom);

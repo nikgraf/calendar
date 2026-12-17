@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import {
   type BackendClient,
   type EventRecord,
@@ -154,11 +155,13 @@ export const proposeSlots = async (
     return parsed;
   }
   const centre = proposalCentre(phrase, parsed.constraints);
-  const found = await findSlotsFor(backend, parsed.constraints, timeZone, {
-    exclude,
-    maxSlots: SOLVER_SLOTS,
-    preferredTime: centre,
-  });
+  const found = await Effect.runPromise(
+    findSlotsFor(backend, parsed.constraints, timeZone, {
+      exclude,
+      maxSlots: SOLVER_SLOTS,
+      preferredTime: centre,
+    }),
+  );
   if ('reason' in found) {
     return { kind: 'rejected', reason: found.reason };
   }

@@ -75,6 +75,9 @@ const refused =
   (cause: unknown): NotificationSinkError =>
     NotificationSinkError.make({ cause, message: `The OS did not ${what}.` });
 
+const permission = <Value>(run: () => Promise<Value>) =>
+  Effect.tryPromise({ catch: refused('ask for permission'), try: run });
+
 /**
  * The iOS sink: the OS delivers pre-scheduled local notifications, so
  * event and birthday reminders arrive with the app closed. The scheduler
@@ -111,6 +114,16 @@ export const makeIosNotificationSink = (
         shouldShowList: true,
       }),
   });
+  const schedule = (item: PlannedNotification, trigger: NotificationRequestInput['trigger']) =>
+    Effect.tryPromise({
+      catch: refused(trigger === null ? 'show the notification' : 'schedule the notifications'),
+      try: () =>
+        notifications.scheduleNotificationAsync({
+          content: contentOf(item),
+          identifier: item.key,
+          trigger,
+        }),
+    }).pipe(Effect.asVoid);
   return {
     // The OS keeps the delivered list; each payload's deadline and target
     // are read back as OS data, never trusted, and the scheduler decides.
@@ -137,51 +150,32 @@ export const makeIosNotificationSink = (
           }
         }
       }),
-    ensurePermission: Effect.tryPromise({
-      catch: refused('ask for permission'),
-      try: async () => {
-        const current = await notifications.getPermissionsAsync();
-        if (current.granted) {
-          return true;
-        }
-        if (!current.canAskAgain) {
-          return false;
-        }
-        return (await notifications.requestPermissionsAsync()).granted;
-      },
+    ensurePermission: Effect.gen(function* () {
+      const current = yield* permission(() => notifications.getPermissionsAsync());
+      if (current.granted || !current.canAskAgain) {
+        return current.granted;
+      }
+      return (yield* permission(() => notifications.requestPermissionsAsync())).granted;
     }).pipe(Effect.orElseSucceed(() => false)),
     kind: 'scheduled',
     // Now, outside the schedule (an invitation's): `cancelAll…` in a later
     // replaceSchedule leaves a delivered one alone.
-    post: (item) =>
-      Effect.tryPromise({
-        catch: refused('show the notification'),
-        try: () =>
-          notifications.scheduleNotificationAsync({
-            content: contentOf(item),
-            identifier: item.key,
-            trigger: null,
-          }),
-      }).pipe(Effect.asVoid),
+    post: (item) => schedule(item, null),
     // A failure propagates: the scheduler must not remember a schedule
     // the OS never accepted. Identifiers are stable, so a retry after a
     // partial failure replaces rather than duplicates.
     replaceSchedule: (planned) =>
-      Effect.tryPromise({
-        catch: refused('schedule the notifications'),
-        try: async () => {
-          await notifications.cancelAllScheduledNotificationsAsync();
-          for (const item of planned) {
-            await notifications.scheduleNotificationAsync({
-              content: contentOf(item),
-              identifier: item.key,
-              trigger: {
-                date: DateTime.toDateUtc(DateTime.makeUnsafe(item.fireAt)),
-                type: notifications.SchedulableTriggerInputTypes.DATE,
-              },
-            });
-          }
-        },
+      Effect.gen(function* () {
+        yield* Effect.tryPromise({
+          catch: refused('schedule the notifications'),
+          try: () => notifications.cancelAllScheduledNotificationsAsync(),
+        });
+        for (const item of planned) {
+          yield* schedule(item, {
+            date: DateTime.toDateUtc(DateTime.makeUnsafe(item.fireAt)),
+            type: notifications.SchedulableTriggerInputTypes.DATE,
+          });
+        }
       }),
   };
 };

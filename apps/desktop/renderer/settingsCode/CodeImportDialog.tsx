@@ -6,6 +6,7 @@ import { type PendingImport, readSettingsCode } from '../settingsTransfer.ts';
 import { onCodeImportRequested } from './codeImportRequests.ts';
 import { ImportPreview } from './ImportPreview.tsx';
 import { ReadCodePanel } from './ReadCodePanel.tsx';
+import { Button } from '../ui/Button.tsx';
 
 /** A code read before the dialog opened (a paste): its preview, or why it would not read. */
 export type ReadOutcome = { readonly error: string } | { readonly pending: PendingImport };
@@ -76,13 +77,9 @@ export function CodeImportDialog({
             A Google account from the code waits for a sign-in under Settings › Accounts.
           </p>
           <div className="mt-4 flex justify-end">
-            <button
-              className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover"
-              onClick={onClose}
-              type="button"
-            >
+            <Button onClick={onClose} variant="primary">
               Done
-            </button>
+            </Button>
           </div>
         </div>
       ) : step.kind === 'reading' ? (
@@ -103,13 +100,7 @@ export function CodeImportDialog({
             </p>
           ) : null}
           <div className="mt-4 flex justify-end">
-            <button
-              className="rounded-lg px-3 py-1.5 text-sm text-ink-secondary hover:bg-fill"
-              onClick={onClose}
-              type="button"
-            >
-              Cancel
-            </button>
+            <Button onClick={onClose}>Cancel</Button>
           </div>
         </div>
       ) : (

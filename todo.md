@@ -199,8 +199,8 @@ was written; re-verify before starting one.
       `docs/decisions.md` → AI) — a copy made from an answer takes no
       guests; deleting or completing what an answer found is a tap on
       its row, not words.
-- [ ] Model server follow-ups (`docs/decisions.md` → AI, "The
-      Assistant's model, or a server you choose") — the model's own
+- [ ] Model server follow-ups (`docs/decisions.md` → AI, "Own model
+      or a model server") — the model's own
       context from Ollama's `/api/show` instead of the fixed `num_ctx`.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a

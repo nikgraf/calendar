@@ -1,4 +1,4 @@
-import { Effect, Queue, Stream } from 'effect';
+import { Effect, Queue, Schema, Stream } from 'effect';
 
 /**
  * Helpers shared by the native bridge clients (Reminders, Contacts) on
@@ -49,3 +49,21 @@ export interface BridgeTransport {
   readonly invoke: (method: string, params?: Record<string, unknown>) => Promise<unknown>;
   readonly subscribe: (event: string, listener: () => void) => () => void;
 }
+
+export const invokeAndDecode = <A, I, Failure>(
+  invoke: () => Promise<unknown>,
+  result: Schema.Codec<A, I>,
+  onFailure: (message: string) => Failure,
+  badResponse: (message: string) => Failure,
+): Effect.Effect<A, Failure> =>
+  Effect.tryPromise({
+    catch: (error) =>
+      onFailure(bridgeMessage(error instanceof Error ? error.message : String(error))),
+    try: invoke,
+  }).pipe(
+    Effect.flatMap((raw) =>
+      Schema.decodeUnknownEffect(result)(raw).pipe(
+        Effect.mapError((error) => badResponse(`bad response: ${String(error)}`)),
+      ),
+    ),
+  );

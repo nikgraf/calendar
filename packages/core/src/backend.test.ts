@@ -1,6 +1,11 @@
-import { Effect } from 'effect';
+import { Context, Deferred, Effect, Fiber } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { backendMethodNames, makeDirectBackendClient, type BackendHandlers } from './backend.ts';
+
+const stubHandlers = (run: (name: string) => Effect.Effect<unknown>) =>
+  Object.fromEntries(
+    backendMethodNames.map((name) => [name, () => run(name)]),
+  ) as unknown as BackendHandlers;
 
 describe('backendMethodNames (derived from the rpc group)', () => {
   it('contains every request/response rpc and never the stream rpc', () => {
@@ -14,11 +19,33 @@ describe('backendMethodNames (derived from the rpc group)', () => {
     }
   });
 
+  it('interrupts a direct handler with its caller', async () => {
+    const started = Deferred.makeUnsafe<void>();
+    let released = false;
+    const handlers = stubHandlers(() =>
+      Deferred.succeed(started, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.ensuring(
+          Effect.sync(() => {
+            released = true;
+          }),
+        ),
+      ),
+    );
+    const client = makeDirectBackendClient(handlers, Effect.succeed(Context.empty()));
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const call = yield* Effect.forkChild(client.syncNow(undefined));
+        yield* Deferred.await(started);
+        yield* Fiber.interrupt(call);
+      }),
+    );
+    expect(released).toBe(true);
+  });
+
   it('makeDirectBackendClient exposes exactly the derived methods', async () => {
-    const handlers = Object.fromEntries(
-      backendMethodNames.map((name) => [name, () => Effect.succeed(name)]),
-    ) as unknown as BackendHandlers;
-    const client = makeDirectBackendClient(handlers, (effect) => Effect.runPromise(effect));
+    const handlers = stubHandlers((name) => Effect.succeed(name));
+    const client = makeDirectBackendClient(handlers, Effect.succeed(Context.empty()));
     expect(Object.keys(client).sort()).toEqual([...backendMethodNames].sort());
     // And the wrapping is live, not just present.
     const result = await Effect.runPromise(client.syncNow(undefined));

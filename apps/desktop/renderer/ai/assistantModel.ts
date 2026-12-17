@@ -17,7 +17,7 @@ import {
 } from '@calendar/app-state';
 import { isOneOf } from '@calendar/core';
 import { useSyncExternalStore } from 'react';
-import type { ModelProviderView, ModelStatusReply } from '../backend.ts';
+import type { ModelProviderView, ProviderStatusReply } from '../backend.ts';
 import { onWindowFocus } from './modelFocus.ts';
 
 /**
@@ -121,7 +121,7 @@ const PROBLEMS: ReadonlyArray<ServedProblem> = [
 ];
 
 /** Main's status reply as a reading of the server it was for; none while the own model is chosen. */
-export const replyReading = (reply: ModelStatusReply): ServerReading | undefined => {
+export const replyReading = (reply: ProviderStatusReply): ServerReading | undefined => {
   if (reply.provider === 'own' || reply.endpoint === undefined) {
     return undefined;
   }
@@ -135,7 +135,7 @@ export const replyReading = (reply: ModelStatusReply): ServerReading | undefined
   });
 };
 
-const askStatus = async (): Promise<ModelStatusReply> => {
+const askStatus = async (): Promise<ProviderStatusReply> => {
   try {
     return await window.calendarBridge.modelStatus();
   } catch {

@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import {
   type EventRecord,
   findFreeSlots,
@@ -14,7 +14,7 @@ import {
  * The event form's finder runs this from its presets; a sentence read
  * by a model (a `FinderReader`) feeds the same constraints.
  */
-export const findSlotsFor = async (
+export const findSlotsFor = (
   backend: BackendClient,
   constraints: FindSlotsConstraints,
   timeZone: string,
@@ -30,19 +30,14 @@ export const findSlotsFor = async (
     /** Each gap's slot placed as near this wall-clock time as the gap allows. */
     readonly preferredTime?: string | undefined;
   } = {},
-): Promise<ReadonlyArray<FreeSlot> | { readonly reason: string }> => {
-  // The zone-exact day bounds matter to the solver, not the fetch; a
-  // UTC-day fetch window padded by a day on each side always covers the
-  // local window.
-  const rangeStartUtc = plainDateToUtcMs(constraints.windowStartDate) - 24 * 60 * 60 * 1000;
-  const rangeEndUtc = plainDateToUtcMs(constraints.windowEndDate) + 2 * 24 * 60 * 60 * 1000;
-  let events;
-  let accounts;
-  try {
-    // BackendClient methods are Effects; the app layer runs them. The
-    // accounts' emails find a declined invitation the way the agent
-    // gateway's free/busy does (`blocksTime`).
-    [events, accounts] = await Effect.runPromise(
+): Effect.Effect<ReadonlyArray<FreeSlot> | { readonly reason: string }> =>
+  Effect.gen(function* () {
+    // The zone-exact day bounds matter to the solver, not the fetch; a
+    // UTC-day fetch window padded by a day on each side always covers the
+    // local window.
+    const rangeStartUtc = plainDateToUtcMs(constraints.windowStartDate) - 24 * 60 * 60 * 1000;
+    const rangeEndUtc = plainDateToUtcMs(constraints.windowEndDate) + 2 * 24 * 60 * 60 * 1000;
+    const result = yield* Effect.result(
       Effect.all(
         [backend.getEventsInRange({ rangeEndUtc, rangeStartUtc }), backend.listAccounts(undefined)],
         {
@@ -50,14 +45,19 @@ export const findSlotsFor = async (
         },
       ),
     );
-  } catch {
-    return { reason: "Couldn't load your calendar — try again." };
-  }
-  return findFreeSlots(exclude ? events.filter((event) => !exclude(event)) : events, constraints, {
-    accountEmails: new Map(accounts.map((account) => [account.id, account.email])),
-    maxSlots,
-    nowUtc: Date.now(),
-    preferredTime,
-    timeZone,
+    if (result._tag === 'Failure') {
+      return { reason: "Couldn't load your calendar — try again." };
+    }
+    const [events, accounts] = result.success;
+    return findFreeSlots(
+      exclude ? events.filter((event) => !exclude(event)) : events,
+      constraints,
+      {
+        accountEmails: new Map(accounts.map((account) => [account.id, account.email])),
+        maxSlots,
+        nowUtc: yield* Clock.currentTimeMillis,
+        preferredTime,
+        timeZone,
+      },
+    );
   });
-};

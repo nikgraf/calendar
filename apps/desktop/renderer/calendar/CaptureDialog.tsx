@@ -2,17 +2,10 @@ import type { CaptureState } from '@calendar/app-state';
 import { useAssistant } from '../ai/assistantModel.ts';
 import { Dialog } from '../Dialog.tsx';
 import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
+import { Button } from '../ui/Button.tsx';
 
 function CloseButton({ onClose }: { readonly onClose: () => void }) {
-  return (
-    <button
-      className="rounded-lg border border-hairline px-3 py-1.5 text-sm"
-      onClick={onClose}
-      type="button"
-    >
-      Close
-    </button>
-  );
+  return <Button onClick={onClose}>Close</Button>;
 }
 
 /** What the dialog says above the notice, and once the model answers. */

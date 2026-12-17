@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import {
   lstatSync,
   mkdirSync,
@@ -111,19 +112,21 @@ describe('settings file sync on the real file system', () => {
     const start = (path: string) => {
       sync = makeSettingsFileSync(path, {
         debounceMs: 5,
-        exportDocument: () => Promise.resolve(state.document),
+        exportDocument: Effect.sync(() => state.document),
         fs,
-        importDocument: (document) => {
-          state.imports.push(document);
-          state.document = { ...state.document, ...document };
-          return Promise.resolve(emptySummary);
-        },
+        importDocument: (document) =>
+          Effect.sync(() => {
+            state.imports.push(document);
+            state.document = { ...state.document, ...document };
+            return emptySummary;
+          }),
         pollMs: 25,
-        readLastApplied: () => Promise.resolve(state.applied),
-        writeLastApplied: (applied) => {
-          state.applied = applied;
-          return Promise.resolve();
-        },
+        readLastApplied: Effect.sync(() => state.applied),
+        run: Effect.runPromise,
+        writeLastApplied: (applied) =>
+          Effect.sync(() => {
+            state.applied = applied;
+          }),
       });
       return sync;
     };

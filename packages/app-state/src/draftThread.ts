@@ -27,7 +27,7 @@ import {
   type PlaceCandidate,
   Temporal,
 } from '@calendar/core';
-import { Effect } from 'effect';
+import { Cache, Effect } from 'effect';
 import { useEffect, useRef, useState } from 'react';
 import {
   changedDraftFields,
@@ -1800,6 +1800,56 @@ export const turnDraftOf = (
   };
 };
 
+/**
+ * Whom a turn invited or took off, as guests: each invited name looked
+ * up in the contacts, the draft's guests (`onList`) never offered again.
+ */
+const guestsOf = (
+  backend: BackendClient,
+  invite: ReadonlyArray<string> | undefined,
+  uninvite: ReadonlyArray<string> | undefined,
+  onList: ReadonlyArray<AttendeeInput> = [],
+): Effect.Effect<GuestChange | undefined> =>
+  Effect.gen(function* () {
+    if ((invite ?? []).length === 0 && (uninvite ?? []).length === 0) {
+      return undefined;
+    }
+    const found = yield* resolveInvitees(
+      invite ?? [],
+      (name) => backend.contactsNamed({ name }),
+      onList,
+    );
+    return { ...found, invited: invite ?? [], remove: uninvite ?? [] };
+  });
+
+/**
+ * What a turn's location text could mean: its candidates, past places
+ * first (`placeCandidates`). None for no text; a failed or overlong
+ * lookup is none found — the text stays as said, and the draft's
+ * title and times never wait on a search (the handler bounds MapKit
+ * itself; this bounds the call as a whole). A dictated turn's text
+ * goes with the other readings of its words (`heard`), asked beside the
+ * text and offered after a place it took, never taken unasked.
+ */
+const placesOf = (
+  backend: BackendClient,
+  location: string | undefined,
+  heard: Heard | undefined,
+): Effect.Effect<PlaceChange | undefined> =>
+  Effect.gen(function* () {
+    if (location === undefined || location.trim() === '') {
+      return undefined;
+    }
+    const alternatives = heard === undefined ? [] : readingsFor(heard, location);
+    const candidates = yield* backend
+      .placeCandidates({ ...(alternatives.length > 0 ? { alternatives } : {}), location })
+      .pipe(
+        Effect.timeout(PLACE_LOOKUP_TIMEOUT),
+        Effect.orElseSucceed((): ReadonlyArray<PlaceCandidate> => []),
+      );
+    return { candidates, text: location };
+  });
+
 export const useDraftThread = ({
   backend,
   containers,
@@ -1897,54 +1947,6 @@ export const useDraftThread = ({
     },
     [],
   );
-
-  /**
-   * Whom a turn invited or took off, as guests: each invited name looked
-   * up in the contacts, the draft's guests (`onList`) never offered again.
-   */
-  const guestsOf = async (
-    invite: ReadonlyArray<string> | undefined,
-    uninvite: ReadonlyArray<string> | undefined,
-    onList: ReadonlyArray<AttendeeInput> = [],
-  ): Promise<GuestChange | undefined> => {
-    if ((invite ?? []).length === 0 && (uninvite ?? []).length === 0) {
-      return undefined;
-    }
-    const found = await resolveInvitees(
-      invite ?? [],
-      (name) => Effect.runPromise(backend.contactsNamed({ name })),
-      onList,
-    );
-    return { ...found, invited: invite ?? [], remove: uninvite ?? [] };
-  };
-
-  /**
-   * What a turn's location text could mean: its candidates, past places
-   * first (`placeCandidates`). None for no text; a failed or overlong
-   * lookup is none found — the text stays as said, and the draft's
-   * title and times never wait on a search (the handler bounds MapKit
-   * itself; this bounds the call as a whole). A dictated turn's text
-   * goes with the other readings of its words (`heard`), asked beside the
-   * text and offered after a place it took, never taken unasked.
-   */
-  const placesOf = async (
-    location: string | undefined,
-    heard: Heard | undefined,
-  ): Promise<PlaceChange | undefined> => {
-    if (location === undefined || location.trim() === '') {
-      return undefined;
-    }
-    const alternatives = heard === undefined ? [] : readingsFor(heard, location);
-    const candidates = await Effect.runPromise(
-      backend
-        .placeCandidates({ ...(alternatives.length > 0 ? { alternatives } : {}), location })
-        .pipe(
-          Effect.timeout(PLACE_LOOKUP_TIMEOUT),
-          Effect.orElseSucceed((): ReadonlyArray<PlaceCandidate> => []),
-        ),
-    );
-    return { candidates, text: location };
-  };
 
   /** The names every turn's prompt lists: the calendars and lists there are to choose from. */
   const names = () => (containers === undefined ? {} : containerNames(containers));
@@ -2099,67 +2101,73 @@ export const useDraftThread = ({
       }
       // One lookup per place text in a turn: "both at Figlmüller" for two
       // drafts asks MapKit once (it throttles searches).
-      const lookups = new Map<string, Promise<PlaceChange | undefined>>();
-      const placesOnce = (location: string | undefined): Promise<PlaceChange | undefined> => {
-        const key = location ?? '';
-        const known = lookups.get(key);
-        if (known !== undefined) {
-          return known;
-        }
-        const looked = placesOf(location, heard);
-        lookups.set(key, looked);
-        return looked;
-      };
-      // Guests for the events among the drafts: a to-do has none.
-      const changes = await Promise.all(
-        results.flatMap(({ draft, result }) =>
-          result?.kind === 'parsed'
-            ? [
-                (async (): Promise<DraftChange> => {
-                  const isEvent = draft.item.kind === 'event';
-                  // A place the turn set anew is looked up; one it left alone
-                  // (or only re-spelled) is not; one it took away clears the
-                  // choice with it.
-                  const before = isEvent ? draft.item.prefill.location : undefined;
-                  const after = result.prefill.location;
-                  const moved =
-                    isEvent &&
-                    normalizeLocationKey(after ?? '') !== normalizeLocationKey(before ?? '');
-                  const [guests, placeFound] = await Promise.all([
-                    isEvent
-                      ? guestsOf(result.invite, result.uninvite, draft.extras?.attendees)
-                      : undefined,
-                    moved ? placesOnce(after).then((found) => found ?? NO_PLACE) : undefined,
-                  ]);
-                  // The log keeps the first draft's: words said to several find the same.
-                  if (notes && notes.place === undefined && notes.invited === undefined) {
-                    notes.invited = sessionInvitees(guests);
-                    notes.place = sessionPlace(placeFound);
-                    notes.uninvited = guests?.remove;
-                  }
-                  const container = containerChange(
-                    result,
-                    draft.item.kind,
-                    containers,
-                    containerOf(draft),
-                  );
-                  return {
-                    ...(container ? { container } : {}),
-                    ...(guests ? { guests } : {}),
-                    id: draft.id,
-                    item: convertQuickAddItem(
-                      { kind: 'event', prefill: result.prefill },
-                      draft.item.kind,
-                    ),
-                    ...(result.notes ? { notes: result.notes } : {}),
-                    ...(placeFound ? { place: placeFound } : {}),
-                    ...(result.reminders ? { reminders: result.reminders } : {}),
-                    ...(result.saidDay ? { saidDay: true } : {}),
-                  };
-                })(),
-              ]
-            : [],
-        ),
+      const changes: ReadonlyArray<DraftChange> = await Effect.runPromise(
+        Effect.gen(function* () {
+          const places = yield* Cache.make({
+            capacity: Math.max(1, results.length),
+            lookup: (location: string) =>
+              placesOf(backend, location, heard).pipe(Effect.map((found) => found ?? NO_PLACE)),
+          });
+          return yield* Effect.all(
+            results.flatMap(({ draft, result }) =>
+              result?.kind === 'parsed'
+                ? [
+                    Effect.gen(function* () {
+                      const isEvent = draft.item.kind === 'event';
+                      // A place the turn set anew is looked up; one it left alone
+                      // (or only re-spelled) is not; one it took away clears the
+                      // choice with it.
+                      const before = isEvent ? draft.item.prefill.location : undefined;
+                      const after = result.prefill.location;
+                      const moved =
+                        isEvent &&
+                        normalizeLocationKey(after ?? '') !== normalizeLocationKey(before ?? '');
+                      const [guests, placeFound] = yield* Effect.all(
+                        [
+                          isEvent
+                            ? guestsOf(
+                                backend,
+                                result.invite,
+                                result.uninvite,
+                                draft.extras?.attendees,
+                              )
+                            : Effect.undefined,
+                          moved ? Cache.get(places, after ?? '') : Effect.undefined,
+                        ],
+                        { concurrency: 'unbounded' },
+                      );
+                      // The log keeps the first draft's: words said to several find the same.
+                      if (notes && notes.place === undefined && notes.invited === undefined) {
+                        notes.invited = sessionInvitees(guests);
+                        notes.place = sessionPlace(placeFound);
+                        notes.uninvited = guests?.remove;
+                      }
+                      const container = containerChange(
+                        result,
+                        draft.item.kind,
+                        containers,
+                        containerOf(draft),
+                      );
+                      return {
+                        ...(container ? { container } : {}),
+                        ...(guests ? { guests } : {}),
+                        id: draft.id,
+                        item: convertQuickAddItem(
+                          { kind: 'event', prefill: result.prefill },
+                          draft.item.kind,
+                        ),
+                        ...(result.notes ? { notes: result.notes } : {}),
+                        ...(placeFound ? { place: placeFound } : {}),
+                        ...(result.reminders ? { reminders: result.reminders } : {}),
+                        ...(result.saidDay ? { saidDay: true } : {}),
+                      };
+                    }),
+                  ]
+                : [],
+            ),
+            { concurrency: 'unbounded' },
+          );
+        }),
       );
       if (mine !== request.current) {
         return undefined;
@@ -2401,10 +2409,15 @@ export const useDraftThread = ({
     }
     const [guests, placeFound] =
       result.kind === 'parsed'
-        ? await Promise.all([
-            guestsOf(result.invite, undefined),
-            placesOf(result.prefill.location, heard),
-          ])
+        ? await Effect.runPromise(
+            Effect.all(
+              [
+                guestsOf(backend, result.invite, undefined),
+                placesOf(backend, result.prefill.location, heard),
+              ],
+              { concurrency: 'unbounded' },
+            ),
+          )
         : [undefined, undefined];
     if (mine !== request.current) {
       return undefined;

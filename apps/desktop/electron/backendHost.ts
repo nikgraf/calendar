@@ -1,6 +1,7 @@
+import { DesktopRpcs, HostRpcs, type HostHandlers } from '../hostRpcs.ts';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { AppBackendRpcs, type BackendHandlers, Temporal } from '@calendar/core';
+import { type BackendHandlers, Temporal } from '@calendar/core';
 import { forwardingReactivity, makeInvalidationBus, reposLayer, runMigrations } from '@calendar/db';
 import {
   GoogleCalendarClient,
@@ -76,7 +77,7 @@ export interface BackendHost {
   readonly subscribeInvalidations: (listener: (keys: ReadonlyArray<string>) => void) => () => void;
 }
 
-export const startBackendHost = (): BackendHost => {
+export const startBackendHost = (controls: Effect.Effect<HostHandlers>): BackendHost => {
   console.log('[backend] starting host');
   const oauth = loadOAuthConfig();
   const invalidations = makeInvalidationBus();
@@ -155,7 +156,7 @@ export const startBackendHost = (): BackendHost => {
       }),
   };
 
-  const rpcLayer = RpcServer.layer(AppBackendRpcs, {
+  const rpcLayer = RpcServer.layer(DesktopRpcs, {
     disableFatalDefects: true,
   }).pipe(
     Layer.provide(
@@ -164,6 +165,7 @@ export const startBackendHost = (): BackendHost => {
         subscribeInvalidations: invalidations.subscribe,
       }),
     ),
+    Layer.provide(HostRpcs.toLayer(controls)),
     Layer.provide(rpcServerProtocol),
     Layer.provide(RpcSerialization.layerNdjson),
     Layer.provide(appLayer),
@@ -195,9 +197,9 @@ export const startBackendHost = (): BackendHost => {
 
   // The steady-state poll misses the moments staleness is most visible:
   // right after wake, unlock, or refocusing the window. Queued changes
-  // backing off go out with it too (syncNow).
+  // backing off go out with it too (requestSyncNow).
   const kickSync = makeSyncKicker(() =>
-    runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow)),
+    runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.requestSyncNow)),
   );
   powerMonitor.on('resume', kickSync);
   powerMonitor.on('unlock-screen', kickSync);

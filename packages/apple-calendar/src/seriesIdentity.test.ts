@@ -89,6 +89,11 @@ describe('withSeriesIdentity', () => {
       { id: appleDetachedId('ek-series', slot) },
     ]);
     expect(await run(client.occurrence(bySlot))).toMatchObject({ id: 'ek-series', title: 'Late' });
+    // Calendar.app knows it by its own identifier, a drawn one by the series'.
+    expect(await run(client.eventKitId(bySlot))).toBe(appleDetachedId('ek-series', slot));
+    expect(await run(client.eventKitId({ id: 'ek-series', originalStartUtc: first }))).toBe(
+      'ek-series',
+    );
     // The series itself is read by its id, the changed occurrence aside.
     expect(await run(client.series({ id: 'ek-series' }))).toMatchObject({
       first: { id: 'ek-series', occurrenceStartUtc: first, title: 'Standup' },

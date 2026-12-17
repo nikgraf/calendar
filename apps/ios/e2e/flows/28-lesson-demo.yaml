@@ -113,3 +113,7 @@ tags:
       - extendedWaitUntil:
           visible: 'Create with AI, done'
           timeout: 10000
+      - evalScript: ${output.finishedDemo = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.finishedDemo === true}
+    label: Completed the lesson without a downloaded model

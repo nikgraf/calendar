@@ -979,6 +979,37 @@ export class Cdp {
     await this.send('Input.insertText', { text });
   }
 
+  /** The Delete key (⌫), as the key itself, to whatever has the focus. */
+  async pressDelete(): Promise<void> {
+    await this.send('Input.dispatchKeyEvent', {
+      code: 'Backspace',
+      key: 'Backspace',
+      type: 'rawKeyDown',
+      windowsVirtualKeyCode: 8,
+    });
+  }
+
+  /** The down arrow, as the key itself: the browser moves a radio group's pick as it would. */
+  async pressArrowDown(): Promise<void> {
+    await this.send('Input.dispatchKeyEvent', {
+      code: 'ArrowDown',
+      key: 'ArrowDown',
+      type: 'rawKeyDown',
+      windowsVirtualKeyCode: 40,
+    });
+  }
+
+  /**
+   * Return with its character, as the keyboard sends it: a focused button
+   * is pressed and a form submits, which `pressEnter`'s bare key-down
+   * (enough for a field that handles the key itself) does not do.
+   */
+  async pressReturn(): Promise<void> {
+    const key = { code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 };
+    await this.send('Input.dispatchKeyEvent', { ...key, text: '\r', type: 'keyDown' });
+    await this.send('Input.dispatchKeyEvent', { ...key, type: 'keyUp' });
+  }
+
   /** Return, as the key itself, to whatever has the focus. */
   async pressEnter(): Promise<void> {
     await this.send('Input.dispatchKeyEvent', {
@@ -1012,10 +1043,10 @@ export class Cdp {
     }, view);
   }
 
-  /** Answers an editor's delete confirmation (MoveConfirm) with Delete. */
+  /** Answers a delete's question (the `DeleteConfirm` popover) with Delete. */
   async confirmDelete(): Promise<void> {
-    await this.waitUntil(($) => $.has('[data-testid="move-confirm-yes"]'));
-    await this.evaluate(($) => $.el('[data-testid="move-confirm-yes"]')!.click());
+    await this.waitUntil(($) => $.has('[data-testid="delete-confirm-yes"]'));
+    await this.evaluate(($) => $.el('[data-testid="delete-confirm-yes"]')!.click());
   }
 
   /**

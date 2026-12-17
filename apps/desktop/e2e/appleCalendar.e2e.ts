@@ -175,7 +175,7 @@ describe('Apple Calendar', () => {
 
   it('shows Apple events and groups the calendars by source', async () => {
     const { cdp } = app;
-    expect(await cdp.locate('[title^="Apple dentist"]')).toBeTruthy();
+    await cdp.locate('[title^="Apple dentist"]');
     const sidebar = await cdp.waitForValue(($) => $.text('aside'));
     expect(sidebar).toContain('Apple Calendar');
     expect(sidebar).toContain('iCloud');
@@ -243,7 +243,7 @@ describe('Apple Calendar', () => {
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'delete' && op.eventId === 'gmove1')).toBe(true);
     // Still on the grid — now read live from the Apple calendar.
-    expect(await cdp.locate('[title^="Google sync"]')).toBeTruthy();
+    await cdp.locate('[title^="Google sync"]');
   });
 
   it('moves an Apple event to Google through the queue', async () => {

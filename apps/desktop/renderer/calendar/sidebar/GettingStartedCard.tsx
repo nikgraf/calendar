@@ -11,7 +11,6 @@ import {
 import { useState } from 'react';
 import { useAssistant } from '../../ai/assistantModel.ts';
 import { useOnboardingEnabled } from '../../onboarding/enabled.ts';
-import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
 import { CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, MoreIcon } from '../../ui/icons.tsx';
 import { Popover } from '../../ui/Popover.tsx';
@@ -193,18 +192,18 @@ export function GettingStartedCard({
         label="Getting started options"
         onClose={() => setMenu(null)}
       >
-        <Button
-          className="w-full justify-start"
+        {/* A row of a menu, not a button on a surface: it has no face. */}
+        <button
+          className="flex h-7 w-full items-center rounded-control px-2.5 text-xs font-medium text-ink-secondary hover:bg-fill hover:text-ink"
           data-testid="getting-started-hide"
           onClick={() => {
             setMenu(null);
             void update({ card: 'hidden' });
           }}
-          size="sm"
-          variant="ghost"
+          type="button"
         >
           Hide the card
-        </Button>
+        </button>
         <p className="px-2.5 pt-1 pb-1.5 text-xs text-ink-secondary">
           The lessons stay under Settings › Getting Started, which also brings the card back.
         </p>

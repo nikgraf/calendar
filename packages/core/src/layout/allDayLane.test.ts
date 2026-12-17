@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { capAllDayLane, laneRowsByDay, layoutAllDayLane } from './allDayLane.ts';
+import { capAllDayLane, freeLaneRow, laneRowsByDay, layoutAllDayLane } from './allDayLane.ts';
 
 describe('layoutAllDayLane', () => {
   it('packs non-overlapping chips into one row and overlapping ones below', () => {
@@ -150,5 +150,20 @@ describe('laneRowsByDay', () => {
     expect(laneRowsByDay([{ endDayIndex: 9, id: 'long', row: 1, startDayIndex: -2 }], 3)).toEqual([
       2, 2, 2,
     ]);
+  });
+});
+
+describe('freeLaneRow', () => {
+  const placed = [
+    { endDayIndex: 2, id: 'a', row: 0, startDayIndex: 0 },
+    { endDayIndex: 4, id: 'b', row: 1, startDayIndex: 1 },
+    { endDayIndex: 4, id: 'c', row: 0, startDayIndex: 3 },
+  ];
+
+  it('is the first one no chip of the same days is in', () => {
+    expect(freeLaneRow(placed, { endDayIndex: 5, startDayIndex: 4 })).toBe(0);
+    expect(freeLaneRow(placed, { endDayIndex: 3, startDayIndex: 2 })).toBe(0);
+    expect(freeLaneRow(placed, { endDayIndex: 1, startDayIndex: 0 })).toBe(1);
+    expect(freeLaneRow(placed, { endDayIndex: 4, startDayIndex: 2 })).toBe(2);
   });
 });

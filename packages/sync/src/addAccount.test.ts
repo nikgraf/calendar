@@ -1,0 +1,51 @@
+import { TokenSet } from '@calendar/core';
+import { AccountRepo, reposLayer, runMigrations } from '@calendar/db';
+import { TokenStore } from '@calendar/google';
+import { SqliteClient } from '@effect/sql-sqlite-node';
+import { expect, it } from '@effect/vitest';
+import { Effect, Layer } from 'effect';
+import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
+import { describe } from 'vite-plus/test';
+import { finishAddAccount } from './addAccount.ts';
+import { SyncEngine } from './engine.ts';
+
+const signIn = (email: string) => ({
+  profile: { email },
+  tokens: TokenSet.make({
+    accessToken: 'access',
+    expiresAt: 1,
+    refreshToken: 'refresh',
+    scopes: [],
+  }),
+});
+
+describe('finishAddAccount', () => {
+  it.effect(
+    'a new account asks for a pass; a reconnect asks for one that sends what backed off',
+    () => {
+      const asked: Array<string> = [];
+      const layer = Layer.mergeAll(
+        reposLayer.pipe(
+          Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+          Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+          Layer.provideMerge(reactivityLayer),
+        ),
+        TokenStore.layerMemory,
+        Layer.mock(SyncEngine, {
+          requestSync: Effect.sync(() => void asked.push('requestSync')),
+          requestSyncNow: Effect.sync(() => void asked.push('requestSyncNow')),
+        }),
+      );
+      let id = 0;
+      const nextId = () => `acc-${String((id += 1))}`;
+      return Effect.gen(function* () {
+        const added = yield* finishAddAccount(signIn('someone@example.com'), nextId);
+        // Signed in again (the session had expired): the same account, by email.
+        const again = yield* finishAddAccount(signIn('Someone@example.com'), nextId);
+        expect(again.id).toBe(added.id);
+        expect((yield* (yield* AccountRepo).list).length).toBe(1);
+        expect(asked).toEqual(['requestSync', 'requestSyncNow']);
+      }).pipe(Effect.provide(layer));
+    },
+  );
+});

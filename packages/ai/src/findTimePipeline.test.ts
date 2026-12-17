@@ -65,13 +65,15 @@ const window = (start: Temporal.PlainDate, end: Temporal.PlainDate) => ({
 
 describe('findSlotsFor', () => {
   it('solves over the fetched window', async () => {
-    const found = await findSlotsFor(
-      backendWith(() =>
-        // Busy 08:00–11:00 Vienna wall clock tomorrow.
-        Effect.succeed([busyEvent(atWallClock(tomorrow, 8), atWallClock(tomorrow, 11))]),
+    const found = await Effect.runPromise(
+      findSlotsFor(
+        backendWith(() =>
+          // Busy 08:00–11:00 Vienna wall clock tomorrow.
+          Effect.succeed([busyEvent(atWallClock(tomorrow, 8), atWallClock(tomorrow, 11))]),
+        ),
+        { ...window(tomorrow, tomorrow), earliestTime: '08:00' },
+        TZ,
       ),
-      { ...window(tomorrow, tomorrow), earliestTime: '08:00' },
-      TZ,
     );
     if ('reason' in found) {
       throw new Error(found.reason);
@@ -81,10 +83,12 @@ describe('findSlotsFor', () => {
 
   it('pads the fetch window a day past the local date bounds', async () => {
     const calls: Array<{ rangeEndUtc: number; rangeStartUtc: number }> = [];
-    await findSlotsFor(
-      backendWith(() => Effect.succeed([]), calls),
-      window(tomorrow, dayAfter),
-      TZ,
+    await Effect.runPromise(
+      findSlotsFor(
+        backendWith(() => Effect.succeed([]), calls),
+        window(tomorrow, dayAfter),
+        TZ,
+      ),
     );
     const day = 24 * 60 * 60 * 1000;
     expect(calls[0]?.rangeStartUtc).toBe(plainDateToUtcMs(tomorrow.toString()) - day);
@@ -92,10 +96,12 @@ describe('findSlotsFor', () => {
   });
 
   it('maps a backend failure to a human reason, not a crash', async () => {
-    const found = await findSlotsFor(
-      backendWith(() => Effect.fail(DbLocked.make({})) as never),
-      window(tomorrow, tomorrow),
-      TZ,
+    const found = await Effect.runPromise(
+      findSlotsFor(
+        backendWith(() => Effect.fail(DbLocked.make({})) as never),
+        window(tomorrow, tomorrow),
+        TZ,
+      ),
     );
     expect(found).toEqual({ reason: "Couldn't load your calendar — try again." });
   });
@@ -113,9 +119,11 @@ describe('findSlotsFor, what is not busy time', () => {
     const own = busyEvent(atWallClock(tomorrow, 9), atWallClock(tomorrow, 10));
     const other = busyEvent(atWallClock(tomorrow, 10), atWallClock(tomorrow, 11));
     const backend = backendWith(() => Effect.succeed([own, other]));
-    expect(await findSlotsFor(backend, constraints, TZ)).toEqual([]);
+    expect(await Effect.runPromise(findSlotsFor(backend, constraints, TZ))).toEqual([]);
     expect(
-      await findSlotsFor(backend, constraints, TZ, { exclude: (event) => event.id === own.id }),
+      await Effect.runPromise(
+        findSlotsFor(backend, constraints, TZ, { exclude: (event) => event.id === own.id }),
+      ),
     ).toEqual([{ date: tomorrow.toString(), endTime: '10:00', startTime: '09:00' }]);
   });
 
@@ -133,10 +141,12 @@ describe('findSlotsFor, what is not busy time', () => {
       attendees: [Attendee.make({ email: 'ME@example.com', responseStatus: 'declined' })],
     });
     expect(
-      await findSlotsFor(
-        backendWith(() => Effect.succeed([declined])),
-        constraints,
-        TZ,
+      await Effect.runPromise(
+        findSlotsFor(
+          backendWith(() => Effect.succeed([declined])),
+          constraints,
+          TZ,
+        ),
       ),
     ).toEqual([{ date: tomorrow.toString(), endTime: '10:00', startTime: '09:00' }]);
   });

@@ -75,6 +75,7 @@ import {
 } from './taskOrder.ts';
 import { holdPulledExceptions, settlePulledSeries } from './takenExceptions.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
+import { makeTrigger } from './trigger.ts';
 
 const CALENDAR_LIST_SCOPE = 'calendarList';
 /** updatedMin has no tombstone guarantees forever — reconcile fully daily. */
@@ -171,6 +172,18 @@ export interface SyncEngineShape {
    */
   readonly exclusive: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   /**
+   * Asks for a pass (`syncAll`) without waiting for it: one runs at a time,
+   * and however many ask while it runs get one more pass after it.
+   */
+  readonly requestSync: Effect.Effect<void>;
+  /**
+   * `requestSync` for a pass the user caused — the app came back, the
+   * machine woke, an account reconnected: queued changes waiting out a
+   * backoff (up to 30 minutes) are made due first, so they go in it
+   * rather than sit it out. The timed poll keeps the backoff.
+   */
+  readonly requestSyncNow: Effect.Effect<void>;
+  /**
    * Starts the polling scheduler (a pass now and every 90 s) and the Apple
    * change passes, once: a later call does nothing. They run in the
    * layer's scope and stop when it closes.
@@ -179,10 +192,9 @@ export interface SyncEngineShape {
   /** Full pass over every account; failures are logged, not thrown. */
   readonly syncAll: Effect.Effect<void>;
   /**
-   * A pass the user caused — the app came back, the machine woke, an
-   * account reconnected: queued changes waiting out a backoff (up to 30
-   * minutes) are tried in it rather than sat out. The timed poll keeps
-   * the backoff.
+   * A pass with queued changes backing off made due first, as in
+   * `requestSyncNow`, for a caller that waits for it: an invitation
+   * answer that has to reach Google.
    */
   readonly syncNow: Effect.Effect<void>;
 }
@@ -1548,8 +1560,12 @@ const make: Effect.Effect<
     }),
   );
 
+  const { request: requestSync } = yield* makeTrigger('sync pass', syncAll);
+
   return {
     exclusive: (effect) => gate.withPermits(1)(effect),
+    requestSync,
+    requestSyncNow: Effect.andThen(mutations.retryPendingOps, requestSync),
     start,
     syncAll,
     syncNow: Effect.andThen(mutations.retryPendingOps, syncAll),

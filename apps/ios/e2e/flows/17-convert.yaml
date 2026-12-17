@@ -231,6 +231,9 @@ tags:
             - assertVisible:
                 id: 'view-menu'
       - evalScript: ${output.sheetClosed = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.sheetClosed === true}
+    label: Converted the reminder with the fixture Google account
 # No fixture account: leave the sheet as we found it (keyed on the sheet,
 # by a flag, see 08).
 - runFlow:

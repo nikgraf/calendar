@@ -204,6 +204,8 @@ function EventHead({
         className={`pointer-events-auto ${grabbedAt === null ? 'sticky' : 'relative'} [interpolate-size:allow-keywords] motion-safe:transition-[width,margin-left] motion-safe:duration-150 ${
           head.joined ? 'rounded-tl-sm rounded-r-event' : 'rounded-event'
         }`}
+        // Outside its rail's box, and part of the event all the same (`selectedBlockRect`).
+        data-block-part=""
         data-held={held ? '' : undefined}
         data-testid={`event-head-${eventId}`}
         style={{
@@ -222,7 +224,7 @@ function EventHead({
       >
         <span
           aria-hidden
-          className={`pointer-events-none absolute inset-y-0 right-0 group-focus-visible:ring-2 group-focus-visible:ring-focus ${gap} ${
+          className={`pointer-events-none absolute inset-y-0 right-0 group-focus-visible:focus-ring ${gap} ${
             head.joined
               ? 'rounded-r-event [clip-path:inset(-3px_-3px_-3px_0)]'
               : 'left-0 rounded-event'
@@ -434,7 +436,7 @@ export function TimedEventBlock({
     <div
       aria-label={`${event.title}, ${formatClockTime(event.startUtc, timeZone)} to ${formatClockTime(event.endUtc, timeZone)}`}
       // A rail's head reaches out of its line, so a rail clips nothing.
-      className={`group absolute touch-none outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`group absolute touch-none select-none ${
         box.kind === 'stripe' ? 'rounded-xs' : rail ? 'rounded-sm' : 'overflow-hidden rounded-event'
       } ${rail ? '' : narrow ? 'px-[3px] py-0.5' : 'px-1.5 py-0.5'} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${
         selected ? 'ring-2 ring-primary' : ''

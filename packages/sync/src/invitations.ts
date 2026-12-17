@@ -1,4 +1,5 @@
 import {
+  appleInvitations,
   awaitsReply,
   type EventRecord,
   type Invitation,
@@ -10,7 +11,7 @@ import {
 import { AccountRepo, CalendarRepo, EventRepo } from '@calendar/db';
 import { Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
-import type { AppleCalendarEvents } from './appleCalendarEvents.ts';
+import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { loadEventsInRange } from './eventsInRange.ts';
 
 /** An invitation awaiting a reply, before its overlaps are read, and whether its calendar is shown. */
@@ -22,6 +23,13 @@ export interface InvitationEntry {
 
 /** A calendar's identity across accounts. */
 const key = (accountId: string, calendarId: string) => `${accountId}/${calendarId}`;
+
+/**
+ * How far ahead Apple Calendar is read for invitations: EventKit answers a
+ * range, the list is read again each minute, and on the Mac every event in
+ * it crosses the helper's pipe. Calendar's own invitation list has the rest.
+ */
+const APPLE_HORIZON_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** A day: what an all-day end, stored as UTC midnight, can be off by on a clock. */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -147,12 +155,23 @@ export const loadInvitations = (
   AccountRepo | AppleCalendarEvents | CalendarRepo | EventRepo
 > =>
   Effect.gen(function* () {
-    const entries = (yield* loadInvitationEntries(now, timeZone)).filter((entry) => entry.visible);
+    const google = (yield* loadInvitationEntries(now, timeZone))
+      .filter((entry) => entry.visible)
+      .map((entry) => entry.invitation);
+    // Apple Calendar's, answered in Apple's own UI: read through EventKit
+    // (shown calendars only) for the months ahead.
+    const appleEvents = yield* (yield* AppleCalendarEvents).eventsInRange(
+      now - DAY_MS,
+      now + APPLE_HORIZON_MS,
+    );
+    const entries = [...google, ...appleInvitations(appleEvents, now, timeZone)].sort(
+      (a, b) => a.event.startUtc - b.event.startUtc,
+    );
     const accounts = yield* (yield* AccountRepo).list;
     const emails = new Map(accounts.map((account) => [account.id, account.email] as const));
     return yield* Effect.forEach(
       entries,
-      ({ invitation }) =>
+      (invitation) =>
         Effect.map(
           loadEventsInRange(invitation.event.startUtc, invitation.event.endUtc),
           (events): Invitation => ({

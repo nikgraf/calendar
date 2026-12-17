@@ -57,6 +57,42 @@ export function AnswerButtons({
   );
 }
 
+/**
+ * The one answer an invitation on an Apple calendar offers: Apple's own
+ * view of it (`showAppleEvent`), whose buttons send the reply, since
+ * EventKit cannot write it.
+ */
+export function RespondButton({
+  onPress,
+  size = 'large',
+  testID,
+}: {
+  onPress: () => void;
+  /** Large: 44 pt, the sheet's; compact: 34 pt, a card's. */
+  size?: 'compact' | 'large';
+  testID: string;
+}) {
+  const styles = useStyles(makeStyles);
+  return (
+    <Pressable
+      accessibilityHint="Opens the invitation to accept, decline or answer maybe"
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        size === 'compact' && styles.compact,
+        styles.primary,
+        pressed && styles.dimmed,
+      ]}
+      testID={testID}
+    >
+      <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={[styles.label, styles.primaryLabel]}>
+        Respond…
+      </Text>
+    </Pressable>
+  );
+}
+
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     button: {

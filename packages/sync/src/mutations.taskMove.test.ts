@@ -34,7 +34,7 @@ import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { EventMutations } from './mutations.ts';
 
-// Queue assertions run before the detached drain gets a turn.
+// Queue assertions run before the drain's worker gets a turn.
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 

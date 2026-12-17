@@ -1,6 +1,6 @@
 import { useBackendMutations } from '@calendar/app-state';
 import { useState } from 'react';
-import { SETTINGS_BUTTON_CLASS } from './ui/buttonStyles.ts';
+import { Button } from './ui/Button.tsx';
 
 /**
  * The on-device geocode cache behind the editor map. Entries refresh on
@@ -28,14 +28,9 @@ export function LocationsSection() {
         Event locations are looked up on this Mac with Apple Maps and remembered so the editor map
         opens instantly. Remembered places refresh every two weeks.
       </p>
-      <button
-        className={`${SETTINGS_BUTTON_CLASS} mt-3`}
-        disabled={state === 'busy'}
-        onClick={() => void clear()}
-        type="button"
-      >
+      <Button className="mt-3" disabled={state === 'busy'} onClick={() => void clear()}>
         Clear location cache
-      </button>
+      </Button>
       {state === 'cleared' ? (
         <p className="mt-2 text-xs text-ink-secondary" data-location-cache="cleared">
           Cleared — places are looked up again the next time an event opens.

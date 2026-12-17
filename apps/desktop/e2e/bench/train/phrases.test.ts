@@ -548,7 +548,6 @@ describe('referenceDateOf', () => {
     const weekdays = new Set(days.map((day) => Temporal.PlainDate.from(day).dayOfWeek));
     expect(weekdays.size).toBe(7);
     expect(new Set(days).size).toBe(70);
-    expect(referenceDateOf(3)).toBe(referenceDateOf(3));
   });
 });
 

@@ -1,6 +1,9 @@
 import { fixtureTextRecognizer, makeFixtureLanguageModel, type WordsSource } from '@calendar/ai';
 import { isRecord } from '@calendar/core';
-import { ipcMain, systemPreferences, type WebContents } from 'electron';
+import { Schema } from 'effect';
+import { languages, prepared, reading, recognized } from '../hostRpcs.ts';
+import { attempt, feed, type Handlers } from './host.ts';
+import { webContents, systemPreferences } from 'electron';
 import {
   callHelper,
   onHelperEvent,
@@ -10,6 +13,7 @@ import {
 import { fixtureLanguages, fixtureListening, microphoneFixture } from './microphoneFixture.ts';
 import {
   getModelProvider,
+  providerChanges,
   providerGenerate,
   providerStatus,
   setModelProvider,
@@ -17,19 +21,13 @@ import {
 } from './modelProvider.ts';
 
 /**
- * Exposes the model seam to the renderer over plain preload IPC — model
- * calls are a window-level concern, not calendar data, so they stay off
- * the rpc seam by design. `model:generate` and `model:status` go to the
- * model server chosen in Settings › AI Model (modelProvider.ts), when one
- * is; the Assistant's own model answers over `assistant:*`
- * (assistantModel/). Dictation and text recognition always go to the
- * helper. The process itself lives in helperProcess.ts.
+ * The model seam's host calls (`HostRpcs`, typed Effect RPC). `modelGenerate`
+ * and `modelStatus` go to the model server chosen in Settings › AI Model
+ * (modelProvider.ts), when one is; the Assistant's own model answers over
+ * the `assistant*` calls (assistantModel/). Dictation and text recognition
+ * always go to the helper. The process itself lives in helperProcess.ts.
  */
-/**
- * Input bounds for the renderer-facing handlers. `privacy:set` allowlists
- * its argument; these used to forward raw `unknown` — including an
- * unbounded audio payload — straight onto the helper's stdin.
- */
+/** Bound requests before forwarding them to the native helper. */
 const MAX_SCHEMA_CHARS = 64_000;
 /**
  * Room for the longest prompt a server is asked: capture's, with up to
@@ -60,145 +58,163 @@ const fixture =
 const invalid = (what: string): Promise<never> =>
   Promise.reject(new Error(`model: invalid ${what}`));
 
-export const registerModelHelper = (): void => {
-  ipcMain.handle('model:status', async () => {
-    if (fixture) {
-      // The fixture stands in for any server chosen, ready at once.
-      const { baseUrl, kind, model } = getModelProvider();
-      return kind === 'own'
-        ? { provider: 'own', status: 'unavailable' }
-        : { endpoint: baseUrl, model, provider: kind, status: 'ready' };
-    }
-    return providerStatus();
-  });
-  // The helper itself, whatever model the Assistant asks: dictation and
-  // text recognition are its alone, so their support is read here — only
-  // whether the binary answered (no binary, a crash).
-  ipcMain.handle('model:helper-status', async () => {
-    if (fixture) {
-      return { helper: true };
-    }
-    try {
-      await callHelper('ping');
-      return { helper: true };
-    } catch {
-      return { helper: false };
-    }
-  });
-  ipcMain.handle(
-    'model:generate',
-    async (_event, schema: unknown, prompt: unknown, think: unknown) => {
-      // No schema is a question whose prompt spells the answer out (Ask, capture).
-      if (
-        schema !== undefined &&
-        (!isRecord(schema) || JSON.stringify(schema).length > MAX_SCHEMA_CHARS)
-      ) {
-        return invalid('schema');
-      }
-      if (typeof prompt !== 'string' || prompt.length > MAX_PROMPT_CHARS) {
-        return invalid('prompt');
-      }
-      if (think !== undefined && typeof think !== 'boolean') {
-        return invalid('think');
-      }
-      if (fixture) {
-        return {
-          json: JSON.stringify(await fixture.model.generateJson({ jsonSchema: schema, prompt })),
-        };
-      }
-      return providerGenerate(schema, prompt, { think: think === true });
-    },
-  );
-  ipcMain.handle('model:prepare-speech', async (_event, locale: unknown, other: unknown) => {
-    if (typeof locale !== 'string' || !LOCALE.test(locale)) {
-      return invalid('locale');
-    }
-    if (!isSecondLanguage(other)) {
-      return invalid('second language');
-    }
-    // The fixture's microphone is a file: nothing to ask, nothing to install.
-    if (microphoneFixture) {
-      return { prepared: true };
-    }
-    // The OS mic prompt needs a main-process ask; denial is a typed state,
-    // not an exception, so the renderer can map MicrophoneDeniedError.
-    const granted = await systemPreferences.askForMediaAccess('microphone');
-    if (!granted) {
-      return { denied: true };
-    }
-    return callHelper('prepareSpeech', { locale, other });
-  });
-  registerSpeech();
-  // Bytes only: the renderer never names a path, so the helper reads
-  // nothing but what was pasted.
-  ipcMain.handle('model:recognize-text', async (_event, imageBase64: unknown) => {
-    if (typeof imageBase64 !== 'string' || imageBase64.length > MAX_IMAGE_BASE64_CHARS) {
-      return invalid('image');
-    }
-    if (fixture) {
-      return {
-        text: await fixture.recognizer.recognizeText({ base64: imageBase64, kind: 'base64' }),
-      };
-    }
-    return callHelper('ocr.recognizeText', { imageBase64 });
-  });
-  // The provider itself: read, changed (checked field by field in
-  // modelProvider.ts) and probed from the settings window.
-  ipcMain.handle('model:provider-get', () => getModelProvider());
-  ipcMain.handle('model:provider-set', (_event, changes: unknown) => setModelProvider(changes));
-  ipcMain.handle('model:provider-test', (_event, candidate: unknown) =>
-    testModelProvider(candidate),
-  );
+export const registerModelHelper = () => {
+  const words = feed<{ session: number; source: WordsSource; text: string }>();
+  const lost = feed<{ session: number }>();
+  const speech = registerSpeech(words.publish, lost.publish);
   registerHelperLifecycle();
+  return {
+    modelGenerate: ({ prompt, schema, think }) =>
+      attempt(async () => {
+        // No schema is a question whose prompt spells the answer out (Ask, capture).
+        if (schema !== undefined && JSON.stringify(schema).length > MAX_SCHEMA_CHARS) {
+          return invalid('schema');
+        }
+        if (prompt.length > MAX_PROMPT_CHARS) {
+          return invalid('prompt');
+        }
+        if (fixture) {
+          return {
+            json: JSON.stringify(await fixture.model.generateJson({ jsonSchema: schema, prompt })),
+          };
+        }
+        return providerGenerate(schema, prompt, { think });
+      }),
+    // The helper itself, whatever model the Assistant asks: dictation and
+    // text recognition are its alone, so only whether the binary answers
+    // (no binary, a crash) is read here.
+    modelHelperStatus: () =>
+      attempt(async () => {
+        if (fixture) {
+          return { helper: true };
+        }
+        try {
+          await callHelper('ping');
+          return { helper: true };
+        } catch {
+          return { helper: false };
+        }
+      }),
+    modelPrepareSpeech: ({ locale, other }) =>
+      attempt(async () => {
+        if (typeof locale !== 'string' || !LOCALE.test(locale)) {
+          return invalid('locale');
+        }
+        if (!isSecondLanguage(other)) {
+          return invalid('second language');
+        }
+        // The fixture's microphone is a file: nothing to ask, nothing to install.
+        if (microphoneFixture) {
+          return { prepared: true };
+        }
+        // The OS mic prompt needs a main-process ask; denial is a typed state,
+        // not an exception, so the renderer can map MicrophoneDeniedError.
+        const granted = await systemPreferences.askForMediaAccess('microphone');
+        if (!granted) {
+          return { denied: true };
+        }
+        return Schema.decodeUnknownPromise(prepared)(
+          await callHelper('prepareSpeech', { locale, other }),
+        );
+      }),
+    modelProviderGet: () => attempt(getModelProvider),
+    modelProviderSet: (changes) => attempt(() => setModelProvider(changes)),
+    modelProviderTest: (candidate) => attempt(() => testModelProvider(candidate)),
+    // Pass only image bytes. The renderer never names a file for the helper to read.
+    modelRecognizeText: ({ imageBase64 }) =>
+      attempt(async () => {
+        if (imageBase64.length > MAX_IMAGE_BASE64_CHARS) {
+          return invalid('image');
+        }
+        if (fixture) {
+          return {
+            text: await fixture.recognizer.recognizeText({ base64: imageBase64, kind: 'base64' }),
+          };
+        }
+        return Schema.decodeUnknownPromise(recognized)(
+          await callHelper('ocr.recognizeText', { imageBase64 }),
+        );
+      }),
+    modelSpeechAudio: ({ pcm, session }, { client }) =>
+      attempt(() => speech.audio(ownerOf(client.id), session, pcm)),
+    modelSpeechCancel: ({ session }, { client }) =>
+      attempt(() => speech.cancel(ownerOf(client.id), session)),
+    modelSpeechCut: ({ mark, session }, { client }) =>
+      attempt(() => speech.cut(ownerOf(client.id), session, mark)),
+    modelSpeechFinish: ({ session }, { client }) =>
+      attempt(() => speech.finish(ownerOf(client.id), session)),
+    modelSpeechLanguages: ({ locale }) => attempt(() => speech.languages(locale)),
+    modelSpeechRead: ({ session }, { client }) =>
+      attempt(() => speech.read(ownerOf(client.id), session)),
+    modelSpeechStart: ({ locale, other }, { client }) =>
+      attempt(() => speech.start(ownerOf(client.id), locale, other)),
+    modelStatus: () =>
+      attempt(async () => {
+        if (fixture) {
+          // The fixture stands in for any server chosen, ready at once.
+          const { baseUrl, kind, model } = getModelProvider();
+          return kind === 'own'
+            ? { provider: kind, status: 'unavailable' as const }
+            : { endpoint: baseUrl, model, provider: kind, status: 'ready' as const };
+        }
+        return providerStatus();
+      }),
+    onModelProviderChanged: () => providerChanges.stream(),
+    onSpeechLost: (_, { client }) => lost.stream(undefined, client.id),
+    onSpeechWords: (_, { client }) => words.stream(undefined, client.id),
+  } satisfies Handlers;
 };
 
-/**
- * The phrase being listened to, and the window listening: its words go
- * there only, and audio from anywhere else is not taken.
- */
-let listening: { readonly owner: WebContents; readonly session: number } | null = null;
-let sessions = 0;
-/** Windows whose closing is watched: a phrase they leave behind is dropped, audio and all. */
-const watched = new WeakSet<WebContents>();
-
-const dropLeftBehind = (owner: WebContents) => {
-  const current = listening;
-  if (current?.owner !== owner) {
-    return;
+const ownerOf = (id: number) => {
+  const sender = webContents.fromId(id);
+  if (!sender) {
+    throw new Error('The listening window closed.');
   }
-  listening = null;
-  if (microphoneFixture) {
-    fixtureListening.cancel(current.session);
-  } else {
-    callHelper('speech.cancel', { session: current.session }).catch(() => undefined);
-  }
-};
-
-const sendWords = (session: number, source: WordsSource, text: string) => {
-  const current = listening;
-  if (current?.session === session && !current.owner.isDestroyed()) {
-    current.owner.send('model:speech-words', { session, source, text });
-  }
+  return sender;
 };
 
 const isSession = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
-/** Only the window listening ends its phrase; an older phrase is nobody's, and ending it does nothing. */
-const ownedBy = (session: number, sender: WebContents) =>
-  listening?.session !== session || listening.owner === sender;
+interface Owner {
+  readonly id: number;
+  readonly isDestroyed: () => boolean;
+  readonly once: (name: 'destroyed', cb: () => void) => void;
+}
+/** One window owns a phrase. Audio, partial readings and the final reply follow that session. */
+export const registerSpeech = (
+  words: (value: { session: number; source: WordsSource; text: string }, id: number) => void,
+  lost: (value: { session: number }, id: number) => void,
+) => {
+  let listening: { readonly owner: Owner; readonly session: number } | null = null;
+  let sessions = 0;
+  /** Windows whose closing is watched: a phrase they leave behind is dropped, audio and all. */
+  const watched = new WeakSet<Owner>();
 
-/**
- * Dictation, one listening at a time: the renderer owns the microphone and
- * streams it here (`model:speech-audio`, 16 kHz mono Int16 blocks); the
- * helper's recognisers write the words as they are said
- * (`model:speech-words`, pushed to the window listening); the renderer
- * decides when a phrase ended and asks for it read whole, listening on
- * (`model:speech-read`, then `model:speech-cut` once it landed) or
- * closing (`model:speech-finish`). Under the e2e fixture the same calls answer
- * from `microphoneFixture.ts`.
- */
-const registerSpeech = () => {
+  const dropLeftBehind = (owner: Owner) => {
+    const current = listening;
+    if (current?.owner !== owner) {
+      return;
+    }
+    listening = null;
+    if (microphoneFixture) {
+      fixtureListening.cancel(current.session);
+    } else {
+      callHelper('speech.cancel', { session: current.session }).catch(() => undefined);
+    }
+  };
+
+  const sendWords = (session: number, source: WordsSource, text: string) => {
+    const current = listening;
+    if (current?.session === session && !current.owner.isDestroyed()) {
+      words({ session, source, text }, current.owner.id);
+    }
+  };
+
+  /** Only the window listening ends its phrase; an older phrase is nobody's, and ending it does nothing. */
+  const ownedBy = (session: number, sender: Owner) =>
+    listening?.session !== session || listening.owner === sender;
+
   // The helper went away mid-phrase, its recognisers and the audio with
   // it: a new one knows nothing of the phrase, so the window is told
   // rather than left listening to nothing.
@@ -209,7 +225,7 @@ const registerSpeech = () => {
     }
     listening = null;
     if (!current.owner.isDestroyed()) {
-      current.owner.send('model:speech-lost', { session: current.session });
+      lost({ session: current.session }, current.owner.id);
     }
   });
   onHelperEvent('speech.words', (body) => {
@@ -222,111 +238,116 @@ const registerSpeech = () => {
       sendWords(session, source, text);
     }
   });
-  ipcMain.handle('model:speech-languages', async (_event, locale: unknown) => {
-    if (typeof locale !== 'string' || !LOCALE.test(locale)) {
-      return invalid('locale');
-    }
-    // No recogniser under the fixture: a short list, as the helper's looks.
-    if (microphoneFixture) {
-      return fixtureLanguages(locale);
-    }
-    return callHelper('speech.languages', { locale });
-  });
-  ipcMain.handle('model:speech-start', async (event, locale: unknown, other: unknown) => {
-    if (typeof locale !== 'string' || !LOCALE.test(locale)) {
-      return invalid('locale');
-    }
-    if (!isSecondLanguage(other)) {
-      return invalid('second language');
-    }
-    sessions += 1;
-    const session = sessions;
-    const owner = event.sender;
-    listening = { owner, session };
-    // Closed mid-phrase, the window's own cleanup never runs: main drops it.
-    if (!watched.has(owner)) {
-      watched.add(owner);
-      owner.once('destroyed', () => dropLeftBehind(owner));
-    }
-    if (microphoneFixture) {
-      fixtureListening.start(session, (source, text) => sendWords(session, source, text));
-      return { session, sources: ['accurate', 'quick'] };
-    }
-    const started = await callHelper('speech.start', { locale, other, session });
-    const given = isRecord(started) ? started['sources'] : undefined;
-    const sources = Array.isArray(given)
-      ? given.filter((source) => source === 'accurate' || source === 'quick')
-      : ['accurate'];
-    return { session, sources };
-  });
-  ipcMain.on('model:speech-audio', (event, session: unknown, pcm: unknown) => {
-    if (
-      !isSession(session) ||
-      listening?.session !== session ||
-      listening.owner !== event.sender ||
-      !ArrayBuffer.isView(pcm) ||
-      pcm.byteLength > MAX_AUDIO_BLOCK_BYTES
-    ) {
-      return;
-    }
-    const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
-    if (microphoneFixture) {
-      fixtureListening.audio(session, bytes);
-      return;
-    }
-    callHelper('speech.audio', {
-      pcmBase64: Buffer.from(bytes).toString('base64'),
-      session,
-    }).catch(() => undefined);
-  });
-  // A reading while listening goes on: the phrase stays the window's.
-  ipcMain.handle('model:speech-read', (event, session: unknown) => {
-    if (!isSession(session) || listening?.session !== session || listening.owner !== event.sender) {
-      return { segments: [] };
-    }
-    return microphoneFixture
-      ? fixtureListening.read(session)
-      : callHelper('speech.read', { session });
-  });
-  ipcMain.on('model:speech-cut', (event, session: unknown, mark: unknown) => {
-    if (
-      !isSession(session) ||
-      listening?.session !== session ||
-      listening.owner !== event.sender ||
-      typeof mark !== 'number' ||
-      !Number.isSafeInteger(mark) ||
-      mark < 0
-    ) {
-      return;
-    }
-    if (microphoneFixture) {
-      fixtureListening.cut(session, mark);
-      return;
-    }
-    callHelper('speech.cut', { mark, session }).catch(() => undefined);
-  });
-  ipcMain.handle('model:speech-finish', (event, session: unknown) => {
-    if (!isSession(session) || !ownedBy(session, event.sender)) {
-      return invalid('session');
-    }
-    if (listening?.session === session) {
-      listening = null;
-    }
-    return microphoneFixture
-      ? fixtureListening.finish(session)
-      : callHelper('speech.finish', { session });
-  });
-  ipcMain.handle('model:speech-cancel', async (event, session: unknown) => {
-    if (!isSession(session) || !ownedBy(session, event.sender)) {
-      return invalid('session');
-    }
-    if (listening?.session === session) {
-      listening = null;
-    }
-    if (microphoneFixture) {
-      fixtureListening.cancel(session);
-      return {};
-    }
-    return callHelper('speech.cancel', { session });
-  });
+  return {
+    audio: (sender: Owner, session: unknown, pcm: unknown) => {
+      if (
+        !isSession(session) ||
+        listening?.session !== session ||
+        listening.owner !== sender ||
+        !ArrayBuffer.isView(pcm) ||
+        pcm.byteLength > MAX_AUDIO_BLOCK_BYTES
+      ) {
+        return;
+      }
+      const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+      if (microphoneFixture) {
+        fixtureListening.audio(session, bytes);
+        return;
+      }
+      callHelper('speech.audio', {
+        pcmBase64: Buffer.from(bytes).toString('base64'),
+        session,
+      }).catch(() => undefined);
+    },
+    cancel: async (sender: Owner, session: unknown) => {
+      if (!isSession(session) || !ownedBy(session, sender)) {
+        return invalid('session');
+      }
+      if (listening?.session === session) {
+        listening = null;
+      }
+      if (microphoneFixture) {
+        fixtureListening.cancel(session);
+        return;
+      }
+      await callHelper('speech.cancel', { session });
+    },
+    cut: (sender: Owner, session: unknown, mark: unknown) => {
+      if (
+        !isSession(session) ||
+        listening?.session !== session ||
+        listening.owner !== sender ||
+        typeof mark !== 'number' ||
+        !Number.isSafeInteger(mark) ||
+        mark < 0
+      ) {
+        return;
+      }
+      if (microphoneFixture) {
+        fixtureListening.cut(session, mark);
+        return;
+      }
+      callHelper('speech.cut', { mark, session }).catch(() => undefined);
+    },
+    finish: async (sender: Owner, session: unknown) => {
+      if (!isSession(session) || !ownedBy(session, sender)) {
+        return invalid('session');
+      }
+      if (listening?.session === session) {
+        listening = null;
+      }
+      return microphoneFixture
+        ? fixtureListening.finish(session)
+        : Schema.decodeUnknownPromise(reading)(await callHelper('speech.finish', { session }));
+    },
+    languages: async (locale: unknown) => {
+      if (typeof locale !== 'string' || !LOCALE.test(locale)) {
+        return invalid('locale');
+      }
+      // No recogniser under the fixture: a short list, as the helper's looks.
+      if (microphoneFixture) {
+        return fixtureLanguages(locale);
+      }
+      return Schema.decodeUnknownPromise(languages)(
+        await callHelper('speech.languages', { locale }),
+      );
+    },
+    read: async (sender: Owner, session: unknown) => {
+      if (!isSession(session) || listening?.session !== session || listening.owner !== sender) {
+        return { segments: [] };
+      }
+      return microphoneFixture
+        ? fixtureListening.read(session)
+        : Schema.decodeUnknownPromise(reading)(await callHelper('speech.read', { session }));
+    },
+    start: async (owner: Owner, locale: unknown, other?: unknown) => {
+      if (typeof locale !== 'string' || !LOCALE.test(locale)) {
+        return invalid('locale');
+      }
+      if (!isSecondLanguage(other)) {
+        return invalid('second language');
+      }
+      sessions += 1;
+      const session = sessions;
+
+      listening = { owner, session };
+      // Closed mid-phrase, the window's own cleanup never runs: main drops it.
+      if (!watched.has(owner)) {
+        watched.add(owner);
+        owner.once('destroyed', () => dropLeftBehind(owner));
+      }
+      if (microphoneFixture) {
+        fixtureListening.start(session, (source, text) => sendWords(session, source, text));
+        return { session, sources: ['accurate', 'quick'] as const };
+      }
+      const started = await callHelper('speech.start', { locale, other, session });
+      const given = isRecord(started) ? started['sources'] : undefined;
+      const sources: ReadonlyArray<WordsSource> = Array.isArray(given)
+        ? given.filter(
+            (source): source is WordsSource => source === 'accurate' || source === 'quick',
+          )
+        : ['accurate'];
+      return { session, sources };
+    },
+  };
 };

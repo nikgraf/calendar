@@ -1,12 +1,19 @@
 import { RSVP_OPTIONS, useAnswerInvitation, useInvitations } from '@calendar/app-state';
-import { type Invitation, invitationKey, invitationWhen, overlapLine } from '@calendar/core';
+import {
+  answersInApp,
+  type Invitation,
+  invitationKey,
+  invitationWhen,
+  overlapLine,
+} from '@calendar/core';
 import { Button } from '../../ui/Button.tsx';
 import { EnvelopeIcon } from '../../ui/icons.tsx';
 
 /**
  * The rail's invitations still awaiting a reply, soonest first: who sent
  * each, when it is and what it collides with, with Accept, Maybe and
- * Decline beside it. A click on one shows its day in the grid with it in
+ * Decline beside it (an Apple calendar's: "Answer in Calendar", which
+ * opens it in Calendar.app). A click on one shows its day in the grid with it in
  * the inspector, so the rest of the day can be checked before answering.
  * An answered one leaves the list; nothing is drawn while none waits.
  */
@@ -36,7 +43,7 @@ export function InvitationsSection({
           return (
             <li className="rounded-event bg-fill p-2.5" data-invitation={key} key={key}>
               <button
-                className="w-full rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                className="w-full rounded-control text-left"
                 data-testid="invitation-show"
                 onClick={() => onShow(invitation)}
                 title="Show the day"
@@ -54,21 +61,39 @@ export function InvitationsSection({
                 </p>
                 {overlap ? <p className="text-xs text-ink-secondary">{overlap}</p> : null}
               </button>
-              <div className="mt-2 flex gap-1.5">
-                {RSVP_OPTIONS.map((option) => (
-                  <Button
-                    className="flex-1"
-                    data-testid={`invitation-${option.value}`}
-                    disabled={busy}
-                    key={option.value}
-                    onClick={() => void answer(invitation, option.value)}
-                    size="sm"
-                    variant={option.value === 'accepted' ? 'primary' : 'raised'}
-                  >
-                    {option.label}
-                  </Button>
-                ))}
-              </div>
+              {answersInApp(invitation.event) ? (
+                <div className="mt-2 flex gap-1.5">
+                  {RSVP_OPTIONS.map((option) => (
+                    <Button
+                      className="flex-1"
+                      data-testid={`invitation-${option.value}`}
+                      disabled={busy}
+                      key={option.value}
+                      onClick={() => void answer(invitation, option.value)}
+                      size="sm"
+                      variant={option.value === 'accepted' ? 'primary' : 'secondary'}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                // An Apple calendar's: EventKit cannot write the reply, so
+                // Calendar answers it (opened at this event).
+                <Button
+                  className="mt-2 w-full"
+                  data-testid="invitation-open-calendar"
+                  onClick={() =>
+                    void window.calendarBridge.appleCalendarOpen(
+                      invitation.answerEventId,
+                      invitation.event.originalStartUtc,
+                    )
+                  }
+                  size="sm"
+                >
+                  Answer in Calendar
+                </Button>
+              )}
             </li>
           );
         })}

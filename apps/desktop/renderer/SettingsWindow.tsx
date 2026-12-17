@@ -197,7 +197,7 @@ export function SettingsWindow() {
       >
         {/* The traffic lights sit in this strip; the page draws no title bar of its own. */}
         <div className="h-12 shrink-0" style={{ WebkitAppRegion: 'drag' }} />
-        <label className="mx-3 mb-2 flex h-7 items-center gap-1.5 rounded-control bg-fill px-2 text-xs text-ink-secondary focus-within:ring-2 focus-within:ring-focus">
+        <label className="mx-3 mb-2 flex h-7 items-center gap-1.5 rounded-control bg-fill px-2 text-xs text-ink-secondary focus-within:focus-ring">
           <SearchIcon size={13} />
           <input
             aria-label="Search settings"

@@ -17,7 +17,7 @@ import {
   type RecurringScope,
   type TaskListInfo,
   type TaskRecord,
-  utcMsToPlainDate,
+  toZonedDateTime,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, DeviceSettingsRepo, EventRepo, TaskRepo } from '@calendar/db';
 import { deviceTimeZone, findAppleOccurrence, isAppleOccurrence } from '@calendar/sync';
@@ -224,9 +224,18 @@ const eventNotFound = AgentNotFoundError.make({ what: 'Event' });
  */
 const APPLE_SERIES_WINDOW_MS = 400 * 24 * 60 * 60 * 1000;
 
-const slotTimes = (master: EventRecord, originalStartUtc: number): ExistingTimes => {
+/**
+ * An occurrence's slot as times of its series' kind. An all-day slot's
+ * day is read in `slotZone`: UTC for Google (midnight UTC of the date),
+ * the device's zone for EventKit (its slot is a device-local midnight).
+ */
+export const slotTimes = (
+  master: EventRecord,
+  originalStartUtc: number,
+  slotZone = 'UTC',
+): ExistingTimes => {
   if (master.isAllDay && master.startDate !== undefined && master.endDate !== undefined) {
-    const startDate = utcMsToPlainDate(originalStartUtc);
+    const startDate = toZonedDateTime(originalStartUtc, slotZone).toPlainDate().toString();
     const span = Math.max(1, daysBetweenPlainDates(master.startDate, master.endDate));
     return {
       endDate: addDaysToPlainDate(startDate, span),
@@ -379,7 +388,7 @@ export const resolveEvent = (
         record: occurrence,
         ref,
         series: first,
-        slotBase: slotTimes(first, ref.originalStartUtc),
+        slotBase: slotTimes(first, ref.originalStartUtc, deviceTimeZone()),
       };
     }
 

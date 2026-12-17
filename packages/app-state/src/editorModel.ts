@@ -23,7 +23,9 @@ import {
   meetingUrl,
   openInMapsUrl,
   placeSuggestionLabel,
+  shiftEditorTimes,
   slotTimes,
+  switchesKindAsWhole,
   toZonedDateTime,
   validateEventDraft,
   type Account,
@@ -32,6 +34,7 @@ import {
   type ByDay,
   type CalendarInfo,
   type DraftEventTimes,
+  type DraftShift,
   type EditorTimeFields,
   type EventConvertValues,
   type EventDraft,
@@ -52,7 +55,7 @@ import {
   type Temporal,
 } from '@calendar/core';
 import { useCallback, useRef, useState } from 'react';
-import { deleteQuestion } from './deleteQuestion.ts';
+import { deleteQuestion, deleteScope } from './deleteQuestion.ts';
 import { keptAsSaid, latestWord, locationToLookUp } from './editorLocation.ts';
 import {
   eventEditorChanges,
@@ -108,6 +111,11 @@ export interface EventEditorSeed {
    */
   readonly convertFromTask?: TaskRecord | undefined;
   readonly event?: EventRecord;
+  /**
+   * Days drawn in the all-day lane, from `initialDate` to this last one:
+   * the event opens as all-day over them.
+   */
+  readonly initialAllDay?: { readonly endDate: string };
   readonly initialDate: Temporal.PlainDate;
   readonly initialHour?: number;
   /**
@@ -191,6 +199,27 @@ export const seedTimeFields = (seed: EventEditorSeed): { endTime: string; startT
 };
 
 /**
+ * The days a new event opens on when nothing is read from a phrase: the
+ * ones drawn in the all-day lane, else the seed's one day with its times.
+ */
+const seedDayFields = (
+  seed: EventEditorSeed,
+): { date: string; endDate: string; isAllDay: boolean } => {
+  const date = seed.initialDate.toString();
+  return {
+    date,
+    endDate: seed.initialAllDay?.endDate ?? date,
+    isAllDay: seed.initialAllDay !== undefined,
+  };
+};
+
+/** The blank form a new event opened as, whatever a phrase made of it since. */
+export const blankPrefill = (seed: EventEditorSeed): EventEditorPrefill => {
+  const { prefill: _phrase, ...drawn } = seed;
+  return { ...seedDayFields(drawn), ...seedTimeFields(drawn), title: '' };
+};
+
+/**
  * Calendars bucketed for a picker, in first-appearance order: per Google
  * account, and per EventKit source for Apple ones (`labelOf` names the
  * bucket, so each platform keeps its own wording).
@@ -255,19 +284,37 @@ export const editorCapabilities = ({
     canInvite: takesGuests(targetCalendar) && (!isExisting || takesGuests(sourceCalendar)),
     canMoveCalendar: isExisting && !readOnly && (!isRecurring || scope === 'series'),
     canRsvp: (sourceCalendar?.provider ?? 'google') === 'google' && hasOwnAttendee,
-    /** A repeating event keeps its kind (see `recurringTimesError`). */
-    canSwitchAllDay: !(isExisting && isRecurring),
     /** "Calendar default" is a Google concept; EventKit alarms are always explicit. */
     canUseDefaultReminders: (targetCalendar?.provider ?? 'google') === 'google',
     readOnly,
   };
 };
 
+/** A stored series' occurrence as the editor opened it. */
+export interface OpenedOccurrence {
+  readonly date: string;
+  readonly endDate: string;
+  readonly isAllDay: boolean;
+  /**
+   * A timed series whose occurrence falls on another day in the series'
+   * own zone than the user sees: turned all-day it would keep that other
+   * day (`kindSwitchedSeries`), so it turns one occurrence at a time.
+   */
+  readonly otherDayInOwnZone: boolean;
+  /**
+   * The series' rule names dates or hours of its own, so it switches
+   * between timed and all-day one occurrence at a time
+   * (`switchesKindAsWhole`). False until the series is read.
+   */
+  readonly switchesByOccurrence: boolean;
+}
+
 /**
  * Why a time edit of an existing repeating event cannot be saved, or
- * undefined. A series keeps its kind (timed or all-day), and an all-day
- * one moves one occurrence at a time — the rules EventMutations and the
- * agent gateway enforce, checked here so the editor can say so in words.
+ * undefined. A series switches between timed and all-day on the days it
+ * has, and an all-day one moves one occurrence at a time — the rules
+ * EventMutations and the agent gateway enforce, checked here so the
+ * editor can say so in words. One occurrence takes any change.
  */
 export const recurringTimesError = ({
   date,
@@ -275,6 +322,7 @@ export const recurringTimesError = ({
   isAllDay,
   opened,
   scope,
+  timesChanged,
 }: {
   /** The editor's date field now. */
   readonly date: string;
@@ -282,15 +330,34 @@ export const recurringTimesError = ({
   readonly endDate: string;
   readonly isAllDay: boolean;
   /** The occurrence as the editor opened it. */
-  readonly opened: { readonly date: string; readonly endDate: string; readonly isAllDay: boolean };
+  readonly opened: OpenedOccurrence;
   readonly scope: RecurringScope;
+  /**
+   * The time fields differ from how the form opened. Untouched times are
+   * not sent, so they switch and move nothing, also where the form shows
+   * an occurrence switched on its own, the other kind than its series.
+   */
+  readonly timesChanged: boolean;
 }): string | undefined => {
+  if (scope === 'instance' || !timesChanged) {
+    return undefined;
+  }
+  // A switch keeps each occurrence's day (`kindSwitchedSeries`): a new
+  // first day would be dropped there. Its length is the edit's.
   if (isAllDay !== opened.isAllDay) {
-    return 'A repeating event cannot switch between all-day and timed.';
+    if (opened.switchesByOccurrence) {
+      return 'This repeating event’s rule names dates or hours of its own, so it switches between all-day and timed one occurrence at a time: choose “This event”.';
+    }
+    if (isAllDay && opened.otherDayInOwnZone) {
+      return 'In its own time zone this repeating event falls on other days than you see, so it turns all-day one occurrence at a time: choose “This event”.';
+    }
+    return date === opened.date
+      ? undefined
+      : 'A repeating event switches between all-day and timed on the days it has: keep this date, or choose “This event”.';
   }
   // A series write keeps an all-day master's dates (EventMutations), so a
   // new first or last day would be dropped there.
-  if (isAllDay && scope !== 'instance' && (date !== opened.date || endDate !== opened.endDate)) {
+  if (isAllDay && (date !== opened.date || endDate !== opened.endDate)) {
     return 'An all-day repeating event moves one occurrence at a time: choose “This event”.';
   }
   return undefined;
@@ -326,11 +393,28 @@ export const repeatScopeError = ({
  */
 export interface EditorConfirmRequest {
   readonly kind: 'allEvents' | 'convert' | 'delete' | 'move' | 'switch';
+  /**
+   * A `delete` of a series' occurrence, for a platform that asks which
+   * events go in the question itself (the Mac): the question without a
+   * scope, and the scope the form holds. Its answer may name another
+   * (`EditorConfirmAnswer`).
+   */
+  readonly series?: { readonly question: string; readonly scope: RecurringScope } | undefined;
   readonly subject: 'event' | 'reminder' | 'task';
   readonly summary: string;
   /** A `switch`: the kind being switched to (the dialog names it). */
   readonly target?: ItemKind | undefined;
 }
+
+/**
+ * An editor's question answered: yes or no. A series' delete may be
+ * answered yes with the scope picked in the question itself, which the
+ * delete then runs with in place of the form's.
+ */
+export type EditorConfirmAnswer = boolean | { readonly scope: RecurringScope };
+
+/** How an editor asks before a write that drops something. */
+export type EditorConfirm = (request: EditorConfirmRequest) => Promise<EditorConfirmAnswer>;
 
 /**
  * A promise-shaped yes/no for the move and conversion confirmations, for
@@ -342,21 +426,21 @@ export interface EditorConfirmRequest {
 export const useMoveConfirmation = () => {
   const [pending, setPending] = useState<{
     readonly request: EditorConfirmRequest;
-    readonly resolve: (ok: boolean) => void;
+    readonly resolve: (answer: EditorConfirmAnswer) => void;
   } | null>(null);
-  const open = useRef<((ok: boolean) => void) | null>(null);
+  const open = useRef<((answer: EditorConfirmAnswer) => void) | null>(null);
   const request = useCallback(
     (question: EditorConfirmRequest) =>
-      new Promise<boolean>((resolve) => {
+      new Promise<EditorConfirmAnswer>((resolve) => {
         open.current?.(false);
         open.current = resolve;
         setPending({ request: question, resolve });
       }),
     [],
   );
-  const answer = (ok: boolean) => {
+  const answer = (given: EditorConfirmAnswer) => {
     open.current = null;
-    pending?.resolve(ok);
+    pending?.resolve(given);
     setPending(null);
   };
   return { answer, pending: pending?.request ?? null, request };
@@ -429,22 +513,22 @@ const openingTextFields = (seed: EventEditorSeed) => ({
  * quick-add result's, else the seed's day and slot (`seedTimeFields`).
  * `openedDate` is an existing event's first day.
  */
-const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
+export const openingTimeFields = (seed: EventEditorSeed, timeZone: string) => {
   const existing = seed.event;
   const prefill = seed.prefill;
   // An existing event's span in days: a multi-day event ends on a later
   // day, an overnight one on the next.
   const openedDates = existing ? editorDatesOf(existing, timeZone) : undefined;
   const openedDate = openedDates?.date;
+  const seeded = seedDayFields(seed);
   return {
-    date: openedDate ?? prefill?.date ?? seed.initialDate.toString(),
-    endDate:
-      openedDates?.endDate ?? prefill?.endDate ?? prefill?.date ?? seed.initialDate.toString(),
+    date: openedDate ?? prefill?.date ?? seeded.date,
+    endDate: openedDates?.endDate ?? prefill?.endDate ?? prefill?.date ?? seeded.endDate,
     endTime:
       existing && !existing.isAllDay
         ? timeString(existing.endUtc, timeZone)
         : seedTimeFields(seed).endTime,
-    isAllDay: existing?.isAllDay ?? prefill?.isAllDay ?? false,
+    isAllDay: existing?.isAllDay ?? prefill?.isAllDay ?? seeded.isAllDay,
     openedDate,
     startTime:
       existing && !existing.isAllDay
@@ -474,22 +558,52 @@ const popupDefaults = (calendar: CalendarInfo | undefined) =>
   (calendar?.defaultReminders ?? []).filter((override) => override.method === 'popup');
 
 /**
+ * Whether an occurrence's slot falls on another day in its timed series'
+ * own zone than in `timeZone`, the user's (`OpenedOccurrence`).
+ */
+const otherDayInOwnZone = (
+  existing: EventRecord,
+  master: { readonly isAllDay: boolean | undefined; readonly startTimeZone: string | undefined },
+  timeZone: string,
+): boolean => {
+  const seriesZone = master.startTimeZone ?? existing.startTimeZone;
+  if ((master.isAllDay ?? existing.isAllDay) || seriesZone === undefined) {
+    return false;
+  }
+  const slot = existing.originalStartUtc ?? existing.startUtc;
+  return !toZonedDateTime(slot, seriesZone)
+    .toPlainDate()
+    .equals(toZonedDateTime(slot, timeZone).toPlainDate());
+};
+
+/**
  * What the repeat form opens with. An existing series seeds it from its
  * master's lines once they are here (keyed, so the form re-seeds when
  * they land); a new event from the quick-add prefill.
  */
 const repeatSeedOf = (
   existing: EventRecord | undefined,
-  master: { readonly recurrence: ReadonlyArray<string> | undefined },
+  master: {
+    readonly isAllDay: boolean | undefined;
+    readonly recurrence: ReadonlyArray<string> | undefined;
+    readonly startUtc: number | undefined;
+  },
   prefill: EventEditorPrefill | undefined,
   startTime: string,
   timeZone: string,
 ) => {
   const masterLines = existing ? master.recurrence : undefined;
+  // The rule is the series': read in its kind, and a timed one's end at
+  // its own start time, also from an occurrence switched on its own.
+  const isAllDay = master.isAllDay ?? existing?.isAllDay ?? false;
+  const seriesTime =
+    !isAllDay && existing?.isAllDay && master.startUtc !== undefined
+      ? toZonedDateTime(master.startUtc, timeZone).toPlainTime().toString().slice(0, 5)
+      : startTime;
   return {
     key: existing ? (masterLines?.join('\n') ?? '') : undefined,
     seed: existing
-      ? taskRecurrenceFromLines(masterLines, { isAllDay: existing.isAllDay, startTime, timeZone })
+      ? taskRecurrenceFromLines(masterLines, { isAllDay, startTime: seriesTime, timeZone })
       : prefill?.recurrence,
   };
 };
@@ -514,7 +628,7 @@ export const useEventEditorModel = ({
    * and resolves whether to go ahead. Writes that lose nothing are not
    * asked about.
    */
-  confirm: (request: EditorConfirmRequest) => Promise<boolean>;
+  confirm: EditorConfirm;
   /**
    * The editor's own close, once Save or Delete went through. A promise
    * keeps the write in force until it settles: Save and Delete stay taken,
@@ -574,6 +688,19 @@ export const useEventEditorModel = ({
   const [endTime, setEndTime] = useState(openingTimes.endTime);
   // The time fields as the form opened (`timeFieldsChanged`).
   const [openedTimes] = useState(() => ({ date, endDate, endTime, isAllDay, startTime }));
+  const openedOccurrence: OpenedOccurrence | undefined =
+    existing && isRecurring && openedDate !== undefined
+      ? {
+          date: openedDate,
+          endDate: openedTimes.endDate,
+          // The series' kind: what a series or following save switches from.
+          isAllDay: master.isAllDay ?? existing.isAllDay,
+          otherDayInOwnZone: otherDayInOwnZone(existing, master, timeZone),
+          switchesByOccurrence: !switchesKindAsWhole(
+            master.recurrence ?? existing.recurrence ?? [],
+          ),
+        }
+      : undefined;
   // How many days the end follows the start, as last seen whole: a start
   // field cleared mid-edit (desktop) still carries the end to the next date.
   const spanDays = useRef(daysFrom(date, endDate) ?? 0);
@@ -813,15 +940,8 @@ export const useEventEditorModel = ({
     setCarried({ url: next.url });
   };
 
-  /**
-   * A free slot the finder found: the event moves to its day and times.
-   * An all-day series keeps its kind (`canSwitchAllDay`), so a slot
-   * cannot make it timed; the forms hide the finder there.
-   */
+  /** A free slot the finder found: the event moves to its day and times. */
   const applySlot = (slot: FreeSlot) => {
-    if (isAllDay && !capabilities.canSwitchAllDay) {
-      return;
-    }
     setIsAllDay(false);
     setDate(slot.date);
     setEndDate(slot.date);
@@ -830,6 +950,24 @@ export const useEventEditorModel = ({
     setEndTime(slot.endTime);
     setTimeChosen(true);
     setAssumedTime(false);
+    setError(null);
+  };
+
+  /** A drag of the draft on the calendar: its days and times follow, as if typed. */
+  const shiftTimes = (shift: DraftShift) => {
+    const next = shiftEditorTimes({ date, endDate, endTime, isAllDay, startTime }, shift);
+    if (next === undefined) {
+      return;
+    }
+    setDate(next.date);
+    setEndDate(next.endDate);
+    spanDays.current = daysFrom(next.date, next.endDate) ?? 0;
+    setStartTime(next.startTime);
+    setEndTime(next.endTime);
+    if (!isAllDay) {
+      setTimeChosen(true);
+      setAssumedTime(false);
+    }
     setError(null);
   };
 
@@ -1028,13 +1166,14 @@ export const useEventEditorModel = ({
     (spec && (!existing || ruleChanged)
       ? (byDayError(spec) ?? repeatUntilError(spec, date))
       : undefined) ??
-    (existing && isRecurring && openedDate !== undefined
+    (openedOccurrence
       ? recurringTimesError({
           date,
           endDate,
           isAllDay,
-          opened: { date: openedDate, endDate: openedTimes.endDate, isAllDay: existing.isAllDay },
+          opened: openedOccurrence,
           scope,
+          timesChanged: timeFieldsChanged(fields, openedTimes),
         })
       : undefined) ??
     repeatScopeError({
@@ -1071,8 +1210,19 @@ export const useEventEditorModel = ({
     built: DraftEventTimes,
     masterId: string | undefined,
     spec: TaskRecurrence | undefined,
-  ) =>
-    eventEditorChanges({
+  ) => {
+    // A title-only edit must not rebuild the span: untouched times
+    // stay out of an update, and the stored ones are kept as they are.
+    const sendsTimes = updateSendsTimes({
+      changed: timeFieldsChanged(fields, openedTimes),
+      isRecurring,
+      scope,
+    });
+    // The rule is written for the kind the series ends up: the form's when
+    // its times go along (a switch), else the series' own, which an
+    // occurrence switched on its own does not show.
+    const ruleAllDay = sendsTimes ? isAllDay : (master.isAllDay ?? isAllDay);
+    return eventEditorChanges({
       current: {
         attendees,
         description: description.trim(),
@@ -1086,19 +1236,12 @@ export const useEventEditorModel = ({
       recurrence:
         masterId && ruleChanged
           ? spec
-            ? [buildRecurrenceRule(spec, isAllDay, timeZone)]
+            ? [buildRecurrenceRule(spec, ruleAllDay, timeZone)]
             : null
           : undefined,
-      // A title-only edit must not rebuild the span: untouched times
-      // stay out of an update, and the stored ones are kept as they are.
-      times: updateSendsTimes({
-        changed: timeFieldsChanged(fields, openedTimes),
-        isRecurring,
-        scope,
-      })
-        ? { ...built, isAllDay }
-        : undefined,
+      times: sendsTimes ? { ...built, isAllDay } : undefined,
     });
+  };
 
   /**
    * The event a Save creates in `accountId`/`calendarId`: what the picked
@@ -1260,13 +1403,13 @@ export const useEventEditorModel = ({
       return;
     }
     const series = isRecurring && existing.recurringEventId !== undefined;
-    if (
-      !(await confirm({
-        kind: 'delete',
-        subject: 'event',
-        summary: deleteQuestion(existing.title, series ? scope : undefined),
-      }))
-    ) {
+    const answer = await confirm({
+      kind: 'delete',
+      series: series ? { question: deleteQuestion(existing.title), scope } : undefined,
+      subject: 'event',
+      summary: deleteQuestion(existing.title, series ? scope : undefined),
+    });
+    if (!answer) {
       return;
     }
     try {
@@ -1276,7 +1419,7 @@ export const useEventEditorModel = ({
           calendarId: existing.calendarId,
           masterId: existing.recurringEventId,
           originalStartUtc: existing.originalStartUtc ?? existing.startUtc,
-          scope,
+          scope: deleteScope(answer, scope),
         });
       } else {
         await mutations.deleteEvent({
@@ -1339,10 +1482,7 @@ export const useEventEditorModel = ({
      * A stored series' occurrence as the form opened it: what its times
      * may change to depends on it (`recurringTimesError`).
      */
-    openedOccurrence:
-      existing && isRecurring && openedDate !== undefined
-        ? { date: openedDate, endDate: openedTimes.endDate, isAllDay: existing.isAllDay }
-        : undefined,
+    openedOccurrence,
     ownAttendee,
     pickPlace,
     reminders: resolvedReminders,
@@ -1394,6 +1534,7 @@ export const useEventEditorModel = ({
     },
     setTitle,
     setUseDefaultReminders,
+    shiftTimes,
     /**
      * Says on the event form why something outside it did not happen (a
      * conversion the stored event refused); null takes the message away.

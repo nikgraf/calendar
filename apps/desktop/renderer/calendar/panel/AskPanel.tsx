@@ -367,7 +367,7 @@ export function AskPanel({
               aria-label="Type a question"
               autoComplete="off"
               // Over the microphone's halo, which reaches past its button.
-              className="relative z-1 min-w-0 flex-1 rounded-full bg-fill px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-secondary focus-visible:ring-2 focus-visible:ring-focus"
+              className="relative z-1 min-w-0 flex-1 rounded-full bg-fill px-3 py-2 text-sm text-ink placeholder:text-ink-secondary"
               data-testid="ask-input"
               disabled={!ready}
               onChange={(input) => {

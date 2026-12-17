@@ -27,7 +27,7 @@ import { FakeGoogle } from './testing/fakeGoogle.ts';
  * the order when it does (all verified live, mirrored by the fake).
  */
 
-// Queue assertions run before the detached drain gets a turn.
+// Queue assertions run before the drain's worker gets a turn.
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
