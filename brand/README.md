@@ -51,6 +51,7 @@ edge. Only an underlined link inside a sentence, an icon button and a row of
 a menu or list go without one. A field is `fill`, a tone off its ground, and
 never has an edge. On iOS use semibold for standalone actions.
 
+- Draw an item that belongs to a calendar in that calendar's tint (`eventTint` in core): its fill, or a bar or dot in its edge color on a neutral face. The `event-*` tokens are for items with no calendar, so a card that is always lilac looks off-brand beside the grid.
 - Aim for at least 4.5:1 contrast for normal text and 3:1 for essential borders and for rings drawn in `focus`. Pair color with labels or another visible state cue.
 - The Mac app draws keyboard focus as macOS does: 3 px around the control in the system's focus color, which follows the accent chosen in System Settings. Checkboxes take that accent too. One rule in the renderer's `App.css` covers every control, so do not give a control a ring of its own. The system's color is the system's own strength, so the 3:1 aim does not cover it. `focus` is the fallback, the website's ring and the ring around a chosen or highlighted item.
 - Use [Inter](fonts/) with tabular numbers for dates and times. Keep its [license](fonts/LICENSE.txt) when redistributing it. See the tokens for type, spacing and radii.

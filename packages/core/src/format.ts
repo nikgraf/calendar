@@ -17,6 +17,19 @@ export const formatClockTime = (epochMs: number, timeZone: string): string =>
     .toPlainTime()
     .toLocaleString('en-US', { hour: 'numeric', minute: '2-digit' });
 
+/**
+ * `formatClockTime` in its two parts, `{ period: 'AM', time: '9:05' }`, for
+ * a time set large with its period small under it. The split is on any
+ * space: newer ICU data puts a narrow no-break space before the period.
+ */
+export const clockTimeParts = (
+  epochMs: number,
+  timeZone: string,
+): { readonly period: string; readonly time: string } => {
+  const [time = '', period = ''] = formatClockTime(epochMs, timeZone).split(/\s/u);
+  return { period, time };
+};
+
 /** "9:05 AM" from a wall-clock `HH:MM` value with no zone conversion. */
 export const formatPlainTime = (time: string): string =>
   Temporal.PlainTime.from(time).toLocaleString('en-US', {

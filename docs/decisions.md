@@ -259,6 +259,14 @@ These choices still shape Solunivo. For how they work, see the
   Rings around a chosen or highlighted item stay the grey `focus` token.
   Open: an app accent of its own for Macs left at Multicolor, and a click
   in System Settings (the live change was checked with a written setting).
+- **The up next card on the Mac** (2026-12-17, #477). The card is the rail's
+  neutral `fill` and leads with the start time in large numerals, beside a
+  bar in the color of the event's calendar. It was lilac whatever the
+  calendar, the only purple surface in the window. Nik chose this from
+  twelve mock-ups. Rejected: the calendar's tint over the whole card, a
+  white card with an edge, an ink card, a progress line for an event under
+  way, the icon's ivory paper, a Join button in the calendar's color. Open:
+  iOS has no such card.
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
