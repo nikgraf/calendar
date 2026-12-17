@@ -432,7 +432,8 @@ MODEL_BENCH=1 E2E=1 pnpm exec vp test run apps/desktop/e2e/bench/finderBench.e2e
 
 `MODEL_BENCH_PIPELINE=tuned` asks the Assistant's own model instead, on
 its finder prompt (`buildTunedFinderPrompt`: "Free time as JSON.", the
-days and the sentence) without a schema. The app reads that answer as
+days and the sentence) without a schema of the fields, held to one
+object as the app holds it (`tunedAnswerShape`). The app reads that answer as
 the `raw` arm does, so `raw` is the app's path there, and a length the
 words do not give has to be left out (the finder then searches its
 own). The report's name ends in `-tuned`.
@@ -469,7 +470,8 @@ runs: the words to look for, a calendar or list, events or to-dos, the
 days as said, and which answer (the latest, the next, how many, a list).
 `askBench.e2e.ts` runs the cases in `ask.json` (single questions and
 follow-ups, English and German) through the Assistant's model's own
-prompt (`buildTunedAskPrompt`, no schema) on the models the
+prompt (`buildTunedAskPrompt`, no schema of the fields, held to one
+object as the app holds it) on the models the
 MODEL_BENCH_* variables name, reads each plan as the app does
 (`askReadingOf`: held to the words, the calendar looked up, the days
 read by the code; a plan it cannot read, with days the reader does not
@@ -512,7 +514,8 @@ Capture turns a text a person pastes or shares (a mail, a chat, a
 booking, what the recogniser reads off a poster or a screenshot) into
 the drafts of every event in it. `captureBench.e2e.ts` runs the cases
 under `capture/` (one file each, English and German) through the
-Assistant's model's own prompt (`buildTunedCapturePrompt`, no schema)
+Assistant's model's own prompt (`buildTunedCapturePrompt`, no schema of
+the fields, held to capture's shape as the app holds it)
 on the models the MODEL_BENCH_* variables name, a long text or a
 schedule a piece at a time as the app asks it (`capturePieces`; the
 report keeps each piece's prompt and answer), makes drafts of the

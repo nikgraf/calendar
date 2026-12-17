@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { MAX_ANSWER_EVENTS } from './capture.ts';
-import { buildTunedPrompt } from './tuned.ts';
+import { buildTunedPrompt, buildTunedRefinePrompt } from './tuned.ts';
 import { buildTunedAskPrompt } from './tunedAsk.ts';
 import { buildTunedCapturePrompt } from './tunedCapture.ts';
 import { buildTunedFinderPrompt } from './tunedFinder.ts';
@@ -9,9 +9,15 @@ import { tunedAnswerShape } from './tunedShape.ts';
 const referenceDate = '2026-11-25';
 
 describe('tunedAnswerShape', () => {
-  it('holds a draft, a find-a-time sentence and a question to one object, whatever its keys', () => {
+  it('holds a draft, a later turn, a find-a-time sentence and a question to one object', () => {
     const prompts = [
       buildTunedPrompt({ phrase: 'Lunch tomorrow at 1', referenceDate }),
+      buildTunedRefinePrompt({
+        earlier: ['Lunch tomorrow at 1'],
+        referenceDate,
+        state: { date: '2026-11-26', kind: 'event', title: 'Lunch' },
+        utterance: 'make it 2',
+      }),
       buildTunedFinderPrompt({ phrase: 'find an hour tomorrow', referenceDate }),
       buildTunedAskPrompt({ question: 'When is my next dentist?' }),
     ];

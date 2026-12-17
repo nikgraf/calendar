@@ -134,7 +134,7 @@ export const appStops = (arm: CaptureImageArm, ask: ImageAsk): boolean =>
 
 /**
  * The chat request for one ask: a text prompt as the capture bench sends
- * it (`openAiRequest`, no schema), an image ask with the same settings and
+ * it (`openAiRequest`, no schema of the fields), an image ask with the same settings and
  * its parts as the message's content; every arm held to capture's answer
  * shape, as the app holds a capture.
  */
