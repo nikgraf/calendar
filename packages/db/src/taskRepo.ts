@@ -728,13 +728,16 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
               AND list_id = ${listId} AND id = ${taskId}`,
           ),
         ),
+      // A pull lists a deletion again on the pass after (its watermark lags):
+      // by then the row is gone, and nothing changed.
       removeTasksByIds: (accountId, listId, ids) =>
         ids.length === 0
           ? Effect.void
-          : tasksMutation(
-              Effect.asVoid(
+          : reactivity.changes(
+              [TASKS_KEY],
+              wroteRows(
                 sql`DELETE FROM tasks WHERE account_id = ${accountId}
-                  AND list_id = ${listId} AND id IN ${sql.in(ids)}`,
+                  AND list_id = ${listId} AND id IN ${sql.in(ids)} RETURNING 1`,
               ),
             ),
       replaceId: (accountId, listId, tempId, serverId) =>

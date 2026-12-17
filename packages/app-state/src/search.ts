@@ -1,11 +1,13 @@
 import {
+  engineZoneId,
   isBlankSearchQuery,
   type SearchQuery,
   searchQueryKey,
   searchQueryOfKey,
   type SearchResults,
+  searchResultsExpireAt,
 } from '@calendar/core';
-import { useAtomValue } from '@effect/atom-react';
+import { useAtomRefresh, useAtomValue } from '@effect/atom-react';
 import { Option } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { useEffect, useState } from 'react';
@@ -33,6 +35,9 @@ export interface SearchState {
 
 const BLANK_KEY = searchQueryKey({ terms: [] });
 
+/** The longest delay a timer keeps (about 24.8 days): a longer one would fire at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 const IDLE: SearchState = {
   failed: false,
   key: BLANK_KEY,
@@ -50,7 +55,8 @@ const IDLE: SearchState = {
  * latest is on its way the previous results stay up, marked stale. The
  * atoms re-run on EVENTS_KEY and TASKS_KEY, so an event edited or deleted
  * from a result, a completed task or a sync that changed a match updates
- * the list.
+ * the list; and once an event listed as upcoming is over, so it moves to
+ * Past (or its series to its next occurrence) while the list stays open.
  */
 export const useSearch = (query: SearchQuery, timeZone: string): SearchState => {
   const liveKey = searchQueryKey(query);
@@ -62,9 +68,24 @@ export const useSearch = (query: SearchQuery, timeZone: string): SearchState => 
   }, [liveKey, liveBlank]);
   const settled = searchQueryOfKey(key);
   const blank = isBlankSearchQuery(settled);
-  const result = useAtomValue(useBackendAtoms().search(searchKey(settled, timeZone)));
+  const atom = useBackendAtoms().search(searchKey(settled, timeZone));
+  const result = useAtomValue(atom);
+  const refresh = useAtomRefresh(atom);
   // A blank query's atom answers empty locally: that is no answer here.
   const answer = blank ? null : Option.getOrNull(AsyncResult.value(result));
+  // No write says an event is over: look again when the first one listed
+  // as upcoming ends. The index is kept, so that search reads nothing.
+  useEffect(() => {
+    const expiresAt =
+      answer === null
+        ? undefined
+        : searchResultsExpireAt(answer, Date.now(), engineZoneId(timeZone));
+    if (expiresAt === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(refresh, Math.min(expiresAt - Date.now(), MAX_TIMER_MS));
+    return () => clearTimeout(timer);
+  }, [answer, refresh, timeZone]);
   const [shown, setShown] = useState<SearchResults | null>(null);
   // Render-phase state adjustment (the React "derive from props" pattern):
   // keep the latest answer, and forget it once the query went blank, so

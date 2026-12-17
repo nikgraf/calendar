@@ -201,6 +201,20 @@ describe('SearchIndex after a sync pass', () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect('tells nobody on the pass that lists a deletion again', () => {
+    const { google, layer } = syncedLayer();
+    return Effect.gen(function* () {
+      yield* connectAll;
+      google.deleteTaskServerSide('inbox', 'rent');
+      yield* (yield* SyncEngine).syncAll;
+      expect(yield* corpusTitles).not.toContain('Pay rent');
+      const seen = yield* notices;
+      // The pull's watermark lags: the deletion comes again, with nothing left to delete.
+      yield* (yield* SyncEngine).syncAll;
+      expect(seen.count).toBe(0);
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect('builds again after a pass that changed a task, a list or a reminder', () => {
     const { google, layer, reminders } = syncedLayer();
     return Effect.gen(function* () {
@@ -369,6 +383,28 @@ describe('SearchIndex builds', () => {
       expect(corpus.events.map((event) => event.title)).toEqual(['Dentist']);
       // Six builds started, one per run; only the last one read EventKit to the end.
       expect(reads.count).toBe(6);
+      expect(reads.finished).toBe(1);
+    }).pipe(Effect.provide(gatedLayer(gate, reads)));
+  });
+
+  it.effect('stops a build left with no search once the next one starts after a change', () => {
+    const reads = { count: 0, finished: 0 };
+    const gate = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      yield* seedApple;
+      const index = yield* SearchIndex;
+      // The next keystroke drops the search that started a build; nothing has changed yet.
+      const dropped = yield* Effect.forkChild(index.corpus);
+      yield* settle;
+      yield* Fiber.interrupt(dropped);
+      // Then a sync page lands, and the next search builds afresh.
+      yield* (yield* Reactivity).invalidate([TASKS_KEY]);
+      const next = yield* Effect.forkChild(index.corpus);
+      yield* settle;
+      yield* Deferred.succeed(gate, undefined);
+      yield* Fiber.join(next);
+      yield* settle;
+      expect(reads.count).toBe(2);
       expect(reads.finished).toBe(1);
     }).pipe(Effect.provide(gatedLayer(gate, reads)));
   });
