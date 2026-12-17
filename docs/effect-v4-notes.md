@@ -26,6 +26,7 @@ class Foo extends Context.Service<Foo, FooShape>()('pkg/Foo') {}
 ## Schemas and errors
 
 - Decode unknown input with `Schema.decodeUnknownEffect` or `decodeUnknownSync`. For JSON use `Schema.fromJsonString(schema)`, even for `Schema.Unknown`.
+- Decode base64url text (a JWT segment) with `decodeString` from `effect/encoding/Base64Url`: it reads the bytes as UTF-8 and takes missing padding. `atob` gives one character per byte, so "José" turns into "JosÃ©".
 - Use `Schema.Literals(['a', 'b'])` and `Schema.isBetweenLength`. Omit absent optional properties instead of assigning `undefined`.
 - Use branded `Schema.TaggedError` classes and `Schema.Defect()` for a cause. Construct and update records with `X.make({ ...existing, field })`.
 - Inspect `cause.reasons` with `Cause.isFailReason` for typed failures. Use `Effect.die(new Error(message))` for defects, not expected errors.
