@@ -1092,6 +1092,51 @@ describe('a copy toward Google that does not land', () => {
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 
+  it.effect(
+    'an account removal keeps only the copies whose source Apple would not take back',
+    () => {
+      const apple = appleFake();
+      apple.state.series.set('ek-lunch', {
+        deleted: new Set<number>(),
+        detached: new Map(),
+        event: {
+          calendarId: 'ek-work',
+          endUtc: base + 3 * HOUR,
+          hasRecurrence: false,
+          id: 'ek-lunch',
+          isAllDay: false,
+          isDetached: false,
+          startUtc: base + 2 * HOUR,
+          status: 'confirmed',
+          timeZone: 'UTC',
+          title: 'Lunch',
+          updatedAt: 1,
+        },
+        rules: [],
+      });
+      return Effect.gen(function* () {
+        yield* seed();
+        const mutations = yield* EventMutations;
+        yield* mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+        );
+        yield* mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-work', 'ek-lunch'], ['acc-1', 'cal-2']),
+        );
+        // Lunch's calendar is gone; Dentist's is still there.
+        apple.state.calendars.delete('ek-work');
+        const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+        expect(error.message).toContain('Lunch');
+        // Dentist was made again, so its copy went: kept, it landed on
+        // Google beside the event made again, or a second removal made it twice.
+        expect(dentists(apple)).toHaveLength(1);
+        expect((yield* queued).map((op) => op.payload?.title)).toEqual(['Lunch']);
+        yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+        expect(dentists(apple)).toHaveLength(1);
+      }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+    },
+  );
+
   it.effect('leaves an Apple event gone when the user deletes the copy before it goes', () => {
     const apple = appleFake();
     return Effect.gen(function* () {

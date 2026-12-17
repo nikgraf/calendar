@@ -2280,8 +2280,12 @@ const make: Effect.Effect<
     processPendingOps,
 
     // Under the drain's gate: a copy whose request is out settles first.
+    // Failed only once the copies that could go went: their sources were
+    // made again, and kept they would land beside them.
     releaseAccountCopies: (accountId) =>
-      gate.withPermits(1)(sql.withTransaction(releaseAccountCopies(accountId))),
+      gate
+        .withPermits(1)(sql.withTransaction(releaseAccountCopies(accountId)))
+        .pipe(Effect.flatMap((kept) => (kept === undefined ? Effect.void : Effect.fail(kept)))),
 
     resolveConflict,
 

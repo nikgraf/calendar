@@ -15,6 +15,7 @@ import {
   TaskListInfo,
   TaskRecord,
   type TimeZoneSettings,
+  TokenSet,
 } from '@calendar/core';
 import {
   AccountRepo,
@@ -34,9 +35,12 @@ import {
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
+import { TokenStore } from '@calendar/google';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe, vi } from 'vite-plus/test';
+import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { commonBackendHandlers } from './backendHandlers.ts';
+import { EventMutations, SourceNotRestoredError } from './mutations.ts';
 import { LocalNotifications } from './localNotifications.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 import { readTimeZoneSettings } from './deviceSettings.ts';
@@ -573,4 +577,45 @@ describe('listPendingOps', () => {
       expect(place?.diff?.map((line) => line.label)).toEqual(['Location']);
     }).pipe(Effect.provide(queueLayer)),
   );
+});
+
+describe('removeAccount', () => {
+  it.effect('an Apple source EventKit will not take back keeps the account signed in', () => {
+    const layer = Layer.mergeAll(
+      reposLayer.pipe(
+        Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+        Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+        Layer.provideMerge(reactivityLayer),
+      ),
+      // Read only when the Apple Calendar account itself goes.
+      Layer.mock(AppleCalendarEvents, {}),
+      Layer.mock(EventMutations, {
+        releaseAccountCopies: () =>
+          Effect.fail(
+            SourceNotRestoredError.make({ message: 'Apple Calendar did not take it back' }),
+          ),
+      }),
+      TokenStore.layerMemoryWith([
+        ['acc-1', TokenSet.make({ accessToken: 'a', expiresAt: 1, refreshToken: 'r', scopes: [] })],
+      ]),
+    );
+    return Effect.gen(function* () {
+      const accounts = yield* AccountRepo;
+      yield* accounts.upsert(
+        Account.make({
+          contactsEnabled: false,
+          createdAt: 1,
+          email: 'nik@example.com',
+          id: 'acc-1',
+          provider: 'google',
+          status: 'ok',
+          tasksEnabled: false,
+        }),
+      );
+      const error = yield* Effect.flip(commonBackendHandlers.removeAccount({ accountId: 'acc-1' }));
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* accounts.list).map((account) => account.id)).toEqual(['acc-1']);
+      expect(yield* (yield* TokenStore).get('acc-1')).not.toBeNull();
+    }).pipe(Effect.provide(layer));
+  });
 });

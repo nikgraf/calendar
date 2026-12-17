@@ -55,7 +55,7 @@ import {
   takeIntoDelete,
 } from './takenExceptions.ts';
 import { makeApplyTaskOrder, readTaskOrder } from './taskOrder.ts';
-import type { SourceNotRestoredError } from './mutationTypes.ts';
+import { SourceNotRestoredError } from './mutationTypes.ts';
 
 /**
  * Guests get emailed about any change to an event that has guests — the
@@ -327,10 +327,14 @@ export interface ApplyOp {
    * it (see the implementation).
    */
   readonly dropUndrawn: (op: PendingOp) => Effect.Effect<void, SqlError>;
-  /** An account about to go: what its queued copies were copied from stays. */
+  /**
+   * An account about to go: what its queued copies were copied from stays.
+   * The copies whose Apple source EventKit would not make again stay
+   * queued, and what they say comes back; the others went.
+   */
   readonly releaseAccountCopies: (
     accountId: string,
-  ) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
+  ) => Effect.Effect<SourceNotRestoredError | undefined, SqlError>;
   /**
    * A copy given up (discarded): what it was copied from stays, or goes
    * as the user meant. Run before `releaseRow` releases the copy's row.
@@ -1508,11 +1512,14 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * An account about to go takes its queued ops with it, without the drain:
    * a copy queued there never lands, so what it was copied from stays
    * (or a copy it was moved on to takes it over), as for any copy that
-   * will not land.
+   * will not land. Each copy in a transaction of its own: one whose Apple
+   * source EventKit will not make again stays queued, and what it says is
+   * returned, while the others go — rolled back with it, a copy whose
+   * source was already made again came back, and landed beside it.
    */
   const releaseAccountCopies = (
     accountId: string,
-  ): Effect.Effect<void, SourceNotRestoredError | SqlError> =>
+  ): Effect.Effect<SourceNotRestoredError | undefined, SqlError> =>
     Effect.gen(function* () {
       const copies = (yield* pendingOpRepo.listAll).filter(
         (op) =>
@@ -1520,14 +1527,23 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           (op.kind === 'create' || op.kind === 'createTask') &&
           op.copySource !== undefined,
       );
+      const kept: Array<string> = [];
       for (const { id } of copies) {
         // Read again: one released before may have handed its source on to it.
         const op = yield* pendingOpRepo.getById(id);
         if (op) {
-          yield* pendingOpRepo.remove(id);
-          yield* abandonCopy(op);
+          yield* transaction(Effect.andThen(pendingOpRepo.remove(id), abandonCopy(op))).pipe(
+            Effect.catchTag('SourceNotRestoredError', (error) =>
+              Effect.sync(() => {
+                kept.push(error.message);
+              }),
+            ),
+          );
         }
       }
+      return kept.length > 0
+        ? SourceNotRestoredError.make({ message: kept.join('; ') })
+        : undefined;
     });
 
   /**

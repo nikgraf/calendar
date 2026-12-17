@@ -425,7 +425,7 @@ export interface EventMutationsShape {
    * copy a move or a conversion queued there will never land, so what it
    * was copied from stays — put back on Google, or made again in Apple.
    * An Apple source EventKit will not take back keeps the account, its
-   * copy and all (`SourceNotRestoredError`).
+   * copy and all (`SourceNotRestoredError`); the other copies go.
    */
   readonly releaseAccountCopies: (
     accountId: string,
