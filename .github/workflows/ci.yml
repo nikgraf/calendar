@@ -840,13 +840,27 @@ jobs:
           if [ "$VARIANT" = production ]; then
             # A draft is what an interrupted `gh release create` leaves; an
             # older version than the latest (a rerun of an old run) is never
-            # published, or production's feed would move back.
+            # published, or production's feed would move back. Only "not
+            # found" means none: any other failure of these reads stops the
+            # job, or an unreadable latest would pass for no release yet.
+            err="$RUNNER_TEMP/release.err"
             existing=none
-            draft=$(gh release view "v$version" --json isDraft --jq .isDraft 2> /dev/null) &&
+            if draft=$(gh release view "v$version" --json isDraft --jq .isDraft 2> "$err"); then
               existing=published
-            if [ "$draft" = true ]; then existing=draft; fi
-            latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
-              --jq '.tag_name | ltrimstr("v")' 2> /dev/null) || latest=""
+              if [ "$draft" = true ]; then existing=draft; fi
+            elif ! grep -q 'release not found' "$err"; then
+              cat "$err" >&2
+              exit 1
+            fi
+            latest=""
+            if ! latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
+              --jq '.tag_name | ltrimstr("v")' 2> "$err"); then
+              if ! grep -q 'HTTP 404' "$err"; then
+                cat "$err" >&2
+                exit 1
+              fi
+              latest=""
+            fi
             action=$(node scripts/desktop-release.ts publish "$version" "$existing" "$latest")
             echo "release v$version: $existing; latest: ${latest:-none}; so: $action"
             if [ "$action" = skip ]; then
