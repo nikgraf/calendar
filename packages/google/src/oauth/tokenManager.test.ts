@@ -224,7 +224,7 @@ describe('TokenManager', () => {
     );
   });
 
-  it.effect('exchangeCode reads names outside Latin-1 from the id_token', () =>
+  it.effect('exchangeCode reads names outside ASCII from the id_token', () =>
     Effect.gen(function* () {
       // Google writes the claims as UTF-8 and drops the base64 padding.
       const claims = { email: 'jose@example.com', name: 'José Müller 李雷' };

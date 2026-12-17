@@ -84,7 +84,7 @@ const IdTokenClaims = Schema.Struct({
 /**
  * Decodes the payload of a Google id_token (already trusted: fetched over
  * TLS). The payload is unpadded base64url of UTF-8 JSON, so names outside
- * Latin-1 need the bytes decoded as UTF-8, not `atob`'s one char per byte.
+ * ASCII need the bytes decoded as UTF-8, not `atob`'s one char per byte.
  */
 const parseIdToken = (idToken: string): GoogleProfile | null => {
   const payload = idToken.split('.')[1];
