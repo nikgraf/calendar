@@ -10,7 +10,7 @@ const TUNED_DRAFT_START = 'Calendar entry as JSON';
 const OBJECT = { type: 'object' } as const;
 
 /** Capture's answer: a list of events, as many as an answer lists (`MAX_ANSWER_EVENTS`) at most. */
-const EVENTS = {
+export const TUNED_CAPTURE_SHAPE = {
   additionalProperties: false,
   properties: { events: { items: OBJECT, maxItems: MAX_ANSWER_EVENTS, type: 'array' } },
   required: ['events'],
@@ -32,7 +32,7 @@ const EVENTS = {
  */
 export const tunedAnswerShape = (prompt: string): Readonly<Record<string, unknown>> | undefined => {
   if (prompt.startsWith(`${TUNED_CAPTURE_LINE}\n`)) {
-    return EVENTS;
+    return TUNED_CAPTURE_SHAPE;
   }
   return [TUNED_DRAFT_START, TUNED_FINDER_LINE, TUNED_ASK_LINE].some((line) =>
     prompt.startsWith(line),

@@ -31,6 +31,22 @@ const IDLE_SECONDS = 600;
  */
 const MAX_ANSWER_TOKENS = 1024;
 
+/**
+ * One question as the server is asked it, the way the iPhone asks
+ * (`apps/ios/src/openModel.ts`): thinking off, temperature 0, the answer
+ * capped and held to its job's shape (`tunedAnswerShape`).
+ */
+export const answerRequest = (prompt: string): Record<string, unknown> => {
+  const shape = tunedAnswerShape(prompt);
+  return {
+    chat_template_kwargs: { enable_thinking: false },
+    max_tokens: MAX_ANSWER_TOKENS,
+    messages: [{ content: prompt, role: 'user' }],
+    ...(shape === undefined ? {} : { response_format: { schema: shape, type: 'json_object' } }),
+    temperature: 0,
+  };
+};
+
 /** This launch's socket: short, since a UNIX socket's path holds at most 104 bytes. */
 export const socketPathFor = (folder: string, pid: number): string =>
   join(folder, `solunivo-llama-${String(pid)}.sock`);
@@ -246,14 +262,7 @@ export const createLlamaServer = ({
     } else {
       await starting;
     }
-    const shape = tunedAnswerShape(prompt);
-    const body = JSON.stringify({
-      chat_template_kwargs: { enable_thinking: false },
-      max_tokens: MAX_ANSWER_TOKENS,
-      messages: [{ content: prompt, role: 'user' }],
-      ...(shape === undefined ? {} : { response_format: { schema: shape, type: 'json_object' } }),
-      temperature: 0,
-    });
+    const body = JSON.stringify(answerRequest(prompt));
     return contentOf(await call(socketPath, key, '/v1/chat/completions', body, ANSWER_LIMIT_MS));
   };
 

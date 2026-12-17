@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildTunedCapturePrompt } from '@calendar/ai';
+import { buildTunedCapturePrompt, TUNED_CAPTURE_SHAPE } from '@calendar/ai';
 import { servedAnswer } from '../../electron/servedRequest.ts';
 import {
   captureAsk,
@@ -135,7 +135,8 @@ export const appStops = (arm: CaptureImageArm, ask: ImageAsk): boolean =>
 /**
  * The chat request for one ask: a text prompt as the capture bench sends
  * it (`openAiRequest`, no schema), an image ask with the same settings and
- * its parts as the message's content.
+ * its parts as the message's content; every arm held to capture's answer
+ * shape, as the app holds a capture.
  */
 export const imageRequest = ({
   ask,
@@ -150,6 +151,8 @@ export const imageRequest = ({
   return {
     ...request,
     messages: [{ content: ask.content, role: 'user' }],
+    // Every arm asks the capture job, the `both` arm's prompt with the image named before it.
+    response_format: { schema: TUNED_CAPTURE_SHAPE, type: 'json_object' },
   };
 };
 
