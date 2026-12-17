@@ -1203,12 +1203,14 @@ const make: Effect.Effect<
     });
 
   /**
-   * Contacts access is gone (consent revoked, or a reconnect without the
-   * scopes): what the People API gave stops being shown, typeahead and
-   * birthdays alike. The tier sync states mark a cache to drop, so they go
-   * last: a pass that fails midway finishes the job next time, a pass
-   * with nothing cached writes nothing, and a later grant starts with a
-   * full pass rather than an increment on the emptied cache.
+   * Contacts access is gone (a token without the People scopes, or a
+   * sign-in that unticks them): what the People API gave stops being
+   * shown, typeahead and birthdays alike. The tier sync states mark a
+   * cache to drop, so they go last: a pass that fails midway finishes the
+   * job next time, a pass with nothing cached writes nothing, and a later
+   * grant starts with a full pass rather than an increment on the emptied
+   * cache. A revoked session (`reauth_required`) is not synced at all and
+   * keeps its cache, like its events, until it signs in again.
    */
   const dropContacts = (accountId: string): Effect.Effect<void, SqlError> =>
     Effect.gen(function* () {
@@ -1239,10 +1241,11 @@ const make: Effect.Effect<
       concurrency: 1,
       discard: true,
     }).pipe(
-      // Granted without the contacts scopes after all (stale flag, consent
-      // revoked): disable and drop the cache rather than fail the account.
-      // A 403 for a People API that is not enabled in the GCP project is a
-      // plain GoogleApiError and stays visible in the logs instead.
+      // Granted without the contacts scopes after all (stale flag, the
+      // scopes taken back): disable and drop the cache rather than fail
+      // the account. A 403 for a People API that is not enabled in the GCP
+      // project is a plain GoogleApiError and stays visible in the logs
+      // instead.
       Effect.catchTag('InsufficientScopeError', () =>
         Effect.orDie(
           Effect.andThen(
