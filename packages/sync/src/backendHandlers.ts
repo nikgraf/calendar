@@ -35,7 +35,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { GeoClient } from '@calendar/geo';
-import { TokenManager, TokenStore } from '@calendar/google';
+import { TokenManager } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -121,8 +121,7 @@ export type CommonBackendServices =
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
-  | TokenManager
-  | TokenStore;
+  | TokenManager;
 
 /**
  * The platform-independent AppBackend handlers. Platforms add `addAccount`

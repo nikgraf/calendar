@@ -217,6 +217,48 @@ describe('TokenManager', () => {
     }),
   );
 
+  it.effect('a refresh in flight when a sign-in stores new tokens does not replace them', () =>
+    Effect.gen(function* () {
+      const requested = yield* Deferred.make<void>();
+      const answer = yield* Deferred.make<void>();
+      const beforeAnswer = Effect.andThen(
+        Deferred.succeed(requested, undefined),
+        Deferred.await(answer),
+      );
+      yield* Effect.gen(function* () {
+        const manager = yield* TokenManager;
+        const store = yield* TokenStore;
+        yield* store.set('acc-1', storedTokens(0));
+
+        const refreshing = yield* Effect.forkChild(manager.getAccessToken('acc-1'));
+        yield* Deferred.await(requested);
+        // Signed in again (a new scope) while Google is still answering.
+        const signedIn = TokenSet.make({
+          accessToken: 'signed-in-access',
+          expiresAt: Number.MAX_SAFE_INTEGER,
+          refreshToken: 'refresh-2',
+          scopes: ['calendar', 'tasks'],
+        });
+        const storing = yield* Effect.forkChild(manager.storeTokens('acc-1', signedIn), {
+          startImmediately: true,
+        });
+        yield* Deferred.succeed(answer, undefined);
+        yield* Fiber.join(refreshing);
+        yield* Fiber.join(storing);
+
+        expect(yield* store.get('acc-1')).toEqual(signedIn);
+      }).pipe(
+        Effect.provide(
+          managerLayer(
+            [{ body: { access_token: 'new-access', expires_in: 3600 } }],
+            [],
+            beforeAnswer,
+          ),
+        ),
+      );
+    }),
+  );
+
   it.effect('an invalidation racing the removal does not restore the tokens', () =>
     Effect.gen(function* () {
       const paused = yield* Deferred.make<void>();
