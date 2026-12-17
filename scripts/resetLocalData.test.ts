@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 // `pnpm reset:local` deletes databases, tokens and keychain keys. Beta and
 // production hold real accounts and changes not yet synced, so a bare run
-// resets the dev build alone. The script runs here against a scratch HOME,
+// resets the dev build alone, and naming a build resets the builds named. The script runs here against a scratch HOME,
 // with `security` and `xcrun` replaced by shims that log their calls: the
 // real login keychain and simulators are never touched.
 
@@ -89,15 +89,23 @@ describe('reset-local-data.sh', () => {
     expect(existsSync(join(root, 'tmp', 'calendar-e2e-1'))).toBe(false);
   });
 
-  it('resets Beta when named', () => {
+  it('resets Beta alone when named', () => {
     expect(run('--beta').status).toBe(0);
-    expect(kept()).toEqual(['Solunivo']);
-    expect(deletedKeys()).toEqual(['@calendar/desktop Safe Storage', 'Solunivo Beta Safe Storage']);
-    expect(uninstalled()).toEqual(['com.solunivo.app.dev']);
+    expect(kept()).toEqual(['@calendar/desktop', 'Solunivo']);
+    expect(deletedKeys()).toEqual(['Solunivo Beta Safe Storage']);
+    expect(uninstalled()).toEqual([]);
+    expect(existsSync(join(root, 'tmp', 'calendar-e2e-1'))).toBe(true);
   });
 
-  it('resets production when named, with its simulator app', () => {
+  it('resets production alone when named, with its simulator app', () => {
     expect(run('--production').status).toBe(0);
+    expect(kept()).toEqual(['@calendar/desktop', 'Solunivo Beta']);
+    expect(deletedKeys()).toEqual(['Solunivo Safe Storage']);
+    expect(uninstalled()).toEqual(['com.solunivo.app']);
+  });
+
+  it('adds the dev build to a named one with --dev', () => {
+    expect(run('--dev', '--production').status).toBe(0);
     expect(kept()).toEqual(['Solunivo Beta']);
     expect(deletedKeys()).toEqual(['@calendar/desktop Safe Storage', 'Solunivo Safe Storage']);
     expect(uninstalled()).toEqual(['com.solunivo.app.dev', 'com.solunivo.app']);

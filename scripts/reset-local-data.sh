@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Wipe Solunivo's state on this machine for the dev build: the desktop
-# app's database, tokens, logs and settings, its safeStorage key in the
-# login keychain, stray e2e profiles, and the dev client on every booted
-# simulator. Run it after a schema baseline or whenever a clean first
-# launch is wanted. Beta and production hold real accounts and changes
-# not yet synced, so they are reset only when named: `--beta`,
-# `--production` (with the production app on booted simulators), or
-# `--all` for both. Their Squirrel update caches go with them.
-# Quit the app being reset and stop Metro first: a running app rewrites
-# its database on the next tick.
+# Wipe Solunivo's state on this machine for the builds named: the desktop
+# app's database, tokens, logs and settings and its safeStorage key in the
+# login keychain. `--dev` (the default when no build is named) adds stray
+# e2e profiles and the dev client on every booted simulator; `--production`
+# the production app on booted simulators; `--beta` and `--production`
+# their Squirrel update caches. `--all` names all three. Beta and
+# production hold real accounts and changes not yet synced, and so can the
+# dev build, so a build is reset only when it is named or is the default.
+# Run it after a schema baseline or whenever a clean first launch is
+# wanted. Quit the app being reset and stop Metro first: a running app
+# rewrites its database on the next tick.
 #
-#   pnpm reset:local [--beta] [--production] [--all]
+#   pnpm reset:local [--dev] [--beta] [--production] [--all]
 #
 # Not touched: TCC grants (Contacts/Reminders permissions), your Apple
 # Reminders and Contacts data, and apps/desktop/google-oauth.local.json.
@@ -19,19 +20,22 @@
 # ~/.solunivo (the watched settings files and the agent sockets).
 set -euo pipefail
 
+dev=no
 beta=no
 production=no
 for arg in "$@"; do
   case "$arg" in
+    --dev) dev=yes ;;
     --beta) beta=yes ;;
     --production) production=yes ;;
-    --all) beta=yes production=yes ;;
+    --all) dev=yes beta=yes production=yes ;;
     *)
-      echo "unknown option $arg (--beta, --production, --all)" >&2
+      echo "unknown option $arg (--dev, --beta, --production, --all)" >&2
       exit 2
       ;;
   esac
 done
+if [ $# -eq 0 ]; then dev=yes; fi
 
 remove() {
   if [ -e "$1" ]; then
@@ -64,7 +68,13 @@ reset_updates() {
   remove "$HOME/Library/Preferences/$id.plist"
 }
 
-reset_desktop "@calendar/desktop"
+if [ "$dev" = yes ]; then
+  reset_desktop "@calendar/desktop"
+  # Desktop e2e profiles a crashed run may have left behind.
+  for dir in "${TMPDIR:-/tmp}"/calendar-e2e-*; do
+    remove "$dir"
+  done
+fi
 if [ "$beta" = yes ]; then
   reset_desktop "Solunivo Beta"
   reset_updates com.solunivo.desktop.beta
@@ -73,11 +83,6 @@ if [ "$production" = yes ]; then
   reset_desktop "Solunivo"
   reset_updates com.solunivo.desktop
 fi
-
-# Desktop e2e profiles a crashed run may have left behind.
-for dir in "${TMPDIR:-/tmp}"/calendar-e2e-*; do
-  remove "$dir"
-done
 
 # iOS — the app container (Documents/calendar.db, crash log, expo-updates
 # state) goes with the app. Keychain items on a simulator can outlive an
@@ -88,9 +93,10 @@ if command -v xcrun >/dev/null 2>&1; then
     | python3 -c 'import json,sys; print("\n".join(d["udid"] for v in json.load(sys.stdin)["devices"].values() for d in v))' \
     || true)
   for udid in $booted; do
-    ids=(com.solunivo.app.dev)
+    ids=()
+    if [ "$dev" = yes ]; then ids+=(com.solunivo.app.dev); fi
     if [ "$production" = yes ]; then ids+=(com.solunivo.app); fi
-    for id in "${ids[@]}"; do
+    for id in ${ids[@]+"${ids[@]}"}; do
       if xcrun simctl get_app_container "$udid" "$id" >/dev/null 2>&1; then
         echo "uninstalling $id from simulator $udid"
         xcrun simctl uninstall "$udid" "$id"

@@ -79,9 +79,9 @@ See the [contributor guide](AGENTS.md) for project rules and the
 **Sync or export anything you need first.** Quit the Mac app you reset and stop
 Metro. `pnpm reset:local` deletes the dev build's local database, tokens,
 settings, logs, Keychain encryption key and test profiles, and uninstalls the
-dev client on every booted simulator. Beta and production hold real accounts,
-so they are reset only when named: add `--beta`, `--production` (with the
-production app on booted simulators) or `--all`. Their update caches go too.
+dev client on every booted simulator. Naming builds resets those alone:
+`--production` (with the production app on booted simulators), `--beta`,
+`--dev`, or `--all` for all three. A packaged build's update caches go with it.
 
 It leaves physical devices, Apple data and permissions, `~/.solunivo` and
 `google-oauth.local.json` alone. Simulator Keychain entries can survive uninstall.
