@@ -232,7 +232,7 @@ describe('SearchIndex after a sync pass', () => {
  * An index whose EventKit read waits for `gate`, counting the reads: a
  * build stays under way until the test opens it.
  */
-const gatedLayer = (gate: Deferred.Deferred<void>, reads: { count: number }) => {
+const gatedLayer = (gate: Deferred.Deferred<void>, reads: { count: number; finished?: number }) => {
   const fake = makeFakeAppleCalendarClient({
     calendars: [appleCalendar],
     events: [{ event: appleEvent('Dentist', DENTIST) }],
@@ -242,7 +242,14 @@ const gatedLayer = (gate: Deferred.Deferred<void>, reads: { count: number }) => 
     events: (params) =>
       Effect.suspend(() => {
         reads.count += 1;
-        return Deferred.await(gate).pipe(Effect.andThen(fake.client.events(params)));
+        return Deferred.await(gate).pipe(
+          Effect.andThen(fake.client.events(params)),
+          Effect.tap(() =>
+            Effect.sync(() => {
+              reads.finished = (reads.finished ?? 0) + 1;
+            }),
+          ),
+        );
       }),
   };
   return SearchIndex.layer.pipe(
@@ -338,4 +345,49 @@ describe('SearchIndex builds', () => {
       }).pipe(Effect.provide(gatedLayer(gate, reads)));
     },
   );
+
+  it.effect('stops a build no search waits for once a change made it stale', () => {
+    const reads = { count: 0, finished: 0 };
+    const gate = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      yield* seedApple;
+      const index = yield* SearchIndex;
+      const reactivity = yield* Reactivity;
+      // An open search while a sync writes page after page: each page
+      // re-runs it, and the new run replaces the one before.
+      let search = yield* Effect.forkChild(index.corpus);
+      for (const _page of [1, 2, 3, 4, 5]) {
+        yield* settle;
+        yield* reactivity.invalidate([TASKS_KEY]);
+        yield* Fiber.interrupt(search);
+        search = yield* Effect.forkChild(index.corpus);
+      }
+      yield* settle;
+      yield* Deferred.succeed(gate, undefined);
+      const corpus = yield* Fiber.join(search);
+      yield* settle;
+      expect(corpus.events.map((event) => event.title)).toEqual(['Dentist']);
+      // Six builds started, one per run; only the last one read EventKit to the end.
+      expect(reads.count).toBe(6);
+      expect(reads.finished).toBe(1);
+    }).pipe(Effect.provide(gatedLayer(gate, reads)));
+  });
+
+  it.effect('keeps a build no search waits for while its data still stands', () => {
+    const reads = { count: 0, finished: 0 };
+    const gate = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      yield* seedApple;
+      const index = yield* SearchIndex;
+      const dropped = yield* Effect.forkChild(index.corpus);
+      yield* settle;
+      yield* Fiber.interrupt(dropped);
+      yield* Deferred.succeed(gate, undefined);
+      yield* settle;
+      expect(reads.finished).toBe(1);
+      // Kept for the next search, which reads nothing.
+      expect((yield* index.corpus).events.map((event) => event.title)).toEqual(['Dentist']);
+      expect(reads.count).toBe(1);
+    }).pipe(Effect.provide(gatedLayer(gate, reads)));
+  });
 });
