@@ -87,8 +87,8 @@ fi
 # iOS — the app container (Documents/calendar.db, crash log, expo-updates
 # state) goes with the app. Keychain items on a simulator can outlive an
 # uninstall; they are keyed by account id and overwritten at the next
-# sign-in, so they are harmless.
-if command -v xcrun >/dev/null 2>&1; then
+# sign-in, so they are harmless. Beta has no iOS app.
+if { [ "$dev" = yes ] || [ "$production" = yes ]; } && command -v xcrun >/dev/null 2>&1; then
   booted=$(xcrun simctl list devices booted -j 2>/dev/null \
     | python3 -c 'import json,sys; print("\n".join(d["udid"] for v in json.load(sys.stdin)["devices"].values() for d in v))' \
     || true)

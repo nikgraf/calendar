@@ -22,6 +22,16 @@ const SCRIPT = join(import.meta.dirname, 'reset-local-data.sh');
 
 const APPS = ['@calendar/desktop', 'Solunivo Beta', 'Solunivo'] as const;
 
+/** The update caches and defaults of each packaged build. */
+const UPDATES = [
+  'Library/Caches/com.solunivo.desktop.beta',
+  'Library/Caches/com.solunivo.desktop.beta.ShipIt',
+  'Library/Preferences/com.solunivo.desktop.beta.plist',
+  'Library/Caches/com.solunivo.desktop',
+  'Library/Caches/com.solunivo.desktop.ShipIt',
+  'Library/Preferences/com.solunivo.desktop.plist',
+] as const;
+
 let root: string;
 let home: string;
 let log: string;
@@ -47,6 +57,9 @@ const support = (app: string) => join(home, 'Library/Application Support', app);
 /** Each app whose profile is still there. */
 const kept = () => APPS.filter((app) => existsSync(support(app)));
 
+/** Each update cache or defaults file still there. */
+const keptUpdates = () => UPDATES.filter((path) => existsSync(join(home, path)));
+
 /** Each keychain item the script deleted. */
 const deletedKeys = () =>
   readFileSync(log, 'utf8')
@@ -70,6 +83,9 @@ beforeEach(() => {
     mkdirSync(support(app), { recursive: true });
     writeFileSync(join(support(app), 'calendar.db'), '');
   }
+  for (const path of UPDATES) {
+    mkdirSync(join(home, path), { recursive: true });
+  }
   // Every keychain item and app exists.
   shim('security', 'exit 0');
   shim('xcrun', `if [ "$2" = list ]; then echo '{"devices":{"ios":[{"udid":"SIM"}]}}'; fi\nexit 0`);
@@ -86,6 +102,7 @@ describe('reset-local-data.sh', () => {
     expect(kept()).toEqual(['Solunivo Beta', 'Solunivo']);
     expect(deletedKeys()).toEqual(['@calendar/desktop Safe Storage']);
     expect(uninstalled()).toEqual(['com.solunivo.app.dev']);
+    expect(keptUpdates()).toEqual([...UPDATES]);
     expect(existsSync(join(root, 'tmp', 'calendar-e2e-1'))).toBe(false);
   });
 
@@ -93,7 +110,9 @@ describe('reset-local-data.sh', () => {
     expect(run('--beta').status).toBe(0);
     expect(kept()).toEqual(['@calendar/desktop', 'Solunivo']);
     expect(deletedKeys()).toEqual(['Solunivo Beta Safe Storage']);
-    expect(uninstalled()).toEqual([]);
+    expect(keptUpdates()).toEqual(UPDATES.filter((path) => !path.includes('.beta')));
+    // Beta has no iOS app: no simulator is looked at.
+    expect(readFileSync(log, 'utf8')).not.toContain('xcrun');
     expect(existsSync(join(root, 'tmp', 'calendar-e2e-1'))).toBe(true);
   });
 
@@ -102,6 +121,7 @@ describe('reset-local-data.sh', () => {
     expect(kept()).toEqual(['@calendar/desktop', 'Solunivo Beta']);
     expect(deletedKeys()).toEqual(['Solunivo Safe Storage']);
     expect(uninstalled()).toEqual(['com.solunivo.app']);
+    expect(keptUpdates()).toEqual(UPDATES.filter((path) => path.includes('.beta')));
   });
 
   it('adds the dev build to a named one with --dev', () => {
@@ -114,6 +134,7 @@ describe('reset-local-data.sh', () => {
   it('resets every build with --all', () => {
     expect(run('--all').status).toBe(0);
     expect(kept()).toEqual([]);
+    expect(keptUpdates()).toEqual([]);
     expect(deletedKeys()).toHaveLength(3);
   });
 
