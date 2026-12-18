@@ -44,8 +44,8 @@ export const SETTINGS_PANES = [
     id: 'model',
     keywords: [
       'ai',
-      'apple intelligence',
       'assistant',
+      'server',
       'ollama',
       'openai',
       'endpoint',

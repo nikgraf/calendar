@@ -1,8 +1,10 @@
-// Solunivo model helper: Foundation Models + SpeechAnalyzer over stdio.
+// Solunivo helper: Apple's frameworks the app needs from Swift (speech,
+// Vision, EventKit, Contacts, MapKit), over stdio. No language model: the
+// Assistant asks its own model or a server (docs/architecture.md).
 //
 // Protocol: newline-delimited JSON, one request per line in, one response
 // per line out. {"id","method","params"} -> {"id","result"} | {"id","error"}.
-// Methods: status | generateJson {schema,prompt} | prepareSpeech {locale} |
+// Methods: ping (the helper still answers) | prepareSpeech {locale} |
 // transcribe {audioBase64,locale} (a recording, read whole: the bench) |
 // speech.start {session,locale} / speech.audio {session,pcmBase64} /
 // speech.read {session} / speech.cut {session,mark} /
@@ -20,7 +22,6 @@
 // Version 2.
 import AVFoundation
 import Foundation
-import FoundationModels
 import Speech
 
 struct Request: Decodable, Sendable {
@@ -114,53 +115,6 @@ func emitError(_ id: Int, _ message: String) {
   emit(["id": id, "error": message])
 }
 
-/// Translates the JSON-schema subset our parsers emit (object / string /
-/// number / boolean / string-enum / array) into a DynamicGenerationSchema.
-func dynamicSchema(name: String, from schema: [String: JSONValue]) throws
-  -> DynamicGenerationSchema
-{
-  let type = schema["type"]?.stringValue ?? "object"
-  if let anyOf = schema["enum"]?.arrayValue {
-    return DynamicGenerationSchema(
-      name: name, anyOf: anyOf.compactMap { $0.stringValue })
-  }
-  switch type {
-  case "string":
-    return DynamicGenerationSchema(type: String.self)
-  case "number", "integer":
-    return DynamicGenerationSchema(type: Double.self)
-  case "boolean":
-    return DynamicGenerationSchema(type: Bool.self)
-  case "array":
-    let items = schema["items"]?.objectValue ?? ["type": .string("string")]
-    // A capped array stops a chatty answer before it overruns the
-    // context; the iOS module honours maxItems too.
-    var maximum: Int?
-    if case .number(let value) = schema["maxItems"] { maximum = Int(value) }
-    return DynamicGenerationSchema(
-      arrayOf: try dynamicSchema(name: "\(name)Item", from: items),
-      maximumElements: maximum)
-  case "object":
-    let required = Set(
-      (schema["required"]?.arrayValue ?? []).compactMap { $0.stringValue })
-    let properties = schema["properties"]?.objectValue ?? [:]
-    // Sorted for deterministic schemas across runs.
-    let props = try properties.sorted { $0.key < $1.key }.map {
-      key, value -> DynamicGenerationSchema.Property in
-      let child = value.objectValue ?? [:]
-      return DynamicGenerationSchema.Property(
-        name: key,
-        description: child["description"]?.stringValue,
-        schema: try dynamicSchema(name: "\(name)_\(key)", from: child),
-        isOptional: !required.contains(key)
-      )
-    }
-    return DynamicGenerationSchema(name: name, properties: props)
-  default:
-    throw HelperError.badRequest("unsupported schema type: \(type)")
-  }
-}
-
 enum HelperError: Error {
   case badRequest(String)
   case unavailable(String)
@@ -170,38 +124,6 @@ enum HelperError: Error {
     case .badRequest(let text): return "badRequest: \(text)"
     case .unavailable(let text): return "unavailable: \(text)"
     }
-  }
-}
-
-func handleStatus(_ id: Int) {
-  switch SystemLanguageModel.default.availability {
-  case .available:
-    emitResult(id, ["status": "ready"])
-  case .unavailable(let reason):
-    emitResult(
-      id, ["detail": String(describing: reason), "status": "unavailable"])
-  @unknown default:
-    emitResult(id, ["status": "unavailable"])
-  }
-}
-
-func handleGenerate(_ id: Int, _ params: [String: JSONValue]) async {
-  guard let prompt = params["prompt"]?.stringValue,
-    let schemaJson = params["schema"]?.objectValue
-  else {
-    emitError(id, HelperError.badRequest("prompt and schema required").message)
-    return
-  }
-  do {
-    let root = try dynamicSchema(name: "Root", from: schemaJson)
-    let schema = try GenerationSchema(root: root, dependencies: [])
-    let session = LanguageModelSession()
-    let response = try await session.respond(
-      to: prompt, schema: schema,
-      options: GenerationOptions(temperature: 0))
-    emitResult(id, ["json": response.content.jsonString])
-  } catch {
-    emitError(id, "generation failed: \(error.localizedDescription)")
   }
 }
 
@@ -470,8 +392,7 @@ func handleLine(_ line: String) {
   }
   Task.detached {
     switch request.method {
-    case "status": handleStatus(request.id)
-    case "generateJson": await handleGenerate(request.id, params)
+    case "ping": emitResult(request.id, ["ok": true])
     case "prepareSpeech": await handlePrepareSpeech(request.id, params)
     case "speech.languages": await handleSpeechLanguages(request.id, params)
     case "transcribe": await handleTranscribe(request.id, params)

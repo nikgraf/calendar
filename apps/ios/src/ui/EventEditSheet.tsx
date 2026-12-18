@@ -1,11 +1,13 @@
 import { sessionSink } from '../assistantSessions.ts';
 import {
+  demoesLesson,
   type EditorConfirmRequest,
   type EditorSeed,
   type EditorSourceKind,
   type EditorView,
   editorTitle,
   openingWords,
+  ownStateOf,
   useLatched,
   useMarkLesson,
   useQuickAddModel,
@@ -52,18 +54,10 @@ import {
   type ModelStatus,
   PARAKEET_BYTES,
   PUBLISHED_MODEL,
-  statusOf,
   tunedReader,
 } from '@calendar/ai';
 import type { AssistantDownload } from '../assistantDownload.ts';
-import {
-  assistantDownload,
-  assistantReader,
-  runAssistantModelAction,
-  useAssistantModelState,
-  useFinder,
-} from '../assistantRuntime.ts';
-import { modelFixture } from '../model.ts';
+import { assistantDownload, runAssistantModelAction, useAssistant } from '../assistantRuntime.ts';
 import { parakeet, useParakeetState } from '../parakeetRuntime.ts';
 import { AssistantBar, type BarDemo, demoHoldsBar } from './assistant/AssistantBar.tsx';
 import { AssistantFlow } from './assistant/AssistantFlow.tsx';
@@ -825,15 +819,13 @@ export function EventEditSheet({
         ? 'event'
         : 'new';
   const lesson = useLessonTry(seed.lesson);
-  const { finder } = useFinder();
-  // The Assistant runs on its own model (`assistantRuntime.ts`), whose state
-  // is known at once; the fixture model (e2e) is always ready, unless a
-  // flow says it is absent.
-  const own = useAssistantModelState();
-  const status: ModelStatus | null =
-    modelFixture && own.kind === 'unsupported' ? 'ready' : statusOf(own);
-  // The Create lesson without the model: its demo, on the real editor.
-  const demo = seed.lesson === 'create' && status !== null && status !== 'ready';
+  // The model the Assistant asks (`assistantRuntime.ts`): its own, whose
+  // state is known at once (the fixture model, e2e, is ready unless a flow
+  // says it is absent), or the server chosen, null until checked.
+  const assistant = useAssistant();
+  const { status } = assistant;
+  const { finder, reader } = assistant.jobs;
+  const demo = demoesLesson(seed.lesson, assistant);
   const editor = useThreadEditor({
     backend: backendClient,
     calendars,
@@ -845,7 +837,7 @@ export function EventEditSheet({
       lesson.done();
       onSaved?.();
     },
-    reader: demo ? demoReader : assistantReader(),
+    reader: demo ? demoReader : reader,
     seed,
     // The lesson's demo answers from a script: nothing of it is the user's.
     sessions: demo ? undefined : sessionSink,
@@ -899,12 +891,7 @@ export function EventEditSheet({
   // The lesson's banner offers the model in the demo; the notice would say it twice.
   const notice =
     status === null || status === 'ready' || demo ? undefined : (
-      <AssistantModelNotice
-        network={download.network()}
-        onAction={runAssistantModelAction}
-        size={download.size()}
-        state={own}
-      />
+      <AssistantModelNotice assistant={assistant} />
     );
 
   // What is said or typed to the Assistant. Here, above both views, so a
@@ -955,7 +942,7 @@ export function EventEditSheet({
     <LessonFrame
       download={download}
       id={seed.lesson}
-      model={demoed ? own : undefined}
+      model={demoed ? ownStateOf(assistant) : undefined}
       onSkip={lesson.open ? () => discard.cancel() : undefined}
     />
   ) : null;

@@ -14,8 +14,8 @@ let infoPlist = URL(fileURLWithPath: #filePath)
 let package = Package(
   name: "solunivo-model-helper",
   // The app needs macOS 27 (LSMinimumSystemVersion in forge.config.cjs), so
-  // the helper's floor is the same: Foundation Models, SpeechAnalyzer and
-  // the rest link normally and no code path is guarded by OS version.
+  // the helper's floor is the same: SpeechAnalyzer, Vision and the rest
+  // link normally and no code path is guarded by OS version.
   // Building needs Xcode 27 (the macOS 27 SDK; `.v27` is swift-tools 6.4).
   platforms: [.macOS(.v27)],
   dependencies: [

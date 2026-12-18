@@ -223,8 +223,19 @@ Download on request, verify size and SHA-256, then load on first use. iOS uses
 llama.rn and releases the model in the background. Mac runs a bundled
 `llama-server` over a private Unix socket, one request at a time.
 
+One choice per device picks the model for all four jobs
+([assistantJobs.ts](../packages/ai/src/assistantJobs.ts)): the app's own, asked
+the tuned prompts (`tunedJobs`), or a model server, Ollama or OpenAI-compatible,
+asked the general prompts the training data is labelled with (`generalJobs`,
+`general*.ts`). Both feed the same readers. [served.ts](../packages/ai/src/served.ts)
+builds the server request and probes the server. The choice and endpoint stay
+on the device, never in the settings document. The key stays encrypted
+(safeStorage on Mac, the Keychain on iPhone) and goes only to its own origin.
+The Mac asks the server from the main process. The iPhone asks it with `fetch`.
+No Apple language model runs.
+
 - **Drafts:** `phraseReader.ts` reads the phrase in context. `said.ts` calculates relative values. `tunedResult.ts` validates the result. Resolve contacts and places against real data. Ask when a choice is unclear. The Form and Assistant edit the same draft.
-- **Find a time:** the model extracts constraints. `findFreeSlots` computes gaps from local busy events, not guests' remote calendars. Before the app model is available, use Apple Intelligence or the Mac user's configured server.
+- **Find a time:** the model extracts constraints. `findFreeSlots` computes gaps from local busy events, not guests' remote calendars. Without the app's model or a chosen server, the finder offers the download.
 - **Capture:** read images with Vision, split long schedules into sections and parse events with the Assistant. Review drafts before saving. Source text becomes notes that Google guests can see.
 - **Dictation:** Apple speech recognition produces live text. Optional Parakeet rereads completed phrases locally. Session logging is opt-in and excludes audio. See [privacy](../PRIVACY.md) and the [model bench](../apps/desktop/e2e/bench/README.md).
 

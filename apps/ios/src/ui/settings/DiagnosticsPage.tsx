@@ -3,15 +3,13 @@ import {
   contactsStatusCopy,
   remindersStatusCopy,
   useAction,
-  useModelAvailability,
 } from '@calendar/app-state';
 import { noticeCopy, sessionCountLabel, sessionExportName, sessionLogCopy } from '@calendar/ai';
 import { Temporal } from '@calendar/core';
 import { Effect } from 'effect';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Alert, Platform, Share } from 'react-native';
+import { Alert, Platform, Share } from 'react-native';
 import { assistantSessions } from '../../assistantSessions.ts';
-import { appleLanguageModel } from '../../appleModel.ts';
 import { speech } from '../../speech.ts';
 import { assistantDownload, useAssistantModelState } from '../../assistantRuntime.ts';
 import {
@@ -22,13 +20,7 @@ import {
 } from '../../crashLog.ts';
 import { readLaunchTimes } from '../../launchTiming.ts';
 import { launchLine, launchTitle, launchTotal } from '../../launchTimes.ts';
-import {
-  availabilityDetails,
-  availabilityGuidance,
-  checkResultLine,
-} from '../../modelAvailabilityCopy.ts';
 import { iosRemindersClient } from '../../remindersClient.ts';
-import { onAppActive } from '../../appActive.ts';
 import { ActionRow, Footer, Row, Section, SettingsPage, SwitchRow } from '../GroupedList.tsx';
 import { IOS_SETTINGS_PATH, useSettingsConnections } from './SettingsContext.tsx';
 
@@ -45,18 +37,12 @@ const confirmDelete = () => {
 };
 
 /**
- * What the device actually reports, read from the device. The quick-add
- * bar hid itself on a phone whose owner had Apple Intelligence switched
- * on, and answering "why" meant downloading the shipped IPA and reading
- * its linked frameworks — this is the cheaper version of that.
+ * What the device actually reports, read from the device: the
+ * Assistant's model, dictation, access, launches and the last errors —
+ * cheaper than reading a shipped build to answer "why".
  */
 export function DiagnosticsPage() {
   const { calendar, contacts, reminders } = useSettingsConnections();
-  // The device's own model, not `languageModel`: under the e2e bundle's
-  // fixture model quick add always reads "ready", and this page is where
-  // the real answer must still show. Same checks and words as the notice.
-  const { availability, checkedAt, lastManualCheck, manualChecking, retry, status } =
-    useModelAvailability(appleLanguageModel, onAppActive);
   const assistant = useAssistantModelState();
   const download = assistantDownload();
   const assistantCopy = noticeCopy(assistant, {
@@ -85,13 +71,6 @@ export function DiagnosticsPage() {
         }
       }
     });
-
-  // Every answer to Check Again is read out, the same one twice included.
-  useEffect(() => {
-    if (lastManualCheck) {
-      AccessibilityInfo.announceForAccessibility(checkResultLine(lastManualCheck));
-    }
-  }, [lastManualCheck]);
 
   useEffect(() => {
     let cancelled = false;
@@ -202,32 +181,6 @@ export function DiagnosticsPage() {
           testID="assistant-sessions-delete"
           title="Delete All…"
           tone="destructive"
-        />
-      </Section>
-      <Section
-        footer={
-          availability ? (
-            <Footer selectable testID="diagnostics-model-details">
-              {availabilityDetails(availability, checkedAt)}
-            </Footer>
-          ) : undefined
-        }
-        header="On-Device Model"
-      >
-        <Row
-          subtitle={availability ? availabilityGuidance(availability) : undefined}
-          subtitleTestID="diagnostics-model-guidance"
-          title="Apple Intelligence"
-          value={status ?? 'checking…'}
-          valueTestID="diagnostics-model"
-        />
-        <ActionRow
-          disabled={manualChecking}
-          onPress={retry}
-          subtitle={lastManualCheck ? checkResultLine(lastManualCheck) : undefined}
-          subtitleTestID="diagnostics-model-check-result"
-          testID="diagnostics-model-recheck"
-          title={manualChecking ? 'Checking…' : 'Check Again'}
         />
       </Section>
       <Section

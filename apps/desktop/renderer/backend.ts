@@ -12,6 +12,7 @@ export type {
   ModelProviderKind,
   ModelProviderView,
   EndpointProbe,
+  ProviderStatusReply,
 } from '../hostRpcs.ts';
 
 declare global {

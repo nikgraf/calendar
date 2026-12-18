@@ -1,7 +1,10 @@
 import { isRecord, Temporal } from '@calendar/core';
 import { CAPTURE_TEXT_MARKER } from './capture.ts';
-import { FIND_TIME_PHRASE_MARKER, type FindTimeParse } from './findTime.ts';
-import { durationMinutesOf, groundBounds, groundDays, windowOf } from './grounding.ts';
+import type { FindTimeParse } from './findTime.ts';
+import { buildGeneralAskPrompt } from './generalAsk.ts';
+import { buildGeneralCapturePrompt } from './generalCapture.ts';
+import { FIND_TIME_PHRASE_MARKER } from './generalFinder.ts';
+import { namedWeekdays, periodOf, periodTimes } from './grounding.ts';
 import type { LanguageModel } from './model.ts';
 import { TextRecognitionError, type ImageInput, type TextRecognizer } from './textRecognition.ts';
 import { TUNED_CAPTURE_LINE } from './tunedCapture.ts';
@@ -32,11 +35,11 @@ import { TUNED_CAPTURE_LINE } from './tunedCapture.ts';
  * - Capture (`Events from a text as JSON.`, no schema): one event per
  *   line of the grammar, a span's day part `+N..+M`, its first and last
  *   day.
- * - A finder sentence (`find 30 min tomorrow morning | Focus`): the title
- *   after the bar and an hour; the finder reads the rest from the words.
- *   Asked as the Assistant's model is (`Free time as JSON.`, no schema),
- *   it answers what the finder's word rules read in the sentence, its
- *   length only where one is said: the same search either way.
+ * - A finder sentence (`find 30 min tomorrow morning | Focus`): a length
+ *   (`30 min`, `2 h`, `an hour`), a day (`today`, `tomorrow`, `this
+ *   week`, `next week`, `+N`), a part of the day or a meal (its bounds),
+ *   weekdays by name, and the title after the bar; a length only where
+ *   one is said.
  * - A question (`Calendar question as JSON.`): `words | when | answer |
  *   calendar` (`lunch sarah | last month | count`), each part copied into
  *   the plan; words without a bar are all words, listed. A follow-up
@@ -45,6 +48,13 @@ import { TUNED_CAPTURE_LINE } from './tunedCapture.ts';
  *   or `change:` in front (`new: | +7`) asks to plan another one like
  *   what was found, or to change it, and the editor's Assistant then
  *   reads the same words as a turn.
+ *
+ * The general prompts a model server is asked (`generalJobs`) are
+ * answered in the same grammar, as a general model answers them: a
+ * phrase's answer is the whole draft, its day written always (the day on
+ * show where the words give none), and a finder answer comes under its
+ * schema. The fixture tells the prompts apart by their first line, or a
+ * general prompt's schema.
  */
 
 const TIME_RANGE = /^(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?$/;
@@ -176,6 +186,25 @@ const withGrammar = (
  * nothing — the grammar line, or one extra (`invite Tom`, `remind 60`,
  * `note: …`, `due +0`, `repeat weekly`).
  */
+/** A first phrase in the grammar: an event, a to-do with `todo:` in front, or a title alone. */
+const firstFixtureAnswer = (phrase: string, today: string): Record<string, unknown> => {
+  const said = phrase.trim().replace(ACT_PREFIX, '');
+  const task = /^todo:\s*/i.test(said);
+  const words = said.replace(/^todo:\s*/i, '');
+  const base = { kind: task ? 'task' : 'event', title: words };
+  return words.includes('|') ? withGrammar(base, words, today) : base;
+};
+
+/** A later turn over the draft it was shown: the grammar line, or extras. */
+const changedFixtureAnswer = (
+  draft: Record<string, unknown>,
+  change: string,
+  today: string,
+): Record<string, unknown> => {
+  const said = change.trim().replace(ACT_PREFIX, '');
+  return said.includes('|') ? withGrammar(draft, said, today) : withExtras(draft, said, today);
+};
+
 const tunedFixtureAnswer = (prompt: string): Record<string, unknown> => {
   const today = TUNED_TODAY.exec(prompt)?.[1];
   if (today === undefined) {
@@ -183,42 +212,100 @@ const tunedFixtureAnswer = (prompt: string): Record<string, unknown> => {
   }
   const draftLine = /^Draft: (.*)$/m.exec(prompt)?.[1];
   if (draftLine === undefined) {
-    const phrase = textAfter(prompt, 'Phrase: ').trim().replace(ACT_PREFIX, '');
-    const task = /^todo:\s*/i.test(phrase);
-    const words = phrase.replace(/^todo:\s*/i, '');
-    const base = { kind: task ? 'task' : 'event', title: words };
-    return words.includes('|') ? withGrammar(base, words, today) : base;
+    return firstFixtureAnswer(textAfter(prompt, 'Phrase: '), today);
   }
   // The draft's days stay unwritten unless the turn gives one: the code keeps them, and moves a
   // last day with the first, as it does for the trained model.
   const parsed: unknown = JSON.parse(draftLine);
   const { date: _shown, endDate: _last, ...draft } = isRecord(parsed) ? parsed : {};
-  const change = textAfter(prompt, 'Now: ').trim().replace(ACT_PREFIX, '');
-  return change.includes('|')
-    ? withGrammar(draft, change, today)
-    : withExtras(draft, change, today);
+  return changedFixtureAnswer(draft, textAfter(prompt, 'Now: '), today);
 };
 
-/** The Assistant's model's finder prompt (`tunedFinder.ts`), answered with what the word rules read. */
-const tunedFinderAnswer = (prompt: string): FindTimeParse => {
-  const today = TUNED_TODAY.exec(prompt)?.[1];
+/**
+ * A general phrase prompt (`generalPhrase.ts`), answered as a general
+ * model answers it: the whole draft, its day written always, the day on
+ * show where the words give none.
+ */
+const generalPhraseFixtureAnswer = (prompt: string): Record<string, unknown> => {
+  const today = /Today is (\d{4}-\d{2}-\d{2})/.exec(prompt)?.[1];
+  if (today === undefined) {
+    throw new Error('fixture model: the general phrase prompt names no day as today');
+  }
+  const draftLine = /^Draft: (.*)$/m.exec(prompt)?.[1];
+  if (draftLine === undefined) {
+    const onShow = /No day said means (\d{4}-\d{2}-\d{2})\./.exec(prompt)?.[1] ?? today;
+    const answer = firstFixtureAnswer(textAfter(prompt, 'Phrase: '), today);
+    return { date: onShow, nothingToSchedule: false, ...answer };
+  }
+  const parsed: unknown = JSON.parse(draftLine);
+  const draft = isRecord(parsed) ? parsed : {};
+  const change = /^Now: (.*)$/m.exec(prompt)?.[1] ?? '';
+  return { nothingToSchedule: false, ...changedFixtureAnswer(draft, change, today) };
+};
+
+const LENGTH = /\b(\d+)\s*(min|h)\b|\b(an hour)\b/i;
+
+const span = (start: Temporal.PlainDate, end: Temporal.PlainDate) => ({
+  windowEndDate: end.toString(),
+  windowStartDate: start.toString(),
+});
+
+/** The window a finder sentence names: a day, this week or next, from `today`. */
+const finderWindow = (
+  words: string,
+  today: string,
+): Pick<FindTimeParse, 'windowEndDate' | 'windowStartDate'> => {
+  const day = Temporal.PlainDate.from(today);
+  const sunday = day.add({ days: 7 - day.dayOfWeek });
+  const offset = /(?:^|\s)\+(\d+)\b/.exec(words)?.[1];
+  if (/\bnext week\b/i.test(words)) {
+    return span(sunday.add({ days: 1 }), sunday.add({ days: 7 }));
+  }
+  if (/\bthis week\b/i.test(words)) {
+    return span(day, sunday);
+  }
+  if (/\btomorrow\b/i.test(words)) {
+    return span(day.add({ days: 1 }), day.add({ days: 1 }));
+  }
+  if (/\btoday\b/i.test(words)) {
+    return span(day, day);
+  }
+  return offset === undefined
+    ? {}
+    : span(day.add({ days: Number(offset) }), day.add({ days: Number(offset) }));
+};
+
+/** A finder sentence in the fixture's grammar, as a model reads it: only what it says. */
+const finderFixtureAnswer = (phrase: string, today: string): FindTimeParse => {
+  const [words = '', title] = phrase.split('|').map((part) => part.trim());
+  const length = LENGTH.exec(words);
+  const durationMinutes =
+    length === null
+      ? undefined
+      : length[3] === undefined
+        ? Number(length[1]) * (length[2]?.toLowerCase() === 'h' ? 60 : 1)
+        : 60;
+  const period = periodOf(words);
+  const bounds = period === undefined ? undefined : periodTimes(period);
+  const daysOfWeek = namedWeekdays(words);
+  return {
+    ...(daysOfWeek.length === 0 ? {} : { daysOfWeek }),
+    ...(durationMinutes === undefined ? {} : { durationMinutes }),
+    ...(bounds === undefined
+      ? {}
+      : { earliestTime: bounds.earliestTime, latestTime: bounds.latestTime }),
+    ...(title ? { title } : {}),
+    ...finderWindow(words, today),
+  };
+};
+
+/** Find a time's prompt, the Assistant's (`Free time as JSON.`) or a general model's: its today. */
+const finderToday = (prompt: string): string => {
+  const today = TUNED_TODAY.exec(prompt)?.[1] ?? /^Today is (\d{4}-\d{2}-\d{2})/m.exec(prompt)?.[1];
   if (today === undefined) {
     throw new Error('fixture model: the finder prompt names no day as today');
   }
-  const phrase = textAfter(prompt, FIND_TIME_PHRASE_MARKER).trim();
-  const title = phrase.split('|')[1]?.trim();
-  const durationMinutes = durationMinutesOf(phrase);
-  const window = windowOf(phrase, today);
-  const { earliestTime, latestTime } = groundBounds({}, phrase);
-  const daysOfWeek = groundDays(undefined, phrase);
-  return {
-    ...(daysOfWeek === undefined ? {} : { daysOfWeek }),
-    ...(durationMinutes === undefined ? {} : { durationMinutes }),
-    ...(earliestTime === undefined ? {} : { earliestTime }),
-    ...(latestTime === undefined ? {} : { latestTime }),
-    ...(title ? { title } : {}),
-    ...window,
-  };
+  return today;
 };
 
 /** A capture line's day part: `+N`, a whole date, or a span `+N..+M` with its last day. */
@@ -233,11 +320,12 @@ const capturedDays = (when: string, today: string): { date?: string; endDate?: s
 };
 
 /**
- * The Assistant's model's capture prompt (`tunedCapture.ts`), answered as
+ * A capture prompt, the Assistant's (`tunedCapture.ts`) or a general
+ * model's (`generalCapture.ts`, which lists the days too), answered as
  * the trained model writes it: one event per line of the grammar, its day
  * as a whole date, a span's last day after `..` (`+1..+3`).
  */
-const tunedCaptureFixtureAnswer = (prompt: string): Record<string, unknown> => {
+const captureFixtureAnswer = (prompt: string): Record<string, unknown> => {
   const today = TUNED_TODAY.exec(prompt)?.[1];
   if (today === undefined) {
     throw new Error('fixture model: the capture prompt names no day as today');
@@ -265,10 +353,13 @@ const tunedCaptureFixtureAnswer = (prompt: string): Record<string, unknown> => {
   return { events };
 };
 
-/** The Assistant's model's question prompt (`tunedAsk.ts`), answered with the parts the grammar names. */
-const tunedAskFixtureAnswer = (prompt: string): Record<string, unknown> => {
-  const shown = /^Plan: (.*)$/m.exec(prompt)?.[1];
-  const question = (/^Now: (.*)$/m.exec(prompt)?.[1] ?? textAfter(prompt, 'Question: ')).trim();
+/**
+ * A question prompt, the Assistant's (`tunedAsk.ts`) or a general
+ * model's (`generalAsk.ts`), answered with the parts the grammar names.
+ */
+const askFixtureAnswer = (prompt: string): Record<string, unknown> => {
+  const shown = /^(?:Plan|Its plan): (.*)$/m.exec(prompt)?.[1];
+  const question = (/^(?:Now|Follow-up|Question): (.*)$/m.exec(prompt)?.[1] ?? '').trim();
   if (/^nothing\b/i.test(question)) {
     return { nothingToFind: true };
   }
@@ -293,25 +384,41 @@ const tunedAskFixtureAnswer = (prompt: string): Record<string, unknown> => {
   };
 };
 
+/** The first line of a general prompt that is asked without a schema. */
+const firstLine = (prompt: string): string => prompt.slice(0, prompt.indexOf('\n'));
+const GENERAL_ASK_LINE = firstLine(buildGeneralAskPrompt({ question: '' }));
+const GENERAL_CAPTURE_LINE = firstLine(
+  buildGeneralCapturePrompt({ referenceDate: '2026-01-01', text: '' }),
+);
+
+/** A prompt asked without a schema: the tuned ones, and a general question or capture. */
+const unschemaAnswer = (prompt: string): unknown => {
+  if (prompt.startsWith('Calendar entry as JSON')) {
+    return tunedFixtureAnswer(prompt);
+  }
+  if (prompt.startsWith('Free time as JSON.')) {
+    return finderFixtureAnswer(textAfter(prompt, FIND_TIME_PHRASE_MARKER), finderToday(prompt));
+  }
+  if (prompt.startsWith('Calendar question as JSON.') || prompt.startsWith(GENERAL_ASK_LINE)) {
+    return askFixtureAnswer(prompt);
+  }
+  if (prompt.startsWith(TUNED_CAPTURE_LINE) || prompt.startsWith(GENERAL_CAPTURE_LINE)) {
+    return captureFixtureAnswer(prompt);
+  }
+  throw new Error('fixture model: unsupported prompt');
+};
+
 export const makeFixtureLanguageModel = (): LanguageModel => ({
   generateJson: async ({ jsonSchema, prompt }) => {
-    // The tuned path asks without a schema.
-    if (jsonSchema === undefined && prompt.startsWith('Calendar entry as JSON')) {
-      return tunedFixtureAnswer(prompt);
-    }
-    if (jsonSchema === undefined && prompt.startsWith('Free time as JSON.')) {
-      return tunedFinderAnswer(prompt);
-    }
-    if (jsonSchema === undefined && prompt.startsWith('Calendar question as JSON.')) {
-      return tunedAskFixtureAnswer(prompt);
-    }
-    if (jsonSchema === undefined && prompt.startsWith(TUNED_CAPTURE_LINE)) {
-      return tunedCaptureFixtureAnswer(prompt);
+    if (jsonSchema === undefined) {
+      return unschemaAnswer(prompt);
     }
     const properties = isRecord(jsonSchema) ? jsonSchema.properties : undefined;
     if (isRecord(properties) && 'windowStartDate' in properties) {
-      const title = textAfter(prompt, FIND_TIME_PHRASE_MARKER).split('|')[1]?.trim();
-      return { durationMinutes: 60, ...(title ? { title } : {}) } satisfies FindTimeParse;
+      return finderFixtureAnswer(textAfter(prompt, FIND_TIME_PHRASE_MARKER), finderToday(prompt));
+    }
+    if (isRecord(properties) && 'nothingToSchedule' in properties) {
+      return generalPhraseFixtureAnswer(prompt);
     }
     throw new Error('fixture model: unsupported schema');
   },

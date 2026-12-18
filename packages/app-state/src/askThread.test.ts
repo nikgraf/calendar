@@ -1,4 +1,4 @@
-import { makeFixtureLanguageModel } from '@calendar/ai';
+import { makeFixtureLanguageModel, tunedJobs } from '@calendar/ai';
 import {
   type AskAnswer,
   type AskResult,
@@ -64,6 +64,7 @@ const storeOf = (stored: {
 });
 
 const inputWith = (asked: Array<{ answer: AskAnswer; query: SearchQuery }>): AskInput => ({
+  ask: tunedJobs(makeFixtureLanguageModel()).ask,
   backend: {
     ask: ({ answer, query }) =>
       Effect.sync(() => {
@@ -73,7 +74,6 @@ const inputWith = (asked: Array<{ answer: AskAnswer; query: SearchQuery }>): Ask
     ...storeOf({}),
   },
   calendars: [],
-  model: makeFixtureLanguageModel(),
   taskLists: [],
   timeZone: 'Europe/Vienna',
   today: '2026-12-04',

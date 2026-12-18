@@ -108,7 +108,7 @@ const privacyPoints = [
     title: 'Hide it from screen shares',
   },
   {
-    body: "Quick add, find a time, capture and Ask your calendar run on a model of their own, on the iPhone and the Mac; dictation runs on Apple's on-device models. Nothing is uploaded for them unless you point the Mac at a model server you choose.",
+    body: "Quick add, find a time, capture and Ask your calendar run on a model of their own, on the iPhone and the Mac; dictation runs on Apple's on-device speech recognition. Nothing is uploaded for them unless you point the app at a model server you choose.",
     title: 'AI on the device',
   },
 ];
@@ -155,8 +155,8 @@ export function HomePage() {
               ))}
             </ul>
             <p className="m-0 text-sm text-ink-secondary">
-              On the device. Until the Assistant’s model is downloaded, find a time on the Mac can
-              ask a model server of your own instead.
+              On the device, or on a model server of your own if you choose one, on the iPhone and
+              the Mac.
             </p>
           </div>
           <div className="flex min-w-0 flex-[1_1_380px] justify-center">
