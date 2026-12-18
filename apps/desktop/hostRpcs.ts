@@ -39,7 +39,8 @@ export const SystemColors = Schema.Struct({
   accent: text,
   focusRing: Schema.Struct({ dark: text, light: text }),
 });
-export const ModelProviderKind = Schema.Literals(['apple', 'ollama', 'openai']);
+/** Which model the Assistant asks: its own, or a server (electron/modelProvider.ts). */
+export const ModelProviderKind = Schema.Literals(['ollama', 'openai', 'own']);
 export const ModelProviderView = Schema.Struct({
   baseUrl: text,
   hasApiKey: flag,
@@ -183,7 +184,12 @@ export const HostRpcs = RpcGroup.make(
   Rpc.make('agentsUpdate', {
     error,
     payload: {
-      changes: Schema.Struct({ name: optionalText, policy: Schema.optionalKey(AgentPolicy) }),
+      /** `base`: the copy `policy` was edited from, so only that edit is saved. */
+      changes: Schema.Struct({
+        base: Schema.optionalKey(AgentPolicy),
+        name: optionalText,
+        policy: Schema.optionalKey(AgentPolicy),
+      }),
       id: text,
     },
     success: Schema.NullOr(agent),
@@ -207,9 +213,11 @@ export const HostRpcs = RpcGroup.make(
   }),
   Rpc.make('contactsStatus', { error, success: text }),
   Rpc.make('logError', { error, payload: { text } }),
+  // Asks the chosen server. No schema is a question whose prompt spells
+  // the answer out (Ask, capture); `think`: it may reason first (find a time).
   Rpc.make('modelGenerate', {
     error,
-    payload: { prompt: text, schema: Schema.JsonObject, think: flag },
+    payload: { prompt: text, schema: Schema.optional(Schema.JsonObject), think: flag },
     success: generated,
   }),
   Rpc.make('modelHelperStatus', { error, success: Schema.Struct({ helper: flag }) }),

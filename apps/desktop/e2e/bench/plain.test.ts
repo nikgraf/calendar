@@ -1,13 +1,12 @@
+import {
+  buildGeneralChangePrompt,
+  buildGeneralPhrasePrompt,
+  GENERAL_PHRASE_SCHEMA,
+  generalPhraseSchema,
+} from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import type { BenchDraft } from './check.ts';
-import {
-  buildPlainPrompt,
-  buildPlainRefinePrompt,
-  PLAIN_JSON_SCHEMA,
-  plainResult,
-  plainSchema,
-  plainState,
-} from './plain.ts';
+import { plainResult, plainState } from './plain.ts';
 
 // A Tuesday; the tests only ever compare against it.
 const TODAY = '2026-11-10';
@@ -441,9 +440,9 @@ describe('plainResult, a change to a draft of several days', () => {
   });
 });
 
-describe('the plain prompts', () => {
+describe('the general phrase prompts', () => {
   it('give the phrase, today and the conventions', () => {
-    const prompt = buildPlainPrompt({
+    const prompt = buildGeneralPhrasePrompt({
       phrase: 'Dinner Friday',
       referenceDate: TODAY,
       timeZone: 'Europe/Vienna',
@@ -475,7 +474,7 @@ describe('the plain prompts', () => {
       repeat: { byDay: ['2TU'], freq: 'monthly' },
       title: 'Dinner',
     });
-    const prompt = buildPlainRefinePrompt({
+    const prompt = buildGeneralChangePrompt({
       earlier: ['Dinner tonight'],
       referenceDate: TODAY,
       state: state!,
@@ -489,12 +488,12 @@ describe('the plain prompts', () => {
 
   it('state the calendars and lists only where a turn has some to choose from', () => {
     const turn = { phrase: 'Dinner Friday', referenceDate: TODAY, timeZone: 'Europe/Vienna' };
-    const plain = buildPlainPrompt(turn);
+    const plain = buildGeneralPhrasePrompt(turn);
     // No names, or no choice of them: the prompt the labels so far were made with, to the byte.
-    expect(buildPlainPrompt({ ...turn, calendars: [], lists: ['Reminders'] })).toBe(plain);
+    expect(buildGeneralPhrasePrompt({ ...turn, calendars: [], lists: ['Reminders'] })).toBe(plain);
     expect(plain).not.toContain('- calendar:');
     expect(plain).not.toContain('- list:');
-    const named = buildPlainPrompt({
+    const named = buildGeneralPhrasePrompt({
       ...turn,
       calendars: ['Work', 'Family'],
       lists: ['Reminders', 'Shopping'],
@@ -506,7 +505,9 @@ describe('the plain prompts', () => {
     expect(named.split('\n').filter((line) => !/^- (?:calendar|list): /u.test(line))).toEqual(
       plain.split('\n'),
     );
-    expect(buildPlainPrompt({ ...turn, calendars: ['Work', 'Family'] })).not.toContain('- list:');
+    expect(buildGeneralPhrasePrompt({ ...turn, calendars: ['Work', 'Family'] })).not.toContain(
+      '- list:',
+    );
   });
 
   it('tell a change what names said now do, and only where there are names', () => {
@@ -518,9 +519,9 @@ describe('the plain prompts', () => {
       timeZone: 'Europe/Vienna',
       utterance: 'put it in Family',
     };
-    const plain = buildPlainRefinePrompt(turn);
+    const plain = buildGeneralChangePrompt(turn);
     expect(plain).not.toContain('calendar and list');
-    const named = buildPlainRefinePrompt({ ...turn, calendars: ['Work', 'Family'] });
+    const named = buildGeneralChangePrompt({ ...turn, calendars: ['Work', 'Family'] });
     expect(named).toContain('- calendar: the user\'s calendars are ["Work","Family"].');
     expect(named).toContain('- calendar and list: only for words said now');
     expect(named.split('\n').filter((line) => !/^- calendar(?: and list)?: /u.test(line))).toEqual(
@@ -536,33 +537,37 @@ describe('the plain prompts', () => {
       timeZone: 'Europe/Vienna',
       utterance: 'the same again next week',
     };
-    const again = buildPlainRefinePrompt({ ...turn, earlier: [] });
+    const again = buildGeneralChangePrompt({ ...turn, earlier: [] });
     expect(again).toContain('- Nothing was said before: the draft is an entry');
     expect(again).toContain('Said before: []');
     // A thread's own later turn is asked as it always was.
-    expect(buildPlainRefinePrompt({ ...turn, earlier: ['Dinner'] })).not.toContain(
+    expect(buildGeneralChangePrompt({ ...turn, earlier: ['Dinner'] })).not.toContain(
       'Nothing was said before',
     );
     // A copy waiting on today names the entry's day, which a stretch counts from.
     expect(again).not.toContain('The draft is a copy of an entry on');
-    const copy = buildPlainRefinePrompt({ ...turn, earlier: [], entryDate: '2026-11-03' });
+    const copy = buildGeneralChangePrompt({ ...turn, earlier: [], entryDate: '2026-11-03' });
     expect(copy).toContain(
       '- The draft is a copy of an entry on 2026-11-03, put on today until it is given a day of its own: a stretch said of the entry ("two weeks after that", "a month later") counts from 2026-11-03.',
     );
   });
 
   it('ask for a calendar or a list among the names shown, and for neither without them', () => {
-    expect(plainSchema({})).toBe(PLAIN_JSON_SCHEMA);
-    expect(plainSchema({ calendars: ['Work'], lists: [] })).toBe(PLAIN_JSON_SCHEMA);
-    expect(plainSchema({ calendars: ['Work', 'Family'], lists: ['Reminders'] })).toMatchObject({
+    expect(generalPhraseSchema({})).toBe(GENERAL_PHRASE_SCHEMA);
+    expect(generalPhraseSchema({ calendars: ['Work'], lists: [] })).toBe(GENERAL_PHRASE_SCHEMA);
+    expect(
+      generalPhraseSchema({ calendars: ['Work', 'Family'], lists: ['Reminders'] }),
+    ).toMatchObject({
       properties: {
         calendar: { enum: ['Work', 'Family'], type: 'string' },
         title: { type: 'string' },
       },
       required: ['kind', 'nothingToSchedule', 'title'],
     });
-    expect(plainSchema({ calendars: ['Work', 'Family'] })).not.toHaveProperty('properties.list');
-    expect(plainSchema({ lists: ['Reminders', 'Shopping'] })).toMatchObject({
+    expect(generalPhraseSchema({ calendars: ['Work', 'Family'] })).not.toHaveProperty(
+      'properties.list',
+    );
+    expect(generalPhraseSchema({ lists: ['Reminders', 'Shopping'] })).toMatchObject({
       properties: { list: { enum: ['Reminders', 'Shopping'], type: 'string' } },
     });
   });

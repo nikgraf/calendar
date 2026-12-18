@@ -4,6 +4,7 @@ import {
   calendarOverride,
   cliExample,
   mcpConfigSnippet,
+  rebasePolicy,
   taskListOverride,
   withCalendarLevel,
   withTaskListLevel,
@@ -34,6 +35,45 @@ describe('editing a grant', () => {
     const granted = withTaskListLevel(EMPTY_POLICY, inbox, 'ask');
     expect(taskListOverride(granted, inbox)).toBe('ask');
     expect(taskListLevel(withTaskListLevel(granted, inbox, undefined), inbox)).toBe('none');
+  });
+});
+
+describe('an edit made from an older copy of the grant', () => {
+  const trip = { accountId: 'a', calendarId: 'trip' };
+  const old = { ...EMPTY_POLICY, calendarDefault: 'ask' as const };
+  // What the store holds by now: an approval gave the agent its new calendar.
+  const stored = withCalendarLevel(old, trip, 'write');
+
+  it('keeps the grant it never saw, whatever it changed', () => {
+    expect(rebasePolicy(old, { ...old, contacts: true }, stored)).toEqual({
+      ...stored,
+      contacts: true,
+    });
+    const work = withCalendarLevel(old, { accountId: 'a', calendarId: 'work' }, 'read');
+    expect(rebasePolicy(old, work, stored).calendars).toEqual([
+      { ...trip, level: 'write' },
+      { accountId: 'a', calendarId: 'work', level: 'read' },
+    ]);
+    expect(rebasePolicy(old, withTaskListLevel(old, inbox, 'read'), stored)).toEqual(
+      withTaskListLevel(stored, inbox, 'read'),
+    );
+  });
+
+  it('takes what it changed, a removed override and a narrowed default included', () => {
+    expect(rebasePolicy(stored, withCalendarLevel(stored, trip, undefined), stored)).toEqual(old);
+    expect(rebasePolicy(old, { ...old, calendarDefault: 'none' }, stored)).toEqual({
+      ...stored,
+      calendarDefault: 'none',
+    });
+    const listed = withTaskListLevel(stored, inbox, 'ask');
+    expect(rebasePolicy(listed, withTaskListLevel(listed, inbox, undefined), listed)).toEqual(
+      stored,
+    );
+  });
+
+  it('leaves alone what it did not change, even where the store moved on', () => {
+    const guarded = { ...stored, guests: 'ask' as const, taskListDefault: 'read' as const };
+    expect(rebasePolicy(old, old, guarded)).toEqual(guarded);
   });
 });
 

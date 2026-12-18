@@ -41,8 +41,10 @@ export const makeHostBridge = (client: Client) => ({
   agentsRemove: (id: string) => run(client.agentsRemove({ id })),
   agentsRotate: (id: string) => run(client.agentsRotate({ id })),
   agentsState: () => run(client.agentsState()),
-  agentsUpdate: async (id: string, changes: { name?: string; policy?: AgentPolicy }) =>
-    (await run(client.agentsUpdate({ changes, id }))) ?? undefined,
+  agentsUpdate: async (
+    id: string,
+    changes: { base?: AgentPolicy; name?: string; policy?: AgentPolicy },
+  ) => (await run(client.agentsUpdate({ changes, id }))) ?? undefined,
   appleCalendarOpen: (eventId?: string, originalStartUtc?: number) =>
     run(client.appleCalendarOpen({ eventId, originalStartUtc })),
   appleCalendarStatus: () => run(client.appleCalendarStatus()),
@@ -57,8 +59,9 @@ export const makeHostBridge = (client: Client) => ({
   logError: (text: string) => send(client.logError({ text })),
   modelGenerate: (schema: unknown, prompt: string, think: boolean) =>
     Effect.runPromise(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.JsonObject)(schema), (json) =>
-        client.modelGenerate({ prompt, schema: json, think }),
+      Effect.flatMap(
+        Schema.decodeUnknownEffect(Schema.UndefinedOr(Schema.JsonObject))(schema),
+        (json) => client.modelGenerate({ prompt, schema: json, think }),
       ),
     ),
   modelHelperStatus: () => run(client.modelHelperStatus()),

@@ -59,6 +59,12 @@ These choices still shape Solunivo. For how they work, see the
   made by Claude and Codex outside T3. Rejected: a settle script in T3, which
   would repeat its checks. Open: T3 also deletes ignored files, so training
   runs have to be copied out first.
+- **Checked native fingerprints** (2026-12-13, #466). Take the fingerprint from
+  one script that fails when a source is missing. Expo's own command hides a
+  failed autolinking or config step and prints a different hash, so a native
+  change could ship as an over-the-air update. Stop instead of building, since
+  the cause stays until someone fixes it and each push would use up a build.
+  Counting sources instead was rejected: it misses half of the failures.
 - **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
   pinned to a commit; Dependabot moves the pins in one PR after two days.
   Knip config hints fail the gate. A production publish stops when GitHub
@@ -235,8 +241,15 @@ These choices still shape Solunivo. For how they work, see the
 - **Model and code** (2026-12-08, #307, #407, #416, #421). The Assistant's
   on-device model interprets the request. Code reads the calendar, calculates
   dates and checks the result. Ask acts on one entry at a time and doesn't
-  copy guests. Only Find a Time can fall back to Apple or a configured model
-  server on Mac.
+  copy guests.
+- **Own model or a model server** (2026-12-08, #429). One choice per device,
+  on Mac and iPhone, covers all four Assistant jobs: the app's own model by
+  default, or Ollama or an OpenAI-compatible server asked the general prompts
+  the training data uses. Apple's language model is no longer used. Its speech
+  recognition and Vision stay, and replacing them is not planned. The choice
+  and key stay on the device, and the key goes only to its server. Rejected: a
+  choice per job, Apple's model as a fallback, the tuned prompts on a server.
+  Open: Ollama's context per model.
 - **Image capture** (2026-12-08, #424, #426). Read text with Vision first.
   This worked on 17 of 22 examples, versus 10 with the image alone. Use an
   explicit year only when the source gives it with the date.
@@ -290,6 +303,15 @@ These choices still shape Solunivo. For how they work, see the
   agent can skip. `list_tasks` adds open undated tasks only with
   `includeUndated`, and `create_task` takes no `dueDate`. Open: `search` and
   the app's own find a time still read such a calendar as empty.
+- **Agents create calendars** (2026-12-09, #432). `create_calendar` always asks
+  in the app, whatever the grant: it is the one write that widens a grant.
+  Approving gives the agent write access to the new calendar, so the events
+  that follow don't each need a question. It works only in an account where
+  the agent can already write. Grant changes apply to the saved grant in one
+  transaction, so an approval and a Settings edit can't undo each other.
+  Rejected: a "may create calendars" switch, and leaving the new calendar at
+  the agent's default level. Open: renaming or deleting a calendar, and the
+  time zone Google gives a new calendar.
 
 ## Brand and website
 

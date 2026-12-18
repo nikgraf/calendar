@@ -10,8 +10,7 @@ import {
 import { MenuView } from '@expo/ui/community/menu';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useAssistantModelState } from '../assistantRuntime.ts';
-import { modelFixture } from '../model.ts';
+import { useAssistant } from '../assistantRuntime.ts';
 import { useOnboardingEnabled } from '../onboarding.ts';
 import { useEditorHost } from './EditorHost.tsx';
 import { Glyph } from './GroupedList.tsx';
@@ -55,13 +54,14 @@ export function GettingStartedCard({ timeZone }: { timeZone: string }) {
   const update = useUpdateOnboarding();
   // Null until read: the empty fallback would draw "Add your accounts" for a beat.
   const accountCount = useAccountCount();
-  // The Create row says where the Assistant's model stands until it is
-  // ready (the fixture model always is): the download shows here, not in an alert.
-  const model = useAssistantModelState();
+  // The Create row says where the Assistant's own model stands until it
+  // is ready (the fixture model always is): the download shows here, not
+  // in an alert. Not while a model server is chosen: nothing to download.
+  const assistant = useAssistant();
   const createNote =
-    modelFixture && model.kind === 'unsupported'
+    assistant.kind !== 'own' || assistant.state === undefined || assistant.status === 'ready'
       ? undefined
-      : createRowNote(model, { device: 'iPhone' });
+      : createRowNote(assistant.state, { device: 'iPhone' });
   if (!enabled || state === null || !cardVisible(state) || accountCount === null) {
     return null;
   }

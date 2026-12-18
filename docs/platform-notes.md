@@ -75,7 +75,7 @@ app can read the mode, not set it.
 
 - **Assistant:** serialize requests on each llama.rn context. Concurrent calls fail with “Context is busy.” `stopCompletion()` signals cancellation, not completion. Strip template and reasoning text before parsing JSON. Measure reused tokens with `tokens_evaluated − prompt_n`, not `cache_n`.
 - **Performance:** recurrent models can reread the whole prompt. The simulator runs llama.rn without Metal. Measure on a phone before drawing conclusions. Use the [bench](../apps/desktop/e2e/bench/README.md).
-- **Apple fallback:** check Apple Intelligence and the system and Siri languages. Call `getModelInfo` with both optional arguments and read `availability`. Join only the text parts of `generateText().content`. Do not send a synthetic warm-up prompt. A timeout does not cancel native generation. Mac and iPhone can give different results.
+- **A model server from the iPhone:** App Transport Security allows plain http only on the local network (`.local` names, IP addresses, unqualified hosts). A server elsewhere needs https, as Settings → Assistant says. The first request to a host on the network asks for Local Network access (`NSLocalNetworkUsageDescription`). The simulator never asks and reaches the Mac at `localhost`.
 
 ## Electron
 

@@ -14,7 +14,6 @@ import { LocationsSection } from './LocationsSection.tsx';
 import { MirrorsSection } from './MirrorsSection.tsx';
 import { AssistantSessionsSection } from './AssistantSessionsSection.tsx';
 import { AssistantModelSection } from './AssistantModelSection.tsx';
-import { ModelSection } from './ModelSection.tsx';
 import { PrivacySection } from './PrivacySection.tsx';
 import { RemindersSection } from './RemindersSection.tsx';
 import { SettingsCodeSection } from './settingsCode/SettingsCodeSection.tsx';
@@ -74,7 +73,6 @@ const PANE_CONTENT: Record<SettingsPaneId, ReactNode> = {
     <>
       <AssistantModelSection />
       <AssistantSessionsSection />
-      <ModelSection />
     </>
   ),
   notifications: (

@@ -11,8 +11,7 @@ import { COMPOUND_NUMBER, LENGTH_WORD, NUMBER_WORD, quantityOf } from './groundi
  * Read by the code alone, with no field in the model's schema: an offset
  * is a small grammar, and a note is the phrase's own words, which a
  * model would only reword or invent ("unknown"). The clauses then leave
- * the phrase (`rest`), so the model and the grounding see the event
- * alone — a title never carries "remind me 30 minutes before", the to-do
+ * the phrase (`rest`), so the model sees the event alone — a title never carries "remind me 30 minutes before", the to-do
  * cue is not read in a notification ("remind me … before" is one,
  * "remind me to call the bank" is not), and "15 minutes before" is not
  * the event's length. A turn that says nothing else ("notify me 15
@@ -39,7 +38,7 @@ export interface ReminderChange {
 export interface PhraseExtras {
   readonly notes?: NotesChange | undefined;
   readonly reminders?: ReminderChange | undefined;
-  /** The phrase without the clauses read here: what the model and the grounding get. */
+  /** The phrase without the clauses read here: what the model gets. */
   readonly rest: string;
 }
 

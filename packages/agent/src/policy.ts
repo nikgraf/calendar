@@ -38,9 +38,10 @@ export const TaskListGrant = Schema.Struct({
 export type TaskListGrant = typeof TaskListGrant.Type;
 
 /**
- * One agent's grant. Device-local and managed only in the app's Settings
- * UI: it is never part of SettingsDocument, so editing the watched
- * settings file cannot widen it.
+ * One agent's grant. Device-local and managed in the app's Settings UI;
+ * the one change from elsewhere is the write entry an approved
+ * `create_calendar` adds for its new calendar. It is never part of
+ * SettingsDocument, so editing the watched settings file cannot widen it.
  */
 export const AgentPolicy = Schema.Struct({
   /** Level of every calendar without an entry in `calendars`. */
