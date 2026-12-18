@@ -235,8 +235,15 @@ These choices still shape Solunivo. For how they work, see the
 - **Model and code** (2026-12-08, #307, #407, #416, #421). The Assistant's
   on-device model interprets the request. Code reads the calendar, calculates
   dates and checks the result. Ask acts on one entry at a time and doesn't
-  copy guests. Only Find a Time can fall back to Apple or a configured model
-  server on Mac.
+  copy guests.
+- **Own model or a model server** (2026-12-08, #429). One choice per device,
+  on Mac and iPhone, covers all four Assistant jobs: the app's own model by
+  default, or Ollama or an OpenAI-compatible server asked the general prompts
+  the training data uses. Apple's language model is no longer used. Its speech
+  recognition and Vision stay, and replacing them is not planned. The choice
+  and key stay on the device, and the key goes only to its server. Rejected: a
+  choice per job, Apple's model as a fallback, the tuned prompts on a server.
+  Open: Ollama's context per model.
 - **Image capture** (2026-12-08, #424, #426). Read text with Vision first.
   This worked on 17 of 22 examples, versus 10 with the image alone. Use an
   explicit year only when the source gives it with the date.

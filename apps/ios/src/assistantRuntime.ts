@@ -1,17 +1,26 @@
 import {
+  askServed,
+  type AssistantJobs,
   type AssistantModelManifest,
   type AssistantModelState,
   assistantModelManifest,
-  type FinderReader,
+  generalJobs,
   type LanguageModel,
+  ModelUnavailableError,
   type ModelStatus,
-  type PhraseReader,
-  rulesFinder,
+  probeServed,
+  servedStatusOf,
   statusOf,
   storedFileName,
-  tunedFinder,
-  tunedReader,
+  tunedJobs,
 } from '@calendar/ai';
+import {
+  type Assistant,
+  assistantOf,
+  createServerWatch,
+  readingOf,
+  type ServerReading,
+} from '@calendar/app-state';
 import { isRecord } from '@calendar/core';
 import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/solunivo-model-download/index.ts';
@@ -26,15 +35,17 @@ import {
 } from './assistantDownload.ts';
 import { assistantCapture } from './assistantCapture.ts';
 import { type AssistantModel, createAssistantModel } from './assistantModel.ts';
-import { languageModel, modelFixture } from './model.ts';
+import { fixtureModel, modelFixture } from './model.ts';
+import { modelChoice, serverKey, subscribeModelChoice, useModelChoice } from './modelChoice.ts';
 import { loadOpenModelRuntime } from './openModel.ts';
 
 /**
- * The Assistant's model on this device: the download (`assistantDownload`),
- * how the Assistant reads with it (`assistantReader`), and their start
- * at launch. Made once for as long as the JavaScript lives (kept on
- * `globalThis` through a Fast Refresh, as the native transfer's listeners
- * must not be added twice).
+ * The Assistant on this device: its own model's download
+ * (`assistantDownload`), the server chosen instead (`modelChoice.ts`), its
+ * four jobs on each (`useAssistant`), and the start at launch. Made once
+ * for as long as the JavaScript lives (kept on `globalThis` through a
+ * Fast Refresh, as the native transfer's listeners must not be added
+ * twice).
  */
 
 /** Under this much memory an iPhone cannot hold the model beside the app: 8 GB phones report a little less. */
@@ -205,23 +216,73 @@ const depsOf = (): AssistantDownloadDeps => {
   };
 };
 
-/** Find a time on a model: how a sentence is read, and the model whose status says whether it can be now. */
-export interface FinderChoice {
-  readonly finder: FinderReader;
-  readonly model: LanguageModel;
-}
+/**
+ * What the chosen server answers now, as a reading of it (none while the
+ * own model is chosen); the fixture model stands in for any server, ready.
+ */
+const readServer = async (): Promise<ServerReading | undefined> => {
+  const chosen = modelChoice();
+  if (chosen.kind === 'own') {
+    return undefined;
+  }
+  const server = { baseUrl: chosen.baseUrl, kind: chosen.kind, model: chosen.model };
+  if (modelFixture) {
+    return readingOf(server, { status: 'ready' });
+  }
+  try {
+    const probe = await probeServed(server, await serverKey(server.baseUrl), fetch);
+    return readingOf(server, servedStatusOf(server, probe));
+  } catch {
+    return readingOf(server, { problem: 'endpointUnreachable', status: 'unavailable' });
+  }
+};
+
+/**
+ * The server chosen in Settings › Assistant, asked over this iPhone's
+ * fetch. Its status is a check of the server, which every screen then
+ * reads (`take`), and a question that failed checks it again: a server
+ * that stopped answering shows as such everywhere, not only to the job
+ * that asked.
+ */
+const servedModel: LanguageModel = {
+  generateJson: async ({ jsonSchema, prompt, think }) => {
+    const chosen = modelChoice();
+    if (chosen.kind === 'own') {
+      throw ModelUnavailableError.make({ message: 'No model server is chosen.' });
+    }
+    const endpoint = { baseUrl: chosen.baseUrl, kind: chosen.kind, model: chosen.model };
+    try {
+      return await askServed({
+        endpoint,
+        fetch,
+        key: await serverKey(endpoint.baseUrl),
+        prompt,
+        schema: jsonSchema,
+        think: think === true,
+      });
+    } catch (error) {
+      runtime().server.check();
+      throw error;
+    }
+  },
+  status: async () => {
+    const reading = await readServer();
+    runtime().server.take(reading);
+    return reading?.status ?? 'unavailable';
+  },
+};
 
 interface AssistantRuntime {
-  /** What asks the calendar: the Assistant's model, or the fixture model (e2e). */
-  readonly asker: LanguageModel;
-  /** What reads a share: the same model, ready only where the Assistant is (`assistantCaptureModel`). */
-  readonly capture: LanguageModel;
   readonly download: AssistantDownload;
-  /** Find a time on the Assistant's model (or the fixture model, e2e), and with the word rules on Apple's. */
-  readonly finders: { readonly own: FinderChoice; readonly rules: FinderChoice };
+  /**
+   * The Assistant's jobs on its own model and on the server chosen; the
+   * fixture model answers both (e2e). Capture's own model is ready only
+   * where the Assistant is (`assistantCapture`).
+   */
+  readonly jobs: { readonly own: AssistantJobs; readonly served: AssistantJobs };
   readonly model: AssistantModel;
-  /** The Assistant's reader: the tuned path over the app's own model, or over the fixture model (e2e). */
-  readonly reader: PhraseReader;
+  /** The chosen server's last reading (`createServerWatch`). */
+  readonly server: ReturnType<typeof createServerWatch>;
   started: boolean;
 }
 
@@ -234,22 +295,34 @@ const makeRuntime = (): AssistantRuntime => {
     runtime: loadOpenModelRuntime(),
     state: download.getState,
   });
-  // The fixture model answers the tuned prompts in its own grammar (e2e).
-  const own = modelFixture ? languageModel : model;
-  return {
-    asker: own,
-    capture: assistantCapture({
-      download,
-      model: own,
-      status: () => statusNow(stateNow()),
-    }),
+  // The fixture model answers the tuned and the general prompts in its own grammar (e2e).
+  const own = fixtureModel ?? model;
+  const capture = assistantCapture({
     download,
-    finders: {
-      own: { finder: tunedFinder(own), model: own },
-      rules: { finder: rulesFinder(languageModel), model: languageModel },
+    model: own,
+    status: () => statusNow(stateNow()),
+  });
+  return {
+    download,
+    jobs: {
+      own: { ...tunedJobs(own), capture: tunedJobs(capture).capture },
+      served: generalJobs(fixtureModel ?? servedModel),
     },
     model,
-    reader: tunedReader(own),
+    server: createServerWatch({
+      chosen: modelChoice,
+      read: readServer,
+      start: (check) => {
+        // Checked again when the app comes back (the server started, the
+        // model pulled meanwhile) and when Settings picks another.
+        loadAppState()?.addEventListener('change', (next) => {
+          if (next === 'active') {
+            check();
+          }
+        });
+        subscribeModelChoice(check);
+      },
+    }),
     started: false,
   };
 };
@@ -258,8 +331,6 @@ const holder = globalThis as typeof globalThis & { solunivoAssistantModel?: Assi
 const runtime = (): AssistantRuntime => (holder.solunivoAssistantModel ??= makeRuntime());
 
 export const assistantDownload = (): AssistantDownload => runtime().download;
-/** How the Assistant reads what is said: the tuned path. */
-export const assistantReader = (): PhraseReader => runtime().reader;
 
 /**
  * The e2e flows' Assistant without its model (flow 28 reaches the Create
@@ -301,37 +372,22 @@ export const useAssistantModelState = (): AssistantModelState =>
   useSyncExternalStore(subscribeState, stateNow);
 
 /**
- * How find a time reads a sentence on this iPhone: with the Assistant's
- * model once it is here (the fixture model always, e2e), so the words
- * stay on the phone; until then with Apple's, held to the words by the
- * rules.
+ * The Assistant on this iPhone (`assistantOf`): the model chosen in
+ * Settings › Assistant — its own (the fixture model, e2e, ready unless a
+ * flow says it is absent) or a server — where it stands, and the four
+ * jobs on it. With its own model not here, the notices offer it; a
+ * server that does not answer, they name.
  */
-export const useFinder = (): FinderChoice => {
+export const useAssistant = (): Assistant => {
   const state = useAssistantModelState();
-  const { finders } = runtime();
-  return modelFixture || statusOf(state) === 'ready' ? finders.own : finders.rules;
+  const { jobs, server } = runtime();
+  return assistantOf({
+    chosen: useModelChoice(),
+    jobs,
+    own: { state, status: statusNow(state) },
+    reading: useSyncExternalStore(server.subscribe, server.get),
+  });
 };
-
-/**
- * Ask your calendar on this iPhone: the Assistant's model (the fixture
- * model, e2e, ready unless a flow says it is absent) and where it stands.
- * No other model plans a question: without it, the notice offers it.
- */
-export const useAsker = (): {
-  readonly model: LanguageModel;
-  readonly status: ModelStatus | null;
-} => {
-  const state = useAssistantModelState();
-  return { model: runtime().asker, status: statusNow(state) };
-};
-
-/**
- * Capture on this iPhone: the Assistant's model (the fixture model, e2e),
- * whose status is where the model stands, so a share without it ends in
- * the model's notice (`CaptureBanner`) — under the fixture model too,
- * once a flow says it is absent.
- */
-export const assistantCaptureModel = (): LanguageModel => runtime().capture;
 
 /** The model's one action, from the Assistant's notice or the lesson's banner. */
 export const runAssistantModelAction = (action: 'download' | 'mobile' | 'retry'): void => {

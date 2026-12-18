@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { buildAskLabelPrompt } from './askLabel.ts';
+import { buildGeneralAskPrompt } from './generalAsk.ts';
 
-describe('buildAskLabelPrompt', () => {
+describe('buildGeneralAskPrompt', () => {
   it('spells the job out and ends with the question', () => {
-    const lines = buildAskLabelPrompt({ question: 'when did I last see Anna?' }).split('\n');
+    const lines = buildGeneralAskPrompt({ question: 'when did I last see Anna?' }).split('\n');
     expect(lines[0]).toContain("a person's calendar into a plan");
     expect(lines.at(-1)).toBe('Question: when did I last see Anna?');
     // No date: the code reads the days from the words.
@@ -11,7 +11,7 @@ describe('buildAskLabelPrompt', () => {
   });
 
   it('shows a follow-up the question before it and its plan, in the order the model writes it', () => {
-    const lines = buildAskLabelPrompt({
+    const lines = buildGeneralAskPrompt({
       before: { plan: { answer: 'latest', words: 'anna' }, question: 'when did I last see Anna?' },
       question: 'how often this year?',
     }).split('\n');

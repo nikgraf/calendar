@@ -106,7 +106,7 @@ Shared packages export TypeScript source. No separate build is needed.
 
 - Prefer maintained APIs. Pin Effect packages together in the catalog, React and React DOM to the native renderer, and Vitest to Vite+. Move Expo dependencies with the SDK and `@effect/tsgo` with its patched tools. Keep Babel on 7.
 - Never bypass the two-day release delay. Audit each exact `trustPolicyExclude` version. A full upgrade includes tools, actions and pnpm, one commit per group.
-- Let the Assistant model interpret meaning. Code may validate, calculate and parse closed sets like dates, times and repeats. No keyword lists for intent. Keep Apple fallbacks working without polishing them.
+- Let the Assistant model interpret meaning. Code may validate, calculate and parse closed sets like dates, times and repeats. No keyword lists for intent. No Apple language model: the Assistant runs on its own model or a model server the person chose. Apple's speech recognition and Vision stay; replacing them is not on the backlog.
 - Measure schema, prompt and model changes on the [bench](apps/desktop/e2e/bench/README.md), not as a merge gate. Never inspect blind cases or their answers during development or review.
 - Check model licenses and API terms before training. Use DeepSeek V4 via its own API. Never train on Claude output or other prohibited sources. Evaluation with Claude is fine.
 

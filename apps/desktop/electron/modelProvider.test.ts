@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FIND_TIME_JSON_SCHEMA } from '@calendar/ai';
+import { GENERAL_FINDER_SCHEMA } from '@calendar/ai';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 // The keychain: "encrypts" by prefixing, and can be held (a prompt is up)
@@ -27,13 +27,16 @@ vi.mock('electron', () => ({
   },
 }));
 
-/** The module with its own settings file, as on a fresh launch. */
-const launch = async () => {
+/** The module with its own settings file, as on a fresh launch (`stored`: the file found). */
+const launch = async (stored?: Record<string, unknown>) => {
   vi.resetModules();
   keychain.held = null;
   keychain.refuses = false;
   const provider = await import('./modelProvider.ts');
   const dir = mkdtempSync(join(tmpdir(), 'solunivo-model-provider-'));
+  if (stored !== undefined) {
+    writeFileSync(join(dir, 'model-provider.json'), JSON.stringify(stored));
+  }
   provider.initModelProvider(dir);
   const file = () =>
     JSON.parse(readFileSync(join(dir, 'model-provider.json'), 'utf8')) as Record<string, unknown>;
@@ -41,6 +44,50 @@ const launch = async () => {
 };
 
 describe('model provider settings', () => {
+  it('asks the Assistant’s own model on a fresh Mac, and on one that had Apple’s model', async () => {
+    for (const stored of [undefined, { baseUrl: '', kind: 'apple', model: '' }]) {
+      const { provider } = await launch(stored);
+      expect(provider.getModelProvider()).toEqual({
+        ...provider.PROVIDER_DEFAULTS.own,
+        hasApiKey: false,
+      });
+      // No server to check or ask.
+      await expect(provider.providerStatus()).resolves.toEqual({
+        provider: 'own',
+        status: 'unavailable',
+      });
+      await expect(provider.providerGenerate(undefined, 'Hi')).rejects.toThrow('no model server');
+    }
+  });
+
+  it('keeps a server chosen for all four jobs', async () => {
+    const { provider } = await launch({
+      baseUrl: 'http://studio.local:11434',
+      jobs: 'all',
+      kind: 'ollama',
+      model: 'gemma4:e2b',
+    });
+    expect(provider.getModelProvider()).toEqual({
+      baseUrl: 'http://studio.local:11434',
+      hasApiKey: false,
+      kind: 'ollama',
+      model: 'gemma4:e2b',
+    });
+  });
+
+  it('asks its own model where a server was chosen only to find a time, before every job could go there', async () => {
+    const { provider } = await launch({
+      baseUrl: 'http://studio.local:11434',
+      kind: 'ollama',
+      model: 'gemma4:e2b',
+    });
+    expect(provider.getModelProvider()).toEqual({
+      ...provider.PROVIDER_DEFAULTS.own,
+      hasApiKey: false,
+    });
+    await expect(provider.providerGenerate(undefined, 'Hi')).rejects.toThrow('no model server');
+  });
+
   it('a kind switch made while a save encrypts its key applies after the save', async () => {
     const { file, provider } = await launch();
     await provider.setModelProvider({ kind: 'openai' });
@@ -61,7 +108,7 @@ describe('model provider settings', () => {
       ...provider.PROVIDER_DEFAULTS.ollama,
       hasApiKey: false,
     });
-    expect(file()).toEqual(provider.PROVIDER_DEFAULTS.ollama);
+    expect(file()).toEqual({ ...provider.PROVIDER_DEFAULTS.ollama, jobs: 'all' });
   });
 
   it('a key the keychain will not keep is refused and the settings stay as they were', async () => {
@@ -145,7 +192,7 @@ describe('a served model answering', () => {
         );
       });
       const answer = await provider.providerGenerate(
-        FIND_TIME_JSON_SCHEMA,
+        GENERAL_FINDER_SCHEMA,
         'Phrase: 30 min Friday',
       );
       expect(JSON.parse(answer.json)).toEqual({
@@ -167,9 +214,9 @@ describe('a served model answering', () => {
       const { provider } = await launch();
       await provider.setModelProvider({ kind: 'openai', model: 'gpt-4.1-mini' });
       const sent = refusing(status, (body) => 'reasoning_effort' in body);
-      const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A');
+      const answer = await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A');
       expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
-      await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
+      await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B');
       expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
     },
   );
@@ -178,10 +225,10 @@ describe('a served model answering', () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
     const sent = refusing(400, () => true);
-    await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A')).rejects.toThrow(
+    await expect(provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A')).rejects.toThrow(
       'HTTP 400',
     );
-    await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B')).rejects.toThrow(
+    await expect(provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B')).rejects.toThrow(
       'HTTP 400',
     );
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, true, false]);
@@ -194,10 +241,10 @@ describe('a served model answering', () => {
       await provider.setModelProvider({ kind: 'openai', model: 'qwen3' });
       let failures = 1;
       const sent = refusing(status, () => failures-- > 0);
-      await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A')).rejects.toThrow(
+      await expect(provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A')).rejects.toThrow(
         `HTTP ${String(status)}`,
       );
-      await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
+      await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B');
       expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, true]);
     },
   );
@@ -206,9 +253,9 @@ describe('a served model answering', () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'ollama', model: 'gpt-oss:20b' });
     const sent = blankOllama((body) => 'think' in body);
-    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A');
+    const answer = await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A');
     expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
-    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
+    await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B');
     expect(sent.map((body) => 'think' in body)).toEqual([true, false, false]);
   });
 
@@ -216,8 +263,8 @@ describe('a served model answering', () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
     const sent = blankOllama(() => true);
-    await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A')).rejects.toThrow();
-    await expect(provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B')).rejects.toThrow();
+    await expect(provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A')).rejects.toThrow();
+    await expect(provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B')).rejects.toThrow();
     expect(sent.map((body) => 'think' in body)).toEqual([true, false, true, false]);
   });
 
@@ -232,9 +279,9 @@ describe('a served model answering', () => {
       const content = 'reasoning_effort' in body ? '' : '{"durationMinutes":30}';
       return Response.json({ choices: [{ message: { content } }] });
     });
-    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A');
+    const answer = await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A');
     expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
-    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
+    await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B');
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false, false]);
   });
 
@@ -251,8 +298,8 @@ describe('a served model answering', () => {
           kind === 'ollama' ? { message: { content } } : { choices: [{ message: { content } }] },
         );
       });
-      await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', { think: true });
-      await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B');
+      await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A', { think: true });
+      await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B');
       const field = kind === 'ollama' ? 'think' : 'reasoning_effort';
       expect(sent.map((body) => field in body)).toEqual([false, true]);
     },
@@ -262,11 +309,11 @@ describe('a served model answering', () => {
     const { provider } = await launch();
     await provider.setModelProvider({ kind: 'ollama', model: 'gemma4' });
     const sent = blankOllama((body) => !('think' in body));
-    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', {
+    const answer = await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A', {
       think: true,
     });
     expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
-    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B', { think: true });
+    await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B', { think: true });
     expect(sent.map((body) => 'think' in body)).toEqual([false, true, false, true]);
   });
 
@@ -283,7 +330,7 @@ describe('a served model answering', () => {
       return Response.json({ choices: [{ message: { content: '{"durationMinutes":30}' } }] });
     });
     const given = timeouts();
-    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', {
+    const answer = await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A', {
       think: true,
     });
     expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
@@ -306,8 +353,8 @@ describe('a served model answering', () => {
       });
     });
     const given = timeouts();
-    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', { think: true });
-    await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: B', { think: true });
+    await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A', { think: true });
+    await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: B', { think: true });
     expect(sent.map((body) => 'think' in body)).toEqual([false, true, false, false]);
     expect(given).toEqual([45_000, 120_000, 120_000, 120_000]);
   });
@@ -321,7 +368,7 @@ describe('a served model answering', () => {
       throw new TypeError('fetch failed');
     });
     await expect(
-      provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A', { think: true }),
+      provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A', { think: true }),
     ).rejects.toThrow('fetch failed');
     expect(sent).toHaveLength(1);
   });
@@ -336,7 +383,7 @@ describe('a served model answering', () => {
       const content = 'reasoning_effort' in body ? null : '{"durationMinutes":30}';
       return Response.json({ choices: [{ message: { content, reasoning_content: '…' } }] });
     });
-    const answer = await provider.providerGenerate(FIND_TIME_JSON_SCHEMA, 'Phrase: A');
+    const answer = await provider.providerGenerate(GENERAL_FINDER_SCHEMA, 'Phrase: A');
     expect(JSON.parse(answer.json)).toEqual({ durationMinutes: 30 });
     expect(sent.map((body) => 'reasoning_effort' in body)).toEqual([true, false]);
   });

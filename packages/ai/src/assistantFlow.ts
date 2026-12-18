@@ -3,6 +3,7 @@ import {
   type AssistantModelState,
   type NetworkReading,
   noticeCopy,
+  serverPlace,
   sizeLabel,
 } from './assistantModel.ts';
 import {
@@ -50,7 +51,12 @@ export const FLOW_MODELS: Readonly<Record<FlowModel, FlowModelInfo>> = {
   },
 };
 
-export const flowSteps = (device: AssistantDevice): ReadonlyArray<FlowStep> => [
+/**
+ * The steps, for the device and its choice: with a model server chosen
+ * (`server`, its URL), the server makes the event and the phrases model
+ * downloads nothing.
+ */
+export const flowSteps = (device: AssistantDevice, server?: string): ReadonlyArray<FlowStep> => [
   {
     text: `Apple’s speech recognition on this ${device} writes your words as you talk. Typing works too.`,
     title: 'You say what you want',
@@ -60,20 +66,31 @@ export const flowSteps = (device: AssistantDevice): ReadonlyArray<FlowStep> => [
     text: 'It listens to the finished phrase again and spells the people and places from your calendar and contacts.',
     title: 'The speech model checks the words',
   },
-  {
-    model: 'phrases',
-    text: 'Trained on calendar phrases, it fills in the title, day, time, place and guests.',
-    title: 'The phrases model makes the event',
-  },
+  server === undefined
+    ? {
+        model: 'phrases',
+        text: 'Trained on calendar phrases, it fills in the title, day, time, place and guests.',
+        title: 'The phrases model makes the event',
+      }
+    : {
+        text: `The model on ${serverPlace(server)} fills in the title, day, time, place and guests.`,
+        title: 'Your model server makes the event',
+      },
   {
     text: `The answer is a card. Nothing is saved until you ${device === 'iPhone' ? 'tap' : 'click'} Save.`,
     title: 'You check and save',
   },
 ];
 
-/** Where the two downloads come from, and the one lookup that leaves the device. */
-export const FLOW_DOWNLOADS =
-  'The models download once: the phrases model from GitHub, the speech model from Hugging Face. A place you name is looked up in Apple Maps.';
+/**
+ * Where the downloads come from, and the one lookup that leaves the
+ * device: with a model server chosen, the speech model alone (the
+ * phrases model is not asked for then).
+ */
+export const flowDownloads = (server: boolean): string =>
+  server
+    ? 'The speech model downloads once, from Hugging Face. A place you name is looked up in Apple Maps.'
+    : 'The models download once: the phrases model from GitHub, the speech model from Hugging Face. A place you name is looked up in Apple Maps.';
 
 /** One model's row in Settings: where it stands, its progress, and the one action it offers. */
 export interface FlowModelStatus {

@@ -5,7 +5,7 @@ import { FIELD_CLASS as field, LABEL_CLASS } from './ui/fieldStyles.ts';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
 
 const KIND_OPTIONS: ReadonlyArray<{ readonly label: string; readonly value: ModelProviderKind }> = [
-  { label: 'Apple Intelligence', value: 'apple' },
+  { label: 'On this Mac', value: 'own' },
   { label: 'Ollama', value: 'ollama' },
   { label: 'Custom endpoint', value: 'openai' },
 ];
@@ -45,11 +45,12 @@ const sameInputs = (left: ProbeInputs, right: ProbeInputs): boolean =>
   left.baseUrl === right.baseUrl && left.kind === right.kind && left.apiKey === right.apiKey;
 
 /**
- * Which model answers the AI features: Apple's on-device one (nothing to
- * set up), Ollama on this Mac, or any OpenAI-compatible endpoint. The
+ * Which model the Assistant asks, for all its jobs (Settings › AI Model,
+ * inside `AssistantModelSection`): its own, on this Mac (the phrases
+ * model, downloaded once), Ollama, or any OpenAI-compatible endpoint. The
  * kind applies at once; the endpoint fields are saved together, after a
- * test if wanted. A host that is not this Mac gets a notice: what is
- * typed into the AI fields leaves the device then.
+ * test if wanted. A host that is not this Mac gets a notice: what is said
+ * to the Assistant leaves the device then.
  */
 export function ModelSection() {
   const [view, setView] = useState<ModelProviderView | null>(null);
@@ -63,7 +64,7 @@ export function ModelSection() {
   const [error, setError] = useState<string | null>(null);
   // What the fields say now, and the latest render's copy of it for a
   // probe landing after an edit.
-  const kind = view?.kind ?? 'apple';
+  const kind = view?.kind ?? 'own';
   const now: ProbeInputs = { apiKey, baseUrl, kind };
   const fields = useRef(now);
   useEffect(() => {
@@ -145,7 +146,7 @@ export function ModelSection() {
     }
   };
 
-  const served = view.kind !== 'apple';
+  const served = view.kind !== 'own';
   // The probe on show: the one for the fields as they are now.
   const shownProbe: Probe =
     probe.kind !== 'idle' && sameInputs(probe.for, now) ? probe : { kind: 'idle' };
@@ -154,16 +155,11 @@ export function ModelSection() {
   const dirty = baseUrl !== view.baseUrl || model !== view.model || apiKey !== '';
 
   return (
-    <section className="rounded-popover bg-surface-subtle p-4" data-testid="model-section">
-      <p className="text-sm text-ink-secondary">
-        What finds a time until the phrases model is on this Mac. Apple Intelligence runs on this
-        Mac with nothing to set up; Ollama or another server on this Mac can run a larger model,
-        such as Gemma 4.
-      </p>
+    <div data-testid="model-section">
       <SegmentedControl
-        className="mt-3 w-full"
+        className="w-full"
         grow
-        label="AI model"
+        label="The Assistant’s model"
         onChange={chooseKind}
         options={KIND_OPTIONS.map((option) => ({
           label: option.label,
@@ -240,7 +236,9 @@ export function ModelSection() {
               className="rounded-control bg-fill p-2 text-xs text-ink"
               data-testid="model-remote-notice"
             >
-              This server is not on this Mac: what you type into find a time is sent to it.
+              This server is not on this Mac: what you say to the Assistant with the draft and your
+              calendar and list names, find a time’s sentences, your questions and the text you
+              paste are sent to it.
             </p>
           ) : null}
           <div className="flex items-center gap-2">
@@ -283,16 +281,12 @@ export function ModelSection() {
             ) : null}
           </div>
         </div>
-      ) : (
-        <p className="mt-3 text-xs text-ink-secondary">
-          Needs Apple Intelligence switched on. Nothing leaves this Mac.
-        </p>
-      )}
+      ) : null}
       {error ? (
         <p className="mt-2 text-xs text-danger" data-testid="model-error">
           {error}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
