@@ -1,0 +1,17 @@
+{
+  "lang": "de",
+  "tags": ["date", "allday", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Sommerfest im September"
+      },
+      "expect": {
+        "title": "sommerfest",
+        "dayOfMonth": 1,
+        "month": 9,
+        "isAllDay": true
+      }
+    }
+  ]
+}

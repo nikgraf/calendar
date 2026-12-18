@@ -361,6 +361,21 @@ took one more (2026-12-05):
   to-do. A name that is not one of the user's ("my fitness calendar")
   names none, and the words that say it are not the title's.
 
+Model v8 settles four readings the teacher's three answers split on
+(2026-12-17):
+
+- **"Next Tuesday" is the coming Tuesday**: said on a Monday, tomorrow.
+- **A deadline is a to-do** on the day it is due: "the report is due
+  Friday", "Abgabe der Seminararbeit am Montag".
+- **A weekday said on that same weekday is today while its time is still
+  to come**, or where no time is said, and a week later once it has
+  passed. "Next Thursday" said on a Thursday is a week later. The model
+  writes such a day as its weekday's code (`TH`) and the code picks
+  (`said.ts`), from the time of day the words are said at; a case gives
+  that as `saidOn` and `clock`.
+- **A week, a month or a year said without a day is its first day still
+  to come**, with no time: "next week" is its Monday, "in July" July 1.
+
 The plain arm's prompt states them (`plain.ts`), since it is the prompt
 the training data's teacher answers. A convention that changes later
 changes there, in the cases that hold the other reading and in this

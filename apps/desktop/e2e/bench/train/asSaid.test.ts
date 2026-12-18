@@ -5,6 +5,16 @@ import { asSaid, buildSaidPrompt, type Said, saidOf } from './asSaid.ts';
 const other: Said = { day: { how: 'other' }, except: [] };
 
 describe('saidOf', () => {
+  it('reads a weekday by its name, and one without its code as said another way', () => {
+    expect(saidOf({ except: [], how: 'weekday', weekday: 'TH' })?.day).toEqual({
+      how: 'weekday',
+      weekday: 'TH',
+    });
+    expect(saidOf({ except: [], how: 'weekday', weekday: 'Thursday' })?.day).toEqual({
+      how: 'other',
+    });
+  });
+
   it('holds a second answer to what it may say', () => {
     // No time said: neither a start nor an end.
     expect(saidOf({ dayOfMonth: 14, except: [], how: 'number' })).toMatchObject({
@@ -59,6 +69,46 @@ describe('saidOf', () => {
 });
 
 describe('asSaid', () => {
+  // 2026-11-12 is a Thursday.
+  const thursday = '2026-11-12';
+  const named: Said = { day: { how: 'weekday', weekday: 'TH' }, except: [] };
+
+  it('writes a weekday said on that weekday as its code where the code comes to the teacher’s day', () => {
+    // Its start still to come: today.
+    const early = asSaid({ date: thursday, startTime: '10:30', title: 'Team meeting' }, named, {
+      clock: '09:00',
+      referenceDate: thursday,
+    });
+    expect(early.answer['date']).toBe('TH');
+    expect(early.forms).toEqual(['weekday']);
+    // Passed: a week later.
+    const late = asSaid({ date: '2026-11-19', startTime: '10:30', title: 'Team meeting' }, named, {
+      clock: '15:00',
+      referenceDate: thursday,
+    });
+    expect(late.answer['date']).toBe('TH');
+    expect(worked(late.answer, { clock: '15:00', referenceDate: thursday })).toMatchObject({
+      date: '2026-11-19',
+    });
+    // A teacher's day the code would not come to stays whole.
+    expect(
+      asSaid({ date: thursday, startTime: '10:30', title: 'Team meeting' }, named, {
+        clock: '15:00',
+        referenceDate: thursday,
+      }).answer['date'],
+    ).toBe(thursday);
+  });
+
+  it('leaves a weekday that is not today’s whole: the prompt lists its day', () => {
+    const { answer, forms } = asSaid(
+      { date: '2026-11-13', title: 'Gym' },
+      { day: { how: 'weekday', weekday: 'FR' }, except: [] },
+      { clock: '09:00', referenceDate: thursday },
+    );
+    expect(answer['date']).toBe('2026-11-13');
+    expect(forms).toEqual([]);
+  });
+
   it('writes a day of the month as said, whichever month the teacher took', () => {
     const answer = { date: '2026-11-14', kind: 'event', title: 'Dentist' };
     const { answer: written, forms } = asSaid(

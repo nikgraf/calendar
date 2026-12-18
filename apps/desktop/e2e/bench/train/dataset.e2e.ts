@@ -99,6 +99,7 @@ import {
   namesOf,
   nearBench,
   ownsContainers,
+  clockOf,
   referenceDateOf,
   repeatsExample,
   sentencesOf,
@@ -356,6 +357,8 @@ interface LabelledTurn {
 }
 
 interface LabelledThread extends Brief, TunedContainers {
+  /** The time of day the teacher was told the words are said at (`clockOf`); none before model v8. */
+  readonly clock?: string | undefined;
   readonly id: number;
   readonly referenceDate: string;
   readonly turns: ReadonlyArray<LabelledTurn>;
@@ -539,6 +542,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
   let apart = 0;
   await pooled(todo, numberOf('TRAIN_CONCURRENCY', 8), async (thread) => {
     const referenceDate = referenceDateOf(thread.id);
+    const clock = clockOf(thread.id);
     const turns: Array<LabelledTurn> = [];
     const earlier: Array<string> = [];
     // The calendars and lists the thread's person has, where its generator wrote them.
@@ -547,6 +551,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
     for (const [index, text] of thread.turns.entries()) {
       const turn = {
         ...own,
+        clock,
         draft,
         earlier: [...earlier],
         referenceDate,
@@ -615,7 +620,7 @@ const label = async (dir: string, log: (line: string) => void): Promise<void> =>
     const { briefIndex: _brief, id, turns: _said, ...brief } = thread;
     appendFileSync(
       path,
-      `${JSON.stringify({ ...brief, id, referenceDate, turns } satisfies LabelledThread)}\n`,
+      `${JSON.stringify({ ...brief, clock, id, referenceDate, turns } satisfies LabelledThread)}\n`,
     );
   });
   log(
@@ -1438,6 +1443,7 @@ const turnExample = (
   const state = turn.draft === undefined ? undefined : plainState(turn.draft);
   const written = isRecord(turn.answer)
     ? asSaid(turn.answer, what, {
+        clock: thread.clock,
         draftDate: state?.date,
         draftTimes:
           state?.startTime === undefined || state.endTime === undefined
@@ -1463,6 +1469,7 @@ const turnExample = (
       ? tunedExample(
           {
             ...shown,
+            clock: thread.clock,
             draft: turn.draft,
             earlier: turn.earlier,
             referenceDate: thread.referenceDate,
@@ -1575,6 +1582,7 @@ const exportData = (dir: string, log: (line: string) => void): void => {
     stretch: 0,
     timeUnfit: 0,
     unfit: 0,
+    weekday: 0,
   };
   const byLanguage: Record<string, number> = {};
   for (const thread of threads) {

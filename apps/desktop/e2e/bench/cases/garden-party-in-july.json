@@ -1,0 +1,17 @@
+{
+  "lang": "en",
+  "tags": ["date", "allday"],
+  "turns": [
+    {
+      "input": {
+        "text": "Garden party in July"
+      },
+      "expect": {
+        "title": "garden party",
+        "dayOfMonth": 1,
+        "month": 7,
+        "isAllDay": true
+      }
+    }
+  ]
+}

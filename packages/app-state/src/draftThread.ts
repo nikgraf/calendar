@@ -304,6 +304,10 @@ export interface DraftThreadState extends Snapshot {
   readonly version: number;
 }
 
+/** The time of day words are said at (`HH:MM`): a weekday named on that weekday is today only until its start. */
+const clockNow = (timeZone: string): string =>
+  Temporal.Now.plainTimeISO(timeZone).toString({ smallestUnit: 'minute' });
+
 export const EMPTY_THREAD: DraftThreadState = {
   ahead: [],
   drafts: [],
@@ -2004,6 +2008,7 @@ export const useDraftThread = ({
         }
         const result = await reader.change({
           ...names(),
+          clock: clockNow(timeZone),
           draft: turnDraftOf(draft, asEvent.prefill, defaultRemindersOf?.(draft)),
           referenceDate,
           said: turnsOf(base, draft.id),
@@ -2084,6 +2089,7 @@ export const useDraftThread = ({
               ? reading.done(
                   await reader.change({
                     ...names(),
+                    clock: clockNow(timeZone),
                     draft: turnDraftOf(draft, asEvent.prefill, defaultRemindersOf?.(draft)),
                     onExchange: reading.onExchange,
                     referenceDate,
@@ -2393,6 +2399,7 @@ export const useDraftThread = ({
     const result = reading.done(
       await reader.first({
         ...names(),
+        clock: clockNow(timeZone),
         fallbackDate,
         onExchange: reading.onExchange,
         phrase: text,

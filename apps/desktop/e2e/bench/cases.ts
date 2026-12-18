@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { TunedContainers } from '@calendar/ai';
-import { Contact, searchWords } from '@calendar/core';
+import { Contact, searchWords, Temporal } from '@calendar/core';
 import { Schema } from 'effect';
 
 /**
@@ -21,7 +21,9 @@ import { Schema } from 'effect';
  * `saved` case's first turn stands for an entry that was saved before:
  * its words are not shown to the turns after it. A `copy` case hands that
  * entry on as Ask's copy does: on today, counting a stretch said of it
- * from its own day.
+ * from its own day. A `saidOn` case is said on that weekday: the first such
+ * day from the run's today on is its today, which every expectation of
+ * it counts from, and a `clock` case at that time of day.
  */
 
 const Guests = Schema.Struct({
@@ -152,6 +154,12 @@ const CaseFile = Schema.Struct({
    * picker's order: every turn's prompt lists them.
    */
   calendars: Schema.optional(Schema.Array(Schema.String)),
+  /**
+   * `HH:MM`, the time of day the words are said at: whether a weekday
+   * said on that weekday is today or a week later. Absent: no time is
+   * known, as before v8.
+   */
+  clock: Schema.optional(Schema.String.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/u))),
   /** The address book (a key in contacts.json) names are looked up in. */
   contacts: Schema.optional(Schema.String),
   /**
@@ -172,6 +180,14 @@ const CaseFile = Schema.Struct({
    * the words that made it, as the app asks about a saved entry.
    */
   saved: Schema.optional(Schema.Boolean),
+  /**
+   * ISO weekday (1 Monday … 7 Sunday) the case is said on: its today is
+   * the first such day on or after the run's, so a case can name today's
+   * weekday ("Thursday" said on a Thursday) on any day the bench runs.
+   */
+  saidOn: Schema.optional(
+    Schema.Finite.check(Schema.isInt(), Schema.isBetween({ maximum: 7, minimum: 1 })),
+  ),
   tags: Schema.optional(Schema.Array(Schema.String)),
   turns: Schema.Array(Turn),
 });
@@ -364,6 +380,17 @@ export const staysSaid = (benchCase: Pick<BenchCase, 'saved'>, index: number): b
   !(index === 0 && benchCase.saved === true);
 
 /** The recogniser's locale for a case: its own, else its language's default. */
+/**
+ * The day a case is said on: the run's, or for a `saidOn` case the first
+ * day of its weekday on or after the run's.
+ */
+export const caseToday = (benchCase: Pick<BenchCase, 'saidOn'>, runToday: string): string => {
+  const day = Temporal.PlainDate.from(runToday);
+  return benchCase.saidOn === undefined
+    ? runToday
+    : day.add({ days: (benchCase.saidOn - day.dayOfWeek + 7) % 7 }).toString();
+};
+
 export const localeOf = (benchCase: BenchCase): string =>
   benchCase.locale ?? (benchCase.lang === 'de' ? 'de-DE' : 'en-US');
 
