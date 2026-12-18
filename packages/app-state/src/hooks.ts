@@ -15,6 +15,7 @@ import type {
   EventRecord,
   GeoLocation,
   GeoPoint,
+  Invitation,
   NewEventSettings,
   OnboardingState,
   PendingOpSummary,
@@ -26,6 +27,7 @@ import type {
   ViewPreferences,
 } from '@calendar/core';
 import {
+  awaitsReply,
   birthdayMergeKey,
   canonicalBirthdayReminders,
   findBirthdayOverride,
@@ -114,6 +116,50 @@ export const usePendingOps = (): ReadonlyArray<PendingOpSummary> =>
  */
 export const usePendingOpsRead = (): ReadonlyArray<PendingOpSummary> | 'failed' | 'loading' =>
   pendingOpsRead(useAtomValue(useBackendAtoms().pendingOps));
+
+/**
+ * The invitations awaiting the user's reply on shown calendars (Google's
+ * primary ones, Apple Calendar's), soonest first: a series once, by its
+ * next occurrence, with what each collides with.
+ */
+export const useInvitations = (timeZone: string): ReadonlyArray<Invitation> => {
+  const atom = useBackendAtoms().invitations(timeZone);
+  const registry = useContext(RegistryContext);
+  // Read again each minute too: one ends, or a series moves on to its
+  // next occurrence, with no write to say so. The list keeps its rows
+  // while it is read.
+  const minute = useNow();
+  useEffect(() => {
+    registry.refresh(atom);
+  }, [atom, minute, registry]);
+  return unwrapList(useAtomValue(atom));
+};
+
+/**
+ * Whether a drawn event is an invitation awaiting the user's reply
+ * (`awaitsReply`): a Google one on its account's primary calendar, by the
+ * account's address; an Apple one by EventKit's mark of the current user.
+ * The grids draw such an event paler, with an envelope.
+ */
+export const useAwaitingReply = (): ((
+  event: Pick<EventRecord, 'accountId' | 'attendees' | 'calendarId' | 'organizerEmail' | 'status'>,
+) => boolean) => {
+  const calendars = useCalendars();
+  const accounts = useAccounts();
+  return useMemo(() => {
+    const primary = new Set(
+      calendars
+        .filter((calendar) => calendar.isPrimary)
+        .map((calendar) => `${calendar.accountId}/${calendar.id}`),
+    );
+    const emails = new Map(accounts.map((account) => [account.id, account.email] as const));
+    return (event) =>
+      awaitsReply(event, {
+        accountEmail: emails.get(event.accountId),
+        primary: primary.has(`${event.accountId}/${event.calendarId}`),
+      });
+  }, [accounts, calendars]);
+};
 
 /** Every calendar mirror with its state on this device. */
 export const useMirrors = (): ReadonlyArray<MirrorView> =>
@@ -326,8 +372,15 @@ export const useEventMaster = (
    * there will be.
    */
   readonly answered: boolean;
+  /**
+   * The series' own kind: an occurrence switched on its own can be the
+   * other one. Undefined until read.
+   */
+  readonly isAllDay: boolean | undefined;
   readonly loaded: boolean;
   readonly recurrence: ReadonlyArray<string> | undefined;
+  /** The series' zone: a timed one's days are read there. */
+  readonly startTimeZone: string | undefined;
   /** The series' first start: a "following" edit from there is a series edit. */
   readonly startUtc: number | undefined;
 } => {
@@ -337,19 +390,30 @@ export const useEventMaster = (
   if (key === '') {
     return {
       answered: true,
+      isAllDay: event?.isAllDay,
       loaded: true,
       recurrence: event?.recurrence,
+      startTimeZone: event?.startTimeZone,
       startUtc: event?.startUtc,
     };
   }
   return AsyncResult.isSuccess(result)
     ? {
         answered: true,
+        isAllDay: result.value?.isAllDay,
         loaded: result.value !== null,
         recurrence: result.value?.recurrence,
+        startTimeZone: result.value?.startTimeZone,
         startUtc: result.value?.startUtc,
       }
-    : { answered: false, loaded: false, recurrence: undefined, startUtc: undefined };
+    : {
+        answered: false,
+        isAllDay: undefined,
+        loaded: false,
+        recurrence: undefined,
+        startTimeZone: undefined,
+        startUtc: undefined,
+      };
 };
 
 /**
@@ -518,7 +582,10 @@ export const useBirthdayOverrideEditor = (
       return Effect.exit(AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }));
     };
     void Effect.runPromise(
-      Effect.all([reread(atoms.birthdayReminderSettings), reread(atoms.birthdayReminderOverrides)]),
+      Effect.all(
+        [reread(atoms.birthdayReminderSettings), reread(atoms.birthdayReminderOverrides)],
+        { concurrency: 1 },
+      ),
     ).then(() => {
       if (active) {
         setRefreshed(true);
@@ -546,10 +613,7 @@ export const useBirthdayOverrideEditor = (
   const lastSeq = useRef(0);
   // A save's invalidation runs before the save resolves, so once it is
   // acknowledged a list that is no longer waiting already holds it.
-  const pending =
-    sent !== undefined && sent.key === key && !(sent.saved && !overridesResult.waiting)
-      ? sent
-      : undefined;
+  const pending = sent?.key === key && !(sent.saved && !overridesResult.waiting) ? sent : undefined;
   if (sent !== undefined && pending === undefined) {
     // Render-phase state adjustment (the React "derive from props" pattern).
     setSent(undefined);

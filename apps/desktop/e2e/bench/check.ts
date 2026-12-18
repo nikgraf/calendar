@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import type { QuickAddResult, RefineResult, ReminderChange } from '@calendar/ai';
 import {
   alertMinutesOf,
@@ -122,9 +123,9 @@ const minutesOf = (reminders: EventReminders | undefined): ReadonlyArray<number>
 const remindersOf = (minutes: ReadonlyArray<number> | undefined): EventReminders | undefined =>
   minutes === undefined
     ? undefined
-    : new EventReminders({
-        overrides: minutes.map(
-          (offset) => new ReminderOverride({ method: 'popup', minutes: offset }),
+    : EventReminders.make({
+        overrides: minutes.map((offset) =>
+          ReminderOverride.make({ method: 'popup', minutes: offset }),
         ),
         useDefault: false,
       });
@@ -193,8 +194,8 @@ export const applyResult = async (
   let guests = previous?.guests ?? [];
   let choices = previous?.choices ?? [];
   if (item.kind === 'event' && (invite.length > 0 || uninvite.length > 0)) {
-    const found = await resolveInvitees(invite, (name) =>
-      Promise.resolve(contactsNamed(name, book)),
+    const found = await Effect.runPromise(
+      resolveInvitees(invite, (name) => Effect.succeed(contactsNamed(name, book))),
     );
     const applied = applyGuestChange(guests, choices, {
       ...found,

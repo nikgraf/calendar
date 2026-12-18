@@ -1,0 +1,159 @@
+{
+  "lang": "en",
+  "tags": ["schedule", "rows"],
+  "today": "2027-04-20",
+  "text": "Schedule – Harbour Conf 2027\nSkip to content\nHARBOUR CONF 2027 · TRIESTE, MAY 13–14\nTalks · Workshops · Venue · Tickets\nTwo days at Molo IV Congress Centre, Trieste. All times are local (CEST).\nWorkshop Day\nThursday, May 13, 2027\nTime · Session · Speaker · Room\n08:30 · 8:30 AM · Check-in and coffee\n09:30 · 9:30 AM · Workshop: Typed errors from scratch · Mara Lindqvist · Room Adria\n11:00 · 11:00 AM · Coffee break\n11:30 · 11:30 AM · Workshop: Typed errors from scratch, part 2 · Mara Lindqvist · Room Adria\n12:45 · 12:45 PM · Lunch\n14:15 · 2:15 PM · Workshop: Streams in production · Tomasz Kowal · Room Carso\n15:45 · 3:45 PM · Coffee break\n16:15 · 4:15 PM · Workshop: Streams in production, part 2 · Tomasz Kowal · Room Carso\n17:30 · 5:30 PM · Closing\nConference Day\nFriday, May 14, 2027\nTime · Session · Speaker · Room\n08:30 · 8:30 AM · Check-in and coffee\n09:15 · 9:15 AM · Opening keynote: Ten years of typed effects · Ines Duarte · Main Hall\n10:00 · 10:00 AM · Schemas at the edge · Ravi Menon · Main Hall\n10:30 · 10:30 AM · Testing time itself · Julia Brandt · Main Hall\n11:00 · 11:00 AM · Coffee break\n11:30 · 11:30 AM · From callbacks to fibers · Kenji Arai · Main Hall\n12:00 · 12:00 PM · Lunch\n13:30 · 1:30 PM · Panel: What we would build again · Main Hall\n14:15 · 2:15 PM · Observability without the noise · Sofia Greco · Main Hall\n14:45 · 2:45 PM · Coffee break\n15:15 · 3:15 PM · Lightning talks · Main Hall\n16:15 · 4:15 PM · Closing remarks · Main Hall\n19:00 · 7:00 PM · Party at Bagno Marino Lanterna\n© 2027 Harbour Conf · Code of conduct · Contact",
+  "events": [
+    {
+      "title": ["Check-in and coffee", "Check-in"],
+      "date": "2027-05-13",
+      "start": "08:30",
+      "place": ["Molo IV Congress Centre"],
+      "end": "09:30"
+    },
+    {
+      "title": ["Typed errors from scratch"],
+      "date": "2027-05-13",
+      "start": "09:30",
+      "place": ["Room Adria", "Molo IV Congress Centre"],
+      "end": "11:00"
+    },
+    {
+      "title": ["Coffee break"],
+      "date": "2027-05-13",
+      "start": "11:00",
+      "place": ["Molo IV Congress Centre"],
+      "end": "11:30"
+    },
+    {
+      "title": ["Typed errors from scratch"],
+      "date": "2027-05-13",
+      "start": "11:30",
+      "place": ["Room Adria", "Molo IV Congress Centre"],
+      "end": "12:45"
+    },
+    {
+      "title": ["Lunch"],
+      "date": "2027-05-13",
+      "start": "12:45",
+      "place": ["Molo IV Congress Centre"],
+      "end": "14:15"
+    },
+    {
+      "title": ["Streams in production"],
+      "date": "2027-05-13",
+      "start": "14:15",
+      "place": ["Room Carso", "Molo IV Congress Centre"],
+      "end": "15:45"
+    },
+    {
+      "title": ["Coffee break"],
+      "date": "2027-05-13",
+      "start": "15:45",
+      "place": ["Molo IV Congress Centre"],
+      "end": "16:15"
+    },
+    {
+      "title": ["Streams in production"],
+      "date": "2027-05-13",
+      "start": "16:15",
+      "place": ["Room Carso", "Molo IV Congress Centre"],
+      "end": "17:30"
+    },
+    {
+      "title": ["Closing"],
+      "date": "2027-05-13",
+      "start": "17:30",
+      "place": ["Molo IV Congress Centre"]
+    },
+    {
+      "title": ["Check-in and coffee", "Check-in"],
+      "date": "2027-05-14",
+      "start": "08:30",
+      "place": ["Molo IV Congress Centre"],
+      "end": "09:15"
+    },
+    {
+      "title": ["Ten years of typed effects"],
+      "date": "2027-05-14",
+      "start": "09:15",
+      "place": ["Main Hall", "Molo IV Congress Centre"],
+      "end": "10:00"
+    },
+    {
+      "title": ["Schemas at the edge"],
+      "date": "2027-05-14",
+      "start": "10:00",
+      "place": ["Main Hall", "Molo IV Congress Centre"],
+      "end": "10:30"
+    },
+    {
+      "title": ["Testing time itself"],
+      "date": "2027-05-14",
+      "start": "10:30",
+      "place": ["Main Hall", "Molo IV Congress Centre"],
+      "end": "11:00"
+    },
+    {
+      "title": ["Coffee break"],
+      "date": "2027-05-14",
+      "start": "11:00",
+      "place": ["Molo IV Congress Centre"],
+      "end": "11:30"
+    },
+    {
+      "title": ["From callbacks to fibers"],
+      "date": "2027-05-14",
+      "start": "11:30",
+      "place": ["Main Hall", "Molo IV Congress Centre"],
+      "end": "12:00"
+    },
+    {
+      "title": ["Lunch"],
+      "date": "2027-05-14",
+      "start": "12:00",
+      "place": ["Molo IV Congress Centre"],
+      "end": "13:30"
+    },
+    {
+      "title": ["What we would build again"],
+      "date": "2027-05-14",
+      "start": "13:30",
+      "place": ["Main Hall", "Molo IV Congress Centre"],
+      "end": "14:15"
+    },
+    {
+      "title": ["Observability without the noise"],
+      "date": "2027-05-14",
+      "start": "14:15",
+      "place": ["Main Hall", "Molo IV Congress Centre"],
+      "end": "14:45"
+    },
+    {
+      "title": ["Coffee break"],
+      "date": "2027-05-14",
+      "start": "14:45",
+      "place": ["Molo IV Congress Centre"],
+      "end": "15:15"
+    },
+    {
+      "title": ["Lightning talks"],
+      "date": "2027-05-14",
+      "start": "15:15",
+      "place": ["Main Hall", "Molo IV Congress Centre"],
+      "end": "16:15"
+    },
+    {
+      "title": ["Closing remarks"],
+      "date": "2027-05-14",
+      "start": "16:15",
+      "place": ["Main Hall", "Molo IV Congress Centre"]
+    },
+    {
+      "title": ["Party"],
+      "date": "2027-05-14",
+      "start": "19:00",
+      "place": ["Bagno Marino Lanterna"]
+    }
+  ]
+}

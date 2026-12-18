@@ -7,7 +7,7 @@ import {
   type AttendeeInput,
 } from '@calendar/core';
 import { Effect } from 'effect';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { iosContactsClient } from '../contactsClient.ts';
 import { ActionRow, Row, Rows, RowSlot } from './GroupedList.tsx';
@@ -22,7 +22,7 @@ const statusColor = (colors: ThemeColors): Record<Attendee['responseStatus'], st
 
 const contactsStatus = (): Promise<string> =>
   Effect.runPromise(
-    iosContactsClient.status().pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
+    iosContactsClient.status.pipe(Effect.orElseSucceed(() => 'unavailable' as const)),
   );
 
 /**
@@ -72,11 +72,9 @@ export function InviteeField({
     onRemove,
   });
 
-  useEffect(() => {
-    void loadPermission();
-    // Once, on mount: the permission only changes through `allow`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const load = useEffectEvent(() => void loadPermission());
+  // Once, on mount: the permission only changes through `allow`.
+  useEffect(() => load(), []);
 
   const typing = text.trim() !== '';
   return (
@@ -121,7 +119,6 @@ export function InviteeField({
           accessibilityLabel="Invitees"
           autoCapitalize="none"
           autoCorrect={false}
-          blurOnSubmit={false}
           keyboardType="email-address"
           onBlur={addTyped}
           onChangeText={(next) => {
@@ -143,6 +140,8 @@ export function InviteeField({
           placeholderTextColor={colors['text-secondary']}
           returnKeyType="done"
           style={styles.input}
+          // Return adds the address and keeps the keyboard up for the next.
+          submitBehavior="submit"
           testID="invitee-input"
           value={text}
         />

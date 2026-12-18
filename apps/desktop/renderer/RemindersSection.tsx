@@ -6,12 +6,13 @@ import {
 } from '@calendar/app-state';
 import { isAppleRemindersAccount } from '@calendar/core';
 import { useEffect, useState } from 'react';
+import { Button } from './ui/Button.tsx';
 
 const SETTINGS_PATH = 'System Settings › Privacy & Security';
 
 /**
  * Reminders permission state + the connect action. The permission *status*
- * is a window-level concern and comes over preload IPC; connecting goes
+ * is a window-level concern and comes over desktop RPC; connecting goes
  * through the `connectReminders` rpc so the account row and the first sync
  * happen too (a bare TCC grant on its own shows nothing). Lists come from
  * the same atoms the sidebar uses.
@@ -59,7 +60,7 @@ export function RemindersSection() {
   if (status === null) {
     return null;
   }
-  const connected = apple !== undefined && apple.status === 'ok';
+  const connected = apple?.status === 'ok';
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
       <h2 className="font-medium">Apple Reminders</h2>
@@ -74,14 +75,9 @@ export function RemindersSection() {
       ) : null}
       {note ? <p className="mt-2 text-sm text-danger">{note}</p> : null}
       {!connected && status !== 'unavailable' && status !== 'restricted' ? (
-        <button
-          className="mt-3 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50"
-          disabled={busy}
-          onClick={() => void connect()}
-          type="button"
-        >
+        <Button className="mt-3" disabled={busy} onClick={() => void connect()} variant="primary">
           {status === 'fullAccess' ? 'Connect Apple Reminders' : 'Allow access to Reminders'}
-        </button>
+        </Button>
       ) : null}
     </section>
   );

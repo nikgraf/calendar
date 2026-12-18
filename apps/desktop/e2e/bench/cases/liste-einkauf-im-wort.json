@@ -1,0 +1,18 @@
+{
+  "calendars": ["Privat", "Arbeit"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["list", "task", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Glühbirnen kaufen, kommt auf die Einkaufsliste"
+      },
+      "expect": {
+        "kind": "task",
+        "title": "glühbirnen kaufen",
+        "list": "Einkauf"
+      }
+    }
+  ]
+}

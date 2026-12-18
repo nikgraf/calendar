@@ -1,4 +1,4 @@
-import { RecurringScope, RsvpResponse, SearchKind, TaskPriority } from '@calendar/core';
+import { isRecord, RecurringScope, RsvpResponse, SearchKind, TaskPriority } from '@calendar/core';
 import { Schema } from 'effect';
 
 /**
@@ -40,7 +40,7 @@ export const ListEventsInput = Schema.Struct({
     description: 'Start of the range (inclusive). ISO 8601 or YYYY-MM-DD.',
   }),
   limit: Schema.optionalKey(
-    Schema.Number.annotate({ description: 'Most events to return (default 200, at most 2000).' }),
+    Schema.Finite.annotate({ description: 'Most events to return (default 200, at most 2000).' }),
   ),
   query: Schema.optionalKey(
     text('Case-insensitive text to find in title, description, location or guests.'),
@@ -63,11 +63,11 @@ export const GetFreeBusyInput = Schema.Struct({
 export const FindFreeSlotsInput = Schema.Struct({
   calendars: Schema.optionalKey(CalendarRefs),
   daysOfWeek: Schema.optionalKey(
-    Schema.Array(Schema.Number).annotate({
+    Schema.Array(Schema.Finite).annotate({
       description: 'ISO weekdays to consider, 1 = Monday … 7 = Sunday. Default: every day.',
     }),
   ),
-  durationMinutes: Schema.Number.annotate({ description: 'Length of the slot, in minutes.' }),
+  durationMinutes: Schema.Finite.annotate({ description: 'Length of the slot, in minutes.' }),
   earliestTime: Schema.optionalKey(
     ClockTime.annotate({ description: 'Earliest start per day, HH:MM (default 08:00).' }),
   ),
@@ -76,7 +76,7 @@ export const FindFreeSlotsInput = Schema.Struct({
     ClockTime.annotate({ description: 'Latest end per day, HH:MM (default 20:00).' }),
   ),
   maxSlots: Schema.optionalKey(
-    Schema.Number.annotate({ description: 'Most slots to return (default 10, at most 50).' }),
+    Schema.Finite.annotate({ description: 'Most slots to return (default 10, at most 50).' }),
   ),
   timeZone: Schema.optionalKey(
     text("IANA zone of the wall-clock bounds (default: the user's primary zone)."),
@@ -237,7 +237,7 @@ export const DeleteTaskInput = Schema.Struct({
 
 export const SearchContactsInput = Schema.Struct({
   limit: Schema.optionalKey(
-    Schema.Number.annotate({ description: 'Most matches to return (default 8, at most 25).' }),
+    Schema.Finite.annotate({ description: 'Most matches to return (default 8, at most 25).' }),
   ),
   query: text('Part of a name or email address.'),
 });
@@ -421,9 +421,9 @@ export const TOOLS = {
 export type ToolName = keyof typeof TOOLS;
 export type ToolInput<Name extends ToolName> = (typeof TOOLS)[Name]['input']['Type'];
 
-export const TOOL_NAMES = Object.keys(TOOLS) as ReadonlyArray<ToolName>;
-
 export const isToolName = (name: string): name is ToolName => Object.hasOwn(TOOLS, name);
+
+export const TOOL_NAMES: ReadonlyArray<ToolName> = Object.keys(TOOLS).filter(isToolName);
 
 /** Tools that change something: these are logged, and may wait for approval. */
 export const isWriteTool = (name: ToolName): boolean => TOOLS[name].kind !== 'read';
@@ -451,9 +451,9 @@ const closeObjects = (node: unknown): unknown => {
  */
 export const toolInputJsonSchema = (name: ToolName): JsonSchemaObject => {
   const { schema } = Schema.toJsonSchemaDocument(TOOLS[name].input);
-  const closed = closeObjects(schema) as JsonSchemaObject;
+  const closed = closeObjects(schema);
   // A tool without parameters: Effect renders the empty struct as "anything but null".
-  return closed['type'] === 'object'
+  return isRecord(closed) && closed['type'] === 'object'
     ? closed
     : { additionalProperties: false, properties: {}, type: 'object' };
 };

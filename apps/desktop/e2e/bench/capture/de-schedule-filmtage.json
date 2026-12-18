@@ -1,0 +1,85 @@
+{
+  "lang": "de",
+  "tags": ["schedule", "rows", "length"],
+  "today": "2027-10-01",
+  "text": "Kurzfilmtage Ottensheim 2027\n22. – 23. Oktober · Programmkino Ottensheim\nEintritt pro Vorstellung € 8\n\nFreitag, 22. Oktober\n17:00 · Kino 1 · Wolkenfabrik (AT 2026, 84 min)\n17:30 · Kino 2 · Kurzfilmprogramm 1: Familie (div., 75 min)\n19:00 · Kino 2 · Das stille Dorf (DE 2027, 92 min)\n19:15 · Kino 1 · Nachtzug nach Triest (AT/IT 2026, 101 min)\n21:30 · Kino 1 · Kurzfilmprogramm 2: Nacht (div., 80 min)\n\nSamstag, 23. Oktober\n14:00 · Kino 2 · Kinderprogramm: Der kleine Drache (CZ 2025, 62 min)\n16:00 · Kino 1 · Am Ufer (AT 2027, 88 min)\n16:30 · Kino 2 · Kurzfilmprogramm 3: Arbeit (div., 70 min)\n18:30 · Kino 1 · Schnee im April (CH 2026, 96 min)\n19:00 · Kino 2 · Dokumentarfilm: Die Fähre (AT 2027, 78 min)\n21:00 · Kino 1 · Preisverleihung und Siegerfilme (120 min)",
+  "events": [
+    {
+      "title": ["Wolkenfabrik", "Wolkenfabrik"],
+      "date": "2027-10-22",
+      "start": "17:00",
+      "end": "18:24",
+      "place": ["Kino 1", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Familie", "Kurzfilmprogramm 1: Familie"],
+      "date": "2027-10-22",
+      "start": "17:30",
+      "end": "18:45",
+      "place": ["Kino 2", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Das stille Dorf", "Das stille Dorf"],
+      "date": "2027-10-22",
+      "start": "19:00",
+      "end": "20:32",
+      "place": ["Kino 2", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Nachtzug nach Triest", "Nachtzug nach Triest"],
+      "date": "2027-10-22",
+      "start": "19:15",
+      "end": "20:56",
+      "place": ["Kino 1", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Nacht", "Kurzfilmprogramm 2: Nacht"],
+      "date": "2027-10-22",
+      "start": "21:30",
+      "end": "22:50",
+      "place": ["Kino 1", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Der kleine Drache", "Kinderprogramm: Der kleine Drache"],
+      "date": "2027-10-23",
+      "start": "14:00",
+      "end": "15:02",
+      "place": ["Kino 2", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Am Ufer", "Am Ufer"],
+      "date": "2027-10-23",
+      "start": "16:00",
+      "end": "17:28",
+      "place": ["Kino 1", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Arbeit", "Kurzfilmprogramm 3: Arbeit"],
+      "date": "2027-10-23",
+      "start": "16:30",
+      "end": "17:40",
+      "place": ["Kino 2", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Schnee im April", "Schnee im April"],
+      "date": "2027-10-23",
+      "start": "18:30",
+      "end": "20:06",
+      "place": ["Kino 1", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Die Fähre", "Dokumentarfilm: Die Fähre"],
+      "date": "2027-10-23",
+      "start": "19:00",
+      "end": "20:18",
+      "place": ["Kino 2", "Programmkino Ottensheim"]
+    },
+    {
+      "title": ["Preisverleihung und Siegerfilme", "Preisverleihung und Siegerfilme"],
+      "date": "2027-10-23",
+      "start": "21:00",
+      "end": "23:00",
+      "place": ["Kino 1", "Programmkino Ottensheim"]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "calendars": ["Work", "Personal", "Kids"],
+  "lang": "en",
+  "lists": ["Reminders", "Shopping"],
+  "tags": ["calendar"],
+  "turns": [
+    {
+      "input": {
+        "text": "Swim lesson Saturday at 10 on the kids calendar"
+      },
+      "expect": {
+        "title": "swim lesson",
+        "weekday": 6,
+        "startTime": "10:00",
+        "endTime": "11:00",
+        "calendar": "Kids"
+      }
+    }
+  ]
+}

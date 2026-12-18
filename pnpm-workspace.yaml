@@ -17,11 +17,11 @@ trustPolicyExclude:
 blockExoticSubdeps: true
 
 catalog:
-  effect: 4.1.4
-  '@effect/atom-react': 4.1.4
-  '@effect/sql-sqlite-node': 4.1.4
-  '@effect/sql-sqlite-react-native': 4.1.4
-  '@effect/vitest': 4.1.4
+  effect: 4.2.1
+  '@effect/atom-react': 4.2.1
+  '@effect/sql-sqlite-node': 4.2.1
+  '@effect/sql-sqlite-react-native': 4.2.1
+  '@effect/vitest': 4.2.1
   '@js-temporal/polyfill': ^0.5.1
   # react and react-dom are pinned exactly, for both apps, to the React
   # Native renderer's version: React Native 0.88 renders with 19.3.0 and
@@ -30,12 +30,12 @@ catalog:
   # patches; a caret once let the lockfile resolve past the renderer (#144).
   react: 19.3.1
   react-dom: 19.3.1
-  '@types/react': ~19.3.3
-  rrule-temporal: ^2.3.0
+  '@types/react': ~19.3.4
+  rrule-temporal: ^2.3.2
   typescript: ^7.0.2
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
-  vitest: 5.0.5
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
+  vitest: 5.1.2
 
 onlyBuiltDependencies:
   - '@swc/core'

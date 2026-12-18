@@ -1,0 +1,18 @@
+{
+  "lang": "de",
+  "tags": ["transcribed", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Treffen mit Jurgen Muller im Cafe Central. Dienstag um 3."
+      },
+      "expect": {
+        "title": "treffen mit jurgen muller",
+        "weekday": 2,
+        "startTime": "15:00",
+        "endTime": "16:00",
+        "location": "cafe central"
+      }
+    }
+  ]
+}

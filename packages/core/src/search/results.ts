@@ -24,7 +24,9 @@ export const SEARCH_BEST_LIMIT = 3;
 /** …when a search finds more than this many: a short list is read whole anyway. */
 const SEARCH_BEST_FROM = 6;
 
-export class EventSearchHit extends Schema.Class<EventSearchHit>('EventSearchHit')({
+export class EventSearchHit extends Schema.Class<EventSearchHit, { readonly brand: unique symbol }>(
+  'EventSearchHit',
+)({
   /** The occurrence to show and open: for a series, its next one, else its latest past one. */
   event: EventRecord,
   /** The event repeats: `event` stands for every matching occurrence of its series. */
@@ -34,14 +36,14 @@ export class EventSearchHit extends Schema.Class<EventSearchHit>('EventSearchHit
 export const EventSearchGroup = Schema.Struct({
   hits: Schema.Array(EventSearchHit),
   /** Matches before the cap: more than `hits.length` when the group was cut short. */
-  total: Schema.Number,
+  total: Schema.Finite,
 });
 export type EventSearchGroup = typeof EventSearchGroup.Type;
 
 export const TaskSearchGroup = Schema.Struct({
   tasks: Schema.Array(TaskRecord),
   /** Matches before the cap: more than `tasks.length` when the group was cut short. */
-  total: Schema.Number,
+  total: Schema.Finite,
 });
 export type TaskSearchGroup = typeof TaskSearchGroup.Type;
 
@@ -55,13 +57,13 @@ export type SearchBestHit = typeof SearchBestHit.Type;
 /** A person or place the last words typed start, offered as a filter. */
 export const SearchSuggestion = Schema.Struct({
   /** How many items hold it. */
-  count: Schema.Number,
+  count: Schema.Finite,
   kind: Schema.Literals(['person', 'place']),
   label: Schema.String,
   /** What the filter looks for: a guest's address, a place's text. */
   value: Schema.String,
   /** How many of the last words typed it stands for: taking it removes them. */
-  words: Schema.Number,
+  words: Schema.Finite,
 });
 export type SearchSuggestion = typeof SearchSuggestion.Type;
 
@@ -115,6 +117,41 @@ export const isNotOver = (event: Timing, nowMs: number, today: string): boolean 
   event.isAllDay && event.startDate !== undefined
     ? (event.endDate ?? addDaysToPlainDate(event.startDate, 1)) > today
     : event.endUtc > nowMs || event.startUtc >= nowMs;
+
+/**
+ * The instant `isNotOver` turns false: a timed event's end (its start,
+ * for one that ends before it starts), an all-day one's last day's end
+ * in `timeZone`.
+ */
+const overAt = (event: Timing, timeZone: string): number =>
+  event.isAllDay && event.startDate !== undefined
+    ? Temporal.PlainDate.from(
+        event.endDate ?? addDaysToPlainDate(event.startDate, 1),
+      ).toZonedDateTime({ timeZone }).epochMilliseconds
+    : Math.max(event.endUtc, event.startUtc + 1);
+
+/**
+ * When results stop matching the clock: the soonest moment an event they
+ * list as not over yet is over. It then belongs under Past, or its series
+ * to its next occurrence, so a list left open looks again then. Every
+ * Upcoming hit was not over when the results were built: one already over
+ * at `nowMs` (it ended on the way) gives a moment already gone, to look
+ * again at once. The best matches mix both kinds, so only those still
+ * ahead of `nowMs` count. Undefined when none listed is upcoming.
+ */
+export const searchResultsExpireAt = (
+  results: SearchResults,
+  nowMs: number,
+  timeZone: string,
+): number | undefined => {
+  const ends = [
+    ...results.upcoming.hits.map((hit) => overAt(hit.event, timeZone)),
+    ...results.best
+      .flatMap((entry) => (entry.kind === 'event' ? [overAt(entry.hit.event, timeZone)] : []))
+      .filter((end) => end > nowMs),
+  ];
+  return ends.length === 0 ? undefined : Math.min(...ends);
+};
 
 /** When the event starts on the zone's clock: an all-day one at its first day's start there. */
 const startKey = (event: Timing, timeZone: string): number =>
@@ -257,7 +294,7 @@ export const buildSearchResults = ({
   const best = bestOf({
     entries: [
       ...hits.map(({ entry, repeating }): Entry => ({
-        hit: new EventSearchHit({ event: entry.event, repeating }),
+        hit: EventSearchHit.make({ event: entry.event, repeating }),
         kind: 'event',
         start: entry.start,
       })),
@@ -276,7 +313,7 @@ export const buildSearchResults = ({
   ): EventSearchGroup => ({
     hits: entries
       .slice(0, limit)
-      .map(({ entry, repeating }) => new EventSearchHit({ event: entry.event, repeating })),
+      .map(({ entry, repeating }) => EventSearchHit.make({ event: entry.event, repeating })),
     total: entries.length,
   });
   const rest = hits.filter(({ entry }) => !inBest.has(entry.event));
@@ -327,7 +364,11 @@ const bestOf = ({
     }))
     .sort((a, b) => b.score - a.score);
   let size = Math.min(SEARCH_BEST_LIMIT, scored.length);
-  while (size > 0 && (scored[size]?.score ?? 0) >= scored[size - 1]!.score) {
+  while (size > 0) {
+    const kept = scored[size - 1];
+    if (kept === undefined || (scored[size]?.score ?? 0) < kept.score) {
+      break;
+    }
     size -= 1;
   }
   const title = (entry: Entry) =>

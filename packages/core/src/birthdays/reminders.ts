@@ -1,5 +1,6 @@
 import { Schema } from 'effect';
 import { formatPlainTime } from '../format.ts';
+import { isRecord } from '../guards.ts';
 import type { PlannedNotification } from '../notifications/planned.ts';
 import { parseTimeOfDay } from '../notifications/timeOfDay.ts';
 import { Temporal } from '../time/temporal.ts';
@@ -48,9 +49,9 @@ export const DEFAULT_BIRTHDAY_REMINDER_SETTINGS: BirthdayReminderSettings = {
  * in the address book drops it.
  */
 export const BirthdayReminderOverride = Schema.Struct({
-  day: Schema.Number,
+  day: Schema.Finite,
   displayName: Schema.String,
-  month: Schema.Number,
+  month: Schema.Finite,
   reminders: Schema.Array(BirthdayReminder),
 });
 export type BirthdayReminderOverride = typeof BirthdayReminderOverride.Type;
@@ -158,9 +159,6 @@ export const withBirthdayOverride = (
         ],
   );
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A value in the shape before each reminder had its own time: `{ leadDays: [0, 7], … }`. */
 const isLegacy = (

@@ -35,7 +35,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { GeoClient } from '@calendar/geo';
-import { TokenStore } from '@calendar/google';
+import { TokenManager } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -45,6 +45,7 @@ import { DeviceContacts } from './deviceContacts.ts';
 import { loadDictationVocabulary } from './dictationVocabulary.ts';
 import { loadRecentEvents } from './recentEvents.ts';
 import { loadEventsInRange, loadEventsInRangeOrFail } from './eventsInRange.ts';
+import { loadInvitations } from './invitations.ts';
 import { LocalNotifications } from './localNotifications.ts';
 import {
   readBirthdayReminderOverrides,
@@ -90,8 +91,8 @@ const DEFAULT_SEARCH_LIMIT = 8;
  * an alphabetical page of candidates would drop the person met most.
  */
 const guestCandidates = Effect.gen(function* () {
-  const google = yield* (yield* ContactRepo).listAll();
-  const device = yield* (yield* DeviceContacts).list();
+  const google = yield* (yield* ContactRepo).listAll;
+  const device = yield* (yield* DeviceContacts).list;
   const { met } = yield* loadRecentEvents;
   return { candidates: withPeopleMet([...google, ...device], met), met };
 });
@@ -120,13 +121,13 @@ export type CommonBackendServices =
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
-  | TokenStore;
+  | TokenManager;
 
 /**
  * The platform-independent AppBackend handlers. Platforms add `addAccount`
  * (the OAuth code-acquisition step differs) on top of these.
  */
-export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>, 'addAccount'> = {
+export const commonBackendHandlers = {
   ...locationHandlers,
 
   ask: ({ answer, query, timeZone }) => askCalendar(answer, query, timeZone),
@@ -141,14 +142,16 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
     Effect.flatMap(Mirrors, (mirrors) =>
       mirrors.createCalendar(target).pipe(
         // The tag tells the UI apart a scope that is missing from a failure.
-        Effect.mapError((error) => new BackendError({ message: error.message, tag: error.reason })),
+        Effect.mapError((error) =>
+          BackendError.make({ message: error.message, tag: error.reason }),
+        ),
       ),
     ),
 
   deleteMirror: ({ id, removeCopies }) =>
     Effect.flatMap(Mirrors, (mirrors) => mirrors.remove(id, removeCopies)),
 
-  listMirrors: () => Effect.flatMap(Mirrors, (mirrors) => mirrors.list()),
+  listMirrors: () => Effect.flatMap(Mirrors, (mirrors) => mirrors.list),
 
   previewMirror: ({ definition }) =>
     Effect.flatMap(Mirrors, (mirrors) => mirrors.preview(definition)),
@@ -167,10 +170,10 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   connectContacts: () =>
     Effect.gen(function* () {
       const contactsClient = yield* ContactsClient;
-      const granted =
-        contactsReadable(yield* contactsClient.status()) || (yield* contactsClient.requestAccess());
+      const status = yield* contactsClient.status;
+      const granted = contactsReadable(status) || (yield* contactsClient.requestAccess);
       if (granted) {
-        yield* (yield* DeviceContacts).refresh();
+        yield* (yield* DeviceContacts).refresh;
       }
       return { granted };
     }),
@@ -183,14 +186,14 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       const client = yield* AppleCalendarClient;
       // An existing grant does not prompt again; the bridge resets its
       // store after a grant made in Settings.
-      const granted = yield* client.requestAccess();
+      const granted = yield* client.requestAccess;
       if (!granted) {
         return { granted: false };
       }
       const accountRepo = yield* AccountRepo;
       const existing = yield* accountRepo.get(APPLE_CALENDAR_ACCOUNT_ID);
       yield* accountRepo.upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: existing?.createdAt ?? (yield* Clock.currentTimeMillis),
           displayName: 'Apple Calendar',
@@ -201,8 +204,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
           tasksEnabled: false,
         }),
       );
-      const engine = yield* SyncEngine;
-      yield* Effect.forkDetach(engine.syncAll());
+      yield* (yield* SyncEngine).requestSync;
       return { granted: true };
     }),
 
@@ -214,16 +216,16 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       const remindersClient = yield* RemindersClient;
       // An existing grant does not prompt again. Keep this call: the native
       // bridge resets EventKit's store after a grant made in Settings.
-      const granted = yield* remindersClient.requestAccess();
+      const granted = yield* remindersClient.requestAccess;
       if (!granted) {
         return { granted: false };
       }
       const accountRepo = yield* AccountRepo;
-      const existing = (yield* accountRepo.list()).find(
+      const existing = (yield* accountRepo.list).find(
         (account) => account.id === APPLE_REMINDERS_ACCOUNT_ID,
       );
       yield* accountRepo.upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: existing?.createdAt ?? (yield* Clock.currentTimeMillis),
           displayName: 'Apple Reminders',
@@ -234,8 +236,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
           tasksEnabled: true,
         }),
       );
-      const engine = yield* SyncEngine;
-      yield* Effect.forkDetach(engine.syncAll());
+      yield* (yield* SyncEngine).requestSync;
       return { granted: true };
     }),
 
@@ -314,6 +315,12 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       ? loadEventsInRangeOrFail(rangeStartUtc, rangeEndUtc)
       : loadEventsInRange(rangeStartUtc, rangeEndUtc),
 
+  getInvitations: ({ timeZone }) =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* loadInvitations(now, timeZone);
+    }),
+
   getNewEventSettings: () => readNewEventSettings,
 
   getOnboarding: () => readOnboarding,
@@ -351,14 +358,17 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       // were completed. The completion query is a day wider on both
       // sides, since the views place by their own zone
       // (`taskCalendarDate`); partitionCalendarTasks drops the doubles.
-      const [due, undated, completed] = yield* Effect.all([
-        taskRepo.getWindow(startDate, endDate),
-        taskRepo.getUndatedOpen(),
-        taskRepo.getCompletedBetween(
-          plainDateToUtcMs(addDaysToPlainDate(startDate, -1)),
-          plainDateToUtcMs(addDaysToPlainDate(endDate, 2)),
-        ),
-      ]);
+      const [due, undated, completed] = yield* Effect.all(
+        [
+          taskRepo.getWindow(startDate, endDate),
+          taskRepo.getUndatedOpen,
+          taskRepo.getCompletedBetween(
+            plainDateToUtcMs(addDaysToPlainDate(startDate, -1)),
+            plainDateToUtcMs(addDaysToPlainDate(endDate, 2)),
+          ),
+        ],
+        { concurrency: 1 },
+      );
       return [...due, ...undated, ...completed];
     }),
 
@@ -371,7 +381,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   listAccounts: () =>
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
-      return yield* accountRepo.list();
+      return yield* accountRepo.list;
     }),
 
   listCalendars: ({ accountId }) =>
@@ -384,17 +394,20 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
     Effect.gen(function* () {
       const pendingOps = yield* PendingOpRepo;
       const taskRepo = yield* TaskRepo;
-      const ops = yield* pendingOps.listAll();
+      const ops = yield* pendingOps.listAll;
       // A task op carries no payload: its subject is the title it sets, or
       // the local row's — for a queued move, the row already in the target.
       // Without one the list showed Google's task id.
-      const titles = yield* Effect.forEach(ops, (op) =>
-        op.payload !== undefined || op.taskTitle !== undefined || op.taskListId === undefined
-          ? Effect.succeed(op.payload?.title ?? op.taskTitle)
-          : Effect.map(
-              taskRepo.get(op.accountId, op.targetTaskListId ?? op.taskListId, op.eventId),
-              (task) => task?.title,
-            ),
+      const titles = yield* Effect.forEach(
+        ops,
+        (op) =>
+          op.payload !== undefined || op.taskTitle !== undefined || op.taskListId === undefined
+            ? Effect.succeed(op.payload?.title ?? op.taskTitle)
+            : Effect.map(
+                taskRepo.get(op.accountId, op.targetTaskListId ?? op.taskListId, op.eventId),
+                (task) => task?.title,
+              ),
+        { concurrency: 1 },
       );
       // The diff is computed here, not shipped as records: the list is
       // re-read on every drain step, and the UIs only render lines.
@@ -470,18 +483,17 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
 
   listSyncStatus: () =>
     Effect.gen(function* () {
-      const accounts = yield* (yield* AccountRepo).list();
-      const summaries = yield* (yield* SyncStateRepo).summarizeEvents();
-      const counts = yield* (yield* EventRepo).countByAccount();
+      const accounts = yield* (yield* AccountRepo).list;
+      const summaries = yield* (yield* SyncStateRepo).summarizeEvents;
+      const counts = yield* (yield* EventRepo).countByAccount;
       const importing = new Map(summaries.map((row) => [row.accountId, row.importing]));
       const eventCount = new Map(counts.map((row) => [row.accountId, row.eventCount]));
-      return accounts.map(
-        (account) =>
-          new AccountSyncStatus({
-            accountId: account.id,
-            eventCount: eventCount.get(account.id) ?? 0,
-            importing: (importing.get(account.id) ?? 0) > 0,
-          }),
+      return accounts.map((account) =>
+        AccountSyncStatus.make({
+          accountId: account.id,
+          eventCount: eventCount.get(account.id) ?? 0,
+          importing: (importing.get(account.id) ?? 0) > 0,
+        }),
       );
     }),
 
@@ -544,14 +556,16 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   removeAccount: ({ accountId }) =>
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
-      const account = (yield* accountRepo.list()).find((candidate) => candidate.id === accountId);
+      const account = (yield* accountRepo.list).find((candidate) => candidate.id === accountId);
+      // Its queued ops go with it: the sources of its queued copies stay.
+      // First: an Apple source EventKit will not take back keeps the
+      // account as it was, signed in, its copy still queued.
+      yield* (yield* EventMutations).releaseAccountCopies(accountId);
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
-        const tokenStore = yield* TokenStore;
-        yield* tokenStore.remove(accountId);
+        // Through the manager: a refresh in flight would restore them.
+        yield* (yield* TokenManager).removeTokens(accountId);
       }
-      // Its queued ops go with it: the sources of its queued copies stay.
-      yield* (yield* EventMutations).releaseAccountCopies(accountId);
       yield* accountRepo.remove(accountId);
       if (account) {
         // Preferences an import parked for it would otherwise keep the
@@ -628,7 +642,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
   syncNow: () =>
     Effect.gen(function* () {
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
     }),
 
   updateEvent: (params) =>
@@ -649,7 +663,7 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
       const mutations = yield* EventMutations;
       yield* mutations.updateTask(params);
     }),
-};
+} satisfies Omit<BackendHandlers<CommonBackendServices>, 'addAccount'>;
 
 /**
  * Builds the AppBackend rpc handlers layer from platform pieces: the full
@@ -657,14 +671,19 @@ export const commonBackendHandlers: Omit<BackendHandlers<CommonBackendServices>,
  * Handler errors are normalized to the declared BackendError schema so they
  * cross the rpc boundary as typed failures instead of defects.
  */
-export const makeAppBackendLayer = <R>(options: {
-  readonly handlers: BackendHandlers<R>;
+export const makeAppBackendLayer = <E, R>(options: {
+  readonly handlers: {
+    readonly [M in BackendMethodName]: (
+      payload: BackendPayload<M>,
+    ) => Effect.Effect<BackendSuccess<M>, E, R>;
+  };
   readonly subscribeInvalidations: (listener: (keys: ReadonlyArray<string>) => void) => () => void;
 }) => {
   // Request/response methods are all the same shape — normalize errors and
   // delegate. Derived from the group so adding an rpc means adding only its
   // handler (BackendHandlers stays exhaustively typed); the cast reassembles
   // the per-method entries into the mapped record.
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries cannot type a record keyed by a mapped union; each entry is built from the same `name`.
   const methods = Object.fromEntries(
     backendMethodNames.map((name) => [
       name,

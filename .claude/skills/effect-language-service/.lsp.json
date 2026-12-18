@@ -1,0 +1,17 @@
+{
+  "effect-tsgo": {
+    "args": ["${CLAUDE_PROJECT_DIR}/scripts/effect-language-server.ts"],
+    "command": "node",
+    "extensionToLanguage": {
+      ".cjs": "javascript",
+      ".cts": "typescript",
+      ".js": "javascript",
+      ".jsx": "javascriptreact",
+      ".mjs": "javascript",
+      ".mts": "typescript",
+      ".ts": "typescript",
+      ".tsx": "typescriptreact"
+    },
+    "workspaceFolder": "${CLAUDE_PROJECT_DIR}"
+  }
+}

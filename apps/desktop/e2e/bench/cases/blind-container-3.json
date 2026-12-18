@@ -1,0 +1,21 @@
+{
+  "blind": true,
+  "calendars": ["Personal", "Climbing Crew", "Office"],
+  "lang": "en",
+  "lists": ["Reminders", "Groceries"],
+  "tags": ["calendar", "typed"],
+  "turns": [
+    {
+      "input": {
+        "text": "on the climbing calendar: bouldering session saturday at 10am"
+      },
+      "expect": {
+        "title": ["bouldering session", "bouldering"],
+        "weekday": 6,
+        "startTime": "10:00",
+        "endTime": "11:00",
+        "calendar": "Climbing Crew"
+      }
+    }
+  ]
+}

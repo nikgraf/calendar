@@ -131,7 +131,8 @@ export function TaskFoldPopover({
           const stops = [
             ...(listRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? []),
           ];
-          const at = stops.indexOf(document.activeElement as HTMLElement);
+          const focused = stops.find((stop) => stop === document.activeElement);
+          const at = focused ? stops.indexOf(focused) : -1;
           const next = key.shiftKey
             ? at <= 0
               ? stops.at(-1)
@@ -145,6 +146,7 @@ export function TaskFoldPopover({
           }
         }}
         ref={listRef}
+        role="presentation"
       >
         <h3 className="px-1 pb-1 text-[11px] font-semibold tracking-wide text-ink-secondary uppercase">
           {title}

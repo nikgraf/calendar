@@ -13,7 +13,7 @@ import { SettingsCodeImage } from './SettingsCodeImage.tsx';
 const loadClipboard = () => {
   try {
     // eslint-disable-next-line typescript/no-require-imports -- deliberate: see above
-    return require('expo-clipboard') as typeof import('expo-clipboard');
+    return require('expo-clipboard');
   } catch {
     return undefined;
   }

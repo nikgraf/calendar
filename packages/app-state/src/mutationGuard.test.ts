@@ -39,6 +39,7 @@ describe('guardMutation', () => {
   it('truncates long failure details and stringifies non-Error rejections', async () => {
     const seen: Array<MutationNotice> = [];
     const unsubscribe = subscribeMutationNotices((notice) => seen.push(notice));
+    // eslint-disable-next-line typescript/prefer-promise-reject-errors -- the non-Error rejection under test
     await guardMutation('save', () => Promise.reject('x'.repeat(500)))();
     unsubscribe();
     expect(seen[0]?.detail.length).toBe(141);

@@ -21,7 +21,7 @@ const at = (hour: number): number =>
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -32,7 +32,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#16a34a',
@@ -46,7 +46,7 @@ const seed = {
   ],
   events: [
     // A single stored event: an update cannot give it a rule, so "repeat weekly" is refused.
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       calendarId: 'cal-e2e',
       endUtc: at(16),

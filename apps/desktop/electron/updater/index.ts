@@ -3,13 +3,12 @@ import {
   app,
   BrowserWindow,
   dialog,
-  ipcMain,
   type MenuItemConstructorOptions,
   powerMonitor,
 } from 'electron';
 import { setUpdateMenuItem } from '../menu.ts';
 import { APP_NAMES } from '../variant.ts';
-import { isOwnPage } from '../windows.ts';
+import { attempt, changes } from '../host.ts';
 import { checkAlert, updateMenuItem } from './copy.ts';
 import { fixtureDriver, squirrelDriver } from './drivers.ts';
 import { createUpdateStore, type UpdateStore } from './store.ts';
@@ -21,7 +20,7 @@ import { createUpdateStore, type UpdateStore } from './store.ts';
  * every hour and on wake; a new version downloads in the background and
  * installs when the app quits. Until then the App menu says Restart to
  * Update and the main window's sidebar shows an "Update ready" card with Restart
- * (`update:*` IPC); nothing interrupts.
+ * (the `onUpdate` stream); nothing interrupts.
  *
  * CALENDAR_UPDATER=off leaves it out (the e2e harness's default), and
  * CALENDAR_UPDATER=fixture answers from the profile instead of GitHub
@@ -50,12 +49,6 @@ const offReason = (setting: Switch): AppUpdateOffReason | undefined => {
 
 const log = (message: string): void => {
   console.warn(`[updates] ${message}`);
-};
-
-const broadcast = (state: AppUpdateState): void => {
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send('update:changed', state);
-  }
 };
 
 /** Check for Updates…: says what it found in an alert, also with no window open. */
@@ -87,7 +80,7 @@ const menuItemOf = (
   }
 };
 
-export const registerUpdater = (): void => {
+export const registerUpdater = () => {
   const setting = switchOf(process.env['CALENDAR_UPDATER']);
   const profile = app.getPath('userData');
   const store = createUpdateStore({
@@ -101,23 +94,16 @@ export const registerUpdater = (): void => {
     setUpdateMenuItem(menuItemOf(state, store));
   };
   follow(store.getState());
-  store.subscribe((state) => {
-    follow(state);
-    broadcast(state);
-  });
-
-  ipcMain.handle('update:state', () => store.getState());
-  ipcMain.handle('update:restart', (event) => {
-    if (!event.senderFrame || !isOwnPage(event.senderFrame.url)) {
-      throw new Error('update:restart from an unknown page');
-    }
-    store.restart();
-  });
-
+  store.subscribe(follow);
+  const handlers = {
+    onUpdate: () => changes(store.subscribe, store.getState),
+    updateRestart: () => attempt(() => store.restart()),
+  };
   if (store.getState().kind === 'off') {
-    return;
+    return handlers;
   }
   setTimeout(store.checkScheduled, setting === 'fixture' ? 0 : FIRST_CHECK_MS);
   setInterval(store.checkScheduled, CHECK_EVERY_MS);
   powerMonitor.on('resume', store.checkScheduled);
+  return handlers;
 };

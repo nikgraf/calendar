@@ -81,7 +81,7 @@ const fixture: AppleCalendarFixture = {
 };
 
 const calendar = (overrides: Partial<CalendarInfo>) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc-e2e',
     colorHex: '#4285f4',
@@ -96,7 +96,7 @@ const calendar = (overrides: Partial<CalendarInfo>) =>
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -105,7 +105,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: false,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Calendar',
@@ -132,16 +132,16 @@ const seed = {
     ),
   ],
   events: [
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: 'e2e@example.com',
           isOrganizer: true,
           isSelf: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'guest@example.com', responseStatus: 'needsAction' }),
+        Attendee.make({ email: 'guest@example.com', responseStatus: 'needsAction' }),
       ],
       calendarId: 'cal-work',
       endUtc: at(16),
@@ -175,7 +175,7 @@ describe('Apple Calendar', () => {
 
   it('shows Apple events and groups the calendars by source', async () => {
     const { cdp } = app;
-    expect(await cdp.locate('[title^="Apple dentist"]')).toBeTruthy();
+    await cdp.locate('[title^="Apple dentist"]');
     const sidebar = await cdp.waitForValue(($) => $.text('aside'));
     expect(sidebar).toContain('Apple Calendar');
     expect(sidebar).toContain('iCloud');
@@ -243,7 +243,7 @@ describe('Apple Calendar', () => {
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'delete' && op.eventId === 'gmove1')).toBe(true);
     // Still on the grid — now read live from the Apple calendar.
-    expect(await cdp.locate('[title^="Google sync"]')).toBeTruthy();
+    await cdp.locate('[title^="Google sync"]');
   });
 
   it('moves an Apple event to Google through the queue', async () => {

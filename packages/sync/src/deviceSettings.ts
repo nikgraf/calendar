@@ -186,7 +186,8 @@ const decodeEventNotificationSettings = Schema.decodeUnknownEffect(EventNotifica
 
 /**
  * The stored preferences, or the defaults (on) when nothing decodable is
- * stored. `dismissWhenOver` only once someone set it (absent reads as on).
+ * stored. `dismissWhenOver` and `invitations` only once someone set them
+ * (absent reads as on).
  */
 export const readEventNotificationSettings: Effect.Effect<
   EventNotificationSettings,
@@ -215,6 +216,7 @@ export const writeEventNotificationSettings = (
         : { dismissWhenOver: settings.dismissWhenOver }),
       enabled: settings.enabled,
       includeAppleCalendar: settings.includeAppleCalendar,
+      ...(settings.invitations === undefined ? {} : { invitations: settings.invitations }),
     }),
   );
 

@@ -13,7 +13,7 @@ import { type App, launchApp, readEvents } from './harness.ts';
 // (`Title | +N | HH:MM-HH:MM`), so nothing depends on a real model or day.
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -24,7 +24,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',

@@ -7,10 +7,10 @@ import type {
   RecurringScope,
   RsvpResponse,
   TaskPriority,
-  TaskProvider,
   TaskRecord,
   TaskRecurrence,
 } from '@calendar/core';
+import { TaskProvider } from '@calendar/core';
 import type { AppleCalendarError } from '@calendar/apple-calendar';
 import type {
   ConflictChoice,
@@ -31,40 +31,53 @@ import type {
 } from '@calendar/core';
 import type { GcalTask, GoogleRequestError } from '@calendar/google';
 import type { RemindersError } from '@calendar/reminders';
-import { Data, type Effect } from 'effect';
+import { type Effect, Schema } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 
-export class EventNotFoundError extends Data.TaggedError('EventNotFoundError')<{
-  readonly eventId: string;
-}> {}
+export class EventNotFoundError extends Schema.TaggedError<
+  EventNotFoundError,
+  { readonly brand: unique symbol }
+>()('EventNotFoundError', { eventId: Schema.String }) {}
 
 /**
  * Raised when a plain edit targets a recurring master/override (those go
  * through updateRecurring/deleteRecurring) or a recurring edit targets a
  * non-recurring event.
  */
-export class RecurringEditUnsupportedError extends Data.TaggedError(
-  'RecurringEditUnsupportedError',
-)<{ readonly eventId: string }> {}
+export class RecurringEditUnsupportedError extends Schema.TaggedError<
+  RecurringEditUnsupportedError,
+  { readonly brand: unique symbol }
+>()('RecurringEditUnsupportedError', { eventId: Schema.String }) {}
 
 /** An extra date cannot reanchor the rule without risking a changed schedule. */
-export class RecurringSplitUnsupportedError extends Data.TaggedError(
-  'RecurringSplitUnsupportedError',
-)<{ readonly eventId: string }> {
+export class RecurringSplitUnsupportedError extends Schema.TaggedError<
+  RecurringSplitUnsupportedError,
+  { readonly brand: unique symbol }
+>()('RecurringSplitUnsupportedError', { eventId: Schema.String }) {
   override readonly message =
     'This occurrence cannot start “This and following” while keeping the repeat schedule. Choose “This event” or “All events”.';
 }
 
 /**
- * A repeating event keeps its kind: Google keys a series' occurrences and
- * exceptions by a date or a date-time to match it, so an edit cannot
- * switch the series, or one occurrence, between timed and all-day. The
- * agent gateway refuses the same edit before it gets here.
+ * A series that cannot switch between timed and all-day as a whole (or
+ * from an occurrence on): its rule names dates or hours of its own
+ * (`switchesKindAsWhole`), or, in Apple Calendar, some occurrence was
+ * changed on its own (EventKit switches it too but leaves it off its
+ * slot). One occurrence can still switch. The agent gateway passes the
+ * message on.
  */
-export class RecurringAllDaySwitchError extends Data.TaggedError('RecurringAllDaySwitchError')<{
-  readonly eventId: string;
-}> {
-  override readonly message = 'A repeating event cannot switch between all-day and timed.';
+export class RecurringAllDaySwitchError extends Schema.TaggedError<
+  RecurringAllDaySwitchError,
+  { readonly brand: unique symbol }
+>()('RecurringAllDaySwitchError', {
+  eventId: Schema.String,
+  reason: Schema.Literals(['changedOccurrences', 'ruleDatesOrHours']),
+}) {
+  override get message(): string {
+    return this.reason === 'changedOccurrences'
+      ? 'Some occurrences of this repeating event were changed on their own, so Apple Calendar can’t switch it between all-day and timed as a whole. Choose “This event”.'
+      : 'This repeating event’s rule names dates or hours of its own, so it can’t switch between all-day and timed as a whole. Choose “This event”.';
+  }
 }
 
 /**
@@ -73,57 +86,74 @@ export class RecurringAllDaySwitchError extends Data.TaggedError('RecurringAllDa
  * this-and-following edit takes non-date fields only — and says so
  * rather than dropping the new date.
  */
-export class RecurringAllDayMoveError extends Data.TaggedError('RecurringAllDayMoveError')<{
-  readonly eventId: string;
-}> {
+export class RecurringAllDayMoveError extends Schema.TaggedError<
+  RecurringAllDayMoveError,
+  { readonly brand: unique symbol }
+>()('RecurringAllDayMoveError', { eventId: Schema.String }) {
   override readonly message =
     'An all-day repeating event moves one occurrence at a time: choose “This event”.';
 }
 
 /** The signed-in account is not on the event's guest list. */
-export class NotAttendeeError extends Data.TaggedError('NotAttendeeError')<{
-  readonly eventId: string;
-}> {}
+export class NotAttendeeError extends Schema.TaggedError<
+  NotAttendeeError,
+  { readonly brand: unique symbol }
+>()('NotAttendeeError', { eventId: Schema.String }) {}
 
-export class InvalidColorError extends Data.TaggedError('InvalidColorError')<{
-  readonly colorHex: string;
-}> {}
+export class InvalidColorError extends Schema.TaggedError<
+  InvalidColorError,
+  { readonly brand: unique symbol }
+>()('InvalidColorError', { colorHex: Schema.String }) {}
 
-export class TaskNotFoundError extends Data.TaggedError('TaskNotFoundError')<{
-  readonly taskId: string;
-}> {}
+export class TaskNotFoundError extends Schema.TaggedError<
+  TaskNotFoundError,
+  { readonly brand: unique symbol }
+>()('TaskNotFoundError', { taskId: Schema.String }) {}
 
-export class TaskListNotFoundError extends Data.TaggedError('TaskListNotFoundError')<{
-  readonly taskListId: string;
-}> {}
+export class TaskListNotFoundError extends Schema.TaggedError<
+  TaskListNotFoundError,
+  { readonly brand: unique symbol }
+>()('TaskListNotFoundError', { taskListId: Schema.String }) {}
+
+/**
+ * A copy toward Google will not land (refused, discarded, its account
+ * going), and EventKit would not make its Apple source again (access
+ * revoked, the calendar or list gone, the helper down). The copy stays
+ * queued, and with it what it holds of the source: released, the item
+ * was in neither place.
+ */
+export class SourceNotRestoredError extends Schema.TaggedError<
+  SourceNotRestoredError,
+  { readonly brand: unique symbol }
+>()('SourceNotRestoredError', { message: Schema.String }) {}
 
 /**
  * A Google task cannot move yet: its create (or a subtask's) went out and
  * Google has not answered, so where it will land is not known.
  */
-export class TaskCreatePendingError extends Data.TaggedError('TaskCreatePendingError')<{
-  readonly message: string;
-  readonly taskId: string;
-}> {}
+export class TaskCreatePendingError extends Schema.TaggedError<
+  TaskCreatePendingError,
+  { readonly brand: unique symbol }
+>()('TaskCreatePendingError', { message: Schema.String, taskId: Schema.String }) {}
 
 /**
  * A reorder Google Tasks would draw more than one level deep: a task with
  * subtasks under another task, or a task under a subtask.
  */
-export class TaskHierarchyError extends Data.TaggedError('TaskHierarchyError')<{
-  readonly message: string;
-  readonly taskId: string;
-}> {}
+export class TaskHierarchyError extends Schema.TaggedError<
+  TaskHierarchyError,
+  { readonly brand: unique symbol }
+>()('TaskHierarchyError', { message: Schema.String, taskId: Schema.String }) {}
 
 /**
  * A field the target provider cannot store: a Reminders-only task field
  * sent to a Google list, or on an Apple calendar event guests, an RSVP or
  * a repeat rule EventKit cannot express (`field` names it).
  */
-export class UnsupportedForProviderError extends Data.TaggedError('UnsupportedForProviderError')<{
-  readonly field: string;
-  readonly provider: TaskProvider;
-}> {}
+export class UnsupportedForProviderError extends Schema.TaggedError<
+  UnsupportedForProviderError,
+  { readonly brand: unique symbol }
+>()('UnsupportedForProviderError', { field: Schema.String, provider: TaskProvider }) {}
 
 /**
  * updateTask changes: `undefined` leaves a field alone; `null` clears it
@@ -148,9 +178,10 @@ export type TaskProviderError = RemindersError | UnsupportedForProviderError;
 export type EventProviderError = AppleCalendarError | UnsupportedForProviderError;
 
 /** Moving needs the organizer: an invitation cannot be re-homed by a guest. */
-export class NotOrganizerError extends Data.TaggedError('NotOrganizerError')<{
-  readonly eventId: string;
-}> {}
+export class NotOrganizerError extends Schema.TaggedError<
+  NotOrganizerError,
+  { readonly brand: unique symbol }
+>()('NotOrganizerError', { eventId: Schema.String }) {}
 
 /**
  * The calendar an event is to move to holds an event of the same id
@@ -158,16 +189,20 @@ export class NotOrganizerError extends Data.TaggedError('NotOrganizerError')<{
  * calendar of the user's as its guest), and a move would write over that
  * one here.
  */
-export class EventAlreadyThereError extends Data.TaggedError('EventAlreadyThereError')<{
-  readonly calendarId: string;
-  readonly eventId: string;
-  readonly message: string;
-}> {}
+export class EventAlreadyThereError extends Schema.TaggedError<
+  EventAlreadyThereError,
+  { readonly brand: unique symbol }
+>()('EventAlreadyThereError', {
+  calendarId: Schema.String,
+  eventId: Schema.String,
+  message: Schema.String,
+}) {}
 
 /** The move target is unknown or read-only. */
-export class CalendarNotWritableError extends Data.TaggedError('CalendarNotWritableError')<{
-  readonly calendarId: string;
-}> {}
+export class CalendarNotWritableError extends Schema.TaggedError<
+  CalendarNotWritableError,
+  { readonly brand: unique symbol }
+>()('CalendarNotWritableError', { calendarId: Schema.String }) {}
 
 type MoveError =
   | CalendarNotWritableError
@@ -185,9 +220,10 @@ type ConvertError = MoveError | TaskListNotFoundError | TaskNotFoundError | Task
  * Take-theirs refused: a move of the same series is queued ahead, so
  * Google does not have the event where the parked op now points yet.
  */
-export class ConflictNotResolvableError extends Data.TaggedError('ConflictNotResolvableError')<{
-  readonly message: string;
-}> {}
+export class ConflictNotResolvableError extends Schema.TaggedError<
+  ConflictNotResolvableError,
+  { readonly brand: unique symbol }
+>()('ConflictNotResolvableError', { message: Schema.String }) {}
 
 /** Sentinel eventId keying calendar-color ops for coalescing. */
 export const CALENDAR_COLOR_EVENT_ID = '__calendar_color__';
@@ -210,6 +246,8 @@ export interface UpdateEventParams {
     /** Full replacement (see UpdateEventChanges): undefined leaves the reminders alone. */
     readonly reminders?: EventReminders | undefined;
     readonly startDate?: string | undefined;
+    /** The zone a timed start is read in (see UpdateEventChanges). */
+    readonly startTimeZone?: string | undefined;
     readonly startUtc?: number | undefined;
     readonly title?: string | undefined;
   };
@@ -304,7 +342,9 @@ export interface EventMutationsShape {
    * Removes a queued change the user gave up on and hands its local row
    * back to sync (a dropped create takes its row with it).
    */
-  readonly discardPendingOp: (opId: string) => Effect.Effect<void, SqlError>;
+  readonly discardPendingOp: (
+    opId: string,
+  ) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
   /**
    * A pull's page proved these queued writes landed, their answers lost:
    * it brought the event a queued create inserts, or an event in the
@@ -379,13 +419,17 @@ export interface EventMutationsShape {
     params: TaskAddressParams,
   ) => Effect.Effect<TaskToEventLoss, SqlError | TaskNotFoundError>;
   /** Drains due pending ops (serialized); safe to call concurrently. */
-  readonly processPendingOps: () => Effect.Effect<void>;
+  readonly processPendingOps: Effect.Effect<void>;
   /**
    * Before an account is removed, which takes its queued ops with it: a
    * copy a move or a conversion queued there will never land, so what it
    * was copied from stays — put back on Google, or made again in Apple.
+   * An Apple source EventKit will not take back keeps the account, its
+   * copy and all (`SourceNotRestoredError`); the other copies go.
    */
-  readonly releaseAccountCopies: (accountId: string) => Effect.Effect<void, SqlError>;
+  readonly releaseAccountCopies: (
+    accountId: string,
+  ) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
   /**
    * Places a Google task inside its list (`tasks.move` with `parent` /
    * `previous`): the row takes its new parent and a provisional position
@@ -413,11 +457,17 @@ export interface EventMutationsShape {
     readonly choice: ConflictChoice;
     readonly opId: string;
   }) => Effect.Effect<void, ConflictNotResolvableError | GoogleRequestError | SqlError>;
-  /** Updates the caller's own attendee responseStatus (series-wide). */
+  /**
+   * Updates the caller's own attendee responseStatus (series-wide).
+   * `occurrenceId`: the stored occurrence answered from, which answers
+   * for itself when the series `eventId` names is not stored (an
+   * invitation to that one occurrence).
+   */
   readonly respondToEvent: (params: {
     readonly accountId: string;
     readonly calendarId: string;
     readonly eventId: string;
+    readonly occurrenceId?: string | undefined;
     readonly response: RsvpResponse;
   }) => Effect.Effect<void, EventNotFoundError | EventProviderError | NotAttendeeError | SqlError>;
   /**
@@ -425,7 +475,7 @@ export interface EventMutationsShape {
    * PendingOpRepo.retryNow): the user did something that is a reason to
    * try again — reconnected, came back to the app, woke the machine.
    */
-  readonly retryPendingOps: () => Effect.Effect<void>;
+  readonly retryPendingOps: Effect.Effect<void>;
   /** Recolors a calendar locally and writes it back to Google. */
   readonly setCalendarColor: (params: {
     readonly accountId: string;

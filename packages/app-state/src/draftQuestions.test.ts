@@ -33,7 +33,7 @@ const dinner: QuickAddItem = {
 /** A Figlmüller found by its words (taken when it is the best one), or a search hit that is not. */
 const figl = (address: string, match: PlaceCandidate['match'] = 'words'): PlaceCandidate => ({
   address,
-  geo: new GeoLocation({
+  geo: GeoLocation.make({
     lat: address.length,
     lng: 16.37,
     name: 'Figlmüller',
@@ -43,7 +43,7 @@ const figl = (address: string, match: PlaceCandidate['match'] = 'words'): PlaceC
   source: 'mapkit',
 });
 const contact = (displayName: string, email: string) =>
-  new Contact({ displayName, email, id: email, source: 'google' });
+  Contact.make({ displayName, email, id: email, source: 'google' });
 const toms = {
   contacts: [
     contact('Tom Brandt', 'tom.brandt@example.com'),
@@ -75,7 +75,7 @@ const asking = () =>
 /** A Café Sacher at a place, with MapKit's address when it gave one. */
 const sacher = (lat: number, lng: number, address?: string): PlaceCandidate => ({
   ...(address === undefined ? {} : { address }),
-  geo: new GeoLocation({ lat, lng, name: 'Café Sacher', source: 'Café Sacher' }),
+  geo: GeoLocation.make({ lat, lng, name: 'Café Sacher', source: 'Café Sacher' }),
   match: 'words',
   source: 'mapkit',
 });

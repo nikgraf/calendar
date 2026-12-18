@@ -1,0 +1,118 @@
+{
+  "lang": "en",
+  "tags": ["schedule", "twelve-hour"],
+  "today": "2027-09-15",
+  "text": "Green Blocks Summit 2027 | Schedule\nHome\nAbout\nSchedule\nSpeakers\nTickets\nThe Green Blocks Summit brings growers, neighbors and city staff together for two days of talks, workshops and a bike tour of the gardens we have built together. Everyone is welcome, whether you grow tomatoes on a fire escape or run a farm. Tickets are pay-what-you-can.\nOctober 9–10 at Union Hall, 412 Grand Ave, Oakland\n\nSaturday, October 9\n8:00 AM  Breakfast and badge pickup\n9:00 AM  Welcome from the organizers\n9:20 AM  Keynote: Growing food in small cities\n10:15 AM  Seed libraries 101\n11:00 AM  Break\n11:15 AM  Rooftop beds that survive winter\n12:00 PM  Lunch from local farms\n1:30 PM  Soil testing workshop\n3:00 PM  Garden tour by bike\n\nSunday, October 10\n9:00 AM  Coffee\n9:30 AM  Composting at scale\n10:15 AM  Kids in the garden\n11:00 AM  Panel: Funding community gardens\n12:00 PM  Potluck lunch\n1:00 PM  Seed swap\n2:00 PM  Farewell\n\nQuestions? hello@example.com\n© 2027 Green Blocks",
+  "events": [
+    {
+      "title": ["Breakfast", "Badge pickup"],
+      "date": "2027-10-09",
+      "start": "08:00",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "09:00"
+    },
+    {
+      "title": ["Welcome"],
+      "date": "2027-10-09",
+      "start": "09:00",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "09:20"
+    },
+    {
+      "title": ["Growing food in small cities"],
+      "date": "2027-10-09",
+      "start": "09:20",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "10:15"
+    },
+    {
+      "title": ["Seed libraries"],
+      "date": "2027-10-09",
+      "start": "10:15",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "11:00"
+    },
+    {
+      "title": ["Break"],
+      "date": "2027-10-09",
+      "start": "11:00",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "11:15"
+    },
+    {
+      "title": ["Rooftop beds that survive winter", "Rooftop beds"],
+      "date": "2027-10-09",
+      "start": "11:15",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "12:00"
+    },
+    {
+      "title": ["Lunch"],
+      "date": "2027-10-09",
+      "start": "12:00",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "13:30"
+    },
+    {
+      "title": ["Soil testing workshop", "Soil testing"],
+      "date": "2027-10-09",
+      "start": "13:30",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "15:00"
+    },
+    {
+      "title": ["Garden tour"],
+      "date": "2027-10-09",
+      "start": "15:00",
+      "place": ["Union Hall", "412 Grand Ave"]
+    },
+    {
+      "title": ["Coffee"],
+      "date": "2027-10-10",
+      "start": "09:00",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "09:30"
+    },
+    {
+      "title": ["Composting at scale", "Composting"],
+      "date": "2027-10-10",
+      "start": "09:30",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "10:15"
+    },
+    {
+      "title": ["Kids in the garden"],
+      "date": "2027-10-10",
+      "start": "10:15",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "11:00"
+    },
+    {
+      "title": ["Funding community gardens"],
+      "date": "2027-10-10",
+      "start": "11:00",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "12:00"
+    },
+    {
+      "title": ["Potluck lunch", "Potluck"],
+      "date": "2027-10-10",
+      "start": "12:00",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "13:00"
+    },
+    {
+      "title": ["Seed swap"],
+      "date": "2027-10-10",
+      "start": "13:00",
+      "place": ["Union Hall", "412 Grand Ave"],
+      "end": "14:00"
+    },
+    {
+      "title": ["Farewell"],
+      "date": "2027-10-10",
+      "start": "14:00",
+      "place": ["Union Hall", "412 Grand Ave"]
+    }
+  ]
+}

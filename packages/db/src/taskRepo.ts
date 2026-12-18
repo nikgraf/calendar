@@ -1,6 +1,7 @@
 import { TaskListInfo, TaskRecord } from '@calendar/core';
-import { Context, Effect, Layer } from 'effect';
+import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { OPS_KEY, TASKLISTS_KEY, TASKS_KEY } from './keys.ts';
@@ -9,10 +10,19 @@ import {
   taskFromRow,
   taskJsonColumns,
   taskListFromRow,
-  type TaskListRow,
-  type TaskRow,
+  TaskListRow,
+  TaskRow,
+  IdRow,
+  PayloadRow,
 } from './rows.ts';
-import { accountGuard, taskPayloadJson } from './repoShared.ts';
+import { rowsOf } from './sqlRows.ts';
+import {
+  accountGuard,
+  anyChanged,
+  jsonColumn,
+  taskPayloadColumn,
+  wroteRows,
+} from './repoShared.ts';
 
 export interface TaskRepoShape {
   /** Deletes synced tasks of the list not touched since syncedAt (full pass). */
@@ -73,13 +83,13 @@ export interface TaskRepoShape {
   /** Open tasks due strictly before `before`, visible lists only — the ones today's lane shows as overdue. */
   readonly getOverdue: (before: string) => Effect.Effect<ReadonlyArray<TaskRecord>, SqlError>;
   /** Open tasks without a due day, visible lists only — drawn on today until they are done. */
-  readonly getUndatedOpen: () => Effect.Effect<ReadonlyArray<TaskRecord>, SqlError>;
+  readonly getUndatedOpen: Effect.Effect<ReadonlyArray<TaskRecord>, SqlError>;
   /**
    * Every task of the visible lists — open or completed, dated or not:
    * what search looks through (it matches in TypeScript, since SQLite's
    * LIKE folds neither accents nor non-ASCII case).
    */
-  readonly getVisible: () => Effect.Effect<ReadonlyArray<TaskRecord>, SqlError>;
+  readonly getVisible: Effect.Effect<ReadonlyArray<TaskRecord>, SqlError>;
   /** Tasks with a due day inside [startDate, endDate], visible lists only. */
   readonly getWindow: (
     startDate: string,
@@ -201,7 +211,8 @@ export interface TaskRepoShape {
     serverId: string,
   ) => Effect.Effect<void, SqlError>;
   /**
-   * Apple mirror reconciliation, one transaction, one invalidation: lists
+   * Apple mirror reconciliation, one transaction, one invalidation (none
+   * when the snapshot changed no row, as most passes find it): lists
    * upserted (local visibility kept) and pruned; every snapshot (list, id)
    * staged in a temp table (row by row — iOS's SQLite may cap bound
    * variables at 999); `changed` rows upserted only when strictly newer
@@ -292,13 +303,19 @@ export interface TaskRepoShape {
   ) => Effect.Effect<void, SqlError>;
 }
 
+/** A `SELECT COUNT(*) AS n` row. */
+const NRow = Schema.Struct({ n: Schema.Finite });
+
+/** Where a task copy is kept. */
+const CopyKeyRow = Schema.Struct({ id: Schema.String, list_id: Schema.String });
+
 const createdKey = (accountId: string, listId: string, taskId: string) =>
   JSON.stringify([accountId, listId, taskId]);
 
 const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> = Effect.gen(
   function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     // Views do not survive a backend restart. Bound the session's create aliases,
     // and scope them to the full key: Google ids are unique only within a list.
     const createdIds = new Map<string, string>();
@@ -308,22 +325,25 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
       reactivity.mutation([TASKLISTS_KEY, TASKS_KEY], effect);
 
     /**
-     * One task row upsert. 'newer' is the mirror's write-through guard;
-     * 'notPending' keeps a pull from overwriting a queued local edit.
+     * One task row upsert, and whether it changed the row. 'newer' is the
+     * mirror's write-through guard; 'notPending' keeps a pull from
+     * overwriting a queued local edit. A row that already holds all this
+     * still has its `synced_at` moved on, for `deleteStale`, but counts as
+     * unchanged: nothing anyone reads moved.
      */
     const upsertTaskRow = (
       task: TaskRecord,
       syncedAt: number,
       guardKind: 'newer' | 'none' | 'notPending',
-    ) => {
+    ): Effect.Effect<boolean, SqlError> => {
       const json = taskJsonColumns(task);
       const guard =
         guardKind === 'newer'
-          ? sql`WHERE excluded.updated_at > tasks.updated_at`
+          ? sql`excluded.updated_at > tasks.updated_at AND`
           : guardKind === 'notPending'
-            ? sql`WHERE tasks.sync_status != 'pending'`
+            ? sql`tasks.sync_status != 'pending' AND`
             : sql``;
-      return sql`
+      const write = wroteRows(sql`
               INSERT INTO tasks (account_id, list_id, id, title, notes, status, due_date,
                                  completed_at, web_view_link, updated_at, synced_at,
                                  sync_status, due_time, priority, url, alarms, recurrence,
@@ -356,10 +376,48 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                 due_utc = excluded.due_utc,
                 parent_id = excluded.parent_id,
                 position = excluded.position
-              ${guard}`;
+              WHERE ${guard} (tasks.sync_status IS NOT 'synced'
+                OR tasks.title IS NOT excluded.title
+                OR tasks.notes IS NOT excluded.notes
+                OR tasks.status IS NOT excluded.status
+                OR tasks.due_date IS NOT excluded.due_date
+                OR tasks.completed_at IS NOT excluded.completed_at
+                OR tasks.web_view_link IS NOT excluded.web_view_link
+                OR tasks.updated_at IS NOT excluded.updated_at
+                OR tasks.due_time IS NOT excluded.due_time
+                OR tasks.priority IS NOT excluded.priority
+                OR tasks.url IS NOT excluded.url
+                OR tasks.alarms IS NOT excluded.alarms
+                OR tasks.recurrence IS NOT excluded.recurrence
+                OR tasks.external_id IS NOT excluded.external_id
+                OR tasks.due_utc IS NOT excluded.due_utc
+                OR tasks.parent_id IS NOT excluded.parent_id
+                OR tasks.position IS NOT excluded.position)
+              RETURNING 1`);
+      // The mirror's guard never wrote an unchanged row (its updated_at is
+      // not newer): neither does this. The others moved `synced_at` on
+      // every row they were given, and a full pass's `deleteStale` reads it.
+      return guardKind === 'newer'
+        ? write
+        : Effect.flatMap(write, (changed) =>
+            changed
+              ? Effect.succeed(true)
+              : Effect.as(
+                  sql`UPDATE tasks SET synced_at = ${syncedAt}
+                    WHERE account_id = ${task.accountId} AND list_id = ${task.listId}
+                      AND id = ${task.id} AND sync_status = 'synced'`,
+                  false,
+                ),
+          );
     };
 
-    const upsertListRow = (list: TaskListInfo, syncedAt: number) => sql`
+    /**
+     * One list row upsert, and whether it changed the row. A list that
+     * already reads this way is left alone, its `synced_at` (which nothing
+     * reads) with it: every pass lists Google's lists whole.
+     */
+    const upsertListRow = (list: TaskListInfo, syncedAt: number) =>
+      wroteRows(sql`
               INSERT INTO task_lists (account_id, id, title, is_visible, synced_at, provider,
                                       color_hex, read_only)
               SELECT ${list.accountId}, ${list.id}, ${list.title},
@@ -371,108 +429,116 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                 synced_at = excluded.synced_at,
                 provider = excluded.provider,
                 color_hex = excluded.color_hex,
-                read_only = excluded.read_only`;
+                read_only = excluded.read_only
+              WHERE task_lists.title IS NOT excluded.title
+                OR task_lists.provider IS NOT excluded.provider
+                OR task_lists.color_hex IS NOT excluded.color_hex
+                OR task_lists.read_only IS NOT excluded.read_only
+              RETURNING 1`);
 
     return {
       deleteStale: (accountId, listId, syncedAt) =>
-        tasksMutation(
-          Effect.asVoid(
+        reactivity.changes(
+          [TASKS_KEY],
+          wroteRows(
             sql`DELETE FROM tasks WHERE account_id = ${accountId}
               AND list_id = ${listId} AND synced_at < ${syncedAt}
-              AND sync_status = 'synced'`,
+              AND sync_status = 'synced' RETURNING 1`,
           ),
         ),
       findById: (accountId, taskId) =>
         Effect.map(
-          sql<TaskRow>`
+          sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
             WHERE t.account_id = ${accountId} AND t.id = ${taskId}
-            ORDER BY t.status = 'needsAction' DESC`,
+            ORDER BY t.status = 'needsAction' DESC`.pipe(rowsOf(TaskRow)),
           (rows) => (rows[0] ? taskFromRow(rows[0]) : undefined),
         ),
       findCopy: (accountId, taskId) =>
         Effect.map(
-          sql<{ readonly payload: string }>`SELECT payload FROM task_copies
-            WHERE account_id = ${accountId} AND id = ${taskId}`,
+          sql`SELECT payload FROM task_copies
+            WHERE account_id = ${accountId} AND id = ${taskId}`.pipe(rowsOf(PayloadRow)),
           (rows) => (rows[0] ? taskFromPayload(rows[0].payload) : undefined),
         ),
       get: (accountId, listId, taskId) =>
         Effect.map(
-          sql<TaskRow>`
+          sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
-            WHERE t.account_id = ${accountId} AND t.list_id = ${listId} AND t.id = ${taskId}`,
+            WHERE t.account_id = ${accountId} AND t.list_id = ${listId} AND t.id = ${taskId}`.pipe(
+            rowsOf(TaskRow),
+          ),
           (rows) => (rows[0] ? taskFromRow(rows[0]) : undefined),
         ),
       getCompletedBetween: (startMs, endMs) =>
         Effect.map(
-          sql<TaskRow>`
+          sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
             WHERE l.is_visible = 1
               AND t.status = 'completed'
               AND t.completed_at >= ${startMs} AND t.completed_at < ${endMs}
-            ORDER BY t.completed_at, t.title`,
+            ORDER BY t.completed_at, t.title`.pipe(rowsOf(TaskRow)),
           (rows) => rows.map(taskFromRow),
         ),
       getCopy: (accountId, listId, taskId) =>
         Effect.map(
-          sql<{ readonly payload: string }>`SELECT payload FROM task_copies
-            WHERE account_id = ${accountId} AND list_id = ${listId} AND id = ${taskId}`,
+          sql`SELECT payload FROM task_copies
+            WHERE account_id = ${accountId} AND list_id = ${listId} AND id = ${taskId}`.pipe(
+            rowsOf(PayloadRow),
+          ),
           (rows) => (rows[0] ? taskFromPayload(rows[0].payload) : undefined),
         ),
       getMirrorSource: (accountId, listIds) =>
         listIds.length === 0
           ? Effect.succeed([])
           : Effect.map(
-              sql<TaskRow>`
+              sql`
                 SELECT t.*, l.provider AS list_provider FROM tasks t
                 JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
                 WHERE t.account_id = ${accountId} AND t.list_id IN ${sql.in(listIds)}
-                ORDER BY t.list_id, t.id`,
+                ORDER BY t.list_id, t.id`.pipe(rowsOf(TaskRow)),
               (rows) => rows.map(taskFromRow),
             ),
       getOverdue: (before) =>
         Effect.map(
-          sql<TaskRow>`
+          sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
             WHERE l.is_visible = 1
               AND t.status = 'needsAction'
               AND t.due_date IS NOT NULL
               AND t.due_date < ${before}
-            ORDER BY t.due_date, t.due_time IS NULL, t.due_time, t.title`,
+            ORDER BY t.due_date, t.due_time IS NULL, t.due_time, t.title`.pipe(rowsOf(TaskRow)),
           (rows) => rows.map(taskFromRow),
         ),
-      getUndatedOpen: () =>
-        Effect.map(
-          sql<TaskRow>`
+      getUndatedOpen: Effect.map(
+        sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
             WHERE l.is_visible = 1
               AND t.status = 'needsAction'
               AND t.due_date IS NULL
-            ORDER BY t.title`,
-          (rows) => rows.map(taskFromRow),
-        ),
-      getVisible: () =>
-        Effect.map(
-          sql<TaskRow>`
+            ORDER BY t.title`.pipe(rowsOf(TaskRow)),
+        (rows) => rows.map(taskFromRow),
+      ),
+      getVisible: Effect.map(
+        sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
-            WHERE l.is_visible = 1`,
-          (rows) => rows.map(taskFromRow),
-        ),
+            WHERE l.is_visible = 1`.pipe(rowsOf(TaskRow)),
+        (rows) => rows.map(taskFromRow),
+      ),
       getWindow: (startDate, endDate) =>
         Effect.map(
-          sql<TaskRow>`
+          sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
             WHERE l.is_visible = 1
               AND t.due_date IS NOT NULL
               AND t.due_date >= ${startDate} AND t.due_date <= ${endDate}
-            ORDER BY t.due_date, t.due_time IS NULL, t.due_time, t.title`,
+            ORDER BY t.due_date, t.due_time IS NULL, t.due_time, t.title`.pipe(rowsOf(TaskRow)),
           (rows) => rows.map(taskFromRow),
         ),
       holdTasks: (accountId, listId, ids) =>
@@ -480,11 +546,11 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
           ids,
           (id) =>
             Effect.gen(function* () {
-              const rows = yield* sql<TaskRow>`
+              const rows = yield* sql`
                 SELECT t.*, l.provider AS list_provider FROM tasks t
                 JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
                 WHERE t.account_id = ${accountId} AND t.list_id = ${listId} AND t.id = ${id}
-                  AND t.sync_status = 'synced'`;
+                  AND t.sync_status = 'synced'`.pipe(rowsOf(TaskRow));
               const row = rows[0];
               if (row) {
                 // One copy per task, whatever list it is in (a task keeps
@@ -494,13 +560,13 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                 // Google had before, and this one takes its place.
                 yield* sql`INSERT INTO task_copies (account_id, list_id, id, payload)
                   VALUES (${accountId}, ${listId}, ${id},
-                          ${JSON.stringify(taskPayloadJson(taskFromRow(row)))})
+                          ${taskPayloadColumn(taskFromRow(row))})
                   ON CONFLICT (account_id, id) DO UPDATE
                     SET list_id = excluded.list_id, payload = excluded.payload
                     WHERE task_copies.list_id != excluded.list_id`;
               }
             }),
-          { discard: true },
+          { concurrency: 1, discard: true },
         ),
       insertLocal: (task) =>
         tasksMutation(
@@ -522,8 +588,8 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
         ),
       listCopies: (accountId) =>
         Effect.map(
-          sql<{ readonly payload: string }>`SELECT payload FROM task_copies
-            WHERE account_id = ${accountId} ORDER BY list_id, id`,
+          sql`SELECT payload FROM task_copies
+            WHERE account_id = ${accountId} ORDER BY list_id, id`.pipe(rowsOf(PayloadRow)),
           (rows) =>
             rows.flatMap((row) => {
               const task = taskFromPayload(row.payload);
@@ -533,39 +599,41 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
       listLists: (accountId) =>
         Effect.map(
           accountId === undefined
-            ? sql<TaskListRow>`SELECT * FROM task_lists ORDER BY account_id, title`
-            : sql<TaskListRow>`SELECT * FROM task_lists WHERE account_id = ${accountId} ORDER BY title`,
+            ? sql`SELECT * FROM task_lists ORDER BY account_id, title`.pipe(rowsOf(TaskListRow))
+            : sql`SELECT * FROM task_lists WHERE account_id = ${accountId} ORDER BY title`.pipe(
+                rowsOf(TaskListRow),
+              ),
           (rows) => rows.map(taskListFromRow),
         ),
 
       listSiblings: (accountId, listId, parentId) =>
         Effect.map(
-          sql<TaskRow>`
+          sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
             WHERE t.account_id = ${accountId} AND t.list_id = ${listId}
               AND ${parentId === undefined ? sql`t.parent_id IS NULL` : sql`t.parent_id = ${parentId}`}
-            ORDER BY t.position IS NULL, t.position, t.id`,
+            ORDER BY t.position IS NULL, t.position, t.id`.pipe(rowsOf(TaskRow)),
           (rows) => rows.map(taskFromRow),
         ),
 
       listSubtasks: (accountId, listId, parentId) =>
         Effect.map(
-          sql<TaskRow>`
+          sql`
             SELECT t.*, l.provider AS list_provider FROM tasks t
             JOIN task_lists l ON l.account_id = t.account_id AND l.id = t.list_id
             WHERE t.account_id = ${accountId} AND t.list_id = ${listId}
               AND t.parent_id = ${parentId}
-            ORDER BY t.position IS NULL, t.position, t.id`,
+            ORDER BY t.position IS NULL, t.position, t.id`.pipe(rowsOf(TaskRow)),
           (rows) => rows.map(taskFromRow),
         ),
 
       listSyncedIds: (accountId, listId) =>
         Effect.map(
-          sql<{ id: string }>`
+          sql`
             SELECT id FROM tasks
             WHERE account_id = ${accountId} AND list_id = ${listId}
-              AND sync_status = 'synced'`,
+              AND sync_status = 'synced'`.pipe(rowsOf(IdRow)),
           (rows) => rows.map((row) => row.id),
         ),
 
@@ -589,7 +657,7 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
           Effect.asVoid(
             sql`INSERT OR REPLACE INTO task_copies (account_id, list_id, id, payload)
               VALUES (${task.accountId}, ${task.listId}, ${task.id},
-                      ${JSON.stringify(taskPayloadJson(task))})`,
+                      ${taskPayloadColumn(task)})`,
           ),
         ),
       refreshHierarchy: (accountId, listId, entries) =>
@@ -605,7 +673,7 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                       WHERE account_id = ${accountId} AND list_id = ${listId} AND id = ${entry.id}
                         AND (parent_id IS NOT ${entry.parentId ?? null}
                           OR position IS NOT ${entry.position ?? null})`,
-                  { discard: true },
+                  { concurrency: 1, discard: true },
                 ),
               ),
             ),
@@ -614,8 +682,9 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
           const key = createdKey(accountId, listId, tempId);
           createdIds.delete(key);
           createdIds.set(key, serverId);
-          if (createdIds.size > 512) {
-            createdIds.delete(createdIds.keys().next().value!);
+          const oldest = createdIds.keys().next();
+          if (createdIds.size > 512 && !oldest.done) {
+            createdIds.delete(oldest.value);
           }
         }),
 
@@ -626,23 +695,25 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
               sql`DELETE FROM task_copies WHERE account_id = ${accountId}
                 AND list_id = ${listId} AND id IN ${sql.in(ids)}`,
             ),
-      removeListsMissing: (accountId, keepIds) =>
-        listsMutation(
-          Effect.gen(function* () {
-            if (keepIds.length === 0) {
-              yield* sql`DELETE FROM tasks WHERE account_id = ${accountId}`;
-              yield* sql`DELETE FROM task_copies WHERE account_id = ${accountId}`;
-              yield* sql`DELETE FROM task_lists WHERE account_id = ${accountId}`;
-              return;
-            }
-            yield* sql`DELETE FROM tasks WHERE account_id = ${accountId}
-              AND list_id NOT IN ${sql.in(keepIds)}`;
-            yield* sql`DELETE FROM task_copies WHERE account_id = ${accountId}
-              AND list_id NOT IN ${sql.in(keepIds)}`;
-            yield* sql`DELETE FROM task_lists WHERE account_id = ${accountId}
-              AND id NOT IN ${sql.in(keepIds)}`;
-          }),
-        ),
+      removeListsMissing: (accountId, keepIds) => {
+        // Every pass names every list: almost always none is missing.
+        const statements =
+          keepIds.length === 0
+            ? [
+                sql`DELETE FROM tasks WHERE account_id = ${accountId} RETURNING 1`,
+                sql`DELETE FROM task_copies WHERE account_id = ${accountId} RETURNING 1`,
+                sql`DELETE FROM task_lists WHERE account_id = ${accountId} RETURNING 1`,
+              ]
+            : [
+                sql`DELETE FROM tasks WHERE account_id = ${accountId}
+                  AND list_id NOT IN ${sql.in(keepIds)} RETURNING 1`,
+                sql`DELETE FROM task_copies WHERE account_id = ${accountId}
+                  AND list_id NOT IN ${sql.in(keepIds)} RETURNING 1`,
+                sql`DELETE FROM task_lists WHERE account_id = ${accountId}
+                  AND id NOT IN ${sql.in(keepIds)} RETURNING 1`,
+              ];
+        return reactivity.changes([TASKLISTS_KEY, TASKS_KEY], anyChanged(statements, wroteRows));
+      },
       removeSyncedTask: (accountId, listId, taskId) =>
         tasksMutation(
           Effect.asVoid(
@@ -657,13 +728,16 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
               AND list_id = ${listId} AND id = ${taskId}`,
           ),
         ),
+      // A pull lists a deletion again on the pass after (its watermark lags):
+      // by then the row is gone, and nothing changed.
       removeTasksByIds: (accountId, listId, ids) =>
         ids.length === 0
           ? Effect.void
-          : tasksMutation(
-              Effect.asVoid(
+          : reactivity.changes(
+              [TASKS_KEY],
+              wroteRows(
                 sql`DELETE FROM tasks WHERE account_id = ${accountId}
-                  AND list_id = ${listId} AND id IN ${sql.in(ids)}`,
+                  AND list_id = ${listId} AND id IN ${sql.in(ids)} RETURNING 1`,
               ),
             ),
       replaceId: (accountId, listId, tempId, serverId) =>
@@ -674,55 +748,61 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
           ),
         ),
       replaceMirror: ({ accountId, changed, ids, lists, syncedAt }) =>
-        listsMutation(
-          sql.withTransaction(
-            Effect.gen(function* () {
-              yield* Effect.forEach(lists, (list) => upsertListRow(list, syncedAt), {
-                discard: true,
-              });
-              const listIds = lists.map((list) => list.id);
-              if (listIds.length === 0) {
-                yield* sql`DELETE FROM tasks WHERE account_id = ${accountId}`;
-                yield* sql`DELETE FROM task_lists WHERE account_id = ${accountId}`;
-              } else {
-                yield* sql`DELETE FROM tasks WHERE account_id = ${accountId}
-                  AND list_id NOT IN ${sql.in(listIds)}`;
-                yield* sql`DELETE FROM task_lists WHERE account_id = ${accountId}
-                  AND id NOT IN ${sql.in(listIds)}`;
-              }
-              yield* sql`CREATE TEMP TABLE IF NOT EXISTS mirror_snapshot (
-                list_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (list_id, id))`;
-              yield* sql`DELETE FROM mirror_snapshot`;
-              // Row by row inside the transaction: no statement ever carries
-              // more than a couple of bound variables.
-              yield* Effect.forEach(
-                ids,
-                (entry) =>
-                  sql`INSERT OR IGNORE INTO mirror_snapshot (list_id, id)
-                    VALUES (${entry.listId}, ${entry.id})`,
-                { discard: true },
-              );
-              yield* Effect.forEach(changed, (task) => upsertTaskRow(task, syncedAt, 'newer'), {
-                discard: true,
-              });
-              yield* sql`DELETE FROM tasks WHERE account_id = ${accountId}
-                AND synced_at < ${syncedAt}
-                AND NOT EXISTS (SELECT 1 FROM mirror_snapshot s
-                                WHERE s.list_id = tasks.list_id AND s.id = tasks.id)`;
-              const owner = yield* sql<{ n: number }>`
-                SELECT COUNT(*) AS n FROM accounts WHERE id = ${accountId}`;
-              if ((owner[0]?.n ?? 0) === 0) {
-                // Removed while the snapshot was in flight: the guarded
-                // upserts above wrote nothing, and there is nothing to keep.
-                return { needsFull: false, skipped: true };
-              }
-              const missing = yield* sql<{ n: number }>`
-                SELECT COUNT(*) AS n FROM mirror_snapshot s
-                WHERE NOT EXISTS (SELECT 1 FROM tasks t WHERE t.account_id = ${accountId}
-                                  AND t.list_id = s.list_id AND t.id = s.id)`;
-              return { needsFull: (missing[0]?.n ?? 0) > 0, skipped: false };
-            }),
-          ),
+        sql.withTransaction(
+          Effect.gen(function* () {
+            const listsWritten = yield* anyChanged(lists, (list) => upsertListRow(list, syncedAt));
+            const listIds = lists.map((list) => list.id);
+            const listsPruned = yield* anyChanged(
+              listIds.length === 0
+                ? [
+                    sql`DELETE FROM tasks WHERE account_id = ${accountId} RETURNING 1`,
+                    sql`DELETE FROM task_lists WHERE account_id = ${accountId} RETURNING 1`,
+                  ]
+                : [
+                    sql`DELETE FROM tasks WHERE account_id = ${accountId}
+                      AND list_id NOT IN ${sql.in(listIds)} RETURNING 1`,
+                    sql`DELETE FROM task_lists WHERE account_id = ${accountId}
+                      AND id NOT IN ${sql.in(listIds)} RETURNING 1`,
+                  ],
+              wroteRows,
+            );
+            yield* sql`CREATE TEMP TABLE IF NOT EXISTS mirror_snapshot (
+              list_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (list_id, id))`;
+            yield* sql`DELETE FROM mirror_snapshot`;
+            // Row by row inside the transaction: no statement ever carries
+            // more than a couple of bound variables.
+            yield* Effect.forEach(
+              ids,
+              (entry) =>
+                sql`INSERT OR IGNORE INTO mirror_snapshot (list_id, id)
+                  VALUES (${entry.listId}, ${entry.id})`,
+              { concurrency: 1, discard: true },
+            );
+            const tasksWritten = yield* anyChanged(changed, (task) =>
+              upsertTaskRow(task, syncedAt, 'newer'),
+            );
+            const tasksPruned =
+              yield* wroteRows(sql`DELETE FROM tasks WHERE account_id = ${accountId}
+              AND synced_at < ${syncedAt}
+              AND NOT EXISTS (SELECT 1 FROM mirror_snapshot s
+                              WHERE s.list_id = tasks.list_id AND s.id = tasks.id)
+              RETURNING 1`);
+            if (listsWritten || listsPruned || tasksWritten || tasksPruned) {
+              yield* reactivity.invalidate([TASKLISTS_KEY, TASKS_KEY]);
+            }
+            const owner = yield* sql`
+              SELECT COUNT(*) AS n FROM accounts WHERE id = ${accountId}`.pipe(rowsOf(NRow));
+            if ((owner[0]?.n ?? 0) === 0) {
+              // Removed while the snapshot was in flight: the guarded
+              // upserts above wrote nothing, and there is nothing to keep.
+              return { needsFull: false, skipped: true };
+            }
+            const missing = yield* sql`
+              SELECT COUNT(*) AS n FROM mirror_snapshot s
+              WHERE NOT EXISTS (SELECT 1 FROM tasks t WHERE t.account_id = ${accountId}
+                                AND t.list_id = s.list_id AND t.id = s.id)`.pipe(rowsOf(NRow));
+            return { needsFull: (missing[0]?.n ?? 0) > 0, skipped: false };
+          }),
         ),
       replaceParent: (accountId, tempId, serverId) =>
         tasksMutation(
@@ -758,10 +838,10 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
           }
           // Few tasks are held at a time: matched here, not row by row in SQL.
           const keys = new Set(
-            (yield* sql<{ readonly id: string; readonly list_id: string }>`
-              SELECT list_id, id FROM task_copies WHERE account_id = ${accountId}`).map((row) =>
-              JSON.stringify([row.list_id, row.id]),
-            ),
+            (yield* sql`
+              SELECT list_id, id FROM task_copies WHERE account_id = ${accountId}`.pipe(
+              rowsOf(CopyKeyRow),
+            )).map((row) => JSON.stringify([row.list_id, row.id])),
           );
           const held = tasks.filter(
             (task) =>
@@ -775,10 +855,10 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
             Effect.forEach(
               held,
               (task) =>
-                sql`UPDATE task_copies SET payload = ${JSON.stringify(taskPayloadJson(task))}
+                sql`UPDATE task_copies SET payload = ${taskPayloadColumn(task)}
                   WHERE account_id = ${task.accountId} AND list_id = ${task.listId}
                     AND id = ${task.id}`,
-              { discard: true },
+              { concurrency: 1, discard: true },
             ),
           );
           return held;
@@ -816,13 +896,12 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
                 WHERE account_id = ${accountId} AND list_id = ${listId} AND id = ${taskId}`;
             }
             if (changes.alarms !== undefined) {
-              const encoded = changes.alarms === null ? null : JSON.stringify(changes.alarms);
+              const encoded = changes.alarms === null ? null : jsonColumn(changes.alarms);
               yield* sql`UPDATE tasks SET alarms = ${encoded}
                 WHERE account_id = ${accountId} AND list_id = ${listId} AND id = ${taskId}`;
             }
             if (changes.recurrence !== undefined) {
-              const encoded =
-                changes.recurrence === null ? null : JSON.stringify(changes.recurrence);
+              const encoded = changes.recurrence === null ? null : jsonColumn(changes.recurrence);
               yield* sql`UPDATE tasks SET recurrence = ${encoded}
                 WHERE account_id = ${accountId} AND list_id = ${listId} AND id = ${taskId}`;
             }
@@ -842,25 +921,22 @@ const makeTaskRepo: Effect.Effect<TaskRepoShape, never, Reactivity | SqlClient> 
           }),
         ),
       upsertLists: (lists, syncedAt) =>
-        listsMutation(
-          Effect.forEach(lists, (list) => upsertListRow(list, syncedAt), { discard: true }),
+        reactivity.changes(
+          [TASKLISTS_KEY, TASKS_KEY],
+          anyChanged(lists, (list) => upsertListRow(list, syncedAt)),
         ),
       upsertTasks: (tasks, syncedAt, options) =>
-        tasksMutation(
-          Effect.forEach(
-            tasks,
-            (task) =>
-              upsertTaskRow(task, syncedAt, options?.mode === 'pull' ? 'notPending' : 'none'),
-            {
-              discard: true,
-            },
+        reactivity.changes(
+          [TASKS_KEY],
+          anyChanged(tasks, (task) =>
+            upsertTaskRow(task, syncedAt, options?.mode === 'pull' ? 'notPending' : 'none'),
           ),
         ),
     };
   },
 );
 
-export class TaskRepo extends Context.Service<TaskRepo, TaskRepoShape>()('db/TaskRepo') {
+export class TaskRepo extends Context.Service<TaskRepo, TaskRepoShape>()('@calendar/db/taskRepo') {
   static readonly layer: Layer.Layer<TaskRepo, never, Reactivity | SqlClient> =
     Layer.effect(TaskRepo)(makeTaskRepo);
 }

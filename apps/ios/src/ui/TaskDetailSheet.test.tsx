@@ -62,7 +62,7 @@ const press = (node: ReactNode, testID: string): (() => void) | undefined => {
 };
 
 it('completes the current reminder after its list changes while its detail is open', async () => {
-  const task = new TaskRecord({
+  const task = TaskRecord.make({
     accountId: 'apple-reminders',
     id: 'reminder',
     listId: 'work',

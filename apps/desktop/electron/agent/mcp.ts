@@ -43,7 +43,7 @@ const INSTRUCTIONS = [
  * the gateway decodes the input itself, so there is one validator and
  * its messages are the ones an agent reads.
  */
-const advertised = (name: ToolName): StandardSchemaWithJSON<unknown> => {
+const advertised = (name: ToolName): StandardSchemaWithJSON => {
   const jsonSchema = toolInputJsonSchema(name);
   return {
     '~standard': {

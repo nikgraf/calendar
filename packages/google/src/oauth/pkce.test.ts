@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { generatePkcePair, generateStateToken } from './pkce.ts';
 
@@ -12,7 +13,7 @@ const decode = (value: string): Uint8Array => {
 
 describe('pkce', () => {
   it('derives the challenge from the verifier with S256', async () => {
-    const pair = await generatePkcePair();
+    const pair = await Effect.runPromise(generatePkcePair);
     // Independently hash the verifier and compare the raw digest bytes.
     const digest = new Uint8Array(
       await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pair.verifier)),
@@ -23,7 +24,7 @@ describe('pkce', () => {
   });
 
   it('produces RFC 7636-legal, url-safe values', async () => {
-    const { challenge, verifier } = await generatePkcePair();
+    const { challenge, verifier } = await Effect.runPromise(generatePkcePair);
     for (const value of [challenge, verifier]) {
       expect(value).toMatch(BASE64URL);
       // RFC 7636 allows 43-128 characters; padding must be stripped.
@@ -34,7 +35,9 @@ describe('pkce', () => {
   });
 
   it('never repeats a verifier or a state token', async () => {
-    const pairs = await Promise.all(Array.from({ length: 25 }, () => generatePkcePair()));
+    const pairs = await Promise.all(
+      Array.from({ length: 25 }, () => Effect.runPromise(generatePkcePair)),
+    );
     expect(new Set(pairs.map((pair) => pair.verifier)).size).toBe(pairs.length);
 
     const states = Array.from({ length: 25 }, () => generateStateToken());

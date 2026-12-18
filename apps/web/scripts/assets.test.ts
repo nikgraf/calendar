@@ -33,8 +33,8 @@ describe('glyphText', () => {
     expect(glyphText(['&#X2604;'])).toContain('☄');
   });
 
-  it('gives the same text for the same pages', () => {
-    expect(glyphText(['b → a'])).toBe(glyphText(['b → a']));
+  it('sorts glyphs independently of page order', () => {
+    expect(glyphText(['☄', '☃'])).toBe(glyphText(['☃', '☄']));
   });
 });
 

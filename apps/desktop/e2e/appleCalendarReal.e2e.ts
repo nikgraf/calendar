@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import { makeAppleCalendarClient } from '@calendar/apple-calendar';
 import { APPLE_CALENDAR_ACCOUNT_ID } from '@calendar/core';
 import { Effect } from 'effect';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp, readAccounts, readCalendars } from './harness.ts';
 
 // The real thing: no seed, the helper talks to EventKit, and the machine's
@@ -96,6 +96,11 @@ describe.skipIf(!REAL)('Apple Calendar through the real helper', () => {
       await callHelper('calendar.delete', { id, span: 'futureEvents' }).catch(() => undefined);
     }
     await app.stop();
+  });
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') {
+      await app.dump(context.task.name);
+    }
   });
 
   it('connects without a prompt and mirrors the calendars', async () => {

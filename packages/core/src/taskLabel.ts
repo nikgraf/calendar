@@ -21,7 +21,7 @@ export const priorityMarker = (priority: TaskRecord['priority']): string => {
       return '!!';
     case 'low':
       return '!';
-    default:
+    case undefined:
       return '';
   }
 };

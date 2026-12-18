@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { type EncryptedStoreDeps, makeEncryptedTokenStore } from './encryptedStore.ts';
 
 const tokens = (accessToken: string): TokenSet =>
-  new TokenSet({
+  TokenSet.make({
     accessToken,
     expiresAt: 1000,
     refreshToken: `refresh-${accessToken}`,
@@ -272,7 +272,7 @@ describe('encrypted token store', () => {
       throw new Error('no tokens');
     }
     expect(read.accessToken).toBe('a2');
-    await run(store.set('acc-1', new TokenSet({ ...read, expiresAt: 0 })));
+    await run(store.set('acc-1', TokenSet.make({ ...read, expiresAt: 0 })));
     held.open();
     await run(Fiber.join(refresh));
     const reopened = makeEncryptedTokenStore(fakeDeps({ readFile: () => deps.file }));

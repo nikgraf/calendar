@@ -156,6 +156,10 @@ tags:
       - extendedWaitUntil:
           visible: 'Reserve the room, subtask of Plan the offsite.*'
           timeout: 10000
+      - evalScript: ${output.reindented = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.reindented === true}
+    label: Outdented and indented the fixture subtask
 - runFlow: ../common/open-settings.yaml
 - tapOn: 'Done'
 - assertVisible:

@@ -27,7 +27,7 @@ const person = {
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: true,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -38,7 +38,7 @@ const seed = {
     }),
   ],
   birthdays: [
-    new GoogleBirthday({
+    GoogleBirthday.make({
       accountId: 'acc-e2e',
       day: person.day,
       displayName: person.displayName,
@@ -48,7 +48,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#4285f4',

@@ -239,10 +239,7 @@ export function SearchPanel({
   const [walked, setWalked] = useState<{ readonly index: number; readonly listing: string } | null>(
     null,
   );
-  const highlight =
-    walked !== null && walked.listing === listing && walked.index < rows.length
-      ? walked.index
-      : null;
+  const highlight = walked?.listing === listing && walked.index < rows.length ? walked.index : null;
 
   const reveal = (index: number) => {
     const list = listRef.current;
@@ -314,16 +311,17 @@ export function SearchPanel({
     } else if (key.key === 'Enter') {
       key.preventDefault();
       const walkedTo = highlight === null ? undefined : rows[highlight];
+      const top = rows[firstResult];
       if (walkedTo !== undefined) {
         act(walkedTo);
       } else if (search.stale) {
         enterWaits.current = true;
-      } else if (firstResult !== -1) {
-        act(rows[firstResult]!);
+      } else if (top !== undefined) {
+        act(top);
       }
-    } else if (key.key === 'Tab' && !key.shiftKey && suggestions.length > 0) {
+    } else if (key.key === 'Tab' && !key.shiftKey && suggestions[0] !== undefined) {
       key.preventDefault();
-      field.take(suggestions[0]!);
+      field.take(suggestions[0]);
     } else if (key.key === 'Backspace' && text === '') {
       field.removeLast();
     }

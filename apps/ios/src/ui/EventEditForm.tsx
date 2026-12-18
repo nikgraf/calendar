@@ -70,7 +70,6 @@ export function EventEditForm({
     canInvite,
     canMoveCalendar,
     canRsvp,
-    canSwitchAllDay,
     date,
     description,
     endDate,
@@ -198,8 +197,6 @@ export function EventEditForm({
       <Section tight>
         <FieldFlash bleedX={0} bleedY={0} field={isAllDay ? 'time' : null} radius={0}>
           <SwitchRow
-            // A repeating event keeps its kind (timed or all-day).
-            disabled={!canSwitchAllDay}
             onValueChange={setIsAllDay}
             switchTestID="event-all-day"
             title="All-day"

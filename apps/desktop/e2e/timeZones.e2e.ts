@@ -9,7 +9,7 @@ const todayAt = (hour: number): number => {
   return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour);
 };
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'e2e@example.com',
@@ -19,7 +19,7 @@ const account = new Account({
   tasksEnabled: false,
 });
 
-const calendar = new CalendarInfo({
+const calendar = CalendarInfo.make({
   accessRole: 'owner',
   accountId: 'acc-e2e',
   colorHex: '#3b82f6',
@@ -42,7 +42,7 @@ const seed = {
     timeZones: { primary: 'device', zones: ['device', 'Asia/Kolkata', 'Asia/Tokyo'] },
   },
   events: [
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       calendarId: 'cal-work',
       endUtc: todayAt(13),
@@ -116,6 +116,30 @@ describe('time zones: a stored secondary zone', () => {
     expect(await texts(cdp, `${EDITOR} [data-testid="event-secondary-times"] > p`)).toEqual(LINES);
     await cdp.pressEscape();
     await cdp.waitUntil(($, editor: string) => !$.has(`${editor} input[type="time"]`), EDITOR);
+  });
+
+  it('keeps a zone’s buttons inside the narrow lesson panel', async () => {
+    const { cdp } = app;
+    // The lesson shows the settings section in the calendar's side panel, its narrowest home.
+    const settings = await app.openSettings('gettingstarted');
+    await settings.clickTestId('getting-started-open-zones');
+    await cdp.waitUntil(($) => $.el('[data-testid="lesson-panel"]')?.dataset.lesson === 'zones');
+    await cdp.waitUntil(($) => $.has('[data-testid="time-zone-row-Asia-Kolkata"]'));
+    const fit = await cdp.evaluate(($) => {
+      const section = $.el('[data-testid="time-zones"]')!;
+      const row = $.el('[data-testid="time-zone-row-Asia-Kolkata"]')!;
+      return {
+        overflowing: [section, ...section.querySelectorAll('ul, li')].filter(
+          (element) => element.scrollWidth > element.clientWidth + 1,
+        ).length,
+        remove:
+          $.el('button[aria-label="Remove Kolkata"]')!.getBoundingClientRect().right <=
+          row.getBoundingClientRect().right + 1,
+        rowInside: row.getBoundingClientRect().right <= section.getBoundingClientRect().right + 1,
+      };
+    });
+    expect(fit).toEqual({ overflowing: 0, remove: true, rowInside: true });
+    await cdp.clickTestId('lesson-done');
   });
 });
 

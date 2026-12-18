@@ -1,41 +1,60 @@
-import { Data } from 'effect';
-import type { DeniedReason } from './policy.ts';
+import { isRecord } from '@calendar/core';
+import { Schema } from 'effect';
+import { DeniedReason } from './policy.ts';
 
 /**
  * The item does not exist — or lives somewhere the agent has no grant
  * for. The two are deliberately indistinguishable: a denial would confirm
  * that a hidden calendar or event is there.
  */
-export class AgentNotFoundError extends Data.TaggedError('NotFound')<{
-  readonly what: string;
-}> {}
+export class AgentNotFoundError extends Schema.TaggedError<
+  AgentNotFoundError,
+  { readonly brand: unique symbol }
+>()('NotFound', {
+  what: Schema.String,
+}) {}
 
-export class AgentPermissionDeniedError extends Data.TaggedError('PermissionDenied')<{
-  readonly message: string;
+export class AgentPermissionDeniedError extends Schema.TaggedError<
+  AgentPermissionDeniedError,
+  { readonly brand: unique symbol }
+>()('PermissionDenied', {
+  message: Schema.String,
   /** `userDenied`: the user turned an ask-first request down in the app. */
-  readonly reason: 'contacts' | 'userDenied' | DeniedReason;
-}> {}
+  reason: Schema.Union([Schema.Literals(['contacts', 'userDenied']), DeniedReason]),
+}) {}
 
-export class AgentInvalidInputError extends Data.TaggedError('InvalidInput')<{
-  readonly message: string;
-}> {}
+export class AgentInvalidInputError extends Schema.TaggedError<
+  AgentInvalidInputError,
+  { readonly brand: unique symbol }
+>()('InvalidInput', {
+  message: Schema.String,
+}) {}
 
 /** The provider cannot hold a field the agent sent — reported, never dropped. */
-export class AgentUnsupportedError extends Data.TaggedError('Unsupported')<{
-  readonly field: string;
-  readonly provider: string;
-}> {}
+export class AgentUnsupportedError extends Schema.TaggedError<
+  AgentUnsupportedError,
+  { readonly brand: unique symbol }
+>()('Unsupported', {
+  field: Schema.String,
+  provider: Schema.String,
+}) {}
 
 /** Too many calls, or too many requests waiting for approval. */
-export class AgentLimitError extends Data.TaggedError('RateLimited')<{
-  readonly message: string;
-}> {}
+export class AgentLimitError extends Schema.TaggedError<
+  AgentLimitError,
+  { readonly brand: unique symbol }
+>()('RateLimited', {
+  message: Schema.String,
+}) {}
 
 /** Anything else the backend refused or failed at; `tag` is the backend error's tag. */
-export class AgentFailedError extends Data.TaggedError('Failed')<{
-  readonly message: string;
-  readonly tag: string;
-}> {}
+export class AgentFailedError extends Schema.TaggedError<
+  AgentFailedError,
+  { readonly brand: unique symbol }
+>()('Failed', {
+  message: Schema.String,
+  tag: Schema.String,
+}) {}
 
 export type AgentError =
   | AgentFailedError
@@ -45,9 +64,13 @@ export type AgentError =
   | AgentPermissionDeniedError
   | AgentUnsupportedError;
 
-/** What crosses the socket and is stored with a failed request. */
+/**
+ * What crosses the socket and is stored with a failed request. `code` is
+ * an AgentError tag when this build wrote it; a row a newer build stored
+ * may carry one this build does not know.
+ */
 export interface AgentErrorJson {
-  readonly code: AgentError['_tag'];
+  readonly code: string;
   readonly message: string;
 }
 
@@ -62,7 +85,10 @@ export const agentErrorJson = (error: AgentError): AgentErrorJson => {
         message: `The ${error.provider} provider cannot store "${error.field}". Nothing was written.`,
       };
     }
-    default: {
+    case 'Failed':
+    case 'InvalidInput':
+    case 'PermissionDenied':
+    case 'RateLimited': {
       return { code: error._tag, message: error.message };
     }
   }
@@ -72,18 +98,23 @@ export const agentErrorJson = (error: AgentError): AgentErrorJson => {
 export const agentErrorFromJson = (json: AgentErrorJson): AgentError => {
   switch (json.code) {
     case 'InvalidInput': {
-      return new AgentInvalidInputError({ message: json.message });
+      return AgentInvalidInputError.make({ message: json.message });
     }
     case 'RateLimited': {
-      return new AgentLimitError({ message: json.message });
+      return AgentLimitError.make({ message: json.message });
     }
     case 'PermissionDenied': {
-      return new AgentPermissionDeniedError({ message: json.message, reason: 'level' });
+      return AgentPermissionDeniedError.make({ message: json.message, reason: 'level' });
     }
+    case 'Failed':
+    case 'NotFound':
+    case 'Unsupported':
     default: {
       // NotFound and Unsupported render their own message from fields the
       // stored form no longer has; keep the stored text verbatim instead.
-      return new AgentFailedError({ message: json.message, tag: json.code });
+      // `default` takes a code a newer build stored: the store checks only
+      // that it is a string.
+      return AgentFailedError.make({ message: json.message, tag: json.code });
     }
   }
 };
@@ -106,7 +137,7 @@ const isAgentError = (error: unknown): error is AgentError => AGENT_TAGS.has(tag
 
 /** Used both before approval and when a changed series refuses the approved write. */
 export const recurringSplitError = (): AgentInvalidInputError =>
-  new AgentInvalidInputError({
+  AgentInvalidInputError.make({
     message:
       'A following edit must start on the repeat rule, not an extra date. Use scope "instance" or "series".',
   });
@@ -121,25 +152,25 @@ export const toAgentError = (error: unknown): AgentError => {
     return error;
   }
   const tag = tagOf(error);
-  const fields = error as { readonly field?: unknown; readonly provider?: unknown };
+  const fields: Readonly<Record<string, unknown>> = isRecord(error) ? error : {};
   switch (tag) {
     case 'UnsupportedForProviderError': {
-      return new AgentUnsupportedError({
-        field: String(fields.field),
-        provider: String(fields.provider),
+      return AgentUnsupportedError.make({
+        field: String(fields['field']),
+        provider: String(fields['provider']),
       });
     }
     case 'EventNotFoundError': {
-      return new AgentNotFoundError({ what: 'Event' });
+      return AgentNotFoundError.make({ what: 'Event' });
     }
     case 'TaskNotFoundError': {
-      return new AgentNotFoundError({ what: 'Task' });
+      return AgentNotFoundError.make({ what: 'Task' });
     }
     case 'TaskListNotFoundError': {
-      return new AgentNotFoundError({ what: 'Task list' });
+      return AgentNotFoundError.make({ what: 'Task list' });
     }
     case 'RecurringEditUnsupportedError': {
-      return new AgentInvalidInputError({
+      return AgentInvalidInputError.make({
         message:
           'This ref names a recurring series; list the events again and use the ref of an occurrence together with `scope`.',
       });
@@ -148,7 +179,7 @@ export const toAgentError = (error: unknown): AgentError => {
       return recurringSplitError();
     }
     case 'NotAttendeeError': {
-      return new AgentInvalidInputError({
+      return AgentInvalidInputError.make({
         message: 'The user is not on the guest list of this event, so there is no RSVP to change.',
       });
     }
@@ -159,7 +190,7 @@ export const toAgentError = (error: unknown): AgentError => {
           : typeof error === 'object' && error !== null && 'message' in error
             ? String(error.message)
             : String(error);
-      return new AgentFailedError({ message: message === '' ? tag : message, tag });
+      return AgentFailedError.make({ message: message === '' ? tag : message, tag });
     }
   }
 };

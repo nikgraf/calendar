@@ -15,7 +15,7 @@ const HOUR = 60 * 60 * 1000;
 const start = Math.floor(Date.now() / HOUR) * HOUR + 2 * HOUR;
 
 const row = (id: string, title: string, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-e2e',
     endUtc: start + HOUR,
@@ -43,7 +43,7 @@ const parkedMine = row('evt-park', 'Offsite (mine)', { syncStatus: 'pending', up
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -54,7 +54,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',
@@ -68,7 +68,7 @@ const seed = {
   ],
   events: [edited, parkedMine],
   pendingOps: [
-    new PendingOp({
+    PendingOp.make({
       accountId: 'acc-e2e',
       attempts: 0,
       baseEtag: '"v1"',
@@ -81,7 +81,7 @@ const seed = {
       nextAttemptAt: 0,
       payload: edited,
     }),
-    new PendingOp({
+    PendingOp.make({
       accountId: 'acc-e2e',
       attempts: 0,
       baseEtag: '"v1"',

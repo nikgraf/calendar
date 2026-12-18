@@ -1,6 +1,8 @@
+import type { SessionsState } from '../hostRpcs.ts';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendSession, type AssistantSession, sessionCount } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 
 /**
  * The Mac's Assistant session log (`sessionLog.ts` in `@calendar/ai`) as
@@ -9,11 +11,6 @@ import { appendSession, type AssistantSession, sessionCount } from '@calendar/ai
  * oldest dropped. Off unless switched on; nothing here is sent anywhere.
  * No Electron: `assistantSessions.ts` puts it behind IPC.
  */
-
-export interface SessionsState {
-  readonly count: number;
-  readonly on: boolean;
-}
 
 export interface SessionsFile {
   readonly delete: () => SessionsState;
@@ -42,7 +39,8 @@ export const sessionsFile = (userDataDir: string): SessionsFile => {
   };
   const isOn = (): boolean => {
     try {
-      return (JSON.parse(readFileSync(choice, 'utf8')) as { on?: unknown }).on === true;
+      const parsed: unknown = JSON.parse(readFileSync(choice, 'utf8'));
+      return isRecord(parsed) && parsed['on'] === true;
     } catch {
       return false;
     }

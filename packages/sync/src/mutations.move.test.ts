@@ -28,7 +28,8 @@ import {
 import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Fiber, Layer, Result, Scheduler } from 'effect';
+import { DateTime, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
+import type { SqlError } from 'effect/sql/SqlError';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
@@ -68,11 +69,11 @@ const recordingGoogle = (
     Effect.sync(() => {
       calls.push({ calendarId, detail: destination, kind: 'move' });
       return {
-        end: { dateTime: new Date(base + HOUR).toISOString() },
+        end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
         etag: '"moved"',
         id: eventId,
         organizer: { email: 'nik@example.com', self: true },
-        start: { dateTime: new Date(base).toISOString() },
+        start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
         status: 'confirmed',
         summary: 'Moved',
       };
@@ -82,10 +83,10 @@ const recordingGoogle = (
     Effect.sync(() => {
       calls.push({ calendarId, detail: event.summary, kind: 'patch' });
       return {
-        end: { dateTime: new Date(base + HOUR).toISOString() },
+        end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
         etag: '"patched"',
         id: eventId,
-        start: { dateTime: new Date(base).toISOString() },
+        start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
         status: 'confirmed',
         summary: event.summary,
       };
@@ -144,7 +145,7 @@ const appleFake = () =>
     ],
   });
 
-// The detached drain must not run between a move and the queue assertion
+// The drain's worker must not run between a move and the queue assertion
 // (see docs: every new migration moves the fiber yield point).
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
@@ -174,7 +175,7 @@ const testLayer = (
   );
 
 const account = (id: string, email: string, provider: 'apple' | 'google' = 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email,
@@ -185,7 +186,7 @@ const account = (id: string, email: string, provider: 'apple' | 'google' = 'goog
   });
 
 const calendar = (accountId: string, id: string, provider: 'apple' | 'google' = 'google') =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: id === 'cal-readonly' ? 'reader' : 'owner',
     accountId,
     colorHex: '#3b82f6',
@@ -198,7 +199,7 @@ const calendar = (accountId: string, id: string, provider: 'apple' | 'google' = 
   });
 
 const googleEvent = (overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: base + HOUR,
@@ -240,7 +241,7 @@ const rowAt = (accountId: string, calendarId: string, eventId: string) =>
   });
 
 const queued = Effect.gen(function* () {
-  return yield* (yield* PendingOpRepo).listAll();
+  return yield* (yield* PendingOpRepo).listAll;
 });
 
 const move = (from: [string, string, string], to: [string, string]) => ({
@@ -277,10 +278,10 @@ describe('moveEvent inside one Google account', () => {
       expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
       expect((yield* rowAt('acc-1', 'cal-2', 'evt-a'))?.title).toBe('Planning (edited)');
 
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The first drain may already have run from the kicks; either way the
       // server saw the move first, then the edit against the destination.
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
         'move:cal-1',
         'patch:cal-2',
@@ -316,8 +317,8 @@ describe('moveEvent inside one Google account', () => {
     // and back: the create queued in its calendar read as another event
     // of the id, and the move back was refused.
     const offline = recordingGoogle([], {
-      insertEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline', status: 503 })),
-      moveEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline', status: 503 })),
+      insertEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed();
@@ -330,7 +331,7 @@ describe('moveEvent inside one Google account', () => {
         startUtc: HOUR,
         title: 'New',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', created.id], ['acc-1', 'cal-2']));
       yield* mutations.moveEvent(move(['acc-1', 'cal-2', created.id], ['acc-1', 'cal-1']));
       expect((yield* rowAt('acc-1', 'cal-1', created.id))?.title).toBe('New');
@@ -369,7 +370,9 @@ describe('moveEvent inside one Google account', () => {
       );
       expect(Result.isFailure(result) && result.failure._tag).toBe('EventAlreadyThereError');
       expect((yield* queued).map((op) => `${op.kind} ${op.calendarId}`)).toEqual(['move cal-1']);
-    }).pipe(Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+      // The first move stays queued: the drain `kick` forks would send it
+      // once this fiber yields, and a move that landed is no longer moving.
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
   );
 
   it.effect('an edit queued behind a move waits while the move is in backoff', () => {
@@ -377,7 +380,7 @@ describe('moveEvent inside one Google account', () => {
     const google = recordingGoogle(calls, {
       moveEvent: () =>
         Effect.sync(() => calls.push({ calendarId: 'cal-1', kind: 'move-failed' })).pipe(
-          Effect.andThen(Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 }))),
+          Effect.andThen(Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 }))),
         ),
     });
     return Effect.gen(function* () {
@@ -390,8 +393,8 @@ describe('moveEvent inside one Google account', () => {
         changes: { title: 'After the move' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
       expect(calls.some((call) => call.kind === 'patch')).toBe(false);
       const ops = yield* queued;
       expect(ops.map((op) => op.kind)).toEqual(['move', 'update']);
@@ -401,7 +404,7 @@ describe('moveEvent inside one Google account', () => {
   it.effect('a parked edit stays parked behind a move; take theirs waits for the move', () => {
     const calls: Array<Call> = [];
     const google = recordingGoogle(calls, {
-      moveEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -436,13 +439,13 @@ describe('moveEvent inside one Google account', () => {
     const calls: Array<Call> = [];
     const google = recordingGoogle(calls, {
       moveEvent: () =>
-        Effect.fail(new GoogleApiError({ message: 'forbiddenForNonOrganizer', status: 403 })),
+        Effect.fail(GoogleApiError.make({ message: 'forbiddenForNonOrganizer', status: 403 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* rowAt('acc-1', 'cal-2', 'evt-a')).toBeNull();
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.syncStatus).toBe('synced');
       expect(yield* queued).toEqual([]);
@@ -460,8 +463,8 @@ describe('moveEvent inside one Google account', () => {
           calls.push({ calendarId, detail: event.summary, kind: 'insert' });
           return Effect.fail(
             calls.length === 1
-              ? new ApiUnavailableError({ cause: 'response lost', status: 503 })
-              : new GoogleApiError({ message: 'duplicate', status: 409 }),
+              ? ApiUnavailableError.make({ cause: 'response lost', status: 503 })
+              : GoogleApiError.make({ message: 'duplicate', status: 409 }),
           );
         }),
     });
@@ -478,7 +481,7 @@ describe('moveEvent inside one Google account', () => {
         startUtc: base,
         title: 'Fresh',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect((yield* queued)[0]?.dispatchedAt).toBeDefined();
 
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', created.id], ['acc-1', 'cal-2']));
@@ -489,8 +492,8 @@ describe('moveEvent inside one Google account', () => {
       for (const op of yield* queued) {
         yield* pending.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
         'insert:cal-1',
@@ -514,8 +517,8 @@ describe('moveEvent inside one Google account', () => {
           calls.push({ calendarId, detail: event.summary, kind: 'insert' });
           return Effect.fail(
             calls.length === 1
-              ? new ApiUnavailableError({ cause: 'offline', status: 503 })
-              : new GoogleApiError({ message: 'invalid', status: 400 }),
+              ? ApiUnavailableError.make({ cause: 'offline', status: 503 })
+              : GoogleApiError.make({ message: 'invalid', status: 400 }),
           );
         }),
     });
@@ -532,13 +535,13 @@ describe('moveEvent inside one Google account', () => {
         startUtc: base,
         title: 'Refused',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', created.id], ['acc-1', 'cal-2']));
       for (const op of yield* queued) {
         yield* pending.markFailed(op.id, op.attempts, 0, 'test');
       }
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
         'insert:cal-1',
@@ -565,7 +568,7 @@ describe('moveEvent inside one Google account', () => {
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'ser'], ['acc-1', 'cal-2']));
       expect(yield* rowAt('acc-1', 'cal-2', override.id)).not.toBeNull();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => call.kind)).toEqual(['move']);
       expect((yield* rowAt('acc-1', 'cal-2', override.id))?.syncStatus).toBe('synced');
     }).pipe(Effect.provide(testLayer(recordingGoogle(calls), appleFake())));
@@ -585,7 +588,7 @@ describe('moveEvent inside one Google account', () => {
           return then;
         }
         failed.add(kind);
-        return Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 }));
+        return Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 }));
       });
     const plain = recordingGoogle(calls);
     const google = recordingGoogle(calls, {
@@ -611,15 +614,15 @@ describe('moveEvent inside one Google account', () => {
         originalStartUtc: base + DAY,
         scope: 'following',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect((yield* queued).map((op) => op.kind)).toEqual(['update']);
       yield* (yield* EventRepo).upsertMany([override], { mode: 'pull' });
 
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'ser'], ['acc-1', 'cal-2']));
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       // The cut's patch cancels the exception on Google: its row goes with it.
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
@@ -631,8 +634,8 @@ describe('moveEvent inside one Google account', () => {
     }).pipe(Effect.provide(testLayer(google, appleFake())));
   });
 
-  it.effect('refuses guests, single occurrences and read-only targets', () => {
-    return Effect.gen(function* () {
+  it.effect('refuses guests, single occurrences and read-only targets', () =>
+    Effect.gen(function* () {
       yield* seed([
         googleEvent({ id: 'invite', organizerEmail: 'boss@example.com' }),
         googleEvent({ id: 'ser_1', originalStartUtc: base, recurringEventId: 'ser' }),
@@ -651,8 +654,8 @@ describe('moveEvent inside one Google account', () => {
         mutations.moveEvent(move(['acc-1', 'cal-1', 'own'], ['acc-1', 'cal-readonly'])),
       );
       expect(readOnly._tag).toBe('CalendarNotWritableError');
-    }).pipe(Effect.provide(testLayer(recordingGoogle([]), appleFake())));
-  });
+    }).pipe(Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+  );
 });
 
 describe('moveEvent across accounts and providers', () => {
@@ -662,13 +665,13 @@ describe('moveEvent across accounts and providers', () => {
       const apple = appleFake();
       const invited = googleEvent({
         attendees: [
-          new Attendee({
+          Attendee.make({
             email: 'nik@example.com',
             isOrganizer: true,
             isSelf: true,
             responseStatus: 'accepted',
           }),
-          new Attendee({ email: 'ana@example.com', responseStatus: 'accepted' }),
+          Attendee.make({ email: 'ana@example.com', responseStatus: 'accepted' }),
         ],
         hangoutLink: 'https://meet.google.com/abc-defg-hij',
       });
@@ -733,14 +736,14 @@ describe('moveEvent across accounts and providers', () => {
 
   it.effect('a move the server cannot find puts the rows back instead of deleting them', () => {
     const google = recordingGoogle([], {
-      getEvent: () => Effect.fail(new NotFoundError({ resource: 'event' })),
-      moveEvent: () => Effect.fail(new NotFoundError({ resource: 'event' })),
+      getEvent: () => Effect.fail(NotFoundError.make({ resource: 'event' })),
+      moveEvent: () => Effect.fail(NotFoundError.make({ resource: 'event' })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // A 404 may be the destination calendar: the event is still where the
       // server last had it, and an incremental pull would never resend it.
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.syncStatus).toBe('synced');
@@ -758,16 +761,16 @@ describe('moveEvent across accounts and providers', () => {
           ? Effect.sync(() => {
               calls.push({ calendarId, detail: destination, kind: 'move' });
               return {
-                end: { dateTime: new Date(base + HOUR).toISOString() },
+                end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
                 etag: `"moved-${destination}"`,
                 id: eventId,
                 organizer: { email: 'nik@example.com', self: true },
-                start: { dateTime: new Date(base).toISOString() },
+                start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
                 status: 'confirmed',
                 summary: 'Planning',
               };
             })
-          : Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
+          : Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -777,11 +780,11 @@ describe('moveEvent across accounts and providers', () => {
       serverUp = true;
       const pending = yield* PendingOpRepo;
       // Both moves are due now (the failed first one is in backoff).
-      for (const op of yield* pending.listAll()) {
+      for (const op of yield* pending.listAll) {
         yield* pending.markFailed(op.id, 0, 0, '');
       }
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
       expect(calls.filter((call) => call.kind === 'move').map((call) => call.detail)).toEqual([
         'cal-2',
         'cal-2b',
@@ -941,8 +944,8 @@ describe('moveEvent across accounts and providers', () => {
     }).pipe(Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 
-  it.effect('Google → another Google account copies and deletes through the queue', () => {
-    return Effect.gen(function* () {
+  it.effect('Google → another Google account copies and deletes through the queue', () =>
+    Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
@@ -952,8 +955,8 @@ describe('moveEvent across accounts and providers', () => {
         'acc-2:create',
       ]);
       expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
-    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake())));
-  });
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+  );
 });
 
 /** Google turns every new event down, as for a calendar it no longer lets us write. */
@@ -961,14 +964,17 @@ const refusing = (calls: Array<Call>) =>
   recordingGoogle(calls, {
     insertEvent: ({ calendarId, event }) => {
       calls.push({ calendarId, detail: event.summary, kind: 'insert' });
-      return Effect.fail(new GoogleApiError({ message: 'forbidden', status: 403 }));
+      return Effect.fail(GoogleApiError.make({ message: 'forbidden', status: 403 }));
     },
   });
+
+const dentists = (apple: ReturnType<typeof appleFake>) =>
+  [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist');
 
 describe('a copy toward Google that does not land', () => {
   const makeDue = Effect.gen(function* () {
     const ops = yield* PendingOpRepo;
-    for (const op of yield* ops.listAll()) {
+    for (const op of yield* ops.listAll) {
       yield* ops.markFailed(op.id, op.attempts, 0, 'test');
     }
   });
@@ -984,7 +990,7 @@ describe('a copy toward Google that does not land', () => {
       );
       expect(apple.state.series.has('ek-single')).toBe(false);
       expect((yield* queued)[0]?.copySource?.kind).toBe('appleEvent');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect(yield* queued).toEqual([]);
       expect(yield* rowAt('acc-1', 'cal-2', 'ek-single')).toBeNull();
@@ -1015,6 +1021,127 @@ describe('a copy toward Google that does not land', () => {
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
 
+  // Calendar access revoked (or the helper down) while the copy waited:
+  // the copy, and what it holds of its source, stay until Apple takes the
+  // event back. Released anyway, the event was in neither place.
+  it.effect('keeps a refused copy queued while Apple will not take its source back', () => {
+    const apple = appleFake();
+    const calls: Array<Call> = [];
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      apple.state.authorization = 'denied';
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert']);
+      const [copy] = yield* queued;
+      expect(copy?.copySource?.kind).toBe('appleEvent');
+      expect(copy?.lastError).toContain('Apple Calendar');
+      expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
+      expect(dentists(apple)).toHaveLength(0);
+      // Access back: refused again, the source is made again this time.
+      apple.state.authorization = 'fullAccess';
+      yield* makeDue;
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert', 'insert']);
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'cal-2', copy!.eventId)).toBeNull();
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
+  });
+
+  it.effect('keeps a discarded copy while Apple will not take its source back', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.authorization = 'denied';
+      const error = yield* Effect.flip(mutations.discardPendingOp(copy!.id));
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
+      apple.state.authorization = 'fullAccess';
+      yield* mutations.discardPendingOp(copy!.id);
+      expect(yield* queued).toEqual([]);
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect('keeps an account with a queued copy while Apple will not take its source back', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.authorization = 'denied';
+      const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      apple.state.authorization = 'fullAccess';
+      yield* mutations.releaseAccountCopies('acc-1');
+      expect(yield* queued).toEqual([]);
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect(
+    'an account removal keeps only the copies whose source Apple would not take back',
+    () => {
+      const apple = appleFake();
+      apple.state.series.set('ek-lunch', {
+        deleted: new Set<number>(),
+        detached: new Map(),
+        event: {
+          calendarId: 'ek-work',
+          endUtc: base + 3 * HOUR,
+          hasRecurrence: false,
+          id: 'ek-lunch',
+          isAllDay: false,
+          isDetached: false,
+          startUtc: base + 2 * HOUR,
+          status: 'confirmed',
+          timeZone: 'UTC',
+          title: 'Lunch',
+          updatedAt: 1,
+        },
+        rules: [],
+      });
+      return Effect.gen(function* () {
+        yield* seed();
+        const mutations = yield* EventMutations;
+        yield* mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+        );
+        yield* mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-work', 'ek-lunch'], ['acc-1', 'cal-2']),
+        );
+        const [dentistCopy] = yield* queued;
+        // Lunch's calendar is gone; Dentist's is still there.
+        apple.state.calendars.delete('ek-work');
+        const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+        expect(error.message).toContain('Lunch');
+        // Dentist was made again, so its copy went: kept, it landed on
+        // Google beside the event made again, or a second removal made it twice.
+        expect(dentists(apple)).toHaveLength(1);
+        expect((yield* queued).map((op) => op.payload?.title)).toEqual(['Lunch']);
+        // Its row went too: the account stays, and a pending row no op
+        // owns drew Dentist a second time, for good.
+        expect(yield* rowAt('acc-1', 'cal-2', dentistCopy!.eventId)).toBeNull();
+        yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+        expect(dentists(apple)).toHaveLength(1);
+      }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+    },
+  );
+
   it.effect('leaves an Apple event gone when the user deletes the copy before it goes', () => {
     const apple = appleFake();
     return Effect.gen(function* () {
@@ -1029,7 +1156,7 @@ describe('a copy toward Google that does not land', () => {
         calendarId: 'cal-2',
         eventId: copy!.eventId,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(yield* queued).toEqual([]);
       expect(
         [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist'),
@@ -1045,14 +1172,14 @@ describe('a copy toward Google that does not land', () => {
         calls.push({ calendarId, detail: event.summary, kind: 'insert' });
         return up
           ? Effect.succeed({ ...(event as GcalEvent), etag: '"new"', status: 'confirmed' })
-          : Effect.fail(new ApiUnavailableError({ cause: 'offline' }));
+          : Effect.fail(ApiUnavailableError.make({ cause: 'offline' }));
       },
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // The copy did not go, so neither does the delete of the source.
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect((yield* queued).find((op) => op.kind === 'delete')?.lastError).toBe(
@@ -1060,7 +1187,7 @@ describe('a copy toward Google that does not land', () => {
       );
       up = true;
       yield* makeDue;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
         'insert:cal-3',
         'insert:cal-3',
@@ -1077,9 +1204,9 @@ describe('a copy toward Google that does not land', () => {
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
       expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* makeDue;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // Never deleted on Google, and back here as Google has it.
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect(yield* queued).toEqual([]);
@@ -1108,9 +1235,9 @@ describe('a copy toward Google that does not land', () => {
         kind: 'held',
         opIds: [sourceDelete.id],
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* makeDue;
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.title).toBe('Planning');
     }).pipe(noYield, Effect.provide(testLayer(refusing(calls), appleFake())));
@@ -1128,11 +1255,161 @@ describe('a copy toward Google that does not land', () => {
         calendarId: 'cal-3',
         eventId: copy.eventId,
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual(['delete:cal-1']);
       expect(yield* queued).toEqual([]);
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle(calls), appleFake())));
   });
+});
+
+/** The copy's id holds nothing on Google. */
+const gone: GoogleCalendarClientShape['getEvent'] = () =>
+  Effect.fail(NotFoundError.make({ resource: 'event' }));
+/** Google holds an event at the copy's id, live or cancelled. */
+const held =
+  (status: 'cancelled' | 'confirmed'): GoogleCalendarClientShape['getEvent'] =>
+  ({ eventId }) =>
+    Effect.succeed({
+      end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
+      etag: '"landed"',
+      id: eventId,
+      start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
+      status,
+      summary: 'Planning',
+    });
+
+/** The source was never deleted on Google, and it is back here as Google has it. */
+const sourceKept = (calls: ReadonlyArray<Call>, copyId: string) =>
+  Effect.gen(function* () {
+    expect(calls.map((call) => call.kind).filter((kind) => kind !== 'insert')).toEqual([]);
+    expect(yield* queued).toEqual([]);
+    const source = yield* rowAt('acc-1', 'cal-1', 'evt-a');
+    expect(source?.syncStatus).toBe('synced');
+    expect(source?.title).toBe('Planning');
+    expect(yield* rowAt('acc-2', 'cal-3', copyId)).toBeNull();
+  });
+
+/**
+ * A copy into another account whose insert Google answers 409, and what
+ * a fetch of the copy's id then finds. `editBehind`: the first insert
+ * went unanswered (503), and the copy was renamed before its retry.
+ * `check` looks at the calls Google saw and the copy's id.
+ */
+const copyMeets409 = (
+  found: GoogleCalendarClientShape['getEvent'],
+  editBehind: boolean,
+  check: (
+    calls: ReadonlyArray<Call>,
+    copyId: string,
+  ) => Effect.Effect<void, SqlError, EventRepo | PendingOpRepo>,
+) => {
+  const calls: Array<Call> = [];
+  const google = recordingGoogle(calls, {
+    getEvent: found,
+    insertEvent: ({ calendarId, event }) =>
+      Effect.suspend(() => {
+        calls.push({ calendarId, detail: event.summary, kind: 'insert' });
+        return Effect.fail(
+          editBehind && calls.length === 1
+            ? ApiUnavailableError.make({ cause: 'response lost', status: 503 })
+            : GoogleApiError.make({ message: 'duplicate', status: 409 }),
+        );
+      }),
+  });
+  return Effect.gen(function* () {
+    yield* seed([googleEvent()]);
+    const mutations = yield* EventMutations;
+    const pending = yield* PendingOpRepo;
+    yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
+    const copy = (yield* queued).find((op) => op.kind === 'create')!;
+    if (editBehind) {
+      yield* mutations.processPendingOps;
+      yield* mutations.updateEvent({
+        accountId: 'acc-2',
+        calendarId: 'cal-3',
+        changes: { title: 'Renamed copy' },
+        eventId: copy.eventId,
+      });
+    }
+    for (const op of yield* queued) {
+      yield* pending.markFailed(op.id, op.attempts, 0, 'test');
+    }
+    yield* mutations.processPendingOps;
+    yield* mutations.processPendingOps;
+    yield* check(calls, copy.eventId);
+  }).pipe(noYield, Effect.provide(testLayer(google, appleFake())));
+};
+
+describe('a copy toward Google answered 409', () => {
+  it.effect('keeps the source when Google has no event at the copy’s id', () =>
+    copyMeets409(gone, false, sourceKept),
+  );
+
+  it.effect('keeps the source when the event at the copy’s id is cancelled', () =>
+    copyMeets409(held('cancelled'), false, sourceKept),
+  );
+
+  it.effect('asks Google even when a change of the copy waits behind its create', () =>
+    copyMeets409(gone, true, sourceKept),
+  );
+
+  it.effect('leaves an Apple source gone when its copy landed and was deleted since', () =>
+    // The Apple item left EventKit when the copy was queued, so other
+    // devices showed only the copy. A 409 at the copy's own random id
+    // means it landed; nothing live there means someone deleted it.
+    Effect.forEach(
+      [gone, held('cancelled')],
+      (found) => {
+        const apple = appleFake();
+        const calls: Array<Call> = [];
+        const google = recordingGoogle(calls, {
+          getEvent: found,
+          insertEvent: ({ calendarId, event }) =>
+            Effect.suspend(() => {
+              calls.push({ calendarId, detail: event.summary, kind: 'insert' });
+              return Effect.fail(
+                calls.length === 1
+                  ? ApiUnavailableError.make({ cause: 'response lost', status: 503 })
+                  : GoogleApiError.make({ message: 'duplicate', status: 409 }),
+              );
+            }),
+        });
+        return Effect.gen(function* () {
+          yield* seed();
+          const mutations = yield* EventMutations;
+          const pending = yield* PendingOpRepo;
+          yield* mutations.moveEvent(
+            move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+          );
+          yield* mutations.processPendingOps;
+          for (const op of yield* queued) {
+            yield* pending.markFailed(op.id, op.attempts, 0, 'test');
+          }
+          yield* mutations.processPendingOps;
+          expect(calls.map((call) => call.kind)).toEqual(['insert', 'insert']);
+          expect(yield* queued).toEqual([]);
+          expect(
+            [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist'),
+          ).toEqual([]);
+        }).pipe(noYield, Effect.provide(testLayer(google, apple)));
+      },
+      { concurrency: 1, discard: true },
+    ),
+  );
+
+  it.effect('deletes the source once Google shows it holds the copy', () =>
+    copyMeets409(held('confirmed'), false, (calls, copyId) =>
+      Effect.gen(function* () {
+        expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
+          'insert:cal-3',
+          'delete:cal-1',
+        ]);
+        expect(yield* queued).toEqual([]);
+        expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
+        expect((yield* rowAt('acc-2', 'cal-3', copyId))?.syncStatus).toBe('synced');
+      }),
+    ),
+  );
 });
 
 describe('discarding an edit re-queued behind a move', () => {
@@ -1166,13 +1443,13 @@ describe('discarding an edit re-queued behind a move', () => {
 describe('discarding a move that replaced a queued delete', () => {
   it.effect('leaves Google’s copy in the source, and the delete stays gone', () => {
     const google = recordingGoogle([], {
-      deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
+      deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.deleteEvent({ accountId: 'acc-1', calendarId: 'cal-1', eventId: 'evt-a' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // A page answered before the delete reached Google put the event back.
       yield* (yield* EventRepo).upsertMany([googleEvent()], { mode: 'pull' });
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
@@ -1189,7 +1466,7 @@ describe('discarding a move that replaced a queued delete', () => {
 
 // Google still has the event in cal-1: anything sent elsewhere is a 404.
 const notInSource = (calendarId: string) =>
-  calendarId === 'cal-1' ? Effect.void : Effect.fail(new NotFoundError({ resource: 'event' }));
+  calendarId === 'cal-1' ? Effect.void : Effect.fail(NotFoundError.make({ resource: 'event' }));
 
 const sourceOnly = (
   calls: Array<Call>,
@@ -1206,7 +1483,7 @@ const sourceOnly = (
 };
 
 const refused = () =>
-  Effect.fail(new GoogleApiError({ message: 'forbiddenForNonOrganizer', status: 403 }));
+  Effect.fail(GoogleApiError.make({ message: 'forbiddenForNonOrganizer', status: 403 }));
 
 describe('a move Google never makes', () => {
   const series = googleEvent({ id: 'ser', recurrence: ['RRULE:FREQ=DAILY;COUNT=5'] });
@@ -1231,8 +1508,8 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-1:Renamed',
@@ -1249,10 +1526,10 @@ describe('a move Google never makes', () => {
     // A pull put the exception past the cut back while the cut waited: the
     // move carries the master update along, and the exception with it.
     const calls: Array<Call> = [];
-    const google = sourceOnly(calls, () => Effect.fail(new NotFoundError({ resource: 'event' })));
+    const google = sourceOnly(calls, () => Effect.fail(NotFoundError.make({ resource: 'event' })));
     const down = recordingGoogle(calls, {
-      deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
-      patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 })),
+      deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
+      patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 })),
     });
     let online = false;
     const switching: GoogleCalendarClientShape = {
@@ -1270,7 +1547,7 @@ describe('a move Google never makes', () => {
         originalStartUtc: base + DAY,
         scope: 'following',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* (yield* EventRepo).upsertMany([exception], { mode: 'pull' });
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'ser'], ['acc-1', 'cal-2']));
       expect((yield* queued).map((op) => `${op.kind}:${op.calendarId}`)).toEqual([
@@ -1279,8 +1556,8 @@ describe('a move Google never makes', () => {
       ]);
       online = true;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       // Back in the source, the cut lands there and takes the exception along.
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual(['patch:cal-1']);
@@ -1299,7 +1576,7 @@ describe('a move Google never makes', () => {
     const calls: Array<Call> = [];
     let online = false;
     const plain = recordingGoogle(calls);
-    const down = Effect.fail(new ApiUnavailableError({ cause: 'down', status: 503 }));
+    const down = Effect.fail(ApiUnavailableError.make({ cause: 'down', status: 503 }));
     const google = recordingGoogle(calls, {
       deleteEvent: (params) => (online ? plain.deleteEvent(params) : down),
       moveEvent: (params) => (online ? plain.moveEvent(params) : down),
@@ -1331,7 +1608,7 @@ describe('a move Google never makes', () => {
       expect(yield* rowAt('acc-1', 'cal-2', exception.id)).not.toBeNull();
       online = true;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => call.kind)).toEqual(['move']);
       expect(yield* queued).toEqual([]);
     }).pipe(Effect.provide(testLayer(google, appleFake())));
@@ -1384,14 +1661,14 @@ describe('a move Google never makes', () => {
       expect(yield* queued).toEqual([]);
       expect(yield* rowAt('acc-1', 'cal-2', 'evt-a')).toBeNull();
       expect((yield* rowAt('acc-1', 'cal-1', 'evt-a'))?.syncStatus).toBe('synced');
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       expect(calls).toEqual([]);
     }).pipe(noYield, Effect.provide(testLayer(sourceOnly(calls, refused), appleFake())));
   });
 
   it.effect('rows a later move brought back into the destination stay with it', () => {
     const offline = recordingGoogle([], {
-      moveEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline', status: 503 })),
     });
     // cal-1 → cal-2 → cal-2b → cal-2 while offline, all in one millisecond
     // (the test clock stands still): the first move's discard re-keys the
@@ -1413,8 +1690,8 @@ describe('a move Google never makes', () => {
     }).pipe(noYield, Effect.provide(testLayer(offline, appleFake())));
   });
 
-  it.effect('discarding a move onwards leaves the rows pending for the move ahead', () => {
-    return Effect.gen(function* () {
+  it.effect('discarding a move onwards leaves the rows pending for the move ahead', () =>
+    Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
@@ -1427,14 +1704,14 @@ describe('a move Google never makes', () => {
       // The first move settles the row once it lands; a pull of cal-2
       // has nothing to put there before.
       expect((yield* rowAt('acc-1', 'cal-2', 'evt-a'))?.syncStatus).toBe('pending');
-    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake())));
-  });
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), appleFake()))),
+  );
 
   it.effect('discarding the move back of a round trip keeps the move out', () => {
     // cal-1 → cal-2 → cal-1 while offline, renamed after; the user takes
     // back only the second move, so the event still goes to cal-2.
     const offline = recordingGoogle([], {
-      moveEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline', status: 503 })),
+      moveEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline', status: 503 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -1497,15 +1774,15 @@ describe('a move Google never makes', () => {
     let at = 'cal-1';
     let answered = false;
     const here = (calendarId: string) =>
-      calendarId === at ? Effect.void : Effect.fail(new NotFoundError({ resource: 'event' }));
+      calendarId === at ? Effect.void : Effect.fail(NotFoundError.make({ resource: 'event' }));
     const google = recordingGoogle(calls, {
       getEvent: ({ calendarId, eventId }) =>
         Effect.as(here(calendarId), {
-          end: { dateTime: new Date(base + HOUR).toISOString() },
+          end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
           etag: '"moved"',
           id: eventId,
           organizer: { email: 'nik@example.com', self: true },
-          start: { dateTime: new Date(base).toISOString() },
+          start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
           status: 'confirmed',
           summary: 'Planning',
         }),
@@ -1513,7 +1790,7 @@ describe('a move Google never makes', () => {
         if (!answered) {
           answered = true;
           at = params.destination;
-          return Effect.fail(new ApiUnavailableError({ cause: 'answer lost', status: 503 }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'answer lost', status: 503 }));
         }
         return Effect.andThen(here(params.calendarId), plain.moveEvent(params));
       },
@@ -1529,10 +1806,10 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-2:Renamed',
@@ -1549,7 +1826,7 @@ describe('a move Google never makes', () => {
     // A 2xx whose body did not decode landed: the event is in cal-2.
     const calls: Array<Call> = [];
     const google = recordingGoogle(calls, {
-      moveEvent: () => Effect.fail(new GoogleApiError({ message: 'undecodable', status: 200 })),
+      moveEvent: () => Effect.fail(GoogleApiError.make({ message: 'undecodable', status: 200 })),
     });
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
@@ -1561,8 +1838,8 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-2:Renamed',
@@ -1600,9 +1877,9 @@ describe('a move Google never makes', () => {
       });
       const moving = (yield* queued).find((op) => op.kind === 'move');
       duringMove = Effect.orDie(mutations.discardPendingOp(moving!.id));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* Fiber.join(discarding!);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'move:cal-1:cal-2',
@@ -1649,9 +1926,9 @@ describe('a move Google never makes', () => {
       });
       const moving = (yield* queued).find((op) => op.kind === 'move');
       duringPatch = Effect.orDie(mutations.discardPendingOp(moving!.id));
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       yield* Fiber.join(discarding!);
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-1:Other (edited)',
@@ -1671,22 +1948,22 @@ describe('a move Google never makes', () => {
     const plain = recordingGoogle(calls);
     let at = 'cal-1';
     const here = (calendarId: string) =>
-      calendarId === at ? Effect.void : Effect.fail(new NotFoundError({ resource: 'event' }));
+      calendarId === at ? Effect.void : Effect.fail(NotFoundError.make({ resource: 'event' }));
     const google = recordingGoogle(calls, {
       getEvent: ({ calendarId, eventId }) =>
         Effect.as(here(calendarId), {
-          end: { dateTime: new Date(base + HOUR).toISOString() },
+          end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
           etag: '"moved"',
           id: eventId,
           organizer: { email: 'nik@example.com', self: true },
-          start: { dateTime: new Date(base).toISOString() },
+          start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
           status: 'confirmed',
           summary: 'Planning',
         }),
       moveEvent: (params) =>
         Effect.suspend(() => {
           at = params.destination;
-          return Effect.fail(new ApiUnavailableError({ cause: 'answer lost', status: 503 }));
+          return Effect.fail(ApiUnavailableError.make({ cause: 'answer lost', status: 503 }));
         }),
       patchEvent: (params) => Effect.tap(plain.patchEvent(params), here(params.calendarId)),
     });
@@ -1700,11 +1977,11 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const moving = (yield* queued).find((op) => op.kind === 'move');
       yield* mutations.discardPendingOp(moving!.id);
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'patch:cal-2:Renamed',
@@ -1720,13 +1997,13 @@ describe('a move Google never makes', () => {
     // once, an event that had moved showed in its source, and a change made
     // there met a 404 and was lost. Given up, the move is never sent
     // again: it stays queued until Google says where the event is.
-    const offline = new ApiUnavailableError({ cause: 'offline', status: 503 });
+    const offline = ApiUnavailableError.make({ cause: 'offline', status: 503 });
     const calls: Array<Call> = [];
     let online = false;
     const plain = recordingGoogle(calls);
     const google = recordingGoogle(calls, {
-      getEvent: (params) =>
-        online ? Effect.fail(new NotFoundError({ resource: 'event' })) : Effect.fail(offline),
+      getEvent: () =>
+        online ? Effect.fail(NotFoundError.make({ resource: 'event' })) : Effect.fail(offline),
       moveEvent: () => Effect.fail(offline),
       patchEvent: (params) => (online ? plain.patchEvent(params) : Effect.fail(offline)),
     });
@@ -1740,7 +2017,7 @@ describe('a move Google never makes', () => {
         changes: { title: 'Renamed' },
         eventId: 'evt-a',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const moving = (yield* queued).find((op) => op.kind === 'move');
       yield* mutations.discardPendingOp(moving!.id);
 
@@ -1754,8 +2031,8 @@ describe('a move Google never makes', () => {
       online = true;
       calls.length = 0;
       yield* (yield* PendingOpRepo).retryNow();
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
       expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual(['patch:cal-1']);
       expect(yield* queued).toEqual([]);
       expect(yield* rowAt('acc-1', 'cal-2', 'evt-a')).toBeNull();
@@ -1770,15 +2047,15 @@ describe('a move Google never makes', () => {
     const google = sourceOnly(calls, (params) =>
       params.calendarId === 'cal-1' && params.destination !== 'cal-2'
         ? plain.moveEvent(params)
-        : Effect.fail(new NotFoundError({ resource: 'calendar' })),
+        : Effect.fail(NotFoundError.make({ resource: 'calendar' })),
     );
     return Effect.gen(function* () {
       yield* seed([googleEvent()]);
       const mutations = yield* EventMutations;
       yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'cal-2']));
       yield* mutations.moveEvent(move(['acc-1', 'cal-2', 'evt-a'], ['acc-1', 'cal-2b']));
-      yield* mutations.processPendingOps();
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
+      yield* mutations.processPendingOps;
 
       expect(calls.map((call) => `${call.kind}:${call.calendarId}:${call.detail}`)).toEqual([
         'move:cal-1:cal-2b',

@@ -10,6 +10,30 @@
  */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
+/*
+ * The edge of a control (ui/Button.tsx, the segmented control's thumb, a
+ * chip inside a field): half a pixel of the text color, so one rule
+ * serves both appearances. A 1x display cannot draw half a pixel, so a
+ * full one at half the strength stands in. `shadow-edge` is a Tailwind
+ * shadow, which a `ring-*` on the same element adds to.
+ */
+:root {
+  --edge: 0 0 0 0.5px color-mix(in srgb, var(--text) 22%, transparent);
+  --edge-hover: 0 0 0 0.5px color-mix(in srgb, var(--text) 36%, transparent);
+}
+
+@media (max-resolution: 1.5dppx) {
+  :root {
+    --edge: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
+    --edge-hover: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent);
+  }
+}
+
+@theme inline {
+  --shadow-edge: var(--edge);
+  --shadow-edge-hover: var(--edge-hover);
+}
+
 html {
   background: var(--canvas);
   color: var(--text);
@@ -18,6 +42,46 @@ html {
 
 html[data-theme='dark'] {
   color-scheme: dark;
+}
+
+/*
+ * Keyboard focus, drawn as the Mac draws it: 3 px hugging the control, in
+ * the color AppKit derives from the accent chosen in System Settings,
+ * which is brighter in the dark appearance (theme.ts sets both once main
+ * has answered; the brand's grey until then). One rule for every control,
+ * so none is left with the engine's own ring, an orange nobody chose. It
+ * sits in the base layer: `outline-none` still opts a control out, where
+ * a wrapper draws the ring for its field (`has-[input:focus]:focus-ring`)
+ * or a panel takes the focus without showing it. Checkboxes take the
+ * accent itself.
+ */
+:root {
+  --focus-ring: var(--focus-ring-light, var(--focus));
+  accent-color: var(--system-accent, auto);
+}
+
+html[data-theme='dark'] {
+  --focus-ring: var(--focus-ring-dark, var(--focus));
+}
+
+@utility focus-ring {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 0;
+}
+
+@layer base {
+  /*
+   * The ring's color is held on every element, focused or not: a
+   * control's `transition-colors` covers its outline's color too, and the
+   * ring would fade in from the text's color instead of appearing.
+   */
+  * {
+    outline-color: var(--focus-ring);
+  }
+
+  :focus-visible {
+    @apply focus-ring;
+  }
 }
 
 /* Native-app feel: UI text is not selectable… */
@@ -123,9 +187,25 @@ button:enabled:active > .task-check {
     transform 100ms ease-out;
 }
 
+/* The button's ring is drawn around its check alone. */
 button:focus-visible > .task-check {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  @apply focus-ring;
+}
+
+/* The microphone's halo: two rings behind the disc (MicButton), sized and
+   weighted a frame at a time by what the microphone picks up. */
+.mic-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--danger);
+  pointer-events: none;
+}
+
+/* The microphone is open and no sound arrives: one still, dashed ring. */
+.mic-halo[data-sound='none'] {
+  border: 2px dashed var(--danger);
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

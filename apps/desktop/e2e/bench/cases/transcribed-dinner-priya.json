@@ -1,0 +1,17 @@
+{
+  "lang": "en",
+  "tags": ["transcribed"],
+  "turns": [
+    {
+      "input": {
+        "text": "Dinner with Priya. Friday. At 7:30."
+      },
+      "expect": {
+        "title": "dinner with priya",
+        "weekday": 5,
+        "startTime": "19:30",
+        "endTime": "20:30"
+      }
+    }
+  ]
+}

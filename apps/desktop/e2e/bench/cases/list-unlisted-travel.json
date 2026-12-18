@@ -1,0 +1,18 @@
+{
+  "calendars": ["Work", "Personal"],
+  "lang": "en",
+  "lists": ["Reminders", "Groceries", "Home"],
+  "tags": ["list", "task"],
+  "turns": [
+    {
+      "input": {
+        "text": "Add renew passport to my travel list"
+      },
+      "expect": {
+        "kind": "task",
+        "title": "renew passport",
+        "list": null
+      }
+    }
+  ]
+}

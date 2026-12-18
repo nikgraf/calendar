@@ -74,7 +74,7 @@ export const makeApplyTaskOrder =
           yield* taskRepo.putCopy(placedTask(copy, entry));
         }
       }
-      for (const queued of yield* pendingOpRepo.listAll()) {
+      for (const queued of yield* pendingOpRepo.listAll) {
         if (queued.id === landedOpId || queued.accountId !== accountId) {
           continue;
         }

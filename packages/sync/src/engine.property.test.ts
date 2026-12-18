@@ -93,7 +93,7 @@ const scenario = (commands: ReadonlyArray<Command>) => {
   return Effect.gen(function* () {
     yield* TestClock.setTime(START);
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: START,
         email: 'properties@example.com',
@@ -107,7 +107,7 @@ const scenario = (commands: ReadonlyArray<Command>) => {
     const mutations = yield* EventMutations;
     const events = yield* EventRepo;
     const pending = yield* PendingOpRepo;
-    yield* engine.syncAll();
+    yield* engine.syncAll;
 
     const settle = Effect.gen(function* () {
       // Mutations kick background drains. Let them reach the gate, then
@@ -121,7 +121,7 @@ const scenario = (commands: ReadonlyArray<Command>) => {
     const retry = (fault: 'none' | FakeFault) =>
       Effect.gen(function* () {
         yield* settle;
-        const hasWritableOp = (yield* pending.listAll()).some((op) => op.conflictAt === undefined);
+        const hasWritableOp = (yield* pending.listAll).some((op) => op.conflictAt === undefined);
         // One write is refused or lands with its response lost. Reads are
         // unaffected; later retries go through the real request/queue code.
         let remaining = fault === 'none' ? 0 : 1;
@@ -136,7 +136,7 @@ const scenario = (commands: ReadonlyArray<Command>) => {
         // Arm before yielding to the clock: even a kicked drain must
         // encounter this policy, rather than a clean network.
         yield* TestClock.adjust('31 minutes');
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         yield* settle;
         if (hasWritableOp && fault !== 'none') {
           expect(remaining).toBe(0);
@@ -154,7 +154,7 @@ const scenario = (commands: ReadonlyArray<Command>) => {
       Effect.gen(function* () {
         if (command.kind === 'retry') {
           yield* retry(command.fault);
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           return;
         }
         if (command.kind === 'create') {
@@ -191,7 +191,7 @@ const scenario = (commands: ReadonlyArray<Command>) => {
 
     const assertLocalIntent = Effect.gen(function* () {
       const rows = (yield* events.getWindow(0, Number.MAX_SAFE_INTEGER)).singles;
-      const ops = yield* pending.listAll();
+      const ops = yield* pending.listAll;
       // A pull can echo a queued delete's server copy until DELETE is
       // acknowledged (dropPulledCopy removes it). Only that pending
       // removal may differ from intent; after draining there are none.
@@ -254,15 +254,15 @@ const scenario = (commands: ReadonlyArray<Command>) => {
     // Later drain/pull passes must not insert again or resurrect a delete.
     for (let pass = 0; pass < 3; pass += 1) {
       yield* check;
-      const ops = yield* mutations.whileQueueHeld(pending.listAll());
+      const ops = yield* mutations.whileQueueHeld(pending.listAll);
       for (const op of ops.filter((entry) => entry.conflictAt !== undefined)) {
         yield* mutations.resolveConflict({ choice: 'mine', opId: op.id });
       }
       yield* retry('none');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
     }
     yield* check;
-    expect(yield* pending.listAll()).toEqual([]);
+    expect(yield* pending.listAll).toEqual([]);
     const server = google.eventsOf(CALENDAR).map((event) => ({
       endUtc: Date.parse(event.end!.dateTime!),
       id: event.id,

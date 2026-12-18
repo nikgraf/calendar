@@ -2,11 +2,7 @@ import { EventRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
 import { Effect } from 'effect';
 import { describe } from 'vite-plus/test';
-import {
-  LIVE_ACCOUNT_ID,
-  liveEngineLayer,
-  liveGoogleConfigFromEnv,
-} from '../testing/liveGoogle.ts';
+import { LIVE_ACCOUNT_ID } from '../testing/liveGoogle.ts';
 import {
   bootstrap,
   deletedStatus,
@@ -14,21 +10,21 @@ import {
   hoursFromNow,
   pendingOps,
   titleFor,
-  scratchFor,
   drain,
+  googleScenario,
 } from './support.ts';
 
 /**
- * 412 conflicts on the real API — the port of engine.http.test.ts's
+ * 412 conflicts over the API — the port of engine.http.test.ts's
  * `parkedEdit` to Google itself: a stale If-Match parks the op with
  * Google's copy, a pull while parked leaves the user's version alone,
  * "take theirs" and "keep mine" settle it, a parked delete deletes
  * anyway, and an edit of an event Google deleted is restored as new.
  */
 
-const config = liveGoogleConfigFromEnv();
-const scratch = scratchFor(config);
-const calendar = () => scratch.calendars[0]!;
+const scenario = googleScenario();
+const { config } = scenario;
+const calendar = () => scenario.calendars[0]!;
 
 const draft = (name: string) => ({
   accountId: LIVE_ACCOUNT_ID,
@@ -49,7 +45,7 @@ const titleOf = (eventId: string) =>
 /** Synced event, edit 1 landed, Google moved on, edit 2 met a 412. */
 const parkedEdit = (name: string) =>
   Effect.gen(function* () {
-    const { engine, mutations, scratch: google } = yield* bootstrap(config);
+    const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
     const record = yield* mutations.createEvent(draft(name));
     yield* drain(mutations);
     const edit = (title: string) =>
@@ -76,21 +72,21 @@ const parkedEdit = (name: string) =>
     expect(op?.beforePayload?.title).toBe(`${record.title} server 2`);
 
     // A pull while parked leaves the user's version alone.
-    yield* engine.syncAll();
+    yield* engine.syncAll;
     expect(yield* titleOf(record.id)).toBe(`${record.title} local 2`);
     return { engine, google, mutations, opId: op!.id, record };
   });
 
-describe('live Google: 412 conflicts', () => {
+describe('Google: 412 conflicts', () => {
   it.live("a stale etag parks the edit; take theirs restores Google's copy", () =>
     Effect.gen(function* () {
       const { engine, mutations, opId, record } = yield* parkedEdit('theirs');
       yield* mutations.resolveConflict({ choice: 'theirs', opId });
       expect(yield* titleOf(record.id)).toBe(`${record.title} server 2`);
       expect(yield* pendingOps).toEqual([]);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBe(`${record.title} server 2`);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('keep mine re-sends the edit without If-Match and Google takes it', () =>
@@ -102,14 +98,14 @@ describe('live Google: 412 conflicts', () => {
         `${record.title} local 2`,
       );
       expect(yield* pendingOps).toEqual([]);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBe(`${record.title} local 2`);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('an edit of another field than Google changed lands beside it, unasked', () =>
     Effect.gen(function* () {
-      const { engine, mutations, scratch: google } = yield* bootstrap(config);
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
       const record = yield* mutations.createEvent(draft('merge'));
       yield* drain(mutations);
       yield* google.patchEvent(calendar(), record.id, { summary: `${record.title} server` });
@@ -127,14 +123,14 @@ describe('live Google: 412 conflicts', () => {
       expect(theirs.summary).toBe(`${record.title} server`);
       expect(theirs.location).toBe('Room 4');
       expect(yield* titleOf(record.id)).toBe(`${record.title} server`);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBe(`${record.title} server`);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('a parked delete: the event stays off the table, delete anyway removes it', () =>
     Effect.gen(function* () {
-      const { engine, mutations, scratch: google } = yield* bootstrap(config);
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
       const record = yield* mutations.createEvent(draft('parked-delete'));
       yield* drain(mutations);
       yield* google.patchEvent(calendar(), record.id, { summary: `${record.title} server 2` });
@@ -151,7 +147,7 @@ describe('live Google: 412 conflicts', () => {
 
       // A pull writes no row for an event whose delete waits: Google's
       // version is the copy the delete holds, which the banner shows.
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBeNull();
       const [parked] = yield* pendingOps;
       expect(parked?.beforePayload?.title).toBe(`${record.title} server 2`);
@@ -160,15 +156,15 @@ describe('live Google: 412 conflicts', () => {
       expect(yield* titleOf(record.id)).toBeNull();
       yield* drain(mutations);
       expect(GONE.has(yield* deletedStatus(google, calendar(), record.id))).toBe(true);
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBeNull();
       expect(yield* pendingOps).toEqual([]);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 
   it.live('an edit of an event Google deleted: keep mine restores it as a new event', () =>
     Effect.gen(function* () {
-      const { engine, mutations, scratch: google } = yield* bootstrap(config);
+      const { engine, mutations, otherDevice: google } = yield* bootstrap(config);
       const record = yield* mutations.createEvent(draft('restore'));
       yield* drain(mutations);
       yield* google.deleteEvent(calendar(), record.id);
@@ -199,10 +195,10 @@ describe('live Google: 412 conflicts', () => {
       const restored = yield* google.getEvent(calendar(), restoredRow!.id);
       expect(restored.summary).toBe(`${record.title} (mine)`);
       expect(restored.status).not.toBe('cancelled');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(yield* titleOf(record.id)).toBeNull();
       expect(yield* titleOf(restoredRow!.id)).toBe(`${record.title} (mine)`);
       expect(yield* pendingOps).toEqual([]);
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 });

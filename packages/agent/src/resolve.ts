@@ -17,7 +17,7 @@ import {
   type RecurringScope,
   type TaskListInfo,
   type TaskRecord,
-  utcMsToPlainDate,
+  toZonedDateTime,
 } from '@calendar/core';
 import { AccountRepo, CalendarRepo, DeviceSettingsRepo, EventRepo, TaskRepo } from '@calendar/db';
 import { deviceTimeZone, findAppleOccurrence, isAppleOccurrence } from '@calendar/sync';
@@ -93,7 +93,7 @@ export const loadDirectory = (
 ): Effect.Effect<Directory, SqlError, AccountRepo | CalendarRepo | DeviceSettingsRepo | TaskRepo> =>
   Effect.gen(function* () {
     const accounts = new Map(
-      (yield* (yield* AccountRepo).list()).map((account) => [account.id, account]),
+      (yield* (yield* AccountRepo).list).map((account) => [account.id, account]),
     );
     const calendars = (yield* (yield* CalendarRepo).list())
       .filter((calendar) => calendar.isVisible)
@@ -138,16 +138,16 @@ export const findTaskList = (
     (entry) => entry.list.accountId === target.accountId && entry.list.id === target.taskListId,
   );
 
-const notACalendarRef = new AgentInvalidInputError({
+const notACalendarRef = AgentInvalidInputError.make({
   message: 'That is not a calendar ref; use a `ref` returned by list_calendars.',
 });
-const notAnEventRef = new AgentInvalidInputError({
+const notAnEventRef = AgentInvalidInputError.make({
   message: 'That is not an event ref; use a `ref` returned by list_events or search.',
 });
-const notAListRef = new AgentInvalidInputError({
+const notAListRef = AgentInvalidInputError.make({
   message: 'That is not a task list ref; use a `ref` returned by list_task_lists.',
 });
-const notATaskRef = new AgentInvalidInputError({
+const notATaskRef = AgentInvalidInputError.make({
   message: 'That is not a task ref; use a `ref` returned by list_tasks or search.',
 });
 
@@ -161,7 +161,7 @@ export const resolveCalendar = (
     return Effect.fail(notACalendarRef);
   }
   const found = findCalendar(directory, decoded);
-  return found ? Effect.succeed(found) : Effect.fail(new AgentNotFoundError({ what: 'Calendar' }));
+  return found ? Effect.succeed(found) : Effect.fail(AgentNotFoundError.make({ what: 'Calendar' }));
 };
 
 export const resolveTaskList = (
@@ -173,7 +173,9 @@ export const resolveTaskList = (
     return Effect.fail(notAListRef);
   }
   const found = findTaskList(directory, decoded);
-  return found ? Effect.succeed(found) : Effect.fail(new AgentNotFoundError({ what: 'Task list' }));
+  return found
+    ? Effect.succeed(found)
+    : Effect.fail(AgentNotFoundError.make({ what: 'Task list' }));
 };
 
 /** Sets of calendars/lists an optional filter narrows a read to. */
@@ -183,7 +185,7 @@ export const resolveCalendarFilter = (
 ): Effect.Effect<ReadonlyArray<GrantedCalendar>, AgentError> =>
   refs === undefined
     ? Effect.succeed(directory.calendars)
-    : Effect.forEach(refs, (ref) => resolveCalendar(directory, ref));
+    : Effect.forEach(refs, (ref) => resolveCalendar(directory, ref), { concurrency: 1 });
 
 export const resolveTaskListFilter = (
   directory: Directory,
@@ -191,7 +193,7 @@ export const resolveTaskListFilter = (
 ): Effect.Effect<ReadonlyArray<GrantedTaskList>, AgentError> =>
   refs === undefined
     ? Effect.succeed(directory.taskLists)
-    : Effect.forEach(refs, (ref) => resolveTaskList(directory, ref));
+    : Effect.forEach(refs, (ref) => resolveTaskList(directory, ref), { concurrency: 1 });
 
 export interface ResolvedEvent {
   /** The times a change to just this event or occurrence starts from (its own, if it was moved). */
@@ -214,7 +216,7 @@ export interface ResolvedEvent {
   readonly slotBase?: ExistingTimes;
 }
 
-const eventNotFound = new AgentNotFoundError({ what: 'Event' });
+const eventNotFound = AgentNotFoundError.make({ what: 'Event' });
 
 /**
  * How far from the slot a series-wide or "following" write looks for the
@@ -222,9 +224,18 @@ const eventNotFound = new AgentNotFoundError({ what: 'Event' });
  */
 const APPLE_SERIES_WINDOW_MS = 400 * 24 * 60 * 60 * 1000;
 
-const slotTimes = (master: EventRecord, originalStartUtc: number): ExistingTimes => {
+/**
+ * An occurrence's slot as times of its series' kind. An all-day slot's
+ * day is read in `slotZone`: UTC for Google (midnight UTC of the date),
+ * the device's zone for EventKit (its slot is a device-local midnight).
+ */
+export const slotTimes = (
+  master: EventRecord,
+  originalStartUtc: number,
+  slotZone = 'UTC',
+): ExistingTimes => {
   if (master.isAllDay && master.startDate !== undefined && master.endDate !== undefined) {
-    const startDate = utcMsToPlainDate(originalStartUtc);
+    const startDate = toZonedDateTime(originalStartUtc, slotZone).toPlainDate().toString();
     const span = Math.max(1, daysBetweenPlainDates(master.startDate, master.endDate));
     return {
       endDate: addDaysToPlainDate(startDate, span),
@@ -310,11 +321,11 @@ export const resolveEvent = (
   Effect.gen(function* () {
     const ref = decodeEventRef(refText);
     if (!ref) {
-      return yield* Effect.fail(notAnEventRef);
+      return yield* notAnEventRef;
     }
     const granted = findCalendar(directory, ref);
     if (!granted || !canSeeDetails(granted.level)) {
-      return yield* Effect.fail(eventNotFound);
+      return yield* eventNotFound;
     }
     const id = ref.kind === 'event' ? ref.eventId : ref.masterId;
 
@@ -323,13 +334,13 @@ export const resolveEvent = (
       const appleFailure = (error: AppleCalendarError): AgentError =>
         isNotFound(error)
           ? eventNotFound
-          : new AgentFailedError({ message: String(error), tag: error._tag });
+          : AgentFailedError.make({ message: String(error), tag: error._tag });
       // An occurrence is named by its series: a ref made before that held
       // the identifier EventKit gives an occurrence changed on its own.
       const seriesId = ref.kind === 'event' ? id : appleSeriesId(id);
       const series = yield* client.series({ id: seriesId }).pipe(Effect.mapError(appleFailure));
       if (series.first.calendarId !== ref.calendarId) {
-        return yield* Effect.fail(eventNotFound);
+        return yield* eventNotFound;
       }
       const context = { deviceTimeZone: deviceTimeZone(), now: yield* Clock.currentTimeMillis };
       const first = mapAppleEvent(series.first, context);
@@ -356,7 +367,7 @@ export const resolveEvent = (
         reached ??
         (scope === 'series' ? nearby.find((event) => isAppleOccurrence(event, slot)) : undefined);
       if (!found || found.calendarId !== ref.calendarId) {
-        return yield* Effect.fail(eventNotFound);
+        return yield* eventNotFound;
       }
       const occurrence = mapAppleEvent(found, context);
       const changed = nearby.filter(
@@ -377,20 +388,20 @@ export const resolveEvent = (
         record: occurrence,
         ref,
         series: first,
-        slotBase: slotTimes(first, ref.originalStartUtc),
+        slotBase: slotTimes(first, ref.originalStartUtc, deviceTimeZone()),
       };
     }
 
     const events = yield* EventRepo;
     const stored = yield* events.getById(ref.accountId, ref.calendarId, id);
     if (!stored || stored.status === 'cancelled') {
-      return yield* Effect.fail(eventNotFound);
+      return yield* eventNotFound;
     }
     if (ref.kind === 'event') {
       return { base: ownTimes(stored), granted, record: stored, ref };
     }
     if (!stored.recurrence || stored.recurrence.length === 0) {
-      return yield* Effect.fail(eventNotFound);
+      return yield* eventNotFound;
     }
     const overrides = yield* events.listOverrides(ref.accountId, ref.calendarId, id);
     const exception = overrides.find(
@@ -401,7 +412,7 @@ export const resolveEvent = (
     if (
       exception ? exception.status === 'cancelled' : !ruleProduces(stored, ref.originalStartUtc)
     ) {
-      return yield* Effect.fail(eventNotFound);
+      return yield* eventNotFound;
     }
     return {
       base: exception ? ownTimes(exception) : slotTimes(stored, ref.originalStartUtc),
@@ -420,7 +431,7 @@ export interface ResolvedTask {
   readonly task: TaskRecord;
 }
 
-const taskNotFound = new AgentNotFoundError({ what: 'Task' });
+const taskNotFound = AgentNotFoundError.make({ what: 'Task' });
 
 /**
  * Same defence for tasks: Reminders addresses a reminder by id alone, so
@@ -434,15 +445,15 @@ export const resolveTask = (
   Effect.gen(function* () {
     const ref = decodeTaskRef(refText);
     if (!ref) {
-      return yield* Effect.fail(notATaskRef);
+      return yield* notATaskRef;
     }
     const granted = findTaskList(directory, ref);
     if (!granted || !canSeeDetails(granted.level)) {
-      return yield* Effect.fail(taskNotFound);
+      return yield* taskNotFound;
     }
     const task = yield* (yield* TaskRepo).get(ref.accountId, ref.taskListId, ref.taskId);
     if (!task) {
-      return yield* Effect.fail(taskNotFound);
+      return yield* taskNotFound;
     }
     return { granted, ref, task };
   });

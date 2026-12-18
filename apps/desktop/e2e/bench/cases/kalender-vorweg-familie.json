@@ -1,0 +1,19 @@
+{
+  "calendars": ["Privat", "Arbeit", "Familie"],
+  "lang": "de",
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Familie: Elternabend Mittwoch um 19 Uhr"
+      },
+      "expect": {
+        "title": "elternabend",
+        "weekday": 3,
+        "startTime": "19:00",
+        "endTime": "20:00",
+        "calendar": "Familie"
+      }
+    }
+  ]
+}

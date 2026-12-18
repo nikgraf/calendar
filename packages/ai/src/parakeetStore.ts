@@ -1,3 +1,4 @@
+import { Effect, Schema } from 'effect';
 import type { NetworkReading } from './assistantModel.ts';
 import {
   PARAKEET_DEFAULT,
@@ -85,12 +86,14 @@ export interface ParakeetStore {
 const nothing = async (): Promise<void> => undefined;
 
 /** The platform stopped a Wi-Fi-only download: the network turned to mobile data or Low Data Mode. */
-export class ParakeetNeedsWifi extends Error {
-  constructor() {
-    super('Parakeet downloads on Wi-Fi only.');
-    this.name = 'ParakeetNeedsWifi';
-  }
-}
+export class ParakeetNeedsWifi extends Schema.TaggedError<
+  ParakeetNeedsWifi,
+  { readonly brand: unique symbol }
+>()('ParakeetNeedsWifi', {
+  message: Schema.String.pipe(
+    Schema.withConstructorDefault(Effect.succeed('Parakeet downloads on Wi-Fi only.')),
+  ),
+}) {}
 
 const needsWifi = (error: unknown): boolean =>
   typeof error === 'object' &&

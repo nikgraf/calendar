@@ -29,6 +29,8 @@ export const duplexServerProtocol = (
   Layer.effect(RpcServer.Protocol)(
     RpcServer.Protocol.make((writeRequest) =>
       Effect.gen(function* () {
+        const effectContext = yield* Effect.context();
+
         const serialization = yield* RpcSerialization.RpcSerialization;
         const disconnects = yield* Queue.make<number>();
         const parsers = new Map<number, ReturnType<typeof serialization.makeUnsafe>>();
@@ -46,7 +48,8 @@ export const duplexServerProtocol = (
         transport.onFrame((clientId, data) => {
           clients.add(clientId);
           for (const message of parserFor(clientId).decode(data)) {
-            Effect.runFork(writeRequest(clientId, message as FromClientEncoded));
+            // eslint-disable-next-line typescript/no-unsafe-type-assertion -- effect has no schema for the rpc envelope (its own protocols cast the parser's output the same way); each request's payload is decoded by its rpc's schema downstream.
+            Effect.runForkWith(effectContext)(writeRequest(clientId, message as FromClientEncoded));
           }
         });
         transport.onDisconnect((clientId) => {
@@ -92,11 +95,14 @@ export const duplexClientProtocol = (
   Layer.effect(RpcClient.Protocol)(
     RpcClient.Protocol.make((writeResponse, clientIds) =>
       Effect.gen(function* () {
+        const effectContext = yield* Effect.context();
+
         const serialization = yield* RpcSerialization.RpcSerialization;
         const parser = serialization.makeUnsafe();
         const requestClientMap = new Map<string, number>();
 
         transport.onFrame((data) => {
+          // eslint-disable-next-line typescript/no-unsafe-type-assertion -- effect has no schema for the rpc envelope (its own protocols cast the parser's output the same way); each response's exit is decoded by its rpc's schema downstream.
           const responses = parser.decode(data) as Array<FromServerEncoded>;
           for (const response of responses) {
             if ('requestId' in response) {
@@ -105,12 +111,12 @@ export const duplexClientProtocol = (
                 requestClientMap.delete(String(response.requestId));
               }
               if (clientId !== undefined) {
-                Effect.runFork(writeResponse(clientId, response));
+                Effect.runForkWith(effectContext)(writeResponse(clientId, response));
                 continue;
               }
             }
             for (const clientId of clientIds) {
-              Effect.runFork(writeResponse(clientId, response));
+              Effect.runForkWith(effectContext)(writeResponse(clientId, response));
             }
           }
         });

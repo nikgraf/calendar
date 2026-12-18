@@ -44,7 +44,7 @@ const withText = (row: EventRecord, text: Text, geo?: GeoLocation | null): Event
   FIELDS.every((field) => text[field] === undefined || text[field] === (row[field] ?? null))
     ? row
     : withConsistentGeo(
-        new EventRecord({
+        EventRecord.make({
           ...row,
           ...(text.description === undefined ? {} : { description: text.description ?? undefined }),
           ...(text.location === undefined ? {} : { location: text.location ?? undefined }),
@@ -158,13 +158,16 @@ export const planCarry = ({
       entries.push({
         etag: row.etag,
         eventId: row.id,
-        ...own,
+        ...(own.description === undefined ? {} : { description: own.description }),
+        ...(own.location === undefined ? {} : { location: own.location }),
+        // A title is never null: the row always has one.
+        ...(typeof own.title === 'string' ? { title: own.title } : {}),
         ...(ownGeo === undefined ? {} : { geo: ownGeo }),
-      } as Entry);
+      });
     }
   }
   return {
-    carriedText: changed.size > 0 ? new CarriedText({ base, overrides: entries }) : undefined,
+    carriedText: changed.size > 0 ? CarriedText.make({ base, overrides: entries }) : undefined,
     rows,
   };
 };
@@ -222,7 +225,7 @@ export const ownFields = (
       };
       yield* pendingOpRepo.setCarriedText(
         op.id,
-        new CarriedText({
+        CarriedText.make({
           base: carried.base,
           overrides: carried.overrides.map((one) => (one === entry ? kept : one)),
         }),

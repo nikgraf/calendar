@@ -212,10 +212,8 @@ export const applyPendingVisibility = (
         if (!pending.appleCalendar?.length) {
           return 0;
         }
-        const result = matchAppleCalendars(
-          yield* calendarRepo.list(account.id),
-          pending.appleCalendar,
-        );
+        const calendars = yield* calendarRepo.list(account.id);
+        const result = matchAppleCalendars(calendars, pending.appleCalendar);
         yield* flipCalendars(account.id, result.flips);
         changed = result.flips.length;
         next = { ...pending, appleCalendar: result.unmatched };
@@ -223,10 +221,8 @@ export const applyPendingVisibility = (
         if (!pending.appleReminders?.length) {
           return 0;
         }
-        const result = matchAppleTaskLists(
-          yield* taskRepo.listLists(account.id),
-          pending.appleReminders,
-        );
+        const lists = yield* taskRepo.listLists(account.id);
+        const result = matchAppleTaskLists(lists, pending.appleReminders);
         yield* flipTaskLists(account.id, result.flips);
         changed = result.flips.length;
         next = { ...pending, appleReminders: result.unmatched };
@@ -236,14 +232,10 @@ export const applyPendingVisibility = (
         if (!entry) {
           return 0;
         }
-        const calendars = matchGoogleCalendars(
-          yield* calendarRepo.list(account.id),
-          entry.calendars,
-        );
-        const taskLists = matchGoogleTaskLists(
-          yield* taskRepo.listLists(account.id),
-          entry.taskLists,
-        );
+        const calendarRows = yield* calendarRepo.list(account.id);
+        const listRows = yield* taskRepo.listLists(account.id);
+        const calendars = matchGoogleCalendars(calendarRows, entry.calendars);
+        const taskLists = matchGoogleTaskLists(listRows, entry.taskLists);
         yield* flipCalendars(account.id, calendars.flips);
         yield* flipTaskLists(account.id, taskLists.flips);
         changed = calendars.flips.length + taskLists.flips.length;

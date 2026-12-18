@@ -20,19 +20,7 @@ export function PrivacySection() {
     setState(next);
   };
 
-  useEffect(() => {
-    let mounted = true;
-    void window.calendarBridge.privacyGet().then((current) => {
-      if (mounted) {
-        take(current);
-      }
-    });
-    const unsubscribe = window.calendarBridge.onPrivacyChanged(take);
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, []);
+  useEffect(() => window.calendarBridge.onPrivacyChanged(take), []);
 
   const paused = state?.visibleUntil !== undefined && state.visibleUntil > now;
   useEffect(() => {

@@ -13,13 +13,13 @@ import type { EventRecord, TaskProvider } from '../types.ts';
  */
 export const MoveLoss = Schema.Struct({
   /** Guests (rooms excluded) that will not follow the event. */
-  attendees: Schema.Number,
+  attendees: Schema.Finite,
   /** Email reminders set on the event; EventKit alarms can only pop up. */
-  emailReminders: Schema.Number,
+  emailReminders: Schema.Finite,
   /** The Google conference link is dropped (a move to Apple keeps it as the event URL). */
   meetingLink: Schema.Boolean,
   /** Occurrences edited or cancelled on their own; the series moves as its rule only. */
-  modifiedOccurrences: Schema.Number,
+  modifiedOccurrences: Schema.Finite,
   /** Recurrence parts (e.g. "EXDATE") an Apple calendar cannot store. */
   unsupportedRuleParts: Schema.Array(Schema.String),
 });

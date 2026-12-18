@@ -1,4 +1,4 @@
-import { Temporal } from '@calendar/core';
+import { isRecord, Temporal } from '@calendar/core';
 import { CAPTURE_TEXT_MARKER } from './capture.ts';
 import { FIND_TIME_PHRASE_MARKER, type FindTimeParse } from './findTime.ts';
 import { durationMinutesOf, groundBounds, groundDays, windowOf } from './grounding.ts';
@@ -48,9 +48,6 @@ import { TUNED_CAPTURE_LINE } from './tunedCapture.ts';
  */
 
 const TIME_RANGE = /^(\d{2}:\d{2})(?:-(\d{2}:\d{2}))?$/;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const textAfter = (prompt: string, marker: string): string => {
   const index = prompt.indexOf(marker);
@@ -124,7 +121,9 @@ const withExtras = (
       next = { ...next, uninvite: names([remove[1], rest].filter(Boolean).join(', ')) };
       rest = '';
     } else if (remind?.[1]) {
-      const reminders = Array.isArray(next['reminders']) ? next['reminders'] : [];
+      const reminders: ReadonlyArray<unknown> = Array.isArray(next['reminders'])
+        ? next['reminders']
+        : [];
       next = { ...next, reminders: [...reminders, Number(remind[1])] };
     } else if (due?.[1]) {
       const date = tunedDay(due[1], today);
@@ -192,11 +191,8 @@ const tunedFixtureAnswer = (prompt: string): Record<string, unknown> => {
   }
   // The draft's days stay unwritten unless the turn gives one: the code keeps them, and moves a
   // last day with the first, as it does for the trained model.
-  const {
-    date: _shown,
-    endDate: _last,
-    ...draft
-  } = JSON.parse(draftLine) as Record<string, unknown>;
+  const parsed: unknown = JSON.parse(draftLine);
+  const { date: _shown, endDate: _last, ...draft } = isRecord(parsed) ? parsed : {};
   const change = textAfter(prompt, 'Now: ').trim().replace(ACT_PREFIX, '');
   return change.includes('|')
     ? withGrammar(draft, change, today)
@@ -280,7 +276,8 @@ const tunedAskFixtureAnswer = (prompt: string): Record<string, unknown> => {
   if (act !== undefined) {
     return { act: act.toLowerCase() };
   }
-  const plan = shown === undefined ? {} : (JSON.parse(shown) as Record<string, unknown>);
+  const parsed: unknown = shown === undefined ? {} : JSON.parse(shown);
+  const plan = isRecord(parsed) ? parsed : {};
   if (!question.includes('|')) {
     return { ...plan, answer: plan['answer'] ?? 'list', words: question };
   }
@@ -328,13 +325,13 @@ export const makeFixtureLanguageModel = (): LanguageModel => ({
 export const fixtureTextRecognizer: TextRecognizer = {
   recognizeText: async (image: ImageInput) => {
     if (image.kind !== 'base64') {
-      throw new TextRecognitionError({ message: 'The fixture recognizer reads base64 only.' });
+      throw TextRecognitionError.make({ message: 'The fixture recognizer reads base64 only.' });
     }
     try {
       const bytes = Uint8Array.from(atob(image.base64), (char) => char.charCodeAt(0));
       return new TextDecoder().decode(bytes);
     } catch {
-      throw new TextRecognitionError({ message: 'Not base64.' });
+      throw TextRecognitionError.make({ message: 'Not base64.' });
     }
   },
 };

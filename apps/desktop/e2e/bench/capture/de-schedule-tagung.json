@@ -1,0 +1,112 @@
+{
+  "lang": "de",
+  "tags": ["schedule", "rows"],
+  "today": "2027-02-15",
+  "text": "Programm | Fachtagung Pflege 2027\nFachtagung Pflege 2027\n11. und 12. März 2027 · Messe Congress Graz, Messeplatz 1, 8010 Graz\nAnmeldung bis 26. Februar\n\nDonnerstag, 11. März 2027\n08:30–09:15 Uhr · Registrierung und Kaffee · Foyer\n09:15–09:45 Uhr · Begrüßung · Saal Steiermark\n09:45–10:30 Uhr · Pflege im Wandel: Was bleibt? · Saal Steiermark\n10:30–11:00 Uhr · Kaffeepause · Foyer\n11:00–12:30 Uhr · Workshop A: Gespräche mit Angehörigen · Raum Schöckl\n12:30–13:30 Uhr · Mittagessen · Restaurant\n13:30–15:00 Uhr · Workshop B: Dienstpläne fair gestalten · Raum Schöckl\n15:15–16:00 Uhr · Podiumsdiskussion · Saal Steiermark\n19:00–22:00 Uhr · Abendempfang · Rathaus Graz\n\nFreitag, 12. März 2027\n09:00–09:45 Uhr · Digitale Dokumentation ohne Frust · Saal Steiermark\n09:45–10:30 Uhr · Schmerz erkennen bei Demenz · Saal Steiermark\n10:30–11:00 Uhr · Kaffeepause · Foyer\n11:00–11:45 Uhr · Junge Pflegekräfte halten · Saal Steiermark\n11:45–12:30 Uhr · Abschluss und Verabschiedung · Saal Steiermark\n\nÄnderungen vorbehalten. Teilnahmegebühr € 180, ermäßigt € 120.",
+  "events": [
+    {
+      "title": ["Anmeldung", "Anmeldeschluss"],
+      "date": "2027-02-26",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["Registrierung"],
+      "date": "2027-03-11",
+      "start": "08:30",
+      "end": "09:15",
+      "place": ["Foyer", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Begrüßung"],
+      "date": "2027-03-11",
+      "start": "09:15",
+      "end": "09:45",
+      "place": ["Saal Steiermark", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Pflege im Wandel"],
+      "date": "2027-03-11",
+      "start": "09:45",
+      "end": "10:30",
+      "place": ["Saal Steiermark", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Kaffeepause"],
+      "date": "2027-03-11",
+      "start": "10:30",
+      "end": "11:00",
+      "place": ["Foyer", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Gespräche mit Angehörigen", "Workshop A"],
+      "date": "2027-03-11",
+      "start": "11:00",
+      "end": "12:30",
+      "place": ["Raum Schöckl", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Mittagessen"],
+      "date": "2027-03-11",
+      "start": "12:30",
+      "end": "13:30",
+      "place": ["Restaurant", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Dienstpläne fair gestalten", "Workshop B"],
+      "date": "2027-03-11",
+      "start": "13:30",
+      "end": "15:00",
+      "place": ["Raum Schöckl", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Podiumsdiskussion"],
+      "date": "2027-03-11",
+      "start": "15:15",
+      "end": "16:00",
+      "place": ["Saal Steiermark", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Abendempfang"],
+      "date": "2027-03-11",
+      "start": "19:00",
+      "end": "22:00",
+      "place": ["Rathaus Graz"]
+    },
+    {
+      "title": ["Digitale Dokumentation ohne Frust", "Digitale Dokumentation"],
+      "date": "2027-03-12",
+      "start": "09:00",
+      "end": "09:45",
+      "place": ["Saal Steiermark", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Schmerz erkennen bei Demenz"],
+      "date": "2027-03-12",
+      "start": "09:45",
+      "end": "10:30",
+      "place": ["Saal Steiermark", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Kaffeepause"],
+      "date": "2027-03-12",
+      "start": "10:30",
+      "end": "11:00",
+      "place": ["Foyer", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Junge Pflegekräfte halten"],
+      "date": "2027-03-12",
+      "start": "11:00",
+      "end": "11:45",
+      "place": ["Saal Steiermark", "Messe Congress Graz"]
+    },
+    {
+      "title": ["Abschluss", "Verabschiedung"],
+      "date": "2027-03-12",
+      "start": "11:45",
+      "end": "12:30",
+      "place": ["Saal Steiermark", "Messe Congress Graz"]
+    }
+  ]
+}

@@ -107,7 +107,7 @@ const organizerOf = (event: EventRecord): ReadonlyArray<Attendee> => {
   return (event.attendees ?? []).length > 0 &&
     email !== '' &&
     !CALENDAR_ADDRESS.test(emailKey(email))
-    ? [new Attendee({ email, isOrganizer: true, responseStatus: 'accepted' })]
+    ? [Attendee.make({ email, isOrganizer: true, responseStatus: 'accepted' })]
     : [];
 };
 
@@ -151,14 +151,14 @@ export const withPeopleMet = (
     const key = emailKey(contact.email);
     const name = met.get(key)?.displayName;
     return contact.displayName === undefined && name !== undefined && !titled.has(key)
-      ? new Contact({ ...contact, displayName: name })
+      ? Contact.make({ ...contact, displayName: name })
       : contact;
   });
   const guests: Array<Contact> = [];
   for (const [key, person] of met) {
     if (!held.has(key)) {
       guests.push(
-        new Contact({
+        Contact.make({
           ...(person.displayName === undefined ? {} : { displayName: person.displayName }),
           email: person.email,
           id: `calendar:${key}`,

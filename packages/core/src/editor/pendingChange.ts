@@ -141,7 +141,10 @@ const eventPairs = (
   ];
 };
 
-const taskPairs = (task: TaskRecord): ReadonlyArray<FieldPair> => [
+/** The fields a task's lines show: all a queued task change compares. */
+type TaskSide = Pick<TaskRecord, 'dueDate' | 'notes' | 'status' | 'title'>;
+
+const taskPairs = (task: TaskSide): ReadonlyArray<FieldPair> => [
   { identity: true, label: 'Title', value: task.title || '(no title)' },
   {
     identity: true,
@@ -194,22 +197,17 @@ const eventLines = (
   );
 
 const taskLines = (
-  before: TaskRecord | null,
-  after: TaskRecord | null,
+  before: TaskSide | null,
+  after: TaskSide | null,
 ): ReadonlyArray<PendingOpDiffLine> =>
   linesBetween(before ? taskPairs(before) : null, after ? taskPairs(after) : null);
 
 /** The task a createTask op inserts, from the fields it carries. */
-const createdTask = (op: PendingOp): TaskRecord => ({
-  accountId: op.accountId,
+const createdTask = (op: PendingOp): TaskSide => ({
   dueDate: op.taskDue ?? undefined,
-  id: op.eventId,
-  listId: op.taskListId ?? op.calendarId,
   notes: op.taskNotes,
-  provider: 'google',
   status: 'needsAction',
   title: op.taskTitle ?? '',
-  updatedAt: op.createdAt,
 });
 
 /** What a queued change does, or undefined when there is nothing to compare it against. */

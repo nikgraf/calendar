@@ -5,6 +5,7 @@ import {
   sessionCount,
   type SessionSink,
 } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
 import { modelFixture } from './model.ts';
@@ -53,7 +54,8 @@ const readLog = (): string => {
 const readOn = (): boolean => {
   try {
     const target = choiceFile();
-    return target.exists && (JSON.parse(target.textSync()) as { on?: unknown }).on === true;
+    const note: unknown = target.exists ? JSON.parse(target.textSync()) : undefined;
+    return isRecord(note) && note.on === true;
   } catch {
     return false;
   }

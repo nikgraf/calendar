@@ -4,6 +4,7 @@ import {
   formatSettingsDocument,
   parseSettingsDocument,
   type SettingsImportSummary,
+  SettingsParseError,
 } from '@calendar/core';
 import { decodeSettingsCode } from '@calendar/core/settingsCode';
 import { Effect } from 'effect';
@@ -20,8 +21,8 @@ const load = () => {
   try {
     /* eslint-disable typescript/no-require-imports -- deliberate: see above */
     return {
-      files: require('expo-file-system') as typeof import('expo-file-system'),
-      picker: require('expo-document-picker') as typeof import('expo-document-picker'),
+      files: require('expo-file-system'),
+      picker: require('expo-document-picker'),
     };
     /* eslint-enable typescript/no-require-imports */
   } catch {
@@ -125,7 +126,9 @@ export const useSettingsTransfer = (): SettingsTransfer => {
       const text = await new native.files.File(asset.uri).text();
       const document = await Effect.runPromise(
         parseSettingsDocument(text).pipe(
-          Effect.mapError((error) => new Error(`${asset.name}: ${error.message}`)),
+          Effect.mapError((error) =>
+            SettingsParseError.make({ message: `${asset.name}: ${error.message}` }),
+          ),
         ),
       );
       const preview = await mutations.previewSettingsImport({ document });
@@ -141,9 +144,7 @@ export const useSettingsTransfer = (): SettingsTransfer => {
 
   const importCode = (text: string) =>
     run<SettingsImportSummary | null>(async () => {
-      const document = await Effect.runPromise(
-        decodeSettingsCode(text).pipe(Effect.mapError((error) => new Error(error.message))),
-      );
+      const document = await Effect.runPromise(decodeSettingsCode(text));
       const preview = await mutations.previewSettingsImport({ document });
       if (!(await confirmImport(describeImportSummary(preview)))) {
         return { notice: null, result: null };

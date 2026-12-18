@@ -11,10 +11,10 @@ import {
   reminderAlarmLabel,
 } from './draftExtras.ts';
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
 const explicit = (...minutes: ReadonlyArray<number>) =>
-  new EventReminders({ overrides: minutes.map(popup), useDefault: false });
-const byDefault = new EventReminders({ overrides: [], useDefault: true });
+  EventReminders.make({ overrides: minutes.map(popup), useDefault: false });
+const byDefault = EventReminders.make({ overrides: [], useDefault: true });
 const adds = (...add: ReadonlyArray<number>) => ({ add, clear: false, remove: [] });
 const only = (...add: ReadonlyArray<number>) => ({ add, clear: true, remove: [] });
 const takesOff = (...remove: ReadonlyArray<number>) => ({ add: [], clear: false, remove });
@@ -57,10 +57,10 @@ describe('applyReminderChange', () => {
   });
 
   it('keeps an email reminder through an add', () => {
-    const mail = new ReminderOverride({ method: 'email', minutes: 1440 });
-    const current = new EventReminders({ overrides: [mail, popup(15)], useDefault: false });
+    const mail = ReminderOverride.make({ method: 'email', minutes: 1440 });
+    const current = EventReminders.make({ overrides: [mail, popup(15)], useDefault: false });
     expect(applyReminderChange(current, adds(60)).reminders).toEqual(
-      new EventReminders({ overrides: [mail, popup(15), popup(60)], useDefault: false }),
+      EventReminders.make({ overrides: [mail, popup(15), popup(60)], useDefault: false }),
     );
   });
 

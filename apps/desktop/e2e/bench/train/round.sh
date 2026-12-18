@@ -182,8 +182,9 @@ bench() {
   [ -x "$LLAMA/llama-server" ] || fail 'No llama-server: round.sh setup builds it.'
   if lsof -nP -iTCP:"$port" -sTCP:LISTEN > /dev/null 2>&1; then fail "Port $port is taken."; fi
   mkdir -p "$out"
-  "$LLAMA/llama-server" -m "$file" -c 4096 -np 1 -ngl 99 --port "$port" --offline --reasoning off \
-    > "$out/llama-server.log" 2>&1 &
+  # An answer as long as the apps let it run (MAX_ANSWER_TOKENS), so the bench reads what they would.
+  "$LLAMA/llama-server" -m "$file" -c 4096 -n 1024 -np 1 -ngl 99 --port "$port" --offline \
+    --reasoning off > "$out/llama-server.log" 2>&1 &
   server=$!
   trap "kill $server 2> /dev/null" EXIT
   for _ in $(seq 120); do

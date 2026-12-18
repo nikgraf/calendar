@@ -1,10 +1,12 @@
 import { GeoLocation } from '@calendar/core';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { LOCATION_GEO_KEY } from './keys.ts';
-import { type LocationGeoRow, locationGeoFromRow } from './rows.ts';
+import { LocationGeoRow, locationGeoFromRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 
 /**
  * On-device geocoding results per normalized location string (see
@@ -20,7 +22,7 @@ export interface LocationGeoEntry {
 
 export interface LocationGeoRepoShape {
   /** Wipes the cache; every place is looked up afresh from then on. */
-  readonly clear: () => Effect.Effect<void, SqlError>;
+  readonly clear: Effect.Effect<void, SqlError>;
   readonly get: (locationKey: string) => Effect.Effect<LocationGeoEntry | null, SqlError>;
   /**
    * Drops misses recorded before `missesBefore` and, past `keep` rows, the
@@ -40,13 +42,14 @@ const encodeGeo = Schema.encodeSync(GeoLocation);
 const makeLocationGeoRepo: Effect.Effect<LocationGeoRepoShape, never, Reactivity | SqlClient> =
   Effect.gen(function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     return {
-      clear: () =>
-        reactivity.mutation([LOCATION_GEO_KEY], Effect.asVoid(sql`DELETE FROM location_geo`)),
+      clear: reactivity.mutation([LOCATION_GEO_KEY], Effect.asVoid(sql`DELETE FROM location_geo`)),
       get: (locationKey) =>
         Effect.map(
-          sql<LocationGeoRow>`SELECT * FROM location_geo WHERE location_key = ${locationKey}`,
+          sql`SELECT * FROM location_geo WHERE location_key = ${locationKey}`.pipe(
+            rowsOf(LocationGeoRow),
+          ),
           (rows) => {
             const row = rows[0];
             return row ? { geo: locationGeoFromRow(row), resolvedAt: row.resolved_at } : null;
@@ -76,7 +79,7 @@ const makeLocationGeoRepo: Effect.Effect<LocationGeoRepoShape, never, Reactivity
   });
 
 export class LocationGeoRepo extends Context.Service<LocationGeoRepo, LocationGeoRepoShape>()(
-  'db/LocationGeoRepo',
+  '@calendar/db/locationGeoRepo',
 ) {
   static readonly layer: Layer.Layer<LocationGeoRepo, never, Reactivity | SqlClient> =
     Layer.effect(LocationGeoRepo)(makeLocationGeoRepo);

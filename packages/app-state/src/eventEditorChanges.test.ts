@@ -8,12 +8,17 @@ import {
   vouchedGeo,
 } from './eventEditorChanges.ts';
 
-const cafe = new GeoLocation({ lat: 52.52, lng: 13.405, name: 'Café Mitte', source: 'Café Mitte' });
+const cafe = GeoLocation.make({
+  lat: 52.52,
+  lng: 13.405,
+  name: 'Café Mitte',
+  source: 'Café Mitte',
+});
 const sarah = { displayName: 'Sarah Keller', email: 'sarah@example.com' };
 const tom = { displayName: 'Tom Brandt', email: 'tom.brandt@example.com' };
 const popups = (...minutes: ReadonlyArray<number>) =>
-  new EventReminders({
-    overrides: minutes.map((offset) => new ReminderOverride({ method: 'popup', minutes: offset })),
+  EventReminders.make({
+    overrides: minutes.map((offset) => ReminderOverride.make({ method: 'popup', minutes: offset })),
     useDefault: false,
   });
 
@@ -56,7 +61,7 @@ describe('eventEditorChanges', () => {
   });
 
   it('a new location goes with its coordinates: picked ones, else null', () => {
-    const office = new GeoLocation({ lat: 52.5, lng: 13.4, source: 'Office' });
+    const office = GeoLocation.make({ lat: 52.5, lng: 13.4, source: 'Office' });
     expect(diff({ geo: office, location: 'Office' })).toEqual({ geo: office, location: 'Office' });
     // Typed, never picked: the old coordinates no longer match, so they clear.
     expect(diff({ location: 'Room 4B' })).toEqual({ geo: null, location: 'Room 4B' });
@@ -68,12 +73,12 @@ describe('eventEditorChanges', () => {
   });
 
   it('a place picked for the same text sends the pair', () => {
-    const picked = new GeoLocation({ lat: 52.53, lng: 13.41, source: 'Café Mitte' });
+    const picked = GeoLocation.make({ lat: 52.53, lng: 13.41, source: 'Café Mitte' });
     expect(diff({ geo: picked })).toEqual({ geo: picked, location: 'Café Mitte' });
   });
 
   it('the same coordinates as another object are no change', () => {
-    expect(diff({ geo: new GeoLocation({ ...cafe }) })).toEqual({});
+    expect(diff({ geo: GeoLocation.make({ ...cafe }) })).toEqual({});
   });
 
   it('the place kept as said sends the text with its coordinates cleared', () => {
@@ -81,7 +86,7 @@ describe('eventEditorChanges', () => {
   });
 
   it('coordinates that did not match the opened text were never vouched for: losing them is no change', () => {
-    const stale = new GeoLocation({ lat: 1, lng: 2, source: 'Somewhere else' });
+    const stale = GeoLocation.make({ lat: 1, lng: 2, source: 'Somewhere else' });
     expect(
       eventEditorChanges({
         current: { ...initial, geo: undefined },
@@ -122,8 +127,11 @@ describe('eventEditorChanges', () => {
   });
 
   it('a calendar default reads the same whatever offsets ride along unused', () => {
-    const byDefault = new EventReminders({ overrides: [], useDefault: true });
-    const withLeftovers = new EventReminders({ overrides: popups(15).overrides, useDefault: true });
+    const byDefault = EventReminders.make({ overrides: [], useDefault: true });
+    const withLeftovers = EventReminders.make({
+      overrides: popups(15).overrides,
+      useDefault: true,
+    });
     expect(
       eventEditorChanges({
         current: { ...initial, reminders: withLeftovers },
@@ -146,7 +154,7 @@ describe('eventEditorChanges', () => {
       diff({
         attendees: [{ ...sarah }],
         description: initial.description,
-        geo: new GeoLocation({ ...cafe }),
+        geo: GeoLocation.make({ ...cafe }),
         reminders: popups(30),
         title: initial.title,
       }),
@@ -157,7 +165,7 @@ describe('eventEditorChanges', () => {
 describe('remindersKey and guestsKey', () => {
   it('reads untouched notifications as the calendar default', () => {
     expect(remindersKey(undefined)).toBe('default');
-    expect(remindersKey(new EventReminders({ overrides: [], useDefault: true }))).toBe('default');
+    expect(remindersKey(EventReminders.make({ overrides: [], useDefault: true }))).toBe('default');
     expect(remindersKey(popups())).toBe('');
     expect(remindersKey(popups(60, 10))).toBe(remindersKey(popups(10, 60)));
   });
@@ -171,7 +179,7 @@ describe('remindersKey and guestsKey', () => {
 describe('vouchedGeo', () => {
   it('keeps coordinates only while they match the text, under its spelling', () => {
     expect(vouchedGeo(cafe, 'café mitte')).toEqual(
-      new GeoLocation({ ...cafe, source: 'café mitte' }),
+      GeoLocation.make({ ...cafe, source: 'café mitte' }),
     );
     expect(vouchedGeo(cafe, 'Office')).toBeUndefined();
     expect(vouchedGeo(undefined, 'Café Mitte')).toBeUndefined();

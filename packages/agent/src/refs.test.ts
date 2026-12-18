@@ -11,7 +11,7 @@ import {
 } from './refs.ts';
 
 const record = (overrides: Partial<ConstructorParameters<typeof EventRecord>[0]>) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: 2,

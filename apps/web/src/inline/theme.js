@@ -8,7 +8,7 @@ const platform = () => {
   const ua = nav.userAgent || '';
   // UA-CH names the OS plainly ("macOS", "Windows", "Chrome OS"); the UA
   // string is the fallback, and the only place iOS shows.
-  const os = `${(nav.userAgentData && nav.userAgentData.platform) || ''} ${ua}`;
+  const os = `${nav.userAgentData?.platform || ''} ${ua}`;
   if (/android/i.test(os)) {
     return 'android';
   }
@@ -82,7 +82,7 @@ const platform = () => {
   });
   document.addEventListener('click', (event) => {
     const target = event.target;
-    const button = target && target.closest ? target.closest('[data-set-theme]') : null;
+    const button = target?.closest ? target.closest('[data-set-theme]') : null;
     if (!button) {
       return;
     }

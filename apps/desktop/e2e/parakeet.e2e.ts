@@ -12,7 +12,7 @@ import { type App, launchApp } from './harness.ts';
 /** An account already there: no setup, the Getting started card at once. */
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'parakeet@example.com',
@@ -23,7 +23,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-parakeet',
       colorHex: '#16a34a',

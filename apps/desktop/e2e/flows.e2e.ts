@@ -57,7 +57,7 @@ const ancientAt = (hour: number): number => {
   return new Date(now.getFullYear() - YEARS_BACK, now.getMonth(), 15, hour).getTime();
 };
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'e2e@example.com',
@@ -68,7 +68,7 @@ const account = new Account({
 });
 
 const calendar = (id: string, summary: string, colorHex: string) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc-e2e',
     colorHex,
@@ -88,7 +88,7 @@ const timedEvent = (
   endUtc: number,
   extra: Partial<EventRecord> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId,
     endUtc,
@@ -130,18 +130,18 @@ const seed = {
     timedEvent('evt-ancient', 'cal-work', 'Ancient offsite', ancientAt(10), ancientAt(11)),
     timedEvent('evt-review', 'cal-work', 'Design review', todayAt(13), todayAt(14), {
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: 'organizer@example.com',
           isOrganizer: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'e2e@example.com', responseStatus: 'needsAction' }),
+        Attendee.make({ email: 'e2e@example.com', responseStatus: 'needsAction' }),
       ],
       location: 'https://us02web.zoom.us/j/8881234567?pwd=e2e',
     }),
   ],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
@@ -150,7 +150,7 @@ const seed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       dueDate: todayLocalIso(),
       id: 'task-rent',
@@ -162,7 +162,7 @@ const seed = {
     }),
     // Both past days sit inside the rendered strip (two buffer days precede
     // the week), so a chip left on its own day would still be in the DOM.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       dueDate: localIsoDaysAgo(2),
       id: 'task-overdue',
@@ -172,7 +172,7 @@ const seed = {
       title: 'Old chore',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       completedAt: 1,
       dueDate: localIsoDaysAgo(1),
@@ -184,7 +184,7 @@ const seed = {
       updatedAt: 1,
     }),
     // No due day at all (made in Google Tasks): drawn on today until done.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       id: 'task-undated',
       listId: 'list-e2e',
@@ -352,11 +352,16 @@ describe('calendar desktop e2e', () => {
     const { cdp } = app;
     await cdp.clickTestId('view-month');
     await cdp.waitUntil(() => document.body.textContent.includes('Mon'));
+    // Every month name passes by, long and short: the button that steps
+    // stays where the pointer is, whatever the title's width.
+    const prevLeft = ($: PageKit) => $.el('[data-testid="nav-prev"]')?.getBoundingClientRect().left;
     try {
+      const left = await cdp.evaluate(prevLeft);
       for (let step = 0; step < 12 * YEARS_BACK; step += 1) {
         const before = await cdp.evaluate(($) => $.text('h1'));
         await cdp.clickTestId('nav-prev');
         await cdp.waitUntil(($, title: string) => $.text('h1') !== title, before);
+        expect(await cdp.evaluate(prevLeft)).toBe(left);
       }
       await cdp.waitUntil(() => document.body.textContent.includes('Ancient offsite'));
     } finally {
@@ -588,20 +593,9 @@ describe('calendar desktop e2e', () => {
       );
       return cdp.evaluate(() => (window as Watched).__offsets);
     };
-    const reducedMotion = async (value: 'no-preference' | 'reduce') => {
-      await cdp.send('Emulation.setEmulatedMedia', {
-        features: [{ name: 'prefers-reduced-motion', value }],
-      });
-      // Draw a fresh frame to apply emulated media before the assertion.
-      await cdp.send('Page.captureScreenshot');
-      await cdp.waitUntil(
-        (_: PageKit, motion: string) => matchMedia(`(prefers-reduced-motion: ${motion})`).matches,
-        value,
-      );
-    };
 
     try {
-      await reducedMotion('no-preference');
+      await cdp.reducedMotion('no-preference');
       await cdp.clickButtonWithText('Today');
       await cdp.waitUntil(($, title: string) => $.text('h1') === title, weekTitle(monday));
       await expectHighlight(monday);
@@ -734,11 +728,11 @@ describe('calendar desktop e2e', () => {
       );
 
       // Reduced motion: the picked day leads at once, nothing slides.
-      await reducedMotion('reduce');
+      await cdp.reducedMotion('reduce');
       const still = await pick(monday.add({ days: 2 }));
       expect(still.every((offset) => offset === 0)).toBe(true);
     } finally {
-      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await cdp.reducedMotion();
       await cdp.clickButtonWithText('Today');
       await cdp.clickTestId('view-week');
       await cdp.waitUntil(($) => $.has('[title^="Standup meeting"]')).catch(() => undefined);
@@ -1142,13 +1136,13 @@ describe('calendar desktop e2e', () => {
     const { cdp } = app;
     await cdp.openEditor('[title^="Coffee chat (moved)"]');
     await cdp.clickButtonWithText('Delete');
-    // Asked first, naming what goes; Keep leaves it alone.
-    const question = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    // Asked first, naming what goes; Cancel leaves it alone.
+    const question = await cdp.waitForValue(($) => $.text('[data-testid="delete-confirm"]'));
     expect(question).toContain('Delete “Coffee chat (moved)”?');
     await cdp.evaluate(($) => {
-      $.el('[data-testid="move-confirm-no"]')!.click();
+      $.el('[data-testid="delete-confirm-no"]')!.click();
     });
-    await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
+    await cdp.waitUntil(($) => !$.has('[data-testid="delete-confirm"]'));
     expect(
       (await readEvents(app.userDataDir)).some((event) => event.title === 'Coffee chat (moved)'),
     ).toBe(true);
@@ -2253,7 +2247,7 @@ describe('an event in a read-only calendar', () => {
       ...seed,
       calendars: [
         ...seed.calendars,
-        new CalendarInfo({ ...calendar('cal-shared', 'Team', '#a855f7'), accessRole: 'reader' }),
+        CalendarInfo.make({ ...calendar('cal-shared', 'Team', '#a855f7'), accessRole: 'reader' }),
       ],
       events: [timedEvent('evt-shared', 'cal-shared', 'Their review', todayAt(11), todayAt(12))],
     });
@@ -2446,6 +2440,8 @@ describe('an event that ends on a later day', () => {
 describe('collapsible all-day lane', () => {
   const LANE_ROW = 24;
   const LANE_PADDING = 8;
+  /** The free strip under the lowest chip, where a full day still takes a click. */
+  const LANE_FREE = 6;
   let laneApp: App;
 
   beforeAll(async () => {
@@ -2453,10 +2449,15 @@ describe('collapsible all-day lane', () => {
     // expanded and caps at three (two chips + "+3 more") when collapsed.
     laneApp = await launchApp({
       ...seed,
-      events: [],
+      // Today's night shift and evening review: search results to open
+      // from another week, one far above the grid's view, one inside it.
+      events: [
+        timedEvent('evt-night', 'cal-work', 'Night shift', todayAt(2), todayAt(3)),
+        timedEvent('evt-evening', 'cal-work', 'Evening review', todayAt(19, 30), todayAt(20, 30)),
+      ],
       tasks: Array.from({ length: 5 }, (_, index) => {
         const n = index + 1;
-        return new TaskRecord({
+        return TaskRecord.make({
           accountId: 'acc-e2e',
           dueDate: todayLocalIso(),
           id: `chore-${n}`,
@@ -2480,6 +2481,151 @@ describe('collapsible all-day lane', () => {
     await laneApp?.stop();
   });
 
+  it('fits the days on screen and holds the grid still while it changes', async () => {
+    const { cdp } = laneApp;
+    const geometry = () =>
+      cdp.evaluate(($) => ({
+        grid: $.el('[data-testid="week-grid"]')!.getBoundingClientRect().top,
+        lane: $.el('[data-testid="all-day-lane"]')!.getBoundingClientRect().height,
+        title: $.text('h1'),
+      }));
+    // This week holds today's five chores; the next one is empty.
+    await cdp.locate('[title="Chore 5"]');
+    const busy = await geometry();
+    expect(busy.lane).toBe(5 * LANE_ROW + LANE_PADDING + LANE_FREE);
+    // Before the person did anything, the grid keeps the hour it opened on
+    // (7:30) at its top: the lane filled in after the opening scroll.
+    expect(await cdp.evaluate(($) => $.el('[data-testid="week-scroller"]')!.scrollTop)).toBe(
+      7.5 * HOUR_HEIGHT,
+    );
+
+    // A page to the next week: the lane shrinks to its one empty row, and
+    // its lower edge moves up over a grid that stays where it was.
+    // (On a weekend today stays drawn in the next week's leading buffer
+    // days, off screen: wait for the week and the lane, not for the chips.)
+    const laneIs = (height: number) =>
+      cdp.waitUntil(
+        ($, lane: number) =>
+          $.el('[data-testid="all-day-lane"]')!.getBoundingClientRect().height === lane,
+        height,
+      );
+    await cdp.clickTestId('nav-next');
+    await cdp.waitUntil(($, title: string) => $.text('h1') !== title, busy.title);
+    await laneIs(LANE_ROW + LANE_PADDING);
+    expect((await geometry()).grid).toBe(busy.grid);
+
+    // A trackpad pan back, a week's columns a quarter at a time: the lane
+    // blends toward the busy week frame by frame, and in every frame the
+    // grid is where it was.
+    const frames = await cdp.evaluate(async ($) => {
+      const grid = $.el('[data-testid="week-grid"]')!;
+      const lane = $.el('[data-testid="all-day-lane"]')!;
+      const scroller = $.el('[data-testid="week-scroller"]')!;
+      const column = grid.parentElement!.clientWidth / 7;
+      const tops: Array<number> = [];
+      const lanes: Array<number> = [];
+      let sampling = true;
+      const sample = () => {
+        tops.push(grid.getBoundingClientRect().top);
+        lanes.push(lane.getBoundingClientRect().height);
+        if (sampling) {
+          requestAnimationFrame(sample);
+        }
+      };
+      requestAnimationFrame(sample);
+      const box = scroller.getBoundingClientRect();
+      for (let step = 0; step < 28; step += 1) {
+        scroller.dispatchEvent(
+          new WheelEvent('wheel', {
+            bubbles: true,
+            cancelable: true,
+            clientX: Math.floor(box.x + box.width / 2),
+            clientY: Math.floor(box.y + box.height / 2),
+            deltaX: -column / 4,
+            deltaY: 0,
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      // The gesture gap, then the settle onto the nearest day.
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      sampling = false;
+      return { lanes, tops };
+    });
+    const back = await geometry();
+    expect(back).toEqual(busy);
+    expect(new Set(frames.tops)).toEqual(new Set([busy.grid]));
+    // Heights between the two weeks' own: the lane followed the pan.
+    expect(
+      frames.lanes.some((height) => height > LANE_ROW + LANE_PADDING && height < busy.lane),
+    ).toBe(true);
+    // Scrolled to its end, the grid stays at its end as the lane shrinks
+    // and grows again: the room the lane gives up or takes is the range's.
+    const atEnd = () =>
+      cdp.evaluate(($) => {
+        const scroller = $.el('[data-testid="week-scroller"]')!;
+        return {
+          end: scroller.scrollTop + scroller.clientHeight === scroller.scrollHeight,
+          grid: $.el('[data-testid="week-grid"]')!.getBoundingClientRect().top,
+        };
+      });
+    await cdp.evaluate(($) => {
+      const scroller = $.el('[data-testid="week-scroller"]')!;
+      scroller.scrollTop = scroller.scrollHeight;
+    });
+    const end = await atEnd();
+    expect(end.end).toBe(true);
+    await cdp.clickTestId('nav-next');
+    await laneIs(LANE_ROW + LANE_PADDING);
+    expect(await atEnd()).toEqual(end);
+    await cdp.clickTestId('nav-prev');
+    await laneIs(busy.lane);
+    expect(await atEnd()).toEqual(end);
+
+    // A search result in the busy week, opened from the empty one: the
+    // grid scrolls the block an hour below its top, and as the lane fills
+    // in for the busy week, the grid keeps that offset (or reaches it, at
+    // the end of the day) rather than holding still, so the block shows.
+    const openFromNextWeek = async (title: string, scrollTop?: number) => {
+      await cdp.clickTestId('nav-next');
+      await laneIs(LANE_ROW + LANE_PADDING);
+      if (scrollTop !== undefined) {
+        await cdp.evaluate(($, top: number) => {
+          $.el('[data-testid="week-scroller"]')!.scrollTop = top;
+        }, scrollTop);
+      }
+      await cdp.clickTestId('search-toggle');
+      await cdp.evaluate(($) => $.el<HTMLInputElement>('[data-testid="search-input"]')!.select());
+      await cdp.type('[data-testid="search-input"]', title);
+      const index = Number(
+        await cdp.waitForValue(($, want: string) => {
+          const at = $.all('[data-search-result]').findIndex(
+            (row) => row.querySelector('[data-testid="search-title"]')?.textContent === want,
+          );
+          return at === -1 ? null : at;
+        }, title),
+      );
+      const result = await cdp.locate('[data-search-result]', { index });
+      await cdp.click(result.x, result.y);
+      await laneIs(busy.lane);
+      const shown = await cdp.evaluate(($, want: string) => {
+        const block = $.el(`[data-testid="week-grid"] [title^="${want}"]`)!.getBoundingClientRect();
+        const grid = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
+        return {
+          below: Math.round(block.top - grid.top),
+          inView: block.top >= grid.top && block.bottom <= grid.bottom,
+        };
+      }, title);
+      await cdp.pressEscape();
+      await cdp.pressEscape();
+      return shown;
+    };
+    expect(await openFromNextWeek('Night shift')).toEqual({ below: HOUR_HEIGHT, inView: true });
+    // In the evening, in view on the empty week with the grid on the
+    // morning: its own week's taller lane would push it out below.
+    expect((await openFromNextWeek('Evening review', 7.5 * HOUR_HEIGHT)).inView).toBe(true);
+  });
+
   it('collapses to three rows with "+N more", persists the choice and expands again', async () => {
     const { cdp } = laneApp;
     const laneHeight = () =>
@@ -2487,7 +2633,7 @@ describe('collapsible all-day lane', () => {
     const visibleChores = () => cdp.evaluate(($) => $.count('[title^="Chore "]'));
     await cdp.locate('[title="Chore 5"]');
     // Expanded by default: every chip drawn, no "+N more", nothing to scroll.
-    expect(await laneHeight()).toBe(5 * LANE_ROW + LANE_PADDING);
+    expect(await laneHeight()).toBe(5 * LANE_ROW + LANE_PADDING + LANE_FREE);
     expect(
       await cdp.evaluate(($) => {
         const scroller = $.el('[data-testid="all-day-scroller"]')!;
@@ -2508,7 +2654,7 @@ describe('collapsible all-day lane', () => {
       .poll(() => readDeviceSetting(laneApp.userDataDir, 'viewPreferences'))
       .toEqual({ allDayLaneCollapsed: true });
     await cdp.waitUntil(($) => $.text('[data-testid="all-day-more"]') === '+3 more');
-    expect(await laneHeight()).toBe(3 * LANE_ROW + LANE_PADDING);
+    expect(await laneHeight()).toBe(3 * LANE_ROW + LANE_PADDING + LANE_FREE);
     expect(await visibleChores()).toBe(2);
     // The chevron stays where it was, turned down.
     expect(await toggle()).toBe('false');
@@ -2519,7 +2665,7 @@ describe('collapsible all-day lane', () => {
       .poll(() => readDeviceSetting(laneApp.userDataDir, 'viewPreferences'))
       .toEqual({ allDayLaneCollapsed: false });
     await cdp.waitUntil(($) => $.count('[title^="Chore "]') === 5);
-    expect(await laneHeight()).toBe(5 * LANE_ROW + LANE_PADDING);
+    expect(await laneHeight()).toBe(5 * LANE_ROW + LANE_PADDING + LANE_FREE);
     expect(await cdp.evaluate(($) => $.has('[data-testid="all-day-more"]'))).toBe(false);
 
     // The chevron collapses and expands it too.
@@ -2535,7 +2681,7 @@ describe('collapsible all-day lane', () => {
 
 /** An open Google task in the seed's list; `undefined` leaves it undated. */
 const chore = (id: string, title: string, dueDate: string | undefined) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc-e2e',
     ...(dueDate === undefined ? {} : { dueDate }),
     id,
@@ -2676,7 +2822,8 @@ describe("today's backlog and a long all-day lane", () => {
     const rows = Math.max(3, Math.floor(before.view / 3 / 24));
     // Whole rows, then half of the next chip (the hairline under it included).
     expect(before).toMatchObject({ lane: rows * 24 + 15, scrolls: true });
-    expect(before.scrollHeight).toBe(22 * 24 + 7);
+    // Under the last chip, the strip that takes a click on a full day.
+    expect(before.scrollHeight).toBe(22 * 24 + 7 + 6);
     expect(before.grid).toBeGreaterThan(before.view / 2);
     // The last chore scrolls into view inside the lane, not the window.
     await cdp.locate('[title="Chore 20"]');
@@ -2690,8 +2837,14 @@ describe("today's backlog and a long all-day lane", () => {
 
     // A diagonal swipe that starts a pan scrolls the lane it began over,
     // not the hours. (Synthetic events: the app's listener moves both.)
-    await cdp.evaluate(($) => {
+    // It goes the way that keeps today's column on screen: with the long
+    // column leaving, the lane would shrink, and the grid's scrollTop moves
+    // by as much. On the week's first day that is back, on its last forward.
+    const deltaX = await cdp.evaluate(($) => {
       $.el('[data-testid="all-day-scroller"]')!.scrollTop = 0;
+      const today = $.el('[data-testid="today-header"]')!.getBoundingClientRect();
+      const grid = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
+      return today.left + today.width / 2 < grid.left + grid.width / 2 ? -12 : 12;
     });
     const scrollTops = () =>
       cdp.evaluate(($) => ({
@@ -2701,7 +2854,7 @@ describe("today's backlog and a long all-day lane", () => {
     const start = await scrollTops();
     await cdp.wheelBurst('[data-testid="all-day-scroller"]', {
       count: 2,
-      deltaX: 12,
+      deltaX,
       deltaY: 10,
       gapMs: 16,
     });

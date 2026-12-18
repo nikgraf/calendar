@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import {
   type BackendClient,
   type EventRecord,
@@ -32,9 +33,7 @@ const LAST_MINUTE = 23 * 60 + 59;
 
 /** Lower-case, accent-free text with straight apostrophes: what the cues are matched against. */
 const words = (phrase: string): string =>
-  foldSearchText(phrase)
-    .replaceAll(/[‘’`]/g, "'")
-    .replaceAll('ß', 'ss');
+  foldSearchText(phrase).replaceAll(/[‘’`]/g, "'").replaceAll('ß', 'ss');
 
 /**
  * The ways English and German ask for free time rather than name an
@@ -156,11 +155,13 @@ export const proposeSlots = async (
     return parsed;
   }
   const centre = proposalCentre(phrase, parsed.constraints);
-  const found = await findSlotsFor(backend, parsed.constraints, timeZone, {
-    exclude,
-    maxSlots: SOLVER_SLOTS,
-    preferredTime: centre,
-  });
+  const found = await Effect.runPromise(
+    findSlotsFor(backend, parsed.constraints, timeZone, {
+      exclude,
+      maxSlots: SOLVER_SLOTS,
+      preferredTime: centre,
+    }),
+  );
   if ('reason' in found) {
     return { kind: 'rejected', reason: found.reason };
   }

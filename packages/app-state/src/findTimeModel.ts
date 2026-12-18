@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { type FinderReader, findSlotsFor } from '@calendar/ai';
 import {
   type BackendClient,
@@ -19,7 +20,7 @@ import {
   withFinderDays,
   withFinderWindow,
 } from '@calendar/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useToday } from './hooks.ts';
 
 /** What the finder's exclusion knows of an existing series' master (`useEventMaster`). */
@@ -68,7 +69,7 @@ export const rescheduledEventExclusion = (
   existing: EventRecord | undefined,
   scope: RecurringScope,
   /** The series' master, undefined until loaded. */
-  master?: MasterSeries | undefined,
+  master?: MasterSeries,
 ): ((event: EventRecord) => boolean) | undefined => {
   if (!existing) {
     return undefined;
@@ -171,12 +172,13 @@ export const useFindTimeModel = ({
   // The exclusion changed under the slots (the scope control): they were
   // found with other rows free.
   const seenContext = useRef(contextKey);
+  const invalidateStale = useEffectEvent(() => invalidate());
+  // Only a changed key invalidates.
   useEffect(() => {
     if (seenContext.current !== contextKey) {
       seenContext.current = contextKey;
-      invalidate();
+      invalidateStale();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a changed key invalidates
   }, [contextKey]);
 
   const search = async () => {
@@ -184,7 +186,9 @@ export const useFindTimeModel = ({
     setBusy(true);
     setError(null);
     try {
-      const found = await findSlotsFor(backend, constraints, timeZone, { exclude: excludeEvent });
+      const found = await Effect.runPromise(
+        findSlotsFor(backend, constraints, timeZone, { exclude: excludeEvent }),
+      );
       if (mine !== request.current) {
         return;
       }

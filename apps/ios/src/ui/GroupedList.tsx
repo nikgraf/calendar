@@ -66,7 +66,7 @@ export function Glyph(props: SymbolViewProps) {
  * the swipe's pan gesture takes the touch first — so rows and actions
  * there press through gesture-handler's twin (the same props).
  */
-const SwipePressable = GesturePressable as unknown as typeof Pressable;
+const SwipePressable = GesturePressable;
 
 /** Whether a row is its section's first, which draws no separator above it. */
 const FirstRowContext = createContext(true);

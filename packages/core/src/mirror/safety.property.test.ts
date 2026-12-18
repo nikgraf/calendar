@@ -71,7 +71,7 @@ it.prop(
   { secret: Text },
   ({ secret }) => {
     for (const visibility of [undefined, 'private', 'confidential', 'public', 'default'] as const) {
-      const event = new EventRecord({
+      const event = EventRecord.make({
         accountId: 'private-account',
         calendarId: 'private-calendar',
         description: `Secret notes ${secret}`,

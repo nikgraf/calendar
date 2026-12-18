@@ -69,7 +69,7 @@ const googleAccount = (
 ): Effect.Effect<Resolved<Account>, SqlError, AccountRepo> =>
   Effect.gen(function* () {
     const wanted = email.toLowerCase();
-    const account = (yield* (yield* AccountRepo).list()).find(
+    const account = (yield* (yield* AccountRepo).list).find(
       (candidate) => candidate.provider === 'google' && candidate.email.toLowerCase() === wanted,
     );
     if (account === undefined) {
@@ -101,7 +101,7 @@ const resolveCalendar = (
         : { value: { account: account.value, calendar, provider: 'google' as const, refKey } };
     }
     const account = yield* (yield* AccountRepo).get(APPLE_CALENDAR_ACCOUNT_ID);
-    if (account === undefined || account.status !== 'ok') {
+    if (account?.status !== 'ok') {
       return block('appleUnavailable', 'Apple Calendar');
     }
     const matches = (yield* calendars.list(APPLE_CALENDAR_ACCOUNT_ID)).filter(
@@ -138,7 +138,7 @@ const resolveSource = (
         : { value: { account: account.value, list, provider: 'googleTasks' as const } };
     }
     const account = yield* (yield* AccountRepo).get(APPLE_REMINDERS_ACCOUNT_ID);
-    if (account === undefined || account.status !== 'ok') {
+    if (account?.status !== 'ok') {
       return block('appleUnavailable', 'Reminders');
     }
     const matches = (yield* tasks.listLists(APPLE_REMINDERS_ACCOUNT_ID)).filter(
@@ -173,9 +173,9 @@ export const resolveMirrorDestination = (
     }
     if (destination.value.provider === 'apple') {
       // The stored row does not keep EventKit's source type; ask the store.
-      const listed = yield* (yield* AppleCalendarClient)
-        .listCalendars()
-        .pipe(Effect.orElseSucceed(() => undefined));
+      const listed = yield* (yield* AppleCalendarClient).listCalendars.pipe(
+        Effect.orElseSucceed(() => undefined),
+      );
       if (listed === undefined) {
         return block('appleUnavailable', 'Apple Calendar');
       }
@@ -227,8 +227,7 @@ export const mirrorGate = (
       Effect.map(
         syncState.get(accountId, scope),
         (state) =>
-          state !== null &&
-          state.status === 'idle' &&
+          state?.status === 'idle' &&
           (!needsToken || state.syncToken !== null) &&
           state.lastSyncAt !== null &&
           nowMs - state.lastSyncAt <= MIRROR_FRESHNESS_MS,

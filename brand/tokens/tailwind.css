@@ -17,6 +17,8 @@
   --color-weekend: var(--weekend);
   --color-surface-raised: var(--surface-raised);
   --color-fill: var(--fill);
+  --color-control: var(--control);
+  --color-control-hover: var(--control-hover);
   --color-hairline: var(--border);
   --color-hairline-strong: var(--border-strong);
   --color-ink: var(--text);

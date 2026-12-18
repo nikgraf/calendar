@@ -41,6 +41,12 @@ export const wordsOf = (text: string): ReadonlyArray<Word> =>
     return [{ end: start + written.length, key, start, text: written }];
   });
 
+// The tables below are only read in range; a cell off the edge reads as a
+// value that can never win: too dear in a cost table, too low in a score table.
+const costAt = (row: ReadonlyArray<number> | undefined, j: number): number => row?.[j] ?? Infinity;
+const scoreAt = (row: ReadonlyArray<number> | undefined, j: number): number =>
+  row?.[j] ?? -Infinity;
+
 /** Letters to change, add or drop to turn one word into the other. */
 const editDistance = (a: string, b: string): number => {
   let row = Array.from({ length: b.length + 1 }, (_, index) => index);
@@ -48,14 +54,14 @@ const editDistance = (a: string, b: string): number => {
     const next = [i];
     for (let j = 1; j <= b.length; j += 1) {
       next[j] = Math.min(
-        row[j]! + 1,
-        next[j - 1]! + 1,
-        row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+        costAt(row, j) + 1,
+        costAt(next, j - 1) + 1,
+        costAt(row, j - 1) + (a[i - 1] === b[j - 1] ? 0 : 1),
       );
     }
     row = next;
   }
-  return row[b.length]!;
+  return costAt(row, b.length);
 };
 
 /** How alike two words are: 1 the same, 0 not a letter in place. */
@@ -81,33 +87,39 @@ export const alignWords = (
   from: ReadonlyArray<Word>,
   to: ReadonlyArray<Word>,
 ): ReadonlyArray<Step> => {
-  const cost = Array.from({ length: from.length + 1 }, (_, i) =>
-    Array.from({ length: to.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
-  );
-  for (let i = 1; i <= from.length; i += 1) {
-    for (let j = 1; j <= to.length; j += 1) {
-      cost[i]![j] = Math.min(
-        cost[i - 1]![j - 1]! + 1 - likeness(from[i - 1]!, to[j - 1]!),
-        cost[i - 1]![j]! + 1,
-        cost[i]![j - 1]! + 1,
+  // Row i, column j: the cost of the first i words of `from` to the first j of `to`.
+  const cost: Array<ReadonlyArray<number>> = [Array.from({ length: to.length + 1 }, (_, j) => j)];
+  for (const [i, word] of from.entries()) {
+    const above = cost[i];
+    const row = [i + 1];
+    for (const [j, other] of to.entries()) {
+      row.push(
+        Math.min(
+          costAt(above, j) + 1 - likeness(word, other),
+          costAt(above, j + 1) + 1,
+          costAt(row, j) + 1,
+        ),
       );
     }
+    cost.push(row);
   }
   const steps: Array<Step> = [];
   let i = from.length;
   let j = to.length;
   while (i > 0 || j > 0) {
-    const here = cost[i]![j]!;
-    if (i > 0 && j > 0) {
-      const like = likeness(from[i - 1]!, to[j - 1]!);
-      if (Math.abs(here - (cost[i - 1]![j - 1]! + 1 - like)) < 1e-9) {
+    const here = costAt(cost[i], j);
+    const word = from[i - 1];
+    const other = to[j - 1];
+    if (word !== undefined && other !== undefined) {
+      const like = likeness(word, other);
+      if (Math.abs(here - (costAt(cost[i - 1], j - 1) + 1 - like)) < 1e-9) {
         steps.push({ from: i - 1, kind: like === 1 ? 'same' : 'changed', to: j - 1 });
         i -= 1;
         j -= 1;
         continue;
       }
     }
-    if (i > 0 && Math.abs(here - (cost[i - 1]![j]! + 1)) < 1e-9) {
+    if (i > 0 && Math.abs(here - (costAt(cost[i - 1], j) + 1)) < 1e-9) {
       steps.push({ from: i - 1, kind: 'dropped' });
       i -= 1;
     } else {
@@ -142,13 +154,19 @@ const runTo = (
 ): Found => {
   let { i, j } = end;
   let start = { i, j };
-  while (i > 0 && j > 0 && score[i]![j]! > 0) {
-    const here = score[i]![j]!;
+  while (i > 0 && j > 0 && scoreAt(score[i], j) > 0) {
+    const here = scoreAt(score[i], j);
+    const word = words[i - 1];
+    const said = heard[j - 1];
     start = { i, j };
-    if (Math.abs(here - (score[i - 1]![j - 1]! + pairScore(words[i - 1]!, heard[j - 1]!))) < 1e-9) {
+    if (
+      word !== undefined &&
+      said !== undefined &&
+      Math.abs(here - (scoreAt(score[i - 1], j - 1) + pairScore(word, said))) < 1e-9
+    ) {
       i -= 1;
       j -= 1;
-    } else if (Math.abs(here - (score[i - 1]![j]! + GAP_SCORE)) < 1e-9) {
+    } else if (Math.abs(here - (scoreAt(score[i - 1], j) + GAP_SCORE)) < 1e-9) {
       i -= 1;
     } else {
       j -= 1;
@@ -176,27 +194,32 @@ export const findWords = (
   words: ReadonlyArray<Word>,
   heard: ReadonlyArray<Word>,
 ): ReadonlyArray<Found> => {
-  const score = Array.from({ length: words.length + 1 }, () =>
-    Array.from({ length: heard.length + 1 }, () => 0),
-  );
-  for (let i = 1; i <= words.length; i += 1) {
-    for (let j = 1; j <= heard.length; j += 1) {
-      score[i]![j] = Math.max(
-        0,
-        score[i - 1]![j - 1]! + pairScore(words[i - 1]!, heard[j - 1]!),
-        score[i - 1]![j]! + GAP_SCORE,
-        score[i]![j - 1]! + GAP_SCORE,
+  // Row i, column j: the best run ending at the i-th of `words` and the j-th heard.
+  const score: Array<ReadonlyArray<number>> = [Array.from({ length: heard.length + 1 }, () => 0)];
+  for (const [i, word] of words.entries()) {
+    const above = score[i];
+    const row = [0];
+    for (const [j, said] of heard.entries()) {
+      row.push(
+        Math.max(
+          0,
+          scoreAt(above, j) + pairScore(word, said),
+          scoreAt(above, j + 1) + GAP_SCORE,
+          scoreAt(row, j) + GAP_SCORE,
+        ),
       );
     }
+    score.push(row);
   }
   const runs: Array<{ readonly letters: number; readonly run: Found; readonly score: number }> = [];
-  for (let i = 1; i <= words.length; i += 1) {
-    for (let j = 1; j <= heard.length; j += 1) {
-      if (score[i]![j]! >= FOUND_SCORE) {
+  // The first row and column are zeros: no run ends there.
+  for (const [i, row] of score.entries()) {
+    for (const [j, here] of row.entries()) {
+      if (here >= FOUND_SCORE) {
         const run = runTo(score, words, heard, { i, j });
         const letters = lettersOf(run, heard);
         if (letters >= FOUND_LETTERS) {
-          runs.push({ letters, run, score: score[i]![j]! });
+          runs.push({ letters, run, score: here });
         }
       }
     }
@@ -289,7 +312,7 @@ const partReadings = (
   ];
   for (const alternative of segment.alternatives ?? []) {
     const words = wordsOf(alternative);
-    const taken = (wordsAt(alignWords(own, words), run) ?? []).map((at) => words[at]!);
+    const taken = (wordsAt(alignWords(own, words), run) ?? []).flatMap((at) => words[at] ?? []);
     const keys = taken.map((word) => word.key).join(' ');
     if (taken.length > 0 && !readings.some((reading) => reading.keys === keys)) {
       readings.push({ keys, rank: readings.length, words: taken.map((word) => word.text) });
@@ -326,15 +349,18 @@ const combine = (
 /** Other readings offered at most: each is a search. */
 export const ALTERNATIVES_LIMIT = 4;
 
-/** The segment and its words, each word with the phrase-wide index it has. */
+/** The phrase's words, each with its segment (and that segment's index) and its index within it. */
 const segmentWords = (
   segments: ReadonlyArray<TranscriptSegment>,
-): ReadonlyArray<{ readonly at: number; readonly segment: number; readonly word: Word }> => {
-  let at = 0;
-  return segments.flatMap((segment, index) =>
-    wordsOf(segment.text).map((word) => ({ at: at++, segment: index, word })),
+): ReadonlyArray<{
+  readonly segment: number;
+  readonly source: TranscriptSegment;
+  readonly within: number;
+  readonly word: Word;
+}> =>
+  segments.flatMap((source, segment) =>
+    wordsOf(source.text).map((word, within) => ({ segment, source, within, word })),
   );
-};
 
 /**
  * The other readings of `text` among what was heard, the likeliest first:
@@ -360,16 +386,22 @@ export const alternativesFor = (
   const read = found.flatMap((run) => {
     const said = phrase.slice(run.heard[0], run.heard[1]);
     // Each segment the words stand in, with the run of its words they take.
-    const parts = [...new Set(said.map((entry) => entry.segment))].map((index) => {
-      const first = phrase.findIndex((entry) => entry.segment === index);
-      const mine = said.filter((entry) => entry.segment === index);
-      return partReadings(heard.segments[index]!, [
-        mine[0]!.at - phrase[first]!.at,
-        mine.at(-1)!.at - phrase[first]!.at + 1,
-      ]);
-    });
-    const before = text.slice(0, own[run.words[0]]!.start);
-    const after = text.slice(own[run.words[1] - 1]!.end);
+    const runs = new Map<
+      number,
+      { readonly run: [number, number]; readonly source: TranscriptSegment }
+    >();
+    for (const entry of said) {
+      const from = runs.get(entry.segment)?.run[0] ?? entry.within;
+      runs.set(entry.segment, { run: [from, entry.within + 1], source: entry.source });
+    }
+    const parts = [...runs.values()].map(({ run: part, source }) => partReadings(source, part));
+    const first = own[run.words[0]];
+    const last = own[run.words[1] - 1];
+    if (first === undefined || last === undefined) {
+      return [];
+    }
+    const before = text.slice(0, first.start);
+    const after = text.slice(last.end);
     return combine(parts).map(({ rank, words }) => ({
       rank,
       reading: `${before}${words.join(' ')}${after}`,
@@ -450,7 +482,7 @@ const readingWithin = (heard: Heard, text: string, whole: string): string | unde
   if (taken === undefined || taken.length === 0) {
     return undefined;
   }
-  const words = taken.map((at) => other[at]!);
+  const words = taken.flatMap((at) => other[at] ?? []);
   const said = phrase.slice(run.heard[0], run.heard[1]);
   if (
     letters(words) > OTHER_LETTERS * letters(said) ||
@@ -458,8 +490,13 @@ const readingWithin = (heard: Heard, text: string, whole: string): string | unde
   ) {
     return undefined;
   }
-  const before = text.slice(0, own[run.words[0]]!.start);
-  const after = text.slice(own[run.words[1] - 1]!.end);
+  const first = own[run.words[0]];
+  const last = own[run.words[1] - 1];
+  if (first === undefined || last === undefined) {
+    return undefined;
+  }
+  const before = text.slice(0, first.start);
+  const after = text.slice(last.end);
   const reading = `${before}${words.map((word) => word.text).join(' ')}${after}`;
   return keysOf(reading) === keysOf(text) ? undefined : reading;
 };

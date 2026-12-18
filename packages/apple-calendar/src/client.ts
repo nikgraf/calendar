@@ -1,4 +1,4 @@
-import { type BridgeTransport, bridgeMessage, changesFromSubscription } from '@calendar/core';
+import { type BridgeTransport, invokeAndDecode, changesFromSubscription } from '@calendar/core';
 import { Context, Effect, Schema, Stream } from 'effect';
 import {
   AppleCalendarAccessError,
@@ -78,14 +78,14 @@ export interface AppleCalendarBridgeShape {
     readonly endUtc: number;
     readonly startUtc: number;
   }) => Effect.Effect<ReadonlyArray<AppleEventJson>, AppleCalendarError>;
-  readonly listCalendars: () => Effect.Effect<ReadonlyArray<AppleCalendarJson>, AppleCalendarError>;
+  readonly listCalendars: Effect.Effect<ReadonlyArray<AppleCalendarJson>, AppleCalendarError>;
   /** Moves a single event, or a whole series, to another calendar of the store. */
   readonly move: (params: {
     readonly calendarId: string;
     readonly id: string;
   }) => Effect.Effect<AppleEventJson, AppleCalendarError>;
   /** Triggers the OS prompt when undetermined; resolves to the outcome. */
-  readonly requestAccess: () => Effect.Effect<boolean, AppleCalendarError>;
+  readonly requestAccess: Effect.Effect<boolean, AppleCalendarError>;
   readonly series: (params: {
     readonly id: string;
   }) => Effect.Effect<SeriesResult, AppleCalendarError>;
@@ -93,7 +93,7 @@ export interface AppleCalendarBridgeShape {
     readonly calendarId: string;
     readonly colorHex: string;
   }) => Effect.Effect<void, AppleCalendarError>;
-  readonly status: () => Effect.Effect<CalendarAuthorization, AppleCalendarError>;
+  readonly status: Effect.Effect<CalendarAuthorization, AppleCalendarError>;
   readonly update: (params: {
     readonly changes: EventWrite;
     readonly ref: OccurrenceRef;
@@ -114,6 +114,16 @@ export type AppleSeries = Pick<SeriesResult, 'first' | 'rules'>;
  */
 export interface AppleCalendarClientShape extends Omit<AppleCalendarBridgeShape, 'series'> {
   /**
+   * EventKit's own identifier for one occurrence of a series, found as
+   * `occurrence` finds it: the series' for one the rule draws, its own
+   * `<series id>/RID=…` for one changed on its own — what Calendar.app
+   * opens it by. Undefined when it is gone.
+   */
+  readonly eventKitId: (ref: {
+    readonly id: string;
+    readonly originalStartUtc: number;
+  }) => Effect.Effect<string | undefined, AppleCalendarError>;
+  /**
    * One occurrence of a series as EventKit has it now, where a write by
    * its slot reaches it: any occurrence the rule draws, and one changed
    * on its own wherever its identifier still names it by that slot, or
@@ -132,7 +142,7 @@ export interface AppleCalendarClientShape extends Omit<AppleCalendarBridgeShape,
 export class AppleCalendarClient extends Context.Service<
   AppleCalendarClient,
   AppleCalendarClientShape
->()('apple-calendar/AppleCalendarClient') {}
+>()('@calendar/apple-calendar/client/AppleCalendarClient') {}
 
 const refParams = (ref: OccurrenceRef): Record<string, unknown> =>
   ref.originalStartUtc === undefined
@@ -169,9 +179,10 @@ export const makeAppleCalendarBridge = (
     result: Schema.Codec<A, I>,
     params?: Record<string, unknown>,
   ): Effect.Effect<A, AppleCalendarError> =>
-    Effect.tryPromise({
-      catch: (error): AppleCalendarError => {
-        const message = bridgeMessage(error instanceof Error ? error.message : String(error));
+    invokeAndDecode(
+      () => invoke(method, params),
+      result,
+      (message): AppleCalendarError => {
         if (message.startsWith('accessDenied: ')) {
           const status = message.slice('accessDenied: '.length);
           // The bridge checks the same lagging status before every read and
@@ -179,30 +190,21 @@ export const makeAppleCalendarBridge = (
           // lost access. Fail this call only — an access error would flag
           // the account the user just connected.
           if (status === 'notDetermined' && answered === 'fullAccess') {
-            return new AppleCalendarRequestError({
+            return AppleCalendarRequestError.make({
               message: `${message} (the system has not recorded the granted access yet)`,
               method,
             });
           }
-          return new AppleCalendarAccessError({
+          return AppleCalendarAccessError.make({
             authorization: isAuthorization(status) ? status : 'denied',
           });
         }
         if (message.includes('helper unavailable')) {
-          return new AppleCalendarUnavailableError({ message });
+          return AppleCalendarUnavailableError.make({ message });
         }
-        return new AppleCalendarRequestError({ message, method });
+        return AppleCalendarRequestError.make({ message, method });
       },
-      try: () => invoke(method, params),
-    }).pipe(
-      Effect.flatMap((raw) =>
-        Schema.decodeUnknownEffect(result)(raw).pipe(
-          Effect.mapError(
-            (error) =>
-              new AppleCalendarRequestError({ message: `bad response: ${String(error)}`, method }),
-          ),
-        ),
-      ),
+      (message) => AppleCalendarRequestError.make({ message, method }),
     );
 
   return {
@@ -239,30 +241,30 @@ export const makeAppleCalendarBridge = (
         call(APPLE_CALENDAR_METHODS.events, EventsResult, { endUtc, startUtc }),
         (r) => r.events,
       ),
-    listCalendars: () =>
-      Effect.map(
-        call(APPLE_CALENDAR_METHODS.listCalendars, ListCalendarsResult),
-        (r) => r.calendars,
-      ),
+    listCalendars: Effect.map(
+      call(APPLE_CALENDAR_METHODS.listCalendars, ListCalendarsResult),
+      (r) => r.calendars,
+    ),
     move: ({ calendarId, id }) =>
       Effect.map(
         call(APPLE_CALENDAR_METHODS.move, EventResult, { calendarId, id }),
         (r) => r.event,
       ),
-    requestAccess: () =>
-      Effect.map(call(APPLE_CALENDAR_METHODS.requestAccess, RequestAccessResult), (r) => {
+    requestAccess: Effect.map(
+      call(APPLE_CALENDAR_METHODS.requestAccess, RequestAccessResult),
+      (r) => {
         answered = r.granted ? 'fullAccess' : 'denied';
         return r.granted;
-      }),
+      },
+    ),
     series: ({ id }) => call(APPLE_CALENDAR_METHODS.series, SeriesResult, { id }),
     setColor: ({ calendarId, colorHex }) =>
       Effect.asVoid(
         call(APPLE_CALENDAR_METHODS.setColor, Schema.Unknown, { calendarId, colorHex }),
       ),
-    status: () =>
-      Effect.map(call(APPLE_CALENDAR_METHODS.status, StatusResult), (r) =>
-        settled(r.authorization),
-      ),
+    status: Effect.map(call(APPLE_CALENDAR_METHODS.status, StatusResult), (r) =>
+      settled(r.authorization),
+    ),
     update: ({ changes, ref, span }) =>
       Effect.map(
         call(APPLE_CALENDAR_METHODS.update, EventResult, { ...refParams(ref), changes, span }),
@@ -284,21 +286,22 @@ export const makeAppleCalendarClient = (
  */
 export const unavailableAppleCalendarClient = (reason: string): AppleCalendarClientShape => {
   const fail = <A>(): Effect.Effect<A, AppleCalendarError> =>
-    Effect.fail(new AppleCalendarUnavailableError({ message: reason }));
+    Effect.fail(AppleCalendarUnavailableError.make({ message: reason }));
   return {
     applyBatch: () => fail(),
     changes: Stream.empty,
     create: () => fail(),
     createCalendar: () => fail(),
     delete: () => fail(),
+    eventKitId: () => fail(),
     events: () => fail(),
-    listCalendars: () => fail(),
+    listCalendars: fail(),
     move: () => fail(),
     occurrence: () => fail(),
-    requestAccess: () => fail(),
+    requestAccess: fail(),
     series: () => fail(),
     setColor: () => fail(),
-    status: () => Effect.succeed('unavailable' as const),
+    status: Effect.succeed('unavailable' as const),
     update: () => fail(),
   };
 };

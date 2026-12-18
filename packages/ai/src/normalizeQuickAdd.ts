@@ -185,7 +185,7 @@ export const firstDayOn = (
   }
   if (recurrence.freq === 'weekly') {
     const interval = recurrence.interval ?? 1;
-    return days
+    const [earliest = date] = days
       .map((day) => {
         const next = nextOn(date, day.weekday);
         // A draft's start anchors its cycle: a start moved off its day stays
@@ -195,7 +195,8 @@ export const firstDayOn = (
           ? addDaysToPlainDate(next, 7 * (interval - weeksOn))
           : next;
       })
-      .sort()[0]!;
+      .sort();
+    return earliest;
   }
   if (recurrence.freq === 'monthly' && first.ordinal !== undefined) {
     // Every month has a 1st to 4th and a last of each weekday: six weeks on at most.
@@ -248,7 +249,7 @@ export const startOnRule = (
 
 /** One hour on, clamped to the day: the editor works on one date. */
 export const addHour = (time: string): string => {
-  const [hour, minute] = time.split(':').map(Number) as [number, number];
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
   return hour >= 23
     ? '23:59'
     : `${String(hour + 1).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;

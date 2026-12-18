@@ -10,11 +10,11 @@ import type { PageKit } from './page.ts';
 // text is taken at once, text and pin, and the rest wait as chips under
 // the field, the taken one pressed; a text nobody knows stays as said.
 // A dictated name is looked for as the recogniser's other readings of it
-// have it too, when it names nothing nearby itself: what they find is
-// offered, never taken unasked.
+// have it too, beside the name as written: what they find is offered
+// after a place the name took, never taken unasked.
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-const CENTRAL = new GeoLocation({
+const CENTRAL = GeoLocation.make({
   lat: 48.2105,
   lng: 16.3655,
   name: 'Café Central',
@@ -23,7 +23,7 @@ const CENTRAL = new GeoLocation({
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -34,7 +34,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',
@@ -48,7 +48,7 @@ const seed = {
   ],
   events: [
     // A coffee three weeks back, at a place with coordinates: the history.
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       calendarId: 'cal-e2e',
       endUtc: Date.now() - 21 * DAY_MS + HOUR_MS,

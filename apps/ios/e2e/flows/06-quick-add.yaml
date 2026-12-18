@@ -219,6 +219,10 @@ tags:
                   id: 'assistant-card-location'
                   text: '.*Café Central.*'
                 timeout: 20000
+            - evalScript: ${output.editedThread = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.editedThread === true}
+    label: Edited a thread with the fixture model
       # Dictation is deliberately not asserted here: Maestro cannot inject
       # audio and simulators carry no speech assets, so the mic disables
       # itself once prepare() fails. Gating an assertion on the mic being
@@ -276,6 +280,10 @@ tags:
       - copyTextFrom:
           id: 'quick-add-input'
       - assertTrue: ${maestro.copiedText === 'Find an hour for a walk today'}
+      - evalScript: ${output.usedGuide = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.usedGuide === true}
+    label: Copied an example from the Assistant guide
 - tapOn: 'Cancel'
 - assertVisible:
     id: 'view-menu'

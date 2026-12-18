@@ -3,11 +3,26 @@ import {
   AppleCalendarClient,
   appleCalendarClientFrom,
   type AppleCalendarClientShape,
+  AppleCalendarJson,
+  AppleEventJson,
   makeFakeAppleCalendarClient,
 } from '@calendar/apple-calendar';
-import { Layer } from 'effect';
+import { Layer, Schema } from 'effect';
 import { afterHold } from './eventKitHold.ts';
 import { helperTransport } from './helperProcess.ts';
+
+/** The fixture file's shape: the fake's seed (`FakeEventSeed` per event). */
+const AppleCalendarFixture = Schema.Struct({
+  calendars: Schema.optionalKey(Schema.Array(AppleCalendarJson)),
+  events: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        event: AppleEventJson,
+        recurrence: Schema.optional(Schema.Array(Schema.String)),
+      }),
+    ),
+  ),
+});
 
 /**
  * CALENDAR_APPLE_CALENDAR=fixture: an in-memory EventKit seeded from the
@@ -19,9 +34,9 @@ const fixtureClient = (): AppleCalendarClientShape | undefined => {
   if (process.env['CALENDAR_APPLE_CALENDAR'] !== 'fixture' || !path) {
     return undefined;
   }
-  const fixture = JSON.parse(readFileSync(path, 'utf8')) as Parameters<
-    typeof makeFakeAppleCalendarClient
-  >[0];
+  const fixture: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  // A file of another shape stops the launch, as one that is no JSON does.
+  Schema.asserts(AppleCalendarFixture, fixture);
   const client = makeFakeAppleCalendarClient({ ...fixture, authorization: 'fullAccess' }).client;
   // Its writes wait while a spec holds them (eventKitHold.ts).
   return {

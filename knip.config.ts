@@ -9,15 +9,25 @@ import type { KnipConfig } from 'knip';
  * make each of their files an entry, which would hide every unused export
  * in them; `includeEntryExports` reports those too, and an import from
  * another workspace still counts as a use.
+ *
+ * A configuration hint (an entry knip finds on its own, an ignore that
+ * matches nothing) fails the gate too, so a stale line leaves with the
+ * change that made it stale. A workspace's options replace those of
+ * `packages/*` rather than adding to them: `packages/sync` repeats
+ * `includeEntryExports`.
  */
 export default {
   ignoreExportsUsedInFile: true,
+  treatConfigHintsAsErrors: true,
   workspaces: {
     '.': {
       entry: ['scripts/**/*.{ts,mjs}', 'brand/preview/*.js'],
       // macOS's own tool, run by brand:build.
       ignoreBinaries: ['iconutil'],
       ignoreDependencies: [
+        // The tsconfig.base.json plugin's name, which @effect/tsgo's language
+        // server answers to: no package of that name is installed.
+        '@effect/language-service',
         // Added with the EAS pipeline (#22); nothing here imports it, and
         // EAS's cloud install is not part of the gate.
         'tslib',
@@ -27,10 +37,6 @@ export default {
     },
     'apps/desktop': {
       entry: [
-        // The three `vp pack` entries in vite.config.ts.
-        'electron/main.ts',
-        'electron/cli.ts',
-        'electron/preload.ts',
         // Under E2E=1 only, which knip does not set.
         'e2e/**/*.e2e.ts',
         // Run by hand with node: an export of Assistant sessions read on the Mac.
@@ -46,9 +52,6 @@ export default {
       ignore: [
         // The capture image cases' look, linked only by their HTML pages, which knip does not read.
         'e2e/bench/capture-images/style.css',
-        // llama.cpp's source, checked out by `build:llama` (the bench's server): its own
-        // tooling is not this workspace's, and the folder's .gitignore does not keep knip out.
-        'llama/.build/**',
       ],
       ignoreBinaries: ['swift'],
       // The JSDoc type of forge.config.cjs, from @electron-forge/cli.
@@ -56,7 +59,6 @@ export default {
     },
     'apps/ios': {
       entry: ['e2e/live/scripts/*.js', 'fingerprint.config.cjs', 'scripts/*.mjs'],
-      ignoreBinaries: ['maestro'],
       ignoreDependencies: [
         // The JSDoc type of fingerprint.config.cjs, from expo.
         '@expo/fingerprint',
@@ -68,8 +70,6 @@ export default {
       includeEntryExports: true,
     },
     'packages/sync': {
-      // Under GOOGLE_LIVE=1 only, which knip does not set.
-      entry: ['src/live/**/*.live.ts'],
       // Vitest reads globalSetup's default export.
       ignoreIssues: { 'src/live/globalSetup.ts': ['exports'] },
       includeEntryExports: true,

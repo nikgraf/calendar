@@ -6,12 +6,13 @@ import {
 } from '@calendar/app-state';
 import { isAppleCalendarAccount } from '@calendar/core';
 import { useEffect, useState } from 'react';
+import { Button } from './ui/Button.tsx';
 
 const SETTINGS_PATH = 'System Settings › Privacy & Security';
 
 /**
  * Calendar-app permission state + the connect action, like Reminders: the
- * permission *status* comes over preload IPC; connecting goes through the
+ * permission *status* comes over desktop RPC; connecting goes through the
  * `connectAppleCalendar` rpc so the account row and the first calendar
  * mirror happen too. Calendars come from the same atoms the sidebar uses.
  */
@@ -58,7 +59,7 @@ export function AppleCalendarSection() {
   if (status === null) {
     return null;
   }
-  const connected = apple !== undefined && apple.status === 'ok';
+  const connected = apple?.status === 'ok';
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
       <h2 className="font-medium">Apple Calendar</h2>
@@ -73,14 +74,9 @@ export function AppleCalendarSection() {
       ) : null}
       {note ? <p className="mt-2 text-sm text-danger">{note}</p> : null}
       {!connected && status !== 'unavailable' && status !== 'restricted' ? (
-        <button
-          className="mt-3 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50"
-          disabled={busy}
-          onClick={() => void connect()}
-          type="button"
-        >
+        <Button className="mt-3" disabled={busy} onClick={() => void connect()} variant="primary">
           {status === 'fullAccess' ? 'Connect Apple Calendar' : 'Allow access to Calendars'}
-        </button>
+        </Button>
       ) : null}
     </section>
   );

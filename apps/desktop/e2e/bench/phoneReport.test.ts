@@ -31,7 +31,12 @@ const CASES = [
 
 const BOOKS = {
   team: [
-    new Contact({ displayName: 'Teo', email: 'teo@example.com', id: 'device:0', source: 'device' }),
+    Contact.make({
+      displayName: 'Teo',
+      email: 'teo@example.com',
+      id: 'device:0',
+      source: 'device',
+    }),
   ],
 };
 

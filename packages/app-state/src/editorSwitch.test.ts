@@ -10,7 +10,7 @@ import { switchEditorMode } from './editorSwitch.ts';
 import type { useTaskEditorModel } from './taskEditorModel.ts';
 
 const list = (accountId: string, id: string) =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId,
     id,
     isVisible: true,

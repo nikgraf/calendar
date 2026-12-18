@@ -33,6 +33,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isRecord } from './isRecord.ts';
 import {
   betaCommitCount,
   betaVersion,
@@ -95,7 +96,10 @@ const git = (args: ReadonlyArray<string>): string | undefined => {
 
 const stamp = (): string => {
   const path = join(root, 'apps/desktop/package.json');
-  const manifest = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+  const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!isRecord(manifest)) {
+    throw new Error(`${path} is not a JSON object`);
+  }
   const version = betaVersion(String(manifest['version']), betaCommitCount(git));
   writeFileSync(path, `${JSON.stringify({ ...manifest, version }, null, 2)}\n`);
   return version;
@@ -155,6 +159,7 @@ const run = (args: ReadonlyArray<string>): string => {
       const assets = readFileSync(0, 'utf8').split('\n').filter(Boolean);
       return betaZipsToDelete(assets, keep).join('\n');
     }
+    case undefined:
     default:
       throw new Error(
         `unknown command ${String(command)} (stamp, zip-name, manifest, newer, production, publish, notes, prune)`,

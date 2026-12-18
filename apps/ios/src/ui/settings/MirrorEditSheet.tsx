@@ -27,18 +27,18 @@ import {
   Temporal,
   withMirrorPreset,
 } from '@calendar/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import {
   Alert,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { OwnSafeAreaView } from '../OwnSafeAreaView.ts';
 import { TaskCheck } from '../TaskCheck.tsx';
 import { SheetButton } from '../SheetButton.tsx';
 import { actionText, BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from '../theme.ts';
@@ -125,8 +125,10 @@ export function MirrorEditSheet({
   const destinationKey = draft.destination === undefined ? '' : mirrorRefKey(draft.destination);
 
   const previewKey = issue === undefined ? JSON.stringify(definitionOf(draft, 0)) : undefined;
+  // The key is the draft's serialisation; the draft itself would re-run this on every render.
+  const draftDefinition = useEffectEvent(() => definitionOf(draft, 0));
   useEffect(() => {
-    const definition = previewKey === undefined ? undefined : definitionOf(draft, 0);
+    const definition = previewKey === undefined ? undefined : draftDefinition();
     if (definition === undefined || previewKey === undefined) {
       return;
     }
@@ -141,8 +143,6 @@ export function MirrorEditSheet({
       live = false;
       clearTimeout(handle);
     };
-    // The key is the draft's serialisation; the draft itself would re-run this on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewKey, mutations]);
   const preview = previewed !== null && previewed.key === previewKey ? previewed.result : null;
 
@@ -188,7 +188,7 @@ export function MirrorEditSheet({
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
-      <SafeAreaView style={styles.sheet}>
+      <OwnSafeAreaView style={styles.sheet}>
         <View style={styles.sheetHeader}>
           <SheetButton ground="plain" label="Cancel" onPress={onClose} testID="mirror-cancel" />
           <Text maxFontSizeMultiplier={BOX_FONT_SCALE} numberOfLines={1} style={styles.sheetTitle}>
@@ -411,7 +411,7 @@ export function MirrorEditSheet({
           <Text style={styles.footer}>{MIRROR_COPY.sharing}</Text>
           <Text style={styles.footer}>{MIRROR_COPY.appleMarker}</Text>
         </ScrollView>
-      </SafeAreaView>
+      </OwnSafeAreaView>
     </Modal>
   );
 }

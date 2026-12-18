@@ -14,7 +14,7 @@ const OWNER_COLOR = '#0b8043';
 const READER_COLOR = '#d50000';
 
 const account = (id: string, email: string) =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email,
@@ -25,7 +25,7 @@ const account = (id: string, email: string) =>
   });
 
 const calendar = (accountId: string, colorHex: string, accessRole: 'owner' | 'reader') =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole,
     accountId,
     colorHex,
@@ -38,7 +38,7 @@ const calendar = (accountId: string, colorHex: string, accessRole: 'owner' | 're
   });
 
 const copy = (accountId: string) =>
-  new EventRecord({
+  EventRecord.make({
     accountId,
     calendarId: SHARED,
     endUtc: localDayAt(0, 10) + HOUR_MS,

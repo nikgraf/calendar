@@ -70,7 +70,7 @@ export const iso = (epochMs: number): string =>
 export const ACCOUNT = 'acc-1';
 export const OWN_EMAIL = 'me@example.com';
 
-const googleAccount = new Account({
+const googleAccount = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: OWN_EMAIL,
@@ -81,7 +81,7 @@ const googleAccount = new Account({
 });
 
 const appleAccount = (id: string, displayName: string) =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     displayName,
@@ -97,7 +97,7 @@ const googleCalendar = (
   summary: string,
   overrides: Partial<ConstructorParameters<typeof CalendarInfo>[0]> = {},
 ) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: ACCOUNT,
     colorHex: '#3b82f6',
@@ -117,7 +117,7 @@ export const googleEvent = (
   startUtc: number,
   overrides: Partial<ConstructorParameters<typeof EventRecord>[0]> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: ACCOUNT,
     calendarId,
     endUtc: startUtc + HOUR,
@@ -236,20 +236,20 @@ const seed = Effect.gen(function* () {
     googleEvent('standup', 'work', 'Standup', base + 10 * HOUR),
     googleEvent('lunch', 'work', 'Lunch with Ana', base + 12 * HOUR, {
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: OWN_EMAIL,
           isOrganizer: true,
           isSelf: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'ana@example.com', responseStatus: 'accepted' }),
+        Attendee.make({ email: 'ana@example.com', responseStatus: 'accepted' }),
       ],
       organizerEmail: OWN_EMAIL,
     }),
     googleEvent('declined', 'work', 'Vendor pitch', base + 16 * HOUR, {
       attendees: [
-        new Attendee({ email: OWN_EMAIL, isSelf: true, responseStatus: 'declined' }),
-        new Attendee({
+        Attendee.make({ email: OWN_EMAIL, isSelf: true, responseStatus: 'declined' }),
+        Attendee.make({
           email: 'vendor@example.com',
           isOrganizer: true,
           responseStatus: 'accepted',
@@ -277,7 +277,7 @@ const seed = Effect.gen(function* () {
   const tasks = yield* TaskRepo;
   yield* tasks.upsertLists(
     [
-      new TaskListInfo({
+      TaskListInfo.make({
         accountId: ACCOUNT,
         id: 'tl-1',
         isVisible: true,
@@ -290,7 +290,7 @@ const seed = Effect.gen(function* () {
   );
   yield* tasks.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: ACCOUNT,
         dueDate: baseDate,
         id: 'gtask-1',
@@ -348,9 +348,9 @@ export const makeWorld = (
     ),
     Layer.provideMerge(
       Layer.succeed(DeviceContacts, {
-        birthdays: () => Effect.succeed([]),
-        list: () => Effect.succeed([]),
-        refresh: () => Effect.void,
+        birthdays: Effect.succeed([]),
+        list: Effect.succeed([]),
+        refresh: Effect.void,
       }),
     ),
     Layer.provideMerge(Layer.effectDiscard(seed)),

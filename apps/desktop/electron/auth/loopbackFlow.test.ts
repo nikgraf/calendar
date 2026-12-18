@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
 
 const { cancelGoogleSignIn, runGoogleSignIn } = await import('./loopbackFlow.ts');
 
-const tokens = new TokenSet({
+const tokens = TokenSet.make({
   accessToken: 'access',
   expiresAt: 0,
   refreshToken: 'refresh',
@@ -33,6 +33,8 @@ const tokenManager = (exchange: TokenManagerShape['exchangeCode']) =>
     exchangeCode: exchange,
     getAccessToken: () => Effect.die('not used'),
     invalidateAccessToken: () => Effect.void,
+    removeTokens: () => Effect.die('not used'),
+    storeTokens: () => Effect.die('not used'),
   });
 
 const exchangeOk: TokenManagerShape['exchangeCode'] = () =>
@@ -68,7 +70,7 @@ describe('runGoogleSignIn', () => {
     expect(Exit.isSuccess(await flow.outcome)).toBe(true);
 
     const failing = await start(() =>
-      Effect.fail(new TokenRefreshError({ accountId: '', message: 'invalid_grant' })),
+      Effect.fail(TokenRefreshError.make({ accountId: '', message: 'invalid_grant' })),
     );
     const failedPage = await failing.callback({ code: 'the-code', state: failing.state });
     expect(failedPage).not.toContain('Signed in');

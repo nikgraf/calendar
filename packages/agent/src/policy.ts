@@ -85,13 +85,14 @@ export const taskListLevel = (
 export const canSeeDetails = (level: CalendarLevel | TaskListLevel): boolean =>
   level === 'read' || level === 'ask' || level === 'write';
 
-export type DeniedReason =
-  /** The guests capability is off and the write would reach other people. */
-  | 'guests'
-  /** The grant stops at reading. */
-  | 'level'
-  /** The provider refuses writes to this calendar/list, whatever the grant. */
-  | 'readOnly';
+/**
+ * Why a write is refused: `guests`, the guests capability is off and the
+ * write would reach other people; `level`, the grant stops at reading;
+ * `readOnly`, the provider refuses writes to this calendar/list, whatever
+ * the grant.
+ */
+export const DeniedReason = Schema.Literals(['guests', 'level', 'readOnly']);
+export type DeniedReason = typeof DeniedReason.Type;
 
 export type WriteDecision =
   | { readonly _tag: 'Allow' }

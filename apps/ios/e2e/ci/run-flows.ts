@@ -115,10 +115,12 @@ const attempt = async (number: number, attemptFlows: ReadonlyArray<string>) => {
     process.stderr.write(chunk);
     copy.write(chunk);
   });
-  const [code] = (await once(child, 'close')) as [number | null];
+  // 'close' gives the exit code, or null when a signal ended the run.
+  const closed: ReadonlyArray<unknown> = await once(child, 'close');
+  const [code] = closed;
   copy.end();
   await once(copy, 'close');
-  return { dir, output, report, status: code ?? 1 };
+  return { dir, output, report, status: typeof code === 'number' ? code : 1 };
 };
 
 const summary = (line: string): void => {
@@ -231,7 +233,7 @@ const main = async (): Promise<number> => {
   // The flow the driver died in (or the screen went black in, or the
   // simulator dropped a touch in) stopped halfway: what it had changed (a
   // primary time zone in the app's data, a reminder in the device's
-  // EventKit) would break its own first check. With E2E_APP (ios-e2e) the
+  // EventKit) would break its own first check. With E2E_APP (ios-e2e-shards) the
   // second run starts from an erased simulator with the app installed and
   // set up again, as the first did. The reboot also brings up a fresh
   // SpringBoard and backboardd: a relaunch alone is where the black screen

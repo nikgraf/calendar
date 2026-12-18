@@ -66,7 +66,7 @@ const monthly = (byDay: ReadonlyArray<string>) => ({
 const on = (date: string) => drafted(event({ date }));
 
 const contact = (displayName: string, email: string): Contact =>
-  new Contact({ displayName, email, id: `device:${email}`, source: 'device' });
+  Contact.make({ displayName, email, id: `device:${email}`, source: 'device' });
 
 const BOOK = [
   contact('Tom Baker', 'tom.baker@example.com'),
@@ -933,7 +933,7 @@ describe('askCopy', () => {
   // The app's copy of the same entries, in Vienna on 2026-12-05.
   const context = {
     calendars: [
-      new CalendarInfo({
+      CalendarInfo.make({
         accessRole: 'owner',
         accountId: 'acc',
         colorHex: '#123456',
@@ -950,8 +950,8 @@ describe('askCopy', () => {
     today: '2026-12-05',
   };
   const eventRow = (overrides: Partial<EventRecord>): SearchBestHit => ({
-    hit: new EventSearchHit({
-      event: new EventRecord({
+    hit: EventSearchHit.make({
+      event: EventRecord.make({
         accountId: 'acc',
         calendarId: 'family',
         endUtc: Date.parse('2026-11-14T12:45:00Z'),
@@ -972,7 +972,7 @@ describe('askCopy', () => {
   });
   const taskRow: SearchBestHit = {
     kind: 'task',
-    task: new TaskRecord({
+    task: TaskRecord.make({
       accountId: 'acc',
       dueDate: '2026-11-20',
       dueTime: '08:00',

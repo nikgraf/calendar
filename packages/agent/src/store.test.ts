@@ -1,8 +1,9 @@
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
+import { rowsOf } from '@calendar/db';
 import {
   authenticate,
   createAgent,
@@ -44,9 +45,14 @@ describe('agents', () => {
       expect(isTokenShaped(token)).toBe(true);
 
       const sql = yield* SqlClient;
-      const rows = yield* sql<{ token_hash: string }>`SELECT * FROM agents`;
-      expect(JSON.stringify(rows)).not.toContain(token);
-      expect(rows[0]?.token_hash).toBe(yield* hashToken(token));
+      // Every column, kept whole: the token must be in none of them.
+      const rows = yield* sql`SELECT * FROM agents`.pipe(
+        rowsOf(Schema.Record(Schema.String, Schema.Unknown)),
+      );
+      expect(yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(rows)).not.toContain(
+        token,
+      );
+      expect(rows[0]?.['token_hash']).toBe(yield* hashToken(token));
 
       expect((yield* authenticate(token))?.id).toBe(agent.id);
       expect(yield* authenticate(`${token.slice(0, -1)}x`)).toBeUndefined();
@@ -99,7 +105,7 @@ describe('agents', () => {
       yield* requests.insert(request({ agentId: agent.id }));
       yield* removeAgent(agent.id);
       expect((yield* requests.get('req-1'))?.status).toBe('expired');
-      expect(yield* (yield* AgentRepo).count()).toBe(0);
+      expect(yield* (yield* AgentRepo).count).toBe(0);
     }).pipe(Effect.provide(layer)),
   );
 });
@@ -152,7 +158,7 @@ describe('requests', () => {
       expect(yield* requests.expireOlderThan(500, 1000)).toEqual(['old']);
       expect((yield* requests.get('old'))?.status).toBe('expired');
       expect(yield* requests.countPending('agent-1')).toBe(1);
-      expect((yield* requests.listPending()).map((row) => row.id)).toEqual(['fresh', 'theirs']);
+      expect((yield* requests.listPending).map((row) => row.id)).toEqual(['fresh', 'theirs']);
     }).pipe(Effect.provide(layer)),
   );
 

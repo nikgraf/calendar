@@ -1,0 +1,21 @@
+{
+  "blind": true,
+  "calendars": ["Privat", "Arbeit", "Hund & Katze"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf"],
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Hundeschule am Freitag um 17 Uhr, trag sie bitte in den Hundekalender ein"
+      },
+      "expect": {
+        "title": "hundeschule",
+        "weekday": 5,
+        "startTime": "17:00",
+        "endTime": "18:00",
+        "calendar": "Hund & Katze"
+      }
+    }
+  ]
+}

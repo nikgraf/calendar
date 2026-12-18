@@ -1,4 +1,9 @@
-import { LESSON_ASK_QUESTION, LESSON_CREATE_CHANGE, LESSON_CREATE_PHRASE } from '@calendar/core';
+import {
+  isRecord,
+  LESSON_ASK_QUESTION,
+  LESSON_CREATE_CHANGE,
+  LESSON_CREATE_PHRASE,
+} from '@calendar/core';
 import type { LanguageModel } from './model.ts';
 import { TUNED_CHANGE_MARKER, TUNED_DRAFT_MARKER, TUNED_PHRASE_MARKER } from './tuned.ts';
 import { buildTunedAskPrompt } from './tunedAsk.ts';
@@ -56,9 +61,7 @@ const draftOf = (line: string | undefined): Record<string, unknown> | undefined 
   }
   try {
     const draft: unknown = JSON.parse(line);
-    return typeof draft === 'object' && draft !== null && !Array.isArray(draft)
-      ? (draft as Record<string, unknown>)
-      : undefined;
+    return isRecord(draft) ? draft : undefined;
   } catch {
     return undefined;
   }

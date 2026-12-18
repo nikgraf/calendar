@@ -41,7 +41,7 @@ const googleFixture: GoogleFixture = {
 
 /** The local row as the app left it: the user's version, still pending. */
 const localRow = (id: string, title: string) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-e2e',
     endUtc: start + HOUR,
@@ -57,12 +57,12 @@ const localRow = (id: string, title: string) =>
   });
 
 const parkedUpdate = (id: string, createdAt: number, mine: EventRecord, theirs: string) =>
-  new PendingOp({
+  PendingOp.make({
     accountId: 'acc-e2e',
     attempts: 0,
     baseEtag: '"stale"',
     // Parked: the copy is Google's newer version.
-    beforePayload: new EventRecord({ ...mine, etag: '"v1"', syncStatus: 'synced', title: theirs }),
+    beforePayload: EventRecord.make({ ...mine, etag: '"v1"', syncStatus: 'synced', title: theirs }),
     calendarId: 'cal-e2e',
     conflictAt: createdAt,
     createdAt,
@@ -79,7 +79,7 @@ const mineRow = localRow('evt-mine', 'Offsite (mine)');
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -90,7 +90,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',
@@ -200,7 +200,7 @@ const noticesFixture: GoogleFixture = {
   },
 };
 
-const parkedRow = new EventRecord({
+const parkedRow = EventRecord.make({
   ...localRow('evt-park', 'Budget review (mine)'),
   endUtc: parkedStart + HOUR,
   startUtc: parkedStart,
@@ -209,7 +209,7 @@ const parkedRow = new EventRecord({
 const noticesSeed = {
   accounts: [
     ...seed.accounts,
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 2,
       displayName: 'Apple Reminders',
@@ -222,7 +222,7 @@ const noticesSeed = {
   ],
   calendars: [
     ...seed.calendars,
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#16a34a',
@@ -237,7 +237,7 @@ const noticesSeed = {
   events: [parkedRow],
   pendingOps: [parkedUpdate('op-park', 10, parkedRow, 'Budget review (Google)')],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#ff0000',
       id: 'ek-list',
@@ -247,7 +247,7 @@ const noticesSeed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       dueDate: localIsoDaysAgo(0),
       id: 'ek-water',

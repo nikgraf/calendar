@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isRecord } from '@calendar/core';
 
 export interface DesktopOAuthConfig {
   readonly clientId: string;
@@ -9,12 +10,11 @@ export interface DesktopOAuthConfig {
 
 const readConfigFile = (path: string): DesktopOAuthConfig | null => {
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as {
-      clientId?: string;
-      clientSecret?: string;
-    };
-    return parsed.clientId
-      ? { clientId: parsed.clientId, clientSecret: parsed.clientSecret }
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    const clientId = isRecord(parsed) ? parsed['clientId'] : undefined;
+    const clientSecret = isRecord(parsed) ? parsed['clientSecret'] : undefined;
+    return typeof clientId === 'string' && clientId
+      ? { clientId, clientSecret: typeof clientSecret === 'string' ? clientSecret : undefined }
       : null;
   } catch {
     return null;

@@ -44,10 +44,6 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
     timeZone: model.timeZone,
   });
 
-  // An all-day series keeps its kind: no slot could be applied.
-  if (model.isAllDay && !model.canSwitchAllDay) {
-    return null;
-  }
   if (!finder.open) {
     return (
       <div>
@@ -65,7 +61,7 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-primary">Find a time</span>
-        <Button data-testid="find-time-close" onClick={finder.close} size="sm" variant="ghost">
+        <Button data-testid="find-time-close" onClick={finder.close} size="sm">
           Close
         </Button>
       </div>

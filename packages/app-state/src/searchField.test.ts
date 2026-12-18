@@ -23,7 +23,7 @@ import {
 const TODAY = '2026-10-14';
 
 const CALENDARS = [
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc',
     colorHex: '#4285f4',
@@ -34,7 +34,7 @@ const CALENDARS = [
     summary: 'Family',
     timeZone: 'Europe/Vienna',
   }),
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc',
     colorHex: '#4285f4',
@@ -48,7 +48,7 @@ const CALENDARS = [
 ];
 
 const LISTS = [
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: 'acc',
     id: 'groceries',
     isVisible: true,

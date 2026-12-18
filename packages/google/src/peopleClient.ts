@@ -27,7 +27,7 @@ const expiredTokenAs400 = (error: GoogleRequestError): GoogleRequestError =>
   error._tag === 'GoogleApiError' &&
   error.status === 400 &&
   error.message.includes('EXPIRED_SYNC_TOKEN')
-    ? new SyncTokenExpiredError({ calendarId: '' })
+    ? SyncTokenExpiredError.make({ calendarId: '' })
     : error;
 
 export interface ListPeopleParams {
@@ -85,7 +85,7 @@ const make: Effect.Effect<GooglePeopleClientShape, never, HttpClient.HttpClient 
 export class GooglePeopleClient extends Context.Service<
   GooglePeopleClient,
   GooglePeopleClientShape
->()('google/PeopleClient') {
+>()('@calendar/google/peopleClient/GooglePeopleClient') {
   static readonly layer: Layer.Layer<
     GooglePeopleClient,
     never,

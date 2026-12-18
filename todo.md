@@ -49,21 +49,25 @@ was written; re-verify before starting one.
       worked out by code), a copy 5 of 5, a holiday by name 4 of 4. Of
       the open cases it lost: two calendar picks and a list (an unlisted
       name answered with a listed one), two long phrases' notes, a
-      German place, a dinner's title that keeps who it is with. The app
+      German place, a dinner's title that keeps who it is with. v7
+      (#443) reads 502 of the 546 cases there are now (v6 508 on the
+      same day: 17 fixed, 23 broke, not told from chance): it keeps an
+      unlisted calendar and list as said, but misses a calendar and a
+      list said in the person's other language ("my work calendar" for
+      Arbeit) and four long phrases' guests, reminders or notes. The app
       still holds a later turn whose whole date the model worked out
       (`worksOutDay`), which v6 no longer writes for a stretch; a whole
       date before today is not held ("the last Friday of January" came
-      back a year early on v5). Find a time (v6: 127 of 140 without the
-      word rules, 136 with, every title right) still ends "the next two
-      weeks" on next week's Sunday without the rules (seven sentences)
-      and "the next 14 days" with them, and keeps Sunday in "jeden Tag
-      außer Sonntag". Capture on v6 reads 56 of 78 texts (the teacher
-      73): it misses most on posters (7 of 14), texts with several
-      events (13 of 22) and text recognised off an image (8 of 13), and
-      ten of its eleven made-up events are in English texts. A capture
-      answer can loop until the token cap and read nothing: three of the
-      run's adapters did once on the held-back texts, v6's did not.
-      Capture's iPhone time on a long text is not measured on a device.
+      back a year early on v5). Find a time (v7: 141 of 149 without the
+      word rules, 142 with) reads the coming two weeks and every day but
+      some without the rules, and misses days with some taken out ("30
+      Minuten an einem Werktag, nur nicht mittwochs", "this week, not the
+      weekend") and "Monday or Wednesday"; Ask your calendar 104 of 111
+      (v6 108). Capture on v7 finds 302 of the bench's 310 events (v6
+      213), a schedule's 186 of 190, but reads 52 of 93 texts right in
+      every part (v6 56): a booking's or a chat's title, place or times
+      slip. Capture's
+      iPhone time on a long text is not measured on a device.
       The hour without a part of the day is the teacher's: it wavers
       where both hours are plausible ("Zug nach Linz am Freitag um
       sechs" is 18:00 in 18 of 26 answers, "David am Praterstern
@@ -139,8 +143,9 @@ was written; re-verify before starting one.
       mishears and the user has never been to finds nothing (MapKit's
       search reads a doubled letter, not "Cafe Meek" for Kaffemik, and
       the Assistant's model keeps the name as heard). The final reading's
-      alternatives are searched too since #324, and the phrase as the
-      user's other language reads it (place bench, Nik's recordings).
+      alternatives are searched too since #324 (beside the words,
+      whatever they find, since #430), and the phrase as the user's
+      other language reads it (place bench, Nik's recordings).
       Since #378 Parakeet reads each phrase with the calendar's people
       and places as its vocabulary, once downloaded. Left: the venues
       and surnames neither language has as a word that the calendar has
@@ -180,8 +185,7 @@ was written; re-verify before starting one.
       Assistant's model since #421; see docs/decisions.md) — shared web
       URLs (the activation rule leaves them out — nothing fetches a
       page); to-dos and repeats from a capture (it writes events only);
-      a text past 4,000 characters (read in windows, with a merge); a
-      paste or share kept across the model's download (made again now);
+      a paste or share kept across the model's download (made again now);
       captures kept in the Assistant's sessions; iPhones under 8 GB,
       which have no capture until a smaller model exists; a File-menu
       entry if ⌘V proves undiscoverable.
@@ -209,16 +213,14 @@ was written; re-verify before starting one.
       the op queue so it stays inspectable and undoable. Weakest fit for a
       small model: keep the solving deterministic (`findFreeSlots` exists).
 - [ ] Invite triage (desktop) — summarize a backlog of invitations, suggest
-      accept/decline (per-event RSVP exists; no inbox view).
+      accept/decline (the list with its answers shipped in #452).
 
 ## Tier 2 — features (near-term, well-scoped)
 
 - [ ] Search follow-ups (the text index and tokens shipped in #407,
       `docs/decisions.md`) — measure on a phone with a large calendar: the
       index is built on the JS thread on iOS, on the first search after
-      every change, and each word scans the whole vocabulary. A list left
-      open moves an event from Upcoming to Past only when the next change
-      re-runs the search.
+      every change, and each word scans the whole vocabulary.
 - [ ] Reminders follow-ups — subtasks/flags/tags; location alarms shown
       and set in the form (the Tier 0 fix only keeps them through a
       write); multiple editable alarms in the form (`alarms` is `number[]`
@@ -322,7 +324,7 @@ was written; re-verify before starting one.
       trigger by it, taking the trigger's own margin off the trigger's
       width, so the content is clipped (the view menu's "▾"; SDK 57's
       `matchContents` host ignored the margin instead).
-- [ ] File an effect issue (worked around here; not filed yet): in 4.1.4
+- [ ] File an effect issue (worked around here; not filed yet): in 4.2.1
       the atom `Atom.withReactivity` makes stops listening as soon as
       nothing reads it, while the atom beneath keeps its value for the
       registry's idle time, so an invalidation in that time is lost and a

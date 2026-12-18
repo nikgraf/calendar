@@ -34,10 +34,10 @@ export type DeviceContactJson = typeof DeviceContactJson.Type;
 /** One row per contact with a birthday; `year` is absent for year-less dates. */
 export const DeviceBirthdayJson = Schema.Struct({
   contactId: Schema.String,
-  day: Schema.Number,
+  day: Schema.Finite,
   displayName: Schema.optional(Schema.String),
-  month: Schema.Number,
-  year: Schema.optional(Schema.Number),
+  month: Schema.Finite,
+  year: Schema.optional(Schema.Finite),
 });
 export type DeviceBirthdayJson = typeof DeviceBirthdayJson.Type;
 

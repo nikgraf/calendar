@@ -1,4 +1,5 @@
 import { type LanguageModel, PUBLISHED_MODEL, type QuickAddResult, tunedTurn } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import type { SpikeCase } from './modelSpikeCases.ts';
 import type { OpenModelCall } from './openModel.ts';
 
@@ -44,10 +45,10 @@ export const tunedModels = (value: string | undefined): ReadonlyArray<SpikeModel
     return [];
   }
   return listed.flatMap((entry: unknown): Array<SpikeModel> => {
-    if (typeof entry !== 'object' || entry === null) {
+    if (!isRecord(entry)) {
       return [];
     }
-    const { bytes, name, url } = entry as Record<string, unknown>;
+    const { bytes, name, url } = entry;
     if (typeof bytes !== 'number' || typeof name !== 'string' || typeof url !== 'string') {
       return [];
     }
@@ -162,7 +163,9 @@ const median = (values: ReadonlyArray<number>): number => {
   // Hermes has no `toSorted`: a copy, sorted.
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0 ? (sorted[middle - 1]! + sorted[middle]!) / 2 : sorted[middle]!;
+  // Both indices are in range: the list holds at least one value.
+  const at = (index: number) => sorted[index] ?? 0;
+  return sorted.length % 2 === 0 ? (at(middle - 1) + at(middle)) / 2 : at(middle);
 };
 
 const perSecond = (tokens: number, ms: number): number => (ms > 0 ? (tokens * 1000) / ms : 0);

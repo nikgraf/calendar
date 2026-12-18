@@ -48,7 +48,7 @@ export const overriddenSlots = (
  * `recurringEventId` + `originalStartUtc` naming its slot in the series.
  */
 export const occurrenceRecord = (master: EventRecord, instance: EventInstance): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     ...master,
     endDate: instance.endDate,
     endUtc: instance.endUtc,

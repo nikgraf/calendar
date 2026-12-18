@@ -37,7 +37,6 @@ import { describe } from 'vite-plus/test';
 import { AppleCalendarEvents, appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { writeTimeZoneSettings } from './deviceSettings.ts';
 import {
-  ALTERNATIVE_SEARCH_MS,
   ALTERNATIVE_SEARCHES,
   CANDIDATE_SEARCH_TIMEOUT,
   CANDIDATES_BUDGET_MS,
@@ -90,12 +89,12 @@ const BERLIN = { lat: 52.52, lng: 13.405 };
 
 /** An event with coordinates, `daysAgo` days back from the test clock's zero. */
 const placedEvent = (id: string, daysAgo: number, at: { lat: number; lng: number }) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: -daysAgo * DAY_MS + HOUR_MS,
     etag: `"${id}"`,
-    geo: new GeoLocation({ ...at, source: id }),
+    geo: GeoLocation.make({ ...at, source: id }),
     id,
     isAllDay: false,
     location: id,
@@ -111,7 +110,7 @@ const placedEvent = (id: string, daysAgo: number, at: { lat: number; lng: number
 const seedPlaced = (events: ReadonlyArray<EventRecord>) =>
   Effect.gen(function* () {
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: 'e2e@example.com',
@@ -122,7 +121,7 @@ const seedPlaced = (events: ReadonlyArray<EventRecord>) =>
       }),
     );
     yield* (yield* CalendarRepo).upsertMany([
-      new CalendarInfo({
+      CalendarInfo.make({
         accessRole: 'owner',
         accountId: 'acc',
         colorHex: '#4285f4',
@@ -182,7 +181,7 @@ describe('resolveLocation', () => {
         suggestion: { subtitle: '66 Mint St, San Francisco', title: 'Blue Bottle Coffee' },
       });
       expect(geo).toEqual(
-        new GeoLocation({
+        GeoLocation.make({
           lat: 37.7823,
           lng: -122.4076,
           name: 'Blue Bottle Coffee',
@@ -233,7 +232,10 @@ describe('resolveLocation', () => {
       const stale = yield* locationHandlers.resolveLocation({ location });
       expect(stale?.lat).toBe(37.7823);
       // Let the detached refresh run: it restamps the row with the new answer.
-      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
+      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+        concurrency: 1,
+        discard: true,
+      });
       expect(state.calls).toEqual([`resolve:${location}`, `resolve:${location}`]);
       const fresh = yield* locationHandlers.resolveLocation({ location });
       expect(fresh?.lat).toBe(37.79);
@@ -245,7 +247,7 @@ describe('resolveLocation', () => {
     const { client, state } = makeFakeGeoClient({ places });
     return Effect.gen(function* () {
       yield* locationHandlers.resolveLocation({ location });
-      yield* locationHandlers.clearLocationCache(undefined);
+      yield* locationHandlers.clearLocationCache();
       yield* locationHandlers.resolveLocation({ location });
       expect(state.calls).toEqual([`resolve:${location}`, `resolve:${location}`]);
     }).pipe(Effect.provide(setup(client)));
@@ -470,9 +472,9 @@ describe('the resemblance gate', () => {
     return Effect.gen(function* () {
       expect(yield* locationHandlers.placeCandidates({ location: 'Café Central' })).toEqual([]);
       yield* seedPlaced([
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 20, { lat: 48.21, lng: 16.365 }),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: 48.21,
             lng: 16.365,
             name: 'Café Central',
@@ -499,9 +501,9 @@ describe('the resemblance gate', () => {
     };
     return Effect.gen(function* () {
       yield* seedPlaced([
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 20, { lat: 48.21, lng: 16.365 }),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: 48.21,
             lng: 16.365,
             name: 'Café Central',
@@ -569,13 +571,13 @@ describe('regionHint', () => {
     return Effect.gen(function* () {
       const series = placedEvent('series', 30, VIENNA);
       yield* seedPlaced([
-        new EventRecord({ ...series, recurrence: ['RRULE:FREQ=DAILY'] }),
-        new EventRecord({
+        EventRecord.make({ ...series, recurrence: ['RRULE:FREQ=DAILY'] }),
+        EventRecord.make({
           ...placedEvent('series_tomorrow', -1, BERLIN),
           originalStartUtc: DAY_MS,
           recurringEventId: 'series',
         }),
-        new EventRecord({ ...placedEvent('gone', 2, BERLIN), status: 'cancelled' }),
+        EventRecord.make({ ...placedEvent('gone', 2, BERLIN), status: 'cancelled' }),
       ]);
       const region = yield* regionHint;
       expect(region?.lat).toBeCloseTo(VIENNA.lat, 3);
@@ -717,9 +719,9 @@ describe('nearby first', () => {
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, kaffemik),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: kaffemik.lat,
             lng: kaffemik.lng,
             name: 'Kaffemik',
@@ -753,9 +755,9 @@ describe('nearby first', () => {
     const { client } = mapkit({ found: { 'Vienna, Austria': [city] } });
     return Effect.gen(function* () {
       yield* seedPlaced([
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('yard', 3, { lat: 48.23, lng: 16.31 }),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: 48.23,
             lng: 16.31,
             name: 'Mistplatz Hernals',
@@ -820,7 +822,7 @@ describe('nearby first', () => {
     return Effect.gen(function* () {
       yield* inVienna;
       const cache = yield* LocationGeoRepo;
-      const old = new GeoLocation({
+      const old = GeoLocation.make({
         lat: benoni.lat,
         lng: benoni.lng,
         name: benoni.name,
@@ -832,7 +834,10 @@ describe('nearby first', () => {
       expect(yield* locationHandlers.resolveLocation({ location: 'Cafe Meek' })).toMatchObject({
         name: 'Meek Café',
       });
-      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
+      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+        concurrency: 1,
+        discard: true,
+      });
       expect(yield* locationHandlers.resolveLocation({ location: 'Cafe Meek' })).toBeNull();
       expect(calls).toEqual(['resolve:Cafe Meek']);
     }).pipe(Effect.provide(setup(client)));
@@ -930,7 +935,7 @@ describe('nearby first', () => {
     const failing: GeoClientShape = {
       ...base,
       resolve: () =>
-        Effect.fail(new GeoRequestError({ message: 'throttled', method: 'geo.resolve' })),
+        Effect.fail(GeoRequestError.make({ message: 'throttled', method: 'geo.resolve' })),
     };
     return Effect.gen(function* () {
       const asked = yield* Effect.forkChild(locationHandlers.searchPlaces({ query: 'kaffeemik' }));
@@ -1007,7 +1012,7 @@ describe('nearby first', () => {
       ...client,
       search: ({ query }) => {
         calls.push(`search:${query}`);
-        return Effect.fail(new GeoRequestError({ message: 'offline', method: 'geo.search' }));
+        return Effect.fail(GeoRequestError.make({ message: 'offline', method: 'geo.search' }));
       },
     };
     return Effect.gen(function* () {
@@ -1022,7 +1027,7 @@ describe('nearby first', () => {
     return Effect.gen(function* () {
       const picked = yield* locationHandlers.resolveLocation({ location, suggestion: kaffemikRow });
       expect(picked).toEqual(
-        new GeoLocation({ lat: 48.2003, lng: 16.3497, name: 'Kaffemik', source: location }),
+        GeoLocation.make({ lat: 48.2003, lng: 16.3497, name: 'Kaffemik', source: location }),
       );
       expect(calls).toEqual([]);
       // Kept like any resolved place: the editor reads it back by the text.
@@ -1094,7 +1099,68 @@ describe('dictation’s other readings', () => {
     }).pipe(Effect.provide(setup(client)));
   });
 
-  it.effect('asks nothing more when the words name a place nearby', () => {
+  it.effect('offers what they name after a place the words took', () => {
+    // The words as written may take the wrong place ("all garden" took a
+    // garden centre, its reading "Augarten" named the park): the right
+    // one is then the first offered beside it, never taken unasked.
+    // Second, not after the words' other hits, which would push it off a full list.
+    const { calls, client } = mapkit({
+      found: {
+        Figlmüller: [
+          figlmueller,
+          nearCafe('Hawelka', 1),
+          nearCafe('Landtmann', 2),
+          nearCafe('Prückel', 3),
+          nearCafe('Sperl', 4),
+        ],
+        Kaffemik: [kaffemik],
+      },
+    });
+    return Effect.gen(function* () {
+      yield* inVienna;
+      const candidates = yield* locationHandlers.placeCandidates({
+        alternatives: ['Kaffemik'],
+        location: 'Figlmüller',
+      });
+      expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
+        ['Figlmüller', undefined],
+        ['Kaffemik', 'Kaffemik'],
+        ['Hawelka', undefined],
+        ['Landtmann', undefined],
+        ['Prückel', undefined],
+      ]);
+      expect(preselectedPlace(candidates)?.geo.name).toBe('Figlmüller');
+      expect(calls).toContain('resolve:Kaffemik');
+    }).pipe(Effect.provide(setup(client)));
+  });
+
+  it.effect('offers three readings after a place the words took, and one of its own', () => {
+    const { client } = mapkit({
+      found: {
+        Figlmüller: [figlmueller, nearCafe('Sperl', 4)],
+        Hawelka: [nearCafe('Hawelka', 1)],
+        Kaffemik: [kaffemik],
+        Landtmann: [nearCafe('Landtmann', 2)],
+        Prückel: [nearCafe('Prückel', 3)],
+      },
+    });
+    return Effect.gen(function* () {
+      yield* inVienna;
+      const candidates = yield* locationHandlers.placeCandidates({
+        alternatives: ['Hawelka', 'Landtmann', 'Prückel', 'Kaffemik'],
+        location: 'Figlmüller',
+      });
+      expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
+        ['Figlmüller', undefined],
+        ['Hawelka', 'Hawelka'],
+        ['Landtmann', 'Landtmann'],
+        ['Prückel', 'Prückel'],
+        ['Sperl', undefined],
+      ]);
+    }).pipe(Effect.provide(setup(client)));
+  });
+
+  it.effect('names the place the words took once when a reading finds it too', () => {
     const { calls, client } = mapkit({
       found: { Figelmuller: [figlmueller], Figlmüller: [figlmueller] },
     });
@@ -1107,7 +1173,7 @@ describe('dictation’s other readings', () => {
       expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
         ['Figlmüller', undefined],
       ]);
-      expect(calls).not.toContain('resolve:Figelmuller');
+      expect(calls).toContain('resolve:Figelmuller');
     }).pipe(Effect.provide(setup(client)));
   });
 
@@ -1128,9 +1194,9 @@ describe('dictation’s other readings', () => {
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, kaffemik),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: kaffemik.lat,
             lng: kaffemik.lng,
             name: 'Kaffemik',
@@ -1150,9 +1216,10 @@ describe('dictation’s other readings', () => {
     }).pipe(Effect.provide(setup(client)));
   });
 
-  it.effect('gives the readings only what is left of the turn’s time', () => {
-    // Review: a slow search and stalled readings passed the turn's 5 s,
-    // which then dropped every candidate, the heard text's too.
+  it.effect('waits for the readings no longer than for the words', () => {
+    // A slow search and stalled readings must not pass the turn's 5 s,
+    // which would drop every candidate, the heard text's too: the
+    // readings are asked beside the words, on the same clock.
     const { client } = mapkit({ found: { Figlmiller: [figlmueller] } });
     const slow: GeoClientShape = {
       ...client,
@@ -1171,7 +1238,6 @@ describe('dictation’s other readings', () => {
         }),
       );
       yield* TestClock.adjust(CANDIDATE_SEARCH_TIMEOUT);
-      yield* TestClock.adjust(Duration.millis(CANDIDATES_BUDGET_MS - 3000));
       const candidates = yield* Fiber.join(asked);
       expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
         ['Figlmüller', 'Figlmiller'],
@@ -1179,14 +1245,91 @@ describe('dictation’s other readings', () => {
     }).pipe(Effect.provide(setup(slow)));
   });
 
+  it.effect('keeps what the words found when slow reads leave a reading too little time', () => {
+    // Codex review: reading the user's events took 2.5 s, a reading then
+    // stalled for its full 3 s, and the turn's 5 s dropped every
+    // candidate, the place the words found at once too.
+    const { client } = mapkit({ found: { Figlmüller: [figlmueller] } });
+    const stalled = Deferred.makeUnsafe<void>();
+    const oneStalls: GeoClientShape = {
+      ...client,
+      resolve: (params) =>
+        params.query === 'Feigelmiller'
+          ? Deferred.succeed(stalled, undefined).pipe(Effect.andThen(Effect.never))
+          : client.resolve(params),
+    };
+    let reads = 0;
+    const slowEvents = {
+      eventsInRange: () => {
+        reads += 1;
+        return (reads === 1 ? TestClock.adjust(Duration.millis(2500)) : Effect.void).pipe(
+          Effect.as([]),
+        );
+      },
+      eventsInRangeOrFail: () => Effect.succeed([]),
+      invalidate: Effect.void,
+    };
+    return Effect.gen(function* () {
+      yield* inVienna;
+      const asked = yield* Effect.forkChild(
+        locationHandlers
+          .placeCandidates({ alternatives: ['Feigelmiller'], location: 'Figlmüller' })
+          .pipe(Effect.provideService(AppleCalendarEvents, slowEvents)),
+      );
+      // Asked once the events were read, 2.5 s into the lookup.
+      yield* Deferred.await(stalled);
+      yield* TestClock.adjust(Duration.millis(CANDIDATES_BUDGET_MS - 2500));
+      const candidates = yield* Fiber.join(asked);
+      expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
+        ['Figlmüller', undefined],
+      ]);
+    }).pipe(Effect.provide(setup(oneStalls)));
+  });
+
+  it.effect('offers the past places the readings name when no time is left to search', () => {
+    // Review: a lookup that ran out of time dropped the readings' past
+    // places too, which need no search.
+    const { calls, client } = mapkit({ found: { Kaffamek: [figlmueller] } });
+    // Reading the user's events (EventKit's among them) takes the whole budget.
+    const slowEvents = {
+      eventsInRange: () =>
+        TestClock.adjust(Duration.millis(CANDIDATES_BUDGET_MS)).pipe(Effect.as([])),
+      eventsInRangeOrFail: () => Effect.succeed([]),
+      invalidate: Effect.void,
+    };
+    return Effect.gen(function* () {
+      yield* seedPlaced([
+        placedEvent('home', 1, VIENNA),
+        EventRecord.make({
+          ...placedEvent('coffee', 30, kaffemik),
+          geo: GeoLocation.make({
+            lat: kaffemik.lat,
+            lng: kaffemik.lng,
+            name: 'Kaffemik',
+            source: 'Kaffemik, Zollergasse 5, 1070 Vienna, Austria',
+          }),
+          location: 'Kaffemik, Zollergasse 5, 1070 Vienna, Austria',
+        }),
+      ]);
+      const candidates = yield* locationHandlers
+        .placeCandidates({ alternatives: ['Kaffamek'], location: 'Kathamek' })
+        .pipe(Effect.provideService(AppleCalendarEvents, slowEvents));
+      expect(candidates.map((c) => [c.source, c.geo.name, c.alternative])).toEqual([
+        ['history', 'Kaffemik', 'Kaffamek'],
+      ]);
+      // Past the budget MapKit is not asked at all: the turn would drop its answer.
+      expect(calls).toEqual([]);
+    }).pipe(Effect.provide(setup(client)));
+  });
+
   it.effect('lists the past places the readings name before their search hits', () => {
     const { client } = mapkit({ found: { Figelmuller: [figlmueller] } });
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, { lat: 48.21, lng: 16.365 }),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: 48.21,
             lng: 16.365,
             name: 'Café Central',
@@ -1206,23 +1349,22 @@ describe('dictation’s other readings', () => {
     }).pipe(Effect.provide(setup(client)));
   });
 
-  it.effect('offers the past places the readings name when no time is left to search', () => {
-    // Review: a lookup that ran out of time dropped the readings' past
-    // places too, which need no search.
-    const { calls, client } = mapkit({ found: { Kaffamek: [figlmueller] } });
-    // Reading the user's events (EventKit's among them) takes the whole budget.
-    const slowEvents = {
-      eventsInRange: () =>
-        TestClock.adjust(Duration.millis(CANDIDATES_BUDGET_MS)).pipe(Effect.as([])),
-      eventsInRangeOrFail: () => Effect.succeed([]),
-      invalidate: Effect.void,
+  it.effect('offers the past places the readings name when their search stalls', () => {
+    // The readings' past places need no search: a stalled one keeps them.
+    const { calls, client } = mapkit({});
+    const stalls: GeoClientShape = {
+      ...client,
+      resolve: (params) =>
+        params.query === 'Kaffamek'
+          ? Effect.sync(() => calls.push('resolve:Kaffamek')).pipe(Effect.andThen(Effect.never))
+          : client.resolve(params),
     };
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, kaffemik),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: kaffemik.lat,
             lng: kaffemik.lng,
             name: 'Kaffemik',
@@ -1231,15 +1373,16 @@ describe('dictation’s other readings', () => {
           location: 'Kaffemik, Zollergasse 5, 1070 Vienna, Austria',
         }),
       ]);
-      const candidates = yield* locationHandlers
-        .placeCandidates({ alternatives: ['Kaffamek'], location: 'Kathamek' })
-        .pipe(Effect.provideService(AppleCalendarEvents, slowEvents));
+      const asked = yield* Effect.forkChild(
+        locationHandlers.placeCandidates({ alternatives: ['Kaffamek'], location: 'Kathamek' }),
+      );
+      yield* TestClock.adjust(CANDIDATE_SEARCH_TIMEOUT);
+      const candidates = yield* Fiber.join(asked);
       expect(candidates.map((c) => [c.source, c.geo.name, c.alternative])).toEqual([
         ['history', 'Kaffemik', 'Kaffamek'],
       ]);
-      expect(calls).toContain('resolve:Kathamek');
-      expect(calls).not.toContain('resolve:Kaffamek');
-    }).pipe(Effect.provide(setup(client)));
+      expect(calls).toContain('resolve:Kaffamek');
+    }).pipe(Effect.provide(setup(stalls)));
   });
 
   it.effect('leaves the words as written a place or two among the candidates', () => {
@@ -1293,7 +1436,7 @@ describe('dictation’s other readings', () => {
           location: 'Figelmiller',
         }),
       );
-      yield* TestClock.adjust(Duration.millis(ALTERNATIVE_SEARCH_MS));
+      yield* TestClock.adjust(CANDIDATE_SEARCH_TIMEOUT);
       const candidates = yield* Fiber.join(asked);
       expect(candidates.map((c) => [c.geo.name, c.alternative])).toEqual([
         ['Figlmüller', 'Figelmuller'],

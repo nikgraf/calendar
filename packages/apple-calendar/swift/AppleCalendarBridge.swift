@@ -361,11 +361,16 @@ private func ekRule(_ rule: RuleDTO) throws -> EKRecurrenceRule {
     daysOfTheYear: numbers(rule.byYearDay), setPositions: numbers(rule.bySetPos), end: end)
 }
 
+/// A pending reply is one still to give (an invitation awaiting it). So is
+/// `.unknown`, which has no word of its own in the domain: on the current
+/// user it lists the event as awaiting a reply (whether EventKit reports it
+/// there is unprobed). A delegated reply was passed on; a completed or
+/// in-process one is a to-do's.
 private func participantStatus(_ status: EKParticipantStatus) -> String {
   switch status {
-  case .accepted: return "accepted"
-  case .declined: return "declined"
-  case .tentative: return "tentative"
+  case .accepted, .completed: return "accepted"
+  case .declined, .delegated: return "declined"
+  case .tentative, .inProcess: return "tentative"
   default: return "needsAction"
   }
 }

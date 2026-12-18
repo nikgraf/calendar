@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { makeFixtureLanguageModel, type QuickAddPrefill } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  captureAsk,
+  captureAsks,
   type CaptureCase,
   type CaptureCaseReport,
   captureDrafts,
@@ -254,18 +254,18 @@ describe('the tuned pipeline on the fixture model', () => {
       text: 'Lunch | +2 | 13:00-14:00 | Figlmüller\nOffsite | +3..+5',
       today: '2026-12-07',
     };
-    const asked = captureAsk('tuned', captureCase);
-    expect(asked.jsonSchema).toBeUndefined();
-    expect(asked.prompt.startsWith('Events from a text as JSON.\n')).toBe(true);
+    const [asked, ...more] = captureAsks('tuned', captureCase);
+    expect(more).toEqual([]);
+    expect(asked?.jsonSchema).toBeUndefined();
+    expect(asked?.prompt.startsWith('Events from a text as JSON.\n')).toBe(true);
     const answer = await makeFixtureLanguageModel().generateJson({
-      jsonSchema: asked.jsonSchema,
-      prompt: asked.prompt,
+      jsonSchema: undefined,
+      prompt: asked?.prompt ?? '',
     });
     const check = checkCapture(
       captureCase.events,
-      captureDrafts(answer, {
+      captureDrafts([{ answer, text: asked?.text ?? '' }], {
         referenceDate: '2026-12-07',
-        text: asked.text,
         timeZone: ZONE,
       }),
     );

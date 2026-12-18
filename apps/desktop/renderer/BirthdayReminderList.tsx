@@ -47,6 +47,8 @@ export function ReminderTimeInput({
       }
       pending.current = null;
       event.preventDefault();
+      // Electron's documented way to cancel a close; Chromium's is the line above.
+      // eslint-disable-next-line typescript/no-deprecated -- Electron reads it
       event.returnValue = false;
       void commitRef.current(time).finally(() => window.close());
     };
@@ -71,7 +73,7 @@ export function ReminderTimeInput({
   return (
     <input
       aria-label={label}
-      className="rounded-lg border border-hairline bg-surface px-2 py-0.5 text-sm text-ink"
+      className="rounded-control bg-fill px-2 py-0.5 text-sm text-ink"
       onBlur={commit}
       onChange={(change) => {
         const time = change.target.value;

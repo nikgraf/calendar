@@ -24,7 +24,7 @@ const WORK = '#3b82f6';
 const YOGA = '#16a34a';
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -33,7 +33,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: true,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Reminders',
@@ -45,7 +45,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: WORK,
@@ -56,7 +56,7 @@ const seed = {
       summary: 'Work',
       timeZone: 'Europe/Vienna',
     }),
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: YOGA,
@@ -70,7 +70,7 @@ const seed = {
   ],
   events: [],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#ff9500',
       id: 'ek-groceries',
@@ -78,7 +78,7 @@ const seed = {
       provider: 'apple',
       title: 'Groceries',
     }),
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-errands',
       isVisible: true,
@@ -1015,6 +1015,15 @@ describe('The draft thread', () => {
     // The test before may leave the calendar on another week (a +1 draft on a Sunday).
     await cdp.clickButtonWithText('Today');
     const CELL = `[data-testid="month-grid"] [data-day="${Temporal.Now.plainDateISO().toString()}"]`;
+    // A cell shows what its height holds: pin the viewport, so today's
+    // two drafts and the outline fit beside what the day already has,
+    // whatever the runner's screen allows the window.
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 1,
+      height: 900,
+      mobile: false,
+      width: 1440,
+    });
     await cdp.clickTestId('view-month');
     await cdp.waitUntil(($) => $.has('[data-testid="month-grid"]'));
     try {
@@ -1073,6 +1082,7 @@ describe('The draft thread', () => {
       );
     } finally {
       await cdp.clickTestId('view-week');
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
     }
   });
 });

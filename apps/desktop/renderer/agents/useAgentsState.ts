@@ -15,9 +15,7 @@ export interface AgentsLoad {
 }
 
 /**
- * The agent gateway's state as the main process reports it, refetched on
- * every `agents:changed` push. Agents are a window-level concern (plain
- * preload IPC, like the settings file): grants never cross the rpc seam.
+ * The first stream item loads the initial snapshot. Later items request a refresh.
  */
 export const useAgentsLoad = (): AgentsLoad => {
   const [state, setState] = useState<AgentsState | null>(null);
@@ -40,7 +38,6 @@ export const useAgentsLoad = (): AgentsLoad => {
         },
       );
     };
-    load();
     const unsubscribe = window.calendarBridge.onAgentsChanged(load);
     return () => {
       mounted = false;

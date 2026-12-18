@@ -183,7 +183,7 @@ describe('mirror window', () => {
 });
 
 const task = (overrides: Partial<ConstructorParameters<typeof TaskRecord>[0]> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'apple-reminders',
     id: 'r1',
     listId: 'household',
@@ -195,7 +195,7 @@ const task = (overrides: Partial<ConstructorParameters<typeof TaskRecord>[0]> = 
   });
 
 const event = (overrides: Partial<ConstructorParameters<typeof EventRecord>[0]> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'work@example.com',
     endUtc: NOW + HOUR,
@@ -226,7 +226,7 @@ describe('mirror items', () => {
 
   it('reads free, declined and private — and unknown visibility as private', () => {
     const declined = event({
-      attendees: [new Attendee({ email: 'me@example.com', responseStatus: 'declined' })],
+      attendees: [Attendee.make({ email: 'me@example.com', responseStatus: 'declined' })],
       transparency: 'transparent',
       visibility: 'private',
     });

@@ -10,19 +10,22 @@ const Boxes = Schema.Array(
 // From an iPhone week's column to a wide day.
 const ColumnWidth = Schema.Int.check(Schema.isBetween({ maximum: 900, minimum: 40 }));
 
+// None, or as long as the apps ask for and beyond.
+const HeadMinutes = Schema.Int.check(Schema.isBetween({ maximum: 90, minimum: 0 }));
+
 const EPSILON = 1e-9;
 
 it.prop(
   'every box is drawn once, inside the column, and only a later layer covers another below its clear head',
-  { boxes: Boxes, columnWidth: ColumnWidth },
-  ({ boxes, columnWidth }) => {
+  { boxes: Boxes, columnWidth: ColumnWidth, headMinutes: HeadMinutes },
+  ({ boxes, columnWidth, headMinutes }) => {
     const input = boxes.map((box, index) => ({
       endMinute: box.start + box.duration,
       id: String(index),
       keepsColumn: box.keepsColumn,
       startMinute: box.start,
     }));
-    const placed = layoutDayColumn(input, columnWidth);
+    const placed = layoutDayColumn(input, columnWidth, headMinutes);
 
     expect(placed.map((entry) => entry.id).toSorted()).toEqual(
       input.map((entry) => entry.id).toSorted(),
@@ -30,6 +33,41 @@ it.prop(
     // Paint order: rails first, then each layer over the last.
     const order = placed.map((entry) => (entry.kind === 'block' ? entry.layer : -1));
     expect(order).toEqual(order.toSorted((a, b) => a - b));
+
+    // A rail's head is a block among the blocks: where its rail starts, no
+    // longer than asked, and from its lane on when it is joined.
+    const heads = placed.flatMap((entry) => (entry.head ? [{ ...entry, ...entry.head }] : []));
+    for (const rail of placed) {
+      expect(rail.head === undefined).toBe(rail.kind !== 'rail' || headMinutes === 0);
+      if (rail.head) {
+        expect(rail.head.height).toBeLessThanOrEqual(headMinutes / 1440 + EPSILON);
+        expect(rail.head.height).toBeLessThanOrEqual(rail.height + EPSILON);
+        expect(rail.head.clearHeight).toBeGreaterThan(0);
+        expect(rail.head.clearHeight).toBeLessThanOrEqual(rail.head.height + EPSILON);
+        expect(rail.head.left + rail.head.width).toBeLessThanOrEqual(1 + EPSILON);
+        if (rail.head.joined) {
+          expect(rail.head.left).toBeCloseTo(rail.left);
+        } else {
+          expect(rail.head.left).toBeGreaterThan(rail.left);
+        }
+      }
+    }
+    const drawn = [...placed.filter((entry) => entry.kind === 'block'), ...heads];
+    for (const [index, entry] of drawn.entries()) {
+      for (const other of drawn.slice(index + 1)) {
+        const sameTime =
+          entry.top < other.top + other.height - EPSILON &&
+          other.top < entry.top + entry.height - EPSILON;
+        const apart =
+          entry.left + entry.width <= other.left + EPSILON ||
+          other.left + other.width <= entry.left + EPSILON;
+        if (sameTime && !apart) {
+          const [lower, upper] = entry.layer < other.layer ? [entry, other] : [other, entry];
+          expect(upper.layer).toBeGreaterThan(lower.layer);
+          expect(upper.top).toBeGreaterThanOrEqual(lower.top + lower.clearHeight - EPSILON);
+        }
+      }
+    }
 
     for (const [index, entry] of placed.entries()) {
       const source = input[Number(entry.id)]!;

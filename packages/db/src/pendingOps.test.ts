@@ -5,6 +5,8 @@ import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
+import { IdRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 import { runMigrations } from './migrate.ts';
 import { PendingOpRepo, reposLayer } from './repos.ts';
 
@@ -16,7 +18,7 @@ const freshDbLayer = () =>
   );
 
 const op = (id: string, overrides: Partial<PendingOp> = {}) =>
-  new PendingOp({
+  PendingOp.make({
     accountId: 'acc-1',
     attempts: 0,
     calendarId: 'cal-1',
@@ -30,7 +32,7 @@ const op = (id: string, overrides: Partial<PendingOp> = {}) =>
 
 /** A synced event row titled `title`, the shape a snapshot holds. */
 const eventRow = (title: string) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: 2,
@@ -47,7 +49,7 @@ const eventRow = (title: string) =>
 
 /** An exception of series `m1`, as Google has it. */
 const exception = (id: string, title: string) =>
-  new EventRecord({ ...eventRow(title), id, originalStartUtc: 1, recurringEventId: 'm1' });
+  EventRecord.make({ ...eventRow(title), id, originalStartUtc: 1, recurringEventId: 'm1' });
 
 /** What the op reads as the exceptions its series delete took: `id title`, sorted. */
 const taken = (opId: string) =>
@@ -57,7 +59,7 @@ const taken = (opId: string) =>
   });
 
 const guest = (email: string, responseStatus: Attendee['responseStatus']) =>
-  new Attendee({ email, responseStatus });
+  Attendee.make({ email, responseStatus });
 
 /** The user's version of the event an op holds, as the repo reads it now. */
 const shown = (opId: string) =>
@@ -98,14 +100,14 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('later', { createdAt: 5, eventId: 'evt-2' }));
       // Queued now, it would sort last; it takes the first one's place.
       yield* repo.enqueue(op('second', { createdAt: 9, eventId: 'evt-1' }), 'first');
-      expect((yield* repo.listAll()).map((one) => `${one.id} ${one.createdAt}`)).toEqual([
+      expect((yield* repo.listAll).map((one) => `${one.id} ${one.createdAt}`)).toEqual([
         'second 1',
         'behind 1',
         'later 5',
       ]);
       // Naming an op that left meanwhile: queued at the end, as ever.
       yield* repo.enqueue(op('third', { createdAt: 9, eventId: 'evt-1' }), 'first');
-      expect((yield* repo.listAll()).map((one) => one.id)).toEqual([
+      expect((yield* repo.listAll).map((one) => one.id)).toEqual([
         'second',
         'behind',
         'later',
@@ -139,9 +141,9 @@ describe('PendingOpRepo', () => {
   it.effect('round-trips every optional field, payload included', () =>
     Effect.gen(function* () {
       const repo = yield* PendingOpRepo;
-      const payload = new EventRecord({
+      const payload = EventRecord.make({
         accountId: 'acc-1',
-        attendees: [new Attendee({ email: 'guest@example.com', responseStatus: 'needsAction' })],
+        attendees: [Attendee.make({ email: 'guest@example.com', responseStatus: 'needsAction' })],
         calendarId: 'cal-1',
         endUtc: 2,
         etag: '"e"',
@@ -155,13 +157,13 @@ describe('PendingOpRepo', () => {
         title: 'Standup',
         updatedAt: 1,
       });
-      const carriedText = new CarriedText({
+      const carriedText = CarriedText.make({
         base: { description: null, location: 'Room 1', title: 'Daily' },
         overrides: [
           {
             etag: '"o-1"',
             eventId: 'evt-1_x',
-            geo: new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' }),
+            geo: GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' }),
             location: 'Stephansplatz 3, Wien',
             title: 'Daily (moved)',
           },
@@ -171,7 +173,7 @@ describe('PendingOpRepo', () => {
         op('op-1', {
           baseEtag: '"server"',
           beforeColorHex: '#00ff00',
-          beforePayload: new EventRecord({ ...payload, title: 'Before' }),
+          beforePayload: EventRecord.make({ ...payload, title: 'Before' }),
           carriedText,
           colorHex: '#ff0000',
           lastError: 'boom',
@@ -180,7 +182,7 @@ describe('PendingOpRepo', () => {
         }),
       );
 
-      const [stored] = yield* repo.listAll();
+      const [stored] = yield* repo.listAll;
       expect(stored?.baseEtag).toBe('"server"');
       expect(stored?.remindersChanged).toBe(true);
       expect(stored?.colorHex).toBe('#ff0000');
@@ -209,7 +211,7 @@ describe('PendingOpRepo', () => {
         yield* repo.enqueue(op('none', { beforePayload: null }));
         yield* repo.enqueue(op('made', { kind: 'create' }));
         const stored = Object.fromEntries(
-          (yield* repo.listAll()).map((entry) => [entry.id, entry.beforePayload]),
+          (yield* repo.listAll).map((entry) => [entry.id, entry.beforePayload]),
         );
         expect(stored['edit']?.title).toBe('A');
         expect(stored['answer']?.title).toBe('A');
@@ -233,7 +235,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('dated', { ...task, taskDue: '2026-08-30' }));
       yield* repo.enqueue(op('untouched', { ...task, taskTitle: 'Renamed' }));
       const stored = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.taskDue]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.taskDue]),
       );
       expect(stored['cleared']).toBeNull();
       expect(stored['dated']).toBe('2026-08-30');
@@ -256,7 +258,7 @@ describe('PendingOpRepo', () => {
       );
       yield* repo.advanceBefore(event, eventRow('B'), { id: 'landed' });
       const titles = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.beforePayload?.title]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.beforePayload?.title]),
       );
       // One copy per event: every op of it replaces what landed now.
       expect(titles).toEqual({ after: 'B', landed: 'B', other: 'A' });
@@ -271,7 +273,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('other', { beforePayload: eventRow('A'), eventId: 'evt-2' }));
       yield* repo.setBefore('event', eventRow('C'));
       const titles = () =>
-        Effect.map(repo.listAll(), (ops) =>
+        Effect.map(repo.listAll, (ops) =>
           Object.fromEntries(ops.map((entry) => [entry.id, entry.beforePayload?.title ?? null])),
         );
       expect(yield* titles()).toEqual({ event: 'C', other: 'A', same: 'C' });
@@ -307,7 +309,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('other', { beforePayload: before, eventId: 'evt-2', kind: 'delete' }));
       yield* repo.forgetDeleted('acc-1', 'cal-1', ['evt-1']);
       const kept = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.beforePayload !== null]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.beforePayload !== null]),
       );
       expect(kept).toEqual({ del: false, other: true, upd: false });
     }).pipe(Effect.provide(freshDbLayer())),
@@ -327,7 +329,7 @@ describe('PendingOpRepo', () => {
       yield* queue('elsewhere', 'm1_20260704T090000Z', 'cal-2');
       yield* repo.forgetSeries('acc-1', 'cal-1', 'm1');
       const stored = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.beforePayload?.title ?? null]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.beforePayload?.title ?? null]),
       );
       expect(stored).toEqual({
         allDay: null,
@@ -346,18 +348,18 @@ describe('PendingOpRepo', () => {
     it.effect('its version is Google’s copy, as it is now, with those fields over it', () =>
       Effect.gen(function* () {
         const repo = yield* PendingOpRepo;
-        const copy = new EventRecord({ ...eventRow('Standup'), location: 'Room 1' });
+        const copy = EventRecord.make({ ...eventRow('Standup'), location: 'Room 1' });
         yield* repo.enqueue(
           op('rename', {
             beforePayload: copy,
             eventId: 'evt-1',
-            payload: new EventRecord({ ...copy, syncStatus: 'pending', title: 'Standup (mine)' }),
+            payload: EventRecord.make({ ...copy, syncStatus: 'pending', title: 'Standup (mine)' }),
           }),
         );
         // Another device moved it to another room and wrote notes.
         yield* repo.advanceBefore(
           event,
-          new EventRecord({ ...copy, description: 'Agenda', etag: '"e2"', location: 'Room 2' }),
+          EventRecord.make({ ...copy, description: 'Agenda', etag: '"e2"', location: 'Room 2' }),
           { id: 'none' },
         );
         const mine = yield* shown('rename');
@@ -376,17 +378,21 @@ describe('PendingOpRepo', () => {
       () =>
         Effect.gen(function* () {
           const repo = yield* PendingOpRepo;
-          const copy = new EventRecord({ ...eventRow('Standup'), location: 'Room 1' });
+          const copy = EventRecord.make({ ...eventRow('Standup'), location: 'Room 1' });
           yield* repo.enqueue(
             op('rename', {
               beforePayload: copy,
               eventId: 'evt-1',
-              payload: new EventRecord({ ...copy, syncStatus: 'pending', title: 'Standup (mine)' }),
+              payload: EventRecord.make({
+                ...copy,
+                syncStatus: 'pending',
+                title: 'Standup (mine)',
+              }),
             }),
           );
           yield* repo.advanceBefore(
             event,
-            new EventRecord({ ...eventRow('(deleted)'), status: 'cancelled' }),
+            EventRecord.make({ ...eventRow('(deleted)'), status: 'cancelled' }),
             { id: 'none' },
           );
           const mine = yield* shown('rename');
@@ -401,7 +407,7 @@ describe('PendingOpRepo', () => {
     it.effect('a time is kept whole, and an emptied field stays empty', () =>
       Effect.gen(function* () {
         const repo = yield* PendingOpRepo;
-        const copy = new EventRecord({
+        const copy = EventRecord.make({
           ...eventRow('Standup'),
           endUtc: 60,
           location: 'Room 1',
@@ -412,12 +418,12 @@ describe('PendingOpRepo', () => {
           op('shorten', {
             beforePayload: copy,
             eventId: 'evt-1',
-            payload: new EventRecord({ ...rest, endUtc: 30, syncStatus: 'pending' }),
+            payload: EventRecord.make({ ...rest, endUtc: 30, syncStatus: 'pending' }),
           }),
         );
         yield* repo.advanceBefore(
           event,
-          new EventRecord({ ...copy, endUtc: 160, location: 'Room 2', startUtc: 100 }),
+          EventRecord.make({ ...copy, endUtc: 160, location: 'Room 2', startUtc: 100 }),
           { id: 'none' },
         );
         const mine = yield* shown('shorten');
@@ -428,7 +434,7 @@ describe('PendingOpRepo', () => {
     it.effect('an answer is laid over whoever Google has on the guest list now', () =>
       Effect.gen(function* () {
         const repo = yield* PendingOpRepo;
-        const copy = new EventRecord({
+        const copy = EventRecord.make({
           ...eventRow('Planning'),
           attendees: [guest('me@example.com', 'needsAction'), guest('bob@example.com', 'accepted')],
         });
@@ -437,7 +443,7 @@ describe('PendingOpRepo', () => {
             beforePayload: copy,
             eventId: 'evt-1',
             kind: 'rsvp',
-            payload: new EventRecord({
+            payload: EventRecord.make({
               ...copy,
               attendees: [
                 guest('me@example.com', 'accepted'),
@@ -449,7 +455,7 @@ describe('PendingOpRepo', () => {
         );
         yield* repo.advanceBefore(
           event,
-          new EventRecord({
+          EventRecord.make({
             ...copy,
             attendees: [
               guest('me@example.com', 'needsAction'),
@@ -474,7 +480,7 @@ describe('PendingOpRepo', () => {
       () =>
         Effect.gen(function* () {
           const repo = yield* PendingOpRepo;
-          const copy = new EventRecord({
+          const copy = EventRecord.make({
             ...eventRow('Planning'),
             attendees: [guest('bob@example.com', 'accepted')],
           });
@@ -487,12 +493,12 @@ describe('PendingOpRepo', () => {
               attendeesChanged: true,
               beforePayload: copy,
               eventId: 'evt-1',
-              payload: new EventRecord({ ...copy, attendees: mine, syncStatus: 'pending' }),
+              payload: EventRecord.make({ ...copy, attendees: mine, syncStatus: 'pending' }),
             }),
           );
           yield* repo.advanceBefore(
             event,
-            new EventRecord({ ...copy, attendees: [guest('dave@example.com', 'needsAction')] }),
+            EventRecord.make({ ...copy, attendees: [guest('dave@example.com', 'needsAction')] }),
             { id: 'none' },
           );
           expect((yield* shown('guests'))?.attendees?.map((one) => one.email)).toEqual([
@@ -504,7 +510,7 @@ describe('PendingOpRepo', () => {
             op('made', {
               beforePayload: null,
               eventId: 'evt-2',
-              payload: new EventRecord({
+              payload: EventRecord.make({
                 ...eventRow('Occurrence'),
                 id: 'evt-2',
                 syncStatus: 'pending',
@@ -518,12 +524,12 @@ describe('PendingOpRepo', () => {
     it.effect('each keeps its own: a version is the copy with the changes up to it, in order', () =>
       Effect.gen(function* () {
         const repo = yield* PendingOpRepo;
-        const copy = new EventRecord({
+        const copy = EventRecord.make({
           ...eventRow('Planning'),
           attendees: [guest('me@example.com', 'needsAction')],
         });
-        const renamed = new EventRecord({ ...copy, syncStatus: 'pending', title: 'Planning (B)' });
-        const answered = new EventRecord({
+        const renamed = EventRecord.make({ ...copy, syncStatus: 'pending', title: 'Planning (B)' });
+        const answered = EventRecord.make({
           ...renamed,
           attendees: [guest('me@example.com', 'accepted')],
         });
@@ -546,7 +552,7 @@ describe('PendingOpRepo', () => {
             beforePayload: copy,
             createdAt: 3,
             eventId: 'evt-1',
-            payload: new EventRecord({ ...answered, location: 'Room 4' }),
+            payload: EventRecord.make({ ...answered, location: 'Room 4' }),
           }),
         );
         const versions = Effect.map(repo.listForEvent(event), (ops) =>
@@ -573,7 +579,7 @@ describe('PendingOpRepo', () => {
           (yield* repo.listForEvent(event, 'rename')).map((one) => one.payload?.title),
         ).toEqual(['Planning', 'Planning']);
         yield* repo.remove('rename');
-        yield* repo.advanceBefore(event, new EventRecord({ ...copy, title: 'Planning (D)' }), {
+        yield* repo.advanceBefore(event, EventRecord.make({ ...copy, title: 'Planning (D)' }), {
           id: 'none',
         });
         expect(yield* versions).toEqual([
@@ -593,17 +599,17 @@ describe('PendingOpRepo', () => {
             beforePayload: copy,
             changed: ['title'],
             eventId: 'evt-1',
-            payload: new EventRecord({ ...copy, syncStatus: 'pending' }),
+            payload: EventRecord.make({ ...copy, syncStatus: 'pending' }),
           }),
         );
         expect((yield* repo.getById('back'))?.changed).toEqual(['title']);
         // The first rename landed: the copy moves on, the title stays.
-        yield* repo.advanceBefore(event, new EventRecord({ ...copy, title: 'Renamed' }), {
+        yield* repo.advanceBefore(event, EventRecord.make({ ...copy, title: 'Renamed' }), {
           id: 'none',
         });
         expect((yield* shown('back'))?.title).toBe('Original');
         // And an answer keeps the answer it gave where Google has the same.
-        const invited = new EventRecord({
+        const invited = EventRecord.make({
           ...eventRow('Planning'),
           attendees: [guest('me@example.com', 'accepted')],
           id: 'evt-2',
@@ -614,12 +620,12 @@ describe('PendingOpRepo', () => {
             changed: ['me@example.com'],
             eventId: 'evt-2',
             kind: 'rsvp',
-            payload: new EventRecord({ ...invited, syncStatus: 'pending' }),
+            payload: EventRecord.make({ ...invited, syncStatus: 'pending' }),
           }),
         );
         yield* repo.advanceBefore(
           { ...event, eventId: 'evt-2' },
-          new EventRecord({ ...invited, attendees: [guest('me@example.com', 'declined')] }),
+          EventRecord.make({ ...invited, attendees: [guest('me@example.com', 'declined')] }),
           { id: 'none' },
         );
         expect((yield* shown('again'))?.attendees?.[0]?.responseStatus).toBe('accepted');
@@ -652,7 +658,7 @@ describe('PendingOpRepo', () => {
       ]) {
         yield* repo.enqueue(queued);
       }
-      const givenUp = Effect.map(repo.listAll(), (ops) =>
+      const givenUp = Effect.map(repo.listAll, (ops) =>
         ops.filter((queued) => queued.discarded === true).map((queued) => queued.id),
       );
       // A series split off in Google's own UI is no occurrence of its source.
@@ -737,7 +743,7 @@ describe('PendingOpRepo', () => {
         const repo = yield* PendingOpRepo;
         const sql = yield* SqlClient;
         const copies = Effect.map(
-          sql<{ readonly id: string }>`SELECT id FROM event_copies ORDER BY id`,
+          sql`SELECT id FROM event_copies ORDER BY id`.pipe(rowsOf(IdRow)),
           (rows) => rows.map((row) => row.id),
         );
         const held = [exception('m1_1', 'Moved')];
@@ -814,7 +820,7 @@ describe('PendingOpRepo', () => {
         'waiting',
       ]);
       // listAll ignores scheduling entirely.
-      expect(yield* repo.listAll()).toHaveLength(2);
+      expect(yield* repo.listAll).toHaveLength(2);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -827,7 +833,7 @@ describe('PendingOpRepo', () => {
       );
       yield* repo.removeForEvent('acc-1', 'cal-1', 'evt-m');
 
-      const remaining = yield* repo.listAll();
+      const remaining = yield* repo.listAll;
       expect(remaining.map((entry) => entry.kind)).toEqual(['move']);
       expect(remaining[0]?.targetCalendarId).toBe('cal-2');
     }).pipe(Effect.provide(freshDbLayer())),
@@ -836,7 +842,7 @@ describe('PendingOpRepo', () => {
   it.effect('retarget rewrites an op in place, keeping its place in the queue', () =>
     Effect.gen(function* () {
       const repo = yield* PendingOpRepo;
-      const before = new EventRecord({ ...eventRow('Before'), calendarId: 'cal-2' });
+      const before = EventRecord.make({ ...eventRow('Before'), calendarId: 'cal-2' });
       yield* repo.enqueue(
         op('a', {
           attempts: 3,
@@ -844,26 +850,26 @@ describe('PendingOpRepo', () => {
           calendarId: 'cal-2',
           lastError: 'waiting for the move ahead of it',
           nextAttemptAt: 99,
-          payload: new EventRecord({ ...eventRow('After'), calendarId: 'cal-2' }),
+          payload: EventRecord.make({ ...eventRow('After'), calendarId: 'cal-2' }),
         }),
       );
       yield* repo.enqueue(op('b', { kind: 'move', targetCalendarId: 'cal-2' }));
       yield* repo.enqueue(op('c', { beforePayload: null, calendarId: 'cal-2' }));
-      const [a, , c] = yield* repo.listAll();
+      const [a, , c] = yield* repo.listAll;
       yield* repo.retarget(
-        new PendingOp({
+        PendingOp.make({
           ...a!,
           attempts: 0,
-          beforePayload: new EventRecord({ ...before, calendarId: 'cal-1' }),
+          beforePayload: EventRecord.make({ ...before, calendarId: 'cal-1' }),
           calendarId: 'cal-1',
           lastError: undefined,
           nextAttemptAt: 0,
-          payload: new EventRecord({ ...a!.payload!, calendarId: 'cal-1' }),
+          payload: EventRecord.make({ ...a!.payload!, calendarId: 'cal-1' }),
         }),
       );
-      yield* repo.retarget(new PendingOp({ ...c!, calendarId: 'cal-1' }));
+      yield* repo.retarget(PendingOp.make({ ...c!, calendarId: 'cal-1' }));
 
-      const ops = yield* repo.listAll();
+      const ops = yield* repo.listAll;
       expect(ops.map((entry) => `${entry.id}:${entry.calendarId}`)).toEqual([
         'a:cal-1',
         'b:cal-1',
@@ -907,7 +913,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('op-1'));
       yield* repo.markFailed('op-1', 3, 60_000, 'rate limited');
 
-      const [stored] = yield* repo.listAll();
+      const [stored] = yield* repo.listAll;
       expect(stored?.attempts).toBe(3);
       expect(stored?.nextAttemptAt).toBe(60_000);
       expect(stored?.lastError).toBe('rate limited');
@@ -924,10 +930,10 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('c', { eventId: 'evt-2' }));
 
       yield* repo.remove('a');
-      expect((yield* repo.listAll()).map((entry) => entry.id).sort()).toEqual(['b', 'c']);
+      expect((yield* repo.listAll).map((entry) => entry.id).sort()).toEqual(['b', 'c']);
 
       yield* repo.removeForEvent('acc-1', 'cal-1', 'evt-1');
-      expect((yield* repo.listAll()).map((entry) => entry.id)).toEqual(['c']);
+      expect((yield* repo.listAll).map((entry) => entry.id)).toEqual(['c']);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -937,7 +943,7 @@ describe('PendingOpRepo', () => {
       yield* repo.enqueue(op('mine', { eventId: 'evt-1' }));
       yield* repo.enqueue(op('theirs', { accountId: 'acc-2', eventId: 'evt-1' }));
       yield* repo.removeForEvent('acc-1', 'cal-1', 'evt-1');
-      expect((yield* repo.listAll()).map((entry) => entry.id)).toEqual(['theirs']);
+      expect((yield* repo.listAll).map((entry) => entry.id)).toEqual(['theirs']);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 
@@ -961,7 +967,7 @@ describe('PendingOpRepo', () => {
         { createdAt: 1, id: 'landed' },
       );
       const etags = Object.fromEntries(
-        (yield* repo.listAll()).map((entry) => [entry.id, entry.baseEtag]),
+        (yield* repo.listAll).map((entry) => [entry.id, entry.baseEtag]),
       );
       expect(etags).toEqual({
         elsewhere: '"v1"',

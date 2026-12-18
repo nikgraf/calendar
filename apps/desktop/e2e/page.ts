@@ -24,7 +24,7 @@
  */
 
 import { runInNewContext } from 'node:vm';
-import { parseAst } from 'vite';
+import { parseSync } from 'vite';
 
 /**
  * A value that travels to the page and back as JSON: `undefined` inside an
@@ -302,7 +302,11 @@ export const freeNames = (source: string): ReadonlySet<string> => {
     },
   };
   const root: Scope = { function: true, names: new Set(), parent: null };
-  walkAll(parseAst(`(${source})`).body, root);
+  const parsed = parseSync('page-function.js', `(${source})`);
+  if (parsed.errors.length > 0) {
+    throw new Error(`A page function does not parse: ${parsed.errors[0]!.message}`);
+  }
+  walkAll(parsed.program.body, root);
   return new Set(uses.filter(({ name, scope }) => !binds(scope, name)).map(({ name }) => name));
 };
 

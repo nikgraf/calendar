@@ -17,10 +17,11 @@ import {
   interpolatePages,
   isShadedDay,
   MAX_ALL_DAY_ROWS,
+  type NonEmpty,
   pageMaxima,
   partitionCalendarTasks,
   taskCalendarDate,
-  secondaryHourLabels,
+  TIMED_TASK_LAYOUT_MINUTES,
   swipeLag,
   swipeReleaseColumns,
   type TaskBacklogEntry,
@@ -28,6 +29,7 @@ import {
   type TaskFold,
   type TaskRecord,
   Temporal,
+  zoneHourLabel,
   zoneSlug,
 } from '@calendar/core';
 import { SymbolView } from 'expo-symbols';
@@ -44,6 +46,8 @@ import {
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
+  scrollTo,
+  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -55,8 +59,11 @@ import Animated, {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { AllDayColumn } from './AllDayColumn.tsx';
 import { DayColumn } from './DayColumn.tsx';
+import { LaneDraftChip, LaneHold } from './LaneDraft.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme, zoneColor } from './theme.ts';
+import { useDayColumns } from './useDayColumns.ts';
 import { useEdgeScroll } from './useEdgeScroll.ts';
+import { useLaneDraft } from './useLaneDraft.ts';
 import { useTaskDrag } from './useTaskDrag.ts';
 import { WeekStripCell } from './WeekStrip.tsx';
 import { ZoneCities } from './ZoneCities.tsx';
@@ -67,7 +74,7 @@ import { ALL_DAY_ROW_HEIGHT, EDGE_INSET, gutterWidth, HOUR_HEIGHT } from './time
  * keeps the write off a hook-owned local, which the React Compiler treats as
  * immutable.
  */
-const setShared = (shared: SharedValue<number>, value: number) => {
+const setShared = <A,>(shared: SharedValue<A>, value: A) => {
   'worklet';
   shared.value = value;
 };
@@ -186,6 +193,7 @@ export function DayTimeline({
   isTaskReadOnly,
   listColorOf,
   onBirthdayPress,
+  onCreateAllDay,
   onCreateSlot,
   onEventPress,
   onFoldPress,
@@ -205,13 +213,15 @@ export function DayTimeline({
   birthdays: ReadonlyArray<BirthdayOccurrence>;
   buffer: number;
   colorOf: (event: EventRecord) => string;
-  days: ReadonlyArray<Temporal.PlainDate>;
+  days: NonEmpty<Temporal.PlainDate>;
   events: ReadonlyArray<EventRecord>;
   /** An event in a calendar we cannot write opens on tap but never drags. */
   isEventReadOnly: (event: EventRecord) => boolean;
   isTaskReadOnly: (task: TaskRecord) => boolean;
   listColorOf: (task: TaskRecord) => string | undefined;
   onBirthdayPress: (birthday: BirthdayOccurrence) => void;
+  /** Days drawn by holding in the all-day lane, first and last. */
+  onCreateAllDay: (first: Temporal.PlainDate, last: Temporal.PlainDate) => void;
   /** A slot drawn by holding on empty timeline space. */
   onCreateSlot: (
     date: Temporal.PlainDate,
@@ -293,18 +303,38 @@ export function DayTimeline({
   // One label per hour for the first visible day: a DST change inside a
   // multi-day strip can put another column an hour off, which the exact
   // times on the blocks themselves never are.
-  const firstDay = days[0]!;
-  const secondaryLabels = useMemo(
+  const firstDay = days[0];
+  // The gutter's hours, each with the other zones' labels hanging below it
+  // (none on the top line, which has no label of its own).
+  const hourRows = useMemo(
     () =>
-      secondaryZones.length === 0
-        ? null
-        : Array.from({ length: 24 }, (_, hour) =>
-            secondaryHourLabels(firstDay, hour, timeZone, secondaryZones),
-          ),
+      Array.from({ length: 24 }, (_, hour) => ({
+        hour,
+        zones:
+          secondaryZones.length === 0 || hour === 0
+            ? null
+            : secondaryZones.map((zone) => ({
+                label: zoneHourLabel(firstDay, hour, timeZone, zone),
+                zone,
+              })),
+      })),
     [firstDay, timeZone, secondaryZones],
   );
   // Primary first: the cities over the gutter, with one zone none at all.
   const zoneCities = secondaryZones.length === 0 ? null : [timeZone, ...secondaryZones];
+
+  const strip = useMemo(() => bufferedDays(days[0], days.length, buffer), [days, buffer]);
+  // What an event's drag, or a new all-day event's, goes by to change days.
+  const containerX = useSharedValue(0);
+  const columns = useDayColumns({
+    buffer,
+    columnWidth,
+    containerX,
+    dayCount: days.length,
+    gutterWidth: gutter,
+    stripOffset,
+  });
+  const laneDraft = useLaneDraft({ columns, onCreate: onCreateAllDay, strip });
 
   const commitChange = (
     event: EventRecord,
@@ -328,7 +358,6 @@ export function DayTimeline({
     });
   };
 
-  const strip = useMemo(() => bufferedDays(days[0]!, days.length, buffer), [days, buffer]);
   const shaded = useShadedWeekdays();
   const weekendColumns = useMemo(
     () =>
@@ -375,24 +404,35 @@ export function DayTimeline({
   );
 
   // The lane fits the visible page's busiest day. Mid-swipe it blends
-  // toward the page coming in, so the grid below moves with the finger
-  // and is already in place when the swipe lands. (Sized to every drawn
+  // toward the page coming in, its lower edge moving with the finger over
+  // a grid that holds still (`laneHeightNow`). (Sized to every drawn
   // day instead, the lane changed whenever a neighbour entered or left
   // the strip, and the grid jumped a row after the swipe had settled.)
+  const dayRows = useMemo(
+    () =>
+      strip.map((day) => {
+        const iso = day.toString();
+        return (
+          (tasksByDay.get(iso)?.length ?? 0) +
+          (birthdaysByDay.get(iso)?.length ?? 0) +
+          (byDay.get(iso) ?? []).filter((event) => event.isAllDay).length
+        );
+      }),
+    [strip, tasksByDay, birthdaysByDay, byDay],
+  );
+  // A new event being drawn in the lane has a row of its own under the
+  // chips of the days it covers: the lane grows for it, if it has to.
+  const drawn = laneDraft.days;
+  const draftRow = drawn === null ? 0 : Math.max(0, ...dayRows.slice(drawn.first, drawn.last + 1));
   const pageRows = useMemo(
     () =>
       pageMaxima(
-        strip.map((day) => {
-          const iso = day.toString();
-          return (
-            (tasksByDay.get(iso)?.length ?? 0) +
-            (birthdaysByDay.get(iso)?.length ?? 0) +
-            (byDay.get(iso) ?? []).filter((event) => event.isAllDay).length
-          );
-        }),
+        dayRows.map((rows, index) =>
+          drawn !== null && index >= drawn.first && index <= drawn.last ? draftRow + 1 : rows,
+        ),
         days.length,
       ),
-    [strip, tasksByDay, birthdaysByDay, byDay, days.length],
+    [dayRows, drawn, draftRow, days.length],
   );
   // Expanded, the lane takes at most a third of the view (`expandedAllDayRows`)
   // and scrolls inside itself past that, stopping halfway into the next
@@ -415,40 +455,59 @@ export function DayTimeline({
   const pageHeights = pageRows.map(laneHeightFor);
   const pageContentHeights = pageRows.map(contentHeightFor);
   const rowsNeeded = pageRows[buffer] ?? 0;
+  // The chips alone: the row a drawn event adds for a moment offers no chevron.
+  const collapsible = Math.max(...dayRows.slice(buffer, buffer + days.length)) > MAX_ALL_DAY_ROWS;
   const laneHeight = laneHeightFor(rowsNeeded);
   const laneScrolls = !collapsed && rowsNeeded > laneRows;
   const maxChips = collapsed ? MAX_ALL_DAY_ROWS : Number.POSITIVE_INFINITY;
 
+  const contentHeight = useSharedValue(0);
+  const viewportHeight = useSharedValue(0);
+  // The grid takes an offset past its range (`scrollToOverflowEnabled`), so
+  // the lane's compensation is never clamped to the range the lane is
+  // about to change. Every other scroll by code keeps inside it itself
+  // (the opening hour is well inside any phone's range).
   useEffect(() => {
     scrollRef.current?.scrollTo({ animated: false, y: 7.5 * HOUR_HEIGHT });
   }, [scrollRef]);
+  // Who chose the grid's position last: the person (a touch in the
+  // timeline, a drag, a swipe) or the code (the opening scroll, a reveal).
+  // While it was the person, the grid holds still as the lane changes
+  // (`laneHeightNow` below).
+  const anchored = useSharedValue(false);
   // A draft the editor focused (made, moved, paged to): its start an hour
-  // below the top of the grid.
+  // below the top of the grid. That place is the code's: it stays under
+  // the lane as the days' lane fills in.
   useEffect(() => {
     if (revealMinute !== undefined) {
+      setShared(anchored, false);
+      const end = 24 * HOUR_HEIGHT - viewportHeight.value;
+      const y = (revealMinute / 60 - 1) * HOUR_HEIGHT;
       scrollRef.current?.scrollTo({
         animated: true,
-        y: Math.max(0, (revealMinute / 60 - 1) * HOUR_HEIGHT),
+        y: Math.max(0, viewportHeight.value > 0 ? Math.min(y, end) : y),
       });
     }
-  }, [revealKey, revealMinute, scrollRef]);
+  }, [anchored, revealKey, revealMinute, scrollRef, viewportHeight]);
 
   // Geometry the task drag judges drops against; measured, never rendered.
   // (The chip drags and this swipe are exclusive in the gesture arena: a
   // long press activates the chip's pan and cancels a swipe that has not
   // moved its 15 points yet.)
-  const containerX = useSharedValue(0);
   const containerY = useSharedValue(0);
   const containerHeight = useSharedValue(0);
   const laneTop = useSharedValue(0);
   // Kept on the UI thread: a drag reads it in the same frame the edge
   // scroll moved the grid.
   const scrollY = useSharedValue(7.5 * HOUR_HEIGHT);
-  const onScroll = useAnimatedScrollHandler((scroll) => {
-    setShared(scrollY, scroll.contentOffset.y);
+  const onScroll = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      setShared(anchored, true);
+    },
+    onScroll: (scroll) => {
+      setShared(scrollY, scroll.contentOffset.y);
+    },
   });
-  const contentHeight = useSharedValue(0);
-  const viewportHeight = useSharedValue(0);
   const edgeScroll = useEdgeScroll({
     containerHeight,
     containerY,
@@ -488,7 +547,7 @@ export function DayTimeline({
   // it only stops a swipe still settling, whose commit would otherwise
   // move on from the new page. A swipe's own page change moved the first
   // day by exactly the columns it reported.
-  const firstIso = days[0]!.toString();
+  const firstIso = days[0].toString();
   // Another page, or the lane collapsing or growing past its cap, starts
   // the lane at its top (a collapse left scrolled down would show blank
   // rows it no longer scrolls back from); one that scrolls shows its
@@ -503,7 +562,7 @@ export function DayTimeline({
       laneScrollRef.current?.flashScrollIndicators();
     }
   }, [laneScrolls, firstIso, measured]);
-  const rendered = useRef({ columns: swiped.columns, count: days.length, first: days[0]! });
+  const rendered = useRef({ columns: swiped.columns, count: days.length, first: days[0] });
   useLayoutEffect(() => {
     const previous = rendered.current;
     const first = Temporal.PlainDate.from(firstIso);
@@ -564,7 +623,40 @@ export function DayTimeline({
     'worklet';
     return columnWidth > 0 ? (navigatedPx.value - panX.value - stripLeft) / columnWidth : buffer;
   };
-  const laneStyle = useAnimatedStyle(() => ({ height: interpolatePages(pageHeights, pageAt()) }));
+  const laneHeightNow = useDerivedValue(() => interpolatePages(pageHeights, pageAt()));
+  const laneStyle = useAnimatedStyle(() => ({ height: laneHeightNow.value }));
+  // The grid holds still while the lane changes: what the lane gains or
+  // loses goes into the grid's offset too, in the same frame, so the hours
+  // and events stay put and only the lane's lower edge moves over them.
+  // Only with the grid at its top, nothing above to uncover, does a
+  // shrinking lane pull it up. (Nothing to clamp at the bottom: the
+  // range grows and shrinks with the lane by as much. React Native would
+  // clamp to the range as it stands, before the lane's new height is laid
+  // out in this frame: the grid takes the offset as given instead,
+  // `scrollToOverflowEnabled`.) After code chose
+  // the grid's place (`anchored` false), the grid moves with the lane
+  // instead: the lane fills in as the days' data arrives, after the
+  // scroll, and holding the grid would hide that hour under it.
+  useAnimatedReaction(
+    // `swiped`: how far a swipe has moved the strip, 0 until the first one.
+    () => ({ height: laneHeightNow.value, swiped: navigatedPx.value - panX.value }),
+    (now, previous) => {
+      if (previous === null) {
+        return;
+      }
+      if (now.swiped !== previous.swiped) {
+        setShared(anchored, true);
+      }
+      if (!anchored.value || now.height === previous.height) {
+        return;
+      }
+      const y = Math.max(scrollY.value + now.height - previous.height, 0);
+      if (y !== scrollY.value) {
+        scrollTo(scrollRef, 0, y, false);
+        setShared(scrollY, y);
+      }
+    },
+  );
   // The scrolled content blends the same way, uncapped.
   const laneContentStyle = useAnimatedStyle(() => ({
     height: interpolatePages(pageContentHeights, pageAt()),
@@ -573,6 +665,8 @@ export function DayTimeline({
   return (
     <View
       onLayout={measureContainer}
+      // Any touch in the timeline: the person, not the code, chose what it shows.
+      onTouchStart={() => setShared(anchored, true)}
       ref={containerRef}
       style={styles.container}
       testID="day-timeline"
@@ -611,29 +705,33 @@ export function DayTimeline({
         style={[styles.allDayLane, laneStyle]}
         testID="all-day-lane"
       >
-        <View style={{ width: gutter }}>
-          <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.gutterLabel}>
-            all-day
-          </Text>
-          {rowsNeeded > MAX_ALL_DAY_ROWS ? (
-            <Pressable
-              accessibilityLabel={collapsed ? 'Show all all-day items' : 'Show fewer all-day items'}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: !collapsed }}
-              hitSlop={11}
-              onPress={() => setCollapsed(!collapsed)}
-              style={styles.gutterToggle}
-              testID="all-day-toggle"
-            >
-              <SymbolView
-                name={collapsed ? 'chevron.down' : 'chevron.up'}
-                size={11}
-                tintColor={colors['text-secondary']}
-                weight="semibold"
-              />
-            </Pressable>
-          ) : null}
-        </View>
+        <LaneHold draft={laneDraft}>
+          <View style={{ width: gutter }}>
+            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.gutterLabel}>
+              all-day
+            </Text>
+            {collapsible ? (
+              <Pressable
+                accessibilityLabel={
+                  collapsed ? 'Show all all-day items' : 'Show fewer all-day items'
+                }
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !collapsed }}
+                hitSlop={11}
+                onPress={() => setCollapsed(!collapsed)}
+                style={styles.gutterToggle}
+                testID="all-day-toggle"
+              >
+                <SymbolView
+                  name={collapsed ? 'chevron.down' : 'chevron.up'}
+                  size={11}
+                  tintColor={colors['text-secondary']}
+                  weight="semibold"
+                />
+              </Pressable>
+            ) : null}
+          </View>
+        </LaneHold>
         {/* Scrolls only while the page needs more than the lane shows; the
             box inside clips the panning strip to the page. */}
         <ScrollView
@@ -645,7 +743,14 @@ export function DayTimeline({
         >
           <Animated.View style={[styles.laneContent, laneContentStyle]}>
             {weekendBands('weekend-lane')}
-            <Animated.View style={[styles.strip, { left: stripLeft }, stripStyle]}>
+            {/* The lane's empty space, under the chips. */}
+            <LaneHold draft={laneDraft}>
+              <View style={StyleSheet.absoluteFill} testID="all-day-space" />
+            </LaneHold>
+            <Animated.View
+              pointerEvents="box-none"
+              style={[styles.strip, { left: stripLeft }, stripStyle]}
+            >
               <Animated.View
                 pointerEvents="none"
                 style={[styles.laneIndicator, { width: columnWidth }, taskDrag.laneIndicatorStyle]}
@@ -662,6 +767,7 @@ export function DayTimeline({
                     events={(byDay.get(iso) ?? []).filter((event) => event.isAllDay)}
                     isTaskReadOnly={isTaskReadOnly}
                     key={iso}
+                    laneDraft={laneDraft}
                     listColorOf={listColorOf}
                     maxChips={maxChips}
                     onBirthdayPress={onBirthdayPress}
@@ -680,6 +786,20 @@ export function DayTimeline({
             </Animated.View>
           </Animated.View>
         </ScrollView>
+        {drawn === null ? null : (
+          // Over the lane as it shows, not in its scrolled content: in a
+          // lane with more rows than fit, the draft takes the last one.
+          <View pointerEvents="none" style={[styles.eventsArea, { left: gutter }]}>
+            <LaneDraftChip
+              columnWidth={columnWidth}
+              compact={compact}
+              days={drawn}
+              firstColumn={buffer}
+              row={Math.min(draftRow, (collapsed ? MAX_ALL_DAY_ROWS : laneRows) - 1)}
+              strip={strip}
+            />
+          </View>
+        )}
       </Animated.View>
 
       <GestureDetector gesture={swipe}>
@@ -689,6 +809,7 @@ export function DayTimeline({
           onScroll={onScroll}
           ref={scrollRef}
           scrollEventThrottle={16}
+          scrollToOverflowEnabled
           style={styles.scroll}
         >
           <View style={{ height: 24 * HOUR_HEIGHT }}>
@@ -697,14 +818,17 @@ export function DayTimeline({
                 {weekendBands('weekend-band')}
               </View>
             )}
-            {Array.from({ length: 24 }, (_, hour) => (
+            {hourRows.map(({ hour, zones }) => (
               <View key={hour} style={[styles.hourRow, { top: hour * HOUR_HEIGHT }]}>
                 {/* The primary hour sits on its line; the other zones hang
                     below it, one line each, in their header's shades. */}
                 <View style={[styles.hourLabels, { width: gutter - 12 }]}>
                   <Text
                     maxFontSizeMultiplier={BOX_FONT_SCALE}
-                    style={[styles.hourLabel, secondaryLabels && { color: zoneColor(colors, 0) }]}
+                    style={[
+                      styles.hourLabel,
+                      secondaryZones.length > 0 && { color: zoneColor(colors, 0) },
+                    ]}
                   >
                     {hour === 0
                       ? ''
@@ -712,18 +836,18 @@ export function DayTimeline({
                           hour: 'numeric',
                         })}
                   </Text>
-                  {secondaryLabels && hour > 0 ? (
+                  {zones ? (
                     <View testID={`hour-secondary-${hour}`}>
-                      {secondaryLabels[hour]!.map((label, zoneIndex) => (
+                      {zones.map(({ label, zone }, zoneIndex) => (
                         <Text
-                          key={secondaryZones[zoneIndex]}
+                          key={zone}
                           maxFontSizeMultiplier={BOX_FONT_SCALE}
                           numberOfLines={1}
                           style={[
                             styles.hourLabelSecondary,
                             { color: zoneColor(colors, zoneIndex + 1) },
                           ]}
-                          testID={`hour-secondary-${hour}-${zoneSlug(secondaryZones[zoneIndex]!)}`}
+                          testID={`hour-secondary-${hour}-${zoneSlug(zone)}`}
                         >
                           {label}
                         </Text>
@@ -748,11 +872,13 @@ export function DayTimeline({
                     taskDrag.gridIndicatorStyle,
                   ]}
                 />
-                {strip.map((day) => {
+                {strip.map((day, columnIndex) => {
                   const iso = day.toString();
                   return (
                     <DayColumn
                       colorOf={colorOf}
+                      columnIndex={columnIndex}
+                      columns={columns}
                       compact={compact}
                       date={day}
                       divided={divided}
@@ -844,7 +970,8 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: 5,
       borderStyle: 'dashed',
       borderWidth: 1.5,
-      height: 22,
+      // As tall as the block the reminder becomes there.
+      height: (TIMED_TASK_LAYOUT_MINUTES / 60) * HOUR_HEIGHT - 2,
       left: 0,
       position: 'absolute',
       top: 0,

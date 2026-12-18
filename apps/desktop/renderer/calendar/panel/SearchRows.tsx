@@ -21,7 +21,7 @@ import { useTint } from '../tint.ts';
 export const ROW_CLASS =
   'flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left outline-none hover:bg-fill';
 
-/** The highlighted row: the fill paired with the focus ring, as a focused row is drawn. */
+/** The highlighted row: the fill paired with a ring in the `focus` grey. The field keeps the keyboard focus, and its ring. */
 export const HIGHLIGHT_CLASS = 'bg-fill ring-2 ring-focus';
 
 /** What a row's button carries besides its content: in Search, its place in the list the keys walk. */

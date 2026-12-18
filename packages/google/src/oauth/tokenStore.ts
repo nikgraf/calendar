@@ -12,7 +12,7 @@ export class TokenStore extends Context.Service<
     readonly remove: (accountId: string) => Effect.Effect<void>;
     readonly set: (accountId: string, tokens: TokenSet) => Effect.Effect<void>;
   }
->()('google/TokenStore') {
+>()('@calendar/google/oauth/tokenStore') {
   /** In-memory implementation for tests, starting with these tokens. */
   static readonly layerMemoryWith = (
     initial: Iterable<readonly [string, TokenSet]>,

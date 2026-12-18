@@ -118,13 +118,16 @@ export const matchCorpus = (
   const skipped: Array<string> = [];
   for (const [position, score] of scores) {
     if (position >= corpus.events.length) {
-      const task = corpus.tasks[position - corpus.events.length]!;
-      if (taskMatchesFilters(task, clean)) {
+      const task = corpus.tasks[position - corpus.events.length];
+      if (task && taskMatchesFilters(task, clean)) {
         tasks.set(task, score);
       }
       continue;
     }
-    const event = corpus.events[position]!;
+    const event = corpus.events[position];
+    if (!event) {
+      continue;
+    }
     if (!corpus.masters.has(event)) {
       if (eventMatchesFilters(event, clean, zone)) {
         events.set(event, score);

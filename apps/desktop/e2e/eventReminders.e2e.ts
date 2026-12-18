@@ -23,10 +23,10 @@ import {
 const HOUR_MS = 60 * 60 * 1000;
 const todayAt = (hour: number): number => localDayAt(0, hour);
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
 
 const event = (fields: { hour: number; id: string; title: string } & Partial<EventRecord>) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-work',
     endUtc: todayAt(fields.hour) + HOUR_MS,
@@ -43,7 +43,7 @@ const event = (fields: { hour: number; id: string; title: string } & Partial<Eve
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -54,7 +54,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#4285f4',
@@ -71,14 +71,14 @@ const seed = {
     event({
       hour: 9,
       id: 'evt-default',
-      reminders: new EventReminders({ overrides: [], useDefault: true }),
+      reminders: EventReminders.make({ overrides: [], useDefault: true }),
       title: 'Planning',
     }),
     event({
       hour: 14,
       id: 'evt-custom',
-      reminders: new EventReminders({
-        overrides: [new ReminderOverride({ method: 'email', minutes: 60 }), popup(30)],
+      reminders: EventReminders.make({
+        overrides: [ReminderOverride.make({ method: 'email', minutes: 60 }), popup(30)],
         useDefault: false,
       }),
       title: 'Review',
@@ -155,7 +155,7 @@ describe('event reminders', () => {
       });
     const stored = (await readEvents(app.userDataDir)).find((entry) => entry.id === 'evt-default');
     expect(stored?.reminders).toEqual(
-      new EventReminders({ overrides: [popup(30)], useDefault: false }),
+      EventReminders.make({ overrides: [popup(30)], useDefault: false }),
     );
 
     // Reopened: the row shows what was saved, and the default is off.

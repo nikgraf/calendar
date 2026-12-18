@@ -35,11 +35,22 @@ import {
   TASKS_KEY,
 } from '@calendar/db/keys';
 import { GoogleCalendarClient, grantsCalendarCreation, TokenStore } from '@calendar/google';
-import { Clock, Context, Duration, Effect, Layer, Schema, Semaphore, Stream } from 'effect';
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Schema,
+  type Scope,
+  Semaphore,
+  Stream,
+} from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SyncEngine } from './engine.ts';
 import {
   appleMirrorDestination,
+  type DestinationRef,
   googleMirrorDestination,
   type MirrorDestination,
 } from './mirrorDestination.ts';
@@ -63,6 +74,7 @@ import {
   updateMirrorLocal,
 } from './mirrorSettings.ts';
 import { loadMirrorItems } from './mirrorSources.ts';
+import { makeTrigger } from './trigger.ts';
 
 /**
  * Keeps every mirror's destination in step with its sources. A run is a
@@ -104,9 +116,10 @@ const WAITING: ReadonlySet<MirrorReason> = new Set<MirrorReason>([
   'unsyncedChanges',
 ]);
 
-export class MirrorCalendarError extends Schema.Error<MirrorCalendarError>(
-  'sync/MirrorCalendarError',
-)({
+export class MirrorCalendarError extends Schema.Error<
+  MirrorCalendarError,
+  { readonly brand: unique symbol }
+>('sync/MirrorCalendarError')({
   message: Schema.String,
   /** 'needsSignIn': the Google account was signed in before the app asked to create calendars. */
   reason: Schema.Literals(['failed', 'needsSignIn']),
@@ -119,7 +132,7 @@ export interface MirrorsShape {
       | { readonly accountId: string; readonly kind: 'google'; readonly title: string }
       | { readonly kind: 'apple'; readonly title: string },
   ) => Effect.Effect<MirrorCalendarRef, MirrorCalendarError>;
-  readonly list: () => Effect.Effect<ReadonlyArray<MirrorView>>;
+  readonly list: Effect.Effect<ReadonlyArray<MirrorView>>;
   /** What a definition would write, saved or not. Reads only. */
   readonly preview: (definition: MirrorDefinition) => Effect.Effect<MirrorPreview>;
   /**
@@ -140,8 +153,11 @@ export interface MirrorsShape {
   readonly save: (definition: MirrorDefinition) => Effect.Effect<MirrorView, MirrorSaveError>;
   /** Switches a mirror on or off on this device; switching it on clears a pause. */
   readonly setEnabled: (id: string, enabled: boolean) => Effect.Effect<void>;
-  /** Starts reacting: to changes, to finished sync passes, and on a slow heartbeat. */
-  readonly start: () => Effect.Effect<void>;
+  /**
+   * Starts reacting, once: to changes, to finished sync passes, and on a
+   * slow heartbeat. They run in the layer's scope and stop when it closes.
+   */
+  readonly start: Effect.Effect<void>;
 }
 
 type Services =
@@ -197,7 +213,12 @@ const blockedStatus = (
   state: WAITING.has(block.reason) ? 'waiting' : 'paused',
 });
 
-const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.gen(function* () {
+/** What `make` needs: the services, and the layer's scope its loops run in. */
+type MakeServices = Reactivity | Scope.Scope | Services;
+
+const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(function* () {
+  // The layer's: the change counter below and the loops `start` forks stop when it closes.
+  const scope = yield* Effect.scope;
   const reactivity = yield* Reactivity;
   const apple: AppleCalendarClientShape = yield* AppleCalendarClient;
   const engine = yield* SyncEngine;
@@ -226,11 +247,12 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
     TASKS_KEY,
     deviceSettingsKey(MIRRORS_KEY),
   ];
-  yield* Effect.forkDetach(
+  yield* Effect.forkIn(
     reactivity.stream(CHANGE_KEYS, Effect.void).pipe(
       Stream.drop(1),
       Stream.runForEach(() => Effect.sync(() => (generation += 1))),
     ),
+    scope,
   );
 
   const destinationOf = (resolved: ResolvedCalendar): Effect.Effect<MirrorDestination> =>
@@ -270,8 +292,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
       const known = clean.get(definition.id);
       if (
         !options.force &&
-        known !== undefined &&
-        known.generation === generation &&
+        known?.generation === generation &&
         known.rev === definition.updatedAt &&
         known.today === window.today &&
         local.status?.state === 'upToDate'
@@ -457,7 +478,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
     Effect.gen(function* () {
       const resolved = yield* resolveMirrorDestination(definition);
       if ('block' in resolved) {
-        return yield* new MirrorSaveError({
+        return yield* MirrorSaveError.make({
           message: `The copies in ${refName(definition.destination)} could not be removed: that calendar is not available on this device.`,
         });
       }
@@ -477,10 +498,10 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         }
         const batch = mine
           .slice(0, WRITES_PER_PLAN)
-          .map((actual): MirrorOp<unknown> => ({ actual, kind: 'delete' }));
+          .map((actual): MirrorOp<DestinationRef> => ({ actual, kind: 'delete' }));
         const result = yield* destination.apply(batch, stamp, Number.MAX_SAFE_INTEGER);
         if (result.applied === 0) {
-          return yield* new MirrorSaveError({
+          return yield* MirrorSaveError.make({
             message: 'The copies could not be removed right now. Try again in a moment.',
           });
         }
@@ -496,7 +517,50 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
     }));
   });
 
-  const kick = Effect.forkDetach(run());
+  // A request for a pass: one runs at a time and one more waits, however
+  // many switches, saves and starts ask meanwhile.
+  const { request: kick } = yield* makeTrigger('mirrors pass', run());
+
+  // Cached: a second call joins the first and starts nothing more.
+  const start: Effect.Effect<void> = yield* Effect.cached(
+    Effect.gen(function* () {
+      // Something a mirror reads changed: sources, calendars, accounts, a definition.
+      const changed = reactivity.stream(CHANGE_KEYS, Effect.void).pipe(
+        Stream.drop(1),
+        Stream.debounce(CHANGE_DEBOUNCE),
+        Stream.runForEach(() => run()),
+      );
+      // A sync pass finished: nothing may have changed, but a mirror
+      // that was waiting for fresh data can go now.
+      const synced = reactivity.stream([SYNC_STATE_KEY], Effect.void).pipe(
+        Stream.drop(1),
+        Stream.debounce(CHANGE_DEBOUNCE),
+        Stream.runForEach(() => run()),
+      );
+      // The heartbeat covers what no key reports — above all the day
+      // turning over in a mirror's zone, which moves every open task.
+      const heartbeat = Effect.forever(
+        Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis;
+          const zones = (yield* readMirrors).map((mirror) => mirror.timeZone);
+          const untilMidnight = Math.min(
+            HEARTBEAT_MS,
+            ...zones.map((zone) => msUntilNextMidnight(zone, now) + 2000),
+          );
+          yield* Effect.sleep(Duration.millis(untilMidnight));
+          generation += 1;
+          yield* run();
+        }).pipe(
+          Effect.provide(context),
+          Effect.catchCause(() => Effect.sleep(Duration.millis(HEARTBEAT_MS))),
+        ),
+      );
+      yield* Effect.forkIn(changed, scope);
+      yield* Effect.forkIn(synced, scope);
+      yield* Effect.forkIn(heartbeat, scope);
+      yield* kick;
+    }),
+  );
 
   const service: MirrorsShape = {
     createCalendar: (target) =>
@@ -505,7 +569,7 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
           const created = yield* apple.createCalendar({ title: target.title });
           // The calendar list is mirrored into SQLite; the next line of
           // the editor picks the row, so it has to be there.
-          yield* engine.syncAll();
+          yield* engine.syncAll;
           return {
             kind: 'apple' as const,
             source: created.sourceTitle || APPLE_DEFAULT_SOURCE,
@@ -513,15 +577,15 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
           };
         }
         const account = yield* (yield* AccountRepo).get(target.accountId);
-        if (account === undefined || account.provider !== 'google' || account.status !== 'ok') {
-          return yield* new MirrorCalendarError({
+        if (account?.provider !== 'google' || account.status !== 'ok') {
+          return yield* MirrorCalendarError.make({
             message: 'Sign in to this Google account first.',
             reason: 'needsSignIn',
           });
         }
         const tokens = yield* tokenStore.get(account.id);
         if (tokens !== null && !grantsCalendarCreation(tokens.scopes)) {
-          return yield* new MirrorCalendarError({
+          return yield* MirrorCalendarError.make({
             message: `${account.email} was signed in before Solunivo could create calendars. Sign in again to allow it.`,
             reason: 'needsSignIn',
           });
@@ -531,14 +595,14 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
           .pipe(
             Effect.catchTag('InsufficientScopeError', () =>
               Effect.fail(
-                new MirrorCalendarError({
+                MirrorCalendarError.make({
                   message: `${account.email} was signed in before Solunivo could create calendars. Sign in again to allow it.`,
                   reason: 'needsSignIn',
                 }),
               ),
             ),
           );
-        yield* engine.syncAll();
+        yield* engine.syncAll;
         return {
           calendarId: created.id,
           email: account.email,
@@ -549,10 +613,10 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         Effect.provide(context),
         Effect.catchIf(
           (error): error is Exclude<typeof error, MirrorCalendarError> =>
-            !(error instanceof MirrorCalendarError),
+            !Schema.is(MirrorCalendarError)(error),
           (error) =>
             Effect.fail(
-              new MirrorCalendarError({
+              MirrorCalendarError.make({
                 message:
                   'message' in error && typeof error.message === 'string'
                     ? error.message
@@ -563,11 +627,10 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         ),
       ),
 
-    list: () =>
-      views.pipe(
-        Effect.provide(context),
-        Effect.orElseSucceed(() => []),
-      ),
+    list: views.pipe(
+      Effect.provide(context),
+      Effect.orElseSucceed(() => []),
+    ),
 
     preview: (definition) =>
       Effect.gen(function* () {
@@ -623,10 +686,10 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
           Effect.provide(context),
           Effect.catchIf(
             (error): error is Exclude<typeof error, MirrorSaveError> =>
-              !(error instanceof MirrorSaveError),
+              !Schema.is(MirrorSaveError)(error),
             () =>
               Effect.fail(
-                new MirrorSaveError({
+                MirrorSaveError.make({
                   message: 'The copies could not be removed right now. Try again in a moment.',
                 }),
               ),
@@ -646,7 +709,8 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         ) {
           yield* gate.withPermits(1)(removeCopiesOf(previous));
         }
-        const saved = yield* saveMirror(definition, yield* Clock.currentTimeMillis);
+        const savedAt = yield* Clock.currentTimeMillis;
+        const saved = yield* saveMirror(definition, savedAt);
         // A mirror made here runs here; one that arrives by import stays
         // off until it is switched on.
         const local = yield* updateMirrorLocal(saved.id, (current) =>
@@ -658,8 +722,8 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         Effect.provide(context),
         Effect.catchIf(
           (error): error is Exclude<typeof error, MirrorSaveError> =>
-            !(error instanceof MirrorSaveError),
-          (error) => Effect.fail(new MirrorSaveError({ message: String(error) })),
+            !Schema.is(MirrorSaveError)(error),
+          (error) => Effect.fail(MirrorSaveError.make({ message: String(error) })),
         ),
       ),
 
@@ -675,49 +739,12 @@ const make: Effect.Effect<MirrorsShape, never, Reactivity | Services> = Effect.g
         }
       }).pipe(Effect.provide(context), Effect.ignore),
 
-    start: () =>
-      Effect.gen(function* () {
-        // Something a mirror reads changed: sources, calendars, accounts, a definition.
-        const changed = reactivity.stream(CHANGE_KEYS, Effect.void).pipe(
-          Stream.drop(1),
-          Stream.debounce(CHANGE_DEBOUNCE),
-          Stream.runForEach(() => run()),
-        );
-        // A sync pass finished: nothing may have changed, but a mirror
-        // that was waiting for fresh data can go now.
-        const synced = reactivity.stream([SYNC_STATE_KEY], Effect.void).pipe(
-          Stream.drop(1),
-          Stream.debounce(CHANGE_DEBOUNCE),
-          Stream.runForEach(() => run()),
-        );
-        // The heartbeat covers what no key reports — above all the day
-        // turning over in a mirror's zone, which moves every open task.
-        const heartbeat = Effect.forever(
-          Effect.gen(function* () {
-            const now = yield* Clock.currentTimeMillis;
-            const zones = (yield* readMirrors).map((mirror) => mirror.timeZone);
-            const untilMidnight = Math.min(
-              HEARTBEAT_MS,
-              ...zones.map((zone) => msUntilNextMidnight(zone, now) + 2000),
-            );
-            yield* Effect.sleep(Duration.millis(untilMidnight));
-            generation += 1;
-            yield* run();
-          }).pipe(
-            Effect.provide(context),
-            Effect.catchCause(() => Effect.sleep(Duration.millis(HEARTBEAT_MS))),
-          ),
-        );
-        yield* Effect.forkDetach(changed);
-        yield* Effect.forkDetach(synced);
-        yield* Effect.forkDetach(heartbeat);
-        yield* kick;
-      }),
+    start,
   };
   return service;
 });
 
-export class Mirrors extends Context.Service<Mirrors, MirrorsShape>()('sync/Mirrors') {
+export class Mirrors extends Context.Service<Mirrors, MirrorsShape>()('@calendar/sync/mirrors') {
   static readonly layer: Layer.Layer<Mirrors, never, Reactivity | Services> =
     Layer.effect(Mirrors)(make);
 }

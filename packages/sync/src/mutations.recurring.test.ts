@@ -7,7 +7,9 @@ import {
   CalendarInfo,
   EventRecord,
   GeoLocation,
+  googleInstanceId,
   plainDateToUtcMs,
+  Temporal,
 } from '@calendar/core';
 import {
   AccountRepo,
@@ -39,10 +41,10 @@ import { EventMutations } from './mutations.ts';
 import { drawsFrom } from './splitSeries.ts';
 
 // Deletes fail transiently so queued ops stay observable: enqueueAndKick
-// forks the drain, and a delete that succeeds could be removed before the
+// kicks the drain, and a delete that succeeds could be removed before the
 // test lists the queue.
 const stubClient: GoogleCalendarClientShape = {
-  deleteEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+  deleteEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
   getColors: () => Effect.succeed({ calendar: {} }),
   getEvent: () => Effect.die('unexpected get'),
   insertCalendar: () => Effect.die('not used'),
@@ -69,7 +71,7 @@ const seedAccounts = Effect.gen(function* () {
   const accounts = yield* AccountRepo;
   for (const id of ['acc-1', 'acc-2']) {
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: `${id}@example.com`,
@@ -97,7 +99,7 @@ const testLayerWith = (client: GoogleCalendarClientShape) =>
 
 const testLayer = testLayerWith(stubClient);
 
-const master = new EventRecord({
+const master = EventRecord.make({
   accountId: 'acc-1',
   calendarId: 'cal-1',
   endUtc: Date.parse('2026-07-01T10:00:00Z'),
@@ -128,7 +130,7 @@ const target = {
 const seedMaster = Effect.gen(function* () {
   const calendars = yield* CalendarRepo;
   yield* calendars.upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
@@ -152,7 +154,7 @@ const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
 const listOps = Effect.gen(function* () {
-  return yield* (yield* PendingOpRepo).listAll();
+  return yield* (yield* PendingOpRepo).listAll;
 });
 
 const rowOf = (id: string) =>
@@ -254,7 +256,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const mutations = yield* EventMutations;
       yield* mutations.deleteRecurring({ ...target, scope: 'instance' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       // 410: already deleted there (an earlier attempt landed, its
       // response lost). The tombstone is what keeps the occurrence away.
       expect(yield* listOps).toEqual([]);
@@ -264,7 +266,7 @@ describe('EventMutations recurring scopes', () => {
       Effect.provide(
         testLayerWith({
           ...stubClient,
-          deleteEvent: () => Effect.fail(new SyncTokenExpiredError({ calendarId: 'cal-1' })),
+          deleteEvent: () => Effect.fail(SyncTokenExpiredError.make({ calendarId: 'cal-1' })),
         }),
       ),
     ),
@@ -274,16 +276,16 @@ describe('EventMutations recurring scopes', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       const events = yield* EventRepo;
-      const masterWithGuests = new EventRecord({
+      const masterWithGuests = EventRecord.make({
         ...master,
-        attendees: [new Attendee({ email: 'guest@example.com', responseStatus: 'tentative' })],
+        attendees: [Attendee.make({ email: 'guest@example.com', responseStatus: 'tentative' })],
       });
       yield* events.upsertMany([
         masterWithGuests,
         // An existing override where the guest already declined this one.
-        new EventRecord({
+        EventRecord.make({
           ...masterWithGuests,
-          attendees: [new Attendee({ email: 'guest@example.com', responseStatus: 'declined' })],
+          attendees: [Attendee.make({ email: 'guest@example.com', responseStatus: 'declined' })],
           etag: '"o-1"',
           id: instanceId,
           originalStartUtc: target.originalStartUtc,
@@ -345,7 +347,7 @@ describe('EventMutations recurring scopes', () => {
       const events = yield* EventRepo;
       // 09:00:30 daily, as another client may have written it.
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           endUtc: master.endUtc + 30_000,
           startUtc: master.startUtc + 30_000,
@@ -372,7 +374,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       const mutations = yield* EventMutations;
-      const geo = new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' });
+      const geo = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Stephansplatz 3, Wien' });
 
       yield* mutations.updateRecurring({
         ...target,
@@ -534,7 +536,7 @@ describe('EventMutations recurring scopes', () => {
         const events = yield* EventRepo;
         const startUtc = Date.parse(start);
         yield* events.upsertMany([
-          new EventRecord({
+          EventRecord.make({
             ...master,
             endUtc: startUtc + 1_800_000,
             startTimeZone: 'America/Los_Angeles',
@@ -637,7 +639,7 @@ describe('EventMutations recurring scopes', () => {
       const events = yield* EventRepo;
       // July 1 (DTSTART), July 4 and July 8: explicit dates, no rule.
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           recurrence: ['RDATE:20260704T090000Z,20260708T090000Z'],
         }),
@@ -674,7 +676,7 @@ describe('EventMutations recurring scopes', () => {
             const events = yield* EventRepo;
             const start = Date.parse(`2026-07-06T${allDay ? '00' : '09'}:00:00Z`);
             const split = start + 86_400_000;
-            const record = new EventRecord({
+            const record = EventRecord.make({
               ...master,
               ...(allDay ? { endDate: '2026-07-07', startDate: '2026-07-06' } : {}),
               endUtc: start + (allDay ? 86_400_000 : 3_600_000),
@@ -713,7 +715,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           recurrence: ['RRULE:FREQ=DAILY;COUNT=10', 'RDATE:20260704T140000Z'],
         }),
@@ -758,7 +760,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({ ...master, recurrence: ['RDATE:20260702T090000Z,20260704T090000Z'] }),
+        EventRecord.make({ ...master, recurrence: ['RDATE:20260702T090000Z,20260704T090000Z'] }),
       ]);
       const mutations = yield* EventMutations;
       yield* mutations.updateRecurring({
@@ -785,7 +787,7 @@ describe('EventMutations recurring scopes', () => {
       const events = yield* EventRepo;
       // A synced override on the July 5 occurrence — beyond the split.
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           endUtc: Date.parse('2026-07-05T13:00:00Z'),
           etag: '"o-1"',
@@ -818,7 +820,7 @@ describe('EventMutations recurring scopes', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           etag: '"o-1"',
           id: instanceId,
@@ -845,7 +847,7 @@ describe('EventMutations recurring scopes', () => {
 
 describe('what a save for all events takes from the changed occurrences', () => {
   const HOUR = 3_600_000;
-  const edited = new EventRecord({
+  const edited = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -856,7 +858,7 @@ describe('what a save for all events takes from the changed occurrences', () => 
     title: 'Daily (moved)',
   });
   const deletedAt = occurrence + 2 * 24 * HOUR;
-  const deleted = new EventRecord({
+  const deleted = EventRecord.make({
     ...master,
     etag: '"o-2"',
     id: 'master1_20260706T090000Z',
@@ -973,7 +975,7 @@ describe('what a save for all events takes from the changed occurrences', () => 
 
 describe('a discard that asks Google while the user goes on', () => {
   const HOUR = 3_600_000;
-  const moved = new EventRecord({
+  const moved = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -1014,7 +1016,7 @@ describe('a discard that asks Google while the user goes on', () => {
           ...series,
           changes: { endUtc: master.endUtc + HOUR, startUtc: master.startUtc + HOUR },
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const [retime] = yield* listOps;
         expect(retime?.attempts).toBeGreaterThan(0);
         const discard = yield* Effect.forkChild(mutations.discardPendingOp(retime!.id));
@@ -1096,13 +1098,13 @@ describe('an occurrence edited again while its first edit is out', () => {
           const edit = (changes: { endUtc?: number; startUtc?: number; title?: string }) =>
             mutations.updateRecurring({ ...target, changes, scope: 'instance' });
           yield* edit(firstEdit);
-          const drain = yield* Effect.forkChild(mutations.processPendingOps());
+          const drain = yield* Effect.forkChild(mutations.processPendingOps);
           yield* Deferred.await(sent);
           yield* edit(secondEdit);
           yield* Deferred.succeed(answer, undefined);
           yield* Fiber.join(drain);
           // Not parked: the second edit goes out too, and is what stays.
-          yield* mutations.processPendingOps();
+          yield* mutations.processPendingOps;
           expect((yield* listOps).map((op) => [op.kind, op.conflictAt])).toEqual([]);
           expect(writes).toBe(2);
           const row = yield* rowOf(instanceId);
@@ -1118,7 +1120,7 @@ describe('an occurrence edited again while its first edit is out', () => {
 });
 
 describe('discarding a change of a series', () => {
-  const override = new EventRecord({
+  const override = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -1169,11 +1171,15 @@ describe('discarding a change of a series', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       const events = yield* EventRepo;
-      const invited = new EventRecord({
+      const invited = EventRecord.make({
         ...override,
         attendees: [
-          new Attendee({ email: 'acc-1@example.com', isSelf: true, responseStatus: 'needsAction' }),
-          new Attendee({
+          Attendee.make({
+            email: 'acc-1@example.com',
+            isSelf: true,
+            responseStatus: 'needsAction',
+          }),
+          Attendee.make({
             email: 'host@example.com',
             isOrganizer: true,
             responseStatus: 'accepted',
@@ -1198,7 +1204,7 @@ describe('discarding a change of a series', () => {
       expect(row?.status).toBe('cancelled');
       expect(row?.syncStatus).toBe('pending');
       // The delete still owns it: a pull's copy of the exception stays out.
-      yield* events.upsertMany([new EventRecord({ ...invited, etag: '"o-2"' })], { mode: 'pull' });
+      yield* events.upsertMany([EventRecord.make({ ...invited, etag: '"o-2"' })], { mode: 'pull' });
       expect((yield* rowOf(instanceId))?.status).toBe('cancelled');
     }).pipe(Effect.provide(testLayer)),
   );
@@ -1266,7 +1272,7 @@ describe('discarding a change of a series', () => {
         // An incremental pull re-sent the master (changed on Google) but
         // not its unchanged exception.
         yield* events.upsertMany([
-          new EventRecord({ ...master, etag: '"m-2"', title: 'Daily (Google)' }),
+          EventRecord.make({ ...master, etag: '"m-2"', title: 'Daily (Google)' }),
         ]);
         const [op] = yield* listOps;
 
@@ -1351,15 +1357,15 @@ describe('discarding a change of a series', () => {
 
   it.effect('an RSVP that lands on an occurrence keeps the override its queued edit made', () =>
     Effect.gen(function* () {
-      const invitedMaster = new EventRecord({
+      const invitedMaster = EventRecord.make({
         ...master,
         attendees: [
-          new Attendee({
+          Attendee.make({
             email: 'organizer@example.com',
             isOrganizer: true,
             responseStatus: 'accepted',
           }),
-          new Attendee({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
+          Attendee.make({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
         ],
       });
       yield* seedMaster;
@@ -1377,7 +1383,7 @@ describe('discarding a change of a series', () => {
         eventId: instanceId,
         response: 'accepted',
       });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const [edit] = yield* listOps;
       expect(edit?.kind).toBe('update');
       // What Google acknowledged is what the edit replaces now, no longer "nothing".
@@ -1405,7 +1411,7 @@ describe('discarding a change of a series', () => {
                   status: 'confirmed',
                   summary: 'Daily',
                 })
-              : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+              : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         }),
       ),
     ),
@@ -1429,7 +1435,7 @@ describe('discarding a change of a series', () => {
           scope: 'instance',
         });
         // Only the series patch lands; the occurrence edit stays offline.
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const [edit] = yield* listOps;
         expect(edit?.eventId).toBe(instanceId);
         // Google carried the rename onto the exception: that is what the edit replaces now.
@@ -1455,7 +1461,7 @@ describe('discarding a change of a series', () => {
                     status: 'confirmed',
                     summary: typeof event.summary === 'string' ? event.summary : 'Daily',
                   })
-                : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+                : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
           }),
         ),
       ),
@@ -1465,15 +1471,15 @@ describe('discarding a change of a series', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       yield* (yield* EventRepo).upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...master,
           attendees: [
-            new Attendee({
+            Attendee.make({
               email: 'organizer@example.com',
               isOrganizer: true,
               responseStatus: 'accepted',
             }),
-            new Attendee({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
+            Attendee.make({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
           ],
         }),
       ]);
@@ -1507,15 +1513,15 @@ describe('discarding a change of a series', () => {
         yield* seedMaster;
         const events = yield* EventRepo;
         yield* events.upsertMany([
-          new EventRecord({
+          EventRecord.make({
             ...override,
             attendees: [
-              new Attendee({
+              Attendee.make({
                 email: 'organizer@example.com',
                 isOrganizer: true,
                 responseStatus: 'accepted',
               }),
-              new Attendee({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'acc-1@example.com', responseStatus: 'needsAction' }),
             ],
           }),
         ]);
@@ -1588,7 +1594,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
   // Cancelled on Google: the series delete took its tombstone along, and
   // an incremental pull re-sent only the master, which changed. Dropped
   // with the delete, the tombstone was gone for good and July 4 showed.
-  const cancelled = new EventRecord({
+  const cancelled = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -1607,7 +1613,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
       expect(yield* rowOf(instanceId)).toBeNull();
       yield* events.upsertMany([copy], { mode: 'pull' });
     });
-  const pulled = new EventRecord({ ...master, etag: '"m-2"', title: 'Daily (Google)' });
+  const pulled = EventRecord.make({ ...master, etag: '"m-2"', title: 'Daily (Google)' });
 
   it.effect('a series edit brings back the exceptions the delete took', () =>
     Effect.gen(function* () {
@@ -1627,15 +1633,15 @@ describe('keeping a series a pull put back while its delete waits', () => {
   it.effect('so does an answer', () =>
     Effect.gen(function* () {
       yield* deleteThenPull(
-        new EventRecord({
+        EventRecord.make({
           ...pulled,
           attendees: [
-            new Attendee({
+            Attendee.make({
               email: 'acc-1@example.com',
               isSelf: true,
               responseStatus: 'needsAction',
             }),
-            new Attendee({
+            Attendee.make({
               email: 'host@example.com',
               isOrganizer: true,
               responseStatus: 'accepted',
@@ -1713,7 +1719,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
     Effect.gen(function* () {
       yield* deleteThenPull(pulled);
       yield* (yield* CalendarRepo).upsertMany([
-        new CalendarInfo({
+        CalendarInfo.make({
           accessRole: 'owner',
           accountId: 'acc-1',
           colorHex: '#3b82f6',
@@ -1740,7 +1746,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
 
   describe('one occurrence of it, changed meanwhile', () => {
     // An exception on Google: two hours later, under its own title.
-    const moved = new EventRecord({
+    const moved = EventRecord.make({
       ...cancelled,
       endUtc: Date.parse('2026-07-04T12:00:00Z'),
       startUtc: Date.parse('2026-07-04T11:00:00Z'),
@@ -1753,7 +1759,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
       deleteEvent: ({ eventId }) =>
         eventId === instanceId
           ? Effect.void
-          : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
     const seriesDelete = Effect.map(listOps, (ops) => ops.find((op) => op.eventId === 'master1'));
 
@@ -1766,7 +1772,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
         expect((yield* listOps).map((op) => op.eventId)).toEqual([instanceId]);
         expect((yield* rowOf(instanceId))?.status).toBe('cancelled');
 
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(yield* listOps).toEqual([]);
         expect((yield* rowOf(instanceId))?.status).toBe('cancelled');
       }).pipe(noYield, Effect.provide(occurrenceLands)),
@@ -1777,7 +1783,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
         yield* deleteThenPull(pulled, moved);
         const mutations = yield* EventMutations;
         yield* mutations.deleteRecurring({ ...target, scope: 'instance' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect((yield* listOps).map((op) => op.eventId)).toEqual(['master1']);
 
         yield* mutations.discardPendingOp((yield* seriesDelete)!.id);
@@ -1835,7 +1841,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
         expect((yield* rowOf(instanceId))?.syncStatus).toBe('synced');
 
         // Without its master the exception would show as an event of its own.
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         expect(yield* listOps).toEqual([]);
         expect(yield* rowOf('master1')).toBeNull();
         expect(yield* rowOf(instanceId)).toBeNull();
@@ -1851,8 +1857,8 @@ describe('keeping a series a pull put back while its delete waits', () => {
       deleteEvent: ({ eventId }) =>
         eventId === 'master1'
           ? Effect.void
-          : Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
-      patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          : Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
+      patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
     });
 
     it.effect('a discard after the series delete landed puts nothing back', () =>
@@ -1860,7 +1866,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
         yield* deleteThenPull(pulled, moved);
         const mutations = yield* EventMutations;
         yield* mutations.deleteRecurring({ ...target, scope: 'instance' });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const [remove] = yield* listOps;
         expect(remove?.eventId).toBe(instanceId);
 
@@ -1879,7 +1885,7 @@ describe('keeping a series a pull put back while its delete waits', () => {
           changes: { location: 'Room 4' },
           scope: 'instance',
         });
-        yield* mutations.processPendingOps();
+        yield* mutations.processPendingOps;
         const [edit] = yield* listOps;
         expect(edit?.eventId).toBe(instanceId);
 
@@ -1917,11 +1923,11 @@ describe('an exception of a series whose delete waits', () => {
     );
   });
   // July 4 moved to 11:00, and an invitation the user answers.
-  const invited = new EventRecord({
+  const invited = EventRecord.make({
     ...master,
     attendees: [
-      new Attendee({ email: 'acc-1@example.com', isSelf: true, responseStatus: 'needsAction' }),
-      new Attendee({ email: 'host@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+      Attendee.make({ email: 'acc-1@example.com', isSelf: true, responseStatus: 'needsAction' }),
+      Attendee.make({ email: 'host@example.com', isOrganizer: true, responseStatus: 'accepted' }),
     ],
     endUtc: Date.parse('2026-07-04T12:00:00Z'),
     etag: '"o-1"',
@@ -1962,7 +1968,7 @@ describe('an exception of a series whose delete waits', () => {
       });
       // The answer survives the series delete and lands while it waits.
       yield* mutations.deleteRecurring({ ...target, scope: 'series' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const [remove] = yield* listOps;
       expect(remove?.kind).toBe('delete');
       // Written back, the exception showed as an event without its series.
@@ -2006,7 +2012,7 @@ describe('an exception of a series whose delete waits', () => {
       Effect.provide(
         testLayerWith({
           ...stubClient,
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         }),
       ),
     ),
@@ -2026,15 +2032,15 @@ describe('an exception of a series whose delete waits', () => {
       yield* mutations.deleteRecurring({ ...target, scope: 'instance' });
       // A pull leaves the tombstone: Google's copy, accepted on another
       // device, is what the occurrence delete puts back now.
-      const google = new EventRecord({
+      const google = EventRecord.make({
         ...invited,
         attendees: invited.attendees?.map((guest) =>
-          guest.isSelf ? new Attendee({ ...guest, responseStatus: 'accepted' }) : guest,
+          guest.isSelf ? Attendee.make({ ...guest, responseStatus: 'accepted' }) : guest,
         ),
         etag: '"o-2"',
       });
       const queue = yield* PendingOpRepo;
-      const waiting = (yield* queue.listAll()).find((op) => op.kind === 'delete');
+      const waiting = (yield* queue.listAll).find((op) => op.kind === 'delete');
       yield* queue.setBefore(waiting!.id, google);
       yield* mutations.deleteRecurring({ ...target, scope: 'series' });
 
@@ -2049,7 +2055,7 @@ describe('an exception of a series whose delete waits', () => {
       Effect.provide(
         testLayerWith({
           ...stubClient,
-          patchEvent: () => Effect.fail(new ApiUnavailableError({ cause: 'offline' })),
+          patchEvent: () => Effect.fail(ApiUnavailableError.make({ cause: 'offline' })),
         }),
       ),
     ),
@@ -2059,7 +2065,7 @@ describe('an exception of a series whose delete waits', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       // July 6 cancelled on Google.
-      const cancelled = new EventRecord({
+      const cancelled = EventRecord.make({
         ...invited,
         attendees: undefined,
         id: 'master1_20260706T090000Z',
@@ -2071,7 +2077,7 @@ describe('an exception of a series whose delete waits', () => {
       yield* (yield* EventRepo).upsertMany([invited, cancelled]);
       const mutations = yield* EventMutations;
       yield* mutations.deleteRecurring({ ...target, scope: 'series' });
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const [parked] = yield* listOps;
       expect(parked?.conflictAt).toBeDefined();
 
@@ -2095,7 +2101,7 @@ describe('an exception of a series whose delete waits', () => {
           ...stubClient,
           // Renamed on Google since: the delete parks.
           deleteEvent: ({ calendarId, eventId }) =>
-            Effect.fail(new ConflictError({ calendarId, eventId })),
+            Effect.fail(ConflictError.make({ calendarId, eventId })),
           getEvent: () =>
             Effect.succeed({
               end: { dateTime: '2026-07-01T10:00:00Z', timeZone: 'UTC' },
@@ -2112,7 +2118,14 @@ describe('an exception of a series whose delete waits', () => {
   );
 });
 
-describe('EventMutations: a series keeps its kind', () => {
+/** 00:30 in Tokyo on `day`: the day before in UTC. */
+const tokyo = (day: string): number =>
+  Temporal.PlainDate.from(day).toZonedDateTime({
+    plainTime: Temporal.PlainTime.from('00:30'),
+    timeZone: 'Asia/Tokyo',
+  }).epochMilliseconds;
+
+describe('EventMutations: switching a series between timed and all-day', () => {
   /** The July 4 occurrence as the editor sends it after the all-day switch. */
   const allDayTimes = {
     endDate: '2026-07-05',
@@ -2122,19 +2135,296 @@ describe('EventMutations: a series keeps its kind', () => {
     startUtc: plainDateToUtcMs('2026-07-04'),
   };
 
-  it.effect('refuses to switch an occurrence or the series between timed and all-day', () =>
+  it.effect('switches one occurrence: its exception keeps the timed slot’s id', () =>
     Effect.gen(function* () {
       yield* seedMaster;
+      yield* (yield* EventMutations).updateRecurring({
+        ...target,
+        changes: allDayTimes,
+        scope: 'instance',
+      });
+      const exception = yield* rowOf(instanceId);
+      expect(exception).toMatchObject({
+        endDate: '2026-07-05',
+        isAllDay: true,
+        originalStartUtc: occurrence,
+        recurringEventId: 'master1',
+        startDate: '2026-07-04',
+      });
+      expect(yield* rowOf('master1')).toEqual(master);
+      const ops = yield* listOps;
+      expect(ops.map((op) => `${op.kind}:${op.eventId}`)).toEqual([`update:${instanceId}`]);
+      expect(ops[0]!.payload?.isAllDay).toBe(true);
+
+      // And back: a timed exception carries no dates.
+      yield* (yield* EventMutations).updateRecurring({
+        ...target,
+        changes: {
+          endUtc: Date.parse('2026-07-04T15:00:00Z'),
+          isAllDay: false,
+          startTimeZone: 'UTC',
+          startUtc: Date.parse('2026-07-04T14:00:00Z'),
+        },
+        scope: 'instance',
+      });
+      expect(yield* rowOf(instanceId)).toMatchObject({
+        endDate: undefined,
+        isAllDay: false,
+        startDate: undefined,
+        startUtc: Date.parse('2026-07-04T14:00:00Z'),
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('switches the series on its own days and drops every exception', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      const events = yield* EventRepo;
+      // A series at midnight UTC: its July 3 slot is the same instant as
+      // the all-day July 3, and Google still cancels the exception.
+      const midnight = EventRecord.make({
+        ...master,
+        endUtc: Date.parse('2026-07-01T01:00:00Z'),
+        id: 'mid1',
+        recurrence: ['RRULE:FREQ=DAILY;UNTIL=20260710T235959Z'],
+        startUtc: Date.parse('2026-07-01T00:00:00Z'),
+      });
+      const renamed = EventRecord.make({
+        ...midnight,
+        endUtc: Date.parse('2026-07-03T01:00:00Z'),
+        etag: '"e-1"',
+        id: 'mid1_20260703T000000Z',
+        originalStartUtc: Date.parse('2026-07-03T00:00:00Z'),
+        recurrence: undefined,
+        recurringEventId: 'mid1',
+        startUtc: Date.parse('2026-07-03T00:00:00Z'),
+        title: 'Renamed',
+      });
+      yield* events.upsertMany([midnight, renamed]);
+      yield* (yield* EventMutations).updateRecurring({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: allDayTimes,
+        masterId: 'mid1',
+        originalStartUtc: Date.parse('2026-07-04T00:00:00Z'),
+        scope: 'series',
+      });
+      expect(yield* rowOf('mid1')).toMatchObject({
+        endDate: '2026-07-02',
+        isAllDay: true,
+        recurrence: ['RRULE:FREQ=DAILY;UNTIL=20260710'],
+        startDate: '2026-07-01',
+        startTimeZone: undefined,
+        startUtc: plainDateToUtcMs('2026-07-01'),
+      });
+      expect(yield* events.listOverrides('acc-1', 'cal-1', 'mid1')).toEqual([]);
+      const [op] = yield* listOps;
+      expect(op).toMatchObject({ dropsFrom: 0, eventId: 'mid1', kind: 'update' });
+      expect(op!.beforeOverrides?.map((copy) => copy.id)).toEqual(['mid1_20260703T000000Z']);
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('turns an all-day series timed at the picked time, its end on its last day', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      const events = yield* EventRepo;
+      yield* events.upsertMany([
+        EventRecord.make({
+          ...master,
+          endDate: '2026-07-02',
+          endUtc: plainDateToUtcMs('2026-07-02'),
+          id: 'allday1',
+          isAllDay: true,
+          recurrence: ['RRULE:FREQ=DAILY;UNTIL=20260710'],
+          startDate: '2026-07-01',
+          startTimeZone: undefined,
+          startUtc: plainDateToUtcMs('2026-07-01'),
+        }),
+      ]);
+      // 20:00–21:00 in Los Angeles on July 4 (03:00Z the next day).
+      yield* (yield* EventMutations).updateRecurring({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: {
+          endUtc: Date.parse('2026-07-05T04:00:00Z'),
+          isAllDay: false,
+          startTimeZone: 'America/Los_Angeles',
+          startUtc: Date.parse('2026-07-05T03:00:00Z'),
+        },
+        masterId: 'allday1',
+        originalStartUtc: plainDateToUtcMs('2026-07-04'),
+        scope: 'series',
+      });
+      expect(yield* rowOf('allday1')).toMatchObject({
+        endDate: undefined,
+        endUtc: Date.parse('2026-07-02T04:00:00Z'),
+        isAllDay: false,
+        // July 10's evening occurrence is still before the bound.
+        recurrence: ['RRULE:FREQ=DAILY;UNTIL=20260711T065959Z'],
+        startDate: undefined,
+        startTimeZone: 'America/Los_Angeles',
+        startUtc: Date.parse('2026-07-02T03:00:00Z'),
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('asks about the exceptions a switch drops on the days either side of UTC', () =>
+    // A weekly series names one weekday: the question must find an
+    // exception's day in the zone its slot was drawn in, not in the
+    // switched series' frame, where it can fall on the day before.
+    Effect.gen(function* () {
+      const HOUR = 3_600_000;
+      yield* seedMaster;
+      const events = yield* EventRepo;
+      // Wednesdays, all-day: July 8 renamed, July 15 deleted.
+      const wednesdays = EventRecord.make({
+        ...master,
+        endDate: '2026-07-02',
+        endUtc: plainDateToUtcMs('2026-07-02'),
+        id: 'wed1',
+        isAllDay: true,
+        recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=6'],
+        startDate: '2026-07-01',
+        startTimeZone: undefined,
+        startUtc: plainDateToUtcMs('2026-07-01'),
+      });
+      const allDayException = (day: string, fields: Partial<EventRecord>) =>
+        EventRecord.make({
+          ...wednesdays,
+          ...fields,
+          endDate: Temporal.PlainDate.from(day).add({ days: 1 }).toString(),
+          endUtc: plainDateToUtcMs(Temporal.PlainDate.from(day).add({ days: 1 }).toString()),
+          id: googleInstanceId('wed1', plainDateToUtcMs(day), true),
+          originalStartUtc: plainDateToUtcMs(day),
+          recurrence: undefined,
+          recurringEventId: 'wed1',
+          startDate: day,
+          startUtc: plainDateToUtcMs(day),
+        });
+      // Wednesdays at 00:30 in Tokyo, timed (Tuesday in UTC).
+      const early = EventRecord.make({
+        ...master,
+        endUtc: tokyo('2026-07-01') + HOUR,
+        id: 'tok1',
+        recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=6'],
+        startTimeZone: 'Asia/Tokyo',
+        startUtc: tokyo('2026-07-01'),
+      });
+      const timedException = (day: string, fields: Partial<EventRecord>) =>
+        EventRecord.make({
+          ...early,
+          ...fields,
+          endUtc: tokyo(day) + HOUR,
+          id: googleInstanceId('tok1', tokyo(day), false),
+          originalStartUtc: tokyo(day),
+          recurrence: undefined,
+          recurringEventId: 'tok1',
+          startUtc: tokyo(day),
+        });
+      yield* events.upsertMany([
+        wednesdays,
+        allDayException('2026-07-08', { title: 'Renamed' }),
+        allDayException('2026-07-15', { status: 'cancelled' }),
+        early,
+        timedException('2026-07-08', { title: 'Renamed' }),
+        timedException('2026-07-15', { status: 'cancelled' }),
+      ]);
       const mutations = yield* EventMutations;
-      for (const scope of ['instance', 'following', 'series'] as const) {
+      // To 20:00 in Los Angeles: Thursday in UTC.
+      expect(
+        yield* mutations.previewSeriesEdit({
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          changes: {
+            endUtc: Date.parse('2026-07-09T04:00:00Z'),
+            isAllDay: false,
+            startTimeZone: 'America/Los_Angeles',
+            startUtc: Date.parse('2026-07-09T03:00:00Z'),
+          },
+          masterId: 'wed1',
+          originalStartUtc: plainDateToUtcMs('2026-07-08'),
+          scope: 'series',
+        }),
+      ).toEqual({ changed: 1, deleted: 1 });
+      expect(
+        yield* mutations.previewSeriesEdit({
+          accountId: 'acc-1',
+          calendarId: 'cal-1',
+          changes: {
+            endDate: '2026-07-09',
+            endUtc: plainDateToUtcMs('2026-07-09'),
+            isAllDay: true,
+            startDate: '2026-07-08',
+            startUtc: plainDateToUtcMs('2026-07-08'),
+          },
+          masterId: 'tok1',
+          originalStartUtc: tokyo('2026-07-08'),
+          scope: 'series',
+        }),
+      ).toEqual({ changed: 1, deleted: 1 });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('starts an all-day half on the occurrence’s day for this and following', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      yield* (yield* EventMutations).updateRecurring({
+        ...target,
+        changes: allDayTimes,
+        scope: 'following',
+      });
+      expect((yield* rowOf('master1'))!.recurrence).toEqual([
+        'RRULE:FREQ=DAILY;UNTIL=20260704T085959Z',
+      ]);
+      const window = yield* (yield* EventRepo).getWindow(0, plainDateToUtcMs('2030-01-01'));
+      const half = window.masters.find((event) => event.id !== 'master1');
+      expect(half).toMatchObject({
+        endDate: '2026-07-05',
+        isAllDay: true,
+        recurrence: ['RRULE:FREQ=DAILY;COUNT=7'],
+        startDate: '2026-07-04',
+        startUtc: plainDateToUtcMs('2026-07-04'),
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('makes the occurrence a single all-day event when the half repeats no more', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      yield* (yield* EventMutations).updateRecurring({
+        ...target,
+        changes: { ...allDayTimes, recurrence: null },
+        scope: 'following',
+      });
+      const window = yield* (yield* EventRepo).getWindow(0, plainDateToUtcMs('2030-01-01'));
+      const single = [...window.masters, ...window.singles].find((event) => event.id !== 'master1');
+      expect(single).toMatchObject({
+        endDate: '2026-07-05',
+        endUtc: plainDateToUtcMs('2026-07-05'),
+        isAllDay: true,
+        recurrence: undefined,
+        startDate: '2026-07-04',
+        startUtc: plainDateToUtcMs('2026-07-04'),
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect('refuses to switch a series whose rule lists dates of its own', () =>
+    Effect.gen(function* () {
+      yield* seedMaster;
+      const events = yield* EventRepo;
+      const listed = EventRecord.make({
+        ...master,
+        recurrence: ['RRULE:FREQ=DAILY;COUNT=10', 'EXDATE:20260703T090000Z'],
+      });
+      yield* events.upsertMany([listed]);
+      for (const scope of ['following', 'series'] as const) {
         const error = yield* Effect.flip(
-          mutations.updateRecurring({ ...target, changes: allDayTimes, scope }),
+          (yield* EventMutations).updateRecurring({ ...target, changes: allDayTimes, scope }),
         );
         expect(error._tag).toBe('RecurringAllDaySwitchError');
       }
-      const events = yield* EventRepo;
-      expect(yield* events.getById('acc-1', 'cal-1', 'master1')).toEqual(master);
-      expect(yield* events.getById('acc-1', 'cal-1', instanceId)).toBeNull();
+      expect(yield* rowOf('master1')).toEqual(listed);
       expect(yield* listOps).toEqual([]);
     }).pipe(Effect.provide(testLayer)),
   );
@@ -2143,7 +2433,7 @@ describe('EventMutations: a series keeps its kind', () => {
     Effect.gen(function* () {
       yield* seedMaster;
       const events = yield* EventRepo;
-      const allDay = new EventRecord({
+      const allDay = EventRecord.make({
         ...master,
         endDate: '2026-07-02',
         endUtc: plainDateToUtcMs('2026-07-02'),
@@ -2281,7 +2571,7 @@ describe('EventMutations: a series Google has not seen yet', () => {
         scope: 'instance',
       });
       // The stub insert fails, so the create stays queued ahead of it.
-      yield* mutations.processPendingOps();
+      yield* mutations.processPendingOps;
       const instance = (yield* listOps).find((op) => op.eventId !== created.id);
       expect(instance?.kind).toBe('update');
       expect(instance?.lastError).toBe('waiting for the create ahead of it');
@@ -2296,7 +2586,7 @@ describe('EventMutations: a series Google has not seen yet', () => {
     Effect.gen(function* () {
       const created = yield* createSeries;
       const ops = yield* PendingOpRepo;
-      const [create] = yield* ops.listAll();
+      const [create] = yield* ops.listAll;
       // The insert went out; its response never came back.
       yield* ops.markDispatched(create!.id, 1);
       const mutations = yield* EventMutations;
@@ -2306,24 +2596,24 @@ describe('EventMutations: a series Google has not seen yet', () => {
         masterId: created.id,
         scope: 'series',
       });
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['create', 'update']);
-      expect((yield* ops.listAll())[0]!.payload?.title).toBe('Fresh');
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['create', 'update']);
+      expect((yield* ops.listAll)[0]!.payload?.title).toBe('Fresh');
 
       yield* mutations.deleteRecurring({ ...target, masterId: created.id, scope: 'following' });
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['create', 'update']);
-      expect((yield* ops.listAll())[1]!.payload?.recurrence).toEqual([
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['create', 'update']);
+      expect((yield* ops.listAll)[1]!.payload?.recurrence).toEqual([
         'RRULE:FREQ=DAILY;UNTIL=20260704T085959Z',
       ]);
 
       yield* mutations.deleteRecurring({ ...target, masterId: created.id, scope: 'series' });
       // The delete is sent after the create, whatever Google made of it.
-      expect((yield* ops.listAll()).map((op) => op.kind)).toEqual(['create', 'delete']);
+      expect((yield* ops.listAll).map((op) => op.kind)).toEqual(['create', 'delete']);
     }).pipe(noYield, Effect.provide(testLayer)),
   );
 });
 
 describe('EventMutations recurrence rule edits', () => {
-  const override = new EventRecord({
+  const override = EventRecord.make({
     ...master,
     etag: '"o-1"',
     id: instanceId,
@@ -2412,7 +2702,7 @@ describe('EventMutations recurrence rule edits', () => {
 
   it.effect('a new rule keeps the exceptions whose slots it still draws, as Google does', () =>
     Effect.gen(function* () {
-      const cancelled = new EventRecord({
+      const cancelled = EventRecord.make({
         ...override,
         etag: '"o-2"',
         id: 'master1_20260705T090000Z',
@@ -2420,7 +2710,7 @@ describe('EventMutations recurrence rule edits', () => {
         startUtc: Date.parse('2026-07-05T09:00:00Z'),
         status: 'cancelled',
       });
-      const pastTheEnd = new EventRecord({
+      const pastTheEnd = EventRecord.make({
         ...override,
         etag: '"o-3"',
         id: 'master1_20260709T090000Z',
@@ -2514,7 +2804,7 @@ describe('EventMutations recurrence rule edits', () => {
       yield* seedMaster;
       const events = yield* EventRepo;
       yield* events.upsertMany([
-        new EventRecord({ ...master, id: 'single1', recurrence: undefined }),
+        EventRecord.make({ ...master, id: 'single1', recurrence: undefined }),
       ]);
       const mutations = yield* EventMutations;
       const instance = yield* Effect.flip(
