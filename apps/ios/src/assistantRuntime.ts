@@ -20,6 +20,7 @@ import {
   createServerWatch,
   readingOf,
   type ServerReading,
+  servedOrOwn,
 } from '@calendar/app-state';
 import { isRecord } from '@calendar/core';
 import { useSyncExternalStore } from 'react';
@@ -275,9 +276,10 @@ const servedModel: LanguageModel = {
 interface AssistantRuntime {
   readonly download: AssistantDownload;
   /**
-   * The Assistant's jobs on its own model and on the server chosen; the
-   * fixture model answers both (e2e). Capture's own model is ready only
-   * where the Assistant is (`assistantCapture`).
+   * The Assistant's jobs on its own model and on the server chosen, with
+   * the own model in the server's place while the server cannot answer
+   * (`servedOrOwn`); the fixture model answers both (e2e). Capture's own
+   * model is ready only where the Assistant is (`assistantCapture`).
    */
   readonly jobs: { readonly own: AssistantJobs; readonly served: AssistantJobs };
   readonly model: AssistantModel;
@@ -302,27 +304,33 @@ const makeRuntime = (): AssistantRuntime => {
     model: own,
     status: () => statusNow(stateNow()),
   });
+  const ownJobs: AssistantJobs = { ...tunedJobs(own), capture: tunedJobs(capture).capture };
+  const server = createServerWatch({
+    chosen: modelChoice,
+    read: readServer,
+    start: (check) => {
+      // Checked again when the app comes back (the server started, the
+      // model pulled meanwhile) and when Settings picks another.
+      loadAppState()?.addEventListener('change', (next) => {
+        if (next === 'active') {
+          check();
+        }
+      });
+      subscribeModelChoice(check);
+    },
+  });
   return {
     download,
     jobs: {
-      own: { ...tunedJobs(own), capture: tunedJobs(capture).capture },
-      served: generalJobs(fixtureModel ?? servedModel),
+      own: ownJobs,
+      served: servedOrOwn({
+        down: server.down,
+        own: ownJobs,
+        served: generalJobs(fixtureModel ?? servedModel),
+      }),
     },
     model,
-    server: createServerWatch({
-      chosen: modelChoice,
-      read: readServer,
-      start: (check) => {
-        // Checked again when the app comes back (the server started, the
-        // model pulled meanwhile) and when Settings picks another.
-        loadAppState()?.addEventListener('change', (next) => {
-          if (next === 'active') {
-            check();
-          }
-        });
-        subscribeModelChoice(check);
-      },
-    }),
+    server,
     started: false,
   };
 };

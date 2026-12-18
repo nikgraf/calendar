@@ -15,7 +15,7 @@ import { backend } from '../backend.ts';
 import { Button } from '../ui/Button.tsx';
 import { FIELD_CLASS, LABEL_CLASS } from '../ui/fieldStyles.ts';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
-import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from './assistant/AssistantModelNotice.tsx';
 
 /**
  * "Find a time" beside the event's date and times: a few presets over
@@ -94,6 +94,7 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
       ) : status === null ? null : (
         <AssistantModelNotice assistant={assistant} />
       )}
+      <ServerStandInNote assistant={assistant} />
       <SegmentedControl
         className="w-full"
         grow

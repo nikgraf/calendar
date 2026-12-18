@@ -1,12 +1,21 @@
-import { tunedJobs, generalJobs, makeFixtureLanguageModel } from '@calendar/ai';
+import {
+  generalJobs,
+  type LanguageModel,
+  makeFixtureLanguageModel,
+  type ModelStatus,
+  ModelUnavailableError,
+  type TextRecognizer,
+  tunedJobs,
+} from '@calendar/ai';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   assistantOf,
   createServerWatch,
   type ModelChoice,
-  NOT_READY_RECHECK_MS,
   readingOf,
+  SERVER_RECHECK_MS,
   type ServerReading,
+  servedOrOwn,
 } from './assistantChoice.ts';
 
 const OLLAMA = {
@@ -18,6 +27,7 @@ const OWN: ModelChoice = { baseUrl: '', kind: 'own', model: '' };
 const model = makeFixtureLanguageModel();
 const JOBS = { own: tunedJobs(model), served: generalJobs(model) };
 const READY = readingOf(OLLAMA, { status: 'ready' });
+const DOWN = readingOf(OLLAMA, { problem: 'endpointUnreachable', status: 'unavailable' });
 
 describe('readingOf', () => {
   it('keeps why a server cannot answer; a missing model is checked again', () => {
@@ -62,6 +72,185 @@ describe('assistantOf', () => {
     ]) {
       expect(assistantOf({ chosen, jobs: JOBS, own, reading: READY }).status).toBeNull();
     }
+  });
+
+  it('is ready on the own model while the server cannot answer, and says why', () => {
+    const asked = assistantOf({ chosen: OLLAMA, jobs: JOBS, own, reading: DOWN });
+    expect(asked).toMatchObject({
+      kind: 'served',
+      problem: 'endpointUnreachable',
+      standIn: true,
+      status: 'ready',
+    });
+    expect(asked.jobs).toBe(JOBS.served);
+    const missing = readingOf(OLLAMA, { problem: 'modelMissing', status: 'unavailable' });
+    expect(assistantOf({ chosen: OLLAMA, jobs: JOBS, own, reading: missing })).toMatchObject({
+      standIn: true,
+      status: 'ready',
+    });
+    expect(assistantOf({ chosen: OLLAMA, jobs: JOBS, own, reading: READY })).toMatchObject({
+      standIn: false,
+    });
+  });
+
+  it('names the server that cannot answer while the own model is not here either', () => {
+    const absent = { state: { kind: 'unasked' } as const, status: 'not-ready' as const };
+    expect(assistantOf({ chosen: OLLAMA, jobs: JOBS, own: absent, reading: DOWN })).toMatchObject({
+      problem: 'endpointUnreachable',
+      standIn: false,
+      status: 'unavailable',
+    });
+  });
+});
+
+/** A model that answers `answer` while its status is `status`, and counts what it was asked. */
+const modelOf = (answer: unknown, status: () => ModelStatus = () => 'ready') => {
+  const asked: Array<string> = [];
+  const model: LanguageModel = {
+    generateJson: async ({ prompt }) => {
+      asked.push(prompt);
+      return answer;
+    },
+    status: async () => status(),
+  };
+  return { asked, model };
+};
+
+const TODAY = '2026-11-12';
+const ZONE = 'Europe/Vienna';
+const LUNCH = {
+  date: TODAY,
+  kind: 'event',
+  nothingToSchedule: false,
+  startTime: '12:30',
+  title: 'Lunch',
+};
+const noText: TextRecognizer = {
+  recognizeText: async () => {
+    throw new Error('no image here');
+  },
+};
+
+describe('servedOrOwn', () => {
+  const lunch = { phrase: 'lunch at 12:30', referenceDate: TODAY, timeZone: ZONE };
+
+  it('asks the server while it answers', async () => {
+    const server = modelOf(LUNCH);
+    const device = modelOf(LUNCH);
+    const jobs = servedOrOwn({
+      down: () => false,
+      own: generalJobs(device.model),
+      served: generalJobs(server.model),
+    });
+    await expect(jobs.reader.first(lunch)).resolves.toMatchObject({ kind: 'parsed' });
+    expect(server.asked).toHaveLength(1);
+    expect(device.asked).toHaveLength(0);
+  });
+
+  it('has the own model answer every job, the server not asked, while its reading says it cannot', async () => {
+    const serverStatus = vi.fn((): ModelStatus => 'ready');
+    const server = modelOf(LUNCH, serverStatus);
+    const device = modelOf(LUNCH);
+    const jobs = servedOrOwn({
+      down: () => true,
+      own: generalJobs(device.model),
+      served: generalJobs(server.model),
+    });
+    await jobs.reader.first(lunch);
+    await jobs.reader.change({
+      draft: {
+        guests: [],
+        kind: 'event',
+        prefill: {
+          date: TODAY,
+          endTime: '13:30',
+          isAllDay: false,
+          startTime: '12:30',
+          title: 'Lunch',
+        },
+      },
+      referenceDate: TODAY,
+      said: ['lunch'],
+      timeZone: ZONE,
+      utterance: 'at 1',
+    });
+    await jobs.finder({ phrase: 'an hour tomorrow', referenceDate: TODAY, timeZone: ZONE });
+    await jobs.ask({ calendars: [], question: 'when is lunch?', taskLists: [], today: TODAY });
+    await jobs.capture(
+      { kind: 'text', text: 'Lunch on Friday at 1' },
+      { recognizer: noText, referenceDate: TODAY, timeZone: ZONE },
+    );
+    expect(device.asked).toHaveLength(5);
+    expect(server.asked).toHaveLength(0);
+    expect(serverStatus).not.toHaveBeenCalled();
+  });
+
+  it("has the own model answer when the job's own check finds the server down", async () => {
+    const server = modelOf(LUNCH, () => 'unavailable');
+    const device = modelOf(LUNCH);
+    const jobs = servedOrOwn({
+      down: () => false,
+      own: generalJobs(device.model),
+      served: generalJobs(server.model),
+    });
+    await expect(jobs.reader.first(lunch)).resolves.toMatchObject({ kind: 'parsed' });
+    expect(device.asked).toHaveLength(1);
+  });
+
+  it('asks the server after all while the own model is not ready, and its notice stands', async () => {
+    const back = modelOf(LUNCH);
+    const absent = modelOf(LUNCH, () => 'not-ready');
+    const jobs = servedOrOwn({
+      down: () => true,
+      own: generalJobs(absent.model),
+      served: generalJobs(back.model),
+    });
+    // The reading was old: the server answers again.
+    await expect(jobs.reader.first(lunch)).resolves.toMatchObject({ kind: 'parsed' });
+    expect(back.asked).toHaveLength(1);
+    const still = servedOrOwn({
+      down: () => true,
+      own: generalJobs(absent.model),
+      served: generalJobs(modelOf(LUNCH, () => 'unavailable').model),
+    });
+    await expect(still.reader.first(lunch)).rejects.toThrow(ModelUnavailableError);
+    expect(absent.asked).toHaveLength(0);
+  });
+
+  it('leaves a question the server failed as it was: its answer, not its absence', async () => {
+    const device = modelOf(LUNCH);
+    const failing: LanguageModel = {
+      generateJson: async () => {
+        throw new Error('500');
+      },
+      status: async () => 'ready',
+    };
+    const jobs = servedOrOwn({
+      down: () => false,
+      own: generalJobs(device.model),
+      served: generalJobs(failing),
+    });
+    await expect(jobs.reader.first(lunch)).resolves.toMatchObject({ kind: 'rejected' });
+    expect(device.asked).toHaveLength(0);
+    // A job that throws for another reason than a missing model: thrown as it is.
+    const ocr = new Error('Vision failed');
+    const thrown = servedOrOwn({
+      down: () => false,
+      own: generalJobs(device.model),
+      served: {
+        ...generalJobs(failing),
+        capture: async () => {
+          throw ocr;
+        },
+      },
+    });
+    await expect(
+      thrown.capture(
+        { kind: 'text', text: 'Lunch' },
+        { recognizer: noText, referenceDate: TODAY, timeZone: ZONE },
+      ),
+    ).rejects.toBe(ocr);
+    expect(device.asked).toHaveLength(0);
   });
 });
 
@@ -120,7 +309,7 @@ describe('createServerWatch', () => {
     expect(listener).toHaveBeenCalledTimes(2);
     // A missing model taken this way is checked again like one the watch read.
     watch.take(readingOf(OLLAMA, { problem: 'modelMissing', status: 'unavailable' }));
-    await vi.advanceTimersByTimeAsync(NOT_READY_RECHECK_MS);
+    await vi.advanceTimersByTimeAsync(SERVER_RECHECK_MS);
     expect(read).toHaveBeenCalledTimes(2);
   });
 
@@ -144,16 +333,40 @@ describe('createServerWatch', () => {
     expect(watch.get()).toBe(studioReady);
   });
 
-  it('checks again every 30 s while the model is not on the server', async () => {
+  it('checks again every 30 s while the server cannot answer, until it does', async () => {
     vi.useFakeTimers();
     const { answers, read } = pending();
     const watch = createServerWatch({ chosen: () => OLLAMA, read, start: () => undefined });
     watch.subscribe(vi.fn());
     answers[0]?.(readingOf(OLLAMA, { problem: 'modelMissing', status: 'unavailable' }));
-    await vi.advanceTimersByTimeAsync(NOT_READY_RECHECK_MS);
+    await vi.advanceTimersByTimeAsync(SERVER_RECHECK_MS);
     expect(read).toHaveBeenCalledTimes(2);
-    answers[1]?.(READY);
-    await vi.advanceTimersByTimeAsync(NOT_READY_RECHECK_MS * 2);
-    expect(read).toHaveBeenCalledTimes(2);
+    // Not started (the iPhone away from home): checked again, as the own model answers meanwhile.
+    answers[1]?.(DOWN);
+    await vi.advanceTimersByTimeAsync(SERVER_RECHECK_MS);
+    expect(read).toHaveBeenCalledTimes(3);
+    answers[2]?.(READY);
+    await vi.advanceTimersByTimeAsync(SERVER_RECHECK_MS * 2);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('says the server is down only by a reading of the server chosen', async () => {
+    vi.useFakeTimers();
+    const { answers, read } = pending();
+    let current: ModelChoice | undefined = OLLAMA;
+    const watch = createServerWatch({ chosen: () => current, read, start: () => undefined });
+    watch.subscribe(vi.fn());
+    expect(watch.down()).toBe(false);
+    answers[0]?.(DOWN);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watch.down()).toBe(true);
+    // Another server chosen, not checked yet: unknown, so it is asked.
+    current = { ...OLLAMA, baseUrl: 'http://studio.local:11434' };
+    expect(watch.down()).toBe(false);
+    current = OWN;
+    expect(watch.down()).toBe(false);
+    current = OLLAMA;
+    watch.take(READY);
+    expect(watch.down()).toBe(false);
   });
 });

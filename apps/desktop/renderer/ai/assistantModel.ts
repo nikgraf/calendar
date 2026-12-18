@@ -14,6 +14,7 @@ import {
   createServerWatch,
   readingOf,
   type ServerReading,
+  servedOrOwn,
 } from '@calendar/app-state';
 import { isOneOf } from '@calendar/core';
 import { useSyncExternalStore } from 'react';
@@ -179,7 +180,12 @@ const servedModel: LanguageModel = {
   },
 };
 
-const JOBS = { own: tunedJobs(desktopAssistantModel), served: generalJobs(servedModel) };
+const OWN_JOBS = tunedJobs(desktopAssistantModel);
+/** The server's jobs, with the own model in its place while the server cannot answer. */
+const JOBS = {
+  own: OWN_JOBS,
+  served: servedOrOwn({ down: server.down, own: OWN_JOBS, served: generalJobs(servedModel) }),
+};
 
 /** The Assistant as this window has it now (`assistantOf`). */
 export const useAssistant = (): Assistant => {

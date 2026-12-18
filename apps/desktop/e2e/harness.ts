@@ -1250,14 +1250,16 @@ const assistantModelEnv = (
 ): Readonly<Record<string, string>> =>
   choice === undefined || choice === 'off'
     ? { CALENDAR_ASSISTANT_MODEL: 'off' }
-    : 'file' in choice
-      ? { CALENDAR_ASSISTANT_MODEL_FILE: choice.file }
-      : {
-          CALENDAR_ASSISTANT_MANIFEST: choice.manifest,
-          ...(choice.llamaServer === undefined
-            ? {}
-            : { CALENDAR_LLAMA_SERVER: choice.llamaServer }),
-        };
+    : choice === 'fixture'
+      ? { CALENDAR_ASSISTANT_MODEL: 'fixture' }
+      : 'file' in choice
+        ? { CALENDAR_ASSISTANT_MODEL_FILE: choice.file }
+        : {
+            CALENDAR_ASSISTANT_MANIFEST: choice.manifest,
+            ...(choice.llamaServer === undefined
+              ? {}
+              : { CALENDAR_LLAMA_SERVER: choice.llamaServer }),
+          };
 
 export interface LaunchOptions {
   /**
@@ -1275,13 +1277,16 @@ export interface LaunchOptions {
   /**
    * 'off' (default): the Assistant's own model is left out — nothing
    * offered, nothing downloaded (`CALENDAR_ASSISTANT_MODEL=off`); under
-   * `model: 'fixture'` the fixture answers it anyway. `{ file }`: that
+   * `model: 'fixture'` the fixture answers it anyway. 'fixture': the
+   * fixture answers the own model alone, ready, while a `modelProvider`
+   * is still asked over HTTP (`CALENDAR_ASSISTANT_MODEL=fixture`). `{ file }`: that
    * GGUF in place of the download, run by the built llama-server.
    * `{ manifest }`: the download from that manifest (a file served from
    * this Mac); `llamaServer` stands in for the built llama-server, which
    * CI's build has none of (`CALENDAR_LLAMA_SERVER`).
    */
   readonly assistantModel?:
+    | 'fixture'
     | 'off'
     | { readonly file: string }
     | { readonly llamaServer?: string; readonly manifest: string };

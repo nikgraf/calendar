@@ -8,6 +8,7 @@ import {
   PUBLISHED_MODEL,
   serverNoticeCopy,
   serverPlace,
+  serverStandInCopy,
   sizeLabel,
   storedFileName,
 } from './assistantModel.ts';
@@ -263,6 +264,14 @@ describe('serverNoticeCopy', () => {
     );
     expect(serverNoticeCopy({ ...server, problem: 'authRejected' }, 'Settings')[0]).toBe(
       'The model server at localhost:11434 turned the API key down.',
+    );
+  });
+  it('says the own model answers on the device while the server cannot', () => {
+    expect(serverStandInCopy({ ...server, problem: 'endpointUnreachable' }, 'iPhone')).toBe(
+      'The model server at localhost:11434 does not answer. The Assistant’s own model answers on this iPhone meanwhile.',
+    );
+    expect(serverStandInCopy({ ...server, problem: 'modelMissing' }, 'Mac')).toBe(
+      'gemma4:e2b is not on the model server at localhost:11434. The Assistant’s own model answers on this Mac meanwhile.',
     );
   });
 });

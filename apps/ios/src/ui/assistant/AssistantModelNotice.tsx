@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { noticeCopy, serverNoticeCopy } from '@calendar/ai';
+import { Pressable, type StyleProp, StyleSheet, Text, type TextStyle, View } from 'react-native';
+import { noticeCopy, serverNoticeCopy, serverStandInCopy } from '@calendar/ai';
 import type { Assistant } from '@calendar/app-state';
 import { assistantDownload, runAssistantModelAction } from '../../assistantRuntime.ts';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles } from '../theme.ts';
@@ -34,6 +34,38 @@ const copyOf = (
     size: download.size(),
   });
 };
+
+/**
+ * The note beside the Assistant while its own model answers in the chosen
+ * server's place (`standIn`): why the server cannot, and that the answers
+ * come from this iPhone meanwhile. Nothing otherwise.
+ */
+export function ServerStandInNote({
+  assistant,
+  style,
+}: {
+  readonly assistant: Assistant;
+  /** Room around the line where it sits. */
+  readonly style?: StyleProp<TextStyle>;
+}) {
+  const styles = useStyles(makeStyles);
+  if (assistant.kind !== 'served' || !assistant.standIn) {
+    return null;
+  }
+  const { server } = assistant;
+  return (
+    <Text
+      maxFontSizeMultiplier={BOX_FONT_SCALE}
+      style={[styles.standIn, style]}
+      testID="assistant-stand-in"
+    >
+      {serverStandInCopy(
+        { baseUrl: server.baseUrl, model: server.model, problem: assistant.problem },
+        'iPhone',
+      )}
+    </Text>
+  );
+}
 
 /**
  * What stands in the Assistant's place while its model cannot answer.
@@ -121,6 +153,10 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: 14,
       gap: 10,
       padding: 16,
+    },
+    standIn: {
+      color: colors['text-secondary'],
+      fontSize: 13,
     },
     text: {
       color: colors['text-secondary'],
