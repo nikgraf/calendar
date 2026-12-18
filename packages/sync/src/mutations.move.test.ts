@@ -29,6 +29,7 @@ import { RemindersClient, unavailableRemindersClient } from '@calendar/reminders
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { DateTime, Effect, Fiber, Layer, Result, Scheduler } from 'effect';
+import type { SqlError } from 'effect/sql/SqlError';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
@@ -967,6 +968,9 @@ const refusing = (calls: Array<Call>) =>
     },
   });
 
+const dentists = (apple: ReturnType<typeof appleFake>) =>
+  [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist');
+
 describe('a copy toward Google that does not land', () => {
   const makeDue = Effect.gen(function* () {
     const ops = yield* PendingOpRepo;
@@ -1016,6 +1020,127 @@ describe('a copy toward Google that does not land', () => {
       ).toHaveLength(1);
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
   });
+
+  // Calendar access revoked (or the helper down) while the copy waited:
+  // the copy, and what it holds of its source, stay until Apple takes the
+  // event back. Released anyway, the event was in neither place.
+  it.effect('keeps a refused copy queued while Apple will not take its source back', () => {
+    const apple = appleFake();
+    const calls: Array<Call> = [];
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      apple.state.authorization = 'denied';
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert']);
+      const [copy] = yield* queued;
+      expect(copy?.copySource?.kind).toBe('appleEvent');
+      expect(copy?.lastError).toContain('Apple Calendar');
+      expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
+      expect(dentists(apple)).toHaveLength(0);
+      // Access back: refused again, the source is made again this time.
+      apple.state.authorization = 'fullAccess';
+      yield* makeDue;
+      yield* mutations.processPendingOps;
+      expect(calls.map((call) => call.kind)).toEqual(['insert', 'insert']);
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'cal-2', copy!.eventId)).toBeNull();
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
+  });
+
+  it.effect('keeps a discarded copy while Apple will not take its source back', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.authorization = 'denied';
+      const error = yield* Effect.flip(mutations.discardPendingOp(copy!.id));
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
+      apple.state.authorization = 'fullAccess';
+      yield* mutations.discardPendingOp(copy!.id);
+      expect(yield* queued).toEqual([]);
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect('keeps an account with a queued copy while Apple will not take its source back', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.authorization = 'denied';
+      const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      apple.state.authorization = 'fullAccess';
+      yield* mutations.releaseAccountCopies('acc-1');
+      expect(yield* queued).toEqual([]);
+      expect(dentists(apple)).toHaveLength(1);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect(
+    'an account removal keeps only the copies whose source Apple would not take back',
+    () => {
+      const apple = appleFake();
+      apple.state.series.set('ek-lunch', {
+        deleted: new Set<number>(),
+        detached: new Map(),
+        event: {
+          calendarId: 'ek-work',
+          endUtc: base + 3 * HOUR,
+          hasRecurrence: false,
+          id: 'ek-lunch',
+          isAllDay: false,
+          isDetached: false,
+          startUtc: base + 2 * HOUR,
+          status: 'confirmed',
+          timeZone: 'UTC',
+          title: 'Lunch',
+          updatedAt: 1,
+        },
+        rules: [],
+      });
+      return Effect.gen(function* () {
+        yield* seed();
+        const mutations = yield* EventMutations;
+        yield* mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+        );
+        yield* mutations.moveEvent(
+          move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-work', 'ek-lunch'], ['acc-1', 'cal-2']),
+        );
+        const [dentistCopy] = yield* queued;
+        // Lunch's calendar is gone; Dentist's is still there.
+        apple.state.calendars.delete('ek-work');
+        const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+        expect(error.message).toContain('Lunch');
+        // Dentist was made again, so its copy went: kept, it landed on
+        // Google beside the event made again, or a second removal made it twice.
+        expect(dentists(apple)).toHaveLength(1);
+        expect((yield* queued).map((op) => op.payload?.title)).toEqual(['Lunch']);
+        // Its row went too: the account stays, and a pending row no op
+        // owns drew Dentist a second time, for good.
+        expect(yield* rowAt('acc-1', 'cal-2', dentistCopy!.eventId)).toBeNull();
+        yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+        expect(dentists(apple)).toHaveLength(1);
+      }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+    },
+  );
 
   it.effect('leaves an Apple event gone when the user deletes the copy before it goes', () => {
     const apple = appleFake();
@@ -1135,6 +1260,156 @@ describe('a copy toward Google that does not land', () => {
       expect(yield* queued).toEqual([]);
     }).pipe(noYield, Effect.provide(testLayer(recordingGoogle(calls), appleFake())));
   });
+});
+
+/** The copy's id holds nothing on Google. */
+const gone: GoogleCalendarClientShape['getEvent'] = () =>
+  Effect.fail(NotFoundError.make({ resource: 'event' }));
+/** Google holds an event at the copy's id, live or cancelled. */
+const held =
+  (status: 'cancelled' | 'confirmed'): GoogleCalendarClientShape['getEvent'] =>
+  ({ eventId }) =>
+    Effect.succeed({
+      end: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base + HOUR)) },
+      etag: '"landed"',
+      id: eventId,
+      start: { dateTime: DateTime.formatIso(DateTime.makeUnsafe(base)) },
+      status,
+      summary: 'Planning',
+    });
+
+/** The source was never deleted on Google, and it is back here as Google has it. */
+const sourceKept = (calls: ReadonlyArray<Call>, copyId: string) =>
+  Effect.gen(function* () {
+    expect(calls.map((call) => call.kind).filter((kind) => kind !== 'insert')).toEqual([]);
+    expect(yield* queued).toEqual([]);
+    const source = yield* rowAt('acc-1', 'cal-1', 'evt-a');
+    expect(source?.syncStatus).toBe('synced');
+    expect(source?.title).toBe('Planning');
+    expect(yield* rowAt('acc-2', 'cal-3', copyId)).toBeNull();
+  });
+
+/**
+ * A copy into another account whose insert Google answers 409, and what
+ * a fetch of the copy's id then finds. `editBehind`: the first insert
+ * went unanswered (503), and the copy was renamed before its retry.
+ * `check` looks at the calls Google saw and the copy's id.
+ */
+const copyMeets409 = (
+  found: GoogleCalendarClientShape['getEvent'],
+  editBehind: boolean,
+  check: (
+    calls: ReadonlyArray<Call>,
+    copyId: string,
+  ) => Effect.Effect<void, SqlError, EventRepo | PendingOpRepo>,
+) => {
+  const calls: Array<Call> = [];
+  const google = recordingGoogle(calls, {
+    getEvent: found,
+    insertEvent: ({ calendarId, event }) =>
+      Effect.suspend(() => {
+        calls.push({ calendarId, detail: event.summary, kind: 'insert' });
+        return Effect.fail(
+          editBehind && calls.length === 1
+            ? ApiUnavailableError.make({ cause: 'response lost', status: 503 })
+            : GoogleApiError.make({ message: 'duplicate', status: 409 }),
+        );
+      }),
+  });
+  return Effect.gen(function* () {
+    yield* seed([googleEvent()]);
+    const mutations = yield* EventMutations;
+    const pending = yield* PendingOpRepo;
+    yield* mutations.moveEvent(move(['acc-1', 'cal-1', 'evt-a'], ['acc-2', 'cal-3']));
+    const copy = (yield* queued).find((op) => op.kind === 'create')!;
+    if (editBehind) {
+      yield* mutations.processPendingOps;
+      yield* mutations.updateEvent({
+        accountId: 'acc-2',
+        calendarId: 'cal-3',
+        changes: { title: 'Renamed copy' },
+        eventId: copy.eventId,
+      });
+    }
+    for (const op of yield* queued) {
+      yield* pending.markFailed(op.id, op.attempts, 0, 'test');
+    }
+    yield* mutations.processPendingOps;
+    yield* mutations.processPendingOps;
+    yield* check(calls, copy.eventId);
+  }).pipe(noYield, Effect.provide(testLayer(google, appleFake())));
+};
+
+describe('a copy toward Google answered 409', () => {
+  it.effect('keeps the source when Google has no event at the copy’s id', () =>
+    copyMeets409(gone, false, sourceKept),
+  );
+
+  it.effect('keeps the source when the event at the copy’s id is cancelled', () =>
+    copyMeets409(held('cancelled'), false, sourceKept),
+  );
+
+  it.effect('asks Google even when a change of the copy waits behind its create', () =>
+    copyMeets409(gone, true, sourceKept),
+  );
+
+  it.effect('leaves an Apple source gone when its copy landed and was deleted since', () =>
+    // The Apple item left EventKit when the copy was queued, so other
+    // devices showed only the copy. A 409 at the copy's own random id
+    // means it landed; nothing live there means someone deleted it.
+    Effect.forEach(
+      [gone, held('cancelled')],
+      (found) => {
+        const apple = appleFake();
+        const calls: Array<Call> = [];
+        const google = recordingGoogle(calls, {
+          getEvent: found,
+          insertEvent: ({ calendarId, event }) =>
+            Effect.suspend(() => {
+              calls.push({ calendarId, detail: event.summary, kind: 'insert' });
+              return Effect.fail(
+                calls.length === 1
+                  ? ApiUnavailableError.make({ cause: 'response lost', status: 503 })
+                  : GoogleApiError.make({ message: 'duplicate', status: 409 }),
+              );
+            }),
+        });
+        return Effect.gen(function* () {
+          yield* seed();
+          const mutations = yield* EventMutations;
+          const pending = yield* PendingOpRepo;
+          yield* mutations.moveEvent(
+            move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+          );
+          yield* mutations.processPendingOps;
+          for (const op of yield* queued) {
+            yield* pending.markFailed(op.id, op.attempts, 0, 'test');
+          }
+          yield* mutations.processPendingOps;
+          expect(calls.map((call) => call.kind)).toEqual(['insert', 'insert']);
+          expect(yield* queued).toEqual([]);
+          expect(
+            [...apple.state.series.values()].filter((entry) => entry.event.title === 'Dentist'),
+          ).toEqual([]);
+        }).pipe(noYield, Effect.provide(testLayer(google, apple)));
+      },
+      { concurrency: 1, discard: true },
+    ),
+  );
+
+  it.effect('deletes the source once Google shows it holds the copy', () =>
+    copyMeets409(held('confirmed'), false, (calls, copyId) =>
+      Effect.gen(function* () {
+        expect(calls.map((call) => `${call.kind}:${call.calendarId}`)).toEqual([
+          'insert:cal-3',
+          'delete:cal-1',
+        ]);
+        expect(yield* queued).toEqual([]);
+        expect(yield* rowAt('acc-1', 'cal-1', 'evt-a')).toBeNull();
+        expect((yield* rowAt('acc-2', 'cal-3', copyId))?.syncStatus).toBe('synced');
+      }),
+    ),
+  );
 });
 
 describe('discarding an edit re-queued behind a move', () => {

@@ -46,7 +46,7 @@ import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { describe } from 'vite-plus/test';
 import { SyncEngine } from './engine.ts';
-import { EventMutations } from './mutations.ts';
+import { EventMutations, type SourceNotRestoredError } from './mutations.ts';
 
 const calendarListPage: GcalCalendarListPage = {
   items: [
@@ -2009,7 +2009,7 @@ describe('SyncEngine', () => {
             yield* editJuly3On;
             const mutations = yield* EventMutations;
             const cut = (yield* opOf('evt-r', 'update'))!;
-            let discarding: Fiber.Fiber<void, SqlError> | undefined;
+            let discarding: Fiber.Fiber<void, SourceNotRestoredError | SqlError> | undefined;
             whileSent = Effect.gen(function* () {
               discarding = yield* Effect.forkDetach(mutations.discardPendingOp(cut.id));
               for (let turn = 0; turn < 50; turn += 1) {

@@ -76,10 +76,12 @@ See the [contributor guide](AGENTS.md) for project rules and the
 
 ### Reset local data
 
-**Sync or export anything you need first.** Quit all Mac variants and stop
-Metro. `pnpm reset:local` deletes local databases, tokens, settings, logs,
-Keychain encryption keys, update caches and test profiles for all Mac variants.
-It also uninstalls both iOS variants on every booted simulator.
+**Sync or export anything you need first.** Quit the Mac app you reset and stop
+Metro. `pnpm reset:local` deletes the dev build's local database, tokens,
+settings, logs, Keychain encryption key and test profiles, and uninstalls the
+dev client on every booted simulator. Naming builds resets those alone:
+`--production` (with the production app on booted simulators), `--beta`,
+`--dev`, or `--all` for all three. A packaged build's update caches go with it.
 
 It leaves physical devices, Apple data and permissions, `~/.solunivo` and
 `google-oauth.local.json` alone. Simulator Keychain entries can survive uninstall.

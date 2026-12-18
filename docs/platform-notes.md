@@ -111,7 +111,7 @@ A signed macOS 27 probe confirmed these rules for [the updater](../apps/desktop/
 - [effectLanguageService.test.ts](../scripts/effectLanguageService.test.ts) prints the matching plugin blocks for `tsconfig.base.json` and `apps/ios/tsconfig.json`. For a justified exception use `// @effect-diagnostics-next-line <rule>:off -- <reason>`. An Oxlint disable does not reach the editor.
 - Read mutable state inside `Effect.sync` or `Effect.suspend`, not when constructing a fake. Keep Node-specific code out of `packages/ai`.
 - React checks reject reading or writing refs during render. Use `useLatest` for callbacks, `useEffectEvent` for non-triggering reads and a store for clocks.
-- Knip may miss `pack` entry points, environment-specific test globs or dynamic member access. Confirm a real caller before adding a documented exception in `knip.config.ts`.
+- Knip may miss environment-specific test globs or dynamic member access; it reads `vp pack` entries from `vite.config.ts` itself, and a redundant entry fails `pnpm knip`. Confirm a real caller before adding a documented exception in `knip.config.ts`.
 
 ## Shell and tooling
 
