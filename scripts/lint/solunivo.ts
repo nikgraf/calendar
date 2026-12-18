@@ -38,6 +38,8 @@ const HARNESS_QUERIES = new Set([
 ]);
 /** A class name's first character, or the escape that starts one. */
 const NAME_START = /^[-_a-z\u{80}-\u{10ffff}\\]$/iu;
+/** How many readings of one template are checked: each choice in a part doubles them. */
+const MAX_READINGS = 16;
 /** How deep a `const` or a template part is followed: `const a = b, b = a` ends. */
 const MAX_DEPTH = 4;
 
@@ -136,6 +138,9 @@ const functionOf = (
   return value ? functionOf(context, value, depth + 1) : null;
 };
 
+const cooked = (quasi: ESTree.TemplateElement | undefined): string =>
+  quasi?.value.cooked ?? quasi?.value.raw ?? '';
+
 interface Found {
   node: ESTree.Node;
   text: string;
@@ -150,13 +155,19 @@ const stringsOf = (context: Context, node: ESTree.Expression, depth: number): Ar
     return typeof node.value === 'string' ? [{ node, text: node.value }] : [];
   }
   if (node.type === 'TemplateLiteral') {
-    // A placeholder stands for each part (`.row-${id}` reads `.row-x`), and
-    // each part is read too.
-    const text = node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join('x');
-    return [
-      { node, text },
-      ...node.expressions.flatMap((part) => stringsOf(context, part, depth + 1)),
-    ];
+    // Each part reads as what it can hold, in its place, so a dot in an
+    // attribute's value stays inside its quotes (a Google calendar id is an
+    // email). A part with nothing to read stands as a placeholder
+    // (`.row-${id}` reads `.row-x`).
+    let readings = [cooked(node.quasis[0])];
+    for (const [index, part] of node.expressions.entries()) {
+      const values = stringsOf(context, part, depth + 1).map(({ text }) => text);
+      const tail = cooked(node.quasis[index + 1]);
+      readings = readings
+        .flatMap((head) => (values.length > 0 ? values : ['x']).map((value) => head + value + tail))
+        .slice(0, MAX_READINGS);
+    }
+    return readings.map((text) => ({ node, text }));
   }
   if (node.type === 'ConditionalExpression') {
     return [

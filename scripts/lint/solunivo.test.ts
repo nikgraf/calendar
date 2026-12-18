@@ -41,10 +41,15 @@ tester.run('no-class-selector', rule, {
       code: `const GRID = '.relative.grid'; $.el(GRID); $.count(GRID);`,
       errors: [{ ...classSelector('.relative.grid'), column: 13 }],
     },
-    // A const inside a template, and a typed one.
+    // A const inside a template, and a typed one: read in its place.
     {
       code: 'const ROW = \'.row\' as const; $.el(`${ROW} [data-testid="title"]`);',
-      errors: [classSelector('.row')],
+      errors: [classSelector('.row [data-testid="title"]')],
+    },
+    // Either side of a choice inside a template.
+    {
+      code: "$.el(`[data-testid=\"list\"] ${open ? '.open' : '[data-open]'}`);",
+      errors: [classSelector('[data-testid="list"] .open')],
     },
     // Either side of a choice.
     {
@@ -74,6 +79,9 @@ tester.run('no-class-selector', rule, {
     `$.el('[data-testid="week-grid"]');`,
     `$.all('[data-testid="week-grid"] > [data-day]');`,
     'const day = "2026-12-18"; $.el(`[data-testid="week-grid"] [data-day="${day}"]`);',
+    // A part in an attribute's value stays in it: Google calendar ids are emails.
+    'const SHARED = \'team@group.calendar.google.com\'; $.el(`[data-testid="sidebar-calendar-${SHARED}"]`);',
+    "$.el(`[title=\"${narrow ? 'a.b' : 'c'}\"]`);",
     // A dot inside an attribute's value, or escaped.
     `$.el('[title="Lunch.Then coffee"]');`,
     `$.el('[href$=".ics"]');`,
