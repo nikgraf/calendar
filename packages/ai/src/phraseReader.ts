@@ -6,7 +6,7 @@ import type { QuickAddResult, RefineResult } from './normalizeQuickAdd.ts';
 import { countsFromEntry, saidDate } from './said.ts';
 import { lastUpcomingDay } from './shared.ts';
 import { type TunedExchange, tunedTurn } from './tuned.ts';
-import type { TurnDraft } from './tunedResult.ts';
+import { dateOf, type TurnDraft } from './tunedResult.ts';
 
 /**
  * How the Assistant reads what is said: a first phrase that makes an item,
@@ -286,9 +286,9 @@ const held = <Result extends QuickAddResult>(
  * answer moves it (`copyWait.ts`), and no turn is held for a day the
  * model worked out, which is the tuned model's slip, not a general
  * model's. A to-do without a due day is the exception: it is shown
- * without its placeholder, so a day the answer writes is one the words
- * gave (`saidDay`, "due today" too), and an answer without one keeps
- * the placeholder.
+ * without its placeholder, so a date the answer writes is one the words
+ * gave (`saidDay`, "due today" too), and an answer without one (or with
+ * a date it cannot be read with) keeps the placeholder.
  */
 export const generalReader = (model: LanguageModel): PhraseReader => ({
   change: async ({
@@ -318,10 +318,13 @@ export const generalReader = (model: LanguageModel): PhraseReader => ({
         adjust:
           draft.undated === true
             ? (answer) => {
-                saidDay = writesDay(answer);
-                return saidDay || typeof answer !== 'object' || answer === null
-                  ? answer
-                  : { ...answer, date: draft.prefill.date };
+                if (typeof answer !== 'object' || answer === null) {
+                  return answer;
+                }
+                // Only a date the answer is read with dates it: "", "none" or a day no
+                // calendar has would leave the placeholder in and date the to-do on it.
+                saidDay = 'date' in answer && dateOf(answer.date) !== undefined;
+                return saidDay ? answer : { ...answer, date: draft.prefill.date };
               }
             : undefined,
         onExchange,

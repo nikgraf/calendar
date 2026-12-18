@@ -273,6 +273,27 @@ describe('generalJobs: a model server asked the general prompts', () => {
     expect(result).not.toHaveProperty('saidDay');
   });
 
+  it.each(['', ' ', 'none', '2026-11-31'])(
+    'keeps a to-do without a day on its placeholder when the answer writes %j for its date',
+    async (date) => {
+      const { model } = modelOf({
+        date,
+        kind: 'task',
+        nothingToSchedule: false,
+        title: 'Call the bank about the loan',
+      });
+      const result = await generalJobs(model).reader.change({
+        draft: bank,
+        referenceDate: TODAY,
+        said: ['call the bank'],
+        timeZone: ZONE,
+        utterance: 'about the loan',
+      });
+      expect(result).toMatchObject({ kind: 'parsed', prefill: { date: TODAY } });
+      expect(result).not.toHaveProperty('saidDay');
+    },
+  );
+
   it('plans a question with the job spelled out, read by the same code', async () => {
     const { asked, model } = modelOf({ answer: 'next', calendar: 'work', words: 'dentist' });
     const reading = await generalJobs(model).ask({

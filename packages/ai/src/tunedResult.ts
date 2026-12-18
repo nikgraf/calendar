@@ -147,7 +147,8 @@ export const draftState = (draft: TurnDraft): DraftState => {
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 
-const dateOf = (value: unknown): string | undefined => {
+/** A date as an answer is read: a whole `YYYY-MM-DD` that a calendar has. */
+export const dateOf = (value: unknown): string | undefined => {
   const text = textOf(value);
   if (text === undefined || !/^\d{4}-\d{2}-\d{2}$/u.test(text)) {
     return undefined;
