@@ -35,7 +35,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { GeoClient } from '@calendar/geo';
-import { TokenStore } from '@calendar/google';
+import { TokenManager } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -121,7 +121,7 @@ export type CommonBackendServices =
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
-  | TokenStore;
+  | TokenManager;
 
 /**
  * The platform-independent AppBackend handlers. Platforms add `addAccount`
@@ -563,8 +563,8 @@ export const commonBackendHandlers = {
       yield* (yield* EventMutations).releaseAccountCopies(accountId);
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
-        const tokenStore = yield* TokenStore;
-        yield* tokenStore.remove(accountId);
+        // Through the manager: a refresh in flight would restore them.
+        yield* (yield* TokenManager).removeTokens(accountId);
       }
       yield* accountRepo.remove(accountId);
       if (account) {

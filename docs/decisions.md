@@ -83,6 +83,12 @@ These choices still shape Solunivo. For how they work, see the
   contract, and adding Mac controls to the shared group would burden iOS.
   Electron supplies the sender identity. Agent tool calls still enter
   through the gateway.
+- **Google token writes** (2026-12-17, #487). Every write of an account's
+  tokens (a refresh, a sign-in, an invalidation, the removal) goes through
+  the token manager and holds the account's lock. A refresh in flight wrote
+  removed tokens back, or older ones over a new sign-in. Rejected:
+  re-reading the store before the refresh writes, which leaves a gap on the
+  iPhone's async Keychain. Open: a removal waits for a stalled refresh.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.
