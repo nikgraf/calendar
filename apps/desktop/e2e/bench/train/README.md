@@ -579,6 +579,52 @@ them, as the teacher's guesses warned. The phrases are level within
 chance (502 of 546, v6 508), with long phrases' guests and reminders
 the loss; Ask your calendar 104 of 111 (108).
 
+### The ninth round (model v8)
+
+v8 settles four readings the teacher's three answers split on (the bench
+README, Conventions), keeps v7's rows and answers again the threads they
+touch (2026-12-17):
+
+- **The readings in the teacher's prompt** (`plain.ts`): "next Tuesday"
+  the coming one, a deadline a to-do, a weekday said on that same weekday
+  by its time, a week or a month without a day its first day still to
+  come. Each thread is now said at a time of day (`clockOf`, 07:00 to
+  22:55 in five-minute steps, kept as `clock` in `labelled.jsonl`),
+  which the prompt states, so "Thursday at 9" said on a Thursday at
+  14:30 has one answer.
+- **Answered again**: the 4,737 threads where v7's three answers
+  differed on a turn (3,966) or a weekday may have been said on its own
+  day (1,505), their old answers dropped by hand before `label` ran
+  (once). 4,348 come back; the rest are now close to a bench case. The
+  `said` step then asked all 6,354 of their answers how the day was
+  given. The turns whose three answers differ fall from 4,175 to 2,161
+  of about 17,600.
+- **A weekday code** (`asSaid`): a weekday said by name, alone or with
+  "on" or "this", is written as its code (`"TH"`) where `worked` comes to
+  the teacher's day from it, the time of day and the start: 737 answers.
+  A weekday with "next" stays a whole date. `said.ts` reads the code.
+
+The round cost about US$16 at DeepSeek, past the US$10 meant for it: an
+answer came to about US$0.0006 (0.28 per million prompt tokens, 0.028
+from the cache, 1.10 per million written), twice what was planned on.
+Run a label step in parts and read `GET /user/balance` between them.
+
+In numbers: 26,502 rows, 25,177 to train on and 1,325 held back. Every
+row fits 2,048 tokens.
+
+Before the round, v7's own data trained again without the turns whose
+answers were not all the same (`v8u`) and with another seed (`v7s8`, the
+adapter of 15,000) both read level with v7 on the bench (503 and 503 of
+546 phrases against 502, find a time 140 and 136 against 142): leaving
+the split turns out does nothing measurable, and the "days with some
+taken out" find-a-time cases come and go with the seed.
+
+What it gave (the bench README, Where the models stand): the phrases 538
+of 570 (v7 519) with every open case of the four readings, more than
+chance; Ask your calendar 107 of 111 (104); capture 61 of 93 texts whole
+(52) with fewer events found (297 of 310, v7 302) and schedule days
+worse; find a time 136 of 149 with the word rules (142).
+
 ## 2. Training (Apple silicon, MLX)
 
 ```bash
@@ -764,6 +810,22 @@ find out:
   which the answer copies unescaped (broken JSON) or leaves unfinished
   at about 2,900 characters. Of its turns asked with calendars or lists in the prompt 538 of
   673 agree, of those without 156 of 210.
+
+  v8's on its 1,325 held-back rows, their answers given again under the
+  four readings (18,883 iterations):
+
+  | Adapter       | Turns (883) | Find a time (132) | Questions (120) | Captures (190) | Event count (190) |
+  | ------------- | ----------- | ----------------- | --------------- | -------------- | ----------------- |
+  | 11,400        | 698         | 106               | 85              | 92             | 151               |
+  | 13,200        | 709         | 107               | 91              | 96             | 158               |
+  | 15,000        | 705         | 108               | 88              | 95             | 156               |
+  | 16,800        | 707         | 111               | 89              | 95             | 159               |
+  | 18,883 (last) | 723         | 109               | 88              | 94             | 162               |
+
+  v8 is the last adapter: the most in all (1,014; 13,200 1,003, 16,800
+  1,002), the most turns by fourteen and the most event counts. Of its
+  turns asked with calendars or lists in the prompt 551 of 673 agree, of
+  those without 172 of 210.
 
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice
