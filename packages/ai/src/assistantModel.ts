@@ -148,43 +148,61 @@ export const serverPlace = (baseUrl: string): string => {
 export const serverPromise = (baseUrl: string): string =>
   `The Assistant sends what you say, find a time’s sentences, your questions and the text you share, with the draft, your calendar and list names and today’s date, to the model server at ${serverPlace(baseUrl)}. Large models read it best.`;
 
-/**
- * What stands in the Assistant's place while the chosen server cannot
- * answer: why, and where to change it (`settings`, the device's own
- * words for the place). The same words on both devices.
- */
-export const serverNoticeCopy = (
-  {
-    baseUrl,
-    model,
-    problem,
-  }: {
-    readonly baseUrl: string;
-    readonly model: string;
-    readonly problem: ServedProblem | undefined;
-  },
-  settings: string,
-): ReadonlyArray<string> => {
+/** The chosen server, as the notices name it and why it cannot answer. */
+interface ServerTrouble {
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly problem: ServedProblem | undefined;
+}
+
+/** Why the chosen server cannot answer, in one sentence. */
+const troubleLine = ({ baseUrl, model, problem }: ServerTrouble): string => {
   const place = serverPlace(baseUrl);
   switch (problem) {
     case 'authRejected':
-      return [
-        `The model server at ${place} turned the API key down.`,
-        `Change the key in ${settings}. The Form works meanwhile.`,
-      ];
+      return `The model server at ${place} turned the API key down.`;
+    case 'modelMissing':
+      return `${model === '' ? 'No model is chosen' : `${model} is not`} on the model server at ${place}.`;
+    case 'endpointUnreachable':
+    case undefined:
+      return `The model server at ${place} does not answer.`;
+  }
+};
+
+/**
+ * What stands in the Assistant's place while the chosen server cannot
+ * answer and its own model is not here either: why, and where to change
+ * it (`settings`, the device's own words for the place). The same words
+ * on both devices.
+ */
+export const serverNoticeCopy = (
+  server: ServerTrouble,
+  settings: string,
+): ReadonlyArray<string> => {
+  switch (server.problem) {
+    case 'authRejected':
+      return [troubleLine(server), `Change the key in ${settings}. The Form works meanwhile.`];
     case 'modelMissing':
       return [
-        `${model === '' ? 'No model is chosen' : `${model} is not`} on the model server at ${place}.`,
+        troubleLine(server),
         `Add it there, or choose another in ${settings}. The Form works meanwhile.`,
       ];
     case 'endpointUnreachable':
     case undefined:
       return [
-        `The model server at ${place} does not answer.`,
+        troubleLine(server),
         `Start it, or choose another model in ${settings}. The Form works meanwhile.`,
       ];
   }
 };
+
+/**
+ * The note beside the Assistant while its own model answers in the
+ * chosen server's place (`servedOrOwn` in app-state): why the server
+ * cannot, and that the answers come from this device meanwhile.
+ */
+export const serverStandInCopy = (server: ServerTrouble, device: AssistantDevice): string =>
+  `${troubleLine(server)} The Assistant’s own model answers on this ${device} meanwhile.`;
 
 /** Fits the Assistant's field while the chosen server cannot answer. */
 export const serverFieldCopy = (problem: ServedProblem | undefined): string =>

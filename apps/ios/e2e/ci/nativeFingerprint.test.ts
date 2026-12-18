@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { checkFingerprint, extraSourcePaths } from './nativeFingerprint.ts';
+import { checkFingerprint, diffSources, extraSourcePaths } from './nativeFingerprint.ts';
 
 const expected = {
   extraSources: ['../../packages/reminders/swift'],
@@ -95,3 +95,64 @@ describe('extraSourcePaths', () => {
 
 const isDefault = (value: unknown): value is { readonly default: unknown } =>
   typeof value === 'object' && value !== null && 'default' in value;
+
+/** A directory source (a path) or generated contents (an id), as the fingerprint lists them. */
+const source = (name: string, hash: string, reasons: ReadonlyArray<string>) =>
+  name.includes('/')
+    ? { filePath: name, hash, reasons, type: 'dir' }
+    : { filePath: null, hash, id: name, reasons, type: 'contents' };
+
+describe('diffSources', () => {
+  it('names each source the head adds, drops or hashes differently', () => {
+    const base = {
+      hash: 'base',
+      sources: [
+        source('expoConfig', 'a1', ['expoConfig']),
+        source('modules/solunivo-geo/ios', 'b1', ['expoAutolinkingIos']),
+        source('../../node_modules/llama.rn', 'c1', ['rncoreAutolinkingIos']),
+      ],
+    };
+    const head = {
+      hash: 'head',
+      sources: [
+        // Generated contents go by their id: an app config change.
+        source('expoConfig', 'a2', ['expoConfig']),
+        source('modules/solunivo-geo/ios', 'b2', ['expoAutolinkingIos']),
+        // A source two reasons hold is listed with each once.
+        source('../../node_modules/expo-maps', 'd1', [
+          'expoAutolinkingIos',
+          'expoConfigPlugins',
+          'expoConfigPlugins',
+        ]),
+      ],
+    };
+    expect(diffSources(base, head)).toEqual([
+      {
+        change: 'added',
+        name: '../../node_modules/expo-maps',
+        reasons: ['expoAutolinkingIos', 'expoConfigPlugins'],
+      },
+      { change: 'removed', name: '../../node_modules/llama.rn', reasons: ['rncoreAutolinkingIos'] },
+      { change: 'changed', name: 'expoConfig', reasons: ['expoConfig'] },
+      { change: 'changed', name: 'modules/solunivo-geo/ios', reasons: ['expoAutolinkingIos'] },
+    ]);
+  });
+
+  it('skips a source Expo leaves out of the hash', () => {
+    // A gitignored `ios` folder from a local prebuild, which a base export lacks.
+    const base = { hash: 'same', sources: [source('expoConfig', 'a1', ['expoConfig'])] };
+    const head = {
+      hash: 'same',
+      sources: [
+        ...base.sources,
+        { filePath: 'ios', hash: null, reasons: ['bareNativeDir'], type: 'dir' },
+      ],
+    };
+    expect(diffSources(base, head)).toEqual([]);
+  });
+
+  it('finds nothing between equal fingerprints', () => {
+    const fingerprint = { hash: 'same', sources: [source('expoConfig', 'a1', ['expoConfig'])] };
+    expect(diffSources(fingerprint, structuredClone(fingerprint))).toEqual([]);
+  });
+});

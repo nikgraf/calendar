@@ -15,7 +15,8 @@ import type { PageKit } from './page.ts';
 // prompts too. So the whole path — Settings, main-process HTTP, a phrase,
 // find a time's sentence, a question and a paste — runs without Ollama,
 // and nothing depends on the date. The own model is off (the harness's
-// CALENDAR_ASSISTANT_MODEL=off): only the server can answer here.
+// CALENDAR_ASSISTANT_MODEL=off): only the server can answer here, but in
+// the last describe, where the own model answers for a server that is down.
 const seed = {
   accounts: [
     Account.make({
@@ -542,5 +543,49 @@ describe('A model server', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="find-time-phrase"]'))).toBe(false);
     expect(ollama.tagReads).toBe(reads);
     expect(ollama.chats.length).toBe(chats);
+  });
+});
+
+// The server chosen does not answer (nothing listens on port 1), and the
+// own model is here (the fixture, ready, `assistantModel: 'fixture'`):
+// the own model answers in the server's place, and a note says so.
+describe('A model server that does not answer, beside the own model', () => {
+  let app: App;
+  beforeAll(async () => {
+    app = await launchApp(seed, {
+      assistantModel: 'fixture',
+      modelProvider: { baseUrl: 'http://127.0.0.1:1', kind: 'ollama', model: MODEL },
+    });
+  }, 60_000);
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  it('has the own model read a phrase, and says the server does not answer', async () => {
+    const { cdp } = app;
+    const add = await cdp.locate('button[aria-label="New event"]');
+    await cdp.click(add.x, add.y);
+    await cdp.waitUntil(($) => $.has('[data-testid="quick-add-input"]'));
+    await cdp.waitUntil(($) => $.has('[data-testid="assistant-stand-in"]'));
+    expect(await cdp.evaluate(($) => $.text('[data-testid="assistant-stand-in"]'))).toBe(
+      'The model server at 127.0.0.1:1 does not answer. The Assistant’s own model answers on this Mac meanwhile.',
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="assistant-model-notice"]'))).toBe(false);
+    await cdp.say('Dinner | +2 | 19:00-20:00');
+    await cdp.waitUntil(titleIs, TITLE, 'Dinner');
+    await cdp.discardEditor();
+  });
+
+  it("has the own model read find a time's sentence, with the same note", async () => {
+    const { cdp } = app;
+    await openFindTime(app);
+    await cdp.waitUntil(
+      ($) => $.el('[data-testid="find-time-fields"]')?.dataset.modelStatus === 'ready',
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="assistant-stand-in"]'))).toBe(true);
+    await cdp.type('[data-testid="find-time-phrase"]', SENTENCE);
+    await cdp.pressEnter();
+    await cdp.waitUntil(titleIs, TITLE, 'Focus');
+    await cdp.discardEditor();
   });
 });

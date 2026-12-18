@@ -120,11 +120,13 @@ particular phone. A labelled PR build can change that baseline.
 
 Native dependencies, plugins, icons, `Info.plist`, Swift bridges and even iOS
 package scripts can change the fingerprint. App version and `eas.json` alone
-do not. Rebuild manually after a profile-only change if needed. To find the
-cause, run `npx expo-updates fingerprint:generate --platform ios` on both
-revisions with the **same variant** and compare `.sources`.
-Keep [extra Swift sources](../apps/ios/fingerprint.config.cjs): hashing symlinks
+do not. Rebuild manually after a profile-only change if needed. Keep [extra Swift sources](../apps/ios/fingerprint.config.cjs): hashing symlinks
 alone misses bridge changes.
+
+Before a push, run `node apps/ios/e2e/ci/fingerprint-diff.ts origin/main` from
+the repo root. It compares your branch with its merge base for both variants
+and names the sources that changed. After a rebase that moved `pnpm-lock.yaml`,
+run `pnpm install` first.
 
 Get the hash from [fingerprint.ts](../apps/ios/e2e/ci/fingerprint.ts), not from
 Expo's `fingerprint:generate`. When autolinking or the app config fails to load,

@@ -58,7 +58,13 @@ export default {
       ignoreDependencies: ['@electron-forge/shared-types'],
     },
     'apps/ios': {
-      entry: ['e2e/live/scripts/*.js', 'fingerprint.config.cjs', 'scripts/*.mjs'],
+      entry: [
+        // Run by hand with node before a push (AGENTS.md).
+        'e2e/ci/fingerprint-diff.ts',
+        'e2e/live/scripts/*.js',
+        'fingerprint.config.cjs',
+        'scripts/*.mjs',
+      ],
       ignoreDependencies: [
         // The JSDoc type of fingerprint.config.cjs, from expo.
         '@expo/fingerprint',

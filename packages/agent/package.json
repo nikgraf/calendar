@@ -11,11 +11,11 @@
     "@calendar/apple-calendar": "workspace:*",
     "@calendar/core": "workspace:*",
     "@calendar/db": "workspace:*",
+    "@calendar/google": "workspace:*",
     "@calendar/sync": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@calendar/google": "workspace:*",
     "@calendar/reminders": "workspace:*",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",

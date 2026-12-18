@@ -6,21 +6,21 @@
  * hash, and fails with the reason when @expo/fingerprint left native
  * sources out (nativeFingerprint.ts) or could not run.
  *
- *   node e2e/ci/fingerprint.ts [--out <file>]     (in apps/ios)
+ *   node e2e/ci/fingerprint.ts [--out <file>] [--app <dir>]     (in apps/ios)
  *
  * Run it under the APP_VARIANT of the build it must match (unset is
  * production, `development` the dev client and the e2e build). --out also
  * writes the whole fingerprint, every source with its hash, to <file>.
+ * --app fingerprints the app at <dir> instead of this one, with that
+ * checkout's own node_modules (fingerprint-diff.ts: the base of a branch).
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { checkFingerprint, extraSourcePaths } from './nativeFingerprint.ts';
-
-const app = fileURLToPath(new URL('../..', import.meta.url));
 
 /** The hash to print, or why there is none. */
 type Outcome =
@@ -29,8 +29,20 @@ type Outcome =
 
 const refused = (reason: string): Outcome => ({ kind: 'refused', reason });
 
+/** The value after `flag`: absent, given, or missing (the flag is last). */
+const option = (
+  flag: string,
+): { readonly kind: 'absent' | 'missing' } | { readonly kind: 'given'; readonly value: string } => {
+  const index = process.argv.indexOf(flag);
+  const value = process.argv[index + 1];
+  if (index === -1) {
+    return { kind: 'absent' };
+  }
+  return value === undefined ? { kind: 'missing' } : { kind: 'given', value };
+};
+
 /** `fingerprint:generate`'s JSON, or undefined when it failed (its output went to stderr). */
-const generate = (): string | undefined => {
+const generate = (app: string): string | undefined => {
   try {
     return execFileSync('npx', ['expo-updates', 'fingerprint:generate', '--platform', 'ios'], {
       cwd: app,
@@ -53,12 +65,17 @@ const parsed = (json: string): unknown => {
 };
 
 const outcome = (): Outcome => {
-  const outIndex = process.argv.indexOf('--out');
-  const out = outIndex === -1 ? undefined : process.argv[outIndex + 1];
-  if (outIndex !== -1 && out === undefined) {
-    return refused('--out needs a file');
+  const outFlag = option('--out');
+  const appFlag = option('--app');
+  if (outFlag.kind === 'missing' || appFlag.kind === 'missing') {
+    return refused('--out and --app each need a value');
   }
-  const json = generate();
+  const out = outFlag.kind === 'given' ? outFlag.value : undefined;
+  const app =
+    appFlag.kind === 'given'
+      ? resolve(appFlag.value)
+      : fileURLToPath(new URL('../..', import.meta.url));
+  const json = generate(app);
   if (json === undefined) {
     return refused('expo-updates fingerprint:generate failed (its output is above)');
   }

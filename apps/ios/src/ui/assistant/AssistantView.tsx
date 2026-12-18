@@ -305,6 +305,7 @@ export function AssistantView({
   onPick,
   onReading,
   pending,
+  standIn,
   taskLists,
 }: {
   /** Above the conversation: the lesson's frame. */
@@ -327,6 +328,8 @@ export function AssistantView({
   readonly onReading?: ((text: string) => void) | undefined;
   /** The words being read, until their answer lands. */
   readonly pending?: string | undefined;
+  /** Above the conversation, which it leaves as it is: the own model answers in the chosen server's place. */
+  readonly standIn?: ReactNode;
   readonly taskLists: ReadonlyArray<TaskListInfo>;
 }) {
   const styles = useStyles(makeStyles);
@@ -425,6 +428,7 @@ export function AssistantView({
     >
       <ConversationHoldContext value={hold}>{banner}</ConversationHoldContext>
       {unavailable ? <View testID="assistant-unavailable">{notice}</View> : null}
+      {standIn}
       {empty ? (
         <View style={styles.empty} testID={demo ? 'assistant-demo-empty' : 'assistant-empty'}>
           <SymbolView name="sparkles" size={22} tintColor={colors['text-secondary']} />

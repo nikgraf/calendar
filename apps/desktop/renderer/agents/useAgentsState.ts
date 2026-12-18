@@ -15,6 +15,31 @@ export interface AgentsLoad {
 }
 
 /**
+ * Numbers the reads and keeps only the newest answer: two quick saves
+ * start two reads, which can answer out of order, and an older state must
+ * not replace a newer one on screen (the grant editor takes it in).
+ */
+export const newestAnswers = () => {
+  let issued = 0;
+  let applied = 0;
+  return {
+    /** A number for a read about to start. */
+    issue: (): number => {
+      issued += 1;
+      return issued;
+    },
+    /** Whether read `ticket` answered later than any applied; if so, it is applied now. */
+    take: (ticket: number): boolean => {
+      if (ticket <= applied) {
+        return false;
+      }
+      applied = ticket;
+      return true;
+    },
+  };
+};
+
+/**
  * The first stream item loads the initial snapshot. Later items request a refresh.
  */
 export const useAgentsLoad = (): AgentsLoad => {
@@ -23,16 +48,18 @@ export const useAgentsLoad = (): AgentsLoad => {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let mounted = true;
+    const order = newestAnswers();
     const load = () => {
+      const ticket = order.issue();
       void window.calendarBridge.agentsState().then(
         (next) => {
-          if (mounted) {
+          if (mounted && order.take(ticket)) {
             setState(next);
             setError(null);
           }
         },
         (error: unknown) => {
-          if (mounted) {
+          if (mounted && order.take(ticket)) {
             setError(agentsErrorMessage(error));
           }
         },

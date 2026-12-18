@@ -41,8 +41,10 @@ export const makeHostBridge = (client: Client) => ({
   agentsRemove: (id: string) => run(client.agentsRemove({ id })),
   agentsRotate: (id: string) => run(client.agentsRotate({ id })),
   agentsState: () => run(client.agentsState()),
-  agentsUpdate: async (id: string, changes: { name?: string; policy?: AgentPolicy }) =>
-    (await run(client.agentsUpdate({ changes, id }))) ?? undefined,
+  agentsUpdate: async (
+    id: string,
+    changes: { base?: AgentPolicy; name?: string; policy?: AgentPolicy },
+  ) => (await run(client.agentsUpdate({ changes, id }))) ?? undefined,
   appleCalendarOpen: (eventId?: string, originalStartUtc?: number) =>
     run(client.appleCalendarOpen({ eventId, originalStartUtc })),
   appleCalendarStatus: () => run(client.appleCalendarStatus()),

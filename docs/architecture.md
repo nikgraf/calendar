@@ -232,7 +232,10 @@ builds the server request and probes the server. The choice and endpoint stay
 on the device, never in the settings document. The key stays encrypted
 (safeStorage on Mac, the Keychain on iPhone) and goes only to its own origin.
 The Mac asks the server from the main process. The iPhone asks it with `fetch`.
-No Apple language model runs.
+While the server cannot answer, the own model answers in its place where it is
+downloaded (`servedOrOwn` in app-state's `assistantChoice.ts`), and a note says
+so; the server is checked again every 30 s until it answers. No Apple language
+model runs.
 
 - **Drafts:** `phraseReader.ts` reads the phrase in context. `said.ts` calculates relative values. `tunedResult.ts` validates the result. Resolve contacts and places against real data. Ask when a choice is unclear. The Form and Assistant edit the same draft.
 - **Find a time:** the model extracts constraints. `findFreeSlots` computes gaps from local busy events, not guests' remote calendars. Without the app's model or a chosen server, the finder offers the download.

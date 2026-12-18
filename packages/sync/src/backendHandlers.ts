@@ -35,7 +35,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { GeoClient } from '@calendar/geo';
-import { TokenManager } from '@calendar/google';
+import { GoogleCalendarClient, TokenManager, TokenStore } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -112,6 +112,8 @@ export type CommonBackendServices =
   | EventMutations
   | EventRepo
   | GeoClient
+  // The calendar list's client, for a calendar an agent asks for (createCalendar).
+  | GoogleCalendarClient
   | LocationGeoRepo
   | NotificationSink
   | PendingOpRepo
@@ -121,7 +123,10 @@ export type CommonBackendServices =
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
-  | TokenManager;
+  | TokenManager
+  // Read only, for the scopes a new calendar needs (createCalendar). Token
+  // writes go through the TokenManager.
+  | TokenStore;
 
 /**
  * The platform-independent AppBackend handlers. Platforms add `addAccount`

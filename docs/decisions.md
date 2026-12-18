@@ -65,6 +65,10 @@ These choices still shape Solunivo. For how they work, see the
   change could ship as an over-the-air update. Stop instead of building, since
   the cause stays until someone fixes it and each push would use up a build.
   Counting sources instead was rejected: it misses half of the failures.
+- **Fingerprint diff before a push** (2026-12-13, #468). One local script
+  says whether a branch moves the iOS native fingerprint and which sources
+  move it, so an agent can ask before a push that costs EAS builds. Rejected:
+  a label on every PR, which nobody acted on and which cost a CI job per PR.
 - **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
   pinned to a commit; Dependabot moves the pins in one PR after two days.
   Knip config hints fail the gate. A production publish stops when GitHub
@@ -249,13 +253,15 @@ These choices still shape Solunivo. For how they work, see the
   on-device model interprets the request. Code reads the calendar, calculates
   dates and checks the result. Ask acts on one entry at a time and doesn't
   copy guests.
-- **Own model or a model server** (2026-12-08, #429). One choice per device,
-  on Mac and iPhone, covers all four Assistant jobs: the app's own model by
-  default, or Ollama or an OpenAI-compatible server asked the general prompts
-  the training data uses. Apple's language model is no longer used. Its speech
-  recognition and Vision stay, and replacing them is not planned. The choice
-  and key stay on the device, and the key goes only to its server. Rejected: a
-  choice per job, Apple's model as a fallback, the tuned prompts on a server.
+- **Own model or a model server** (2026-12-18, #429, #490). The own model is
+  the default; the person may choose Ollama or an OpenAI-compatible server
+  instead (Nik, 2026-12-18): one choice per device, Mac and iPhone, for all
+  four Assistant jobs, asked the training data's general prompts. While it
+  cannot answer, the own model answers where it is downloaded, with a note.
+  Apple's language model is not used; its speech recognition and Vision stay,
+  and replacing them is not planned. The choice and key stay on the device;
+  the key goes only to its server. Rejected: a choice per job, Apple's model
+  as a fallback, the tuned prompts on a server, no fallback, a silent one.
   Open: Ollama's context per model.
 - **Image capture** (2026-12-08, #424, #426). Read text with Vision first.
   This worked on 17 of 22 examples, versus 10 with the image alone. Use an
@@ -303,6 +309,15 @@ These choices still shape Solunivo. For how they work, see the
   check through `callTool`. Only the app can approve writes. Recheck the full
   proposed change before applying it. Never suggest close matches for hidden
   names: even a suggestion would reveal private data.
+- **Agents create calendars** (2026-12-09, #432). `create_calendar` always asks
+  in the app, whatever the grant: it is the one write that widens a grant.
+  Approving gives the agent write access to the new calendar, so the events
+  that follow don't each need a question. It works only in an account where
+  the agent can already write. Grant changes apply to the saved grant in one
+  transaction, so an approval and a Settings edit can't undo each other.
+  Rejected: a "may create calendars" switch, and leaving the new calendar at
+  the agent's default level. Open: renaming or deleting a calendar, and the
+  time zone Google gives a new calendar.
 
 ## Brand and website
 

@@ -1,4 +1,4 @@
-import type { CaptureState } from '@calendar/app-state';
+import { type CaptureState, serverAnswers } from '@calendar/app-state';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -84,7 +84,7 @@ function ModelCard({ onDismiss, top }: { readonly onDismiss: () => void; readonl
   const styles = useStyles(makeStyles);
   const assistant = useAssistant();
   const ready = assistant.status === 'ready';
-  const lead = leadOf(assistant.kind === 'served', ready);
+  const lead = leadOf(serverAnswers(assistant), ready);
   useEffect(() => {
     announce(lead);
   }, [lead]);

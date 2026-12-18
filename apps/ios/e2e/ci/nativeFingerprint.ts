@@ -90,3 +90,59 @@ export const extraSourcePaths = (config: unknown): ReadonlyArray<string> => {
       )
     : [];
 };
+
+/** A source that differs between two fingerprints. */
+export interface SourceChange {
+  readonly change: 'added' | 'changed' | 'removed';
+  /** Its file path, or the id of generated contents (`expoConfig`). */
+  readonly name: string;
+  /** Why the fingerprint holds it (`expoAutolinkingIos`, `native-bridge`, …). */
+  readonly reasons: ReadonlyArray<string>;
+}
+
+interface Hashed {
+  readonly hash: unknown;
+  readonly reasons: ReadonlyArray<string>;
+}
+
+/**
+ * The sources that count toward the fingerprint, by name. One Expo leaves
+ * out of the hash has a null hash (a gitignored `ios` folder from a local
+ * prebuild): it would show as added against a fresh base export.
+ */
+const sourcesByName = (fingerprint: unknown): ReadonlyMap<string, Hashed> => {
+  const sources = isRecord(fingerprint) ? fingerprint['sources'] : undefined;
+  const byName = new Map<string, Hashed>();
+  for (const source of Array.isArray(sources) ? sources.filter(isRecord) : []) {
+    const name = isString(source['filePath']) ? source['filePath'] : source['id'];
+    const reasons = source['reasons'];
+    if (isString(name) && source['hash'] !== null) {
+      byName.set(name, {
+        hash: source['hash'],
+        reasons: Array.isArray(reasons) ? [...new Set(reasons.filter(isString))] : [],
+      });
+    }
+  }
+  return byName;
+};
+
+/** The sources `head` adds, drops or hashes differently from `base`, by name. */
+export const diffSources = (base: unknown, head: unknown): ReadonlyArray<SourceChange> => {
+  const before = sourcesByName(base);
+  const after = sourcesByName(head);
+  const changes: Array<SourceChange> = [];
+  for (const [name, source] of after) {
+    const was = before.get(name);
+    if (was === undefined) {
+      changes.push({ change: 'added', name, reasons: source.reasons });
+    } else if (was.hash !== source.hash) {
+      changes.push({ change: 'changed', name, reasons: source.reasons });
+    }
+  }
+  for (const [name, source] of before) {
+    if (!after.has(name)) {
+      changes.push({ change: 'removed', name, reasons: source.reasons });
+    }
+  }
+  return changes.toSorted((a, b) => a.name.localeCompare(b.name));
+};

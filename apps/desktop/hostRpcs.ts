@@ -184,7 +184,12 @@ export const HostRpcs = RpcGroup.make(
   Rpc.make('agentsUpdate', {
     error,
     payload: {
-      changes: Schema.Struct({ name: optionalText, policy: Schema.optionalKey(AgentPolicy) }),
+      /** `base`: the copy `policy` was edited from, so only that edit is saved. */
+      changes: Schema.Struct({
+        base: Schema.optionalKey(AgentPolicy),
+        name: optionalText,
+        policy: Schema.optionalKey(AgentPolicy),
+      }),
       id: text,
     },
     success: Schema.NullOr(agent),

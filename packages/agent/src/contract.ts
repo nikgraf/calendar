@@ -3,9 +3,10 @@ import { Schema } from 'effect';
 
 /**
  * The agent-facing tool set — the same definitions back the MCP server
- * and the CLI. Deliberately small and curated: nothing here reaches
- * accounts, settings, the pending-op queue or conflicts, and nothing
- * moves an item between calendars or lists.
+ * and the CLI. Deliberately small and curated: nothing here changes
+ * accounts or settings, or reaches the pending-op queue or conflicts, and
+ * nothing moves an item between calendars or lists. The one container an
+ * agent can make is a calendar, and only once the user approves it.
  */
 
 const text = (description: string) => Schema.String.annotate({ description });
@@ -107,6 +108,13 @@ const eventTimeFields = {
     ),
   ),
 };
+
+export const CreateCalendarInput = Schema.Struct({
+  account: text(
+    'The account to create it in, as list_calendars names it in `account`: the Google account\'s email, or "Apple Calendar".',
+  ),
+  title: text('Name of the new calendar.'),
+});
 
 export const CreateEventInput = Schema.Struct({
   ...eventTimeFields,
@@ -288,6 +296,13 @@ const WRITE_NOTE =
   'Returns {status: "done"} when written. If the grant says "ask first", it returns {status: "pending_approval", requestId} once the user has not answered within about 25 seconds: do not send the write again — poll get_request with the requestId.';
 
 export const TOOLS = {
+  create_calendar: tool({
+    description: `Creates a calendar in one of the user's accounts, for events that belong together (a conference, a trip). It always waits for the user's approval in Solunivo, whatever the grant; once approved, this agent may write to the new calendar. An account where the grant lets this agent write nowhere is refused. Returns {status: "done", calendar} with the new calendar's \`ref\` for create_event once the user approves; if the user has not answered within about 25 seconds, it returns {status: "pending_approval", requestId}: do not send it again — poll get_request with the requestId.`,
+    input: CreateCalendarInput,
+    kind: 'write',
+    name: 'create_calendar',
+    title: 'Create calendar',
+  }),
   create_event: tool({
     description: `Creates an event in one calendar. Send start/end for a timed event or startDate/endDate for an all-day one. ${WRITE_NOTE}`,
     input: CreateEventInput,
