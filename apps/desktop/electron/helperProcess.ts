@@ -39,7 +39,6 @@ const TIMEOUTS_MS: Record<string, number> = {
   'contacts.requestAccess': 600_000,
   'contacts.snapshot': 30_000,
   'contacts.status': 10_000,
-  generateJson: 120_000,
   // MapKit round-trips to Apple's servers; a slow network must not hang the editor.
   'geo.resolve': 15_000,
   'geo.search': 10_000,

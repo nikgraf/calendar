@@ -37,8 +37,9 @@ even for Apple events.
 
 ## Assistant, dictation and search
 
-The Assistant runs on your device. It interprets speech and text, finds times,
-answers questions and extracts events from text and images. Apple processes
+The Assistant runs on your device unless you choose a model server (below). It
+interprets speech and text, finds times, answers questions and extracts events
+from text and images. Apple processes
 dictation and recognizes text on the device. If you download Parakeet, it also
 processes speech locally, using names and places from your contacts and calendar.
 Search uses a local index, not an AI model.
@@ -47,12 +48,18 @@ Search uses a local index, not an AI model.
 screenshot to the event notes. You can edit or remove it. Saved notes sync to
 the calendar, and guests on a Google event can read them.
 
-**Find a time on Mac:** Before you download the Assistant model, Find a time
-uses Apple Intelligence on the device by default. In Settings → AI Model you
-can choose Ollama or a compatible server instead. That server receives your
-sentence, today's date and your time zone. If you choose a remote server,
-this information leaves your Mac. Other Assistant features, dictation and
-text recognition do not use that server.
+**A model server you choose:** In Settings → Assistant on iPhone or Settings →
+AI Model on Mac, you can have the Assistant ask Ollama or a compatible server
+instead of its own model. That server then receives, with today's date and
+your time zone:
+
+- What you type or say to the Assistant, with the item as it stands (guest addresses and short notes included) and your calendar and list names.
+- The sentences you type into Find a time, and your questions to Ask your calendar.
+- Text you paste or share, or that is read from a screenshot: up to 24,000 characters, in pieces of up to 4,000.
+
+If you choose a remote server, this information leaves your device. An API key
+stays encrypted on the device (the Keychain on iPhone) and goes only to that
+server. Dictation and text recognition never use it.
 
 ### Optional session history
 

@@ -57,8 +57,9 @@ export const makeHostBridge = (client: Client) => ({
   logError: (text: string) => send(client.logError({ text })),
   modelGenerate: (schema: unknown, prompt: string, think: boolean) =>
     Effect.runPromise(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.JsonObject)(schema), (json) =>
-        client.modelGenerate({ prompt, schema: json, think }),
+      Effect.flatMap(
+        Schema.decodeUnknownEffect(Schema.UndefinedOr(Schema.JsonObject))(schema),
+        (json) => client.modelGenerate({ prompt, schema: json, think }),
       ),
     ),
   modelHelperStatus: () => run(client.modelHelperStatus()),
