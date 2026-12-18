@@ -7,6 +7,7 @@ import {
 import { describeConflict, isParkedOp, type PendingOpSummary } from '@calendar/core';
 import { useState } from 'react';
 import { askConflict } from '../conflictAlert.ts';
+import { askLoss } from '../lossAlert.ts';
 import { useTheme } from '../theme.ts';
 import {
   ActionRow,
@@ -115,7 +116,14 @@ export function UnsyncedPage() {
                   key={`${op.id}-discard`}
                   onPress={() => {
                     setExpandedId(null);
-                    void guarded.discardPendingOp({ opId: op.id });
+                    // Never rejects (askingMutation): a question, or done.
+                    void guarded.discardPendingOp({ opId: op.id }).then((question) => {
+                      if (question !== undefined) {
+                        askLoss(question, 'Delete', () => {
+                          void guarded.discardPendingOp({ confirmSourceLoss: true, opId: op.id });
+                        });
+                      }
+                    });
                   }}
                   testID={`pending-discard-${op.id}`}
                   title="Discard Change"

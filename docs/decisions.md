@@ -116,15 +116,16 @@ These choices still shape Solunivo. For how they work, see the
   change was sent, a lost response doesn't mean it failed. If the user gives
   up while offline, wait for Google before restoring anything it may have
   removed. Otherwise users could edit an item that no longer exists.
-- **Moves to Google** (2026-11-16, #338, #481, #483). Keep enough information
-  to recover the source until Google confirms the copy. Delay Google source
-  deletes. For Apple, save a snapshot before removal so a failed copy can be
-  recreated with a new ID. If Apple refuses, keep the copy queued and retry; a
-  discard or account removal fails rather than lose it. A 409 confirms a copy
-  only when Google holds it live at its ID; a task insert's 409 is a refusal.
-  Rejected: deleting the Apple original only after the copy lands (needs
-  queued Apple deletes). Open: how often Google sends 409, a restore whose
-  answer is lost can recreate twice, a deleted source calendar has no fallback.
+- **Moves to Google** (2026-11-16, #338, #481, #483, #489). Keep enough to
+  recover the source until Google confirms the copy. Delay Google source
+  deletes. Save an Apple snapshot before removal; a failed copy recreates it
+  with a new ID. If Apple refuses, the copy stays queued and retries; a discard
+  or account removal fails. If its calendar or list can no longer be found, they
+  ask, then let it go. A 409 confirms a copy only when Google holds it live at
+  its ID; a task insert's 409 is a refusal. Rejected: deleting the Apple
+  original only after the copy lands (queued Apple deletes); recreating in the
+  default calendar or one matched by title (it may be shared, the item private).
+  Open: 409 frequency; a lost restore answer can recreate twice.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
