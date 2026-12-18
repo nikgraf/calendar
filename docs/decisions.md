@@ -59,6 +59,12 @@ These choices still shape Solunivo. For how they work, see the
   made by Claude and Codex outside T3. Rejected: a settle script in T3, which
   would repeat its checks. Open: T3 also deletes ignored files, so training
   runs have to be copied out first.
+- **Checked native fingerprints** (2026-12-13, #466). Take the fingerprint from
+  one script that fails when a source is missing. Expo's own command hides a
+  failed autolinking or config step and prints a different hash, so a native
+  change could ship as an over-the-air update. Stop instead of building, since
+  the cause stays until someone fixes it and each push would use up a build.
+  Counting sources instead was rejected: it misses half of the failures.
 - **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
   pinned to a commit; Dependabot moves the pins in one PR after two days.
   Knip config hints fail the gate. A production publish stops when GitHub

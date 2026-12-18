@@ -69,7 +69,7 @@ The repacked e2e build with this branch's JS, the same way CI runs it
 (no Metro, no dev launcher). From `apps/ios`:
 
 1. The native fingerprint of the dev variant:
-   `APP_VARIANT=development npx expo-updates fingerprint:generate --platform ios | jq -r .hash`.
+   `APP_VARIANT=development node e2e/ci/fingerprint.ts`.
 2. Fetch the finished `e2e-simulator` build for it:
    `bash e2e/ci/fetch-eas-build.sh <hash> e2e-simulator <scratch>/eas --wait-only`.
    `--wait-only` never requests a build. No build for a new fingerprint
