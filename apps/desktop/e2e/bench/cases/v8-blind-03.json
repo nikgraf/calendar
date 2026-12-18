@@ -1,0 +1,13 @@
+{
+  "blind": true,
+  "lang": "en",
+  "saidOn": 1,
+  "clock": "09:15",
+  "tags": ["task", "day"],
+  "turns": [
+    {
+      "input": { "text": "the grant proposal has to be in by Thursday" },
+      "expect": { "kind": "task", "titleIncludes": "grant proposal", "weekday": 4, "dayOffset": 3 }
+    }
+  ]
+}

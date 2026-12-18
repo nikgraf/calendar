@@ -1,0 +1,13 @@
+{
+  "blind": true,
+  "lang": "en",
+  "saidOn": 4,
+  "clock": "11:30",
+  "tags": ["day", "allday"],
+  "turns": [
+    {
+      "input": { "text": "put the plumber visit down for next week" },
+      "expect": { "titleIncludes": "plumber", "weekday": 1, "dayOffset": 4, "isAllDay": true }
+    }
+  ]
+}
