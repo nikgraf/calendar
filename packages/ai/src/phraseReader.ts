@@ -285,7 +285,10 @@ const held = <Result extends QuickAddResult>(
  * draft, so its day is always written: a copy stops waiting once the
  * answer moves it (`copyWait.ts`), and no turn is held for a day the
  * model worked out, which is the tuned model's slip, not a general
- * model's.
+ * model's. A to-do without a due day is the exception: it is shown
+ * without its placeholder, so a day the answer writes is one the words
+ * gave (`saidDay`, "due today" too), and an answer without one keeps
+ * the placeholder.
  */
 export const generalReader = (model: LanguageModel): PhraseReader => ({
   change: async ({
@@ -299,6 +302,7 @@ export const generalReader = (model: LanguageModel): PhraseReader => ({
     utterance,
   }) => {
     await unavailable(model);
+    let saidDay = false;
     const result = await generalTurn(
       model,
       {
@@ -310,14 +314,26 @@ export const generalReader = (model: LanguageModel): PhraseReader => ({
         text: utterance,
         timeZone,
       },
-      { onExchange },
+      {
+        adjust:
+          draft.undated === true
+            ? (answer) => {
+                saidDay = writesDay(answer);
+                return saidDay || typeof answer !== 'object' || answer === null
+                  ? answer
+                  : { ...answer, date: draft.prefill.date };
+              }
+            : undefined,
+        onExchange,
+      },
     );
     if (result.kind !== 'parsed') {
       return result.kind === 'task'
         ? { kind: 'rejected', reason: 'Nothing to change was understood.' }
         : result;
     }
-    return held(result, timeZone);
+    const checked = held(result, timeZone);
+    return saidDay && checked.kind === 'parsed' ? { ...checked, saidDay: true } : checked;
   },
   first: async ({
     calendars,

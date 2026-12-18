@@ -42,6 +42,13 @@ export interface TurnDraft {
    * event's popups, a to-do's alerts before its due time.
    */
   readonly reminders?: ReadonlyArray<number> | undefined;
+  /**
+   * A to-do without a due day: its prefill's day is a placeholder, today.
+   * The tuned prompt shows it as the model learnt it, and the model writes
+   * a day only where the words give one; a general model is shown no day
+   * (`buildGeneralChangePrompt`), so one it writes is the words' too.
+   */
+  readonly undated?: true | undefined;
 }
 
 /** The notifications the draft will have: its own, or the calendar's default it keeps to. */
