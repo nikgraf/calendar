@@ -296,6 +296,15 @@ These choices still shape Solunivo. For how they work, see the
   check through `callTool`. Only the app can approve writes. Recheck the full
   proposed change before applying it. Never suggest close matches for hidden
   names: even a suggestion would reveal private data.
+- **Agents create calendars** (2026-12-09, #432). `create_calendar` always asks
+  in the app, whatever the grant: it is the one write that widens a grant.
+  Approving gives the agent write access to the new calendar, so the events
+  that follow don't each need a question. It works only in an account where
+  the agent can already write. Grant changes apply to the saved grant in one
+  transaction, so an approval and a Settings edit can't undo each other.
+  Rejected: a "may create calendars" switch, and leaving the new calendar at
+  the agent's default level. Open: renaming or deleting a calendar, and the
+  time zone Google gives a new calendar.
 
 ## Brand and website
 

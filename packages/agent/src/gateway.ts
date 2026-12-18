@@ -12,7 +12,9 @@ import type {
   DeviceContacts,
   EventMutations,
   SearchIndex,
+  SyncEngine,
 } from '@calendar/sync';
+import type { GoogleCalendarClient, TokenStore } from '@calendar/google';
 import { Clock, Effect, Schema } from 'effect';
 import { isToolName, isWriteTool, type ToolInput, type ToolName, TOOLS } from './contract.ts';
 import {
@@ -27,6 +29,7 @@ import {
   AgentPermissionDeniedError,
   toAgentError,
 } from './errors.ts';
+import { planCreateCalendar } from './ops/calendars.ts';
 import {
   planCreateEvent,
   planDeleteEvent,
@@ -68,8 +71,12 @@ export type GatewayBackend =
   | DeviceSettingsRepo
   | EventMutations
   | EventRepo
+  // Making a calendar (create_calendar): the client, the sign-in it needs, the sync that lists it.
+  | GoogleCalendarClient
   | SearchIndex
-  | TaskRepo;
+  | SyncEngine
+  | TaskRepo
+  | TokenStore;
 
 export type GatewayServices = AgentRepo | AgentRequestRepo | AgentSignals | GatewayBackend;
 
@@ -117,6 +124,10 @@ const planWrite = (agent: AgentRecord, name: ToolName, input: unknown) =>
   Effect.gen(function* () {
     const directory = yield* loadDirectory(agent.policy);
     switch (name) {
+      case 'create_calendar': {
+        const decoded = yield* decodeInput('create_calendar', input);
+        return yield* planCreateCalendar(agent, directory, decoded);
+      }
       case 'create_event': {
         const decoded = yield* decodeInput('create_event', input);
         return yield* planCreateEvent(agent.policy, directory, decoded);
@@ -162,13 +173,22 @@ const planWrite = (agent: AgentRecord, name: ToolName, input: unknown) =>
 /** Any of the plans `planWrite` makes, each failing with its own errors. */
 type PlannedWrite = Effect.Success<ReturnType<typeof planWrite>>;
 
+/** Any plan's write, as one effect: the plans need different services (create_calendar's its own). */
+type PlannedRun = Effect.Effect<
+  WriteResult,
+  Effect.Error<PlannedWrite['run']>,
+  Effect.Services<PlannedWrite['run']>
+>;
+
 /** Runs a planned write; a defect is a failure of this write, not of the gateway. */
-const runPlan = (plan: PlannedWrite): Effect.Effect<WriteResult, AgentError, GatewayBackend> =>
-  Effect.mapError(plan.run, toAgentError).pipe(
+const runPlan = (plan: PlannedWrite): Effect.Effect<WriteResult, AgentError, GatewayServices> => {
+  const run: PlannedRun = plan.run;
+  return Effect.mapError(run, toAgentError).pipe(
     Effect.catchDefect((defect) =>
       Effect.fail(AgentFailedError.make({ message: formatIssue(defect), tag: 'Defect' })),
     ),
   );
+};
 
 const logRow = (
   agent: AgentRecord,
@@ -437,6 +457,7 @@ const runRead = (agent: AgentRecord, name: ToolName, input: unknown) =>
         const decoded = yield* decodeInput('search', input);
         return yield* search(directory, decoded);
       }
+      case 'create_calendar':
       case 'create_event':
       case 'create_task':
       case 'delete_event':
