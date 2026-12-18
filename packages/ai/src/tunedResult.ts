@@ -1,4 +1,5 @@
-import { type ByDay, byDayError, Temporal, type Weekday } from '@calendar/core';
+import { type ByDay, byDayError, isRecord, Temporal, Weekday } from '@calendar/core';
+import { Schema } from 'effect';
 import { namedAmong, shownNames, type TunedContainers } from './containerNames.ts';
 import type { NotesChange, ReminderChange } from './extras.ts';
 import { LENGTH_KEY } from './said.ts';
@@ -136,9 +137,6 @@ export const draftState = (draft: TurnDraft): DraftState => {
   };
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 
@@ -173,11 +171,11 @@ const BY_DAY = /^(-?\d)?(MO|TU|WE|TH|FR|SA|SU)$/u;
 
 const byDayOf = (value: unknown): ReadonlyArray<ByDay> => {
   const match = BY_DAY.exec((textOf(value) ?? '').toUpperCase());
-  if (match === null) {
+  const [, ordinal, weekday] = match ?? [];
+  if (!Schema.is(Weekday)(weekday)) {
     return [];
   }
-  const weekday = match[2] as Weekday;
-  return [match[1] === undefined ? { weekday } : { ordinal: Number(match[1]), weekday }];
+  return [ordinal === undefined ? { weekday } : { ordinal: Number(ordinal), weekday }];
 };
 
 /**
@@ -397,8 +395,7 @@ export const timesOf = (
     return through;
   }
   const sameTimes =
-    before !== undefined &&
-    (start === undefined) === before.isAllDay &&
+    (start === undefined) === before?.isAllDay &&
     (start === undefined ||
       (start === before.startTime && (end ?? before.endTime) === before.endTime));
   if (span > 0 && sameTimes) {

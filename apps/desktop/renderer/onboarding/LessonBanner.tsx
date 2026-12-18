@@ -1,7 +1,6 @@
 import { LESSON_COUNT, type LessonId, lessonCopy, lessonPosition } from '@calendar/core';
 import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
-import { TEXT_ACTION_CLASS } from '../ui/buttonStyles.ts';
 import { ChevronDownIcon, ChevronUpIcon, SparkleIcon } from '../ui/icons.tsx';
 
 /** What the banner says to do, per lesson that runs inside an existing surface. */
@@ -92,12 +91,7 @@ export function LessonBanner({
               {action.label}
             </Button>
             {decline === undefined ? null : (
-              <Button
-                data-testid="lesson-model-decline"
-                onClick={decline.onClick}
-                size="sm"
-                variant="raised"
-              >
+              <Button data-testid="lesson-model-decline" onClick={decline.onClick} size="sm">
                 {decline.label}
               </Button>
             )}
@@ -105,17 +99,17 @@ export function LessonBanner({
         )}
         {explain === undefined ? null : (
           <>
-            <button
+            <Button
               aria-controls={explainId}
               aria-expanded={open}
-              className={`mt-1.5 inline-flex items-center gap-1 text-xs ${TEXT_ACTION_CLASS.primary}`}
+              className="mt-1.5"
               data-testid="lesson-explain-toggle"
               onClick={() => setOpen((was) => !was)}
-              type="button"
+              size="xs"
             >
               How it works
               {open ? <ChevronUpIcon size={12} /> : <ChevronDownIcon size={12} />}
-            </button>
+            </Button>
             {open ? (
               <div className="mt-2" data-testid="lesson-explain" id={explainId}>
                 {explain}
@@ -125,7 +119,7 @@ export function LessonBanner({
         )}
       </div>
       {onSkip ? (
-        <Button data-testid="lesson-skip" onClick={onSkip} size="sm" variant="ghost">
+        <Button data-testid="lesson-skip" onClick={onSkip} size="sm">
           Skip
         </Button>
       ) : null}

@@ -26,7 +26,7 @@ export const mapAppleCalendar = (
   calendar: AppleCalendarJson,
   context: { readonly deviceTimeZone: string; readonly previousVisibility?: boolean | undefined },
 ): CalendarInfo =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: calendar.allowsModifications ? 'owner' : 'reader',
     accountId: APPLE_CALENDAR_ACCOUNT_ID,
     colorHex: normalizeHexColor(calendar.colorHex ?? '') ?? DEFAULT_COLOR,
@@ -61,15 +61,14 @@ export const mapAppleEvent = (
 ): EventRecord => {
   const url = event.url?.trim();
   const isOccurrence = event.occurrenceStartUtc !== undefined;
-  const attendees = (event.attendees ?? []).map(
-    (attendee) =>
-      new Attendee({
-        ...(attendee.name === undefined ? {} : { displayName: attendee.name }),
-        email: attendee.email,
-        ...(attendee.isOrganizer ? { isOrganizer: true } : {}),
-        ...(attendee.isSelf ? { isSelf: true } : {}),
-        responseStatus: attendee.status,
-      }),
+  const attendees = (event.attendees ?? []).map((attendee) =>
+    Attendee.make({
+      ...(attendee.name === undefined ? {} : { displayName: attendee.name }),
+      email: attendee.email,
+      ...(attendee.isOrganizer ? { isOrganizer: true } : {}),
+      ...(attendee.isSelf ? { isSelf: true } : {}),
+      responseStatus: attendee.status,
+    }),
   );
   // EventKit usually leaves the organizer out of `attendees`; the
   // synthetic account has no email to match against, so the organizer's
@@ -80,7 +79,7 @@ export const mapAppleEvent = (
     !attendees.some((attendee) => attendee.isOrganizer && attendee.isSelf)
   ) {
     attendees.push(
-      new Attendee({
+      Attendee.make({
         email: event.organizerEmail,
         isOrganizer: true,
         isSelf: true,
@@ -88,7 +87,7 @@ export const mapAppleEvent = (
       }),
     );
   }
-  const record = new EventRecord({
+  const record = EventRecord.make({
     accountId: APPLE_CALENDAR_ACCOUNT_ID,
     attendees: attendees.length > 0 ? attendees : undefined,
     calendarId: event.calendarId,
@@ -98,7 +97,7 @@ export const mapAppleEvent = (
     etag: null,
     geo:
       event.geo && event.location
-        ? new GeoLocation({ ...event.geo, source: event.location })
+        ? GeoLocation.make({ ...event.geo, source: event.location })
         : undefined,
     hangoutLink: url && meetingUrl({ location: url }) === url ? url : undefined,
     id: appleEventRecordId(event),
@@ -139,10 +138,10 @@ const geoWrite = (geo: GeoLocation | null | undefined): EventWrite['geo'] =>
  */
 const fromAlarms = (alarms: ReadonlyArray<number> | undefined): EventReminders =>
   canonicalReminders(
-    new EventReminders({
+    EventReminders.make({
       overrides: (alarms ?? [])
         .filter((offset) => offset <= 0)
-        .map((offset) => new ReminderOverride({ method: 'popup', minutes: -offset })),
+        .map((offset) => ReminderOverride.make({ method: 'popup', minutes: -offset })),
       useDefault: false,
     }),
   );

@@ -15,7 +15,7 @@ const at = (daysFromToday: number, hour: number): number =>
     .toZonedDateTime({ plainTime: new Temporal.PlainTime(hour), timeZone: TZ })
     .toInstant().epochMilliseconds;
 
-const series = new EventRecord({
+const series = EventRecord.make({
   accountId: 'acc-e2e',
   calendarId: 'cal-e2e',
   endUtc: at(-7, 11),
@@ -32,7 +32,7 @@ const series = new EventRecord({
   updatedAt: 1,
 });
 // Today's occurrence, moved to the afternoon and renamed on its own.
-const moved = new EventRecord({
+const moved = EventRecord.make({
   ...series,
   endUtc: at(0, 15),
   etag: '"2"',
@@ -46,7 +46,7 @@ const moved = new EventRecord({
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -57,7 +57,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#4285f4',

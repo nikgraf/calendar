@@ -44,9 +44,9 @@ export type ReminderListJson = typeof ReminderListJson.Type;
 export const ReminderRecurrenceJson = Schema.Union([
   Schema.Struct({
     byDay: Schema.optional(Schema.Array(ByDay)),
-    count: Schema.optional(Schema.Number),
+    count: Schema.optional(Schema.Finite),
     freq: Schema.Literals(['daily', 'monthly', 'weekly', 'yearly']),
-    interval: Schema.Number,
+    interval: Schema.Finite,
     untilDate: Schema.optional(Schema.String),
   }),
   Schema.Struct({ unsupported: Schema.Literal(true) }),
@@ -54,9 +54,9 @@ export const ReminderRecurrenceJson = Schema.Union([
 export type ReminderRecurrenceJson = typeof ReminderRecurrenceJson.Type;
 
 export const ReminderJson = Schema.Struct({
-  alarms: Schema.Array(Schema.Number),
+  alarms: Schema.Array(Schema.Finite),
   completed: Schema.Boolean,
-  completedAt: Schema.optional(Schema.Number),
+  completedAt: Schema.optional(Schema.Finite),
   dueDate: Schema.optional(Schema.String),
   dueTime: Schema.optional(Schema.String),
   /**
@@ -65,7 +65,7 @@ export const ReminderJson = Schema.Struct({
    * differs between devices in different zones; this does not. Absent for
    * all-day and floating reminders.
    */
-  dueUtc: Schema.optional(Schema.Number),
+  dueUtc: Schema.optional(Schema.Finite),
   /**
    * EKCalendarItem.calendarItemExternalIdentifier: unlike `id`, the same on
    * every device the reminder syncs to.
@@ -74,10 +74,10 @@ export const ReminderJson = Schema.Struct({
   id: Schema.String,
   listId: Schema.String,
   notes: Schema.optional(Schema.String),
-  priority: Schema.Number,
+  priority: Schema.Finite,
   recurrence: Schema.optional(ReminderRecurrenceJson),
   title: Schema.String,
-  updatedAt: Schema.Number,
+  updatedAt: Schema.Finite,
   url: Schema.optional(Schema.String),
 });
 export type ReminderJson = typeof ReminderJson.Type;

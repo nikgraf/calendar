@@ -7,6 +7,7 @@ import {
   type ParakeetStore,
   readParakeetChoice,
 } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import { Effect } from 'effect';
 import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/solunivo-model-download/index.ts';
@@ -31,14 +32,14 @@ const SWITCH = process.env['EXPO_PUBLIC_CALENDAR_PARAKEET'] ?? (modelFixture ? '
 /* eslint-disable typescript/no-require-imports -- loaded lazily inside a try, as every native package here is */
 const loadFiles = (): typeof import('expo-file-system') | undefined => {
   try {
-    return require('expo-file-system') as typeof import('expo-file-system');
+    return require('expo-file-system');
   } catch {
     return undefined;
   }
 };
 const loadAppState = (): typeof import('react-native').AppState | undefined => {
   try {
-    return (require('react-native') as typeof import('react-native')).AppState;
+    return require('react-native').AppState;
   } catch {
     return undefined;
   }
@@ -106,8 +107,8 @@ const devicePort = (): ParakeetPort | undefined => {
       try {
         await native.parakeetDownload(wifiOnly);
       } catch (error) {
-        throw (error as { code?: unknown }).code === 'ParakeetNeedsWifi'
-          ? new ParakeetNeedsWifi()
+        throw isRecord(error) && error.code === 'ParakeetNeedsWifi'
+          ? ParakeetNeedsWifi.make({})
           : error;
       } finally {
         listening.remove();

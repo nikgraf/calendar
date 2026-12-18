@@ -50,7 +50,11 @@ export const makeSettingsTestLayer = (
     ),
     platform,
     Layer.succeed(NotificationSink, options.sink ?? noopNotificationSink),
-    Layer.succeed(LocalNotifications, { run: () => Effect.void, start: () => Effect.void }),
+    Layer.succeed(LocalNotifications, {
+      requestRun: Effect.void,
+      run: Effect.void,
+      start: Effect.void,
+    }),
   );
   return { applied, layer };
 };
@@ -60,7 +64,7 @@ export const googleAccount = (
   email: string,
   status: Account['status'] = 'ok',
 ): Account =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email,
@@ -71,7 +75,7 @@ export const googleAccount = (
   });
 
 export const appleCalendarAccount = (): Account =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 2,
     email: '',
@@ -82,7 +86,7 @@ export const appleCalendarAccount = (): Account =>
   });
 
 export const appleRemindersAccount = (): Account =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 3,
     email: '',
@@ -98,7 +102,7 @@ export const calendar = (
   summary: string,
   options: { readonly isVisible?: boolean; readonly sourceTitle?: string } = {},
 ): CalendarInfo =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId,
     colorHex: '#000000',
@@ -117,7 +121,7 @@ export const taskList = (
   title: string,
   isVisible = true,
 ): TaskListInfo =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId,
     id,
     isVisible,

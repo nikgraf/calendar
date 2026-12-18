@@ -18,7 +18,7 @@ const base = {
 };
 
 const allDay = (id: string, startDate: string, endDate: string) =>
-  new EventRecord({
+  EventRecord.make({
     ...base,
     endDate,
     endUtc: Date.parse(`${endDate}T00:00:00Z`),
@@ -30,7 +30,7 @@ const allDay = (id: string, startDate: string, endDate: string) =>
   });
 
 const timed = (id: string, startUtc: number, endUtc: number) =>
-  new EventRecord({ ...base, endUtc, id, isAllDay: false, startUtc, title: id });
+  EventRecord.make({ ...base, endUtc, id, isAllDay: false, startUtc, title: id });
 
 describe('dayMembership', () => {
   it('places a single all-day event on exactly one day east of UTC', () => {

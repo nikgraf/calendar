@@ -1,33 +1,33 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { BirthdayRecord } from '../types.ts';
+import { BirthdayRecord, BirthdaySourceRef } from '../types.ts';
 import { birthdayChipLabel } from './label.ts';
 import { birthdayMergeKey, birthdaysInRange, describeBirthday, mergeBirthdays } from './model.ts';
 
 const google = (overrides: Partial<BirthdayRecord> = {}): BirthdayRecord =>
-  new BirthdayRecord({
+  BirthdayRecord.make({
     day: 4,
     displayName: 'Zoë Müller',
     id: 'google:acc-1:people/c1',
     month: 3,
     sources: [
-      {
+      BirthdaySourceRef.make({
         accountEmail: 'nik@example.com',
         accountId: 'acc-1',
         id: 'google:acc-1:people/c1',
         source: 'google',
-      },
+      }),
     ],
     year: 1994,
     ...overrides,
   });
 
 const device = (overrides: Partial<BirthdayRecord> = {}): BirthdayRecord =>
-  new BirthdayRecord({
+  BirthdayRecord.make({
     day: 4,
     displayName: 'zoe  muller',
     id: 'device:ABC',
     month: 3,
-    sources: [{ id: 'device:ABC', source: 'device' }],
+    sources: [BirthdaySourceRef.make({ id: 'device:ABC', source: 'device' })],
     ...overrides,
   });
 

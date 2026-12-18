@@ -27,8 +27,8 @@ export const mergeAttendees = (
     const current = known.get(key);
     merged.push(
       current
-        ? new Attendee({ ...current, displayName: entry.displayName ?? current.displayName })
-        : new Attendee({
+        ? Attendee.make({ ...current, displayName: entry.displayName ?? current.displayName })
+        : Attendee.make({
             displayName: entry.displayName,
             email: entry.email.trim(),
             responseStatus: 'needsAction',

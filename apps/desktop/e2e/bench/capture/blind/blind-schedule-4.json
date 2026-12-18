@@ -1,0 +1,92 @@
+{
+  "lang": "de",
+  "tags": ["schedule", "several", "deadline"],
+  "today": "2027-01-11",
+  "text": "VC Riedtal – Damen 1\nLandesliga Süd · Rückrunde 2027\n\n| Datum | Beginn | Heim | Gast | Halle |\n|---|---|---|---|---|\n| Sa 23.01.2027 | 18:00 | VC Riedtal | SG Ostheim | Sporthalle Riedtal |\n| So 07.02.2027 | 15:00 | TSV Lindach | VC Riedtal | Dreifachhalle Lindach |\n| Sa 20.02.2027 | 18:00 | VC Riedtal | Union Weidach | Sporthalle Riedtal |\n| Sa 06.03.2027 | 19:30 | Volley Talheim | VC Riedtal | Halle am Mühlbach, Talheim |\n| Sa 20.03.2027 | – | spielfrei | | |\n| So 28.03.2027 | 16:00 | VC Riedtal | BSC Kranzberg | abgesagt – Kranzberg hat die Mannschaft zurückgezogen |\n| Sa 10.04.2027 | 18:00 | SV Hofmark | VC Riedtal | Schulzentrum Hofmark |\n| Sa 24.04.2027 | 17:00 | VC Riedtal | TV Grünau | Sporthalle Riedtal |\n\nNach dem letzten Heimspiel am 24.04. feiern wir ab 20:00 Uhr Saisonabschluss im Vereinsheim (Am Sportplatz 3).\n\nFür die Auswärtsspiele bilden wir wieder Fahrgemeinschaften: Bitte bis Freitag, 15.01., beim Trainer melden, wer mit dem Auto fahren kann.\n\nSportliche Grüße\nJens Kolbe, Abteilungsleitung Volleyball\nvolleyball@example.com",
+  "events": [
+    {
+      "title": [
+        "melden",
+        "Meldung",
+        "Rückmeldung",
+        "Anmeldung",
+        "Fahrgemeinschaft",
+        "Fahrgemeinschaften",
+        "Mitfahren",
+        "Mitfahrt",
+        "Frist",
+        "Deadline"
+      ],
+      "date": "2027-01-15",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": [
+        "VC Riedtal SG Ostheim",
+        "SG Ostheim VC Riedtal",
+        "Riedtal Ostheim",
+        "Ostheim Riedtal"
+      ],
+      "date": "2027-01-23",
+      "start": "18:00",
+      "place": ["Sporthalle Riedtal"]
+    },
+    {
+      "title": [
+        "TSV Lindach VC Riedtal",
+        "VC Riedtal TSV Lindach",
+        "Lindach Riedtal",
+        "Riedtal Lindach"
+      ],
+      "date": "2027-02-07",
+      "start": "15:00",
+      "place": ["Dreifachhalle Lindach"]
+    },
+    {
+      "title": [
+        "VC Riedtal Union Weidach",
+        "Union Weidach VC Riedtal",
+        "Riedtal Weidach",
+        "Weidach Riedtal"
+      ],
+      "date": "2027-02-20",
+      "start": "18:00",
+      "place": ["Sporthalle Riedtal"]
+    },
+    {
+      "title": [
+        "Volley Talheim VC Riedtal",
+        "VC Riedtal Volley Talheim",
+        "Talheim Riedtal",
+        "Riedtal Talheim"
+      ],
+      "date": "2027-03-06",
+      "start": "19:30",
+      "place": ["Halle am Mühlbach"]
+    },
+    {
+      "title": [
+        "SV Hofmark VC Riedtal",
+        "VC Riedtal SV Hofmark",
+        "Hofmark Riedtal",
+        "Riedtal Hofmark"
+      ],
+      "date": "2027-04-10",
+      "start": "18:00",
+      "place": ["Schulzentrum Hofmark"]
+    },
+    {
+      "title": ["VC Riedtal TV Grünau", "TV Grünau VC Riedtal", "Riedtal Grünau", "Grünau Riedtal"],
+      "date": "2027-04-24",
+      "start": "17:00",
+      "place": ["Sporthalle Riedtal"]
+    },
+    {
+      "title": ["Saisonabschluss"],
+      "date": "2027-04-24",
+      "start": "20:00",
+      "place": ["Vereinsheim", "Am Sportplatz 3"]
+    }
+  ]
+}

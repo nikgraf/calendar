@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { type DropGeometry, dropTargetAt } from './dropTarget.ts';
+import { dayColumnAt, type DropGeometry, dropTargetAt } from './dropTarget.ts';
 
 // A 7-column strip 700px wide starting at x=100, of which columns 1..5 are
 // on screen (a buffer column hides on each side behind the 64px gutter and
@@ -14,6 +14,25 @@ const geometry: DropGeometry = {
   lane: { bottom: 88, top: 40 },
   stripLeft: 100,
 };
+
+describe('dayColumnAt', () => {
+  const columns = { columnWidth: 100, first: 1, last: 5, stripLeft: 100 };
+
+  it('is the column under x', () => {
+    expect(dayColumnAt(250, columns)).toBe(1);
+    expect(dayColumnAt(399, columns)).toBe(2);
+    expect(dayColumnAt(400, columns)).toBe(3);
+  });
+
+  it('stays between the first and the last column', () => {
+    expect(dayColumnAt(0, columns)).toBe(1);
+    expect(dayColumnAt(750, columns)).toBe(5);
+  });
+
+  it('is the first column before the strip is laid out', () => {
+    expect(dayColumnAt(250, { ...columns, columnWidth: 0 })).toBe(1);
+  });
+});
 
 describe('dropTargetAt', () => {
   it('lands in the lane on the column under the pointer', () => {

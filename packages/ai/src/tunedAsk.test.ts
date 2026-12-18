@@ -15,7 +15,7 @@ import {
 const TODAY = '2026-12-04';
 
 const calendar = (id: string, summary: string, isVisible = true) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'acc',
     colorHex: '#4285f4',
@@ -30,7 +30,7 @@ const calendar = (id: string, summary: string, isVisible = true) =>
 const CONTEXT: AskContext = {
   calendars: [calendar('work', 'Work'), calendar('old', 'Old work', false)],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc',
       id: 'errands',
       isVisible: true,

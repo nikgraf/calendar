@@ -1,0 +1,141 @@
+{
+  "lang": "en",
+  "tags": ["schedule", "long", "several", "deadline"],
+  "today": "2027-02-08",
+  "text": "Tidewater Open Data Day 2027\nThursday 11 and Friday 12 March 2027 · The Ropeworks, 14 Quay Street, Harlow Bay\nTwo days of talks, workshops and conversations about open data in coastal cities. Tickets include lunch and coffee on both days.\nRegister by Friday 26 February 2027 – places are limited to 180.\nProgramme\nThursday 11 March 2027\nTime · Session · Speaker · Room\n08:30 · Registration and coffee · Foyer\n09:15 · Welcome from the organisers · Edda Brandt · Main Hall\n09:30–10:30 · Keynote: Open Tides · Mirela Kostic · Main Hall\nWhy harbour authorities are starting to publish their sensor data, and what changed when they did.\n10:30 · Coffee break · Foyer\n11:00–12:30 · Workshop: Cleaning Sensor Feeds · Jonas Aldred · Room B2\nBring a laptop with Python 3 installed. Limited to 25 participants.\n12:30 · Lunch · Canteen\n13:30–14:30 · Panel: Who Owns City Data? · Moderated by Clara Vos · Main Hall\n14:45 · Lightning talks · Eight speakers, five minutes each · Room B2\n15:30 · Coffee break · Foyer\n16:00–16:45 · Mapping Flood Risk with Volunteers · Priya Ramanathan · Main Hall\n17:00 · Drinks reception · Roof Terrace\nFriday 12 March 2027\nTime · Session · Speaker · Room\n09:00 · Morning coffee · Foyer\n09:30 · Bus Timetables as Open APIs · Tomasz Wieland · Main Hall\n10:15 · A Year of Air Quality Data · Hanne Lindqvist · Main Hall\n11:00–12:30 · Workshop: Dashboards People Actually Read · Ines Ferreira · Room B2\n12:30 · Lunch · Canteen\n13:30 · Hack session · Bring your own dataset · Room B2\n15:45 · Closing remarks · Edda Brandt · Main Hall\nQuestions? Write to hello@example.com",
+  "events": [
+    {
+      "title": ["Register", "Registration", "Deadline"],
+      "date": "2027-02-26",
+      "start": null,
+      "place": null
+    },
+    {
+      "title": ["Registration and coffee", "Registration"],
+      "date": "2027-03-11",
+      "start": "08:30",
+      "end": "09:15",
+      "place": ["Foyer"]
+    },
+    {
+      "title": ["Welcome"],
+      "date": "2027-03-11",
+      "start": "09:15",
+      "end": "09:30",
+      "place": ["Main Hall"]
+    },
+    {
+      "title": ["Keynote: Open Tides", "Open Tides", "Keynote"],
+      "date": "2027-03-11",
+      "start": "09:30",
+      "end": "10:30",
+      "place": ["Main Hall"]
+    },
+    {
+      "title": ["Coffee"],
+      "date": "2027-03-11",
+      "start": "10:30",
+      "end": "11:00",
+      "place": ["Foyer"]
+    },
+    {
+      "title": ["Workshop: Cleaning Sensor Feeds", "Cleaning Sensor Feeds", "Workshop"],
+      "date": "2027-03-11",
+      "start": "11:00",
+      "end": "12:30",
+      "place": ["Room B2", "B2"]
+    },
+    {
+      "title": ["Lunch"],
+      "date": "2027-03-11",
+      "start": "12:30",
+      "end": "13:30",
+      "place": ["Canteen"]
+    },
+    {
+      "title": ["Panel: Who Owns City Data?", "Who Owns City Data", "Panel"],
+      "date": "2027-03-11",
+      "start": "13:30",
+      "end": "14:30",
+      "place": ["Main Hall"]
+    },
+    {
+      "title": ["Lightning talks"],
+      "date": "2027-03-11",
+      "start": "14:45",
+      "end": "15:30",
+      "place": ["Room B2", "B2"]
+    },
+    {
+      "title": ["Coffee"],
+      "date": "2027-03-11",
+      "start": "15:30",
+      "end": "16:00",
+      "place": ["Foyer"]
+    },
+    {
+      "title": ["Mapping Flood Risk with Volunteers", "Mapping Flood Risk"],
+      "date": "2027-03-11",
+      "start": "16:00",
+      "end": "16:45",
+      "place": ["Main Hall"]
+    },
+    {
+      "title": ["Drinks reception", "Drinks"],
+      "date": "2027-03-11",
+      "start": "17:00",
+      "place": ["Roof Terrace"]
+    },
+    {
+      "title": ["Morning coffee", "Coffee"],
+      "date": "2027-03-12",
+      "start": "09:00",
+      "end": "09:30",
+      "place": ["Foyer"]
+    },
+    {
+      "title": ["Bus Timetables as Open APIs", "Bus Timetables"],
+      "date": "2027-03-12",
+      "start": "09:30",
+      "end": "10:15",
+      "place": ["Main Hall"]
+    },
+    {
+      "title": ["A Year of Air Quality Data", "Air Quality Data", "Air Quality"],
+      "date": "2027-03-12",
+      "start": "10:15",
+      "end": "11:00",
+      "place": ["Main Hall"]
+    },
+    {
+      "title": [
+        "Workshop: Dashboards People Actually Read",
+        "Dashboards People Actually Read",
+        "Workshop"
+      ],
+      "date": "2027-03-12",
+      "start": "11:00",
+      "end": "12:30",
+      "place": ["Room B2", "B2"]
+    },
+    {
+      "title": ["Lunch"],
+      "date": "2027-03-12",
+      "start": "12:30",
+      "end": "13:30",
+      "place": ["Canteen"]
+    },
+    {
+      "title": ["Hack session", "Hack"],
+      "date": "2027-03-12",
+      "start": "13:30",
+      "place": ["Room B2", "B2"]
+    },
+    {
+      "title": ["Closing remarks", "Closing"],
+      "date": "2027-03-12",
+      "start": "15:45",
+      "place": ["Main Hall"]
+    }
+  ]
+}

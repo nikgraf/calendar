@@ -35,7 +35,7 @@ const at = (wall: string, zone = VIENNA): number =>
 const now = at('2026-10-24T18:00');
 
 const master = (start: number, recurrence: ReadonlyArray<string>, minutes = 15) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: start + minutes * MINUTE,
@@ -55,7 +55,7 @@ const master = (start: number, recurrence: ReadonlyArray<string>, minutes = 15) 
 /** An all-day series from `startDate`, each occurrence `days` long. */
 const allDay = (startDate: string, recurrence: ReadonlyArray<string>, days = 1) => {
   const endDate = Temporal.PlainDate.from(startDate).add({ days }).toString();
-  return new EventRecord({
+  return EventRecord.make({
     ...master(0, recurrence),
     endDate,
     endUtc: plainDateToUtcMs(endDate),

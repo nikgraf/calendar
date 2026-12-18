@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "lang": "en",
+  "tags": ["transcribed", "location"],
+  "turns": [
+    {
+      "input": {
+        "text": "brunch at cafe lumiere. sunday. 11 am"
+      },
+      "expect": {
+        "title": "brunch",
+        "weekday": 7,
+        "startTime": "11:00",
+        "endTime": "12:00",
+        "location": "cafe lumiere"
+      }
+    }
+  ]
+}

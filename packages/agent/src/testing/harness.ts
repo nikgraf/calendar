@@ -52,6 +52,7 @@ import {
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
+import type { SqlError } from 'effect/sql/SqlError';
 import { type AgentPolicy, EMPTY_POLICY } from '../policy.ts';
 import { encodeRef } from '../refs.ts';
 import { AgentSignals } from '../signals.ts';
@@ -77,7 +78,7 @@ export const iso = (epochMs: number): string =>
 export const ACCOUNT = 'acc-1';
 export const OWN_EMAIL = 'me@example.com';
 
-const googleAccount = new Account({
+const googleAccount = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: OWN_EMAIL,
@@ -88,7 +89,7 @@ const googleAccount = new Account({
 });
 
 const appleAccount = (id: string, displayName: string) =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     displayName,
@@ -104,7 +105,7 @@ const googleCalendar = (
   summary: string,
   overrides: Partial<ConstructorParameters<typeof CalendarInfo>[0]> = {},
 ) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: ACCOUNT,
     colorHex: '#3b82f6',
@@ -124,7 +125,7 @@ export const googleEvent = (
   startUtc: number,
   overrides: Partial<ConstructorParameters<typeof EventRecord>[0]> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: ACCOUNT,
     calendarId,
     endUtc: startUtc + HOUR,
@@ -243,20 +244,20 @@ const seed = Effect.gen(function* () {
     googleEvent('standup', 'work', 'Standup', base + 10 * HOUR),
     googleEvent('lunch', 'work', 'Lunch with Ana', base + 12 * HOUR, {
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: OWN_EMAIL,
           isOrganizer: true,
           isSelf: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'ana@example.com', responseStatus: 'accepted' }),
+        Attendee.make({ email: 'ana@example.com', responseStatus: 'accepted' }),
       ],
       organizerEmail: OWN_EMAIL,
     }),
     googleEvent('declined', 'work', 'Vendor pitch', base + 16 * HOUR, {
       attendees: [
-        new Attendee({ email: OWN_EMAIL, isSelf: true, responseStatus: 'declined' }),
-        new Attendee({
+        Attendee.make({ email: OWN_EMAIL, isSelf: true, responseStatus: 'declined' }),
+        Attendee.make({
           email: 'vendor@example.com',
           isOrganizer: true,
           responseStatus: 'accepted',
@@ -284,7 +285,7 @@ const seed = Effect.gen(function* () {
   const tasks = yield* TaskRepo;
   yield* tasks.upsertLists(
     [
-      new TaskListInfo({
+      TaskListInfo.make({
         accountId: ACCOUNT,
         id: 'tl-1',
         isVisible: true,
@@ -297,7 +298,7 @@ const seed = Effect.gen(function* () {
   );
   yield* tasks.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: ACCOUNT,
         dueDate: baseDate,
         id: 'gtask-1',
@@ -333,7 +334,7 @@ export const appleDailySeries: FakeEventSeed = {
 
 /** Tokens of the Google account, signed in with these scopes. */
 export const googleTokens = (scopes: ReadonlyArray<string> = [CALENDAR_CREATE_SCOPE]) =>
-  new TokenSet({
+  TokenSet.make({
     accessToken: 'access',
     expiresAt: 0,
     refreshToken: 'refresh',
@@ -359,7 +360,9 @@ export const makeWorld = (
   /** Calendars calendars.insert made, in order; a sync pass lists them. */
   const googleCalendars: Array<GcalCalendar> = [];
   /** What else happens while calendars.insert is on its way: the user editing a grant. */
-  const during: { insertCalendar: Effect.Effect<void, unknown> } = { insertCalendar: Effect.void };
+  const during: { insertCalendar: Effect.Effect<unknown, SqlError> } = {
+    insertCalendar: Effect.void,
+  };
   /** Whether a sync pass lists calendars; off, it is a pull that failed (the engine logs it). */
   const syncing = { lists: true };
 
@@ -372,7 +375,7 @@ export const makeWorld = (
         if (!syncing.lists) {
           return;
         }
-        const appleCalendars = yield* apple.client.listCalendars();
+        const appleCalendars = yield* apple.client.listCalendars;
         yield* repo.upsertMany([
           ...googleCalendars.map((calendar) => googleCalendar(calendar.id, calendar.summary ?? '')),
           ...appleCalendars.map((calendar) =>
@@ -382,9 +385,11 @@ export const makeWorld = (
       }).pipe(Effect.orDie);
       return {
         exclusive: (effect) => effect,
-        start: () => Effect.void,
-        syncAll: () => pass,
-        syncNow: () => pass,
+        requestSync: pass,
+        requestSyncNow: pass,
+        start: Effect.void,
+        syncAll: pass,
+        syncNow: pass,
       };
     }),
   );
@@ -395,9 +400,9 @@ export const makeWorld = (
     Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
     Layer.provideMerge(
       Layer.succeed(DeviceContacts, {
-        birthdays: () => Effect.succeed([]),
-        list: () => Effect.succeed([]),
-        refresh: () => Effect.void,
+        birthdays: Effect.succeed([]),
+        list: Effect.succeed([]),
+        refresh: Effect.void,
       }),
     ),
     Layer.provideMerge(Layer.effectDiscard(seed)),

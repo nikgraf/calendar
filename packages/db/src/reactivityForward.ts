@@ -3,11 +3,14 @@ import { make as makeReactivity, Reactivity } from 'effect/reactivity/Reactivity
 
 type Keys = ReadonlyArray<unknown> | Readonly<Record<string, ReadonlyArray<unknown>>>;
 
+// Array.isArray narrows to a mutable array, which leaves the readonly list in the other branch.
+const isKeyList = (keys: Keys): keys is ReadonlyArray<unknown> => Array.isArray(keys);
+
 const flattenKeys = (keys: Keys): ReadonlyArray<unknown> =>
-  Array.isArray(keys)
+  isKeyList(keys)
     ? keys
-    : Object.entries(keys as Readonly<Record<string, ReadonlyArray<unknown>>>).flatMap(
-        ([namespace, values]) => values.map((value) => `${namespace}:${String(value)}`),
+    : Object.entries(keys).flatMap(([namespace, values]) =>
+        values.map((value) => `${namespace}:${String(value)}`),
       );
 
 /**

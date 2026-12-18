@@ -87,10 +87,10 @@ type Bound = typeof Bound.Type;
 
 const FinderExpectation = Schema.Struct({
   bounds: Schema.NullOr(Schema.Union([Bound, Schema.Array(Bound)])),
-  days: Schema.NullOr(Schema.Array(Schema.Number)),
-  duration: Schema.Union([Schema.Number, Schema.Literal('default')]),
+  days: Schema.NullOr(Schema.Array(Schema.Finite)),
+  duration: Schema.Union([Schema.Finite, Schema.Literal('default')]),
   title: Schema.NullOr(Schema.Array(Schema.String)),
-  window: Schema.Union([NamedWindow, Schema.Struct({ weekday: Schema.Number })]),
+  window: Schema.Union([NamedWindow, Schema.Struct({ weekday: Schema.Finite })]),
 });
 
 export type FinderExpectation = typeof FinderExpectation.Type;

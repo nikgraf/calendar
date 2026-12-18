@@ -1,4 +1,4 @@
-import { Temporal } from '@calendar/core';
+import { isRecord, Temporal } from '@calendar/core';
 
 /**
  * A day and a repeat as the words gave them, and the code that works
@@ -82,7 +82,14 @@ const nextDay = (
     ?.toString();
 };
 
-const UNITS = { d: 'days', m: 'months', w: 'weeks', y: 'years' } as const;
+const UNITS: Readonly<Record<string, 'days' | 'months' | 'weeks' | 'years'>> = {
+  d: 'days',
+  m: 'months',
+  w: 'weeks',
+  y: 'years',
+};
+
+const unitOf = (code: string | undefined) => (code === undefined ? undefined : UNITS[code]);
 
 /**
  * The date a model wrote, as a real day: a whole date as it is, a month
@@ -126,13 +133,13 @@ export const saidDate = (
     );
   }
   const offset = OFFSET.exec(written);
-  if (offset !== null) {
-    const unit = UNITS[offset[2] as keyof typeof UNITS];
-    return start.add({ [unit]: Number(offset[1]) }).toString();
+  const offsetUnit = unitOf(offset?.[2]);
+  if (offset !== null && offsetUnit !== undefined) {
+    return start.add({ [offsetUnit]: Number(offset[1]) }).toString();
   }
   const stretch = FROM_ENTRY.exec(written);
-  if (stretch !== null && entry !== undefined) {
-    const unit = UNITS[stretch[3] as keyof typeof UNITS];
+  const unit = unitOf(stretch?.[3]);
+  if (stretch !== null && unit !== undefined && entry !== undefined) {
     const amount = Number(stretch[2]) * (stretch[1] === '-' ? -1 : 1);
     return Temporal.PlainDate.from(entry)
       .add({ [unit]: amount })
@@ -140,9 +147,6 @@ export const saidDate = (
   }
   return undefined;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const codesIn = (value: unknown): ReadonlyArray<WeekdayCode> => {
   const said = Array.isArray(value) ? value.map((day) => String(day).trim().toUpperCase()) : [];

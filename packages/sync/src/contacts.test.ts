@@ -1,6 +1,6 @@
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
-import { Account } from '@calendar/core';
+import { Account, GoogleContact } from '@calendar/core';
 import {
   AccountRepo,
   BirthdayRepo,
@@ -11,6 +11,7 @@ import {
 } from '@calendar/db';
 import {
   type GcalPeoplePage,
+  GoogleApiError,
   GoogleCalendarClient,
   type GoogleCalendarClientShape,
   GooglePeopleClient,
@@ -71,10 +72,10 @@ const peopleClient = (
       return Effect.succeed({});
     }
     if (page === 'expired') {
-      return Effect.fail(new SyncTokenExpiredError({ calendarId: '' }));
+      return Effect.fail(SyncTokenExpiredError.make({ calendarId: '' }));
     }
     if (page === 'scope') {
-      return Effect.fail(new InsufficientScopeError({ message: 'scope' }));
+      return Effect.fail(InsufficientScopeError.make({ message: 'scope' }));
     }
     return Effect.succeed(page);
   };
@@ -84,7 +85,10 @@ const peopleClient = (
   };
 };
 
-const testLayer = (people: GooglePeopleClientShape) =>
+const testLayer = (
+  people: GooglePeopleClientShape,
+  calendar: GoogleCalendarClientShape = inertCalendarClient,
+) =>
   SyncEngine.layer.pipe(
     Layer.provideMerge(EventMutations.layer),
     Layer.provideMerge(appleCalendarServicesLayer(unavailableAppleCalendarClient('test'))),
@@ -93,7 +97,7 @@ const testLayer = (people: GooglePeopleClientShape) =>
     Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
     Layer.provideMerge(reactivityLayer),
     Layer.provideMerge(Layer.succeed(RemindersClient, unavailableRemindersClient('test'))),
-    Layer.provideMerge(Layer.succeed(GoogleCalendarClient, inertCalendarClient)),
+    Layer.provideMerge(Layer.succeed(GoogleCalendarClient, calendar)),
     Layer.provideMerge(Layer.succeed(GoogleTasksClient, inertTasksClient)),
     Layer.provideMerge(Layer.succeed(GooglePeopleClient, people)),
   );
@@ -102,7 +106,7 @@ const seedAccount = (contactsEnabled: boolean) =>
   Effect.gen(function* () {
     const accounts = yield* AccountRepo;
     yield* accounts.upsert(
-      new Account({
+      Account.make({
         contactsEnabled,
         createdAt: 1,
         email: 'nik@example.com',
@@ -148,7 +152,7 @@ describe('contacts sync', () => {
     );
     return Effect.gen(function* () {
       yield* seedAccount(true);
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const rows = yield* (yield* ContactRepo).listByAccount('acc-1');
       expect(emails(rows).sort()).toEqual([
         'alice@example.com',
@@ -190,8 +194,8 @@ describe('contacts sync', () => {
     return Effect.gen(function* () {
       yield* seedAccount(true);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
-      yield* engine.syncAll();
+      yield* engine.syncAll;
+      yield* engine.syncAll;
       const rows = yield* (yield* ContactRepo).listByAccount('acc-1');
       // Bob is gone; Alice's old address went with her re-sent person.
       expect(emails(rows)).toEqual(['alice@new.example']);
@@ -221,8 +225,8 @@ describe('contacts sync', () => {
     return Effect.gen(function* () {
       yield* seedAccount(true);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
-      yield* engine.syncAll();
+      yield* engine.syncAll;
+      yield* engine.syncAll;
       expect(yield* (yield* ContactRepo).listByAccount('acc-1')).toEqual([]);
       expect((yield* (yield* SyncStateRepo).get('acc-1', 'contacts:connections'))?.syncToken).toBe(
         'conn-2',
@@ -242,8 +246,8 @@ describe('contacts sync', () => {
     return Effect.gen(function* () {
       yield* seedAccount(true);
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
-      yield* engine.syncAll();
+      yield* engine.syncAll;
+      yield* engine.syncAll;
       expect(emails(yield* (yield* ContactRepo).listByAccount('acc-1'))).toEqual([
         'fresh@example.com',
       ]);
@@ -288,8 +292,8 @@ describe('contacts sync', () => {
       });
       return Effect.gen(function* () {
         yield* seedAccount(true);
-        yield* (yield* SyncEngine).syncAll();
-        const rows = yield* (yield* BirthdayRepo).listAll();
+        yield* (yield* SyncEngine).syncAll;
+        const rows = yield* (yield* BirthdayRepo).listAll;
         expect(rows.map((row) => [row.resourceName, row.displayName, row.year])).toEqual([
           ['people/c1', 'No Email', 1994],
           ['people/c2', 'Bob', undefined],
@@ -327,9 +331,9 @@ describe('contacts sync', () => {
       return Effect.gen(function* () {
         yield* seedAccount(true);
         const engine = yield* SyncEngine;
-        yield* engine.syncAll();
-        yield* engine.syncAll();
-        const rows = yield* (yield* BirthdayRepo).listAll();
+        yield* engine.syncAll;
+        yield* engine.syncAll;
+        const rows = yield* (yield* BirthdayRepo).listAll;
         expect(rows.map((row) => row.resourceName)).toEqual(['people/c3']);
       }).pipe(Effect.provide(testLayer(client)));
     },
@@ -339,10 +343,132 @@ describe('contacts sync', () => {
     const client = peopleClient({ connections: ['scope'], other: [] });
     return Effect.gen(function* () {
       yield* seedAccount(true);
-      yield* (yield* SyncEngine).syncAll();
-      const [account] = yield* (yield* AccountRepo).list();
+      yield* (yield* SyncEngine).syncAll;
+      const [account] = yield* (yield* AccountRepo).list;
       expect(account?.contactsEnabled).toBe(false);
       expect(account?.status).toBe('ok');
+    }).pipe(Effect.provide(testLayer(client)));
+  });
+
+  it.effect('a revoked scope drops the cached contacts, birthdays and sync tokens', () => {
+    const client = peopleClient({
+      connections: [
+        {
+          connections: [
+            { ...withBirthday('people/c1', 'Alice'), ...person('people/c1', 'alice@example.com') },
+          ],
+          nextSyncToken: 'conn-1',
+        },
+        'scope',
+      ],
+      other: [
+        {
+          nextSyncToken: 'other-1',
+          otherContacts: [person('otherContacts/o1', 'shop@example.com')],
+        },
+      ],
+    });
+    return Effect.gen(function* () {
+      yield* seedAccount(true);
+      const engine = yield* SyncEngine;
+      yield* engine.syncAll;
+      expect(yield* (yield* ContactRepo).listAll).toHaveLength(2);
+      expect(yield* (yield* BirthdayRepo).listAll).toHaveLength(1);
+      yield* engine.syncAll;
+      expect(yield* (yield* ContactRepo).listAll).toEqual([]);
+      expect(yield* (yield* BirthdayRepo).listAll).toEqual([]);
+      const states = yield* SyncStateRepo;
+      expect(yield* states.get('acc-1', 'contacts:connections')).toBeNull();
+      expect(yield* states.get('acc-1', 'contacts:other')).toBeNull();
+    }).pipe(Effect.provide(testLayer(client)));
+  });
+
+  it.effect('a reconnect without the scopes drops the cache; a later grant starts over', () => {
+    const calls: Array<Call> = [];
+    const client = peopleClient(
+      {
+        connections: [
+          { connections: [withBirthday('people/c1', 'Alice')], nextSyncToken: 'conn-1' },
+          { connections: [withBirthday('people/c2', 'Bob')], nextSyncToken: 'conn-2' },
+        ],
+        other: [
+          {
+            nextSyncToken: 'other-1',
+            otherContacts: [person('otherContacts/o1', 'shop@example.com')],
+          },
+          { nextSyncToken: 'other-2' },
+        ],
+      },
+      calls,
+    );
+    return Effect.gen(function* () {
+      yield* seedAccount(true);
+      const engine = yield* SyncEngine;
+      yield* engine.syncAll;
+      // Signed in again with the contacts boxes unticked.
+      yield* seedAccount(false);
+      yield* engine.syncAll;
+      expect(yield* (yield* ContactRepo).listAll).toEqual([]);
+      expect(yield* (yield* BirthdayRepo).listAll).toEqual([]);
+      expect(calls).toHaveLength(2);
+      // Granted again: a full pass, not an increment on the dropped cache.
+      yield* seedAccount(true);
+      yield* engine.syncAll;
+      expect(calls.slice(2).map((call) => call.syncToken)).toEqual([undefined, undefined]);
+      const rows = yield* (yield* BirthdayRepo).listAll;
+      expect(rows.map((row) => row.resourceName)).toEqual(['people/c2']);
+    }).pipe(Effect.provide(testLayer(client)));
+  });
+
+  it.effect('the cache goes even while the rest of the pass keeps failing', () => {
+    let calendarsFail = false;
+    const calendar: GoogleCalendarClientShape = {
+      ...inertCalendarClient,
+      listCalendars: () =>
+        calendarsFail
+          ? Effect.fail(GoogleApiError.make({ message: 'denied', status: 403 }))
+          : Effect.succeed({ items: [] }),
+    };
+    const client = peopleClient({
+      connections: [{ connections: [withBirthday('people/c1', 'Alice')], nextSyncToken: 'conn-1' }],
+      other: [
+        {
+          nextSyncToken: 'other-1',
+          otherContacts: [person('otherContacts/o1', 'shop@example.com')],
+        },
+      ],
+    });
+    return Effect.gen(function* () {
+      yield* seedAccount(true);
+      const engine = yield* SyncEngine;
+      yield* engine.syncAll;
+      calendarsFail = true;
+      yield* seedAccount(false);
+      yield* engine.syncAll;
+      expect(yield* (yield* ContactRepo).listAll).toEqual([]);
+      expect(yield* (yield* BirthdayRepo).listAll).toEqual([]);
+    }).pipe(Effect.provide(testLayer(client, calendar)));
+  });
+
+  it.effect('rows without a contacts sync state are not rewritten every pass', () => {
+    const client = peopleClient({ connections: [], other: [] });
+    return Effect.gen(function* () {
+      yield* seedAccount(false);
+      // Rows that no People pass wrote, the way the desktop e2e harness
+      // seeds them: nothing marks them as a cache to drop.
+      yield* (yield* ContactRepo).upsertMany(
+        [
+          GoogleContact.make({
+            accountId: 'acc-1',
+            email: 'alice@example.com',
+            isOther: false,
+            resourceName: 'people/c1',
+          }),
+        ],
+        1,
+      );
+      yield* (yield* SyncEngine).syncAll;
+      expect(emails(yield* (yield* ContactRepo).listAll)).toEqual(['alice@example.com']);
     }).pipe(Effect.provide(testLayer(client)));
   });
 
@@ -351,7 +477,7 @@ describe('contacts sync', () => {
     const client = peopleClient({ connections: [], other: [] }, calls);
     return Effect.gen(function* () {
       yield* seedAccount(false);
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       expect(calls).toEqual([]);
     }).pipe(Effect.provide(testLayer(client)));
   });

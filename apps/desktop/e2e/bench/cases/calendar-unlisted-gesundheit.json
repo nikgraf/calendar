@@ -1,0 +1,19 @@
+{
+  "calendars": ["Privat", "Arbeit", "Familie"],
+  "lang": "de",
+  "tags": ["calendar", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Zahnarzt am Donnerstag um 9 im Gesundheitskalender"
+      },
+      "expect": {
+        "title": "zahnarzt",
+        "weekday": 4,
+        "startTime": "09:00",
+        "endTime": "10:00",
+        "calendar": null
+      }
+    }
+  ]
+}

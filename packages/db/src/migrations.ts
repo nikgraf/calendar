@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
-import type { ResolvedMigration } from 'effect/sql/Migrator';
+import type { SqlError } from 'effect/sql/SqlError';
 
 // The whole schema in one migration. The incremental migrations that
 // accreted while building were collapsed before the first release, three
@@ -352,8 +352,18 @@ export const formerFirstMigrations: ReadonlyArray<string> = [
   'baseline-2026-10-15',
 ];
 
-// The third tuple element is a *loader* whose result is the migration effect.
+/**
+ * A migration as the runner takes it: id, name and a *loader* whose result
+ * is the migration's effect. Effect's `ResolvedMigration` types the loader
+ * `Effect<any, any, SqlClient>`; here a migration fails only with SqlError.
+ */
+export type Migration = readonly [
+  id: number,
+  name: string,
+  load: Effect.Effect<Effect.Effect<unknown, SqlError, SqlClient>>,
+];
+
 // A migration is never renamed: the runner matches applied rows by id and name.
-export const migrations: ReadonlyArray<ResolvedMigration> = [
+export const migrations: ReadonlyArray<Migration> = [
   [1, 'baseline-2026-11-22', Effect.succeed(baseline)],
 ];

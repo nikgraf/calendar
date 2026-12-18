@@ -1,25 +1,22 @@
 import { BirthdayRepo, ContactRepo, SyncStateRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Config, Effect } from 'effect';
 import { describe } from 'vite-plus/test';
-import {
-  LIVE_ACCOUNT_ID,
-  liveEngineLayer,
-  liveGoogleConfigFromEnv,
-} from '../testing/liveGoogle.ts';
-import { bootstrap } from './support.ts';
+import { LIVE_ACCOUNT_ID } from '../testing/liveGoogle.ts';
+import { bootstrap, googleScenario } from './support.ts';
 
 /**
- * The People API on the real account: both tiers complete with a sync
- * token even on an empty address book, and cached rows have the shape the
- * typeahead expects. The account's contacts are whatever was set up by
- * hand, so this is a shape check; `GOOGLE_LIVE_BIRTHDAY_NAME` names a
+ * The People API: both tiers complete with a sync token even on an empty
+ * address book, and cached rows have the shape the typeahead expects. The
+ * live account's contacts are whatever was set up by hand (the fake's:
+ * none), so this is a shape check; `GOOGLE_LIVE_BIRTHDAY_NAME` names a
  * contact with a birthday when one was added.
  */
 
-const config = liveGoogleConfigFromEnv();
+const scenario = googleScenario();
+const { config } = scenario;
 
-describe('live Google: People', () => {
+describe('Google: People', () => {
   it.live('both contact tiers finish with a sync token', () =>
     Effect.gen(function* () {
       yield* bootstrap(config, { contactsEnabled: true });
@@ -34,11 +31,14 @@ describe('live Google: People', () => {
         expect(contact.email).toBe(contact.email.toLowerCase());
         expect(contact.source).toBe('google');
       }
-      const birthdayName = process.env['GOOGLE_LIVE_BIRTHDAY_NAME'];
-      if (birthdayName) {
-        const birthdays = yield* (yield* BirthdayRepo).listAll();
+      const birthdayName = yield* Config.String('GOOGLE_LIVE_BIRTHDAY_NAME').pipe(
+        Config.withDefault(''),
+      );
+      // On Google alone: the fake holds no contacts.
+      if (birthdayName && scenario.kind === 'live') {
+        const birthdays = yield* (yield* BirthdayRepo).listAll;
         expect(birthdays.map((row) => row.displayName)).toContain(birthdayName);
       }
-    }).pipe(Effect.provide(liveEngineLayer(config))),
+    }).pipe(Effect.provide(scenario.engine)),
   );
 });

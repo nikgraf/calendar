@@ -1,0 +1,18 @@
+{
+  "description": "After a patch, the type errors and the Effect rules' errors (pnpm check and pnpm typecheck fail on them) of the projects it touched, for the model to fix: scripts/effect-diagnostics-hook.ts.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/effect-diagnostics-hook.ts\"",
+            "statusMessage": "Checking types and Effect rules",
+            "timeout": 120,
+            "type": "command"
+          }
+        ],
+        "matcher": "^apply_patch$"
+      }
+    ]
+  }
+}

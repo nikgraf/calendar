@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { askActCopy, askActOpening, askActSentence, askActTarget } from './askAct.ts';
 
 const calendar = (id: string, accessRole: CalendarInfo['accessRole'] = 'owner') =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole,
     accountId: 'acc',
     colorHex: '#123456',
@@ -25,7 +25,7 @@ const calendar = (id: string, accessRole: CalendarInfo['accessRole'] = 'owner') 
     timeZone: 'Europe/Vienna',
   });
 const list = (id: string, readOnly = false) =>
-  new TaskListInfo({
+  TaskListInfo.make({
     accountId: 'apple-reminders',
     id,
     isVisible: true,
@@ -40,8 +40,8 @@ const containers = {
 const context = { ...containers, timeZone: 'Europe/Vienna', today: '2026-12-05' };
 
 const eventRow = (overrides: Partial<EventRecord> = {}, repeating = false): SearchBestHit => ({
-  hit: new EventSearchHit({
-    event: new EventRecord({
+  hit: EventSearchHit.make({
+    event: EventRecord.make({
       accountId: 'acc',
       calendarId: 'family',
       // 12:30–13:45 in Vienna, three weeks before `today`.
@@ -63,7 +63,7 @@ const eventRow = (overrides: Partial<EventRecord> = {}, repeating = false): Sear
 });
 const taskRow = (overrides: Partial<TaskRecord> = {}): SearchBestHit => ({
   kind: 'task',
-  task: new TaskRecord({
+  task: TaskRecord.make({
     accountId: 'apple-reminders',
     id: 'stamps',
     listId: 'errands',
@@ -126,10 +126,10 @@ describe('askActSentence', () => {
 
 describe('askActCopy', () => {
   it('copies an event onto today with its times, place and calendar, and nothing else', () => {
-    const geo = new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Figlmüller' });
+    const geo = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Figlmüller' });
     const copy = askActCopy(
       eventRow({
-        attendees: [new Attendee({ email: 'sarah@example.com', responseStatus: 'accepted' })],
+        attendees: [Attendee.make({ email: 'sarah@example.com', responseStatus: 'accepted' })],
         description: 'Bring the contract',
         geo,
         location: ' Figlmüller ',

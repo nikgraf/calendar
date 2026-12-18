@@ -1,10 +1,17 @@
 import { unavailableAppleCalendarClient } from '@calendar/apple-calendar';
 import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
-import { Account, APPLE_REMINDERS_ACCOUNT_ID, Temporal } from '@calendar/core';
+import {
+  Account,
+  APPLE_REMINDERS_ACCOUNT_ID,
+  TaskListInfo,
+  TaskRecord,
+  Temporal,
+} from '@calendar/core';
 import {
   AccountRepo,
   PendingOpRepo,
   reposLayer,
+  rowsOf,
   runMigrations,
   SyncStateRepo,
   TaskRepo,
@@ -25,7 +32,7 @@ import {
 } from '@calendar/reminders';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
-import { Deferred, Effect, Fiber, Layer } from 'effect';
+import { Clock, Deferred, Effect, Fiber, Layer, Schema } from 'effect';
 import { TestClock } from 'effect/testing';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
@@ -89,7 +96,7 @@ const tomorrow = today.add({ days: 1 }).toString();
 const farFuture = today.add({ years: 2 }).toString();
 const longAgo = today.subtract({ years: 1 }).toString();
 
-const appleAccount = new Account({
+const appleAccount = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   displayName: 'Apple Reminders',
@@ -179,7 +186,7 @@ describe('reminders sync', () => {
     return Effect.gen(function* () {
       yield* seedApple();
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
 
       const lists = yield* (yield* TaskRepo).listLists(APPLE_REMINDERS_ACCOUNT_ID);
       expect(lists.map((list) => [list.title, list.provider, list.colorHex])).toEqual([
@@ -198,9 +205,9 @@ describe('reminders sync', () => {
       ]);
       // Undated: mirrored (for the future list view) but in no due window.
       const sql = yield* SqlClient;
-      const undated = yield* sql<{
-        n: number;
-      }>`SELECT COUNT(*) AS n FROM tasks WHERE id = 'rem-undated'`;
+      const undated = yield* sql`SELECT COUNT(*) AS n FROM tasks WHERE id = 'rem-undated'`.pipe(
+        rowsOf(Schema.Struct({ n: Schema.Finite })),
+      );
       expect(undated[0]?.n).toBe(1);
       expect(rows[1]).toMatchObject({
         alarms: [-15],
@@ -218,12 +225,12 @@ describe('reminders sync', () => {
     return Effect.gen(function* () {
       yield* seedApple();
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       fake.state.reminders.delete('rem-allday');
       // Reconciliation only touches rows older than the pass (it.effect runs
       // on a TestClock, so time has to move on explicitly).
       yield* TestClock.adjust('1 minute');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const rows = yield* windowRows;
       expect(rows.map((row) => row.id)).not.toContain('rem-allday');
       expect(rows.map((row) => row.id)).toContain('rem-timed');
@@ -248,7 +255,7 @@ describe('reminders sync', () => {
     return Effect.gen(function* () {
       yield* seedApple();
       const engine = yield* SyncEngine;
-      const pass = yield* Effect.forkChild(engine.syncAll());
+      const pass = yield* Effect.forkChild(engine.syncAll);
       yield* Deferred.await(entered);
       yield* (yield* AccountRepo).remove(APPLE_REMINDERS_ACCOUNT_ID);
       yield* Deferred.succeed(gate, undefined);
@@ -268,7 +275,7 @@ describe('reminders sync', () => {
       const stale = (id: string, syncedAt: number) =>
         taskRepo.upsertTasks(
           [
-            {
+            TaskRecord.make({
               accountId: APPLE_REMINDERS_ACCOUNT_ID,
               dueDate: tomorrow,
               id,
@@ -277,16 +284,16 @@ describe('reminders sync', () => {
               status: 'needsAction',
               title: id,
               updatedAt: 1,
-            },
+            }),
           ],
           syncedAt,
         );
+      yield* TestClock.adjust('1 hour');
       // Mirrored long ago and no longer in EventKit → removed.
       yield* stale('gone', 1);
       // Mirrored "just now" (a concurrent create): newer than the pass → kept.
-      yield* stale('fresh', Date.now() + 10_000);
-      yield* TestClock.adjust('1 hour');
-      yield* (yield* SyncEngine).syncAll();
+      yield* stale('fresh', (yield* Clock.currentTimeMillis) + 10_000);
+      yield* (yield* SyncEngine).syncAll;
       const ids = (yield* windowRows).map((row) => row.id);
       expect(ids).not.toContain('gone');
       expect(ids).toContain('fresh');
@@ -301,7 +308,7 @@ describe('reminders sync', () => {
       // it.effect starts the TestClock at 0; the seeded updatedAt stamps (10)
       // must sit *before* the first pass's stamp for the delta to mean anything.
       yield* TestClock.adjust('1 hour');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       yield* TestClock.adjust('1 hour');
       // The fake filters `changed` by updatedAt ≥ changedSince − 60 s, so a
       // reminder edited "now" (TestClock now) is in, the untouched ones out.
@@ -312,7 +319,7 @@ describe('reminders sync', () => {
         updatedAt: now,
       });
       const before = fake.state.calls.filter((call) => call === 'snapshot').length;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect(fake.state.calls.filter((call) => call === 'snapshot').length).toBe(before + 1);
       const rows = yield* windowRows;
       expect(rows.find((row) => row.id === 'rem-allday')?.title).toBe('Water the plants');
@@ -328,12 +335,12 @@ describe('reminders sync', () => {
       // it.effect starts the TestClock at 0; the seeded updatedAt stamps (10)
       // must sit *before* the first pass's stamp for the delta to mean anything.
       yield* TestClock.adjust('1 hour');
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       yield* TestClock.adjust('1 hour');
       const sql = yield* SqlClient;
       yield* sql`DELETE FROM tasks WHERE id = 'rem-timed'`;
       const before = fake.state.calls.filter((call) => call === 'snapshot').length;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       // delta pass + the full repeat
       expect(fake.state.calls.filter((call) => call === 'snapshot').length).toBe(before + 2);
       expect((yield* windowRows).some((row) => row.id === 'rem-timed')).toBe(true);
@@ -344,8 +351,8 @@ describe('reminders sync', () => {
     const fake = fakeWith({ authorization: 'unavailable' });
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
-      expect((yield* (yield* AccountRepo).list())[0]?.status).toBe('ok');
+      yield* (yield* SyncEngine).syncAll;
+      expect((yield* (yield* AccountRepo).list)[0]?.status).toBe('ok');
       expect(fake.state.calls).not.toContain('listLists');
     }).pipe(Effect.provide(testLayer(fake)));
   });
@@ -355,15 +362,15 @@ describe('reminders sync', () => {
     return Effect.gen(function* () {
       yield* seedApple();
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const accounts = yield* AccountRepo;
-      expect((yield* accounts.list())[0]?.status).toBe('reauth_required');
+      expect((yield* accounts.list)[0]?.status).toBe('reauth_required');
       expect(fake.state.calls).not.toContain('listLists');
 
       // The user re-allowed it in System Settings; the next pass notices.
       fake.state.authorization = 'fullAccess';
-      yield* engine.syncAll();
-      expect((yield* accounts.list())[0]?.status).toBe('ok');
+      yield* engine.syncAll;
+      expect((yield* accounts.list)[0]?.status).toBe('ok');
       expect((yield* windowRows).length).toBe(4);
     }).pipe(Effect.provide(testLayer(fake)));
   });
@@ -391,19 +398,19 @@ describe('reminders sync', () => {
     });
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* client.requestAccess();
+      yield* client.requestAccess;
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const accounts = yield* AccountRepo;
       expect(calls).toContain(REMINDERS_METHODS.listLists);
-      expect((yield* accounts.list())[0]?.status).toBe('ok');
+      expect((yield* accounts.list)[0]?.status).toBe('ok');
 
       // Recorded now: the next pass reads what the refused one could not.
       recorded = true;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const lists = yield* (yield* TaskRepo).listLists(APPLE_REMINDERS_ACCOUNT_ID);
       expect(lists.map((list) => list.id)).toEqual(['list-a']);
-      expect((yield* accounts.list())[0]?.status).toBe('ok');
+      expect((yield* accounts.list)[0]?.status).toBe('ok');
     }).pipe(Effect.provide(testLayer({ client })));
   });
 });
@@ -413,7 +420,7 @@ describe('reminder mutations', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       const created = yield* mutations.createTask({
         accountId: APPLE_REMINDERS_ACCOUNT_ID,
@@ -441,7 +448,7 @@ describe('reminder mutations', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       const failure = yield* Effect.flip(
         mutations.createTask({
@@ -461,7 +468,7 @@ describe('reminder mutations', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       const created = yield* mutations.createTask({
         accountId: APPLE_REMINDERS_ACCOUNT_ID,
@@ -491,7 +498,7 @@ describe('reminder mutations', () => {
         provider: 'apple',
         url: 'https://example.com',
       });
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
@@ -508,7 +515,7 @@ describe('reminder mutations', () => {
           if (failNextUpsert) {
             failNextUpsert = false;
             return Effect.fail(
-              new SqlError({ reason: new UnknownError({ cause: new Error('SQLITE_FULL') }) }),
+              SqlError.make({ reason: UnknownError.make({ cause: new Error('SQLITE_FULL') }) }),
             );
           }
           return real.upsertTasks(tasks, syncedAt);
@@ -518,7 +525,7 @@ describe('reminder mutations', () => {
     return Effect.gen(function* () {
       yield* seedApple();
       const engine = yield* SyncEngine;
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       const mutations = yield* EventMutations;
       failNextUpsert = true;
       const created = yield* mutations.createTask({
@@ -532,7 +539,7 @@ describe('reminder mutations', () => {
       // Not mirrored yet …
       expect((yield* windowRows).some((task) => task.id === created.id)).toBe(false);
       // … until the next pass (in production the change push runs it).
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       expect((yield* windowRows).some((task) => task.id === created.id)).toBe(true);
     }).pipe(Effect.provide(testLayer(fake, flakyTaskRepo)));
   });
@@ -541,7 +548,7 @@ describe('reminder mutations', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       yield* mutations.updateTask({
         accountId: APPLE_REMINDERS_ACCOUNT_ID,
@@ -565,7 +572,7 @@ describe('reminder mutations', () => {
         accountId: APPLE_REMINDERS_ACCOUNT_ID,
         listId: 'list-a',
         taskId: 'rem-timed',
-      }) as Effect.Effect<unknown, unknown, TaskRepo>;
+      });
       expect(fromOldList).toMatchObject({ listId: 'list-b', title: 'Call mum' });
     }).pipe(Effect.provide(testLayer(fake)));
   });
@@ -574,7 +581,7 @@ describe('reminder mutations', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       yield* mutations.updateTask({
         accountId: APPLE_REMINDERS_ACCOUNT_ID,
@@ -593,7 +600,7 @@ describe('reminder mutations', () => {
         dueTime: undefined,
       });
       // Nothing queued: EventKit took it synchronously.
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
@@ -601,7 +608,7 @@ describe('reminder mutations', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       const daily = { freq: 'daily' as const, interval: 1 };
       const created = yield* mutations.createTask({
@@ -652,7 +659,7 @@ describe('reminder mutations', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       const mutations = yield* EventMutations;
       yield* mutations.completeTask({
         accountId: APPLE_REMINDERS_ACCOUNT_ID,
@@ -672,7 +679,7 @@ describe('reminder mutations', () => {
       });
       expect(fake.state.reminders.has('rem-allday')).toBe(false);
       expect((yield* windowRows).some((task) => task.id === 'rem-allday')).toBe(false);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
@@ -682,7 +689,7 @@ describe('reminder mutations', () => {
       const fake = fakeWith();
       return Effect.gen(function* () {
         yield* seedApple();
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         fake.state.reminders.delete('rem-allday');
         const mutations = yield* EventMutations;
         yield* mutations.deleteTask({
@@ -699,7 +706,7 @@ describe('reminder mutations', () => {
     const fake = fakeWith();
     return Effect.gen(function* () {
       yield* seedApple();
-      yield* (yield* SyncEngine).syncAll();
+      yield* (yield* SyncEngine).syncAll;
       fake.state.authorization = 'denied';
       const mutations = yield* EventMutations;
       const result = yield* Effect.result(
@@ -710,7 +717,7 @@ describe('reminder mutations', () => {
         }),
       );
       expect(result._tag).toBe('Failure');
-      expect((yield* (yield* AccountRepo).list())[0]?.status).toBe('reauth_required');
+      expect((yield* (yield* AccountRepo).list)[0]?.status).toBe('reauth_required');
     }).pipe(Effect.provide(testLayer(fake)));
   });
 
@@ -719,7 +726,7 @@ describe('reminder mutations', () => {
     return Effect.gen(function* () {
       const accounts = yield* AccountRepo;
       yield* accounts.upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: 'nik@example.com',
@@ -732,13 +739,13 @@ describe('reminder mutations', () => {
       const taskRepo = yield* TaskRepo;
       yield* taskRepo.upsertLists(
         [
-          {
+          TaskListInfo.make({
             accountId: 'acc-google',
             id: 'glist',
             isVisible: true,
             provider: 'google',
             title: 'My Tasks',
-          },
+          }),
         ],
         1,
       );
@@ -777,7 +784,7 @@ describe('reminders change push', () => {
       yield* seedApple();
       const engine = yield* SyncEngine;
       yield* TestClock.adjust('1 hour');
-      yield* engine.start();
+      yield* engine.start;
       yield* TestClock.adjust('1 millis');
       const afterStart = fake.state.calls.filter((call) => call === 'snapshot').length;
       expect(afterStart).toBe(1);

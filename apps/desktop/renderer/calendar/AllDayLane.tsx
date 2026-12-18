@@ -4,6 +4,7 @@ import {
   calendarTaskKey,
   eventIdentity,
   type EventRecord,
+  formatDays,
   MAX_ALL_DAY_ROWS,
   overdueLabel,
   type PlacedSpan,
@@ -15,29 +16,64 @@ import {
   type TaskRecord,
   taskRepeats,
 } from '@calendar/core';
-import type { DraftOccurrence } from '@calendar/app-state';
+import { type DraftOccurrence, useAwaitingReply } from '@calendar/app-state';
 import { createPortal } from 'react-dom';
 import {
   useCallback,
+  useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
   type RefObject,
 } from 'react';
-import { ChevronDownIcon, ChevronUpIcon, ListIcon, RepeatIcon } from '../ui/icons.tsx';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  EnvelopeIcon,
+  ListIcon,
+  RepeatIcon,
+} from '../ui/icons.tsx';
+import { pressOn } from '../ui/pressOn.ts';
 import type { ColorLookup } from './colors.ts';
 import { DraftChip, DraftLaneTrace } from './DraftBlock.tsx';
 import { TaskCheck } from './TaskCheck.tsx';
 import { FOLD_POPOVER_WIDTH, TaskFoldPopover } from './TaskFoldPopover.tsx';
-import { eventLook, stripes, useTint } from './tint.ts';
+import { LANE_ROW_PX, laneSpanStyle } from './laneSpan.ts';
+import { awaitingFill, eventLook, stripes, useTint } from './tint.ts';
 import { useDropTarget, type useEventDrag } from './useEventDrag.ts';
+import type { LaneSelection, useLaneDrag } from './useLaneDrag.ts';
 
-/** One lane row: a 20 px chip and the 4 px gap under it. */
-export const LANE_ROW_PX = 24;
 /** How much of the first chip below the fold a scrolling lane shows: half of it, so the cut reads as "more". */
 const PEEK_PX = 10;
+/** Room left under the lowest chip: a day with a chip in every row still takes a click. */
+const FREE_PX = 6;
 /** The lane's bottom hairline, inside its fixed height (border-box). */
 const BORDER_PX = 1;
+
+/**
+ * A lane holding `rows` rows: the box of chips inside it, and the lane
+ * itself, which stops halfway into the next chip once the rows pass
+ * `maxRows` (`expandedAllDayRows`) and scrolls the rest. Empty, it keeps
+ * one row.
+ */
+export const laneHeights = (
+  rows: number,
+  maxRows: number,
+): { readonly content: number; readonly lane: number } => {
+  const fitted = Math.max(rows, 1) * LANE_ROW_PX + 8 + (rows > 0 ? FREE_PX : 0);
+  return {
+    // Exactly the room inside the hairline: a lane that fits has nothing to scroll.
+    content: fitted - BORDER_PX,
+    lane: rows > maxRows ? maxRows * LANE_ROW_PX + 4 + PEEK_PX + BORDER_PX : fitted,
+  };
+};
+
+/** The new event being drawn: its days, and the lane row it is in. */
+export interface DrawnSpan {
+  readonly days: LaneSelection;
+  readonly span: Pick<PlacedSpan, 'endDayIndex' | 'row' | 'startDayIndex'>;
+}
 
 /** A fold's chip in the lane. */
 export type FoldEntry = Extract<TaskBacklogEntry, { kind: 'fold' }>;
@@ -111,7 +147,7 @@ function AllDayTaskChip({
   return (
     <div
       aria-label={facts.length > 0 ? `${task.title}, ${facts.join(', ')}` : undefined}
-      className={`absolute flex touch-none items-center gap-0.5 truncate rounded-event bg-fill pr-1.5 text-xs leading-5 outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute flex touch-none items-center gap-0.5 truncate rounded-event bg-fill pr-1.5 text-xs leading-5 select-none ${
         readOnly ? 'cursor-pointer' : 'cursor-grab'
       } ${overdue ? 'text-danger' : 'text-ink'} ${dragging ? 'z-20 shadow-lg' : ''}`}
       data-overdue={overdue ? '' : undefined}
@@ -182,7 +218,7 @@ function FoldChip({
       aria-expanded={open}
       aria-haspopup="dialog"
       aria-label={`${taskFoldDescription(entry.fold, count)}, show the list`}
-      className={`absolute flex cursor-pointer items-center gap-1 rounded-event bg-fill px-1.5 text-left text-xs leading-5 font-medium outline-none hover:ring-1 hover:ring-hairline-strong focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute flex cursor-pointer items-center gap-1 rounded-event bg-fill px-1.5 text-left text-xs leading-5 font-medium hover:ring-1 hover:ring-hairline-strong ${
         entry.fold === 'overdue' ? 'text-danger' : 'text-ink'
       }`}
       data-testid={`all-day-fold-${entry.fold}`}
@@ -223,15 +259,51 @@ function LaneDropIndicator({
 }
 
 /**
+ * The new event being drawn, with its days. Its row is the first one free
+ * on all of them, which a lane that scrolls can have out of sight: the lane
+ * scrolls to it. By hand, as `scrollIntoView` would move the strip sideways.
+ */
+function DrawnEvent({
+  drawn,
+  scrollerRef,
+  stripLength,
+}: {
+  drawn: DrawnSpan;
+  scrollerRef: RefObject<HTMLDivElement | null>;
+  stripLength: number;
+}) {
+  const { row } = drawn.span;
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller) {
+      const top = row * LANE_ROW_PX;
+      const lowest = top + LANE_ROW_PX + 4 - scroller.clientHeight;
+      scroller.scrollTop = Math.min(Math.max(scroller.scrollTop, lowest), top);
+    }
+  }, [row, scrollerRef]);
+  return (
+    <div
+      className="pointer-events-none absolute z-10 truncate rounded-event bg-selection px-1.5 text-[11px] leading-5 font-medium text-on-selection ring-2 ring-primary ring-inset"
+      data-testid="lane-selection"
+      style={laneSpanStyle(drawn.span, stripLength)}
+    >
+      {formatDays(drawn.days.first, drawn.days.last)}
+    </div>
+  );
+}
+
+/**
  * Packed all-day chips (events spanning days, one-day task and birthday
  * rows, today's folded backlog) over the strip. Always rendered, even
- * empty, so the timed grid never jumps. Collapsed, `placed` is already
- * capped and `moreByDay` says which columns hide chips behind a "+N more"
- * chip on the last row. Expanded, the lane grows to `maxRows` and then
- * scrolls inside itself, stopping halfway into the next chip, so the
- * timed grid always keeps most of the view. The chevron under "all-day"
- * switches between the two whenever the lane has more than the collapsed
- * rows.
+ * empty. Its height and its box of chips are the view's to write
+ * (`laneHeights`, `usePinnedLane`): they follow the days on screen as
+ * the strip pans, which a render at a time could not keep up with.
+ * Collapsed, `placed` is already capped and `moreByDay` says which
+ * columns hide chips behind a "+N more" chip on the last row. Expanded,
+ * the lane grows to `maxRows` and then scrolls inside itself, stopping
+ * halfway into the next chip, so the timed grid always keeps most of the
+ * view. The chevron under "all-day" switches between the two whenever
+ * the lane has more than the collapsed rows.
  */
 export function AllDayLane({
   allDayById,
@@ -239,11 +311,14 @@ export function AllDayLane({
   collapsed,
   collapsible,
   colorOf,
+  contentRef,
   draftById,
   drag,
+  drawn,
   foldById,
   gutterClassName,
   isTaskReadOnly,
+  laneDrag,
   laneRef,
   listColorOf,
   maxRows,
@@ -255,8 +330,8 @@ export function AllDayLane({
   onTaskClick,
   onToggleTask,
   overdueKeys,
+  pageRows,
   placed,
-  rowCount,
   scrollbarWidth,
   selectedKey,
   stripLength,
@@ -271,15 +346,21 @@ export function AllDayLane({
   /** Whether the uncapped lane would exceed the collapsed rows — only then is the chevron offered. */
   collapsible: boolean;
   colorOf: ColorLookup;
+  /** The box of chips inside the lane's scroller: the view writes its height. */
+  contentRef: RefObject<HTMLDivElement | null>;
   /** The editor's all-day drafts in the lane, and where the focused one was, by span id. */
   draftById: ReadonlyMap<string, DraftOccurrence>;
   drag: ReturnType<typeof useEventDrag>;
+  /** The new event being drawn on the lane's empty space, if any. */
+  drawn: DrawnSpan | null;
   /** Today's folded backlog, by span id (`taskFoldKey`). */
   foldById: ReadonlyMap<string, FoldEntry>;
   /** The hour gutter's width class, so the lane's label cell matches it. */
   gutterClassName: string;
   isTaskReadOnly: (task: TaskRecord) => boolean;
-  /** The lane's root, so the drag hook can tell a release inside it. */
+  /** Draws a new event on the lane's empty space. */
+  laneDrag: ReturnType<typeof useLaneDrag>;
+  /** The lane's root, so the drag hook can tell a release inside it; the view writes its height. */
   laneRef: RefObject<HTMLDivElement | null>;
   listColorOf: (task: TaskRecord) => string | undefined;
   /** Rows the expanded lane shows before it scrolls (`expandedAllDayRows`). */
@@ -294,8 +375,9 @@ export function AllDayLane({
   onToggleTask: (task: TaskRecord) => void;
   /** Task keys drawn on today because their due day has passed. */
   overdueKeys: ReadonlySet<string>;
+  /** Rows the days on screen need at rest (collapsed: at most MAX_ALL_DAY_ROWS). */
+  pageRows: number;
   placed: ReadonlyArray<PlacedSpan>;
-  rowCount: number;
   scrollbarWidth: number;
   /** The all-day event open in the side panel, as `calendarId:id`. */
   selectedKey: string | undefined;
@@ -308,10 +390,11 @@ export function AllDayLane({
   weekendColumns: ReadonlyArray<{ readonly dayIndex: number; readonly iso: string }>;
 }) {
   const tintOf = useTint();
+  const awaitingReply = useAwaitingReply();
   const [openFold, setOpenFold] = useState<OpenFold | null>(null);
-  const contentHeight = Math.max(rowCount, 1) * LANE_ROW_PX + 8;
-  // Collapsed, `rowCount` is at most MAX_ALL_DAY_ROWS, never past `maxRows`.
-  const scrolls = rowCount > maxRows;
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  // Collapsed, `pageRows` is at most MAX_ALL_DAY_ROWS, never past `maxRows`.
+  const scrolls = pageRows > maxRows;
   const showFold = (entry: FoldEntry, chip: HTMLElement) => {
     const box = chip.getBoundingClientRect();
     setOpenFold({
@@ -330,10 +413,7 @@ export function AllDayLane({
       data-scrolls={scrolls ? '' : undefined}
       data-testid="all-day-lane"
       ref={laneRef}
-      style={{
-        height: scrolls ? maxRows * LANE_ROW_PX + 4 + PEEK_PX + BORDER_PX : contentHeight,
-        paddingRight: scrollbarWidth,
-      }}
+      style={{ paddingRight: scrollbarWidth }}
     >
       <div
         className={`flex shrink-0 flex-col items-end gap-1 py-1 pr-2 text-[10px] text-ink-secondary ${gutterClassName}`}
@@ -343,7 +423,7 @@ export function AllDayLane({
           <button
             aria-expanded={!collapsed}
             aria-label={collapsed ? 'Show all all-day items' : 'Show fewer all-day items'}
-            className="flex size-5 cursor-pointer items-center justify-center rounded-control border border-hairline text-ink-secondary hover:bg-fill hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+            className="flex size-5 cursor-pointer items-center justify-center rounded-control border border-hairline text-ink-secondary hover:bg-fill hover:text-ink"
             data-testid="all-day-toggle"
             onClick={() => onSetCollapsed(!collapsed)}
             title={collapsed ? 'Show all' : 'Show fewer'}
@@ -359,10 +439,15 @@ export function AllDayLane({
         className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none]"
         data-testid="all-day-scroller"
         data-wheel-scroll
+        ref={scrollerRef}
       >
-        {/* Exactly the room inside the hairline: a lane that fits has nothing to scroll. */}
-        <div className="relative overflow-hidden" style={{ height: contentHeight - BORDER_PX }}>
-          <div className="relative h-full" style={stripStyle}>
+        <div className="relative overflow-hidden" ref={contentRef}>
+          <div
+            className="relative h-full"
+            data-testid="all-day-space"
+            style={stripStyle}
+            {...laneDrag.handlers}
+          >
             {weekendColumns.map(({ dayIndex, iso }) => (
               <div
                 aria-hidden
@@ -430,24 +515,24 @@ export function AllDayLane({
               }
               const draft = draftById.get(span.id);
               if (draft) {
-                const style = {
-                  left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
-                  top: span.row * LANE_ROW_PX + 4,
-                  width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,
-                };
                 return draft.kind === 'was' ? (
-                  <DraftLaneTrace key={span.id} occurrence={draft} style={style} />
+                  <DraftLaneTrace
+                    key={span.id}
+                    occurrence={draft}
+                    style={laneSpanStyle(span, stripLength)}
+                  />
                 ) : (
                   <DraftChip
+                    drag={drag}
                     key={span.id}
                     occurrence={draft}
                     onClick={onDraftClick}
-                    style={style}
+                    span={span}
+                    stripLength={stripLength}
                   />
                 );
               }
-              // Every non-task, non-birthday, non-draft span is an event: the
-              // `!` below relies on these branches coming first.
+              // Every non-task, non-birthday, non-draft span is an event.
               const birthday = birthdayById.get(span.id);
               if (birthday) {
                 const label = birthdayChipLabel(birthday);
@@ -458,21 +543,27 @@ export function AllDayLane({
                     data-birthday={birthday.record.id}
                     key={span.id}
                     onClick={() => onBirthdayClick(birthday)}
+                    onKeyDown={pressOn(() => onBirthdayClick(birthday))}
+                    role="button"
                     style={{
                       left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
                       top: span.row * LANE_ROW_PX + 4,
                       width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,
                     }}
+                    tabIndex={0}
                     title={label}
                   >
                     {label}
                   </div>
                 );
               }
-              const event = allDayById.get(span.id)!;
+              const event = allDayById.get(span.id);
+              if (!event) {
+                return null;
+              }
               const color = colorOf(event);
               const tint = tintOf(color);
-              const look = eventLook(event);
+              const look = eventLook(event, awaitingReply(event));
               const selected = selectedKey === eventIdentity(event);
               return (
                 <div
@@ -480,18 +571,30 @@ export function AllDayLane({
                     selected ? 'ring-2 ring-primary' : ''
                   } ${look.declined ? 'opacity-60' : ''}`}
                   data-color={color}
+                  data-selected={selected ? '' : undefined}
                   key={span.id}
                   onClick={() => onEventClick(event)}
+                  onKeyDown={pressOn(() => onEventClick(event))}
+                  role="button"
                   style={{
-                    backgroundColor: tint.fill,
+                    backgroundColor: look.awaiting ? awaitingFill(tint.fill) : tint.fill,
                     backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
                     color: tint.text,
                     left: `calc(${(span.startDayIndex / stripLength) * 100}% + 2px)`,
                     top: span.row * LANE_ROW_PX + 4,
                     width: `calc(${((span.endDayIndex - span.startDayIndex) / stripLength) * 100}% - 4px)`,
                   }}
+                  tabIndex={0}
                   title={event.title}
                 >
+                  {look.awaiting ? (
+                    <EnvelopeIcon
+                      aria-label="Awaiting your reply"
+                      className="shrink-0"
+                      role="img"
+                      size={11}
+                    />
+                  ) : null}
                   <span className={`truncate ${look.declined ? 'line-through' : ''}`}>
                     {event.title}
                   </span>
@@ -499,6 +602,9 @@ export function AllDayLane({
                 </div>
               );
             })}
+            {drawn ? (
+              <DrawnEvent drawn={drawn} scrollerRef={scrollerRef} stripLength={stripLength} />
+            ) : null}
           </div>
         </div>
       </div>

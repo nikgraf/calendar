@@ -12,6 +12,7 @@ import {
   tunedFinder,
   tunedReader,
 } from '@calendar/ai';
+import { isRecord } from '@calendar/core';
 import { useSyncExternalStore } from 'react';
 import { loadModelDownloadModule } from '../modules/solunivo-model-download/index.ts';
 import { loadProcessMemoryModule } from '../modules/solunivo-process-memory/index.ts';
@@ -44,14 +45,14 @@ const override = process.env['EXPO_PUBLIC_ASSISTANT_MODEL'];
 /* eslint-disable typescript/no-require-imports -- loaded lazily inside a try, as every native package here is */
 const loadFiles = (): typeof import('expo-file-system') | undefined => {
   try {
-    return require('expo-file-system') as typeof import('expo-file-system');
+    return require('expo-file-system');
   } catch {
     return undefined;
   }
 };
 const loadAppState = (): typeof import('react-native').AppState | undefined => {
   try {
-    return (require('react-native') as typeof import('react-native')).AppState;
+    return require('react-native').AppState;
   } catch {
     return undefined;
   }
@@ -79,10 +80,8 @@ const deviceFiles = (
   try {
     const legacy = new File(folder, manifest.file);
     const legacyNote = new File(folder, `${manifest.file}.verified.json`);
-    const note = legacyNote.exists
-      ? (JSON.parse(legacyNote.textSync()) as { version?: unknown })
-      : undefined;
-    if (legacy.exists && !model.exists && note?.version === manifest.version) {
+    const note: unknown = legacyNote.exists ? JSON.parse(legacyNote.textSync()) : undefined;
+    if (legacy.exists && !model.exists && isRecord(note) && note.version === manifest.version) {
       legacy.moveSync(model);
       legacyNote.moveSync(verifiedNote);
     }
@@ -116,17 +115,24 @@ const deviceFiles = (
     destination: model.uri,
     exists: () => model.exists,
     readAnswer: () => {
-      const note = readJson(answerNote) as { answer?: unknown; version?: unknown } | undefined;
-      const answer = note?.answer;
+      const note = readJson(answerNote);
+      if (!isRecord(note)) {
+        return undefined;
+      }
+      const { answer, version } = note;
       return (answer === 'declined' || answer === 'mobile' || answer === 'wifi') &&
-        typeof note?.version === 'string'
-        ? { answer: answer satisfies DownloadAnswer, version: note.version }
+        typeof version === 'string'
+        ? { answer: answer satisfies DownloadAnswer, version }
         : undefined;
     },
     readVerified: () => {
-      const note = readJson(verifiedNote) as { sha256?: unknown; version?: unknown } | undefined;
-      return typeof note?.sha256 === 'string' && typeof note.version === 'string'
-        ? { sha256: note.sha256, version: note.version }
+      const note = readJson(verifiedNote);
+      if (!isRecord(note)) {
+        return undefined;
+      }
+      const { sha256, version } = note;
+      return typeof sha256 === 'string' && typeof version === 'string'
+        ? { sha256, version }
         : undefined;
     },
     remove: () => {

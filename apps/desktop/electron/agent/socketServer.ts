@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { dirname } from 'node:path';
 import { PassThrough, type Readable, type Writable } from 'node:stream';
+import { isRecord } from '@calendar/core';
 import {
   AGENT_PROTOCOL_VERSION,
   type AgentCliReply,
@@ -63,18 +64,12 @@ const FINISH_LINGER_MS = 2000;
  */
 type ReceivedHello = Omit<AgentHello, 'v'> & { readonly v: unknown };
 
-const isHello = (value: unknown): value is ReceivedHello => {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const hello = value as Record<string, unknown>;
-  return (
-    typeof hello['token'] === 'string' &&
-    (hello['mode'] === 'cli' || hello['mode'] === 'mcp') &&
-    (hello['argv'] === undefined ||
-      (Array.isArray(hello['argv']) && hello['argv'].every((arg) => typeof arg === 'string')))
-  );
-};
+const isHello = (hello: unknown): hello is ReceivedHello =>
+  isRecord(hello) &&
+  typeof hello['token'] === 'string' &&
+  (hello['mode'] === 'cli' || hello['mode'] === 'mcp') &&
+  (hello['argv'] === undefined ||
+    (Array.isArray(hello['argv']) && hello['argv'].every((arg) => typeof arg === 'string')));
 
 /** Whether something is accepting connections on the path right now. */
 const isLive = (path: string): Promise<boolean> =>

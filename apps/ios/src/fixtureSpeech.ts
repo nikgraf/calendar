@@ -40,6 +40,12 @@ const LEAD_MS = 600;
 const WORD_MS = 250;
 /** The pause after a phrase before the next one: long enough for it to be read and land. */
 const BETWEEN_MS = 4000;
+/** The microphone's level is told this often, as the module tells it. */
+const LEVEL_MS = 100;
+/** A quiet room, in dBFS: the meter rests. */
+const ROOM_DB = -60;
+/** A voice's levels through a word, one after another: the meter moves as it does for one. */
+const VOICE_DB = [-22, -30, -26, -36] as const;
 
 /** The script's phrases taken so far: the next listening says the one after them. */
 let turn = 0;
@@ -49,12 +55,16 @@ let turn = 0;
  */
 let listening: { base: number; said: number } | undefined;
 let timers: Array<ReturnType<typeof setTimeout>> = [];
+/** The listening's level, told while it lasts. */
+let meter: ReturnType<typeof setInterval> | undefined;
 
 const clear = () => {
   for (const timer of timers) {
     clearTimeout(timer);
   }
   timers = [];
+  clearInterval(meter);
+  meter = undefined;
 };
 
 /** The phrases said since `from`, read as one. */
@@ -67,7 +77,8 @@ const readFrom = (from: number, to: number) =>
  * another, a word at a time — the quick recogniser's every word, the
  * accurate one's every third, everything since the listening began, as
  * the recognisers write it — with a pause after each, so the app's own
- * rule ends the phrase; a reading answers the phrases said since the last
+ * rule ends the phrase; its level is a voice's while a word is said and a
+ * quiet room's between; a reading answers the phrases said since the last
  * cut, as read. Once the script runs out, nothing more is said.
  */
 export const fixtureSpeech: SpeechToText = {
@@ -97,13 +108,22 @@ export const fixtureSpeech: SpeechToText = {
     listening
       ? { heard: readFrom(listening.base, listening.said), mark: listening.said }
       : undefined,
-  start: async ({ onWords, signal }) => {
+  start: async ({ onLevel, onWords, signal }) => {
     clear();
     if (signal?.aborted) {
       return undefined;
     }
     const active = { base: turn, said: turn };
     listening = active;
+    /** A word is being said until then. */
+    let voiceUntil = 0;
+    if (onLevel) {
+      let tick = 0;
+      meter = setInterval(() => {
+        tick += 1;
+        onLevel(Date.now() < voiceUntil ? (VOICE_DB[tick % VOICE_DB.length] ?? ROOM_DB) : ROOM_DB);
+      }, LEVEL_MS);
+    }
     const words: Array<string> = [];
     let at = LEAD_MS;
     for (const [index, line] of SCRIPT.slice(turn).entries()) {
@@ -114,6 +134,7 @@ export const fixtureSpeech: SpeechToText = {
         const last = position === lineWords.length - 1;
         timers.push(
           setTimeout(() => {
+            voiceUntil = Date.now() + WORD_MS;
             const text = words.slice(0, count).join(' ');
             onWords('quick', text);
             if (count % 3 === 0 || last) {

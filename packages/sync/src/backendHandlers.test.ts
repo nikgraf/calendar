@@ -25,6 +25,7 @@ import {
   runMigrations,
   TaskRepo,
 } from '@calendar/db';
+import { TokenManager } from '@calendar/google';
 import {
   makeFakeRemindersClient,
   RemindersClient,
@@ -36,47 +37,29 @@ import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe, vi } from 'vite-plus/test';
+import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { commonBackendHandlers } from './backendHandlers.ts';
 import { LocalNotifications } from './localNotifications.ts';
+import { EventMutations, SourceNotRestoredError } from './mutations.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 import { readTimeZoneSettings } from './deviceSettings.ts';
 import { SyncEngine } from './engine.ts';
 import { NotificationSink, type NotificationSinkShape } from './notificationSink.ts';
 
-// The exported handler map widens each method to all backend services.
-// These tests intentionally supply only the services these two paths use:
-// an unexpected dependency fails at runtime instead of hiding in a full app.
-const connectReminders = commonBackendHandlers.connectReminders(undefined) as Effect.Effect<
-  { readonly granted: boolean },
-  unknown,
-  AccountRepo | RemindersClient | SyncEngine
->;
-const connectContacts = commonBackendHandlers.connectContacts(undefined) as Effect.Effect<
-  { readonly granted: boolean },
-  unknown,
-  ContactsClient | DeviceContacts
->;
+// These tests supply only the services each path uses.
+const connectReminders = commonBackendHandlers.connectReminders();
+const connectContacts = commonBackendHandlers.connectContacts();
 
 const setBirthdayReminderSettings = (settings: BirthdayReminderSettings) =>
-  commonBackendHandlers.setBirthdayReminderSettings(settings) as Effect.Effect<
-    { readonly notificationsGranted: boolean },
-    unknown,
-    DeviceSettingsRepo | LocalNotifications | NotificationSink
-  >;
+  commonBackendHandlers.setBirthdayReminderSettings(settings);
 
 type OverrideInput = Parameters<typeof commonBackendHandlers.setBirthdayReminderOverride>[0];
 const setBirthdayReminderOverride = (input: OverrideInput) =>
-  commonBackendHandlers.setBirthdayReminderOverride(input) as Effect.Effect<
-    void,
-    unknown,
-    DeviceSettingsRepo | LocalNotifications
-  >;
-const getBirthdayReminderOverrides = commonBackendHandlers.getBirthdayReminderOverrides(
-  undefined,
-) as Effect.Effect<ReadonlyArray<unknown>, unknown, DeviceSettingsRepo>;
+  commonBackendHandlers.setBirthdayReminderOverride(input);
+const getBirthdayReminderOverrides = commonBackendHandlers.getBirthdayReminderOverrides();
 
 const remindersSetup = (client: RemindersClientShape) => {
-  const syncAll = vi.fn(() => Effect.void);
+  const syncAll = vi.fn();
   const layer = Layer.mergeAll(
     AccountRepo.layer.pipe(
       Layer.provideMerge(Layer.effectDiscard(runMigrations)),
@@ -86,22 +69,24 @@ const remindersSetup = (client: RemindersClientShape) => {
     Layer.succeed(RemindersClient, client),
     Layer.succeed(SyncEngine, {
       exclusive: (effect) => effect,
-      start: () => Effect.void,
-      syncAll,
-      syncNow: syncAll,
+      requestSync: Effect.sync(syncAll),
+      requestSyncNow: Effect.sync(syncAll),
+      start: Effect.void,
+      syncAll: Effect.sync(syncAll),
+      syncNow: Effect.sync(syncAll),
     }),
   );
   return { layer, syncAll };
 };
 
 const contactsSetup = (client: ContactsClientShape) => {
-  const refresh = vi.fn(() => Effect.void);
+  const refresh = vi.fn();
   const layer = Layer.mergeAll(
     Layer.succeed(ContactsClient, client),
     Layer.succeed(DeviceContacts, {
-      birthdays: () => Effect.succeed([]),
-      list: () => Effect.succeed([]),
-      refresh,
+      birthdays: Effect.succeed([]),
+      list: Effect.succeed([]),
+      refresh: Effect.sync(refresh),
     }),
   );
   return { layer, refresh };
@@ -114,7 +99,7 @@ describe('connectReminders', () => {
     return Effect.gen(function* () {
       expect(yield* connectReminders).toEqual({ granted: true });
       expect(state.calls).toContain('requestAccess');
-      expect(yield* (yield* AccountRepo).list()).toMatchObject([
+      expect(yield* (yield* AccountRepo).list).toMatchObject([
         {
           contactsEnabled: false,
           displayName: 'Apple Reminders',
@@ -131,24 +116,27 @@ describe('connectReminders', () => {
   it.effect('a declined request creates no account and starts no sync', () => {
     const { client } = makeFakeRemindersClient({ authorization: 'notDetermined' });
     const requestAccess = vi.fn(() => Effect.succeed(false));
-    const { layer, syncAll } = remindersSetup({ ...client, requestAccess });
+    const { layer, syncAll } = remindersSetup({
+      ...client,
+      requestAccess: Effect.suspend(requestAccess),
+    });
     return Effect.gen(function* () {
       expect(yield* connectReminders).toEqual({ granted: false });
       expect(requestAccess).toHaveBeenCalledOnce();
-      expect(yield* (yield* AccountRepo).list()).toEqual([]);
+      expect(yield* (yield* AccountRepo).list).toEqual([]);
       expect(syncAll).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
   });
 
   it.effect('a native request failure remains an error and creates no account', () => {
     const { client } = makeFakeRemindersClient({ authorization: 'notDetermined' });
-    const error = new RemindersRequestError({
+    const error = RemindersRequestError.make({
       message: 'EventKit could not request permission',
       method: 'reminders.requestAccess',
     });
     const { layer, syncAll } = remindersSetup({
       ...client,
-      requestAccess: () => Effect.fail(error),
+      requestAccess: Effect.fail(error),
     });
     return Effect.gen(function* () {
       const result = yield* Effect.result(connectReminders);
@@ -156,7 +144,7 @@ describe('connectReminders', () => {
       if (result._tag === 'Failure') {
         expect(result.failure).toBe(error);
       }
-      expect(yield* (yield* AccountRepo).list()).toEqual([]);
+      expect(yield* (yield* AccountRepo).list).toEqual([]);
       expect(syncAll).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layer));
   });
@@ -169,7 +157,7 @@ describe('connectReminders', () => {
       return Effect.gen(function* () {
         const accounts = yield* AccountRepo;
         yield* accounts.upsert(
-          new Account({
+          Account.make({
             contactsEnabled: false,
             createdAt: 123,
             email: '',
@@ -181,7 +169,7 @@ describe('connectReminders', () => {
         );
         expect(yield* connectReminders).toEqual({ granted: true });
         expect(state.calls).toContain('requestAccess');
-        expect(yield* accounts.list()).toMatchObject([
+        expect(yield* accounts.list).toMatchObject([
           { createdAt: 123, id: APPLE_REMINDERS_ACCOUNT_ID, status: 'ok' },
         ]);
         expect(syncAll).toHaveBeenCalledOnce();
@@ -204,7 +192,10 @@ describe('connectContacts', () => {
   it.effect('a declined request does not read device contacts', () => {
     const { client } = makeFakeContactsClient({ authorization: 'notDetermined' });
     const requestAccess = vi.fn(() => Effect.succeed(false));
-    const { layer, refresh } = contactsSetup({ ...client, requestAccess });
+    const { layer, refresh } = contactsSetup({
+      ...client,
+      requestAccess: Effect.suspend(requestAccess),
+    });
     return Effect.gen(function* () {
       expect(yield* connectContacts).toEqual({ granted: false });
       expect(requestAccess).toHaveBeenCalledOnce();
@@ -214,13 +205,13 @@ describe('connectContacts', () => {
 
   it.effect('a native request failure remains an error and does not read device contacts', () => {
     const { client } = makeFakeContactsClient({ authorization: 'notDetermined' });
-    const error = new ContactsRequestError({
+    const error = ContactsRequestError.make({
       message: 'Contacts could not request permission',
       method: 'contacts.requestAccess',
     });
     const { layer, refresh } = contactsSetup({
       ...client,
-      requestAccess: () => Effect.fail(error),
+      requestAccess: Effect.fail(error),
     });
     return Effect.gen(function* () {
       const result = yield* Effect.result(connectContacts);
@@ -247,14 +238,15 @@ describe('connectContacts', () => {
 
 const birthdaySetup = (kind: 'immediate' | 'scheduled', granted = true) => {
   const ensurePermission = vi.fn(() => Effect.succeed(granted));
-  const run = vi.fn(() => Effect.void);
+  const run = vi.fn();
   const sink: NotificationSinkShape =
     kind === 'immediate'
-      ? { ensurePermission, kind, show: () => Effect.void }
+      ? { ensurePermission: Effect.suspend(ensurePermission), kind, show: () => Effect.void }
       : {
           dismissDelivered: () => Effect.void,
-          ensurePermission,
+          ensurePermission: Effect.suspend(ensurePermission),
           kind,
+          post: () => Effect.void,
           replaceSchedule: () => Effect.void,
         };
   const layer = Layer.mergeAll(
@@ -264,7 +256,11 @@ const birthdaySetup = (kind: 'immediate' | 'scheduled', granted = true) => {
       Layer.provideMerge(reactivityLayer),
     ),
     Layer.succeed(NotificationSink, sink),
-    Layer.succeed(LocalNotifications, { run, start: () => Effect.void }),
+    Layer.succeed(LocalNotifications, {
+      requestRun: Effect.sync(run),
+      run: Effect.sync(run),
+      start: Effect.void,
+    }),
   );
   return { ensurePermission, layer, run };
 };
@@ -351,11 +347,7 @@ describe('setBirthdayReminderSettings', () => {
 });
 
 const setTimeZoneSettings = (settings: TimeZoneSettings) =>
-  commonBackendHandlers.setTimeZoneSettings(settings) as Effect.Effect<
-    void,
-    unknown,
-    DeviceSettingsRepo | LocalNotifications
-  >;
+  commonBackendHandlers.setTimeZoneSettings(settings);
 
 describe('setTimeZoneSettings', () => {
   it.effect('stores the zones and re-plans the notifications, without a prompt', () => {
@@ -370,15 +362,7 @@ describe('setTimeZoneSettings', () => {
   });
 });
 
-const listPendingOps = commonBackendHandlers.listPendingOps(undefined) as Effect.Effect<
-  ReadonlyArray<{
-    readonly diff?: ReadonlyArray<PendingOpDiffLine> | undefined;
-    readonly id: string;
-    readonly title?: string | undefined;
-  }>,
-  unknown,
-  CalendarRepo | DeviceSettingsRepo | PendingOpRepo | TaskRepo
->;
+const listPendingOps = commonBackendHandlers.listPendingOps();
 
 const queueLayer = reposLayer.pipe(
   Layer.provideMerge(Layer.effectDiscard(runMigrations)),
@@ -386,7 +370,7 @@ const queueLayer = reposLayer.pipe(
   Layer.provideMerge(reactivityLayer),
 );
 
-const googleAccount = new Account({
+const googleAccount = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'nik@example.com',
@@ -397,7 +381,7 @@ const googleAccount = new Account({
 });
 
 const eventRow = (title: string) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: 2,
@@ -412,7 +396,7 @@ const eventRow = (title: string) =>
     updatedAt: 1,
   });
 const taskOp = (id: string, kind: PendingOp['kind'], taskId: string, extra = {}) =>
-  new PendingOp({
+  PendingOp.make({
     accountId: 'acc-1',
     attempts: 0,
     calendarId: 'list-1',
@@ -429,7 +413,7 @@ describe('listPendingOps', () => {
   it.effect('names a task op by the title it sets, else by its row, else not at all', () =>
     Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(
-        new Account({
+        Account.make({
           contactsEnabled: false,
           createdAt: 1,
           email: 'nik@nikgraf.com',
@@ -442,7 +426,7 @@ describe('listPendingOps', () => {
       const tasks = yield* TaskRepo;
       yield* tasks.upsertLists(
         [
-          new TaskListInfo({
+          TaskListInfo.make({
             accountId: 'acc-1',
             id: 'list-1',
             isVisible: true,
@@ -454,7 +438,7 @@ describe('listPendingOps', () => {
       );
       yield* tasks.upsertTasks(
         [
-          new TaskRecord({
+          TaskRecord.make({
             accountId: 'acc-1',
             id: 't1',
             listId: 'list-1',
@@ -484,25 +468,24 @@ describe('listPendingOps', () => {
           [
             ['cal-1', 'Work'],
             ['cal-2', 'Home'],
-          ].map(
-            ([id, summary]) =>
-              new CalendarInfo({
-                accessRole: 'owner',
-                accountId: 'acc-1',
-                colorHex: '#3b82f6',
-                id: id ?? '',
-                isPrimary: id === 'cal-1',
-                isVisible: true,
-                provider: 'google',
-                summary: summary ?? '',
-                timeZone: 'UTC',
-              }),
+          ].map(([id, summary]) =>
+            CalendarInfo.make({
+              accessRole: 'owner',
+              accountId: 'acc-1',
+              colorHex: '#3b82f6',
+              id: id ?? '',
+              isPrimary: id === 'cal-1',
+              isVisible: true,
+              provider: 'google',
+              summary: summary ?? '',
+              timeZone: 'UTC',
+            }),
           ),
         );
         const queue = yield* PendingOpRepo;
         const base = { accountId: 'acc-1', attempts: 0, calendarId: 'cal-1', nextAttemptAt: 0 };
         yield* queue.enqueue(
-          new PendingOp({
+          PendingOp.make({
             ...base,
             beforePayload: eventRow('Standup'),
             createdAt: 1,
@@ -514,7 +497,7 @@ describe('listPendingOps', () => {
         );
         // An occurrence whose override the edit made: Google has none of it.
         yield* queue.enqueue(
-          new PendingOp({
+          PendingOp.make({
             ...base,
             beforePayload: null,
             createdAt: 2,
@@ -525,7 +508,7 @@ describe('listPendingOps', () => {
           }),
         );
         yield* queue.enqueue(
-          new PendingOp({
+          PendingOp.make({
             ...base,
             createdAt: 3,
             eventId: 'evt-1',
@@ -555,10 +538,10 @@ describe('listPendingOps', () => {
       yield* (yield* AccountRepo).upsert(googleAccount);
       const queue = yield* PendingOpRepo;
       const base = { accountId: 'acc-1', attempts: 0, calendarId: 'cal-1', nextAttemptAt: 0 };
-      const copy = new EventRecord({ ...eventRow('Standup'), syncStatus: 'synced' });
+      const copy = EventRecord.make({ ...eventRow('Standup'), syncStatus: 'synced' });
       const renamed = eventRow('Standup (renamed)');
       yield* queue.enqueue(
-        new PendingOp({
+        PendingOp.make({
           ...base,
           beforePayload: copy,
           createdAt: 1,
@@ -569,7 +552,7 @@ describe('listPendingOps', () => {
         }),
       );
       yield* queue.enqueue(
-        new PendingOp({
+        PendingOp.make({
           ...base,
           beforePayload: copy,
           conflictAt: 5,
@@ -577,7 +560,7 @@ describe('listPendingOps', () => {
           eventId: 'evt-1',
           id: 'place',
           kind: 'update',
-          payload: new EventRecord({ ...renamed, location: 'Room 4' }),
+          payload: EventRecord.make({ ...renamed, location: 'Room 4' }),
         }),
       );
       const listed = (yield* listPendingOps) as ReadonlyArray<{
@@ -593,4 +576,67 @@ describe('listPendingOps', () => {
       expect(place?.diff?.map((line) => line.label)).toEqual(['Location']);
     }).pipe(Effect.provide(queueLayer)),
   );
+});
+
+describe('removeAccount', () => {
+  it.effect("removes a Google account's tokens through the token manager", () => {
+    const removed: Array<string> = [];
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1' });
+      // The manager waits for a refresh in flight; a direct store removal would not.
+      expect(removed).toEqual(['acc-1']);
+      expect(yield* (yield* AccountRepo).list).toEqual([]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        // Required by the handler's type; a Google account never reaches it.
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, { releaseAccountCopies: () => Effect.void }),
+        Layer.mock(TokenManager, {
+          removeTokens: (accountId) => Effect.sync(() => void removed.push(accountId)),
+        }),
+      ]),
+    );
+  });
+
+  it.effect('an Apple source EventKit will not take back keeps the account signed in', () => {
+    const removed: Array<string> = [];
+    const layer = Layer.mergeAll(
+      reposLayer.pipe(
+        Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+        Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+        Layer.provideMerge(reactivityLayer),
+      ),
+      // Read only when the Apple Calendar account itself goes.
+      Layer.mock(AppleCalendarEvents, {}),
+      Layer.mock(EventMutations, {
+        releaseAccountCopies: () =>
+          Effect.fail(
+            SourceNotRestoredError.make({ message: 'Apple Calendar did not take it back' }),
+          ),
+      }),
+      Layer.mock(TokenManager, {
+        removeTokens: (accountId) => Effect.sync(() => void removed.push(accountId)),
+      }),
+    );
+    return Effect.gen(function* () {
+      const accounts = yield* AccountRepo;
+      yield* accounts.upsert(
+        Account.make({
+          contactsEnabled: false,
+          createdAt: 1,
+          email: 'nik@example.com',
+          id: 'acc-1',
+          provider: 'google',
+          status: 'ok',
+          tasksEnabled: false,
+        }),
+      );
+      const error = yield* Effect.flip(commonBackendHandlers.removeAccount({ accountId: 'acc-1' }));
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* accounts.list).map((account) => account.id)).toEqual(['acc-1']);
+      expect(removed).toEqual([]);
+    }).pipe(Effect.provide(layer));
+  });
 });

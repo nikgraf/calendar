@@ -6,7 +6,7 @@ const HOUR = 3_600_000;
 const now = Date.parse('2026-10-02T10:20:00Z');
 
 const event = (id: string, startOffsetH: number, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: now + (startOffsetH + 1) * HOUR,
@@ -38,7 +38,7 @@ describe('upNext', () => {
         [
           event('declined', 1, {
             attendees: [
-              new Attendee({ email: 'me@example.com', isSelf: true, responseStatus: 'declined' }),
+              Attendee.make({ email: 'me@example.com', isSelf: true, responseStatus: 'declined' }),
             ],
           }),
         ],

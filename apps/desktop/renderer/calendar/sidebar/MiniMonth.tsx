@@ -58,9 +58,13 @@ export function MiniMonth({
       </div>
       <div className="flex flex-col gap-px">
         {weeks.map((week) => {
+          const [first] = week;
+          if (!first) {
+            return null;
+          }
           const run = visible ? weekRun(week, visible.start, visible.end) : null;
           return (
-            <div className="grid grid-cols-7" key={week[0]!.date.toString()}>
+            <div className="grid grid-cols-7" key={first.date.toString()}>
               {run ? (
                 <span
                   aria-hidden

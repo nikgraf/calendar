@@ -32,7 +32,7 @@ const dueOn = (dayOffset: number): string =>
   `${monday.add({ days: dayOffset }).toString()}T00:00:00.000Z`;
 const day = (dayOffset: number): string => monday.add({ days: dayOffset }).toString();
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'alex@example.com',
@@ -226,7 +226,7 @@ const reminders: RemindersFixture = {
 const seed = {
   accounts: [
     account,
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Calendar',
@@ -236,7 +236,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: false,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Reminders',
@@ -247,24 +247,23 @@ const seed = {
       tasksEnabled: true,
     }),
   ],
-  calendars: appleCalendar.calendars.map(
-    (entry) =>
-      new CalendarInfo({
-        accessRole: 'owner',
-        accountId: APPLE_CALENDAR_ACCOUNT_ID,
-        colorHex: entry.colorHex ?? '#7898C8',
-        id: entry.id,
-        isPrimary: entry.isDefault,
-        isVisible: true,
-        provider: 'apple',
-        sourceTitle: entry.sourceTitle,
-        summary: entry.title,
-        timeZone: ZONE,
-      }),
+  calendars: appleCalendar.calendars.map((entry) =>
+    CalendarInfo.make({
+      accessRole: 'owner',
+      accountId: APPLE_CALENDAR_ACCOUNT_ID,
+      colorHex: entry.colorHex ?? '#7898C8',
+      id: entry.id,
+      isPrimary: entry.isDefault,
+      isVisible: true,
+      provider: 'apple',
+      sourceTitle: entry.sourceTitle,
+      summary: entry.title,
+      timeZone: ZONE,
+    }),
   ),
   events: [],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#E0943A',
       id: 'ek-reminders',

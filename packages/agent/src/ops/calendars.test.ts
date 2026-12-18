@@ -70,9 +70,7 @@ describe('create_calendar', () => {
         title: 'Your Next Million Users Will Ask Their Agent First',
       });
       expect(asked).toHaveLength(1);
-      expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.calendarId)).toEqual([
-        created,
-      ]);
+      expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.calendarId)).toEqual([created]);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -93,7 +91,7 @@ describe('create_calendar', () => {
         calendar: { account: 'Apple Calendar', name: 'Trip' },
         status: 'done',
       });
-      const trip = (yield* world.apple.client.listCalendars()).find(
+      const trip = (yield* world.apple.client.listCalendars).find(
         (calendar) => calendar.title === 'Trip',
       );
       expect((yield* (yield* AgentRepo).get(agent.id))?.policy.calendars).toContainEqual(
@@ -291,7 +289,7 @@ describe('create_calendar', () => {
 
         // The next pass lists it, and the agent finds it there with its access.
         world.syncing.lists = true;
-        yield* (yield* SyncEngine).syncAll();
+        yield* (yield* SyncEngine).syncAll;
         const stored = (yield* (yield* AgentRepo).get(agent.id))!;
         expect(
           calendarsOf(yield* callTool(stored, 'list_calendars', {})).find(

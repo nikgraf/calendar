@@ -1,11 +1,11 @@
 import { changesFromSubscription } from '@calendar/core';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import {
   RemindersAccessError,
   type RemindersClientShape,
   RemindersRequestError,
 } from './client.ts';
-import type { ReminderJson, ReminderListJson, RemindersAuthorization } from './protocol.ts';
+import { ReminderJson, type ReminderListJson, type RemindersAuthorization } from './protocol.ts';
 
 /**
  * In-memory RemindersClient for tests: a mutable store of lists and
@@ -23,9 +23,10 @@ export interface FakeRemindersState {
   readonly reminders: Map<string, ReminderJson>;
 }
 
-const apply = (base: ReminderJson, changes: Record<string, unknown>, now: number): ReminderJson => {
+const apply = (base: ReminderJson, changes: object, now: number): ReminderJson => {
   const next: Record<string, unknown> = { ...base, updatedAt: now };
-  for (const [key, value] of Object.entries(changes)) {
+  const entries: ReadonlyArray<[string, unknown]> = Object.entries(changes);
+  for (const [key, value] of entries) {
     if (key === 'listId' && typeof value === 'string') {
       next['listId'] = value;
     } else if (value === null) {
@@ -40,7 +41,8 @@ const apply = (base: ReminderJson, changes: Record<string, unknown>, now: number
   if (next['dueDate'] === undefined) {
     delete next['dueTime'];
   }
-  return next as unknown as ReminderJson;
+  // A write the bridge could not store fails like its rejection: `guard` makes it a request error.
+  return Schema.decodeUnknownSync(ReminderJson)(next);
 };
 
 export const makeFakeRemindersClient = (
@@ -71,13 +73,13 @@ export const makeFakeRemindersClient = (
     Effect.suspend((): Effect.Effect<A, RemindersAccessError | RemindersRequestError> => {
       state.calls.push(method);
       if (state.authorization !== 'fullAccess') {
-        return Effect.fail(new RemindersAccessError({ authorization: state.authorization }));
+        return Effect.fail(RemindersAccessError.make({ authorization: state.authorization }));
       }
       // A thrown bridge error (notFound, …) reaches the real client as a
       // rejected promise → RemindersRequestError; mirror that here.
       return Effect.try({
         catch: (error) =>
-          new RemindersRequestError({
+          RemindersRequestError.make({
             message: error instanceof Error ? error.message : String(error),
             method,
           }),
@@ -116,7 +118,7 @@ export const makeFakeRemindersClient = (
             title: '',
             updatedAt: now,
           },
-          reminder as Record<string, unknown>,
+          reminder,
           now,
         );
         state.reminders.set(id, created);
@@ -127,27 +129,18 @@ export const makeFakeRemindersClient = (
         find(id);
         state.reminders.delete(id);
       }),
-    listLists: () => guard('listLists', () => [...state.lists.values()]),
-    requestAccess: () =>
-      Effect.sync(() => {
-        state.calls.push('requestAccess');
-        if (state.authorization === 'notDetermined') {
-          state.authorization = 'fullAccess';
-        }
-        return state.authorization === 'fullAccess';
-      }),
+    listLists: guard('listLists', () => [...state.lists.values()]),
+    requestAccess: Effect.sync(() => {
+      state.calls.push('requestAccess');
+      if (state.authorization === 'notDetermined') {
+        state.authorization = 'fullAccess';
+      }
+      return state.authorization === 'fullAccess';
+    }),
     setCompleted: ({ completed, id }) =>
       guard('setCompleted', () => {
         const now = Date.now();
-        const next: ReminderJson = {
-          ...find(id),
-          completed,
-          ...(completed ? { completedAt: now } : {}),
-          updatedAt: now,
-        };
-        if (!completed) {
-          delete (next as { completedAt?: number }).completedAt;
-        }
+        const next = apply(find(id), { completed, completedAt: completed ? now : null }, now);
         state.reminders.set(id, next);
         return next;
       }),
@@ -160,14 +153,13 @@ export const makeFakeRemindersClient = (
           ids: all.map((r) => ({ id: r.id, listId: r.listId })),
         };
       }),
-    status: () =>
-      Effect.sync(() => {
-        state.calls.push('status');
-        return state.authorization;
-      }),
+    status: Effect.sync(() => {
+      state.calls.push('status');
+      return state.authorization;
+    }),
     update: ({ changes, id }) =>
       guard('update', () => {
-        const next = apply(find(id), changes as Record<string, unknown>, Date.now());
+        const next = apply(find(id), changes, Date.now());
         state.reminders.set(id, next);
         return next;
       }),

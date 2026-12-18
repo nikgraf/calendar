@@ -158,12 +158,14 @@ export const swipeLag = (
  */
 export const interpolatePages = (values: ReadonlyArray<number>, position: number): number => {
   'worklet';
-  if (values.length === 0) {
-    return 0;
-  }
   const last = values.length - 1;
   const at = Number.isFinite(position) ? Math.max(0, Math.min(last, position)) : 0;
   const below = Math.floor(at);
-  const above = Math.min(last, below + 1);
-  return values[below]! + (values[above]! - values[below]!) * (at - below);
+  const low = values[below];
+  const high = values[Math.min(last, below + 1)];
+  // Only an empty list has no page here.
+  if (low === undefined || high === undefined) {
+    return 0;
+  }
+  return low + (high - low) * (at - below);
 };

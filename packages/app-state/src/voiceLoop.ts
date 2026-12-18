@@ -25,6 +25,24 @@ export const micPress = ({ handsFree, voice }: VoiceLoopState): 'end' | 'listen'
 export const HOLD_MS = 350;
 
 /**
+ * What the microphone's disc shows. A stop square once hands-free is on:
+ * a press now stops. The microphone otherwise, and while a press says
+ * something else: held (`holding`: letting go sends), or still down from
+ * opening it (`opening`: whether it becomes a tap or a hold is not known
+ * yet, and a square that flashed up for the first moment of a hold would
+ * say a press stops while this one talks).
+ */
+export const micGlyph = ({
+  handsFree,
+  holding,
+  opening,
+}: {
+  readonly handsFree: boolean;
+  readonly holding: boolean;
+  readonly opening: boolean;
+}): 'mic' | 'stop' => (handsFree && !holding && !opening ? 'stop' : 'mic');
+
+/**
  * What putting a finger (or the mouse button) down on the microphone
  * does: off, it listens at once — whether this is a tap (hands-free) or a
  * hold is known only later, and the words said meanwhile must not be lost.

@@ -1,5 +1,7 @@
+import { failureText } from '@calendar/core/failureText';
 import { TokenSet } from '@calendar/core/types';
-import { Clock, Context, Effect, Layer, Schema, Semaphore } from 'effect';
+import { Clock, Context, Effect, Layer, Option, Result, Schema, Semaphore } from 'effect';
+import { decodeString as decodeBase64Url } from 'effect/encoding/Base64Url';
 import { HttpClient, HttpClientRequest } from 'effect/http';
 import { ReauthRequiredError, TokenRefreshError } from '../errors.ts';
 import { TokenStore } from './tokenStore.ts';
@@ -18,7 +20,7 @@ export class GoogleOAuthConfig extends Context.Service<
     /** Overridable for tests. */
     readonly tokenEndpoint: string;
   }
->()('google/OAuthConfig') {
+>()('@calendar/google/oauth/tokenManager/GoogleOAuthConfig') {
   static readonly layer = (config: {
     clientId: string;
     clientSecret?: string;
@@ -33,12 +35,12 @@ export class GoogleOAuthConfig extends Context.Service<
 
 const TokenResponse = Schema.Struct({
   access_token: Schema.String,
-  expires_in: Schema.Number,
+  expires_in: Schema.Finite,
   id_token: Schema.optional(Schema.String),
   refresh_token: Schema.optional(Schema.String),
   scope: Schema.optional(Schema.String),
 });
-type TokenResponse = Schema.Schema.Type<typeof TokenResponse>;
+type TokenResponse = typeof TokenResponse.Type;
 
 export interface GoogleProfile {
   readonly avatarUrl?: string | undefined;
@@ -70,30 +72,48 @@ export interface TokenManagerShape {
   ) => Effect.Effect<string, ReauthRequiredError | TokenRefreshError>;
   /** Drops the cached expiry so the next call refreshes (after a 401). */
   readonly invalidateAccessToken: (accountId: string) => Effect.Effect<void>;
+  /**
+   * Deletes the account's tokens (on account removal). Waits for a refresh
+   * in flight, so its write cannot bring the tokens back afterwards.
+   */
+  readonly removeTokens: (accountId: string) => Effect.Effect<void>;
+  /**
+   * Stores the tokens of a sign-in. Waits for a refresh in flight, so its
+   * write cannot replace them with the older ones.
+   */
+  readonly storeTokens: (accountId: string, tokens: TokenSet) => Effect.Effect<void>;
 }
 
-/** Decodes the payload of a Google id_token (already trusted: fetched over TLS). */
+/** The id_token claims the profile reads. */
+const IdTokenClaims = Schema.Struct({
+  email: Schema.optional(Schema.String),
+  name: Schema.optional(Schema.String),
+  picture: Schema.optional(Schema.String),
+});
+
+/**
+ * Decodes the payload of a Google id_token (already trusted: fetched over
+ * TLS). The payload is unpadded base64url of UTF-8 JSON, so names outside
+ * ASCII need the bytes decoded as UTF-8, not `atob`'s one char per byte.
+ */
 const parseIdToken = (idToken: string): GoogleProfile | null => {
   const payload = idToken.split('.')[1];
   if (!payload) {
     return null;
   }
-  try {
-    const decoded = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))) as {
-      email?: string;
-      name?: string;
-      picture?: string;
-    };
-    return decoded.email
-      ? {
-          avatarUrl: decoded.picture,
-          displayName: decoded.name,
-          email: decoded.email,
-        }
-      : null;
-  } catch {
+  const json = decodeBase64Url(payload);
+  if (Result.isFailure(json)) {
     return null;
   }
+  const claims = Schema.decodeOption(Schema.fromJsonString(IdTokenClaims))(json.success);
+  if (Option.isNone(claims) || !claims.value.email) {
+    return null;
+  }
+  return {
+    avatarUrl: claims.value.picture,
+    displayName: claims.value.name,
+    email: claims.value.email,
+  };
 };
 
 const make: Effect.Effect<
@@ -135,9 +155,9 @@ const make: Effect.Effect<
       if (response.status >= 400) {
         const errorCode =
           typeof body === 'object' && body !== null && 'error' in body
-            ? String((body as { error: unknown }).error)
+            ? failureText(body.error)
             : `http ${response.status}`;
-        return yield* Effect.fail(onError(errorCode));
+        return yield* onError(errorCode);
       }
       return yield* Schema.decodeUnknownEffect(TokenResponse)(body).pipe(
         Effect.catchCause(() => Effect.fail(onError('unexpected token endpoint payload'))),
@@ -158,15 +178,15 @@ const make: Effect.Effect<
           grant_type: 'refresh_token',
           refresh_token: tokens.refreshToken,
         }),
-        (message) => new TokenRefreshError({ accountId, message }),
+        (message) => TokenRefreshError.make({ accountId, message }),
       ).pipe(
         Effect.catchIf(
           (error): error is TokenRefreshError => error.message === 'invalid_grant',
-          () => Effect.fail(new ReauthRequiredError({ accountId })),
+          () => Effect.fail(ReauthRequiredError.make({ accountId })),
         ),
       );
       const now = yield* Clock.currentTimeMillis;
-      const updated = new TokenSet({
+      const updated = TokenSet.make({
         accessToken: response.access_token,
         expiresAt: now + response.expires_in * 1000,
         refreshToken: response.refresh_token ?? tokens.refreshToken,
@@ -187,29 +207,25 @@ const make: Effect.Effect<
             grant_type: 'authorization_code',
             redirect_uri: redirectUri,
           }),
-          (message) => new TokenRefreshError({ accountId: 'new-account', message }),
+          (message) => TokenRefreshError.make({ accountId: 'new-account', message }),
         );
         if (!response.refresh_token) {
-          return yield* Effect.fail(
-            new TokenRefreshError({
-              accountId: 'new-account',
-              message: 'no refresh_token in code exchange response',
-            }),
-          );
+          return yield* TokenRefreshError.make({
+            accountId: 'new-account',
+            message: 'no refresh_token in code exchange response',
+          });
         }
         const profile = response.id_token ? parseIdToken(response.id_token) : null;
         if (!profile) {
-          return yield* Effect.fail(
-            new TokenRefreshError({
-              accountId: 'new-account',
-              message: 'missing or unparsable id_token',
-            }),
-          );
+          return yield* TokenRefreshError.make({
+            accountId: 'new-account',
+            message: 'missing or unparsable id_token',
+          });
         }
         const now = yield* Clock.currentTimeMillis;
         return {
           profile,
-          tokens: new TokenSet({
+          tokens: TokenSet.make({
             accessToken: response.access_token,
             expiresAt: now + response.expires_in * 1000,
             refreshToken: response.refresh_token,
@@ -223,7 +239,7 @@ const make: Effect.Effect<
         Effect.gen(function* () {
           const tokens = yield* store.get(accountId);
           if (!tokens) {
-            return yield* Effect.fail(new ReauthRequiredError({ accountId }));
+            return yield* ReauthRequiredError.make({ accountId });
           }
           const now = yield* Clock.currentTimeMillis;
           if (tokens.expiresAt - EXPIRY_SKEW_MS > now) {
@@ -234,20 +250,30 @@ const make: Effect.Effect<
         }),
       ),
 
+    // Every read-then-write of an account's tokens holds its lock, as do
+    // the removal and a sign-in's write: a write that read before them
+    // would restore the removed or the older tokens.
     invalidateAccessToken: (accountId) =>
-      Effect.gen(function* () {
-        const tokens = yield* store.get(accountId);
-        if (tokens) {
-          yield* store.set(accountId, new TokenSet({ ...tokens, expiresAt: 0 }));
-        }
-      }),
+      lockFor(accountId).withPermits(1)(
+        Effect.gen(function* () {
+          const tokens = yield* store.get(accountId);
+          if (tokens) {
+            yield* store.set(accountId, TokenSet.make({ ...tokens, expiresAt: 0 }));
+          }
+        }),
+      ),
+
+    removeTokens: (accountId) => lockFor(accountId).withPermits(1)(store.remove(accountId)),
+
+    storeTokens: (accountId, tokens) =>
+      lockFor(accountId).withPermits(1)(store.set(accountId, tokens)),
   };
 
   return shape;
 });
 
 export class TokenManager extends Context.Service<TokenManager, TokenManagerShape>()(
-  'google/TokenManager',
+  '@calendar/google/oauth/tokenManager',
 ) {
   static readonly layer: Layer.Layer<
     TokenManager,

@@ -9,6 +9,7 @@ import {
   EventRecord,
   EventReminders,
   googleMirrorMarker,
+  isOneOf,
   MIRROR_PROPERTY_KEY,
   plainDateToUtcMs,
   ReminderOverride,
@@ -23,9 +24,8 @@ import type {
   GcalTime,
   GcalTimePatch,
 } from './apiTypes.ts';
-import { Schema } from 'effect';
 
-type GcalTimeValue = Schema.Schema.Type<typeof GcalTime>;
+type GcalTimeValue = typeof GcalTime.Type;
 
 /**
  * RFC 3339 → epoch ms, or undefined when the string does not parse.
@@ -55,35 +55,47 @@ const toEpochMs = (time: GcalTimeValue | undefined): number | undefined => {
   return undefined;
 };
 
-const RESPONSE_STATUSES = new Set(['accepted', 'declined', 'needsAction', 'tentative']);
-const REMINDER_METHODS = new Set(['email', 'popup']);
+const RESPONSE_STATUSES: ReadonlyArray<NonNullable<Attendee['responseStatus']>> = [
+  'accepted',
+  'declined',
+  'needsAction',
+  'tentative',
+];
+const REMINDER_METHODS: ReadonlyArray<ReminderOverride['method']> = ['email', 'popup'];
 
 /** Google's overrides as domain records; methods the app does not model (sms) are dropped. */
 const toReminderOverrides = (
   overrides: ReadonlyArray<{ readonly method: string; readonly minutes: number }> | undefined,
 ): Array<ReminderOverride> =>
-  (overrides ?? [])
-    .filter((override) => REMINDER_METHODS.has(override.method))
-    .map(
-      (override) =>
-        new ReminderOverride({
-          method: override.method as ReminderOverride['method'],
-          minutes: override.minutes,
-        }),
-    );
+  (overrides ?? []).flatMap(({ method, minutes }) =>
+    isOneOf(REMINDER_METHODS, method) ? [ReminderOverride.make({ method, minutes })] : [],
+  );
 
 const toEventReminders = (reminders: GcalReminders | undefined): EventReminders | undefined =>
   reminders === undefined
     ? undefined
     : canonicalReminders(
-        new EventReminders({
+        EventReminders.make({
           overrides: toReminderOverrides(reminders.overrides),
           useDefault: reminders.useDefault,
         }),
       );
-const EVENT_STATUSES = new Set(['cancelled', 'confirmed', 'tentative']);
-const VISIBILITIES = new Set(['confidential', 'private', 'public']);
-const ACCESS_ROLES = new Set(['freeBusyReader', 'owner', 'reader', 'writer']);
+const EVENT_STATUSES: ReadonlyArray<EventRecord['status']> = [
+  'cancelled',
+  'confirmed',
+  'tentative',
+];
+const VISIBILITIES: ReadonlyArray<NonNullable<EventRecord['visibility']>> = [
+  'confidential',
+  'private',
+  'public',
+];
+const ACCESS_ROLES: ReadonlyArray<CalendarInfo['accessRole']> = [
+  'freeBusyReader',
+  'owner',
+  'reader',
+  'writer',
+];
 
 /**
  * Converts a Google event resource into the domain record. Returns null for
@@ -104,33 +116,30 @@ export const mapGcalEvent = (
     return null;
   }
   const isAllDay = event.start?.date !== undefined;
-  const status = EVENT_STATUSES.has(event.status ?? '')
-    ? (event.status as 'cancelled' | 'confirmed' | 'tentative')
-    : 'confirmed';
+  const status = isOneOf(EVENT_STATUSES, event.status) ? event.status : 'confirmed';
 
   // Rooms stay in the record (flagged) so a write-back never drops them;
   // the UI hides them.
   const attendees = event.attendees
     ?.filter((attendee) => attendee.email)
-    .map(
-      (attendee) =>
-        new Attendee({
-          displayName: attendee.displayName,
-          email: attendee.email ?? '',
-          isOrganizer: attendee.organizer,
-          isResource: attendee.resource,
-          isSelf: attendee.self,
-          responseStatus: RESPONSE_STATUSES.has(attendee.responseStatus ?? '')
-            ? (attendee.responseStatus as 'accepted' | 'declined' | 'needsAction' | 'tentative')
-            : 'needsAction',
-        }),
+    .map((attendee) =>
+      Attendee.make({
+        displayName: attendee.displayName,
+        email: attendee.email ?? '',
+        isOrganizer: attendee.organizer,
+        isResource: attendee.resource,
+        isSelf: attendee.self,
+        responseStatus: isOneOf(RESPONSE_STATUSES, attendee.responseStatus)
+          ? attendee.responseStatus
+          : 'needsAction',
+      }),
     );
 
   const videoEntry = event.conferenceData?.entryPoints?.find(
     (entry) => entry.entryPointType === 'video' && entry.uri,
   );
 
-  return new EventRecord({
+  return EventRecord.make({
     accountId: context.accountId,
     attendees: attendees && attendees.length > 0 ? attendees : undefined,
     calendarId: context.calendarId,
@@ -167,9 +176,7 @@ export const mapGcalEvent = (
     // Through instantMs too: one malformed `updated` used to throw and fail
     // the calendar's whole pass, every pass.
     updatedAt: (event.updated ? instantMs(event.updated) : undefined) ?? context.syncedAt,
-    visibility: VISIBILITIES.has(event.visibility ?? '')
-      ? (event.visibility as 'confidential' | 'private' | 'public')
-      : 'default',
+    visibility: isOneOf(VISIBILITIES, event.visibility) ? event.visibility : 'default',
   });
 };
 
@@ -188,10 +195,8 @@ export const mapGcalCalendar = (
     readonly previousVisibility?: boolean | undefined;
   },
 ): CalendarInfo =>
-  new CalendarInfo({
-    accessRole: ACCESS_ROLES.has(entry.accessRole ?? '')
-      ? (entry.accessRole as 'freeBusyReader' | 'owner' | 'reader' | 'writer')
-      : 'reader',
+  CalendarInfo.make({
+    accessRole: isOneOf(ACCESS_ROLES, entry.accessRole) ? entry.accessRole : 'reader',
     accountId: context.accountId,
     colorHex:
       entry.backgroundColor ??
@@ -201,7 +206,7 @@ export const mapGcalCalendar = (
       entry.defaultReminders === undefined
         ? undefined
         : canonicalReminders(
-            new EventReminders({
+            EventReminders.make({
               overrides: toReminderOverrides(entry.defaultReminders),
               useDefault: false,
             }),

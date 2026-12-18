@@ -8,7 +8,7 @@ import {
 } from './defaultCalendar.ts';
 
 const account = (id: string, email: string, provider: 'apple' | 'google' = 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 0,
     email,
@@ -24,7 +24,7 @@ const calendar = (
   summary: string,
   extra: Partial<Pick<CalendarInfo, 'accessRole' | 'sourceTitle'>> = {},
 ) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: extra.accessRole ?? 'owner',
     accountId,
     colorHex: '#4285f4',

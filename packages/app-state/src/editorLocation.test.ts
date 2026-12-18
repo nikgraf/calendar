@@ -2,7 +2,7 @@ import { GeoLocation } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import { keptAsSaid, latestWord, locationToLookUp } from './editorLocation.ts';
 
-const figl = new GeoLocation({ lat: 48.2, lng: 16.37, source: 'Figlmüller' });
+const figl = GeoLocation.make({ lat: 48.2, lng: 16.37, source: 'Figlmüller' });
 
 describe('locationToLookUp', () => {
   it('looks up the text given, not one typed, pinned, or kept as said', () => {

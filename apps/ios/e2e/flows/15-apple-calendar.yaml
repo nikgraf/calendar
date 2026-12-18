@@ -62,3 +62,7 @@ tags:
           direction: UP
           timeout: 10000
       - runFlow: ../common/close-settings.yaml
+      - evalScript: ${output.usedCalendar = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.usedCalendar === true}
+    label: Connected and removed Apple Calendar

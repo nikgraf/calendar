@@ -1,6 +1,7 @@
+import { attempt, type Handlers } from './host.ts';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { app, BrowserWindow, ipcMain, nativeTheme, type WebContents } from 'electron';
+import { app, BrowserWindow, nativeTheme, type WebContents } from 'electron';
 import { registerPrivacyWindow } from './privacy.ts';
 
 /**
@@ -252,14 +253,9 @@ export const showSettingsWindow = (pane?: string): void => {
   loadRenderer(window, settingsHash(pane));
 };
 
-/** `settings:open` — the sidebar's "Manage accounts…"; the menu calls showSettingsWindow itself. */
-export const registerSettingsIpc = (): void => {
-  ipcMain.handle('settings:open', (event, pane: unknown) => {
-    if (!event.senderFrame || !isOwnPage(event.senderFrame.url)) {
-      throw new Error('settings: untrusted sender');
-    }
-    // Only the shape is checked here; the page knows its panes and falls
-    // back to the last viewed one for an id it does not have.
-    showSettingsWindow(typeof pane === 'string' && /^[a-z]{1,32}$/.test(pane) ? pane : undefined);
-  });
-};
+/** The page falls back to the last pane when it does not recognize the id. */
+export const registerSettingsIpc = () =>
+  ({
+    openSettings: ({ pane }) =>
+      attempt(() => showSettingsWindow(pane && /^[a-z]{1,32}$/.test(pane) ? pane : undefined)),
+  }) satisfies Handlers;

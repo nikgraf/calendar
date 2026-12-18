@@ -80,10 +80,16 @@ describe('built website', () => {
     expect(home).toContain('Try it on iPhone');
   });
 
-  it('says quick add and capture run on a model of their own on both devices', () => {
-    expect(home).toContain(
-      'Quick add, find a time, capture and Ask your calendar run on a model of their own, on the iPhone and the Mac; dictation runs on Apple',
-    );
+  it('explains on-device processing and the optional model server in the privacy section', () => {
+    const section = home.slice(home.indexOf('id="privacy"'), home.indexOf('id="roadmap"'));
+    const ai = section.match(/<li\b[^>]*>.*?<\/li>/gs)?.find((item) => /quick add/i.test(item));
+    const processing = ai?.replaceAll(/<[^>]+>/g, ' ').split(/[.;]/)[0];
+    for (const term of [/find a time/i, /capture/i, /Ask your calendar/i, /iPhone/, /\bMac\b/]) {
+      expect(processing).toMatch(term);
+    }
+    expect(processing).toMatch(/run on (?:a model of their own|an on-device model)/i);
+    expect(ai).toMatch(/dictation[^.]*Apple[^.]*on-device/i);
+    expect(ai).toMatch(/unless[^.]*model server/i);
   });
 
   it('says Outlook and CalDAV work through Apple Calendar, and native support is on the roadmap', () => {
@@ -159,10 +165,15 @@ describe('built website', () => {
     expect(hero).toContain('Get it for iPhone');
   });
 
-  it('renders the privacy policy from its Markdown', () => {
+  it('renders the privacy policy from its Markdown', async () => {
     expect(privacy).toContain('<title>Privacy Policy — Solunivo</title>');
     expect(privacy).toContain('<h1 id="privacy-policy">Privacy Policy</h1>');
-    expect(privacy).toContain('app talks directly from your device to Google and Apple');
+    const policy = await readFile(new URL('../../../PRIVACY.md', import.meta.url), 'utf8');
+    const headings = [...policy.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+    expect(headings.length).toBeGreaterThan(0);
+    expect([...privacy.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map((match) => match[1])).toEqual(
+      headings,
+    );
     expect(privacy).toContain('<link rel="canonical" href="https://solunivo.com/privacy">');
   });
 });

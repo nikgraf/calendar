@@ -17,6 +17,19 @@ export const formatClockTime = (epochMs: number, timeZone: string): string =>
     .toPlainTime()
     .toLocaleString('en-US', { hour: 'numeric', minute: '2-digit' });
 
+/**
+ * `formatClockTime` in its two parts, `{ period: 'AM', time: '9:05' }`, for
+ * a time set large with its period small under it. The split is on any
+ * space: newer ICU data puts a narrow no-break space before the period.
+ */
+export const clockTimeParts = (
+  epochMs: number,
+  timeZone: string,
+): { readonly period: string; readonly time: string } => {
+  const [time = '', period = ''] = formatClockTime(epochMs, timeZone).split(/\s/u);
+  return { period, time };
+};
+
 /** "9:05 AM" from a wall-clock `HH:MM` value with no zone conversion. */
 export const formatPlainTime = (time: string): string =>
   Temporal.PlainTime.from(time).toLocaleString('en-US', {
@@ -31,4 +44,16 @@ export const formatSlotLabel = (slot: FreeSlot): string => {
     weekday: 'short',
   });
   return `${day} · ${slot.startTime}–${slot.endTime}`;
+};
+
+const shortDay = (date: Temporal.PlainDate): string =>
+  date.toLocaleString('en-US', { day: 'numeric', month: 'short' });
+
+/** "Dec 14", "Dec 14 – 16", "Dec 30 – Jan 2": the days a new all-day event is drawn over. */
+export const formatDays = (first: Temporal.PlainDate, last: Temporal.PlainDate): string => {
+  if (first.equals(last)) {
+    return shortDay(first);
+  }
+  const sameMonth = first.month === last.month && first.year === last.year;
+  return `${shortDay(first)} – ${sameMonth ? String(last.day) : shortDay(last)}`;
 };

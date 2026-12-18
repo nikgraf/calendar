@@ -1,4 +1,4 @@
-import { Data } from 'effect';
+import { Schema } from 'effect';
 
 /**
  * An image handed to text recognition. A share on iOS arrives as a file in
@@ -21,6 +21,9 @@ export interface TextRecognizer {
 }
 
 /** The image could not be read at all — a format Vision rejects, or a file that is gone. */
-export class TextRecognitionError extends Data.TaggedError('TextRecognitionError')<{
-  readonly message: string;
-}> {}
+export class TextRecognitionError extends Schema.TaggedError<
+  TextRecognitionError,
+  { readonly brand: unique symbol }
+>()('TextRecognitionError', {
+  message: Schema.String,
+}) {}

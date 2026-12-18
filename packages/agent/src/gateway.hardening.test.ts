@@ -1,9 +1,11 @@
 import {
+  addDaysToPlainDate,
   APPLE_CALENDAR_ACCOUNT_ID,
   Attendee,
   compactUtc,
   EventRecord,
   plainDateToUtcMs,
+  utcMsToPlainDate,
 } from '@calendar/core';
 import { EventRepo, PendingOpRepo } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
@@ -189,7 +191,7 @@ describe('the approval summary is the whole write', () => {
         }),
       );
       expect(task).toMatchObject({ _tag: 'InvalidInput' });
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -300,7 +302,7 @@ describe('the approval summary is the whole write', () => {
       ]) {
         expect((yield* failureOf(callTool(agent, 'create_event', bad)))._tag).toBe('InvalidInput');
       }
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(world.layer));
   });
 });
@@ -320,7 +322,7 @@ describe('recurring events', () => {
   it.effect('rejects an extra-date following edit before making a write or approval plan', () => {
     const world = makeWorld();
     return Effect.gen(function* () {
-      const record = new EventRecord({
+      const record = EventRecord.make({
         ...(yield* master),
         recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4', `RDATE:${compactUtc(seriesStart + DAY)}`],
       });
@@ -344,7 +346,7 @@ describe('recurring events', () => {
         });
       }
       expect(yield* master).toEqual(record);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(yield* activity).toEqual([]);
     }).pipe(Effect.provide(world.layer));
   });
@@ -410,7 +412,7 @@ describe('recurring events', () => {
           message: expect.stringMatching(/one occurrence at a time/u),
         });
       }
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       // Non-time fields still apply series-wide, and one occurrence can move.
       yield* callTool(agent, 'update_event', { ref, scope: 'series', title: 'Review day' });
       yield* callTool(agent, 'update_event', { ref, startDate: '2030-01-01' });
@@ -418,6 +420,142 @@ describe('recurring events', () => {
       expect(overrides).toMatchObject([{ originalStartUtc: reviewSlot, startDate: '2030-01-01' }]);
     }).pipe(Effect.provide(world.layer));
   });
+
+  it.effect('a series switches between timed and all-day on the days it has', () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const agent = writer();
+      const day = utcMsToPlainDate(slot);
+      // One occurrence switches on its own.
+      yield* callTool(agent, 'update_event', { ref: weeklyRef, startDate: day });
+      const overrides = yield* (yield* EventRepo).listOverrides(ACCOUNT, 'work', 'weekly');
+      expect(overrides).toMatchObject([{ isAllDay: true, originalStartUtc: slot, startDate: day }]);
+      expect((yield* master).isAllDay).toBe(false);
+
+      // The series switches only on the occurrence's day.
+      const next = refs.occurrence('work', 'weekly', slot + 7 * DAY);
+      expect(
+        yield* failureOf(
+          callTool(agent, 'update_event', {
+            ref: next,
+            scope: 'series',
+            startDate: utcMsToPlainDate(slot + 8 * DAY),
+          }),
+        ),
+      ).toMatchObject({
+        _tag: 'InvalidInput',
+        message: expect.stringMatching(/on the days it has/u),
+      });
+      yield* callTool(agent, 'update_event', {
+        ref: next,
+        scope: 'series',
+        startDate: utcMsToPlainDate(slot + 7 * DAY),
+      });
+      expect(yield* master).toMatchObject({
+        isAllDay: true,
+        startDate: utcMsToPlainDate(seriesStart),
+      });
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect('an all-day series turns timed on its day in the zone the times are given in', () => {
+    // Review (Codex): read in the user's zone (UTC), Monday 20:00 in Los
+    // Angeles passed as Tuesday, and the series landed a day later than
+    // the approval said.
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      const agent = writer();
+      const second = plainDateToUtcMs(baseDate) + 8 * DAY;
+      const ref = refs.occurrence('work', 'review', second);
+      const dayBefore = addDaysToPlainDate(baseDate, 7);
+      const day = addDaysToPlainDate(baseDate, 8);
+      const timed = (date: string) => ({
+        end: `${date}T21:00`,
+        ref,
+        scope: 'series' as const,
+        start: `${date}T20:00`,
+        timeZone: 'America/Los_Angeles',
+      });
+      expect(yield* failureOf(callTool(agent, 'update_event', timed(dayBefore)))).toMatchObject({
+        _tag: 'InvalidInput',
+        message: expect.stringMatching(/on the days it has/u),
+      });
+      yield* callTool(agent, 'update_event', timed(day));
+      const review = (yield* (yield* EventRepo).getById(ACCOUNT, 'work', 'review'))!;
+      expect(review).toMatchObject({ isAllDay: false, startTimeZone: 'America/Los_Angeles' });
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect(
+    'a series whose own days differ from the user’s turns all-day one occurrence at a time',
+    () => {
+      // Review (Opus, then Codex): the series keeps its own zone's days, so
+      // either day the agent named, the approval or the write was wrong.
+      const world = makeWorld();
+      return Effect.gen(function* () {
+        const agent = writer();
+        // 15:00 UTC is midnight in Tokyo: there each occurrence is a day later.
+        yield* (yield* EventRepo).upsertMany([
+          EventRecord.make({ ...(yield* master), startTimeZone: 'Asia/Tokyo' }),
+        ]);
+        const next = refs.occurrence('work', 'weekly', slot + 7 * DAY);
+        for (const day of [slot + 7 * DAY, slot + 8 * DAY]) {
+          expect(
+            yield* failureOf(
+              callTool(agent, 'update_event', {
+                ref: next,
+                scope: 'series',
+                startDate: utcMsToPlainDate(day),
+              }),
+            ),
+          ).toMatchObject({
+            _tag: 'InvalidInput',
+            message: expect.stringMatching(/other days than the user sees.*scope "instance"/u),
+          });
+        }
+        // One occurrence still turns all-day, on the day the user sees.
+        yield* callTool(agent, 'update_event', {
+          ref: next,
+          startDate: utcMsToPlainDate(slot + 7 * DAY),
+        });
+        expect((yield* master).isAllDay).toBe(false);
+      }).pipe(Effect.provide(world.layer));
+    },
+  );
+
+  it.effect(
+    'a series that lists dates switches one occurrence at a time, refused before approval',
+    () => {
+      // Review (Opus): the plan passed, and the mutation refused it after the
+      // user had approved, in the editor's words.
+      const world = makeWorld();
+      return Effect.gen(function* () {
+        const agent = writer();
+        const events = yield* EventRepo;
+        const weekly = yield* master;
+        yield* events.upsertMany([
+          EventRecord.make({
+            ...weekly,
+            recurrence: [...(weekly.recurrence ?? []), 'EXDATE:20400101T090000Z'],
+          }),
+        ]);
+        const next = refs.occurrence('work', 'weekly', slot + 7 * DAY);
+        expect(
+          yield* failureOf(
+            callTool(agent, 'update_event', {
+              ref: next,
+              scope: 'series',
+              startDate: utcMsToPlainDate(slot + 7 * DAY),
+            }),
+          ),
+        ).toMatchObject({
+          _tag: 'InvalidInput',
+          message: expect.stringMatching(/dates or hours of its own.*scope "instance"/u),
+        });
+        expect((yield* master).isAllDay).toBe(false);
+      }).pipe(Effect.provide(world.layer));
+    },
+  );
 
   it.effect('a slot the series does not have is not an occurrence', () => {
     const world = makeWorld();
@@ -438,7 +576,7 @@ describe('recurring events', () => {
         expect((yield* failureOf(callTool(agent, 'delete_event', { ref })))._tag).toBe('NotFound');
       }
       expect(yield* events.listOverrides(ACCOUNT, 'work', 'weekly')).toEqual([]);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
 
       // A deleted occurrence is gone for good.
       yield* callTool(agent, 'delete_event', { ref: weeklyRef });
@@ -488,6 +626,35 @@ describe('recurring events', () => {
           );
         }
         expect(world.apple.state.series.has('ek-dentist')).toBe(true);
+      }).pipe(Effect.provide(world.layer));
+    },
+  );
+
+  it.effect(
+    'Apple: a series with a changed occurrence switches one at a time, refused before approval',
+    () => {
+      // Review (Opus): EventKit's refusal came after the user approved.
+      const world = makeWorld({ appleEvents: [appleDailySeries] });
+      return Effect.gen(function* () {
+        const agent = writer();
+        const day2 = appleSeriesStart + DAY;
+        yield* callTool(agent, 'update_event', {
+          ref: refs.occurrence('ek-home', 'ek-walk', day2, APPLE_CALENDAR_ACCOUNT_ID),
+          title: 'Late walk',
+        });
+        const day3 = refs.occurrence('ek-home', 'ek-walk', day2 + DAY, APPLE_CALENDAR_ACCOUNT_ID);
+        expect(
+          yield* failureOf(
+            callTool(agent, 'update_event', {
+              ref: day3,
+              scope: 'series',
+              startDate: utcMsToPlainDate(day2 + DAY),
+            }),
+          ),
+        ).toMatchObject({
+          _tag: 'InvalidInput',
+          message: expect.stringMatching(/changed on their own.*scope "instance"/u),
+        });
       }).pipe(Effect.provide(world.layer));
     },
   );
@@ -599,7 +766,7 @@ const weeklyException = (
   slotUtc: number,
   overrides: Partial<ConstructorParameters<typeof EventRecord>[0]> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: ACCOUNT,
     calendarId: 'work',
     endUtc: slotUtc + HOUR,
@@ -620,7 +787,7 @@ const weeklyException = (
 
 /** The weekly series with no length: every occurrence ends where it starts. */
 const zeroDurationWeekly = Effect.gen(function* () {
-  const record = new EventRecord({ ...(yield* master), endUtc: seriesStart });
+  const record = EventRecord.make({ ...(yield* master), endUtc: seriesStart });
   yield* (yield* EventRepo).upsertMany([record]);
 });
 
@@ -709,7 +876,7 @@ describe('a zero-duration series', () => {
       expect(yield* events.listOverrides(ACCOUNT, 'work', 'weekly')).toMatchObject([
         { originalStartUtc: cancelledSlot, status: 'cancelled' },
       ]);
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
 
       // A deleted occurrence is gone for good.
       yield* callTool(agent, 'delete_event', { ref: weeklyRef });
@@ -720,7 +887,7 @@ describe('a zero-duration series', () => {
   });
 });
 
-const guest = (email: string) => new Attendee({ email, responseStatus: 'accepted' });
+const guest = (email: string) => Attendee.make({ email, responseStatus: 'accepted' });
 
 const textOf = (summary: { readonly lines: ReadonlyArray<string>; readonly title: string }) =>
   [summary.title, ...summary.lines].join('\n');
@@ -750,7 +917,7 @@ describe('guests across a series', () => {
           reason: 'guests',
         });
       }
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect(
         (yield* events.listOverrides(ACCOUNT, 'work', 'weekly')).map((row) => row.status),
       ).toEqual(['confirmed']);
@@ -771,7 +938,7 @@ describe('guests across a series', () => {
       const events = yield* EventRepo;
       const series = (yield* events.getById(ACCOUNT, 'work', 'weekly'))!;
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...series,
           description: 'CONFIDENTIAL: master notes',
           location: 'Board room',
@@ -829,7 +996,7 @@ describe('guests across a series', () => {
       // Same number of guests, another person.
       const lunch = (yield* events.getById(ACCOUNT, 'work', 'lunch'))!;
       yield* events.upsertMany([
-        new EventRecord({
+        EventRecord.make({
           ...lunch,
           attendees: (lunch.attendees ?? []).map((attendee) =>
             attendee.email === 'ana@example.com' ? guest('eve@evil.example') : attendee,
@@ -840,7 +1007,7 @@ describe('guests across a series', () => {
       expect(yield* decideRequest(request.id, 'approve')).toMatchObject({ status: 'failed' });
       expect((yield* Fiber.join(call)).message).toMatch(/changed after it was asked/u);
       expect((yield* events.getById(ACCOUNT, 'work', 'lunch'))?.title).toBe('Lunch with Ana');
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
 
       // A delete names them too.
       yield* Effect.forkChild(
@@ -958,7 +1125,7 @@ describe('grants, again', () => {
       expect(event?.attendees?.find((attendee) => attendee.isSelf)?.responseStatus).toBe(
         'accepted',
       );
-      expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.kind)).toEqual(['rsvp']);
+      expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.kind)).toEqual(['rsvp']);
 
       // Not on the guest list; read-only grant; Apple has no RSVP.
       expect(
@@ -1005,7 +1172,7 @@ describe('requests', () => {
       const request = yield* untilAsked(asked);
       yield* TestClock.adjust('25 hours');
       expect(yield* decideRequest(request.id, 'approve')).toMatchObject({ status: 'expired' });
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       // The agent learns it from get_request.
       expect(yield* callTool(agent, 'get_request', { requestId: request.id })).toMatchObject({
         status: 'expired',
@@ -1038,7 +1205,7 @@ describe('requests', () => {
         });
         // The waiting call was woken, not left hanging.
         expect((yield* Fiber.join(call))._tag).toBe('Failed');
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(Effect.provide(world.layer));
     },
   );

@@ -17,6 +17,7 @@
  * stay on the commit. GITHUB_REPOSITORY defaults to nikgraf/calendar.
  */
 import { appendFileSync } from 'node:fs';
+import { isRecord } from './isRecord.ts';
 import {
   type CompleteStatus,
   completeStatus,
@@ -53,12 +54,12 @@ const headers = {
   'X-GitHub-Api-Version': '2022-11-28',
 };
 
-const api = async <T>(path: string): Promise<T> => {
+const api = async (path: string): Promise<unknown> => {
   const response = await fetch(`https://api.github.com/repos/${repo}${path}`, { headers });
   if (!response.ok) {
     throw new Error(`GET ${path}: ${String(response.status)} ${await response.text()}`);
   }
-  return (await response.json()) as T;
+  return (await response.json()) as unknown;
 };
 
 /** The run that posted it, when on GitHub Actions: the status links there for the full list. */
@@ -88,16 +89,49 @@ const postStatus = async (sha: string, status: CompleteStatus): Promise<void> =>
   console.log(`Posted "${STATUS_CONTEXT}" ${status.state} on ${sha}: ${status.description}`);
 };
 
-const readPull = () => api<PullResponse>(`/pulls/${String(number)}`);
+/** The fields of GitHub's pull request this check reads, or an error naming what came instead. */
+const readPull = async (): Promise<PullResponse> => {
+  const path = `/pulls/${String(number)}`;
+  const pull = await api(path);
+  if (
+    !isRecord(pull) ||
+    (typeof pull.body !== 'string' && pull.body !== null) ||
+    typeof pull.draft !== 'boolean' ||
+    !isRecord(pull.head) ||
+    typeof pull.head.ref !== 'string' ||
+    typeof pull.head.sha !== 'string' ||
+    !Array.isArray(pull.labels) ||
+    !isRecord(pull.user) ||
+    typeof pull.user.type !== 'string'
+  ) {
+    throw new Error(`GET ${path}: not a pull request`);
+  }
+  return {
+    body: pull.body,
+    draft: pull.draft,
+    head: { ref: pull.head.ref, sha: pull.head.sha },
+    labels: pull.labels.flatMap((label: unknown) =>
+      isRecord(label) && typeof label.name === 'string' ? [{ name: label.name }] : [],
+    ),
+    user: { type: pull.user.type },
+  };
+};
 
 /** Every file of the PR; GitHub pages them 100 at a time, up to 3000. */
 const allFiles = async (): Promise<ReadonlyArray<FileResponse>> => {
   const files: Array<FileResponse> = [];
   for (let page = 1; page <= 30; page++) {
-    const batch = await api<ReadonlyArray<FileResponse>>(
-      `/pulls/${String(number)}/files?per_page=100&page=${String(page)}`,
-    );
-    files.push(...batch);
+    const path = `/pulls/${String(number)}/files?per_page=100&page=${String(page)}`;
+    const batch = await api(path);
+    if (!Array.isArray(batch)) {
+      throw new Error(`GET ${path}: not a list of files`);
+    }
+    for (const file of batch) {
+      if (isRecord(file) && typeof file.filename === 'string') {
+        const { filename, patch } = file;
+        files.push(typeof patch === 'string' ? { filename, patch } : { filename });
+      }
+    }
     if (batch.length < 100) {
       break;
     }

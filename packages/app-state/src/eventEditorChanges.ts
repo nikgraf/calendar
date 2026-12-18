@@ -20,7 +20,7 @@ export const vouchedGeo = (
   geo: GeoLocation | undefined,
   location: string,
 ): GeoLocation | undefined =>
-  geoMatches(geo, location) ? new GeoLocation({ ...geo, source: location }) : undefined;
+  geoMatches(geo, location) ? GeoLocation.make({ ...geo, source: location }) : undefined;
 
 /**
  * Notifications as what they mean: the calendar's default (which an

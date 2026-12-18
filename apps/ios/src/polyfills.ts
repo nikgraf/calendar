@@ -2,6 +2,11 @@ import { getRandomValues, randomUUID } from 'expo-crypto';
 
 type WebCrypto = Partial<Crypto>;
 
+const hasOwnRandomValues = (
+  crypto: WebCrypto | undefined,
+): crypto is WebCrypto & Pick<Crypto, 'getRandomValues'> =>
+  typeof crypto?.getRandomValues === 'function';
+
 /**
  * Hermes ships without Web Crypto, but shared code needs
  * `crypto.getRandomValues` — event ids are generated with it, so saving an
@@ -18,12 +23,11 @@ type WebCrypto = Partial<Crypto>;
  */
 export const installWebCryptoPolyfill = (): void => {
   const existing = globalThis.crypto as WebCrypto | undefined;
-  const hasRandomValues = typeof existing?.getRandomValues === 'function';
+  const hasRandomValues = hasOwnRandomValues(existing);
   const hasRandomUuid = typeof existing?.randomUUID === 'function';
   if (hasRandomValues && hasRandomUuid) {
     return;
   }
-  const uuid = randomUUID as Crypto['randomUUID'];
   if (existing && hasRandomValues) {
     // A runtime with its own getRandomValues keeps its crypto object (a
     // native method must keep its receiver); only the missing member is
@@ -32,18 +36,18 @@ export const installWebCryptoPolyfill = (): void => {
     try {
       Object.defineProperty(existing, 'randomUUID', {
         configurable: true,
-        value: uuid,
+        value: randomUUID,
         writable: true,
       });
       return;
     } catch {
-      const native = existing as Crypto;
       Object.defineProperty(globalThis, 'crypto', {
         configurable: true,
         value: {
-          getRandomValues: ((array) => native.getRandomValues(array)) as Crypto['getRandomValues'],
-          randomUUID: uuid,
-          subtle: native.subtle,
+          getRandomValues: ((array) =>
+            existing.getRandomValues(array)) as Crypto['getRandomValues'],
+          randomUUID,
+          subtle: existing.subtle,
         },
       });
       return;
@@ -54,7 +58,7 @@ export const installWebCryptoPolyfill = (): void => {
     value: {
       ...existing,
       getRandomValues,
-      randomUUID: hasRandomUuid ? existing?.randomUUID : uuid,
+      randomUUID: hasRandomUuid ? existing?.randomUUID : randomUUID,
     },
   });
 };

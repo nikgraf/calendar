@@ -32,7 +32,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -41,7 +41,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: true,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Reminders',
@@ -53,7 +53,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',
@@ -66,7 +66,7 @@ const seed = {
     }),
   ],
   events: [
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       calendarId: 'cal-e2e',
       endUtc: todayAt(11) + HOUR_MS,
@@ -83,7 +83,7 @@ const seed = {
     }),
     // A daily series around today, in UTC so its slots are whole days
     // apart whatever DST does in between: the week always shows several.
-    new EventRecord({
+    EventRecord.make({
       accountId: 'acc-e2e',
       calendarId: 'cal-e2e',
       endUtc: localDayAt(-3, 16) + HOUR_MS / 2,
@@ -104,7 +104,7 @@ const seed = {
   // so a timed draft switches to it without a question, and Task is on
   // offer for the switch that drops the time.
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#ff0000',
       id: 'ek-list-1',
@@ -112,7 +112,7 @@ const seed = {
       provider: 'apple',
       title: 'Reminders',
     }),
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
@@ -121,7 +121,7 @@ const seed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       alarms: [-15],
       dueDate: isoToday,
@@ -273,7 +273,7 @@ describe('Converting between events and tasks', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="move-confirm"]'))).toBe(false);
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'delete' && op.eventId === 'evt-plain')).toBe(true);
-    expect(await cdp.locate('[data-testid^="timed-task-"][title^="Plain event"]')).toBeTruthy();
+    await cdp.locate('[data-testid^="timed-task-"][title^="Plain event"]');
   });
 
   it('converts a reminder into an event after confirming what it drops', async () => {
@@ -304,7 +304,7 @@ describe('Converting between events and tasks', () => {
         };
       })
       .toEqual({ created: true, reminderGone: true });
-    expect(await cdp.locate('[title^="Call mom"]')).toBeTruthy();
+    await cdp.locate('[title^="Call mom"]');
   });
 
   it('converts one occurrence of a series and leaves the rest of it', async () => {
@@ -370,6 +370,6 @@ describe('Converting between events and tasks', () => {
       series,
       before - 1,
     );
-    expect(await cdp.locate('[data-testid*="task-"][title^="Daily review"]')).toBeTruthy();
+    await cdp.locate('[data-testid*="task-"][title^="Daily review"]');
   });
 });

@@ -7,13 +7,13 @@ import {
 } from '@calendar/core';
 import { makeInvalidationBus } from '@calendar/db';
 import { expect, it } from '@effect/vitest';
-import { Effect, Fiber, Layer, Option, Stream } from 'effect';
+import { Effect, Fiber, Layer, Option, Schema, Stream } from 'effect';
 import { RpcClient, RpcSerialization, RpcServer } from 'effect/rpc';
 import { describe } from 'vite-plus/test';
 import { makeAppBackendLayer } from './backendHandlers.ts';
 import { duplexClientProtocol, duplexServerProtocol, type RpcFrame } from './rpcDuplex.ts';
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'nik@example.com',
@@ -44,7 +44,14 @@ const makeFramePair = () => {
   };
 };
 
-const notStubbed = () => Effect.fail(new Error('not stubbed')) as Effect.Effect<never, unknown>;
+class NotStubbed extends Schema.TaggedError<NotStubbed, { readonly brand: unique symbol }>()(
+  'NotStubbed',
+  {
+    message: Schema.String,
+  },
+) {}
+
+const notStubbed = () => Effect.fail(NotStubbed.make({ message: 'not stubbed' }));
 
 const stubHandlers: BackendHandlers = {
   addAccount: notStubbed,
@@ -75,6 +82,7 @@ const stubHandlers: BackendHandlers = {
   getEventNotificationSettings: () =>
     Effect.succeed({ enabled: true, includeAppleCalendar: false }),
   getEventsInRange: () => Effect.succeed([]),
+  getInvitations: () => Effect.succeed([]),
   getNewEventSettings: () => Effect.succeed({ calendar: 'lastUsed' as const }),
   getOnboarding: () => Effect.succeed({ card: 'expanded' as const, lessons: {} }),
   getOverdueTasks: () => Effect.succeed([]),
@@ -162,7 +170,7 @@ describe('AppBackend rpc bridge', () => {
       // Schema round-trip reconstructs the class instance.
       expect(accounts[0]).toBeInstanceOf(Account);
       expect(accounts[0]!.email).toBe('nik@example.com');
-    }).pipe(Effect.provide(clientLayer), Effect.provide(serverLayer));
+    }).pipe(Effect.provide([clientLayer, serverLayer]));
   });
 
   it.effect('normalizes handler failures to typed BackendError', () => {
@@ -171,8 +179,8 @@ describe('AppBackend rpc bridge', () => {
       const client = yield* RpcClient.make(AppBackendRpcs);
       const error = yield* client.syncNow(undefined).pipe(Effect.flip);
       expect(error).toBeInstanceOf(BackendError);
-      expect((error as BackendError).message).toContain('not stubbed');
-    }).pipe(Effect.provide(clientLayer), Effect.provide(serverLayer));
+      expect(error.message).toContain('not stubbed');
+    }).pipe(Effect.provide([clientLayer, serverLayer]));
   });
 
   it.effect('streams invalidation keys to the client', () => {
@@ -185,6 +193,6 @@ describe('AppBackend rpc bridge', () => {
       bus.publish(['accounts', 'events:cal-1']);
       const result = yield* Fiber.join(firstBatch);
       expect(Option.getOrThrow(result)).toEqual(['accounts', 'events:cal-1']);
-    }).pipe(Effect.provide(clientLayer), Effect.provide(serverLayer));
+    }).pipe(Effect.provide([clientLayer, serverLayer]));
   });
 });

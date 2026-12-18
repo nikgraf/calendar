@@ -8,8 +8,8 @@ import {
   readParakeetChoice,
   readsWithParakeet,
 } from '@calendar/ai';
-import type { DictationVocabulary } from '@calendar/core';
-import { BrowserWindow, ipcMain } from 'electron';
+import { type DictationVocabulary, isRecord } from '@calendar/core';
+import { attempt, changes, type Handlers } from './host.ts';
 import { callHelper, helperAvailable, onHelperEvent } from './helperProcess.ts';
 
 /**
@@ -18,7 +18,7 @@ import { callHelper, helperAvailable, onHelperEvent } from './helperProcess.ts';
  * (`parakeet.*`, ParakeetBridge.swift), the switch and the download asked
  * for in `parakeet.json` beside them. Dictation in the helper reads each
  * phrase with it once it is here and the switch is on; as a phrase starts
- * the renderer says so (`parakeet:vocabulary`), and main reads the names to
+ * the renderer says so (`parakeetVocabulary`), and main reads the names to
  * listen for from the backend it hosts (`readNames`): calendar and contact
  * names never cross IPC.
  *
@@ -61,7 +61,7 @@ const helperPort = (userDataDir: string): ParakeetPort => {
     },
     download: async (onProgress) => {
       const off = onHelperEvent('parakeet.progress', (body) => {
-        const fraction = (body as { fraction?: unknown }).fraction;
+        const { fraction } = body;
         if (typeof fraction === 'number') {
           onProgress(fraction);
         }
@@ -73,10 +73,11 @@ const helperPort = (userDataDir: string): ParakeetPort => {
       }
     },
     files: async () => {
-      const found = (await call('parakeet.state')) as { bytes?: unknown; here?: unknown };
+      const found = await call('parakeet.state');
+      const bytes = isRecord(found) ? found['bytes'] : undefined;
       return {
-        bytes: typeof found.bytes === 'number' ? found.bytes : 0,
-        here: found.here === true,
+        bytes: typeof bytes === 'number' ? bytes : 0,
+        here: isRecord(found) && found['here'] === true,
       };
     },
     prepare: async () => {
@@ -114,46 +115,40 @@ const storeOf = (userDataDir: string): ParakeetStore => {
     : createParakeetStore({ reason: 'module', supported: false });
 };
 
-const isNetwork = (value: unknown): value is 'any' | 'wifi' => value === 'any' || value === 'wifi';
-
 export const registerParakeetModel = (
   userDataDir: string,
   /** The names dictation listens for, from the backend (`dictationVocabulary`). */
   readNames: () => Promise<DictationVocabulary>,
-): void => {
+) => {
   const store = storeOf(userDataDir);
-  store.subscribe(() => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send('parakeet:changed', store.getState());
-    }
-  });
   // A helper that started again holds no model until told: each phrase's
-  // names (`parakeet:vocabulary`) tell it again whether to read with it.
+  // names (`parakeetVocabulary`) tell it again whether to read with it.
   void store.boot();
 
-  ipcMain.handle('parakeet:state', () => store.getState());
-  ipcMain.handle('parakeet:download', (_event, network: unknown) => {
-    void store.download(isNetwork(network) ? network : 'any');
-  });
-  ipcMain.handle('parakeet:retry', () => {
-    void store.retry();
-  });
-  ipcMain.handle('parakeet:remove', () => store.remove());
-  ipcMain.handle('parakeet:set-on', (_event, on: unknown) => {
-    if (typeof on === 'boolean') {
-      return store.setOn(on);
-    }
-    return undefined;
-  });
-  // A phrase starts: the names, and the models loaded while it is said. A
-  // failed read leaves the names handed on last.
-  ipcMain.handle('parakeet:vocabulary', async () => {
-    if (!readsWithParakeet(store.getState())) {
-      return;
-    }
-    const names = await readNames().catch(() => undefined);
-    if (names !== undefined) {
-      await store.vocabulary([...names.people, ...names.places], names.people);
-    }
-  });
+  return {
+    onParakeet: () =>
+      changes((emit) => store.subscribe(() => emit(store.getState())), store.getState),
+    parakeetDownload: () =>
+      attempt(() => {
+        void store.download('any');
+      }),
+    parakeetRemove: () => attempt(store.remove),
+    parakeetRetry: () =>
+      attempt(() => {
+        void store.retry();
+      }),
+    parakeetSetOn: ({ on }) => attempt(() => store.setOn(on)),
+    // A phrase starts: the names, and the models loaded while it is said. A
+    // failed read leaves the names handed on last.
+    parakeetVocabulary: () =>
+      attempt(async () => {
+        if (!readsWithParakeet(store.getState())) {
+          return;
+        }
+        const names = await readNames().catch(() => undefined);
+        if (names !== undefined) {
+          await store.vocabulary([...names.people, ...names.places], names.people);
+        }
+      }),
+  } satisfies Handlers;
 };

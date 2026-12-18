@@ -1,138 +1,75 @@
 # Effect v4 notes
 
-Every `effect*` package is pinned exactly to **4.1.4** through the pnpm
-catalog, and Dependabot ignores them: the modules this app leans on
-hardest (rpc, sql, http, reactivity) are still tagged `@stability
-unstable` and may break in a minor release, so every bump is a deliberate,
-all-packages-together change. v4 is a substantial break from v3; this is
-the catalog of differences and traps we hit, each as symptom → cause →
-fix. Tests import the runner from `vite-plus/test`; `@effect/vitest`
-resolves the same `vitest` through the workspace override.
+Update the Effect packages together in [the catalog](../pnpm-workspace.yaml).
+RPC, SQL, HTTP and Reactivity can change in minor releases. For lint and editor
+setup, see [platform notes](platform-notes.md#lint-and-type-checks).
 
-## API renames / removals
+## Execution boundaries
 
-- **`Effect.fork` / `Effect.forkDaemon` don't exist.** Use
-  `Effect.forkChild` (scoped to parent), `Effect.forkDetach` (daemon-like),
-  or `Effect.forkIn`.
-- **`Effect.dieMessage` is gone.** Symptom: `TypeError: yield*
-  (intermediate value)... is not iterable` at the call site (the undefined
-  import is invoked, then yield\*ed). Use `Effect.die(new Error('…'))`.
-- **`HttpClientRequest.del` is now `delete`** (exported keyword-style:
-  `HttpClientRequest.delete`).
-- **A request's `urlParams.params` values are typed `string | Redacted`**
-  (after 4.0.1): code that reads the query as plain strings no longer
-  typechecks, and would get the wrapper if a caller passed one. Read it
-  through `UrlParams.toString(request.urlParams)`, which unwraps them as
-  the real client does (`packages/sync/src/testing/fakeGoogle.ts`).
-- **`RpcClient.FromGroup` is a module-level type**, not nested under a
-  namespace.
-- **No `it.scoped` in @effect/vitest** — `it.effect` already provides a
-  Scope.
-- `Schema.isLengthBetween` became `Schema.isBetweenLength`.
+Keep workflows as Effects. Adapt native Promises once with `Effect.tryPromise`
+and run the workflow at the UI or host boundary. For in-process requests,
+provide the managed runtime's `contextEffect` so caller interruption reaches
+the handler. Keep long-lived workers in the service layer's scope instead.
 
-## Service / Layer patterns
+## Services and lifetimes
 
-- `Context.Tag` and `Effect.Service` are gone. Services are declared as
-  two-stage classes:
-  ```ts
-  class Foo extends Context.Service<Foo, FooShape>()('pkg/Foo') {}
-  ```
-- `Layer.effect` is **curried**: `Layer.effect(Foo)(makeEffect)`.
-- `Layer.mergeAll(a, b)` does **not** feed dependencies between siblings —
-  use `Layer.provide` / `Layer.provideMerge` chains when one layer needs
-  another.
+```ts
+class Foo extends Context.Service<Foo, FooShape>()('pkg/Foo') {}
+```
 
-## Schema
+- Build with `Layer.effect(Foo)(makeEffect)`. `Layer.mergeAll` combines siblings but does not supply dependencies between them. Use `Layer.provide` or `Layer.provideMerge` for that.
+- Use `Effect.forkChild` for work tied to the parent. For service loops, use `Effect.forkScoped` during construction. For a later `start`, capture `yield* Effect.scope` in the layer, use `Effect.forkIn(scope)` and cache the start with `Effect.cached`. Detaching a loop lets it outlive the service.
+- To ask for a run again without waiting, use [makeTrigger](../packages/sync/src/trigger.ts): one scoped worker over a sliding queue of one, so one run is under way and one waits at most. Never `forkDetach` per request: each parks a fiber and repeats the same work.
+- To serialize work, use `Semaphore.makeUnsafe(1)` with `withPermits(1)`. For callback streams, register and release the listener with `Effect.acquireRelease` inside `Stream.callback`.
+- Use `it.effect` from `@effect/vitest` for scoped tests. Import the regular runner from `vite-plus/test`.
 
-- Lives at `effect/Schema`. `Schema.Literals` takes an **array**
-  (`Schema.Literals(['a', 'b'])`). Decoding via
-  `Schema.decodeUnknownEffect` / `decodeUnknownSync`, encoding via
-  `Schema.encodeSync`. Error classes: `Schema.Error` / `Schema.TaggedError`;
-  plain tagged errors via `Data.TaggedError`.
-- `Schema.Class` instances spread cleanly (`new X({ ...existing, field })`)
-  — used everywhere for record updates.
-- With `exactOptionalPropertyTypes`, building values for
-  `Schema.optional(...)` fields sometimes needs conditional spreads
-  (`...(v === undefined ? {} : { v })`) instead of `v: maybeUndefined`.
+## Schemas and errors
 
-## Reactivity / atoms
+- Decode unknown input with `Schema.decodeUnknownEffect` or `decodeUnknownSync`. For JSON use `Schema.fromJsonString(schema)`, even for `Schema.Unknown`.
+- Decode base64url text (a JWT segment) with `decodeString` from `effect/encoding/Base64Url`: it reads the bytes as UTF-8 and takes missing padding. `atob` gives one character per byte, so "José" turns into "JosÃ©".
+- Use `Schema.Literals(['a', 'b'])` and `Schema.isBetweenLength`. Omit absent optional properties instead of assigning `undefined`.
+- Use branded `Schema.TaggedError` classes and `Schema.Defect()` for a cause. Construct and update records with `X.make({ ...existing, field })`.
+- Inspect `cause.reasons` with `Cause.isFailReason` for typed failures. Use `Effect.die(new Error(message))` for defects, not expected errors.
+- HTTP: use `HttpClientRequest.delete`. Query values may be `Redacted`. Serialize with `UrlParams.toString(request.urlParams)` rather than casting to strings.
 
-- The Reactivity **class and its `layer`** live at the deep path
-  `effect/reactivity/Reactivity` (the barrel `effect/reactivity` exposes
-  the namespace, and `layer` is a module-level export, not a static).
-- `Atom.family` memoizes per key **forever** — unbounded key spaces leak.
-  We use a 32-entry LRU for range and query atoms instead
-  (`boundedAtomCache` in `packages/app-state/src/atoms.ts`).
-- `AsyncResult.value(result)` carries the previous success during a
-  refetch — the hooks read it so lists never flicker to empty.
-- `Atom.withReactivity` stops listening the moment its atom goes unread,
-  while the query beneath keeps its value for the registry's idle time
-  (atom-react's `defaultIdleTTL`, 400 ms): an invalidation in that time is
-  lost, and a read soon after returns the value from before it, with no
-  refetch pending. Reads go through `reactive([keys])` (atoms.ts), which
-  gives the query an idle time of 0 first, so a query read again is
-  fetched again.
-- Mutations are `runtime.fn(effectFn, { reactivityKeys })`; reads are
-  `runtime.atom(effect).pipe(reactive([keys]))`. `Atom.fn` runs
-  latest-wins, so each mutation _call_ gets its own fn atom
-  (`runMutation`) — a second quick call would otherwise interrupt the
-  first and both read its result.
-- `Reactivity.mutation(keys, effect)` invalidates after the effect;
-  `invalidate`/`invalidateUnsafe` fire listeners directly.
+## SQL and migrations
 
-## rpc (effect/rpc)
+Metro cannot parse Effect's `Migrator`, even through a barrel export. Use
+`effect/sql/SqlClient`, `@effect/sql-sqlite-react-native/SqliteClient` and
+[runMigrations](../packages/db/src/migrate.ts). The third migration tuple
+entry loads the effect: `Effect.succeed(migrationEffect)`. Mac builds use
+`@effect/sql-sqlite-node` with Node's built-in SQLite.
 
-- Groups: `RpcGroup.make(Rpc.make('name', { payload, success, error }),
-  …)`; payloads may be struct-field records or Schemas; streams via
-  `stream: true`.
-- Custom transports implement `RpcServer.Protocol` / `RpcClient.Protocol`
-  with `Protocol.make` (`withRun` / `withRunClient`). A protocol record
-  needs `supportsNotifications` (`true` for any transport that preserves
-  message boundaries and supports server push) and must expose `codecFor`
-  (forward `serialization.codecFor`, as effect's own socket/worker
-  protocols do — without it the client fails at runtime with "codecFor is
-  not a function"). See `packages/sync/src/rpcDuplex.ts` for the Electron
-  IPC duplex pair. Routing: track requestId→clientId from `'Request'`
-  frames; `'Exit'` deletes; everything else broadcasts.
-- Serialization: `RpcSerialization.layerNdjson`. Pass
-  `disableFatalDefects: true` to `RpcServer.layer` so handler defects
-  surface as errors instead of killing the server.
-- Server handlers come from `Group.toLayer({...handlers})`; normalize
-  errors at the boundary (`mapToBackendError` collapses any Cause into the
-  wire-format `BackendError`).
+Decode rows with ``sql`…`.pipe(rowsOf(Row))``. A generic type on the SQL
+tag would only assert the result. A schema mismatch is a defect.
 
-## SQL / migrations
+## Reactivity and atoms
 
-- `SqlClient` deep import: `effect/sql/SqlClient` (the barrel re-exports
-  `Migrator`, which Metro cannot parse — see below).
-- `@effect/sql-sqlite-node` uses Node's built-in `node:sqlite`: no native
-  module, no Electron-ABI rebuilds.
-- Effect's `Migrator` uses a dynamic-import glob
-  (`__rewriteRelativeImportExtension`) that **Metro cannot parse** → the
-  repo has a hand-rolled `runMigrations` (`packages/db/src/migrate.ts`)
-  compatible with the same `effect_sql_migrations` table.
-- `ResolvedMigration` tuples: the third element is a **loader whose result
-  is the migration effect** — wrap with `Effect.succeed(migrationEffect)`.
-- iOS driver deep import: `@effect/sql-sqlite-react-native/SqliteClient`.
+Import `Reactivity` and `layer` from `effect/reactivity/Reactivity`.
+Choose when to notify listeners based on what can roll back:
 
-## Misc
+- **SQLite writes:** use `yield* committedReactivity`. It calls `sql.afterCommit` so listeners see only committed data. Outside a transaction it notifies immediately.
+- **Writes a sync pass repeats:** use `changes` with a statement ending in `RETURNING 1` (`wroteRows`), and give an upsert's `DO UPDATE` a `WHERE` that compares the content columns. A pass that finds everything as it was then notifies nobody. Every 90 s pass relists Apple's calendars, Google's task lists and a Reminders snapshot, and each notice makes views, mirrors and the search index read again.
+- **EventKit, memory and notices:** use plain Reactivity. A SQL rollback cannot undo these changes. Use it for listeners too.
+- **Background work:** ask for it after the transaction ends, as `transactional` asks the op-queue drain. A fiber that inherits a finished transaction cannot query it or register notifications.
 
-- `Semaphore.makeUnsafe(1)` + `withPermits(1)(effect)` is the single-flight
-  pattern (op queue, syncAll).
-- `Stream.callback` + `Queue.offerUnsafe` + `Effect.acquireRelease` is the
-  bridge from callback-world into a stream (the invalidations rpc).
-- `cause.reasons` + `Cause.isFailReason` to dig typed failures out of a
-  Cause at the rpc boundary.
-- `ManagedRuntime.make(layer)` per platform entry point; top-level await
-  of runtime setup is fine in the renderer, **not** in Electron main.
-- Hermes lacks pieces of Intl that @js-temporal/polyfill expects
-  (`Missing internal slot calendar-id`): `packages/core/src/time/intl-compat.ts`
-  patches `Intl.DateTimeFormat.prototype.resolvedOptions` to include
-  `calendar`/`numberingSystem`.
-- A worklet (iOS UI-thread code, e.g. `packages/core/src/time/slotSelection.ts`)
-  must not default a parameter to a module binding (`step = DRAG_SNAP_MINUTES`):
-  the UI runtime unpacks captured values inside the body, after parameter
-  defaults are evaluated, so the call throws a `ReferenceError` and a release
-  build crashes. Resolve the default in the body (`step ?? DRAG_SNAP_MINUTES`);
-  `apps/ios/src/workletClosures.test.ts` runs core worklets the way the UI
-  runtime does.
+In [atoms.ts](../packages/app-state/src/atoms.ts), use `reactive([keys])`
+for queries. It sets idle time to zero so an unobserved query cannot miss an
+invalidation and return stale data. Use `AsyncResult.value` to show the last
+success during refresh. Use `boundedAtomCache` for ranges and searches;
+`Atom.family` retains every key.
+
+Use `runMutation` for writes. Each call needs its own function atom because
+`Atom.fn` interrupts the previous call when another starts.
+
+## RPC
+
+Define payload, success and error schemas with `Rpc.make`. Use `stream: true`
+for streams. Build handlers with `Group.toLayer` and normalize failures with
+`mapToBackendError`. Set `disableFatalDefects: true` so one defect does not
+stop the server.
+
+Custom protocols must declare `supportsNotifications` and forward
+`serialization.codecFor`. The [desktop transport](../packages/sync/src/rpcDuplex.ts)
+uses newline-delimited JSON. Track each request's client until `Exit` and
+broadcast notifications to all clients.

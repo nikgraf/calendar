@@ -160,7 +160,7 @@ export const debugFolderName = (testCase: JUnitCase): string => {
   }
   let cut = MAX_FOLDER_BYTES;
   // A UTF-8 continuation byte is 10xxxxxx: step back to the character's start.
-  while ((bytes[cut]! & 0xc0) === 0x80) {
+  while ((bytes.readUInt8(cut) & 0xc0) === 0x80) {
     cut--;
   }
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);

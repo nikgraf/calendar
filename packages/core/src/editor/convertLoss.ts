@@ -20,16 +20,16 @@ import { joinList, plural } from './moveLoss.ts';
  */
 export const EventToTaskLoss = Schema.Struct({
   /** Guests (rooms excluded); tasks have none. */
-  attendees: Schema.Number,
+  attendees: Schema.Finite,
   /** A timed event heading for Google Tasks, which are date-only. */
   dueTime: Schema.Boolean,
   location: Schema.Boolean,
   /** Occurrences edited or cancelled on their own; the series converts as its rule. */
-  modifiedOccurrences: Schema.Number,
+  modifiedOccurrences: Schema.Finite,
   /** A rule Google Tasks cannot repeat at all, or a Reminder cannot express. */
   recurrence: Schema.Boolean,
   /** Explicit reminders that cannot become alarms: every one on Google Tasks, email ones on Reminders. */
-  reminders: Schema.Number,
+  reminders: Schema.Finite,
 });
 export type EventToTaskLoss = typeof EventToTaskLoss.Type;
 
@@ -137,7 +137,7 @@ export const eventToTaskLossSummary = (loss: EventToTaskLoss, verb: string): str
 
 export const TaskToEventLoss = Schema.Struct({
   /** Alerts after the due time; event notifications only fire before the start. */
-  alarmsAfterDue: Schema.Number,
+  alarmsAfterDue: Schema.Finite,
   completed: Schema.Boolean,
   priority: Schema.Boolean,
   /** A repeat rule the app cannot express (it is never carried). */
@@ -146,7 +146,7 @@ export const TaskToEventLoss = Schema.Struct({
    * A Google task's subtasks: the conversion deletes the task, and Google
    * deletes a parent's subtasks with it. An event cannot hold them.
    */
-  subtasks: Schema.Number,
+  subtasks: Schema.Finite,
 });
 export type TaskToEventLoss = typeof TaskToEventLoss.Type;
 

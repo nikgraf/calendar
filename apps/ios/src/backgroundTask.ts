@@ -17,9 +17,9 @@ const load = () => {
   try {
     return {
       // eslint-disable-next-line typescript/no-require-imports -- deliberate: see above
-      background: require('expo-background-task') as typeof import('expo-background-task'),
+      background: require('expo-background-task'),
       // eslint-disable-next-line typescript/no-require-imports -- deliberate: see above
-      taskManager: require('expo-task-manager') as typeof import('expo-task-manager'),
+      taskManager: require('expo-task-manager'),
     };
   } catch {
     return undefined;

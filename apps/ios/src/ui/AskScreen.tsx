@@ -21,13 +21,13 @@ import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { OwnSafeAreaView } from './OwnSafeAreaView.ts';
 import {
   assistantDownload,
   runAssistantModelAction,
@@ -230,15 +230,18 @@ export function AskScreen() {
   // lesson's demo) is here.
   const asked = useRef<string | undefined>(undefined);
   const { start } = thread;
+  const askOpening = useEffectEvent((question: string) => {
+    if (params.lesson === '1') {
+      lesson.open();
+    }
+    void start(question);
+  });
+  // One question per opening.
   useEffect(() => {
     if ((ready || demo) && q && at && asked.current !== at) {
       asked.current = at;
-      if (params.lesson === '1') {
-        lesson.open();
-      }
-      void start(q);
+      askOpening(q);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one question per opening
   }, [at, demo, q, ready]);
 
   const asking = thread.pending ?? quick.pending ?? null;
@@ -252,9 +255,9 @@ export function AskScreen() {
   const download = assistantDownload();
   return (
     <View style={styles.screen} testID="ask-screen">
-      <SafeAreaView pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <OwnSafeAreaView pointerEvents="none" style={StyleSheet.absoluteFill}>
         <View onLayout={(event) => setHeader(event.nativeEvent.layout.y)} />
-      </SafeAreaView>
+      </OwnSafeAreaView>
       <ScrollView
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"

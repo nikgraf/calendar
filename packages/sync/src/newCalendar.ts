@@ -13,7 +13,10 @@ import { SyncEngine } from './engine.ts';
  * calendar's row is there for whatever picks it next.
  */
 
-export class NewCalendarError extends Schema.Error<NewCalendarError>('sync/NewCalendarError')({
+export class NewCalendarError extends Schema.Error<
+  NewCalendarError,
+  { readonly brand: unique symbol }
+>('sync/NewCalendarError')({
   message: Schema.String,
   /** 'needsSignIn': the Google account was signed in before the app asked to create calendars. */
   reason: Schema.Literals(['failed', 'needsSignIn']),
@@ -41,7 +44,7 @@ export type NewCalendar =
     };
 
 const signedInBefore = (email: string): NewCalendarError =>
-  new NewCalendarError({
+  NewCalendarError.make({
     message: `${email} was signed in before Solunivo could create calendars. Sign in again to allow it.`,
     reason: 'needsSignIn',
   });
@@ -56,8 +59,8 @@ export const googleAccountForNewCalendar = (
 ): Effect.Effect<Account, NewCalendarError, AccountRepo | TokenStore> =>
   Effect.gen(function* () {
     const account = yield* (yield* AccountRepo).get(accountId);
-    if (account === undefined || account.provider !== 'google' || account.status !== 'ok') {
-      return yield* new NewCalendarError({
+    if (account?.provider !== 'google' || account.status !== 'ok') {
+      return yield* NewCalendarError.make({
         message: 'Sign in to this Google account first.',
         reason: 'needsSignIn',
       });
@@ -69,7 +72,7 @@ export const googleAccountForNewCalendar = (
     return account;
   }).pipe(
     Effect.catchTag('SqlError', (error) =>
-      Effect.fail(new NewCalendarError({ message: error.message, reason: 'failed' })),
+      Effect.fail(NewCalendarError.make({ message: error.message, reason: 'failed' })),
     ),
   );
 
@@ -84,7 +87,7 @@ export const createCalendar = (
     const engine = yield* SyncEngine;
     if (target.kind === 'apple') {
       const created = yield* (yield* AppleCalendarClient).createCalendar({ title: target.title });
-      yield* engine.syncAll();
+      yield* engine.syncAll;
       return {
         accountId: APPLE_CALENDAR_ACCOUNT_ID,
         calendarId: created.id,
@@ -99,7 +102,7 @@ export const createCalendar = (
       .pipe(
         Effect.catchTag('InsufficientScopeError', () => Effect.fail(signedInBefore(account.email))),
       );
-    yield* engine.syncAll();
+    yield* engine.syncAll;
     return {
       accountId: account.id,
       calendarId: created.id,
@@ -110,10 +113,10 @@ export const createCalendar = (
   }).pipe(
     Effect.catchIf(
       (error): error is Exclude<typeof error, NewCalendarError> =>
-        !(error instanceof NewCalendarError),
+        !Schema.is(NewCalendarError)(error),
       (error) =>
         Effect.fail(
-          new NewCalendarError({
+          NewCalendarError.make({
             message:
               'message' in error && typeof error.message === 'string' ? error.message : error._tag,
             reason: 'failed',

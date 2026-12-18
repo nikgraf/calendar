@@ -20,7 +20,7 @@ const at = (hour: number, minute: number): number =>
     .toInstant().epochMilliseconds;
 
 const busy = (id: string, title: string, start: number, end: number) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-e2e',
     endUtc: end,
@@ -37,7 +37,7 @@ const busy = (id: string, title: string, start: number, end: number) =>
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -48,7 +48,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#3b82f6',

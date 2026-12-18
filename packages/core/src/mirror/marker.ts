@@ -69,8 +69,10 @@ export const encodeMirrorProperty = (marker: MirrorMarker): string =>
   `${marker.tag}.${marker.rev}.${marker.contentHash}`;
 
 export const parseMirrorProperty = (value: string | null | undefined): MirrorMarker | undefined => {
-  const match = PROPERTY_RE.exec(value ?? '');
-  return match ? { contentHash: match[3]!, rev: Number(match[2]), tag: match[1]! } : undefined;
+  const [, tag, rev, contentHash] = PROPERTY_RE.exec(value ?? '') ?? [];
+  return tag === undefined || rev === undefined || contentHash === undefined
+    ? undefined
+    : { contentHash, rev: Number(rev), tag };
 };
 
 /**
@@ -104,10 +106,13 @@ export const encodeMirrorUrl = (marker: MirrorUrlMarker): string =>
   `${MIRROR_URL_SCHEME}${marker.keyHash}.${marker.tag}.${marker.rev}.${marker.contentHash}`;
 
 export const parseMirrorUrl = (url: string | null | undefined): MirrorUrlMarker | undefined => {
-  const match = URL_RE.exec(url ?? '');
-  return match
-    ? { contentHash: match[4]!, keyHash: match[1]!, rev: Number(match[3]), tag: match[2]! }
-    : undefined;
+  const [, keyHash, tag, rev, contentHash] = URL_RE.exec(url ?? '') ?? [];
+  return keyHash === undefined ||
+    tag === undefined ||
+    rev === undefined ||
+    contentHash === undefined
+    ? undefined
+    : { contentHash, keyHash, rev: Number(rev), tag };
 };
 
 export const isMirrorUrl = (url: string | null | undefined): boolean =>

@@ -10,7 +10,7 @@ import {
   readSettings,
 } from './harness.ts';
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'e2e@example.com',
@@ -20,7 +20,7 @@ const account = new Account({
   tasksEnabled: false,
 });
 
-const calendar = new CalendarInfo({
+const calendar = CalendarInfo.make({
   accessRole: 'owner',
   accountId: 'acc-e2e',
   colorHex: '#3b82f6',

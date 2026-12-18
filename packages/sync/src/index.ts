@@ -6,6 +6,7 @@ export * from './backgroundRefresh.ts';
 export * from './birthdayReminders.ts';
 export * from './eventReminders.ts';
 export * from './eventsInRange.ts';
+export * from './invitationAnswers.ts';
 export * from './localNotifications.ts';
 export * from './mirrorDestination.ts';
 export * from './mirrorResolve.ts';

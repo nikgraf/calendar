@@ -4,14 +4,19 @@ import {
   useLessonTried,
   useSettingsEditor,
 } from '@calendar/app-state';
-import { DEVICE_ONLY_SETTING_COPY, type EventNotificationSettings } from '@calendar/core';
+import {
+  DEVICE_ONLY_SETTING_COPY,
+  type EventNotificationSettings,
+  notifiesInvitations,
+} from '@calendar/core';
 import { useState } from 'react';
 
 /**
- * Whether event reminders notify on this Mac, and whether Apple Calendar
+ * Whether event reminders notify on this Mac, whether Apple Calendar
  * events count too (Calendar.app already notifies for those, so that
- * one is off unless asked). Device-local like the birthday reminders;
- * turning it on posts the permission banner, a denial stays as a notice.
+ * one is off unless asked), and whether arriving invitations notify.
+ * Device-local like the birthday reminders; turning it on posts the
+ * permission banner, a denial stays as a notice.
  */
 export function EventNotificationsSection() {
   const { setEventNotificationSettings } = useBackendMutations();
@@ -65,6 +70,19 @@ export function EventNotificationsSection() {
       </label>
       <p className="mt-1 ml-6 text-xs text-ink-secondary">
         Calendar already notifies you about these; on means you get both.
+      </p>
+      <label className="mt-3 flex items-center gap-2 text-sm">
+        <input
+          aria-label="Notify me about invitations"
+          checked={notifiesInvitations(settings)}
+          onChange={(change) => save({ invitations: change.target.checked })}
+          type="checkbox"
+        />
+        Notify me about invitations
+      </label>
+      <p className="mt-1 ml-6 text-xs text-ink-secondary">
+        When a Google invitation arrives that awaits your answer, with Accept, Maybe and Decline on
+        the notification.
       </p>
       {notice ? (
         <p className="mt-3 text-sm text-warning" data-testid="event-notice" role="status">

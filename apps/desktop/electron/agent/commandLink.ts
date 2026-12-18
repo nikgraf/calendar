@@ -141,7 +141,10 @@ const refusal = (current: CommandLink): Error => {
       return new Error('Move Solunivo to the Applications folder and open it again first.');
     case 'unreadable':
       return new Error(`${current.path} could not be read: ${current.reason}`);
-    default:
+    case 'absent':
+    case 'installed':
+    case 'notOffered':
+    case 'otherCopy':
       return new Error('The command is not offered here.');
   }
 };

@@ -31,11 +31,13 @@ import {
 } from '@calendar/db';
 import {
   type GcalEvent,
+  GoogleApiError,
   GoogleCalendarClient,
   type GoogleCalendarClientShape,
   GooglePeopleClient,
   GoogleTasksClient,
   type GoogleTasksClientShape,
+  NotFoundError,
 } from '@calendar/google';
 import {
   makeFakeRemindersClient,
@@ -52,7 +54,7 @@ import { appleCalendarServicesLayer } from './appleCalendarEvents.ts';
 import { findAppleOccurrence } from './appleOccurrence.ts';
 import { EventMutations } from './mutations.ts';
 
-// Queue assertions run before the detached drain gets a turn.
+// Queue assertions run before the drain's worker gets a turn.
 const noYield = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.provideService(effect, Scheduler.MaxOpsBeforeYield, Number.MAX_SAFE_INTEGER);
 
@@ -167,6 +169,7 @@ const remindersFake = () =>
 const testLayer = (
   apple: ReturnType<typeof makeFakeAppleCalendarClient>,
   reminders: RemindersClientShape,
+  google: { calendar?: GoogleCalendarClientShape; tasks?: GoogleTasksClientShape } = {},
 ) =>
   EventMutations.layer.pipe(
     Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
@@ -174,8 +177,8 @@ const testLayer = (
     Layer.provideMerge(Layer.effectDiscard(runMigrations)),
     Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
     Layer.provideMerge(reactivityLayer),
-    Layer.provideMerge(Layer.succeed(GoogleCalendarClient, inertGoogle)),
-    Layer.provideMerge(Layer.succeed(GoogleTasksClient, inertTasks)),
+    Layer.provideMerge(Layer.succeed(GoogleCalendarClient, google.calendar ?? inertGoogle)),
+    Layer.provideMerge(Layer.succeed(GoogleTasksClient, google.tasks ?? inertTasks)),
     Layer.provideMerge(
       Layer.succeed(GooglePeopleClient, {
         listConnections: () => Effect.die('not used'),
@@ -186,7 +189,7 @@ const testLayer = (
   );
 
 const account = (id: string, email: string, provider: 'apple' | 'google' = 'google') =>
-  new Account({
+  Account.make({
     contactsEnabled: false,
     createdAt: 1,
     email,
@@ -197,7 +200,7 @@ const account = (id: string, email: string, provider: 'apple' | 'google' = 'goog
   });
 
 const googleEvent = (overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: base + HOUR,
@@ -221,11 +224,11 @@ const seed = Effect.gen(function* () {
   yield* accounts.upsert(account(APPLE_CAL, '', 'apple'));
   yield* accounts.upsert(account(APPLE_REM, '', 'apple'));
   yield* (yield* CalendarRepo).upsertMany([
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-1',
       colorHex: '#3b82f6',
-      defaultReminders: [new ReminderOverride({ method: 'popup', minutes: 30 })],
+      defaultReminders: [ReminderOverride.make({ method: 'popup', minutes: 30 })],
       id: 'cal-1',
       isPrimary: true,
       isVisible: true,
@@ -233,7 +236,7 @@ const seed = Effect.gen(function* () {
       summary: 'cal-1',
       timeZone: 'UTC',
     }),
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: APPLE_CAL,
       colorHex: '#1badf8',
@@ -248,14 +251,14 @@ const seed = Effect.gen(function* () {
   const tasks = yield* TaskRepo;
   yield* tasks.upsertLists(
     [
-      new TaskListInfo({
+      TaskListInfo.make({
         accountId: 'acc-1',
         id: 'list-1',
         isVisible: true,
         provider: 'google',
         title: 'My Tasks',
       }),
-      new TaskListInfo({
+      TaskListInfo.make({
         accountId: APPLE_REM,
         id: 'list-a',
         isVisible: true,
@@ -267,7 +270,7 @@ const seed = Effect.gen(function* () {
   );
   yield* tasks.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         dueDate: day.toString(),
         id: 't1',
@@ -278,7 +281,7 @@ const seed = Effect.gen(function* () {
         title: 'Pay rent',
         updatedAt: 100,
       }),
-      new TaskRecord({
+      TaskRecord.make({
         accountId: APPLE_REM,
         alarms: [-15],
         dueDate: day.toString(),
@@ -298,17 +301,17 @@ const seed = Effect.gen(function* () {
   yield* (yield* EventRepo).upsertMany([
     googleEvent({
       attendees: [
-        new Attendee({
+        Attendee.make({
           email: 'nik@example.com',
           isOrganizer: true,
           isSelf: true,
           responseStatus: 'accepted',
         }),
-        new Attendee({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+        Attendee.make({ email: 'bob@example.com', responseStatus: 'needsAction' }),
       ],
       location: 'Room 4B',
-      reminders: new EventReminders({
-        overrides: [new ReminderOverride({ method: 'popup', minutes: 10 })],
+      reminders: EventReminders.make({
+        overrides: [ReminderOverride.make({ method: 'popup', minutes: 10 })],
         useDefault: false,
       }),
     }),
@@ -322,7 +325,7 @@ const seed = Effect.gen(function* () {
     }),
     googleEvent({
       attendees: [
-        new Attendee({ email: 'nik@example.com', isSelf: true, responseStatus: 'accepted' }),
+        Attendee.make({ email: 'nik@example.com', isSelf: true, responseStatus: 'accepted' }),
       ],
       id: 'evt-invite',
       organizerEmail: 'boss@example.com',
@@ -336,7 +339,7 @@ const eventAt = (accountId: string, calendarId: string, eventId: string) =>
 const taskAt = (accountId: string, listId: string, taskId: string) =>
   Effect.flatMap(TaskRepo, (repo) => repo.get(accountId, listId, taskId));
 const queued = Effect.map(
-  Effect.flatMap(PendingOpRepo, (ops) => ops.listAll()),
+  Effect.flatMap(PendingOpRepo, (ops) => ops.listAll),
   (ops) => ops.map((op) => `${op.kind} ${op.accountId}/${op.calendarId}/${op.eventId}`),
 );
 
@@ -366,7 +369,7 @@ const standupId = (weeks: number) => googleInstanceId('evt-series', standupSlot(
 const withSubtask = Effect.flatMap(TaskRepo, (repo) =>
   repo.upsertTasks(
     [
-      new TaskRecord({
+      TaskRecord.make({
         accountId: 'acc-1',
         id: 'sub-1',
         listId: 'list-1',
@@ -563,13 +566,13 @@ describe('convertEventToTask', () => {
         yield* (yield* EventRepo).upsertMany([
           googleEvent({
             attendees: [
-              new Attendee({
+              Attendee.make({
                 email: 'nik@example.com',
                 isOrganizer: true,
                 isSelf: true,
                 responseStatus: 'accepted',
               }),
-              new Attendee({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+              Attendee.make({ email: 'bob@example.com', responseStatus: 'needsAction' }),
             ],
             etag: '"o1"',
             id: standupId(3),
@@ -607,7 +610,7 @@ describe('convertEventToTask', () => {
           title: 'Standup (retro)',
         });
         expect(yield* eventAt('acc-1', 'cal-1', 'evt-series')).not.toBeNull();
-        const ops = yield* (yield* PendingOpRepo).listAll();
+        const ops = yield* (yield* PendingOpRepo).listAll;
         expect(ops.map((op) => `${op.kind} ${op.eventId}`)).toEqual([
           `createTask ${created.id}`,
           `delete ${standupId(3)}`,
@@ -634,7 +637,7 @@ describe('convertEventToTask', () => {
         }),
         googleEvent({
           attendees: [
-            new Attendee({ email: 'nik@example.com', isSelf: true, responseStatus: 'accepted' }),
+            Attendee.make({ email: 'nik@example.com', isSelf: true, responseStatus: 'accepted' }),
           ],
           id: 'evt-invite-series',
           organizerEmail: 'boss@example.com',
@@ -1053,7 +1056,7 @@ describe('convertTaskToEvent', () => {
     const failingDelete: RemindersClientShape = {
       ...reminders.client,
       delete: () =>
-        Effect.fail(new RemindersRequestError({ message: 'EventKit refused', method: 'delete' })),
+        Effect.fail(RemindersRequestError.make({ message: 'EventKit refused', method: 'delete' })),
     };
     return Effect.gen(function* () {
       yield* seed;
@@ -1065,5 +1068,78 @@ describe('convertTaskToEvent', () => {
       expect(reminders.state.reminders.has('rem-timed')).toBe(true);
       expect(yield* taskAt(APPLE_REM, 'list-a', 'rem-timed')).toBeDefined();
     }).pipe(noYield, Effect.provide(testLayer(apple, failingDelete)));
+  });
+});
+
+/** Google's answer to a copy's insert in these tests. */
+const duplicate = () => GoogleApiError.make({ message: 'duplicate', status: 409 });
+
+describe('a conversion whose copy Google answers 409', () => {
+  /** Every op due again, then a second drain: a delete set free by the first one goes. */
+  const drainTwice = Effect.gen(function* () {
+    const mutations = yield* EventMutations;
+    const pending = yield* PendingOpRepo;
+    yield* mutations.processPendingOps;
+    for (const op of yield* pending.listAll) {
+      yield* pending.markFailed(op.id, op.attempts, 0, 'test');
+    }
+    yield* mutations.processPendingOps;
+  });
+
+  it.effect('event → task: a task insert refused with 409 leaves the event', () => {
+    // Tasks get their ids from Google: a 409 cannot mean an earlier
+    // attempt of this insert holds the id already. It is a refusal.
+    const deletes: Array<string> = [];
+    const calendar: GoogleCalendarClientShape = {
+      ...inertGoogle,
+      deleteEvent: ({ eventId }) => Effect.sync(() => deletes.push(eventId)),
+    };
+    const tasks: GoogleTasksClientShape = {
+      ...inertTasks,
+      insertTask: () => Effect.fail(duplicate()),
+    };
+    return Effect.gen(function* () {
+      yield* seed;
+      const created = yield* toTask(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'list-1'], {
+        dueDate: day.toString(),
+        title: 'Planning',
+      });
+      yield* drainTwice;
+      expect(deletes).toEqual([]);
+      expect(yield* queued).toEqual([]);
+      expect((yield* eventAt('acc-1', 'cal-1', 'evt-a'))?.syncStatus).toBe('synced');
+      expect(yield* taskAt('acc-1', 'list-1', created.id)).toBeUndefined();
+    }).pipe(
+      noYield,
+      Effect.provide(testLayer(appleFake(), remindersFake().client, { calendar, tasks })),
+    );
+  });
+
+  it.effect('task → event: Google has no event at the copy’s id, so the task stays', () => {
+    const deletes: Array<string> = [];
+    const calendar: GoogleCalendarClientShape = {
+      ...inertGoogle,
+      getEvent: () => Effect.fail(NotFoundError.make({ resource: 'event' })),
+      insertEvent: () => Effect.fail(duplicate()),
+    };
+    const tasks: GoogleTasksClientShape = {
+      ...inertTasks,
+      deleteTask: ({ taskId }) => Effect.sync(() => deletes.push(taskId)),
+    };
+    return Effect.gen(function* () {
+      yield* seed;
+      const created = yield* toEvent(
+        ['acc-1', 'list-1', 't1'],
+        eventDraft('acc-1', 'cal-1', { title: 'Pay rent' }),
+      );
+      yield* drainTwice;
+      expect(deletes).toEqual([]);
+      expect(yield* queued).toEqual([]);
+      expect((yield* taskAt('acc-1', 'list-1', 't1'))?.title).toBe('Pay rent');
+      expect(yield* eventAt('acc-1', 'cal-1', created.id)).toBeNull();
+    }).pipe(
+      noYield,
+      Effect.provide(testLayer(appleFake(), remindersFake().client, { calendar, tasks })),
+    );
   });
 });

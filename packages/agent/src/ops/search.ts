@@ -75,7 +75,8 @@ export const search = (directory: Directory, input: ToolInput<'search'>) =>
     // series is looked for up to that end, so a first day past it would
     // answer without any repeating event: refused too.
     const zone = engineZoneId(timeZone);
-    const windowEnd = searchWindow(yield* Clock.currentTimeMillis, zone).endUtc;
+    const now = yield* Clock.currentTimeMillis;
+    const windowEnd = searchWindow(now, zone).endUtc;
     for (const day of [input.fromDate, input.toDate]) {
       if (
         day !== undefined &&

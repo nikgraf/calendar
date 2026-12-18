@@ -27,7 +27,7 @@ import {
   type PlaceCandidate,
   Temporal,
 } from '@calendar/core';
-import { Effect } from 'effect';
+import { Cache, Effect } from 'effect';
 import { useEffect, useRef, useState } from 'react';
 import {
   changedDraftFields,
@@ -893,8 +893,12 @@ export const refineThread = (
   if (
     drafts.every((draft, index) => {
       const change = changed.get(draft.id);
+      // `drafts` maps `state.drafts`, so the draft it was is always there.
+      const was = state.drafts[index];
       return (
-        change === undefined || leftAlone(state.drafts[index]!, draft, change, dated.has(draft.id))
+        change === undefined ||
+        was === undefined ||
+        leftAlone(was, draft, change, dated.has(draft.id))
       );
     })
   ) {
@@ -918,11 +922,13 @@ export const refineThread = (
     };
   }
   // The drafts whose item the turn left another, or dated: the ones its words are said to.
-  const moved = drafts.flatMap((draft, index) =>
-    dated.has(draft.id) || changedDraftFields(state.drafts[index]!.item, draft.item).length > 0
+  const moved = drafts.flatMap((draft, index) => {
+    const was = state.drafts[index];
+    return dated.has(draft.id) ||
+      (was !== undefined && changedDraftFields(was.item, draft.item).length > 0)
       ? [draft.id]
-      : [],
-  );
+      : [];
+  });
   const focusedChange = focused ? changed.get(focused.id) : undefined;
   const fieldsSaid = focused && focusedAfter ? confirmedTimes(focused, focusedAfter) : '';
   const said =
@@ -1076,9 +1082,22 @@ export const isAtSlot = (item: QuickAddItem, slot: FreeSlot): boolean =>
   item.prefill.startTime === slot.startTime &&
   item.prefill.endTime === slot.endTime;
 
-/** A prefill field by field: the two kinds share no keys but the ones compared. */
-const fields = (item: QuickAddItem): Record<string, unknown> =>
-  item.prefill as unknown as Record<string, unknown>;
+/** `fresh` with every field `before` and `after` differ in taken from `after`. */
+const mergeFields = <T extends object>(fresh: T, before: T, after: T): T => {
+  const isField = (key: string): key is Extract<keyof T, string> => key in before || key in after;
+  const merged = { ...fresh };
+  for (const field of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (isField(field) && JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
+      const value = after[field];
+      if (value === undefined) {
+        delete merged[field];
+      } else {
+        merged[field] = value;
+      }
+    }
+  }
+  return merged;
+};
 
 /**
  * A turn's result folded into the form as it is now, not as it was when
@@ -1090,23 +1109,13 @@ export const mergeRefinement = (
   before: QuickAddItem,
   after: QuickAddItem,
 ): QuickAddItem => {
-  if (fresh.kind !== before.kind || before.kind !== after.kind) {
-    return after;
+  if (fresh.kind === 'event' && before.kind === 'event' && after.kind === 'event') {
+    return { kind: 'event', prefill: mergeFields(fresh.prefill, before.prefill, after.prefill) };
   }
-  const changed = (field: string): boolean =>
-    JSON.stringify(fields(before)[field]) !== JSON.stringify(fields(after)[field]);
-  const merged: Record<string, unknown> = { ...fields(fresh) };
-  for (const field of new Set([...Object.keys(fields(before)), ...Object.keys(fields(after))])) {
-    if (changed(field)) {
-      const value = fields(after)[field];
-      if (value === undefined) {
-        delete merged[field];
-      } else {
-        merged[field] = value;
-      }
-    }
+  if (fresh.kind === 'task' && before.kind === 'task' && after.kind === 'task') {
+    return { kind: 'task', prefill: mergeFields(fresh.prefill, before.prefill, after.prefill) };
   }
-  return { kind: after.kind, prefill: merged } as unknown as QuickAddItem;
+  return after;
 };
 
 /** What the form holds of the draft it shows at one moment: its item and extras. */
@@ -1169,11 +1178,11 @@ export const landRefinement = (
   },
 ): DraftThreadState => {
   const index = state.drafts.findIndex((draft) => draft.id === targetId);
-  if (submitted === undefined || fresh === undefined || index === -1) {
+  const base = fresh === undefined || index === -1 ? undefined : foldShown(state, fresh);
+  const current = base?.drafts[index]?.item;
+  if (submitted === undefined || base === undefined || current === undefined) {
     return refineThread(state, utterance, changes, id);
   }
-  const base = foldShown(state, fresh);
-  const current = base.drafts[index]!.item;
   return refineThread(
     base,
     utterance,
@@ -1223,7 +1232,10 @@ export const landPlacement = (
     return state;
   }
   const based = fresh === undefined ? state : foldShown(state, fresh);
-  const draft = based.drafts[index]!;
+  const draft = based.drafts[index];
+  if (draft === undefined) {
+    return state;
+  }
   return refineThread(
     based,
     utterance,
@@ -1286,13 +1298,14 @@ export const threadLine = (state: DraftThreadState): ReadonlyArray<StepLine> => 
     { drafts: state.drafts, focused: state.focused },
     ...state.ahead.map((gone) => gone.after),
   ];
-  return [...state.steps, ...state.ahead.map((gone) => gone.step)].map((step, at) => ({
-    after: moments[at + 1]!,
-    before: moments[at]!,
-    dimmed: at >= state.steps.length,
-    position: at + 1,
-    step,
-  }));
+  // One more moment than steps: each step stands between two.
+  return [...state.steps, ...state.ahead.map((gone) => gone.step)].flatMap((step, at) => {
+    const before = moments[at];
+    const after = moments[at + 1];
+    return before === undefined || after === undefined
+      ? []
+      : [{ after, before, dimmed: at >= state.steps.length, position: at + 1, step }];
+  });
 };
 
 /**
@@ -1307,7 +1320,10 @@ export const stepTo = (state: DraftThreadState, position: number): DraftThreadSt
   if (position === state.steps.length || position < 0 || position > line.length) {
     return state;
   }
-  const shown = position === 0 ? line[0]!.before : line[position - 1]!.after;
+  const shown = position === 0 ? line[0]?.before : line[position - 1]?.after;
+  if (shown === undefined) {
+    return state;
+  }
   return {
     ahead: line.slice(position).map(({ after, step }) => ({ after, step })),
     drafts: shown.drafts,
@@ -1524,7 +1540,7 @@ export const reseedRule = (
   recurrence: EventEditorPrefill['recurrence'],
 ): DraftThreadState => {
   const base = (state.history[0] ?? state).drafts[0];
-  if (base === undefined || base.item.kind !== 'event') {
+  if (base?.item.kind !== 'event') {
     return state;
   }
   const opened = recurrenceKey(base.item.prefill.recurrence);
@@ -1698,7 +1714,7 @@ export type Refuse = (
   after: QuickAddItem,
   guests: boolean,
   reminders: ReminderChange | undefined,
-  container?: ContainerChange | undefined,
+  container?: ContainerChange,
 ) => string | undefined;
 
 /** What a phrase is said with. */
@@ -1745,9 +1761,7 @@ const NO_PLACE: PlaceChange = { candidates: [], text: '' };
  * summary lists only what the words changed.
  */
 /** The popup notifications a draft holds, in minutes before; none while it keeps the calendar's default. */
-const popupMinutesOf = (
-  reminders: EventReminders | undefined,
-): ReadonlyArray<number> | undefined =>
+const popupMinutesOf = (reminders: EventReminders | undefined): ReadonlyArray<number> | undefined =>
   reminders === undefined || reminders.useDefault
     ? undefined
     : reminders.overrides
@@ -1765,7 +1779,7 @@ const popupMinutesOf = (
 export const turnDraftOf = (
   draft: Draft,
   prefill: QuickAddPrefill,
-  defaults?: ReadonlyArray<number> | undefined,
+  defaults?: ReadonlyArray<number>,
 ): TurnDraft => {
   const task = draft.item.kind === 'task';
   const notes = task ? draft.extras?.taskNotes : draft.extras?.description;
@@ -1785,6 +1799,56 @@ export const turnDraftOf = (
     reminders,
   };
 };
+
+/**
+ * Whom a turn invited or took off, as guests: each invited name looked
+ * up in the contacts, the draft's guests (`onList`) never offered again.
+ */
+const guestsOf = (
+  backend: BackendClient,
+  invite: ReadonlyArray<string> | undefined,
+  uninvite: ReadonlyArray<string> | undefined,
+  onList: ReadonlyArray<AttendeeInput> = [],
+): Effect.Effect<GuestChange | undefined> =>
+  Effect.gen(function* () {
+    if ((invite ?? []).length === 0 && (uninvite ?? []).length === 0) {
+      return undefined;
+    }
+    const found = yield* resolveInvitees(
+      invite ?? [],
+      (name) => backend.contactsNamed({ name }),
+      onList,
+    );
+    return { ...found, invited: invite ?? [], remove: uninvite ?? [] };
+  });
+
+/**
+ * What a turn's location text could mean: its candidates, past places
+ * first (`placeCandidates`). None for no text; a failed or overlong
+ * lookup is none found — the text stays as said, and the draft's
+ * title and times never wait on a search (the handler bounds MapKit
+ * itself; this bounds the call as a whole). A dictated turn's text
+ * goes with the other readings of its words (`heard`), asked beside the
+ * text and offered after a place it took, never taken unasked.
+ */
+const placesOf = (
+  backend: BackendClient,
+  location: string | undefined,
+  heard: Heard | undefined,
+): Effect.Effect<PlaceChange | undefined> =>
+  Effect.gen(function* () {
+    if (location === undefined || location.trim() === '') {
+      return undefined;
+    }
+    const alternatives = heard === undefined ? [] : readingsFor(heard, location);
+    const candidates = yield* backend
+      .placeCandidates({ ...(alternatives.length > 0 ? { alternatives } : {}), location })
+      .pipe(
+        Effect.timeout(PLACE_LOOKUP_TIMEOUT),
+        Effect.orElseSucceed((): ReadonlyArray<PlaceCandidate> => []),
+      );
+    return { candidates, text: location };
+  });
 
 export const useDraftThread = ({
   backend,
@@ -1883,54 +1947,6 @@ export const useDraftThread = ({
     },
     [],
   );
-
-  /**
-   * Whom a turn invited or took off, as guests: each invited name looked
-   * up in the contacts, the draft's guests (`onList`) never offered again.
-   */
-  const guestsOf = async (
-    invite: ReadonlyArray<string> | undefined,
-    uninvite: ReadonlyArray<string> | undefined,
-    onList: ReadonlyArray<AttendeeInput> = [],
-  ): Promise<GuestChange | undefined> => {
-    if ((invite ?? []).length === 0 && (uninvite ?? []).length === 0) {
-      return undefined;
-    }
-    const found = await resolveInvitees(
-      invite ?? [],
-      (name) => Effect.runPromise(backend.contactsNamed({ name })),
-      onList,
-    );
-    return { ...found, invited: invite ?? [], remove: uninvite ?? [] };
-  };
-
-  /**
-   * What a turn's location text could mean: its candidates, past places
-   * first (`placeCandidates`). None for no text; a failed or overlong
-   * lookup is none found — the text stays as said, and the draft's
-   * title and times never wait on a search (the handler bounds MapKit
-   * itself; this bounds the call as a whole). A dictated turn's text
-   * goes with the other readings of its words (`heard`), asked beside the
-   * text and offered after a place it took, never taken unasked.
-   */
-  const placesOf = async (
-    location: string | undefined,
-    heard: Heard | undefined,
-  ): Promise<PlaceChange | undefined> => {
-    if (location === undefined || location.trim() === '') {
-      return undefined;
-    }
-    const alternatives = heard === undefined ? [] : readingsFor(heard, location);
-    const candidates = await Effect.runPromise(
-      backend
-        .placeCandidates({ ...(alternatives.length > 0 ? { alternatives } : {}), location })
-        .pipe(
-          Effect.timeout(PLACE_LOOKUP_TIMEOUT),
-          Effect.orElseSucceed((): ReadonlyArray<PlaceCandidate> => []),
-        ),
-    );
-    return { candidates, text: location };
-  };
 
   /** The names every turn's prompt lists: the calendars and lists there are to choose from. */
   const names = () => (containers === undefined ? {} : containerNames(containers));
@@ -2085,67 +2101,73 @@ export const useDraftThread = ({
       }
       // One lookup per place text in a turn: "both at Figlmüller" for two
       // drafts asks MapKit once (it throttles searches).
-      const lookups = new Map<string, Promise<PlaceChange | undefined>>();
-      const placesOnce = (location: string | undefined): Promise<PlaceChange | undefined> => {
-        const key = location ?? '';
-        const known = lookups.get(key);
-        if (known !== undefined) {
-          return known;
-        }
-        const looked = placesOf(location, heard);
-        lookups.set(key, looked);
-        return looked;
-      };
-      // Guests for the events among the drafts: a to-do has none.
-      const changes = await Promise.all(
-        results.flatMap(({ draft, result }) =>
-          result?.kind === 'parsed'
-            ? [
-                (async (): Promise<DraftChange> => {
-                  const isEvent = draft.item.kind === 'event';
-                  // A place the turn set anew is looked up; one it left alone
-                  // (or only re-spelled) is not; one it took away clears the
-                  // choice with it.
-                  const before = isEvent ? draft.item.prefill.location : undefined;
-                  const after = result.prefill.location;
-                  const moved =
-                    isEvent &&
-                    normalizeLocationKey(after ?? '') !== normalizeLocationKey(before ?? '');
-                  const [guests, placeFound] = await Promise.all([
-                    isEvent
-                      ? guestsOf(result.invite, result.uninvite, draft.extras?.attendees)
-                      : undefined,
-                    moved ? placesOnce(after).then((found) => found ?? NO_PLACE) : undefined,
-                  ]);
-                  // The log keeps the first draft's: words said to several find the same.
-                  if (notes && notes.place === undefined && notes.invited === undefined) {
-                    notes.invited = sessionInvitees(guests);
-                    notes.place = sessionPlace(placeFound);
-                    notes.uninvited = guests?.remove;
-                  }
-                  const container = containerChange(
-                    result,
-                    draft.item.kind,
-                    containers,
-                    containerOf(draft),
-                  );
-                  return {
-                    ...(container ? { container } : {}),
-                    ...(guests ? { guests } : {}),
-                    id: draft.id,
-                    item: convertQuickAddItem(
-                      { kind: 'event', prefill: result.prefill },
-                      draft.item.kind,
-                    ),
-                    ...(result.notes ? { notes: result.notes } : {}),
-                    ...(placeFound ? { place: placeFound } : {}),
-                    ...(result.reminders ? { reminders: result.reminders } : {}),
-                    ...(result.saidDay ? { saidDay: true } : {}),
-                  };
-                })(),
-              ]
-            : [],
-        ),
+      const changes: ReadonlyArray<DraftChange> = await Effect.runPromise(
+        Effect.gen(function* () {
+          const places = yield* Cache.make({
+            capacity: Math.max(1, results.length),
+            lookup: (location: string) =>
+              placesOf(backend, location, heard).pipe(Effect.map((found) => found ?? NO_PLACE)),
+          });
+          return yield* Effect.all(
+            results.flatMap(({ draft, result }) =>
+              result?.kind === 'parsed'
+                ? [
+                    Effect.gen(function* () {
+                      const isEvent = draft.item.kind === 'event';
+                      // A place the turn set anew is looked up; one it left alone
+                      // (or only re-spelled) is not; one it took away clears the
+                      // choice with it.
+                      const before = isEvent ? draft.item.prefill.location : undefined;
+                      const after = result.prefill.location;
+                      const moved =
+                        isEvent &&
+                        normalizeLocationKey(after ?? '') !== normalizeLocationKey(before ?? '');
+                      const [guests, placeFound] = yield* Effect.all(
+                        [
+                          isEvent
+                            ? guestsOf(
+                                backend,
+                                result.invite,
+                                result.uninvite,
+                                draft.extras?.attendees,
+                              )
+                            : Effect.undefined,
+                          moved ? Cache.get(places, after ?? '') : Effect.undefined,
+                        ],
+                        { concurrency: 'unbounded' },
+                      );
+                      // The log keeps the first draft's: words said to several find the same.
+                      if (notes && notes.place === undefined && notes.invited === undefined) {
+                        notes.invited = sessionInvitees(guests);
+                        notes.place = sessionPlace(placeFound);
+                        notes.uninvited = guests?.remove;
+                      }
+                      const container = containerChange(
+                        result,
+                        draft.item.kind,
+                        containers,
+                        containerOf(draft),
+                      );
+                      return {
+                        ...(container ? { container } : {}),
+                        ...(guests ? { guests } : {}),
+                        id: draft.id,
+                        item: convertQuickAddItem(
+                          { kind: 'event', prefill: result.prefill },
+                          draft.item.kind,
+                        ),
+                        ...(result.notes ? { notes: result.notes } : {}),
+                        ...(placeFound ? { place: placeFound } : {}),
+                        ...(result.reminders ? { reminders: result.reminders } : {}),
+                        ...(result.saidDay ? { saidDay: true } : {}),
+                      };
+                    }),
+                  ]
+                : [],
+            ),
+            { concurrency: 'unbounded' },
+          );
+        }),
       );
       if (mine !== request.current) {
         return undefined;
@@ -2387,10 +2409,15 @@ export const useDraftThread = ({
     }
     const [guests, placeFound] =
       result.kind === 'parsed'
-        ? await Promise.all([
-            guestsOf(result.invite, undefined),
-            placesOf(result.prefill.location, heard),
-          ])
+        ? await Effect.runPromise(
+            Effect.all(
+              [
+                guestsOf(backend, result.invite, undefined),
+                placesOf(backend, result.prefill.location, heard),
+              ],
+              { concurrency: 'unbounded' },
+            ),
+          )
         : [undefined, undefined];
     if (mine !== request.current) {
       return undefined;

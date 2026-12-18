@@ -26,13 +26,13 @@ import {
   searchQueryOfKey,
   Temporal,
 } from '@calendar/core';
-import { Cause, Context, Effect, Exit, Layer } from 'effect';
+import { Cause, Context, Effect, Exit, Layer, Schema } from 'effect';
 import { Atom, AsyncResult, AtomRegistry, Reactivity } from 'effect/reactivity';
 import { lookUpEvent } from './notificationTarget.ts';
 
 /** The BackendClient as a service, so atom effects can yield it. */
 export class AppBackend extends Context.Service<AppBackend, BackendClient>()(
-  'app-state/AppBackend',
+  '@calendar/app-state/atoms/AppBackend',
 ) {}
 
 export const rangeKey = (rangeStartUtc: number, rangeEndUtc: number): string =>
@@ -45,6 +45,11 @@ export const rangeKey = (rangeStartUtc: number, rangeEndUtc: number): string =>
  */
 export const currentEventKey = (event: EventRecord): string =>
   JSON.stringify(eventNotificationTarget(event));
+
+/** `useCurrentTask`'s atom key: where the task is, as JSON. */
+const CurrentTaskKey = Schema.fromJsonString(
+  Schema.Struct({ accountId: Schema.String, listId: Schema.String, taskId: Schema.String }),
+);
 
 /** Atom key for a search: the zone first (zone ids never hold a '|'), then the query's key. */
 export const searchKey = (query: SearchQuery, timeZone: string): string =>
@@ -110,6 +115,8 @@ export interface BackendAtoms {
   readonly eventById: ReturnType<typeof buildAtoms>['eventById'];
   readonly eventNotificationSettings: ReturnType<typeof buildAtoms>['eventNotificationSettings'];
   readonly eventsInRange: ReturnType<typeof buildAtoms>['eventsInRange'];
+  /** The invitations awaiting a reply on shown calendars, soonest first. */
+  readonly invitations: ReturnType<typeof buildAtoms>['invitations'];
   readonly locationGeo: ReturnType<typeof buildAtoms>['locationGeo'];
   readonly mapSnapshot: ReturnType<typeof buildAtoms>['mapSnapshot'];
   readonly mirrors: ReturnType<typeof buildAtoms>['mirrors'];
@@ -291,6 +298,21 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
       }),
     )
     .pipe(reactive([ACCOUNTS_KEY, EVENTS_KEY, SYNC_STATE_KEY]));
+
+  // Keyed by the primary zone (an all-day invitation is over at its day's
+  // end there). EVENTS_KEY covers answers, arrivals and a calendar shown
+  // or hidden (the repo invalidates it for those too); ACCOUNTS_KEY a
+  // sign-in.
+  const invitations = boundedAtomCache((timeZone) =>
+    runtime
+      .atom(
+        Effect.gen(function* () {
+          const backend = yield* AppBackend;
+          return yield* backend.getInvitations({ timeZone });
+        }),
+      )
+      .pipe(reactive([ACCOUNTS_KEY, EVENTS_KEY])),
+  );
 
   const pendingOps = runtime
     .atom(
@@ -570,7 +592,10 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
       .atom(
         Effect.gen(function* () {
           const backend = yield* AppBackend;
-          const target = parseNotificationTarget(JSON.parse(key));
+          const parsed = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
+            key,
+          ).pipe(Effect.orDie);
+          const target = parseNotificationTarget(parsed);
           return target?.kind === 'event' ? yield* lookUpEvent(backend, target) : null;
         }),
       )
@@ -583,11 +608,9 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
       .atom(
         Effect.gen(function* () {
           const backend = yield* AppBackend;
-          const { accountId, listId, taskId } = JSON.parse(key) as {
-            accountId: string;
-            listId: string;
-            taskId: string;
-          };
+          const { accountId, listId, taskId } = yield* Schema.decodeEffect(CurrentTaskKey)(
+            key,
+          ).pipe(Effect.orDie);
           return yield* backend.getTask({ accountId, listId, taskId });
         }),
       )
@@ -629,11 +652,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
     mutation(name, MUTATION_REACTIVITY[name]);
 
   /** The runtime's own Reactivity — the bridge target for backend keys. */
-  const reactivityAccessor = runtime.atom(
-    Effect.gen(function* () {
-      return yield* Reactivity.Reactivity;
-    }),
-  );
+  const reactivityAccessor = runtime.atom(Reactivity.Reactivity);
 
   const bindInvalidations = (
     registry: AtomRegistry.AtomRegistry,
@@ -666,6 +685,7 @@ const buildAtoms = (client: BackendClient, deviceZone: Atom.Atom<string>) => {
     eventById,
     eventNotificationSettings,
     eventsInRange,
+    invitations,
     locationGeo,
     mapSnapshot,
     mirrors,
@@ -735,9 +755,7 @@ export const runMutation = async <M extends MutationName>(
 ): Promise<BackendSuccess<M>> => {
   const atom = atoms.mutationCall(name);
   registry.set(atom, payload);
-  const result: Effect.Effect<BackendSuccess<M>, unknown> = AtomRegistry.getResult(registry, atom, {
-    suspendOnWaiting: true,
-  });
+  const result = AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true });
   const exit = await Effect.runPromiseExit(result);
   if (Exit.isSuccess(exit)) {
     return exit.value;

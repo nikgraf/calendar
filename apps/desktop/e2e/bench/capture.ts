@@ -4,10 +4,12 @@ import {
   addHour,
   buildTunedCapturePrompt,
   CAPTURE_TEXT_MARKER,
+  capturePieces,
+  MAX_CAPTURE_CHARS,
   prepareCaptureText,
   type QuickAddPrefill,
   TUNED_CAPTURE_TEXT_CHARS,
-  tunedCaptureDrafts,
+  tunedPiecesDrafts,
 } from '@calendar/ai';
 import { searchWords, Temporal } from '@calendar/core';
 import { Schema } from 'effect';
@@ -184,14 +186,8 @@ export interface CaptureAsk {
   readonly text: string;
 }
 
-/**
- * A case as the app asks it: the text prepared as the app prepares it
- * (`TUNED_CAPTURE_TEXT_CHARS`), in the prompt of the pipeline, without a
- * schema.
- */
-export const captureAsk = (pipeline: CapturePipeline, captureCase: CaptureCase): CaptureAsk => {
-  const { text } = prepareCaptureText(captureCase.text, TUNED_CAPTURE_TEXT_CHARS);
-  const asked = { referenceDate: captureCase.today, text };
+const askOf = (pipeline: CapturePipeline, referenceDate: string, text: string): CaptureAsk => {
+  const asked = { referenceDate, text };
   return {
     jsonSchema: undefined,
     prompt: pipeline === 'tuned' ? buildTunedCapturePrompt(asked) : buildCaptureLabelPrompt(asked),
@@ -200,15 +196,41 @@ export const captureAsk = (pipeline: CapturePipeline, captureCase: CaptureCase):
 };
 
 /**
- * A model's answer as the app makes drafts of it; undefined for an answer
- * that is no reading. The teacher writes whole dates, which the same
- * reader takes as they are.
+ * A case as the app asks it: the text prepared as the app prepares it
+ * (`MAX_CAPTURE_CHARS`) and cut into the pieces it reads one at a time
+ * (`capturePieces`), each in the prompt of the pipeline, without a
+ * schema.
+ */
+export const captureAsks = (
+  pipeline: CapturePipeline,
+  captureCase: CaptureCase,
+): ReadonlyArray<CaptureAsk> => {
+  const { text } = prepareCaptureText(captureCase.text, MAX_CAPTURE_CHARS);
+  return capturePieces(text).map((piece) => askOf(pipeline, captureCase.today, piece));
+};
+
+/**
+ * A case asked in one prompt, its text cut at what one prompt holds
+ * (`TUNED_CAPTURE_TEXT_CHARS`): the image bench's, whose texts are what
+ * Vision reads off a poster, short enough for one.
+ */
+export const captureAsk = (pipeline: CapturePipeline, captureCase: CaptureCase): CaptureAsk =>
+  askOf(
+    pipeline,
+    captureCase.today,
+    prepareCaptureText(captureCase.text, TUNED_CAPTURE_TEXT_CHARS).text,
+  );
+
+/**
+ * A model's answers, one a piece, as the app makes drafts of them;
+ * undefined where no piece was read. The teacher writes whole dates,
+ * which the same reader takes as they are.
  */
 export const captureDrafts = (
-  answer: unknown,
-  { referenceDate, text, timeZone }: { referenceDate: string; text: string; timeZone: string },
+  readings: ReadonlyArray<{ readonly answer: unknown; readonly text: string }>,
+  { referenceDate, timeZone }: { referenceDate: string; timeZone: string },
 ): ReadonlyArray<QuickAddPrefill> | undefined =>
-  tunedCaptureDrafts(answer, { referenceDate, sourceText: text, timeZone });
+  tunedPiecesDrafts(readings, { referenceDate, timeZone });
 
 /** The parts an expected event is scored on, in the order a report lists them. */
 export const CAPTURE_FIELDS = ['found', 'title', 'day', 'lastDay', 'times', 'place'] as const;
@@ -381,13 +403,15 @@ export const caseRight = (check: CaptureCheck): boolean =>
   !check.unread && check.madeUp.length === 0 && check.events.every((e) => e.failed.length === 0);
 
 export interface CaptureCaseReport extends CaptureCheck {
-  /** The model's answer as it came. */
+  /** The model's answer as it came: to the first piece, where the text was read in pieces. */
   readonly answer: unknown;
   readonly blind: boolean;
   readonly error?: string | undefined;
   readonly id: string;
   readonly lang: string;
   readonly ms: number;
+  /** The later pieces' prompts and answers, where the text was read in pieces (`capturePieces`). */
+  readonly pieces?: ReadonlyArray<{ readonly answer: unknown; readonly prompt: string }>;
   readonly prompt: string;
   readonly tags: ReadonlyArray<string>;
   /** The case's text, to tell a rescored case that was rewritten. */
@@ -438,6 +462,10 @@ export const scoreCapture = (cases: ReadonlyArray<CaptureCaseReport>): CaptureSc
   };
 };
 
+/** The text a prompt gave the model, as the prompt ends with it: the budget was the run's. */
+const promptText = (prompt: string): string =>
+  prompt.slice(prompt.indexOf(CAPTURE_TEXT_MARKER) + CAPTURE_TEXT_MARKER.length);
+
 /**
  * A report scored again by the cases and the code as they are now: the
  * answers it holds, read on each case's day (a report of the old prompt:
@@ -461,14 +489,12 @@ export const rescoreCapture = (
     const drafts =
       before.pipeline === 'current'
         ? storedDrafts(old)
-        : captureDrafts(old.answer, {
-            referenceDate: now.today,
-            // The text the model was given, as its prompt ends with it: the budget was the run's.
-            text: old.prompt.slice(
-              old.prompt.indexOf(CAPTURE_TEXT_MARKER) + CAPTURE_TEXT_MARKER.length,
+        : captureDrafts(
+            [{ answer: old.answer, prompt: old.prompt }, ...(old.pieces ?? [])].map(
+              ({ answer, prompt }) => ({ answer, text: promptText(prompt) }),
             ),
-            timeZone: before.timeZone,
-          });
+            { referenceDate: now.today, timeZone: before.timeZone },
+          );
     kept.push({ ...old, ...checkCapture(now.events, drafts), blind: now.blind, tags: now.tags });
   }
   return {

@@ -18,7 +18,7 @@ export const PlaceSuggestion = Schema.Struct({
    * Where the place is, on a row the search found: picking it needs no
    * second lookup. A completer row has none and resolves on a pick.
    */
-  coordinates: Schema.optional(Schema.Struct({ lat: Schema.Number, lng: Schema.Number })),
+  coordinates: Schema.optional(Schema.Struct({ lat: Schema.Finite, lng: Schema.Finite })),
   subtitle: Schema.optional(Schema.String),
   title: Schema.String,
 });
@@ -64,7 +64,7 @@ export const geoMatches = (
 export const withConsistentGeo = (record: EventRecord): EventRecord =>
   record.geo === undefined || geoMatches(record.geo, record.location)
     ? record
-    : new EventRecord({ ...record, geo: undefined });
+    : EventRecord.make({ ...record, geo: undefined });
 
 /** Keys in Google's extendedProperties.private (each ≤ 44 chars). */
 export const GEO_PROPERTY_KEYS = {
@@ -139,7 +139,7 @@ export const decodeGeoProperties = (
     return undefined;
   }
   const name = properties?.[GEO_PROPERTY_KEYS.name];
-  const geo = new GeoLocation({ lat, lng, name: name || undefined, source });
+  const geo = GeoLocation.make({ lat, lng, name: name || undefined, source });
   return geoMatches(geo, location) ? geo : undefined;
 };
 

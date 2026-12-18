@@ -12,9 +12,9 @@ const event = (
   status: EventRecord['status'] = 'confirmed',
   more: Partial<EventRecord> = {},
 ): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
-    attendees: attendees.map((guest) => new Attendee({ responseStatus: 'accepted', ...guest })),
+    attendees: attendees.map((guest) => Attendee.make({ responseStatus: 'accepted', ...guest })),
     calendarId: 'cal',
     endUtc: startUtc + 3_600_000,
     etag: null,
@@ -212,13 +212,13 @@ describe('withPeopleMet', () => {
   it('adds the people met whom no address book holds, and names the unnamed', () => {
     const merged = withPeopleMet(
       [
-        new Contact({
+        Contact.make({
           email: 'gil@example.com',
           id: 'google:gil',
           isOtherContact: true,
           source: 'google',
         }),
-        new Contact({
+        Contact.make({
           displayName: 'Hana',
           email: 'hana@example.com',
           id: 'device:hana',
@@ -229,20 +229,20 @@ describe('withPeopleMet', () => {
     );
     expect(merged).toEqual([
       // An unnamed contact takes the name the events give; a named one keeps its own.
-      new Contact({
+      Contact.make({
         displayName: 'Gil Named',
         email: 'gil@example.com',
         id: 'google:gil',
         isOtherContact: true,
         source: 'google',
       }),
-      new Contact({
+      Contact.make({
         displayName: 'Hana',
         email: 'hana@example.com',
         id: 'device:hana',
         source: 'device',
       }),
-      new Contact({
+      Contact.make({
         displayName: 'Fran Guest',
         email: 'fran@example.com',
         id: 'calendar:fran@example.com',
@@ -254,8 +254,8 @@ describe('withPeopleMet', () => {
   it("never names an address another address book names: the user's own name stays", () => {
     const merged = withPeopleMet(
       [
-        new Contact({ email: 'gil@example.com', id: 'google:gil', source: 'google' }),
-        new Contact({
+        Contact.make({ email: 'gil@example.com', id: 'google:gil', source: 'google' }),
+        Contact.make({
           displayName: 'Gilbert',
           email: 'Gil@example.com',
           id: 'device:gil',

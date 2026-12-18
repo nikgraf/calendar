@@ -6,7 +6,7 @@ import {
   Temporal,
   type BackendClient,
 } from '@calendar/core';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { findSlotsFor, makeFindSlots } from './findTimePipeline.ts';
 
@@ -31,6 +31,11 @@ const model = (parse: unknown): LanguageModel => ({
 // Only getEventsInRange and listAccounts are consulted; the rest of the
 // client is irrelevant to the pipeline (the appleModelDetail precedent for
 // partial fakes).
+class DbLocked extends Schema.TaggedError<DbLocked, { readonly brand: unique symbol }>()(
+  'DbLocked',
+  {},
+) {}
+
 const backendWith = (
   getEventsInRange: BackendClient['getEventsInRange'],
   calls?: Array<{ rangeEndUtc: number; rangeStartUtc: number }>,
@@ -44,7 +49,7 @@ const backendWith = (
   }) as unknown as BackendClient;
 
 const busyEvent = (startUtc: number, endUtc: number) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'a',
     calendarId: 'c',
     endUtc,
@@ -112,7 +117,7 @@ describe('makeFindSlots (shared pipeline)', () => {
   it('maps a backend failure to a human reason, not a crash', async () => {
     const find = makeFindSlots(
       model({ durationMinutes: 60 }),
-      backendWith(() => Effect.fail(new Error('db locked')) as never),
+      backendWith(() => Effect.fail(DbLocked.make({})) as never),
       TZ,
     );
     const result = await find('an hour');
@@ -132,9 +137,11 @@ describe('findSlotsFor (the model-free half)', () => {
     const own = busyEvent(atWallClock(tomorrow, 9), atWallClock(tomorrow, 10));
     const other = busyEvent(atWallClock(tomorrow, 10), atWallClock(tomorrow, 11));
     const backend = backendWith(() => Effect.succeed([own, other]));
-    expect(await findSlotsFor(backend, constraints, TZ)).toEqual([]);
+    expect(await Effect.runPromise(findSlotsFor(backend, constraints, TZ))).toEqual([]);
     expect(
-      await findSlotsFor(backend, constraints, TZ, { exclude: (event) => event.id === own.id }),
+      await Effect.runPromise(
+        findSlotsFor(backend, constraints, TZ, { exclude: (event) => event.id === own.id }),
+      ),
     ).toEqual([{ date: tomorrow.toString(), endTime: '10:00', startTime: '09:00' }]);
   });
 
@@ -147,15 +154,17 @@ describe('findSlotsFor (the model-free half)', () => {
       windowStartDate: tomorrow.toString(),
     };
     // The guest list does not mark the user's entry: only the account's email finds it.
-    const declined = new EventRecord({
+    const declined = EventRecord.make({
       ...busyEvent(atWallClock(tomorrow, 9), atWallClock(tomorrow, 10)),
-      attendees: [new Attendee({ email: 'ME@example.com', responseStatus: 'declined' })],
+      attendees: [Attendee.make({ email: 'ME@example.com', responseStatus: 'declined' })],
     });
     expect(
-      await findSlotsFor(
-        backendWith(() => Effect.succeed([declined])),
-        constraints,
-        TZ,
+      await Effect.runPromise(
+        findSlotsFor(
+          backendWith(() => Effect.succeed([declined])),
+          constraints,
+          TZ,
+        ),
       ),
     ).toEqual([{ date: tomorrow.toString(), endTime: '10:00', startTime: '09:00' }]);
   });

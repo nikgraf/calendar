@@ -103,10 +103,10 @@ export const useInviteeField = ({
 
   /** Backspace on an empty input removes the last removable chip. */
   const removeLast = (): boolean => {
-    if (text !== '' || attendees.length === 0) {
+    const last = attendees.at(-1);
+    if (text !== '' || last === undefined) {
       return false;
     }
-    const last = attendees.at(-1)!;
     if (isProtected?.(last.email)) {
       return false;
     }

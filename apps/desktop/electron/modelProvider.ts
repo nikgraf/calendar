@@ -1,10 +1,18 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BrowserWindow, safeStorage } from 'electron';
+import { isRecord } from '@calendar/core';
+import { feed } from './host.ts';
+import type {
+  ModelProviderKind,
+  ModelProviderView,
+  EndpointProbe,
+  ProviderStatusReply,
+} from '../hostRpcs.ts';
+import { safeStorage } from 'electron';
 import { ollamaChatRequest, openAiChatRequest, servedAnswer } from './servedRequest.ts';
 
 /**
- * Which model answers the renderer's `model:generate`: Apple's on-device
+ * Which model answers the renderer's `modelGenerate`: Apple's on-device
  * Foundation Models through the Swift helper (the default, nothing to
  * configure), or a model served over HTTP on this Mac — Ollama's own API
  * with its preset, or any OpenAI-compatible endpoint (LM Studio,
@@ -19,7 +27,7 @@ import { ollamaChatRequest, openAiChatRequest, servedAnswer } from './servedRequ
  * microphone.
  */
 
-export type ModelProviderKind = 'apple' | 'ollama' | 'openai';
+export const providerChanges = feed<ModelProviderView>();
 
 export interface ModelProviderSettings {
   /** The server's base URL; for an OpenAI-compatible one, up to and including `/v1`. */
@@ -27,30 +35,6 @@ export interface ModelProviderSettings {
   readonly kind: ModelProviderKind;
   /** The model as the server names it ("gemma3:4b"). */
   readonly model: string;
-}
-
-/** The settings as the window sees them: whether a key is set, never the key. */
-export interface ModelProviderView extends ModelProviderSettings {
-  readonly hasApiKey: boolean;
-}
-
-/** What a probe of an endpoint found. */
-export interface EndpointProbe {
-  readonly error?: string | undefined;
-  /** The models the server lists; empty when it does not say. */
-  readonly models: ReadonlyArray<string>;
-  readonly reachable: boolean;
-  /** The server refused the API key (or wants one). */
-  readonly unauthorized?: boolean | undefined;
-}
-
-/** The status reply the renderer maps to `ModelStatus`, with who answered. */
-export interface ProviderStatusReply {
-  readonly detail?: string | undefined;
-  readonly endpoint?: string | undefined;
-  readonly model?: string | undefined;
-  readonly provider: ModelProviderKind;
-  readonly status: 'ready' | 'unavailable';
 }
 
 export const PROVIDER_DEFAULTS: Readonly<Record<ModelProviderKind, ModelProviderSettings>> = {
@@ -105,8 +89,8 @@ const validBaseUrl = (value: unknown): value is string => {
 export const initModelProvider = (userData: string): void => {
   storePath = join(userData, 'model-provider.json');
   try {
-    const parsed = JSON.parse(readFileSync(storePath, 'utf8')) as Record<string, unknown>;
-    if (isKind(parsed['kind'])) {
+    const parsed: unknown = JSON.parse(readFileSync(storePath, 'utf8'));
+    if (isRecord(parsed) && isKind(parsed['kind'])) {
       const defaults = PROVIDER_DEFAULTS[parsed['kind']];
       stored = {
         apiKey: typeof parsed['apiKey'] === 'string' ? parsed['apiKey'] : undefined,
@@ -177,11 +161,10 @@ const encryptKey = async (key: string): Promise<string> => {
   throw new Error('model provider: the keychain is not available to keep the key');
 };
 
-const applyChanges = async (changes: unknown): Promise<ModelProviderView> => {
-  if (typeof changes !== 'object' || changes === null) {
+const applyChanges = async (next: unknown): Promise<ModelProviderView> => {
+  if (!isRecord(next)) {
     throw new Error('model provider: invalid changes');
   }
-  const next = changes as Record<string, unknown>;
   let draft: StoredSettings = { ...stored };
   if ('kind' in next) {
     if (!isKind(next['kind'])) {
@@ -222,9 +205,7 @@ const applyChanges = async (changes: unknown): Promise<ModelProviderView> => {
   stored = draft;
   persist();
   const view = getModelProvider();
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send('model:providerChanged', view);
-  }
+  providerChanges.publish(view);
   return view;
 };
 
@@ -292,6 +273,15 @@ const headers = (key: string | undefined): Record<string, string> => ({
 const sameModel = (listed: string, wanted: string): boolean =>
   listed === wanted || listed === `${wanted}:latest`;
 
+/** The non-empty `field` of each entry a server listed. */
+const namesIn = (list: unknown, field: string): Array<string> =>
+  Array.isArray(list)
+    ? list.flatMap((entry) => {
+        const name = isRecord(entry) ? entry[field] : undefined;
+        return typeof name === 'string' && name ? [name] : [];
+      })
+    : [];
+
 /**
  * Asks a server what it serves. Ollama: its tag list; OpenAI-compatible:
  * `/models`, which some servers do not implement — then the server counts
@@ -308,9 +298,9 @@ export const probeEndpoint = async (
       if (!response.ok) {
         return { error: `HTTP ${String(response.status)}`, models: [], reachable: false };
       }
-      const body = (await response.json()) as { models?: Array<{ name?: string }> };
+      const body: unknown = await response.json();
       return {
-        models: (body.models ?? []).flatMap((entry) => (entry.name ? [entry.name] : [])),
+        models: namesIn(isRecord(body) ? body['models'] : undefined, 'name'),
         reachable: true,
       };
     }
@@ -336,11 +326,8 @@ export const probeEndpoint = async (
         reachable: noRoute,
       };
     }
-    const body = (await response.json()) as { data?: Array<{ id?: string }> };
-    return {
-      models: (body.data ?? []).flatMap((entry) => (entry.id ? [entry.id] : [])),
-      reachable: true,
-    };
+    const body: unknown = await response.json();
+    return { models: namesIn(isRecord(body) ? body['data'] : undefined, 'id'), reachable: true };
   } catch (error) {
     return { error: String(error), models: [], reachable: false };
   }
@@ -538,8 +525,9 @@ const ollamaGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
     if (!response.ok) {
       throw new Error(`Ollama answered HTTP ${String(response.status)}`);
     }
-    const body = (await response.json()) as { message?: { content?: unknown } };
-    return { text: contentOf(body.message?.content) };
+    const body: unknown = await response.json();
+    const message = isRecord(body) ? body['message'] : undefined;
+    return { text: contentOf(isRecord(message) ? message['content'] : undefined) };
   });
 
 /** A generation over the OpenAI shape. */
@@ -558,18 +546,18 @@ const openAiGenerate = (asked: Asked): Promise<{ readonly json: string }> =>
     if (!response.ok) {
       throw new Error(`the server answered HTTP ${String(response.status)}`);
     }
-    const body = (await response.json()) as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
-    return { text: contentOf(body.choices?.[0]?.message?.content) };
+    const body: unknown = await response.json();
+    const choices = isRecord(body) ? body['choices'] : undefined;
+    const first: unknown = Array.isArray(choices) ? choices[0] : undefined;
+    const message = isRecord(first) ? first['message'] : undefined;
+    return { text: contentOf(isRecord(message) ? message['content'] : undefined) };
   });
 
 /** A probe of settings not yet saved (the window's Test button), with the stored key if any. */
-export const testModelProvider = async (candidate: unknown): Promise<EndpointProbe> => {
-  if (typeof candidate !== 'object' || candidate === null) {
+export const testModelProvider = async (next: unknown): Promise<EndpointProbe> => {
+  if (!isRecord(next)) {
     throw new Error('model provider: invalid settings');
   }
-  const next = candidate as Record<string, unknown>;
   if (!isKind(next['kind']) || next['kind'] === 'apple' || !validBaseUrl(next['baseUrl'])) {
     throw new Error('model provider: invalid settings');
   }

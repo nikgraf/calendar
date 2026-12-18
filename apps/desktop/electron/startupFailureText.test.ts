@@ -6,7 +6,10 @@ const dir = '/Users/someone/Library/Application Support/Solunivo';
 
 describe('startupFailureText', () => {
   it('tells how to start fresh when the data is from before the schema baseline', () => {
-    const text = startupFailureText(new DatabaseMismatchError('earlier', 'refused'), dir);
+    const text = startupFailureText(
+      DatabaseMismatchError.make({ madeBy: 'earlier', message: 'refused' }),
+      dir,
+    );
     expect(text.message).toBe("Solunivo can't open the data on this Mac");
     expect(text.detail).toContain('an earlier build');
     expect(text.detail).toContain('delete calendar.db');
@@ -16,7 +19,10 @@ describe('startupFailureText', () => {
   });
 
   it('offers the latest build and a fresh start when a different build saved the data', () => {
-    const text = startupFailureText(new DatabaseMismatchError('other', 'refused'), dir);
+    const text = startupFailureText(
+      DatabaseMismatchError.make({ madeBy: 'other', message: 'refused' }),
+      dir,
+    );
     expect(text.detail).toContain('a different build');
     expect(text.detail).toContain('install the latest build');
     expect(text.detail).toContain('delete calendar.db');

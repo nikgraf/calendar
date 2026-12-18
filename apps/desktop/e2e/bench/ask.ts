@@ -115,7 +115,7 @@ export const loadAskCases = (path: string): ReadonlyArray<AskCase> => {
 };
 
 const calendar = (id: string, summary: string) =>
-  new CalendarInfo({
+  CalendarInfo.make({
     accessRole: 'owner',
     accountId: 'bench',
     colorHex: '#4285f4',
@@ -128,7 +128,7 @@ const calendar = (id: string, summary: string) =>
   });
 
 const list = (id: string, title: string) =>
-  new TaskListInfo({ accountId: 'bench', id, isVisible: true, provider: 'google', title });
+  TaskListInfo.make({ accountId: 'bench', id, isVisible: true, provider: 'google', title });
 
 /** The calendars and lists a case's question may name. */
 export const BENCH_CONTAINERS: Pick<AskContext, 'calendars' | 'taskLists'> = {

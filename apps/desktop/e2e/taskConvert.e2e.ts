@@ -17,7 +17,7 @@ const isoToday = localIsoDaysAgo(0);
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -26,7 +26,7 @@ const seed = {
       status: 'ok',
       tasksEnabled: true,
     }),
-    new Account({
+    Account.make({
       contactsEnabled: false,
       createdAt: 1,
       displayName: 'Apple Reminders',
@@ -40,21 +40,21 @@ const seed = {
   calendars: [],
   events: [],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
       provider: 'google',
       title: 'My Tasks',
     }),
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-errands',
       isVisible: true,
       provider: 'google',
       title: 'Errands',
     }),
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       colorHex: '#ff0000',
       id: 'ek-list-1',
@@ -64,7 +64,7 @@ const seed = {
     }),
   ],
   tasks: [
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       dueDate: isoToday,
       id: 'task-rent',
@@ -74,7 +74,7 @@ const seed = {
       title: 'Pay rent',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       dueDate: isoToday,
       id: 'task-groceries',
@@ -84,7 +84,7 @@ const seed = {
       title: 'Buy groceries',
       updatedAt: 1,
     }),
-    new TaskRecord({
+    TaskRecord.make({
       accountId: APPLE_REMINDERS_ACCOUNT_ID,
       alarms: [-15],
       dueDate: isoToday,
@@ -203,7 +203,7 @@ describe('Converting tasks between Google Tasks and Reminders', () => {
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'createTask' && op.taskTitle === 'Call mom')).toBe(true);
     // Date-only now: an all-day chip, no timed block.
-    expect(await cdp.locate('[title="Call mom"]')).toBeTruthy();
+    await cdp.locate('[title="Call mom"]');
     expect(await cdp.evaluate(($) => $.has('[data-testid="timed-task-ek-rem-1"]'))).toBe(false);
   });
 
@@ -237,7 +237,7 @@ describe('Converting tasks between Google Tasks and Reminders', () => {
     expect(await cdp.evaluate(($) => $.has('[data-testid="move-confirm"]'))).toBe(false);
     const ops = await readPendingOps(app.userDataDir);
     expect(ops.some((op) => op.kind === 'deleteTask' && op.eventId === 'task-rent')).toBe(true);
-    expect(await cdp.locate('[data-testid^="timed-task-"][title^="Pay rent"]')).toBeTruthy();
+    await cdp.locate('[data-testid^="timed-task-"][title^="Pay rent"]');
   });
 
   it('moves a Google task to another Google list through the queue, keeping its id', async () => {

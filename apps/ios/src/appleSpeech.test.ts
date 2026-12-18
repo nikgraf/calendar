@@ -6,6 +6,11 @@ interface Words {
   readonly text: string;
 }
 
+interface Level {
+  readonly level: number;
+  readonly session: number;
+}
+
 /**
  * The native module as `modules/solunivo-speech` declares it: what the
  * adapter asked, and the words it can send. Absent: a binary built
@@ -22,8 +27,10 @@ const native = vi.hoisted(() => {
       | null
       | undefined,
     installed: true,
-    /** A binary that lists its languages, and so takes the second language. */
+    /** Who hears the microphone's level (`onLevel`). */
+    levels: new Set<(event: Level) => void>(),
     listeners: new Set<(event: Words) => void>(),
+    /** A binary that lists its languages, and so takes the second language. */
     listsLanguages: true,
     microphone: true,
     prepareError: undefined as Error | undefined,
@@ -57,7 +64,14 @@ vi.mock('expo', () => ({
       throw new Error(`Cannot find native module '${name}'`);
     }
     return {
-      addListener: (_name: 'onWords', listener: (event: Words) => void) => {
+      addListener: (
+        name: 'onLevel' | 'onWords',
+        listener: ((event: Level) => void) & ((event: Words) => void),
+      ) => {
+        if (name === 'onLevel') {
+          native.levels.add(listener);
+          return { remove: () => native.levels.delete(listener) };
+        }
         native.listeners.add(listener);
         return { remove: () => native.listeners.delete(listener) };
       },
@@ -167,6 +181,13 @@ const say = (event: Words) => {
   }
 };
 
+/** The module tells a session's microphone level, in dBFS. */
+const tell = (event: Level) => {
+  for (const listener of native.levels) {
+    listener(event);
+  }
+};
+
 const loadSpeech = async () => {
   vi.resetModules();
   return (await import('./appleSpeech.ts')).appleSpeech;
@@ -196,6 +217,7 @@ beforeEach(() => {
   native.finishes = { segments: [{ alternatives: ['Lunch with Sara'], text: 'Lunch with Sarah' }] };
   native.held = undefined;
   native.installed = true;
+  native.levels.clear();
   native.listeners.clear();
   native.microphone = true;
   native.prepareError = undefined;
@@ -249,6 +271,25 @@ describe('appleSpeech', () => {
     expect(heard).toEqual(['quick: Lunch', 'accurate: Lunch with']);
     expect(startCalls()).toEqual(['start 1 processed', 'finish 1']);
     expect(native.listeners.size).toBe(0);
+  });
+
+  it('passes on its own microphone’s level, until the phrase ends', async () => {
+    const speech = await loadSpeech();
+    const levels: Array<number> = [];
+    await speech.start({ onLevel: (db) => levels.push(db), onWords: noWords });
+    tell({ level: -42, session: 1 });
+    tell({ level: -12, session: 9 });
+    tell({ level: -160, session: 1 });
+    expect(levels).toEqual([-42, -160]);
+
+    await speech.finish();
+    expect(native.levels.size).toBe(0);
+  });
+
+  it('listens for no level nobody asked for', async () => {
+    const speech = await loadSpeech();
+    await speech.start({ onWords: noWords });
+    expect(native.levels.size).toBe(0);
   });
 
   it('keeps the other language’s reading of the phrase beside it', async () => {
@@ -402,7 +443,11 @@ describe('appleSpeech', () => {
     it('reads it as a finished phrase, opens the microphone again and keeps the error', async () => {
       const speech = await loadSpeech();
       const heard: Array<string> = [];
-      await speech.start({ onWords: (source, text) => heard.push(`${source}: ${text}`) });
+      const levels: Array<number> = [];
+      await speech.start({
+        onLevel: (db) => levels.push(db),
+        onWords: (source, text) => heard.push(`${source}: ${text}`),
+      });
       say({ session: 1, source: 'accurate', text: 'Lunch with Sarah' });
       native.finishQueue.push(phrase('Lunch with Sarah'));
 
@@ -423,6 +468,11 @@ describe('appleSpeech', () => {
       say({ session: 2, source: 'accurate', text: 'tomorrow' });
       expect(heard).toEqual(['accurate: Lunch with Sarah', 'accurate: Lunch with Sarah tomorrow']);
       expect(native.listeners.size).toBe(1);
+      // The level too is the new session's microphone's.
+      tell({ level: -70, session: 1 });
+      tell({ level: -30, session: 2 });
+      expect(levels).toEqual([-30]);
+      expect(native.levels.size).toBe(1);
 
       // The next phrase is read and finished in the new session.
       speech.cut(0);

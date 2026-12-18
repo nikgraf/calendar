@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vite-plus/test';
 import { Attendee } from '../types.ts';
 import { mergeAttendees } from './attendees.ts';
 
-const organizer = new Attendee({
+const organizer = Attendee.make({
   email: 'Org@Example.com',
   isOrganizer: true,
   isSelf: true,
   responseStatus: 'accepted',
 });
-const guest = new Attendee({
+const guest = Attendee.make({
   displayName: 'Alice',
   email: 'alice@example.com',
   responseStatus: 'tentative',
@@ -48,7 +48,7 @@ describe('mergeAttendees', () => {
   });
 
   it('carries resource attendees over even though the editor never lists them', () => {
-    const room = new Attendee({
+    const room = Attendee.make({
       email: 'room@resource.calendar.google.com',
       isResource: true,
       responseStatus: 'accepted',
@@ -65,7 +65,7 @@ describe('mergeAttendees', () => {
   });
 
   it('lets the editor supply a display name for an existing guest without one', () => {
-    const nameless = new Attendee({ email: 'c@example.com', responseStatus: 'declined' });
+    const nameless = Attendee.make({ email: 'c@example.com', responseStatus: 'declined' });
     const merged = mergeAttendees([nameless], [{ displayName: 'Carol', email: 'c@example.com' }]);
     expect(merged[0]).toMatchObject({ displayName: 'Carol', responseStatus: 'declined' });
   });

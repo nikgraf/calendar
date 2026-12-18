@@ -99,6 +99,13 @@ export const CloudUpIcon = (props: IconProps) => (
   </Icon>
 );
 /** Nothing changed: the same as before. */
+/** An invitation still awaiting the user's reply. */
+export const EnvelopeIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect height="14" rx="2.5" width="18" x="3" y="5" />
+    <path d="m4 7 8 6 8-6" />
+  </Icon>
+);
 export const EqualCircleIcon = (props: IconProps) => (
   <Icon {...props}>
     <circle cx="12" cy="12" r="9" />
@@ -120,6 +127,12 @@ export const GlobeIcon = (props: IconProps) => (
 export const ListIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M5 6h14M5 12h14M5 18h9" />
+  </Icon>
+);
+/** A list with a tick on each row: the Today column (the tasks), shown or hidden from the toolbar. */
+export const ListCheckIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3.5 7l1.8 1.8L8.5 5.5M12 7h8.5M3.5 16l1.8 1.8 3.2-3.3M12 16h8.5" />
   </Icon>
 );
 /** A navigation arrow: the zone this device is in, which moves with it. */

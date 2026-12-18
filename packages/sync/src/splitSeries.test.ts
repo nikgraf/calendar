@@ -6,7 +6,7 @@ const at = (iso: string) => Date.parse(iso);
 
 /** Daily at 10:00 UTC from July 2, an hour long unless `overrides` says. */
 const series = (overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: at('2026-07-02T11:00:00Z'),

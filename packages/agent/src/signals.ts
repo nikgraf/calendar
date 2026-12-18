@@ -65,7 +65,7 @@ export const makeAgentSignals = (): AgentSignalsShape => {
 };
 
 export class AgentSignals extends Context.Service<AgentSignals, AgentSignalsShape>()(
-  'agent/AgentSignals',
+  '@calendar/agent/signals/AgentSignals',
 ) {
   static readonly layer: Layer.Layer<AgentSignals> = Layer.sync(AgentSignals)(makeAgentSignals);
 }

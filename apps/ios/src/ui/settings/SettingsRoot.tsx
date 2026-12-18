@@ -44,7 +44,7 @@ export const avatarColors = (
   colors: ThemeColors,
   index: number,
 ): { background: string; foreground: string } => {
-  const tint = AVATAR_TINTS[index % AVATAR_TINTS.length]!;
+  const tint = AVATAR_TINTS[index % AVATAR_TINTS.length] ?? AVATAR_TINTS[0];
   return { background: colors[`event-${tint}`], foreground: colors[`on-event-${tint}`] };
 };
 

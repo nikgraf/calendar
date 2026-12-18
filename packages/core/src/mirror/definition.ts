@@ -115,7 +115,7 @@ export const MirrorDefinition = Schema.Struct({
     ),
   ),
   /** Epoch ms of the last change to anything above; the revision copies are stamped with. */
-  updatedAt: Schema.Number,
+  updatedAt: Schema.Finite,
 });
 export type MirrorDefinition = typeof MirrorDefinition.Type;
 

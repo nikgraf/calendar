@@ -93,7 +93,8 @@ function ParakeetSection() {
       case 'retry':
         void store.retry();
         return;
-      default:
+      case undefined:
+        return;
     }
   };
   return (

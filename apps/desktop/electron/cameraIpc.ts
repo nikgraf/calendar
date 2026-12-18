@@ -1,6 +1,7 @@
-import { ipcMain, systemPreferences } from 'electron';
+import { isRecord } from '@calendar/core';
+import { systemPreferences } from 'electron';
 import { callHelper } from './helperProcess.ts';
-import { isOwnPage } from './windows.ts';
+import { attempt, type Handlers } from './host.ts';
 
 /**
  * The camera, for reading a settings code the iPhone shows. Electron's
@@ -27,9 +28,6 @@ const MAX_FRAME_BASE64_CHARS = 8_000_000;
 
 export type CameraAccess = 'denied' | 'granted' | 'unavailable';
 
-const trusted = (event: Electron.IpcMainInvokeEvent): boolean =>
-  !!event.senderFrame && isOwnPage(event.senderFrame.url);
-
 const askCamera = async (): Promise<CameraAccess> => {
   if (mode === 'off') {
     return 'unavailable';
@@ -47,34 +45,29 @@ const askCamera = async (): Promise<CameraAccess> => {
   return 'denied';
 };
 
-export const registerCameraIpc = (): void => {
-  ipcMain.handle('camera:ask', (event) => {
-    if (!trusted(event)) {
-      throw new Error('camera: untrusted sender');
-    }
-    return askCamera();
-  });
-  ipcMain.handle('camera:read-qr', async (event, imageBase64: unknown) => {
-    if (!trusted(event)) {
-      throw new Error('camera: untrusted sender');
-    }
-    if (typeof imageBase64 !== 'string' || imageBase64.length > MAX_FRAME_BASE64_CHARS) {
-      return { codes: [], error: 'invalid frame' };
-    }
-    if (mode === 'fixture') {
-      return { codes: fixtureCode ? [fixtureCode] : [] };
-    }
-    if (mode === 'off') {
-      return { codes: [], error: 'camera off' };
-    }
-    try {
-      const reply = (await callHelper('barcode.readQr', { imageBase64 })) as { codes?: unknown };
-      const codes = Array.isArray(reply.codes)
-        ? reply.codes.filter((code): code is string => typeof code === 'string')
-        : [];
-      return { codes };
-    } catch (error) {
-      return { codes: [], error: error instanceof Error ? error.message : String(error) };
-    }
-  });
-};
+export const registerCameraIpc = () =>
+  ({
+    cameraAsk: () => attempt(askCamera),
+    cameraReadQr: ({ imageBase64 }) =>
+      attempt(async () => {
+        if (typeof imageBase64 !== 'string' || imageBase64.length > MAX_FRAME_BASE64_CHARS) {
+          return { codes: [], error: 'invalid frame' };
+        }
+        if (mode === 'fixture') {
+          return { codes: fixtureCode ? [fixtureCode] : [] };
+        }
+        if (mode === 'off') {
+          return { codes: [], error: 'camera off' };
+        }
+        try {
+          const reply = await callHelper('barcode.readQr', { imageBase64 });
+          const found = isRecord(reply) ? reply['codes'] : undefined;
+          const codes = Array.isArray(found)
+            ? found.filter((code): code is string => typeof code === 'string')
+            : [];
+          return { codes };
+        } catch (error) {
+          return { codes: [], error: error instanceof Error ? error.message : String(error) };
+        }
+      }),
+  }) satisfies Handlers;

@@ -253,7 +253,9 @@ describe('toGcalEventInput', () => {
     // (and clears a remote one when the user's untitled version wins).
     expect(toGcalEventInput(record!).summary).toBe('');
     expect(mapGcalEvent({ ...rawUntitled, summary: '' }, context)?.title).toBe('(no title)');
-    expect(toGcalEventInput(new EventRecord({ ...record!, title: 'Named' })).summary).toBe('Named');
+    expect(toGcalEventInput(EventRecord.make({ ...record!, title: 'Named' })).summary).toBe(
+      'Named',
+    );
   });
 
   it('round-trips a timed event through the input shape', () => {
@@ -311,11 +313,11 @@ describe('toGcalAttendees', () => {
   });
 
   it('emits email, response, display name and the resource flag per attendee', () => {
-    const record = new EventRecord({
+    const record = EventRecord.make({
       ...base,
       attendees: [
-        new Attendee({ displayName: 'Alice', email: 'a@example.com', responseStatus: 'accepted' }),
-        new Attendee({
+        Attendee.make({ displayName: 'Alice', email: 'a@example.com', responseStatus: 'accepted' }),
+        Attendee.make({
           email: 'room@resource.calendar.google.com',
           isResource: true,
           responseStatus: 'accepted',
@@ -338,13 +340,13 @@ describe('toGcalAttendees', () => {
     ]);
     expect(hasGuests(record)).toBe(true);
     // A room alone is nobody to notify.
-    expect(hasGuests(new EventRecord({ ...record, attendees: [record.attendees![1]!] }))).toBe(
+    expect(hasGuests(EventRecord.make({ ...record, attendees: [record.attendees![1]!] }))).toBe(
       false,
     );
   });
 
   it('emits an empty array so a patch clears the guests', () => {
-    expect(toGcalAttendees(new EventRecord({ ...base, attendees: [] }))).toEqual([]);
+    expect(toGcalAttendees(EventRecord.make({ ...base, attendees: [] }))).toEqual([]);
   });
 });
 
@@ -366,7 +368,7 @@ describe('location coordinates', () => {
   it('reads coordinates derived from the current location text', () => {
     const record = mapGcalEvent({ ...timed, extendedProperties: { private: properties } }, context);
     expect(record?.geo).toEqual(
-      new GeoLocation({
+      GeoLocation.make({
         lat: 37.7823,
         lng: -122.4076,
         name: 'Blue Bottle Coffee',
@@ -396,7 +398,7 @@ describe('location coordinates', () => {
       context,
     )!;
     expect(toGcalGeoInsert(record)).toEqual({ extendedProperties: { private: properties } });
-    expect(toGcalGeoInsert(new EventRecord({ ...record, geo: undefined }))).toEqual({});
+    expect(toGcalGeoInsert(EventRecord.make({ ...record, geo: undefined }))).toEqual({});
   });
 
   it('patches the keys, deletes them with nulls when the edit dropped them, else nothing', () => {
@@ -405,8 +407,8 @@ describe('location coordinates', () => {
       context,
     )!;
     expect(toGcalGeoPatch(record, false)).toEqual({ extendedProperties: { private: properties } });
-    expect(toGcalGeoPatch(new EventRecord({ ...record, geo: undefined }), false)).toEqual({});
-    expect(toGcalGeoPatch(new EventRecord({ ...record, geo: undefined }), true)).toEqual({
+    expect(toGcalGeoPatch(EventRecord.make({ ...record, geo: undefined }), false)).toEqual({});
+    expect(toGcalGeoPatch(EventRecord.make({ ...record, geo: undefined }), true)).toEqual({
       extendedProperties: {
         private: {
           [GEO_PROPERTY_KEYS.coordinates]: null,
@@ -426,8 +428,8 @@ describe('location coordinates', () => {
   });
 });
 
-const popup = (minutes: number) => new ReminderOverride({ method: 'popup', minutes });
-const email = (minutes: number) => new ReminderOverride({ method: 'email', minutes });
+const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
+const email = (minutes: number) => ReminderOverride.make({ method: 'email', minutes });
 
 describe('reminders', () => {
   const timed = {
@@ -452,15 +454,15 @@ describe('reminders', () => {
       context,
     );
     expect(custom?.reminders).toEqual(
-      new EventReminders({ overrides: [email(60), popup(30)], useDefault: false }),
+      EventReminders.make({ overrides: [email(60), popup(30)], useDefault: false }),
     );
     expect(mapGcalEvent({ ...timed, reminders: { useDefault: true } }, context)?.reminders).toEqual(
-      new EventReminders({ overrides: [], useDefault: true }),
+      EventReminders.make({ overrides: [], useDefault: true }),
     );
     expect(
       mapGcalEvent({ ...timed, reminders: { overrides: [], useDefault: false } }, context)
         ?.reminders,
-    ).toEqual(new EventReminders({ overrides: [], useDefault: false }));
+    ).toEqual(EventReminders.make({ overrides: [], useDefault: false }));
     expect(mapGcalEvent(timed, context)?.reminders).toBeUndefined();
   });
 
@@ -507,11 +509,13 @@ describe('reminders', () => {
       },
     };
     expect(toGcalRemindersInsert(record)).toEqual(wire);
-    expect(toGcalRemindersInsert(new EventRecord({ ...record, reminders: undefined }))).toEqual({});
+    expect(toGcalRemindersInsert(EventRecord.make({ ...record, reminders: undefined }))).toEqual(
+      {},
+    );
     expect(toGcalRemindersPatch(record, true)).toEqual(wire);
     expect(toGcalRemindersPatch(record, false)).toEqual({});
     expect(
-      toGcalRemindersPatch(new EventRecord({ ...record, reminders: undefined }), true),
+      toGcalRemindersPatch(EventRecord.make({ ...record, reminders: undefined }), true),
     ).toEqual({});
     expect(toGcalEventInput(record).reminders).toBeUndefined();
   });

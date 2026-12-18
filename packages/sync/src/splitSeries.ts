@@ -107,7 +107,7 @@ const splitsOf = (
   { pendingOpRepo }: TakenDeps,
   change: PendingOp,
 ): Effect.Effect<ReadonlyArray<PendingOp>, SqlError> =>
-  Effect.map(pendingOpRepo.listAll(), (queued) =>
+  Effect.map(pendingOpRepo.listAll, (queued) =>
     queued.filter(
       (op) => op.kind === 'create' && op.dispatchedAt === undefined && ofSplitSeries(op, change),
     ),
@@ -132,7 +132,7 @@ const hideSeries = ({ eventRepo }: TakenDeps, create: PendingOp) =>
 const showSeries = ({ eventRepo, pendingOpRepo }: TakenDeps, create: PendingOp) =>
   Effect.gen(function* () {
     const rows = new Map<string, EventRecord>();
-    for (const op of yield* pendingOpRepo.listAll()) {
+    for (const op of yield* pendingOpRepo.listAll) {
       if (
         op.payload &&
         op.accountId === create.accountId &&
@@ -148,7 +148,7 @@ const showSeries = ({ eventRepo, pendingOpRepo }: TakenDeps, create: PendingOp) 
 /** A split-off series that goes with its cut: everything queued for it, and its rows. */
 const dropSeries = (deps: TakenDeps, create: PendingOp) =>
   Effect.gen(function* () {
-    for (const op of yield* deps.pendingOpRepo.listAll()) {
+    for (const op of yield* deps.pendingOpRepo.listAll) {
       if (
         op.accountId === create.accountId &&
         op.calendarId === create.calendarId &&

@@ -38,7 +38,7 @@ const stored = (
   endUtc: number,
   extra: Partial<EventRecord> = {},
 ) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-e2e',
     calendarId: 'cal-e2e',
     endUtc,
@@ -57,7 +57,7 @@ const stored = (
 
 const seed = {
   accounts: [
-    new Account({
+    Account.make({
       contactsEnabled: true,
       createdAt: 1,
       email: 'e2e@example.com',
@@ -68,7 +68,7 @@ const seed = {
     }),
   ],
   calendars: [
-    new CalendarInfo({
+    CalendarInfo.make({
       accessRole: 'owner',
       accountId: 'acc-e2e',
       colorHex: '#16a34a',
@@ -81,21 +81,21 @@ const seed = {
     }),
   ],
   contacts: [
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Sarah Keller',
       email: 'sarah@example.com',
       isOther: false,
       resourceName: 'people/c1',
     }),
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Tom Brandt',
       email: 'tom.brandt@example.com',
       isOther: false,
       resourceName: 'people/c2',
     }),
-    new GoogleContact({
+    GoogleContact.make({
       accountId: 'acc-e2e',
       displayName: 'Tom Weiss',
       email: 'tom.weiss@example.com',
@@ -108,13 +108,13 @@ const seed = {
     // own notification, a guest list, a place and notes.
     stored('evt-review', 'Design review', at(15), at(16), {
       attendees: [
-        new Attendee({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
-        new Attendee({ email: 'bob@example.com', responseStatus: 'needsAction' }),
+        Attendee.make({ email: 'e2e@example.com', isOrganizer: true, responseStatus: 'accepted' }),
+        Attendee.make({ email: 'bob@example.com', responseStatus: 'needsAction' }),
       ],
       description: 'Bring the slides',
       location: 'Room 4',
-      reminders: new EventReminders({
-        overrides: [new ReminderOverride({ method: 'popup', minutes: 45 })],
+      reminders: EventReminders.make({
+        overrides: [ReminderOverride.make({ method: 'popup', minutes: 45 })],
         useDefault: false,
       }),
     }),
@@ -130,7 +130,7 @@ const seed = {
     ),
   ],
   taskLists: [
-    new TaskListInfo({
+    TaskListInfo.make({
       accountId: 'acc-e2e',
       id: 'list-e2e',
       isVisible: true,
@@ -140,7 +140,7 @@ const seed = {
   ],
   tasks: [
     // No due day (an inbox to-do): drawn on today until it is done.
-    new TaskRecord({
+    TaskRecord.make({
       accountId: 'acc-e2e',
       id: 'task-loose',
       listId: 'list-e2e',
@@ -203,8 +203,16 @@ const traces = ($: PageKit) => $.count('[data-testid="draft-was"]');
 const blockTitle = ($: PageKit, id: string) =>
   $.el(`[data-testid="timed-event-${id}"]`)?.getAttribute('title') ?? null;
 /** A stored to-do's chip in the all-day lane, by where it stands: its day's column. */
-const chipLeft = ($: PageKit, id: string) =>
-  $.el(`[data-testid="all-day-task-${id}"]`)?.getBoundingClientRect().left ?? null;
+/**
+ * The day a to-do's lane chip stands on, counted from today's header in
+ * day columns: the week widens as the panel slides shut, so its pixels
+ * move while its day does not.
+ */
+const chipDay = ($: PageKit, id: string) => {
+  const chip = $.el(`[data-testid="all-day-task-${id}"]`)?.getBoundingClientRect();
+  const today = $.el('[data-testid="today-header"]')!.getBoundingClientRect();
+  return chip === undefined ? null : Math.round((chip.left - today.left) / today.width);
+};
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The top of the title a pane's switch is anchored on (`data-switch-anchor`). */
 const topOf = ($: PageKit, pane: string) =>
@@ -433,22 +441,11 @@ describe('The editor’s Assistant and Form views', () => {
     };
     const switches = () => (window as Watched).__switches;
     const settled = ($: PageKit) => !$.el('[data-testid="editor"]')!.hasAttribute('data-switching');
-    const reducedMotion = async (value: 'no-preference' | 'reduce') => {
-      await cdp.send('Emulation.setEmulatedMedia', {
-        features: [{ name: 'prefers-reduced-motion', value }],
-      });
-      // Draw a fresh frame to apply emulated media before the assertion.
-      await cdp.send('Page.captureScreenshot');
-      await cdp.waitUntil(
-        (_: PageKit, wanted: string) => matchMedia(`(prefers-reduced-motion: ${wanted})`).matches,
-        value,
-      );
-    };
 
     try {
       // The machine's own setting may ask for reduced motion (CI's macOS
       // runner does): the motion is asked for here, as in flows.e2e.ts.
-      await reducedMotion('no-preference');
+      await cdp.reducedMotion('no-preference');
       await cdp.evaluate(commandN);
       await cdp.waitUntil(headingIs, 'New event');
       await cdp.say('Coffee | +1 | 10:00-11:00');
@@ -493,7 +490,7 @@ describe('The editor’s Assistant and Form views', () => {
       expect(await cdp.evaluate(view)).toBe('assistant');
 
       // Under Reduce Motion nothing moves: a crossfade.
-      await reducedMotion('reduce');
+      await cdp.reducedMotion('reduce');
       await cdp.evaluate(() => {
         (window as Watched).__switches = [];
       });
@@ -502,7 +499,7 @@ describe('The editor’s Assistant and Form views', () => {
       expect((await cdp.evaluate(switches))[0]?.start).toBe('translateY(0px)');
     } finally {
       // Release the media override before this attempt's app is closed.
-      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await cdp.reducedMotion();
     }
   });
 
@@ -729,14 +726,15 @@ describe('The editor’s Assistant and Form views', () => {
     // (closing at once, it stood on its old day for a frame or two first).
     const atClose = await cdp.noteWhen(
       ($, _id: string) => !$.has('[data-testid="editor"]'),
-      chipLeft,
+      chipDay,
       'task-loose',
     );
     await cdp.clickButtonWithText('Save');
     await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
     const shown = await atClose();
+    expect(shown).toBe(1);
     await sleep(300);
-    expect(await cdp.evaluate(chipLeft, 'task-loose')).toBe(shown);
+    expect(await cdp.evaluate(chipDay, 'task-loose')).toBe(shown);
     await expect.poll(dueDate).toBe(today.add({ days: 1 }).toString());
   });
 

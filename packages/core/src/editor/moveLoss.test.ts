@@ -4,15 +4,15 @@ import { isLossy, isServerMove, moveLoss, moveLossSummary } from './moveLoss.ts'
 
 const invited = {
   attendees: [
-    new Attendee({
+    Attendee.make({
       email: 'me@example.com',
       isOrganizer: true,
       isSelf: true,
       responseStatus: 'accepted',
     }),
-    new Attendee({ email: 'ana@example.com', responseStatus: 'accepted' }),
-    new Attendee({ email: 'ben@example.com', responseStatus: 'needsAction' }),
-    new Attendee({ email: 'room@example.com', isResource: true, responseStatus: 'accepted' }),
+    Attendee.make({ email: 'ana@example.com', responseStatus: 'accepted' }),
+    Attendee.make({ email: 'ben@example.com', responseStatus: 'needsAction' }),
+    Attendee.make({ email: 'room@example.com', isResource: true, responseStatus: 'accepted' }),
   ],
   hangoutLink: 'https://meet.google.com/abc-defg-hij',
   isAllDay: false,
@@ -55,10 +55,10 @@ describe('moveLoss', () => {
   });
 
   it('counts email reminders only towards Apple and only when set on the event', () => {
-    const reminders = new EventReminders({
+    const reminders = EventReminders.make({
       overrides: [
-        new ReminderOverride({ method: 'email', minutes: 60 }),
-        new ReminderOverride({ method: 'popup', minutes: 10 }),
+        ReminderOverride.make({ method: 'email', minutes: 60 }),
+        ReminderOverride.make({ method: 'popup', minutes: 10 }),
       ],
       useDefault: false,
     });
@@ -70,8 +70,11 @@ describe('moveLoss', () => {
       'Moving this event to another account drops 1 email reminder.',
     );
     expect(
-      moveLoss({ isAllDay: false, reminders: { ...reminders, useDefault: true } }, toApple, 0)
-        .emailReminders,
+      moveLoss(
+        { isAllDay: false, reminders: EventReminders.make({ ...reminders, useDefault: true }) },
+        toApple,
+        0,
+      ).emailReminders,
     ).toBe(0);
     expect(
       moveLoss(

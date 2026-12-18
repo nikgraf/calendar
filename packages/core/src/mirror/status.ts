@@ -46,13 +46,13 @@ export type MirrorState = typeof MirrorState.Type;
 
 export const MirrorStatus = Schema.Struct({
   /** Copies in the destination's window after the last run. */
-  copies: Schema.Number,
+  copies: Schema.Finite,
   /** The calendar, list or account `reason` is about, when there is one. */
   detail: Schema.optional(Schema.String),
   /** Epoch ms of the last run that got as far as comparing. */
-  lastRunAt: Schema.optional(Schema.Number),
+  lastRunAt: Schema.optional(Schema.Finite),
   /** Writes still to make (a capped run continues with the next one). */
-  pending: Schema.Number,
+  pending: Schema.Finite,
   reason: Schema.optional(MirrorReason),
   state: MirrorState,
 });
@@ -74,10 +74,10 @@ export const MirrorSample = Schema.Struct({
   allDay: Schema.Boolean,
   description: Schema.optional(Schema.String),
   endDate: Schema.optional(Schema.String),
-  endUtc: Schema.Number,
+  endUtc: Schema.Finite,
   location: Schema.optional(Schema.String),
   startDate: Schema.optional(Schema.String),
-  startUtc: Schema.Number,
+  startUtc: Schema.Finite,
   title: Schema.String,
 });
 export type MirrorSample = typeof MirrorSample.Type;
@@ -89,9 +89,9 @@ export const MirrorPreview = Schema.Struct({
     Schema.Struct({ detail: Schema.optional(Schema.String), reason: MirrorReason }),
   ),
   /** How many copies the destination would hold. */
-  copies: Schema.Number,
+  copies: Schema.Finite,
   /** Events already in the destination that are not this mirror's: it is not a dedicated calendar. */
-  otherEvents: Schema.Number,
+  otherEvents: Schema.Finite,
   /** The next few copies, as written. */
   samples: Schema.Array(MirrorSample),
 });

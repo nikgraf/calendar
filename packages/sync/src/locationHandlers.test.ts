@@ -89,12 +89,12 @@ const BERLIN = { lat: 52.52, lng: 13.405 };
 
 /** An event with coordinates, `daysAgo` days back from the test clock's zero. */
 const placedEvent = (id: string, daysAgo: number, at: { lat: number; lng: number }) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: -daysAgo * DAY_MS + HOUR_MS,
     etag: `"${id}"`,
-    geo: new GeoLocation({ ...at, source: id }),
+    geo: GeoLocation.make({ ...at, source: id }),
     id,
     isAllDay: false,
     location: id,
@@ -110,7 +110,7 @@ const placedEvent = (id: string, daysAgo: number, at: { lat: number; lng: number
 const seedPlaced = (events: ReadonlyArray<EventRecord>) =>
   Effect.gen(function* () {
     yield* (yield* AccountRepo).upsert(
-      new Account({
+      Account.make({
         contactsEnabled: false,
         createdAt: 1,
         email: 'e2e@example.com',
@@ -121,7 +121,7 @@ const seedPlaced = (events: ReadonlyArray<EventRecord>) =>
       }),
     );
     yield* (yield* CalendarRepo).upsertMany([
-      new CalendarInfo({
+      CalendarInfo.make({
         accessRole: 'owner',
         accountId: 'acc',
         colorHex: '#4285f4',
@@ -181,7 +181,7 @@ describe('resolveLocation', () => {
         suggestion: { subtitle: '66 Mint St, San Francisco', title: 'Blue Bottle Coffee' },
       });
       expect(geo).toEqual(
-        new GeoLocation({
+        GeoLocation.make({
           lat: 37.7823,
           lng: -122.4076,
           name: 'Blue Bottle Coffee',
@@ -232,7 +232,10 @@ describe('resolveLocation', () => {
       const stale = yield* locationHandlers.resolveLocation({ location });
       expect(stale?.lat).toBe(37.7823);
       // Let the detached refresh run: it restamps the row with the new answer.
-      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
+      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+        concurrency: 1,
+        discard: true,
+      });
       expect(state.calls).toEqual([`resolve:${location}`, `resolve:${location}`]);
       const fresh = yield* locationHandlers.resolveLocation({ location });
       expect(fresh?.lat).toBe(37.79);
@@ -244,7 +247,7 @@ describe('resolveLocation', () => {
     const { client, state } = makeFakeGeoClient({ places });
     return Effect.gen(function* () {
       yield* locationHandlers.resolveLocation({ location });
-      yield* locationHandlers.clearLocationCache(undefined);
+      yield* locationHandlers.clearLocationCache();
       yield* locationHandlers.resolveLocation({ location });
       expect(state.calls).toEqual([`resolve:${location}`, `resolve:${location}`]);
     }).pipe(Effect.provide(setup(client)));
@@ -469,9 +472,9 @@ describe('the resemblance gate', () => {
     return Effect.gen(function* () {
       expect(yield* locationHandlers.placeCandidates({ location: 'Café Central' })).toEqual([]);
       yield* seedPlaced([
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 20, { lat: 48.21, lng: 16.365 }),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: 48.21,
             lng: 16.365,
             name: 'Café Central',
@@ -498,9 +501,9 @@ describe('the resemblance gate', () => {
     };
     return Effect.gen(function* () {
       yield* seedPlaced([
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 20, { lat: 48.21, lng: 16.365 }),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: 48.21,
             lng: 16.365,
             name: 'Café Central',
@@ -568,13 +571,13 @@ describe('regionHint', () => {
     return Effect.gen(function* () {
       const series = placedEvent('series', 30, VIENNA);
       yield* seedPlaced([
-        new EventRecord({ ...series, recurrence: ['RRULE:FREQ=DAILY'] }),
-        new EventRecord({
+        EventRecord.make({ ...series, recurrence: ['RRULE:FREQ=DAILY'] }),
+        EventRecord.make({
           ...placedEvent('series_tomorrow', -1, BERLIN),
           originalStartUtc: DAY_MS,
           recurringEventId: 'series',
         }),
-        new EventRecord({ ...placedEvent('gone', 2, BERLIN), status: 'cancelled' }),
+        EventRecord.make({ ...placedEvent('gone', 2, BERLIN), status: 'cancelled' }),
       ]);
       const region = yield* regionHint;
       expect(region?.lat).toBeCloseTo(VIENNA.lat, 3);
@@ -716,9 +719,9 @@ describe('nearby first', () => {
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, kaffemik),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: kaffemik.lat,
             lng: kaffemik.lng,
             name: 'Kaffemik',
@@ -752,9 +755,9 @@ describe('nearby first', () => {
     const { client } = mapkit({ found: { 'Vienna, Austria': [city] } });
     return Effect.gen(function* () {
       yield* seedPlaced([
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('yard', 3, { lat: 48.23, lng: 16.31 }),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: 48.23,
             lng: 16.31,
             name: 'Mistplatz Hernals',
@@ -819,7 +822,7 @@ describe('nearby first', () => {
     return Effect.gen(function* () {
       yield* inVienna;
       const cache = yield* LocationGeoRepo;
-      const old = new GeoLocation({
+      const old = GeoLocation.make({
         lat: benoni.lat,
         lng: benoni.lng,
         name: benoni.name,
@@ -831,7 +834,10 @@ describe('nearby first', () => {
       expect(yield* locationHandlers.resolveLocation({ location: 'Cafe Meek' })).toMatchObject({
         name: 'Meek Café',
       });
-      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
+      yield* Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, {
+        concurrency: 1,
+        discard: true,
+      });
       expect(yield* locationHandlers.resolveLocation({ location: 'Cafe Meek' })).toBeNull();
       expect(calls).toEqual(['resolve:Cafe Meek']);
     }).pipe(Effect.provide(setup(client)));
@@ -929,7 +935,7 @@ describe('nearby first', () => {
     const failing: GeoClientShape = {
       ...base,
       resolve: () =>
-        Effect.fail(new GeoRequestError({ message: 'throttled', method: 'geo.resolve' })),
+        Effect.fail(GeoRequestError.make({ message: 'throttled', method: 'geo.resolve' })),
     };
     return Effect.gen(function* () {
       const asked = yield* Effect.forkChild(locationHandlers.searchPlaces({ query: 'kaffeemik' }));
@@ -1006,7 +1012,7 @@ describe('nearby first', () => {
       ...client,
       search: ({ query }) => {
         calls.push(`search:${query}`);
-        return Effect.fail(new GeoRequestError({ message: 'offline', method: 'geo.search' }));
+        return Effect.fail(GeoRequestError.make({ message: 'offline', method: 'geo.search' }));
       },
     };
     return Effect.gen(function* () {
@@ -1021,7 +1027,7 @@ describe('nearby first', () => {
     return Effect.gen(function* () {
       const picked = yield* locationHandlers.resolveLocation({ location, suggestion: kaffemikRow });
       expect(picked).toEqual(
-        new GeoLocation({ lat: 48.2003, lng: 16.3497, name: 'Kaffemik', source: location }),
+        GeoLocation.make({ lat: 48.2003, lng: 16.3497, name: 'Kaffemik', source: location }),
       );
       expect(calls).toEqual([]);
       // Kept like any resolved place: the editor reads it back by the text.
@@ -1188,9 +1194,9 @@ describe('dictation’s other readings', () => {
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, kaffemik),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: kaffemik.lat,
             lng: kaffemik.lng,
             name: 'Kaffemik',
@@ -1294,9 +1300,9 @@ describe('dictation’s other readings', () => {
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, kaffemik),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: kaffemik.lat,
             lng: kaffemik.lng,
             name: 'Kaffemik',
@@ -1321,9 +1327,9 @@ describe('dictation’s other readings', () => {
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, { lat: 48.21, lng: 16.365 }),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: 48.21,
             lng: 16.365,
             name: 'Café Central',
@@ -1356,9 +1362,9 @@ describe('dictation’s other readings', () => {
     return Effect.gen(function* () {
       yield* seedPlaced([
         placedEvent('home', 1, VIENNA),
-        new EventRecord({
+        EventRecord.make({
           ...placedEvent('coffee', 30, kaffemik),
-          geo: new GeoLocation({
+          geo: GeoLocation.make({
             lat: kaffemik.lat,
             lng: kaffemik.lng,
             name: 'Kaffemik',

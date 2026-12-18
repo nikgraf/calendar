@@ -126,6 +126,9 @@ tags:
           notVisible: 'Solunivo e2e event to delete.*'
           timeout: 20000
       - evalScript: ${output.sheetClosed = true}
+- assertTrue:
+    condition: ${typeof MAESTRO_REQUIRE_FIXTURES === 'undefined' || MAESTRO_REQUIRE_FIXTURES !== 'true' || output.sheetClosed === true}
+    label: Saved and deleted the event using a writable calendar
 # Keyed on the sheet still being open (see 08, also for the flag): after
 # a save the sheet is closed and "no calendar rows" would be true for the
 # wrong reason.

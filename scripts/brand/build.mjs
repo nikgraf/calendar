@@ -32,11 +32,11 @@ function iosArtwork(source, idPrefix) {
   let result = replaceOnce(source, /viewBox="0 0 1024 1024"/, 'viewBox="76 68 851 851"');
   result = replaceOnce(result, /transform="scale\(1\.02073\)"/, '');
   // The square crop centers at (501.5, 493.5), eight units above the paper
-  // body. That extra clearance lets the date grow 2.65% before 22 meets the rim.
+  // body. Apply the iOS adjustment before the master’s scale, inside the fixed face clip.
   result = replaceOnce(
     result,
-    new RegExp(`<g id="${idPrefix}-date-24"`),
-    `<g id="${idPrefix}-date-24" transform="translate(501.5 493.5) scale(1.02651365) translate(-501.5 -501.5)"`,
+    new RegExp(`<g id="${idPrefix}-date-24" transform="`),
+    `<g id="${idPrefix}-date-24" transform="translate(501.5 493.5) scale(1.02651365) translate(-501.5 -501.5) `,
   );
   const cream = source.match(new RegExp(`id="${idPrefix}-cream-face" d="[^"]*V483(C[^H]+)H258`));
   if (!cream) {
@@ -170,6 +170,13 @@ function contrastReport(tokens) {
       // A field's text while a turn's change flashes behind it.
       ['text', 'highlight', 4.5],
     );
+    // A button's label, a removing one's red and a warning one's amber, on its face at rest and
+    // under the pointer.
+    for (const foreground of ['text', 'danger', 'warning']) {
+      for (const background of ['control', 'control-hover']) {
+        pairs.push([foreground, background, 4.5]);
+      }
+    }
     for (const color of ['mint', 'blush', 'lilac', 'blue']) {
       pairs.push([`on-event-${color}`, `event-${color}`, 4.5]);
     }

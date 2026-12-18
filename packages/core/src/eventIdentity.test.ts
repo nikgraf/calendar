@@ -8,7 +8,7 @@ const DAY = 24 * HOUR;
 const start = Date.parse('2026-10-05T09:00:00Z');
 
 const event = (overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: start + HOUR,

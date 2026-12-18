@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs';
-import { GuestNotifications, type TokenStore } from '@calendar/google';
+import {
+  GcalCalendarListEntry,
+  GcalEvent,
+  GcalPerson,
+  GcalTask,
+  GcalTaskList,
+  GuestNotifications,
+  type TokenStore,
+} from '@calendar/google';
 import type { SignInResult } from '@calendar/sync';
 import {
   fixtureSignIn,
-  type GoogleFixture,
   googleFixtureLayer,
   seedFixtureAccounts,
 } from '@calendar/sync/testing/googleFixture';
@@ -12,15 +19,51 @@ import {
   liveWireLayer,
   seedLiveAccount,
 } from '@calendar/sync/testing/liveGoogle';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { FetchHttpClient, type HttpClient } from 'effect/http';
 import { safeStorageTokenStore } from './tokens/safeStorageStore.ts';
 
-const readJson = <A>(path: string): A => JSON.parse(readFileSync(path, 'utf8')) as A;
+/** The fixture file's shape: `GoogleFixture`. */
+const GoogleFixtureFile = Schema.Struct({
+  accounts: Schema.Array(
+    Schema.Struct({
+      contactsEnabled: Schema.optional(Schema.Boolean),
+      email: Schema.String,
+      id: Schema.String,
+      signedOut: Schema.optional(Schema.Boolean),
+      tasksEnabled: Schema.Boolean,
+    }),
+  ),
+  calendars: Schema.optional(Schema.Array(GcalCalendarListEntry)),
+  events: Schema.optional(Schema.Record(Schema.String, Schema.Array(GcalEvent))),
+  people: Schema.optional(Schema.Array(GcalPerson)),
+  signIn: Schema.optional(
+    Schema.Struct({ displayName: Schema.optional(Schema.String), email: Schema.String }),
+  ),
+  taskLists: Schema.optional(Schema.Array(GcalTaskList)),
+  tasks: Schema.optional(Schema.Record(Schema.String, Schema.Array(GcalTask))),
+});
 
-const fixture = (): GoogleFixture | undefined => {
+/** The live seed file's shape: `LiveAccountSeed`. */
+const LiveSeedFile = Schema.Struct({
+  contactsEnabled: Schema.Boolean,
+  email: Schema.String,
+  refreshToken: Schema.String,
+  tasksEnabled: Schema.Boolean,
+});
+
+/** The file at `path`, of the shape `schema` says; any other stops the launch, as no JSON does. */
+const readJson = <S extends Schema.Constraint>(schema: S, path: string): S['Type'] => {
+  const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  Schema.asserts(schema, value);
+  return value;
+};
+
+const fixture = () => {
   const path = process.env['CALENDAR_GOOGLE_FIXTURE'];
-  return process.env['CALENDAR_GOOGLE'] === 'fixture' && path ? readJson(path) : undefined;
+  return process.env['CALENDAR_GOOGLE'] === 'fixture' && path
+    ? readJson(GoogleFixtureFile, path)
+    : undefined;
 };
 
 /**
@@ -32,7 +75,9 @@ const fixture = (): GoogleFixture | undefined => {
  */
 const live = (): LiveAccountSeed | undefined => {
   const path = process.env['CALENDAR_GOOGLE_LIVE'];
-  return process.env['CALENDAR_GOOGLE'] === 'live' && path ? readJson(path) : undefined;
+  return process.env['CALENDAR_GOOGLE'] === 'live' && path
+    ? readJson(LiveSeedFile, path)
+    : undefined;
 };
 
 const googleFixture = fixture();

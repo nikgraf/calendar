@@ -3,10 +3,17 @@ import {
   ContactsClient,
   contactsClientFrom,
   type ContactsClientShape,
+  DeviceBirthdayJson,
+  DeviceContactJson,
   makeFakeContactsClient,
 } from '@calendar/contacts';
-import { Layer } from 'effect';
+import { Layer, Schema } from 'effect';
 import { helperTransport } from './helperProcess.ts';
+
+const ContactsFixture = Schema.Struct({
+  birthdays: Schema.optionalKey(Schema.Array(DeviceBirthdayJson)),
+  contacts: Schema.optionalKey(Schema.Array(DeviceContactJson)),
+});
 
 /**
  * CALENDAR_CONTACTS=fixture: the e2e harness hands the app a JSON address
@@ -19,9 +26,9 @@ const fixtureClient = (): ContactsClientShape | undefined => {
   if (process.env['CALENDAR_CONTACTS'] !== 'fixture' || !path) {
     return undefined;
   }
-  const fixture = JSON.parse(readFileSync(path, 'utf8')) as Parameters<
-    typeof makeFakeContactsClient
-  >[0];
+  const fixture: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  // A file of another shape stops the launch, as one that is no JSON does.
+  Schema.asserts(ContactsFixture, fixture);
   return makeFakeContactsClient({ ...fixture, authorization: 'authorized' }).client;
 };
 

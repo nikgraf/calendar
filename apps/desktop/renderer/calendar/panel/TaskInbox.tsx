@@ -76,10 +76,8 @@ const railDropAt = (
     return rect !== undefined && rect.top + rect.height / 2 < y;
   }).length;
   const shift = x - press.x;
-  const depth = Math.min(
-    Math.max(press.row.depth + (shift >= INDENT_PX / 2 ? 1 : shift <= -INDENT_PX / 2 ? -1 : 0), 0),
-    1,
-  ) as 0 | 1;
+  const nudged = press.row.depth + (shift >= INDENT_PX / 2 ? 1 : shift <= -INDENT_PX / 2 ? -1 : 0);
+  const depth = nudged >= 1 ? 1 : 0;
   const drop = taskDropAt(press.rows, press.row.task, slot, depth);
   const above = drop === null ? undefined : others[drop.slot - 1];
   const below = drop === null ? undefined : others[drop.slot];

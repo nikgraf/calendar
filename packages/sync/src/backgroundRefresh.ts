@@ -24,7 +24,7 @@ export const backgroundRefresh = (
     const notifications = yield* LocalNotifications;
     // syncAll logs its own failures, but a defect (a Keychain read that
     // throws while the phone is locked) must not skip the schedule either.
-    const synced = yield* Effect.timeoutOption(engine.syncAll(), syncBudget).pipe(
+    const synced = yield* Effect.timeoutOption(engine.syncAll, syncBudget).pipe(
       Effect.catchCause((cause) =>
         Effect.as(
           Effect.logWarning('background refresh: sync failed', { cause: String(cause) }),
@@ -35,6 +35,6 @@ export const backgroundRefresh = (
     if (Option.isNone(synced)) {
       yield* Effect.logWarning('background refresh: sync exceeded its budget');
     }
-    yield* notifications.run();
+    yield* notifications.run;
     yield* (yield* Mirrors).run({ budget: mirrorBudget });
   });

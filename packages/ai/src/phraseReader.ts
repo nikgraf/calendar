@@ -62,7 +62,7 @@ const shownNotes = (notes: string | undefined): string | undefined =>
 const unavailable = async (model: LanguageModel): Promise<void> => {
   const status = await model.status();
   if (status !== 'ready') {
-    throw new ModelUnavailableError({ message: `The Assistant's model is ${status}.` });
+    throw ModelUnavailableError.make({ message: `The Assistant's model is ${status}.` });
   }
 };
 

@@ -1,3 +1,4 @@
+import { isRecord } from '@calendar/core';
 import { File, Paths } from 'expo-file-system';
 
 /**
@@ -16,7 +17,11 @@ const listeners = new Set<() => void>();
 const read = (): boolean => {
   try {
     const target = file();
-    return !target.exists || (JSON.parse(target.textSync()) as { on?: unknown }).on !== false;
+    if (!target.exists) {
+      return true;
+    }
+    const note: unknown = JSON.parse(target.textSync());
+    return !isRecord(note) || note.on !== false;
   } catch {
     return true;
   }

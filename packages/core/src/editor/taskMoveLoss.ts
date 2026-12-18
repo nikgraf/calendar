@@ -14,7 +14,7 @@ import { joinList, type MoveRoute, plural } from './moveLoss.ts';
  */
 export const TaskMoveLoss = Schema.Struct({
   /** Alerts (relative alarms) that will not follow the task. */
-  alarms: Schema.Number,
+  alarms: Schema.Finite,
   dueTime: Schema.Boolean,
   /** A subtask: in the new list it is a task of its own (Google moves it that way too). */
   leavesParent: Schema.Boolean,
@@ -22,7 +22,7 @@ export const TaskMoveLoss = Schema.Struct({
   /** A repeat rule, expressible by the app or not. */
   recurrence: Schema.Boolean,
   /** Subtasks that come along as tasks of their own: Reminders cannot nest them. */
-  subtasksUnnested: Schema.Number,
+  subtasksUnnested: Schema.Finite,
   url: Schema.Boolean,
 });
 export type TaskMoveLoss = typeof TaskMoveLoss.Type;

@@ -15,7 +15,7 @@ export interface PlatformSettingsShape {
 }
 
 export class PlatformSettings extends Context.Service<PlatformSettings, PlatformSettingsShape>()(
-  'sync/PlatformSettings',
+  '@calendar/sync/platformSettings',
 ) {
   /** A host with no platform-held settings (iOS, tests). */
   static readonly none: Layer.Layer<PlatformSettings> = Layer.succeed(PlatformSettings, {

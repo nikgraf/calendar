@@ -11,7 +11,7 @@ const at = (date: string, time: string) =>
   Temporal.PlainDateTime.from(`${date}T${time}`).toZonedDateTime(ZONE).epochMilliseconds;
 
 const event = (id: string, date: string, start: string, end: string) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: at(date, end),
@@ -27,7 +27,7 @@ const event = (id: string, date: string, start: string, end: string) =>
   });
 
 const allDayEvent = (id: string, startDate: string, endDate: string) =>
-  new EventRecord({
+  EventRecord.make({
     ...event(id, startDate, '00:00', '01:00'),
     endDate,
     isAllDay: true,
@@ -35,7 +35,7 @@ const allDayEvent = (id: string, startDate: string, endDate: string) =>
   });
 
 const task = (id: string, overrides: Partial<TaskRecord> = {}) =>
-  new TaskRecord({
+  TaskRecord.make({
     accountId: 'acc',
     id,
     listId: 'list',
@@ -47,9 +47,9 @@ const task = (id: string, overrides: Partial<TaskRecord> = {}) =>
   });
 
 const birthday = (date: string) =>
-  new BirthdayOccurrence({
+  BirthdayOccurrence.make({
     date,
-    record: new BirthdayRecord({
+    record: BirthdayRecord.make({
       day: 3,
       displayName: 'Mara',
       id: 'mara',

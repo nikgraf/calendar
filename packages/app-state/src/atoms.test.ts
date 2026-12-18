@@ -22,7 +22,7 @@ import {
   searchKey,
 } from './atoms.ts';
 
-const account = new Account({
+const account = Account.make({
   contactsEnabled: false,
   createdAt: 1,
   email: 'nik@example.com',
@@ -32,7 +32,7 @@ const account = new Account({
   tasksEnabled: false,
 });
 
-const fail = (message: string) => Effect.fail(new BackendError({ message, tag: 'Stub' }));
+const fail = (message: string) => Effect.fail(BackendError.make({ message, tag: 'Stub' }));
 
 const makeStubClient = () => {
   const calls = {
@@ -83,6 +83,7 @@ const makeStubClient = () => {
         calls.events += 1;
         return [] as ReadonlyArray<EventRecord>;
       }),
+    getInvitations: () => Effect.succeed([]),
     getNewEventSettings: () => Effect.succeed({ calendar: 'lastUsed' as const }),
     getOnboarding: () => Effect.succeed({ card: 'expanded' as const, lessons: {} }),
     getOverdueTasks: () => Effect.succeed([]),
@@ -129,7 +130,7 @@ const makeStubClient = () => {
     resolveLocation: ({ location }) =>
       Effect.sync(() => {
         calls.resolved.push(location);
-        return new GeoLocation({ lat: 1, lng: 2, source: location });
+        return GeoLocation.make({ lat: 1, lng: 2, source: location });
       }),
     respondToEvent: () => Effect.void,
     runMirrorsNow: () => Effect.void,
@@ -400,7 +401,7 @@ describe('backend atoms', () => {
 
 /** An occurrence of series `m` as drawn, before any edit. */
 const occurrence = (overrides: Partial<EventRecord> = {}): EventRecord =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc-1',
     calendarId: 'cal-1',
     endUtc: 2000,
@@ -485,7 +486,7 @@ describe('currentEvent', () => {
 
 describe('currentTask', () => {
   it('follows an undated task through completion, distinguishes failure from deletion and addresses its own list', async () => {
-    const shown = new TaskRecord({
+    const shown = TaskRecord.make({
       accountId: 'account|one',
       id: 'task|one',
       listId: 'list|one',
@@ -525,7 +526,7 @@ describe('currentTask', () => {
     try {
       expect(AsyncResult.getOrThrow(await read(AsyncResult.isSuccess))).toBe(shown);
       await new Promise((resolve) => setTimeout(resolve, 20));
-      row = new TaskRecord({ ...shown, status: 'completed', title: 'Call Alex (updated)' });
+      row = TaskRecord.make({ ...shown, status: 'completed', title: 'Call Alex (updated)' });
       emit?.([TASKS_KEY]);
       expect(
         AsyncResult.getOrThrow(

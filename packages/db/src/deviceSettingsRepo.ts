@@ -1,9 +1,11 @@
-import { Clock, Context, Effect, Layer } from 'effect';
+import { Clock, Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { deviceSettingsKey } from './keys.ts';
-import type { DeviceSettingRow } from './rows.ts';
+import { DeviceSettingRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 
 /**
  * Device-local key/value preferences that never sync between devices —
@@ -24,11 +26,11 @@ const makeDeviceSettingsRepo: Effect.Effect<
   Reactivity | SqlClient
 > = Effect.gen(function* () {
   const sql = yield* SqlClient;
-  const reactivity = yield* Reactivity;
+  const reactivity = yield* committedReactivity;
   return {
     get: (key) =>
       Effect.map(
-        sql<DeviceSettingRow>`SELECT * FROM device_settings WHERE key = ${key}`,
+        sql`SELECT * FROM device_settings WHERE key = ${key}`.pipe(rowsOf(DeviceSettingRow)),
         (rows) => {
           const row = rows[0];
           if (!row) {
@@ -56,8 +58,9 @@ const makeDeviceSettingsRepo: Effect.Effect<
       ),
     updatedAt: (key) =>
       Effect.map(
-        sql<Pick<DeviceSettingRow, 'updated_at'>>`
-          SELECT updated_at FROM device_settings WHERE key = ${key}`,
+        sql`SELECT updated_at FROM device_settings WHERE key = ${key}`.pipe(
+          rowsOf(Schema.Struct({ updated_at: DeviceSettingRow.fields.updated_at })),
+        ),
         (rows) => rows[0]?.updated_at ?? null,
       ),
   };
@@ -66,7 +69,7 @@ const makeDeviceSettingsRepo: Effect.Effect<
 export class DeviceSettingsRepo extends Context.Service<
   DeviceSettingsRepo,
   DeviceSettingsRepoShape
->()('db/DeviceSettingsRepo') {
+>()('@calendar/db/deviceSettingsRepo') {
   static readonly layer: Layer.Layer<DeviceSettingsRepo, never, Reactivity | SqlClient> =
     Layer.effect(DeviceSettingsRepo)(makeDeviceSettingsRepo);
 }

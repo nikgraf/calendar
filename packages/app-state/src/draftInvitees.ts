@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import {
   type AttendeeInput,
   type Contact,
@@ -69,30 +70,33 @@ export const pickContact = <
  * that fails reads as finding no one: the name is still offered, so the
  * user sees what was said and can type the address.
  */
-export const resolveInvitees = async (
+export const resolveInvitees = <Failure>(
   names: ReadonlyArray<string>,
-  lookup: (name: string) => Promise<ReadonlyArray<Contact>>,
+  lookup: (name: string) => Effect.Effect<ReadonlyArray<Contact>, Failure>,
   onList: ReadonlyArray<AttendeeInput> = [],
-): Promise<Pick<GuestChange, 'add' | 'choices'>> => {
-  const taken = new Set(onList.map((attendee) => emailKey(attendee.email)));
-  const add: Array<AttendeeInput> = [];
-  const choices: Array<InviteeChoice> = [];
-  for (const name of names) {
-    if (isValidEmail(name)) {
-      add.push({ email: name.trim() });
-      continue;
+): Effect.Effect<Pick<GuestChange, 'add' | 'choices'>> =>
+  Effect.gen(function* () {
+    const taken = new Set(onList.map((attendee) => emailKey(attendee.email)));
+    const add: Array<AttendeeInput> = [];
+    const choices: Array<InviteeChoice> = [];
+    for (const name of names) {
+      if (isValidEmail(name)) {
+        add.push({ email: name.trim() });
+        continue;
+      }
+      const found = yield* lookup(name).pipe(
+        Effect.orElseSucceed((): ReadonlyArray<Contact> => []),
+      );
+      const contact = pickContact(name, found);
+      if (contact) {
+        add.push({ displayName: contact.displayName, email: contact.email });
+      } else {
+        const open = found.filter((person) => !taken.has(emailKey(person.email)));
+        choices.push({ contacts: open.slice(0, CHOICE_LIMIT), name });
+      }
     }
-    const found = await lookup(name).catch(() => []);
-    const contact = pickContact(name, found);
-    if (contact) {
-      add.push({ displayName: contact.displayName, email: contact.email });
-    } else {
-      const open = found.filter((person) => !taken.has(emailKey(person.email)));
-      choices.push({ contacts: open.slice(0, CHOICE_LIMIT), name });
-    }
-  }
-  return { add, choices };
-};
+    return { add, choices };
+  });
 
 /**
  * The guests a name takes off the list: those by exactly that name or

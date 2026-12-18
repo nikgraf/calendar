@@ -16,10 +16,13 @@ import {
   EventRecord,
   EventReminders,
   eventToTaskLoss,
+  failureText,
   googleInstanceId,
   isCalendarWritable,
   isRecurringSet,
   isServerMove,
+  type KindSwitched,
+  kindSwitchedSeries,
   mergeAttendees,
   meetingUrl,
   type MoveEventParams,
@@ -33,7 +36,7 @@ import {
   type PreviewMoveTaskParams,
   type RecurringScope,
   remainingRecurrence,
-  type SeriesEditLoss,
+  SeriesEditLoss,
   type TaskAddressParams,
   taskMoveLoss,
   TaskRecord,
@@ -59,7 +62,7 @@ import {
   mapGcalEvent,
 } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
-import { Cause, Clock, Context, Data, Effect, Layer, Semaphore } from 'effect';
+import { Cause, Clock, Context, Effect, Layer, Schema, type Scope, Semaphore } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
@@ -91,6 +94,7 @@ import {
   RecurringEditUnsupportedError,
   RecurringSplitUnsupportedError,
   retryDelayMs,
+  SourceNotRestoredError,
   TaskNotFoundError,
   UnsupportedForProviderError,
   type UpdateEventParams,
@@ -110,6 +114,7 @@ import {
 } from './takenExceptions.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
 import { makeTaskMutations } from './taskMutations.ts';
+import { makeTrigger } from './trigger.ts';
 
 export * from './mutationTypes.ts';
 
@@ -124,7 +129,7 @@ const isoDate = (epochMs: number): string => new Date(epochMs).toISOString().sli
  * the create regardless of its queue position (applyOp).
  */
 const foldIntoCreate = (create: PendingOp, payload: EventRecord) =>
-  new PendingOp({
+  PendingOp.make({
     accountId: create.accountId,
     attempts: 0,
     calendarId: create.calendarId,
@@ -181,20 +186,25 @@ const inheritedPark = (
     : { conflictAt: parked.conflictAt, lastError: parked.lastError ?? 'changed on Google' };
 };
 
+/** The zone a series' slots and days are read in: UTC for all-day ones. */
+const seriesZone = (series: EventRecord): string =>
+  series.isAllDay ? 'UTC' : (series.startTimeZone ?? 'UTC');
+
 /**
  * Whether the edited series resets this exception to a plain occurrence:
- * it no longer draws the exception's slot, and still draws that day (in
- * the series' zone). An exception whose day is gone goes with the edit.
+ * it no longer draws the exception's slot, and still draws that day. The
+ * day is the slot's in the series as it was, so a switch between timed
+ * and all-day finds it on the same date. An exception whose day is gone
+ * goes with the edit.
  */
-const resetBy = (edited: EventRecord, exception: EventRecord): boolean => {
+const resetBy = (original: EventRecord, edited: EventRecord, exception: EventRecord): boolean => {
   const slot = exception.originalStartUtc;
   if (slot === undefined || !edited.recurrence || drawsSlot(edited, exception)) {
     return false;
   }
-  const day = toZonedDateTime(
-    slot,
-    edited.isAllDay ? 'UTC' : (edited.startTimeZone ?? 'UTC'),
-  ).startOfDay();
+  const day = toZonedDateTime(slot, seriesZone(original))
+    .toPlainDate()
+    .toZonedDateTime({ timeZone: seriesZone(edited) });
   return (
     expandRecurringEvent(
       recurrenceMasterOf(edited),
@@ -211,9 +221,10 @@ const occurrenceOf = (params: {
 }): number | undefined => (params.scope === 'instance' ? params.originalStartUtc : undefined);
 
 /** How `previewSeriesEdit` leaves its transaction: with the answer, and nothing written. */
-class PreviewedSeriesEdit extends Data.TaggedError('PreviewedSeriesEdit')<{
-  readonly loss: SeriesEditLoss;
-}> {}
+class PreviewedSeriesEdit extends Schema.TaggedError<
+  PreviewedSeriesEdit,
+  { readonly brand: unique symbol }
+>()('PreviewedSeriesEdit', { loss: SeriesEditLoss }) {}
 
 /**
  * An edit that replaces a queued update waits where that one did: ahead of
@@ -235,13 +246,13 @@ const aheadOfAnswer = (
   if (!own?.length || !sent || !payload.attendees) {
     return payload;
   }
-  return new EventRecord({
+  return EventRecord.make({
     ...payload,
     attendees: payload.attendees.map((attendee) => {
       const was = own.includes(attendee.email)
         ? sent.find((other) => other.email === attendee.email)
         : undefined;
-      return was ? new Attendee({ ...attendee, responseStatus: was.responseStatus }) : attendee;
+      return was ? Attendee.make({ ...attendee, responseStatus: was.responseStatus }) : attendee;
     }),
   });
 };
@@ -295,7 +306,12 @@ const redraws = (
   changes: UpdateEventParams['changes'],
   master: EventRecord,
   merged: EventRecord,
-): boolean => changes.recurrence !== undefined || merged.startUtc !== master.startUtc;
+): boolean =>
+  changes.recurrence !== undefined ||
+  merged.startUtc !== master.startUtc ||
+  // A switch of kind re-keys every slot (`drawsSlot`), even one whose
+  // all-day date is the timed start's UTC midnight.
+  merged.isAllDay !== master.isAllDay;
 
 /**
  * The exceptions a series update holds off the table (`beforeOverrides`):
@@ -336,10 +352,11 @@ const seriesEditsOf = (queued: ReadonlyArray<PendingOp>): ReadonlyArray<PendingO
   queued.filter((op) => op.kind === 'update' && op.carriedText !== undefined);
 
 /** `before` as Google has it: the queued series edits' carried text taken out, the last first. */
-const ownTextOf = <Row extends EventRecord | null | undefined>(
-  before: Row,
+const ownTextOf = (
+  before: EventRecord | null | undefined,
   seriesEdits: ReadonlyArray<PendingOp>,
-): Row => (before ? (seriesEdits.reduceRight<EventRecord>(withOwnText, before) as Row) : before);
+): EventRecord | null | undefined =>
+  before ? seriesEdits.reduceRight<EventRecord>(withOwnText, before) : before;
 
 /** Whether this edit — or a still-queued update it replaces — touched the guest list. */
 const attendeesFlag = (
@@ -392,7 +409,16 @@ const definedChanges = (
   currentAttendees: EventRecord['attendees'],
 ): Partial<EventRecord> => {
   // The rule is never spread onto a row: each scope handles it itself.
-  const { attendees, geo, recurrence: _recurrence, reminders, ...rest } = changes;
+  // Nor is the zone: a timed event keeps its own, and only one turning
+  // timed takes the edit's (`zoneTurningTimed`).
+  const {
+    attendees,
+    geo,
+    recurrence: _recurrence,
+    reminders,
+    startTimeZone: _startTimeZone,
+    ...rest
+  } = changes;
   const defined: Partial<EventRecord> = Object.fromEntries(
     Object.entries(rest).filter(([, value]) => value !== undefined),
   );
@@ -404,6 +430,23 @@ const definedChanges = (
     ? withReminders
     : { ...withReminders, attendees: mergeAttendees(currentAttendees, attendees) };
 };
+
+/**
+ * The zone an all-day event turning timed takes: the edit's, which its
+ * wall clock was picked in. A timed event keeps its own zone through an
+ * edit of its times (the editor shows them in the viewer's).
+ */
+const zoneTurningTimed = (
+  base: EventRecord,
+  changes: UpdateEventParams['changes'],
+): Partial<EventRecord> =>
+  base.isAllDay && changes.isAllDay === false
+    ? {
+        endDate: undefined,
+        startDate: undefined,
+        ...(changes.startTimeZone === undefined ? {} : { startTimeZone: changes.startTimeZone }),
+      }
+    : {};
 
 /**
  * A guest cannot re-home an invitation: the organizer (or, for a Google
@@ -421,7 +464,7 @@ const ensureOrganizer = (record: EventRecord, ownEmail: string | undefined, cale
       selfOrganizes === true ||
       organizer === ownEmail?.toLowerCase() ||
       organizer === calendarId.toLowerCase();
-    return ours ? Effect.void : Effect.fail(new NotOrganizerError({ eventId: record.id }));
+    return ours ? Effect.void : Effect.fail(NotOrganizerError.make({ eventId: record.id }));
   });
 
 /** Which event: the source of a move or a conversion. */
@@ -516,7 +559,7 @@ const copyDraft = (
   // confirmed away). Google → Google keeps the object as it is.
   const reminders =
     targetProvider === 'apple'
-      ? new EventReminders({
+      ? EventReminders.make({
           overrides: (master.reminders === undefined || master.reminders.useDefault
             ? (source.defaultReminders ?? [])
             : master.reminders.overrides
@@ -548,8 +591,31 @@ interface SettledSeriesEdit {
   readonly duration: number;
   readonly master: EventRecord;
   readonly now: number;
+  /** The edit switches the series between timed and all-day (`kindSwitchedSeries`). */
+  readonly switchesKind: boolean;
   readonly unsentCreate: PendingOp | undefined;
 }
+
+/** The edit's own times, for an occurrence that leaves its series as a single event of the other kind. */
+const asEditedTimes = (
+  base: EventRecord,
+  defined: Partial<EventRecord>,
+  changes: UpdateEventParams['changes'],
+): Partial<EventRecord> => ({
+  ...(defined.endUtc === undefined ? {} : { endUtc: defined.endUtc }),
+  ...(defined.startUtc === undefined ? {} : { startUtc: defined.startUtc }),
+  ...zoneTurningTimed(base, changes),
+});
+
+/** A record's times as a kind switch leaves them (`kindSwitchedSeries`). */
+const switchedTimes = (switched: KindSwitched) => ({
+  endDate: switched.endDate,
+  endUtc: switched.endUtc,
+  isAllDay: switched.isAllDay,
+  startDate: switched.startDate,
+  startTimeZone: switched.startTimeZone,
+  startUtc: switched.startUtc,
+});
 
 const make: Effect.Effect<
   EventMutationsShape,
@@ -564,6 +630,7 @@ const make: Effect.Effect<
   | PendingOpRepo
   | Reactivity
   | RemindersClient
+  | Scope.Scope
   | SqlClient
   | TaskRepo
 > = Effect.gen(function* () {
@@ -643,7 +710,7 @@ const make: Effect.Effect<
       if (!replaced) {
         return { behind: [], replaced };
       }
-      const all = yield* pendingOpRepo.listAll();
+      const all = yield* pendingOpRepo.listAll;
       const behind = all
         .slice(all.findIndex((op) => op.id === replaced.id) + 1)
         .filter(
@@ -676,7 +743,7 @@ const make: Effect.Effect<
         yield* pendingOpRepo.setPayload(
           op.id,
           withConsistentGeo(
-            new EventRecord({
+            EventRecord.make({
               ...op.payload,
               ...Object.fromEntries(mine.map((field) => [field, merged[field]])),
             }),
@@ -753,7 +820,7 @@ const make: Effect.Effect<
         queued,
       );
       yield* pendingOpRepo.enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           // What the series edit it takes over from changed still goes:
@@ -784,7 +851,12 @@ const make: Effect.Effect<
       );
     });
 
-  const kick = Effect.suspend(() => Effect.forkDetach(processPendingOps()));
+  // A request for a drain: one runs at a time and one more waits, however
+  // many writes ask meanwhile (suspended: the drain is defined below).
+  const { request: kick } = yield* makeTrigger(
+    'pending-op drain',
+    Effect.suspend(() => processPendingOps),
+  );
   /**
    * A mutation's local write and its queue changes (coalesce old ops,
    * enqueue the new one) commit together: a crash between the two used
@@ -796,10 +868,10 @@ const make: Effect.Effect<
     body: Effect.Effect<A, E, R>,
   ): Effect.Effect<A, E | SqlError, R> => Effect.tap(sql.withTransaction(body), () => kick);
 
-  const queuedIds = Effect.map(pendingOpRepo.listAll(), (ops) => new Set(ops.map((op) => op.id)));
+  const queuedIds = Effect.map(pendingOpRepo.listAll, (ops) => new Set(ops.map((op) => op.id)));
   /** The ops of `kinds` queued since `before` was read, in queue order. */
   const queuedSince = (before: ReadonlySet<string>, kinds: ReadonlySet<PendingOp['kind']>) =>
-    Effect.map(pendingOpRepo.listAll(), (ops) =>
+    Effect.map(pendingOpRepo.listAll, (ops) =>
       ops.filter((op) => !before.has(op.id) && kinds.has(op.kind)),
     );
 
@@ -885,11 +957,11 @@ const make: Effect.Effect<
     Effect.gen(function* () {
       const master = yield* eventRepo.getById(accountId, calendarId, masterId);
       if (!master) {
-        return yield* Effect.fail(new EventNotFoundError({ eventId: masterId }));
+        return yield* EventNotFoundError.make({ eventId: masterId });
       }
       const recurrence = master.recurrence;
       if (!recurrence || recurrence.length === 0) {
-        return yield* Effect.fail(new RecurringEditUnsupportedError({ eventId: masterId }));
+        return yield* RecurringEditUnsupportedError.make({ eventId: masterId });
       }
       return { master, recurrence };
     });
@@ -920,7 +992,8 @@ const make: Effect.Effect<
       const overrides = yield* eventRepo.listOverrides(accountId, calendarId, masterId);
       // A queued series edit carried its text onto the exceptions locally;
       // what Google has is their own text.
-      const seriesEdits = seriesEditsOf(yield* opsForEvent(accountId, calendarId, masterId));
+      const seriesOps = yield* opsForEvent(accountId, calendarId, masterId);
+      const seriesEdits = seriesEditsOf(seriesOps);
       for (const override of overrides) {
         if (
           (override.originalStartUtc ?? override.startUtc) < fromOriginalStartUtc ||
@@ -939,7 +1012,7 @@ const make: Effect.Effect<
         if (remote && own && override.status === 'cancelled' && override.syncStatus === 'pending') {
           yield* pendingOpRepo.remove(own.id);
           deletes.push(
-            new PendingOp({
+            PendingOp.make({
               ...own,
               attempts: 0,
               conflictAt: undefined,
@@ -976,6 +1049,7 @@ const make: Effect.Effect<
     apply: applyOp,
     dropUndrawn,
     releaseAccountCopies,
+    releaseCopy,
     releaseRow,
     settleDiscardedMove,
   } = makeApplyOp({
@@ -1062,7 +1136,7 @@ const make: Effect.Effect<
               yield* finish(op);
             }
           }),
-        { discard: true },
+        { concurrency: 1, discard: true },
       ),
     );
 
@@ -1073,58 +1147,57 @@ const make: Effect.Effect<
   ) =>
     Effect.ignore(
       Effect.flatMap(acknowledgeTasks(accountId, taskListId, items), (settled) =>
-        Effect.forEach(settled, finish, { discard: true }),
+        Effect.forEach(settled, finish, { concurrency: 1, discard: true }),
       ),
     );
 
-  const processPendingOps = (): Effect.Effect<void> =>
-    gate
-      .withPermits(1)(
-        Effect.gen(function* () {
-          const now = yield* Clock.currentTimeMillis;
-          const due = yield* pendingOpRepo.listDue(now);
-          for (const queuedOp of due) {
-            // Re-read: an earlier op in this drain may have rewritten this
-            // one (createTask swaps a temp task id into queued followers) —
-            // or the user may have discarded it, in which case skip rather
-            // than send what they took back.
-            const op = yield* pendingOpRepo.getById(queuedOp.id);
-            if (!op) {
-              continue;
-            }
-            // Given up, and its discard still to finish (it waits for this
-            // gate, or the app stopped before it could): never sent.
-            if (op.discarded === true && op.kind !== 'move' && op.kind !== 'moveTask') {
-              yield* finishDiscard(op.id);
-              continue;
-            }
-            const outcome = yield* applyOp(op);
-            if (outcome === 'done') {
-              yield* finish(op);
-            } else if ('conflict' in outcome) {
-              // Parked until the user chooses (resolveConflict), with the
-              // user's version on screen. Google's is the event's copy
-              // from here on; none, when Google has the event no more.
-              yield* pendingOpRepo.setBefore(op.id, outcome.conflict);
-              yield* pendingOpRepo.markConflict(op.id, now);
-            } else {
-              // The reason lands in pending_ops.last_error, which the
-              // unsynced-changes panel shows next to the retry count.
-              yield* pendingOpRepo.markFailed(
-                op.id,
-                op.attempts + 1,
-                now + retryDelayMs(op.attempts),
-                outcome.retry,
-              );
-            }
+  const processPendingOps: Effect.Effect<void> = gate
+    .withPermits(1)(
+      Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        const due = yield* pendingOpRepo.listDue(now);
+        for (const queuedOp of due) {
+          // Re-read: an earlier op in this drain may have rewritten this
+          // one (createTask swaps a temp task id into queued followers) —
+          // or the user may have discarded it, in which case skip rather
+          // than send what they took back.
+          const op = yield* pendingOpRepo.getById(queuedOp.id);
+          if (!op) {
+            continue;
           }
-        }),
-      )
-      .pipe(
-        Effect.catchCause((cause) =>
-          Effect.logError('pending-op drain failed', { cause: String(Cause.squash(cause)) }),
-        ),
-      );
+          // Given up, and its discard still to finish (it waits for this
+          // gate, or the app stopped before it could): never sent.
+          if (op.discarded === true && op.kind !== 'move' && op.kind !== 'moveTask') {
+            yield* finishDiscard(op.id);
+            continue;
+          }
+          const outcome = yield* applyOp(op);
+          if (outcome === 'done') {
+            yield* finish(op);
+          } else if ('conflict' in outcome) {
+            // Parked until the user chooses (resolveConflict), with the
+            // user's version on screen. Google's is the event's copy
+            // from here on; none, when Google has the event no more.
+            yield* pendingOpRepo.setBefore(op.id, outcome.conflict);
+            yield* pendingOpRepo.markConflict(op.id, now);
+          } else {
+            // The reason lands in pending_ops.last_error, which the
+            // unsynced-changes panel shows next to the retry count.
+            yield* pendingOpRepo.markFailed(
+              op.id,
+              op.attempts + 1,
+              now + retryDelayMs(op.attempts),
+              outcome.retry,
+            );
+          }
+        }
+      }),
+    )
+    .pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError('pending-op drain failed', { cause: String(Cause.squash(cause)) }),
+      ),
+    );
 
   /**
    * Whether the discard of this change asks Google first: an event's
@@ -1171,7 +1244,7 @@ const make: Effect.Effect<
       const op = yield* pendingOpRepo.getById(opId);
       // Landed, or settled otherwise, while this waited: nothing to undo.
       // Or kept after all: the user built on what it left (`keepGivenUp`).
-      if (!op || op.discarded !== true) {
+      if (op?.discarded !== true) {
         return;
       }
       // Any failure but "gone" is no answer, a defect of the client's
@@ -1184,7 +1257,7 @@ const make: Effect.Effect<
             NotFoundError: () => Effect.succeed({ item: undefined }),
             SyncTokenExpiredError: () => Effect.succeed({ item: undefined }),
           }),
-          Effect.catchCause(() => Effect.succeed(undefined)),
+          Effect.catchCause(() => Effect.undefined),
         );
       const now = yield* Clock.currentTimeMillis;
       // The answer took a while, and only the drain waits for it: the user
@@ -1196,7 +1269,7 @@ const make: Effect.Effect<
       const settled = yield* sql.withTransaction(
         Effect.gen(function* () {
           const current = yield* pendingOpRepo.getById(opId);
-          if (!current || current.discarded !== true) {
+          if (current?.discarded !== true) {
             return undefined;
           }
           if (answer !== undefined) {
@@ -1303,6 +1376,9 @@ const make: Effect.Effect<
             op.kind === 'deleteTask'
               ? (yield* taskRepo.findCopy(op.accountId, op.eventId))?.parentId
               : undefined;
+          // A copy's source first: one EventKit will not make again fails
+          // the discard, and the transaction keeps the copy queued.
+          yield* releaseCopy(op);
           yield* releaseRow(op);
           // The parent's delete, in whatever list it waits: moved since
           // the subtask was deleted, it is queued in the destination, and
@@ -1350,7 +1426,7 @@ const make: Effect.Effect<
       }
       // A standalone copy: the series (or occurrence) it belonged to is
       // gone, so it cannot be an override of it any more.
-      const restored = new EventRecord({
+      const restored = EventRecord.make({
         ...op.payload,
         etag: null,
         id: generateEventId(),
@@ -1365,11 +1441,11 @@ const make: Effect.Effect<
       // says it is cancelled.
       const tombstone = op.beforePayload;
       yield* tombstone?.status === 'cancelled' && tombstone.recurringEventId !== undefined
-        ? eventRepo.upsertMany([new EventRecord({ ...tombstone, syncStatus: 'synced' })])
+        ? eventRepo.upsertMany([EventRecord.make({ ...tombstone, syncStatus: 'synced' })])
         : eventRepo.deleteEvent(op.accountId, op.calendarId, op.eventId);
       yield* eventRepo.upsertMany([restored]);
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId: op.accountId,
           attempts: 0,
           calendarId: op.calendarId,
@@ -1432,7 +1508,7 @@ const make: Effect.Effect<
   const resolveConflict: EventMutationsShape['resolveConflict'] = ({ choice, opId }) =>
     Effect.gen(function* () {
       const op = yield* pendingOpRepo.getById(opId);
-      if (!op || op.conflictAt === undefined) {
+      if (op?.conflictAt === undefined) {
         return;
       }
       if (choice === 'mine') {
@@ -1443,7 +1519,8 @@ const make: Effect.Effect<
           Effect.gen(function* () {
             const current = yield* pendingOpRepo.getById(opId);
             if (current?.conflictAt !== undefined) {
-              yield* keepMine(current, yield* Clock.currentTimeMillis);
+              const keptAt = yield* Clock.currentTimeMillis;
+              yield* keepMine(current, keptAt);
             }
           }),
         );
@@ -1452,11 +1529,9 @@ const make: Effect.Effect<
       // nothing until the move lands; a fetch there would 404 and delete
       // the user's row.
       if ((yield* pendingOpRepo.earlierInSeries(op)).some((entry) => entry.kind === 'move')) {
-        return yield* Effect.fail(
-          new ConflictNotResolvableError({
-            message: 'The event is still moving to another calendar — try again once it synced.',
-          }),
-        );
+        return yield* ConflictNotResolvableError.make({
+          message: 'The event is still moving to another calendar — try again once it synced.',
+        });
       }
       // The stored copy is only a preview: Google may have moved on while
       // the op was parked, so fetch what it has now.
@@ -1464,7 +1539,7 @@ const make: Effect.Effect<
         .getEvent({ accountId: op.accountId, calendarId: op.calendarId, eventId: op.eventId })
         .pipe(
           Effect.map((event): GcalEvent | undefined => event),
-          Effect.catchTag('NotFoundError', () => Effect.succeed(undefined)),
+          Effect.catchTag('NotFoundError', () => Effect.undefined),
         );
       const now = yield* Clock.currentTimeMillis;
       yield* sql.withTransaction(
@@ -1505,7 +1580,7 @@ const make: Effect.Effect<
     Effect.gen(function* () {
       for (const field of REMINDER_ONLY_FIELDS) {
         if (fields[field] !== undefined) {
-          return yield* Effect.fail(new UnsupportedForProviderError({ field, provider: 'google' }));
+          return yield* UnsupportedForProviderError.make({ field, provider: 'google' });
         }
       }
     });
@@ -1552,7 +1627,7 @@ const make: Effect.Effect<
     reorderTask: (params) =>
       Effect.flatMap(providerOf(params.accountId), (provider) =>
         provider === 'apple'
-          ? Effect.fail(new UnsupportedForProviderError({ field: 'position', provider }))
+          ? Effect.fail(UnsupportedForProviderError.make({ field: 'position', provider }))
           : transactional(googleTasks.reorderTask(params)),
       ),
     updateTask: (params) =>
@@ -1578,13 +1653,14 @@ const make: Effect.Effect<
       const instanceId = googleInstanceId(masterId, originalStartUtc, master.isAllDay);
       const existing = yield* occurrenceRow(accountId, calendarId, masterId, instanceId);
       const base = existing ?? projectInstance(master, originalStartUtc, now);
-      if (changes.isAllDay !== undefined && changes.isAllDay !== base.isAllDay) {
-        return yield* Effect.fail(new RecurringAllDaySwitchError({ eventId: masterId }));
-      }
+      // One occurrence may switch kind: its exception keeps its slot's
+      // instance id (the series' kind) and takes the other kind's times
+      // (verified live both ways).
       const merged = withConsistentGeo(
-        new EventRecord({
+        EventRecord.make({
           ...base,
           ...definedChanges(changes, base.attendees),
+          ...zoneTurningTimed(base, changes),
           originalStartUtc,
           recurrence: undefined,
           recurringEventId: masterId,
@@ -1594,7 +1670,8 @@ const make: Effect.Effect<
       );
       yield* eventRepo.upsertMany([merged]);
       // The text this edit sets is the occurrence's own from here on.
-      const seriesEdits = seriesEditsOf(yield* opsForEvent(accountId, calendarId, masterId));
+      const seriesOps = yield* opsForEvent(accountId, calendarId, masterId);
+      const seriesEdits = seriesEditsOf(seriesOps);
       yield* ownFields(
         pendingOpRepo,
         seriesEdits,
@@ -1603,8 +1680,9 @@ const make: Effect.Effect<
       );
       const queued = yield* opsForEvent(accountId, calendarId, instanceId);
       yield* pendingOpRepo.removeForEvent(accountId, calendarId, instanceId);
+      const seriesOpsNow = yield* opsForEvent(accountId, calendarId, masterId);
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           attendeesChanged: attendeesFlag(changes, queued),
@@ -1615,7 +1693,7 @@ const make: Effect.Effect<
           calendarId,
           changed: inheritedChanged(queued),
           // Never ahead of a change of its series it was made under.
-          createdAt: notBefore(yield* opsForEvent(accountId, calendarId, masterId), now),
+          createdAt: notBefore(seriesOpsNow, now),
           eventId: instanceId,
           geoCleared: geoClearedFlag(base, merged, queued),
           id: generateEventId(),
@@ -1682,13 +1760,20 @@ const make: Effect.Effect<
   const updateSeries = (params: UpdateRecurringParams, settled: SettledSeriesEdit) =>
     Effect.gen(function* () {
       const { accountId, calendarId, changes, masterId, originalStartUtc } = params;
-      const { defined, duration, master, now, unsentCreate } = settled;
+      const { defined, duration, master, now, switchesKind, unsentCreate } = settled;
+      // A switch of kind keeps the series' days and takes the edit's
+      // length and time of day (`kindSwitchedSeries`); updateRecurring
+      // checked that the rule can switch.
+      const switched =
+        switchesKind && master.recurrence
+          ? kindSwitchedSeries({ ...master, recurrence: master.recurrence }, changes)
+          : undefined;
       // Time edits shift the master (and thus every occurrence) by the
       // occurrence's wall-clock delta — immune to DST offset differences
       // between the occurrence's date and the series start. All-day
       // masters only take non-time fields.
       const zone = master.startTimeZone ?? 'UTC';
-      const movedTo = master.isAllDay ? undefined : changes.startUtc;
+      const movedTo = master.isAllDay || switched ? undefined : changes.startUtc;
       const shift =
         movedTo === undefined
           ? undefined
@@ -1700,11 +1785,13 @@ const make: Effect.Effect<
       const recurrence =
         changes.recurrence !== undefined
           ? (changes.recurrence ?? undefined)
-          : shift && master.recurrence
-            ? retimedRecurrence(recurrenceMasterOf(master), startUtc, shift)
-            : master.recurrence;
+          : switched
+            ? switched.recurrence
+            : shift && master.recurrence
+              ? retimedRecurrence(recurrenceMasterOf(master), startUtc, shift)
+              : master.recurrence;
       const merged = withConsistentGeo(
-        new EventRecord({
+        EventRecord.make({
           ...master,
           attendees: defined.attendees ?? master.attendees,
           description: changes.description ?? master.description,
@@ -1717,6 +1804,7 @@ const make: Effect.Effect<
           syncStatus: 'pending',
           title: changes.title ?? master.title,
           updatedAt: now,
+          ...(switched ? switchedTimes(switched) : {}),
         }),
       );
       const dropped = yield* dropUndrawnExceptions(params, merged, settled);
@@ -1728,7 +1816,7 @@ const make: Effect.Effect<
         // series' text still wins over an occurrence's own where this
         // edit sets it, as it does once the series is there: the queued
         // changes of its occurrences take it, and their rows show it.
-        const waiting = (yield* pendingOpRepo.listAll()).filter(
+        const waiting = (yield* pendingOpRepo.listAll).filter(
           (op) =>
             op.accountId === accountId &&
             op.calendarId === calendarId &&
@@ -1766,7 +1854,7 @@ const make: Effect.Effect<
       });
       yield* eventRepo.upsertMany(rows);
       yield* pendingOpRepo.enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           attendeesChanged: attendeesFlag(changes, queued),
@@ -1804,14 +1892,14 @@ const make: Effect.Effect<
         );
       }
       yield* carryOntoQueued(behind, merged, sets);
-      yield* Effect.forEach(dropped.deletes, enqueue);
+      yield* Effect.forEach(dropped.deletes, enqueue, { concurrency: 1 });
     });
 
   /** A "following" edit: the series splits at the occurrence into two. */
   const splitSeriesAt = (
     { accountId, calendarId, changes, masterId, originalStartUtc }: UpdateRecurringParams,
     recurrence: NonNullable<EventRecord['recurrence']>,
-    { defined, duration, master, now, unsentCreate }: SettledSeriesEdit,
+    { defined, duration, master, now, switchesKind, unsentCreate }: SettledSeriesEdit,
   ) =>
     Effect.gen(function* () {
       // this-and-following: truncate the old series before the occurrence
@@ -1827,14 +1915,14 @@ const make: Effect.Effect<
         startUtc: master.startUtc,
       };
       const canSplit = yield* Effect.try({
-        catch: () => new RecurringSplitUnsupportedError({ eventId: masterId }),
+        catch: () => RecurringSplitUnsupportedError.make({ eventId: masterId }),
         try: () => canSplitRecurrence(source, originalStartUtc),
       });
       if (!canSplit) {
-        return yield* Effect.fail(new RecurringSplitUnsupportedError({ eventId: masterId }));
+        return yield* RecurringSplitUnsupportedError.make({ eventId: masterId });
       }
       const newRecurrence = remainingRecurrence(source, originalStartUtc);
-      const truncated = new EventRecord({
+      const truncated = EventRecord.make({
         ...master,
         recurrence: truncateRecurrence(
           recurrence,
@@ -1864,15 +1952,17 @@ const make: Effect.Effect<
         originalStartUtc,
         dropped.taken,
       );
-      yield* Effect.forEach(dropped.deletes, enqueue);
+      yield* Effect.forEach(dropped.deletes, enqueue, { concurrency: 1 });
 
       const projected = projectInstance(master, originalStartUtc, now);
       const startUtc =
-        !master.isAllDay && changes.startUtc !== undefined ? changes.startUtc : projected.startUtc;
+        !master.isAllDay && !switchesKind && changes.startUtc !== undefined
+          ? changes.startUtc
+          : projected.startUtc;
       // The new series starts at the occurrence's new time, and so does
       // every later one: a bound an earlier split left moves as for a
       // series edit (`retimedRecurrence`), or it draws that split's day too.
-      const remainder = isRecurringSet(newRecurrence)
+      const kept = isRecurringSet(newRecurrence)
         ? master.isAllDay || startUtc === originalStartUtc
           ? newRecurrence
           : retimedRecurrence(
@@ -1887,6 +1977,13 @@ const make: Effect.Effect<
               (utc) => applyWallClockDelta(utc, source.startTimeZone, originalStartUtc, startUtc),
             )
         : undefined;
+      // A switch of kind starts the new half on the occurrence's day, of
+      // the other kind (`kindSwitchedSeries`): its rule's bound too.
+      const switched =
+        switchesKind && kept
+          ? kindSwitchedSeries({ ...projected, recurrence: kept }, changes)
+          : undefined;
+      const remainder = switched ? switched.recurrence : kept;
       // An all-day split starts on the occurrence's slot (updateRecurring
       // refused a date change): the edit's dates would contradict startUtc.
       const {
@@ -1897,7 +1994,7 @@ const make: Effect.Effect<
         ...untimed
       } = defined;
       const newMaster = withConsistentGeo(
-        new EventRecord({
+        EventRecord.make({
           ...projected,
           ...(master.isAllDay ? untimed : defined),
           endUtc: master.isAllDay ? projected.endUtc : startUtc + duration,
@@ -1913,6 +2010,9 @@ const make: Effect.Effect<
           recurringEventId: undefined,
           startUtc,
           syncedAt: 0,
+          ...(switched ? switchedTimes(switched) : {}),
+          // Of the other kind and repeating no more: the edit's times as they are.
+          ...(switchesKind && !switched ? asEditedTimes(projected, defined, changes) : {}),
         }),
       );
       yield* eventRepo.upsertMany([newMaster]);
@@ -1922,7 +2022,7 @@ const make: Effect.Effect<
       const splitIn = unsentCreate ? unsentCreate.splitIn : calendarId;
       const splitAt = unsentCreate ? unsentCreate.splitAt : originalStartUtc;
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           calendarId,
@@ -1974,10 +2074,12 @@ const make: Effect.Effect<
         const holder = own.find(
           (op) => op.kind === 'delete' || op.kind === 'rsvp' || op.kind === 'update',
         );
-        const acked =
-          holder === undefined || isPulledCopy(own, override) ? override : holder.beforePayload;
+        const acked = ownTextOf(
+          holder === undefined || isPulledCopy(own, override) ? override : holder.beforePayload,
+          seriesEdits,
+        );
         if (acked) {
-          beforeOverrides.push(ownTextOf(acked, seriesEdits));
+          beforeOverrides.push(acked);
         }
         yield* pendingOpRepo.removeForEvent(accountId, calendarId, override.id);
         yield* eventRepo.deleteEvent(accountId, calendarId, override.id);
@@ -1990,7 +2092,7 @@ const make: Effect.Effect<
       // A sent create stays ahead: the delete follows whatever it did.
       yield* supersedeQueued(accountId, calendarId, masterId);
       yield* enqueue(
-        new PendingOp({
+        PendingOp.make({
           accountId,
           attempts: 0,
           ...inheritedPark(queued),
@@ -2029,7 +2131,7 @@ const make: Effect.Effect<
         // Every write below goes through withConsistentGeo: coordinates
         // that no longer match the location text are never stored or pushed.
         const record = withConsistentGeo(
-          new EventRecord({
+          EventRecord.make({
             accountId: draft.accountId,
             // Google adds the organizer itself; the insert response fills it in.
             attendees: draft.attendees?.length
@@ -2058,7 +2160,7 @@ const make: Effect.Effect<
         );
         yield* eventRepo.upsertMany([record]);
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId: draft.accountId,
             attempts: 0,
             calendarId: draft.calendarId,
@@ -2076,13 +2178,14 @@ const make: Effect.Effect<
       Effect.gen(function* () {
         const existing = yield* eventRepo.getById(accountId, calendarId, eventId);
         if (!existing) {
-          return yield* Effect.fail(new EventNotFoundError({ eventId }));
+          return yield* EventNotFoundError.make({ eventId });
         }
         if (existing.recurringEventId || existing.recurrence) {
-          return yield* Effect.fail(new RecurringEditUnsupportedError({ eventId }));
+          return yield* RecurringEditUnsupportedError.make({ eventId });
         }
         const unsentCreate = yield* unsentCreateOf(accountId, calendarId, eventId);
-        yield* deleteWithExceptions(existing, unsentCreate, yield* Clock.currentTimeMillis);
+        const deletedAt = yield* Clock.currentTimeMillis;
+        yield* deleteWithExceptions(existing, unsentCreate, deletedAt);
       }),
 
     deleteRecurring: ({ accountId, calendarId, masterId, originalStartUtc, scope }) =>
@@ -2095,7 +2198,7 @@ const make: Effect.Effect<
           // deleting the instance id cancels it server-side.
           const instanceId = googleInstanceId(masterId, originalStartUtc, master.isAllDay);
           const existing = yield* occurrenceRow(accountId, calendarId, masterId, instanceId);
-          const tombstone = new EventRecord({
+          const tombstone = EventRecord.make({
             ...(existing ?? projectInstance(master, originalStartUtc, now)),
             status: 'cancelled',
             syncStatus: 'pending',
@@ -2103,17 +2206,19 @@ const make: Effect.Effect<
           });
           yield* eventRepo.upsertMany([tombstone]);
           const queued = yield* opsForEvent(accountId, calendarId, instanceId);
-          const seriesEdits = seriesEditsOf(yield* opsForEvent(accountId, calendarId, masterId));
+          const seriesOps = yield* opsForEvent(accountId, calendarId, masterId);
+          const seriesEdits = seriesEditsOf(seriesOps);
           yield* pendingOpRepo.removeForEvent(accountId, calendarId, instanceId);
+          const seriesOpsNow = yield* opsForEvent(accountId, calendarId, masterId);
           yield* enqueue(
-            new PendingOp({
+            PendingOp.make({
               accountId,
               attempts: 0,
               ...inheritedPark(queued),
               baseEtag: existing?.etag ?? undefined,
               beforePayload: ownTextOf(inheritedBefore(queued, existing), seriesEdits),
               calendarId,
-              createdAt: notBefore(yield* opsForEvent(accountId, calendarId, masterId), now),
+              createdAt: notBefore(seriesOpsNow, now),
               eventId: instanceId,
               id: generateEventId(),
               kind: 'delete',
@@ -2133,7 +2238,7 @@ const make: Effect.Effect<
         }
 
         // this-and-following: end the series just before the occurrence.
-        const truncated = new EventRecord({
+        const truncated = EventRecord.make({
           ...master,
           recurrence: truncateRecurrence(
             recurrence,
@@ -2163,7 +2268,7 @@ const make: Effect.Effect<
           originalStartUtc,
           dropped.taken,
         );
-        yield* Effect.forEach(dropped.deletes, enqueue);
+        yield* Effect.forEach(dropped.deletes, enqueue, { concurrency: 1 });
       }),
 
     discardPendingOp,
@@ -2175,29 +2280,41 @@ const make: Effect.Effect<
     processPendingOps,
 
     // Under the drain's gate: a copy whose request is out settles first.
+    // Failed only once the copies that could go went: their sources were
+    // made again, and kept they would land beside them.
     releaseAccountCopies: (accountId) =>
-      gate.withPermits(1)(sql.withTransaction(releaseAccountCopies(accountId))),
+      gate
+        .withPermits(1)(sql.withTransaction(releaseAccountCopies(accountId)))
+        .pipe(Effect.flatMap((kept) => (kept === undefined ? Effect.void : Effect.fail(kept)))),
 
     resolveConflict,
 
-    respondToEvent: ({ accountId, calendarId, eventId, response }) =>
+    respondToEvent: ({ accountId, calendarId, eventId: requested, occurrenceId, response }) =>
       Effect.gen(function* () {
-        const existing = yield* eventRepo.getById(accountId, calendarId, eventId);
+        // The series, answered from one of its occurrences; an occurrence
+        // the user was invited to alone (its series not stored here)
+        // answers for itself.
+        const existing =
+          (yield* eventRepo.getById(accountId, calendarId, requested)) ??
+          (occurrenceId === undefined || occurrenceId === requested
+            ? null
+            : yield* eventRepo.getById(accountId, calendarId, occurrenceId));
         if (!existing) {
-          return yield* Effect.fail(new EventNotFoundError({ eventId }));
+          return yield* EventNotFoundError.make({ eventId: requested });
         }
-        const accounts = yield* accountRepo.list();
+        const eventId = existing.id;
+        const accounts = yield* accountRepo.list;
         const ownEmail = accounts.find((account) => account.id === accountId)?.email.toLowerCase();
         const isOwn = (attendee: Attendee) =>
           attendee.isSelf === true || attendee.email.toLowerCase() === ownEmail;
         if (!existing.attendees?.some(isOwn)) {
-          return yield* Effect.fail(new NotAttendeeError({ eventId }));
+          return yield* NotAttendeeError.make({ eventId });
         }
         const now = yield* Clock.currentTimeMillis;
-        const merged = new EventRecord({
+        const merged = EventRecord.make({
           ...existing,
           attendees: existing.attendees.map((attendee) =>
-            isOwn(attendee) ? new Attendee({ ...attendee, responseStatus: response }) : attendee,
+            isOwn(attendee) ? Attendee.make({ ...attendee, responseStatus: response }) : attendee,
           ),
           syncStatus: 'pending',
           updatedAt: now,
@@ -2219,7 +2336,7 @@ const make: Effect.Effect<
           }
         }
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             // Sent as If-Match, retried without on a 412 (applyOp): when it
@@ -2243,20 +2360,19 @@ const make: Effect.Effect<
         );
       }),
 
-    retryPendingOps: () =>
-      pendingOpRepo
-        .retryNow()
-        .pipe(
-          Effect.catchCause((cause) =>
-            Effect.logWarning('could not make queued changes due', { cause: String(cause) }),
-          ),
+    retryPendingOps: pendingOpRepo
+      .retryNow()
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning('could not make queued changes due', { cause: String(cause) }),
         ),
+      ),
 
     setCalendarColor: ({ accountId, calendarId, colorHex }) =>
       Effect.gen(function* () {
         const normalized = normalizeHexColor(colorHex);
         if (!normalized) {
-          return yield* Effect.fail(new InvalidColorError({ colorHex }));
+          return yield* InvalidColorError.make({ colorHex });
         }
         const current = (yield* calendarRepo.list(accountId)).find(
           (calendar) => calendar.id === calendarId,
@@ -2273,7 +2389,7 @@ const make: Effect.Effect<
         }
         const now = yield* Clock.currentTimeMillis;
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             // The replaced change's baseline carries over while the calendar
@@ -2295,20 +2411,21 @@ const make: Effect.Effect<
       Effect.gen(function* () {
         const existing = yield* eventRepo.getById(accountId, calendarId, eventId);
         if (!existing) {
-          return yield* Effect.fail(new EventNotFoundError({ eventId }));
+          return yield* EventNotFoundError.make({ eventId });
         }
         if (existing.recurringEventId || existing.recurrence) {
-          return yield* Effect.fail(new RecurringEditUnsupportedError({ eventId }));
+          return yield* RecurringEditUnsupportedError.make({ eventId });
         }
         if (changes.recurrence !== undefined) {
           // A single event does not become a series through an update.
-          return yield* Effect.fail(new RecurringEditUnsupportedError({ eventId }));
+          return yield* RecurringEditUnsupportedError.make({ eventId });
         }
         const now = yield* Clock.currentTimeMillis;
         const merged = withConsistentGeo(
-          new EventRecord({
+          EventRecord.make({
             ...existing,
             ...definedChanges(changes, existing.attendees),
+            ...zoneTurningTimed(existing, changes),
             syncStatus: 'pending',
             updatedAt: now,
           }),
@@ -2331,7 +2448,7 @@ const make: Effect.Effect<
         // ahead of the user's own deletes of its occurrences behind it.
         const { replaced } = yield* queuedUpdate({ accountId, calendarId, eventId }, queued);
         yield* pendingOpRepo.enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             attendeesChanged: attendeesFlag(changes, queued),
@@ -2371,19 +2488,24 @@ const make: Effect.Effect<
         const defined = definedChanges(changes, master.attendees);
         if (scope === 'instance' && changes.recurrence !== undefined) {
           // One occurrence cannot carry its own rule.
-          return yield* Effect.fail(new RecurringEditUnsupportedError({ eventId: masterId }));
+          return yield* RecurringEditUnsupportedError.make({ eventId: masterId });
         }
 
         if (scope === 'instance') {
           return yield* updateOccurrence(params, master, now);
         }
 
-        if (changes.isAllDay !== undefined && changes.isAllDay !== master.isAllDay) {
-          return yield* Effect.fail(new RecurringAllDaySwitchError({ eventId: masterId }));
+        const switchesKind = changes.isAllDay !== undefined && changes.isAllDay !== master.isAllDay;
+        if (switchesKind && kindSwitchedSeries({ ...master, recurrence }, changes) === undefined) {
+          // RDATE or EXDATE lines: their values are of the old kind.
+          return yield* RecurringAllDaySwitchError.make({
+            eventId: masterId,
+            reason: 'ruleDatesOrHours',
+          });
         }
         // The series and following edits below replace a queued delete.
         yield* restoreTakenExceptions(accountId, calendarId, masterId);
-        if (master.isAllDay && changes.startDate !== undefined) {
+        if (master.isAllDay && !switchesKind && changes.startDate !== undefined) {
           // The date the occurrence shows now: its exception's, else its slot's.
           const exception = yield* eventRepo.getById(
             accountId,
@@ -2391,7 +2513,7 @@ const make: Effect.Effect<
             googleInstanceId(masterId, originalStartUtc, true),
           );
           if (changes.startDate !== (exception?.startDate ?? isoDate(originalStartUtc))) {
-            return yield* Effect.fail(new RecurringAllDayMoveError({ eventId: masterId }));
+            return yield* RecurringAllDayMoveError.make({ eventId: masterId });
           }
         }
         const unsentCreate = yield* unsentCreateOf(accountId, calendarId, masterId);
@@ -2401,7 +2523,7 @@ const make: Effect.Effect<
             ? changes.endUtc - changes.startUtc
             : master.endUtc - master.startUtc;
 
-        const settled = { defined, duration, master, now, unsentCreate };
+        const settled = { defined, duration, master, now, switchesKind, unsentCreate };
         if (scope === 'series' || originalStartUtc <= master.startUtc) {
           return yield* updateSeries(params, settled);
         }
@@ -2507,7 +2629,7 @@ const make: Effect.Effect<
   const requireWritable = (accountId: string, calendarId: string) =>
     Effect.flatMap(findCalendar(accountId, calendarId), (calendar) =>
       calendar && !isCalendarWritable(calendar)
-        ? Effect.fail(new CalendarNotWritableError({ calendarId }))
+        ? Effect.fail(CalendarNotWritableError.make({ calendarId }))
         : Effect.void,
     );
 
@@ -2531,7 +2653,7 @@ const make: Effect.Effect<
             : 0;
         return {
           defaultReminders: undefined,
-          master: new EventRecord({
+          master: EventRecord.make({
             ...mapped,
             id: eventId,
             originalStartUtc: undefined,
@@ -2544,11 +2666,11 @@ const make: Effect.Effect<
       }
       const master = yield* eventRepo.getById(accountId, calendarId, eventId);
       if (!master) {
-        return yield* Effect.fail(new EventNotFoundError({ eventId }));
+        return yield* EventNotFoundError.make({ eventId });
       }
       if (master.recurringEventId) {
         // One occurrence cannot leave its series; moves take the whole series.
-        return yield* Effect.fail(new RecurringEditUnsupportedError({ eventId }));
+        return yield* RecurringEditUnsupportedError.make({ eventId });
       }
       const overrides = master.recurrence
         ? yield* eventRepo.listOverrides(accountId, calendarId, eventId)
@@ -2581,7 +2703,7 @@ const make: Effect.Effect<
       if (provider === 'apple') {
         const found = yield* findAppleOccurrence(appleClient, { id: eventId, originalStartUtc });
         if (!found) {
-          return yield* Effect.fail(new EventNotFoundError({ eventId }));
+          return yield* EventNotFoundError.make({ eventId });
         }
         return {
           defaultReminders: undefined,
@@ -2595,12 +2717,12 @@ const make: Effect.Effect<
       const own = yield* occurrenceRow(accountId, calendarId, eventId, instanceId);
       const projected = projectInstance(master, originalStartUtc, now);
       if (own ? own.status === 'cancelled' : !drawsSlot(master, projected)) {
-        return yield* Effect.fail(new EventNotFoundError({ eventId: instanceId }));
+        return yield* EventNotFoundError.make({ eventId: instanceId });
       }
       const calendar = yield* findCalendar(accountId, calendarId);
       return {
         defaultReminders: calendar?.defaultReminders,
-        master: new EventRecord({ ...(own ?? projected), recurrence: undefined }),
+        master: EventRecord.make({ ...(own ?? projected), recurrence: undefined }),
         modifiedOccurrences: 0,
         url: undefined,
       } satisfies MoveSource;
@@ -2648,7 +2770,7 @@ const make: Effect.Effect<
       // And another event of the id that is moving between other calendars:
       // what a page brings for a moving event finds its rows by its id.
       const there = { accountId, calendarId: target.calendarId, eventId };
-      const moves = (yield* pendingOpRepo.listAll()).filter(
+      const moves = (yield* pendingOpRepo.listAll).filter(
         (op) => op.kind === 'move' && op.accountId === accountId && op.eventId === eventId,
       );
       // This event's own way here: the calendars its queued moves took it
@@ -2670,15 +2792,13 @@ const make: Effect.Effect<
           (op) => op.kind !== 'move' && op.kind !== 'create',
         )
       ) {
-        return yield* Effect.fail(
-          new EventAlreadyThereError({
-            calendarId: target.calendarId,
-            eventId,
-            message: elsewhere
-              ? 'Another event with this id is still moving. Try again once it synced.'
-              : 'That calendar already has this event.',
-          }),
-        );
+        return yield* EventAlreadyThereError.make({
+          calendarId: target.calendarId,
+          eventId,
+          message: elsewhere
+            ? 'Another event with this id is still moving. Try again once it synced.'
+            : 'That calendar already has this event.',
+        });
       }
       const now = yield* Clock.currentTimeMillis;
       yield* restoreTakenExceptions(accountId, calendarId, master.id);
@@ -2687,7 +2807,7 @@ const make: Effect.Effect<
       // its delete, and left in the source it stayed pending for good.
       const overrides = yield* eventRepo.listOverrides(accountId, calendarId, eventId);
       const seriesIds = new Set([master.id, ...overrides.map((row) => row.id)]);
-      const inSeries = (yield* pendingOpRepo.listAll()).filter(
+      const inSeries = (yield* pendingOpRepo.listAll).filter(
         (op) =>
           op.accountId === accountId &&
           op.calendarId === calendarId &&
@@ -2702,7 +2822,7 @@ const make: Effect.Effect<
           row.id !== master.id && row.status !== 'cancelled' && deleting.has(row.id);
         yield* eventRepo.deleteEvent(accountId, calendarId, row.id);
         yield* eventRepo.upsertMany([
-          new EventRecord({
+          EventRecord.make({
             ...row,
             calendarId: target.calendarId,
             syncStatus: pulledCopy ? row.syncStatus : 'pending',
@@ -2725,7 +2845,7 @@ const make: Effect.Effect<
       // stays parked (conflictAt rides along): dropping the park with the
       // etag would silently decide the conflict for the user.
       const rekey = (op: PendingOp, createdAt: number) =>
-        new PendingOp({
+        PendingOp.make({
           ...retargetOp(op, target.calendarId),
           baseEtag: undefined,
           createdAt,
@@ -2733,7 +2853,7 @@ const make: Effect.Effect<
         });
       if (!pendingCreate || sentCreate) {
         yield* enqueue(
-          new PendingOp({
+          PendingOp.make({
             accountId,
             attempts: 0,
             calendarId,
@@ -2816,7 +2936,7 @@ const make: Effect.Effect<
       yield* requireWritable(accountId, calendarId);
       const targetCalendar = yield* findCalendar(target.accountId, target.calendarId);
       if (!isCalendarWritable(targetCalendar)) {
-        return yield* Effect.fail(new CalendarNotWritableError({ calendarId: target.calendarId }));
+        return yield* CalendarNotWritableError.make({ calendarId: target.calendarId });
       }
       const route = yield* routeOf(params);
       if (isServerMove(route)) {
@@ -2875,20 +2995,18 @@ const make: Effect.Effect<
             const before = yield* eventRepo.listOverrides(accountId, calendarId, masterId);
             yield* shape.updateRecurring(params);
             const edited = yield* eventRepo.getById(accountId, calendarId, masterId);
-            const reset = edited ? before.filter((row) => resetBy(edited, row)) : [];
-            return yield* Effect.fail(
-              new PreviewedSeriesEdit({
-                loss: {
-                  changed: reset.filter((row) => row.status !== 'cancelled').length,
-                  deleted: reset.filter((row) => row.status === 'cancelled').length,
-                },
-              }),
-            );
+            const reset = edited ? before.filter((row) => resetBy(master, edited, row)) : [];
+            return yield* PreviewedSeriesEdit.make({
+              loss: {
+                changed: reset.filter((row) => row.status !== 'cancelled').length,
+                deleted: reset.filter((row) => row.status === 'cancelled').length,
+              },
+            });
           }),
         )
         .pipe(
           Effect.catchTag('PreviewedSeriesEdit', ({ loss }) => Effect.succeed(loss)),
-          Effect.catch(() => Effect.succeed(NO_SERIES_EDIT_LOSS)),
+          Effect.orElseSucceed(() => NO_SERIES_EDIT_LOSS),
         );
     });
 
@@ -2907,23 +3025,35 @@ const make: Effect.Effect<
    * Google (applyOp releaseCopySource): the copy will not land. A new
    * item — EventKit gives it a new identifier — in the calendar or list it
    * came from; a series without the occurrences changed on their own,
-   * which the copy did not carry either.
+   * which the copy did not carry either. One EventKit will not make fails
+   * (`SourceNotRestoredError`), and its copy stays queued, holding it.
+   * A reminder made but not completed is made: only that is logged.
    */
-  const restoreSource = (source: AppleCopySource): Effect.Effect<void> =>
-    Effect.gen(function* () {
-      if (source.kind === 'appleEvent') {
-        const { event, url } = source;
-        yield* apple.createEvent(
+  const restoreSource = (source: AppleCopySource): Effect.Effect<void, SourceNotRestoredError> => {
+    const notRestored = (cause: Cause.Cause<unknown>) =>
+      SourceNotRestoredError.make({
+        message: `${source.kind === 'appleEvent' ? 'Apple Calendar' : 'Reminders'} did not take “${
+          source.kind === 'appleEvent' ? source.event.title : source.task.title
+        }” back (${failureText(Cause.squash(cause))}), so its copy stays queued`,
+      });
+    if (source.kind === 'appleEvent') {
+      const { event, url } = source;
+      return apple
+        .createEvent(
           copyDraft(
             { defaultReminders: undefined, master: event, modifiedOccurrences: 0, url },
             { accountId: event.accountId, calendarId: event.calendarId },
             'apple',
           ),
+        )
+        .pipe(
+          Effect.asVoid,
+          Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
         );
-        return;
-      }
-      const { task } = source;
-      const created = yield* reminders.createTask({
+    }
+    const { task } = source;
+    return reminders
+      .createTask({
         accountId: task.accountId,
         alarms: task.alarms,
         dueDate: task.dueDate,
@@ -2934,16 +3064,21 @@ const make: Effect.Effect<
         taskListId: task.listId,
         title: task.title,
         url: task.url,
-      });
-      yield* completedLike('apple', created, task);
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning('a copy did not land and its source was not made again', {
-          cause: String(Cause.squash(cause)),
-          kind: source.kind,
-        }),
-      ),
-    );
+      })
+      .pipe(
+        Effect.catchCause((cause) => Effect.fail(notRestored(cause))),
+        Effect.flatMap((created) =>
+          completedLike('apple', created, task).pipe(
+            Effect.asVoid,
+            Effect.catchCause((cause) =>
+              Effect.logWarning('a source made again was not completed like it', {
+                cause: String(Cause.squash(cause)),
+              }),
+            ),
+          ),
+        ),
+      );
+  };
 
   /** A created task completed like its source, if that was done. */
   const completedLike = (provider: 'apple' | 'google', created: TaskRecord, like: TaskRecord) =>
@@ -2960,7 +3095,7 @@ const make: Effect.Effect<
       yield* provider === 'apple'
         ? reminders.completeTask(complete)
         : googleTasks.completeTask(complete);
-      return new TaskRecord({ ...created, status: 'completed' });
+      return TaskRecord.make({ ...created, status: 'completed' });
     });
 
   /**
@@ -2981,7 +3116,7 @@ const make: Effect.Effect<
       const { accountId, draft, target, taskId, taskListId } = params;
       const source = yield* taskRepo.get(accountId, taskListId, taskId);
       if (!source) {
-        return yield* Effect.fail(new TaskNotFoundError({ taskId }));
+        return yield* TaskNotFoundError.make({ taskId });
       }
       if (target.accountId === accountId && target.taskListId === taskListId) {
         return source;
@@ -3044,11 +3179,8 @@ const make: Effect.Effect<
       const createParams = { ...draft, accountId: target.accountId, taskListId: target.taskListId };
       const createIn = (provider: 'apple' | 'google') =>
         Effect.gen(function* () {
-          const created = yield* completedLike(
-            provider,
-            yield* createTaskIn(provider, createParams),
-            source,
-          );
+          const fresh = yield* createTaskIn(provider, createParams);
+          const created = yield* completedLike(provider, fresh, source);
           // Its subtasks follow. Google inserts a subtask first among its
           // siblings, so they go in last to first and keep their order.
           const ordered = provider === 'google' ? [...subtasks].reverse() : subtasks;
@@ -3084,7 +3216,7 @@ const make: Effect.Effect<
       const { accountId, target, taskId, taskListId } = params;
       const source = yield* taskRepo.get(accountId, taskListId, taskId);
       if (!source) {
-        return yield* Effect.fail(new TaskNotFoundError({ taskId }));
+        return yield* TaskNotFoundError.make({ taskId });
       }
       const sourceProvider = yield* providerOf(accountId);
       const subtasks =
@@ -3146,11 +3278,11 @@ const make: Effect.Effect<
       const { accountId, draft, taskId, taskListId } = params;
       const source = yield* taskRepo.get(accountId, taskListId, taskId);
       if (!source) {
-        return yield* Effect.fail(new TaskNotFoundError({ taskId }));
+        return yield* TaskNotFoundError.make({ taskId });
       }
       const targetCalendar = yield* findCalendar(draft.accountId, draft.calendarId);
       if (!isCalendarWritable(targetCalendar)) {
-        return yield* Effect.fail(new CalendarNotWritableError({ calendarId: draft.calendarId }));
+        return yield* CalendarNotWritableError.make({ calendarId: draft.calendarId });
       }
       const sourceProvider = yield* providerOf(accountId);
       const targetProvider = yield* providerOf(draft.accountId);
@@ -3167,7 +3299,7 @@ const make: Effect.Effect<
     Effect.gen(function* () {
       const source = yield* taskRepo.get(accountId, taskListId, taskId);
       if (!source) {
-        return yield* Effect.fail(new TaskNotFoundError({ taskId }));
+        return yield* TaskNotFoundError.make({ taskId });
       }
       const subtasks = yield* taskRepo.listSubtasks(accountId, taskListId, taskId);
       return taskToEventLoss(source, subtasks.length);
@@ -3243,7 +3375,7 @@ const make: Effect.Effect<
 });
 
 export class EventMutations extends Context.Service<EventMutations, EventMutationsShape>()(
-  'sync/EventMutations',
+  '@calendar/sync/mutations/EventMutations',
 ) {
   static readonly layer: Layer.Layer<
     EventMutations,

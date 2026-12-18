@@ -149,9 +149,8 @@ describe.skipIf(process.env['MODEL_BENCH'] !== '1')('capture image bench', () =>
           const drafts = stops
             ? []
             : error === undefined
-              ? captureDrafts(answer, {
+              ? captureDrafts([{ answer, text: ask.text }], {
                   referenceDate: captureCase.today,
-                  text: ask.text,
                   timeZone: TIME_ZONE,
                 })
               : undefined;

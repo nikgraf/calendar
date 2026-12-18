@@ -1,3 +1,4 @@
+import { Effect } from 'effect';
 import { formatSettingsDocument, type SettingsDocument } from '@calendar/core';
 import { deviceSettingsKey } from '@calendar/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -71,7 +72,7 @@ const makeWorld = (initial: { file?: string; state?: SettingsDocument } = {}) =>
   };
   const deps: SettingsFileDeps = {
     debounceMs: 10,
-    exportDocument: () => Promise.resolve(world.state),
+    exportDocument: Effect.sync(() => world.state),
     fs: {
       mkdir: (dir) => {
         if (!world.dirs.has(dir)) {
@@ -107,18 +108,20 @@ const makeWorld = (initial: { file?: string; state?: SettingsDocument } = {}) =>
         notify(path.slice(0, path.lastIndexOf('/')), path.slice(path.lastIndexOf('/') + 1));
       },
     },
-    importDocument: (document) => {
-      world.imports.push(document);
-      world.state = { ...world.state, ...document };
-      return Promise.resolve(emptySummary);
-    },
+    importDocument: (document) =>
+      Effect.sync(() => {
+        world.imports.push(document);
+        world.state = { ...world.state, ...document };
+        return emptySummary;
+      }),
     now: () => 1000,
     pollMs: 1000,
-    readLastApplied: () => Promise.resolve(world.applied),
-    writeLastApplied: (applied) => {
-      world.applied = applied;
-      return Promise.resolve();
-    },
+    readLastApplied: Effect.sync(() => world.applied),
+    run: (task) => Effect.runPromise(task),
+    writeLastApplied: (applied) =>
+      Effect.sync(() => {
+        world.applied = applied;
+      }),
   };
   /** An editor saving the file: content changes and the folder watcher fires. */
   const edit = (text: string) => {
@@ -162,6 +165,16 @@ describe('makeSettingsFileSync', () => {
     sync?.stop();
     sync = null;
     vi.useRealTimers();
+  });
+
+  it('reports an import crash without Effect internals', async () => {
+    const { deps } = makeWorld({ file: '{ "version": 1 }' });
+    sync = makeSettingsFileSync(PATH, {
+      ...deps,
+      importDocument: () => Effect.die(new Error('disk I/O error')),
+    });
+    await sync.applyFromDisk();
+    expect(sync.status().error).toBe('Error: disk I/O error');
   });
 
   it('applies an existing file on start when it is not what was last applied', async () => {
@@ -214,6 +227,27 @@ describe('makeSettingsFileSync', () => {
     await settle();
     expect(world.imports.at(-1)).toEqual({ version: 1, view: { allDayLaneCollapsed: true } });
     expect(sync.status().error).toBeUndefined();
+  });
+
+  it('logs background failures but still rejects an awaited write', async () => {
+    const { deps } = makeWorld({ file: '{ "version": 1 }' });
+    const log = vi.fn();
+    let fail = false;
+    sync = makeSettingsFileSync(PATH, {
+      ...deps,
+      exportDocument: Effect.suspend(() =>
+        fail ? Effect.die(new Error('disk unavailable')) : deps.exportDocument,
+      ),
+      log,
+    });
+    await sync.start();
+    fail = true;
+    sync.onPlatformChange();
+    await settle();
+    expect(log).toHaveBeenCalledWith('settings file sync failed', {
+      error: 'Error: disk unavailable',
+    });
+    await expect(sync.writeBack()).rejects.toThrow('disk unavailable');
   });
 
   it('writes settings changes back into the file, keeping comments', async () => {
@@ -309,10 +343,12 @@ describe('makeSettingsFileSync: review cases', () => {
     let release: (() => void) | undefined;
     const slowDeps: SettingsFileDeps = {
       ...deps,
-      exportDocument: () =>
-        new Promise((resolve) => {
-          release = () => resolve(world.state);
-        }),
+      exportDocument: Effect.promise(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(world.state);
+          }),
+      ),
     };
     sync = makeSettingsFileSync(PATH, slowDeps);
     const started = sync.start();

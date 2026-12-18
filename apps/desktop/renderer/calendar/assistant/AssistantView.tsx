@@ -15,6 +15,7 @@ import {
   draftListKey,
   type FieldChange,
   type NoChangeLine,
+  NO_SOUND_LINE,
   stepSummary,
   useQuickAddModel,
   useSaidOnOpen,
@@ -35,14 +36,7 @@ import { assistantFieldCopy } from '../../ai/assistantModel.ts';
 import { desktopSpeech } from '../../ai/desktopSpeech.ts';
 import { requestCodeImport } from '../../settingsCode/codeImportRequests.ts';
 import { Button } from '../../ui/Button.tsx';
-import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
-import {
-  ArrowUpIcon,
-  EqualCircleIcon,
-  MicIcon,
-  SparkleIcon,
-  SpinnerIcon,
-} from '../../ui/icons.tsx';
+import { ArrowUpIcon, EqualCircleIcon, SparkleIcon, SpinnerIcon } from '../../ui/icons.tsx';
 import {
   captureSourceOf,
   isCapturableInPhrase,
@@ -53,6 +47,7 @@ import { AssistantCard } from './AssistantCard.tsx';
 import { AssistantGuide, GuideChips } from './AssistantGuide.tsx';
 import { AssistantModelNotice } from './AssistantModelNotice.tsx';
 import { DraftQuestions } from './DraftQuestions.tsx';
+import { MicButton } from './MicButton.tsx';
 
 /** The empty field of a new item; the e2e specs find the field by it. */
 export const QUICK_ADD_PLACEHOLDER = 'Lunch with Sarah tomorrow at 1';
@@ -110,13 +105,7 @@ function VersionRow({
           {summary}
         </p>
       </div>
-      <Button
-        data-testid="assistant-restore"
-        disabled={disabled}
-        onClick={onRestore}
-        size="sm"
-        variant="ghost"
-      >
+      <Button data-testid="assistant-restore" disabled={disabled} onClick={onRestore} size="sm">
         Restore
       </Button>
     </div>
@@ -216,7 +205,6 @@ export function AssistantView({
   onPhrase,
   said,
   taskLists,
-  timeZone,
 }: {
   /** The view is the one on show: it takes the focus and follows its newest row only then. */
   readonly active: boolean;
@@ -249,7 +237,6 @@ export function AssistantView({
   /** Words the editor opened with to say (an act from an Ask answer): sent once the draft is here. */
   readonly said?: string | undefined;
   readonly taskLists: ReadonlyArray<TaskListInfo>;
-  readonly timeZone: string;
 }) {
   const { assistant, drafts, labels, previewing, steps } = editor;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -322,7 +309,7 @@ export function AssistantView({
   // "What can I say?": the guide in the conversation's place, until a
   // phrase is on its way or an example is picked.
   const [guide, setGuide] = useState(false);
-  // Back goes back to the link it came from, once the empty conversation is there again.
+  // Back goes back to the button it came from, once the empty conversation is there again.
   const guideLink = useRef<HTMLButtonElement>(null);
   const backToLink = useRef(false);
   useEffect(() => {
@@ -407,15 +394,15 @@ export function AssistantView({
               {banner === undefined || banner === null ? (
                 <GuideChips disabled={!quick.canSay} names={names} onPick={pick} />
               ) : null}
-              <button
-                className={`mt-3 text-sm ${TEXT_LINK_CLASS}`}
+              <Button
+                className="mt-3"
                 data-testid="assistant-guide-open"
                 onClick={() => setGuide(true)}
                 ref={guideLink}
-                type="button"
+                size="sm"
               >
                 What can I say?
-              </button>
+              </Button>
             </div>
           ) : null}
           {assistant === 'saved' && steps.at > 0 ? (
@@ -598,12 +585,11 @@ function CardFooter({
             disabled={steps.locked}
             onClick={steps.back}
             size="sm"
-            variant="ghost"
           >
             Undo
           </Button>
         ) : null}
-        <Button data-testid="assistant-edit" onClick={onEdit} size="sm" variant="ghost">
+        <Button data-testid="assistant-edit" onClick={onEdit} size="sm">
           Edit
         </Button>
       </div>
@@ -619,11 +605,16 @@ const inputStatus = ({
   busy,
   error,
   holding,
+  noSound,
   voice,
-}: Pick<ReturnType<typeof useQuickAddModel>, 'busy' | 'error' | 'holding' | 'voice'>): {
+}: Pick<ReturnType<typeof useQuickAddModel>, 'busy' | 'error' | 'holding' | 'noSound' | 'voice'>): {
   readonly text: string;
   readonly tone: 'error' | 'hint';
 } | null => {
+  // The microphone is open and picks nothing up: whatever else goes on, nothing said will arrive.
+  if (noSound) {
+    return { text: NO_SOUND_LINE, tone: 'error' };
+  }
   // Held: it listens through any pause, until the mouse is let go of.
   if (holding) {
     return { text: 'Holding… release to send', tone: 'hint' };
@@ -639,7 +630,7 @@ const inputStatus = ({
     return { text: error, tone: 'error' };
   }
   return voice === 'recording'
-    ? { text: 'Listening… pause to send, click the mic to stop', tone: 'hint' }
+    ? { text: 'Listening… pause to send, click to stop', tone: 'hint' }
     : null;
 };
 
@@ -719,14 +710,9 @@ function AssistantInput({
     dismissError,
     endVoice,
     handsFree,
-    heard,
-    holding,
-    micDown,
-    micUp,
     phrase,
     setPhrase,
     submit,
-    toggleVoice,
     voice,
     voiceAvailable,
   } = quick;
@@ -749,7 +735,8 @@ function AssistantInput({
     <div className="flex shrink-0 flex-col gap-1 px-4 pt-1 pb-2" data-testid="quick-add">
       <div className="flex items-center gap-2">
         <label
-          className={`flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill pr-2 pl-3 text-sm has-[input:focus]:ring-2 has-[input:focus]:ring-focus ${
+          // Over the microphone's halo, which reaches past its button.
+          className={`relative z-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill pr-2 pl-3 text-sm has-[input:focus]:focus-ring ${
             locked ? 'opacity-70' : ''
           }`}
           title={locked ? fieldCopy : undefined}
@@ -824,43 +811,17 @@ function AssistantInput({
           </button>
         )}
         {voiceAvailable && !unavailable ? (
-          <button
-            aria-label={handsFree ? 'Stop dictating' : 'Dictate'}
-            aria-pressed={handsFree}
-            className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-default disabled:opacity-40 ${
-              handsFree
-                ? 'bg-danger text-on-danger'
-                : 'bg-primary text-on-primary hover:bg-primary-hover'
-            }`}
-            data-holding={holding ? 'true' : undefined}
-            data-listening={voice === 'recording' ? (heard ? 'speech' : 'quiet') : undefined}
-            data-testid="quick-add-mic"
-            // On, it always answers (to stop); off, not while a typed phrase
-            // is read or an older step is on show.
-            disabled={!handsFree && (working || previewing)}
-            // A click is a press (the keyboard's too); held, it talks until let go of.
-            onClick={toggleVoice}
-            onPointerCancel={micUp}
-            onPointerDown={(pointer) => {
-              // A disabled button still hears the pointer go down.
-              if (pointer.button !== 0 || pointer.currentTarget.disabled) {
-                return;
-              }
-              // Let go of anywhere, the button hears it.
-              pointer.currentTarget.setPointerCapture(pointer.pointerId);
-              micDown();
-            }}
-            onPointerUp={micUp}
-            title={handsFree ? 'Stop dictating — hold to talk' : 'Dictate — hold to talk'}
-            type="button"
-          >
-            {/* Hearing speech: the microphone breathes. */}
-            <MicIcon className={heard ? 'motion-safe:animate-pulse' : ''} size={18} />
-          </button>
+          <MicButton
+            // Off, not while a typed phrase is read or an older step is on show.
+            disabled={working || previewing}
+            quick={quick}
+            size="field"
+            testId="quick-add-mic"
+          />
         ) : null}
       </div>
       <p
-        className={`min-h-4 truncate text-xs ${
+        className={`relative z-1 min-h-4 truncate text-xs ${
           status?.tone === 'error' ? 'text-danger' : 'text-ink-secondary'
         }`}
         data-testid="quick-add-status"

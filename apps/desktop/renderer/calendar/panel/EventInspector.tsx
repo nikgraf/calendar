@@ -3,6 +3,7 @@ import {
   eventReadout,
   RSVP_OPTIONS,
   SCOPE_OPTIONS,
+  useAwaitingReply,
   useEventEditorModel,
   useEventPlace,
   useMoveConfirmation,
@@ -12,17 +13,21 @@ import {
   type CalendarInfo,
   draftZoneRanges,
   type EventRecord,
+  answersInApp,
   formatPlainTime,
+  invitationOrganizer,
   type RecurringScope,
   type RsvpResponse,
   seriesConvertsAt,
   Temporal,
   utcMsToPlainDate,
 } from '@calendar/core';
+import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Button } from '../../ui/Button.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
 import {
   ChevronLeftIcon,
+  EnvelopeIcon,
   MapPinIcon,
   RepeatIcon,
   UsersIcon,
@@ -30,9 +35,9 @@ import {
   XIcon,
 } from '../../ui/icons.tsx';
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx';
+import { DeleteConfirm, deleteDetail, type DeleteFrom, locateDelete } from '../DeleteConfirm.tsx';
 import { InviteeName } from '../InviteeName.tsx';
 import { LocationMap } from '../LocationMap.tsx';
-import { MoveConfirm } from '../MoveConfirm.tsx';
 import { ZoneLines } from '../ZoneLines.tsx';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -42,12 +47,23 @@ const STATUS_LABEL: Record<string, string> = {
   tentative: 'maybe',
 };
 
+/** What the calendar asks of the open inspector from outside it. */
+export interface InspectorActions {
+  /**
+   * The Delete key on the calendar: asks before deleting, beside the
+   * event's block on the grid, or over the Delete button when the block
+   * is not on show.
+   */
+  readonly askDelete: () => void;
+}
+
 /**
  * The read-first view of an event, in the side panel: a click on the
  * grid or a search result opens it, Edit opens the editor. It answers the
  * quick questions without a form — when, where, who, the meeting link,
  * the notes — and carries the two actions that need no form: RSVP and
- * Delete (with the series scope, when the event repeats).
+ * Delete, which asks first in a popover (`DeleteConfirm`) and, when the
+ * event repeats, asks there which events go.
  *
  * `event` is the record as it is now — the panel follows it through
  * refreshes — so everything shown is read from it. The editor model seeds
@@ -55,6 +71,7 @@ const STATUS_LABEL: Record<string, string> = {
  * state (the scope, the reply just given, an error).
  */
 export function EventInspector({
+  actions,
   calendars,
   event,
   onBack,
@@ -64,6 +81,8 @@ export function EventInspector({
   onEdit,
   timeZone,
 }: {
+  /** Filled in while the inspector is open: the calendar's Delete key goes through it. */
+  actions?: Ref<InspectorActions> | undefined;
   calendars: ReadonlyArray<CalendarInfo>;
   event: EventRecord;
   /** Opened from search: "Results" goes back there. */
@@ -80,16 +99,19 @@ export function EventInspector({
   timeZone: string;
 }) {
   const moveConfirmation = useMoveConfirmation();
+  // The scope a series' delete was answered with, in its question.
+  const answeredScope = useRef<RecurringScope | null>(null);
   const model = useEventEditorModel({
     calendars,
     confirm: moveConfirmation.request,
-    // Called only after Delete, from the render it was pressed in: that
-    // render's scope is the one the delete ran with.
-    onClose: () => onDeleted(model.scope),
+    // Called only after Delete: a series' question was answered with the
+    // scope the delete ran with; any other event goes whole.
+    onClose: () => onDeleted(answeredScope.current ?? model.scope),
     seed: { event, initialDate: Temporal.PlainDate.from(utcMsToPlainDate(event.startUtc)) },
     timeZone,
   });
   const place = useEventPlace(event);
+  const awaitingReply = useAwaitingReply();
   const { secondary: secondaryZones } = useTimeZones();
   const {
     busy,
@@ -104,6 +126,27 @@ export function EventInspector({
     scope,
     setScope,
   } = model;
+  // What the delete's question points at: the block for the key, the button for a click on it.
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const [deleteFrom, setDeleteFrom] = useState<DeleteFrom>('button');
+  const askDelete = (from: DeleteFrom) => {
+    if (readOnly) {
+      return;
+    }
+    setDeleteFrom(from);
+    void remove();
+  };
+  useImperativeHandle(actions, () => ({ askDelete: () => askDelete('block') }));
+  // The inspector's model only ever asks before a delete.
+  const deleteRequest =
+    moveConfirmation.pending?.kind === 'delete' ? moveConfirmation.pending : null;
+  // An invitation not answered yet, on the user's own calendar (a
+  // coworker's lists the coworker as `self`): its answer moves up, under
+  // the time.
+  const awaiting = canRsvp && rsvp === 'needsAction' && awaitingReply(event);
+  // An Apple calendar's: answered in Calendar.app, EventKit cannot write it.
+  const awaitingInCalendar = !answersInApp(event) && awaitingReply(event);
+  const organizer = invitationOrganizer(event);
   // A series converts whole or one occurrence at a time, never "this and following".
   const convertBlocked = isRecurring && !seriesConvertsAt(event, scope);
   const { attendees, date, description, endTime, isAllDay, location, startTime, title } =
@@ -126,7 +169,7 @@ export function EventInspector({
     <div className="flex min-h-0 flex-1 flex-col" data-testid="inspector">
       {onBack ? (
         <div className="px-2 pt-2">
-          <Button data-testid="inspector-back" onClick={onBack} size="sm" variant="ghost">
+          <Button data-testid="inspector-back" onClick={onBack} size="sm">
             <ChevronLeftIcon size={14} />
             Results
           </Button>
@@ -156,6 +199,49 @@ export function EventInspector({
           </p>
           {zoneLines ? <ZoneLines lines={zoneLines} /> : null}
         </div>
+        {awaitingInCalendar ? (
+          <div className="flex flex-col gap-2" data-testid="inspector-invitation">
+            <p className="flex items-center gap-1.5 text-sm">
+              <EnvelopeIcon className="shrink-0 text-ink-secondary" size={14} />
+              {organizer ? `${organizer} invited you` : 'You are invited'}
+            </p>
+            <Button
+              className="w-full"
+              data-testid="inspector-open-calendar"
+              onClick={() =>
+                void window.calendarBridge.appleCalendarOpen(
+                  event.recurringEventId ?? event.id,
+                  event.originalStartUtc,
+                )
+              }
+              variant="primary"
+            >
+              Answer in Calendar
+            </Button>
+          </div>
+        ) : null}
+        {awaiting ? (
+          // While unanswered, the answer is the first thing after the time.
+          <div className="flex flex-col gap-2" data-testid="inspector-invitation">
+            <p className="flex items-center gap-1.5 text-sm">
+              <EnvelopeIcon className="shrink-0 text-ink-secondary" size={14} />
+              {organizer ? `${organizer} invited you` : 'You are invited'}
+            </p>
+            <div className="flex gap-1.5">
+              {RSVP_OPTIONS.map((option) => (
+                <Button
+                  className="flex-1"
+                  data-testid={`inspector-rsvp-${option.value}`}
+                  key={option.value}
+                  onClick={() => void respond(option.value)}
+                  variant={option.value === 'accepted' ? 'primary' : 'secondary'}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {readOnly ? (
           <p
             className="rounded-control bg-fill p-2 text-sm text-ink-secondary"
@@ -214,7 +300,7 @@ export function EventInspector({
               <UsersIcon size={14} />
               Invitees
             </p>
-            {canRsvp ? (
+            {canRsvp && !awaiting ? (
               <SegmentedControl
                 className="w-full"
                 grow
@@ -249,11 +335,28 @@ export function EventInspector({
             {description}
           </p>
         ) : null}
-        <MoveConfirm moveConfirmation={moveConfirmation} />
       </div>
+      {deleteRequest ? (
+        <DeleteConfirm
+          detail={deleteDetail(event, timeZone)}
+          locate={() => locateDelete(deleteFrom, deleteButton.current)}
+          onAnswer={(answer) => {
+            answeredScope.current = typeof answer === 'object' ? answer.scope : null;
+            moveConfirmation.answer(answer);
+          }}
+          request={deleteRequest}
+        />
+      ) : null}
       <div className="flex items-center gap-2 border-t border-hairline px-4 py-3">
         {readOnly ? null : (
-          <Button aria-busy={busy} onClick={() => void remove()} size="sm" variant="danger">
+          <Button
+            aria-busy={busy}
+            data-testid="inspector-delete"
+            onClick={() => askDelete('button')}
+            ref={deleteButton}
+            size="sm"
+            variant="danger"
+          >
             Delete
           </Button>
         )}
@@ -265,7 +368,6 @@ export function EventInspector({
             onClick={() => onConvert(scope)}
             size="sm"
             title={convertBlocked ? CONVERT_SCOPE_HINT : undefined}
-            variant="ghost"
           >
             Convert to task
           </Button>

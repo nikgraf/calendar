@@ -1,8 +1,8 @@
 import type { ModelStatus } from '@calendar/ai';
-import type { useQuickAddModel } from '@calendar/app-state';
+import { micGlyph, NO_SOUND_LINE, type useQuickAddModel } from '@calendar/app-state';
 import { LESSON_DEMO_PHRASES } from '@calendar/core';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -19,6 +19,7 @@ import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { modelFixture } from '../../model.ts';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from '../theme.ts';
+import { MicHalo, useHeldStyle } from './MicHalo.tsx';
 import { BAR_CAPSULE_WIDTH } from './SwitchCapsule.tsx';
 import { useKeyboardInset } from './useKeyboardInset.ts';
 
@@ -32,11 +33,16 @@ const barStatus = ({
   busy,
   error,
   holding,
+  noSound,
   voice,
-}: Pick<Quick, 'busy' | 'error' | 'holding' | 'voice'>): {
+}: Pick<Quick, 'busy' | 'error' | 'holding' | 'noSound' | 'voice'>): {
   readonly text: string;
   readonly tone: 'error' | 'hint';
 } | null => {
+  // The microphone is open and picks nothing up: whatever else goes on, nothing said will arrive.
+  if (noSound) {
+    return { text: NO_SOUND_LINE, tone: 'error' };
+  }
   // Held: it listens through any pause, until the thumb lifts.
   if (holding) {
     return { text: 'Holding… lift to send', tone: 'hint' };
@@ -52,7 +58,7 @@ const barStatus = ({
     return { text: error, tone: 'error' };
   }
   return voice === 'recording'
-    ? { text: 'Listening… pause to send, tap the mic to stop', tone: 'hint' }
+    ? { text: 'Listening… pause to send, tap to stop', tone: 'hint' }
     : null;
 };
 
@@ -159,6 +165,78 @@ function DemoBar({
   );
 }
 
+/**
+ * The microphone, the bar's one loud control: a disc in the ink of an
+ * action. Listening, it is red, a stop square where the microphone was (a
+ * tap now stops), and a halo behind it swells with what the microphone
+ * picks up (`MicHalo`); held, it keeps its microphone and sits pressed in,
+ * since lifting the thumb sends.
+ */
+function BarMic({
+  disabled,
+  micStyle,
+  quick,
+}: {
+  /** Off while it is not listening: a typed phrase is read, the model is not here, or an older step is on show. On, it always answers (to stop). */
+  readonly disabled: boolean;
+  readonly micStyle: AnimatedStyle<ViewStyle>;
+  readonly quick: Quick;
+}) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const { busy, handsFree, holding, level, micDown, micUp, noSound, toggleVoice, voice } = quick;
+  // The press under way opened the microphone (`micGlyph`).
+  const [opening, setOpening] = useState(false);
+  const heldStyle = useHeldStyle(holding);
+  /** The disc is red: listening, or about to. */
+  const on = handsFree || holding;
+  const off = !handsFree && disabled;
+  return (
+    <Animated.View style={micStyle}>
+      {on ? <MicHalo level={level} noSound={noSound} /> : null}
+      <Animated.View style={heldStyle}>
+        <Pressable
+          accessibilityHint="Hold to talk through pauses"
+          accessibilityLabel={handsFree ? 'Stop dictating' : 'Dictate'}
+          accessibilityRole="button"
+          accessibilityState={{ selected: handsFree }}
+          disabled={off}
+          // A tap is a press; held, it talks until the thumb lifts.
+          // VoiceOver's activation may come as a press alone.
+          onPress={toggleVoice}
+          onPressIn={() => {
+            if (!handsFree) {
+              Keyboard.dismiss();
+            }
+            setOpening(!handsFree);
+            micDown();
+          }}
+          onPressOut={() => {
+            setOpening(false);
+            micUp();
+          }}
+          style={[styles.mic, on && styles.micOn, off && styles.disabled]}
+          testID="quick-add-mic"
+        >
+          {(busy || voice === 'transcribing') && !handsFree ? (
+            <ActivityIndicator color={colors['on-primary']} />
+          ) : micGlyph({ handsFree, holding, opening }) === 'stop' ? (
+            // A tap now stops: the square says so.
+            <View style={styles.stop} testID="quick-add-mic-stop" />
+          ) : (
+            <SymbolView
+              name={on ? 'mic.fill' : 'mic'}
+              size={30}
+              tintColor={on ? colors['on-danger'] : colors['on-primary']}
+              weight="medium"
+            />
+          )}
+        </Pressable>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
 /** The typed field's name and placeholder. */
 interface FieldWords {
   readonly label: string;
@@ -177,7 +255,9 @@ const CHANGE_WORDS: FieldWords = { label: 'Describe a change', placeholder: 'Typ
  * Form. Speaking is the way in — one tap of the microphone listens, each
  * pause sends what was said and it listens on, until it is tapped again
  * or the form is edited by hand; held, it listens through any pause until
- * the thumb lifts (`useQuickAddModel`). Type swaps
+ * the thumb lifts (`useQuickAddModel`). Listening, the disc is red, a stop
+ * square where the microphone was (a tap now stops), and a halo behind it
+ * swells with what the microphone picks up (`MicHalo`). Type swaps
  * the bar for a field with a send button, riding above the keyboard; the
  * field giving up the focus (the keyboard dismissed, a phrase taken)
  * brings the bar back, its words kept. The focus, not the keyboard: on
@@ -229,14 +309,9 @@ export function AssistantBar({
     dismissError,
     endVoice,
     handsFree,
-    heard,
-    holding,
-    micDown,
-    micUp,
     phrase,
     setPhrase,
     submit,
-    toggleVoice,
     voice,
     voiceAvailable,
   } = quick;
@@ -351,44 +426,7 @@ export function AssistantBar({
             </Text>
           </Pressable>
           {voiceAvailable ? (
-            <Animated.View style={micStyle}>
-              <Pressable
-                accessibilityHint="Hold to talk through pauses"
-                accessibilityLabel={handsFree ? 'Stop dictating' : 'Dictate'}
-                accessibilityRole="button"
-                accessibilityState={{ selected: handsFree }}
-                // On, it always answers (to stop); off, not while a typed phrase
-                // is read, without the model or with an older step on show.
-                disabled={!handsFree && (off || working)}
-                // A tap is a press; held, it talks until the thumb lifts.
-                // VoiceOver's activation may come as a press alone.
-                onPress={toggleVoice}
-                onPressIn={() => {
-                  if (!handsFree) {
-                    Keyboard.dismiss();
-                  }
-                  micDown();
-                }}
-                onPressOut={micUp}
-                style={[
-                  styles.mic,
-                  (handsFree || holding) && styles.micOn,
-                  !handsFree && (off || working) && styles.disabled,
-                ]}
-                testID="quick-add-mic"
-              >
-                {working && !handsFree ? (
-                  <ActivityIndicator color={colors['on-primary']} />
-                ) : (
-                  <SymbolView
-                    name={heard ? 'mic.fill' : 'mic'}
-                    size={30}
-                    tintColor={handsFree ? colors['on-danger'] : colors['on-primary']}
-                    weight="medium"
-                  />
-                )}
-              </Pressable>
-            </Animated.View>
+            <BarMic disabled={off || working} micStyle={micStyle} quick={quick} />
           ) : (
             // No dictation on this device: typing is the way in.
             <View style={styles.micGap} />
@@ -470,6 +508,8 @@ const makeStyles = (colors: ThemeColors) =>
       shadowOpacity: 0.1,
       shadowRadius: 8,
       width: 104,
+      // Over the microphone's halo, which reaches past its disc.
+      zIndex: 1,
     },
     capsuleGap: {
       height: 44,
@@ -501,13 +541,17 @@ const makeStyles = (colors: ThemeColors) =>
       height: 84,
       width: 84,
     },
+    /** Listening: red to its edge, since the halo is its ring now. */
     micOn: {
       backgroundColor: colors.danger,
+      borderColor: colors.danger,
     },
     row: {
       alignItems: 'center',
       flexDirection: 'row',
       justifyContent: 'space-between',
+      // Room for the halo under the line above: a voice swells it this far.
+      marginTop: 10,
       paddingHorizontal: 12,
     },
     send: {
@@ -524,8 +568,17 @@ const makeStyles = (colors: ThemeColors) =>
       lineHeight: 18,
       minHeight: 18,
       textAlign: 'center',
+      // Over the microphone's halo, which reaches past its disc.
+      zIndex: 1,
     },
     statusError: {
       color: colors.danger,
+    },
+    /** In place of the microphone while a tap stops the listening. */
+    stop: {
+      backgroundColor: colors['on-danger'],
+      borderRadius: 7,
+      height: 26,
+      width: 26,
     },
   });

@@ -7,6 +7,7 @@ import {
   wheelDeltaToPx,
 } from '@calendar/core';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { isElement } from '../ui/domTargets.ts';
 
 const GESTURE_GAP_MS = 150;
 const SETTLE_MS = 200;
@@ -32,11 +33,18 @@ const prefersReducedMotion = (): boolean =>
  * through a previous slide included — and eases to 0, a scroll to the day.
  * A pan grabs a slide mid-way. The extra days stay drawn while a pointer
  * is held: a press or a drag keeps the strip column it started in.
+ *
+ * Every offset drawn by a wheel event, a settle frame or a drag taking
+ * over is reported to `onPan` once it is written (the all-day lane
+ * follows the days on screen). The re-anchoring after a render is not:
+ * the strip's days changed in that commit, so the view reads `offset()`
+ * in a layout effect of its own, after this hook's.
  */
 export const useWheelPan = ({
   enabled,
   firstDay,
   onCommitDays,
+  onPan,
   onSlideEnd,
   rootRef,
   scrollerRef,
@@ -48,6 +56,8 @@ export const useWheelPan = ({
   /** First visible day — day shifts are detected by watching it change. */
   firstDay: Temporal.PlainDate;
   onCommitDays: (dayCount: number) => void;
+  /** An offset was drawn outside a render: read it with `offset()`. */
+  onPan: () => void;
   /** The slide reached its day (or a pan took it over): the strip can drop the days it crossed. */
   onSlideEnd: () => void;
   /** Gets the wheel listener and the `--pan-x` variable. */
@@ -64,17 +74,19 @@ export const useWheelPan = ({
   /** Clipped strip container; its width / visibleDayCount = day width. */
   viewportRef: RefObject<HTMLElement | null>;
   visibleDayCount: number;
-}): void => {
+}): { readonly offset: () => number } => {
   const enabledRef = useRef(enabled);
   const onCommitDaysRef = useRef(onCommitDays);
+  const onPanRef = useRef(onPan);
   const onSlideEndRef = useRef(onSlideEnd);
   const visibleDayCountRef = useRef(visibleDayCount);
   useEffect(() => {
     enabledRef.current = enabled;
     onCommitDaysRef.current = onCommitDays;
+    onPanRef.current = onPan;
     onSlideEndRef.current = onSlideEnd;
     visibleDayCountRef.current = visibleDayCount;
-  }, [enabled, onCommitDays, onSlideEnd, visibleDayCount]);
+  }, [enabled, onCommitDays, onPan, onSlideEnd, visibleDayCount]);
 
   // One controller for the hook's lifetime: it closes over the (stable) ref
   // objects only, so the effects below have honest dependency arrays.
@@ -92,9 +104,16 @@ export const useWheelPan = ({
     let endPending = false;
     let endTimer: ReturnType<typeof setTimeout> | null = null;
     let previous: { count: number; firstIso: string } | null = null;
+    // The offset `--pan-x` shows; inside `onDaysChanged` it is the render's to report.
+    let drawn = 0;
+    let inRender = false;
 
     const setVar = (px: number) => {
+      drawn = px;
       rootRef.current?.style.setProperty('--pan-x', `${px}px`);
+      if (!inRender) {
+        onPanRef.current();
+      }
     };
     const dayWidth = (): number =>
       (viewportRef.current?.clientWidth ?? 0) / visibleDayCountRef.current;
@@ -193,6 +212,41 @@ export const useWheelPan = ({
       }
     };
 
+    const daysChanged = (firstIso: string, count: number, slide: Slide) => {
+      const prev = previous;
+      previous = { count, firstIso };
+      if (!prev) {
+        return;
+      }
+      const shiftedDays = Temporal.PlainDate.from(prev.firstIso).until(
+        Temporal.PlainDate.from(firstIso),
+      ).days;
+      const ownShift = isOwnPanShift(shiftedDays, pan.pendingDays());
+      if (prev.count === count && shiftedDays !== 0 && !ownShift && isSliding(slide)) {
+        startSlide(shiftedDays, slide);
+        return;
+      }
+      if (
+        prev.count !== count ||
+        (shiftedDays !== 0 && !ownShift) ||
+        (shiftedDays === 0 && (sliding || endPending) && !isSliding(slide))
+      ) {
+        cancelSettle();
+        cancelPendingEnd();
+        pan.reset();
+        setVar(0);
+        return;
+      }
+      if (shiftedDays === 0) {
+        return;
+      }
+      setVar(pan.compensate(shiftedDays, dayWidth()));
+      if (awaitingSettle && pan.pendingDays() === 0) {
+        awaitingSettle = false;
+        startSettle();
+      }
+    };
+
     return {
       // A drag taking over mid-slide lands it at once; its extra days stay
       // until the pointer comes up (finishSlide).
@@ -230,8 +284,9 @@ export const useWheelPan = ({
         const deltaY = wheelDeltaToPx(event.deltaY, event.deltaMode);
         // A wheel event's target is an element: text nodes never get one.
         const scroller =
-          (event.target as Element | null)?.closest<HTMLElement>('[data-wheel-scroll]') ??
-          scrollerRef.current;
+          (isElement(event.target)
+            ? event.target.closest<HTMLElement>('[data-wheel-scroll]')
+            : null) ?? scrollerRef.current;
         if (deltaY !== 0 && scroller) {
           scroller.scrollTop += deltaY;
         }
@@ -265,45 +320,22 @@ export const useWheelPan = ({
           }, 0);
         }
       },
+      /** The offset `--pan-x` shows now. */
+      offset: () => drawn,
       /**
        * Called before paint whenever the rendered day window or the
        * slide changes: re-anchors the offset for shifts this pan
        * committed; a picked day (`slide` set) slides in; any other
        * navigation (buttons, Today, view switch) resets the pan instead —
        * also when it clears a slide under way without moving the first day.
+       * What it draws is the render's: `onPan` stays quiet.
        */
       onDaysChanged: (firstIso: string, count: number, slide: Slide) => {
-        const prev = previous;
-        previous = { count, firstIso };
-        if (!prev) {
-          return;
-        }
-        const shiftedDays = Temporal.PlainDate.from(prev.firstIso).until(
-          Temporal.PlainDate.from(firstIso),
-        ).days;
-        const ownShift = isOwnPanShift(shiftedDays, pan.pendingDays());
-        if (prev.count === count && shiftedDays !== 0 && !ownShift && isSliding(slide)) {
-          startSlide(shiftedDays, slide);
-          return;
-        }
-        if (
-          prev.count !== count ||
-          (shiftedDays !== 0 && !ownShift) ||
-          (shiftedDays === 0 && (sliding || endPending) && !isSliding(slide))
-        ) {
-          cancelSettle();
-          cancelPendingEnd();
-          pan.reset();
-          setVar(0);
-          return;
-        }
-        if (shiftedDays === 0) {
-          return;
-        }
-        setVar(pan.compensate(shiftedDays, dayWidth()));
-        if (awaitingSettle && pan.pendingDays() === 0) {
-          awaitingSettle = false;
-          startSettle();
+        inRender = true;
+        try {
+          daysChanged(firstIso, count, slide);
+        } finally {
+          inRender = false;
         }
       },
     };
@@ -342,4 +374,6 @@ export const useWheelPan = ({
       controller.disable();
     }
   }, [controller, enabled]);
+
+  return { offset: controller.offset };
 };

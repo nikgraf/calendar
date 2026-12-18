@@ -24,7 +24,7 @@ export const AskResult = Schema.Struct({
   /** Words of the question that matched nothing, and the near spelling looked for instead. */
   near: Schema.Array(SearchNearReading),
   /** Matches over by now. */
-  past: Schema.Number,
+  past: Schema.Finite,
   /**
    * The rows the answer stands on: the one match for latest and next;
    * otherwise those not over (soonest first), then the past ones (latest
@@ -32,7 +32,7 @@ export const AskResult = Schema.Struct({
    */
   rows: Schema.Array(SearchBestHit),
   /** Matches not over by now. */
-  upcoming: Schema.Number,
+  upcoming: Schema.Finite,
 });
 export type AskResult = typeof AskResult.Type;
 
@@ -87,9 +87,10 @@ const rowSentence = (row: SearchBestHit, timeZone: string, today: string): strin
 /** "“a”", "“a” and “b”", "“a”, “b” and “c”" (or "or"). */
 const quotedList = (items: ReadonlyArray<string>, and: 'and' | 'or'): string => {
   const quoted = items.map((item) => `“${item}”`);
-  return quoted.length < 2
+  const last = quoted.at(-1);
+  return quoted.length < 2 || last === undefined
     ? quoted.join('')
-    : `${quoted.slice(0, -1).join(', ')} ${and} ${quoted.at(-1)!}`;
+    : `${quoted.slice(0, -1).join(', ')} ${and} ${last}`;
 };
 
 /** What the answer stands on when a word matched nothing: "No “maria”, so for “marta”: ". */

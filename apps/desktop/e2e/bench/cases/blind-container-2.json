@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "calendars": ["Arbeit", "Familie"],
+  "lang": "de",
+  "lists": ["Erinnerungen", "Einkauf", "Haushalt"],
+  "tags": ["list", "task", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Glühbirne im Vorzimmer tauschen, auf die Bastelliste bitte"
+      },
+      "expect": {
+        "kind": "task",
+        "title": ["glühbirne im vorzimmer tauschen"],
+        "list": null
+      }
+    }
+  ]
+}

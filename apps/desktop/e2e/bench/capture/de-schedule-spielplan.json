@@ -1,0 +1,80 @@
+{
+  "lang": "de",
+  "tags": ["schedule", "fixtures"],
+  "today": "2027-08-01",
+  "text": "SV Lindenau 1919\nSpielplan Kampfmannschaft – Unterliga Ost, Herbst\n\nSa 14.08. 17:00 Uhr  SV Lindenau – FC Hollerbach\nSo 22.08. 10:30 Uhr  ASK Weinzierl – SV Lindenau\nSa 28.08. 17:00 Uhr  SV Lindenau – USV Kammern\nSa 04.09. 16:30 Uhr  SC Ebersdorf – SV Lindenau\nSa 11.09. 16:30 Uhr  SV Lindenau – SK Rottal\nSo 19.09. 15:00 Uhr  FC Mühlgraben – SV Lindenau\nSa 25.09. 16:00 Uhr  SV Lindenau – TSV Brunnfeld\nSa 02.10. 16:00 Uhr  Union Seefeld – SV Lindenau\nSa 09.10. 15:30 Uhr  SV Lindenau – SV Gaisberg\nSo 17.10. 14:30 Uhr  ATSV Pernau – SV Lindenau\nSa 23.10. 15:00 Uhr  SV Lindenau – FC Steinach\nSa 30.10. 14:00 Uhr  SC Oberau – SV Lindenau\n\nHeimspiele in Fettdruck. Änderungen laut Verband vorbehalten.\nHopp Lindenau!",
+  "events": [
+    {
+      "title": ["SV Lindenau – FC Hollerbach", "Hollerbach"],
+      "date": "2027-08-14",
+      "start": "17:00",
+      "place": null
+    },
+    {
+      "title": ["ASK Weinzierl – SV Lindenau", "Weinzierl"],
+      "date": "2027-08-22",
+      "start": "10:30",
+      "place": null
+    },
+    {
+      "title": ["SV Lindenau – USV Kammern", "Kammern"],
+      "date": "2027-08-28",
+      "start": "17:00",
+      "place": null
+    },
+    {
+      "title": ["SC Ebersdorf – SV Lindenau", "Ebersdorf"],
+      "date": "2027-09-04",
+      "start": "16:30",
+      "place": null
+    },
+    {
+      "title": ["SV Lindenau – SK Rottal", "Rottal"],
+      "date": "2027-09-11",
+      "start": "16:30",
+      "place": null
+    },
+    {
+      "title": ["FC Mühlgraben – SV Lindenau", "Mühlgraben"],
+      "date": "2027-09-19",
+      "start": "15:00",
+      "place": null
+    },
+    {
+      "title": ["SV Lindenau – TSV Brunnfeld", "Brunnfeld"],
+      "date": "2027-09-25",
+      "start": "16:00",
+      "place": null
+    },
+    {
+      "title": ["Union Seefeld – SV Lindenau", "Seefeld"],
+      "date": "2027-10-02",
+      "start": "16:00",
+      "place": null
+    },
+    {
+      "title": ["SV Lindenau – SV Gaisberg", "Gaisberg"],
+      "date": "2027-10-09",
+      "start": "15:30",
+      "place": null
+    },
+    {
+      "title": ["ATSV Pernau – SV Lindenau", "Pernau"],
+      "date": "2027-10-17",
+      "start": "14:30",
+      "place": null
+    },
+    {
+      "title": ["SV Lindenau – FC Steinach", "Steinach"],
+      "date": "2027-10-23",
+      "start": "15:00",
+      "place": null
+    },
+    {
+      "title": ["SC Oberau – SV Lindenau", "Oberau"],
+      "date": "2027-10-30",
+      "start": "14:00",
+      "place": null
+    }
+  ]
+}

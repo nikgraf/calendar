@@ -17,6 +17,7 @@ import {
 } from './birthdays/reminders.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
 import { EventNotificationSettings, TaskNotificationSettings } from './notifications/settings.ts';
+import { isRecord } from './guards.ts';
 import { canonicalZoneId, runtimeZoneId } from './time/zones.ts';
 import { isDeviceZone, TimeZoneSettings } from './timeZoneSettings.ts';
 import { PortableViewPreferences } from './viewPreferences.ts';
@@ -158,11 +159,12 @@ export const SettingsSection = Schema.Literals([
 ]);
 export type SettingsSection = typeof SettingsSection.Type;
 
-export class SettingsParseError extends Schema.Error<SettingsParseError>('core/SettingsParseError')(
-  {
-    message: Schema.String,
-  },
-) {}
+export class SettingsParseError extends Schema.Error<
+  SettingsParseError,
+  { readonly brand: unique symbol }
+>('core/SettingsParseError')({
+  message: Schema.String,
+}) {}
 
 const decodeDocument = Schema.decodeUnknownEffect(SettingsDocument);
 
@@ -214,15 +216,17 @@ export const parseSettingsDocument = (
     const raw: unknown = parse(text, errors, { allowTrailingComma: true });
     const first = errors[0];
     if (first) {
-      return yield* new SettingsParseError({ message: describeParseError(text, first) });
+      return yield* SettingsParseError.make({ message: describeParseError(text, first) });
     }
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return yield* new SettingsParseError({ message: 'The settings file must be a JSON object.' });
+    if (!isRecord(raw)) {
+      return yield* SettingsParseError.make({
+        message: 'The settings file must be a JSON object.',
+      });
     }
-    const record = raw as Record<string, unknown>;
+    const record = raw;
     if (record['version'] !== SETTINGS_DOCUMENT_VERSION) {
       const version = record['version'];
-      return yield* new SettingsParseError({
+      return yield* SettingsParseError.make({
         message:
           typeof version === 'number' && version > SETTINGS_DOCUMENT_VERSION
             ? `This file was written by a newer Solunivo (version ${version}); update the app to import it.`
@@ -248,7 +252,7 @@ export const parseSettingsDocument = (
       ...(birthdays.settings === undefined ? {} : { birthdayReminders: birthdays.settings }),
     };
     return yield* decodeDocument(normalized).pipe(
-      Effect.mapError((error) => new SettingsParseError({ message: error.message })),
+      Effect.mapError((error) => SettingsParseError.make({ message: error.message })),
     );
   });
 
@@ -292,6 +296,7 @@ const SETTINGS_LEAF_PATHS: ReadonlyArray<readonly [keyof SettingsDocument, strin
   ['eventNotifications', 'dismissWhenOver'],
   ['eventNotifications', 'enabled'],
   ['eventNotifications', 'includeAppleCalendar'],
+  ['eventNotifications', 'invitations'],
   ['newEvents', 'calendar'],
   ['taskNotifications', 'dismissRemindersWhenDone'],
   ['taskNotifications', 'dismissTasksWhenDone'],
@@ -326,10 +331,10 @@ export const mergeSettingsDocument = (text: string, document: SettingsDocument):
   set(['version'], encoded['version']);
   for (const [section, leaf] of SETTINGS_LEAF_PATHS) {
     const value = encoded[section];
-    if (value === undefined) {
+    if (!isRecord(value)) {
       continue;
     }
-    const leafValue = (value as Record<string, unknown>)[leaf];
+    const leafValue = value[leaf];
     if (leafValue !== undefined) {
       set([section, leaf], leafValue);
     }
@@ -362,7 +367,7 @@ export const SettingsImportSummary = Schema.Struct({
   appleAccountsPending: Schema.Array(
     Schema.Struct({
       kind: Schema.Literals(['apple-calendar', 'apple-reminders']),
-      pendingCount: Schema.Number,
+      pendingCount: Schema.Finite,
     }),
   ),
   /** Google emails the file lists that have no account here: created as "Sign in again". */
@@ -371,9 +376,9 @@ export const SettingsImportSummary = Schema.Struct({
   notes: Schema.Array(Schema.String),
   settingsChanged: Schema.Array(SettingsSection),
   /** Calendar/list rows whose visibility changes now. */
-  visibilityChanges: Schema.Number,
+  visibilityChanges: Schema.Finite,
   /** Preferences parked until the matching calendar or list syncs. */
-  visibilityPending: Schema.Number,
+  visibilityPending: Schema.Finite,
 });
 export type SettingsImportSummary = typeof SettingsImportSummary.Type;
 

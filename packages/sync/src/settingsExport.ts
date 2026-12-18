@@ -105,7 +105,7 @@ export const buildSettingsDocument: Effect.Effect<
   let sawAppleCalendar = false;
   let sawAppleReminders = false;
   const seenGoogle = new Set<string>();
-  for (const account of yield* accountRepo.list()) {
+  for (const account of yield* accountRepo.list) {
     if (isAppleCalendarAccount(account)) {
       sawAppleCalendar = true;
       const calendars = (yield* calendarRepo.list(account.id)).map((calendar) => ({
@@ -154,6 +154,7 @@ export const buildSettingsDocument: Effect.Effect<
   }
 
   const desktop = yield* platform.read;
+  const viewPreferences = yield* readViewPreferences;
   return withCanonicalZones({
     accounts,
     birthdayReminderOverrides: yield* readBirthdayReminderOverrides,
@@ -168,6 +169,6 @@ export const buildSettingsDocument: Effect.Effect<
     timeZones: yield* readTimeZoneSettings,
     version: SETTINGS_DOCUMENT_VERSION,
     // The lane cap and the weekend travel; the opening view and the sidebar are this device's taste.
-    view: portableViewPreferences(yield* readViewPreferences),
+    view: portableViewPreferences(viewPreferences),
   });
 });

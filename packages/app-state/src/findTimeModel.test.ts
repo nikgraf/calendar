@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { rescheduledEventExclusion } from './findTimeModel.ts';
 
 const event = (id: string, overrides: Partial<EventRecord> = {}) =>
-  new EventRecord({
+  EventRecord.make({
     accountId: 'acc',
     calendarId: 'cal',
     endUtc: 2000,

@@ -1,4 +1,4 @@
-import { Cause, Data, Effect, Schema } from 'effect';
+import { Cause, Context, Effect, Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import {
@@ -11,6 +11,7 @@ import { MoveLoss } from './editor/moveLoss.ts';
 import { SeriesEditLoss } from './editor/seriesEditLoss.ts';
 import { TaskMoveLoss } from './editor/taskMoveLoss.ts';
 import { failureText } from './failureText.ts';
+import { Invitation } from './invitations.ts';
 import { PlaceCandidate } from './geo/candidates.ts';
 import { PlaceSuggestion } from './geo/location.ts';
 import { MirrorCalendarRef, MirrorDefinition } from './mirror/definition.ts';
@@ -50,7 +51,7 @@ export const AttendeeInput = Schema.Struct({
   displayName: Schema.optional(Schema.String),
   email: Schema.String,
 });
-export type AttendeeInput = Schema.Schema.Type<typeof AttendeeInput>;
+export type AttendeeInput = typeof AttendeeInput.Type;
 
 export const EventDraft = Schema.Struct({
   accountId: Schema.String,
@@ -60,7 +61,7 @@ export const EventDraft = Schema.Struct({
   description: Schema.optional(Schema.String),
   /** All-day drafts use dates; timed drafts use epochs + zone. */
   endDate: Schema.optional(Schema.String),
-  endUtc: Schema.Number,
+  endUtc: Schema.Finite,
   /** Coordinates for `location` (from the place picker); dropped unless they match it. */
   geo: Schema.optional(GeoLocation),
   isAllDay: Schema.Boolean,
@@ -71,7 +72,7 @@ export const EventDraft = Schema.Struct({
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
   startTimeZone: Schema.optional(Schema.String),
-  startUtc: Schema.Number,
+  startUtc: Schema.Finite,
   title: Schema.String,
   /**
    * Apple calendars only: the event's URL (a Google→Apple move carries the
@@ -79,14 +80,14 @@ export const EventDraft = Schema.Struct({
    */
   url: Schema.optional(Schema.String),
 });
-export type EventDraft = Schema.Schema.Type<typeof EventDraft>;
+export type EventDraft = typeof EventDraft.Type;
 
 export const UpdateEventChanges = Schema.Struct({
   /** Full replacement guest list: undefined leaves it alone, [] removes everyone. */
   attendees: Schema.optional(Schema.Array(AttendeeInput)),
   description: Schema.optional(Schema.String),
   endDate: Schema.optional(Schema.String),
-  endUtc: Schema.optional(Schema.Number),
+  endUtc: Schema.optional(Schema.Finite),
   /** Coordinates for the (new) location: null clears, undefined leaves them alone. */
   geo: Schema.optional(Schema.NullOr(GeoLocation)),
   isAllDay: Schema.optional(Schema.Boolean),
@@ -106,18 +107,24 @@ export const UpdateEventChanges = Schema.Struct({
    */
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
-  startUtc: Schema.optional(Schema.Number),
+  /**
+   * The zone a timed start's wall clock is read in (IANA). It rides with
+   * the times; what a repeating series turning timed keeps its time of day
+   * in across DST.
+   */
+  startTimeZone: Schema.optional(Schema.String),
+  startUtc: Schema.optional(Schema.Finite),
   title: Schema.optional(Schema.String),
 });
 
 export const RecurringScope = Schema.Literals(['following', 'instance', 'series']);
-export type RecurringScope = Schema.Schema.Type<typeof RecurringScope>;
+export type RecurringScope = typeof RecurringScope.Type;
 
 export const ConflictChoice = Schema.Literals(['mine', 'theirs']);
-export type ConflictChoice = Schema.Schema.Type<typeof ConflictChoice>;
+export type ConflictChoice = typeof ConflictChoice.Type;
 
 export const RsvpResponse = Schema.Literals(['accepted', 'declined', 'tentative']);
-export type RsvpResponse = Schema.Schema.Type<typeof RsvpResponse>;
+export type RsvpResponse = typeof RsvpResponse.Type;
 
 /**
  * A parked 412: `mine` is the queued version (the deleted row for a
@@ -125,11 +132,11 @@ export type RsvpResponse = Schema.Schema.Type<typeof RsvpResponse>;
  * deleted on Google).
  */
 export const PendingOpConflict = Schema.Struct({
-  at: Schema.Number,
+  at: Schema.Finite,
   mine: Schema.optional(EventRecord),
   theirs: Schema.NullOr(EventRecord),
 });
-export type PendingOpConflict = Schema.Schema.Type<typeof PendingOpConflict>;
+export type PendingOpConflict = typeof PendingOpConflict.Type;
 
 /**
  * One line of what a queued change does, as the unsynced-changes list
@@ -141,17 +148,17 @@ export const PendingOpDiffLine = Schema.Struct({
   before: Schema.NullOr(Schema.String),
   label: Schema.String,
 });
-export type PendingOpDiffLine = Schema.Schema.Type<typeof PendingOpDiffLine>;
+export type PendingOpDiffLine = typeof PendingOpDiffLine.Type;
 
 /** Queue entry surfaced to the UI (payload stripped; title pulled out). */
 export const PendingOpSummary = Schema.Struct({
   /** Whose queue it is: removing that account drops the change. */
   accountId: Schema.String,
-  attempts: Schema.Number,
+  attempts: Schema.Finite,
   calendarId: Schema.String,
   /** Set while a 412 has the op parked, waiting for keep-mine / take-theirs. */
   conflict: Schema.optional(PendingOpConflict),
-  createdAt: Schema.Number,
+  createdAt: Schema.Finite,
   /**
    * What the change does, field by field (`pendingOpDiff`). Absent when
    * the op has no snapshot to compare against: no details.
@@ -180,10 +187,10 @@ export const PendingOpSummary = Schema.Struct({
     'updateTask',
   ]),
   lastError: Schema.optional(Schema.String),
-  nextAttemptAt: Schema.Number,
+  nextAttemptAt: Schema.Finite,
   title: Schema.optional(Schema.String),
 });
-export type PendingOpSummary = Schema.Schema.Type<typeof PendingOpSummary>;
+export type PendingOpSummary = typeof PendingOpSummary.Type;
 
 /** Source event (the master id for a series) and the calendar it moves to. */
 export const MoveEventParams = Schema.Struct({
@@ -192,11 +199,11 @@ export const MoveEventParams = Schema.Struct({
   eventId: Schema.String,
   target: Schema.Struct({ accountId: Schema.String, calendarId: Schema.String }),
 });
-export type MoveEventParams = Schema.Schema.Type<typeof MoveEventParams>;
+export type MoveEventParams = typeof MoveEventParams.Type;
 
 /** A task as the editor submits it; the fields after `dueDate` are Reminders-only. */
 export const TaskDraft = Schema.Struct({
-  alarms: Schema.optional(Schema.Array(Schema.Number)),
+  alarms: Schema.optional(Schema.Array(Schema.Finite)),
   dueDate: Schema.String,
   dueTime: Schema.optional(Schema.String),
   notes: Schema.optional(Schema.String),
@@ -205,7 +212,7 @@ export const TaskDraft = Schema.Struct({
   title: Schema.String,
   url: Schema.optional(Schema.String),
 });
-export type TaskDraft = Schema.Schema.Type<typeof TaskDraft>;
+export type TaskDraft = typeof TaskDraft.Type;
 
 /**
  * Source task and the list it moves to. `draft` is what the target
@@ -220,7 +227,7 @@ export const MoveTaskParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type MoveTaskParams = Schema.Schema.Type<typeof MoveTaskParams>;
+export type MoveTaskParams = typeof MoveTaskParams.Type;
 
 /** `MoveTaskParams` without the draft: what the preview needs. */
 export const PreviewMoveTaskParams = Schema.Struct({
@@ -229,7 +236,7 @@ export const PreviewMoveTaskParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type PreviewMoveTaskParams = Schema.Schema.Type<typeof PreviewMoveTaskParams>;
+export type PreviewMoveTaskParams = typeof PreviewMoveTaskParams.Type;
 
 /**
  * A Google task's new place in its own list, as `tasks.move` takes it:
@@ -243,7 +250,7 @@ export const ReorderTaskParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type ReorderTaskParams = Schema.Schema.Type<typeof ReorderTaskParams>;
+export type ReorderTaskParams = typeof ReorderTaskParams.Type;
 
 /** A task by its address: what the delete and task → event previews need. */
 export const TaskAddressParams = Schema.Struct({
@@ -251,21 +258,21 @@ export const TaskAddressParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type TaskAddressParams = Schema.Schema.Type<typeof TaskAddressParams>;
+export type TaskAddressParams = typeof TaskAddressParams.Type;
 
 /**
  * What a task delete takes with it: Google deletes a parent's subtasks
  * together with the parent (Reminders has none).
  */
-export const TaskDeletePreview = Schema.Struct({ subtasks: Schema.Number });
-export type TaskDeletePreview = Schema.Schema.Type<typeof TaskDeletePreview>;
+export const TaskDeletePreview = Schema.Struct({ subtasks: Schema.Finite });
+export type TaskDeletePreview = typeof TaskDeletePreview.Type;
 
 /**
  * One occurrence of a series, by the slot its rule drew it at: with it a
  * conversion takes that occurrence alone and the series keeps the rest.
  */
-export const ConvertOccurrence = Schema.Struct({ originalStartUtc: Schema.Number });
-export type ConvertOccurrence = Schema.Schema.Type<typeof ConvertOccurrence>;
+export const ConvertOccurrence = Schema.Struct({ originalStartUtc: Schema.Finite });
+export type ConvertOccurrence = typeof ConvertOccurrence.Type;
 
 /**
  * Source event (the master id for a series) and the list the task it
@@ -282,7 +289,7 @@ export const ConvertEventToTaskParams = Schema.Struct({
   occurrence: Schema.optional(ConvertOccurrence),
   target: Schema.Struct({ accountId: Schema.String, taskListId: Schema.String }),
 });
-export type ConvertEventToTaskParams = Schema.Schema.Type<typeof ConvertEventToTaskParams>;
+export type ConvertEventToTaskParams = typeof ConvertEventToTaskParams.Type;
 
 /** `ConvertEventToTaskParams` without the draft: what the preview needs. */
 export const PreviewEventToTaskParams = Schema.Struct({
@@ -292,7 +299,7 @@ export const PreviewEventToTaskParams = Schema.Struct({
   occurrence: Schema.optional(ConvertOccurrence),
   target: Schema.Struct({ accountId: Schema.String, taskListId: Schema.String }),
 });
-export type PreviewEventToTaskParams = Schema.Schema.Type<typeof PreviewEventToTaskParams>;
+export type PreviewEventToTaskParams = typeof PreviewEventToTaskParams.Type;
 
 /** Source task and the event it becomes (`draft` names the target calendar). */
 export const ConvertTaskToEventParams = Schema.Struct({
@@ -301,10 +308,12 @@ export const ConvertTaskToEventParams = Schema.Struct({
   taskId: Schema.String,
   taskListId: Schema.String,
 });
-export type ConvertTaskToEventParams = Schema.Schema.Type<typeof ConvertTaskToEventParams>;
+export type ConvertTaskToEventParams = typeof ConvertTaskToEventParams.Type;
 
 /** Wire format of a failed backend call. */
-export class BackendError extends Schema.Error<BackendError>('core/BackendError')({
+export class BackendError extends Schema.Error<BackendError, { readonly brand: unique symbol }>(
+  'core/BackendError',
+)({
   message: Schema.String,
   tag: Schema.String,
 }) {}
@@ -320,20 +329,21 @@ export const AddAccountParams = Schema.Struct({
   /** Ask for Google Tasks too (the default); false leaves the tasks scope off the consent screen. */
   tasks: Schema.optional(Schema.Boolean),
 });
-export type AddAccountParams = Schema.Schema.Type<typeof AddAccountParams>;
+export type AddAccountParams = typeof AddAccountParams.Type;
 
 /**
  * The user stopped a sign-in: the consent sheet was dismissed, Google
  * reported `access_denied`, or the desktop's Cancel. Not an error to show.
  */
-export class SignInCancelledError extends Data.TaggedError('SignInCancelledError')<{
-  readonly message: string;
-}> {}
+export class SignInCancelledError extends Schema.TaggedError<
+  SignInCancelledError,
+  { readonly brand: unique symbol }
+>()('SignInCancelledError', { message: Schema.String }) {}
 
 /** Whether a failed addAccount was the user cancelling (as it crosses the wire). */
 export const isSignInCancelled = (error: unknown): boolean =>
-  (error instanceof BackendError && error.tag === 'SignInCancelledError') ||
-  error instanceof SignInCancelledError;
+  (Schema.is(BackendError)(error) && error.tag === 'SignInCancelledError') ||
+  Schema.is(SignInCancelledError)(error);
 
 export class AppBackendRpcs extends RpcGroup.make(
   Rpc.make('addAccount', { error: BackendError, payload: AddAccountParams, success: Account }),
@@ -415,7 +425,7 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: {
       accountId: Schema.String,
       // The fields after `dueDate` are Reminders-only; Google lists reject them.
-      alarms: Schema.optional(Schema.Array(Schema.Number)),
+      alarms: Schema.optional(Schema.Array(Schema.Finite)),
       /** Absent = no due day: the task shows on today until it is done. */
       dueDate: Schema.optional(Schema.String),
       dueTime: Schema.optional(Schema.String),
@@ -454,7 +464,7 @@ export class AppBackendRpcs extends RpcGroup.make(
       accountId: Schema.String,
       calendarId: Schema.String,
       masterId: Schema.String,
-      originalStartUtc: Schema.Number,
+      originalStartUtc: Schema.Finite,
       scope: RecurringScope,
     },
   }),
@@ -516,8 +526,8 @@ export class AppBackendRpcs extends RpcGroup.make(
   Rpc.make('getEventsInRange', {
     error: BackendError,
     payload: {
-      rangeEndUtc: Schema.Number,
-      rangeStartUtc: Schema.Number,
+      rangeEndUtc: Schema.Finite,
+      rangeStartUtc: Schema.Finite,
       /**
        * Fail when EventKit cannot be read instead of leaving the Apple
        * events out (a grid draws the rest): for a lookup of an Apple event,
@@ -526,6 +536,19 @@ export class AppBackendRpcs extends RpcGroup.make(
       strictApple: Schema.optional(Schema.Boolean),
     },
     success: Schema.Array(EventRecord),
+  }),
+  /**
+   * The invitations awaiting the user's reply on shown calendars, soonest
+   * first (`loadInvitations`): Google's on the accounts' primary calendars,
+   * Apple Calendar's on any (answered in Apple's UI). A
+   * series once, by its next occurrence, with the titles of what each
+   * collides with. An all-day one is over at the end of its day in
+   * `timeZone` (the primary zone).
+   */
+  Rpc.make('getInvitations', {
+    error: BackendError,
+    payload: { timeZone: Schema.String },
+    success: Schema.Array(Invitation),
   }),
   /** The calendar new events start in (travels in the settings document). */
   Rpc.make('getNewEventSettings', {
@@ -603,19 +626,19 @@ export class AppBackendRpcs extends RpcGroup.make(
     error: BackendError,
     payload: {
       appearance: Schema.Literals(['dark', 'light']),
-      height: Schema.Number,
-      lat: Schema.Number,
-      lng: Schema.Number,
+      height: Schema.Finite,
+      lat: Schema.Finite,
+      lng: Schema.Finite,
       rect: Schema.optional(
         Schema.Struct({
-          height: Schema.Number,
-          width: Schema.Number,
-          x: Schema.Number,
-          y: Schema.Number,
+          height: Schema.Finite,
+          width: Schema.Finite,
+          x: Schema.Finite,
+          y: Schema.Finite,
         }),
       ),
-      scale: Schema.Number,
-      width: Schema.Number,
+      scale: Schema.Finite,
+      width: Schema.Finite,
     },
     success: Schema.Struct({ fitted: Schema.optional(Schema.Boolean), pngBase64: Schema.String }),
   }),
@@ -729,7 +752,7 @@ export class AppBackendRpcs extends RpcGroup.make(
       calendarId: Schema.String,
       changes: UpdateEventChanges,
       masterId: Schema.String,
-      originalStartUtc: Schema.Number,
+      originalStartUtc: Schema.Finite,
       scope: RecurringScope,
     },
     success: SeriesEditLoss,
@@ -795,12 +818,18 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: { location: Schema.String, suggestion: Schema.optional(PlaceSuggestion) },
     success: Schema.NullOr(GeoLocation),
   }),
+  /**
+   * The user's answer to an invitation: to the series `eventId` names, or
+   * to `occurrenceId` (the stored occurrence answered from) when that
+   * series is not stored, an invitation to the one occurrence.
+   */
   Rpc.make('respondToEvent', {
     error: BackendError,
     payload: {
       accountId: Schema.String,
       calendarId: Schema.String,
       eventId: Schema.String,
+      occurrenceId: Schema.optional(Schema.String),
       response: RsvpResponse,
     },
   }),
@@ -862,7 +891,7 @@ export class AppBackendRpcs extends RpcGroup.make(
    */
   Rpc.make('searchContacts', {
     error: BackendError,
-    payload: { limit: Schema.optional(Schema.Number), query: Schema.String },
+    payload: { limit: Schema.optional(Schema.Finite), query: Schema.String },
     success: Schema.Array(Contact),
   }),
   /**
@@ -872,7 +901,7 @@ export class AppBackendRpcs extends RpcGroup.make(
    */
   Rpc.make('searchPlaces', {
     error: BackendError,
-    payload: { limit: Schema.optional(Schema.Number), query: Schema.String },
+    payload: { limit: Schema.optional(Schema.Finite), query: Schema.String },
     success: Schema.Array(PlaceSuggestion),
   }),
   /**
@@ -884,9 +913,9 @@ export class AppBackendRpcs extends RpcGroup.make(
   Rpc.make('setBirthdayReminderOverride', {
     error: BackendError,
     payload: {
-      day: Schema.Number,
+      day: Schema.Finite,
       displayName: Schema.String,
-      month: Schema.Number,
+      month: Schema.Finite,
       reminders: Schema.NullOr(Schema.Array(BirthdayReminder)),
     },
   }),
@@ -965,7 +994,7 @@ export class AppBackendRpcs extends RpcGroup.make(
       calendarId: Schema.String,
       changes: UpdateEventChanges,
       masterId: Schema.String,
-      originalStartUtc: Schema.Number,
+      originalStartUtc: Schema.Finite,
       scope: RecurringScope,
     },
   }),
@@ -977,7 +1006,7 @@ export class AppBackendRpcs extends RpcGroup.make(
       // due date"); `moveToListId` moves the reminder to another list
       // (Google lists are fixed after create).
       changes: Schema.Struct({
-        alarms: Schema.optional(Schema.NullOr(Schema.Array(Schema.Number))),
+        alarms: Schema.optional(Schema.NullOr(Schema.Array(Schema.Finite))),
         dueDate: Schema.optional(Schema.NullOr(Schema.String)),
         dueTime: Schema.optional(Schema.NullOr(Schema.String)),
         moveToListId: Schema.optional(Schema.String),
@@ -1032,50 +1061,49 @@ export type BackendClient = {
  * implementations with arbitrary error types; `mapToBackendError` normalizes
  * them to the declared BackendError before they cross the rpc boundary.
  */
-export type BackendHandlers<R = never> = {
+export type BackendHandlers<R = never, E = unknown> = {
   readonly [M in BackendMethodName]: (
     payload: BackendPayload<M>,
-  ) => Effect.Effect<BackendSuccess<M>, unknown, R>;
+  ) => Effect.Effect<BackendSuccess<M>, E, R>;
 };
 
 /** Collapses any failure cause into the wire-format BackendError. */
-export const mapToBackendError = <A, R>(
-  effect: Effect.Effect<A, unknown, R>,
+export const mapToBackendError = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, BackendError, R> =>
   Effect.catchCause(effect, (cause) => {
     const failure = cause.reasons.find((reason) => Cause.isFailReason(reason));
-    const error = failure?.error;
-    if (error instanceof BackendError) {
+    const error: unknown = failure?.error;
+    if (Schema.is(BackendError)(error)) {
       return Effect.fail(error);
     }
     const tag =
       typeof error === 'object' && error !== null && '_tag' in error
         ? String(error._tag)
         : 'UnknownError';
-    const message = error === undefined || error === null ? String(cause) : failureText(error);
-    return Effect.fail(new BackendError({ message, tag }));
+    const message = failureText(error ?? Cause.squash(cause));
+    return Effect.fail(BackendError.make({ message, tag }));
   });
 
 /**
  * In-process client: wraps handlers directly (no serialization hop) — used on
  * iOS where the backend runs inside the app.
  */
-export const makeDirectBackendClient = <R>(
-  handlers: BackendHandlers<R>,
-  run: <A>(effect: Effect.Effect<A, BackendError, R>) => Promise<A>,
+export const makeDirectBackendClient = <R, E, Failure>(
+  handlers: BackendHandlers<R, E>,
+  services: Effect.Effect<Context.Context<R>, Failure>,
 ): BackendClient => {
-  const method = <M extends BackendMethodName>(name: M) => {
-    return (payload: BackendPayload<M>): Effect.Effect<BackendSuccess<M>, BackendError> =>
-      Effect.tryPromise({
-        catch: (error) =>
-          error instanceof BackendError
-            ? error
-            : new BackendError({ message: String(error), tag: 'UnknownError' }),
-        try: () => run(mapToBackendError(handlers[name](payload as never))),
-      });
-  };
+  const method =
+    <M extends BackendMethodName>(name: M) =>
+    (payload: BackendPayload<M>): Effect.Effect<BackendSuccess<M>, BackendError> =>
+      mapToBackendError(
+        Effect.flatMap(services, (context) =>
+          Effect.provideContext(handlers[name](payload), context),
+        ),
+      );
   // Derived record: per-method types are guaranteed by `method` itself; the
   // cast only reassembles them into the mapped BackendClient shape.
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries cannot type a record mapped over the method names.
   return Object.fromEntries(
     backendMethodNames.map((name) => [name, method(name)]),
   ) as BackendClient;

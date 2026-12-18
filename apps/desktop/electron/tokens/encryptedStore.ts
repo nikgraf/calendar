@@ -1,4 +1,4 @@
-import { failureText, TokenSet } from '@calendar/core';
+import { failureText, isRecord, TokenSet } from '@calendar/core';
 import type { TokenStore } from '@calendar/google';
 import { Effect, Schema } from 'effect';
 
@@ -23,9 +23,9 @@ export interface EncryptedStoreDeps {
 
 type EncryptedBlobs = Record<string, string>;
 
-/** A dep's promise as an Effect that fails with the rejection itself, for the log. */
+/** A dep's promise as an Effect that fails with the rejection's text, for the log. */
 const attempt = <A>(run: () => Promise<A>) =>
-  Effect.result(Effect.tryPromise({ catch: (error) => error, try: run }));
+  Effect.result(Effect.tryPromise({ catch: failureText, try: run }));
 
 const logWriteFailure = (error: unknown) =>
   error === undefined
@@ -76,10 +76,14 @@ export const makeEncryptedTokenStore = (deps: EncryptedStoreDeps): typeof TokenS
       try {
         const text = deps.readFile();
         const parsed: unknown = text === null ? {} : JSON.parse(text);
-        blobs =
-          parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-            ? (parsed as EncryptedBlobs)
-            : {};
+        // Each blob is a string; anything else in the file could not be decrypted.
+        blobs = isRecord(parsed)
+          ? Object.fromEntries(
+              Object.entries(parsed).filter(
+                (entry): entry is [string, string] => typeof entry[1] === 'string',
+              ),
+            )
+          : {};
       } catch {
         blobs = {};
       }
@@ -123,7 +127,7 @@ export const makeEncryptedTokenStore = (deps: EncryptedStoreDeps): typeof TokenS
       if (encrypted._tag === 'Failure') {
         yield* Effect.logError('token encryption failed; kept in memory only', {
           accountId,
-          error: String(encrypted.failure),
+          error: encrypted.failure,
         });
         return;
       }
@@ -165,7 +169,7 @@ export const makeEncryptedTokenStore = (deps: EncryptedStoreDeps): typeof TokenS
           if (decrypted._tag === 'Failure') {
             yield* Effect.logError('stored tokens could not be decrypted', {
               accountId,
-              error: String(decrypted.failure),
+              error: decrypted.failure,
             });
             return null;
           }

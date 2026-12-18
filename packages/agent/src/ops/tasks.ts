@@ -46,7 +46,7 @@ export const planCreateTask = (
     if (input.dueTime !== undefined && !CLOCK.test(input.dueTime)) {
       return yield* invalid('dueTime must be HH:MM (24h).');
     }
-    const plan: WritePlan<EventMutations> = {
+    const plan = {
       decision: decideWrite({
         guests: policy.guests,
         level: granted.level,
@@ -84,7 +84,7 @@ export const planCreateTask = (
         input.url !== undefined && textLine('Link', input.url),
       ]),
       what: 'Task list',
-    };
+    } satisfies WritePlan<EventMutations>;
     return plan;
   });
 
@@ -128,7 +128,7 @@ export const planUpdateTask = (
       return yield* invalid('Nothing to change: send at least one field besides ref.');
     }
     const target = { accountId: ref.accountId, taskId: ref.taskId, taskListId: ref.taskListId };
-    const plan: WritePlan<EventMutations> = {
+    const plan = {
       decision: decideWrite({
         guests: policy.guests,
         level: granted.level,
@@ -168,7 +168,7 @@ export const planUpdateTask = (
         ],
       ),
       what: 'Task',
-    };
+    } satisfies WritePlan<EventMutations>;
     return plan;
   });
 
@@ -186,7 +186,7 @@ export const planDeleteTask = (
       ref.taskListId,
       ref.taskId,
     )).length;
-    const plan: WritePlan<EventMutations> = {
+    const plan = {
       decision: decideWrite({
         guests: policy.guests,
         level: granted.level,
@@ -210,6 +210,6 @@ export const planDeleteTask = (
             : `Also deletes its ${String(subtasks)} subtasks`),
       ]),
       what: 'Task',
-    };
+    } satisfies WritePlan<EventMutations>;
     return plan;
   });

@@ -56,7 +56,11 @@ export const parseRuleParts = (line: string): Map<string, string> => {
   return parts;
 };
 
-const rewriteRule = (line: string, transform: (parts: Map<string, string>) => void): string => {
+/** `line` with its rule parts as `transform` leaves them. */
+export const rewriteRule = (
+  line: string,
+  transform: (parts: Map<string, string>) => void,
+): string => {
   const parts = parseRuleParts(line);
   transform(parts);
   return `RRULE:${[...parts.entries()].map(([key, value]) => `${key}=${value}`).join(';')}`;
@@ -323,7 +327,7 @@ export const projectInstance = (master: EventRecord, originalStartUtc: number, n
     master.isAllDay && master.startDate && master.endDate
       ? Math.round((Date.parse(master.endDate) - Date.parse(master.startDate)) / DAY)
       : 0;
-  return new EventRecord({
+  return EventRecord.make({
     ...master,
     endDate: master.isAllDay ? isoDay(originalStartUtc + durationDays * DAY) : undefined,
     endUtc:

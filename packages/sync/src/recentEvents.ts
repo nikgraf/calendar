@@ -100,7 +100,7 @@ const readRecent = (now: number) =>
       Effect.catchTag('AppleCalendarAccessError', () => Effect.succeed([])),
       orNothing<ReadonlyArray<EventRecord>>([]),
     );
-    const accounts = yield* (yield* AccountRepo).list().pipe(orNothing([]));
+    const accounts = yield* (yield* AccountRepo).list.pipe(orNothing([]));
     const calendars = yield* (yield* CalendarRepo).list().pipe(orNothing([]));
     const events = [...google, ...apple];
     const met = peopleMet(events, {

@@ -1,6 +1,8 @@
+import type { PrivacyState } from '../hostRpcs.ts';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
+import { isRecord } from '@calendar/core';
+import { app, BrowserWindow, powerMonitor } from 'electron';
 
 /**
  * Screen-sharing privacy: content protection (macOS NSWindowSharingNone)
@@ -10,14 +12,8 @@ import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
  * to the persisted mode, and it ends on time across sleep (`settlePause`).
  */
 
-export type PrivacyMode = 'hidden' | 'visible';
+type PrivacyMode = PrivacyState['mode'];
 export type PrivacyChoice = PrivacyMode | 'pause10m';
-
-export interface PrivacyState {
-  readonly mode: PrivacyMode;
-  /** Set while a 10-minute pause is active (epoch ms). */
-  readonly visibleUntil?: number;
-}
 
 const PAUSE_MS = 10 * 60 * 1000;
 
@@ -65,7 +61,7 @@ export const getPrivacyState = (): PrivacyState => {
 
 const listeners = new Set<(state: PrivacyState) => void>();
 
-/** Main-process subscribers (the settings file mirrors the mode); windows hear `privacy:changed`. */
+/** Both the settings file and the desktop RPC stream subscribe here. */
 export const subscribePrivacy = (listener: (state: PrivacyState) => void): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -76,7 +72,6 @@ const applyAndBroadcast = () => {
   const state = getPrivacyState();
   for (const window of BrowserWindow.getAllWindows()) {
     window.setContentProtection(value);
-    window.webContents.send('privacy:changed', state);
   }
   for (const listener of listeners) {
     listener(state);
@@ -150,10 +145,8 @@ export const registerPrivacyWindow = (window: BrowserWindow): void => {
 export const initPrivacy = (userDataDir: string): void => {
   settingsPath = join(userDataDir, 'settings.json');
   try {
-    const parsed = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
-      screenPrivacy?: unknown;
-    };
-    if (parsed.screenPrivacy === 'hidden') {
+    const parsed: unknown = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    if (isRecord(parsed) && parsed['screenPrivacy'] === 'hidden') {
       mode = 'hidden';
     }
   } catch {
@@ -165,11 +158,4 @@ export const initPrivacy = (userDataDir: string): void => {
     powerMonitor.on('resume', settlePause);
     powerMonitor.on('unlock-screen', settlePause);
   });
-
-  ipcMain.handle('privacy:get', () => getPrivacyState());
-  ipcMain.handle('privacy:set', (_event, choice: unknown) =>
-    choice === 'hidden' || choice === 'visible' || choice === 'pause10m'
-      ? setPrivacyChoice(choice)
-      : getPrivacyState(),
-  );
 };

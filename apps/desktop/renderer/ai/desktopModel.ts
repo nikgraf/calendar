@@ -24,8 +24,8 @@ export const modelStatusOf = (result: { detail?: string; status: string }): Mode
 /**
  * The desktop LanguageModel: the active provider in the main process —
  * Apple's on-device Foundation Models through the bundled Swift helper,
- * or a model served over HTTP (Settings › AI Model) — reached over preload
- * IPC. The mirror of apps/ios/src/appleModel.ts, including the
+ * or a model served over HTTP (Settings › AI Model) — reached over desktop
+ * RPC. The mirror of apps/ios/src/appleModel.ts, including the
  * degradation philosophy: a missing helper or a server that
  * is down reports unavailable instead of breaking the features built on
  * the seam.

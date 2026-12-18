@@ -80,11 +80,11 @@ export const canonicalReminders = (reminders: EventReminders): EventReminders =>
     const id = `${override.method}:${String(minutes)}`;
     if (!seen.has(id)) {
       seen.add(id);
-      overrides.push(new ReminderOverride({ method: override.method, minutes }));
+      overrides.push(ReminderOverride.make({ method: override.method, minutes }));
     }
   }
   overrides.sort((a, b) => a.method.localeCompare(b.method) || a.minutes - b.minutes);
-  return new EventReminders({
+  return EventReminders.make({
     overrides: overrides.slice(0, MAX_REMINDER_OVERRIDES),
     useDefault: reminders.useDefault,
   });

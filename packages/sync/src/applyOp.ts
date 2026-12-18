@@ -4,6 +4,7 @@ import {
   type CopySource,
   EventRecord,
   failureText,
+  isOneOf,
   normalizeHexColor,
   PendingOp,
   placedTask,
@@ -38,7 +39,7 @@ import {
   toGcalRemindersPatch,
   toGcalTimesPatch,
 } from '@calendar/google';
-import { Cause, Clock, Effect } from 'effect';
+import { Cause, Clock, DateTime, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { carryBase, restoreCarriedText } from './carriedText.ts';
 import { cancelledOverrideTombstone } from './tombstone.ts';
@@ -54,6 +55,7 @@ import {
   takeIntoDelete,
 } from './takenExceptions.ts';
 import { makeApplyTaskOrder, readTaskOrder } from './taskOrder.ts';
+import { SourceNotRestoredError } from './mutationTypes.ts';
 
 /**
  * Guests get emailed about any change to an event that has guests — the
@@ -87,10 +89,12 @@ export interface ApplyOpDeps {
   readonly pendingOpRepo: PendingOpRepoShape;
   /**
    * Makes an Apple source again, as it was when a move or a conversion
-   * copied it toward Google: the copy will not land. Logs what it cannot
-   * make; never fails.
+   * copied it toward Google: the copy will not land. Fails when EventKit
+   * will not make it: the copy then stays, holding the source.
    */
-  readonly restoreCopySource: (source: AppleCopySource) => Effect.Effect<void>;
+  readonly restoreCopySource: (
+    source: AppleCopySource,
+  ) => Effect.Effect<void, SourceNotRestoredError>;
   readonly taskRepo: TaskRepoShape;
   readonly tasksClient: GoogleTasksClientShape;
   /**
@@ -184,17 +188,26 @@ export const isPulledCopy = (
  * drawn at the slot: Google fills the rest of the new exception from it.
  * With neither (the series is not on Google yet) the whole body.
  */
-const changedBody = (op: PendingOp, record: EventRecord): ReturnType<typeof updateBody> => {
+const changedBody = (
+  op: PendingOp,
+  record: EventRecord,
+): Partial<ReturnType<typeof updateBody>> => {
   const body = updateBody(op, record);
   if (!op.basePayload) {
     return body;
   }
-  const theirs = updateBody(op, op.basePayload) as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(body).filter(
-      ([key, value]) => JSON.stringify(value) !== JSON.stringify(theirs[key]),
-    ),
-  ) as ReturnType<typeof updateBody>;
+  return differing(body, updateBody(op, op.basePayload));
+};
+
+/** The keys of `mine` whose value is not the same in `theirs`. */
+const differing = <T extends object>(mine: T, theirs: T): Partial<T> => {
+  const changed: Partial<T> = {};
+  for (const key in mine) {
+    if (JSON.stringify(mine[key]) !== JSON.stringify(theirs[key])) {
+      changed[key] = mine[key];
+    }
+  }
+  return changed;
 };
 
 /** What an update PATCHes, built the same way from the user's record and from Google's. */
@@ -216,7 +229,8 @@ const updateBody = (op: PendingOp, record: EventRecord) => ({
 });
 
 /** The text fields a series edit carries onto its exceptions. */
-type CarriedField = 'description' | 'location' | 'title';
+const CARRIED_FIELDS = ['description', 'location', 'title'] as const;
+type CarriedField = (typeof CARRIED_FIELDS)[number];
 
 /** `revert: false` keeps the row's content and only hands it back to sync. */
 export interface ReleaseOptions {
@@ -250,7 +264,7 @@ const ownedFields = (
         const was = changed.some((guest) => guest.email === attendee.email)
           ? responseOf(before.attendees, attendee.email)
           : undefined;
-        return was === undefined ? attendee : new Attendee({ ...attendee, responseStatus: was });
+        return was === undefined ? attendee : Attendee.make({ ...attendee, responseStatus: was });
       }),
     };
   }
@@ -262,7 +276,7 @@ const ownedFields = (
     ...rest,
     attendees: before.attendees?.map((guest) => {
       const now = responseOf(current.attendees, guest.email);
-      return now === undefined ? guest : new Attendee({ ...guest, responseStatus: now });
+      return now === undefined ? guest : Attendee.make({ ...guest, responseStatus: now });
     }),
   };
 };
@@ -275,8 +289,8 @@ const ownedFields = (
  * with it.
  */
 export const retargetOp = (op: PendingOp, calendarId: string): PendingOp => {
-  const retarget = (record: EventRecord) => new EventRecord({ ...record, calendarId });
-  return new PendingOp({
+  const retarget = (record: EventRecord) => EventRecord.make({ ...record, calendarId });
+  return PendingOp.make({
     ...op,
     attempts: 0,
     beforeOverrides: op.beforeOverrides?.map((row) => retarget(row)),
@@ -313,9 +327,24 @@ export interface ApplyOp {
    * it (see the implementation).
    */
   readonly dropUndrawn: (op: PendingOp) => Effect.Effect<void, SqlError>;
-  /** An account about to go: what its queued copies were copied from stays. */
-  readonly releaseAccountCopies: (accountId: string) => Effect.Effect<void, SqlError>;
-  /** Puts back what an abandoned op changed locally and hands its row to sync (also used by discard). */
+  /**
+   * An account about to go: what its queued copies were copied from stays.
+   * The copies whose Apple source EventKit would not make again stay
+   * queued, and what they say comes back; the others went.
+   */
+  readonly releaseAccountCopies: (
+    accountId: string,
+  ) => Effect.Effect<SourceNotRestoredError | undefined, SqlError>;
+  /**
+   * A copy given up (discarded): what it was copied from stays, or goes
+   * as the user meant. Run before `releaseRow` releases the copy's row.
+   */
+  readonly releaseCopy: (op: PendingOp) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
+  /**
+   * Puts back what an abandoned op changed locally and hands its row to
+   * sync (also used by discard). A copy's source is settled first
+   * (`releaseCopy`): one EventKit will not make again keeps the copy.
+   */
   readonly releaseRow: (op: PendingOp, options?: ReleaseOptions) => Effect.Effect<void>;
   /**
    * A discarded move that was sent (an event's or a task's): Google may
@@ -416,7 +445,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const releasedStatus = (op: PendingOp): Effect.Effect<EventRecord['syncStatus'], SqlError> =>
     Effect.map(
-      Effect.all([othersQueued(op), pendingOpRepo.earlierInSeries(op)]),
+      Effect.all([othersQueued(op), pendingOpRepo.earlierInSeries(op)], { concurrency: 1 }),
       ([others, earlier]) =>
         others || earlier.some((entry) => entry.kind === 'move') ? 'pending' : 'synced',
     );
@@ -461,7 +490,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           if (other.payload && other.kind !== 'delete' && !derived) {
             yield* pendingOpRepo.setPayload(
               other.id,
-              new EventRecord({
+              EventRecord.make({
                 ...other.payload,
                 ...ownedFields(op, other.payload, before, payload),
               }),
@@ -475,7 +504,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // it puts back is Google's copy, which never held this change.
         return;
       }
-      if (isPulledCopy(yield* pendingOpRepo.listForEvent(op), current)) {
+      const eventOps = yield* pendingOpRepo.listForEvent(op);
+      if (isPulledCopy(eventOps, current)) {
         // Google's copy never held this change: nothing goes back.
         return;
       }
@@ -504,7 +534,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           other.basePayload !== undefined &&
           other.payload !== undefined,
       )?.payload;
-      const row = new EventRecord({
+      const row = EventRecord.make({
         ...(whole
           ? op.beforePayload
           : (waiting ?? {
@@ -560,7 +590,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       // A synced row here is Google's copy, put back already
       // (`restoreDropped`, keep-theirs) or never taken: it stays.
       if (!current || current.syncStatus === 'pending') {
-        const restored = new EventRecord({
+        const restored = EventRecord.make({
           ...op.beforePayload,
           calendarId: op.calendarId,
           id: op.eventId,
@@ -638,7 +668,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         if (!copy || !current) {
           return yield* held.refresh(op.accountId, op.eventId, op.id);
         }
-        yield* taskRepo.upsertTasks([placedTask(current, copy)], yield* Clock.currentTimeMillis);
+        const placedAt = yield* Clock.currentTimeMillis;
+        yield* taskRepo.upsertTasks([placedTask(current, copy)], placedAt);
         const rest = (yield* held.holders(op.accountId, op.eventId, op.id)).filter(
           (other) => other.kind === 'reorderTask' && other.calendarId === listId,
         );
@@ -742,7 +773,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (cameBack.size === 0) {
         return;
       }
-      const queued = (yield* pendingOpRepo.listAll()).filter(
+      const queued = (yield* pendingOpRepo.listAll).filter(
         (other) => other.id !== op.id && other.accountId === op.accountId,
       );
       for (const [id, place] of cameBack) {
@@ -754,7 +785,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         const subtasks = yield* taskRepo.listSubtasks(op.accountId, to, id);
         for (const moving of listId === to ? [] : row ? [row, ...subtasks] : subtasks) {
           yield* taskRepo.removeTask(op.accountId, to, moving.id);
-          yield* taskRepo.upsertTasks([new TaskRecord({ ...moving, listId })], now);
+          yield* taskRepo.upsertTasks([TaskRecord.make({ ...moving, listId })], now);
           // What its move back had re-queued for it in the source follows it.
           for (const other of yield* pendingOpRepo.listForTask(op.accountId, moving.id)) {
             if (other.id !== op.id && other.calendarId === to && other.kind !== 'moveTask') {
@@ -762,7 +793,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               // Behind the parent's move that takes it there.
               const behindAll = Math.max(...queued.map((entry) => entry.createdAt)) + 1;
               yield* pendingOpRepo.enqueue(
-                new PendingOp({
+                PendingOp.make({
                   ...other,
                   calendarId: listId,
                   createdAt: Math.max(other.createdAt, behindAll),
@@ -776,7 +807,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           const { parentId: _detached, ...rest } = row;
           yield* taskRepo.upsertTasks(
             [
-              new TaskRecord({
+              TaskRecord.make({
                 ...rest,
                 listId,
                 ...(place?.parentId === undefined ? {} : { parentId: place.parentId }),
@@ -830,7 +861,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // now leaves from the source, or, back to the source, has nothing left
         // to move and goes — re-keyed, it was a move into its own list, whose
         // answer took the task's row away.
-        const all = yield* pendingOpRepo.listAll();
+        const all = yield* pendingOpRepo.listAll;
         const at = all.findIndex((queued) => queued.id === op.id);
         // The parent Google has each of them under: a subtask deleted since
         // the move has no row, and its delete is found by it.
@@ -869,7 +900,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           const movesOn = other.kind === 'moveTask' && other.eventId === op.eventId;
           if (other.kind === 'moveTask' && other.targetTaskListId === to) {
             yield* pendingOpRepo.remove(other.id);
-            cameBack.set(other.eventId, yield* held.placeOf(op.accountId, other.eventId, op.id));
+            const place = yield* held.placeOf(op.accountId, other.eventId, op.id);
+            cameBack.set(other.eventId, place);
             if (movesOn) {
               break;
             }
@@ -893,7 +925,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         for (const other of goingBack) {
           const where = (yield* held.placeOf(op.accountId, other.eventId, op.id))?.listId ?? to;
           yield* pendingOpRepo.enqueue(
-            new PendingOp({
+            PendingOp.make({
               ...other,
               calendarId: where,
               ...(where === to ? {} : { createdAt: behindAll }),
@@ -920,7 +952,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           yield* taskRepo.removeTask(op.accountId, from, row.id);
           yield* taskRepo.upsertTasks(
             [
-              new TaskRecord({
+              TaskRecord.make({
                 ...rest,
                 listId,
                 ...(parentId === undefined ? {} : { parentId }),
@@ -970,7 +1002,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               accountId: op.accountId,
               params: {
                 pageToken,
-                updatedMin: new Date(op.createdAt - 60_000).toISOString(),
+                updatedMin: DateTime.formatIso(DateTime.makeUnsafe(op.createdAt - 60_000)),
               },
               taskListId: destination,
             }),
@@ -1034,7 +1066,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             accountId: op.accountId,
             params: {
               pageToken,
-              updatedMin: new Date(op.createdAt - DELETED_LOOKBACK_MS).toISOString(),
+              updatedMin: DateTime.formatIso(
+                DateTime.makeUnsafe(op.createdAt - DELETED_LOOKBACK_MS),
+              ),
             },
             taskListId,
           }),
@@ -1125,7 +1159,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         }
         for (const copy of carried) {
           yield* taskRepo.removeCopies(op.accountId, copy.listId, [copy.id]);
-          yield* taskRepo.putCopy(new TaskRecord({ ...copy, listId: destination }));
+          yield* taskRepo.putCopy(TaskRecord.make({ ...copy, listId: destination }));
           yield* held.refresh(op.accountId, copy.id, op.id);
         }
         // A subtask's row the move took along with no copy of Google's (it
@@ -1158,7 +1192,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           .filter((copy) => copy.parentId === op.eventId)
           .map((copy) => [copy.id, copy.listId]),
       );
-      for (const queued of yield* pendingOpRepo.listAll()) {
+      for (const queued of yield* pendingOpRepo.listAll) {
         const listId = nested.get(queued.eventId);
         if (
           queued.kind === 'deleteTask' &&
@@ -1233,7 +1267,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         }
         // A series: the changes queued for its occurrences name ids of
         // their own (`<id>_<start>`), and go with the rows they made.
-        for (const queued of yield* pendingOpRepo.listAll()) {
+        for (const queued of yield* pendingOpRepo.listAll) {
           if (
             queued.accountId === op.accountId &&
             queued.calendarId === calendarId &&
@@ -1279,9 +1313,6 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       case 'create':
         return Effect.ignore(
           Effect.gen(function* () {
-            if (revert) {
-              yield* abandonCopy(op);
-            }
             yield* eventRepo.deleteEvent(op.accountId, op.calendarId, op.eventId);
             // One that landed (a 2xx that did not decode) keeps what follows it.
             if (revert) {
@@ -1294,9 +1325,6 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         return listId
           ? Effect.ignore(
               Effect.gen(function* () {
-                if (revert) {
-                  yield* abandonCopy(op);
-                }
                 yield* taskRepo.removeTask(op.accountId, listId, op.eventId);
                 yield* retireFollowers(op, listId);
                 // Subtasks a move carried along under it wait for its server
@@ -1373,7 +1401,9 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * source is made again. A copy the user deleted before it went left the
    * queue without this: its source goes as moved.
    */
-  const releaseCopySource = (op: PendingOp): Effect.Effect<void, SqlError> =>
+  const releaseCopySource = (
+    op: PendingOp,
+  ): Effect.Effect<void, SourceNotRestoredError | SqlError> =>
     Effect.gen(function* () {
       const source = op.copySource;
       if (source === undefined) {
@@ -1411,7 +1441,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           .map((other) => other.id),
       );
       const taken = new Set<string>();
-      for (const holder of yield* pendingOpRepo.listAll()) {
+      for (const holder of yield* pendingOpRepo.listAll) {
         const held = holder.copySource;
         if (held?.kind !== 'held' || !held.opIds.some((opId) => behind.has(opId))) {
           continue;
@@ -1439,7 +1469,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * Apple, which deletes it here) while its create was out: then the
    * source goes as they meant, the deletes it held free to go.
    */
-  const abandonCopy = (op: PendingOp): Effect.Effect<void, SqlError> =>
+  const abandonCopy = (op: PendingOp): Effect.Effect<void, SourceNotRestoredError | SqlError> =>
     Effect.gen(function* () {
       if (yield* handOn(op)) {
         return;
@@ -1459,28 +1489,67 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
     });
 
+  const releaseCopy = (op: PendingOp): Effect.Effect<void, SourceNotRestoredError | SqlError> =>
+    op.kind === 'create' || op.kind === 'createTask' ? abandonCopy(op) : Effect.void;
+
+  /**
+   * A copy that will not land, given up by the drain: what it was copied
+   * from is settled before its row goes. An Apple source EventKit will not
+   * make again keeps the copy queued, to be tried again (`kept`), rather
+   * than the item being in neither place.
+   */
+  const giveUpCopy = (op: PendingOp): Effect.Effect<{ readonly kept: string } | undefined> =>
+    releaseCopy(op).pipe(
+      Effect.as(undefined),
+      Effect.catchTags({
+        SourceNotRestoredError: (error) => Effect.succeed({ kept: error.message }),
+        // As before: a store that failed here leaves the row to go anyway.
+        SqlError: () => Effect.undefined,
+      }),
+    );
+
   /**
    * An account about to go takes its queued ops with it, without the drain:
    * a copy queued there never lands, so what it was copied from stays
    * (or a copy it was moved on to takes it over), as for any copy that
-   * will not land.
+   * will not land. Each copy in a transaction of its own: one whose Apple
+   * source EventKit will not make again stays queued, and what it says is
+   * returned, while the others go — rolled back with it, a copy whose
+   * source was already made again came back, and landed beside it.
    */
-  const releaseAccountCopies = (accountId: string): Effect.Effect<void, SqlError> =>
+  const releaseAccountCopies = (
+    accountId: string,
+  ): Effect.Effect<SourceNotRestoredError | undefined, SqlError> =>
     Effect.gen(function* () {
-      const copies = (yield* pendingOpRepo.listAll()).filter(
+      const copies = (yield* pendingOpRepo.listAll).filter(
         (op) =>
           op.accountId === accountId &&
           (op.kind === 'create' || op.kind === 'createTask') &&
           op.copySource !== undefined,
       );
+      const kept: Array<string> = [];
       for (const { id } of copies) {
         // Read again: one released before may have handed its source on to it.
         const op = yield* pendingOpRepo.getById(id);
         if (op) {
-          yield* pendingOpRepo.remove(id);
-          yield* abandonCopy(op);
+          // Its row goes too: the account may stay, if another copy does.
+          yield* transaction(
+            Effect.andThen(
+              Effect.andThen(pendingOpRepo.remove(id), abandonCopy(op)),
+              releaseRow(op),
+            ),
+          ).pipe(
+            Effect.catchTag('SourceNotRestoredError', (error) =>
+              Effect.sync(() => {
+                kept.push(error.message);
+              }),
+            ),
+          );
         }
       }
+      return kept.length > 0
+        ? SourceNotRestoredError.make({ message: kept.join('; ') })
+        : undefined;
     });
 
   /**
@@ -1490,8 +1559,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const copyGate = (op: PendingOp): Effect.Effect<ApplyOutcome | undefined, SqlError> =>
     op.kind !== 'delete' && op.kind !== 'deleteTask'
-      ? Effect.succeed(undefined)
-      : Effect.map(pendingOpRepo.listAll(), (queued) =>
+      ? Effect.undefined
+      : Effect.map(pendingOpRepo.listAll, (queued) =>
           queued.some(
             (other) => other.copySource?.kind === 'held' && other.copySource.opIds.includes(op.id),
           )
@@ -1535,7 +1604,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       const inSeries = (eventId: string) =>
         eventId === masterId ||
         (eventId.startsWith(`${masterId}_`) && /\d/.test(eventId.charAt(masterId.length + 1)));
-      const all = yield* pendingOpRepo.listAll();
+      const all = yield* pendingOpRepo.listAll;
       const at = all.findIndex((queued) => queued.id === op.id);
       if (at === -1) {
         return;
@@ -1560,12 +1629,12 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!movedOn) {
         for (const row of yield* seriesRows(accountId, destination, masterId)) {
           yield* eventRepo.deleteEvent(accountId, destination, row.id);
-          yield* eventRepo.upsertMany([new EventRecord({ ...row, calendarId: source })]);
+          yield* eventRepo.upsertMany([EventRecord.make({ ...row, calendarId: source })]);
         }
         // The series split off it point back at it there (splitSeries.ts).
         yield* pendingOpRepo.moveSplits(accountId, masterId, destination, source);
       }
-      const others = (yield* pendingOpRepo.listAll()).filter(
+      const others = (yield* pendingOpRepo.listAll).filter(
         (queued) => queued.id !== op.id && queued.accountId === accountId,
       );
       if (op.sourceGone === true) {
@@ -1694,7 +1763,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const tellMovedOn = (op: PendingOp, destination: string, synced: EventRecord) =>
     Effect.gen(function* () {
-      const onward = (yield* pendingOpRepo.listAll()).findLast(
+      const onward = (yield* pendingOpRepo.listAll).findLast(
         (queued) =>
           queued.id !== op.id &&
           queued.kind === 'move' &&
@@ -1704,7 +1773,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (onward === undefined || onward === destination) {
         return;
       }
-      const there = new EventRecord({ ...synced, calendarId: onward });
+      const there = EventRecord.make({ ...synced, calendarId: onward });
       const event = { accountId: op.accountId, calendarId: onward, eventId: op.eventId };
       if (
         (yield* pendingOpRepo.listForEvent(event)).some((queued) => queued.beforePayload != null)
@@ -1719,7 +1788,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
       const row = yield* eventRepo.getById(op.accountId, onward, op.eventId);
       if (row) {
-        yield* eventRepo.upsertMany([new EventRecord({ ...there, syncStatus: row.syncStatus })]);
+        yield* eventRepo.upsertMany([EventRecord.make({ ...there, syncStatus: row.syncStatus })]);
       }
     });
 
@@ -1781,7 +1850,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           yield* advancePastMove(op, destination, produced);
         }
         const queuedIds = new Set(
-          (yield* pendingOpRepo.listAll())
+          (yield* pendingOpRepo.listAll)
             .filter((queued) => queued.id !== op.id && queued.accountId === op.accountId)
             .map((queued) => queued.eventId),
         );
@@ -1848,7 +1917,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       if (!master) {
         return;
       }
-      for (const queued of yield* pendingOpRepo.listAll()) {
+      for (const queued of yield* pendingOpRepo.listAll) {
         if (
           queued.accountId === op.accountId &&
           queued.calendarId === op.calendarId &&
@@ -1870,21 +1939,25 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     options: ReleaseOptions = {},
   ): Effect.Effect<ApplyOutcome> =>
     Effect.gen(function* () {
+      // Replaced while this request was in flight: the replacement owns
+      // the row now (and meets the same answer itself); nothing to put back.
+      const queued = yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op);
+      // Turned down for good, it takes along what was made under it, as
+      // when the user gives it up. One that landed (a 2xx that did not
+      // decode) keeps what follows it.
+      const givenUp = options.revert ?? true;
+      const copy = queued !== undefined && givenUp ? yield* giveUpCopy(op) : undefined;
+      if (copy) {
+        return retry(`${reason}; ${copy.kept}`);
+      }
       yield* Effect.logWarning('pending op dropped', {
         eventId: op.eventId,
         kind: op.kind,
         reason,
       });
-      // Replaced while this request was in flight: the replacement owns
-      // the row now (and meets the same answer itself); nothing to put back.
-      const queued = yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op);
       if (queued === undefined) {
         return 'done' as const;
       }
-      // Turned down for good, it takes along what was made under it, as
-      // when the user gives it up. One that landed (a 2xx that did not
-      // decode) keeps what follows it.
-      const givenUp = options.revert ?? true;
       yield* releaseRow(op, options);
       if (givenUp) {
         yield* Effect.ignore(transaction(dropUndrawn(op)));
@@ -1917,7 +1990,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
               ? null
               : yield* eventRepo.getById(op.accountId, op.calendarId, row.recurringEventId);
           yield* master && drawsSlot(master, row)
-            ? eventRepo.upsertMany([new EventRecord({ ...row, status: 'cancelled' })])
+            ? eventRepo.upsertMany([EventRecord.make({ ...row, status: 'cancelled' })])
             : eventRepo.deleteEvent(op.accountId, op.calendarId, op.eventId);
         } else if (
           row?.status === 'cancelled' &&
@@ -1934,7 +2007,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           if (copy?.recurringEventId !== undefined) {
             yield* takeIntoDelete(
               taken,
-              new EventRecord({ ...copy, status: 'cancelled', syncStatus: 'synced' }),
+              EventRecord.make({ ...copy, status: 'cancelled', syncStatus: 'synced' }),
             );
           }
         }
@@ -1976,6 +2049,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       // already: released again, an Apple source was made twice.
       if (op.kind === 'create' || op.kind === 'createTask') {
         if (yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op)) {
+          const copy = yield* giveUpCopy(op);
+          if (copy) {
+            return retry(`its calendar or list is gone; ${copy.kept}`);
+          }
           yield* releaseRow(op);
         }
         return 'done' as const;
@@ -2022,7 +2099,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     Effect.gen(function* () {
       yield* pendingOpRepo.advanceBefore(event, synced, op);
       const row = yield* eventRepo.getById(event.accountId, event.calendarId, event.eventId);
-      if (isPulledCopy(yield* pendingOpRepo.listForEvent(event), row)) {
+      const eventOps = yield* pendingOpRepo.listForEvent(event);
+      if (isPulledCopy(eventOps, row)) {
         yield* eventRepo.upsertMany([synced]);
       } else {
         yield* heldEvents.show(event, op.id);
@@ -2160,7 +2238,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             other.beforeOverrides.map((copy) =>
               copy.status === 'cancelled'
                 ? copy
-                : withConsistentGeo(new EventRecord({ ...copy, ...carried })),
+                : withConsistentGeo(EventRecord.make({ ...copy, ...carried })),
             ),
           );
         }
@@ -2176,7 +2254,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           if (other.beforePayload && other.conflictAt === undefined) {
             yield* pendingOpRepo.setBefore(
               other.id,
-              withConsistentGeo(new EventRecord({ ...other.beforePayload, ...carried })),
+              withConsistentGeo(EventRecord.make({ ...other.beforePayload, ...carried })),
             );
           }
           if (other.kind !== 'update' || !other.payload || other.conflictAt !== undefined) {
@@ -2188,14 +2266,14 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             : Object.fromEntries(
                 Object.entries(carried).filter(
                   ([field]) =>
-                    (payload[field as CarriedField] ?? '') ===
-                    (other.beforePayload?.[field as CarriedField] ?? ''),
+                    isOneOf(CARRIED_FIELDS, field) &&
+                    (payload[field] ?? '') === (other.beforePayload?.[field] ?? ''),
                 ),
               );
           if (Object.keys(taken).length > 0) {
             yield* pendingOpRepo.setPayload(
               other.id,
-              withConsistentGeo(new EventRecord({ ...payload, ...taken })),
+              withConsistentGeo(EventRecord.make({ ...payload, ...taken })),
             );
           }
         }
@@ -2227,17 +2305,26 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * `pending` (pulls skip pending rows — remote edits never arrived); a
    * later op of the event settles the row itself. Gone on Google: the row
    * goes too. A failed fetch retries the create, which 409s and fetches
-   * again.
+   * again. A copy holding its Google source's deletes (a move's or a
+   * conversion's) is done only when Google holds it live at its id: done,
+   * the source would be deleted next. With none there, the source stays,
+   * as Google still has it and other devices show it. An Apple source
+   * left EventKit when the copy was queued: a copy gone since is settled
+   * as gone, and the source is not made again.
    */
   const settleLanded = (op: PendingOp): Effect.Effect<ApplyOutcome> =>
     Effect.gen(function* () {
+      const holdsSource = op.copySource?.kind === 'held';
       // A later op already owns the row: nothing to fetch for it.
-      if (yield* othersQueued(op)) {
+      if (!holdsSource && (yield* othersQueued(op))) {
         return 'done' as const;
       }
       const item = yield* client
         .getEvent({ accountId: op.accountId, calendarId: op.calendarId, eventId: op.eventId })
-        .pipe(Effect.catchTag('NotFoundError', () => Effect.succeed(undefined)));
+        .pipe(Effect.catchTag('NotFoundError', () => Effect.undefined));
+      if (holdsSource && (item === undefined || item.status === 'cancelled')) {
+        return yield* gone(op);
+      }
       const landed = item
         ? mapGcalEvent(item, {
             accountId: op.accountId,
@@ -2388,14 +2475,14 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       ) {
         return undefined;
       }
-      const held = Effect.map(pendingOpRepo.listAll(), (queued) =>
+      const held = Effect.map(pendingOpRepo.listAll, (queued) =>
         queued.some((entry) => ofSplitSeries(op, entry) && holdsSplit(entry)),
       );
       if (yield* held) {
         return retry('waiting for the series it was split from');
       }
       if (op.splitCheck === true) {
-        const moving = (yield* pendingOpRepo.listAll()).some(
+        const moving = (yield* pendingOpRepo.listAll).some(
           (entry) =>
             entry.kind === 'move' &&
             entry.accountId === accountId &&
@@ -2687,7 +2774,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       do {
         const page = yield* tasksClient.listTasks({
           accountId: op.accountId,
-          params: { pageToken, updatedMin: new Date(dispatchedAt - 60_000).toISOString() },
+          params: {
+            pageToken,
+            updatedMin: DateTime.formatIso(DateTime.makeUnsafe(dispatchedAt - 60_000)),
+          },
           taskListId,
         });
         for (const candidate of page.items ?? []) {
@@ -2921,6 +3011,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
             taskListId,
             record.parentId,
           )).filter((sibling) => sibling.id !== record.id);
+          const placedAt = yield* Clock.currentTimeMillis;
           yield* taskRepo.upsertTasks(
             [
               placedTask(record, {
@@ -2928,7 +3019,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
                 position: provisionalPosition(siblings, undefined),
               }),
             ],
-            yield* Clock.currentTimeMillis,
+            placedAt,
           );
         }),
       );
@@ -3106,7 +3197,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         Effect.gen(function* () {
           const queued = yield* pendingOpRepo.getById(op.id);
           if (queued) {
-            yield* pendingOpRepo.markDispatched(op.id, yield* Clock.currentTimeMillis);
+            const dispatchedAt = yield* Clock.currentTimeMillis;
+            yield* pendingOpRepo.markDispatched(op.id, dispatchedAt);
           }
           return queued !== undefined;
         }),
@@ -3283,11 +3375,15 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       Effect.catchTags({
         ConflictError: () => park(op),
         GoogleApiError: (error) =>
-          // 409 on insert = the idempotent create already landed. Other
-          // 4xx are permanent (e.g. a rejected color patch) — retrying a
-          // bad request forever would pin the queue, so the op is dropped
-          // and the UI told; it used to vanish without a trace.
-          error.status === 409
+          // 409 on an event insert = the idempotent create (a client id)
+          // landed: settleLanded asks Google what is there now. A task
+          // insert has no id of ours to repeat, so its 409 is a refusal
+          // like any other 4xx: taken as done, a conversion deleted its
+          // source.
+          // Other 4xx are permanent (e.g. a rejected color patch) —
+          // retrying a bad request forever would pin the queue, so the op
+          // is dropped and the UI told; it used to vanish without a trace.
+          error.status === 409 && op.kind !== 'createTask'
             ? op.kind === 'create'
               ? settleLanded(op)
               : Effect.succeed('done' as const)
@@ -3370,7 +3466,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
   ): Effect.Effect<ReadonlyArray<PendingOp>> =>
     Effect.gen(function* () {
       const settled: Array<PendingOp> = [];
-      const creates = yield* Effect.orElseSucceed(pendingOpRepo.listAll(), () => []);
+      const creates = yield* Effect.orElseSucceed(pendingOpRepo.listAll, () => []);
       for (const queued of creates) {
         if (
           queued.kind === 'createTask' &&
@@ -3460,6 +3556,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     apply,
     dropUndrawn,
     releaseAccountCopies,
+    releaseCopy,
     releaseRow,
     settleDiscardedMove,
   };

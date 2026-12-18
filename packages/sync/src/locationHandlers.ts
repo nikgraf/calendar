@@ -103,7 +103,7 @@ const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(Number.isFinite(value) ? value : min, min), max);
 
 const toGeo = (place: GeoPlaceJson, location: string): GeoLocation =>
-  new GeoLocation({ lat: place.lat, lng: place.lng, name: place.name, source: location });
+  GeoLocation.make({ lat: place.lat, lng: place.lng, name: place.name, source: location });
 
 /**
  * A place a search found, as a candidate: with the text a pick writes,
@@ -122,7 +122,7 @@ const foundCandidate =
     const name = place.name ?? text;
     return {
       ...(place.address ? { address: place.address } : {}),
-      geo: new GeoLocation({
+      geo: GeoLocation.make({
         lat: place.lat,
         lng: place.lng,
         name: place.name,
@@ -163,7 +163,7 @@ const alternativeCandidates = (
       (reading) =>
         geo.resolve({ limit: CANDIDATE_LIMIT, query: reading, region }).pipe(
           Effect.timeout(wait ?? 0),
-          Effect.catch(() => Effect.succeed([])),
+          Effect.orElseSucceed(() => []),
           Effect.map((hits) =>
             rankFoundPlaces(reading, hits, region, { alike: true })
               .filter(({ match }) => match !== 'search')
@@ -203,9 +203,9 @@ export const regionHint: Effect.Effect<
   }
   const events = yield* loadEventsInRange(now - REGION_HISTORY_MS, now);
   const points = events
-    .filter((event) => event.geo !== undefined && event.status !== 'cancelled')
+    .filter((event) => event.status !== 'cancelled')
     .sort((a, b) => b.startUtc - a.startUtc)
-    .map((event) => ({ lat: event.geo!.lat, lng: event.geo!.lng }));
+    .flatMap(({ geo }) => (geo === undefined ? [] : [{ lat: geo.lat, lng: geo.lng }]));
   const zone = yield* readPrimaryTimeZone.pipe(
     Effect.map(regionForTimeZone),
     Effect.orElseSucceed(() => undefined),
@@ -243,13 +243,8 @@ type LocationMethods =
  * limits are never in play. A missing bridge (e2e, old iOS dev client)
  * degrades to "no suggestions, no map" rather than an error.
  */
-export const locationHandlers: Pick<
-  BackendHandlers<
-    AppleCalendarEvents | DeviceSettingsRepo | EventRepo | GeoClient | LocationGeoRepo
-  >,
-  LocationMethods
-> = {
-  clearLocationCache: () => Effect.flatMap(LocationGeoRepo, (cache) => cache.clear()),
+export const locationHandlers = {
+  clearLocationCache: () => Effect.flatMap(LocationGeoRepo, (cache) => cache.clear),
 
   mapSnapshot: ({ appearance, height, lat, lng, rect, scale, width }) =>
     Effect.gen(function* () {
@@ -314,7 +309,7 @@ export const locationHandlers: Pick<
           ? Effect.succeed([])
           : geo.resolve({ limit: CANDIDATE_LIMIT, query: location, region }).pipe(
               Effect.timeout(wait),
-              Effect.catch(() => Effect.succeed([])),
+              Effect.orElseSucceed(() => []),
             );
       // The rows within the same budget, each kept as it resolves: one
       // that stalls costs itself, not the ones that answered. In the
@@ -337,13 +332,13 @@ export const locationHandlers: Pick<
                             ? Effect.void
                             : Ref.update(resolved, (byRow) => new Map(byRow).set(index, place));
                         }),
-                        Effect.catch(() => Effect.void),
+                        Effect.ignore,
                       ),
                   { concurrency: 'unbounded', discard: true },
                 ),
               ),
               Effect.timeout(wait),
-              Effect.catch(() => Effect.void),
+              Effect.ignore,
               Effect.flatMap(() => Ref.get(resolved)),
               Effect.map((byRow) =>
                 [...byRow.entries()].sort(([a], [b]) => a - b).map(([, place]) => place),
@@ -457,7 +452,7 @@ export const locationHandlers: Pick<
               Effect.flatMap(lookup, (place) => store(place && { ...place, remember: true })),
             );
           }
-          return new GeoLocation({ ...cached.geo, source: location });
+          return GeoLocation.make({ ...cached.geo, source: location });
         }
         if (cached && now - cached.resolvedAt < LOCATION_MISS_TTL_MS) {
           return null;
@@ -480,7 +475,7 @@ export const locationHandlers: Pick<
       const wanted = clamp(limit ?? DEFAULT_PLACE_LIMIT, 1, 10);
       const rows = yield* geo
         .search({ limit: wanted, query, region })
-        .pipe(Effect.catch(() => Effect.succeed(undefined)));
+        .pipe(Effect.orElseSucceed(() => undefined));
       if (rows === undefined) {
         return [];
       }
@@ -508,8 +503,13 @@ export const locationHandlers: Pick<
       // that the text names go first.
       const found = yield* geo.resolve({ limit: CANDIDATE_LIMIT, query, region }).pipe(
         Effect.timeout(TYPEAHEAD_SEARCH_TIMEOUT),
-        Effect.catch(() => Effect.succeed([])),
+        Effect.orElseSucceed(() => []),
       );
       return withFoundSuggestions(rows, rankFoundPlaces(query, found, region), wanted);
     }),
-};
+} satisfies Pick<
+  BackendHandlers<
+    AppleCalendarEvents | DeviceSettingsRepo | EventRepo | GeoClient | LocationGeoRepo
+  >,
+  LocationMethods
+>;

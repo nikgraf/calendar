@@ -1,7 +1,6 @@
 import {
   makeDirectBackendClient,
   mapToBackendError,
-  SignInCancelledError,
   Temporal,
   type BackendClient,
   type BackendHandlers,
@@ -16,6 +15,7 @@ import {
   TokenManager,
 } from '@calendar/google';
 import {
+  answerInvitations,
   AppleCalendarEvents,
   backgroundRefresh,
   commonBackendHandlers,
@@ -23,6 +23,7 @@ import {
   DeviceContacts,
   EventMutations,
   finishAddAccount,
+  type InvitationAnswer,
   LocalNotifications,
   makeSyncKicker,
   Mirrors,
@@ -34,7 +35,7 @@ import {
 import { layer as sqliteLayer } from '@effect/sql-sqlite-react-native/SqliteClient';
 import Constants from 'expo-constants';
 import { AFTER_FIRST_UNLOCK, deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
-import { Data, Duration, Effect, Layer, ManagedRuntime } from 'effect';
+import { Duration, Effect, Layer, ManagedRuntime } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import {
   fixtureSignIn,
@@ -43,17 +44,13 @@ import {
 } from '@calendar/sync/testing/googleFixture';
 import { liveWireLayer, seedLiveAccount } from '@calendar/sync/testing/liveWire';
 import { googleFixture } from '../e2e/fixtures/google.ts';
-import { signInWithGoogle } from './googleAuth.ts';
+import { OAuthNotConfiguredError, signInWithGoogle } from './googleAuth.ts';
 import { makeKeychainTokenStore } from './tokenStore.ts';
 import { iosNotificationSink } from './notifications.ts';
 import { iosContactsClient, iosContactsLayer } from './contactsClient.ts';
 import { iosAppleCalendarClient, iosAppleCalendarLayer } from './appleCalendarClient.ts';
 import { iosGeoLayer } from './geoClient.ts';
 import { iosRemindersClient, iosRemindersLayer } from './remindersClient.ts';
-
-class OAuthNotConfiguredError extends Data.TaggedError('OAuthNotConfiguredError')<{
-  readonly message: string;
-}> {}
 
 export const iosClientId: string | undefined = (
   Constants.expoConfig?.extra as { googleIosClientId?: string } | undefined
@@ -164,29 +161,21 @@ const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
         );
       }
       if (!iosClientId) {
-        return yield* Effect.fail(
-          new OAuthNotConfiguredError({
-            message:
-              'Google OAuth is not configured. Set the iOS OAuth client id ' +
-              '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
-              "variant's in apps/ios/app.config.js) and rebuild.",
-          }),
-        );
+        return yield* OAuthNotConfiguredError.make({
+          message:
+            'Google OAuth is not configured. Set the iOS OAuth client id ' +
+            '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
+            "variant's in apps/ios/app.config.js) and rebuild.",
+        });
       }
       const tokenManager = yield* TokenManager;
-      const grant = yield* Effect.tryPromise({
-        catch: (error) =>
-          error instanceof SignInCancelledError
-            ? error
-            : new OAuthNotConfiguredError({ message: String(error) }),
-        try: () => signInWithGoogle(iosClientId ?? '', { loginHint, tasks }),
-      });
+      const grant = yield* signInWithGoogle(iosClientId, { loginHint, tasks });
       const result = yield* tokenManager.exchangeCode(grant);
       return yield* finishAddAccount(result, () => crypto.randomUUID());
     }),
 };
 
-const directClient = makeDirectBackendClient(handlers, (effect) => runtime.runPromise(effect));
+const directClient = makeDirectBackendClient(handlers, runtime.contextEffect);
 
 // Permission belongs to the device, not the database runtime. Ask first so
 // an initialization failure cannot prevent the OS prompt. After a grant,
@@ -195,19 +184,19 @@ const directClient = makeDirectBackendClient(handlers, (effect) => runtime.runPr
 export const backendClient: BackendClient = {
   ...directClient,
   connectAppleCalendar: () =>
-    mapToBackendError(iosAppleCalendarClient.requestAccess()).pipe(
+    mapToBackendError(iosAppleCalendarClient.requestAccess).pipe(
       Effect.flatMap((granted) =>
         granted ? directClient.connectAppleCalendar(undefined) : Effect.succeed({ granted: false }),
       ),
     ),
   connectContacts: () =>
-    mapToBackendError(iosContactsClient.requestAccess()).pipe(
+    mapToBackendError(iosContactsClient.requestAccess).pipe(
       Effect.flatMap((granted) =>
         granted ? directClient.connectContacts(undefined) : Effect.succeed({ granted: false }),
       ),
     ),
   connectReminders: () =>
-    mapToBackendError(iosRemindersClient.requestAccess()).pipe(
+    mapToBackendError(iosRemindersClient.requestAccess).pipe(
       Effect.flatMap((granted) =>
         granted ? directClient.connectReminders(undefined) : Effect.succeed({ granted: false }),
       ),
@@ -215,10 +204,9 @@ export const backendClient: BackendClient = {
 };
 
 /**
- * Whether the loops below already run. "Try again" on the error screen
- * remounts the screen that calls startSync; each call forked another poll
- * loop, notification scheduler and EventKit subscriber for the rest of the
- * process.
+ * Whether startup already ran. "Try again" on the error screen remounts
+ * the screen that calls startSync: the services' `start`s run once anyway,
+ * and this keeps the fixture and live seeds from running again.
  */
 let syncStarted = false;
 
@@ -237,9 +225,9 @@ export const startSync = (): void => {
           yield* seedLiveAccount(liveSeed);
         }
         const engine = yield* SyncEngine;
-        yield* engine.start();
-        yield* (yield* LocalNotifications).start();
-        yield* (yield* Mirrors).start();
+        yield* engine.start;
+        yield* (yield* LocalNotifications).start;
+        yield* (yield* Mirrors).start;
       }),
     )
     .catch(() => {
@@ -249,9 +237,9 @@ export const startSync = (): void => {
 };
 
 // Immediate refresh when the app returns to the foreground; queued
-// changes backing off go out with it too (syncNow).
+// changes backing off go out with it too (requestSyncNow).
 export const kickSync = makeSyncKicker(() =>
-  runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.syncNow())),
+  runtime.runPromise(Effect.flatMap(SyncEngine, (engine) => engine.requestSyncNow)),
 );
 
 /**
@@ -263,11 +251,17 @@ export const kickSync = makeSyncKicker(() =>
 export const runBackgroundRefresh = (): Promise<void> =>
   runtime.runPromise(backgroundRefresh('20 seconds', '20 seconds'));
 
+/**
+ * Answers given with an invitation notification's buttons: queued, then
+ * synced within 20 s — about what iOS grants an app woken for a button —
+ * and the answered notifications cleared (`answerInvitations`).
+ */
+export const runInvitationAnswers = (answers: ReadonlyArray<InvitationAnswer>): Promise<void> =>
+  runtime.runPromise(answerInvitations(answers, '20 seconds'));
+
 /** Refreshes the OS notification schedule now — on return to the foreground, next to kickSync. */
 export const runLocalNotifications = (): void => {
-  runtime
-    .runPromise(Effect.flatMap(LocalNotifications, (reminders) => reminders.run()))
-    .catch(() => {
-      // run() never fails; a runtime that is not up yet must not surface here.
-    });
+  runtime.runPromise(Effect.flatMap(LocalNotifications, (reminders) => reminders.run)).catch(() => {
+    // run() never fails; a runtime that is not up yet must not surface here.
+  });
 };

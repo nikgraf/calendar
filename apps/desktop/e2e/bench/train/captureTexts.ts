@@ -81,31 +81,108 @@ const ENGLISH_TRAITS: ReadonlyArray<string> = [
   'dates the American way: the month first ("3/14", "March 14th") and a 12-hour clock',
 ];
 
+/**
+ * What model v7's round adds to capture: schedules, which the app reads
+ * a piece at a time (`capturePieces`), every row an event. A brief names
+ * a kind of schedule and how its text reached the app (`SCHEDULE_LAYOUTS`).
+ */
+const SCHEDULE_SOURCES = {
+  conference:
+    'the schedule of a conference, a congress, a barcamp or a trade fair over one to three days: talks, workshops, keynotes, panels, check-in, breaks, lunch, an evening event; now and then two or three rooms at the same times',
+  course:
+    "the dates of a course, a semester or a training: lectures or evenings with their times, a training plan, a series of guided tours, a theatre's performances of a play, a cinema's screenings over a week",
+  dayPlan:
+    "the plan of one day or a weekend: a wedding, a school's open day, a company offsite, a kids' camp, a retreat, a trip's itinerary, a club's anniversary, a city run with its starts",
+  festival:
+    "the timetable of a festival over a weekend or a week: music on two or three stages, a city or a street festival, a film festival's screenings, a theatre festival, acts with their start and often their end",
+  fixtures:
+    "fixtures: a sports club's or a league's matches over a season or half of one, a tournament's games, a race calendar, a swimming club's galas, each with its day and time, home and away",
+  season:
+    "the dates of a parish, a choir, a school or a club over a few weeks or months: services over Christmas or Easter, a season's concerts, a school year's events and days off, a summer programme",
+} as const;
+
+/** How a schedule's text reached the app, as the generator is told it. */
+const SCHEDULE_LAYOUTS = {
+  copied:
+    "as text copied out of a web page or a PDF with the mouse: each time on a line of its own, the title, the speaker or the place on the lines after it, blank lines between rows, each day a heading of its own, some of the page's other lines around it",
+  mail: 'inside a mail, a newsletter or a message: some lines before and after it, the schedule as a list of its rows, each day a heading or written in every row',
+  poster:
+    'as text recognition reads a printed programme, a flyer or a notice board off a photo: lines broken where the print broke them, big headings in capitals, a time and its title on one line or on two, now and then a letter misread',
+  rows: 'as the app\'s page reader writes a web page: one line for each row of the schedule, its cells joined by " · " ("09:30 · Opening keynote · Mara Lind · Hall A"), the time now and then twice ("09:30 · 9:30 AM · …"); around it the page\'s other text: its title, navigation words, a line about the venue and the days, table headers, a footer',
+  table:
+    'copied out of a spreadsheet or a table: one row a line, its columns separated by tabs or by several spaces, a header row first; the day in a column of its own, or as a heading above its rows',
+} as const;
+
+/** Things a batch of schedules covers between them, three drawn for each brief. */
+const SCHEDULE_TRAITS: ReadonlyArray<string> = [
+  'the days as headings ("Day 1 · Friday, 14 May", "SAMSTAG 13.6.", "Wed 9", "Donnerstag, 3. Juni 2027")',
+  'the day written in every row instead of as a heading ("Sa 14.08. 17:00 …", "Fri 3/12 7pm …")',
+  'a start and an end for each row ("10:00–10:45", "19.30 bis 21 Uhr", "8–9:30pm")',
+  'only starts, no ends',
+  'a length instead of an end ("45 min", "90 Minuten", "1h")',
+  'two or three things at the same time, in different rooms or on different stages',
+  'a row without a time between the others: a note, a heading for a part of the day, a whole day ("Free day", "Ausflug")',
+  'a day the schedule names with nothing on it yet ("Schedule coming soon", "Programm folgt")',
+  'the year written with the dates, or a schedule that crosses into the next year',
+  'rows past midnight ("00:30 Closing set", "1 Uhr Ende")',
+  'a row cancelled or moved ("entfällt", "moved to 3pm", "neu: 16 Uhr")',
+  'many rows: 25 to 40',
+  'few rows: 4 to 9',
+];
+
+/** The same for English only: a twelve-hour clock. */
+const SCHEDULE_ENGLISH_TRAITS: ReadonlyArray<string> = [
+  'times on a twelve-hour clock ("2:15 PM", "9am", "7.30pm")',
+];
+
 export interface CaptureBrief {
   readonly language: Language;
-  readonly length: keyof typeof CAPTURE_LENGTHS;
+  /** How a schedule's text reached the app; none for the texts before v7's. */
+  readonly layout?: keyof typeof SCHEDULE_LAYOUTS;
+  readonly length: keyof typeof CAPTURE_LENGTHS | 'schedule';
   readonly round: number;
-  readonly source: keyof typeof CAPTURE_SOURCES;
+  readonly source: keyof typeof CAPTURE_SOURCES | keyof typeof SCHEDULE_SOURCES;
 }
 
 /** How many times each kind of text, language and length is asked for. */
 const CAPTURE_ROUNDS = 4;
 
-/** Every kind of text, language, length and round once. */
-export const CAPTURE_BRIEFS: ReadonlyArray<CaptureBrief> = Array.from(
-  { length: CAPTURE_ROUNDS },
-  (_, round) => round,
-).flatMap((round) =>
-  (['en', 'de'] as const).flatMap((language) =>
-    sortedKeys(CAPTURE_LENGTHS).flatMap((length) =>
-      sortedKeys(CAPTURE_SOURCES).map((source) => ({ language, length, round, source })),
+/** How many times each kind of schedule, layout and language is asked for. */
+const SCHEDULE_ROUNDS = 3;
+
+/** How many briefs model v6's capture texts had: v7's schedules come after them. */
+export const V6_CAPTURE_BRIEFS = CAPTURE_ROUNDS * 2 * 3 * 10;
+
+/** Every kind of text, language, length and round once; then every schedule, layout, language and round. */
+export const CAPTURE_BRIEFS: ReadonlyArray<CaptureBrief> = [
+  ...Array.from({ length: CAPTURE_ROUNDS }, (_, round) => round).flatMap((round) =>
+    (['en', 'de'] as const).flatMap((language) =>
+      sortedKeys(CAPTURE_LENGTHS).flatMap((length) =>
+        sortedKeys(CAPTURE_SOURCES).map((source) => ({ language, length, round, source })),
+      ),
     ),
   ),
-);
+  ...Array.from({ length: SCHEDULE_ROUNDS }, (_, round) => round).flatMap((round) =>
+    (['en', 'de'] as const).flatMap((language) =>
+      sortedKeys(SCHEDULE_LAYOUTS).flatMap((layout) =>
+        sortedKeys(SCHEDULE_SOURCES).map((source) => ({
+          language,
+          layout,
+          length: 'schedule' as const,
+          round,
+          source,
+        })),
+      ),
+    ),
+  ),
+];
+
+/** Schedules a brief asks for: long texts, a few a batch. */
+const SCHEDULE_COUNT = 3;
 
 /** How many texts a brief asks for. */
 export const captureCount = (brief: Pick<CaptureBrief, 'length'>): number =>
-  CAPTURE_LENGTHS[brief.length].count;
+  brief.length === 'schedule' ? SCHEDULE_COUNT : CAPTURE_LENGTHS[brief.length].count;
 
 /** The "today" a brief's texts are written around and read on: apart from every other job's. */
 export const captureDateOf = (briefIndex: number): string => referenceDateOf(90_000 + briefIndex);
@@ -127,12 +204,62 @@ export const CAPTURE_GENERATOR_SCHEMA = {
   type: 'object',
 } as const;
 
+/** What the generator is asked for one schedule brief (v7's). It is shown no case of the capture bench. */
+const buildScheduleGeneratorPrompt = (
+  brief: CaptureBrief & { readonly layout: keyof typeof SCHEDULE_LAYOUTS },
+  index: number,
+  names: Names,
+): string => {
+  const random = seeded(40_000 + index);
+  const people = drawn(names.people, 12, random).map(([first, last]) => `${first} ${last}`);
+  const places = drawn(names.places, 5, random);
+  const traits = drawn(
+    brief.language === 'en' ? [...SCHEDULE_TRAITS, ...SCHEDULE_ENGLISH_TRAITS] : SCHEDULE_TRAITS,
+    3,
+    random,
+  );
+  const today = captureDateOf(index);
+  const weekday = WEEKDAYS[Temporal.PlainDate.from(today).dayOfWeek - 1];
+  const source = SCHEDULE_SOURCES[brief.source as keyof typeof SCHEDULE_SOURCES];
+  return [
+    'You are writing practice texts for a calendar app. A person pastes a text into it, shares a',
+    'web page with it, or lets it read a photo, and the app finds the events in it and offers them',
+    'as drafts for the calendar.',
+    '',
+    `Write ${String(SCHEDULE_COUNT)} texts, each holding ${source}.`,
+    `Each text is written ${SCHEDULE_LAYOUTS[brief.layout]}.`,
+    'Their length: 1,200 to 7,000 characters each, mostly 10 to 30 rows with a time.',
+    `Language: ${brief.language === 'de' ? 'German, as people in Austria and Germany write it; now and then a text in English, as German speakers also get' : 'English'}.`,
+    '',
+    `The person reads them on ${String(weekday)}, ${today}. The schedules are for the coming weeks and`,
+    'months, a few for the year after; their dates written as such texts write them: with or without',
+    'the year, with the weekday or without, as words or as numbers.',
+    '',
+    `Between them, the texts should cover: ${traits.join('; ')}.`,
+    '',
+    'Make them sound like real schedules, not like test data: different organisers, different',
+    'topics, different layouts. No two texts may be about the same thing.',
+    '',
+    `When a text needs a person, use these or make up others: ${people.join(', ')}. When it needs a`,
+    `place, use these or make up others: ${places.join(', ')}. Bands, films, clubs, companies and`,
+    'venues are made up, beside well-known cities. An email address is of the form',
+    'first.last@example.com.',
+    '',
+    'Write each text as it is, with its line breaks. Do not number them and do not explain them.',
+  ].join('\n');
+};
+
 /** What the generator is asked for one capture brief. It is shown no case of the capture bench. */
 export const buildCaptureGeneratorPrompt = (
   brief: CaptureBrief,
   index: number,
   names: Names,
 ): string => {
+  if (brief.layout !== undefined) {
+    return buildScheduleGeneratorPrompt({ ...brief, layout: brief.layout }, index, names);
+  }
+  const source = CAPTURE_SOURCES[brief.source as keyof typeof CAPTURE_SOURCES];
+  const length = CAPTURE_LENGTHS[brief.length as keyof typeof CAPTURE_LENGTHS];
   // Drawn apart from the other jobs' briefs, so the same index does not draw the same names.
   const random = seeded(40_000 + index);
   const people = drawn(names.people, 10, random).map(([first, last]) => `${first} ${last}`);
@@ -150,8 +277,8 @@ export const buildCaptureGeneratorPrompt = (
     'one with it, or lets it read a photo or a screenshot, and the app finds the events in it and',
     'offers them as drafts for the calendar.',
     '',
-    `Write ${String(captureCount(brief))} texts: ${CAPTURE_SOURCES[brief.source]}.`,
-    `Their length: ${CAPTURE_LENGTHS[brief.length].text}.`,
+    `Write ${String(captureCount(brief))} texts: ${source}.`,
+    `Their length: ${length.text}.`,
     `Language: ${brief.language === 'de' ? 'German, as people in Austria and Germany write it; now and then a text in English, as German speakers also get' : 'English'}.`,
     '',
     `The person reads them on ${String(weekday)}, ${today}. Most dates in them are in the coming days,`,
@@ -178,8 +305,11 @@ export const buildCaptureGeneratorPrompt = (
   ].join('\n');
 };
 
-/** The longest text kept: more than the prompt reads, so a cut text is trained as the app cuts it. */
-const LONGEST_TEXT = 6000;
+/**
+ * The longest text kept: more than one prompt reads, so a text read in
+ * pieces is trained as the app cuts it, and less than a capture reads.
+ */
+const LONGEST_TEXT = 9000;
 
 /** The texts in a generator's answer: their own line breaks kept, none empty or past the longest. */
 export const captureTextsOf = (answer: unknown): ReadonlyArray<string> => {

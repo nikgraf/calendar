@@ -149,8 +149,8 @@ const inputFinding = (
 
 describe('an act asked of an answer', () => {
   const lunch: SearchBestHit = {
-    hit: new EventSearchHit({
-      event: new EventRecord({
+    hit: EventSearchHit.make({
+      event: EventRecord.make({
         accountId: 'acc',
         calendarId: 'cal',
         endUtc: Date.parse('2026-11-14T12:30:00Z'),
@@ -213,7 +213,7 @@ describe('an act asked of an answer', () => {
   it('is about the entry as it is stored now, not as the question found it', async () => {
     const first = await answerQuestion('lunch sarah | | latest', [], inputFinding([lunch]));
     // Changed since the answer (an act before this one saved it, another device): three hours later.
-    const moved = new EventRecord({
+    const moved = EventRecord.make({
       ...lunch.hit.event,
       endUtc: lunch.hit.event.endUtc + 3 * 3_600_000,
       startUtc: lunch.hit.event.startUtc + 3 * 3_600_000,
@@ -227,11 +227,11 @@ describe('an act asked of an answer', () => {
       act: 'change',
       found: 'lunch sarah | | latest',
       kind: 'acted',
-      row: { hit: new EventSearchHit({ event: moved, repeating: false }), kind: 'event' },
+      row: { hit: EventSearchHit.make({ event: moved, repeating: false }), kind: 'event' },
       sentence: 'Opened “Lunch with Sarah” to change it.',
     });
     // Moved out of the days around where it was found: read by its id.
-    const far = new EventRecord({
+    const far = EventRecord.make({
       ...moved,
       endUtc: moved.endUtc + 9 * 86_400_000,
       startUtc: moved.startUtc + 9 * 86_400_000,
@@ -244,7 +244,7 @@ describe('an act asked of an answer', () => {
     expect(again.outcome).toMatchObject({ act: 'new', row: { hit: { event: far } } });
 
     // A to-do likewise, by its id.
-    const stamps = new TaskRecord({
+    const stamps = TaskRecord.make({
       accountId: 'acc',
       id: 'stamps',
       listId: 'errands',
@@ -255,7 +255,7 @@ describe('an act asked of an answer', () => {
     });
     const todo: SearchBestHit = { kind: 'task', task: stamps };
     const found = await answerQuestion('stamps | | list', [], inputFinding([todo]));
-    const renamed = new TaskRecord({ ...stamps, dueDate: '2026-12-10', title: 'Buy ten stamps' });
+    const renamed = TaskRecord.make({ ...stamps, dueDate: '2026-12-10', title: 'Buy ten stamps' });
     const changed = await answerQuestion(
       'change: | +2',
       [found],
@@ -271,7 +271,7 @@ describe('an act asked of an answer', () => {
     const input: AskInput = {
       ...inputFinding([lunch]),
       calendars: [
-        new CalendarInfo({
+        CalendarInfo.make({
           accessRole: 'reader',
           accountId: 'acc',
           colorHex: '#123456',
@@ -298,7 +298,7 @@ describe('an act asked of an answer', () => {
   it('does not follow an event or a task elsewhere: it is no longer where it was found', async () => {
     const first = await answerQuestion('lunch sarah | | latest', [], inputFinding([lunch]));
     // Moved since the answer (an act before this one put it in another calendar).
-    const moved = new EventRecord({ ...lunch.hit.event, calendarId: 'family' });
+    const moved = EventRecord.make({ ...lunch.hit.event, calendarId: 'family' });
     await expect(
       answerQuestion('change: | +1', [first], inputFinding([lunch], { events: [moved] })),
     ).resolves.toMatchObject({
@@ -308,7 +308,7 @@ describe('an act asked of an answer', () => {
           '“Lunch with Sarah” is no longer where it was found. Ask about it again, then say what to do with it.',
       },
     });
-    const stamps = new TaskRecord({
+    const stamps = TaskRecord.make({
       accountId: 'acc',
       id: 'stamps',
       listId: 'errands',
@@ -319,7 +319,7 @@ describe('an act asked of an answer', () => {
     });
     const todo: SearchBestHit = { kind: 'task', task: stamps };
     const found = await answerQuestion('stamps | | list', [], inputFinding([todo]));
-    const elsewhere = new TaskRecord({ ...stamps, listId: 'home' });
+    const elsewhere = TaskRecord.make({ ...stamps, listId: 'home' });
     await expect(
       answerQuestion('new: | +1', [found], inputFinding([todo], { tasks: [elsewhere] })),
     ).resolves.toMatchObject({
@@ -332,7 +332,7 @@ describe('an act asked of an answer', () => {
   });
 
   it('follows a reminder to the list it is on now, and holds a change where that list takes none', async () => {
-    const milk = new TaskRecord({
+    const milk = TaskRecord.make({
       accountId: 'apple-reminders',
       id: 'milk',
       listId: 'groceries',
@@ -344,11 +344,11 @@ describe('an act asked of an answer', () => {
     const todo: SearchBestHit = { kind: 'task', task: milk };
     const found = await answerQuestion('milk | | list', [], inputFinding([todo]));
     // Moved since the answer, in Reminders, onto a list shared read-only.
-    const shared = new TaskRecord({ ...milk, listId: 'shared' });
+    const shared = TaskRecord.make({ ...milk, listId: 'shared' });
     const input: AskInput = {
       ...inputFinding([todo], { tasks: [shared] }),
       taskLists: [
-        new TaskListInfo({
+        TaskListInfo.make({
           accountId: 'apple-reminders',
           id: 'shared',
           isVisible: true,

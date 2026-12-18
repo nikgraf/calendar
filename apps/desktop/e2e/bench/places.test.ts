@@ -13,7 +13,7 @@ import {
 const BENCH_DIR = import.meta.dirname;
 
 const candidate = (name: string, extra: Partial<PlaceCandidate> = {}): PlaceCandidate => ({
-  geo: new GeoLocation({ lat: 48.2, lng: 16.37, name, source: name }),
+  geo: GeoLocation.make({ lat: 48.2, lng: 16.37, name, source: name }),
   match: 'words',
   source: 'mapkit',
   ...extra,

@@ -1,14 +1,16 @@
 import { type Account } from '@calendar/core';
 import { Context, Effect, Layer } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
+import { committedReactivity } from './committedReactivity.ts';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 import { ACCOUNTS_KEY, BIRTHDAYS_KEY } from './keys.ts';
-import { accountFromRow, type AccountRow } from './rows.ts';
+import { accountFromRow, AccountRow } from './rows.ts';
+import { rowsOf } from './sqlRows.ts';
 
 export interface AccountRepoShape {
   readonly get: (accountId: string) => Effect.Effect<Account | undefined, SqlError>;
-  readonly list: () => Effect.Effect<ReadonlyArray<Account>, SqlError>;
+  readonly list: Effect.Effect<ReadonlyArray<Account>, SqlError>;
   readonly remove: (accountId: string) => Effect.Effect<void, SqlError>;
   /** Flipped off when a People call reports the scopes were never granted. */
   readonly setContactsEnabled: (
@@ -27,19 +29,20 @@ export interface AccountRepoShape {
 const makeAccountRepo: Effect.Effect<AccountRepoShape, never, Reactivity | SqlClient> = Effect.gen(
   function* () {
     const sql = yield* SqlClient;
-    const reactivity = yield* Reactivity;
+    const reactivity = yield* committedReactivity;
     const invalidating = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       reactivity.mutation([ACCOUNTS_KEY], effect);
 
     return {
       get: (accountId) =>
-        Effect.map(sql<AccountRow>`SELECT * FROM accounts WHERE id = ${accountId}`, (rows) =>
-          rows[0] ? accountFromRow(rows[0]) : undefined,
+        Effect.map(
+          sql`SELECT * FROM accounts WHERE id = ${accountId}`.pipe(rowsOf(AccountRow)),
+          (rows) => (rows[0] ? accountFromRow(rows[0]) : undefined),
         ),
-      list: () =>
-        Effect.map(sql<AccountRow>`SELECT * FROM accounts ORDER BY created_at`, (rows) =>
-          rows.map(accountFromRow),
-        ),
+      list: Effect.map(
+        sql`SELECT * FROM accounts ORDER BY created_at`.pipe(rowsOf(AccountRow)),
+        (rows) => rows.map(accountFromRow),
+      ),
       // One transaction: a sync pass finishing meanwhile sees either the
       // whole account or none of it — and its row writes are guarded on
       // the account row (see accountGuard), so nothing comes back.
@@ -102,7 +105,7 @@ const makeAccountRepo: Effect.Effect<AccountRepoShape, never, Reactivity | SqlCl
 );
 
 export class AccountRepo extends Context.Service<AccountRepo, AccountRepoShape>()(
-  'db/AccountRepo',
+  '@calendar/db/accountRepo',
 ) {
   static readonly layer: Layer.Layer<AccountRepo, never, Reactivity | SqlClient> =
     Layer.effect(AccountRepo)(makeAccountRepo);

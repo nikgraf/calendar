@@ -4,7 +4,6 @@ import { useId, useState } from 'react';
 import { useSessionsState } from './ai/assistantSessions.ts';
 import { shortPath } from './settingsTransfer.ts';
 import { Button } from './ui/Button.tsx';
-import { SETTINGS_BUTTON_CLASS, TEXT_ACTION_CLASS } from './ui/buttonStyles.ts';
 
 /**
  * Settings › AI Model › Assistant Sessions: Keep Assistant Sessions (off
@@ -34,8 +33,7 @@ export function AssistantSessionsSection() {
       </label>
       <p className="mt-1 ml-6 text-xs text-ink-secondary">{sessionLogCopy('Mac')}</p>
       <div className="mt-3 flex items-center gap-3">
-        <button
-          className={SETTINGS_BUTTON_CLASS}
+        <Button
           data-testid="assistant-sessions-export"
           disabled={count === 0 || exporting.busy}
           onClick={() =>
@@ -44,19 +42,17 @@ export function AssistantSessionsSection() {
               return 'canceled' in result ? null : result.path;
             })
           }
-          type="button"
         >
           Export…
-        </button>
-        <button
-          className={`text-sm ${TEXT_ACTION_CLASS.danger}`}
+        </Button>
+        <Button
           data-testid="assistant-sessions-delete"
           disabled={count === 0 || deleting.busy}
           onClick={() => setAsking(true)}
-          type="button"
+          variant="danger"
         >
           Delete All
-        </button>
+        </Button>
         <span className="text-xs text-ink-secondary" data-testid="assistant-sessions-count">
           {sessionCountLabel(count)}
         </span>
@@ -76,7 +72,7 @@ export function AssistantSessionsSection() {
             {`The ${sessionCountLabel(count).replace(' kept', '')} kept on this Mac go. A file you exported stays where you saved it.`}
           </p>
           <div className="mt-2 flex justify-end gap-2">
-            <Button autoFocus onClick={() => setAsking(false)} size="sm" variant="ghost">
+            <Button autoFocus onClick={() => setAsking(false)} size="sm">
               Cancel
             </Button>
             <Button
@@ -89,7 +85,7 @@ export function AssistantSessionsSection() {
                 })
               }
               size="sm"
-              variant="danger"
+              variant="destructive"
             >
               Delete All
             </Button>

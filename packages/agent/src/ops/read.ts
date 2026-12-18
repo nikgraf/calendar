@@ -46,7 +46,7 @@ const MAX_EVENT_LIMIT = 2000;
 const MAX_SLOT_SEARCH_DAYS = 92;
 const DEFAULT_TASK_WINDOW_DAYS = 30;
 
-const invalid = (message: string) => Effect.fail(new AgentInvalidInputError({ message }));
+const invalid = (message: string) => Effect.fail(AgentInvalidInputError.make({ message }));
 
 export const zoneFor = (requested: string | undefined, directory: Directory) =>
   requested === undefined
@@ -226,7 +226,8 @@ export const findSlots = (directory: Directory, input: ToolInput<'find_free_slot
 
 export const listTasks = (directory: Directory, input: ToolInput<'list_tasks'>) =>
   Effect.gen(function* () {
-    const today = Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis)
+    const now = yield* Clock.currentTimeMillis;
+    const today = Temporal.Instant.fromEpochMilliseconds(now)
       .toZonedDateTimeISO(directory.timeZone)
       .toPlainDate()
       .toString();
@@ -261,20 +262,18 @@ export const listTasks = (directory: Directory, input: ToolInput<'list_tasks'>) 
 export const searchContacts = (policy: AgentPolicy, input: ToolInput<'search_contacts'>) =>
   Effect.gen(function* () {
     if (!policy.contacts) {
-      return yield* Effect.fail(
-        new AgentPermissionDeniedError({
-          message:
-            'This agent has no access to contacts. The user can allow it in Solunivo → Settings → Agents.',
-          reason: 'contacts',
-        }),
-      );
+      return yield* AgentPermissionDeniedError.make({
+        message:
+          'This agent has no access to contacts. The user can allow it in Solunivo → Settings → Agents.',
+        reason: 'contacts',
+      });
     }
     const take = Math.min(25, Math.max(1, Math.floor(input.limit ?? 8)));
     // The address books only, in their own order: the app's own lookups
     // also offer and rank the people on the user's events, which come from
     // calendars this agent's grant may hide.
     const google = yield* (yield* ContactRepo).search(input.query, take * 4);
-    const device = yield* (yield* DeviceContacts).list();
+    const device = yield* (yield* DeviceContacts).list;
     const result: { readonly contacts: ReadonlyArray<ContactDto> } = {
       contacts: rankContacts(input.query, [...google, ...device], take).map(toContactDto),
     };

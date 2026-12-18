@@ -9,7 +9,7 @@ import { callTool, decideRequest, MAX_PENDING_PER_AGENT } from './gateway.ts';
 import { createAgent, removeAgent, updateAgent } from './manage.ts';
 import { EMPTY_POLICY } from './policy.ts';
 import type { AgentRecord } from './store.ts';
-import { activity, failureOf, untilAsked, watchApprovals } from './testing/calls.ts';
+import { activity, failureOf, jsonText, untilAsked, watchApprovals } from './testing/calls.ts';
 import {
   ACCOUNT,
   agentWith,
@@ -69,7 +69,7 @@ describe('reads', () => {
         provider: 'apple',
       });
       // Hidden in the app = not there for agents, even with a write grant; "Secret" has no grant.
-      expect(JSON.stringify(result)).not.toMatch(/Hidden|Secret/u);
+      expect(yield* jsonText(result)).not.toMatch(/Hidden|Secret/u);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -98,7 +98,7 @@ describe('reads', () => {
         'Vendor pitch',
       ]);
       // Free/busy-only, ungranted and hidden calendars leak nothing.
-      expect(JSON.stringify(result)).not.toMatch(/Therapy|Secret plan|Hidden thing/u);
+      expect(yield* jsonText(result)).not.toMatch(/Therapy|Secret plan|Hidden thing/u);
       const weekly = eventsOf(result).find((event) => event.title === 'Weekly sync');
       expect(weekly).toMatchObject({
         end: iso(base + 16 * HOUR).replace('Z', '+00:00'),
@@ -274,7 +274,7 @@ describe('writes', () => {
       expect(result.status).toBe('done');
       expect(result.event).toMatchObject({ pendingSync: true, title: 'Dinner' });
 
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops.map((op) => [op.kind, op.calendarId])).toEqual([['create', 'work']]);
       expect(titles(yield* callTool(agent, 'list_events', range))).toContain('Dinner');
 
@@ -312,7 +312,7 @@ describe('writes', () => {
       );
       expect(readOnly).toMatchObject({ _tag: 'PermissionDenied', reason: 'readOnly' });
 
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       // Refusals are logged; "not found" is not (there is nothing to name).
       expect((yield* activity).map((row) => row.status)).toEqual(['blocked', 'blocked']);
     }).pipe(Effect.provide(world.layer));
@@ -336,7 +336,7 @@ describe('writes', () => {
           reason: 'guests',
         });
       }
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       expect((yield* (yield* EventRepo).getById(ACCOUNT, 'work', 'lunch'))?.title).toBe(
         'Lunch with Ana',
       );
@@ -539,7 +539,7 @@ describe('writes', () => {
         ref: refs.task('tl-1', 'gtask-1', ACCOUNT),
       });
       expect((yield* (yield* TaskRepo).get(ACCOUNT, 'tl-1', 'gtask-1'))?.dueDate).toBeUndefined();
-      expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.taskDue)).toEqual([null]);
+      expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.taskDue)).toEqual([null]);
       expect((yield* activity).map((row) => row.summary.lines)).toContainEqual(
         expect.arrayContaining([`Due: ${baseDate} → (none)`]),
       );
@@ -571,19 +571,18 @@ describe('writes', () => {
     return Effect.gen(function* () {
       const tasks = yield* TaskRepo;
       yield* tasks.upsertTasks(
-        ['Receipts', 'Mileage'].map(
-          (title, index) =>
-            new TaskRecord({
-              accountId: ACCOUNT,
-              id: `gsub-${String(index)}`,
-              listId: 'tl-1',
-              parentId: 'gtask-1',
-              position: String(index).padStart(20, '0'),
-              provider: 'google',
-              status: 'needsAction',
-              title,
-              updatedAt: 1,
-            }),
+        ['Receipts', 'Mileage'].map((title, index) =>
+          TaskRecord.make({
+            accountId: ACCOUNT,
+            id: `gsub-${String(index)}`,
+            listId: 'tl-1',
+            parentId: 'gtask-1',
+            position: String(index).padStart(20, '0'),
+            provider: 'google',
+            status: 'needsAction',
+            title,
+            updatedAt: 1,
+          }),
         ),
         1,
       );
@@ -597,7 +596,7 @@ describe('writes', () => {
         title: 'Delete task “File expenses”',
       });
       expect(yield* tasks.listSubtasks(ACCOUNT, 'tl-1', 'gtask-1')).toEqual([]);
-      const ops = yield* (yield* PendingOpRepo).listAll();
+      const ops = yield* (yield* PendingOpRepo).listAll;
       expect(ops.map((op) => [op.kind, op.eventId])).toEqual([
         ['deleteTask', 'gsub-0'],
         ['deleteTask', 'gsub-1'],
@@ -634,7 +633,7 @@ describe('ask first', () => {
       });
       expect(request.summary.lines[0]).toBe('Calendar: Work (me@example.com)');
       // Nothing is written while the user has not answered.
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
 
       const settled = yield* decideRequest(request.id, 'approve');
       expect(settled).toMatchObject({ status: 'done' });
@@ -643,7 +642,7 @@ describe('ask first', () => {
       // A second click, or the other window, changes nothing.
       expect(yield* decideRequest(request.id, 'approve')).toMatchObject({ status: 'done' });
       expect(yield* decideRequest(request.id, 'deny')).toMatchObject({ status: 'done' });
-      expect((yield* (yield* PendingOpRepo).listAll()).map((op) => op.kind)).toEqual(['create']);
+      expect((yield* (yield* PendingOpRepo).listAll).map((op) => op.kind)).toEqual(['create']);
       expect((yield* activity).map((row) => row.status)).toEqual(['done']);
     }).pipe(Effect.provide(world.layer));
   });
@@ -666,7 +665,7 @@ describe('ask first', () => {
         'confirmed',
       );
       expect(yield* decideRequest(request.id, 'approve')).toMatchObject({ status: 'denied' });
-      expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+      expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
     }).pipe(Effect.provide(world.layer));
   });
 
@@ -755,7 +754,7 @@ describe('ask first', () => {
         yield* removeAgent(agent.id);
         expect(yield* decideRequest(orphaned.id, 'approve')).toMatchObject({ status: 'expired' });
 
-        expect(yield* (yield* PendingOpRepo).listAll()).toEqual([]);
+        expect(yield* (yield* PendingOpRepo).listAll).toEqual([]);
       }).pipe(Effect.provide(world.layer));
     },
   );

@@ -6,6 +6,7 @@ import { fold } from '../check.ts';
 import {
   buildCaptureGeneratorPrompt,
   CAPTURE_BRIEFS,
+  V6_CAPTURE_BRIEFS,
   captureCount,
   captureDateOf,
   captureTextsOf,
@@ -39,13 +40,25 @@ const NAMES: Names = {
 const CAPTURE_CASES = fileURLToPath(new URL('../capture', import.meta.url));
 
 describe('CAPTURE_BRIEFS', () => {
+  const v6 = CAPTURE_BRIEFS.slice(0, V6_CAPTURE_BRIEFS);
+  const schedules = CAPTURE_BRIEFS.slice(V6_CAPTURE_BRIEFS);
+
   it('ask for every kind of text in both languages at every length, four times', () => {
-    expect(CAPTURE_BRIEFS).toHaveLength(4 * 2 * 3 * 10);
-    const kinds = new Set(CAPTURE_BRIEFS.map((brief) => `${brief.language} ${brief.length}`));
+    expect(v6).toHaveLength(4 * 2 * 3 * 10);
+    const kinds = new Set(v6.map((brief) => `${brief.language} ${brief.length}`));
     expect(kinds.size).toBe(6);
-    expect(new Set(CAPTURE_BRIEFS.map((brief) => brief.source)).size).toBe(10);
+    expect(new Set(v6.map((brief) => brief.source)).size).toBe(10);
+    expect(v6.every((brief) => brief.layout === undefined)).toBe(true);
     // About 2,300 texts in all.
-    expect(CAPTURE_BRIEFS.reduce((sum, brief) => sum + captureCount(brief), 0)).toBe(2320);
+    expect(v6.reduce((sum, brief) => sum + captureCount(brief), 0)).toBe(2320);
+  });
+
+  it("then ask for every kind of schedule in both languages and every layout, three times (v7's)", () => {
+    expect(schedules).toHaveLength(3 * 2 * 5 * 6);
+    expect(schedules.every((brief) => brief.length === 'schedule')).toBe(true);
+    expect(new Set(schedules.map((brief) => brief.layout)).size).toBe(5);
+    expect(new Set(schedules.map((brief) => brief.source)).size).toBe(6);
+    expect(schedules.reduce((sum, brief) => sum + captureCount(brief), 0)).toBe(540);
   });
 });
 
@@ -66,6 +79,20 @@ describe('buildCaptureGeneratorPrompt', () => {
     expect(buildCaptureGeneratorPrompt(CAPTURE_BRIEFS[english]!, english + 240, NAMES)).not.toBe(
       prompt,
     );
+  });
+
+  it('asks for schedules as they reached the app, and for a twelve-hour clock only in English', () => {
+    const index = CAPTURE_BRIEFS.findIndex(
+      (brief) => brief.layout === 'rows' && brief.source === 'conference',
+    );
+    const prompt = buildCaptureGeneratorPrompt(CAPTURE_BRIEFS[index]!, index, NAMES);
+    expect(prompt).toContain('Write 3 texts, each holding the schedule of a conference');
+    expect(prompt).toContain("Each text is written as the app's page reader writes a web page");
+    const twelve = CAPTURE_BRIEFS.map((brief, at) =>
+      buildCaptureGeneratorPrompt(brief, at, NAMES),
+    ).filter((each) => each.includes('twelve-hour clock'));
+    expect(twelve.length).toBeGreaterThan(0);
+    expect(twelve.every((each) => each.includes('Language: English.'))).toBe(true);
   });
 
   it('asks texts without events for nothing to cover, and German ones never for American dates', () => {
@@ -97,7 +124,7 @@ describe('captureTextsOf', () => {
   it('keeps each text with its own line breaks, and none that is empty, no text or too long', () => {
     expect(
       captureTextsOf({
-        texts: [' Dinner\r\nFriday 7pm \n', '', 42, '   ', 'x'.repeat(6001), 'Kino\n\nSa 20:15'],
+        texts: [' Dinner\r\nFriday 7pm \n', '', 42, '   ', 'x'.repeat(9001), 'Kino\n\nSa 20:15'],
       }),
     ).toEqual(['Dinner\nFriday 7pm', 'Kino\n\nSa 20:15']);
     expect(captureTextsOf({ texts: 'Dinner' })).toEqual([]);
