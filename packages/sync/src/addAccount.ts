@@ -1,6 +1,6 @@
 import { Account, type TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
-import { grantsContacts, TASKS_SCOPE, TokenStore } from '@calendar/google';
+import { grantsContacts, TASKS_SCOPE, TokenManager } from '@calendar/google';
 import { Clock, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SyncEngine } from './engine.ts';
@@ -26,10 +26,10 @@ export interface SignInResult {
 export const finishAddAccount = (
   result: SignInResult,
   generateId: () => string,
-): Effect.Effect<Account, SqlError, AccountRepo | SyncEngine | TokenStore> =>
+): Effect.Effect<Account, SqlError, AccountRepo | SyncEngine | TokenManager> =>
   Effect.gen(function* () {
     const accountRepo = yield* AccountRepo;
-    const tokenStore = yield* TokenStore;
+    const tokenManager = yield* TokenManager;
     const engine = yield* SyncEngine;
     // Case-insensitive: a settings import may have created the row from a
     // file that spelled the address differently.
@@ -49,7 +49,8 @@ export const finishAddAccount = (
       status: 'ok',
       tasksEnabled: result.tokens.scopes.includes(TASKS_SCOPE),
     });
-    yield* tokenStore.set(account.id, result.tokens);
+    // Through the manager: a refresh in flight would put the older tokens back.
+    yield* tokenManager.storeTokens(account.id, result.tokens);
     yield* accountRepo.upsert(account);
     // A reconnect: what the expired session queued has been backing off
     // (toward 30 minutes) — it goes out with this first pass.

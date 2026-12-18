@@ -94,6 +94,8 @@ cancelled. Look up moved occurrences by slot, not their current start. A stale
 Apple ID for an occurrence moved more than 31 days can fail lookup. Return
 `NotFound` rather than inventing an exception or reporting a false success.
 Reject date changes to a whole all-day series. Move individual occurrences instead.
+A series or following edit may switch between timed and all-day only on the
+occurrence's own day.
 
 ### Ask first
 

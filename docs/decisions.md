@@ -38,6 +38,11 @@ These choices still shape Solunivo. For how they work, see the
 - **Short contributor guide** (2026-12-10, #445). Keep `AGENTS.md` under
   30 KiB so the 32 KiB reader limit doesn't cut off project rules. Put examples
   and troubleshooting in the relevant guides.
+- **One CI result** (2026-12-13, #467). GitHub counts a skipped job as passed,
+  so a broken condition or a cancelled run looked green. One job now compares
+  every result with what the change needed. Listing every job in a branch rule
+  was rejected: skips still pass there and each new job needs a settings change.
+  Still open: the rule on `main` requires no check yet.
 - **Provider tests** (2026-12-11, #450). Run the same Google scenarios against
   the fake and the live service. The fake gives fast feedback on PRs. Only a
   live run can tell us whether the fake still matches Google.
@@ -47,17 +52,31 @@ These choices still shape Solunivo. For how they work, see the
 - **iOS test builds** (2026-12-07, #117, #420). Reuse a simulator build for
   each native fingerprint and replace its JavaScript bundle. This avoids
   rebuilding native code for every change or depending on Metro during CI.
+- **Worktree cleanup** (2026-12-13, #470). The tool that made a worktree
+  removes it once its pull request is merged. T3 Code does so by its project
+  settings, a day after the thread settles, and only while the worktree is on
+  the thread's own branch. `scripts/prune-worktrees.sh` removes the siblings
+  made by Claude and Codex outside T3. Rejected: a settle script in T3, which
+  would repeat its checks. Open: T3 also deletes ignored files, so training
+  runs have to be copied out first.
 - **Checked native fingerprints** (2026-12-13, #466). Take the fingerprint from
   one script that fails when a source is missing. Expo's own command hides a
   failed autolinking or config step and prints a different hash, so a native
   change could ship as an over-the-air update. Stop instead of building, since
   the cause stays until someone fixes it and each push would use up a build.
   Counting sources instead was rejected: it misses half of the failures.
-- **Native change label** (2026-12-13, #468). Compare each PR's fingerprint
-  with its base and label the PR when it moves. This shows the cost of a build
-  before a merge, and the same script answers before a push. It is advisory.
-  PRs from forks get a summary but no label. A second workflow for them was
-  rejected, since all PRs come from this repository.
+- **Fingerprint diff before a push** (2026-12-13, #468). One local script
+  says whether a branch moves the iOS native fingerprint and which sources
+  move it, so an agent can ask before a push that costs EAS builds. Rejected:
+  a label on every PR, which nobody acted on and which cost a CI job per PR.
+- **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
+  pinned to a commit; Dependabot moves the pins in one PR after two days.
+  Knip config hints fail the gate. A production publish stops when GitHub
+  cannot say which release is latest. `reset:local` resets only dev unless
+  builds are named. Rejected: removing the duplicate gate in `ios.yml` (about
+  3 Ubuntu minutes per push; waiting for CI's gate holds a runner as long,
+  and `workflow_run` runs PR code with secrets), and fewer test workers (the
+  reported timeouts did not reproduce).
 
 ## Architecture and sync path
 
@@ -74,6 +93,12 @@ These choices still shape Solunivo. For how they work, see the
   contract, and adding Mac controls to the shared group would burden iOS.
   Electron supplies the sender identity. Agent tool calls still enter
   through the gateway.
+- **Google token writes** (2026-12-17, #487). Every write of an account's
+  tokens (a refresh, a sign-in, an invalidation, the removal) goes through
+  the token manager and holds the account's lock. A refresh in flight wrote
+  removed tokens back, or older ones over a new sign-in. Rejected:
+  re-reading the store before the refresh writes, which leaves a gap on the
+  iPhone's async Keychain. Open: a removal waits for a stalled refresh.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.
@@ -84,10 +109,15 @@ These choices still shape Solunivo. For how they work, see the
   change was sent, a lost response doesn't mean it failed. If the user gives
   up while offline, wait for Google before restoring anything it may have
   removed. Otherwise users could edit an item that no longer exists.
-- **Moves to Google** (2026-11-16, #338). Keep enough information to recover
-  the source until Google confirms the copy. Delay Google source deletes. For
-  Apple, save a snapshot before removal so a failed copy can be recreated.
-  The recreated item gets a new ID.
+- **Moves to Google** (2026-11-16, #338, #481, #483). Keep enough information
+  to recover the source until Google confirms the copy. Delay Google source
+  deletes. For Apple, save a snapshot before removal so a failed copy can be
+  recreated with a new ID. If Apple refuses, keep the copy queued and retry; a
+  discard or account removal fails rather than lose it. A 409 confirms a copy
+  only when Google holds it live at its ID; a task insert's 409 is a refusal.
+  Rejected: deleting the Apple original only after the copy lands (needs
+  queued Apple deletes). Open: how often Google sends 409, a restore whose
+  answer is lost can recreate twice, a deleted source calendar has no fallback.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
@@ -114,6 +144,14 @@ These choices still shape Solunivo. For how they work, see the
 - **Closing an editor** (2026-12-07, #230, #232, #333, #417). Ask before
   discarding edits. On save, wait for the grid to catch up so the old event
   doesn't flash. A late save must never close a different editor.
+- **Deleting asks in a popover at the source, on Mac** (2026-12-16, #476). The
+  Delete key deletes the selected event after a question beside its block. The
+  Delete button asks above itself. The popover never opens under the pointer,
+  so a second click in place can't delete. Return deletes, Escape keeps. A
+  repeating event's scope is picked in the question and travels with the
+  answer, so cancelling leaves the sidebar's scope alone. Rejected: a
+  window-blocking alert, press twice, undo afterwards. Open: the key does
+  nothing for a to-do. iOS keeps its alert.
 - **Multiple time zones** (2026-10-10, #95, #174). Show up to three zones.
   The primary zone defines the date and time on the grid. Resolve `device`
   each time so it follows travel. Notifications and floating Apple times
@@ -121,6 +159,14 @@ These choices still shape Solunivo. For how they work, see the
 - **Dragging on iOS** (2026-10-25, #216, #250). One gesture handles moving
   and resizing so two recognizers can't both take control. Use the preview's
   position for the drop, including after the grid scrolls.
+- **Drags across days, and new events in the all-day lane** (2026-12-14, #471).
+  Sideways, events on iOS and drafts on Mac move between visible days only. On
+  Mac, the open editor's draft drags like an event. Before, that press opened
+  another new event where it was released. A draft's start stops at midnight,
+  and a repeating one keeps its day, because its rule sets the days. Both lanes
+  draw a multi-day event. On iOS a hold starts over other chips too. On Mac a
+  chip keeps its press, so the lane leaves a strip free under the last one.
+  Open: dragging a stored all-day event, a to-do draft or a draft out of focus.
 - **A crowded day: rails, then overlap** (2026-12-11, #448, #449, replacing
   #400). In narrow columns, draw long events as lines with a horizontal title
   instead of rotating text. Pin the title while the event is in view. Overlap
@@ -128,6 +174,15 @@ These choices still shape Solunivo. For how they work, see the
 - **All-day events** (2026-12-11, #456). Size the all-day area for the visible
   dates. Adjust the scroll position as its height changes so the same hour
   stays under the user's finger.
+- **A repeating event switches between all-day and timed** (2026-12-16, #473).
+  One occurrence or the series. A series keeps its days in its own zone, so
+  its rule stays true, and its end is rewritten (no provider retypes `UNTIL`).
+  Google drops changed occurrences on a series switch, so the editor asks
+  first. One occurrence at a time: rules with listed dates or hours, timed
+  series whose days differ from the user's, and Apple series with changed
+  occurrences (EventKit duplicates them). Rejected: moving the days along,
+  re-creating dropped changes. Open: Apple on macOS, iCloud and Exchange is
+  unprobed; Repeat still says "Does not repeat" for rules it can't show.
 - **Month view** (2026-12-12, #457, #459). Scroll through weeks instead of
   paging between months. On iPhone, show titles and a count of hidden events.
   Tap a day to see its events instead of aiming at a tiny title.
@@ -138,6 +193,13 @@ These choices still shape Solunivo. For how they work, see the
   and minor typos without native SQLite changes. Apple event search
   covers two years in either direction. Stop expanding repeats once the next
   or most recent match is known.
+- **A sync pass that changed nothing tells nobody** (2026-12-17, #485).
+  Writes a pass repeats (calendar and task lists, pulled tasks, Reminders
+  snapshots, stale-row deletes) notify only when a row changed, so search
+  stops rebuilding its index every 90 s. Searches share a build. An open
+  list re-runs when an Upcoming hit ends. Rejected: narrowing the index's
+  keys (views and mirrors share the false alarms), diffing rows in JS, and
+  incremental index updates. Open: measure the index build on a phone.
 - **Places nearby first** (2026-11-06, #299). Unless the user says where to
   look, only pick a matching place within 150 km of a recent event location
   or the time zone's city. Offer distant matches instead of guessing.
@@ -160,6 +222,13 @@ These choices still shape Solunivo. For how they work, see the
 - **Birthdays** (2026-10-04, #108). Match people by normalized name, month
   and day to avoid showing one birthday twice. Use the same key for personal
   reminder settings so they survive a change of source. A rename resets them.
+- **Contacts access taken back** (2026-12-17, #486). When an account loses
+  the People scopes, sync deletes its contacts, birthdays and People sync
+  tokens instead of keeping a stale copy on show. A lost scope found during
+  sync triggers it, and so does a sign-in that unticks the scopes. The drop
+  runs during sync rather than at sign-in, so caches left behind by older
+  revocations go too. An account signed out as a whole keeps its cache, like
+  its events, until it signs in again or is removed.
 - **Task order** (2026-10-15, #210, #211, #217). Use the list's update time
   to detect reordering. Moving a task between lists may not leave a deletion
   record in the old list. Check both lists and keep children with their parent.
@@ -183,6 +252,11 @@ These choices still shape Solunivo. For how they work, see the
   explicit year only when the source gives it with the date.
 - **Schedules** (2026-12-10, #443). Split long schedules into smaller pieces
   and create one event per time slot. A single pass missed entries.
+- **The answer's shape, not its fields** (2026-12-17, #479). llama.cpp
+  holds the Assistant's model to one JSON object, and a capture to at most
+  16 events, on both apps and the bench. A valid answer stays the same;
+  a stray quote or a list past 16 no longer loses a schedule piece.
+  Rejected: the fields' strict schema, which would force every field.
 - **Capture notes** (2026-12-06, #415). Show the source text in each draft
   before saving. We can't reliably assign each line to just one event.
   Users can remove private details before sharing notes with guests.
@@ -224,6 +298,31 @@ These choices still shape Solunivo. For how they work, see the
 
 - **App icons** (2026-12-09, #427, #439). Tuck the 24 behind the fold. Give
   Beta an ultramarine corner instead of a label that disappears at Dock size.
+- **Focus ring on the Mac** (2026-12-16, #474). Draw keyboard focus as
+  macOS does: 3 px in the system's focus color, which follows the accent
+  chosen in System Settings, from one rule for every control. Checkboxes
+  take the accent. Nik chose this over a brand grey, charcoal, a soft halo
+  and mint. Main sends the colors because a page cannot read them, and
+  looks up the dark appearance's ring, which Electron does not report.
+  Rings around a chosen or highlighted item stay the grey `focus` token.
+  Open: an app accent of its own for Macs left at Multicolor, and a click
+  in System Settings (the live change was checked with a written setting).
+- **The up next card on the Mac** (2026-12-17, #477). The card is the rail's
+  neutral `fill` and leads with the start time in large numerals, beside a
+  bar in the color of the event's calendar. It was lilac whatever the
+  calendar, the only purple surface in the window. Nik chose this from
+  twelve mock-ups. Rejected: the calendar's tint over the whole card, a
+  white card with an edge, an ink card, a progress line for an event under
+  way, the icon's ivory paper, a Join button in the calendar's color. Open:
+  iOS has no such card.
 - **Website** (2026-11-05, #259, #291). Build static pages with Astro in
   this repo. Use the root privacy notice so the published copy can't drift.
   Show the same fixture week on both platforms so screenshots are comparable.
+- **Buttons and fields on the Mac** (2026-12-16, #475). Every action is a
+  button with a shape: a light `control` face with a half-pixel edge, one
+  `primary` fill per surface, a red fill only for the answer that confirms a
+  removal. Fields stay a grey `fill` with no edge, so the two never look
+  alike. Text-only and ghost buttons hid what could be clicked. Rejected: a
+  grey fill for buttons (it is a field's look), a 1 px outline, a raised
+  face with a shadow, an edge on fields too, capsules. Open: iOS keeps its
+  own buttons, and a dark field is only slightly lighter than its panel.

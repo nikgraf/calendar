@@ -65,7 +65,7 @@ export function TimedTaskBlock({
   return (
     <div
       aria-label={`${task.title}, due ${dueLabel}${repeats ? ', repeats' : ''}`}
-      className={`absolute touch-none overflow-hidden rounded-event bg-fill py-0.5 pr-1.5 pl-px text-xs leading-4 text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute touch-none overflow-hidden rounded-event bg-fill py-0.5 pr-1.5 pl-px text-xs leading-4 text-ink select-none ${
         readOnly ? 'cursor-pointer' : 'cursor-grab'
       } ${dragging ? 'z-20 shadow-lg' : box.layer > 0 ? LAYER_GAP : ''}`}
       data-testid={`timed-task-${task.id}`}

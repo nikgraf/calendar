@@ -118,6 +118,41 @@ export const isNotOver = (event: Timing, nowMs: number, today: string): boolean 
     ? (event.endDate ?? addDaysToPlainDate(event.startDate, 1)) > today
     : event.endUtc > nowMs || event.startUtc >= nowMs;
 
+/**
+ * The instant `isNotOver` turns false: a timed event's end (its start,
+ * for one that ends before it starts), an all-day one's last day's end
+ * in `timeZone`.
+ */
+const overAt = (event: Timing, timeZone: string): number =>
+  event.isAllDay && event.startDate !== undefined
+    ? Temporal.PlainDate.from(
+        event.endDate ?? addDaysToPlainDate(event.startDate, 1),
+      ).toZonedDateTime({ timeZone }).epochMilliseconds
+    : Math.max(event.endUtc, event.startUtc + 1);
+
+/**
+ * When results stop matching the clock: the soonest moment an event they
+ * list as not over yet is over. It then belongs under Past, or its series
+ * to its next occurrence, so a list left open looks again then. Every
+ * Upcoming hit was not over when the results were built: one already over
+ * at `nowMs` (it ended on the way) gives a moment already gone, to look
+ * again at once. The best matches mix both kinds, so only those still
+ * ahead of `nowMs` count. Undefined when none listed is upcoming.
+ */
+export const searchResultsExpireAt = (
+  results: SearchResults,
+  nowMs: number,
+  timeZone: string,
+): number | undefined => {
+  const ends = [
+    ...results.upcoming.hits.map((hit) => overAt(hit.event, timeZone)),
+    ...results.best
+      .flatMap((entry) => (entry.kind === 'event' ? [overAt(entry.hit.event, timeZone)] : []))
+      .filter((end) => end > nowMs),
+  ];
+  return ends.length === 0 ? undefined : Math.min(...ends);
+};
+
 /** When the event starts on the zone's clock: an all-day one at its first day's start there. */
 const startKey = (event: Timing, timeZone: string): number =>
   event.isAllDay && event.startDate !== undefined

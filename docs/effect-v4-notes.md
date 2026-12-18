@@ -26,6 +26,7 @@ class Foo extends Context.Service<Foo, FooShape>()('pkg/Foo') {}
 ## Schemas and errors
 
 - Decode unknown input with `Schema.decodeUnknownEffect` or `decodeUnknownSync`. For JSON use `Schema.fromJsonString(schema)`, even for `Schema.Unknown`.
+- Decode base64url text (a JWT segment) with `decodeString` from `effect/encoding/Base64Url`: it reads the bytes as UTF-8 and takes missing padding. `atob` gives one character per byte, so "José" turns into "JosÃ©".
 - Use `Schema.Literals(['a', 'b'])` and `Schema.isBetweenLength`. Omit absent optional properties instead of assigning `undefined`.
 - Use branded `Schema.TaggedError` classes and `Schema.Defect()` for a cause. Construct and update records with `X.make({ ...existing, field })`.
 - Inspect `cause.reasons` with `Cause.isFailReason` for typed failures. Use `Effect.die(new Error(message))` for defects, not expected errors.
@@ -48,6 +49,7 @@ Import `Reactivity` and `layer` from `effect/reactivity/Reactivity`.
 Choose when to notify listeners based on what can roll back:
 
 - **SQLite writes:** use `yield* committedReactivity`. It calls `sql.afterCommit` so listeners see only committed data. Outside a transaction it notifies immediately.
+- **Writes a sync pass repeats:** use `changes` with a statement ending in `RETURNING 1` (`wroteRows`), and give an upsert's `DO UPDATE` a `WHERE` that compares the content columns. A pass that finds everything as it was then notifies nobody. Every 90 s pass relists Apple's calendars, Google's task lists and a Reminders snapshot, and each notice makes views, mirrors and the search index read again.
 - **EventKit, memory and notices:** use plain Reactivity. A SQL rollback cannot undo these changes. Use it for listeners too.
 - **Background work:** ask for it after the transaction ends, as `transactional` asks the op-queue drain. A fiber that inherits a finished transaction cannot query it or register notifications.
 

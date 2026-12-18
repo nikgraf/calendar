@@ -43,7 +43,7 @@ export function InvitationsSection({
           return (
             <li className="rounded-event bg-fill p-2.5" data-invitation={key} key={key}>
               <button
-                className="w-full rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                className="w-full rounded-control text-left"
                 data-testid="invitation-show"
                 onClick={() => onShow(invitation)}
                 title="Show the day"
@@ -71,7 +71,7 @@ export function InvitationsSection({
                       key={option.value}
                       onClick={() => void answer(invitation, option.value)}
                       size="sm"
-                      variant={option.value === 'accepted' ? 'primary' : 'raised'}
+                      variant={option.value === 'accepted' ? 'primary' : 'secondary'}
                     >
                       {option.label}
                     </Button>
@@ -90,7 +90,6 @@ export function InvitationsSection({
                     )
                   }
                   size="sm"
-                  variant="raised"
                 >
                   Answer in Calendar
                 </Button>

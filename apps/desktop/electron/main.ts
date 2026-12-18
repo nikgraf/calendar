@@ -22,6 +22,7 @@ import { registerOnboardingIpc } from './onboardingIpc.ts';
 import { registerAppleCalendarIpc } from './appleCalendarIpc.ts';
 import { registerContactsIpc } from './contactsIpc.ts';
 import { registerRemindersIpc } from './remindersIpc.ts';
+import { registerSystemColors } from './systemColors.ts';
 import { registerUpdater } from './updater/index.ts';
 import {
   createMainWindow,
@@ -163,6 +164,7 @@ void app.whenReady().then(() => {
       ...registerCameraIpc(),
       ...startCaptureHint(profile),
       ...registerUpdater(),
+      ...registerSystemColors(),
       authCancel: () => Effect.sync(cancelGoogleSignIn),
       logError: ({ text }) =>
         Effect.sync(() => logRendererError(text.slice(0, MAX_RENDERER_ERROR_CHARS))),

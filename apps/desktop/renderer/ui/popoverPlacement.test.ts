@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { popoverTop } from './popoverPlacement.ts';
+import { placeBeside, placeOver, popoverTop, samePlace } from './popoverPlacement.ts';
 
 describe('popoverTop', () => {
   it('opens under the opener when the panel fits', () => {
@@ -21,5 +21,96 @@ describe('popoverTop', () => {
 
   it('keeps the top margin when the panel is taller than the window', () => {
     expect(popoverTop({ above: 300, y: 328 }, 700, 560)).toBe(8);
+  });
+
+  it('opens above an opener that asks for it, even with room under it', () => {
+    expect(popoverTop({ above: 300, prefer: 'above', y: 348 }, 142, 800)).toBe(158);
+    // No room above: under it after all.
+    expect(popoverTop({ above: 100, prefer: 'above', y: 148 }, 142, 800)).toBe(148);
+  });
+});
+
+describe('placeBeside', () => {
+  const block = { bottom: 464, left: 436, right: 526, top: 434 };
+
+  it('opens to the right of the block, its arrow on the block’s middle', () => {
+    expect(placeBeside(block, 272, 1200)).toEqual({
+      align: 'start',
+      anchor: { x: 536, y: 422 },
+      arrow: { y: 449 },
+    });
+  });
+
+  it('opens to the left when only that side has room', () => {
+    // 526 + 10 + 272 + 8 is past a 800 px window; 436 - 10 - 272 is not.
+    expect(placeBeside(block, 272, 800)).toEqual({
+      align: 'end',
+      anchor: { x: 426, y: 422 },
+      arrow: { y: 449 },
+    });
+  });
+
+  it('opens under a block with room on neither side, inside the window', () => {
+    // A bar across the week: 40 to 1160 of a 1200 px window.
+    expect(placeBeside({ ...block, left: 40, right: 1160 }, 272, 1200)).toEqual({
+      align: 'start',
+      anchor: { above: 424, x: 40, y: 474 },
+      arrow: { x: 600 },
+    });
+    // One that ends past the panel's last place: the panel keeps the window's margin.
+    expect(placeBeside({ ...block, left: 200, right: 290 }, 272, 500).anchor.x).toBe(200);
+    expect(placeBeside({ ...block, left: 240, right: 330 }, 272, 500).anchor.x).toBe(220);
+  });
+
+  it('keeps the top margin for a block that starts above the window', () => {
+    expect(placeBeside({ ...block, top: -40 }, 272, 1200).anchor.y).toBe(8);
+  });
+});
+
+describe('placeOver', () => {
+  it('opens above the button, left edges level, the arrow on its middle', () => {
+    expect(placeOver({ bottom: 738, left: 916, right: 970, top: 710 })).toEqual({
+      align: 'start',
+      anchor: { above: 700, prefer: 'above', x: 916, y: 748 },
+      arrow: { x: 943 },
+    });
+  });
+});
+
+describe('samePlace', () => {
+  const block = { bottom: 464, left: 436, right: 526, top: 434 };
+  const button = { bottom: 738, left: 916, right: 970, top: 710 };
+
+  it('is the same place for the same block or button, measured again', () => {
+    expect(samePlace(placeBeside(block, 272, 1200), placeBeside({ ...block }, 272, 1200))).toBe(
+      true,
+    );
+    expect(samePlace(placeOver(button), placeOver({ ...button }))).toBe(true);
+  });
+
+  it('is another place once what it points at moved, grew or changed sides', () => {
+    const beside = placeBeside(block, 272, 1200);
+    expect(samePlace(beside, placeBeside({ ...block, left: 430, right: 520 }, 272, 1200))).toBe(
+      false,
+    );
+    // Longer: the panel's corner stays, the arrow goes to the new middle.
+    expect(samePlace(beside, placeBeside({ ...block, bottom: 494 }, 272, 1200))).toBe(false);
+    // The same block in a narrower window: the panel is on its left now.
+    expect(samePlace(beside, placeBeside(block, 272, 800))).toBe(false);
+    expect(samePlace(beside, placeOver(button))).toBe(false);
+    expect(samePlace(placeOver(button), placeOver({ ...button, top: 700 }))).toBe(false);
+    // An arrow down the side is not one along the top, at the same number.
+    expect(
+      samePlace(
+        { align: 'start', anchor: { x: 0, y: 0 }, arrow: { x: 40 } },
+        { align: 'start', anchor: { x: 0, y: 0 }, arrow: { y: 40 } },
+      ),
+    ).toBe(false);
+    expect(
+      samePlace(
+        { align: 'start', anchor: { x: 0, y: 0 } },
+        { align: 'start', anchor: { x: 0, y: 0 } },
+      ),
+    ).toBe(true);
   });
 });

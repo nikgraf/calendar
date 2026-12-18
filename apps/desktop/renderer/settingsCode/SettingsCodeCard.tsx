@@ -1,8 +1,8 @@
 import { useSettingsCode } from '@calendar/app-state';
 import { useState } from 'react';
-import { SETTINGS_BUTTON_CLASS } from '../ui/buttonStyles.ts';
 import { Copyable } from '../ui/Copyable.tsx';
 import { QrCode } from './QrCode.tsx';
+import { Button } from '../ui/Button.tsx';
 
 /**
  * This Mac's settings as a code, behind a Show Code button: the code holds
@@ -22,17 +22,16 @@ export function SettingsCodeCard({
   const [shown, setShown] = useState(false);
   if (!shown) {
     return (
-      <button
-        className={`${SETTINGS_BUTTON_CLASS} self-start`}
+      <Button
+        className="self-start"
         data-testid="settings-code-show"
         onClick={() => {
           setShown(true);
           onTried?.();
         }}
-        type="button"
       >
         Show Code
-      </button>
+      </Button>
     );
   }
   if (view === null) {

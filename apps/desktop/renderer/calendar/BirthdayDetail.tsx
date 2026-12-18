@@ -7,7 +7,7 @@ import {
 } from '@calendar/core';
 import { useState } from 'react';
 import { BirthdayReminderList } from '../BirthdayReminderList.tsx';
-import { TEXT_ACTION_CLASS } from '../ui/buttonStyles.ts';
+import { Button } from '../ui/Button.tsx';
 
 // Through a PlainDate in a leap year: the polyfill cannot localise a
 // PlainMonthDay ("cannot format PlainMonthDay with calendar iso8601"),
@@ -53,14 +53,13 @@ function BirthdayReminders({ record }: { record: BirthdayRecord }) {
       <div className="mb-1 flex items-center justify-between">
         <p className="text-xs font-medium text-ink-secondary uppercase">Reminders</p>
         {editor.overridden ? (
-          <button
-            className={`text-xs ${TEXT_ACTION_CLASS.primary}`}
+          <Button
             data-testid="birthday-reminders-custom"
             onClick={() => void run(editor.reset())}
-            type="button"
+            size="xs"
           >
             Use defaults
-          </button>
+          </Button>
         ) : null}
       </div>
       <BirthdayReminderList
@@ -123,13 +122,7 @@ export function BirthdayDetail({
         Birthdays are read-only here — edit them in Contacts or Google Contacts.
       </p>
       <div className="mt-2 flex justify-end">
-        <button
-          className="rounded-lg px-3 py-1.5 text-sm hover:bg-fill"
-          onClick={onClose}
-          type="button"
-        >
-          Close
-        </button>
+        <Button onClick={onClose}>Close</Button>
       </div>
     </div>
   );

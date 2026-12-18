@@ -59,16 +59,25 @@ export class RecurringSplitUnsupportedError extends Schema.TaggedError<
 }
 
 /**
- * A repeating event keeps its kind: Google keys a series' occurrences and
- * exceptions by a date or a date-time to match it, so an edit cannot
- * switch the series, or one occurrence, between timed and all-day. The
- * agent gateway refuses the same edit before it gets here.
+ * A series that cannot switch between timed and all-day as a whole (or
+ * from an occurrence on): its rule names dates or hours of its own
+ * (`switchesKindAsWhole`), or, in Apple Calendar, some occurrence was
+ * changed on its own (EventKit switches it too but leaves it off its
+ * slot). One occurrence can still switch. The agent gateway passes the
+ * message on.
  */
 export class RecurringAllDaySwitchError extends Schema.TaggedError<
   RecurringAllDaySwitchError,
   { readonly brand: unique symbol }
->()('RecurringAllDaySwitchError', { eventId: Schema.String }) {
-  override readonly message = 'A repeating event cannot switch between all-day and timed.';
+>()('RecurringAllDaySwitchError', {
+  eventId: Schema.String,
+  reason: Schema.Literals(['changedOccurrences', 'ruleDatesOrHours']),
+}) {
+  override get message(): string {
+    return this.reason === 'changedOccurrences'
+      ? 'Some occurrences of this repeating event were changed on their own, so Apple Calendar can’t switch it between all-day and timed as a whole. Choose “This event”.'
+      : 'This repeating event’s rule names dates or hours of its own, so it can’t switch between all-day and timed as a whole. Choose “This event”.';
+  }
 }
 
 /**
@@ -105,6 +114,18 @@ export class TaskListNotFoundError extends Schema.TaggedError<
   TaskListNotFoundError,
   { readonly brand: unique symbol }
 >()('TaskListNotFoundError', { taskListId: Schema.String }) {}
+
+/**
+ * A copy toward Google will not land (refused, discarded, its account
+ * going), and EventKit would not make its Apple source again (access
+ * revoked, the calendar or list gone, the helper down). The copy stays
+ * queued, and with it what it holds of the source: released, the item
+ * was in neither place.
+ */
+export class SourceNotRestoredError extends Schema.TaggedError<
+  SourceNotRestoredError,
+  { readonly brand: unique symbol }
+>()('SourceNotRestoredError', { message: Schema.String }) {}
 
 /**
  * A Google task cannot move yet: its create (or a subtask's) went out and
@@ -225,6 +246,8 @@ export interface UpdateEventParams {
     /** Full replacement (see UpdateEventChanges): undefined leaves the reminders alone. */
     readonly reminders?: EventReminders | undefined;
     readonly startDate?: string | undefined;
+    /** The zone a timed start is read in (see UpdateEventChanges). */
+    readonly startTimeZone?: string | undefined;
     readonly startUtc?: number | undefined;
     readonly title?: string | undefined;
   };
@@ -319,7 +342,9 @@ export interface EventMutationsShape {
    * Removes a queued change the user gave up on and hands its local row
    * back to sync (a dropped create takes its row with it).
    */
-  readonly discardPendingOp: (opId: string) => Effect.Effect<void, SqlError>;
+  readonly discardPendingOp: (
+    opId: string,
+  ) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
   /**
    * A pull's page proved these queued writes landed, their answers lost:
    * it brought the event a queued create inserts, or an event in the
@@ -399,8 +424,12 @@ export interface EventMutationsShape {
    * Before an account is removed, which takes its queued ops with it: a
    * copy a move or a conversion queued there will never land, so what it
    * was copied from stays — put back on Google, or made again in Apple.
+   * An Apple source EventKit will not take back keeps the account, its
+   * copy and all (`SourceNotRestoredError`); the other copies go.
    */
-  readonly releaseAccountCopies: (accountId: string) => Effect.Effect<void, SqlError>;
+  readonly releaseAccountCopies: (
+    accountId: string,
+  ) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
   /**
    * Places a Google task inside its list (`tasks.move` with `parent` /
    * `previous`): the row takes its new parent and a provisional position

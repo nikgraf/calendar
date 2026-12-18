@@ -1,8 +1,8 @@
 import type { CommandLink } from '@calendar/agent/view';
 import { useAction } from '@calendar/app-state';
 import { shortPath } from '../settingsTransfer.ts';
-import { TEXT_ACTION_CLASS } from '../ui/buttonStyles.ts';
 import { agentsErrorMessage } from './agentActions.ts';
+import { Button } from '../ui/Button.tsx';
 
 /** The app a wrapper path belongs to: `…/Solunivo.app`. */
 const bundleOf = (wrapper: string): string =>
@@ -45,26 +45,27 @@ export function CommandLinkLine({ link, name }: { link: CommandLink; name: strin
       <p className="text-ink-secondary">
         <span data-testid="agents-command-text">{commandText(link, name)}</span>
         {canInstall ? (
-          <button
-            className={`ml-2 ${TEXT_ACTION_CLASS.primary}`}
+          <Button
+            className="ml-2"
             data-testid="agents-command-install"
             disabled={action.busy}
             onClick={() => void action.run(() => window.calendarBridge.agentsCommandInstall())}
-            type="button"
+            size="xs"
           >
             {link.kind === 'otherCopy' ? 'Use This Copy…' : 'Install…'}
-          </button>
+          </Button>
         ) : null}
         {canRemove ? (
-          <button
-            className={`ml-2 ${TEXT_ACTION_CLASS.danger}`}
+          <Button
+            className="ml-2"
             data-testid="agents-command-remove"
             disabled={action.busy}
             onClick={() => void action.run(() => window.calendarBridge.agentsCommandRemove())}
-            type="button"
+            size="xs"
+            variant="danger"
           >
             Remove…
-          </button>
+          </Button>
         ) : null}
       </p>
       {action.error === null ? null : (

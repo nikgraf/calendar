@@ -27,7 +27,13 @@ const with_ = (prefill: Record<string, unknown>): QuickAddItem => ({
   prefill: { ...standup.prefill, ...prefill },
 });
 const weekly = with_({ recurrence: { freq: 'weekly' } });
-const opened = { date: '2026-08-28', endDate: '2026-08-28', isAllDay: false };
+const opened = {
+  date: '2026-08-28',
+  endDate: '2026-08-28',
+  isAllDay: false,
+  otherDayInOwnZone: false,
+  switchesByOccurrence: false,
+};
 
 const single: TurnLimits = { canInvite: true, canMoveCalendar: true, repeatEditable: false };
 const series = (scope: 'following' | 'instance' | 'series'): TurnLimits => ({
@@ -88,14 +94,17 @@ describe('turnRefusal', () => {
   });
 
   it('refuses what a series’ times may not change to', () => {
+    const allDayTurn = with_({ isAllDay: true, recurrence: { freq: 'weekly' } });
+    expect(turnRefusal(weekly, allDayTurn, false, series('instance'))).toBeUndefined();
+    expect(turnRefusal(weekly, allDayTurn, false, series('series'))).toBeUndefined();
     expect(
       turnRefusal(
         weekly,
-        with_({ isAllDay: true, recurrence: { freq: 'weekly' } }),
+        with_({ date: '2026-08-29', isAllDay: true, recurrence: { freq: 'weekly' } }),
         false,
-        series('instance'),
+        series('series'),
       ),
-    ).toBe('A repeating event cannot switch between all-day and timed.');
+    ).toMatch(/on the days it has/);
     const allDay = { ...opened, isAllDay: true };
     const moved = with_({ date: '2026-08-29', isAllDay: true, recurrence: { freq: 'weekly' } });
     expect(

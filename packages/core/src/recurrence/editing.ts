@@ -56,7 +56,11 @@ export const parseRuleParts = (line: string): Map<string, string> => {
   return parts;
 };
 
-const rewriteRule = (line: string, transform: (parts: Map<string, string>) => void): string => {
+/** `line` with its rule parts as `transform` leaves them. */
+export const rewriteRule = (
+  line: string,
+  transform: (parts: Map<string, string>) => void,
+): string => {
   const parts = parseRuleParts(line);
   transform(parts);
   return `RRULE:${[...parts.entries()].map(([key, value]) => `${key}=${value}`).join(';')}`;

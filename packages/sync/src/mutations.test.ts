@@ -366,6 +366,54 @@ describe('EventMutations', () => {
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
 
+  it.effect('a timed event keeps its zone; one turning timed takes the edit’s', () => {
+    const client = stubClient({});
+    return Effect.gen(function* () {
+      yield* seedCalendar;
+      const mutations = yield* EventMutations;
+      const timed = yield* mutations.createEvent(draft);
+      // Moved an hour from a Mac set to Los Angeles: still a Vienna event.
+      yield* mutations.updateEvent({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: {
+          endUtc: draft.endUtc + 3_600_000,
+          startTimeZone: 'America/Los_Angeles',
+          startUtc: draft.startUtc + 3_600_000,
+        },
+        eventId: timed.id,
+      });
+      expect((yield* rowOf(timed.id))!.startTimeZone).toBe('Europe/Vienna');
+
+      const allDay = yield* mutations.createEvent({
+        ...draft,
+        endDate: '2026-07-04',
+        endUtc: plainDateToUtcMs('2026-07-04'),
+        isAllDay: true,
+        startDate: '2026-07-03',
+        startTimeZone: undefined,
+        startUtc: plainDateToUtcMs('2026-07-03'),
+      });
+      yield* mutations.updateEvent({
+        accountId: 'acc-1',
+        calendarId: 'cal-1',
+        changes: {
+          endUtc: draft.endUtc,
+          isAllDay: false,
+          startTimeZone: 'America/Los_Angeles',
+          startUtc: draft.startUtc,
+        },
+        eventId: allDay.id,
+      });
+      expect(yield* rowOf(allDay.id)).toMatchObject({
+        endDate: undefined,
+        isAllDay: false,
+        startDate: undefined,
+        startTimeZone: 'America/Los_Angeles',
+      });
+    }).pipe(noYield, Effect.provide(mutationsLayer(client)));
+  });
+
   it.effect('updateEvent coalesces into a queued create', () => {
     const client = stubClient({});
     return Effect.gen(function* () {

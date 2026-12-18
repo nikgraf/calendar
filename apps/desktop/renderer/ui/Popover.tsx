@@ -1,7 +1,52 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { openDialogLayer } from '../Dialog.tsx';
 import { FocusTrap } from './FocusTrap.tsx';
-import { popoverTop } from './popoverPlacement.ts';
+import { type PopoverAnchor, type PopoverArrow, popoverTop } from './popoverPlacement.ts';
+
+/** How far the arrow's square reaches out of the panel: its middle sits on the panel's border. */
+const ARROW_OUT = -6;
+/** Half the arrow's square (`size-2.5`), in px. */
+const ARROW_HALF = 5;
+/** The nearest the arrow comes to a corner of the panel, in px. */
+const ARROW_INSET = 14;
+
+/** The arrow's offset along an edge, its middle `offset` px in, kept clear of the panel's corners. */
+const within = (offset: number): string =>
+  `clamp(${String(ARROW_INSET)}px, ${String(offset - ARROW_HALF)}px, calc(100% - ${String(ARROW_INSET + 2 * ARROW_HALF)}px))`;
+
+/**
+ * The arrow's place on the panel: on the side facing the opener for a
+ * point beside the panel (`y`), on its bottom or top for one over or
+ * under it (`x`). A square turned a quarter, in the panel's fill, with
+ * the panel's border on its two outer edges.
+ */
+const arrowLook = (
+  arrow: PopoverArrow,
+  align: 'end' | 'start',
+  anchor: PopoverAnchor,
+  top: number,
+): { readonly className: string; readonly style: CSSProperties } => {
+  if ('y' in arrow) {
+    return align === 'start'
+      ? { className: 'border-b border-l', style: { left: ARROW_OUT, top: within(arrow.y - top) } }
+      : { className: 'border-t border-r', style: { right: ARROW_OUT, top: within(arrow.y - top) } };
+  }
+  const across =
+    align === 'start'
+      ? { left: within(arrow.x - anchor.x) }
+      : { right: within(anchor.x - arrow.x) };
+  // The panel sits over its opener when it ended up above the point it was asked to open at.
+  return top < anchor.y
+    ? { className: 'border-r border-b', style: { ...across, bottom: ARROW_OUT } }
+    : { className: 'border-t border-l', style: { ...across, top: ARROW_OUT } };
+};
 
 /**
  * A small panel anchored at a screen point, over a transparent backdrop
@@ -9,7 +54,8 @@ import { popoverTop } from './popoverPlacement.ts';
  * parent cannot clip it — the Getting started card's menu, a search
  * filter's choices, the calendar color picker in Settings › Accounts.
  * The window cannot clip it either: with no room under its opener it
- * opens above (`popoverTop`). The keyboard stays inside while it is open
+ * opens above (`popoverTop`). One that asks about something points at it
+ * with an arrow (`arrow`). The keyboard stays inside while it is open
  * (`FocusTrap`) and goes back to the opener when it closes. The
  * backdrop's name is what tests and screen readers see, so it is
  * required.
@@ -17,6 +63,7 @@ import { popoverTop } from './popoverPlacement.ts';
 export function Popover({
   align = 'start',
   anchor,
+  arrow,
   children,
   className = '',
   closeLabel,
@@ -25,17 +72,10 @@ export function Popover({
 }: {
   /** 'end': the panel's right edge at `anchor.x`, for an opener at the end of a row. */
   readonly align?: 'end' | 'start';
-  /**
-   * Where the panel opens, in viewport px: its top at `y`, its left edge
-   * at `x` (right edge with `align: 'end'`); null = closed. `above` is
-   * the opener's top, where the panel's bottom goes when it does not fit
-   * under `y`.
-   */
-  readonly anchor: {
-    readonly above?: number | undefined;
-    readonly x: number;
-    readonly y: number;
-  } | null;
+  /** Where the panel opens (`PopoverAnchor`); null = closed. */
+  readonly anchor: PopoverAnchor | null;
+  /** What the panel points at, with an arrow on the edge facing it; none without. */
+  readonly arrow?: PopoverArrow | undefined;
   readonly children: ReactNode;
   readonly className?: string;
   readonly closeLabel: string;
@@ -68,7 +108,9 @@ export function Popover({
     };
   }, [open]);
 
-  // Measured before paint, and again whenever the panel's content resizes.
+  // Measured before paint, and again whenever the panel's content or the
+  // window resizes: a window made shorter would leave the panel's end
+  // past its bottom.
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!anchor || !panel) {
@@ -79,12 +121,18 @@ export function Popover({
     place();
     const observer = new ResizeObserver(place);
     observer.observe(panel);
-    return () => observer.disconnect();
+    window.addEventListener('resize', place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    };
   }, [anchor]);
 
   if (!anchor) {
     return null;
   }
+  // Drawn once the panel is measured: before that its side is not known.
+  const pointer = arrow && top !== null ? arrowLook(arrow, align, anchor, top) : null;
   return (
     <>
       <button
@@ -108,6 +156,13 @@ export function Popover({
           }
           tabIndex={-1}
         >
+          {pointer ? (
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute size-2.5 rotate-45 border-hairline bg-surface-raised ${pointer.className}`}
+              style={pointer.style}
+            />
+          ) : null}
           {children}
         </div>
       </FocusTrap>

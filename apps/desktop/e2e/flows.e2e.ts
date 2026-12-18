@@ -1136,13 +1136,13 @@ describe('calendar desktop e2e', () => {
     const { cdp } = app;
     await cdp.openEditor('[title^="Coffee chat (moved)"]');
     await cdp.clickButtonWithText('Delete');
-    // Asked first, naming what goes; Keep leaves it alone.
-    const question = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    // Asked first, naming what goes; Cancel leaves it alone.
+    const question = await cdp.waitForValue(($) => $.text('[data-testid="delete-confirm"]'));
     expect(question).toContain('Delete “Coffee chat (moved)”?');
     await cdp.evaluate(($) => {
-      $.el('[data-testid="move-confirm-no"]')!.click();
+      $.el('[data-testid="delete-confirm-no"]')!.click();
     });
-    await cdp.waitUntil(($) => !$.has('[data-testid="move-confirm"]'));
+    await cdp.waitUntil(($) => !$.has('[data-testid="delete-confirm"]'));
     expect(
       (await readEvents(app.userDataDir)).some((event) => event.title === 'Coffee chat (moved)'),
     ).toBe(true);
@@ -2440,6 +2440,8 @@ describe('an event that ends on a later day', () => {
 describe('collapsible all-day lane', () => {
   const LANE_ROW = 24;
   const LANE_PADDING = 8;
+  /** The free strip under the lowest chip, where a full day still takes a click. */
+  const LANE_FREE = 6;
   let laneApp: App;
 
   beforeAll(async () => {
@@ -2490,7 +2492,7 @@ describe('collapsible all-day lane', () => {
     // This week holds today's five chores; the next one is empty.
     await cdp.locate('[title="Chore 5"]');
     const busy = await geometry();
-    expect(busy.lane).toBe(5 * LANE_ROW + LANE_PADDING);
+    expect(busy.lane).toBe(5 * LANE_ROW + LANE_PADDING + LANE_FREE);
     // Before the person did anything, the grid keeps the hour it opened on
     // (7:30) at its top: the lane filled in after the opening scroll.
     expect(await cdp.evaluate(($) => $.el('[data-testid="week-scroller"]')!.scrollTop)).toBe(
@@ -2631,7 +2633,7 @@ describe('collapsible all-day lane', () => {
     const visibleChores = () => cdp.evaluate(($) => $.count('[title^="Chore "]'));
     await cdp.locate('[title="Chore 5"]');
     // Expanded by default: every chip drawn, no "+N more", nothing to scroll.
-    expect(await laneHeight()).toBe(5 * LANE_ROW + LANE_PADDING);
+    expect(await laneHeight()).toBe(5 * LANE_ROW + LANE_PADDING + LANE_FREE);
     expect(
       await cdp.evaluate(($) => {
         const scroller = $.el('[data-testid="all-day-scroller"]')!;
@@ -2652,7 +2654,7 @@ describe('collapsible all-day lane', () => {
       .poll(() => readDeviceSetting(laneApp.userDataDir, 'viewPreferences'))
       .toEqual({ allDayLaneCollapsed: true });
     await cdp.waitUntil(($) => $.text('[data-testid="all-day-more"]') === '+3 more');
-    expect(await laneHeight()).toBe(3 * LANE_ROW + LANE_PADDING);
+    expect(await laneHeight()).toBe(3 * LANE_ROW + LANE_PADDING + LANE_FREE);
     expect(await visibleChores()).toBe(2);
     // The chevron stays where it was, turned down.
     expect(await toggle()).toBe('false');
@@ -2663,7 +2665,7 @@ describe('collapsible all-day lane', () => {
       .poll(() => readDeviceSetting(laneApp.userDataDir, 'viewPreferences'))
       .toEqual({ allDayLaneCollapsed: false });
     await cdp.waitUntil(($) => $.count('[title^="Chore "]') === 5);
-    expect(await laneHeight()).toBe(5 * LANE_ROW + LANE_PADDING);
+    expect(await laneHeight()).toBe(5 * LANE_ROW + LANE_PADDING + LANE_FREE);
     expect(await cdp.evaluate(($) => $.has('[data-testid="all-day-more"]'))).toBe(false);
 
     // The chevron collapses and expands it too.
@@ -2820,7 +2822,8 @@ describe("today's backlog and a long all-day lane", () => {
     const rows = Math.max(3, Math.floor(before.view / 3 / 24));
     // Whole rows, then half of the next chip (the hairline under it included).
     expect(before).toMatchObject({ lane: rows * 24 + 15, scrolls: true });
-    expect(before.scrollHeight).toBe(22 * 24 + 7);
+    // Under the last chip, the strip that takes a click on a full day.
+    expect(before.scrollHeight).toBe(22 * 24 + 7 + 6);
     expect(before.grid).toBeGreaterThan(before.view / 2);
     // The last chore scrolls into view inside the lane, not the window.
     await cdp.locate('[title="Chore 20"]');
@@ -2834,8 +2837,14 @@ describe("today's backlog and a long all-day lane", () => {
 
     // A diagonal swipe that starts a pan scrolls the lane it began over,
     // not the hours. (Synthetic events: the app's listener moves both.)
-    await cdp.evaluate(($) => {
+    // It goes the way that keeps today's column on screen: with the long
+    // column leaving, the lane would shrink, and the grid's scrollTop moves
+    // by as much. On the week's first day that is back, on its last forward.
+    const deltaX = await cdp.evaluate(($) => {
       $.el('[data-testid="all-day-scroller"]')!.scrollTop = 0;
+      const today = $.el('[data-testid="today-header"]')!.getBoundingClientRect();
+      const grid = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
+      return today.left + today.width / 2 < grid.left + grid.width / 2 ? -12 : 12;
     });
     const scrollTops = () =>
       cdp.evaluate(($) => ({
@@ -2845,7 +2854,7 @@ describe("today's backlog and a long all-day lane", () => {
     const start = await scrollTops();
     await cdp.wheelBurst('[data-testid="all-day-scroller"]', {
       count: 2,
-      deltaX: 12,
+      deltaX,
       deltaY: 10,
       gapMs: 16,
     });

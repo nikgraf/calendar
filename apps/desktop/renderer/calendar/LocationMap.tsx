@@ -2,7 +2,7 @@ import { type EventPlace, useMapSnapshot } from '@calendar/app-state';
 import { isMappableLocation, locationDirectionsUrls } from '@calendar/core';
 import { useColorScheme } from '../theme.ts';
 import { Button } from '../ui/Button.tsx';
-import { TEXT_ACTION_CLASS } from '../ui/buttonStyles.ts';
+import { CONTROL_CLASS } from '../ui/buttonStyles.ts';
 import { ArrowUpRightIcon } from '../ui/icons.tsx';
 
 /** Points; the editor panel is 420 wide with 24 of padding per side. */
@@ -86,7 +86,7 @@ export function LocationMap({
             ).map(({ id, label, url }) => (
               <Button
                 aria-label={`Get directions in ${label}`}
-                className="min-w-32 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:scale-[0.97]"
+                className="min-w-32 flex-1 active:scale-[0.97]"
                 data-testid={`${id}-maps-directions`}
                 key={id}
                 onClick={() => window.open(url, '_blank', 'noopener')}
@@ -99,7 +99,7 @@ export function LocationMap({
         </div>
       ) : mapsUrl ? (
         <a
-          className={`self-start text-xs ${TEXT_ACTION_CLASS.primary}`}
+          className={`inline-flex h-6 items-center self-start rounded-md px-2 text-xs font-medium text-ink ${CONTROL_CLASS}`}
           data-open-in-maps
           href={mapsUrl}
           onClick={(clickEvent) => {

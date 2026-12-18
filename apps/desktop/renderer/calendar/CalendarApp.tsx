@@ -46,6 +46,7 @@ import {
   useOverdueTasksStable,
   useGridRefreshing,
   useRequestDraftFocus,
+  useRequestDraftShift,
   useSearch,
   useSearchField,
   useTaskLists,
@@ -86,7 +87,7 @@ import { MonthView } from './MonthView.tsx';
 import { DragGhost } from './panel/DragGhost.tsx';
 import { closeEnded, closeWaits, type PendingClose } from './editorClose.ts';
 import { EditorPanel } from './panel/EditorPanel.tsx';
-import { EventInspector } from './panel/EventInspector.tsx';
+import { EventInspector, type InspectorActions } from './panel/EventInspector.tsx';
 import { LessonPanel, type PanelLessonId } from './panel/LessonPanel.tsx';
 import { SearchOrAsk, useAskMode } from './panel/SearchOrAsk.tsx';
 import { type TodayColumnInputs, todayScope, todayShown } from './panel/todayColumn.ts';
@@ -94,7 +95,7 @@ import { TodayRail } from './panel/TodayRail.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
 import { useEventDrag } from './useEventDrag.ts';
-import { HOUR_HEIGHT, useWeekStrip, WeekView } from './WeekView.tsx';
+import { HOUR_HEIGHT, useWeekStrip, visibleColumns, WeekView } from './WeekView.tsx';
 
 type MainView = 'day' | 'month' | 'week';
 
@@ -584,18 +585,24 @@ function CalendarBody({
   const gridRef = useRef<HTMLDivElement>(null);
   const laneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The open inspector, for the Delete key.
+  const inspector = useRef<InspectorActions>(null);
   const gridAnchor = useGridAnchor();
   const strip = useWeekStrip(days, slide);
+  const visible = visibleColumns(days.length, slide);
+  const requestDraftShift = useRequestDraftShift();
   const drag = useEventDrag({
     gridRef,
     hourHeight: HOUR_HEIGHT,
     isEventReadOnly,
     laneRef,
+    onDraftShift: requestDraftShift,
     onEventClick: (event) => setPanel({ event, kind: 'inspector' }),
     onTaskClick: (task) => setPanel({ kind: 'editTask', opening: nextOpening(), task }),
     scrollerRef: scrollRef,
     strip,
     timeZone,
+    visible,
   });
 
   const captureOpen = capture.state.kind !== 'idle';
@@ -670,6 +677,14 @@ function CalendarBody({
         step(-1);
       } else if (!command && key.key === 'ArrowRight') {
         step(1);
+      } else if ((key.key === 'Backspace' || key.key === 'Delete') && !key.repeat) {
+        // Delete on the selected event (the one its inspector shows) asks
+        // first, beside its block: the eyes and the pointer are there.
+        // Without one, the key is left alone.
+        if (inspector.current) {
+          key.preventDefault();
+          inspector.current.askDelete();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -962,6 +977,9 @@ function CalendarBody({
               isTaskReadOnly={isTaskReadOnly}
               laneRef={laneRef}
               listColorOf={listColorOf}
+              onAllDayDrag={(first, last) =>
+                openEditor({ initialAllDay: { endDate: last.toString() }, initialDate: first })
+              }
               onBirthdayClick={(birthday) => setViewBirthday(birthday)}
               onDraftClick={requestDraftFocus}
               onEventClick={(event) => setPanel({ event, kind: 'inspector' })}
@@ -979,6 +997,7 @@ function CalendarBody({
               tasks={tasks}
               timeZone={timeZone}
               today={today}
+              visible={visible}
             />
           ) : null}
           <NoticeStack conflicts dropped placement="column" />
@@ -1022,6 +1041,7 @@ function CalendarBody({
                 />
               ) : panel.kind === 'inspector' ? (
                 <EventInspector
+                  actions={inspector}
                   calendars={calendars}
                   event={panel.event}
                   onBack={panel.fromSearch ? () => setPanel(RESULTS) : undefined}
@@ -1091,6 +1111,7 @@ function CalendarBody({
             data-testid="today-panel"
           >
             <TodayRail
+              colorOf={colorOf}
               drag={drag}
               onEditTask={(task) => setPanel({ kind: 'editTask', opening: nextOpening(), task })}
               onOpenEvent={(event) => setPanel({ event, kind: 'inspector' })}

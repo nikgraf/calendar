@@ -67,11 +67,13 @@ operation they need leaves the queue.
 | Permanent rejection             | Undo the failed change, repair dependent work and broadcast `notice:dropped`. Do not retry a successful write just because its response failed to decode. |
 
 **Creates differ by provider.** Google events have client-generated IDs. On
-`409`, fetch that ID. Tasks have server IDs. Mark a task create as dispatched
-before sending. Before retrying, scan all pages of recent changes for an exact
-match to adopt. Replace the `local-…` row with the server row and rewrite
-queued references. Do not update the primary key in place: a pull may already
-have inserted the server row.
+`409`, fetch that ID. A copy whose Google source waits to be deleted counts as
+landed only if the ID holds a live event; otherwise the source stays. Tasks
+have server IDs, so a task insert's `409` is a refusal like any other `4xx`.
+Mark a task create as dispatched before sending. Before retrying, scan all
+pages of recent changes for an exact match to adopt. Replace the `local-…` row
+with the server row and rewrite queued references. Do not update the primary
+key in place: a pull may already have inserted the server row.
 
 **Undo must win races.** Remove discarded work in the undo transaction, before
 waiting for the drain lock. For an already sent move, mark it discarded and
@@ -103,7 +105,7 @@ and ask for confirmation. Reject fields a provider cannot store with
 - **Same Google account:** queue the native move. Move the whole event series or the task with its children. Move dependent edits to the destination behind it. Do not send the source etag after an event move. A failed move takes dependent edits back to the source.
 - **Apple to Apple, same item type:** change the calendar or list in EventKit. An event move affects the whole series.
 - **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. When copying to Apple, create there first. A failed delete may leave a duplicate.
-- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
+- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. If EventKit refuses, keep the copy queued with its snapshot: the drain retries, and a discard or account removal fails with `SourceNotRestoredError`. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
 
 An event can become a task for one occurrence or the entire series, not
 “this and following.” Converting one occurrence cancels only that slot.
@@ -149,8 +151,11 @@ still covers those slots, discard the new series to avoid duplicates. When a
 rule or start changes, [hold displaced exceptions](../packages/sync/src/takenExceptions.ts)
 for undo. Google cancels them itself. Do not queue extra deletes.
 
-Do not switch an existing series between timed and all-day. Move an all-day
-series one occurrence at a time. Local expansion skips nonexistent spring
+A series switches between timed and all-day on the days it has, in its own
+zone, with its rule's end rewritten ([kindSwitch](../packages/core/src/recurrence/kindSwitch.ts)).
+Google cancels every exception then, so they are held for undo like a new
+start. A rule naming dates or hours of its own, or a timed series whose days
+in its zone differ from the user's, switches one occurrence at a time. Move an all-day series one occurrence at a time. Local expansion skips nonexistent spring
 hours and uses the earlier instant for repeated hours. Google behavior for the
 skipped hour has not been verified.
 
@@ -193,8 +198,10 @@ rewrite history stay on the device.
 [SearchIndex](../packages/sync/src/searchIndex.ts) builds an in-memory index on
 first use. It covers all visible stored Google events and tasks, plus Apple
 events two years either side of today. Account, visibility and item changes
-mark it stale. Rebuild on the next query or a new day. Do not cache an
-incomplete build or one invalidated while it was running.
+mark it stale. Rebuild on the next query or a new day. Searches that arrive
+during a build wait for it. A search after a change starts a new build. Do not cache an
+incomplete build or one invalidated while it was running. A sync pass that
+changed no row marks nothing stale.
 
 Ordinary search uses no model. It folds case and accents, tolerates spelling
 mistakes and returns one result per series. Stop expanding once the next or
@@ -230,7 +237,7 @@ reminders and local notifications follow the device zone, not the grid.
 
 - **Day grid:** [dayGrid.ts](../packages/core/src/layout/dayGrid.ts) groups overlaps into columns. When space is tight, long events become narrow lines with title blocks before boxes overlap. Keep titles visible until events end. Size the all-day lane from visible days without shifting the time grid during a gesture.
 - **Month:** [monthScroll.ts](../packages/core/src/layout/monthScroll.ts) scrolls a virtual list of weeks. The Thursday of the third visible row sets the title. Scrolling updates focus without requesting another jump. Mac fits chips per cell. [iOS](../packages/core/src/layout/monthWeek.ts) shares title lanes across the week and reserves the last lane for overflow. Tapping a day opens it.
-- **Gestures:** use pointer capture on Mac and a single long-press pan per iOS block. Choose move or resize at the start. A gesture on an event never creates a new one. Include edge scrolling in the drop calculation so the saved time matches the preview.
+- **Gestures:** use pointer capture on Mac and a single long-press pan per iOS block. Choose move or resize at the start. A gesture on a timed event never creates a new one. On Mac, the editor's focused draft drags like an event, to the visible days only, and its drop changes the open form ([useEventDrag.ts](../apps/desktop/renderer/calendar/useEventDrag.ts), `useRequestDraftShift`). A press on the all-day lane's free space draws a new event, over several days when dragged ([useLaneDrag.ts](../apps/desktop/renderer/calendar/useLaneDrag.ts)). On iOS, a hold on free space draws the new event and the drag stretches it: in the grid within its day, in the all-day lane over days, where it starts on event and fold chips too ([useLaneDraft.ts](../apps/ios/src/ui/useLaneDraft.ts)). A drag changes day only once the finger has left its press, so one beside a column's edge stays on its day. Include edge scrolling in the drop calculation so the saved time matches the preview.
 
 ## Settings and onboarding
 

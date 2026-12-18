@@ -516,6 +516,12 @@ function CalendarBody({
               isTaskReadOnly={isTaskReadOnly}
               listColorOf={listColorOf}
               onBirthdayPress={host.openBirthday}
+              onCreateAllDay={(first, last) =>
+                host.editEvent({
+                  initialAllDay: { endDate: last.toString() },
+                  initialDate: first,
+                })
+              }
               onCreateSlot={(date, times) =>
                 host.editEvent({ initialDate: date, initialTimes: times })
               }
