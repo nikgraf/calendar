@@ -274,6 +274,11 @@ const make = (options: {
           yield* Effect.logWarning('local notifications: permission not granted');
           return;
         }
+        // Forgotten first: the OS cancels the old set before it schedules
+        // the new one, so a refusal or a kill in between leaves neither,
+        // and the next pass must hand the set over again even when it
+        // matches the old digest.
+        yield* settingsRepo.set(SCHEDULED_KEY, null);
         yield* sink.replaceSchedule(future);
         yield* settingsRepo.set(SCHEDULED_KEY, digest);
       });
