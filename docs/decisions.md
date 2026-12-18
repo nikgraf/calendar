@@ -214,7 +214,7 @@ These choices still shape Solunivo. For how they work, see the
   dates and checks the result. Ask acts on one entry at a time and doesn't
   copy guests. Only Find a Time can fall back to Apple or a configured model
   server on Mac.
-- **Four settled readings** (2026-12-18, #PR). "Next Tuesday" is the coming
+- **Four settled readings** (2026-12-18, #494). "Next Tuesday" is the coming
   one. A deadline is a to-do. A weekday said on that day is today until its
   time has passed, then a week later. A week or month without a day is its
   first day still to come. The model writes a same-day weekday as `TH`, and
