@@ -74,7 +74,7 @@ if ! find_build; then
   case "$MODE" in
     --find-only)
       echo "::error::EAS has no $PROFILE build for fingerprint $FP. Either the working tree" \
-        "moved the native fingerprint, or" \
+        "moved the native fingerprint (\`node e2e/ci/fingerprint-diff.ts origin/main\` says), or" \
         "nothing built this profile for it yet. A build costs one of the month's EAS builds:" \
         "ask Nik, then run fetch-eas-build.sh without --find-only, or build locally" \
         "(docs/distribution.md → Local Xcode build)."
