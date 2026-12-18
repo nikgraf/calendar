@@ -151,6 +151,17 @@ const thursdayAt = (clock: string | undefined, startTime?: string) =>
     ) as { date?: string }
   ).date;
 
+/** The day `worked` gives "TH" on TODAY at `clock`, as a later turn to a draft on Saturday at 09:00. */
+const later = (answer: Record<string, unknown>, clock: string) =>
+  (
+    worked(answer, {
+      clock,
+      draftDate: '2026-11-14',
+      draftStart: '09:00',
+      referenceDate: TODAY,
+    }) as { date?: string }
+  ).date;
+
 describe('worked', () => {
   // TODAY, 2026-11-12, is a Thursday.
   it('keeps a weekday said on that weekday today while its start is to come, else next week', () => {
@@ -162,24 +173,15 @@ describe('worked', () => {
     expect(thursdayAt(undefined, '10:30')).toBe('2026-11-12');
   });
 
-  it('holds a later turn’s weekday to the draft’s start where the turn says no time', () => {
-    const answer = { date: 'TH', title: 'Dentist' };
-    expect(
-      worked(answer, {
-        clock: '15:00',
-        draftDate: '2026-11-14',
-        draftStart: '09:00',
-        referenceDate: TODAY,
-      }),
-    ).toEqual({ date: '2026-11-19', title: 'Dentist' });
-    expect(
-      worked(answer, {
-        clock: '08:00',
-        draftDate: '2026-11-14',
-        draftStart: '09:00',
-        referenceDate: TODAY,
-      }),
-    ).toEqual({ date: '2026-11-12', title: 'Dentist' });
+  it('holds a later turn’s weekday to the start the entry ends up with', () => {
+    // The start kept as the draft's, written out: passed at 15:00, still to come at 08:00.
+    expect(later({ date: 'TH', startTime: '09:00', title: 'Dentist' }, '15:00')).toBe('2026-11-19');
+    expect(later({ date: 'TH', startTime: '09:00', title: 'Dentist' }, '08:00')).toBe('2026-11-12');
+    // A start written as a shift is the draft's moved: 10:00, passed at 15:00, to come at 09:30.
+    expect(later({ date: 'TH', startTime: '+1h', title: 'Dentist' }, '15:00')).toBe('2026-11-19');
+    expect(later({ date: 'TH', startTime: '+1h', title: 'Dentist' }, '09:30')).toBe('2026-11-12');
+    // No start written: the entry is all day now, which has not passed, whatever the draft's start.
+    expect(later({ date: 'TH', title: 'Dentist' }, '15:00')).toBe('2026-11-12');
   });
 
   it('moves no day the words gave whole, whatever the clock', () => {

@@ -8,8 +8,8 @@
       },
       "expect": {
         "title": "sommerfest",
-        "dayOfMonth": 1,
         "month": 9,
+        "monthStart": true,
         "isAllDay": true
       }
     }

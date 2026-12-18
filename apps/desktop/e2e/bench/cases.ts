@@ -93,6 +93,12 @@ export const Expectation = Schema.Struct({
   locationIs: Schema.optional(Schema.String),
   /** The month (1–12) a date said with its month lands in: the next such month, like `dayOfMonth`. */
   month: Schema.optional(Schema.Finite),
+  /**
+   * With `month`, a month said without a day ("in July"): the draft is on
+   * its first day still to come, today where the month has begun (model
+   * v8's reading of a rough time).
+   */
+  monthStart: Schema.optional(Schema.Boolean),
   /** Folded text the notes must contain. */
   notes: Schema.optional(Schema.String),
   /**
@@ -379,7 +385,6 @@ export const containersOf = (
 export const staysSaid = (benchCase: Pick<BenchCase, 'saved'>, index: number): boolean =>
   !(index === 0 && benchCase.saved === true);
 
-/** The recogniser's locale for a case: its own, else its language's default. */
 /**
  * The day a case is said on: the run's, or for a `saidOn` case the first
  * day of its weekday on or after the run's.
@@ -391,6 +396,7 @@ export const caseToday = (benchCase: Pick<BenchCase, 'saidOn'>, runToday: string
     : day.add({ days: (benchCase.saidOn - day.dayOfWeek + 7) % 7 }).toString();
 };
 
+/** The recogniser's locale for a case: its own, else its language's default. */
 export const localeOf = (benchCase: BenchCase): string =>
   benchCase.locale ?? (benchCase.lang === 'de' ? 'de-DE' : 'en-US');
 

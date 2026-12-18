@@ -167,6 +167,20 @@ describe('rescore', () => {
     ).toMatchObject({ notes: ['changed title: team dinner'], ok: false });
   });
 
+  it('holds a case said on its own weekday to that day, as the run did', () => {
+    // The report ran on Tuesday the 10th; said on a Friday, the case's today is the 13th.
+    const onFriday: BenchCase = { ...benchCase([{ dayOffset: 0, title: 'dinner' }]), saidOn: 5 };
+    const before = report([turn({ draft: draft(), kind: 'draft' })]);
+    expect(rescore(before, [onFriday], NOW).cases[0]).toMatchObject({
+      ok: true,
+      turns: [{ failed: [] }],
+    });
+    // Without the weekday it is the run's day, and the 13th is three days on.
+    expect(
+      rescore(before, [benchCase([{ dayOffset: 0, title: 'dinner' }])], NOW).cases[0],
+    ).toMatchObject({ ok: false, turns: [{ failed: ['date'] }] });
+  });
+
   it('names the run, not the scoring before, when a rescored report is scored again', () => {
     const cases = [benchCase([{ title: 'dinner' }])];
     const once = rescore(report([turn({ draft: draft(), kind: 'draft' })]), cases, NOW);

@@ -8,8 +8,8 @@
       },
       "expect": {
         "title": "garden party",
-        "dayOfMonth": 1,
         "month": 7,
+        "monthStart": true,
         "isAllDay": true
       }
     }

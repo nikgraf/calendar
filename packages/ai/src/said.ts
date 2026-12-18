@@ -201,28 +201,6 @@ export const withoutRuledOut = (
   return { ...rule, byDay: left, freq: 'weekly' };
 };
 
-const minutesOf = (value: unknown): number | undefined => {
-  const match = typeof value === 'string' ? /^(\d{1,2}):(\d{2})$/u.exec(value.trim()) : null;
-  return match === null ? undefined : Number(match[1]) * 60 + Number(match[2]);
-};
-
-/**
- * Whether the start of an entry put on today has passed by `clock`: the
- * clock time the answer writes, or the draft's where it writes none. An
- * entry without one (all day, a to-do) has not.
- */
-const startPassed = (
-  written: unknown,
-  {
-    clock,
-    draftStart,
-  }: { readonly clock?: string | undefined; readonly draftStart?: string | undefined },
-): boolean => {
-  const now = minutesOf(clock);
-  const start = minutesOf(written === undefined ? draftStart : written);
-  return now !== undefined && start !== undefined && start <= now;
-};
-
 /**
  * A tuned model's answer with its day, its end day and its repeat worked
  * out: what the plain arm's code takes. `draftDate` is the day of the
@@ -246,7 +224,7 @@ export const worked = (
     /** `HH:MM`, the time of day the words are said at. */
     readonly clock?: string | undefined;
     readonly draftDate?: string | undefined;
-    /** The draft's start time (`HH:MM`), for a turn that keeps it. */
+    /** The timed draft's start (`HH:MM`), which a start written as a shift moves. */
     readonly draftStart?: string | undefined;
     readonly entryDate?: string | undefined;
     readonly referenceDate: string;
@@ -316,6 +294,32 @@ const clockMinutes = (value: unknown): number | undefined => {
   }
   const [hour, minute] = [Number(match[1]), Number(match[2])];
   return hour < 24 && minute < 60 ? hour * 60 + minute : undefined;
+};
+
+/**
+ * Whether the start of an entry put on today has passed by `clock`: the
+ * clock time the answer writes, or the draft's start moved by a shift it
+ * writes ("+1h"). An answer that writes no start is all day (a to-do: no
+ * time), which has not passed: the answer is the whole entry after the
+ * turn, so a start it leaves out is one the entry no longer has.
+ */
+const startPassed = (
+  written: unknown,
+  {
+    clock,
+    draftStart,
+  }: { readonly clock?: string | undefined; readonly draftStart?: string | undefined },
+): boolean => {
+  const now = clockMinutes(clock);
+  const amount = amountOf(written);
+  const from = clockMinutes(draftStart);
+  const start =
+    amount === undefined
+      ? clockMinutes(written)
+      : amount.shift && from !== undefined
+        ? from + amount.minutes
+        : undefined;
+  return now !== undefined && start !== undefined && start <= now;
 };
 
 const two = (value: number): string => String(value).padStart(2, '0');
