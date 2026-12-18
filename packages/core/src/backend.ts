@@ -454,9 +454,14 @@ export class AppBackendRpcs extends RpcGroup.make(
       taskListId: Schema.String,
     },
   }),
+  /**
+   * `confirmSourceLoss`: the user agreed to lose a copy's Apple source
+   * whose calendar or list is gone; without it, such a discard fails with
+   * the question (`ConfirmSourceLossError`) and changes nothing.
+   */
   Rpc.make('discardPendingOp', {
     error: BackendError,
-    payload: { opId: Schema.String },
+    payload: { confirmSourceLoss: Schema.optional(Schema.Boolean), opId: Schema.String },
   }),
   Rpc.make('deleteRecurring', {
     error: BackendError,
@@ -769,9 +774,10 @@ export class AppBackendRpcs extends RpcGroup.make(
     payload: TaskAddressParams,
     success: TaskToEventLoss,
   }),
+  /** `confirmSourceLoss` as for `discardPendingOp`, for the account's queued copies. */
   Rpc.make('removeAccount', {
     error: BackendError,
-    payload: { accountId: Schema.String },
+    payload: { accountId: Schema.String, confirmSourceLoss: Schema.optional(Schema.Boolean) },
   }),
   /**
    * Settles a parked 412: 'mine' re-sends the queued change without

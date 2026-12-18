@@ -26,6 +26,7 @@ relevant guide, not the log. Skip test inventories.
 
 **Ask Nik before** the first live provider run, each push that changes the iOS
 native fingerprint, or a JS dependency patch. Never patch native dependencies.
+`node apps/ios/e2e/ci/fingerprint-diff.ts origin/main` tells whether a branch does.
 Check locally and batch fixes. CI uses EAS builds, not `xcodebuild`.
 
 ## Commands

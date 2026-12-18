@@ -29,10 +29,12 @@ export const isDatabaseMismatchError = (value: unknown): value is DatabaseMismat
   (value as { readonly name?: unknown }).name === 'DatabaseMismatchError';
 
 /**
- * Minimal migration runner. Replaces effect's Migrator because that module
- * carries a dynamic-import glob loader Metro cannot parse; this uses the same
- * table shape (effect_sql_migrations), so databases migrated by either
- * implementation stay compatible.
+ * Minimal migration runner. Replaces effect's Migrator, which runs the ids
+ * above the latest applied one and goes on past a migration it does not
+ * know, and whose file-system loader has a dynamic import Metro cannot
+ * parse (the lint rejects both imports). This uses the same table shape
+ * (effect_sql_migrations), so databases migrated by either implementation
+ * stay compatible.
  *
  * Each migration and its bookkeeping row commit in one transaction: a
  * mid-migration failure rolls back to the last fully-applied migration

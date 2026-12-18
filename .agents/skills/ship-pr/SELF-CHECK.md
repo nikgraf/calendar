@@ -281,6 +281,11 @@ The class found in the most PRs (54), almost all by Opus.
 - For each matcher or classifier (`maestroRetry.ts`, a flake rule, a
   guard script or lint): which input it isn't meant for also matches, and
   which form of what it guards slips past?
+- A guard held to some files (a lint override's `files` and
+  `excludeFiles`, a test's glob): does each file it leaves out really
+  never reach what it guards? Follow the imports. The iOS backend bundles
+  `@calendar/sync/testing` and `apps/ios/e2e/fixtures`, which the Hermes
+  check had left out as test code (Opus).
 - A file Node runs as-is (a `scripts/*.ts`, the live sidecar's
   `packages/sync/src/testing/liveScratch*.ts`): does the diff give it, or
   a file it imports, a workspace import? A package barrel stops Node

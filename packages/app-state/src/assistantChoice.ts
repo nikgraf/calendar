@@ -1,10 +1,12 @@
-import type {
-  AssistantJobs,
-  AssistantModelState,
-  ModelStatus,
-  ServedKind,
-  ServedProblem,
-  ServedStatus,
+import { Schema } from 'effect';
+import {
+  type AssistantJobs,
+  type AssistantModelState,
+  ModelUnavailableError,
+  type ModelStatus,
+  type ServedKind,
+  type ServedProblem,
+  type ServedStatus,
 } from '@calendar/ai';
 
 /**
@@ -13,12 +15,16 @@ import type {
  * and its four jobs on it (`AssistantJobs`). Each app keeps the choice
  * (the Mac in its main process, the iPhone in its documents) and builds
  * its two job sets once; this is what they share: the reading of the
- * server (`createServerWatch`) and which of the two answers
- * (`assistantOf`).
+ * server (`createServerWatch`), the server's jobs with the own model in
+ * their place while the server cannot answer (`servedOrOwn`), and which
+ * set answers (`assistantOf`).
  */
 
-/** How often a server without the chosen model is checked again: a pull ends while the app is in front. */
-export const NOT_READY_RECHECK_MS = 30_000;
+/**
+ * How often a server that cannot answer is checked again: a pull ends, or
+ * the server starts, while the app is in front.
+ */
+export const SERVER_RECHECK_MS = 30_000;
 
 /** The model the Assistant asks, as Settings keeps it: its own (`own`), or a server. */
 export interface ModelChoice {
@@ -56,13 +62,13 @@ export const readingOf = (
         : 'unavailable',
 });
 
-/** The Assistant: the model it asks, where that model stands, and its jobs on it. */
 /** Whether a reading is of the server chosen: its kind, endpoint and model. */
 const readingFor = (reading: ServerReading, chosen: ModelChoice): boolean =>
   reading.kind === chosen.kind &&
   reading.endpoint === chosen.baseUrl &&
   reading.model === chosen.model;
 
+/** The Assistant: the model it asks, where that model stands, and its jobs on it. */
 export type Assistant =
   | {
       readonly jobs: AssistantJobs;
@@ -78,6 +84,12 @@ export type Assistant =
       /** Why the server cannot answer, when it said. */
       readonly problem: ServedProblem | undefined;
       readonly server: ModelChoice;
+      /**
+       * The server cannot answer and the own model is ready: the own
+       * model answers in its place (`servedOrOwn`), so the jobs are
+       * ready, and a note says why.
+       */
+      readonly standIn: boolean;
       readonly status: ModelStatus | null;
     };
 
@@ -86,7 +98,8 @@ export type Assistant =
  * (its state, and the status the device gives it: the test model counts
  * as ready) and the server's last reading. A reading counts only for the
  * server it was taken of, so a server just chosen is unknown until it is
- * checked.
+ * checked. A server that cannot answer leaves the jobs ready where the
+ * own model is (`standIn`).
  */
 export const assistantOf = ({
   chosen,
@@ -111,12 +124,58 @@ export const assistantOf = ({
     };
   }
   const current = reading !== undefined && readingFor(reading, chosen) ? reading : undefined;
+  const standIn = current !== undefined && current.status !== 'ready' && own.status === 'ready';
   return {
     jobs: jobs.served,
     kind: 'served',
     problem: current?.problem,
     server: chosen,
-    status: current?.status ?? null,
+    standIn,
+    status: standIn ? 'ready' : (current?.status ?? null),
+  };
+};
+
+/**
+ * A chosen server's four jobs, with the Assistant's own model answering
+ * in its place while the server cannot: the server's last reading says
+ * so (`down`; the server is then not asked), or the job's own check of
+ * it finds out (`ModelUnavailableError`). The own model answers only
+ * where it is ready; where it is not, the server is asked after all, and
+ * its notice stands. A server that passed its check and then failed the
+ * question fails as before: that is its answer, not its absence. Either
+ * way what was said never goes to a server that cannot answer (its check
+ * is a look at its model list), and what the own model reads stays on
+ * the device.
+ */
+export const servedOrOwn = ({
+  down,
+  own,
+  served,
+}: {
+  /** Whether the chosen server's last reading says it cannot answer (`createServerWatch`). */
+  readonly down: () => boolean;
+  readonly own: AssistantJobs;
+  readonly served: AssistantJobs;
+}): AssistantJobs => {
+  const run = async <A>(job: (jobs: AssistantJobs) => Promise<A>): Promise<A> => {
+    const [first, second] = down() ? [own, served] : [served, own];
+    try {
+      return await job(first);
+    } catch (error) {
+      if (!Schema.is(ModelUnavailableError)(error)) {
+        throw error;
+      }
+      return job(second);
+    }
+  };
+  return {
+    ask: (input) => run((jobs) => jobs.ask(input)),
+    capture: (source, input) => run((jobs) => jobs.capture(source, input)),
+    finder: (input) => run((jobs) => jobs.finder(input)),
+    reader: {
+      change: (input) => run((jobs) => jobs.reader.change(input)),
+      first: (input) => run((jobs) => jobs.reader.first(input)),
+    },
   };
 };
 
@@ -125,7 +184,9 @@ export const assistantOf = ({
  * read, whenever `check` is called (the app comes to the front, the
  * choice changes, a job's question failed), one check at a time — a
  * request while one is out runs once after it — and again every 30 s
- * while the model is not on the server yet. `take` is a reading a job
+ * while the server cannot answer (not started, its model not pulled
+ * yet): the own model answers meanwhile where it can, and the server is
+ * asked again once it answers. `take` is a reading a job
  * made itself (its status check before it asks): every screen sees a
  * server that stopped answering at once. `read` answers undefined while
  * the own model is chosen; it never rejects. A reading of a server no
@@ -163,8 +224,8 @@ export const createServerWatch = ({
       listener();
     }
     clearTimeout(recheck);
-    if (next?.status === 'not-ready') {
-      recheck = setTimeout(check, NOT_READY_RECHECK_MS);
+    if (next !== undefined && next.status !== 'ready') {
+      recheck = setTimeout(check, SERVER_RECHECK_MS);
     }
   };
 
@@ -187,6 +248,17 @@ export const createServerWatch = ({
 
   return {
     check,
+    /** Whether the last reading of the server chosen says it cannot answer. */
+    down: (): boolean => {
+      const now = chosen();
+      return (
+        now !== undefined &&
+        now.kind !== 'own' &&
+        reading !== undefined &&
+        readingFor(reading, now) &&
+        reading.status !== 'ready'
+      );
+    },
     get: (): ServerReading | undefined => reading,
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);
@@ -200,6 +272,10 @@ export const createServerWatch = ({
     take,
   };
 };
+
+/** Whether the chosen server answers the jobs now: not while the own model stands in for it. */
+export const serverAnswers = (assistant: Assistant): boolean =>
+  assistant.kind === 'served' && !assistant.standIn;
 
 /**
  * The Create lesson's demo, on the real editor: it stands in while the
