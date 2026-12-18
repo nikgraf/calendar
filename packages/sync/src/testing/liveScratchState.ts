@@ -9,6 +9,7 @@
  * Effect-free and free of workspace imports on purpose: Node 24 runs this
  * file as-is (type stripping) for `scripts/google-live-scratch.ts`.
  */
+import { failureText } from '@calendar/core';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { LiveScratchError, type RestAccess } from './liveScratchRest.ts';
@@ -111,7 +112,7 @@ export const releaseScratch = async (
       } catch (error) {
         if (!gone(error)) {
           left.push(id);
-          failures.push(`${what} ${id}: ${String(error)}`);
+          failures.push(`${what} ${id}: ${failureText(error)}`);
         }
       }
     }

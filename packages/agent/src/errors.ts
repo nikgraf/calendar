@@ -1,4 +1,4 @@
-import { isRecord } from '@calendar/core';
+import { failureText, isRecord } from '@calendar/core';
 import { Schema } from 'effect';
 import { DeniedReason } from './policy.ts';
 
@@ -135,6 +135,12 @@ const AGENT_TAGS: ReadonlySet<string> = new Set([
 
 const isAgentError = (error: unknown): error is AgentError => AGENT_TAGS.has(tagOf(error));
 
+/** A text field of a failure that crossed as a plain object; `unknown` when it is not text. */
+const textField = (fields: Readonly<Record<string, unknown>>, key: string): string => {
+  const value = fields[key];
+  return typeof value === 'string' ? value : 'unknown';
+};
+
 /** Used both before approval and when a changed series refuses the approved write. */
 export const recurringSplitError = (): AgentInvalidInputError =>
   AgentInvalidInputError.make({
@@ -156,8 +162,8 @@ export const toAgentError = (error: unknown): AgentError => {
   switch (tag) {
     case 'UnsupportedForProviderError': {
       return AgentUnsupportedError.make({
-        field: String(fields['field']),
-        provider: String(fields['provider']),
+        field: textField(fields, 'field'),
+        provider: textField(fields, 'provider'),
       });
     }
     case 'EventNotFoundError': {
@@ -187,9 +193,9 @@ export const toAgentError = (error: unknown): AgentError => {
       const message =
         error instanceof Error
           ? error.message
-          : typeof error === 'object' && error !== null && 'message' in error
-            ? String(error.message)
-            : String(error);
+          : isRecord(error) && typeof error['message'] === 'string'
+            ? error['message']
+            : failureText(error);
       return AgentFailedError.make({ message: message === '' ? tag : message, tag });
     }
   }

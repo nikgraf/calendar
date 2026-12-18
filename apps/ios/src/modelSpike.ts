@@ -1,5 +1,5 @@
 import { type LanguageModel, PUBLISHED_MODEL, type QuickAddResult, tunedTurn } from '@calendar/ai';
-import { isRecord } from '@calendar/core';
+import { failureText, isRecord } from '@calendar/core';
 import type { SpikeCase } from './modelSpikeCases.ts';
 import type { OpenModelCall } from './openModel.ts';
 
@@ -144,7 +144,10 @@ export const runSpike = async ({
         text: spikeCase.text,
       });
     } catch (error) {
-      result = { kind: 'failed', message: error instanceof Error ? error.message : String(error) };
+      result = {
+        kind: 'failed',
+        message: error instanceof Error ? error.message : failureText(error),
+      };
     }
     if (discarded?.() === true) {
       break;

@@ -1,3 +1,4 @@
+import { failureText } from '../failureText.ts';
 import { Effect, Queue, Schema, Stream } from 'effect';
 
 /**
@@ -58,7 +59,7 @@ export const invokeAndDecode = <A, I, Failure>(
 ): Effect.Effect<A, Failure> =>
   Effect.tryPromise({
     catch: (error) =>
-      onFailure(bridgeMessage(error instanceof Error ? error.message : String(error))),
+      onFailure(bridgeMessage(error instanceof Error ? error.message : failureText(error))),
     try: invoke,
   }).pipe(
     Effect.flatMap((raw) =>

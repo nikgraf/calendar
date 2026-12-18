@@ -139,7 +139,7 @@ const describeFailure = (value: unknown): string => {
     const detail = error.message || (error.cause === undefined ? '' : failureText(error.cause));
     return detail ? `${tag}: ${detail}` : tag;
   }
-  return String(value);
+  return failureText(value);
 };
 
 /** How far back a list is asked for a task's deletion (`deletedIn`): thirty days. */

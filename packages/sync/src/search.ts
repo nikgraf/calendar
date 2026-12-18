@@ -1,4 +1,5 @@
 import {
+  failureText,
   buildSearchResults,
   cleanSearchQuery,
   daySpanRange,
@@ -143,7 +144,7 @@ export const matchCorpus = (
       }
     } catch (error) {
       // As in the views: one broken rule must not fail the search.
-      skipped.push(`${event.calendarId}/${event.id}: ${String(error)}`);
+      skipped.push(`${event.calendarId}/${event.id}: ${failureText(error)}`);
     }
   }
   return { events, near, skipped, tasks };

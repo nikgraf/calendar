@@ -4,7 +4,11 @@ import {
   useSettingsEditor,
   useTaskNotificationSettings,
 } from '@calendar/app-state';
-import { DEVICE_ONLY_SETTING_COPY, type TaskNotificationSettings } from '@calendar/core';
+import {
+  DEVICE_ONLY_SETTING_COPY,
+  failureText,
+  type TaskNotificationSettings,
+} from '@calendar/core';
 import { useState } from 'react';
 import { ReminderTimeInput } from './BirthdayReminderList.tsx';
 
@@ -39,7 +43,7 @@ export function TaskNotificationsSection() {
             : 'Notifications are off — allow Solunivo in System Settings › Notifications.',
         );
       },
-      (error: unknown) => setNotice(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => setNotice(error instanceof Error ? error.message : failureText(error)),
     );
 
   return (

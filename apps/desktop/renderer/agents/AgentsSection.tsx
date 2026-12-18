@@ -17,6 +17,7 @@ import type { AgentRequestView, AgentsState, AgentView } from '@calendar/agent/v
 import { useAccounts, useCalendars, useTaskLists } from '@calendar/app-state';
 import {
   type Account,
+  failureText,
   isAppleCalendarAccount,
   isAppleRemindersAccount,
   isCalendarWritable,
@@ -368,7 +369,7 @@ export function AgentsSection() {
     try {
       await task();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      setNotice(error instanceof Error ? error.message : failureText(error));
     } finally {
       setBusy(false);
     }

@@ -8,6 +8,7 @@ import {
   type SessionSink,
 } from '@calendar/ai';
 import {
+  failureText,
   type BackendClient,
   type CalendarInfo,
   type Contact,
@@ -1384,7 +1385,7 @@ export const useThreadEditor = ({
           thread.removeMany([planned.id]);
         }
       } catch (error) {
-        setBatchError(String(error));
+        setBatchError(failureText(error));
         return;
       }
       closingAll.current = true;

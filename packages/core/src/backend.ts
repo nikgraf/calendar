@@ -1078,8 +1078,11 @@ export const mapToBackendError = <A, E, R>(
       return Effect.fail(error);
     }
     const tag =
-      typeof error === 'object' && error !== null && '_tag' in error
-        ? String(error._tag)
+      typeof error === 'object' &&
+      error !== null &&
+      '_tag' in error &&
+      typeof error._tag === 'string'
+        ? error._tag
         : 'UnknownError';
     const message = failureText(error ?? Cause.squash(cause));
     return Effect.fail(BackendError.make({ message, tag }));

@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import { unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -184,7 +185,7 @@ export const startAgentHost = (backend: BackendHost) => {
           }),
         );
       } catch (error) {
-        log('tool call failed', String(error));
+        log('tool call failed', failureText(error));
         return { error: { code: 'Failed', message: 'Solunivo could not run this.' }, ok: false };
       }
     };
@@ -214,7 +215,7 @@ export const startAgentHost = (backend: BackendHost) => {
       );
       socketError = undefined;
     } catch (error) {
-      socketError = error instanceof Error ? error.message : String(error);
+      socketError = error instanceof Error ? error.message : failureText(error);
       console.warn('[agents] could not open the agent socket:', socketError);
     }
   };
@@ -235,7 +236,7 @@ export const startAgentHost = (backend: BackendHost) => {
           log('no agents left; socket closed');
         }
       })
-      .catch((error: unknown) => log('socket sync failed', String(error)));
+      .catch((error: unknown) => log('socket sync failed', failureText(error)));
     return syncing;
   };
 

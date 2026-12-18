@@ -1,4 +1,5 @@
 import type { AppleCalendarClient } from '@calendar/apple-calendar';
+import { failureText } from '@calendar/core';
 import type {
   AccountRepo,
   CalendarRepo,
@@ -99,7 +100,7 @@ const DENIED_MESSAGE: Record<DeniedReason, string> = {
 };
 
 const formatIssue = (error: unknown): string =>
-  String(error instanceof Error ? error.message : error).slice(0, 600);
+  (error instanceof Error ? error.message : failureText(error)).slice(0, 600);
 
 const decodeInput = <Name extends ToolName>(name: Name, raw: unknown) =>
   Schema.decodeEffect(TOOLS[name].input as Schema.Codec<ToolInput<Name>, unknown>)(raw ?? {}, {

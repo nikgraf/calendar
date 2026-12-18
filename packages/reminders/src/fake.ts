@@ -1,4 +1,4 @@
-import { changesFromSubscription } from '@calendar/core';
+import { changesFromSubscription, failureText } from '@calendar/core';
 import { Effect, Schema } from 'effect';
 import {
   RemindersAccessError,
@@ -80,7 +80,7 @@ export const makeFakeRemindersClient = (
       return Effect.try({
         catch: (error) =>
           RemindersRequestError.make({
-            message: error instanceof Error ? error.message : String(error),
+            message: error instanceof Error ? error.message : failureText(error),
             method,
           }),
         try: run,

@@ -1,4 +1,5 @@
 import {
+  failureText,
   applyWallClockDelta,
   changesFromSubscription,
   expandRecurringEvent,
@@ -355,7 +356,7 @@ export const makeFakeAppleCalendarClient = (
       return Effect.try({
         catch: (error) =>
           AppleCalendarRequestError.make({
-            message: error instanceof Error ? error.message : String(error),
+            message: error instanceof Error ? error.message : failureText(error),
             method,
           }),
         try: run,

@@ -3,6 +3,7 @@ import {
   type BirthdayOccurrence,
   type BirthdayRecord,
   describeBirthday,
+  failureText,
   Temporal,
 } from '@calendar/core';
 import { useState } from 'react';
@@ -43,7 +44,7 @@ function BirthdayReminders({ record }: { record: BirthdayRecord }) {
   const run = (save: Promise<void>): Promise<void> =>
     save.then(
       () => setError(null),
-      (error: unknown) => setError(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => setError(error instanceof Error ? error.message : failureText(error)),
     );
   return (
     <div

@@ -1,4 +1,4 @@
-import { isRecord } from '@calendar/core';
+import { failureText, isRecord } from '@calendar/core';
 import { systemPreferences } from 'electron';
 import { callHelper } from './helperProcess.ts';
 import { attempt, type Handlers } from './host.ts';
@@ -67,7 +67,7 @@ export const registerCameraIpc = () =>
             : [];
           return { codes };
         } catch (error) {
-          return { codes: [], error: error instanceof Error ? error.message : String(error) };
+          return { codes: [], error: error instanceof Error ? error.message : failureText(error) };
         }
       }),
   }) satisfies Handlers;

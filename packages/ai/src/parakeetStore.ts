@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import { Effect, Schema } from 'effect';
 import type { NetworkReading } from './assistantModel.ts';
 import {
@@ -101,7 +102,7 @@ const needsWifi = (error: unknown): boolean =>
   (error as { readonly name?: unknown }).name === 'ParakeetNeedsWifi';
 
 const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+  error instanceof Error ? error.message : failureText(error);
 
 /** Where a download stands: its last progress, kept while it waits. */
 const progressOf = (files: ParakeetFilesState): number =>

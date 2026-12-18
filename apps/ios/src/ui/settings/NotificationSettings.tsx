@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import {
   useBackendMutations,
   useBirthdayReminderSettings,
@@ -70,7 +71,7 @@ const useNotificationEditor = <A extends { readonly enabled: boolean }>(
         setRefused(!notificationsGranted);
         recheck();
       },
-      (error: unknown) => setFailure(String(error)),
+      (error: unknown) => setFailure(failureText(error)),
     );
   return { failure, refused, save, settings };
 };

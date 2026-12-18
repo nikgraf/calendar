@@ -7,6 +7,7 @@ import {
 } from '@calendar/app-state';
 import {
   DEVICE_ONLY_SETTING_COPY,
+  failureText,
   isDeviceZone,
   MAX_TIME_ZONES,
   withPrimary,
@@ -46,7 +47,7 @@ export function TimeZonesSection() {
         tried();
         setNotice(null);
       },
-      (error: unknown) => setNotice(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => setNotice(error instanceof Error ? error.message : failureText(error)),
     );
 
   return (

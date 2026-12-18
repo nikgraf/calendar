@@ -100,7 +100,11 @@ const stamp = (): string => {
   if (!isRecord(manifest)) {
     throw new Error(`${path} is not a JSON object`);
   }
-  const version = betaVersion(String(manifest['version']), betaCommitCount(git));
+  const base = manifest['version'];
+  if (typeof base !== 'string') {
+    throw new TypeError(`${path} has no version`);
+  }
+  const version = betaVersion(base, betaCommitCount(git));
   writeFileSync(path, `${JSON.stringify({ ...manifest, version }, null, 2)}\n`);
   return version;
 };

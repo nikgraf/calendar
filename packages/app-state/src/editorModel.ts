@@ -1,4 +1,5 @@
 import {
+  failureText,
   appendLink,
   byDayError,
   repeatUntilError,
@@ -1374,7 +1375,7 @@ export const useEventEditorModel = ({
       onSaved?.(created);
       await onClose();
     } catch (error) {
-      setError(String(error));
+      setError(failureText(error));
     }
   };
 
@@ -1394,7 +1395,7 @@ export const useEventEditorModel = ({
         response,
       });
     } catch (error) {
-      setError(String(error));
+      setError(failureText(error));
     }
   };
 
@@ -1430,7 +1431,7 @@ export const useEventEditorModel = ({
       }
       await onClose();
     } catch (error) {
-      setError(String(error));
+      setError(failureText(error));
     }
   };
 

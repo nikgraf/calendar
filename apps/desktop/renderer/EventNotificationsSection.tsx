@@ -7,6 +7,7 @@ import {
 import {
   DEVICE_ONLY_SETTING_COPY,
   type EventNotificationSettings,
+  failureText,
   notifiesInvitations,
 } from '@calendar/core';
 import { useState } from 'react';
@@ -40,7 +41,7 @@ export function EventNotificationsSection() {
             : 'Notifications are off — allow Solunivo in System Settings › Notifications.',
         );
       },
-      (error: unknown) => setNotice(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => setNotice(error instanceof Error ? error.message : failureText(error)),
     );
 
   return (

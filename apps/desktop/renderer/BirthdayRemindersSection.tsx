@@ -6,6 +6,7 @@ import {
   useSettingsEditor,
 } from '@calendar/app-state';
 import {
+  failureText,
   birthdayRemindersSummary,
   type BirthdayReminderSettings,
   DEVICE_ONLY_SETTING_COPY,
@@ -45,7 +46,7 @@ export function BirthdayRemindersSection() {
             : 'Notifications are off — allow Solunivo in System Settings › Notifications.',
         );
       },
-      (error: unknown) => setNotice(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => setNotice(error instanceof Error ? error.message : failureText(error)),
     );
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
@@ -90,7 +91,7 @@ export function BirthdayRemindersSection() {
                   onClick={() =>
                     void setBirthdayReminderOverride({ ...override, reminders: null }).catch(
                       (error: unknown) =>
-                        setNotice(error instanceof Error ? error.message : String(error)),
+                        setNotice(error instanceof Error ? error.message : failureText(error)),
                     )
                   }
                   size="xs"

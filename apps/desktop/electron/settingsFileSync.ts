@@ -337,7 +337,7 @@ export const makeSettingsFileSync = <Services>(
         unwatchers.push(deps.fs.watchDir(target.dir, onWatchEvent(target.name)));
       } catch (error) {
         // No such folder (yet): the next check attaches once it exists.
-        log('settings file directory not watched', { dir: target.dir, error: String(error) });
+        log('settings file directory not watched', { dir: target.dir, error: failureText(error) });
       }
     }
   };
