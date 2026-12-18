@@ -174,6 +174,13 @@ These choices still shape Solunivo. For how they work, see the
   and minor typos without native SQLite changes. Apple event search
   covers two years in either direction. Stop expanding repeats once the next
   or most recent match is known.
+- **A sync pass that changed nothing tells nobody** (2026-12-17, #485).
+  Writes a pass repeats (calendar and task lists, pulled tasks, Reminders
+  snapshots, stale-row deletes) notify only when a row changed, so search
+  stops rebuilding its index every 90 s. Searches share a build. An open
+  list re-runs when an Upcoming hit ends. Rejected: narrowing the index's
+  keys (views and mirrors share the false alarms), diffing rows in JS, and
+  incremental index updates. Open: measure the index build on a phone.
 - **Places nearby first** (2026-11-06, #299). Unless the user says where to
   look, only pick a matching place within 150 km of a recent event location
   or the time zone's city. Offer distant matches instead of guessing.

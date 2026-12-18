@@ -49,6 +49,7 @@ Import `Reactivity` and `layer` from `effect/reactivity/Reactivity`.
 Choose when to notify listeners based on what can roll back:
 
 - **SQLite writes:** use `yield* committedReactivity`. It calls `sql.afterCommit` so listeners see only committed data. Outside a transaction it notifies immediately.
+- **Writes a sync pass repeats:** use `changes` with a statement ending in `RETURNING 1` (`wroteRows`), and give an upsert's `DO UPDATE` a `WHERE` that compares the content columns. A pass that finds everything as it was then notifies nobody. Every 90 s pass relists Apple's calendars, Google's task lists and a Reminders snapshot, and each notice makes views, mirrors and the search index read again.
 - **EventKit, memory and notices:** use plain Reactivity. A SQL rollback cannot undo these changes. Use it for listeners too.
 - **Background work:** ask for it after the transaction ends, as `transactional` asks the op-queue drain. A fiber that inherits a finished transaction cannot query it or register notifications.
 
