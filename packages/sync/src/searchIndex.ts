@@ -254,25 +254,27 @@ const make = Effect.gen(function* () {
     // dropped for the next one, which waits for this same build. One that
     // comes after a change starts afresh: the build under way read the
     // rows from before it.
-    const job = yield* Effect.uninterruptible(
+    // Only the wait itself can be interrupted: a search dropped while it
+    // claims leaves its count to the `ensuring` already in place, or a
+    // build it claimed would count a waiter that never comes back.
+    return yield* Effect.uninterruptibleMask((restore) =>
       Effect.suspend(() =>
-        Effect.map(
+        Effect.flatMap(
           building?.changes === changes && building.day === day
             ? Effect.succeed(building)
             : startBuild(nowMs, day),
-          (claimed) => {
-            claimed.waiters += 1;
-            return claimed;
+          (job) => {
+            job.waiters += 1;
+            return restore(Deferred.await(job.done)).pipe(
+              Effect.ensuring(
+                Effect.suspend(() => {
+                  job.waiters -= 1;
+                  return dropIfUnwanted(job);
+                }),
+              ),
+            );
           },
         ),
-      ),
-    );
-    return yield* Deferred.await(job.done).pipe(
-      Effect.ensuring(
-        Effect.suspend(() => {
-          job.waiters -= 1;
-          return dropIfUnwanted(job);
-        }),
       ),
     );
   });
