@@ -24,7 +24,7 @@ describe('toAgentError', () => {
     expect(error).toMatchObject({ _tag: 'Unsupported', field: 'priority', provider: 'google' });
   });
 
-  it("keeps a plain failure's message, and spells one without it out", () => {
+  it("keeps a plain failure's message, and its tag alone when it has none", () => {
     expect(toAgentError({ _tag: 'Quota', message: 'over the limit' })).toMatchObject({
       _tag: 'Failed',
       message: 'over the limit',
@@ -32,7 +32,7 @@ describe('toAgentError', () => {
     });
     expect(toAgentError({ _tag: 'Quota', status: 403 })).toMatchObject({
       _tag: 'Failed',
-      message: '{"_tag":"Quota","status":403}',
+      message: 'Quota',
       tag: 'Quota',
     });
   });

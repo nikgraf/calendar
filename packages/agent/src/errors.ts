@@ -1,4 +1,4 @@
-import { failureText, isRecord } from '@calendar/core';
+import { isRecord } from '@calendar/core';
 import { Schema } from 'effect';
 import { DeniedReason } from './policy.ts';
 
@@ -149,6 +149,21 @@ export const recurringSplitError = (): AgentInvalidInputError =>
   });
 
 /**
+ * A failure's own message, as an agent may read it: an Error's, a
+ * string's, or a plain object's text `message`; empty for anything else.
+ * Never the value spelled out: its fields could name what the agent's
+ * grant hides.
+ */
+export const failureMessage = (error: unknown): string =>
+  error instanceof Error
+    ? error.message
+    : typeof error === 'string'
+      ? error
+      : isRecord(error) && typeof error['message'] === 'string'
+        ? error['message']
+        : '';
+
+/**
  * Backend failures as an agent sees them. Typed backend errors keep their
  * meaning; the rest carry the backend tag and no internals beyond the
  * error's own message.
@@ -190,12 +205,7 @@ export const toAgentError = (error: unknown): AgentError => {
       });
     }
     default: {
-      const message =
-        error instanceof Error
-          ? error.message
-          : isRecord(error) && typeof error['message'] === 'string'
-            ? error['message']
-            : failureText(error);
+      const message = failureMessage(error);
       return AgentFailedError.make({ message: message === '' ? tag : message, tag });
     }
   }

@@ -281,6 +281,11 @@ The class found in the most PRs (54), almost all by Opus.
 - For each matcher or classifier (`maestroRetry.ts`, a flake rule, a
   guard script or lint): which input it isn't meant for also matches, and
   which form of what it guards slips past?
+- A file Node runs as-is (a `scripts/*.ts`, the live sidecar's
+  `packages/sync/src/testing/liveScratch*.ts`): does the diff give it, or
+  a file it imports, a workspace import? A package barrel stops Node
+  before the script starts: core's pulls in `jsonc-parser`, whose ESM
+  imports have no extensions (#<pr>, Opus).
 - Does each script end through `process.exitCode`, never `process.exit`
   with output still piped? Does each shell step `set -o pipefail` and use
   `jq -e`?
