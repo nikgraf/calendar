@@ -65,6 +65,10 @@ These choices still shape Solunivo. For how they work, see the
   change could ship as an over-the-air update. Stop instead of building, since
   the cause stays until someone fixes it and each push would use up a build.
   Counting sources instead was rejected: it misses half of the failures.
+- **Fingerprint diff before a push** (2026-12-13, #468). One local script
+  says whether a branch moves the iOS native fingerprint and which sources
+  move it, so an agent can ask before a push that costs EAS builds. Rejected:
+  a label on every PR, which nobody acted on and which cost a CI job per PR.
 - **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
   pinned to a commit; Dependabot moves the pins in one PR after two days.
   Knip config hints fail the gate. A production publish stops when GitHub
