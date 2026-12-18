@@ -180,6 +180,19 @@ const requestFromRow = (row: RequestRow): AgentRequestRecord => {
 };
 
 export interface AgentRepoShape {
+  /**
+   * Changes an agent's policy with `change`, given the policy stored now.
+   * The read and the write are one transaction, so the change lands on
+   * whatever was saved last, never on an older copy of it: an approval's
+   * grant and an edit in Settings cannot undo each other. A policy this
+   * build cannot read counts as granting nothing, as it does everywhere
+   * else (`agentFromRow`): the change is made on `EMPTY_POLICY`, so Settings
+   * can still repair it. False when the agent is gone.
+   */
+  readonly changePolicy: (
+    id: string,
+    change: (policy: AgentPolicy) => AgentPolicy,
+  ) => Effect.Effect<boolean, SqlError>;
   readonly count: Effect.Effect<number, SqlError>;
   readonly findByTokenHash: (tokenHash: string) => Effect.Effect<AgentRecord | undefined, SqlError>;
   readonly get: (id: string) => Effect.Effect<AgentRecord | undefined, SqlError>;
@@ -204,6 +217,18 @@ const encodePolicy = (policy: AgentPolicy): string => JSON.stringify(policy);
 const makeAgentRepo: Effect.Effect<AgentRepoShape, never, SqlClient> = Effect.gen(function* () {
   const sql = yield* SqlClient;
   return {
+    changePolicy: (id, change) =>
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const [row] = yield* sql`SELECT * FROM agents WHERE id = ${id}`.pipe(rowsOf(AgentRow));
+          if (row === undefined) {
+            return false;
+          }
+          const { policy } = agentFromRow(row);
+          yield* sql`UPDATE agents SET policy = ${encodePolicy(change(policy))} WHERE id = ${id}`;
+          return true;
+        }),
+      ),
     count: Effect.map(
       sql`SELECT COUNT(*) AS total FROM agents`.pipe(rowsOf(TotalRow)),
       (rows) => rows[0]?.total ?? 0,

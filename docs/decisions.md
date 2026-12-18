@@ -35,6 +35,12 @@ These choices still shape Solunivo. For how they work, see the
 - **Code checks** (2026-12-10, #297, #298, #442, #444, #446). Cap complexity
   at 40 without exceptions. Use type-aware lint and the Effect language
   service to catch unsafe assumptions and missing dependencies before runtime.
+- **Guards as lint rules** (2026-12-18, #491). A guard a built-in Oxlint rule
+  can state lives in `vite.config.ts` with its reason: the array methods
+  Hermes lacks, and Effect's migration runner. The lint names the line and
+  reads code, not text. Rejected: tests that grep the source, and custom JS
+  plugin rules, which get no type information; write one only for a mistake
+  that keeps arriving.
 - **Short contributor guide** (2026-12-10, #445). Keep `AGENTS.md` under
   30 KiB so the 32 KiB reader limit doesn't cut off project rules. Put examples
   and troubleshooting in the relevant guides.
@@ -59,6 +65,16 @@ These choices still shape Solunivo. For how they work, see the
   made by Claude and Codex outside T3. Rejected: a settle script in T3, which
   would repeat its checks. Open: T3 also deletes ignored files, so training
   runs have to be copied out first.
+- **Checked native fingerprints** (2026-12-13, #466). Take the fingerprint from
+  one script that fails when a source is missing. Expo's own command hides a
+  failed autolinking or config step and prints a different hash, so a native
+  change could ship as an over-the-air update. Stop instead of building, since
+  the cause stays until someone fixes it and each push would use up a build.
+  Counting sources instead was rejected: it misses half of the failures.
+- **Fingerprint diff before a push** (2026-12-13, #468). One local script
+  says whether a branch moves the iOS native fingerprint and which sources
+  move it, so an agent can ask before a push that costs EAS builds. Rejected:
+  a label on every PR, which nobody acted on and which cost a CI job per PR.
 - **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
   pinned to a commit; Dependabot moves the pins in one PR after two days.
   Knip config hints fail the gate. A production publish stops when GitHub
@@ -67,6 +83,13 @@ These choices still shape Solunivo. For how they work, see the
   3 Ubuntu minutes per push; waiting for CI's gate holds a runner as long,
   and `workflow_run` runs PR code with secrets), and fewer test workers (the
   reported timeouts did not reproduce).
+- **Simulator dev client in one command** (2026-12-18, #488). Install the
+  existing EAS build that matches the working tree. The command never orders a
+  build, because the monthly quota is small. A branch that changed native code
+  still needs its own build first.
+- **Live test queue** (2026-12-18, #488). Let every requested live Google run
+  wait its turn. GitHub used to drop a waiting run when the next one arrived.
+  Runs for closed PRs and outdated pushes skip themselves.
 
 ## Architecture and sync path
 
@@ -83,6 +106,12 @@ These choices still shape Solunivo. For how they work, see the
   contract, and adding Mac controls to the shared group would burden iOS.
   Electron supplies the sender identity. Agent tool calls still enter
   through the gateway.
+- **Google token writes** (2026-12-17, #487). Every write of an account's
+  tokens (a refresh, a sign-in, an invalidation, the removal) goes through
+  the token manager and holds the account's lock. A refresh in flight wrote
+  removed tokens back, or older ones over a new sign-in. Rejected:
+  re-reading the store before the refresh writes, which leaves a gap on the
+  iPhone's async Keychain. Open: a removal waits for a stalled refresh.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.
@@ -93,12 +122,16 @@ These choices still shape Solunivo. For how they work, see the
   change was sent, a lost response doesn't mean it failed. If the user gives
   up while offline, wait for Google before restoring anything it may have
   removed. Otherwise users could edit an item that no longer exists.
-- **Moves to Google** (2026-11-16, #338, #483). Keep enough information to
+- **Moves to Google** (2026-11-16, #338, #481, #483, #489). Keep enough to
   recover the source until Google confirms the copy. Delay Google source
-  deletes. For Apple, save a snapshot before removal so a failed copy can be
-  recreated. The recreated item gets a new ID. A 409 confirms a copy only when
-  Google holds it live at its ID. A task insert's 409 is a refusal, since
-  Google assigns task IDs. How often Google sends one is unknown.
+  deletes. Save an Apple snapshot before removal; a failed copy recreates it
+  with a new ID. If Apple refuses, the copy stays queued and retries; a discard
+  or account removal fails. If its calendar or list can no longer be found, they
+  ask, then let it go. A 409 confirms a copy only when Google holds it live at
+  its ID; a task insert's 409 is a refusal. Rejected: deleting the Apple
+  original only after the copy lands (queued Apple deletes); recreating in the
+  default calendar or one matched by title (it may be shared, the item private).
+  Open: 409 frequency; a lost restore answer can recreate twice.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
@@ -174,6 +207,13 @@ These choices still shape Solunivo. For how they work, see the
   and minor typos without native SQLite changes. Apple event search
   covers two years in either direction. Stop expanding repeats once the next
   or most recent match is known.
+- **A sync pass that changed nothing tells nobody** (2026-12-17, #485).
+  Writes a pass repeats (calendar and task lists, pulled tasks, Reminders
+  snapshots, stale-row deletes) notify only when a row changed, so search
+  stops rebuilding its index every 90 s. Searches share a build. An open
+  list re-runs when an Upcoming hit ends. Rejected: narrowing the index's
+  keys (views and mirrors share the false alarms), diffing rows in JS, and
+  incremental index updates. Open: measure the index build on a phone.
 - **Places nearby first** (2026-11-06, #299). Unless the user says where to
   look, only pick a matching place within 150 km of a recent event location
   or the time zone's city. Offer distant matches instead of guessing.
@@ -196,6 +236,13 @@ These choices still shape Solunivo. For how they work, see the
 - **Birthdays** (2026-10-04, #108). Match people by normalized name, month
   and day to avoid showing one birthday twice. Use the same key for personal
   reminder settings so they survive a change of source. A rename resets them.
+- **Contacts access taken back** (2026-12-17, #486). When an account loses
+  the People scopes, sync deletes its contacts, birthdays and People sync
+  tokens instead of keeping a stale copy on show. A lost scope found during
+  sync triggers it, and so does a sign-in that unticks the scopes. The drop
+  runs during sync rather than at sign-in, so caches left behind by older
+  revocations go too. An account signed out as a whole keeps its cache, like
+  its events, until it signs in again or is removed.
 - **Task order** (2026-10-15, #210, #211, #217). Use the list's update time
   to detect reordering. Moving a task between lists may not leave a deletion
   record in the old list. Check both lists and keep children with their parent.
@@ -212,8 +259,17 @@ These choices still shape Solunivo. For how they work, see the
 - **Model and code** (2026-12-08, #307, #407, #416, #421). The Assistant's
   on-device model interprets the request. Code reads the calendar, calculates
   dates and checks the result. Ask acts on one entry at a time and doesn't
-  copy guests. Only Find a Time can fall back to Apple or a configured model
-  server on Mac.
+  copy guests.
+- **Own model or a model server** (2026-12-18, #429, #490). The own model is
+  the default; the person may choose Ollama or an OpenAI-compatible server
+  instead (Nik, 2026-12-18): one choice per device, Mac and iPhone, for all
+  four Assistant jobs, asked the training data's general prompts. While it
+  cannot answer, the own model answers where it is downloaded, with a note.
+  Apple's language model is not used; its speech recognition and Vision stay,
+  and replacing them is not planned. The choice and key stay on the device;
+  the key goes only to its server. Rejected: a choice per job, Apple's model
+  as a fallback, the tuned prompts on a server, no fallback, a silent one.
+  Open: Ollama's context per model.
 - **Four settled readings** (2026-12-18, #494). "Next Tuesday" is the coming
   one. A deadline is a to-do. A weekday said on that day is today until its
   time has passed, then a week later. A week or month without a day is its
@@ -228,6 +284,11 @@ These choices still shape Solunivo. For how they work, see the
   explicit year only when the source gives it with the date.
 - **Schedules** (2026-12-10, #443). Split long schedules into smaller pieces
   and create one event per time slot. A single pass missed entries.
+- **The answer's shape, not its fields** (2026-12-17, #479). llama.cpp
+  holds the Assistant's model to one JSON object, and a capture to at most
+  16 events, on both apps and the bench. A valid answer stays the same;
+  a stray quote or a list past 16 no longer loses a schedule piece.
+  Rejected: the fields' strict schema, which would force every field.
 - **Capture notes** (2026-12-06, #415). Show the source text in each draft
   before saving. We can't reliably assign each line to just one event.
   Users can remove private details before sharing notes with guests.
@@ -264,6 +325,22 @@ These choices still shape Solunivo. For how they work, see the
   check through `callTool`. Only the app can approve writes. Recheck the full
   proposed change before applying it. Never suggest close matches for hidden
   names: even a suggestion would reveal private data.
+- **Agent reads and undated tasks** (2026-12-09, #431). An agent's read of
+  an Apple calendar EventKit can't open fails and names the calendar, so a
+  busy hour never comes back free. The agent can leave it out with
+  `calendars`. Rejected: an `unavailable` list beside the answer, which an
+  agent can skip. `list_tasks` adds open undated tasks only with
+  `includeUndated`, and `create_task` takes no `dueDate`. Open: `search` and
+  the app's own find a time still read such a calendar as empty.
+- **Agents create calendars** (2026-12-09, #432). `create_calendar` always asks
+  in the app, whatever the grant: it is the one write that widens a grant.
+  Approving gives the agent write access to the new calendar, so the events
+  that follow don't each need a question. It works only in an account where
+  the agent can already write. Grant changes apply to the saved grant in one
+  transaction, so an approval and a Settings edit can't undo each other.
+  Rejected: a "may create calendars" switch, and leaving the new calendar at
+  the agent's default level. Open: renaming or deleting a calendar, and the
+  time zone Google gives a new calendar.
 
 ## Brand and website
 

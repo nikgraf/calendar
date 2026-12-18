@@ -218,7 +218,7 @@ equals the installed build's, so check that before asking anyone to try:
 cd apps/ios
 pnpm exec eas build:list --platform ios --build-profile testflight --status finished \
   --limit 1 --json --non-interactive | jq -r '.[0].runtime.version'   # what TestFlight runs
-env -u APP_VARIANT npx expo-updates fingerprint:generate --platform ios | jq -r .hash   # the branch
+env -u APP_VARIANT node e2e/ci/fingerprint.ts   # the branch
 pnpm exec eas update:list --branch pr-<n> --json --non-interactive    # after the push
 ```
 

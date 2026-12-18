@@ -1787,7 +1787,8 @@ const popupMinutesOf = (reminders: EventReminders | undefined): ReadonlyArray<nu
  * — the calendar's default ones (`defaults`) where an event keeps to them;
  * a to-do's notifications are its own alerts, and it has no default. A
  * copy still waiting on its day counts a stretch said of the entry from
- * the entry's day.
+ * the entry's day. A to-do without a due day says so: its day is a
+ * placeholder.
  */
 export const turnDraftOf = (
   draft: Draft,
@@ -1810,6 +1811,7 @@ export const turnDraftOf = (
     notes: notes?.trim() ? notes : undefined,
     prefill,
     reminders,
+    ...(task && draft.extras?.undated === true ? { undated: true } : {}),
   };
 };
 
@@ -1882,9 +1884,9 @@ export const useDraftThread = ({
   containers?: DraftContainers | undefined;
   /** The default notifications of the calendar a draft would go to (minutes before), where known. */
   defaultRemindersOf?: ((draft: Draft) => ReadonlyArray<number> | undefined) | undefined;
-  /** How a finder phrase is read: the Assistant's model once it is ready, else Apple's or a served one with the word rules. */
+  /** How a finder phrase is read: by the model chosen (`AssistantJobs`), the own one's tuned prompt or a server's general one. */
   finder: FinderReader;
-  /** How a phrase and a change are read: the Assistant's own model, through `tunedReader`. */
+  /** How a phrase and a change are read: `tunedReader` on the Assistant's own model, `generalReader` on a server. */
   reader: PhraseReader;
   /**
    * Where the thread's record goes while Keep Assistant Sessions is on
@@ -2247,7 +2249,7 @@ export const useDraftThread = ({
       if (notes) {
         notes.failed = true;
       }
-      return 'On-device model unavailable.';
+      return 'The Assistant’s model is not available.';
     } finally {
       if (mine === request.current) {
         setBusy(false);
@@ -2365,7 +2367,7 @@ export const useDraftThread = ({
       if (kept) {
         kept.failed = true;
       }
-      return 'On-device model unavailable.';
+      return 'The Assistant’s model is not available.';
     } finally {
       if (searching.current === mine) {
         searching.current = undefined;

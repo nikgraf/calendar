@@ -35,10 +35,11 @@ solunivo search --args '{"query":"lunch"}'
 Pass `--flag value` pairs or `--args '<json>'`. Unknown fields fail validation.
 `solunivo mcp` serves the same tools over standard input and output.
 
-- List calendars, lists and dated items. Use `search` to include undated tasks. Check availability with `get_free_busy` or `find_free_slots`.
-- Create, update or delete events and tasks. `dueDate: null` clears a task's due date. `respond_to_event` replies to a Google invitation for the whole series.
+- List calendars, lists and dated items. `list_tasks` with `includeUndated` adds the open tasks with no due date. Check availability with `get_free_busy` or `find_free_slots`.
+- Create, update or delete events and tasks. `create_task` without `dueDate` makes a task with no due date, and `dueDate: null` clears one. `respond_to_event` replies to a Google invitation for the whole series.
+- Ask for a new calendar with `create_calendar`, for events that belong together, such as a conference or a trip. See [Creating a calendar](#creating-a-calendar).
 - Use the returned `ref` unchanged. For recurring events choose `instance`, `following` or `series`. Timed events use ISO `start` and `end`. All-day `endDate` is **inclusive** at this boundary and exclusive in storage.
-- Agents cannot move or convert items, manage accounts or settings, resolve conflicts or edit the sync queue.
+- Agents cannot move or convert items, rename or delete calendars, manage accounts or settings, resolve conflicts or edit the sync queue.
 
 Exit codes: `0` success **or pending approval**, `1` refusal or failure,
 `2` usage, invalid input or missing token, `3` rejected token.
@@ -68,6 +69,14 @@ and exceptions EventKit returns within 400 days on either side of its slot.
 **Availability:** Skip all-day, cancelled, declined and transparent Google
 events. Apple events marked free still block time because the bridge does not
 read that field.
+
+**Unreadable Apple calendars:** `list_events`, `get_free_busy` and
+`find_free_slots` ask EventKit only when they cover an Apple calendar, and
+then strictly (`loadEventsInRangeOrFail`). Lost Calendars access or a helper
+that does not answer fails the call and names those calendars, so an empty
+read never passes for a free day. The agent can leave them out with
+`calendars`. A Google account waiting for sign-in still answers from its
+stored rows, as the app's views do.
 
 ### Search
 
@@ -109,6 +118,20 @@ will see. Never truncate. Display line breaks as `⏎`. Reject hidden characters
 except supported parts of complete emoji. Bound input in
 [limits.ts](../packages/agent/src/ops/limits.ts), not in the approval text.
 
+### Creating a calendar
+
+[`create_calendar`](../packages/agent/src/ops/calendars.ts) makes a calendar
+in an account named as `list_calendars` names it: the Google account's email,
+or "Apple Calendar".
+
+- **Always ask**, whatever the grant. It is the one write that widens a grant. The dialog shows the name, the account and the access the agent gets.
+- On approval, make the calendar with [`createCalendar`](../packages/sync/src/newCalendar.ts), which the mirror editor's "New calendar…" also uses: Google under the `calendar.app.created` scope, Apple in the default account. Then add a `write` entry for it to the agent's grant, so the events that follow need no approval each.
+- Offer it only where the agent can already write. An account counts only through a calendar the agent can see in it, so an unseen account returns `NotFound`. An account where the agent can only read returns `PermissionDenied` without asking.
+- Don't ask for a sure failure. A signed-out Google account, or one signed in before the app could create calendars, fails with `NeedsSignIn` before any dialog.
+- Add the grant entry in [`changePolicy`](../packages/agent/src/store.ts)'s transaction, on the saved grant, never an older copy. The approval replans like any other, so a grant narrowed to reading meanwhile stops it.
+- Answer with the new calendar's `ref` once a sync pass lists it. A pass logs a failed pull and carries on, so a calendar it missed fails with `NotListed`: made and granted, to be found with `list_calendars` later, never made twice.
+- Send no time zone with the calendar. What Google then gives it is not verified. Events carry their own `timeZone`.
+
 ## Transport and storage
 
 The [relay](../apps/desktop/electron/cli.ts) forwards requests over a Unix
@@ -119,6 +142,7 @@ CLI calls enter [the same gateway](../packages/agent/src/gateway.ts). Keep
 - Listen only while agents exist. Create the directory with mode `0700` and socket with `0600`. Authenticate on connection and recheck on every call. Removing an agent closes its connections.
 - Limit the handshake to 64 KiB in five seconds and each MCP message to 1 MiB. Allow 32 connections total, eight per agent, 120 calls per minute per agent and ten pending approvals per agent. Destroy finished or rejected sockets.
 - Keep grants in the profile's `agents.db`, managed through desktop RPC. Store only SHA-256 token hashes. Never sync or export grants. Keep replay input only while pending or approved. Retain the newest 500 finished records and 100 refusals separately.
+- Settings and an approved `create_calendar` both change grants. Settings sends each edit with the copy it was made from, and main applies only that change to the saved grant ([`rebasePolicy`](../packages/agent/src/policyEdit.ts), in `changePolicy`'s transaction). An open editor takes in a grant changed elsewhere under its own edits.
 - In tests, put `CALENDAR_AGENT_SOCKET` and `CALENDAR_COMMAND_DIR` under the temporary profile. Test the relay end to end in [agentGateway.e2e.ts](../apps/desktop/e2e/agentGateway.e2e.ts).
 
 ## Threat model

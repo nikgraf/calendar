@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { flowSteps, phrasesModelStatus, speechModelStatus } from './assistantFlow.ts';
+import {
+  flowDownloads,
+  flowSteps,
+  phrasesModelStatus,
+  speechModelStatus,
+} from './assistantFlow.ts';
 
 const SIZE = 833_592_288;
 const iPhone = { device: 'iPhone', network: undefined, size: SIZE } as const;
@@ -10,6 +15,23 @@ describe('flowSteps', () => {
     expect(steps.map((step) => step.model)).toEqual([undefined, 'speech', 'phrases', undefined]);
     expect(steps[3]?.text).toContain('click Save');
     expect(flowSteps('iPhone')[3]?.text).toContain('tap Save');
+  });
+
+  it('names the chosen server where the phrases model would make the event, with no download', () => {
+    const steps = flowSteps('Mac', 'http://192.168.1.20:11434');
+    expect(steps.map((step) => step.model)).toEqual([undefined, 'speech', undefined, undefined]);
+    expect(steps[2]).toEqual({
+      text: 'The model on 192.168.1.20:11434 fills in the title, day, time, place and guests.',
+      title: 'Your model server makes the event',
+    });
+  });
+});
+
+describe('flowDownloads', () => {
+  it('names the phrases model’s download only while no server is chosen', () => {
+    expect(flowDownloads(false)).toContain('the phrases model from GitHub');
+    expect(flowDownloads(true)).not.toContain('phrases');
+    expect(flowDownloads(true)).toContain('Hugging Face');
   });
 });
 

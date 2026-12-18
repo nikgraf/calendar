@@ -104,6 +104,10 @@ export const makeFakeRemindersClient = (
     }),
     create: ({ listId, reminder }) =>
       guard('create', () => {
+        // Like the bridge: EventKit has no list at an unknown identifier.
+        if (!state.lists.has(listId)) {
+          throw new Error(`notFound: list ${listId}`);
+        }
         const id = `rem-${String(state.nextId++)}`;
         const now = Date.now();
         const created = apply(
@@ -159,6 +163,9 @@ export const makeFakeRemindersClient = (
     }),
     update: ({ changes, id }) =>
       guard('update', () => {
+        if (changes.listId !== undefined && !state.lists.has(changes.listId)) {
+          throw new Error(`notFound: list ${changes.listId}`);
+        }
         const next = apply(find(id), changes, Date.now());
         state.reminders.set(id, next);
         return next;

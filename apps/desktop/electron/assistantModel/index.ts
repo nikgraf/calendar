@@ -17,13 +17,15 @@ import { type AssistantStore, createAssistantStore } from './store.ts';
  * the iPhone's too): downloaded into the profile once the person asks for
  * it (the Create lesson's banner, the Assistant's notice, Settings),
  * run by the bundled `llama-server`, asked over `assistantGenerate` by the
- * renderer's tuned reader, find a time, Ask and capture. Apple's model and
- * a served one keep answering find a time until this one is here
- * (modelHelper.ts).
+ * renderer's tuned reader, find a time, Ask and capture while the person
+ * has not chosen a model server instead (`modelGenerate`, modelHelper.ts).
  *
  * Switches: CALENDAR_MODEL=fixture answers with the deterministic model
  * from @calendar/ai and reports ready (the e2e harness);
- * CALENDAR_ASSISTANT_MODEL=off leaves it out (the harness's default:
+ * CALENDAR_ASSISTANT_MODEL=fixture does so for this model alone, while a
+ * server chosen is still asked over HTTP (a spec's own model beside a
+ * server that does not answer); CALENDAR_ASSISTANT_MODEL=off leaves it
+ * out (the harness's default:
  * nothing offered, nothing downloaded). For a run from source,
  * CALENDAR_ASSISTANT_MODEL_FILE=<gguf> uses a file in place of the
  * download, CALENDAR_ASSISTANT_MANIFEST=<json> fetches another file
@@ -35,7 +37,10 @@ import { type AssistantStore, createAssistantStore } from './store.ts';
 const MAX_PROMPT_CHARS = 20_000;
 
 const fixture =
-  process.env['CALENDAR_MODEL'] === 'fixture' ? makeFixtureLanguageModel() : undefined;
+  process.env['CALENDAR_MODEL'] === 'fixture' ||
+  process.env['CALENDAR_ASSISTANT_MODEL'] === 'fixture'
+    ? makeFixtureLanguageModel()
+    : undefined;
 
 const llamaServerPath = (): string | null => {
   // A run from source may name another binary (an e2e spec's stand-in, never started).

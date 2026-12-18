@@ -105,7 +105,7 @@ and ask for confirmation. Reject fields a provider cannot store with
 - **Same Google account:** queue the native move. Move the whole event series or the task with its children. Move dependent edits to the destination behind it. Do not send the source etag after an event move. A failed move takes dependent edits back to the source.
 - **Apple to Apple, same item type:** change the calendar or list in EventKit. An event move affects the whole series.
 - **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. When copying to Apple, create there first. A failed delete may leave a duplicate.
-- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
+- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. If EventKit refuses, keep the copy queued with its snapshot: the drain retries, and a discard or account removal fails with `SourceNotRestoredError`. If its calendar or list can no longer be found (`SourceGoneError`: deleted, or given a new identifier by a full sync), a discard or account removal asks first (`ConfirmSourceLossError`) and, agreed with `confirmSourceLoss`, lets the source go. Never recreate it elsewhere or in a calendar matched by title. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
 
 An event can become a task for one occurrence or the entire series, not
 “this and following.” Converting one occurrence cancels only that slot.
@@ -198,8 +198,10 @@ rewrite history stay on the device.
 [SearchIndex](../packages/sync/src/searchIndex.ts) builds an in-memory index on
 first use. It covers all visible stored Google events and tasks, plus Apple
 events two years either side of today. Account, visibility and item changes
-mark it stale. Rebuild on the next query or a new day. Do not cache an
-incomplete build or one invalidated while it was running.
+mark it stale. Rebuild on the next query or a new day. Searches that arrive
+during a build wait for it. A search after a change starts a new build. Do not cache an
+incomplete build or one invalidated while it was running. A sync pass that
+changed no row marks nothing stale.
 
 Ordinary search uses no model. It folds case and accents, tolerates spelling
 mistakes and returns one result per series. Stop expanding once the next or
@@ -221,8 +223,22 @@ Download on request, verify size and SHA-256, then load on first use. iOS uses
 llama.rn and releases the model in the background. Mac runs a bundled
 `llama-server` over a private Unix socket, one request at a time.
 
+One choice per device picks the model for all four jobs
+([assistantJobs.ts](../packages/ai/src/assistantJobs.ts)): the app's own, asked
+the tuned prompts (`tunedJobs`), or a model server, Ollama or OpenAI-compatible,
+asked the general prompts the training data is labelled with (`generalJobs`,
+`general*.ts`). Both feed the same readers. [served.ts](../packages/ai/src/served.ts)
+builds the server request and probes the server. The choice and endpoint stay
+on the device, never in the settings document. The key stays encrypted
+(safeStorage on Mac, the Keychain on iPhone) and goes only to its own origin.
+The Mac asks the server from the main process. The iPhone asks it with `fetch`.
+While the server cannot answer, the own model answers in its place where it is
+downloaded (`servedOrOwn` in app-state's `assistantChoice.ts`), and a note says
+so; the server is checked again every 30 s until it answers. No Apple language
+model runs.
+
 - **Drafts:** `phraseReader.ts` reads the phrase in context. `said.ts` calculates relative values. `tunedResult.ts` validates the result. Resolve contacts and places against real data. Ask when a choice is unclear. The Form and Assistant edit the same draft.
-- **Find a time:** the model extracts constraints. `findFreeSlots` computes gaps from local busy events, not guests' remote calendars. Before the app model is available, use Apple Intelligence or the Mac user's configured server.
+- **Find a time:** the model extracts constraints. `findFreeSlots` computes gaps from local busy events, not guests' remote calendars. Without the app's model or a chosen server, the finder offers the download.
 - **Capture:** read images with Vision, split long schedules into sections and parse events with the Assistant. Review drafts before saving. Source text becomes notes that Google guests can see.
 - **Dictation:** Apple speech recognition produces live text. Optional Parakeet rereads completed phrases locally. Session logging is opt-in and excludes audio. See [privacy](../PRIVACY.md) and the [model bench](../apps/desktop/e2e/bench/README.md).
 

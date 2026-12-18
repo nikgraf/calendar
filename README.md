@@ -5,9 +5,9 @@ Reminders together on iOS 27+ and macOS 27+. It syncs directly with your
 accounts. There is no Solunivo server.
 
 Edit recurring events, move tasks between accounts, answer invitations or
-search your schedule offline. The optional Assistant runs on your device.
-It can turn speech, text or a screenshot into events, find a time and
-answer questions about your calendar.
+search your schedule offline. The optional Assistant runs on your device,
+or on a model server you choose. It can turn speech, text or a screenshot
+into events, find a time and answer questions about your calendar.
 
 [Privacy](PRIVACY.md) · [Credits](THIRD_PARTY_NOTICES.md) · [Brand assets](brand/README.md)
 
@@ -40,8 +40,8 @@ pnpm --filter @calendar/desktop build:llama
 
 ### iPhone simulator
 
-Install the [simulator dev client](docs/distribution.md#simulator-dev-client),
-then run `pnpm --filter @calendar/ios start` to start Metro. To build locally
+Run `pnpm ios:devclient` to install the [simulator dev client](docs/distribution.md#simulator-dev-client),
+then `pnpm --filter @calendar/ios start` to start Metro. To build locally
 with Xcode 27 instead, run `pnpm ios`.
 
 ## Set up Google sign-in

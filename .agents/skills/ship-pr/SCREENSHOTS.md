@@ -69,7 +69,7 @@ The repacked e2e build with this branch's JS, the same way CI runs it
 (no Metro, no dev launcher). From `apps/ios`:
 
 1. The native fingerprint of the dev variant:
-   `APP_VARIANT=development npx expo-updates fingerprint:generate --platform ios | jq -r .hash`.
+   `APP_VARIANT=development node e2e/ci/fingerprint.ts`.
 2. Fetch the finished `e2e-simulator` build for it:
    `bash e2e/ci/fetch-eas-build.sh <hash> e2e-simulator <scratch>/eas --wait-only`.
    `--wait-only` never requests a build. No build for a new fingerprint
@@ -114,10 +114,13 @@ covers it.
 A temporary edit, never committed:
 
 - Reading or failing: a delay or a `throw new Error('FAILME')` in the
-  renderer's `desktopModel.generateJson` or iOS `apps/ios/src/model.ts`
-  (the preload's contextBridge object can't be patched from CDP).
-- An iOS model-availability state: `Object.assign(languageModel,
-  { availability: fake })` in `apps/ios/src/model.ts`.
+  `generateJson` the Assistant's jobs are built on (`JOBS` in
+  `apps/desktop/renderer/ai/assistantModel.ts`, the runtime's jobs in
+  iOS `apps/ios/src/assistantRuntime.ts`); the preload's contextBridge
+  object can't be patched from CDP.
+- A model server that does not answer: choose Ollama in Settings with
+  nothing listening on its port; one without the model: a fake server
+  that lists none (`apps/desktop/e2e/modelProvider.e2e.ts` has one).
 - A microphone that picks nothing up ("No sound is arriving"): on the
   desktop the launch option `microphone: { dead: true, phrases: [] }`,
   no edit needed; on iOS, in `apps/ios/src/fixtureSpeech.ts`, `ROOM_DB =

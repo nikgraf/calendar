@@ -342,9 +342,10 @@ jobs:
       - id: fingerprint
         name: Native fingerprint
         working-directory: apps/ios
+        # Fails on a fingerprint that left native sources out: its hash
+        # would name the previous build (e2e/ci/fingerprint.ts).
         run: |
-          HASH=$(npx expo-updates fingerprint:generate --platform ios | jq -r '.hash // empty')
-          test -n "$HASH" || { echo "::error::fingerprint generation failed"; exit 1; }
+          HASH=$(node e2e/ci/fingerprint.ts)
           echo "fingerprint: $HASH"
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
       - id: app
@@ -381,8 +382,8 @@ jobs:
           # convert) run without a real account. Inlined at bundle time.
           EXPO_PUBLIC_CALENDAR_GOOGLE: fixture
           # The deterministic model and text recognizer from @calendar/ai:
-          # quick-add (06) and capture (22) assert real outcomes instead of
-          # whatever the runner's Apple Intelligence allows.
+          # quick-add (06) and capture (22) assert real outcomes without
+          # downloading the Assistant's model.
           EXPO_PUBLIC_CALENDAR_MODEL: fixture
           # No first-run setup and no Getting started card: every flow
           # starts on the calendar as it was. Flow 26 turns both on for its

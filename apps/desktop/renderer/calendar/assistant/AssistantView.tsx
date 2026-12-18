@@ -1,11 +1,6 @@
+import { type CaptureSource, guideNames, type Heard, type ModelStatus } from '@calendar/ai';
 import {
-  type AssistantModelState,
-  type CaptureSource,
-  guideNames,
-  type Heard,
-  type ModelStatus,
-} from '@calendar/ai';
-import {
+  type Assistant,
   changedLine,
   containerNames,
   draftContainers,
@@ -45,7 +40,7 @@ import {
 } from '../captureClipboard.ts';
 import { AssistantCard } from './AssistantCard.tsx';
 import { AssistantGuide, GuideChips } from './AssistantGuide.tsx';
-import { AssistantModelNotice } from './AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from './AssistantModelNotice.tsx';
 import { DraftQuestions } from './DraftQuestions.tsx';
 import { MicButton } from './MicButton.tsx';
 
@@ -208,11 +203,8 @@ export function AssistantView({
 }: {
   /** The view is the one on show: it takes the focus and follows its newest row only then. */
   readonly active: boolean;
-  /** The Assistant's own model: where it stands, and the status that says whether it answers. */
-  readonly availability: {
-    readonly state: AssistantModelState | undefined;
-    readonly status: ModelStatus | null;
-  };
+  /** The Assistant: the model it asks, and the status that says whether it answers. */
+  readonly availability: Assistant;
   /** Above the conversation: the lesson's frame. */
   readonly banner?: ReactNode;
   readonly calendars: ReadonlyArray<CalendarInfo>;
@@ -364,9 +356,10 @@ export function AssistantView({
         >
           {banner}
           {/* The lesson's banner offers the model in the demo; the notice would say it twice. */}
-          {unavailable && availability.state && demo === undefined ? (
-            <AssistantModelNotice state={availability.state} />
+          {unavailable && demo === undefined ? (
+            <AssistantModelNotice assistant={availability} />
           ) : null}
+          <ServerStandInNote assistant={availability} />
           {!started && demo !== undefined && !saying ? (
             <div
               className="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center"
@@ -465,7 +458,7 @@ export function AssistantView({
 
       <AssistantInput
         demo={demo}
-        fieldCopy={assistantFieldCopy(availability.state)}
+        fieldCopy={assistantFieldCopy(availability)}
         hasDrafts={drafts.length > 0}
         inputRef={inputRef}
         onCapture={onCapture}

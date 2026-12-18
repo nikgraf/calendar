@@ -1228,6 +1228,69 @@ describe('a task copy toward Google that does not land', () => {
     }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
   });
 
+  it.effect('keeps the copy queued while Reminders will not take the reminder back', () => {
+    const fake = fakeWith();
+    const calls: Array<string> = [];
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* move([APPLE, 'list-a', 'rem-timed'], ['acc-1', 'list-1'], {
+        dueDate: tomorrow,
+        title: 'Call mom',
+      });
+      fake.state.authorization = 'denied';
+      yield* (yield* EventMutations).processPendingOps;
+      const [copy] = yield* (yield* PendingOpRepo).listAll;
+      expect(copy?.copySource?.kind).toBe('reminder');
+      expect(copy?.lastError).toContain('Reminders');
+      expect((yield* rowAt('acc-1', 'list-1', copy!.eventId))?.title).toBe('Call mom');
+      fake.state.authorization = 'fullAccess';
+      yield* drainNow;
+      expect(yield* queued).toEqual([]);
+      expect(
+        [...fake.state.reminders.values()].filter((reminder) => reminder.title === 'Call mom'),
+      ).toHaveLength(1);
+    }).pipe(
+      noYield,
+      Effect.provide(
+        testLayer(fake.client, {
+          ...listGone(calls),
+          // Tried before: the retry first asks whether it landed after all.
+          listTasks: () => Effect.succeed({ items: [] }),
+        }),
+      ),
+    );
+  });
+
+  it.effect('says a copy’s Reminders list was deleted, and discards it once agreed', () => {
+    const fake = fakeWith();
+    const calls: Array<string> = [];
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* move([APPLE, 'list-a', 'rem-timed'], ['acc-1', 'list-1'], {
+        dueDate: tomorrow,
+        title: 'Call mom',
+      });
+      fake.state.lists.delete('list-a');
+      const mutations = yield* EventMutations;
+      yield* mutations.processPendingOps;
+      const [copy] = yield* (yield* PendingOpRepo).listAll;
+      expect(copy?.lastError).toContain(
+        'Its Reminders list can no longer be found. Delete this to-do to finish.',
+      );
+      const error = yield* Effect.flip(mutations.discardPendingOp(copy!.id));
+      expect(error.message).toBe(
+        'The original list can no longer be found, so this to-do will be deleted for good.',
+      );
+      expect(yield* queued).toHaveLength(1);
+      yield* mutations.discardPendingOp(copy!.id, { confirmSourceLoss: true });
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'list-1', copy!.eventId)).toBeUndefined();
+      expect(
+        [...fake.state.reminders.values()].filter((reminder) => reminder.title === 'Call mom'),
+      ).toHaveLength(0);
+    }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
+  });
+
   it.effect('a completed reminder comes back completed', () => {
     const fake = fakeWith();
     const calls: Array<string> = [];

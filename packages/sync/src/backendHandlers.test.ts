@@ -7,6 +7,7 @@ import {
 import {
   Account,
   APPLE_REMINDERS_ACCOUNT_ID,
+  BackendError,
   type BirthdayReminderSettings,
   CalendarInfo,
   EventRecord,
@@ -25,6 +26,7 @@ import {
   runMigrations,
   TaskRepo,
 } from '@calendar/db';
+import { TokenManager } from '@calendar/google';
 import {
   makeFakeRemindersClient,
   RemindersClient,
@@ -36,8 +38,10 @@ import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe, vi } from 'vite-plus/test';
+import { AppleCalendarEvents } from './appleCalendarEvents.ts';
 import { commonBackendHandlers } from './backendHandlers.ts';
 import { LocalNotifications } from './localNotifications.ts';
+import { ConfirmSourceLossError, EventMutations, SourceNotRestoredError } from './mutations.ts';
 import { DeviceContacts } from './deviceContacts.ts';
 import { readTimeZoneSettings } from './deviceSettings.ts';
 import { SyncEngine } from './engine.ts';
@@ -573,4 +577,114 @@ describe('listPendingOps', () => {
       expect(place?.diff?.map((line) => line.label)).toEqual(['Location']);
     }).pipe(Effect.provide(queueLayer)),
   );
+});
+
+describe('removeAccount', () => {
+  it.effect("removes a Google account's tokens through the token manager", () => {
+    const removed: Array<string> = [];
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1' });
+      // The manager waits for a refresh in flight; a direct store removal would not.
+      expect(removed).toEqual(['acc-1']);
+      expect(yield* (yield* AccountRepo).list).toEqual([]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        // Required by the handler's type; a Google account never reaches it.
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, { releaseAccountCopies: () => Effect.void }),
+        Layer.mock(TokenManager, {
+          removeTokens: (accountId) => Effect.sync(() => void removed.push(accountId)),
+        }),
+      ]),
+    );
+  });
+
+  it.effect('passes the agreed loss of gone sources on to the release of its copies', () => {
+    const asked: Array<boolean | undefined> = [];
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1', confirmSourceLoss: true });
+      expect(asked).toEqual([true]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, {
+          releaseAccountCopies: (_accountId, options) =>
+            Effect.sync(() => void asked.push(options?.confirmSourceLoss)),
+        }),
+        Layer.mock(TokenManager, { removeTokens: () => Effect.void }),
+      ]),
+    );
+  });
+
+  it.effect('hands the client the plain question before losing items for good', () => {
+    const question =
+      'The original calendar can no longer be found, so this event will be deleted for good.';
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      const errors = [
+        yield* Effect.flip(commonBackendHandlers.discardPendingOp({ opId: 'op-1' })),
+        yield* Effect.flip(commonBackendHandlers.removeAccount({ accountId: 'acc-1' })),
+      ];
+      // The question itself, not the error's name in front of it.
+      expect(errors).toEqual([
+        BackendError.make({ message: question, tag: 'ConfirmSourceLossError' }),
+        BackendError.make({ message: question, tag: 'ConfirmSourceLossError' }),
+      ]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, {
+          discardPendingOp: () => Effect.fail(ConfirmSourceLossError.make({ message: question })),
+          releaseAccountCopies: () =>
+            Effect.fail(ConfirmSourceLossError.make({ message: question })),
+        }),
+        Layer.mock(TokenManager, { removeTokens: () => Effect.void }),
+      ]),
+    );
+  });
+
+  it.effect('an Apple source EventKit will not take back keeps the account signed in', () => {
+    const removed: Array<string> = [];
+    const layer = Layer.mergeAll(
+      reposLayer.pipe(
+        Layer.provideMerge(Layer.effectDiscard(runMigrations)),
+        Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
+        Layer.provideMerge(reactivityLayer),
+      ),
+      // Read only when the Apple Calendar account itself goes.
+      Layer.mock(AppleCalendarEvents, {}),
+      Layer.mock(EventMutations, {
+        releaseAccountCopies: () =>
+          Effect.fail(
+            SourceNotRestoredError.make({ message: 'Apple Calendar did not take it back' }),
+          ),
+      }),
+      Layer.mock(TokenManager, {
+        removeTokens: (accountId) => Effect.sync(() => void removed.push(accountId)),
+      }),
+    );
+    return Effect.gen(function* () {
+      const accounts = yield* AccountRepo;
+      yield* accounts.upsert(
+        Account.make({
+          contactsEnabled: false,
+          createdAt: 1,
+          email: 'nik@example.com',
+          id: 'acc-1',
+          provider: 'google',
+          status: 'ok',
+          tasksEnabled: false,
+        }),
+      );
+      const error = yield* Effect.flip(commonBackendHandlers.removeAccount({ accountId: 'acc-1' }));
+      expect(error).toMatchObject({ _tag: 'SourceNotRestoredError' });
+      expect((yield* accounts.list).map((account) => account.id)).toEqual(['acc-1']);
+      expect(removed).toEqual([]);
+    }).pipe(Effect.provide(layer));
+  });
 });

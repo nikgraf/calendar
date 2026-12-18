@@ -3,6 +3,7 @@ import type {
   EventDraft,
   EventRecord,
   EventReminders,
+  PendingOp,
   GeoLocation,
   RecurringScope,
   RsvpResponse,
@@ -114,6 +115,67 @@ export class TaskListNotFoundError extends Schema.TaggedError<
   TaskListNotFoundError,
   { readonly brand: unique symbol }
 >()('TaskListNotFoundError', { taskListId: Schema.String }) {}
+
+/**
+ * A copy toward Google will not land (refused, discarded, its account
+ * going), and EventKit would not make its Apple source again (access
+ * revoked, the helper down). The copy stays queued, and with it what it
+ * holds of the source: released, the item was in neither place.
+ */
+export class SourceNotRestoredError extends Schema.TaggedError<
+  SourceNotRestoredError,
+  { readonly brand: unique symbol }
+>()('SourceNotRestoredError', { message: Schema.String }) {}
+
+/**
+ * As `SourceNotRestoredError`, but EventKit has no calendar (or Reminders
+ * list) at the source's identifier: deleted, it is never found again
+ * (probed, `docs/google-sync-and-testing.md`), and Apple says a full sync
+ * can also give a calendar a new one. Hence "can no longer be found", not
+ * "deleted". The copy stays queued until the user deletes it, or agrees to
+ * lose the item (`confirmSourceLoss`). Never made in another calendar, nor
+ * one matched by title: it could be shared, and the item private.
+ */
+export class SourceGoneError extends Schema.TaggedError<
+  SourceGoneError,
+  { readonly brand: unique symbol }
+>()('SourceGoneError', {
+  container: Schema.Literals(['calendar', 'list']),
+  title: Schema.String,
+}) {}
+
+/**
+ * What the queued copy is, for the words: a conversion queues a to-do
+ * from a calendar, or an event from a list.
+ */
+const copyNoun = (op: PendingOp | undefined): string =>
+  op?.kind === 'createTask' ? 'to-do' : 'event';
+
+/** The reason a gone source's copy stays queued, for its row. */
+export const goneSourceText = (error: SourceGoneError, op: PendingOp): string =>
+  `${error.container === 'calendar' ? 'Its Apple calendar' : 'Its Reminders list'} can no longer be found. Delete this ${copyNoun(op)} to finish.`;
+
+/** The question before a discard loses a gone source's item for good. */
+export const sourceLossQuestion = (error: SourceGoneError, op: PendingOp | undefined): string =>
+  `The original ${error.container} can no longer be found, so this ${copyNoun(op)} will be deleted for good.`;
+
+/**
+ * A discard or an account removal would lose items for good, their Apple
+ * calendar or list deleted (`SourceGoneError`): those items stay queued,
+ * and the message is the question to ask. A discard changed nothing; an
+ * account removal already released its other copies (their sources made
+ * again), and the account stays. Asked again with `confirmSourceLoss`,
+ * it goes ahead.
+ */
+export class ConfirmSourceLossError extends Schema.TaggedError<
+  ConfirmSourceLossError,
+  { readonly brand: unique symbol }
+>()('ConfirmSourceLossError', { message: Schema.String }) {}
+
+/** The user agreed to lose the items whose Apple calendar or list is gone. */
+export interface SourceLossOptions {
+  readonly confirmSourceLoss?: boolean | undefined;
+}
 
 /**
  * A Google task cannot move yet: its create (or a subtask's) went out and
@@ -328,9 +390,14 @@ export interface EventMutationsShape {
   }) => Effect.Effect<void, SqlError | TaskProviderError>;
   /**
    * Removes a queued change the user gave up on and hands its local row
-   * back to sync (a dropped create takes its row with it).
+   * back to sync (a dropped create takes its row with it). A copy whose
+   * Apple source's calendar or list is gone asks first
+   * (`ConfirmSourceLossError`), and goes without it once agreed.
    */
-  readonly discardPendingOp: (opId: string) => Effect.Effect<void, SqlError>;
+  readonly discardPendingOp: (
+    opId: string,
+    options?: SourceLossOptions,
+  ) => Effect.Effect<void, ConfirmSourceLossError | SourceNotRestoredError | SqlError>;
   /**
    * A pull's page proved these queued writes landed, their answers lost:
    * it brought the event a queued create inserts, or an event in the
@@ -410,8 +477,14 @@ export interface EventMutationsShape {
    * Before an account is removed, which takes its queued ops with it: a
    * copy a move or a conversion queued there will never land, so what it
    * was copied from stays — put back on Google, or made again in Apple.
+   * An Apple source EventKit will not take back keeps the account, its
+   * copy and all (`SourceNotRestoredError`); the other copies go. One
+   * whose calendar or list is gone asks first (`ConfirmSourceLossError`).
    */
-  readonly releaseAccountCopies: (accountId: string) => Effect.Effect<void, SqlError>;
+  readonly releaseAccountCopies: (
+    accountId: string,
+    options?: SourceLossOptions,
+  ) => Effect.Effect<void, ConfirmSourceLossError | SourceNotRestoredError | SqlError>;
   /**
    * Places a Google task inside its list (`tasks.move` with `parent` /
    * `previous`): the row takes its new parent and a provisional position

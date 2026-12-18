@@ -55,6 +55,11 @@ import {
   takeIntoDelete,
 } from './takenExceptions.ts';
 import { makeApplyTaskOrder, readTaskOrder } from './taskOrder.ts';
+import {
+  goneSourceText,
+  type SourceGoneError,
+  type SourceNotRestoredError,
+} from './mutationTypes.ts';
 
 /**
  * Guests get emailed about any change to an event that has guests — the
@@ -88,10 +93,13 @@ export interface ApplyOpDeps {
   readonly pendingOpRepo: PendingOpRepoShape;
   /**
    * Makes an Apple source again, as it was when a move or a conversion
-   * copied it toward Google: the copy will not land. Logs what it cannot
-   * make; never fails.
+   * copied it toward Google: the copy will not land. Fails when EventKit
+   * will not make it, or has no calendar or list for it any more
+   * (`SourceGoneError`): the copy then stays, holding the source.
    */
-  readonly restoreCopySource: (source: AppleCopySource) => Effect.Effect<void>;
+  readonly restoreCopySource: (
+    source: AppleCopySource,
+  ) => Effect.Effect<void, SourceGoneError | SourceNotRestoredError>;
   readonly taskRepo: TaskRepoShape;
   readonly tasksClient: GoogleTasksClientShape;
   /**
@@ -121,6 +129,16 @@ const holdsUpdate = (op: PendingOp, theirs: EventRecord): boolean =>
 /** What decides which slots a series draws: its rule and its start. Two updates with the same draw the same. */
 const slotsOf = (payload: EventRecord | undefined): string =>
   JSON.stringify([payload?.recurrence ?? null, payload?.startUtc, payload?.startTimeZone]);
+
+/**
+ * What an account's copies left queued (`releaseAccountCopies`): the titles
+ * of those whose Apple calendar or list is gone, and what EventKit said of
+ * those it would not make again.
+ */
+export interface KeptCopies {
+  readonly gone: ReadonlyArray<string>;
+  readonly refused: ReadonlyArray<string>;
+}
 
 export type ApplyOutcome =
   | 'done'
@@ -324,9 +342,30 @@ export interface ApplyOp {
    * it (see the implementation).
    */
   readonly dropUndrawn: (op: PendingOp) => Effect.Effect<void, SqlError>;
-  /** An account about to go: what its queued copies were copied from stays. */
-  readonly releaseAccountCopies: (accountId: string) => Effect.Effect<void, SqlError>;
-  /** Puts back what an abandoned op changed locally and hands its row to sync (also used by discard). */
+  /**
+   * An account about to go: what its queued copies were copied from stays.
+   * The copies whose Apple source EventKit would not make again stay
+   * queued, and what they say comes back; the others went.
+   */
+  readonly releaseAccountCopies: (
+    accountId: string,
+    forgetGone: boolean,
+  ) => Effect.Effect<KeptCopies, SqlError>;
+  /**
+   * A copy given up (discarded): what it was copied from stays, or goes
+   * as the user meant. Run before `releaseRow` releases the copy's row.
+   * `forgetGone`: the user agreed to lose a source whose calendar or list
+   * is gone, which then goes without being made again.
+   */
+  readonly releaseCopy: (
+    op: PendingOp,
+    forgetGone: boolean,
+  ) => Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError>;
+  /**
+   * Puts back what an abandoned op changed locally and hands its row to
+   * sync (also used by discard). A copy's source is settled first
+   * (`releaseCopy`): one EventKit will not make again keeps the copy.
+   */
   readonly releaseRow: (op: PendingOp, options?: ReleaseOptions) => Effect.Effect<void>;
   /**
    * A discarded move that was sent (an event's or a task's): Google may
@@ -1295,9 +1334,6 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       case 'create':
         return Effect.ignore(
           Effect.gen(function* () {
-            if (revert) {
-              yield* abandonCopy(op);
-            }
             yield* eventRepo.deleteEvent(op.accountId, op.calendarId, op.eventId);
             // One that landed (a 2xx that did not decode) keeps what follows it.
             if (revert) {
@@ -1310,9 +1346,6 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         return listId
           ? Effect.ignore(
               Effect.gen(function* () {
-                if (revert) {
-                  yield* abandonCopy(op);
-                }
                 yield* taskRepo.removeTask(op.accountId, listId, op.eventId);
                 yield* retireFollowers(op, listId);
                 // Subtasks a move carried along under it wait for its server
@@ -1389,14 +1422,23 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * source is made again. A copy the user deleted before it went left the
    * queue without this: its source goes as moved.
    */
-  const releaseCopySource = (op: PendingOp): Effect.Effect<void, SqlError> =>
+  const releaseCopySource = (
+    op: PendingOp,
+    forgetGone: boolean,
+  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError> =>
     Effect.gen(function* () {
       const source = op.copySource;
       if (source === undefined) {
         return;
       }
       if (source.kind !== 'held') {
-        return yield* restoreCopySource(source);
+        // Made again only where it was: tried first even when the user
+        // agreed to lose it, in case its calendar came back meanwhile.
+        return yield* restoreCopySource(source).pipe(
+          Effect.catchTag('SourceGoneError', (error) =>
+            forgetGone ? Effect.void : Effect.fail(error),
+          ),
+        );
       }
       for (const opId of source.opIds) {
         const held = yield* pendingOpRepo.getById(opId);
@@ -1455,7 +1497,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * Apple, which deletes it here) while its create was out: then the
    * source goes as they meant, the deletes it held free to go.
    */
-  const abandonCopy = (op: PendingOp): Effect.Effect<void, SqlError> =>
+  const abandonCopy = (
+    op: PendingOp,
+    forgetGone = false,
+  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError> =>
     Effect.gen(function* () {
       if (yield* handOn(op)) {
         return;
@@ -1466,7 +1511,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         eventId: op.eventId,
       })).some((other) => other.kind === 'delete' || other.kind === 'deleteTask');
       if (!deleted) {
-        return yield* releaseCopySource(op);
+        return yield* releaseCopySource(op, forgetGone);
       }
       if (op.copySource?.kind === 'held') {
         for (const opId of op.copySource.opIds) {
@@ -1475,13 +1520,44 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
     });
 
+  const releaseCopy = (
+    op: PendingOp,
+    forgetGone: boolean,
+  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError> =>
+    op.kind === 'create' || op.kind === 'createTask' ? abandonCopy(op, forgetGone) : Effect.void;
+
+  /**
+   * A copy that will not land, given up by the drain: what it was copied
+   * from is settled before its row goes. An Apple source EventKit will not
+   * make again keeps the copy queued, to be tried again (`kept`), rather
+   * than the item being in neither place.
+   */
+  const giveUpCopy = (op: PendingOp): Effect.Effect<{ readonly kept: string } | undefined> =>
+    releaseCopy(op, false).pipe(
+      Effect.as(undefined),
+      Effect.catchTags({
+        SourceGoneError: (error) => Effect.succeed({ kept: goneSourceText(error, op) }),
+        SourceNotRestoredError: (error) => Effect.succeed({ kept: error.message }),
+        // As before: a store that failed here leaves the row to go anyway.
+        SqlError: () => Effect.undefined,
+      }),
+    );
+
   /**
    * An account about to go takes its queued ops with it, without the drain:
    * a copy queued there never lands, so what it was copied from stays
    * (or a copy it was moved on to takes it over), as for any copy that
-   * will not land.
+   * will not land. Each copy in a transaction of its own: one whose Apple
+   * source EventKit will not make again stays queued, and what it says is
+   * returned, while the others go — rolled back with it, a copy whose
+   * source was already made again came back, and landed beside it. One
+   * whose calendar or list is gone stays too (`gone`, by title), unless
+   * the user agreed to lose it (`forgetGone`).
    */
-  const releaseAccountCopies = (accountId: string): Effect.Effect<void, SqlError> =>
+  const releaseAccountCopies = (
+    accountId: string,
+    forgetGone: boolean,
+  ): Effect.Effect<KeptCopies, SqlError> =>
     Effect.gen(function* () {
       const copies = (yield* pendingOpRepo.listAll).filter(
         (op) =>
@@ -1489,14 +1565,33 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           (op.kind === 'create' || op.kind === 'createTask') &&
           op.copySource !== undefined,
       );
+      const gone: Array<string> = [];
+      const refused: Array<string> = [];
       for (const { id } of copies) {
         // Read again: one released before may have handed its source on to it.
         const op = yield* pendingOpRepo.getById(id);
         if (op) {
-          yield* pendingOpRepo.remove(id);
-          yield* abandonCopy(op);
+          // Its row goes too: the account may stay, if another copy does.
+          yield* transaction(
+            Effect.andThen(
+              Effect.andThen(pendingOpRepo.remove(id), abandonCopy(op, forgetGone)),
+              releaseRow(op),
+            ),
+          ).pipe(
+            Effect.catchTags({
+              SourceGoneError: (error) =>
+                Effect.sync(() => {
+                  gone.push(error.title);
+                }),
+              SourceNotRestoredError: (error) =>
+                Effect.sync(() => {
+                  refused.push(error.message);
+                }),
+            }),
+          );
         }
       }
+      return { gone, refused };
     });
 
   /**
@@ -1886,21 +1981,25 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     options: ReleaseOptions = {},
   ): Effect.Effect<ApplyOutcome> =>
     Effect.gen(function* () {
+      // Replaced while this request was in flight: the replacement owns
+      // the row now (and meets the same answer itself); nothing to put back.
+      const queued = yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op);
+      // Turned down for good, it takes along what was made under it, as
+      // when the user gives it up. One that landed (a 2xx that did not
+      // decode) keeps what follows it.
+      const givenUp = options.revert ?? true;
+      const copy = queued !== undefined && givenUp ? yield* giveUpCopy(op) : undefined;
+      if (copy) {
+        return retry(`${reason}; ${copy.kept}`);
+      }
       yield* Effect.logWarning('pending op dropped', {
         eventId: op.eventId,
         kind: op.kind,
         reason,
       });
-      // Replaced while this request was in flight: the replacement owns
-      // the row now (and meets the same answer itself); nothing to put back.
-      const queued = yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op);
       if (queued === undefined) {
         return 'done' as const;
       }
-      // Turned down for good, it takes along what was made under it, as
-      // when the user gives it up. One that landed (a 2xx that did not
-      // decode) keeps what follows it.
-      const givenUp = options.revert ?? true;
       yield* releaseRow(op, options);
       if (givenUp) {
         yield* Effect.ignore(transaction(dropUndrawn(op)));
@@ -1992,6 +2091,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       // already: released again, an Apple source was made twice.
       if (op.kind === 'create' || op.kind === 'createTask') {
         if (yield* Effect.orElseSucceed(pendingOpRepo.getById(op.id), () => op)) {
+          const copy = yield* giveUpCopy(op);
+          if (copy) {
+            return retry(`its calendar or list is gone; ${copy.kept}`);
+          }
           yield* releaseRow(op);
         }
         return 'done' as const;
@@ -3495,6 +3598,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     apply,
     dropUndrawn,
     releaseAccountCopies,
+    releaseCopy,
     releaseRow,
     settleDiscardedMove,
   };

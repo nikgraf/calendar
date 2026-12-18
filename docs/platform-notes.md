@@ -35,7 +35,7 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 ## Expo, Metro and the dev client
 
 1. **Wrong JS or flags:** start Metro with `pnpm --filter @calendar/ios start --clear` and the intended `EXPO_PUBLIC_*` values. They are embedded at bundle time. `CI=1` disables watching. Relaunch after restarting Metro. The repacked CI app never reads Metro.
-2. **Missing module or crash at bundle load:** run `pnpm --filter @calendar/ios check:devclient`. Install the [matching build](distribution.md#simulator-dev-client). For local builds, install pods after adding a native module.
+2. **Missing module or crash at bundle load:** run `pnpm --filter @calendar/ios check:devclient`. Install the [matching build](distribution.md#simulator-dev-client) with `pnpm ios:devclient`. For local builds, install pods after adding a native module.
 3. **No logs:** Metro shows `console.log` and `console.warn` from development bundles, not the Effect logger or production bundles. Use the [simulator probes](../.agents/skills/ios-simulator/PROBES.md) for native logs.
 4. **Crash before JS starts:** check the iOS 27 scene lifecycle. A normal scene starts React Native. `solunivo-background-launch` starts a headless host for a launch without a scene. The simulator does not run `BGTaskScheduler` like a phone.
 
@@ -50,7 +50,9 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 ### Hermes
 
 Node tests can pass while iOS fails. Use a copy and `sort`, `reverse` or
-`splice` instead of `toSorted`, `toReversed` or `toSpliced`. For time zones,
+`splice` instead of `toSorted`, `toReversed` or `toSpliced`: the lint
+(`no-restricted-properties` in `vite.config.ts`) rejects them in every source
+the iOS bundle can include, the fakes and e2e fixtures too. For time zones,
 use `runtimeZoneId` for the engine and `canonicalZoneId` for display. A valid
 V8 spelling can fail on Hermes. Keep the [Intl compatibility layer](../packages/core/src/time/intl-compat.ts)
 in place for Temporal.
@@ -75,7 +77,7 @@ app can read the mode, not set it.
 
 - **Assistant:** serialize requests on each llama.rn context. Concurrent calls fail with “Context is busy.” `stopCompletion()` signals cancellation, not completion. Strip template and reasoning text before parsing JSON. Measure reused tokens with `tokens_evaluated − prompt_n`, not `cache_n`.
 - **Performance:** recurrent models can reread the whole prompt. The simulator runs llama.rn without Metal. Measure on a phone before drawing conclusions. Use the [bench](../apps/desktop/e2e/bench/README.md).
-- **Apple fallback:** check Apple Intelligence and the system and Siri languages. Call `getModelInfo` with both optional arguments and read `availability`. Join only the text parts of `generateText().content`. Do not send a synthetic warm-up prompt. A timeout does not cancel native generation. Mac and iPhone can give different results.
+- **A model server from the iPhone:** App Transport Security allows plain http only on the local network (`.local` names, IP addresses, unqualified hosts). A server elsewhere needs https, as Settings → Assistant says. The first request to a host on the network asks for Local Network access (`NSLocalNetworkUsageDescription`). The simulator never asks and reaches the Mac at `localhost`.
 
 ## Electron
 

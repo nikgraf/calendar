@@ -1,8 +1,9 @@
 import { EventRecord, Temporal, type BackendClient } from '@calendar/core';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
+import { generalFinder } from './generalFinder.ts';
+import { periodTimes } from './grounding.ts';
 import type { LanguageModel } from './model.ts';
-import { rulesFinder } from './tunedFinder.ts';
 import {
   isFinderPhrase,
   MAX_SLOT_PROPOSALS,
@@ -21,12 +22,15 @@ const at = (date: Temporal.PlainDate, hour: number, minute = 0): number =>
     .toZonedDateTime({ plainTime: new Temporal.PlainTime(hour, minute), timeZone: TZ })
     .toInstant().epochMilliseconds;
 
-// Apple's or a served model with the word rules, as find a time reads without the Assistant's model.
+// A model server's answer, read as find a time reads it: no word rule holds it to the phrase.
 const model = (parse: unknown) =>
-  rulesFinder({
+  generalFinder({
     generateJson: async () => parse,
     status: async () => 'ready',
   } satisfies LanguageModel);
+
+const TOMORROW = { windowEndDate: tomorrow.toString(), windowStartDate: tomorrow.toString() };
+const MORNING = periodTimes('morning');
 
 const backendWith = (events: ReadonlyArray<EventRecord> | Error): BackendClient =>
   ({
@@ -154,10 +158,14 @@ describe('proposeSlots', () => {
   ]);
 
   it('places each gap’s slot at the named time of day and ranks the nearest first, the title along', async () => {
-    const result = await proposeSlots(model({ durationMinutes: 60, title: 'Focus' }), morning, {
-      ...context,
-      phrase: 'find 30 min tomorrow morning',
-    });
+    const result = await proposeSlots(
+      model({ durationMinutes: 30, ...MORNING, title: 'Focus', ...TOMORROW }),
+      morning,
+      {
+        ...context,
+        phrase: 'find 30 min tomorrow morning',
+      },
+    );
     expect(result).toEqual({
       kind: 'proposed',
       slots: [
@@ -170,7 +178,7 @@ describe('proposeSlots', () => {
   });
 
   it('searches for the fallback length when the phrase states none, soonest first without a period', async () => {
-    const result = await proposeSlots(model({ durationMinutes: 240 }), morning, {
+    const result = await proposeSlots(model(TOMORROW), morning, {
       ...context,
       fallbackDurationMinutes: 45,
       phrase: 'find a slot tomorrow',
@@ -187,10 +195,14 @@ describe('proposeSlots', () => {
   });
 
   it('says so when nothing fits', async () => {
-    const result = await proposeSlots(model({ durationMinutes: 60 }), morning, {
-      ...context,
-      phrase: 'find 3 hours tomorrow morning',
-    });
+    const result = await proposeSlots(
+      model({ durationMinutes: 180, ...MORNING, ...TOMORROW }),
+      morning,
+      {
+        ...context,
+        phrase: 'find 3 hours tomorrow morning',
+      },
+    );
     expect(result).toEqual({ kind: 'rejected', reason: NO_SLOT_FITS });
   });
 
@@ -201,7 +213,7 @@ describe('proposeSlots', () => {
 
   it('places a slot in the last minutes of the day', async () => {
     const result = await proposeSlots(
-      model({ durationMinutes: 5, earliestTime: '23:50', latestTime: '23:59' }),
+      model({ durationMinutes: 5, earliestTime: '23:50', latestTime: '23:59', ...TOMORROW }),
       backendWith([]),
       { ...context, phrase: 'find 5 min tomorrow night between 23:50 and 23:59' },
     );
@@ -213,7 +225,7 @@ describe('proposeSlots', () => {
 
   it('turns a failed event read into a reason', async () => {
     const result = await proposeSlots(
-      model({ durationMinutes: 60 }),
+      model({ durationMinutes: 60, ...TOMORROW }),
       backendWith(new Error('db locked')),
       { ...context, phrase: 'find an hour tomorrow' },
     );

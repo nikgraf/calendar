@@ -72,8 +72,12 @@ See [task scenarios](../packages/sync/src/live/tasks.live.ts).
 
 [Scopes](../packages/google/src/oauth/scopes.ts) apply at sign-in. Use **Add
 Google Account** again with the same address for new permissions. A missing
-Tasks or People scope disables that feature for the account. A `403 SERVICE_DISABLED`
-means enable the People API in the project, not that the user denied access.
+Tasks or People scope disables that feature for the account. A People scope
+lost later (a token without it, or a sign-in that unticks it) also drops
+the account's cached contacts, birthdays and People sync tokens. Access
+revoked as a whole makes the account `reauth_required`, which skips sync:
+its cache stays, like its events, until it signs in again or is removed.
+A `403 SERVICE_DISABLED` means enable the People API in the project, not that the user denied access.
 
 - `people/me/connections` uses `contacts.readonly` for names, email and birthdays. Prefer the primary structured date. A missing or zero year means unknown.
 - `otherContacts` needs `contacts.other.readonly` and has no birthday field. Keep one cache row per person and email. Compare lowercase addresses but preserve display case.
@@ -120,6 +124,7 @@ the iOS 27.2 simulator, not an iCloud or Exchange account. See the
 - On iOS, present `EKEventViewController` to let the system send a reply. The simulator verified opening and closing the view, not the reply buttons. Test those on a device with an iCloud invitation.
 - On Mac, use the full `eventIdentifier` in `ical://ekevent/<eventIdentifier>?method=show&options=more`. The external ID only brings Calendar forward. For a series, the link opens the first occurrence.
 - Preserve absolute alarms and alarms after the start. Edit only relative alarms at or before the start. Resolve Google defaults to explicit popups on copy. Apple events cannot store email reminders or Google calendar defaults.
+- A deleted calendar or Reminders list is gone for good: `calendar(withIdentifier:)` returns nil for its identifier on the same store, a fresh store and after `reset()`, and `calendars(for:)` no longer lists it (probed on the iOS 27.2 simulator, a local calendar and a Default-source list). The bridges' create then answers `notFound: calendar <id>` or `notFound: list <id>`; a save into the removed object itself fails with `EKCADErrorDomain 1010` ("Object not found"). iCloud and Exchange stay unverified. Apple's `calendarIdentifier` documentation says a full sync can give a calendar a new identifier, so a missing identifier is worded "can no longer be found", not "deleted".
 
 ## Testing conventions
 
@@ -232,6 +237,8 @@ before the test runner's final error.
 
 The live workflow runs nightly when main changed, manually, and on PRs with
 `google-live`. Remove the label before the next push unless another run is needed.
+Runs wait in line, one at a time. A waiting PR run skips itself if the PR was
+closed, or if the PR is still labelled and has a newer push.
 
 ## CI
 

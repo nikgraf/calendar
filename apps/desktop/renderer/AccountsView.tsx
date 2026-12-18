@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 import { CalendarColorButton } from './CalendarColorButton.tsx';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
+import { LossConfirm } from './ui/LossConfirm.tsx';
 import { TEXT_LINK_CLASS } from './ui/buttonStyles.ts';
 import { Button } from './ui/Button.tsx';
 
@@ -43,13 +44,31 @@ export function AccountsView() {
   const [error, setError] = useState<string | null>(null);
   /** The account whose Remove is waiting for a yes (see removeAccountQuestion). */
   const [confirmingRemove, setConfirmingRemove] = useState<string | null>(null);
+  /**
+   * A removal that would lose items for good (their Apple calendar or list
+   * was deleted), waiting for a yes: the backend's question.
+   */
+  const [losing, setLosing] = useState<{
+    readonly accountId: string;
+    readonly question: string;
+  } | null>(null);
+
+  // Never rejects (askingMutation): what it resolves to is a question, or done.
+  const removeNow = (accountId: string, confirmSourceLoss?: true) => {
+    setLosing(null);
+    void guarded.removeAccount({ accountId, confirmSourceLoss }).then((question) => {
+      if (question !== undefined) {
+        setLosing({ accountId, question });
+      }
+    });
+  };
 
   const remove = (account: Account) => {
     if (removeAccountQuestion(account, pendingOps)) {
       setConfirmingRemove(account.id);
       return;
     }
-    void guarded.removeAccount({ accountId: account.id });
+    removeNow(account.id);
   };
 
   /** `loginHint`: the account being reconnected — Google opens on it. */
@@ -151,10 +170,20 @@ export function AccountsView() {
               onCancel={() => setConfirmingRemove(null)}
               onRemove={() => {
                 setConfirmingRemove(null);
-                void guarded.removeAccount({ accountId: account.id });
+                removeNow(account.id);
               }}
               question={removeAccountQuestion(account, pendingOps)}
             />
+          ) : null}
+          {losing?.accountId === account.id ? (
+            <div className="mt-3">
+              <LossConfirm
+                confirmLabel="Delete and Remove"
+                onCancel={() => setLosing(null)}
+                onConfirm={() => removeNow(account.id, true)}
+                question={losing.question}
+              />
+            </div>
           ) : null}
           <ul className="mt-3 space-y-1">
             {calendars

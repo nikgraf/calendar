@@ -1,6 +1,6 @@
 import { TokenSet } from '@calendar/core/types';
 import { expect, it } from '@effect/vitest';
-import { Clock, Effect, Layer, Schema } from 'effect';
+import { Clock, Deferred, Effect, Fiber, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientResponse, type HttpBody } from 'effect/http';
 import { describe } from 'vite-plus/test';
 import { GoogleOAuthConfig, TokenManager } from './tokenManager.ts';
@@ -14,10 +14,15 @@ interface RecordedRequest {
 const requestBodyText = (body: HttpBody.HttpBody): string =>
   body._tag === 'Uint8Array' ? new TextDecoder().decode(body.body) : '';
 
-/** An HttpClient whose responses come from a queue; records each request. */
+/**
+ * An HttpClient whose responses come from a queue; records each request.
+ * Each answer waits for `beforeAnswer`, which lets a test hold a request
+ * in flight.
+ */
 const stubHttp = (
   responses: Array<{ body: unknown; status?: number }>,
   recorded: Array<RecordedRequest>,
+  beforeAnswer: Effect.Effect<void> = Effect.void,
 ): Layer.Layer<HttpClient.HttpClient> =>
   Layer.succeed(
     HttpClient.HttpClient,
@@ -27,6 +32,7 @@ const stubHttp = (
           form: new URLSearchParams(requestBodyText(request.body)),
           url: request.url,
         });
+        yield* beforeAnswer;
         const next = responses.shift() ?? { body: {}, status: 500 };
         const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
           next.body,
@@ -50,12 +56,38 @@ const configLayer = GoogleOAuthConfig.layer({
 const managerLayer = (
   responses: Array<{ body: unknown; status?: number }>,
   recorded: Array<RecordedRequest> = [],
+  beforeAnswer?: Effect.Effect<void>,
 ): Layer.Layer<TokenManager | TokenStore> =>
   TokenManager.layer.pipe(
     Layer.provideMerge(TokenStore.layerMemory),
-    Layer.provide(stubHttp(responses, recorded)),
+    Layer.provide(stubHttp(responses, recorded, beforeAnswer)),
     Layer.provide(configLayer),
   );
+
+/** The memory store, whose next `get` waits for `resume` once `paused` is set. */
+const pausingStoreLayer = (
+  paused: Deferred.Deferred<void>,
+  resume: Deferred.Deferred<void>,
+): Layer.Layer<TokenStore> =>
+  Layer.effect(TokenStore)(
+    Effect.gen(function* () {
+      const memory = yield* TokenStore;
+      let armed = false;
+      return {
+        ...memory,
+        get: (accountId: string) =>
+          Effect.gen(function* () {
+            const tokens = yield* memory.get(accountId);
+            if (!armed) {
+              armed = true;
+              yield* Deferred.succeed(paused, undefined);
+              yield* Deferred.await(resume);
+            }
+            return tokens;
+          }),
+      };
+    }),
+  ).pipe(Layer.provide(TokenStore.layerMemory));
 
 const storedTokens = (expiresAt: number): TokenSet =>
   TokenSet.make({
@@ -174,6 +206,118 @@ describe('TokenManager', () => {
       const error = yield* manager.getAccessToken('acc-1').pipe(Effect.flip);
       expect(error._tag).toBe('ReauthRequiredError');
     }).pipe(Effect.provide(managerLayer([{ body: { error: 'invalid_grant' }, status: 400 }]))),
+  );
+
+  it.effect('a refresh in flight when the tokens are removed does not restore them', () =>
+    Effect.gen(function* () {
+      const requested = yield* Deferred.make<void>();
+      const answer = yield* Deferred.make<void>();
+      const beforeAnswer = Effect.andThen(
+        Deferred.succeed(requested, undefined),
+        Deferred.await(answer),
+      );
+      yield* Effect.gen(function* () {
+        const manager = yield* TokenManager;
+        const store = yield* TokenStore;
+        yield* store.set('acc-1', storedTokens(0));
+
+        const refreshing = yield* Effect.forkChild(manager.getAccessToken('acc-1'));
+        yield* Deferred.await(requested);
+        // The account is removed while Google is still answering.
+        const removing = yield* Effect.forkChild(manager.removeTokens('acc-1'), {
+          startImmediately: true,
+        });
+        yield* Deferred.succeed(answer, undefined);
+        yield* Fiber.join(refreshing);
+        yield* Fiber.join(removing);
+
+        expect(yield* store.get('acc-1')).toBeNull();
+        const error = yield* manager.getAccessToken('acc-1').pipe(Effect.flip);
+        expect(error._tag).toBe('ReauthRequiredError');
+      }).pipe(
+        Effect.provide(
+          managerLayer(
+            [{ body: { access_token: 'new-access', expires_in: 3600 } }],
+            [],
+            beforeAnswer,
+          ),
+        ),
+      );
+    }),
+  );
+
+  it.effect('a refresh in flight when a sign-in stores new tokens does not replace them', () =>
+    Effect.gen(function* () {
+      const requested = yield* Deferred.make<void>();
+      const answer = yield* Deferred.make<void>();
+      const beforeAnswer = Effect.andThen(
+        Deferred.succeed(requested, undefined),
+        Deferred.await(answer),
+      );
+      yield* Effect.gen(function* () {
+        const manager = yield* TokenManager;
+        const store = yield* TokenStore;
+        yield* store.set('acc-1', storedTokens(0));
+
+        const refreshing = yield* Effect.forkChild(manager.getAccessToken('acc-1'));
+        yield* Deferred.await(requested);
+        // Signed in again (a new scope) while Google is still answering.
+        const signedIn = TokenSet.make({
+          accessToken: 'signed-in-access',
+          expiresAt: Number.MAX_SAFE_INTEGER,
+          refreshToken: 'refresh-2',
+          scopes: ['calendar', 'tasks'],
+        });
+        const storing = yield* Effect.forkChild(manager.storeTokens('acc-1', signedIn), {
+          startImmediately: true,
+        });
+        yield* Deferred.succeed(answer, undefined);
+        yield* Fiber.join(refreshing);
+        yield* Fiber.join(storing);
+
+        expect(yield* store.get('acc-1')).toEqual(signedIn);
+      }).pipe(
+        Effect.provide(
+          managerLayer(
+            [{ body: { access_token: 'new-access', expires_in: 3600 } }],
+            [],
+            beforeAnswer,
+          ),
+        ),
+      );
+    }),
+  );
+
+  it.effect('an invalidation racing the removal does not restore the tokens', () =>
+    Effect.gen(function* () {
+      const paused = yield* Deferred.make<void>();
+      const resume = yield* Deferred.make<void>();
+      yield* Effect.gen(function* () {
+        const manager = yield* TokenManager;
+        const store = yield* TokenStore;
+        yield* store.set('acc-1', storedTokens(Number.MAX_SAFE_INTEGER));
+
+        // The invalidation has read the tokens but not yet written them back.
+        const invalidating = yield* Effect.forkChild(manager.invalidateAccessToken('acc-1'));
+        yield* Deferred.await(paused);
+        const removing = yield* Effect.forkChild(manager.removeTokens('acc-1'), {
+          startImmediately: true,
+        });
+        yield* Deferred.succeed(resume, undefined);
+        yield* Fiber.join(invalidating);
+        yield* Fiber.join(removing);
+
+        expect(yield* store.get('acc-1')).toBeNull();
+      }).pipe(
+        Effect.provide(
+          TokenManager.layer.pipe(
+            Layer.provideMerge(pausingStoreLayer(paused, resume)),
+            Layer.provide(stubHttp([], [])),
+            Layer.provide(configLayer),
+          ),
+        ),
+      );
+    }),
   );
 
   it.effect('fails with ReauthRequiredError when no tokens are stored', () =>

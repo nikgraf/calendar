@@ -15,6 +15,8 @@ const stubTokenManager: TokenManagerShape = {
   exchangeCode: () => Effect.die('not used'),
   getAccessToken: () => Effect.succeed('access-token'),
   invalidateAccessToken: () => Effect.void,
+  removeTokens: () => Effect.void,
+  storeTokens: () => Effect.void,
 };
 
 const clientLayer = (

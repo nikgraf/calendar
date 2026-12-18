@@ -114,35 +114,43 @@ on `main` with the latest finished main-channel build, not the version on a
 particular phone. A labelled PR build can change that baseline.
 
 - **Match:** publish an over-the-air update. One launch downloads it and the next cold start runs it. Launch never waits for the check.
-- **Mismatch, missing result or manual run:** request a native EAS build and submit to TestFlight. Ask Nik before pushing a fingerprint change. Cloud builds use a limited quota.
+- **Mismatch, no finished build, failed lookup or manual run:** request a native EAS build and submit to TestFlight. Ask Nik before pushing a fingerprint change. Cloud builds use a limited quota.
+- **Fingerprint that can't be trusted:** stop with an error. Nothing is built or published until it is fixed.
 - **PR push:** publish to `--channel pr-<number>`. Publishing only a branch does not create a channel. Cleanup leaves channels with builds alone.
 
 Native dependencies, plugins, icons, `Info.plist`, Swift bridges and even iOS
 package scripts can change the fingerprint. App version and `eas.json` alone
-do not. Rebuild manually after a profile-only change if needed. Compare
-`.sources` from the command below on both revisions with the **same variant**.
-Keep [extra Swift sources](../apps/ios/fingerprint.config.cjs): hashing symlinks
+do not. Rebuild manually after a profile-only change if needed. Keep [extra Swift sources](../apps/ios/fingerprint.config.cjs): hashing symlinks
 alone misses bridge changes.
+
+Before a push, run `node apps/ios/e2e/ci/fingerprint-diff.ts origin/main` from
+the repo root. It compares your branch with its merge base for both variants
+and names the sources that changed. After a rebase that moved `pnpm-lock.yaml`,
+run `pnpm install` first.
+
+Get the hash from [fingerprint.ts](../apps/ios/e2e/ci/fingerprint.ts), not from
+Expo's `fingerprint:generate`. When autolinking or the app config fails to load,
+Expo prints a different hash and still exits 0. The script
+[checks the sources](../apps/ios/e2e/ci/nativeFingerprint.ts) and fails instead.
 
 ### Simulator dev client
 
-Use an Apple Silicon Mac, Xcode 27, `jq` and one booted iOS simulator. From
-the repo root, reuse the matching EAS build before requesting a new one:
+Use an Apple Silicon Mac, Xcode 27 and `jq`. Sign in once with
+`pnpm exec eas login` in `apps/ios`, or set `EXPO_TOKEN`. Then, from the repo
+root:
 
 ```sh
-cd apps/ios
-pnpm exec eas login
-FP=$(APP_VARIANT=development npx expo-updates fingerprint:generate --platform ios | jq -er .hash)
-bash e2e/ci/fetch-eas-build.sh "$FP" development-simulator build/devclient --wait-only
-xcrun simctl install booted build/devclient/Solunivo.app
-pnpm start
+pnpm ios:devclient
+pnpm --filter @calendar/ios start
 ```
 
-Skip login if already signed in or using `EXPO_TOKEN`. `--wait-only` never
-orders a build. If none exists, build locally or, with approval, run
-`pnpm exec eas build --platform ios --profile development-simulator` and repeat
-the fetch and install. Run `pnpm --filter @calendar/ios check:devclient` from
-the repo root to check the installed version.
+[install-devclient.sh](../apps/ios/e2e/ci/install-devclient.sh) finds the EAS
+build that matches your working tree, downloads it and installs it. It keeps the
+app's data. It uses `SIMULATOR_UDID`, the booted simulator or the iPhone CI uses,
+which it boots. It never orders a build. If none matches, build locally or, with
+approval, run `pnpm exec eas build --platform ios --profile development-simulator`
+in `apps/ios` and start again. Run `pnpm --filter @calendar/ios check:devclient`
+to check the installed version.
 
 CI uses `e2e-simulator` for [fixture tests](google-sync-and-testing.md#ios-e2e).
 That release build embeds JavaScript and ignores Metro. The live Google job

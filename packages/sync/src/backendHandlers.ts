@@ -35,7 +35,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { GeoClient } from '@calendar/geo';
-import { TokenStore } from '@calendar/google';
+import { GoogleCalendarClient, TokenManager, TokenStore } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -73,7 +73,7 @@ import { SyncEngine } from './engine.ts';
 import { clearPendingVisibility } from './importedVisibility.ts';
 import { locationHandlers } from './locationHandlers.ts';
 import { ownVersion } from './heldEvents.ts';
-import { EventMutations } from './mutations.ts';
+import { type ConfirmSourceLossError, EventMutations } from './mutations.ts';
 import { PlatformSettings } from './platformSettings.ts';
 import { searchCalendar } from './search.ts';
 import { SearchIndex } from './searchIndex.ts';
@@ -112,6 +112,8 @@ export type CommonBackendServices =
   | EventMutations
   | EventRepo
   | GeoClient
+  // The calendar list's client, for a calendar an agent asks for (createCalendar).
+  | GoogleCalendarClient
   | LocationGeoRepo
   | NotificationSink
   | PendingOpRepo
@@ -121,7 +123,17 @@ export type CommonBackendServices =
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
+  | TokenManager
+  // Read only, for the scopes a new calendar needs (createCalendar). Token
+  // writes go through the TokenManager.
   | TokenStore;
+
+/**
+ * The question goes to the client as it is to be shown: the RPC boundary
+ * would otherwise put the error's name in front of it.
+ */
+const askFirst = (error: ConfirmSourceLossError) =>
+  Effect.fail(BackendError.make({ message: error.message, tag: error._tag }));
 
 /**
  * The platform-independent AppBackend handlers. Platforms add `addAccount`
@@ -287,10 +299,12 @@ export const commonBackendHandlers = {
 
   dictationVocabulary: () => loadDictationVocabulary,
 
-  discardPendingOp: ({ opId }) =>
+  discardPendingOp: ({ confirmSourceLoss, opId }) =>
     Effect.gen(function* () {
       const mutations = yield* EventMutations;
-      yield* mutations.discardPendingOp(opId);
+      yield* mutations
+        .discardPendingOp(opId, { confirmSourceLoss })
+        .pipe(Effect.catchTag('ConfirmSourceLossError', askFirst));
     }),
 
   exportSettings: () => buildSettingsDocument,
@@ -553,17 +567,22 @@ export const commonBackendHandlers = {
       return yield* mutations.previewTaskToEvent(params);
     }),
 
-  removeAccount: ({ accountId }) =>
+  removeAccount: ({ accountId, confirmSourceLoss }) =>
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
       const account = (yield* accountRepo.list).find((candidate) => candidate.id === accountId);
+      // Its queued ops go with it: the sources of its queued copies stay.
+      // First: an Apple source EventKit will not take back keeps the
+      // account as it was, signed in, its copy still queued.
+      // One whose calendar or list is gone asks first (ConfirmSourceLossError).
+      yield* (yield* EventMutations)
+        .releaseAccountCopies(accountId, { confirmSourceLoss })
+        .pipe(Effect.catchTag('ConfirmSourceLossError', askFirst));
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
-        const tokenStore = yield* TokenStore;
-        yield* tokenStore.remove(accountId);
+        // Through the manager: a refresh in flight would restore them.
+        yield* (yield* TokenManager).removeTokens(accountId);
       }
-      // Its queued ops go with it: the sources of its queued copies stay.
-      yield* (yield* EventMutations).releaseAccountCopies(accountId);
       yield* accountRepo.remove(accountId);
       if (account) {
         // Preferences an import parked for it would otherwise keep the

@@ -19,7 +19,7 @@ a PR on a phone) are in [PROBES.md](PROBES.md).
 cd apps/ios
 UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][]] | .[0].udid // empty')
 APP=com.solunivo.app.dev   # every e2e and dev build is the dev variant
-FP=$(APP_VARIANT=development npx expo-updates fingerprint:generate --platform ios | jq -r .hash)
+FP=$(APP_VARIANT=development node e2e/ci/fingerprint.ts)
 SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
 ```
 
@@ -55,7 +55,9 @@ SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
 | `development-simulator` | the dev client, loads JS from Metro                                       | console logs, quick reloads, probes, the live suite, website shots |
 
 EAS builds both per native fingerprint. A branch with no native change
-shares main's fingerprint, so once CI ran on main a finished build exists:
+shares main's fingerprint, so once CI ran on main a finished build exists.
+`pnpm ios:devclient` (repo root) fetches the dev client for the working
+tree and installs it in one step, keeping the app's data. By hand:
 
 ```sh
 bash e2e/ci/fetch-eas-build.sh "$FP" e2e-simulator build/e2e-app --wait-only

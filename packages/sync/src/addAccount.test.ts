@@ -1,6 +1,6 @@
 import { TokenSet } from '@calendar/core';
 import { AccountRepo, reposLayer, runMigrations } from '@calendar/db';
-import { TokenStore } from '@calendar/google';
+import { TokenManager } from '@calendar/google';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
@@ -24,13 +24,16 @@ describe('finishAddAccount', () => {
     'a new account asks for a pass; a reconnect asks for one that sends what backed off',
     () => {
       const asked: Array<string> = [];
+      const stored: Array<string> = [];
       const layer = Layer.mergeAll(
         reposLayer.pipe(
           Layer.provideMerge(Layer.effectDiscard(runMigrations)),
           Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
           Layer.provideMerge(reactivityLayer),
         ),
-        TokenStore.layerMemory,
+        Layer.mock(TokenManager, {
+          storeTokens: (accountId) => Effect.sync(() => void stored.push(accountId)),
+        }),
         Layer.mock(SyncEngine, {
           requestSync: Effect.sync(() => void asked.push('requestSync')),
           requestSyncNow: Effect.sync(() => void asked.push('requestSyncNow')),
@@ -45,6 +48,8 @@ describe('finishAddAccount', () => {
         expect(again.id).toBe(added.id);
         expect((yield* (yield* AccountRepo).list).length).toBe(1);
         expect(asked).toEqual(['requestSync', 'requestSyncNow']);
+        // Through the manager, which waits for a refresh in flight.
+        expect(stored).toEqual([added.id, added.id]);
       }).pipe(Effect.provide(layer));
     },
   );

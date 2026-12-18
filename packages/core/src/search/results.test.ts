@@ -6,6 +6,7 @@ import {
   buildSearchResults,
   type EventSearchGroup,
   SEARCH_WINDOW_YEARS,
+  searchResultsExpireAt,
   searchWindow,
 } from './results.ts';
 
@@ -329,5 +330,54 @@ describe('best matches', () => {
     });
     expect(unscored.best).toEqual([]);
     expect(unscored.upcoming.total + unscored.past.total).toBe(6);
+  });
+});
+
+describe('searchResultsExpireAt', () => {
+  it('is when the first listed event not over yet is over, a running one included', () => {
+    const results = buildSearchResults({
+      events: [
+        event('later', at('2026-10-25T09:00')),
+        event('running', at('2026-10-24T17:30'), { endUtc: at('2026-10-24T19:00') }),
+        event('past', at('2026-10-23T09:00')),
+      ],
+      nowMs: now,
+      tasks: [],
+      timeZone: VIENNA,
+    });
+    expect(searchResultsExpireAt(results, now, VIENNA)).toBe(at('2026-10-24T19:00'));
+    // Read after the running one ended on its way: the moment is already gone, to look again at once.
+    const later = at('2026-10-24T19:00') + 1;
+    expect(searchResultsExpireAt(results, later, VIENNA)).toBe(at('2026-10-24T19:00'));
+  });
+
+  it('ends an all-day event with its last day in the zone, not at midnight UTC', () => {
+    const results = buildSearchResults({
+      events: [allDay('holiday', '2026-10-24', '2026-10-25')],
+      nowMs: now,
+      tasks: [],
+      timeZone: NEW_YORK,
+    });
+    expect(searchResultsExpireAt(results, now, NEW_YORK)).toBe(at('2026-10-25T00:00', NEW_YORK));
+  });
+
+  it('counts the best matches too, and nothing when only past events are listed', () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      event(`past-${String(index)}`, at('2026-10-20T09:00') + index * HOUR),
+    );
+    const soon = event('soon', at('2026-10-24T20:00'));
+    const results = buildSearchResults({
+      events: [...many, soon],
+      eventScore: (entry) => (entry.id === 'soon' ? 2 : 1),
+      nowMs: now,
+      tasks: [],
+      timeZone: VIENNA,
+    });
+    expect(results.best.map((entry) => (entry.kind === 'event' ? entry.hit.event.id : ''))).toEqual(
+      ['soon'],
+    );
+    expect(searchResultsExpireAt(results, now, VIENNA)).toBe(at('2026-10-24T21:00'));
+    const pastOnly = buildSearchResults({ events: many, nowMs: now, tasks: [], timeZone: VIENNA });
+    expect(searchResultsExpireAt(pastOnly, now, VIENNA)).toBeUndefined();
   });
 });

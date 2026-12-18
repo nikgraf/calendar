@@ -193,7 +193,7 @@ export const useQuickAddModel = ({
         setPhrase('');
       }
     } catch {
-      setError('On-device model unavailable.');
+      setError('The Assistant’s model is not available.');
     } finally {
       setSending(null);
     }
@@ -385,7 +385,7 @@ export const useQuickAddModel = ({
       }
     } catch {
       if (!own.dropped) {
-        setError('On-device model unavailable.');
+        setError('The Assistant’s model is not available.');
       }
     } finally {
       if (!own.dropped) {

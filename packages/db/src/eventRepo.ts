@@ -7,7 +7,7 @@ import type { SqlError } from 'effect/sql/SqlError';
 import { EVENTS_KEY, eventsKey } from './keys.ts';
 import { eventFromRow, eventToRow, EventRow, CountRow } from './rows.ts';
 import { rowsOf } from './sqlRows.ts';
-import { accountGuard } from './repoShared.ts';
+import { accountGuard, wroteRows } from './repoShared.ts';
 
 export interface EventWindow {
   /** Recurring masters possibly intersecting the range. */
@@ -71,7 +71,7 @@ export interface EventRepoShape {
     calendarId: string,
     eventId: string,
   ) => Effect.Effect<void, SqlError>;
-  /** Deletes synced rows of a calendar not touched at/after syncedAt. */
+  /** Deletes synced rows of a calendar not touched at/after syncedAt; tells only when one went. */
   readonly deleteStale: (
     accountId: string,
     calendarId: string,
@@ -266,12 +266,12 @@ const makeEventRepo: Effect.Effect<EventRepoShape, never, Reactivity | SqlClient
           ),
         ),
       deleteStale: (accountId, calendarId, syncedAt) =>
-        reactivity.mutation(
+        reactivity.changes(
           [EVENTS_KEY, eventsKey(calendarId)],
-          Effect.asVoid(
+          wroteRows(
             sql`DELETE FROM events WHERE account_id = ${accountId}
               AND calendar_id = ${calendarId} AND sync_status = 'synced'
-              AND synced_at < ${syncedAt}`,
+              AND synced_at < ${syncedAt} RETURNING 1`,
           ),
         ),
       getById: (accountId, calendarId, eventId) =>

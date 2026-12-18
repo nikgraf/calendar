@@ -335,10 +335,11 @@ export const startAgentHost = (backend: BackendHost) => {
     agentsState: () => attempt(state),
     agentsUpdate: ({ changes, id }) =>
       attempt(async () => {
-        const { name, policy } = changes;
+        const { base, name, policy } = changes;
         return (
           (await run(
             updateAgent(text(id, 'id'), {
+              ...(base === undefined ? {} : { base }),
               ...(name === undefined ? {} : { name: text(name, 'name') }),
               ...(policy === undefined ? {} : { policy }),
             }),

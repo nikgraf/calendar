@@ -66,8 +66,7 @@ was written; re-verify before starting one.
       (v6 108). Capture on v7 finds 302 of the bench's 310 events (v6
       213), a schedule's 186 of 190, but reads 52 of 93 texts right in
       every part (v6 56): a booking's or a chat's title, place or times
-      slip, and a title's plain `"` copied unescaped breaks an answer
-      (two held-back pieces in every adapter of the run). Capture's
+      slip. Capture's
       iPhone time on a long text is not measured on a device.
       The hour without a part of the day is the teacher's: it wavers
       where both hours are plausible ("Zug nach Linz am Freitag um
@@ -198,13 +197,9 @@ was written; re-verify before starting one.
       `docs/decisions.md` → AI) — a copy made from an answer takes no
       guests; deleting or completing what an answer found is a tap on
       its row, not words.
-- [ ] Served-model follow-ups (shipped in #184, #405 and #408,
-      `docs/decisions.md` → AI) — a served model now answers only find
-      a time until the Assistant's model is here (capture moved to that
-      model in #421). Then: removing Apple's model and the served one
-      altogether once find a time no longer needs them; until then, the
-      model's own context from Ollama's `/api/show` instead of the fixed
-      `num_ctx`.
+- [ ] Model server follow-ups (`docs/decisions.md` → AI, "Own model
+      or a model server") — the model's own
+      context from Ollama's `/api/show` instead of the fixed `num_ctx`.
 - [ ] Day briefing (iOS-first) — a short generated summary of the day
       (its scope: the morning, evening and week notes under Later); a
       widget or Live Activity candidate once it earns its place.
@@ -220,9 +215,7 @@ was written; re-verify before starting one.
 - [ ] Search follow-ups (the text index and tokens shipped in #407,
       `docs/decisions.md`) — measure on a phone with a large calendar: the
       index is built on the JS thread on iOS, on the first search after
-      every change, and each word scans the whole vocabulary. A list left
-      open moves an event from Upcoming to Past only when the next change
-      re-runs the search.
+      every change, and each word scans the whole vocabulary.
 - [ ] Reminders follow-ups — subtasks/flags/tags; location alarms shown
       and set in the form (the Tier 0 fix only keeps them through a
       write); multiple editable alarms in the form (`alarms` is `number[]`
