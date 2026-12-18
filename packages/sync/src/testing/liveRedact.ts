@@ -22,6 +22,7 @@ const TOKEN_PATTERNS: ReadonlyArray<RegExp> = [/ya29\.[\w.-]+/g, /1(?:\/|\\\/){2
 /** Shorter values are too likely to occur by accident to replace blindly. */
 const MIN_SECRET_LENGTH = 8;
 
+// A fresh array, sorted in place: Hermes has no toSorted.
 const variants = (secrets: ReadonlyArray<string>): ReadonlyArray<string> =>
   [
     ...new Set(
@@ -29,7 +30,7 @@ const variants = (secrets: ReadonlyArray<string>): ReadonlyArray<string> =>
         secret.length >= MIN_SECRET_LENGTH ? [secret, secret.replaceAll('/', String.raw`\/`)] : [],
       ),
     ),
-  ].toSorted((a, b) => b.length - a.length);
+  ].sort((a, b) => b.length - a.length);
 
 /** `text` with every known secret and credential-shaped string replaced. */
 export const redactSecrets = (

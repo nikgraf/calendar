@@ -447,15 +447,17 @@ export default defineConfig({
         },
       },
       {
-        // The source the iOS bundle is built from (`hermesLacks`, above).
-        // Tests, the fakes under `testing/`, the live suite and the e2e
-        // flows never run on Hermes, nor do the desktop and the website.
+        // The source the iOS bundle can be built from (`hermesLacks`,
+        // above), the fakes under `testing/` and the e2e fixtures included:
+        // the iOS backend imports them for its fixture and live wiring. Only
+        // what runs under Node alone is left out: tests, the live suite and
+        // the iOS e2e's CI scripts. Nor do the desktop and the website run
+        // on Hermes.
         excludeFiles: [
           '**/*.test.{ts,tsx}',
           '**/*.live.ts',
-          '**/testing/**',
-          '**/live/**',
-          '**/e2e/**',
+          'packages/sync/src/live/**',
+          'apps/ios/e2e/ci/**',
         ],
         files: ['packages/*/src/**/*.{ts,tsx}', 'apps/ios/**/*.{ts,tsx}'],
         rules: {
