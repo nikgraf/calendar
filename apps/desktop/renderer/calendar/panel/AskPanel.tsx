@@ -24,7 +24,7 @@ import { LessonBanner } from '../../onboarding/LessonBanner.tsx';
 import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
 import { IconButton } from '../../ui/IconButton.tsx';
 import { ArrowUpIcon, ChevronLeftIcon, SpinnerIcon, XIcon } from '../../ui/icons.tsx';
-import { AssistantModelNotice } from '../assistant/AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from '../assistant/AssistantModelNotice.tsx';
 import { MicButton } from '../assistant/MicButton.tsx';
 import { EventResultRow, ROW_CLASS, TaskResultRow } from './SearchRows.tsx';
 
@@ -409,6 +409,7 @@ export function AskPanel({
         ) : (
           <AssistantModelNotice assistant={assistant} />
         )}
+        <ServerStandInNote assistant={assistant} className="pt-1" />
         {noSound || quick.error ? (
           <p className="relative z-1 pt-1 text-xs text-danger" role="status">
             {noSound ? NO_SOUND_LINE : quick.error}

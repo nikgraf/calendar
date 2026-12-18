@@ -273,6 +273,40 @@ const oxlint: OxlintConfig = {
   rules: Object.fromEntries(oxlintBeyondNkzw.map((rule) => [rule, 'error' as const])),
 };
 
+// Hermes, the iPhone's JavaScript engine, has none of the array methods
+// that return a changed copy: a call is "undefined is not a function"
+// there, while Node's unit tests and the desktop pass. Three of them in
+// the queue's own code failed every save on the iPhone (#374), and only
+// its e2e said so. The fourth, `with`, is left out: the name is too
+// common to restrict on its own.
+const hermesLacks = Object.entries({
+  toReversed: 'reverse',
+  toSorted: 'sort',
+  toSpliced: 'splice',
+}).map(([property, inPlace]) => ({
+  message: `Hermes, the iPhone's JavaScript engine, has no ${property} (#374): ${inPlace} a copy, \`const copy = [...list]; copy.${inPlace}(…)\`.`,
+  property,
+}));
+
+// One migration runner for both apps, `runMigrations`
+// (packages/db/src/migrate.ts). It refuses a database that holds a
+// migration this build does not know (a downgrade, another branch's
+// build), where Effect's Migrator runs the ids above the latest and goes
+// on. And Metro rejects the non-literal `import()` in Effect's
+// `MigratorFileSystem`, which the Node SQLite package's `SqliteMigrator`
+// re-exports.
+const RUN_MIGRATIONS =
+  'Migrate with runMigrations (packages/db/src/migrate.ts): it refuses a database with a migration this build does not know, and Metro cannot bundle Effect’s file-system loader.';
+const migratorImports = [
+  { importNames: ['Migrator'], message: RUN_MIGRATIONS, name: 'effect/sql' },
+  { message: RUN_MIGRATIONS, name: 'effect/sql/Migrator' },
+  { message: RUN_MIGRATIONS, name: 'effect/sql/MigratorFileSystem' },
+  ...['@effect/sql-sqlite-node', '@effect/sql-sqlite-react-native'].flatMap((name) => [
+    { importNames: ['SqliteMigrator'], message: RUN_MIGRATIONS, name },
+    { message: RUN_MIGRATIONS, name: `${name}/SqliteMigrator` },
+  ]),
+];
+
 export default defineConfig({
   fmt: {
     ignorePatterns: [
@@ -423,6 +457,24 @@ export default defineConfig({
           'effecttsgo/yield-in-call-argument': 'off',
         },
       },
+      {
+        // The source the iOS bundle can be built from (`hermesLacks`,
+        // above), the fakes under `testing/` and the e2e fixtures included:
+        // the iOS backend imports them for its fixture and live wiring. Only
+        // what runs under Node alone is left out: tests, the live suite and
+        // the iOS e2e's CI scripts. Nor do the desktop and the website run
+        // on Hermes.
+        excludeFiles: [
+          '**/*.test.{ts,tsx}',
+          '**/*.live.ts',
+          'packages/sync/src/live/**',
+          'apps/ios/e2e/ci/**',
+        ],
+        files: ['packages/*/src/**/*.{ts,tsx}', 'apps/ios/**/*.{ts,tsx}'],
+        rules: {
+          'no-restricted-properties': ['error', ...hermesLacks],
+        },
+      },
     ],
     rules: {
       // A function's cyclomatic complexity stops at 40, with no exceptions:
@@ -438,6 +490,8 @@ export default defineConfig({
         'error',
         { controlComponents: ['ReminderTimeInput'], depth: 3 },
       ],
+      // `migratorImports`, above.
+      'no-restricted-imports': ['error', { paths: migratorImports }],
       // @nkzw's options, with unused arguments checked too: a parameter
       // nobody reads (a prop the caller passes for nothing) is flagged
       // unless a later one is used or its name starts with `_`.

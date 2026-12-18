@@ -1,4 +1,4 @@
-import type { CaptureState } from '@calendar/app-state';
+import { type CaptureState, serverAnswers } from '@calendar/app-state';
 import { useAssistant } from '../ai/assistantModel.ts';
 import { Dialog } from '../Dialog.tsx';
 import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
@@ -30,7 +30,7 @@ function ModelNotice({ onClose }: { readonly onClose: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-ink-secondary" data-testid="capture-model-lead">
-        {leadOf(assistant.kind === 'served', ready)}
+        {leadOf(serverAnswers(assistant), ready)}
       </p>
       {ready ? null : <AssistantModelNotice assistant={assistant} />}
       <div className="flex justify-end">

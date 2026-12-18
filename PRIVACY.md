@@ -59,7 +59,10 @@ your time zone:
 
 If you choose a remote server, this information leaves your device. An API key
 stays encrypted on the device (the Keychain on iPhone) and goes only to that
-server. Dictation and text recognition never use it.
+server. Dictation and text recognition never use it. While the server cannot
+answer and the Assistant's own model is on the device, the own model answers
+instead, on the device, and what you say, type or share is not sent to the
+server.
 
 ### Optional session history
 

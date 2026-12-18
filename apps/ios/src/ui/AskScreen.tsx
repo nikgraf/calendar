@@ -32,7 +32,7 @@ import { useAssistant } from '../assistantRuntime.ts';
 import { backendClient } from '../backend.ts';
 import { speech } from '../speech.ts';
 import { AssistantBar } from './assistant/AssistantBar.tsx';
-import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from './assistant/AssistantModelNotice.tsx';
 import { useEditorHost } from './EditorHost.tsx';
 import { handToSearch } from './searchHandoff.ts';
 import { LessonBanner } from './lesson/LessonBanner.tsx';
@@ -305,6 +305,7 @@ export function AskScreen() {
           </View>
         )}
       </ScrollView>
+      <ServerStandInNote assistant={assistant} style={styles.standIn} />
       {assistant.status === null || ready ? (
         <AssistantBar
           hasDrafts={false}
@@ -469,6 +470,11 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.text,
       fontSize: 16,
       paddingBottom: 4,
+    },
+    // Over the bar, the width of its field.
+    standIn: {
+      paddingBottom: 6,
+      paddingHorizontal: 16,
     },
     turn: {
       gap: 8,

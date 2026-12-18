@@ -35,8 +35,8 @@ solunivo search --args '{"query":"lunch"}'
 Pass `--flag value` pairs or `--args '<json>'`. Unknown fields fail validation.
 `solunivo mcp` serves the same tools over standard input and output.
 
-- List calendars, lists and dated items. Use `search` to include undated tasks. Check availability with `get_free_busy` or `find_free_slots`.
-- Create, update or delete events and tasks. `dueDate: null` clears a task's due date. `respond_to_event` replies to a Google invitation for the whole series.
+- List calendars, lists and dated items. `list_tasks` with `includeUndated` adds the open tasks with no due date. Check availability with `get_free_busy` or `find_free_slots`.
+- Create, update or delete events and tasks. `create_task` without `dueDate` makes a task with no due date, and `dueDate: null` clears one. `respond_to_event` replies to a Google invitation for the whole series.
 - Ask for a new calendar with `create_calendar`, for events that belong together, such as a conference or a trip. See [Creating a calendar](#creating-a-calendar).
 - Use the returned `ref` unchanged. For recurring events choose `instance`, `following` or `series`. Timed events use ISO `start` and `end`. All-day `endDate` is **inclusive** at this boundary and exclusive in storage.
 - Agents cannot move or convert items, rename or delete calendars, manage accounts or settings, resolve conflicts or edit the sync queue.
@@ -69,6 +69,14 @@ and exceptions EventKit returns within 400 days on either side of its slot.
 **Availability:** Skip all-day, cancelled, declined and transparent Google
 events. Apple events marked free still block time because the bridge does not
 read that field.
+
+**Unreadable Apple calendars:** `list_events`, `get_free_busy` and
+`find_free_slots` ask EventKit only when they cover an Apple calendar, and
+then strictly (`loadEventsInRangeOrFail`). Lost Calendars access or a helper
+that does not answer fails the call and names those calendars, so an empty
+read never passes for a free day. The agent can leave them out with
+`calendars`. A Google account waiting for sign-in still answers from its
+stored rows, as the app's views do.
 
 ### Search
 

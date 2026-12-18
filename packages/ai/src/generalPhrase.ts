@@ -111,15 +111,19 @@ const containerConventions = ({ calendars, lists }: TunedContainers): ReadonlyAr
  * The product's conventions, as a person would be told them. A first
  * phrase said while the calendar shows another day lands there when the
  * words name none (`fallbackDate`); on today, the line is as the teacher
- * was asked it.
+ * was asked it. A to-do without a due day (`undated`) is not told what no
+ * day said means: it means no day.
  */
 const conventions = (
   referenceDate: string,
   timeZone: string,
-  fallbackDate?: string,
+  {
+    fallbackDate,
+    undated = false,
+  }: { readonly fallbackDate?: string | undefined; readonly undated?: boolean } = {},
 ): ReadonlyArray<string> => [
   'Conventions:',
-  `- date: YYYY-MM-DD. Today is ${referenceDate} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}. No day said means ${fallbackDate === undefined || fallbackDate === referenceDate ? 'today' : fallbackDate}.`,
+  `- date: YYYY-MM-DD. Today is ${referenceDate} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}.${undated ? '' : ` No day said means ${fallbackDate === undefined || fallbackDate === referenceDate ? 'today' : fallbackDate}.`}`,
   '- startTime and endTime: 24-hour HH:MM. Give a startTime for a clock time the words state. An hour said without am or pm takes the reading that fits the event (dinner at 8 is 20:00).',
   '- A meal or a part of the day said without a clock time takes its usual start, and timeAssumed is true: breakfast 08:00, brunch 11:00, lunch 12:30, dinner 19:00, morning 09:00, afternoon 14:00, evening or tonight 18:00, night 20:00.',
   '- No clock time and no meal or part of the day: leave startTime and endTime out. The event is all day.',
@@ -156,7 +160,7 @@ export const buildGeneralPhrasePrompt = ({
   [
     'Someone typed or dictated one phrase to add something to their calendar. Read it as they',
     'meant it and return the event or to-do as JSON.',
-    ...conventions(referenceDate, timeZone, fallbackDate),
+    ...conventions(referenceDate, timeZone, { fallbackDate }),
     ...containerConventions({ calendars, lists }),
     `${PHRASE_MARKER}${phrase}`,
   ].join('\n');
@@ -170,7 +174,10 @@ const CHANGE_MARKER = 'Now: ';
  * one (what Ask hands the editor): the prompt says so, and every other
  * turn's is as it was. A copy waiting on today for its day says which day
  * the entry it copies is on (`entryDate`): a stretch said of the entry
- * counts from there.
+ * counts from there. A to-do without a due day (`undated`) is shown
+ * without one, and the prompt says to write a day only where the words
+ * give it: otherwise the answer would echo the placeholder, and "due
+ * today" could not be told from words that name no day.
  */
 export const buildGeneralChangePrompt = ({
   calendars,
@@ -180,13 +187,15 @@ export const buildGeneralChangePrompt = ({
   referenceDate,
   state,
   timeZone,
+  undated = false,
   utterance,
 }: TunedContainers & {
   readonly earlier: ReadonlyArray<string>;
   readonly entryDate?: string | undefined;
   readonly referenceDate: string;
-  readonly state: DraftState;
+  readonly state: DraftState | Omit<DraftState, 'date'>;
   readonly timeZone: string;
+  readonly undated?: boolean | undefined;
   readonly utterance: string;
 }): string =>
   [
@@ -194,7 +203,7 @@ export const buildGeneralChangePrompt = ({
     'JSON, what they said before, and what they say now. Return the whole draft after what',
     'they say now: every part they did not speak about exactly as it is. A part left out of',
     'your answer is removed from the draft.',
-    ...conventions(referenceDate, timeZone),
+    ...conventions(referenceDate, timeZone, { undated }),
     ...containerConventions({ calendars, lists }),
     'When changing a draft:',
     '- Words that only say where the place is (a city, a district, a street) narrow it: keep the place and add the where after a comma ("Blue Door" and "it\'s in Lisbon" make "Blue Door, Lisbon"). Words that name another place replace it.',
@@ -205,6 +214,11 @@ export const buildGeneralChangePrompt = ({
     '- An hour said without am or pm takes the reading nearest the start the draft has.',
     '- invite and uninvite hold only the names said now. guests lists who is invited already; do not return it.',
     '- kind stays as it is.',
+    ...(undated
+      ? [
+          '- The draft is a to-do without a day, so it shows no date. Write date only when the words now give it one ("due today", "on Friday", "bis morgen"). Otherwise leave date out, and it stays without a day.',
+        ]
+      : []),
     ...(shownNames(calendars).length > 0 || shownNames(lists).length > 0
       ? [
           '- calendar and list: only for words said now that say where it goes ("move it to Family", "put it in the work calendar instead", "doch auf die Einkaufsliste"). The draft does not show where it is: leave both out when the words now say nothing of it.',
@@ -226,6 +240,16 @@ export const buildGeneralChangePrompt = ({
   ].join('\n');
 
 const REFUSED = "That couldn't be read — try rephrasing.";
+
+/** The draft as a general model is shown it: a to-do without a due day without its placeholder. */
+const shownState = (draft: TurnDraft): DraftState | Omit<DraftState, 'date'> => {
+  const state = draftState(draft);
+  if (draft.undated !== true) {
+    return state;
+  }
+  const { date: _placeholder, ...shown } = state;
+  return shown;
+};
 
 /** A turn of the general path: as the tuned one (`TunedTurn`), with the time zone the conventions name. */
 export interface GeneralTurn extends TunedContainers {
@@ -275,8 +299,9 @@ export const generalTurn = async (
           entryDate: draft.entryDate,
           lists,
           referenceDate,
-          state: draftState(draft),
+          state: shownState(draft),
           timeZone,
+          undated: draft.undated,
           utterance: text,
         });
   let answer: unknown;

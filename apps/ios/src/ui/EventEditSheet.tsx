@@ -61,7 +61,7 @@ import { assistantDownload, runAssistantModelAction, useAssistant } from '../ass
 import { parakeet, useParakeetState } from '../parakeetRuntime.ts';
 import { AssistantBar, type BarDemo, demoHoldsBar } from './assistant/AssistantBar.tsx';
 import { AssistantFlow } from './assistant/AssistantFlow.tsx';
-import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from './assistant/AssistantModelNotice.tsx';
 import { AssistantView } from './assistant/AssistantView.tsx';
 import { DraftPager } from './assistant/DraftPager.tsx';
 import { PILLS_SHOWN, pillTuckAfter } from './assistant/pillTuck.ts';
@@ -1003,6 +1003,7 @@ export function EventEditSheet({
                   }}
                   onReading={quick.say}
                   pending={quick.pending}
+                  standIn={<ServerStandInNote assistant={assistant} />}
                   taskLists={taskLists}
                 />
                 {previewing ? <UseStepCard editor={editor} /> : null}

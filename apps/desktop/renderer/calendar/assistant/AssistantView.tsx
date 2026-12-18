@@ -40,7 +40,7 @@ import {
 } from '../captureClipboard.ts';
 import { AssistantCard } from './AssistantCard.tsx';
 import { AssistantGuide, GuideChips } from './AssistantGuide.tsx';
-import { AssistantModelNotice } from './AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from './AssistantModelNotice.tsx';
 import { DraftQuestions } from './DraftQuestions.tsx';
 import { MicButton } from './MicButton.tsx';
 
@@ -359,6 +359,7 @@ export function AssistantView({
           {unavailable && demo === undefined ? (
             <AssistantModelNotice assistant={availability} />
           ) : null}
+          <ServerStandInNote assistant={availability} />
           {!started && demo !== undefined && !saying ? (
             <div
               className="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center"

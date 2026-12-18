@@ -34,11 +34,15 @@ class Foo extends Context.Service<Foo, FooShape>()('pkg/Foo') {}
 
 ## SQL and migrations
 
-Metro cannot parse Effect's `Migrator`, even through a barrel export. Use
-`effect/sql/SqlClient`, `@effect/sql-sqlite-react-native/SqliteClient` and
-[runMigrations](../packages/db/src/migrate.ts). The third migration tuple
-entry loads the effect: `Effect.succeed(migrationEffect)`. Mac builds use
-`@effect/sql-sqlite-node` with Node's built-in SQLite.
+Migrate with [runMigrations](../packages/db/src/migrate.ts), never Effect's
+`Migrator`: ours refuses a database that holds a migration this build does not
+know, and Metro rejects the dynamic `import()` in Effect's `MigratorFileSystem`,
+which `@effect/sql-sqlite-node/SqliteMigrator` re-exports. The lint
+(`no-restricted-imports` in `vite.config.ts`) rejects every import of them.
+Use `effect/sql/SqlClient` and `@effect/sql-sqlite-react-native/SqliteClient`.
+The third migration tuple entry loads the effect:
+`Effect.succeed(migrationEffect)`. Mac builds use `@effect/sql-sqlite-node`
+with Node's built-in SQLite.
 
 Decode rows with ``sql`…`.pipe(rowsOf(Row))``. A generic type on the SQL
 tag would only assert the result. A schema mismatch is a defect.

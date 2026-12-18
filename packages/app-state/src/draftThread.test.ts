@@ -2220,6 +2220,18 @@ describe('turnDraftOf', () => {
       'defaultReminders',
     );
   });
+  it('says a to-do has no due day, its day a placeholder; nothing of the kind for one with a day', () => {
+    const todo = { kind: 'task' as const, prefill: { date: '2026-11-13', title: 'Pay rent' } };
+    const extras = { attendees: [], description: '', reminders: undefined, undated: true };
+    expect(turnDraftOf({ extras, id: 'd9', item: todo }, prefill)).toMatchObject({
+      kind: 'task',
+      undated: true,
+    });
+    expect(
+      turnDraftOf({ extras: { ...extras, undated: false }, id: 'd10', item: todo }, prefill),
+    ).not.toHaveProperty('undated');
+  });
+
   it('counts from the entry a copy was made of while the copy still waits on its day', () => {
     const copy = {
       copyOf: { day: '2026-10-30', waits: '2026-11-13' },

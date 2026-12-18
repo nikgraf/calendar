@@ -487,6 +487,27 @@ describe('convertEventToTask', () => {
     },
   );
 
+  it.effect('a converted copy whose Apple calendar was deleted asks to delete the to-do', () => {
+    const apple = appleFake();
+    const reminders = remindersFake();
+    return Effect.gen(function* () {
+      yield* seed;
+      yield* toTask([APPLE_CAL, 'ek-home', 'ek-single'], ['acc-1', 'list-1'], {
+        dueDate: day.toString(),
+        title: 'Dentist',
+      });
+      const [copy] = yield* (yield* PendingOpRepo).listAll;
+      apple.state.calendars.delete('ek-home');
+      const error = yield* Effect.flip(
+        Effect.flatMap(EventMutations, (mutations) => mutations.discardPendingOp(copy!.id)),
+      );
+      // The queued item is a to-do; the calendar is where it came from.
+      expect(error.message).toBe(
+        'The original calendar can no longer be found, so this to-do will be deleted for good.',
+      );
+    }).pipe(noYield, Effect.provide(testLayer(apple, reminders.client)));
+  });
+
   it.effect('the preview of an Apple event carries its URL, which the record does not show', () => {
     const apple = appleFake();
     const reminders = remindersFake();
