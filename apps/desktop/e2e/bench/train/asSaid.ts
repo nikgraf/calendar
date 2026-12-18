@@ -537,23 +537,30 @@ const lastDayAsSaid = (
   return ends !== undefined && daysBetween(starts, ends) === days ? said : undefined;
 };
 
+/** The most days a last day said by its weekday lies after the first: within the week. */
+const WEEKDAY_SPAN = 6;
+
 /**
  * The last day of a span whose first day is written as a weekday code
  * ("Conference Thursday to Saturday" said on a Thursday), as a count of
  * days after the first ("+2d"): the code moves a week on by the clock,
- * which the prompt never shows, so a whole last day beside it would be
- * this Saturday at one time of day and next Saturday at another. The
- * count moves with the first day. Undefined where the first day is not a
- * code or the count would not come to the teacher's last day.
+ * which the prompt never shows, so a last day said by its weekday and
+ * written whole would be this Saturday at one time of day and next
+ * Saturday at another. The count moves with the first day. Only for a
+ * last day that may be such a weekday: said another way than a date or
+ * a length, within the week. One said by its date ("to the 30th") stays
+ * where it is whatever the clock, so whole is right for it. Undefined
+ * where the first day is not a code or the count would not come to the
+ * teacher's last day.
  */
 const lastCounted = (
   written: Readonly<Record<string, unknown>>,
-  teacherDate: string,
-  teacherLast: string,
+  last: SaidLast | undefined,
+  { teacherDate, teacherLast }: { readonly teacherDate: string; readonly teacherLast: string },
   context: AsSaidContext,
 ): string | undefined => {
   const days = daysBetween(teacherDate, teacherLast);
-  if (!writesWeekday(written['date']) || days < 1) {
+  if (!writesWeekday(written['date']) || last?.how !== 'other' || days < 1 || days > WEEKDAY_SPAN) {
     return undefined;
   }
   const counted = `+${String(days)}d`;
@@ -610,7 +617,10 @@ const daysAsSaid = (
         : 'lastDay';
     return { answer: { ...first, endDate: last }, forms: [...forms, form] };
   }
-  const counted = date === undefined ? undefined : lastCounted(first, date, teacherLast, context);
+  const counted =
+    date === undefined
+      ? undefined
+      : lastCounted(first, said.last, { teacherDate: date, teacherLast }, context);
   if (counted !== undefined) {
     return { answer: { ...first, endDate: counted }, forms: [...forms, 'lastLength'] };
   }

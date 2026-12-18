@@ -831,6 +831,11 @@ find out:
   1,002), the most turns by fourteen and the most event counts. Of its
   turns asked with calendars or lists in the prompt 551 of 673 agree, of
   those without 172 of 210.
+  These turns were scored without the time of day they were said at,
+  so a weekday code was always worked out to today. Scored again with
+  each turn's clock (held-back rows carry it since then, `clock` beside
+  `messages`), the turns read 696, 708, 703, 705 and 721: the last
+  adapter still leads, 1,012 in all against 1,002.
 
 - **Size is not the limit.** Qwen3.5 2B trained the same way scored level
   with the 0.8B (61 against 62 of 70, held-back 198 against 197) at twice

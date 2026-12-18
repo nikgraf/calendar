@@ -19,6 +19,27 @@ const later = buildTunedRefinePrompt({
   utterance: 'actually the 15th',
 });
 
+describe('rowAgreement at a time of day', () => {
+  it('works a weekday code out at the clock the turn was said at', () => {
+    const thursday = buildTunedPrompt({
+      phrase: 'Team meeting Thursday at 9',
+      referenceDate: TODAY,
+    });
+    const want = { date: 'TH', startTime: '09:00', title: 'Team meeting' };
+    const today = { date: TODAY, startTime: '09:00', title: 'Team meeting' };
+    // At 14:00 the code is next Thursday: today's date is another day.
+    expect(rowAgreement(thursday, want, today, '14:00')).toMatchObject({
+      parts: { date: false },
+      sameWorked: false,
+    });
+    expect(
+      rowAgreement(thursday, want, { ...today, date: '2026-11-19' }, '14:00')?.sameWorked,
+    ).toBe(true);
+    // At 08:00 it is today.
+    expect(rowAgreement(thursday, want, today, '08:00')?.sameWorked).toBe(true);
+  });
+});
+
 describe('promptDates', () => {
   it('reads the today of a prompt and the day of the draft it shows', () => {
     expect(promptDates(first)).toEqual({ referenceDate: TODAY });

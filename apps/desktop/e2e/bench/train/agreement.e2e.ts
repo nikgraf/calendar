@@ -33,10 +33,13 @@ import {
 const ROOT = fileURLToPath(new URL('../../../../..', import.meta.url));
 
 interface Example {
+  /** The time of day a draft turn was said at (since model v8). */
+  readonly clock?: string;
   readonly messages: readonly [{ readonly content: string }, { readonly content: string }];
 }
 
 interface Answered {
+  readonly clock?: string;
   readonly got: unknown;
   readonly prompt: string;
 }
@@ -89,7 +92,12 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
       } else {
         got = given.get(prompt);
       }
-      answered.push({ got, prompt, want });
+      answered.push({
+        ...(example.clock === undefined ? {} : { clock: example.clock }),
+        got,
+        prompt,
+        want,
+      });
     }
     // Written before anything is counted: the answers took the run, the counting can be done again.
     const outPath = process.env['TRAIN_AGREE_OUT'];
@@ -102,8 +110,8 @@ describe.skipIf(!process.env['TRAIN_AGREE'])('a trained model on the held-back t
     const asked: Array<RowAgreement> = [];
     const captured: Array<RowAgreement> = [];
     const named: Array<RowAgreement> = [];
-    for (const { got, prompt, want } of answered) {
-      const row = rowAgreement(prompt, want, got);
+    for (const { clock, got, prompt, want } of answered) {
+      const row = rowAgreement(prompt, want, got, clock);
       if (row === undefined) {
         continue;
       }

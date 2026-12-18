@@ -101,8 +101,9 @@ describe('asSaid', () => {
 
   it('counts the last day of a span from a first day written as its code', () => {
     // "Conference Thursday 9am to Saturday", said on a Thursday: this Saturday before 9, next one after.
+    const toSaturday: Said = { ...named, last: { how: 'other' } };
     const span = (clock: string, date: string, endDate: string) =>
-      asSaid({ date, endDate, startTime: '09:00', title: 'Conference' }, named, {
+      asSaid({ date, endDate, startTime: '09:00', title: 'Conference' }, toSaturday, {
         clock,
         referenceDate: thursday,
       });
@@ -122,6 +123,20 @@ describe('asSaid', () => {
       date: '2026-11-19',
       endDate: '2026-11-21',
     });
+    // A last day said by its date stays where it is, whatever the clock moves: it stays whole.
+    const toThe30th: Said = {
+      ...named,
+      last: { dayOfMonth: 30, how: 'number', month: 11, year: 2026 },
+    };
+    expect(
+      asSaid(
+        { date: thursday, endDate: '2026-11-30', startTime: '09:00', title: 'Conference' },
+        toThe30th,
+        { clock: '08:00', referenceDate: thursday },
+      ).answer,
+    ).toMatchObject({ date: 'TH', endDate: '2026-11-30' });
+    // Nor is one said another way past the week (a holiday, a season) a count.
+    expect(span('08:00', thursday, '2026-11-30').answer['endDate']).toBe('2026-11-30');
   });
 
   it('leaves a weekday that is not today’s whole: the prompt lists its day', () => {
