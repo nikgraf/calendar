@@ -14,7 +14,7 @@ import { Effect, Layer } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
-import { EVENTS_KEY } from './keys.ts';
+import { CALENDARS_KEY, EVENTS_KEY } from './keys.ts';
 import { runMigrations } from './migrate.ts';
 import { AccountRepo, CalendarRepo, EventRepo, reposLayer, SyncStateRepo } from './repos.ts';
 
@@ -533,6 +533,44 @@ describe('repos', () => {
       expect(yield* states.summarizeEvents).toEqual([{ accountId: 'acc-1', importing: 2 }]);
       yield* states.remove('acc-1', 'events:cal-2');
       expect(yield* states.summarizeEvents).toEqual([{ accountId: 'acc-1', importing: 1 }]);
+    }).pipe(Effect.provide(freshDbLayer())),
+  );
+
+  it.effect('a calendar list or a full pass that found everything as it was tells nobody', () =>
+    Effect.gen(function* () {
+      const calendars = yield* CalendarRepo;
+      const events = yield* EventRepo;
+      const reactivity = yield* Reactivity;
+      const seen = { count: 0 };
+      reactivity.registerUnsafe([CALENDARS_KEY, EVENTS_KEY], () => {
+        seen.count += 1;
+      });
+      const noticed = <A, E, R>(step: Effect.Effect<A, E, R>) =>
+        Effect.gen(function* () {
+          seen.count = 0;
+          yield* step;
+          return seen.count;
+        });
+      expect(yield* noticed(calendars.upsertMany([calendar()]))).toBeGreaterThan(0);
+      expect(yield* noticed(calendars.upsertMany([calendar()]))).toBe(0);
+      expect(yield* noticed(calendars.upsertMany([]))).toBe(0);
+      // A local hide is not Google's to undo, and its upsert is no change either.
+      yield* calendars.setVisible('acc-1', 'cal-1', false);
+      expect(yield* noticed(calendars.upsertMany([calendar()]))).toBe(0);
+      expect(
+        yield* noticed(calendars.upsertMany([calendar({ colorHex: '#16a765' })])),
+      ).toBeGreaterThan(0);
+      expect(
+        yield* noticed(calendars.upsertMany([calendar(), calendar({ id: 'cal-2' })])),
+      ).toBeGreaterThan(0);
+      expect((yield* calendars.list('acc-1')).map((entry) => [entry.id, entry.isVisible])).toEqual([
+        ['cal-1', false],
+        ['cal-2', true],
+      ]);
+
+      yield* events.upsertMany([timedEvent({ syncedAt: 20 })]);
+      expect(yield* noticed(events.deleteStale('acc-1', 'cal-1', 10))).toBe(0);
+      expect(yield* noticed(events.deleteStale('acc-1', 'cal-1', 30))).toBeGreaterThan(0);
     }).pipe(Effect.provide(freshDbLayer())),
   );
 });

@@ -1,6 +1,7 @@
 import { failureText } from '@calendar/core/failureText';
 import { TokenSet } from '@calendar/core/types';
-import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from 'effect';
+import { Clock, Context, Effect, Layer, Option, Result, Schema, Semaphore } from 'effect';
+import { decodeString as decodeBase64Url } from 'effect/encoding/Base64Url';
 import { HttpClient, HttpClientRequest } from 'effect/http';
 import { ReauthRequiredError, TokenRefreshError } from '../errors.ts';
 import { TokenStore } from './tokenStore.ts';
@@ -90,30 +91,29 @@ const IdTokenClaims = Schema.Struct({
   picture: Schema.optional(Schema.String),
 });
 
-/** Decodes the payload of a Google id_token (already trusted: fetched over TLS). */
+/**
+ * Decodes the payload of a Google id_token (already trusted: fetched over
+ * TLS). The payload is unpadded base64url of UTF-8 JSON, so names outside
+ * ASCII need the bytes decoded as UTF-8, not `atob`'s one char per byte.
+ */
 const parseIdToken = (idToken: string): GoogleProfile | null => {
   const payload = idToken.split('.')[1];
   if (!payload) {
     return null;
   }
-  try {
-    const claims = Schema.decodeUnknownOption(IdTokenClaims)(
-      JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))),
-    );
-    if (Option.isNone(claims)) {
-      return null;
-    }
-    const decoded = claims.value;
-    return decoded.email
-      ? {
-          avatarUrl: decoded.picture,
-          displayName: decoded.name,
-          email: decoded.email,
-        }
-      : null;
-  } catch {
+  const json = decodeBase64Url(payload);
+  if (Result.isFailure(json)) {
     return null;
   }
+  const claims = Schema.decodeOption(Schema.fromJsonString(IdTokenClaims))(json.success);
+  if (Option.isNone(claims) || !claims.value.email) {
+    return null;
+  }
+  return {
+    avatarUrl: claims.value.picture,
+    displayName: claims.value.name,
+    email: claims.value.email,
+  };
 };
 
 const make: Effect.Effect<

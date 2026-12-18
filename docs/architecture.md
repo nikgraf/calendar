@@ -67,11 +67,13 @@ operation they need leaves the queue.
 | Permanent rejection             | Undo the failed change, repair dependent work and broadcast `notice:dropped`. Do not retry a successful write just because its response failed to decode. |
 
 **Creates differ by provider.** Google events have client-generated IDs. On
-`409`, fetch that ID. Tasks have server IDs. Mark a task create as dispatched
-before sending. Before retrying, scan all pages of recent changes for an exact
-match to adopt. Replace the `local-…` row with the server row and rewrite
-queued references. Do not update the primary key in place: a pull may already
-have inserted the server row.
+`409`, fetch that ID. A copy whose Google source waits to be deleted counts as
+landed only if the ID holds a live event; otherwise the source stays. Tasks
+have server IDs, so a task insert's `409` is a refusal like any other `4xx`.
+Mark a task create as dispatched before sending. Before retrying, scan all
+pages of recent changes for an exact match to adopt. Replace the `local-…` row
+with the server row and rewrite queued references. Do not update the primary
+key in place: a pull may already have inserted the server row.
 
 **Undo must win races.** Remove discarded work in the undo transaction, before
 waiting for the drain lock. For an already sent move, mark it discarded and
@@ -103,7 +105,7 @@ and ask for confirmation. Reject fields a provider cannot store with
 - **Same Google account:** queue the native move. Move the whole event series or the task with its children. Move dependent edits to the destination behind it. Do not send the source etag after an event move. A failed move takes dependent edits back to the source.
 - **Apple to Apple, same item type:** change the calendar or list in EventKit. An event move affects the whole series.
 - **Different accounts, providers or item types:** create a copy and remove the source. Copies omit guests and changed occurrences. When copying to Apple, create there first. A failed delete may leave a duplicate.
-- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
+- **Copying to Google:** keep `PendingOp.copySource` until the copy lands. Hold Google source deletes. For Apple, remove the original after queuing and keep a recovery snapshot. On failure recreate it with a new ID, without detached occurrences. If EventKit refuses, keep the copy queued with its snapshot: the drain retries, and a discard or account removal fails with `SourceNotRestoredError`. Pass recovery data along if the user moves the copy again. Release it before removing a destination account.
 
 An event can become a task for one occurrence or the entire series, not
 “this and following.” Converting one occurrence cancels only that slot.
@@ -196,8 +198,10 @@ rewrite history stay on the device.
 [SearchIndex](../packages/sync/src/searchIndex.ts) builds an in-memory index on
 first use. It covers all visible stored Google events and tasks, plus Apple
 events two years either side of today. Account, visibility and item changes
-mark it stale. Rebuild on the next query or a new day. Do not cache an
-incomplete build or one invalidated while it was running.
+mark it stale. Rebuild on the next query or a new day. Searches that arrive
+during a build wait for it. A search after a change starts a new build. Do not cache an
+incomplete build or one invalidated while it was running. A sync pass that
+changed no row marks nothing stale.
 
 Ordinary search uses no model. It folds case and accents, tolerates spelling
 mistakes and returns one result per series. Stop expanding once the next or
