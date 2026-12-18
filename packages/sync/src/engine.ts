@@ -1443,6 +1443,11 @@ const make: Effect.Effect<
 
   const syncAccount = (account: Account): Effect.Effect<void, SyncError> =>
     Effect.gen(function* () {
+      // First: it needs no network, so a calendar or task failure that
+      // ends the pass every time cannot keep the contacts showing.
+      if (!account.contactsEnabled) {
+        yield* dropContacts(account.id);
+      }
       yield* syncCalendarList(account);
       const calendars = yield* calendarRepo.list(account.id);
       yield* Effect.forEach(
@@ -1475,7 +1480,9 @@ const make: Effect.Effect<
       if (account.tasksEnabled) {
         yield* syncAccountTasks(account);
       }
-      yield* account.contactsEnabled ? syncContacts(account) : dropContacts(account.id);
+      if (account.contactsEnabled) {
+        yield* syncContacts(account);
+      }
     });
 
   const syncAll: Effect.Effect<void> = gate
