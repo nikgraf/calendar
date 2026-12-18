@@ -8,6 +8,7 @@
     "dev:desktop": "pnpm --filter @calendar/desktop dev",
     "fix": "vp check --fix",
     "ios": "pnpm --filter @calendar/ios ios",
+    "ios:devclient": "bash apps/ios/e2e/ci/install-devclient.sh",
     "knip": "knip",
     "prepare": "vp config --no-agent && effect-tsgo patch --oxlint --tsrs",
     "reset:local": "bash scripts/reset-local-data.sh",
