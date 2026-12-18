@@ -74,6 +74,33 @@ tester.run('no-class-selector', rule, {
       code: `await cdp.waitUntil(($, selector: string) => $.has(selector), '.grid');`,
       errors: [classSelector('.grid')],
     },
+    // After options, after a second page function, and before an object argument.
+    {
+      code: `await cdp.waitUntil({ timeoutMs: 1000 }, ($, selector: string) => $.has(selector), '.grid');`,
+      errors: [classSelector('.grid')],
+    },
+    {
+      code: `await cdp.noteWhen(($, selector: string) => $.has(selector), ($, selector: string) => $.text(selector), '.toast');`,
+      errors: [classSelector('.toast')],
+    },
+    {
+      code: `await cdp.evaluate(($, box: object, selector: string) => $.el(selector), { top: 1 }, '.grid');`,
+      errors: [classSelector('.grid')],
+    },
+    // locate's other selector.
+    {
+      code: `await cdp.locate('[data-testid="chip"]', { avoid: '.icon' });`,
+      errors: [classSelector('.icon')],
+    },
+    // The class attribute, matched as a word, a part or whole.
+    {
+      code: `$.el('[class~="overflow-y-scroll"]');`,
+      errors: [classSelector('[class~="overflow-y-scroll"]')],
+    },
+    {
+      code: `$.el('[data-testid="week-view"] [CLASS*="relative grid"]');`,
+      errors: [classSelector('[data-testid="week-view"] [CLASS*="relative grid"]')],
+    },
   ],
   valid: [
     `$.el('[data-testid="week-grid"]');`,
@@ -86,6 +113,8 @@ tester.run('no-class-selector', rule, {
     `$.el('[title="Lunch.Then coffee"]');`,
     `$.el('[href$=".ics"]');`,
     String.raw`$.el('#a\\.b');`,
+    // An attribute whose name only starts with "class".
+    `$.el('[data-class="x"], [classname="x"]');`,
     `$.text('h1');`,
     `$.has('[title^="Standup meeting"]');`,
     // Strings that are not selectors.

@@ -14,13 +14,15 @@ import type { Context, ESTree, Scope, Variable } from 'vite-plus/lint/plugins';
  * (`'.json'`, `'settings.json'`), so it reads the places that take one:
  * - the first argument of a DOM query (`querySelector`, `closest`, …), of
  *   the page kit's (`$.el`, `$.all`, …) and of the harness's (`locate`,
- *   `wheelBurst`, …);
+ *   `wheelBurst`, …), and `locate`'s `avoid`;
  * - an argument whose parameter is named `selector`, in a function the file
  *   declares: called itself (`clickNth(selector, index)`) or run as a page
- *   function (`cdp.evaluate(boxOf, …)`, whose arguments follow `$`).
+ *   function, whose arguments follow it (`cdp.evaluate(boxOf, …)`,
+ *   `cdp.waitUntil(options, page, …)`) and take its parameters after `$`.
  * A selector there is a string, a template or a `const` holding one,
  * followed through the file. A selector passed on in a variable of
- * another kind, or built some other way, goes unread.
+ * another kind, or built some other way, goes unread. A class counts
+ * written either way: `.grid` or `[class~="grid"]`.
  */
 
 /** Element methods that take a selector first. */
@@ -36,6 +38,8 @@ const HARNESS_QUERIES = new Set([
   'type',
   'wheelBurst',
 ]);
+/** An attribute selector on `class`: present, equal, a word of it, a part of it. */
+const CLASS_ATTRIBUTE = /^\[\s*class\s*(?:[~|^$*]?=|\])/i;
 /** A class name's first character, or the escape that starts one. */
 const NAME_START = /^[-_a-z\u{80}-\u{10ffff}\\]$/iu;
 /** How many readings of one template are checked: each choice in a part doubles them. */
@@ -61,7 +65,7 @@ const takesSelector = (callee: ESTree.Expression): boolean => {
 /**
  * Whether a selector names a class: a `.` before a name, outside an
  * attribute's brackets and quotes (`[title="a.b"]`) and not escaped
- * (`#a\.b`).
+ * (`#a\.b`), or the `class` attribute itself (`[class~="grid"]`).
  */
 const namesClass = (selector: string): boolean => {
   const chars = [...selector];
@@ -78,6 +82,9 @@ const namesClass = (selector: string): boolean => {
     } else if (char === '"' || char === "'") {
       quote = char;
     } else if (char === '[') {
+      if (brackets === 0 && CLASS_ATTRIBUTE.test(chars.slice(index).join(''))) {
+        return true;
+      }
       brackets += 1;
     } else if (char === ']') {
       brackets = Math.max(0, brackets - 1);
@@ -189,6 +196,62 @@ const stringsOf = (context: Context, node: ESTree.Expression, depth: number): Ar
   return [];
 };
 
+/** The places of the parameters named `selector`. */
+const selectorPlaces = (fn: FunctionNode | null): Array<number> =>
+  (fn?.params ?? []).flatMap((param, index) =>
+    param.type === 'Identifier' && param.name === 'selector' ? [index] : [],
+  );
+
+const isMethod = (callee: ESTree.Expression, name: string): boolean =>
+  callee.type === 'MemberExpression' &&
+  callee.property.type === 'Identifier' &&
+  callee.property.name === name;
+
+/** A property of an options object written in the call (`{ avoid: '…' }`). */
+const optionValue = (
+  argument: ESTree.Argument | undefined,
+  name: string,
+): ESTree.Expression | undefined => {
+  if (argument?.type !== 'ObjectExpression') {
+    return undefined;
+  }
+  for (const property of argument.properties) {
+    if (
+      property.type === 'Property' &&
+      !property.computed &&
+      property.key.type === 'Identifier' &&
+      property.key.name === name
+    ) {
+      return property.value;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * The page functions a harness call passes, and where their arguments
+ * start: `evaluate(page, …args)`, `waitUntil(options, page, …args)`,
+ * `noteWhen(condition, read, …args)`. Options come first, as an object
+ * written in the call; an object after a page function is its argument.
+ */
+const pageFunctions = (
+  context: Context,
+  args: ReadonlyArray<ESTree.Argument>,
+): { pages: Array<FunctionNode>; start: number } => {
+  let start = 0;
+  while (args[start]?.type === 'ObjectExpression') {
+    start += 1;
+  }
+  const pages: Array<FunctionNode> = [];
+  let page = functionOf(context, args[start]);
+  while (page) {
+    pages.push(page);
+    start += 1;
+    page = functionOf(context, args[start]);
+  }
+  return { pages, start };
+};
+
 const noClassSelector = defineRule({
   create(context) {
     // A `const` read by several queries is reported once, where it is written.
@@ -206,18 +269,23 @@ const noClassSelector = defineRule({
     };
     return {
       CallExpression(node) {
+        const args = node.arguments;
         if (takesSelector(node.callee)) {
-          check(node.arguments[0]);
+          check(args[0]);
         }
-        // Parameter k takes argument k both ways: a helper called itself,
-        // and a page function passed first, whose `$` sits where it does.
-        for (const fn of [
-          functionOf(context, node.callee),
-          functionOf(context, node.arguments[0]),
-        ]) {
-          for (const [index, param] of (fn?.params ?? []).entries()) {
-            if (param.type === 'Identifier' && param.name === 'selector') {
-              check(node.arguments[index]);
+        if (isMethod(node.callee, 'locate')) {
+          check(optionValue(args[1], 'avoid'));
+        }
+        // A helper called itself: parameter k takes argument k.
+        for (const index of selectorPlaces(functionOf(context, node.callee))) {
+          check(args[index]);
+        }
+        // Page functions: their arguments follow them, after `$`.
+        const { pages, start } = pageFunctions(context, args);
+        for (const page of pages) {
+          for (const index of selectorPlaces(page)) {
+            if (index > 0) {
+              check(args[start + index - 1]);
             }
           }
         }
