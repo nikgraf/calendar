@@ -126,10 +126,7 @@ alone misses bridge changes.
 Before a push, run `node apps/ios/e2e/ci/fingerprint-diff.ts origin/main` from
 the repo root. It compares your branch with its merge base for both variants
 and names the sources that changed. After a rebase that moved `pnpm-lock.yaml`,
-run `pnpm install` first. On GitHub, [native-change.yml](../.github/workflows/native-change.yml)
-does the same for every PR. It sets the `native-change` label and lists the
-sources in the job summary. It never blocks a merge. A PR from a fork only gets
-the summary.
+run `pnpm install` first.
 
 Get the hash from [fingerprint.ts](../apps/ios/e2e/ci/fingerprint.ts), not from
 Expo's `fingerprint:generate`. When autolinking or the app config fails to load,
