@@ -1528,7 +1528,12 @@ const unfitOf = (what: Said | undefined, forms: ReadonlyArray<SaidForm>): Readon
   const timeSaid = what.start?.how === 'shift' || (what.end?.how ?? 'other') !== 'other';
   const lastSaid = what.last?.how === 'number' || what.last?.how === 'length';
   const unfit: Array<Unfit> = [];
-  if (what.day.how !== 'other' && !wrote('day', 'monthDay', 'noDay', 'offset', 'stretch')) {
+  // A weekday stays a whole date unless it is today's: the prompt lists its day.
+  if (
+    what.day.how !== 'other' &&
+    what.day.how !== 'weekday' &&
+    !wrote('day', 'monthDay', 'noDay', 'offset', 'stretch')
+  ) {
     unfit.push('unfit');
   }
   if (timeSaid && !wrote('shift', 'length')) {
