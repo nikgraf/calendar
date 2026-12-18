@@ -1,4 +1,5 @@
 import {
+  type AppleCalendarClientShape,
   type AppleCalendarJson,
   type AppleEventJson,
   type FakeEventSeed,
@@ -343,6 +344,8 @@ export const googleTokens = (scopes: ReadonlyArray<string> = [CALENDAR_CREATE_SC
 
 export const makeWorld = (
   options: {
+    /** Wraps the Apple Calendar fake, e.g. into a bridge that does not answer. */
+    readonly appleClient?: (client: AppleCalendarClientShape) => AppleCalendarClientShape;
     readonly appleEvents?: ReadonlyArray<FakeEventSeed>;
     /** The Google account's tokens; it has none (as in a seeded profile) when left out. */
     readonly googleTokens?: TokenSet;
@@ -397,7 +400,9 @@ export const makeWorld = (
   const backend = EventMutations.layer.pipe(
     Layer.provideMerge(syncEngine),
     Layer.provideMerge(SearchIndex.layer),
-    Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
+    Layer.provideMerge(
+      appleCalendarServicesLayer(options.appleClient?.(apple.client) ?? apple.client),
+    ),
     Layer.provideMerge(
       Layer.succeed(DeviceContacts, {
         birthdays: Effect.succeed([]),

@@ -302,6 +302,13 @@ These choices still shape Solunivo. For how they work, see the
   check through `callTool`. Only the app can approve writes. Recheck the full
   proposed change before applying it. Never suggest close matches for hidden
   names: even a suggestion would reveal private data.
+- **Agent reads and undated tasks** (2026-12-09, #431). An agent's read of
+  an Apple calendar EventKit can't open fails and names the calendar, so a
+  busy hour never comes back free. The agent can leave it out with
+  `calendars`. Rejected: an `unavailable` list beside the answer, which an
+  agent can skip. `list_tasks` adds open undated tasks only with
+  `includeUndated`, and `create_task` takes no `dueDate`. Open: `search` and
+  the app's own find a time still read such a calendar as empty.
 - **Agents create calendars** (2026-12-09, #432). `create_calendar` always asks
   in the app, whatever the grant: it is the one write that widens a grant.
   Approving gives the agent write access to the new calendar, so the events
