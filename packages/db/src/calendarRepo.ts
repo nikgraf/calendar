@@ -7,7 +7,7 @@ import type { SqlError } from 'effect/sql/SqlError';
 import { CALENDARS_KEY, EVENTS_KEY, SYNC_STATE_KEY } from './keys.ts';
 import { calendarFromRow, CalendarRow, defaultRemindersJson } from './rows.ts';
 import { rowsOf } from './sqlRows.ts';
-import { accountGuard } from './repoShared.ts';
+import { accountGuard, anyChanged, wroteRows } from './repoShared.ts';
 
 export interface CalendarRepoShape {
   readonly list: (accountId?: string) => Effect.Effect<ReadonlyArray<CalendarInfo>, SqlError>;
@@ -38,7 +38,11 @@ export interface CalendarRepoShape {
     calendarId: string,
     isVisible: boolean,
   ) => Effect.Effect<void, SqlError>;
-  /** Upserts while preserving the local is_visible toggle on update. */
+  /**
+   * Upserts while preserving the local is_visible toggle on update. A
+   * calendar stored as it comes changes nothing and tells nobody: every
+   * sync pass lists Apple's calendars whole.
+   */
   readonly upsertMany: (calendars: ReadonlyArray<CalendarInfo>) => Effect.Effect<void, SqlError>;
 }
 
@@ -124,11 +128,10 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
           ),
         ),
       upsertMany: (calendars) =>
-        invalidating(
-          Effect.forEach(
-            calendars,
-            (calendar) =>
-              sql`
+        reactivity.changes(
+          [CALENDARS_KEY],
+          anyChanged(calendars, (calendar) =>
+            wroteRows(sql`
               INSERT INTO calendars (account_id, id, summary, color_hex, access_role,
                                      is_primary, is_visible, time_zone, source_title,
                                      default_reminders)
@@ -146,8 +149,15 @@ const makeCalendarRepo: Effect.Effect<CalendarRepoShape, never, Reactivity | Sql
                 time_zone = excluded.time_zone,
                 source_title = excluded.source_title,
                 default_reminders = excluded.default_reminders
-            `,
-            { concurrency: 1, discard: true },
+              WHERE calendars.summary IS NOT excluded.summary
+                OR calendars.color_hex IS NOT excluded.color_hex
+                OR calendars.access_role IS NOT excluded.access_role
+                OR calendars.is_primary IS NOT excluded.is_primary
+                OR calendars.time_zone IS NOT excluded.time_zone
+                OR calendars.source_title IS NOT excluded.source_title
+                OR calendars.default_reminders IS NOT excluded.default_reminders
+              RETURNING 1
+            `),
           ),
         ),
     };

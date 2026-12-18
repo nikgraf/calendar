@@ -156,6 +156,16 @@ const enableBirthdays = writeBirthdayReminderSettings({
   ],
 });
 
+/** Birthday reminders on the day and the day before, both at `time`. */
+const birthdaysAt = (time: string) =>
+  writeBirthdayReminderSettings({
+    enabled: true,
+    reminders: [
+      { leadDays: 0, time },
+      { leadDays: 1, time },
+    ],
+  });
+
 const popup = (minutes: number) => ReminderOverride.make({ method: 'popup', minutes });
 
 const standup = EventRecord.make({
@@ -1061,6 +1071,35 @@ describe('LocalNotifications', () => {
       yield* notifications.run;
       expect(scheduled.schedules).toHaveLength(2);
       expect(scheduled.schedules[1]![0]!.fireAt).toBe(Date.parse('2026-03-03T15:00:00Z'));
+    }).pipe(Effect.provide(testLayer(scheduled.sink)));
+  });
+
+  it.effect('a replacement the OS refused halfway is redone, even back to the old plans', () => {
+    // iOS cancels the pending set before it schedules the new one: a
+    // refusal in between leaves the old schedule gone, whatever the
+    // scheduler remembered handing over.
+    let refuse = false;
+    const scheduled = scheduledSink(true, () =>
+      refuse ? Effect.fail(refused('UNUserNotificationCenter refused')) : Effect.void,
+    );
+    return Effect.gen(function* () {
+      yield* birthdaysAt('09:00');
+      const notifications = yield* LocalNotifications;
+      yield* setClock('2026-03-01T12:00:00Z');
+      yield* notifications.run;
+      expect(scheduled.schedules).toHaveLength(1);
+      yield* birthdaysAt('15:00');
+      refuse = true;
+      yield* notifications.run;
+      expect(scheduled.schedules).toHaveLength(1);
+      refuse = false;
+      yield* birthdaysAt('09:00');
+      yield* notifications.run;
+      expect(scheduled.schedules).toHaveLength(2);
+      expect(scheduled.schedules[1]?.map(({ fireAt, key }) => ({ fireAt, key }))).toEqual([
+        { fireAt: Date.parse('2026-03-03T09:00:00Z'), key: 'birthday:device:a:2026-03-04:1' },
+        { fireAt: Date.parse('2026-03-04T09:00:00Z'), key: 'birthday:device:a:2026-03-04:0' },
+      ]);
     }).pipe(Effect.provide(testLayer(scheduled.sink)));
   });
 

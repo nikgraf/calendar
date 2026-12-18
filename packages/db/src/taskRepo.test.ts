@@ -2,9 +2,11 @@ import { Account, TaskListInfo, TaskRecord } from '@calendar/core';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer, Schema } from 'effect';
+import { Reactivity } from 'effect/reactivity/Reactivity';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { describe } from 'vite-plus/test';
+import { TASKLISTS_KEY, TASKS_KEY } from './keys.ts';
 import { runMigrations } from './migrate.ts';
 import { AccountRepo, reposLayer, TaskRepo } from './repos.ts';
 import { rowsOf } from './sqlRows.ts';
@@ -57,6 +59,15 @@ const task = (overrides: Partial<TaskRecord> = {}): TaskRecord =>
     updatedAt: 100,
     ...overrides,
   });
+
+/** One Reminders snapshot of list-a, naming `r1`. */
+const mirror = (changed: ReadonlyArray<TaskRecord>, syncedAt: number, title = 'Errands') => ({
+  accountId: 'acc-1',
+  changed,
+  ids: [{ id: 'r1', listId: 'list-a' }],
+  lists: [list({ id: 'list-a', provider: 'apple', title })],
+  syncedAt,
+});
 
 /** Google's 20-digit ordinal for index `n`. */
 const pos = (n: number) => String(n).padStart(20, '0');
@@ -641,4 +652,114 @@ describe('TaskRepo provider copies', () => {
       expect(yield* repo.listCopies('acc-1')).toEqual([]);
     }).pipe(Effect.provide(freshDbLayer())),
   );
+
+  describe('tells only when a row changed', () => {
+    /** How many times a step reached the task keys: a step that changed nothing, none. */
+    const noticesOf = Effect.gen(function* () {
+      const reactivity = yield* Reactivity;
+      const seen = { count: 0 };
+      reactivity.registerUnsafe([TASKS_KEY, TASKLISTS_KEY], () => {
+        seen.count += 1;
+      });
+      return <A, E, R>(step: Effect.Effect<A, E, R>) =>
+        Effect.gen(function* () {
+          seen.count = 0;
+          yield* step;
+          return seen.count;
+        });
+    });
+
+    it.effect('a pass that lists every list and task as they are tells nobody', () =>
+      Effect.gen(function* () {
+        const repo = yield* TaskRepo;
+        const noticed = yield* noticesOf;
+        expect(yield* noticed(repo.upsertLists([list()], 100))).toBeGreaterThan(0);
+        expect(yield* noticed(repo.upsertTasks([task()], 100, { mode: 'pull' }))).toBeGreaterThan(
+          0,
+        );
+        expect(yield* noticed(repo.upsertLists([list()], 200))).toBe(0);
+        expect(yield* noticed(repo.removeListsMissing('acc-1', ['list-1']))).toBe(0);
+        expect(yield* noticed(repo.upsertTasks([], 200, { mode: 'pull' }))).toBe(0);
+        expect(yield* noticed(repo.upsertTasks([task()], 200, { mode: 'pull' }))).toBe(0);
+        expect(yield* noticed(repo.upsertTasks([task()], 300))).toBe(0);
+        expect(yield* noticed(repo.deleteStale('acc-1', 'list-1', 300))).toBe(0);
+        // Still listed: the unchanged row counts as seen by the last pass.
+        expect((yield* repo.getWindow('2026-08-24', '2026-08-31')).map((row) => row.id)).toEqual([
+          'task-1',
+        ]);
+      }).pipe(Effect.provide(freshDbLayer())),
+    );
+
+    it.effect('each change tells: a field, a list, an ack, a list or task gone', () =>
+      Effect.gen(function* () {
+        const repo = yield* TaskRepo;
+        const noticed = yield* noticesOf;
+        yield* repo.upsertLists([list(), list({ id: 'list-2', title: 'Later' })], 100);
+        yield* repo.upsertTasks([task(), task({ id: 'task-2' })], 100, { mode: 'pull' });
+        expect(yield* noticed(repo.upsertLists([list({ title: 'Inbox' })], 200))).toBeGreaterThan(
+          0,
+        );
+        expect(
+          yield* noticed(
+            repo.upsertTasks([task({ title: 'Pay the rent' })], 200, { mode: 'pull' }),
+          ),
+        ).toBeGreaterThan(0);
+        // A queued edit's row put back as Google answered it: the same fields, now synced.
+        yield* repo.markPending('acc-1', 'list-1', 'task-1');
+        expect(
+          yield* noticed(repo.upsertTasks([task({ title: 'Pay the rent' })], 300)),
+        ).toBeGreaterThan(0);
+        expect(yield* noticed(repo.deleteStale('acc-1', 'list-1', 300))).toBeGreaterThan(0);
+        expect(yield* noticed(repo.removeListsMissing('acc-1', ['list-1']))).toBeGreaterThan(0);
+        expect((yield* repo.listLists('acc-1')).map((entry) => entry.id)).toEqual(['list-1']);
+      }).pipe(Effect.provide(freshDbLayer())),
+    );
+
+    it.effect('a pull leaves a queued edit alone and tells nobody about it', () =>
+      Effect.gen(function* () {
+        const repo = yield* TaskRepo;
+        const noticed = yield* noticesOf;
+        yield* repo.upsertLists([list()], 100);
+        yield* repo.upsertTasks([task()], 100);
+        yield* repo.updateLocal({
+          accountId: 'acc-1',
+          changes: { title: 'Mine' },
+          listId: 'list-1',
+          taskId: 'task-1',
+        });
+        expect(
+          yield* noticed(repo.upsertTasks([task({ title: 'Theirs' })], 200, { mode: 'pull' })),
+        ).toBe(0);
+        // Not seen by the pull either: a full pass spares it as pending, not as fresh.
+        const sql = yield* SqlClient;
+        const rows = yield* sql`SELECT title, synced_at FROM tasks WHERE id = 'task-1'`.pipe(
+          rowsOf(Schema.Struct({ synced_at: Schema.Finite, title: Schema.String })),
+        );
+        expect(rows).toEqual([{ synced_at: 100, title: 'Mine' }]);
+      }).pipe(Effect.provide(freshDbLayer())),
+    );
+
+    it.effect('a Reminders snapshot that changed nothing tells nobody', () =>
+      Effect.gen(function* () {
+        const repo = yield* TaskRepo;
+        const noticed = yield* noticesOf;
+        const reminder = task({ id: 'r1', listId: 'list-a', provider: 'apple', updatedAt: 5 });
+        expect(yield* noticed(repo.replaceMirror(mirror([reminder], 100)))).toBeGreaterThan(0);
+        // EventKit's delta names it again, no newer than the row.
+        expect(yield* noticed(repo.replaceMirror(mirror([reminder], 200)))).toBe(0);
+        expect(yield* noticed(repo.replaceMirror(mirror([], 300)))).toBe(0);
+        expect(yield* noticed(repo.replaceMirror(mirror([], 400, 'Shopping')))).toBeGreaterThan(0);
+        expect(
+          yield* noticed(
+            repo.replaceMirror(mirror([task({ ...reminder, title: 'Milk', updatedAt: 6 })], 500)),
+          ),
+        ).toBeGreaterThan(0);
+        // Gone from the snapshot: pruned, and told.
+        expect(
+          yield* noticed(repo.replaceMirror({ ...mirror([], 600, 'Shopping'), ids: [] })),
+        ).toBeGreaterThan(0);
+        expect(yield* repo.getWindow('2000-01-01', '2099-12-31')).toEqual([]);
+      }).pipe(Effect.provide(freshDbLayer())),
+    );
+  });
 });

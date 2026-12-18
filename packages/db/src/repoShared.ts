@@ -6,7 +6,7 @@ import {
   type TaskRecord,
   TaskRecord as TaskRecordSchema,
 } from '@calendar/core';
-import { Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 
 /**
@@ -46,3 +46,19 @@ export const jsonColumn: (value: unknown) => string = Schema.encodeSync(
  */
 export const accountGuard = (sql: SqlClient, accountId: string) =>
   sql`WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ${accountId})`;
+
+/**
+ * Whether a write that ends in `RETURNING 1` wrote a row. An upsert
+ * whose `DO UPDATE … WHERE` finds the row as it was returns none, so
+ * `committedReactivity.changes` tells nobody.
+ */
+export const wroteRows = <E, R>(
+  rows: Effect.Effect<ReadonlyArray<unknown>, E, R>,
+): Effect.Effect<boolean, E, R> => Effect.map(rows, (written) => written.length > 0);
+
+/** Every write, one after another, and whether any of them changed a row. */
+export const anyChanged = <A, E, R>(
+  items: Iterable<A>,
+  write: (item: A) => Effect.Effect<boolean, E, R>,
+): Effect.Effect<boolean, E, R> =>
+  Effect.map(Effect.forEach(items, write, { concurrency: 1 }), (changed) => changed.includes(true));

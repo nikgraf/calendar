@@ -2305,17 +2305,26 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * `pending` (pulls skip pending rows — remote edits never arrived); a
    * later op of the event settles the row itself. Gone on Google: the row
    * goes too. A failed fetch retries the create, which 409s and fetches
-   * again.
+   * again. A copy holding its Google source's deletes (a move's or a
+   * conversion's) is done only when Google holds it live at its id: done,
+   * the source would be deleted next. With none there, the source stays,
+   * as Google still has it and other devices show it. An Apple source
+   * left EventKit when the copy was queued: a copy gone since is settled
+   * as gone, and the source is not made again.
    */
   const settleLanded = (op: PendingOp): Effect.Effect<ApplyOutcome> =>
     Effect.gen(function* () {
+      const holdsSource = op.copySource?.kind === 'held';
       // A later op already owns the row: nothing to fetch for it.
-      if (yield* othersQueued(op)) {
+      if (!holdsSource && (yield* othersQueued(op))) {
         return 'done' as const;
       }
       const item = yield* client
         .getEvent({ accountId: op.accountId, calendarId: op.calendarId, eventId: op.eventId })
         .pipe(Effect.catchTag('NotFoundError', () => Effect.undefined));
+      if (holdsSource && (item === undefined || item.status === 'cancelled')) {
+        return yield* gone(op);
+      }
       const landed = item
         ? mapGcalEvent(item, {
             accountId: op.accountId,
@@ -3366,11 +3375,15 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       Effect.catchTags({
         ConflictError: () => park(op),
         GoogleApiError: (error) =>
-          // 409 on insert = the idempotent create already landed. Other
-          // 4xx are permanent (e.g. a rejected color patch) — retrying a
-          // bad request forever would pin the queue, so the op is dropped
-          // and the UI told; it used to vanish without a trace.
-          error.status === 409
+          // 409 on an event insert = the idempotent create (a client id)
+          // landed: settleLanded asks Google what is there now. A task
+          // insert has no id of ours to repeat, so its 409 is a refusal
+          // like any other 4xx: taken as done, a conversion deleted its
+          // source.
+          // Other 4xx are permanent (e.g. a rejected color patch) —
+          // retrying a bad request forever would pin the queue, so the op
+          // is dropped and the UI told; it used to vanish without a trace.
+          error.status === 409 && op.kind !== 'createTask'
             ? op.kind === 'create'
               ? settleLanded(op)
               : Effect.succeed('done' as const)

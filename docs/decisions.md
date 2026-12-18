@@ -59,6 +59,14 @@ These choices still shape Solunivo. For how they work, see the
   made by Claude and Codex outside T3. Rejected: a settle script in T3, which
   would repeat its checks. Open: T3 also deletes ignored files, so training
   runs have to be copied out first.
+- **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
+  pinned to a commit; Dependabot moves the pins in one PR after two days.
+  Knip config hints fail the gate. A production publish stops when GitHub
+  cannot say which release is latest. `reset:local` resets only dev unless
+  builds are named. Rejected: removing the duplicate gate in `ios.yml` (about
+  3 Ubuntu minutes per push; waiting for CI's gate holds a runner as long,
+  and `workflow_run` runs PR code with secrets), and fewer test workers (the
+  reported timeouts did not reproduce).
 
 ## Architecture and sync path
 
@@ -85,14 +93,15 @@ These choices still shape Solunivo. For how they work, see the
   change was sent, a lost response doesn't mean it failed. If the user gives
   up while offline, wait for Google before restoring anything it may have
   removed. Otherwise users could edit an item that no longer exists.
-- **Moves to Google** (2026-11-16, #338, #481). Keep enough information to
-  recover the source until Google confirms the copy. Delay Google source
+- **Moves to Google** (2026-11-16, #338, #481, #483). Keep enough information
+  to recover the source until Google confirms the copy. Delay Google source
   deletes. For Apple, save a snapshot before removal so a failed copy can be
-  recreated. The recreated item gets a new ID. If Apple refuses to recreate
-  it, keep the copy queued and retry; a discard or an account removal fails
-  rather than lose it. Rejected: deleting the Apple original only after the
-  copy lands, which needs queued Apple deletes. Open: a restore whose answer
-  is lost can recreate twice, and a deleted source calendar has no fallback.
+  recreated with a new ID. If Apple refuses, keep the copy queued and retry; a
+  discard or account removal fails rather than lose it. A 409 confirms a copy
+  only when Google holds it live at its ID; a task insert's 409 is a refusal.
+  Rejected: deleting the Apple original only after the copy lands (needs
+  queued Apple deletes). Open: how often Google sends 409, a restore whose
+  answer is lost can recreate twice, a deleted source calendar has no fallback.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost
@@ -168,6 +177,13 @@ These choices still shape Solunivo. For how they work, see the
   and minor typos without native SQLite changes. Apple event search
   covers two years in either direction. Stop expanding repeats once the next
   or most recent match is known.
+- **A sync pass that changed nothing tells nobody** (2026-12-17, #485).
+  Writes a pass repeats (calendar and task lists, pulled tasks, Reminders
+  snapshots, stale-row deletes) notify only when a row changed, so search
+  stops rebuilding its index every 90 s. Searches share a build. An open
+  list re-runs when an Upcoming hit ends. Rejected: narrowing the index's
+  keys (views and mirrors share the false alarms), diffing rows in JS, and
+  incremental index updates. Open: measure the index build on a phone.
 - **Places nearby first** (2026-11-06, #299). Unless the user says where to
   look, only pick a matching place within 150 km of a recent event location
   or the time zone's city. Offer distant matches instead of guessing.
