@@ -3,6 +3,7 @@ import type {
   EventDraft,
   EventRecord,
   EventReminders,
+  PendingOp,
   GeoLocation,
   RecurringScope,
   RsvpResponse,
@@ -140,18 +141,29 @@ export class SourceGoneError extends Schema.TaggedError<
 >()('SourceGoneError', {
   container: Schema.Literals(['calendar', 'list']),
   title: Schema.String,
-}) {
-  override get message(): string {
-    return this.container === 'calendar'
-      ? 'Its Apple calendar was deleted. Delete this event to finish.'
-      : 'Its Reminders list was deleted. Delete this to-do to finish.';
-  }
-}
+}) {}
+
+/**
+ * What the queued copy is, for the words: a conversion queues a to-do
+ * from a calendar, or an event from a list.
+ */
+const copyNoun = (op: PendingOp | undefined): string =>
+  op?.kind === 'createTask' ? 'to-do' : 'event';
+
+/** The reason a gone source's copy stays queued, for its row. */
+export const goneSourceText = (error: SourceGoneError, op: PendingOp): string =>
+  `${error.container === 'calendar' ? 'Its Apple calendar' : 'Its Reminders list'} was deleted. Delete this ${copyNoun(op)} to finish.`;
+
+/** The question before a discard loses a gone source's item for good. */
+export const sourceLossQuestion = (error: SourceGoneError, op: PendingOp | undefined): string =>
+  `The original ${error.container} no longer exists, so this ${copyNoun(op)} will be deleted for good.`;
 
 /**
  * A discard or an account removal would lose items for good, their Apple
- * calendar or list deleted (`SourceGoneError`): nothing changed, and the
- * message is the question to ask. Asked again with `confirmSourceLoss`,
+ * calendar or list deleted (`SourceGoneError`): those items stay queued,
+ * and the message is the question to ask. A discard changed nothing; an
+ * account removal already released its other copies (their sources made
+ * again), and the account stays. Asked again with `confirmSourceLoss`,
  * it goes ahead.
  */
 export class ConfirmSourceLossError extends Schema.TaggedError<

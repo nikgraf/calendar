@@ -97,7 +97,8 @@ export function SyncFooter({ onManageAccounts }: { onManageAccounts: () => void 
     setAsking(null);
     void discardPendingOp({ confirmSourceLoss, opId }).then((question) => {
       if (question === undefined) {
-        setExpandedId(null);
+        // The answer can come late (the drain's lock): another row opened meanwhile stays open.
+        setExpandedId((id) => (id === opId ? null : id));
       } else {
         setAsking({ opId, question });
       }

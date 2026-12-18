@@ -82,7 +82,7 @@ const notifyFailure = (action: string, error: unknown): void => {
 /**
  * `guardMutation` for a change that may lose items for good: their Apple
  * calendar or list was deleted, so a discarded copy, or a removed account's,
- * cannot put them back. The backend then changed nothing and asks first
+ * cannot put them back. The backend then keeps them and asks first
  * (`ConfirmSourceLossError`): that question is what this resolves to, for
  * the caller to put to the user and, on yes, to run again with
  * `confirmSourceLoss`. Any other failure is a notice, as for

@@ -55,7 +55,11 @@ import {
   takeIntoDelete,
 } from './takenExceptions.ts';
 import { makeApplyTaskOrder, readTaskOrder } from './taskOrder.ts';
-import type { SourceGoneError, SourceNotRestoredError } from './mutationTypes.ts';
+import {
+  goneSourceText,
+  type SourceGoneError,
+  type SourceNotRestoredError,
+} from './mutationTypes.ts';
 
 /**
  * Guests get emailed about any change to an event that has guests — the
@@ -1532,7 +1536,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
     releaseCopy(op, false).pipe(
       Effect.as(undefined),
       Effect.catchTags({
-        SourceGoneError: (error) => Effect.succeed({ kept: error.message }),
+        SourceGoneError: (error) => Effect.succeed({ kept: goneSourceText(error, op) }),
         SourceNotRestoredError: (error) => Effect.succeed({ kept: error.message }),
         // As before: a store that failed here leaves the row to go anyway.
         SqlError: () => Effect.undefined,

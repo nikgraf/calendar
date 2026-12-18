@@ -4,7 +4,7 @@ import { CALLOUT_CLASS } from './calloutStyles.ts';
 /**
  * The yes/no before items go for good: the backend's question (a copy
  * whose Apple calendar or list was deleted cannot be put back), with
- * Cancel first and focused, so Return keeps everything as it is.
+ * Cancel first and focused, so Return keeps those items queued.
  */
 export function LossConfirm({
   confirmLabel,

@@ -97,6 +97,7 @@ import {
   retryDelayMs,
   ConfirmSourceLossError,
   SourceGoneError,
+  sourceLossQuestion,
   type SourceLossOptions,
   SourceNotRestoredError,
   TaskNotFoundError,
@@ -1328,14 +1329,7 @@ const make: Effect.Effect<
         // Its calendar or list gone: nothing changed (the transaction
         // rolled back), and the user is asked first.
         Effect.catchTag('SourceGoneError', (error) =>
-          Effect.fail(
-            ConfirmSourceLossError.make({
-              message:
-                error.container === 'calendar'
-                  ? 'The original calendar no longer exists, so this event will be deleted for good.'
-                  : 'The original list no longer exists, so this to-do will be deleted for good.',
-            }),
-          ),
+          Effect.fail(ConfirmSourceLossError.make({ message: sourceLossQuestion(error, queued) })),
         ),
       );
       if (splits) {
