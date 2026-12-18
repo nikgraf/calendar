@@ -22,6 +22,7 @@ export * from './tunedAsk.ts';
 export * from './tunedCapture.ts';
 export * from './tunedFinder.ts';
 export * from './tunedResult.ts';
+export * from './tunedShape.ts';
 export * from './phraseReader.ts';
 export * from './assistantModel.ts';
 export * from './assistantFlow.ts';

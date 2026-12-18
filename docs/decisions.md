@@ -236,6 +236,11 @@ These choices still shape Solunivo. For how they work, see the
   explicit year only when the source gives it with the date.
 - **Schedules** (2026-12-10, #443). Split long schedules into smaller pieces
   and create one event per time slot. A single pass missed entries.
+- **The answer's shape, not its fields** (2026-12-17, #479). llama.cpp
+  holds the Assistant's model to one JSON object, and a capture to at most
+  16 events, on both apps and the bench. A valid answer stays the same;
+  a stray quote or a list past 16 no longer loses a schedule piece.
+  Rejected: the fields' strict schema, which would force every field.
 - **Capture notes** (2026-12-06, #415). Show the source text in each draft
   before saving. We can't reliably assign each line to just one event.
   Users can remove private details before sharing notes with guests.

@@ -1,4 +1,4 @@
-import { GENERAL_FINDER_SCHEMA, strictSchema } from '@calendar/ai';
+import { buildTunedPrompt, GENERAL_FINDER_SCHEMA, strictSchema } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import { benchToday, openAiExtra, openAiJsonMode, openAiRequest, recording } from './providers.ts';
 
@@ -104,6 +104,17 @@ describe('openAiRequest', () => {
       'reasoning_effort',
       'temperature',
     ]);
+  });
+
+  it('holds the Assistant model’s prompt to its job’s shape, as the apps do, but not on a JSON-mode server', () => {
+    const prompt = buildTunedPrompt({ phrase: 'Lunch at 1', referenceDate: '2026-11-25' });
+    expect(openAiRequest({ ...asked, jsonSchema: undefined, prompt })['response_format']).toEqual({
+      schema: { type: 'object' },
+      type: 'json_object',
+    });
+    expect(
+      openAiRequest({ ...asked, jsonMode: 'object', jsonSchema: undefined, prompt }),
+    ).not.toHaveProperty('response_format');
   });
 
   it('asks a JSON-mode server for JSON, with the schema in the question', () => {

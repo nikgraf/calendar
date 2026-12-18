@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
+import { tunedAnswerShape } from '@calendar/ai';
 import { isRecord } from '@calendar/core';
 
 /**
@@ -11,7 +12,8 @@ import { isRecord } from '@calendar/core';
  * TCP port) with a key made for each start, so only this app reaches it.
  * It asks the way the iPhone asks (`apps/ios/src/openModel.ts`) and the
  * bench scored the file: a 4,096-token context, every layer on the GPU,
- * thinking off, temperature 0, no schema. One question at a time, each
+ * thinking off, temperature 0, no schema of the fields but the shape of
+ * its job's answer (`tunedAnswerShape`). One question at a time, each
  * cut off after 30 s; a server that died starts again with the next
  * question, and one left idle lets the model's memory go
  * (`--sleep-idle-seconds`).
@@ -28,6 +30,22 @@ const IDLE_SECONDS = 600;
  * The iPhone's runtime (`openModel.ts`) and the bench's server give the same.
  */
 const MAX_ANSWER_TOKENS = 1024;
+
+/**
+ * One question as the server is asked it, the way the iPhone asks
+ * (`apps/ios/src/openModel.ts`): thinking off, temperature 0, the answer
+ * capped and held to its job's shape (`tunedAnswerShape`).
+ */
+export const answerRequest = (prompt: string): Record<string, unknown> => {
+  const shape = tunedAnswerShape(prompt);
+  return {
+    chat_template_kwargs: { enable_thinking: false },
+    max_tokens: MAX_ANSWER_TOKENS,
+    messages: [{ content: prompt, role: 'user' }],
+    ...(shape === undefined ? {} : { response_format: { schema: shape, type: 'json_object' } }),
+    temperature: 0,
+  };
+};
 
 /** This launch's socket: short, since a UNIX socket's path holds at most 104 bytes. */
 export const socketPathFor = (folder: string, pid: number): string =>
@@ -244,12 +262,7 @@ export const createLlamaServer = ({
     } else {
       await starting;
     }
-    const body = JSON.stringify({
-      chat_template_kwargs: { enable_thinking: false },
-      max_tokens: MAX_ANSWER_TOKENS,
-      messages: [{ content: prompt, role: 'user' }],
-      temperature: 0,
-    });
+    const body = JSON.stringify(answerRequest(prompt));
     return contentOf(await call(socketPath, key, '/v1/chat/completions', body, ANSWER_LIMIT_MS));
   };
 

@@ -2,8 +2,36 @@ import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildTunedCapturePrompt, buildTunedPrompt, TUNED_CAPTURE_SHAPE } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
-import { contentOf, createLlamaServer, reapLeftovers, socketPathFor } from './server.ts';
+import {
+  answerRequest,
+  contentOf,
+  createLlamaServer,
+  reapLeftovers,
+  socketPathFor,
+} from './server.ts';
+
+describe('answerRequest', () => {
+  it('asks as the iPhone does, a capture held to its events and a draft to one object', () => {
+    const capture = buildTunedCapturePrompt({
+      referenceDate: '2026-11-25',
+      text: 'Lunch Friday 1pm',
+    });
+    expect(answerRequest(capture)).toEqual({
+      chat_template_kwargs: { enable_thinking: false },
+      max_tokens: 1024,
+      messages: [{ content: capture, role: 'user' }],
+      response_format: { schema: TUNED_CAPTURE_SHAPE, type: 'json_object' },
+      temperature: 0,
+    });
+    const draft = buildTunedPrompt({ phrase: 'Lunch at 1', referenceDate: '2026-11-25' });
+    expect(answerRequest(draft)['response_format']).toEqual({
+      schema: { type: 'object' },
+      type: 'json_object',
+    });
+  });
+});
 
 describe('contentOf', () => {
   it('reads the answer of a chat completion, and refuses what is not one', () => {
