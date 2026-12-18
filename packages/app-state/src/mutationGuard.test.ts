@@ -75,7 +75,7 @@ describe('askingMutation', () => {
     const seen: Array<MutationNotice> = [];
     const unsubscribe = subscribeMutationNotices((notice) => seen.push(notice));
     const question =
-      'The original calendar no longer exists, so this event will be deleted for good.';
+      'The original calendar can no longer be found, so this event will be deleted for good.';
     const asking = askingMutation('discard the change', () =>
       Promise.reject(BackendError.make({ message: question, tag: 'ConfirmSourceLossError' })),
     );

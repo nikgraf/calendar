@@ -102,13 +102,13 @@ These choices still shape Solunivo. For how they work, see the
 - **Moves to Google** (2026-11-16, #338, #481, #483, #489). Keep enough to
   recover the source until Google confirms the copy. Delay Google source
   deletes. Save an Apple snapshot before removal; a failed copy recreates it
-  with a new ID. If Apple refuses, the copy stays queued and retries, and a
-  discard or account removal fails. If its calendar or list was deleted, they
-  ask first and on yes let it go. A 409 confirms a copy only when Google holds
-  it live at its ID; a task insert's 409 is a refusal. Rejected: deleting the
-  Apple original only after the copy lands (queued Apple deletes); recreating
-  in the default calendar (it may be shared, the item private). Open: how
-  often Google sends 409; a restore whose answer is lost can recreate twice.
+  with a new ID. If Apple refuses, the copy stays queued and retries; a discard
+  or account removal fails. If its calendar or list can no longer be found, they
+  ask, then let it go. A 409 confirms a copy only when Google holds it live at
+  its ID; a task insert's 409 is a refusal. Rejected: deleting the Apple
+  original only after the copy lands (queued Apple deletes); recreating in the
+  default calendar or one matched by title (it may be shared, the item private).
+  Open: 409 frequency; a lost restore answer can recreate twice.
 - **Recurring events** (2026-11-23, #281, #374). Google keeps exceptions whose
   original dates and times still occur under the new rule. Preview the actual
   edit in a transaction and roll it back. That way the warning about lost

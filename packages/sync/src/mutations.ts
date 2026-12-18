@@ -2318,7 +2318,7 @@ const make: Effect.Effect<
                 : gone.length > 0
                   ? Effect.fail(
                       ConfirmSourceLossError.make({
-                        message: `These items’ original calendars or lists no longer exist, so they will be deleted for good: ${gone
+                        message: `These items’ original calendars or lists can no longer be found, so they will be deleted for good: ${gone
                           .map((title) => `“${title}”`)
                           .join(', ')}.`,
                       }),

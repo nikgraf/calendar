@@ -503,7 +503,7 @@ describe('convertEventToTask', () => {
       );
       // The queued item is a to-do; the calendar is where it came from.
       expect(error.message).toBe(
-        'The original calendar no longer exists, so this to-do will be deleted for good.',
+        'The original calendar can no longer be found, so this to-do will be deleted for good.',
       );
     }).pipe(noYield, Effect.provide(testLayer(apple, reminders.client)));
   });

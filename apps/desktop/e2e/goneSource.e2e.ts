@@ -151,7 +151,7 @@ describe('A copy whose Apple calendar was deleted', () => {
       ($) =>
         // The question as it is, nothing in front of it.
         $.text('[data-testid="loss-confirm-question"]') ===
-        'The original calendar no longer exists, so this event will be deleted for good.',
+        'The original calendar can no longer be found, so this event will be deleted for good.',
     );
     // Asked, nothing changed yet.
     expect((await readPendingOps(app.userDataDir)).map((op) => op.id).sort()).toEqual([
@@ -172,7 +172,7 @@ describe('A copy whose Apple calendar was deleted', () => {
     await settings.waitUntil(
       ($) =>
         $.text('[data-testid="loss-confirm-question"]') ===
-        'These items’ original calendars or lists no longer exist, so they will be deleted for good: “Team lunch”.',
+        'These items’ original calendars or lists can no longer be found, so they will be deleted for good: “Team lunch”.',
     );
     expect((await readAccounts(app.userDataDir)).map((account) => account.id)).toContain('acc-e2e');
     await settings.clickTestId('loss-confirm-yes');

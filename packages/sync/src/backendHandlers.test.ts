@@ -622,7 +622,7 @@ describe('removeAccount', () => {
 
   it.effect('hands the client the plain question before losing items for good', () => {
     const question =
-      'The original calendar no longer exists, so this event will be deleted for good.';
+      'The original calendar can no longer be found, so this event will be deleted for good.';
     return Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(googleAccount);
       const errors = [

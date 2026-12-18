@@ -1212,7 +1212,7 @@ describe('a copy toward Google that does not land', () => {
       const [copy] = yield* queued;
       expect(copy?.copySource?.kind).toBe('appleEvent');
       expect(copy?.lastError).toContain(
-        'Its Apple calendar was deleted. Delete this event to finish.',
+        'Its Apple calendar can no longer be found. Delete this event to finish.',
       );
     }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
   });
@@ -1230,7 +1230,7 @@ describe('a copy toward Google that does not land', () => {
       const error = yield* Effect.flip(mutations.discardPendingOp(copy!.id));
       expect(error._tag).toBe('ConfirmSourceLossError');
       expect(error.message).toBe(
-        'The original calendar no longer exists, so this event will be deleted for good.',
+        'The original calendar can no longer be found, so this event will be deleted for good.',
       );
       expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
       expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
@@ -1277,7 +1277,7 @@ describe('a copy toward Google that does not land', () => {
       const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
       expect(error._tag).toBe('ConfirmSourceLossError');
       expect(error.message).toBe(
-        'These items’ original calendars or lists no longer exist, so they will be deleted for good: “Dentist”.',
+        'These items’ original calendars or lists can no longer be found, so they will be deleted for good: “Dentist”.',
       );
       expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
       yield* mutations.releaseAccountCopies('acc-1', { confirmSourceLoss: true });

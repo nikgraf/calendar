@@ -129,11 +129,12 @@ export class SourceNotRestoredError extends Schema.TaggedError<
 
 /**
  * As `SourceNotRestoredError`, but EventKit has no calendar (or Reminders
- * list) where the source was: deleted, it is never found again (probed,
- * `docs/google-sync-and-testing.md`), so making the source again cannot
- * work. The copy stays queued until the user deletes it, or agrees to
- * lose the item (`confirmSourceLoss`). Never made in another calendar: it
- * could be shared, and the item private.
+ * list) at the source's identifier: deleted, it is never found again
+ * (probed, `docs/google-sync-and-testing.md`), and Apple says a full sync
+ * can also give a calendar a new one. Hence "can no longer be found", not
+ * "deleted". The copy stays queued until the user deletes it, or agrees to
+ * lose the item (`confirmSourceLoss`). Never made in another calendar, nor
+ * one matched by title: it could be shared, and the item private.
  */
 export class SourceGoneError extends Schema.TaggedError<
   SourceGoneError,
@@ -152,11 +153,11 @@ const copyNoun = (op: PendingOp | undefined): string =>
 
 /** The reason a gone source's copy stays queued, for its row. */
 export const goneSourceText = (error: SourceGoneError, op: PendingOp): string =>
-  `${error.container === 'calendar' ? 'Its Apple calendar' : 'Its Reminders list'} was deleted. Delete this ${copyNoun(op)} to finish.`;
+  `${error.container === 'calendar' ? 'Its Apple calendar' : 'Its Reminders list'} can no longer be found. Delete this ${copyNoun(op)} to finish.`;
 
 /** The question before a discard loses a gone source's item for good. */
 export const sourceLossQuestion = (error: SourceGoneError, op: PendingOp | undefined): string =>
-  `The original ${error.container} no longer exists, so this ${copyNoun(op)} will be deleted for good.`;
+  `The original ${error.container} can no longer be found, so this ${copyNoun(op)} will be deleted for good.`;
 
 /**
  * A discard or an account removal would lose items for good, their Apple

@@ -1275,11 +1275,11 @@ describe('a task copy toward Google that does not land', () => {
       yield* mutations.processPendingOps;
       const [copy] = yield* (yield* PendingOpRepo).listAll;
       expect(copy?.lastError).toContain(
-        'Its Reminders list was deleted. Delete this to-do to finish.',
+        'Its Reminders list can no longer be found. Delete this to-do to finish.',
       );
       const error = yield* Effect.flip(mutations.discardPendingOp(copy!.id));
       expect(error.message).toBe(
-        'The original list no longer exists, so this to-do will be deleted for good.',
+        'The original list can no longer be found, so this to-do will be deleted for good.',
       );
       expect(yield* queued).toHaveLength(1);
       yield* mutations.discardPendingOp(copy!.id, { confirmSourceLoss: true });
