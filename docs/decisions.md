@@ -35,6 +35,12 @@ These choices still shape Solunivo. For how they work, see the
 - **Code checks** (2026-12-10, #297, #298, #442, #444, #446). Cap complexity
   at 40 without exceptions. Use type-aware lint and the Effect language
   service to catch unsafe assumptions and missing dependencies before runtime.
+- **Own lint rules** (2026-12-18, #492). The desktop e2e specs fail a class
+  selector (`solunivo/no-class-selector`, the repo's first Oxlint JS plugin):
+  the written rule had not stopped 26 of them. Without types, it knows a
+  selector by where it goes, since `'.json'` reads as one too. Rejected: a
+  one-off cleanup alone, and flagging every dotted string. Open: a selector
+  passed through other names or built by `+` goes unread.
 - **Short contributor guide** (2026-12-10, #445). Keep `AGENTS.md` under
   30 KiB so the 32 KiB reader limit doesn't cut off project rules. Put examples
   and troubleshooting in the relevant guides.
