@@ -32,9 +32,13 @@ These choices still shape Solunivo. For how they work, see the
   together because the app uses unstable APIs. Match React and React DOM to
   the native renderer, even for patch releases. Upgrade related packages in
   separate groups so a broken group can be rolled back on its own.
-- **Code checks** (2026-12-10, #297, #298, #442, #444, #446). Cap complexity
-  at 40 without exceptions. Use type-aware lint and the Effect language
-  service to catch unsafe assumptions and missing dependencies before runtime.
+- **Code checks** (2026-12-10, #297, #298, #442, #444, #446, #493). Cap
+  complexity at 40 without exceptions. Use type-aware lint and the Effect
+  language service to catch unsafe assumptions and missing dependencies before
+  runtime. Failure text goes through `failureText`: `no-base-to-string` with
+  `checkUnknown` flags `String()` of an `unknown` outside tests. Rejected: a
+  custom Oxlint rule, which gets no type information. Agents get a failure's
+  own message, never its fields. Open: tests and the bench keep `String()`.
 - **Short contributor guide** (2026-12-10, #445). Keep `AGENTS.md` under
   30 KiB so the 32 KiB reader limit doesn't cut off project rules. Put examples
   and troubleshooting in the relevant guides.

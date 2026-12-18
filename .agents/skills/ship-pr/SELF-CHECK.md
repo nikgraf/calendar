@@ -285,7 +285,7 @@ The class found in the most PRs (54), almost all by Opus.
   `packages/sync/src/testing/liveScratch*.ts`): does the diff give it, or
   a file it imports, a workspace import? A package barrel stops Node
   before the script starts: core's pulls in `jsonc-parser`, whose ESM
-  imports have no extensions (#<pr>, Opus).
+  imports have no extensions (#493, Opus).
 - Does each script end through `process.exitCode`, never `process.exit`
   with output still piped? Does each shell step `set -o pipefail` and use
   `jq -e`?
