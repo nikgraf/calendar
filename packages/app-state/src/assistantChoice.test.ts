@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   assistantOf,
   createServerWatch,
+  serverAnswers,
   type ModelChoice,
   readingOf,
   SERVER_RECHECK_MS,
@@ -91,6 +92,18 @@ describe('assistantOf', () => {
     expect(assistantOf({ chosen: OLLAMA, jobs: JOBS, own, reading: READY })).toMatchObject({
       standIn: false,
     });
+  });
+
+  it('says the server answers only while it does, not while the own model stands in', () => {
+    expect(serverAnswers(assistantOf({ chosen: OLLAMA, jobs: JOBS, own, reading: READY }))).toBe(
+      true,
+    );
+    expect(serverAnswers(assistantOf({ chosen: OLLAMA, jobs: JOBS, own, reading: DOWN }))).toBe(
+      false,
+    );
+    expect(serverAnswers(assistantOf({ chosen: OWN, jobs: JOBS, own, reading: undefined }))).toBe(
+      false,
+    );
   });
 
   it('names the server that cannot answer while the own model is not here either', () => {

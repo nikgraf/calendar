@@ -216,6 +216,7 @@ describe('generalJobs: a model server asked the general prompts', () => {
     });
     expect(result).not.toHaveProperty('saidDay');
     expect(asked[0]?.prompt).not.toContain('without a day');
+    expect(asked[0]?.prompt).toContain('No day said means today.');
   });
 
   it('shows a to-do without a day no day, and dates it once the answer writes one, "due today" too', async () => {
@@ -247,6 +248,8 @@ describe('generalJobs: a model server asked the general prompts', () => {
     expect(asked[0]?.prompt).toContain(
       '- The draft is a to-do without a day, so it shows no date.',
     );
+    // Nor is it told that no day said means today: that would date it.
+    expect(asked[0]?.prompt).not.toContain('No day said means');
     expect(result).toMatchObject({ kind: 'parsed', prefill: { date: TODAY }, saidDay: true });
   });
 

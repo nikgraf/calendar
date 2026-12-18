@@ -111,15 +111,19 @@ const containerConventions = ({ calendars, lists }: TunedContainers): ReadonlyAr
  * The product's conventions, as a person would be told them. A first
  * phrase said while the calendar shows another day lands there when the
  * words name none (`fallbackDate`); on today, the line is as the teacher
- * was asked it.
+ * was asked it. A to-do without a due day (`undated`) is not told what no
+ * day said means: it means no day.
  */
 const conventions = (
   referenceDate: string,
   timeZone: string,
-  fallbackDate?: string,
+  {
+    fallbackDate,
+    undated = false,
+  }: { readonly fallbackDate?: string | undefined; readonly undated?: boolean } = {},
 ): ReadonlyArray<string> => [
   'Conventions:',
-  `- date: YYYY-MM-DD. Today is ${referenceDate} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}. No day said means ${fallbackDate === undefined || fallbackDate === referenceDate ? 'today' : fallbackDate}.`,
+  `- date: YYYY-MM-DD. Today is ${referenceDate} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}.${undated ? '' : ` No day said means ${fallbackDate === undefined || fallbackDate === referenceDate ? 'today' : fallbackDate}.`}`,
   '- startTime and endTime: 24-hour HH:MM. Give a startTime for a clock time the words state. An hour said without am or pm takes the reading that fits the event (dinner at 8 is 20:00).',
   '- A meal or a part of the day said without a clock time takes its usual start, and timeAssumed is true: breakfast 08:00, brunch 11:00, lunch 12:30, dinner 19:00, morning 09:00, afternoon 14:00, evening or tonight 18:00, night 20:00.',
   '- No clock time and no meal or part of the day: leave startTime and endTime out. The event is all day.',
@@ -156,7 +160,7 @@ export const buildGeneralPhrasePrompt = ({
   [
     'Someone typed or dictated one phrase to add something to their calendar. Read it as they',
     'meant it and return the event or to-do as JSON.',
-    ...conventions(referenceDate, timeZone, fallbackDate),
+    ...conventions(referenceDate, timeZone, { fallbackDate }),
     ...containerConventions({ calendars, lists }),
     `${PHRASE_MARKER}${phrase}`,
   ].join('\n');
@@ -199,7 +203,7 @@ export const buildGeneralChangePrompt = ({
     'JSON, what they said before, and what they say now. Return the whole draft after what',
     'they say now: every part they did not speak about exactly as it is. A part left out of',
     'your answer is removed from the draft.',
-    ...conventions(referenceDate, timeZone),
+    ...conventions(referenceDate, timeZone, { undated }),
     ...containerConventions({ calendars, lists }),
     'When changing a draft:',
     '- Words that only say where the place is (a city, a district, a street) narrow it: keep the place and add the where after a comma ("Blue Door" and "it\'s in Lisbon" make "Blue Door, Lisbon"). Words that name another place replace it.',

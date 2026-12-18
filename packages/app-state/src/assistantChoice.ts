@@ -273,6 +273,10 @@ export const createServerWatch = ({
   };
 };
 
+/** Whether the chosen server answers the jobs now: not while the own model stands in for it. */
+export const serverAnswers = (assistant: Assistant): boolean =>
+  assistant.kind === 'served' && !assistant.standIn;
+
 /**
  * The Create lesson's demo, on the real editor: it stands in while the
  * Assistant's own model is not here. With a server chosen there is
