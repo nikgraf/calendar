@@ -1,5 +1,12 @@
 import { Temporal } from '@calendar/core';
-import { saidDate, WEEKDAY_CODES, type WeekdayCode, worked, writtenAmount } from '@calendar/ai';
+import {
+  saidDate,
+  WEEKDAY_CODES,
+  type WeekdayCode,
+  worked,
+  writesWeekday,
+  writtenAmount,
+} from '@calendar/ai';
 
 /**
  * How a practice phrase gave its day and its times, asked of the teacher
@@ -531,6 +538,32 @@ const lastDayAsSaid = (
 };
 
 /**
+ * The last day of a span whose first day is written as a weekday code
+ * ("Conference Thursday to Saturday" said on a Thursday), as a count of
+ * days after the first ("+2d"): the code moves a week on by the clock,
+ * which the prompt never shows, so a whole last day beside it would be
+ * this Saturday at one time of day and next Saturday at another. The
+ * count moves with the first day. Undefined where the first day is not a
+ * code or the count would not come to the teacher's last day.
+ */
+const lastCounted = (
+  written: Readonly<Record<string, unknown>>,
+  teacherDate: string,
+  teacherLast: string,
+  context: AsSaidContext,
+): string | undefined => {
+  const days = daysBetween(teacherDate, teacherLast);
+  if (!writesWeekday(written['date']) || days < 1) {
+    return undefined;
+  }
+  const counted = `+${String(days)}d`;
+  const starts = startsOn(written, context);
+  return starts === teacherDate && saidDate(counted, { from: starts, near: starts }) === teacherLast
+    ? counted
+    : undefined;
+};
+
+/**
  * The answer's days as said: the first by its number or an amount where
  * that fits the teacher's date, and none where no day was said and the
  * teacher's is the one the code takes (today, or the draft's); then the
@@ -576,6 +609,10 @@ const daysAsSaid = (
         ? 'lastMonthDay'
         : 'lastDay';
     return { answer: { ...first, endDate: last }, forms: [...forms, form] };
+  }
+  const counted = date === undefined ? undefined : lastCounted(first, date, teacherLast, context);
+  if (counted !== undefined) {
+    return { answer: { ...first, endDate: counted }, forms: [...forms, 'lastLength'] };
   }
   return date !== undefined && startsOn(first, context) !== date
     ? { answer: { ...answer }, forms: [] }

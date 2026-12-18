@@ -603,6 +603,11 @@ touch (2026-12-17):
   "on" or "this", is written as its code (`"TH"`) where `worked` comes to
   the teacher's day from it, the time of day and the start: 737 answers.
   A weekday with "next" stays a whole date. `said.ts` reads the code.
+  The last day of a span beside such a code is written as a count from
+  it (`"+2d"`), since the code moves with the clock and a whole last day
+  would not: v8's labels still had it whole, so "Conference Thursday to
+  Saturday" said on a Thursday had this Saturday at one time of day and
+  next Saturday at another for one prompt, and v8 slips on such spans.
 
 The round cost about US$16 at DeepSeek, past the US$10 meant for it: an
 answer came to about US$0.0006 (0.28 per million prompt tokens, 0.028

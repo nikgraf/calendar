@@ -928,7 +928,8 @@ said on a weekday and at a time of its own where it gives one:
   reminders 5 and 4). Broke among the open ones: "Work lunch" and
   "family dinner" filed under the calendar their title names, a span of
   weekdays started on the day it was said ("Conference from Wednesday
-  to Friday" on a Wednesday written `WE`, its last day a week on), a
+  to Friday" on a Wednesday written `WE`, its last day a week on: its
+  training labels kept that last day whole, which the clock decides), a
   place-then-alert follow-up, a household list's item, two long
   phrases, a German repeat "every day but Sunday", a gibberish refusal,
   a recorded place.

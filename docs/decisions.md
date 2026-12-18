@@ -220,8 +220,9 @@ These choices still shape Solunivo. For how they work, see the
   first day still to come. The model writes a same-day weekday as `TH`, and
   code picks the date from the clock. Model v8 learns all four: 538 of 570
   cases, against v7's 519. Leaving the split turns out of the data, without
-  settling them, changed nothing. Weak spots: a weekday span said on its own
-  first day, and Find a Time's days with some taken out.
+  settling them, changed nothing. Weak spots: Find a Time's days with some
+  taken out, and a span said from today's weekday. v8's labels kept its last
+  day whole, which depends on the clock; the export now counts it (`+2d`).
 - **Image capture** (2026-12-08, #424, #426). Read text with Vision first.
   This worked on 17 of 22 examples, versus 10 with the image alone. Use an
   explicit year only when the source gives it with the date.

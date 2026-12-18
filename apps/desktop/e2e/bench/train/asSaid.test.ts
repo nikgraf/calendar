@@ -99,6 +99,31 @@ describe('asSaid', () => {
     ).toBe(thursday);
   });
 
+  it('counts the last day of a span from a first day written as its code', () => {
+    // "Conference Thursday 9am to Saturday", said on a Thursday: this Saturday before 9, next one after.
+    const span = (clock: string, date: string, endDate: string) =>
+      asSaid({ date, endDate, startTime: '09:00', title: 'Conference' }, named, {
+        clock,
+        referenceDate: thursday,
+      });
+    const early = span('08:00', thursday, '2026-11-14');
+    const late = span('14:00', '2026-11-19', '2026-11-21');
+    // One label for one prompt, whatever the clock; the code works each out to the teacher's days.
+    expect(early).toEqual(late);
+    expect(early).toMatchObject({
+      answer: { date: 'TH', endDate: '+2d' },
+      forms: ['weekday', 'lastLength'],
+    });
+    expect(worked(early.answer, { clock: '08:00', referenceDate: thursday })).toMatchObject({
+      date: thursday,
+      endDate: '2026-11-14',
+    });
+    expect(worked(late.answer, { clock: '14:00', referenceDate: thursday })).toMatchObject({
+      date: '2026-11-19',
+      endDate: '2026-11-21',
+    });
+  });
+
   it('leaves a weekday that is not today’s whole: the prompt lists its day', () => {
     const { answer, forms } = asSaid(
       { date: '2026-11-13', title: 'Gym' },
