@@ -73,11 +73,11 @@ These choices still shape Solunivo. For how they work, see the
   3 Ubuntu minutes per push; waiting for CI's gate holds a runner as long,
   and `workflow_run` runs PR code with secrets), and fewer test workers (the
   reported timeouts did not reproduce).
-- **Simulator dev client in one command** (2026-12-18, #NEW). Install the
+- **Simulator dev client in one command** (2026-12-18, #488). Install the
   existing EAS build that matches the working tree. The command never orders a
   build, because the monthly quota is small. A branch that changed native code
   still needs its own build first.
-- **Live test queue** (2026-12-18, #NEW). Let every requested live Google run
+- **Live test queue** (2026-12-18, #488). Let every requested live Google run
   wait its turn. GitHub used to drop a waiting run when the next one arrived.
   Runs for closed PRs and outdated pushes skip themselves.
 
