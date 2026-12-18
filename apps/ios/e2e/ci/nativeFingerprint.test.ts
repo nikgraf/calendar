@@ -138,6 +138,19 @@ describe('diffSources', () => {
     ]);
   });
 
+  it('skips a source Expo leaves out of the hash', () => {
+    // A gitignored `ios` folder from a local prebuild, which a base export lacks.
+    const base = { hash: 'same', sources: [source('expoConfig', 'a1', ['expoConfig'])] };
+    const head = {
+      hash: 'same',
+      sources: [
+        ...base.sources,
+        { filePath: 'ios', hash: null, reasons: ['bareNativeDir'], type: 'dir' },
+      ],
+    };
+    expect(diffSources(base, head)).toEqual([]);
+  });
+
   it('finds nothing between equal fingerprints', () => {
     const fingerprint = { hash: 'same', sources: [source('expoConfig', 'a1', ['expoConfig'])] };
     expect(diffSources(fingerprint, structuredClone(fingerprint))).toEqual([]);

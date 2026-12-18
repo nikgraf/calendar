@@ -105,13 +105,18 @@ interface Hashed {
   readonly reasons: ReadonlyArray<string>;
 }
 
+/**
+ * The sources that count toward the fingerprint, by name. One Expo leaves
+ * out of the hash has a null hash (a gitignored `ios` folder from a local
+ * prebuild): it would show as added against a fresh base export.
+ */
 const sourcesByName = (fingerprint: unknown): ReadonlyMap<string, Hashed> => {
   const sources = isRecord(fingerprint) ? fingerprint['sources'] : undefined;
   const byName = new Map<string, Hashed>();
   for (const source of Array.isArray(sources) ? sources.filter(isRecord) : []) {
     const name = isString(source['filePath']) ? source['filePath'] : source['id'];
     const reasons = source['reasons'];
-    if (isString(name)) {
+    if (isString(name) && source['hash'] !== null) {
       byName.set(name, {
         hash: source['hash'],
         reasons: Array.isArray(reasons) ? [...new Set(reasons.filter(isString))] : [],
