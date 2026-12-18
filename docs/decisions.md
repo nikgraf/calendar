@@ -206,6 +206,13 @@ These choices still shape Solunivo. For how they work, see the
 - **Birthdays** (2026-10-04, #108). Match people by normalized name, month
   and day to avoid showing one birthday twice. Use the same key for personal
   reminder settings so they survive a change of source. A rename resets them.
+- **Contacts access taken back** (2026-12-17, #486). When an account loses
+  the People scopes, sync deletes its contacts, birthdays and People sync
+  tokens instead of keeping a stale copy on show. A lost scope found during
+  sync triggers it, and so does a sign-in that unticks the scopes. The drop
+  runs during sync rather than at sign-in, so caches left behind by older
+  revocations go too. An account signed out as a whole keeps its cache, like
+  its events, until it signs in again or is removed.
 - **Task order** (2026-10-15, #210, #211, #217). Use the list's update time
   to detect reordering. Moving a task between lists may not leave a deletion
   record in the old list. Check both lists and keep children with their parent.
