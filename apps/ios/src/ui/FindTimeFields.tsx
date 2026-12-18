@@ -13,7 +13,7 @@ import {
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { backendClient } from '../backend.ts';
 import { useAssistant } from '../assistantRuntime.ts';
-import { AssistantModelNotice } from './assistant/AssistantModelNotice.tsx';
+import { AssistantModelNotice, ServerStandInNote } from './assistant/AssistantModelNotice.tsx';
 import { Chip } from './Chip.tsx';
 import { ActionRow, RowSlot } from './GroupedList.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from './theme.ts';
@@ -115,6 +115,7 @@ export function FindTimeFields({ model }: { model: ReturnType<typeof useEventEdi
       ) : status === null ? null : (
         <AssistantModelNotice assistant={assistant} />
       )}
+      <ServerStandInNote assistant={assistant} />
       {row('When', FINDER_WINDOWS, finder.window, finder.setWindow, 'find-time-window')}
       {row('Hours', FINDER_BOUNDS, finder.bounds, finder.setBounds, 'find-time-bounds')}
       {row('Days', FINDER_DAYS, finder.days, finder.setDays, 'find-time-days')}

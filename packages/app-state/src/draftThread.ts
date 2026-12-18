@@ -1774,7 +1774,8 @@ const popupMinutesOf = (reminders: EventReminders | undefined): ReadonlyArray<nu
  * — the calendar's default ones (`defaults`) where an event keeps to them;
  * a to-do's notifications are its own alerts, and it has no default. A
  * copy still waiting on its day counts a stretch said of the entry from
- * the entry's day.
+ * the entry's day. A to-do without a due day says so: its day is a
+ * placeholder.
  */
 export const turnDraftOf = (
   draft: Draft,
@@ -1797,6 +1798,7 @@ export const turnDraftOf = (
     notes: notes?.trim() ? notes : undefined,
     prefill,
     reminders,
+    ...(task && draft.extras?.undated === true ? { undated: true } : {}),
   };
 };
 

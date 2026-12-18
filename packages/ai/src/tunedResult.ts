@@ -42,6 +42,13 @@ export interface TurnDraft {
    * event's popups, a to-do's alerts before its due time.
    */
   readonly reminders?: ReadonlyArray<number> | undefined;
+  /**
+   * A to-do without a due day: its prefill's day is a placeholder, today.
+   * The tuned prompt shows it as the model learnt it, and the model writes
+   * a day only where the words give one; a general model is shown no day
+   * (`buildGeneralChangePrompt`), so one it writes is the words' too.
+   */
+  readonly undated?: true | undefined;
 }
 
 /** The notifications the draft will have: its own, or the calendar's default it keeps to. */
@@ -140,7 +147,8 @@ export const draftState = (draft: TurnDraft): DraftState => {
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 
-const dateOf = (value: unknown): string | undefined => {
+/** A date as an answer is read: a whole `YYYY-MM-DD` that a calendar has. */
+export const dateOf = (value: unknown): string | undefined => {
   const text = textOf(value);
   if (text === undefined || !/^\d{4}-\d{2}-\d{2}$/u.test(text)) {
     return undefined;

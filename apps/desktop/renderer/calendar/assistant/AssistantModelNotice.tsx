@@ -1,4 +1,4 @@
-import { noticeCopy, PUBLISHED_MODEL, serverNoticeCopy } from '@calendar/ai';
+import { noticeCopy, PUBLISHED_MODEL, serverNoticeCopy, serverStandInCopy } from '@calendar/ai';
 import type { Assistant } from '@calendar/app-state';
 import { Button } from '../../ui/Button.tsx';
 
@@ -41,6 +41,37 @@ const copyOf = (
           network: undefined,
           size: PUBLISHED_MODEL.bytes,
         });
+
+/**
+ * The note beside the Assistant while its own model answers in the chosen
+ * server's place (`standIn`): why the server cannot, and that the answers
+ * come from this Mac meanwhile. Nothing otherwise.
+ */
+export function ServerStandInNote({
+  assistant,
+  className = '',
+}: {
+  readonly assistant: Assistant;
+  /** Room around the line where it sits under a field. */
+  readonly className?: string;
+}) {
+  if (assistant.kind !== 'served' || !assistant.standIn) {
+    return null;
+  }
+  const { server } = assistant;
+  return (
+    <p
+      className={`text-xs text-ink-secondary ${className}`}
+      data-testid="assistant-stand-in"
+      role="status"
+    >
+      {serverStandInCopy(
+        { baseUrl: server.baseUrl, model: server.model, problem: assistant.problem },
+        'Mac',
+      )}
+    </p>
+  );
+}
 
 /**
  * What stands in the Assistant's place while its model cannot answer.
