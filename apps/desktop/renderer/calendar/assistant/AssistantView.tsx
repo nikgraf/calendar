@@ -36,7 +36,6 @@ import { assistantFieldCopy } from '../../ai/assistantModel.ts';
 import { desktopSpeech } from '../../ai/desktopSpeech.ts';
 import { requestCodeImport } from '../../settingsCode/codeImportRequests.ts';
 import { Button } from '../../ui/Button.tsx';
-import { TEXT_LINK_CLASS } from '../../ui/buttonStyles.ts';
 import { ArrowUpIcon, EqualCircleIcon, SparkleIcon, SpinnerIcon } from '../../ui/icons.tsx';
 import {
   captureSourceOf,
@@ -106,13 +105,7 @@ function VersionRow({
           {summary}
         </p>
       </div>
-      <Button
-        data-testid="assistant-restore"
-        disabled={disabled}
-        onClick={onRestore}
-        size="sm"
-        variant="ghost"
-      >
+      <Button data-testid="assistant-restore" disabled={disabled} onClick={onRestore} size="sm">
         Restore
       </Button>
     </div>
@@ -316,7 +309,7 @@ export function AssistantView({
   // "What can I say?": the guide in the conversation's place, until a
   // phrase is on its way or an example is picked.
   const [guide, setGuide] = useState(false);
-  // Back goes back to the link it came from, once the empty conversation is there again.
+  // Back goes back to the button it came from, once the empty conversation is there again.
   const guideLink = useRef<HTMLButtonElement>(null);
   const backToLink = useRef(false);
   useEffect(() => {
@@ -401,15 +394,15 @@ export function AssistantView({
               {banner === undefined || banner === null ? (
                 <GuideChips disabled={!quick.canSay} names={names} onPick={pick} />
               ) : null}
-              <button
-                className={`mt-3 text-sm ${TEXT_LINK_CLASS}`}
+              <Button
+                className="mt-3"
                 data-testid="assistant-guide-open"
                 onClick={() => setGuide(true)}
                 ref={guideLink}
-                type="button"
+                size="sm"
               >
                 What can I say?
-              </button>
+              </Button>
             </div>
           ) : null}
           {assistant === 'saved' && steps.at > 0 ? (
@@ -592,12 +585,11 @@ function CardFooter({
             disabled={steps.locked}
             onClick={steps.back}
             size="sm"
-            variant="ghost"
           >
             Undo
           </Button>
         ) : null}
-        <Button data-testid="assistant-edit" onClick={onEdit} size="sm" variant="ghost">
+        <Button data-testid="assistant-edit" onClick={onEdit} size="sm">
           Edit
         </Button>
       </div>
@@ -744,7 +736,7 @@ function AssistantInput({
       <div className="flex items-center gap-2">
         <label
           // Over the microphone's halo, which reaches past its button.
-          className={`relative z-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill pr-2 pl-3 text-sm has-[input:focus]:ring-2 has-[input:focus]:ring-focus ${
+          className={`relative z-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill pr-2 pl-3 text-sm has-[input:focus]:focus-ring ${
             locked ? 'opacity-70' : ''
           }`}
           title={locked ? fieldCopy : undefined}

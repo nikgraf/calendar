@@ -33,7 +33,7 @@ them in just one app.
 Deleting the Mac app leaves its profile. If startup rejects an old database,
 quit the app and back up the folder named in the dialog. Move `calendar.db`
 and its `calendar.db-*` files aside together. Starting fresh loses local-only
-changes. [Resetting all variants](../README.md#reset-local-data) is rarely necessary.
+changes. [Resetting a packaged variant](../README.md#reset-local-data) (`pnpm reset:local --production` or `--beta`, which leave the dev build alone) is rarely necessary.
 
 ## Versions
 

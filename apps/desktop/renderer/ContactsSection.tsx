@@ -5,6 +5,7 @@ import {
   useLessonTried,
 } from '@calendar/app-state';
 import { useEffect, useState } from 'react';
+import { Button } from './ui/Button.tsx';
 
 const SETTINGS_PATH = 'System Settings › Privacy & Security';
 
@@ -65,14 +66,9 @@ export function ContactsSection() {
         </p>
       ) : null}
       {status === 'notDetermined' || status === 'denied' ? (
-        <button
-          className="mt-3 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50"
-          disabled={busy}
-          onClick={() => void connect()}
-          type="button"
-        >
+        <Button className="mt-3" disabled={busy} onClick={() => void connect()} variant="primary">
           {status === 'denied' ? 'Check again' : 'Allow access to Contacts'}
-        </button>
+        </Button>
       ) : null}
     </section>
   );

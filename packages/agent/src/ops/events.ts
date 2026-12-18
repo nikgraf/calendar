@@ -1,11 +1,13 @@
 import {
   type AttendeeInput,
   canSplitRecurrence,
+  switchesKindAsWhole,
   type EventDraft,
   type EventRecord,
   isAppleCalendarAccount,
   isCalendarWritable,
   type RecurringScope,
+  toZonedDateTime,
 } from '@calendar/core';
 import { EventMutations, type UpdateEventParams } from '@calendar/sync';
 import { Effect } from 'effect';
@@ -187,6 +189,22 @@ export const planCreateEvent = (
     return plan;
   });
 
+/**
+ * Whether new times of the other kind keep an occurrence on the day it
+ * has. Turning all-day: its day as the user sees it (`timeZone`), the day
+ * the editor holds too; the series then keeps its days in its own zone
+ * (`kindSwitchedSeries`). Turning timed: the start's day in the zone it
+ * is given in, which the mutation puts that time of day on.
+ */
+const keepsDay = (times: EventTimes, base: ExistingTimes, timeZone: string): boolean =>
+  times.isAllDay
+    ? times.startDate === dayIn(base.startUtc, timeZone)
+    : dayIn(times.startUtc, times.startTimeZone) === base.startDate;
+
+/** `YYYY-MM-DD` of an instant in a zone. */
+const dayIn = (utc: number, timeZone: string): string =>
+  toZonedDateTime(utc, timeZone).toPlainDate().toString();
+
 /** An update_event request's fields, checked: undefined leaves that field as it is. */
 interface CheckedUpdate {
   readonly attendees: ReadonlyArray<AttendeeInput> | undefined;
@@ -227,16 +245,34 @@ const checkUpdate = (
     ) {
       return yield* invalid('Nothing to change: send at least one field besides ref.');
     }
-    if (ref.kind === 'occurrence' && times.value && times.value.isAllDay !== base.isAllDay) {
+    const switches = times.value !== undefined && times.value.isAllDay !== base.isAllDay;
+    if (
+      ref.kind === 'occurrence' &&
+      scope !== 'instance' &&
+      switches &&
+      times.value?.isAllDay === true &&
+      !base.isAllDay &&
+      dayIn(base.startUtc, base.startTimeZone ?? timeZone) !== dayIn(base.startUtc, timeZone)
+    ) {
+      // Turned all-day, the series keeps its own zone's days
+      // (`kindSwitchedSeries`): the approval would name another day.
       return yield* invalid(
-        'An occurrence of a repeating event cannot switch between timed and all-day.',
+        'In its own time zone this repeating event falls on other days than the user sees, so it turns all-day one occurrence at a time (scope "instance").',
       );
     }
-    if (ref.kind === 'occurrence' && times.value?.isAllDay && scope !== 'instance') {
-      // The series mutation only moves timed series; saying "done" for a
-      // date change it drops would be a lie.
+    if (
+      ref.kind === 'occurrence' &&
+      scope !== 'instance' &&
+      times.value !== undefined &&
+      (switches ? !keepsDay(times.value, base, timeZone) : times.value.isAllDay)
+    ) {
+      // A series switches kind on the days it has, and an all-day series
+      // only takes a new date one occurrence at a time: saying "done" for a
+      // date change the mutation drops would be a lie.
       return yield* invalid(
-        'An all-day repeating event can only be moved one occurrence at a time (scope "instance"); move the whole series in Solunivo.',
+        switches
+          ? 'A repeating event switches between timed and all-day on the days it has: keep the occurrence on its day, or change one occurrence (scope "instance").'
+          : 'An all-day repeating event can only be moved one occurrence at a time (scope "instance"); move the whole series in Solunivo.',
       );
     }
     return { attendees, times: times.value, title };
@@ -345,13 +381,39 @@ export const planUpdateEvent = (
         return yield* recurringSplitError();
       }
     }
+    // A series-wide switch the mutation would refuse after approval is
+    // refused here, before it: listed dates, or on Apple Calendar
+    // occurrences changed on their own (those near the slot; the
+    // mutation's four-year count stays the backstop).
+    const switchesSeries =
+      ref.kind === 'occurrence' &&
+      scope !== 'instance' &&
+      edit.times !== undefined &&
+      edit.times.isAllDay !== base.isAllDay;
+    if (switchesSeries && series?.recurrence && !switchesKindAsWhole(series.recurrence)) {
+      return yield* invalid(
+        'This repeating event’s rule names dates or hours of its own, so it switches between timed and all-day one occurrence at a time (scope "instance").',
+      );
+    }
+    if (
+      switchesSeries &&
+      isAppleCalendarAccount({ id: ref.accountId }) &&
+      (resolved.exceptions?.length ?? 0) > 0
+    ) {
+      return yield* invalid(
+        'Some occurrences of this repeating event were changed on their own, so Apple Calendar can’t switch it between timed and all-day as a whole: change one occurrence (scope "instance").',
+      );
+    }
     const { attendees, times, title } = edit;
     const changes: UpdateEventParams['changes'] = {
       ...(attendees === undefined ? {} : { attendees }),
       ...(input.description === undefined ? {} : { description: input.description }),
       ...(input.location === undefined ? {} : { location: input.location.trim() }),
       ...(times === undefined ? {} : timeFields(times)),
-      ...(times === undefined || ref.kind === 'occurrence' ? {} : { isAllDay: times.isAllDay }),
+      // The kind rides with the times; a timed start's zone too, which an
+      // event turning timed keeps.
+      ...(times === undefined ? {} : { isAllDay: times.isAllDay }),
+      ...(times === undefined || times.isAllDay ? {} : { startTimeZone: times.startTimeZone }),
       ...(title === undefined ? {} : { title }),
     };
     // `written` is what the mutation merges into; `reached` is who gets mail.

@@ -59,8 +59,11 @@ import Animated, {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { AllDayColumn } from './AllDayColumn.tsx';
 import { DayColumn } from './DayColumn.tsx';
+import { LaneDraftChip, LaneHold } from './LaneDraft.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme, zoneColor } from './theme.ts';
+import { useDayColumns } from './useDayColumns.ts';
 import { useEdgeScroll } from './useEdgeScroll.ts';
+import { useLaneDraft } from './useLaneDraft.ts';
 import { useTaskDrag } from './useTaskDrag.ts';
 import { WeekStripCell } from './WeekStrip.tsx';
 import { ZoneCities } from './ZoneCities.tsx';
@@ -190,6 +193,7 @@ export function DayTimeline({
   isTaskReadOnly,
   listColorOf,
   onBirthdayPress,
+  onCreateAllDay,
   onCreateSlot,
   onEventPress,
   onFoldPress,
@@ -216,6 +220,8 @@ export function DayTimeline({
   isTaskReadOnly: (task: TaskRecord) => boolean;
   listColorOf: (task: TaskRecord) => string | undefined;
   onBirthdayPress: (birthday: BirthdayOccurrence) => void;
+  /** Days drawn by holding in the all-day lane, first and last. */
+  onCreateAllDay: (first: Temporal.PlainDate, last: Temporal.PlainDate) => void;
   /** A slot drawn by holding on empty timeline space. */
   onCreateSlot: (
     date: Temporal.PlainDate,
@@ -317,6 +323,19 @@ export function DayTimeline({
   // Primary first: the cities over the gutter, with one zone none at all.
   const zoneCities = secondaryZones.length === 0 ? null : [timeZone, ...secondaryZones];
 
+  const strip = useMemo(() => bufferedDays(days[0], days.length, buffer), [days, buffer]);
+  // What an event's drag, or a new all-day event's, goes by to change days.
+  const containerX = useSharedValue(0);
+  const columns = useDayColumns({
+    buffer,
+    columnWidth,
+    containerX,
+    dayCount: days.length,
+    gutterWidth: gutter,
+    stripOffset,
+  });
+  const laneDraft = useLaneDraft({ columns, onCreate: onCreateAllDay, strip });
+
   const commitChange = (
     event: EventRecord,
     changes: { endUtc?: number; startUtc?: number },
@@ -339,7 +358,6 @@ export function DayTimeline({
     });
   };
 
-  const strip = useMemo(() => bufferedDays(days[0], days.length, buffer), [days, buffer]);
   const shaded = useShadedWeekdays();
   const weekendColumns = useMemo(
     () =>
@@ -390,20 +408,31 @@ export function DayTimeline({
   // a grid that holds still (`laneHeightNow`). (Sized to every drawn
   // day instead, the lane changed whenever a neighbour entered or left
   // the strip, and the grid jumped a row after the swipe had settled.)
+  const dayRows = useMemo(
+    () =>
+      strip.map((day) => {
+        const iso = day.toString();
+        return (
+          (tasksByDay.get(iso)?.length ?? 0) +
+          (birthdaysByDay.get(iso)?.length ?? 0) +
+          (byDay.get(iso) ?? []).filter((event) => event.isAllDay).length
+        );
+      }),
+    [strip, tasksByDay, birthdaysByDay, byDay],
+  );
+  // A new event being drawn in the lane has a row of its own under the
+  // chips of the days it covers: the lane grows for it, if it has to.
+  const drawn = laneDraft.days;
+  const draftRow = drawn === null ? 0 : Math.max(0, ...dayRows.slice(drawn.first, drawn.last + 1));
   const pageRows = useMemo(
     () =>
       pageMaxima(
-        strip.map((day) => {
-          const iso = day.toString();
-          return (
-            (tasksByDay.get(iso)?.length ?? 0) +
-            (birthdaysByDay.get(iso)?.length ?? 0) +
-            (byDay.get(iso) ?? []).filter((event) => event.isAllDay).length
-          );
-        }),
+        dayRows.map((rows, index) =>
+          drawn !== null && index >= drawn.first && index <= drawn.last ? draftRow + 1 : rows,
+        ),
         days.length,
       ),
-    [strip, tasksByDay, birthdaysByDay, byDay, days.length],
+    [dayRows, drawn, draftRow, days.length],
   );
   // Expanded, the lane takes at most a third of the view (`expandedAllDayRows`)
   // and scrolls inside itself past that, stopping halfway into the next
@@ -426,6 +455,8 @@ export function DayTimeline({
   const pageHeights = pageRows.map(laneHeightFor);
   const pageContentHeights = pageRows.map(contentHeightFor);
   const rowsNeeded = pageRows[buffer] ?? 0;
+  // The chips alone: the row a drawn event adds for a moment offers no chevron.
+  const collapsible = Math.max(...dayRows.slice(buffer, buffer + days.length)) > MAX_ALL_DAY_ROWS;
   const laneHeight = laneHeightFor(rowsNeeded);
   const laneScrolls = !collapsed && rowsNeeded > laneRows;
   const maxChips = collapsed ? MAX_ALL_DAY_ROWS : Number.POSITIVE_INFINITY;
@@ -463,7 +494,6 @@ export function DayTimeline({
   // (The chip drags and this swipe are exclusive in the gesture arena: a
   // long press activates the chip's pan and cancels a swipe that has not
   // moved its 15 points yet.)
-  const containerX = useSharedValue(0);
   const containerY = useSharedValue(0);
   const containerHeight = useSharedValue(0);
   const laneTop = useSharedValue(0);
@@ -675,29 +705,33 @@ export function DayTimeline({
         style={[styles.allDayLane, laneStyle]}
         testID="all-day-lane"
       >
-        <View style={{ width: gutter }}>
-          <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.gutterLabel}>
-            all-day
-          </Text>
-          {rowsNeeded > MAX_ALL_DAY_ROWS ? (
-            <Pressable
-              accessibilityLabel={collapsed ? 'Show all all-day items' : 'Show fewer all-day items'}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: !collapsed }}
-              hitSlop={11}
-              onPress={() => setCollapsed(!collapsed)}
-              style={styles.gutterToggle}
-              testID="all-day-toggle"
-            >
-              <SymbolView
-                name={collapsed ? 'chevron.down' : 'chevron.up'}
-                size={11}
-                tintColor={colors['text-secondary']}
-                weight="semibold"
-              />
-            </Pressable>
-          ) : null}
-        </View>
+        <LaneHold draft={laneDraft}>
+          <View style={{ width: gutter }}>
+            <Text maxFontSizeMultiplier={BOX_FONT_SCALE} style={styles.gutterLabel}>
+              all-day
+            </Text>
+            {collapsible ? (
+              <Pressable
+                accessibilityLabel={
+                  collapsed ? 'Show all all-day items' : 'Show fewer all-day items'
+                }
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !collapsed }}
+                hitSlop={11}
+                onPress={() => setCollapsed(!collapsed)}
+                style={styles.gutterToggle}
+                testID="all-day-toggle"
+              >
+                <SymbolView
+                  name={collapsed ? 'chevron.down' : 'chevron.up'}
+                  size={11}
+                  tintColor={colors['text-secondary']}
+                  weight="semibold"
+                />
+              </Pressable>
+            ) : null}
+          </View>
+        </LaneHold>
         {/* Scrolls only while the page needs more than the lane shows; the
             box inside clips the panning strip to the page. */}
         <ScrollView
@@ -709,7 +743,14 @@ export function DayTimeline({
         >
           <Animated.View style={[styles.laneContent, laneContentStyle]}>
             {weekendBands('weekend-lane')}
-            <Animated.View style={[styles.strip, { left: stripLeft }, stripStyle]}>
+            {/* The lane's empty space, under the chips. */}
+            <LaneHold draft={laneDraft}>
+              <View style={StyleSheet.absoluteFill} testID="all-day-space" />
+            </LaneHold>
+            <Animated.View
+              pointerEvents="box-none"
+              style={[styles.strip, { left: stripLeft }, stripStyle]}
+            >
               <Animated.View
                 pointerEvents="none"
                 style={[styles.laneIndicator, { width: columnWidth }, taskDrag.laneIndicatorStyle]}
@@ -726,6 +767,7 @@ export function DayTimeline({
                     events={(byDay.get(iso) ?? []).filter((event) => event.isAllDay)}
                     isTaskReadOnly={isTaskReadOnly}
                     key={iso}
+                    laneDraft={laneDraft}
                     listColorOf={listColorOf}
                     maxChips={maxChips}
                     onBirthdayPress={onBirthdayPress}
@@ -744,6 +786,20 @@ export function DayTimeline({
             </Animated.View>
           </Animated.View>
         </ScrollView>
+        {drawn === null ? null : (
+          // Over the lane as it shows, not in its scrolled content: in a
+          // lane with more rows than fit, the draft takes the last one.
+          <View pointerEvents="none" style={[styles.eventsArea, { left: gutter }]}>
+            <LaneDraftChip
+              columnWidth={columnWidth}
+              compact={compact}
+              days={drawn}
+              firstColumn={buffer}
+              row={Math.min(draftRow, (collapsed ? MAX_ALL_DAY_ROWS : laneRows) - 1)}
+              strip={strip}
+            />
+          </View>
+        )}
       </Animated.View>
 
       <GestureDetector gesture={swipe}>
@@ -816,11 +872,13 @@ export function DayTimeline({
                     taskDrag.gridIndicatorStyle,
                   ]}
                 />
-                {strip.map((day) => {
+                {strip.map((day, columnIndex) => {
                   const iso = day.toString();
                   return (
                     <DayColumn
                       colorOf={colorOf}
+                      columnIndex={columnIndex}
+                      columns={columns}
                       compact={compact}
                       date={day}
                       divided={divided}

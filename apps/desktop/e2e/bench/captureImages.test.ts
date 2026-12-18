@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TUNED_CAPTURE_SHAPE } from '@calendar/ai';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   captureAsk,
@@ -135,7 +136,7 @@ describe('imageAsk', () => {
 });
 
 describe('imageRequest', () => {
-  it('sends the parts as the message, at temperature 0, with the extra and no format', () => {
+  it('sends the parts as the message, at temperature 0, with the extra and capture’s shape', () => {
     const ask = {
       content: [{ text: 'Events', type: 'text' } as const],
       prompt: 'Events',
@@ -144,6 +145,7 @@ describe('imageRequest', () => {
     expect(imageRequest({ ask, extra: { top_k: 1 }, model: 'assistant-v6' })).toEqual({
       messages: [{ content: [{ text: 'Events', type: 'text' }], role: 'user' }],
       model: 'assistant-v6',
+      response_format: { schema: TUNED_CAPTURE_SHAPE, type: 'json_object' },
       temperature: 0,
       top_k: 1,
     });
@@ -158,8 +160,33 @@ describe('imageRequest', () => {
     expect(imageRequest({ ask, extra: {}, model: 'm' })).toEqual({
       messages: [{ content: 'Events from a text as JSON.', role: 'user' }],
       model: 'm',
+      response_format: { schema: TUNED_CAPTURE_SHAPE, type: 'json_object' },
       temperature: 0,
     });
+  });
+
+  it('holds every arm to the same shape, the one with the image named before its prompt too', () => {
+    const image = { mime: 'image/png', path: '/cases/poster.png' } as const;
+    const captureCase: CaptureCase = {
+      blind: false,
+      events: [],
+      id: 'poster',
+      lang: 'en',
+      tags: ['image'],
+      text: 'Concert Friday 8pm',
+      today: '2026-11-25',
+    };
+    const formats = (['text', 'ocr', 'image', 'both'] as const).map(
+      (arm) =>
+        imageRequest({
+          ask: imageAsk(arm, captureCase, { base64: 'AA==', image, read: 'Concert Friday 8pm' }),
+          extra: {},
+          model: 'm',
+        })['response_format'],
+    );
+    expect(formats).toEqual(
+      Array.from({ length: 4 }, () => ({ schema: TUNED_CAPTURE_SHAPE, type: 'json_object' })),
+    );
   });
 });
 

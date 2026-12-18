@@ -24,6 +24,8 @@ start, even after a move. An **exception** changes or cancels one slot.
 | Edit master text       | A changed title, description or location overwrites that field on **every** exception. Sending the old value leaves overrides intact.                                                          |
 | Change a rule or start | Keeps exceptions whose original slots still exist. Cancels the rest. Restoring a slot later gives a normal occurrence, not the old exception. An old slot ID can return `400`.                 |
 | Change only the end    | Keeps all original slots and exceptions, including their own times.                                                                                                                            |
+| Switch a slot's kind   | Works both ways. The exception keeps its ID and an `originalStartTime` of the series' kind.                                                                                                    |
+| Switch a series' kind  | Cancels **every** exception, deleted slots too, so those days come back. Instances take the new kind's IDs. Tombstones then lack `originalStartTime`. Switching back restores none.            |
 | Patch the master       | Refreshes etags and `updated` for all exceptions. A queued occurrence edit can now get `412` even when its content did not change.                                                             |
 | `events.move`          | Only the organizer can move the whole event within the account. The ID, guests, conference and exceptions move together. A deletion record stays at the source.                                |
 
@@ -34,7 +36,9 @@ and slot from the event fields, not by splitting the ID.
 The event start supplies `DTSTART`. Google includes it even for an `RDATE`-only
 series or when the rule skips that day. In the latter case it does not use up
 `COUNT`. For `UNTIL`, use UTC basic time for timed events and a basic date for
-all-day events. Remove `COUNT` when adding `UNTIL`. See the
+all-day events. Remove `COUNT` when adding `UNTIL`. A kind switch does not
+rewrite `UNTIL`: Google accepts the old type, but a date `UNTIL` on a timed
+series drops its last day, so `kindSwitchedRecurrence` rewrites it. See the
 [recurrence scenarios](../packages/sync/src/live/recurring.live.ts).
 
 ### Guests and reminders
@@ -68,8 +72,12 @@ See [task scenarios](../packages/sync/src/live/tasks.live.ts).
 
 [Scopes](../packages/google/src/oauth/scopes.ts) apply at sign-in. Use **Add
 Google Account** again with the same address for new permissions. A missing
-Tasks or People scope disables that feature for the account. A `403 SERVICE_DISABLED`
-means enable the People API in the project, not that the user denied access.
+Tasks or People scope disables that feature for the account. A People scope
+lost later (a token without it, or a sign-in that unticks it) also drops
+the account's cached contacts, birthdays and People sync tokens. Access
+revoked as a whole makes the account `reauth_required`, which skips sync:
+its cache stays, like its events, until it signs in again or is removed.
+A `403 SERVICE_DISABLED` means enable the People API in the project, not that the user denied access.
 
 - `people/me/connections` uses `contacts.readonly` for names, email and birthdays. Prefer the primary structured date. A missing or zero year means unknown.
 - `otherContacts` needs `contacts.other.readonly` and has no birthday field. Keep one cache row per person and email. Compare lowercase addresses but preserve display case.
@@ -111,6 +119,7 @@ the iOS 27.2 simulator, not an iCloud or Exchange account. See the
 - A moved event can sit months from its slot. Range reads find it at its actual time. A valid detached ID can find it directly. A lookup around the slot alone searches only 31 days either way.
 - `.thisEvent` detaches one occurrence. `.futureEvents` on a later slot splits the series there. Later edits can follow the new series. A split can also leave a standalone event with an `/RID=` ID but no slot. Do not shorten that ID.
 - `.futureEvents` on the first occurrence edits the series in place. A time change can restore a deleted slot. Changing calendars can move the whole series even with `.thisEvent`. Do not offer a single-occurrence calendar move.
+- Switching an ordinary occurrence between timed and all-day with `.thisEvent` lands wrong: an all-day one spans two days, a timed one is off by the zone offset. Writing the same change again to the now-detached occurrence lands it. A series switch from the first occurrence is clean without detached occurrences and duplicates them otherwise, so the app refuses it then. Rewrite the rule end in the same save, or a timed series loses its last evening.
 - Attendees are read-only. Write structured coordinates before location text because EventKit can rewrite the label. Exchange drops the URL field, so it cannot host a mirror.
 - On iOS, present `EKEventViewController` to let the system send a reply. The simulator verified opening and closing the view, not the reply buttons. Test those on a device with an iCloud invitation.
 - On Mac, use the full `eventIdentifier` in `ical://ekevent/<eventIdentifier>?method=show&options=more`. The external ID only brings Calendar forward. For a series, the link opens the first occurrence.
@@ -187,8 +196,11 @@ exercise that speech path. Restart Metro after changing bundle flags.
 - Branch on a script flag when you know which path ran. A negative visibility check can wait several seconds. Verify typed text before saving. A fast passing flow may have skipped its branch.
 - For build checks, clean state, single flows and CI reproduction, use the [simulator guide](../.agents/skills/ios-simulator/SKILL.md).
 
-**Device check:** Maestro cannot reliably hold and drag. On a test list, drag
-a 9:00 reminder to 10:00. Reopen it, restart the app and check Apple Reminders.
+- To hold and drag, use a slow `swipe`: under about 25 pt a second the finger stays close enough for the long press to count (`duration: 8000` across a third of the screen). Coordinates are points or whole percentages. Faster, the hold fails and the swipe pages or does nothing.
+
+**Device check:** Maestro's drag starts moving at once and releases without a
+pause, so check edge scrolling by hand. On a test list, drag a 9:00 reminder
+to 10:00. Reopen it, restart the app and check Apple Reminders.
 Then hold it near the bottom until the grid scrolls past 18:00. Release just
 above the edge and check the slot under your finger. Repeat with an event and
 its resize handle before claiming drag coverage.
@@ -229,8 +241,14 @@ The live workflow runs nightly when main changed, manually, and on PRs with
 
 [ci.yml](../.github/workflows/ci.yml) runs the shared gate and selects Mac and
 iOS jobs by path. Markdown-only changes skip macOS jobs. CI repacks a matching
-EAS simulator build with fixture JavaScript, without Metro. The iOS summary
-reports the shards' result. Open the failed shard for the actual error.
+EAS simulator build with fixture JavaScript, without Metro.
+
+**CI result** is the one check that covers the whole run. It fails when a job
+failed, or was skipped although the change needed it. Its log names the job:
+open that one for the actual error. GitHub counts a skipped job as passed, so
+the other checks alone can look green when nothing ran. When you add a job to
+`ci.yml`, add it to the `result` job's `needs` and give it a rule in
+[ciResult.ts](../scripts/ciResult.ts).
 
 ### Reading a red macOS job
 

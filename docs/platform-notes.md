@@ -19,6 +19,8 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 ## Gestures and animation
 
 - **A drag stays active.** Two long-press pans can activate before UIKit chooses a winner. The losing pan may never finalize. Use one pan and choose move or resize from the touch position in `onBegin`, before the finger drifts.
+- **A drag is cancelled the moment it starts.** Its `onDeactivate` reports `canceled`. A parent restyled on activation (an `opacity` below 1, a first `transform`) becomes a stacking context, and Fabric moves its children to a new native parent, which ends their touches. Set `collapsable={false}` on that parent.
+- **Empty space around controls must take a hold.** Do not nest a second long-press pan around theirs. Lay a view with its own pan underneath and set `pointerEvents="box-none"` on the containers above it.
 - **The pager jumps one column.** React positions the strips. The UI thread applies the pan transform. Do not reset that transform from a layout effect that can race the native mount.
 - **A worklet crashes only on device.** Resolve defaults that use imported constants inside the function. Captured values are not available during parameter initialization. Do not spread gesture options into workletized object hooks. Use literal objects and mark shared callbacks with `'worklet'`.
 - **Reanimated warns about reading `.value` during render.** Check whether the React Compiler memoized a closure over a shared prop. If confirmed, opt that hook out with `'use no memo'` and memoize gesture configs manually. A new config object resets native state.
@@ -90,6 +92,8 @@ app can read the mode, not set it.
 - `showInactive` can omit `show`. Listen for `ready-to-show` too. A `localStorage` change reaches another window asynchronously.
 - Call `preventDefault` only when the renderer handled a shortcut. Otherwise the Mac Edit menu handles it. For undo, distinguish typing since focus from a draft change. CDP needs the editing command explicitly.
 - If `position: sticky` fails, check ancestors for `overflow: hidden` or `auto`. Use `overflow: clip` when clipping alone is intended. A sticky element creates its own stacking context.
+- A page cannot read the Mac's accent color. CSS `AccentColor` and the default focus ring are Chromium's own fixed blue (`#0075FF`) and orange (`#E59700`). Read `systemPreferences.getAccentColor()` and `getColor('keyboard-focus-indicator')` in main, and again on `nativeTheme`'s `updated`, which also fires for a new accent color. `accent-color-changed` does not fire on macOS, and `getColor` kept answering with the light appearance's color after `themeSource` went dark (Electron 45 probe), so the dark one is looked up. See [systemColors.ts](../apps/desktop/electron/systemColors.ts).
+- Tailwind's `transition-colors` covers `outline-color`: a focus ring fades in from the text color unless the unfocused element already holds the ring's color.
 - Test notification actions in a signed app. Keep the notification object alive until the user answers or closes it. `details.actionIndex` identifies the action.
 
 ### Updates
@@ -107,7 +111,7 @@ A signed macOS 27 probe confirmed these rules for [the updater](../apps/desktop/
 - [effectLanguageService.test.ts](../scripts/effectLanguageService.test.ts) prints the matching plugin blocks for `tsconfig.base.json` and `apps/ios/tsconfig.json`. For a justified exception use `// @effect-diagnostics-next-line <rule>:off -- <reason>`. An Oxlint disable does not reach the editor.
 - Read mutable state inside `Effect.sync` or `Effect.suspend`, not when constructing a fake. Keep Node-specific code out of `packages/ai`.
 - React checks reject reading or writing refs during render. Use `useLatest` for callbacks, `useEffectEvent` for non-triggering reads and a store for clocks.
-- Knip may miss `pack` entry points, environment-specific test globs or dynamic member access. Confirm a real caller before adding a documented exception in `knip.config.ts`.
+- Knip may miss environment-specific test globs or dynamic member access; it reads `vp pack` entries from `vite.config.ts` itself, and a redundant entry fails `pnpm knip`. Confirm a real caller before adding a documented exception in `knip.config.ts`.
 
 ## Shell and tooling
 

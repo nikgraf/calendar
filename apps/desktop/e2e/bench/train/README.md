@@ -31,6 +31,9 @@ here runs each of its steps the way v6's ran; `ROUND` names the version
 it makes, and its files go to `output/bench/finetune/data-$ROUND` and
 `output/bench/finetune/$ROUND`, which git ignores. It needs a Mac with
 Apple silicon and 48 GB, on power with its lid open while it trains.
+T3 Code deletes a thread's worktree, ignored files included, a day after
+its PR is merged: run the round in the main checkout, or copy both folders
+there first.
 
 Before the first step:
 
@@ -780,7 +783,9 @@ MODEL_BENCH=1 E2E=1 MODEL_BENCH_APPLE=0 MODEL_BENCH_PIPELINE=tuned \
 ```
 
 `serve.py` answers greedily and holds no schema over the answer, so an
-answer that is not JSON counts against the model. If `mlx_lm.server` is
+answer that is not JSON counts against the model: the held-back
+agreement measures the model alone, where the apps and `llama-server`
+hold each answer to its job's shape (`tunedAnswerShape`). If `mlx_lm.server` is
 used instead, it loads whatever model a request's `model` field names
 unless that is its `default_model`: keep `HF_HUB_OFFLINE=1` so nothing is
 downloaded.

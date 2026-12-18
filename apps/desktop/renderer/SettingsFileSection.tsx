@@ -11,7 +11,7 @@ import {
   shortPath,
 } from './settingsTransfer.ts';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
-import { SETTINGS_BUTTON_CLASS as BUTTON } from './ui/buttonStyles.ts';
+import { Button } from './ui/Button.tsx';
 
 const timeLabel = (epochMs: number): string =>
   new Date(epochMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -66,24 +66,20 @@ export function SettingsTransferSection() {
         tokens; a Google account from another device shows up as “Sign in”.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          className={BUTTON}
+        <Button
           data-testid="settings-file-export"
           disabled={busy}
           onClick={() => void exportToFile()}
-          type="button"
         >
           Export…
-        </button>
-        <button
-          className={BUTTON}
+        </Button>
+        <Button
           data-testid="settings-file-import"
           disabled={busy}
           onClick={() => void importFromFile()}
-          type="button"
         >
           Import…
-        </button>
+        </Button>
       </div>
       {notice ? (
         <p className="mt-2 text-xs text-ink-secondary" data-testid="settings-transfer-notice">
@@ -194,15 +190,14 @@ export function SettingsFileSection() {
         {statusLine()}
       </p>
       {status && !status.exists ? (
-        <button
-          className={`${BUTTON} mt-2`}
+        <Button
+          className="mt-2"
           data-testid="settings-file-create"
           disabled={busy}
           onClick={() => void createFile()}
-          type="button"
         >
           Create settings file
-        </button>
+        </Button>
       ) : null}
       {notice ? (
         <p className="mt-2 text-xs text-ink-secondary" data-testid="settings-file-notice">

@@ -93,6 +93,7 @@ export const makeHostBridge = (client: Client) => ({
   onSettingsFileChanged: follow(client.onSettingsFileChanged()),
   onSpeechLost: follow(client.onSpeechLost()),
   onSpeechWords: follow(client.onSpeechWords()),
+  onSystemColors: follow(client.onSystemColors()),
   onUpdate: follow(client.onUpdate()),
   openLesson: (id: LessonId) => run(client.openLesson({ id })),
   openSettings: (pane?: SettingsPaneId) => run(client.openSettings({ pane })),

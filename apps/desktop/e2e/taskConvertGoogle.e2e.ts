@@ -465,7 +465,7 @@ describe('Converting tasks against the fake Google API', () => {
     const family = ['task-trip', 'task-passport', 'task-visa'];
     await open('Plan trip', 'Edit task');
     await cdp.clickButtonWithText('Delete');
-    const question = await cdp.waitForValue(($) => $.text('[data-testid="move-confirm"]'));
+    const question = await cdp.waitForValue(($) => $.text('[data-testid="delete-confirm"]'));
     expect(question).toContain('Delete “Plan trip” and its 2 subtasks?');
     await cdp.confirmDelete();
     // Gone here at once, and the three deletes pushed.

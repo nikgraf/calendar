@@ -40,7 +40,7 @@ export function DiscardConfirm({
           data-testid="discard-confirm-yes"
           onClick={() => onAnswer(true)}
           size="sm"
-          variant="danger"
+          variant="destructive"
         >
           {DISCARD_ANSWERS.discard}
         </Button>

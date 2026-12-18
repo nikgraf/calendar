@@ -1,5 +1,6 @@
 import { describeImportSummary } from '@calendar/core';
 import type { PendingImport } from '../settingsTransfer.ts';
+import { Button } from '../ui/Button.tsx';
 
 /**
  * What an import would change, before it does: the lines both apps word
@@ -30,25 +31,18 @@ export function ImportPreview({
       </ul>
       <p className="mt-3 text-xs text-ink-secondary">Nothing is removed by an import.</p>
       <div className="mt-4 flex justify-end gap-2">
-        <button
-          className="rounded-lg px-3 py-1.5 text-sm text-ink-secondary hover:bg-fill"
-          data-testid={`${testId}-cancel`}
-          disabled={busy}
-          onClick={onCancel}
-          type="button"
-        >
+        <Button data-testid={`${testId}-cancel`} disabled={busy} onClick={onCancel}>
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           aria-label="Import settings"
-          className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-50"
           data-testid={`${testId}-confirm`}
           disabled={busy}
           onClick={onConfirm}
-          type="button"
+          variant="primary"
         >
           Import
-        </button>
+        </Button>
       </div>
     </div>
   );

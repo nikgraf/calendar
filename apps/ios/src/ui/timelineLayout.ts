@@ -15,6 +15,15 @@ export const ALL_DAY_ROW_HEIGHT = 24;
 
 export const pxToMinutes = (px: number): number => (px / HOUR_HEIGHT) * 60;
 
+/** Hold this long on empty space before a drag draws a new event instead of scrolling. */
+export const HOLD_TO_CREATE_MS = 300;
+
+/**
+ * How far a finger may drift while a hold completes, the recognizer's own
+ * allowance: nearer its press than this, it has not asked for anything yet.
+ */
+export const HOLD_DRIFT_PX = 10;
+
 /** The shortest an event block is drawn, however few minutes it lasts. */
 const MIN_BLOCK_HEIGHT = 22;
 

@@ -31,11 +31,13 @@ import {
 } from '@calendar/db';
 import {
   type GcalEvent,
+  GoogleApiError,
   GoogleCalendarClient,
   type GoogleCalendarClientShape,
   GooglePeopleClient,
   GoogleTasksClient,
   type GoogleTasksClientShape,
+  NotFoundError,
 } from '@calendar/google';
 import {
   makeFakeRemindersClient,
@@ -167,6 +169,7 @@ const remindersFake = () =>
 const testLayer = (
   apple: ReturnType<typeof makeFakeAppleCalendarClient>,
   reminders: RemindersClientShape,
+  google: { calendar?: GoogleCalendarClientShape; tasks?: GoogleTasksClientShape } = {},
 ) =>
   EventMutations.layer.pipe(
     Layer.provideMerge(appleCalendarServicesLayer(apple.client)),
@@ -174,8 +177,8 @@ const testLayer = (
     Layer.provideMerge(Layer.effectDiscard(runMigrations)),
     Layer.provideMerge(SqliteClient.layer({ filename: ':memory:' })),
     Layer.provideMerge(reactivityLayer),
-    Layer.provideMerge(Layer.succeed(GoogleCalendarClient, inertGoogle)),
-    Layer.provideMerge(Layer.succeed(GoogleTasksClient, inertTasks)),
+    Layer.provideMerge(Layer.succeed(GoogleCalendarClient, google.calendar ?? inertGoogle)),
+    Layer.provideMerge(Layer.succeed(GoogleTasksClient, google.tasks ?? inertTasks)),
     Layer.provideMerge(
       Layer.succeed(GooglePeopleClient, {
         listConnections: () => Effect.die('not used'),
@@ -1065,5 +1068,78 @@ describe('convertTaskToEvent', () => {
       expect(reminders.state.reminders.has('rem-timed')).toBe(true);
       expect(yield* taskAt(APPLE_REM, 'list-a', 'rem-timed')).toBeDefined();
     }).pipe(noYield, Effect.provide(testLayer(apple, failingDelete)));
+  });
+});
+
+/** Google's answer to a copy's insert in these tests. */
+const duplicate = () => GoogleApiError.make({ message: 'duplicate', status: 409 });
+
+describe('a conversion whose copy Google answers 409', () => {
+  /** Every op due again, then a second drain: a delete set free by the first one goes. */
+  const drainTwice = Effect.gen(function* () {
+    const mutations = yield* EventMutations;
+    const pending = yield* PendingOpRepo;
+    yield* mutations.processPendingOps;
+    for (const op of yield* pending.listAll) {
+      yield* pending.markFailed(op.id, op.attempts, 0, 'test');
+    }
+    yield* mutations.processPendingOps;
+  });
+
+  it.effect('event → task: a task insert refused with 409 leaves the event', () => {
+    // Tasks get their ids from Google: a 409 cannot mean an earlier
+    // attempt of this insert holds the id already. It is a refusal.
+    const deletes: Array<string> = [];
+    const calendar: GoogleCalendarClientShape = {
+      ...inertGoogle,
+      deleteEvent: ({ eventId }) => Effect.sync(() => deletes.push(eventId)),
+    };
+    const tasks: GoogleTasksClientShape = {
+      ...inertTasks,
+      insertTask: () => Effect.fail(duplicate()),
+    };
+    return Effect.gen(function* () {
+      yield* seed;
+      const created = yield* toTask(['acc-1', 'cal-1', 'evt-a'], ['acc-1', 'list-1'], {
+        dueDate: day.toString(),
+        title: 'Planning',
+      });
+      yield* drainTwice;
+      expect(deletes).toEqual([]);
+      expect(yield* queued).toEqual([]);
+      expect((yield* eventAt('acc-1', 'cal-1', 'evt-a'))?.syncStatus).toBe('synced');
+      expect(yield* taskAt('acc-1', 'list-1', created.id)).toBeUndefined();
+    }).pipe(
+      noYield,
+      Effect.provide(testLayer(appleFake(), remindersFake().client, { calendar, tasks })),
+    );
+  });
+
+  it.effect('task → event: Google has no event at the copy’s id, so the task stays', () => {
+    const deletes: Array<string> = [];
+    const calendar: GoogleCalendarClientShape = {
+      ...inertGoogle,
+      getEvent: () => Effect.fail(NotFoundError.make({ resource: 'event' })),
+      insertEvent: () => Effect.fail(duplicate()),
+    };
+    const tasks: GoogleTasksClientShape = {
+      ...inertTasks,
+      deleteTask: ({ taskId }) => Effect.sync(() => deletes.push(taskId)),
+    };
+    return Effect.gen(function* () {
+      yield* seed;
+      const created = yield* toEvent(
+        ['acc-1', 'list-1', 't1'],
+        eventDraft('acc-1', 'cal-1', { title: 'Pay rent' }),
+      );
+      yield* drainTwice;
+      expect(deletes).toEqual([]);
+      expect(yield* queued).toEqual([]);
+      expect((yield* taskAt('acc-1', 'list-1', 't1'))?.title).toBe('Pay rent');
+      expect(yield* eventAt('acc-1', 'cal-1', created.id)).toBeNull();
+    }).pipe(
+      noYield,
+      Effect.provide(testLayer(appleFake(), remindersFake().client, { calendar, tasks })),
+    );
   });
 });

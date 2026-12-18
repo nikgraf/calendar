@@ -19,7 +19,7 @@ import {
   todoKindOf,
   todoProviderOf,
 } from '@calendar/core';
-import type { EditorConfirmRequest, useEventEditorModel } from './editorModel.ts';
+import type { EditorConfirm, useEventEditorModel } from './editorModel.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
 
 /** What the editor was opened with: a chip's item, or nothing (create mode). */
@@ -57,7 +57,7 @@ export const switchEditorMode = async ({
   taskModel,
   timeZone,
 }: {
-  readonly confirm: (request: EditorConfirmRequest) => Promise<boolean>;
+  readonly confirm: EditorConfirm;
   readonly eventModel: ReturnType<typeof useEventEditorModel>;
   /** The mode the editor shows now. */
   readonly from: EditorMode;

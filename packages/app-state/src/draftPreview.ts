@@ -92,6 +92,8 @@ interface OccurrenceFields {
   readonly item: 'event' | 'todo';
   /** Unique within the strip: the draft's id, and the occurrence's start for a repeat. */
   readonly key: string;
+  /** One of a repeating draft's occurrences: its rule, not a drag, says which days they are on. */
+  readonly repeats: boolean;
   readonly startDate?: string | undefined;
   readonly startTime: string;
   readonly startUtc: number;
@@ -272,6 +274,7 @@ export const draftOccurrences = (
       focused: preview.focused,
       isAllDay: preview.isAllDay,
       item: preview.item,
+      repeats: preview.recurrence !== undefined,
       startTime: preview.startTime,
       title: preview.title,
     };

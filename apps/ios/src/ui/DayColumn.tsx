@@ -19,13 +19,18 @@ import {
 import { useState } from 'react';
 import { StyleSheet, Text, View, type DimensionValue } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, {
+  type SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { DraggableEventBlock, type HeadPlace } from './DraggableEventBlock.tsx';
 import { NowIndicator } from './NowIndicator.tsx';
 import { TimedTaskBlock } from './TimedTaskBlock.tsx';
 import { BOX_FONT_SCALE, type ThemeColors, useStyles, useTheme } from './theme.ts';
-import { blockHeights, HEAD_MINUTES, HOUR_HEIGHT } from './timelineLayout.ts';
+import { blockHeights, HEAD_MINUTES, HOLD_TO_CREATE_MS, HOUR_HEIGHT } from './timelineLayout.ts';
+import type { DayColumns } from './useDayColumns.ts';
 import type { EdgeScroll } from './useEdgeScroll.ts';
 import type { TaskDrag } from './useTaskDrag.ts';
 
@@ -51,9 +56,6 @@ const headPlace = (box: PositionedBox, width: number, ground: string): HeadPlace
   };
 };
 
-/** Hold this long on empty space before a drag draws a slot instead of scrolling. */
-const HOLD_TO_CREATE_MS = 300;
-
 /**
  * Writes a shared value from a gesture callback; a helper keeps the write
  * off a hook-owned local, which the React Compiler treats as immutable.
@@ -66,6 +68,8 @@ const setShared = (shared: SharedValue<number>, value: number) => {
 /** One day's timed events, sized against that day's own range. */
 export function DayColumn({
   colorOf,
+  columnIndex,
+  columns,
   compact,
   date,
   divided,
@@ -89,6 +93,10 @@ export function DayColumn({
   width,
 }: {
   colorOf: (event: EventRecord) => string;
+  /** This column's place in the strip. */
+  columnIndex: number;
+  /** The strip's columns, for an event dragged to another day. */
+  columns: DayColumns;
   /** Week-narrow column: smaller block text, no slot time label. */
   compact: boolean;
   date: Temporal.PlainDate;
@@ -195,9 +203,17 @@ export function DayColumn({
       }
     },
   });
+  // The column a block is dragged out of is drawn over its neighbours.
+  const iso = date.toString();
+  const { raised } = columns;
+  const raisedStyle = useAnimatedStyle(() => ({
+    zIndex: raised.value.startsWith(`${iso}/`) ? 1 : 0,
+  }));
 
   return (
-    <View style={[styles.dayColumn, divided && styles.dayColumnDivided, { width }]}>
+    <Animated.View
+      style={[styles.dayColumn, divided && styles.dayColumnDivided, { width }, raisedStyle]}
+    >
       <GestureDetector gesture={createPan}>
         <View style={StyleSheet.absoluteFill} />
       </GestureDetector>
@@ -238,6 +254,9 @@ export function DayColumn({
           <DraggableEventBlock
             clearHeight={heights.clearHeight}
             color={colorOf(event)}
+            columnDate={iso}
+            columnIndex={columnIndex}
+            columns={columns}
             compact={compact}
             edgeScroll={edgeScroll}
             event={event}
@@ -248,8 +267,8 @@ export function DayColumn({
             layer={box.layer}
             layerGap={box.layer > 0 ? ground : null}
             left={rail ? box.left * width : (`${box.left * 100}%` as DimensionValue)}
-            onCommitMove={(deltaMinutes) =>
-              onCommit(event, moveEventTimes(event, timeZone, deltaMinutes))
+            onCommitMove={(deltaMinutes, deltaDays) =>
+              onCommit(event, moveEventTimes(event, timeZone, deltaMinutes, deltaDays))
             }
             onCommitResize={(deltaMinutes) =>
               onCommit(event, resizeEventEnd(event, timeZone, deltaMinutes))
@@ -286,7 +305,7 @@ export function DayColumn({
           )}
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 

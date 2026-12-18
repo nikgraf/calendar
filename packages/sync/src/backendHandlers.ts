@@ -35,7 +35,7 @@ import {
   TaskRepo,
 } from '@calendar/db';
 import { GeoClient } from '@calendar/geo';
-import { TokenStore } from '@calendar/google';
+import { TokenManager } from '@calendar/google';
 import { RemindersClient } from '@calendar/reminders';
 import { Clock, Effect, Queue, Stream } from 'effect';
 import { AppleCalendarEvents } from './appleCalendarEvents.ts';
@@ -121,7 +121,7 @@ export type CommonBackendServices =
   | SyncEngine
   | SyncStateRepo
   | TaskRepo
-  | TokenStore;
+  | TokenManager;
 
 /**
  * The platform-independent AppBackend handlers. Platforms add `addAccount`
@@ -557,13 +557,15 @@ export const commonBackendHandlers = {
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
       const account = (yield* accountRepo.list).find((candidate) => candidate.id === accountId);
+      // Its queued ops go with it: the sources of its queued copies stay.
+      // First: an Apple source EventKit will not take back keeps the
+      // account as it was, signed in, its copy still queued.
+      yield* (yield* EventMutations).releaseAccountCopies(accountId);
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
-        const tokenStore = yield* TokenStore;
-        yield* tokenStore.remove(accountId);
+        // Through the manager: a refresh in flight would restore them.
+        yield* (yield* TokenManager).removeTokens(accountId);
       }
-      // Its queued ops go with it: the sources of its queued copies stay.
-      yield* (yield* EventMutations).releaseAccountCopies(accountId);
       yield* accountRepo.remove(accountId);
       if (account) {
         // Preferences an import parked for it would otherwise keep the

@@ -1,6 +1,6 @@
 import type { TaskRecord } from '@calendar/core';
 import { deleteTaskQuestion } from './deleteQuestion.ts';
-import type { EditorConfirmRequest } from './editorModel.ts';
+import type { EditorConfirm } from './editorModel.ts';
 import type { useBackendMutations } from './hooks.ts';
 
 /** Actions on the current saved row, without an editor's seeded destination or draft. */
@@ -12,7 +12,7 @@ export const taskDetailAction = async ({
   task,
 }: {
   readonly action: 'complete' | 'delete';
-  readonly confirm: (request: EditorConfirmRequest) => Promise<boolean>;
+  readonly confirm: EditorConfirm;
   readonly mutations: Pick<
     ReturnType<typeof useBackendMutations>,
     'completeTask' | 'deleteTask' | 'previewDeleteTask'

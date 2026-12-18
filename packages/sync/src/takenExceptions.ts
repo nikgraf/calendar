@@ -1,6 +1,7 @@
 import {
   EventRecord,
   expandRecurringEvent,
+  googleInstanceId,
   type PendingOp,
   recurrenceMasterOf,
 } from '@calendar/core';
@@ -104,10 +105,22 @@ export const restoreTaken = (
 /**
  * Whether the master's rule draws the slot `copy` takes over. A rule that
  * does not expand draws nothing, and neither does a master without one.
+ * Nor does a master of the other kind: Google names a timed series' slots
+ * by their instant and an all-day one's by their date, so a series that
+ * switched kind draws none of its old slots and cancels every exception
+ * (verified live) — even where an all-day slot's UTC midnight is a timed
+ * slot's instant. An exception may be of either kind itself; its slot is
+ * its series', and its id says which (`googleInstanceId`).
  */
 export const drawsSlot = (master: EventRecord, copy: EventRecord): boolean => {
   const slot = copy.originalStartUtc;
   if (slot === undefined || !master.recurrence?.length) {
+    return false;
+  }
+  if (
+    copy.recurringEventId !== undefined &&
+    copy.id === googleInstanceId(copy.recurringEventId, slot, !master.isAllDay)
+  ) {
     return false;
   }
   try {
