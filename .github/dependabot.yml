@@ -1,10 +1,17 @@
 version: 2
 updates:
-  # Third-party actions are SHA-pinned; Dependabot moves the pins.
+  # Every action is SHA-pinned (scripts/actionPins.test.ts); Dependabot
+  # moves the pins and their release comments, all in one weekly PR, and
+  # only to releases two days old, like pnpm's minimumReleaseAge.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 2
+    groups:
+      actions:
+        patterns: ['*']
     labels: [dependencies]
   # Grouped so one PR per week covers the workspace. The group used to
   # take everything, so it always carried an update the platform cannot

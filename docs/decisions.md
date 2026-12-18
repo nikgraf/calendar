@@ -59,6 +59,14 @@ These choices still shape Solunivo. For how they work, see the
   made by Claude and Codex outside T3. Rejected: a settle script in T3, which
   would repeat its checks. Open: T3 also deletes ignored files, so training
   runs have to be copied out first.
+- **Supply chain and safety follow-ups** (2026-12-17, #480). Every action is
+  pinned to a commit; Dependabot moves the pins in one PR after two days.
+  Knip config hints fail the gate. A production publish stops when GitHub
+  cannot say which release is latest. `reset:local` resets only dev unless
+  builds are named. Rejected: removing the duplicate gate in `ios.yml` (about
+  3 Ubuntu minutes per push; waiting for CI's gate holds a runner as long,
+  and `workflow_run` runs PR code with secrets), and fewer test workers (the
+  reported timeouts did not reproduce).
 
 ## Architecture and sync path
 
