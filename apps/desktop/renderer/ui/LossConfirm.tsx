@@ -26,7 +26,9 @@ export function LossConfirm({
       role="alertdialog"
     >
       <p className="font-medium">Delete for good?</p>
-      <p className="mt-1 text-ink-secondary">{question}</p>
+      <p className="mt-1 text-ink-secondary" data-testid="loss-confirm-question">
+        {question}
+      </p>
       <div className="mt-3 flex justify-end gap-2">
         <Button autoFocus onClick={onCancel} size={size}>
           Cancel

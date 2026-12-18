@@ -147,10 +147,11 @@ describe('A copy whose Apple calendar was deleted', () => {
   it('is discarded only after the user agrees to delete it for good', async () => {
     await app.cdp.clickTestId('pending-op-op-evt-dentist');
     await app.cdp.clickTestId('pending-op-discard');
-    await app.cdp.waitUntil(($) =>
-      $.text('[data-testid="loss-confirm"]').includes(
+    await app.cdp.waitUntil(
+      ($) =>
+        // The question as it is, nothing in front of it.
+        $.text('[data-testid="loss-confirm-question"]') ===
         'The original calendar no longer exists, so this event will be deleted for good.',
-      ),
     );
     // Asked, nothing changed yet.
     expect((await readPendingOps(app.userDataDir)).map((op) => op.id).sort()).toEqual([
@@ -168,10 +169,10 @@ describe('A copy whose Apple calendar was deleted', () => {
     const settings = await app.openSettings('accounts');
     await settings.clickTestId('remove-account-acc-e2e');
     await settings.clickTestId('remove-account-yes');
-    await settings.waitUntil(($) =>
-      $.text('[data-testid="loss-confirm"]').includes(
+    await settings.waitUntil(
+      ($) =>
+        $.text('[data-testid="loss-confirm-question"]') ===
         'These items’ original calendars or lists no longer exist, so they will be deleted for good: “Team lunch”.',
-      ),
     );
     expect((await readAccounts(app.userDataDir)).map((account) => account.id)).toContain('acc-e2e');
     await settings.clickTestId('loss-confirm-yes');

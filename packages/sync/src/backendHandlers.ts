@@ -73,7 +73,7 @@ import { SyncEngine } from './engine.ts';
 import { clearPendingVisibility } from './importedVisibility.ts';
 import { locationHandlers } from './locationHandlers.ts';
 import { ownVersion } from './heldEvents.ts';
-import { EventMutations } from './mutations.ts';
+import { type ConfirmSourceLossError, EventMutations } from './mutations.ts';
 import { PlatformSettings } from './platformSettings.ts';
 import { searchCalendar } from './search.ts';
 import { SearchIndex } from './searchIndex.ts';
@@ -122,6 +122,13 @@ export type CommonBackendServices =
   | SyncStateRepo
   | TaskRepo
   | TokenManager;
+
+/**
+ * The question goes to the client as it is to be shown: the RPC boundary
+ * would otherwise put the error's name in front of it.
+ */
+const askFirst = (error: ConfirmSourceLossError) =>
+  Effect.fail(BackendError.make({ message: error.message, tag: error._tag }));
 
 /**
  * The platform-independent AppBackend handlers. Platforms add `addAccount`
@@ -290,7 +297,9 @@ export const commonBackendHandlers = {
   discardPendingOp: ({ confirmSourceLoss, opId }) =>
     Effect.gen(function* () {
       const mutations = yield* EventMutations;
-      yield* mutations.discardPendingOp(opId, { confirmSourceLoss });
+      yield* mutations
+        .discardPendingOp(opId, { confirmSourceLoss })
+        .pipe(Effect.catchTag('ConfirmSourceLossError', askFirst));
     }),
 
   exportSettings: () => buildSettingsDocument,
@@ -561,7 +570,9 @@ export const commonBackendHandlers = {
       // First: an Apple source EventKit will not take back keeps the
       // account as it was, signed in, its copy still queued.
       // One whose calendar or list is gone asks first (ConfirmSourceLossError).
-      yield* (yield* EventMutations).releaseAccountCopies(accountId, { confirmSourceLoss });
+      yield* (yield* EventMutations)
+        .releaseAccountCopies(accountId, { confirmSourceLoss })
+        .pipe(Effect.catchTag('ConfirmSourceLossError', askFirst));
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
         // Through the manager: a refresh in flight would restore them.
