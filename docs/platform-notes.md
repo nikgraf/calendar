@@ -50,7 +50,9 @@ atoms and RPC see [Effect notes](effect-v4-notes.md).
 ### Hermes
 
 Node tests can pass while iOS fails. Use a copy and `sort`, `reverse` or
-`splice` instead of `toSorted`, `toReversed` or `toSpliced`. For time zones,
+`splice` instead of `toSorted`, `toReversed` or `toSpliced`: the lint
+(`no-restricted-properties` in `vite.config.ts`) rejects them in the source
+the iOS bundle is built from. For time zones,
 use `runtimeZoneId` for the engine and `canonicalZoneId` for display. A valid
 V8 spelling can fail on Hermes. Keep the [Intl compatibility layer](../packages/core/src/time/intl-compat.ts)
 in place for Temporal.
