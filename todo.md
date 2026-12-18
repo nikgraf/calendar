@@ -66,8 +66,7 @@ was written; re-verify before starting one.
       (v6 108). Capture on v7 finds 302 of the bench's 310 events (v6
       213), a schedule's 186 of 190, but reads 52 of 93 texts right in
       every part (v6 56): a booking's or a chat's title, place or times
-      slip, and a title's plain `"` copied unescaped breaks an answer
-      (two held-back pieces in every adapter of the run). Capture's
+      slip. Capture's
       iPhone time on a long text is not measured on a device.
       The hour without a part of the day is the teacher's: it wavers
       where both hours are plausible ("Zug nach Linz am Freitag um

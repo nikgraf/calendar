@@ -1,4 +1,4 @@
-import { type LanguageModel, strictSchema, withoutNulls } from '@calendar/ai';
+import { type LanguageModel, strictSchema, tunedAnswerShape, withoutNulls } from '@calendar/ai';
 
 /**
  * An open model run inside the app (llama.cpp through llama.rn) as the
@@ -6,8 +6,9 @@ import { type LanguageModel, strictSchema, withoutNulls } from '@calendar/ai';
  * and any model the measuring page loads (Settings › Advanced › Model
  * Spike). The request follows the
  * model bench's runs of these models: the strict schema (every field
- * required, an optional one nullable, the nulls dropped on the way back)
- * and temperature 0, with thinking off (the bench switched it off at the
+ * required, an optional one nullable, the nulls dropped on the way back),
+ * or for the Assistant's model's own prompts the shape of its job's
+ * answer (`tunedAnswerShape`), and temperature 0, with thinking off (the bench switched it off at the
  * server, `reasoning_effort: "none"`). The cap on the answer is this
  * file's own; the bench had none.
  */
@@ -153,6 +154,25 @@ const answerText = (result: {
   return start > 0 ? written.slice(start) : written;
 };
 
+/**
+ * What the answer is held to: the strict schema where the caller gives
+ * one; with none (the Assistant's model, which learnt a short form of its
+ * own), the shape of its job's answer (`tunedAnswerShape`), and nothing
+ * for a prompt that is none of its jobs.
+ */
+const responseFormat = (jsonSchema: unknown, prompt: string): Record<string, unknown> => {
+  if (jsonSchema !== undefined) {
+    return {
+      response_format: {
+        json_schema: { schema: strictSchema(jsonSchema), strict: true },
+        type: 'json_schema',
+      },
+    };
+  }
+  const shape = tunedAnswerShape(prompt);
+  return shape === undefined ? {} : { response_format: { schema: shape, type: 'json_object' } };
+};
+
 /** How much of an answer that is no JSON the error keeps: enough to see what the model wrote instead. */
 const SHOWN = 160;
 
@@ -193,15 +213,7 @@ export const openLanguageModel = (
         enable_thinking: false,
         messages: [{ content: prompt, role: 'user' }],
         n_predict: MAX_ANSWER_TOKENS,
-        // No schema asked for (the tuned arm: its model learnt a short form of its own): nothing is held over the answer.
-        ...(jsonSchema === undefined
-          ? {}
-          : {
-              response_format: {
-                json_schema: { schema: strictSchema(jsonSchema), strict: true },
-                type: 'json_schema',
-              },
-            }),
+        ...responseFormat(jsonSchema, prompt),
         temperature: 0,
       });
       answered = result;
