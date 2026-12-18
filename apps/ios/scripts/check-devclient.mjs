@@ -3,7 +3,6 @@
 // runs against stale native code (a missing Expo module, an old pod), which
 // fails in ways that look like app bugs. Advisory only (exit 0).
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
@@ -33,14 +32,16 @@ try {
   warn('[check-devclient] no booted simulator with Solunivo Dev installed — skipping');
   process.exit(0);
 }
-// The fingerprint the build was made for. Not Expo.plist's
-// EXUpdatesRuntimeVersion: under runtimeVersion.policy "fingerprint" that
-// says `file:fingerprint`, pointing at this file.
 let installed;
 try {
-  installed = readFileSync(join(container, 'EXUpdates.bundle', 'fingerprint'), 'utf8').trim();
+  installed = run('plutil', [
+    '-extract',
+    'EXUpdatesRuntimeVersion',
+    'raw',
+    join(container, 'Expo.plist'),
+  ]);
 } catch {
-  warn("[check-devclient] could not read the installed dev client's fingerprint — skipping");
+  warn('[check-devclient] could not read the installed runtime version — skipping');
   process.exit(0);
 }
 let local;
@@ -60,8 +61,8 @@ try {
 if (installed !== local) {
   warn(
     `[check-devclient] installed dev client is for fingerprint ${installed}, the working tree is ` +
-      `${local} — install the matching one (\`pnpm ios:devclient\` from the repo root) before ` +
-      'trusting native behavior.',
+      `${local} — rebuild it (eas build -p ios --profile development-simulator) before trusting ` +
+      'native behavior.',
   );
 } else {
   say(`[check-devclient] dev client matches the working tree (${local})`);

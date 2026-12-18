@@ -18,21 +18,10 @@ permissions:
   contents: read
   # `gh run list` in the decide job.
   actions: read
-  # `gh api …/pulls/<n>` in the decide job.
-  pull-requests: read
 
-# One run at a time, and every run waits its turn: by default a group
-# holds one pending run and the next one replaces it, so a PR's requested
-# run vanished whenever the nightly or another PR's queued behind it. A
-# queued PR run whose push is no longer the PR's head skips itself in
-# `decide` while the PR still carries the label (the newer push's run is
-# queued too). Once the label is off, every run still queued for the PR
-# runs: the one asked for, and any older one queued behind it — a rare
-# extra run, never a lost one.
 concurrency:
   group: google-live
   cancel-in-progress: false
-  queue: max
 
 jobs:
   decide:
@@ -66,31 +55,9 @@ jobs:
       - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            # The PR as it is now, not as it was when this run queued: its
-            # state, its head and whether it still carries the label. A
-            # newer head skips only while the label is on, since then that
-            # push queued its own run; with the label taken off before the
-            # push (as the docs advise) the new head queued none, so this
-            # run covers the request (an older run still queued runs too).
-            # A failed lookup runs: a wasted run is visible, a skipped one
-            # not.
-            now=$(gh api "repos/$REPO/pulls/$PR" \
-              --jq '"\(.state) \(.head.sha) \(any(.labels[]; .name == "google-live"))"') || now=""
-            read -r state head labelled <<< "$now"
-            if [ -z "$now" ] || { [ "$state" = open ] && { [ "$head" = "$HEAD_SHA" ] || [ "$labelled" != true ]; }; }; then
-              echo "run=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "PR #$PR is now '$now' (state, head, labelled), not open at $HEAD_SHA: closed, or a newer push's run is queued — skipping"
-              echo "run=false" >> "$GITHUB_OUTPUT"
-            fi
-            exit 0
-          fi
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0

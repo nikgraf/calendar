@@ -6,21 +6,17 @@
 # workflows keeps the result so only a changed fingerprint reaches this
 # script at all.
 #
-#   fetch-eas-build.sh <fingerprint> <profile> <out-dir> [--wait-only | --find-only]
+#   fetch-eas-build.sh <fingerprint> <profile> <out-dir> [--wait-only]
 #
 # --wait-only never requests a build: it waits for the one another job
 # requests. The iOS e2e shards start together with the same new
-# fingerprint; only the first may queue a build. --find-only neither
-# requests one nor waits for one to be requested: with no build for the
-# fingerprint it fails at once (one already requested is still waited
-# for). For local installs (install-devclient.sh), where requesting a
-# build is Nik's call.
+# fingerprint; only the first may queue a build.
 set -euo pipefail
 
 FP="${1:?native fingerprint hash}"
 PROFILE="${2:?EAS build profile}"
 OUT="${3:?output directory}"
-MODE="${4:-}"
+WAIT_ONLY="${4:-}"
 
 # Credentials first, in one cheap call: without them the first build:list
 # below fails late, behind "eas build:list (finished) failed", and with no
@@ -71,30 +67,19 @@ find_build() {
 
 BUILD_ID=""
 if ! find_build; then
-  case "$MODE" in
-    --find-only)
-      echo "::error::EAS has no $PROFILE build for fingerprint $FP. Either the working tree" \
-        "moved the native fingerprint (\`node e2e/ci/fingerprint-diff.ts origin/main\` says), or" \
-        "nothing built this profile for it yet. A build costs one of the month's EAS builds:" \
-        "ask Nik, then run fetch-eas-build.sh without --find-only, or build locally" \
-        "(docs/distribution.md → Local Xcode build)."
-      exit 1
-      ;;
-    --wait-only)
-      echo "No $PROFILE build for fingerprint $FP yet — waiting for another job to request it"
-      for _ in $(seq 1 20); do
-        sleep 30
-        find_build && break
-      done
-      test -n "$BUILD_ID" || { echo "::error::no $PROFILE build for fingerprint $FP appeared"; exit 1; }
-      ;;
-    *)
-      echo "No $PROFILE build for fingerprint $FP — requesting one on EAS"
-      BUILD_ID=$(pnpm exec eas build --platform ios --profile "$PROFILE" \
-        --non-interactive --no-wait --json | jq -r '.[0].id // .id // empty')
-      test -n "$BUILD_ID" || { echo "::error::eas build returned no build id"; exit 1; }
-      ;;
-  esac
+  if [ "$WAIT_ONLY" = "--wait-only" ]; then
+    echo "No $PROFILE build for fingerprint $FP yet — waiting for another job to request it"
+    for _ in $(seq 1 20); do
+      sleep 30
+      find_build && break
+    done
+    test -n "$BUILD_ID" || { echo "::error::no $PROFILE build for fingerprint $FP appeared"; exit 1; }
+  else
+    echo "No $PROFILE build for fingerprint $FP — requesting one on EAS"
+    BUILD_ID=$(pnpm exec eas build --platform ios --profile "$PROFILE" \
+      --non-interactive --no-wait --json | jq -r '.[0].id // .id // empty')
+    test -n "$BUILD_ID" || { echo "::error::eas build returned no build id"; exit 1; }
+  fi
 fi
 
 echo "Build $BUILD_ID (fingerprint $FP)"

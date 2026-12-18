@@ -224,8 +224,6 @@ before the test runner's final error.
 
 The live workflow runs nightly when main changed, manually, and on PRs with
 `google-live`. Remove the label before the next push unless another run is needed.
-Runs wait in line, one at a time. A waiting PR run skips itself if the PR was
-closed, or if the PR is still labelled and has a newer push.
 
 ## CI
 
