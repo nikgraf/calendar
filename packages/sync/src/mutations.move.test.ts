@@ -1142,6 +1142,99 @@ describe('a copy toward Google that does not land', () => {
     },
   );
 
+  // The source's calendar deleted while the copy waited: EventKit has no
+  // calendar at that identifier any more (`notFound: calendar …`, probed on
+  // the simulator), so making it again can never work. The copy says so,
+  // and goes only once the user agrees to lose the event.
+  it.effect('says a refused copy’s Apple calendar was deleted', () => {
+    const apple = appleFake();
+    const calls: Array<Call> = [];
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      apple.state.calendars.delete('ek-home');
+      yield* mutations.processPendingOps;
+      const [copy] = yield* queued;
+      expect(copy?.copySource?.kind).toBe('appleEvent');
+      expect(copy?.lastError).toContain(
+        'Its Apple calendar was deleted. Delete this event to finish.',
+      );
+    }).pipe(noYield, Effect.provide(testLayer(refusing(calls), apple)));
+  });
+
+  it.effect('discards a copy whose Apple calendar was deleted only once the user agrees', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.calendars.delete('ek-home');
+      const error = yield* Effect.flip(mutations.discardPendingOp(copy!.id));
+      expect(error._tag).toBe('ConfirmSourceLossError');
+      expect(error.message).toBe(
+        'The original calendar no longer exists, so this event will be deleted for good.',
+      );
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
+      yield* mutations.discardPendingOp(copy!.id, { confirmSourceLoss: true });
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'cal-2', copy!.eventId)).toBeNull();
+      expect(dentists(apple)).toHaveLength(0);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect('an agreed loss still keeps a copy Apple refused for another reason', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.authorization = 'denied';
+      const error = yield* Effect.flip(
+        mutations.discardPendingOp(copy!.id, { confirmSourceLoss: true }),
+      );
+      expect(error._tag).toBe('SourceNotRestoredError');
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      const removal = yield* Effect.flip(
+        mutations.releaseAccountCopies('acc-1', { confirmSourceLoss: true }),
+      );
+      expect(removal._tag).toBe('SourceNotRestoredError');
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
+  it.effect('an account removal names the copies whose Apple calendar was deleted', () => {
+    const apple = appleFake();
+    return Effect.gen(function* () {
+      yield* seed();
+      const mutations = yield* EventMutations;
+      yield* mutations.moveEvent(
+        move([APPLE_CALENDAR_ACCOUNT_ID, 'ek-home', 'ek-single'], ['acc-1', 'cal-2']),
+      );
+      const [copy] = yield* queued;
+      apple.state.calendars.delete('ek-home');
+      const error = yield* Effect.flip(mutations.releaseAccountCopies('acc-1'));
+      expect(error._tag).toBe('ConfirmSourceLossError');
+      expect(error.message).toBe(
+        'These items’ original calendars or lists no longer exist, so they will be deleted for good: “Dentist”.',
+      );
+      expect((yield* queued).map((op) => op.id)).toEqual([copy!.id]);
+      yield* mutations.releaseAccountCopies('acc-1', { confirmSourceLoss: true });
+      expect(yield* queued).toEqual([]);
+      expect(yield* rowAt('acc-1', 'cal-2', copy!.eventId)).toBeNull();
+      expect(dentists(apple)).toHaveLength(0);
+    }).pipe(noYield, Effect.provide(testLayer(recordingGoogle([]), apple)));
+  });
+
   it.effect('leaves an Apple event gone when the user deletes the copy before it goes', () => {
     const apple = appleFake();
     return Effect.gen(function* () {

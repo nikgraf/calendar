@@ -1,4 +1,5 @@
-import { isSignInCancelled } from '@calendar/core';
+import { BackendError, isSignInCancelled } from '@calendar/core';
+import { Schema } from 'effect';
 import { useMemo } from 'react';
 import { useBackendMutations } from './hooks.ts';
 
@@ -63,14 +64,44 @@ export const guardMutation =
     run(...args).then(
       () => undefined,
       (error: unknown) => {
-        if (isSignInCancelled(error)) {
-          return;
+        notifyFailure(action, error);
+      },
+    );
+
+const notifyFailure = (action: string, error: unknown): void => {
+  if (isSignInCancelled(error)) {
+    return;
+  }
+  const raw = error instanceof Error ? error.message : String(error);
+  publishMutationNotice({
+    action,
+    detail: raw.length > MAX_DETAIL ? `${raw.slice(0, MAX_DETAIL)}…` : raw,
+  });
+};
+
+/**
+ * `guardMutation` for a change that may lose items for good: their Apple
+ * calendar or list was deleted, so a discarded copy, or a removed account's,
+ * cannot put them back. The backend then changed nothing and asks first
+ * (`ConfirmSourceLossError`): that question is what this resolves to, for
+ * the caller to put to the user and, on yes, to run again with
+ * `confirmSourceLoss`. Any other failure is a notice, as for
+ * `guardMutation`; done, it resolves to nothing.
+ */
+export const askingMutation =
+  <Args extends ReadonlyArray<unknown>>(
+    action: string,
+    run: (...args: Args) => Promise<unknown>,
+  ): ((...args: Args) => Promise<string | undefined>) =>
+  (...args) =>
+    run(...args).then(
+      () => undefined,
+      (error: unknown) => {
+        if (Schema.is(BackendError)(error) && error.tag === 'ConfirmSourceLossError') {
+          return error.message;
         }
-        const raw = error instanceof Error ? error.message : String(error);
-        publishMutationNotice({
-          action,
-          detail: raw.length > MAX_DETAIL ? `${raw.slice(0, MAX_DETAIL)}…` : raw,
-        });
+        notifyFailure(action, error);
+        return undefined;
       },
     );
 
@@ -90,8 +121,9 @@ export const useGuardedMutations = () => {
       connectReminders: guardMutation('connect Apple Reminders', mutations.connectReminders),
       createEvent: guardMutation('add the event', mutations.createEvent),
       createTask: guardMutation('add the task', mutations.createTask),
-      discardPendingOp: guardMutation('discard the change', mutations.discardPendingOp),
-      removeAccount: guardMutation('remove the account', mutations.removeAccount),
+      // These two may ask before losing an item for good (askingMutation).
+      discardPendingOp: askingMutation('discard the change', mutations.discardPendingOp),
+      removeAccount: askingMutation('remove the account', mutations.removeAccount),
       reorderTask: guardMutation('move the task', mutations.reorderTask),
       resolveConflict: guardMutation('resolve the conflict', mutations.resolveConflict),
       setBirthdayReminderOverride: guardMutation(

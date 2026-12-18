@@ -1,5 +1,6 @@
 import {
   AppleCalendarClient,
+  AppleCalendarRequestError,
   mapAppleEvent,
   type AppleCalendarClientShape,
 } from '@calendar/apple-calendar';
@@ -61,7 +62,7 @@ import {
   GoogleTasksClient,
   mapGcalEvent,
 } from '@calendar/google';
-import { RemindersClient } from '@calendar/reminders';
+import { RemindersClient, RemindersRequestError } from '@calendar/reminders';
 import { Cause, Clock, Context, Effect, Layer, Schema, type Scope, Semaphore } from 'effect';
 import { Reactivity } from 'effect/reactivity/Reactivity';
 import { SqlClient } from 'effect/sql/SqlClient';
@@ -94,6 +95,9 @@ import {
   RecurringEditUnsupportedError,
   RecurringSplitUnsupportedError,
   retryDelayMs,
+  ConfirmSourceLossError,
+  SourceGoneError,
+  type SourceLossOptions,
   SourceNotRestoredError,
   TaskNotFoundError,
   UnsupportedForProviderError,
@@ -1301,7 +1305,7 @@ const make: Effect.Effect<
    * a split-off series waits for goes at once too: that series asks Google
    * before it goes (splitSeries.ts), so the drain runs now.
    */
-  const discardPendingOp: EventMutationsShape['discardPendingOp'] = (opId) =>
+  const discardPendingOp: EventMutationsShape['discardPendingOp'] = (opId, options = {}) =>
     Effect.gen(function* () {
       const queued = yield* pendingOpRepo.getById(opId);
       if (queued && (yield* asksGoogleOnDiscard(queued))) {
@@ -1315,9 +1319,25 @@ const make: Effect.Effect<
       const splits = queued !== undefined && (yield* waitingSplits(taken, queued));
       // A copy's discard puts its source back: under the drain's gate, so
       // a refusal the drain is putting back meanwhile cannot do it twice.
-      const sent = yield* queued?.copySource === undefined
-        ? discard(opId)
-        : gate.withPermits(1)(discard(opId));
+      const forgetGone = options.confirmSourceLoss === true;
+      const sent = yield* (
+        queued?.copySource === undefined
+          ? discard(opId)
+          : gate.withPermits(1)(discard(opId, forgetGone))
+      ).pipe(
+        // Its calendar or list gone: nothing changed (the transaction
+        // rolled back), and the user is asked first.
+        Effect.catchTag('SourceGoneError', (error) =>
+          Effect.fail(
+            ConfirmSourceLossError.make({
+              message:
+                error.container === 'calendar'
+                  ? 'The original calendar no longer exists, so this event will be deleted for good.'
+                  : 'The original list no longer exists, so this to-do will be deleted for good.',
+            }),
+          ),
+        ),
+      );
       if (splits) {
         yield* kick;
       }
@@ -1346,8 +1366,12 @@ const make: Effect.Effect<
       );
     });
 
-  /** Discards the op; a move that was sent is left queued and returned. */
-  const discard = (opId: string) =>
+  /**
+   * Discards the op; a move that was sent is left queued and returned.
+   * `forgetGone`: a copy whose source's calendar or list is gone goes
+   * without it, as the user agreed.
+   */
+  const discard = (opId: string, forgetGone = false) =>
     sql.withTransaction(
       Effect.gen(function* () {
         let op = yield* pendingOpRepo.getById(opId);
@@ -1378,7 +1402,7 @@ const make: Effect.Effect<
               : undefined;
           // A copy's source first: one EventKit will not make again fails
           // the discard, and the transaction keeps the copy queued.
-          yield* releaseCopy(op);
+          yield* releaseCopy(op, forgetGone);
           yield* releaseRow(op);
           // The parent's delete, in whatever list it waits: moved since
           // the subtask was deleted, it is queued in the destination, and
@@ -2282,10 +2306,32 @@ const make: Effect.Effect<
     // Under the drain's gate: a copy whose request is out settles first.
     // Failed only once the copies that could go went: their sources were
     // made again, and kept they would land beside them.
-    releaseAccountCopies: (accountId) =>
+    // Gone sources are asked about only once nothing else holds the
+    // account: a refusal the user can fix comes first.
+    releaseAccountCopies: (accountId, options: SourceLossOptions = {}) =>
       gate
-        .withPermits(1)(sql.withTransaction(releaseAccountCopies(accountId)))
-        .pipe(Effect.flatMap((kept) => (kept === undefined ? Effect.void : Effect.fail(kept)))),
+        .withPermits(1)(
+          sql.withTransaction(releaseAccountCopies(accountId, options.confirmSourceLoss === true)),
+        )
+        .pipe(
+          Effect.flatMap(
+            ({
+              gone,
+              refused,
+            }): Effect.Effect<void, ConfirmSourceLossError | SourceNotRestoredError> =>
+              refused.length > 0
+                ? Effect.fail(SourceNotRestoredError.make({ message: refused.join('; ') }))
+                : gone.length > 0
+                  ? Effect.fail(
+                      ConfirmSourceLossError.make({
+                        message: `These items’ original calendars or lists no longer exist, so they will be deleted for good: ${gone
+                          .map((title) => `“${title}”`)
+                          .join(', ')}.`,
+                      }),
+                    )
+                  : Effect.void,
+          ),
+        ),
 
     resolveConflict,
 
@@ -3026,16 +3072,33 @@ const make: Effect.Effect<
    * item — EventKit gives it a new identifier — in the calendar or list it
    * came from; a series without the occurrences changed on their own,
    * which the copy did not carry either. One EventKit will not make fails
-   * (`SourceNotRestoredError`), and its copy stays queued, holding it.
-   * A reminder made but not completed is made: only that is logged.
+   * (`SourceNotRestoredError`), and its copy stays queued, holding it;
+   * so does one whose calendar or list EventKit has no more
+   * (`SourceGoneError`: the bridge's create answers `notFound: calendar …`
+   * or `notFound: list …`). A reminder made but not completed is made:
+   * only that is logged.
    */
-  const restoreSource = (source: AppleCopySource): Effect.Effect<void, SourceNotRestoredError> => {
-    const notRestored = (cause: Cause.Cause<unknown>) =>
-      SourceNotRestoredError.make({
-        message: `${source.kind === 'appleEvent' ? 'Apple Calendar' : 'Reminders'} did not take “${
-          source.kind === 'appleEvent' ? source.event.title : source.task.title
-        }” back (${failureText(Cause.squash(cause))}), so its copy stays queued`,
+  const restoreSource = (
+    source: AppleCopySource,
+  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError> => {
+    const title = source.kind === 'appleEvent' ? source.event.title : source.task.title;
+    const notRestored = (cause: Cause.Cause<unknown>) => {
+      const error = cause.reasons.find(Cause.isFailReason)?.error;
+      if (
+        source.kind === 'appleEvent'
+          ? Schema.is(AppleCalendarRequestError)(error) &&
+            error.message.startsWith('notFound: calendar ')
+          : Schema.is(RemindersRequestError)(error) && error.message.startsWith('notFound: list ')
+      ) {
+        return SourceGoneError.make({
+          container: source.kind === 'appleEvent' ? 'calendar' : 'list',
+          title,
+        });
+      }
+      return SourceNotRestoredError.make({
+        message: `${source.kind === 'appleEvent' ? 'Apple Calendar' : 'Reminders'} did not take “${title}” back (${failureText(Cause.squash(cause))}), so its copy stays queued`,
       });
+    };
     if (source.kind === 'appleEvent') {
       const { event, url } = source;
       return apple

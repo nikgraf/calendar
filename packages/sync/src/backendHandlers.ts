@@ -287,10 +287,10 @@ export const commonBackendHandlers = {
 
   dictationVocabulary: () => loadDictationVocabulary,
 
-  discardPendingOp: ({ opId }) =>
+  discardPendingOp: ({ confirmSourceLoss, opId }) =>
     Effect.gen(function* () {
       const mutations = yield* EventMutations;
-      yield* mutations.discardPendingOp(opId);
+      yield* mutations.discardPendingOp(opId, { confirmSourceLoss });
     }),
 
   exportSettings: () => buildSettingsDocument,
@@ -553,14 +553,15 @@ export const commonBackendHandlers = {
       return yield* mutations.previewTaskToEvent(params);
     }),
 
-  removeAccount: ({ accountId }) =>
+  removeAccount: ({ accountId, confirmSourceLoss }) =>
     Effect.gen(function* () {
       const accountRepo = yield* AccountRepo;
       const account = (yield* accountRepo.list).find((candidate) => candidate.id === accountId);
       // Its queued ops go with it: the sources of its queued copies stay.
       // First: an Apple source EventKit will not take back keeps the
       // account as it was, signed in, its copy still queued.
-      yield* (yield* EventMutations).releaseAccountCopies(accountId);
+      // One whose calendar or list is gone asks first (ConfirmSourceLossError).
+      yield* (yield* EventMutations).releaseAccountCopies(accountId, { confirmSourceLoss });
       if (account?.provider !== 'apple') {
         // The Apple accounts hold no tokens; their data is the cascade below.
         // Through the manager: a refresh in flight would restore them.

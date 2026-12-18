@@ -55,7 +55,7 @@ import {
   takeIntoDelete,
 } from './takenExceptions.ts';
 import { makeApplyTaskOrder, readTaskOrder } from './taskOrder.ts';
-import { SourceNotRestoredError } from './mutationTypes.ts';
+import type { SourceGoneError, SourceNotRestoredError } from './mutationTypes.ts';
 
 /**
  * Guests get emailed about any change to an event that has guests — the
@@ -90,11 +90,12 @@ export interface ApplyOpDeps {
   /**
    * Makes an Apple source again, as it was when a move or a conversion
    * copied it toward Google: the copy will not land. Fails when EventKit
-   * will not make it: the copy then stays, holding the source.
+   * will not make it, or has no calendar or list for it any more
+   * (`SourceGoneError`): the copy then stays, holding the source.
    */
   readonly restoreCopySource: (
     source: AppleCopySource,
-  ) => Effect.Effect<void, SourceNotRestoredError>;
+  ) => Effect.Effect<void, SourceGoneError | SourceNotRestoredError>;
   readonly taskRepo: TaskRepoShape;
   readonly tasksClient: GoogleTasksClientShape;
   /**
@@ -124,6 +125,16 @@ const holdsUpdate = (op: PendingOp, theirs: EventRecord): boolean =>
 /** What decides which slots a series draws: its rule and its start. Two updates with the same draw the same. */
 const slotsOf = (payload: EventRecord | undefined): string =>
   JSON.stringify([payload?.recurrence ?? null, payload?.startUtc, payload?.startTimeZone]);
+
+/**
+ * What an account's copies left queued (`releaseAccountCopies`): the titles
+ * of those whose Apple calendar or list is gone, and what EventKit said of
+ * those it would not make again.
+ */
+export interface KeptCopies {
+  readonly gone: ReadonlyArray<string>;
+  readonly refused: ReadonlyArray<string>;
+}
 
 export type ApplyOutcome =
   | 'done'
@@ -334,12 +345,18 @@ export interface ApplyOp {
    */
   readonly releaseAccountCopies: (
     accountId: string,
-  ) => Effect.Effect<SourceNotRestoredError | undefined, SqlError>;
+    forgetGone: boolean,
+  ) => Effect.Effect<KeptCopies, SqlError>;
   /**
    * A copy given up (discarded): what it was copied from stays, or goes
    * as the user meant. Run before `releaseRow` releases the copy's row.
+   * `forgetGone`: the user agreed to lose a source whose calendar or list
+   * is gone, which then goes without being made again.
    */
-  readonly releaseCopy: (op: PendingOp) => Effect.Effect<void, SourceNotRestoredError | SqlError>;
+  readonly releaseCopy: (
+    op: PendingOp,
+    forgetGone: boolean,
+  ) => Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError>;
   /**
    * Puts back what an abandoned op changed locally and hands its row to
    * sync (also used by discard). A copy's source is settled first
@@ -1403,14 +1420,21 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    */
   const releaseCopySource = (
     op: PendingOp,
-  ): Effect.Effect<void, SourceNotRestoredError | SqlError> =>
+    forgetGone: boolean,
+  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError> =>
     Effect.gen(function* () {
       const source = op.copySource;
       if (source === undefined) {
         return;
       }
       if (source.kind !== 'held') {
-        return yield* restoreCopySource(source);
+        // Made again only where it was: tried first even when the user
+        // agreed to lose it, in case its calendar came back meanwhile.
+        return yield* restoreCopySource(source).pipe(
+          Effect.catchTag('SourceGoneError', (error) =>
+            forgetGone ? Effect.void : Effect.fail(error),
+          ),
+        );
       }
       for (const opId of source.opIds) {
         const held = yield* pendingOpRepo.getById(opId);
@@ -1469,7 +1493,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * Apple, which deletes it here) while its create was out: then the
    * source goes as they meant, the deletes it held free to go.
    */
-  const abandonCopy = (op: PendingOp): Effect.Effect<void, SourceNotRestoredError | SqlError> =>
+  const abandonCopy = (
+    op: PendingOp,
+    forgetGone = false,
+  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError> =>
     Effect.gen(function* () {
       if (yield* handOn(op)) {
         return;
@@ -1480,7 +1507,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         eventId: op.eventId,
       })).some((other) => other.kind === 'delete' || other.kind === 'deleteTask');
       if (!deleted) {
-        return yield* releaseCopySource(op);
+        return yield* releaseCopySource(op, forgetGone);
       }
       if (op.copySource?.kind === 'held') {
         for (const opId of op.copySource.opIds) {
@@ -1489,8 +1516,11 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       }
     });
 
-  const releaseCopy = (op: PendingOp): Effect.Effect<void, SourceNotRestoredError | SqlError> =>
-    op.kind === 'create' || op.kind === 'createTask' ? abandonCopy(op) : Effect.void;
+  const releaseCopy = (
+    op: PendingOp,
+    forgetGone: boolean,
+  ): Effect.Effect<void, SourceGoneError | SourceNotRestoredError | SqlError> =>
+    op.kind === 'create' || op.kind === 'createTask' ? abandonCopy(op, forgetGone) : Effect.void;
 
   /**
    * A copy that will not land, given up by the drain: what it was copied
@@ -1499,9 +1529,10 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * than the item being in neither place.
    */
   const giveUpCopy = (op: PendingOp): Effect.Effect<{ readonly kept: string } | undefined> =>
-    releaseCopy(op).pipe(
+    releaseCopy(op, false).pipe(
       Effect.as(undefined),
       Effect.catchTags({
+        SourceGoneError: (error) => Effect.succeed({ kept: error.message }),
         SourceNotRestoredError: (error) => Effect.succeed({ kept: error.message }),
         // As before: a store that failed here leaves the row to go anyway.
         SqlError: () => Effect.undefined,
@@ -1515,11 +1546,14 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
    * will not land. Each copy in a transaction of its own: one whose Apple
    * source EventKit will not make again stays queued, and what it says is
    * returned, while the others go — rolled back with it, a copy whose
-   * source was already made again came back, and landed beside it.
+   * source was already made again came back, and landed beside it. One
+   * whose calendar or list is gone stays too (`gone`, by title), unless
+   * the user agreed to lose it (`forgetGone`).
    */
   const releaseAccountCopies = (
     accountId: string,
-  ): Effect.Effect<SourceNotRestoredError | undefined, SqlError> =>
+    forgetGone: boolean,
+  ): Effect.Effect<KeptCopies, SqlError> =>
     Effect.gen(function* () {
       const copies = (yield* pendingOpRepo.listAll).filter(
         (op) =>
@@ -1527,7 +1561,8 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           (op.kind === 'create' || op.kind === 'createTask') &&
           op.copySource !== undefined,
       );
-      const kept: Array<string> = [];
+      const gone: Array<string> = [];
+      const refused: Array<string> = [];
       for (const { id } of copies) {
         // Read again: one released before may have handed its source on to it.
         const op = yield* pendingOpRepo.getById(id);
@@ -1535,21 +1570,24 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
           // Its row goes too: the account may stay, if another copy does.
           yield* transaction(
             Effect.andThen(
-              Effect.andThen(pendingOpRepo.remove(id), abandonCopy(op)),
+              Effect.andThen(pendingOpRepo.remove(id), abandonCopy(op, forgetGone)),
               releaseRow(op),
             ),
           ).pipe(
-            Effect.catchTag('SourceNotRestoredError', (error) =>
-              Effect.sync(() => {
-                kept.push(error.message);
-              }),
-            ),
+            Effect.catchTags({
+              SourceGoneError: (error) =>
+                Effect.sync(() => {
+                  gone.push(error.title);
+                }),
+              SourceNotRestoredError: (error) =>
+                Effect.sync(() => {
+                  refused.push(error.message);
+                }),
+            }),
           );
         }
       }
-      return kept.length > 0
-        ? SourceNotRestoredError.make({ message: kept.join('; ') })
-        : undefined;
+      return { gone, refused };
     });
 
   /**

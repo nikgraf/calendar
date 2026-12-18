@@ -124,6 +124,7 @@ the iOS 27.2 simulator, not an iCloud or Exchange account. See the
 - On iOS, present `EKEventViewController` to let the system send a reply. The simulator verified opening and closing the view, not the reply buttons. Test those on a device with an iCloud invitation.
 - On Mac, use the full `eventIdentifier` in `ical://ekevent/<eventIdentifier>?method=show&options=more`. The external ID only brings Calendar forward. For a series, the link opens the first occurrence.
 - Preserve absolute alarms and alarms after the start. Edit only relative alarms at or before the start. Resolve Google defaults to explicit popups on copy. Apple events cannot store email reminders or Google calendar defaults.
+- A deleted calendar or Reminders list is gone for good: `calendar(withIdentifier:)` returns nil for its identifier on the same store, a fresh store and after `reset()`, and `calendars(for:)` no longer lists it (probed on the iOS 27.2 simulator, a local calendar and a Default-source list). The bridges' create then answers `notFound: calendar <id>` or `notFound: list <id>`; a save into the removed object itself fails with `EKCADErrorDomain 1010` ("Object not found"). iCloud and Exchange stay unverified.
 
 ## Testing conventions
 

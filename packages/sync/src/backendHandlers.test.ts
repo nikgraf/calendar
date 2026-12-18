@@ -600,6 +600,25 @@ describe('removeAccount', () => {
     );
   });
 
+  it.effect('passes the agreed loss of gone sources on to the release of its copies', () => {
+    const asked: Array<boolean | undefined> = [];
+    return Effect.gen(function* () {
+      yield* (yield* AccountRepo).upsert(googleAccount);
+      yield* commonBackendHandlers.removeAccount({ accountId: 'acc-1', confirmSourceLoss: true });
+      expect(asked).toEqual([true]);
+    }).pipe(
+      Effect.provide([
+        queueLayer,
+        Layer.mock(AppleCalendarEvents, {}),
+        Layer.mock(EventMutations, {
+          releaseAccountCopies: (_accountId, options) =>
+            Effect.sync(() => void asked.push(options?.confirmSourceLoss)),
+        }),
+        Layer.mock(TokenManager, { removeTokens: () => Effect.void }),
+      ]),
+    );
+  });
+
   it.effect('an Apple source EventKit will not take back keeps the account signed in', () => {
     const removed: Array<string> = [];
     const layer = Layer.mergeAll(

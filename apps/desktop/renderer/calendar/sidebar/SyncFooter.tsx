@@ -19,6 +19,7 @@ import { ConflictActions } from '../ConflictBanner.tsx';
 import { UpdateCard } from './UpdateCard.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { CONTROL_CLASS } from '../../ui/buttonStyles.ts';
+import { LossConfirm } from '../../ui/LossConfirm.tsx';
 
 /** One field of a change: what it was (struck through) and what it becomes. */
 interface DetailLine {
@@ -87,6 +88,21 @@ export function SyncFooter({ onManageAccounts }: { onManageAccounts: () => void 
   const { primary: timeZone } = useTimeZones();
   const [open, setOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  /** A discard that would lose its item for good, waiting for a yes. */
+  const [asking, setAsking] = useState<{ readonly opId: string; readonly question: string } | null>(
+    null,
+  );
+  // Never rejects (askingMutation): what it resolves to is a question, or done.
+  const discard = (opId: string, confirmSourceLoss?: true) => {
+    setAsking(null);
+    void discardPendingOp({ confirmSourceLoss, opId }).then((question) => {
+      if (question === undefined) {
+        setExpandedId(null);
+      } else {
+        setAsking({ opId, question });
+      }
+    });
+  };
 
   return (
     <div className="flex shrink-0 flex-col border-t border-hairline" data-testid="sync-footer">
@@ -101,7 +117,10 @@ export function SyncFooter({ onManageAccounts }: { onManageAccounts: () => void 
                   aria-expanded={expanded}
                   className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left hover:bg-fill"
                   data-testid={`pending-op-${op.id}`}
-                  onClick={() => setExpandedId(expanded ? null : op.id)}
+                  onClick={() => {
+                    setAsking(null);
+                    setExpandedId(expanded ? null : op.id);
+                  }}
                   type="button"
                 >
                   {expanded ? (
@@ -133,23 +152,30 @@ export function SyncFooter({ onManageAccounts }: { onManageAccounts: () => void 
                     data-testid="pending-op-change"
                   >
                     <PendingOpDetail op={op} timeZone={timeZone} />
-                    <div className="flex justify-end">
-                      {isParkedOp(op) ? (
-                        <ConflictActions op={op} size="sm" />
-                      ) : (
-                        <Button
-                          data-testid="pending-op-discard"
-                          onClick={() => {
-                            setExpandedId(null);
-                            void discardPendingOp({ opId: op.id });
-                          }}
-                          size="xs"
-                          variant="danger"
-                        >
-                          Discard change
-                        </Button>
-                      )}
-                    </div>
+                    {asking?.opId === op.id ? (
+                      <LossConfirm
+                        confirmLabel="Delete"
+                        onCancel={() => setAsking(null)}
+                        onConfirm={() => discard(op.id, true)}
+                        question={asking.question}
+                        size="xs"
+                      />
+                    ) : (
+                      <div className="flex justify-end">
+                        {isParkedOp(op) ? (
+                          <ConflictActions op={op} size="sm" />
+                        ) : (
+                          <Button
+                            data-testid="pending-op-discard"
+                            onClick={() => discard(op.id)}
+                            size="xs"
+                            variant="danger"
+                          >
+                            Discard change
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : null}
               </li>
