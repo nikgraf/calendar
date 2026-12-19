@@ -93,7 +93,6 @@ describe('nodeFetch and nodeModelFiles', () => {
     // The last release's file, same name: it must never pass for this one.
     writeFileSync(join(folder, 'v0-model.gguf'), 'o');
     writeFileSync(join(folder, 'v0-model.gguf.part'), 'o');
-    writeFileSync(join(folder, 'model.gguf'), 'o');
     await files.removeOthers();
     expect(readdirSync(folder).toSorted()).toEqual([
       'answer.json',

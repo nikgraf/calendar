@@ -195,11 +195,11 @@ describe('the Assistant model’s download', () => {
     expect(store.getState()).toEqual({ kind: 'downloading', received: 400, total: 1000 });
   });
 
-  it('replaces a transfer that writes another file (a name from before the version was in it)', async () => {
+  it('replaces a transfer that writes another file (another model version’s)', async () => {
     const files = fakeFiles({ answer: { answer: 'wifi', version: 'v1' } });
     const { emit, starts, transfer } = fakeTransfer({
       running: 'wifi',
-      runningTo: 'file:///caches/solunivo-assistant-q8_0.gguf',
+      runningTo: 'file:///caches/v0-solunivo-assistant-q8_0.gguf',
     });
     const store = storeOf(files.files, transfer);
     await store.boot();

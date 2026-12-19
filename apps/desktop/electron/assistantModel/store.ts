@@ -7,12 +7,11 @@ import type { AssistantModelManifest, AssistantModelState } from '@calendar/ai';
  * waits). Nothing is fetched before the person agrees: the Create
  * lesson's or the Assistant's Download button. Once agreed, every launch
  * goes on where the last one stopped. A file is used once its size and
- * SHA-256 match the manifest. A new version starts unasked; a "Not Now"
- * from the launch question there used to be reads as declined.
+ * SHA-256 match the manifest. A new version starts unasked.
  */
 
-/** The person's answer, kept per model version ("declined": the old launch question's "Not Now"). */
-export type MacAnswer = 'agreed' | 'declined';
+/** The person's answer, kept per model version. */
+export type MacAnswer = 'agreed';
 
 /** The files the store keeps under the profile's `assistant-model/` folder. */
 export interface ModelFiles {
@@ -185,9 +184,8 @@ export const createAssistantStore = ({
         set({ kind: 'ready', path: files.destination });
         return;
       }
-      const said = answer();
-      if (said !== 'agreed') {
-        set(said === 'declined' ? { kind: 'declined' } : unasked());
+      if (answer() !== 'agreed') {
+        set(unasked());
         return;
       }
       // Fetched before the app quit, not yet checked: the check runs now.

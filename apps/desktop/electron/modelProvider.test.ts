@@ -44,48 +44,32 @@ const launch = async (stored?: Record<string, unknown>) => {
 };
 
 describe('model provider settings', () => {
-  it('asks the Assistant’s own model on a fresh Mac, and on one that had Apple’s model', async () => {
-    for (const stored of [undefined, { baseUrl: '', kind: 'apple', model: '' }]) {
-      const { provider } = await launch(stored);
-      expect(provider.getModelProvider()).toEqual({
-        ...provider.PROVIDER_DEFAULTS.own,
-        hasApiKey: false,
-      });
-      // No server to check or ask.
-      await expect(provider.providerStatus()).resolves.toEqual({
-        provider: 'own',
-        status: 'unavailable',
-      });
-      await expect(provider.providerGenerate(undefined, 'Hi')).rejects.toThrow('no model server');
-    }
-  });
-
-  it('keeps a server chosen for all four jobs', async () => {
-    const { provider } = await launch({
-      baseUrl: 'http://studio.local:11434',
-      jobs: 'all',
-      kind: 'ollama',
-      model: 'gemma4:e2b',
-    });
-    expect(provider.getModelProvider()).toEqual({
-      baseUrl: 'http://studio.local:11434',
-      hasApiKey: false,
-      kind: 'ollama',
-      model: 'gemma4:e2b',
-    });
-  });
-
-  it('asks its own model where a server was chosen only to find a time, before every job could go there', async () => {
-    const { provider } = await launch({
-      baseUrl: 'http://studio.local:11434',
-      kind: 'ollama',
-      model: 'gemma4:e2b',
-    });
+  it('asks the Assistant’s own model on a fresh Mac', async () => {
+    const { provider } = await launch();
     expect(provider.getModelProvider()).toEqual({
       ...provider.PROVIDER_DEFAULTS.own,
       hasApiKey: false,
     });
+    // No server to check or ask.
+    await expect(provider.providerStatus()).resolves.toEqual({
+      provider: 'own',
+      status: 'unavailable',
+    });
     await expect(provider.providerGenerate(undefined, 'Hi')).rejects.toThrow('no model server');
+  });
+
+  it('keeps a chosen server', async () => {
+    const { provider } = await launch({
+      baseUrl: 'http://studio.local:11434',
+      kind: 'ollama',
+      model: 'gemma4:e2b',
+    });
+    expect(provider.getModelProvider()).toEqual({
+      baseUrl: 'http://studio.local:11434',
+      hasApiKey: false,
+      kind: 'ollama',
+      model: 'gemma4:e2b',
+    });
   });
 
   it('a kind switch made while a save encrypts its key applies after the save', async () => {
@@ -108,7 +92,7 @@ describe('model provider settings', () => {
       ...provider.PROVIDER_DEFAULTS.ollama,
       hasApiKey: false,
     });
-    expect(file()).toEqual({ ...provider.PROVIDER_DEFAULTS.ollama, jobs: 'all' });
+    expect(file()).toEqual(provider.PROVIDER_DEFAULTS.ollama);
   });
 
   it('a key the keychain will not keep is refused and the settings stay as they were', async () => {

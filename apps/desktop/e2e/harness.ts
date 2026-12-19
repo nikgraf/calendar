@@ -1629,12 +1629,8 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
           })();
 
   if (options.modelProvider) {
-    // As the app saves a server chosen for all four jobs (`jobs`, the mark
-    // an older file lacks).
-    writeFileSync(
-      join(userDataDir, 'model-provider.json'),
-      JSON.stringify({ ...options.modelProvider, jobs: 'all' }),
-    );
+    // As the app saves a chosen server.
+    writeFileSync(join(userDataDir, 'model-provider.json'), JSON.stringify(options.modelProvider));
   }
 
   const microphoneEnv: Record<string, string> = options.microphone

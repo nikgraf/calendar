@@ -135,18 +135,6 @@ describe('createAssistantStore', () => {
     expect(store.getState().kind).toBe('ready');
   });
 
-  it('keeps an old "Not Now" for its version, and a new version starts unasked', async () => {
-    const { disk, files } = memoryFiles({ answer: { answer: 'declined', version: 'v1' } });
-    const { fetch, starts } = fakeFetch(disk);
-    const declined = createAssistantStore({ fetch, files, manifest: MANIFEST });
-    await declined.boot();
-    expect(declined.getState()).toEqual({ kind: 'declined' });
-    const next = createAssistantStore({ fetch, files, manifest: { ...MANIFEST, version: 'v2' } });
-    await next.boot();
-    expect(next.getState()).toEqual({ kind: 'unasked' });
-    expect(starts).toEqual([]);
-  });
-
   it('offers a new version as an update where an earlier one was agreed to, and fetches nothing unasked', async () => {
     const { disk, files } = memoryFiles({ answer: { answer: 'agreed', version: 'v1' } });
     const { fetch, starts } = fakeFetch(disk);
