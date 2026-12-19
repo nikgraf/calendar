@@ -27,6 +27,7 @@ import {
   AgentLimitError,
   AgentNotFoundError,
   AgentPermissionDeniedError,
+  failureMessage,
   toAgentError,
 } from './errors.ts';
 import { planCreateCalendar } from './ops/calendars.ts';
@@ -99,7 +100,7 @@ const DENIED_MESSAGE: Record<DeniedReason, string> = {
 };
 
 const formatIssue = (error: unknown): string =>
-  String(error instanceof Error ? error.message : error).slice(0, 600);
+  (failureMessage(error) || 'An unexpected failure.').slice(0, 600);
 
 const decodeInput = <Name extends ToolName>(name: Name, raw: unknown) =>
   Schema.decodeEffect(TOOLS[name].input as Schema.Codec<ToolInput<Name>, unknown>)(raw ?? {}, {

@@ -1,5 +1,5 @@
 import { Effect, Schema } from 'effect';
-import { SignInCancelledError } from '@calendar/core';
+import { failureText, SignInCancelledError } from '@calendar/core';
 import { AuthRequest, type AuthRequestConfig } from 'expo-auth-session';
 
 export class OAuthNotConfiguredError extends Schema.TaggedError<
@@ -55,7 +55,7 @@ export const signInWithGoogle = (
       usePKCE: true,
     };
     const { request, result } = yield* Effect.tryPromise({
-      catch: (error) => OAuthNotConfiguredError.make({ message: String(error) }),
+      catch: (error) => OAuthNotConfiguredError.make({ message: failureText(error) }),
       try: async () => {
         const request = new AuthRequest(config);
         return { request, result: await request.promptAsync(DISCOVERY) };

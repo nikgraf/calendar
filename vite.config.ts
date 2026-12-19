@@ -417,7 +417,10 @@ export default defineConfig({
         // has Vitest's `expect.stringContaining` and the other asymmetric
         // matchers, typed `any` so they fit any field. And in a test, a `!`
         // or an `as` that guesses wrong fails the test, which is the check
-        // (`results[0]!`, an e2e page function's `$.el(…)!`).
+        // (`results[0]!`, an e2e page function's `$.el(…)!`). A test's
+        // error text is read only in its own failure, and a page function
+        // runs in the page, where no import reaches: `String()` of an
+        // `unknown` stays allowed there, an object of known type does not.
         files: [
           '**/*.js',
           '**/*.cjs',
@@ -428,6 +431,7 @@ export default defineConfig({
           'apps/desktop/e2e/**',
         ],
         rules: {
+          'typescript/no-base-to-string': 'error',
           'typescript/no-non-null-assertion': 'off',
           'typescript/no-unsafe-argument': 'off',
           'typescript/no-unsafe-assignment': 'off',
@@ -494,7 +498,11 @@ export default defineConfig({
         },
       ],
       'typescript/await-thenable': 'error',
-      'typescript/no-base-to-string': 'error',
+      // Errors read through `failureText` (core's `failureText.ts`), never
+      // `String()`: a caught value is `unknown`, and a plain object in it
+      // reads `[object Object]`. `checkUnknown` flags `String()` and `${}`
+      // on an `unknown` too, where the rule otherwise looks away.
+      'typescript/no-base-to-string': ['error', { checkUnknown: true }],
       // A write left running: Expo SDK 58's File.write turned async and three
       // callers kept using it as if it were writeSync.
       'typescript/no-floating-promises': 'error',

@@ -1,6 +1,7 @@
 import { useBackendMutations } from '@calendar/app-state';
 import {
   describeImportSummary,
+  failureText,
   formatSettingsDocument,
   parseSettingsDocument,
   type SettingsImportSummary,
@@ -86,7 +87,7 @@ export const useSettingsTransfer = (): SettingsTransfer => {
       setNotice(outcome.notice);
       return outcome.result;
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      setNotice(error instanceof Error ? error.message : failureText(error));
       return null;
     } finally {
       setBusy(false);

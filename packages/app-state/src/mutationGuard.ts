@@ -1,4 +1,4 @@
-import { BackendError, isSignInCancelled } from '@calendar/core';
+import { BackendError, failureText, isSignInCancelled } from '@calendar/core';
 import { Schema } from 'effect';
 import { useMemo } from 'react';
 import { useBackendMutations } from './hooks.ts';
@@ -72,7 +72,7 @@ const notifyFailure = (action: string, error: unknown): void => {
   if (isSignInCancelled(error)) {
     return;
   }
-  const raw = error instanceof Error ? error.message : String(error);
+  const raw = error instanceof Error ? error.message : failureText(error);
   publishMutationNotice({
     action,
     detail: raw.length > MAX_DETAIL ? `${raw.slice(0, MAX_DETAIL)}…` : raw,

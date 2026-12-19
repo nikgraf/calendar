@@ -1,4 +1,4 @@
-import { Effect, Layer } from 'effect';
+import { Effect, Hash, Layer } from 'effect';
 import { make as makeReactivity, Reactivity } from 'effect/reactivity/Reactivity';
 
 type Keys = ReadonlyArray<unknown> | Readonly<Record<string, ReadonlyArray<unknown>>>;
@@ -6,11 +6,21 @@ type Keys = ReadonlyArray<unknown> | Readonly<Record<string, ReadonlyArray<unkno
 // Array.isArray narrows to a mutable array, which leaves the readonly list in the other branch.
 const isKeyList = (keys: Keys): keys is ReadonlyArray<unknown> => Array.isArray(keys);
 
+// An id as Reactivity writes it into a namespaced key (its own
+// `stringOrHash`), so the forwarded key is the one a query listens on.
+const idText = (id: unknown): string =>
+  typeof id === 'string' ||
+  typeof id === 'number' ||
+  typeof id === 'bigint' ||
+  typeof id === 'boolean'
+    ? String(id)
+    : String(Hash.hash(id));
+
 const flattenKeys = (keys: Keys): ReadonlyArray<unknown> =>
   isKeyList(keys)
     ? keys
     : Object.entries(keys).flatMap(([namespace, values]) =>
-        values.map((value) => `${namespace}:${String(value)}`),
+        values.map((value) => `${namespace}:${idText(value)}`),
       );
 
 /**

@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { dirname } from 'node:path';
 import { PassThrough, type Readable, type Writable } from 'node:stream';
-import { isRecord } from '@calendar/core';
+import { failureText, isRecord } from '@calendar/core';
 import {
   AGENT_PROTOCOL_VERSION,
   type AgentCliReply,
@@ -231,7 +231,7 @@ export const startAgentSocketServer = async (
       const line = pending.subarray(0, newline).toString('utf8');
       const rest = pending.subarray(newline + 1);
       void onHello(socket, line, rest).catch((error: unknown) => {
-        log(`connection failed: ${String(error)}`);
+        log(`connection failed: ${failureText(error)}`);
         socket.destroy();
       });
     };

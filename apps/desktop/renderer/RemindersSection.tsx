@@ -4,7 +4,7 @@ import {
   useBackendMutations,
   useTaskLists,
 } from '@calendar/app-state';
-import { isAppleRemindersAccount } from '@calendar/core';
+import { failureText, isAppleRemindersAccount } from '@calendar/core';
 import { useEffect, useState } from 'react';
 import { Button } from './ui/Button.tsx';
 
@@ -51,7 +51,7 @@ export function RemindersSection() {
         );
       }
     } catch (error) {
-      setNote(String(error));
+      setNote(failureText(error));
     } finally {
       setBusy(false);
     }

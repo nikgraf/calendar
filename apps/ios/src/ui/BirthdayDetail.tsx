@@ -3,6 +3,7 @@ import {
   type BirthdayOccurrence,
   type BirthdayRecord,
   describeBirthday,
+  failureText,
   Temporal,
 } from '@calendar/core';
 import { useState } from 'react';
@@ -45,7 +46,7 @@ function BirthdayReminders({ record }: { record: BirthdayRecord }) {
   const run = (save: Promise<void>) =>
     void save.then(
       () => setError(null),
-      (error: unknown) => setError(String(error)),
+      (error: unknown) => setError(failureText(error)),
     );
   return (
     <View testID="birthday-override">

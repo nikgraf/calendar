@@ -1,4 +1,5 @@
 import {
+  failureText,
   appendLink,
   byDayError,
   convertSourceOf,
@@ -535,7 +536,7 @@ export const useTaskEditorModel = ({
       onSaved?.(created);
       await onClose();
     } catch (error) {
-      setError(String(error));
+      setError(failureText(error));
     }
   };
 
@@ -552,7 +553,7 @@ export const useTaskEditorModel = ({
       });
       await onClose();
     } catch (error) {
-      setError(String(error));
+      setError(failureText(error));
     }
   };
 
@@ -580,7 +581,7 @@ export const useTaskEditorModel = ({
       await mutations.deleteTask(address);
       await onClose();
     } catch (error) {
-      setError(String(error));
+      setError(failureText(error));
     }
   };
 

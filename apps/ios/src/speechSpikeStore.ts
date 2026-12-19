@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import type { ParakeetHeard, ParakeetVersion } from '../modules/solunivo-speech/index.ts';
 import type { SpikeClip } from './speechSpikeClips.ts';
 import { type GroupScore, scoreClip, scoreGroup } from './speechSpikeScore.ts';
@@ -150,7 +151,7 @@ export interface SpeechSpikeState {
 }
 
 const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+  error instanceof Error ? error.message : failureText(error);
 
 /** The value at the `share` of the way up the sorted values (0.5: the median). */
 const quantile = (values: ReadonlyArray<number>, share: number): number => {

@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import {
   runSpike,
   SPIKE_MODELS,
@@ -110,7 +111,7 @@ export interface SpikeState {
 }
 
 const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+  error instanceof Error ? error.message : failureText(error);
 
 /** Takes a model out of memory; what went wrong, if anything. */
 const release = async (engine: SpikeEngine): Promise<string | undefined> => {

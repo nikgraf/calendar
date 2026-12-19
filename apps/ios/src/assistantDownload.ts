@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import type {
   AssistantModelManifest,
   AssistantModelState,
@@ -213,7 +214,7 @@ export const createAssistantDownload = (deps: AssistantDownloadDeps): AssistantD
         await transfer.useNetwork(networkOf());
       }
     } catch (error) {
-      set({ kind: 'failed', message: error instanceof Error ? error.message : String(error) });
+      set({ kind: 'failed', message: error instanceof Error ? error.message : failureText(error) });
     }
   };
 
@@ -250,7 +251,7 @@ export const createAssistantDownload = (deps: AssistantDownloadDeps): AssistantD
         await transfer.useNetwork(networkOf());
       }
     } catch (error) {
-      set({ kind: 'failed', message: error instanceof Error ? error.message : String(error) });
+      set({ kind: 'failed', message: error instanceof Error ? error.message : failureText(error) });
     }
   };
 

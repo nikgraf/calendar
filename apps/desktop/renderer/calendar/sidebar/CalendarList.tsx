@@ -3,6 +3,7 @@ import {
   type Account,
   type CalendarInfo,
   contrastingTextColor,
+  failureText,
   isAppleCalendarAccount,
   isAppleRemindersAccount,
   type TaskListInfo,
@@ -51,7 +52,7 @@ export function CalendarList({
         );
       }
     } catch (error) {
-      setConnectNote(String(error));
+      setConnectNote(failureText(error));
     }
   };
 

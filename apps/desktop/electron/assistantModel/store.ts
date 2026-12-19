@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import type { AssistantModelManifest, AssistantModelState } from '@calendar/ai';
 
 /**
@@ -57,7 +58,7 @@ export interface AssistantStore {
 const MISMATCH = 'The downloaded file was not the model.';
 
 const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+  error instanceof Error ? error.message : failureText(error);
 
 export const createAssistantStore = ({
   fetch,

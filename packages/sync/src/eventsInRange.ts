@@ -1,5 +1,5 @@
 import type { AppleCalendarError } from '@calendar/apple-calendar';
-import { assembleWindow, type EventRecord } from '@calendar/core';
+import { assembleWindow, type EventRecord, failureText } from '@calendar/core';
 import { EventRepo } from '@calendar/db';
 import { Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
@@ -16,7 +16,7 @@ const assembleRange = <E, R>(
     const window = yield* events.getWindow(rangeStartUtc, rangeEndUtc);
     const skipped: Array<string> = [];
     const result = assembleWindow(window, rangeStartUtc, rangeEndUtc, (master, error) =>
-      skipped.push(`${master.calendarId}/${master.id}: ${String(error)}`),
+      skipped.push(`${master.calendarId}/${master.id}: ${failureText(error)}`),
     );
     if (skipped.length > 0) {
       yield* Effect.logWarning('recurring masters skipped in window', { skipped });

@@ -35,12 +35,14 @@ These choices still shape Solunivo. For how they work, see the
 - **Code checks** (2026-12-10, #297, #298, #442, #444, #446). Cap complexity
   at 40 without exceptions. Use type-aware lint and the Effect language
   service to catch unsafe assumptions and missing dependencies before runtime.
-- **Guards as lint rules** (2026-12-18, #491). A guard a built-in Oxlint rule
-  can state lives in `vite.config.ts` with its reason: the array methods
-  Hermes lacks, and Effect's migration runner. The lint names the line and
-  reads code, not text. Rejected: tests that grep the source, and custom JS
-  plugin rules, which get no type information; write one only for a mistake
-  that keeps arriving.
+- **Guards as lint rules** (2026-12-18, #491, #493). A guard a built-in Oxlint
+  rule can state lives in `vite.config.ts` with its reason: the array methods
+  Hermes lacks, Effect's migration runner, and failure text through
+  `failureText` (`no-base-to-string` with `checkUnknown`, outside tests). The
+  lint names the line and reads code, not text. Rejected: tests that grep the
+  source, and custom JS plugin rules, which get no type information; write one
+  only for a mistake that keeps arriving. Agents get a failure's own message,
+  never its fields. Open: tests and the bench keep `String()`.
 - **Short contributor guide** (2026-12-10, #445). Keep `AGENTS.md` under
   30 KiB so the 32 KiB reader limit doesn't cut off project rules. Put examples
   and troubleshooting in the relevant guides.

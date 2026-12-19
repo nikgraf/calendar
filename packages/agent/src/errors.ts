@@ -135,12 +135,33 @@ const AGENT_TAGS: ReadonlySet<string> = new Set([
 
 const isAgentError = (error: unknown): error is AgentError => AGENT_TAGS.has(tagOf(error));
 
+/** A text field of a failure that crossed as a plain object; `unknown` when it is not text. */
+const textField = (fields: Readonly<Record<string, unknown>>, key: string): string => {
+  const value = fields[key];
+  return typeof value === 'string' ? value : 'unknown';
+};
+
 /** Used both before approval and when a changed series refuses the approved write. */
 export const recurringSplitError = (): AgentInvalidInputError =>
   AgentInvalidInputError.make({
     message:
       'A following edit must start on the repeat rule, not an extra date. Use scope "instance" or "series".',
   });
+
+/**
+ * A failure's own message, as an agent may read it: an Error's, a
+ * string's, or a plain object's text `message`; empty for anything else.
+ * Never the value spelled out: its fields could name what the agent's
+ * grant hides.
+ */
+export const failureMessage = (error: unknown): string =>
+  error instanceof Error
+    ? error.message
+    : typeof error === 'string'
+      ? error
+      : isRecord(error) && typeof error['message'] === 'string'
+        ? error['message']
+        : '';
 
 /**
  * Backend failures as an agent sees them. Typed backend errors keep their
@@ -156,8 +177,8 @@ export const toAgentError = (error: unknown): AgentError => {
   switch (tag) {
     case 'UnsupportedForProviderError': {
       return AgentUnsupportedError.make({
-        field: String(fields['field']),
-        provider: String(fields['provider']),
+        field: textField(fields, 'field'),
+        provider: textField(fields, 'provider'),
       });
     }
     case 'EventNotFoundError': {
@@ -184,12 +205,7 @@ export const toAgentError = (error: unknown): AgentError => {
       });
     }
     default: {
-      const message =
-        error instanceof Error
-          ? error.message
-          : typeof error === 'object' && error !== null && 'message' in error
-            ? String(error.message)
-            : String(error);
+      const message = failureMessage(error);
       return AgentFailedError.make({ message: message === '' ? tag : message, tag });
     }
   }
