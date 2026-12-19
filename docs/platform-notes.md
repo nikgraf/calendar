@@ -109,6 +109,7 @@ A signed macOS 27 probe confirmed these rules for [the updater](../apps/desktop/
 ## Lint and type checks
 
 - Add rules in [vite.config.ts](../vite.config.ts). Ensure files belong to a strict `tsconfig`. Multiple `--deny` flags can appear to pass without checking the rules.
+- The repo's own rules live in [scripts/lint/solunivo.ts](../scripts/lint/solunivo.ts), an Oxlint JS plugin in `lint.jsPlugins`, with `RuleTester` cases beside it. Import the plugin API from `vite-plus/lint/plugins`, not `oxlint`. Without types, `solunivo/no-class-selector` knows a selector by where it goes: a new harness or page-kit method that takes one joins its lists, and a helper's selector parameter is named `selector`.
 - For “Unknown plugin: effecttsgo” or an unknown Effect rule, check the root `prepare` script. `pnpm install` patches both Oxlint and tsrs. Upgrade Vite+ and `@effect/tsgo` together.
 - [effectLanguageService.test.ts](../scripts/effectLanguageService.test.ts) prints the matching plugin blocks for `tsconfig.base.json` and `apps/ios/tsconfig.json`. For a justified exception use `// @effect-diagnostics-next-line <rule>:off -- <reason>`. An Oxlint disable does not reach the editor.
 - Read mutable state inside `Effect.sync` or `Effect.suspend`, not when constructing a fake. Keep Node-specific code out of `packages/ai`.

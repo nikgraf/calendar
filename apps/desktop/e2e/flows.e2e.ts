@@ -272,7 +272,7 @@ const todayGridPoint = async (
       const column = $.all('[role="button"][aria-label]').find((element) =>
         element.getAttribute('aria-label')!.startsWith(prefix),
       )!;
-      const scroller = column.closest('.overflow-y-scroll')!;
+      const scroller = column.closest('[data-testid="week-scroller"]')!;
       const offset = (minutes / 60) * hourHeight;
       scroller.scrollTop = offset - scroller.clientHeight / 2;
       const rect = column.getBoundingClientRect();
@@ -438,7 +438,8 @@ describe('calendar desktop e2e', () => {
   it('navigates days with a horizontal trackpad scroll', async () => {
     const { cdp } = app;
     const h1 = ($: PageKit) => $.text('h1');
-    const scrollTop = ($: PageKit) => Math.round($.el('.overflow-y-scroll')?.scrollTop ?? -1);
+    const scrollTop = ($: PageKit) =>
+      Math.round($.el('[data-testid="week-scroller"]')?.scrollTop ?? -1);
     // A sustained swipe: enough total deltaX to pan past a full day column
     // (day view columns are viewport-wide), with intra-gesture event gaps.
     const burst = { count: 12, deltaX: 240 };
@@ -448,20 +449,21 @@ describe('calendar desktop e2e', () => {
     try {
       await cdp.clickTestId('view-day');
       await cdp.waitUntil(($) => $.has('[title^="Standup meeting"]'));
-      const point = await cdp.locate('.overflow-y-scroll');
+      const point = await cdp.locate('[data-testid="week-scroller"]');
 
       // Vertical control: scrolls the grid, never navigates.
       const dayTitle = await cdp.evaluate(h1);
       const scrollBefore = await cdp.evaluate(scrollTop);
       await cdp.wheel(point.x, point.y, 0, 120);
       await cdp.waitUntil(
-        ($, top: number) => Math.round($.el('.overflow-y-scroll')?.scrollTop ?? -1) !== top,
+        ($, top: number) =>
+          Math.round($.el('[data-testid="week-scroller"]')?.scrollTop ?? -1) !== top,
         scrollBefore,
       );
       expect(await cdp.evaluate(h1)).toBe(dayTitle);
 
       // Day view: horizontal pan crosses into another day.
-      await cdp.wheelBurst('.overflow-y-scroll', burst);
+      await cdp.wheelBurst('[data-testid="week-scroller"]', burst);
       await cdp.waitUntil(($, title: string) => $.text('h1') !== title, dayTitle);
 
       await cdp.clickButtonWithText('Today');
@@ -469,7 +471,7 @@ describe('calendar desktop e2e', () => {
       const weekTitle = await cdp.waitForValue(h1);
 
       // Week view: horizontal pan slides the rolling 7-day window.
-      await cdp.wheelBurst('.overflow-y-scroll', burst);
+      await cdp.wheelBurst('[data-testid="week-scroller"]', burst);
       await cdp.waitUntil(($, title: string) => $.text('h1') !== title, weekTitle);
 
       // No axis dead-lock: a diagonal burst pans days AND scrolls the grid in
@@ -477,9 +479,14 @@ describe('calendar desktop e2e', () => {
       // Scroll upward — the earlier vertical control left scrollTop at max.
       const scrollMid = await cdp.evaluate(scrollTop);
       const midTitle = await cdp.evaluate(h1);
-      await cdp.wheelBurst('.overflow-y-scroll', { count: 12, deltaX: 240, deltaY: -20 });
+      await cdp.wheelBurst('[data-testid="week-scroller"]', {
+        count: 12,
+        deltaX: 240,
+        deltaY: -20,
+      });
       await cdp.waitUntil(
-        ($, top: number) => Math.round($.el('.overflow-y-scroll')?.scrollTop ?? -1) !== top,
+        ($, top: number) =>
+          Math.round($.el('[data-testid="week-scroller"]')?.scrollTop ?? -1) !== top,
         scrollMid,
       );
       await cdp.waitUntil(($, title: string) => $.text('h1') !== title, midTitle);
@@ -505,11 +512,12 @@ describe('calendar desktop e2e', () => {
     // the rows), so a forward pan may legitimately resize it. What must
     // hold: the lane never unmounts mid-pan (the original regression), and
     // a round trip restores the exact geometry — no cumulative drift.
-    const gridY = ($: PageKit) => Math.round($.el('.overflow-y-scroll')!.getBoundingClientRect().y);
+    const gridY = ($: PageKit) =>
+      Math.round($.el('[data-testid="week-scroller"]')!.getBoundingClientRect().y);
     const yBefore = await cdp.evaluate(gridY);
-    await cdp.wheelBurst('.overflow-y-scroll', { count: 12, deltaX: 240 });
+    await cdp.wheelBurst('[data-testid="week-scroller"]', { count: 12, deltaX: 240 });
     await cdp.waitUntil(() => document.body.textContent.includes('all-day'));
-    await cdp.wheelBurst('.overflow-y-scroll', { count: 12, deltaX: -240 });
+    await cdp.wheelBurst('[data-testid="week-scroller"]', { count: 12, deltaX: -240 });
     const yBack = await cdp.evaluate(gridY);
     await cdp.clickButtonWithText('Today');
     await cdp.waitUntil(($) => $.has('[title^="Standup meeting"]'));
@@ -519,8 +527,8 @@ describe('calendar desktop e2e', () => {
 
     // Day-header columns sit exactly over the body's day columns.
     const maxDrift = await cdp.evaluate(($) => {
-      const header = $.el('.overflow-hidden > .grid:not(.relative)')!;
-      const body = $.el('.relative.grid')!;
+      const header = $.el('[data-testid="week-header"]')!;
+      const body = $.el('[data-testid="week-grid"]')!;
       let max = 0;
       for (const index of [0, 3, 6, 9]) {
         const headerX = header.children[index]!.getBoundingClientRect().x;
@@ -602,7 +610,7 @@ describe('calendar desktop e2e', () => {
 
       // A short pan rolls the window off Monday: the highlight follows the
       // days on screen, not the focused day's Monday row.
-      await cdp.wheelBurst('.overflow-y-scroll', { count: 4, deltaX: 100 });
+      await cdp.wheelBurst('[data-testid="week-scroller"]', { count: 4, deltaX: 100 });
       await cdp.waitUntil(($, title: string) => $.text('h1') !== title, weekTitle(monday));
       await cdp.waitUntil(
         ($) => $.el('[data-testid="week-view"]')!.style.getPropertyValue('--pan-x') === '0px',
@@ -637,7 +645,7 @@ describe('calendar desktop e2e', () => {
 
       // Header columns sit over the body's after a slide.
       const maxDrift = await cdp.evaluate(($) => {
-        const header = $.el('.overflow-hidden > .grid:not(.relative)')!;
+        const header = $.el('[data-testid="week-header"]')!;
         const body = $.el('[data-testid="week-grid"]')!;
         let max = 0;
         for (const index of [2, 5, 8]) {
@@ -907,7 +915,7 @@ describe('calendar desktop e2e', () => {
     const from = await cdp.locate('[title^="Standup meeting"]');
     // The day strip is all equal-width day columns (buffer included).
     const dayWidth = await cdp.evaluate(($) => {
-      const strip = $.el('.relative.grid')!;
+      const strip = $.el('[data-testid="week-grid"]')!;
       return strip.getBoundingClientRect().width / strip.children.length;
     });
     // Down 2 hours, right 1 day.
@@ -1262,7 +1270,7 @@ describe('calendar desktop e2e', () => {
     const anchor = await cdp.locate('[title^="Design review"]');
     const free = await cdp.evaluate(
       ($, anchorX: number, hourHeight: number) => {
-        const scroller = $.el('.overflow-y-scroll')!;
+        const scroller = $.el('[data-testid="week-scroller"]')!;
         const bounds = scroller.getBoundingClientRect();
         const x = anchorX;
         for (let y = bounds.top + 12; y < bounds.bottom - 12; y += hourHeight / 4) {
@@ -2087,7 +2095,7 @@ describe('Google task chips drag along the lane but never into the grid', () => 
     const { cdp } = taskApp;
     const from = await cdp.locate('[data-testid="all-day-task-task-rent"]');
     const y = await cdp.evaluate(($, hourHeight: number) => {
-      const scroller = $.el('.overflow-y-scroll')!;
+      const scroller = $.el('[data-testid="week-scroller"]')!;
       return scroller.getBoundingClientRect().top + 10 * hourHeight - scroller.scrollTop;
     }, HOUR_HEIGHT);
     await cdp.drag(from, { x: from.x, y });
@@ -2106,8 +2114,8 @@ describe('Google task chips drag along the lane but never into the grid', () => 
     const { cdp } = taskApp;
     const dayWidth = await cdp.evaluate(
       ($) =>
-        $.el('.relative.grid')!.getBoundingClientRect().width /
-        $.el('.relative.grid')!.children.length,
+        $.el('[data-testid="week-grid"]')!.getBoundingClientRect().width /
+        $.el('[data-testid="week-grid"]')!.children.length,
     );
     const from = await cdp.locate('[data-testid="all-day-task-task-rent"]');
     await cdp.drag(from, { x: from.x + dayWidth, y: from.y });

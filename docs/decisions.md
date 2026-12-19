@@ -43,6 +43,13 @@ These choices still shape Solunivo. For how they work, see the
   source, and custom JS plugin rules, which get no type information; write one
   only for a mistake that keeps arriving. Agents get a failure's own message,
   never its fields. Open: tests and the bench keep `String()`.
+- **Own lint rules** (2026-12-18, #492). Class selectors in the desktop e2e
+  specs were such a mistake: the written rule had not stopped 26 of them. So
+  `solunivo/no-class-selector`, the repo's first JS plugin rule, fails them.
+  Without types, it knows a selector by where it goes, since `'.json'` reads
+  as one too. Rejected: a one-off cleanup alone, and flagging every dotted
+  string. Open: a selector passed through other names or built by `+` goes
+  unread.
 - **Short contributor guide** (2026-12-10, #445). Keep `AGENTS.md` under
   30 KiB so the 32 KiB reader limit doesn't cut off project rules. Put examples
   and troubleshooting in the relevant guides.

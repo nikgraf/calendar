@@ -140,7 +140,7 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
     // column: a date-only reminder on a past weekday rolls onto today as
     // overdue, and its tooltip then carries the due date after the title.
     const cell = await cdp.evaluate(($) => {
-      const scroller = $.el('.overflow-y-scroll')!.getBoundingClientRect();
+      const scroller = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
       const todayCell = $.el('[data-testid="today-header"]')!.getBoundingClientRect();
       return { x: todayCell.left + todayCell.width / 2, y: scroller.top + 200 };
     });
@@ -215,7 +215,7 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
     const row = async () => (await readTasks(app.userDataDir)).find((task) => task.title === title);
 
     const cell = await cdp.evaluate(($) => {
-      const scroller = $.el('.overflow-y-scroll')!.getBoundingClientRect();
+      const scroller = $.el('[data-testid="week-scroller"]')!.getBoundingClientRect();
       const todayCell = $.el('[data-testid="today-header"]')!.getBoundingClientRect();
       return { x: todayCell.left + todayCell.width / 2, y: scroller.top + 260 };
     });
