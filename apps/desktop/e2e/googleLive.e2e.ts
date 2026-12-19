@@ -107,7 +107,7 @@ describe.skipIf(!LIVE)('Google live (real account)', { retry: 0, timeout: 120_00
         const column = $.all('[role="button"][aria-label]').find((element) =>
           element.getAttribute('aria-label')!.startsWith(prefix),
         )!;
-        const scroller = column.closest('.overflow-y-scroll')!;
+        const scroller = column.closest('[data-testid="week-scroller"]')!;
         const offset = (minutes / 60) * hourHeight;
         scroller.scrollTop = offset - scroller.clientHeight / 2;
         const rect = column.getBoundingClientRect();

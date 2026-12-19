@@ -342,6 +342,9 @@ export default defineConfig({
       'apps/ios/ios/',
       'vite.config.ts.timestamp-*',
     ],
+    // The repo's own rules (scripts/lint/solunivo.ts), each switched on
+    // below where it applies.
+    jsPlugins: ['./scripts/lint/solunivo.ts'],
     // Type-aware rules (tsrs, vite-plus's Rust port of the TypeScript 7
     // compiler `pnpm typecheck` runs) for what the type checker accepts but is still
     // wrong: a promise nobody waits for, `[object Object]` in a message.
@@ -386,6 +389,14 @@ export default defineConfig({
         files: ['apps/desktop/e2e/**'],
         rules: {
           'unicorn/consistent-function-scoping': 'off',
+        },
+      },
+      {
+        // A spec finds elements by test id, never by a class that says how
+        // they look (AGENTS.md).
+        files: ['apps/desktop/e2e/**'],
+        rules: {
+          'solunivo/no-class-selector': 'error',
         },
       },
       {

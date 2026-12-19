@@ -790,7 +790,7 @@ describe('Reminder chips drag between the all-day lane and the grid', () => {
   /** Viewport y of a wall-clock hour inside the scrolled grid. */
   const gridY = (hour: number) =>
     app.cdp.evaluate(($, offset: number) => {
-      const scroller = $.el('.overflow-y-scroll')!;
+      const scroller = $.el('[data-testid="week-scroller"]')!;
       return scroller.getBoundingClientRect().top + offset - scroller.scrollTop;
     }, hour * HOUR_HEIGHT);
   const laneY = () =>
@@ -801,8 +801,8 @@ describe('Reminder chips drag between the all-day lane and the grid', () => {
   const dayWidth = () =>
     app.cdp.evaluate(
       ($) =>
-        $.el('.relative.grid')!.getBoundingClientRect().width /
-        $.el('.relative.grid')!.children.length,
+        $.el('[data-testid="week-grid"]')!.getBoundingClientRect().width /
+        $.el('[data-testid="week-grid"]')!.children.length,
     );
   const taskById = async (id: string) =>
     (await readTasks(app.userDataDir)).find((task) => task.id === id);
