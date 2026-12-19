@@ -1,6 +1,7 @@
 import { heldHeadPin } from '@calendar/core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  blockLeft,
   clearPixels,
   headHold,
   headIsHeld,
@@ -202,5 +203,13 @@ describe('layerZ', () => {
     // A line has no z-index of its own: a head in layer 0 that reaches
     // across another rail's lane has to be over the line that starts there.
     expect(layerZ(0)).toBeGreaterThan(0);
+  });
+});
+
+describe('blockLeft', () => {
+  it('adds the border of every column it is dragged over', () => {
+    expect(blockLeft(0.5)).toBe('calc(50% + 1px)');
+    expect(blockLeft(0.5, 2)).toBe('calc(250% + 3px)');
+    expect(blockLeft(0, -1)).toBe('calc(-100% + 0px)');
   });
 });

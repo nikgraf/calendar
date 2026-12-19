@@ -103,6 +103,15 @@ export const heldHeadZ = (rank: number): number => 19 - Math.min(rank, 8);
 export const layerZ = (layer: number): number => Math.min(layer, 8) + 1;
 
 /**
+ * A block's left edge in its day column, `days` columns over while it is
+ * dragged there. The percentage is of the column inside its 1 px border, so
+ * each day over adds that pixel: without it the block sits short of the
+ * column, and jumps when it is let go.
+ */
+export const blockLeft = (left: number, days = 0): string =>
+  `calc(${(left + days) * 100}% + ${1 + days}px)`;
+
+/**
  * Over every block, however deep its layer, and under a selected one:
  * where a draft's trace is drawn, which no stored block may hide.
  */

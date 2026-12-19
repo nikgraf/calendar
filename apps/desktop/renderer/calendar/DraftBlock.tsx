@@ -13,7 +13,7 @@ import {
 import type { DraftOccurrence } from '@calendar/app-state';
 import { useCallback, type CSSProperties } from 'react';
 import { pressOn } from '../ui/pressOn.ts';
-import { clearPixels, isCompact, layerZ, OVER_BLOCKS_Z } from './blockText.ts';
+import { blockLeft, clearPixels, isCompact, layerZ, OVER_BLOCKS_Z } from './blockText.ts';
 import { laneSpanStyle } from './laneSpan.ts';
 import { TaskCheckMark } from './TaskCheck.tsx';
 import { TaskLines, taskLines } from './TaskLines.tsx';
@@ -185,7 +185,7 @@ export function DraftBlock({
           ? { backgroundColor: tint.fill, borderColor: tint.edge, color: tint.text }
           : draftFill(tint)),
         height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,
-        left: `calc(${(box.left + (moved?.days ?? 0)) * 100}% + 1px)`,
+        left: blockLeft(box.left, moved?.days),
         top: `${(box.top + (moved?.minutes ?? 0) / dayMinutes) * 100}%`,
         width: `calc(${box.width * 100}% - 3px)`,
         // Dragged, it is over everything, as a dragged event is (`dragLook`).
@@ -271,7 +271,7 @@ function DraftTodoBlock({
       style={{
         ...draftFill(tint),
         height: pixelHeight,
-        left: `calc(${box.left * 100}% + 1px)`,
+        left: blockLeft(box.left),
         top: `${box.top * 100}%`,
         width: `calc(${box.width * 100}% - 3px)`,
         zIndex: layerZ(box.layer),
