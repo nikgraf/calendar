@@ -8,7 +8,7 @@ import {
   taskRepeats,
 } from '@calendar/core';
 import { useCallback, useSyncExternalStore } from 'react';
-import { clearPixels, layerZ } from './blockText.ts';
+import { blockLeft, clearPixels, layerZ } from './blockText.ts';
 import { TaskCheck } from './TaskCheck.tsx';
 import { TaskLines, taskLines } from './TaskLines.tsx';
 import { LAYER_GAP } from './TimedEventBlock.tsx';
@@ -85,7 +85,7 @@ export function TimedTaskBlock({
       role="button"
       style={{
         height: pixelHeight,
-        left: `calc(${(box.left + (dragging?.deltaDays ?? 0)) * 100}% + 1px)`,
+        left: blockLeft(box.left, dragging?.deltaDays),
         top: `calc(${box.top * 100}% + ${((dragging?.deltaMinutes ?? 0) / 60) * hourHeight}px)`,
         width: `calc(${box.width * 100}% - 3px)`,
         zIndex: dragging ? undefined : layerZ(box.layer),

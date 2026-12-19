@@ -1,0 +1,18 @@
+{
+  "blind": true,
+  "lang": "de",
+  "locale": "de-AT",
+  "saidOn": 4,
+  "clock": "18:05",
+  "tags": ["flow", "day", "follow-up", "de"],
+  "turns": [
+    {
+      "input": { "text": "Friseur am Montag um 16 Uhr" },
+      "expect": { "titleIncludes": "friseur", "weekday": 1, "dayOffset": 4, "startTime": "16:00" }
+    },
+    {
+      "input": { "text": "mach lieber Donnerstag draus" },
+      "expect": { "weekday": 4, "dayOffset": 7, "startTime": "16:00" }
+    }
+  ]
+}

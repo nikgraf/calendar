@@ -1,0 +1,19 @@
+{
+  "blind": true,
+  "lang": "de",
+  "locale": "de-AT",
+  "saidOn": 6,
+  "clock": "15:20",
+  "tags": ["day", "de"],
+  "turns": [
+    {
+      "input": { "text": "Nächsten Sonntag um 11 Brunch bei der Oma" },
+      "expect": {
+        "titleIncludes": "brunch",
+        "weekday": 7,
+        "dayOffset": 1,
+        "startTime": "11:00"
+      }
+    }
+  ]
+}

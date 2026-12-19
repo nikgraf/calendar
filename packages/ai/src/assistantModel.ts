@@ -22,18 +22,19 @@ export interface AssistantModelManifest {
 }
 
 /**
- * Release v7 of `nikgraf/calendar-models`: the Assistant, find a time,
+ * Release v8 of `nikgraf/calendar-models`: the Assistant, find a time,
  * Ask your calendar and capture (the events in a text, a long one or a
- * schedule read a piece at a time).
+ * schedule read a piece at a time), with a weekday said on that same
+ * weekday written as its code (`said.ts`).
  * Its version is the one the tuned prompt names (`TUNED_PROMPT_RELEASE`):
  * the two move together.
  */
 export const PUBLISHED_MODEL: AssistantModelManifest = {
   bytes: 833_590_240,
   file: 'solunivo-assistant-q8_0.gguf',
-  sha256: '083ab34ef0ed6c994197339ddfb64ea6ce8329ea02b44cecc8f5c646f01fbe76',
-  url: 'https://github.com/nikgraf/calendar-models/releases/download/v7/solunivo-assistant-q8_0.gguf',
-  version: 'v7',
+  sha256: '0c498ac513afba72ed3dd49fb472b4d85ff3195b8dc05d1710700dfb5b6493ce',
+  url: 'https://github.com/nikgraf/calendar-models/releases/download/v8/solunivo-assistant-q8_0.gguf',
+  version: 'v8',
 };
 
 const isManifest = (value: unknown): value is AssistantModelManifest =>

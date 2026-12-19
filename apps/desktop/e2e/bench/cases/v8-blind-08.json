@@ -1,0 +1,12 @@
+{
+  "blind": true,
+  "lang": "de",
+  "locale": "de-AT",
+  "tags": ["date", "allday", "de"],
+  "turns": [
+    {
+      "input": { "text": "Weinlese mit den Großeltern im Oktober" },
+      "expect": { "titleIncludes": "weinlese", "month": 10, "dayOfMonth": 1, "isAllDay": true }
+    }
+  ]
+}

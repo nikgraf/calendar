@@ -118,18 +118,25 @@ const conventions = (
   referenceDate: string,
   timeZone: string,
   {
+    clock,
     fallbackDate,
     undated = false,
-  }: { readonly fallbackDate?: string | undefined; readonly undated?: boolean } = {},
+  }: {
+    readonly clock?: string | undefined;
+    readonly fallbackDate?: string | undefined;
+    readonly undated?: boolean;
+  } = {},
 ): ReadonlyArray<string> => [
   'Conventions:',
-  `- date: YYYY-MM-DD. Today is ${referenceDate} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}.${undated ? '' : ` No day said means ${fallbackDate === undefined || fallbackDate === referenceDate ? 'today' : fallbackDate}.`}`,
+  `- date: YYYY-MM-DD. Today is ${referenceDate}${clock === undefined ? '' : `, it is ${clock} now,`} in time zone ${timeZone}. The coming days: ${upcomingDays(referenceDate)}.${undated ? '' : ` No day said means ${fallbackDate === undefined || fallbackDate === referenceDate ? 'today' : fallbackDate}.`}`,
+  '- A weekday by its name is the next such day: "next Tuesday" and "nächsten Dienstag" are the coming Tuesday, said on a Monday tomorrow. A weekday said on that same weekday ("Thursday" or "this Thursday" on a Thursday) is today while the time said is still to come or no time is said, and a week later once that time has passed; "next Thursday" said on a Thursday is a week later.',
+  '- A week, a month or a year said with no day of its own ("next week", "in July", "nächsten Monat", "im Mai") is its first day still to come, today where it has begun: next week is its Monday, July is July 1. No time comes with it: leave startTime and endTime out unless the words say one.',
   '- startTime and endTime: 24-hour HH:MM. Give a startTime for a clock time the words state. An hour said without am or pm takes the reading that fits the event (dinner at 8 is 20:00).',
   '- A meal or a part of the day said without a clock time takes its usual start, and timeAssumed is true: breakfast 08:00, brunch 11:00, lunch 12:30, dinner 19:00, morning 09:00, afternoon 14:00, evening or tonight 18:00, night 20:00.',
   '- No clock time and no meal or part of the day: leave startTime and endTime out. The event is all day.',
   '- endTime only when the words give an end or a length. Otherwise leave it out; it becomes one hour.',
   '- endDate: only when the words say it runs over several days ("until Sunday", "from the 3rd to the 5th", "for a week"): the last of those days, YYYY-MM-DD, and date the first (today when none is said). Otherwise leave it out. The end of a repeat is repeat.untilDate, never endDate.',
-  '- kind: "task" for something to do rather than attend, said as a to-do or a reminder to oneself ("remind me to …", "I need to …", "to-do: …", "don\'t forget to …", "ich muss …", "erinnere mich daran, … zu …"). Otherwise "event", something to do at a clock time included when it is not said that way: "fetch Anna from the airport at nine" is the event "Fetch Anna" with the airport as its location, "hand in the keys at the office at noon" the event "Hand in the keys" at the office. A task\'s title is the thing to do, without those words. A task has no location: a place said for it stays in its title ("return the parcel at the post office").',
+  '- kind: "task" for something to do rather than attend, said as a to-do or a reminder to oneself ("remind me to …", "I need to …", "to-do: …", "don\'t forget to …", "ich muss …", "erinnere mich daran, … zu …"), and for a deadline or something to hand in, on the day it is due ("the report is due Friday", "submit the form by the 20th", "Abgabe der Seminararbeit am Montag", "Steuererklärung bis 30. Juni"). Otherwise "event", something to do at a clock time included when it is not said that way: "fetch Anna from the airport at nine" is the event "Fetch Anna" with the airport as its location, "hand in the keys at the office at noon" the event "Hand in the keys" at the office. A task\'s title is the thing to do, without those words. A task has no location: a place said for it stays in its title ("return the parcel at the post office").',
   '- title: what it is, in the words and the language of the speaker, without the day, the days it runs over ("Fair until Sunday" is "Fair"), the time, the place with the words that lead to it ("Climb up the Rax with Tom" is "Climb with Tom"), the repeat, a note or a notification, and without command words around it ("add", "schedule", "create an event for"). Company stays in the title: "with Maria" is part of it. So does where a journey goes: "Trip to Rome" and "Flug nach Oslo" are titles whole.',
   '- location: the place it happens at, when one is said, without the word that leads to it ("at", "in", "im"). An outing (a walk, a hike, a ride, a ski tour) happens at the place it names, whichever word leads to it: "a walk around the lake" is at the lake, "Skitour auf die Rax" at the Rax. A person is never a place, and neither is where a journey goes ("to Rome", "nach Oslo", "a drive to the coast"): that is no location. What the title itself names is not a location beside it: "Sauna 7pm" is "Sauna" and no location.',
   '- invite and uninvite: names or addresses exactly as said, only when the words ask to invite someone or to take someone off the guest list ("invite Ben", "add Ben as a guest", "lade Ben ein", "don\'t invite Ben", "remove Ben"). Someone the event is merely with ("lunch with Maria") is not invited.',
@@ -145,12 +152,15 @@ const PHRASE_MARKER = 'Phrase: ';
 /** The first phrase: a new event or to-do from one sentence. */
 export const buildGeneralPhrasePrompt = ({
   calendars,
+  clock,
   fallbackDate,
   lists,
   phrase,
   referenceDate,
   timeZone,
 }: TunedContainers & {
+  /** `HH:MM`, the time of day the words are said at, where it is known. */
+  readonly clock?: string | undefined;
   /** The day on show, where the item lands when the words name none. */
   readonly fallbackDate?: string | undefined;
   readonly phrase: string;
@@ -160,7 +170,7 @@ export const buildGeneralPhrasePrompt = ({
   [
     'Someone typed or dictated one phrase to add something to their calendar. Read it as they',
     'meant it and return the event or to-do as JSON.',
-    ...conventions(referenceDate, timeZone, { fallbackDate }),
+    ...conventions(referenceDate, timeZone, { clock, fallbackDate }),
     ...containerConventions({ calendars, lists }),
     `${PHRASE_MARKER}${phrase}`,
   ].join('\n');
@@ -181,6 +191,7 @@ const CHANGE_MARKER = 'Now: ';
  */
 export const buildGeneralChangePrompt = ({
   calendars,
+  clock,
   earlier,
   entryDate,
   lists,
@@ -190,6 +201,8 @@ export const buildGeneralChangePrompt = ({
   undated = false,
   utterance,
 }: TunedContainers & {
+  /** `HH:MM`, the time of day the words are said at, where it is known. */
+  readonly clock?: string | undefined;
   readonly earlier: ReadonlyArray<string>;
   readonly entryDate?: string | undefined;
   readonly referenceDate: string;
@@ -203,7 +216,7 @@ export const buildGeneralChangePrompt = ({
     'JSON, what they said before, and what they say now. Return the whole draft after what',
     'they say now: every part they did not speak about exactly as it is. A part left out of',
     'your answer is removed from the draft.',
-    ...conventions(referenceDate, timeZone, { undated }),
+    ...conventions(referenceDate, timeZone, { clock, undated }),
     ...containerConventions({ calendars, lists }),
     'When changing a draft:',
     '- Words that only say where the place is (a city, a district, a street) narrow it: keep the place and add the where after a comma ("Blue Door" and "it\'s in Lisbon" make "Blue Door, Lisbon"). Words that name another place replace it.',
@@ -253,6 +266,8 @@ const shownState = (draft: TurnDraft): DraftState | Omit<DraftState, 'date'> => 
 
 /** A turn of the general path: as the tuned one (`TunedTurn`), with the time zone the conventions name. */
 export interface GeneralTurn extends TunedContainers {
+  /** `HH:MM`, the time of day the words are said at, where it is known. */
+  readonly clock?: string | undefined;
   readonly draft: TurnDraft | undefined;
   readonly earlier: ReadonlyArray<string>;
   /** A first phrase's day on show, where it lands when the words name none. */
@@ -269,7 +284,17 @@ export interface GeneralTurn extends TunedContainers {
  */
 export const generalTurn = async (
   model: LanguageModel,
-  { calendars, draft, earlier, fallbackDate, lists, referenceDate, text, timeZone }: GeneralTurn,
+  {
+    calendars,
+    clock,
+    draft,
+    earlier,
+    fallbackDate,
+    lists,
+    referenceDate,
+    text,
+    timeZone,
+  }: GeneralTurn,
   {
     adjust,
     onExchange,
@@ -287,6 +312,7 @@ export const generalTurn = async (
     draft === undefined
       ? buildGeneralPhrasePrompt({
           calendars,
+          clock,
           fallbackDate,
           lists,
           phrase: text,
@@ -295,6 +321,7 @@ export const generalTurn = async (
         })
       : buildGeneralChangePrompt({
           calendars,
+          clock,
           earlier,
           entryDate: draft.entryDate,
           lists,

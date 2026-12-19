@@ -5,6 +5,16 @@ import { asSaid, buildSaidPrompt, type Said, saidOf } from './asSaid.ts';
 const other: Said = { day: { how: 'other' }, except: [] };
 
 describe('saidOf', () => {
+  it('reads a weekday by its name, and one without its code as said another way', () => {
+    expect(saidOf({ except: [], how: 'weekday', weekday: 'TH' })?.day).toEqual({
+      how: 'weekday',
+      weekday: 'TH',
+    });
+    expect(saidOf({ except: [], how: 'weekday', weekday: 'Thursday' })?.day).toEqual({
+      how: 'other',
+    });
+  });
+
   it('holds a second answer to what it may say', () => {
     // No time said: neither a start nor an end.
     expect(saidOf({ dayOfMonth: 14, except: [], how: 'number' })).toMatchObject({
@@ -59,6 +69,86 @@ describe('saidOf', () => {
 });
 
 describe('asSaid', () => {
+  // 2026-11-12 is a Thursday.
+  const thursday = '2026-11-12';
+  const named: Said = { day: { how: 'weekday', weekday: 'TH' }, except: [] };
+
+  it('writes a weekday said on that weekday as its code where the code comes to the teacher’s day', () => {
+    // Its start still to come: today.
+    const early = asSaid({ date: thursday, startTime: '10:30', title: 'Team meeting' }, named, {
+      clock: '09:00',
+      referenceDate: thursday,
+    });
+    expect(early.answer['date']).toBe('TH');
+    expect(early.forms).toEqual(['weekday']);
+    // Passed: a week later.
+    const late = asSaid({ date: '2026-11-19', startTime: '10:30', title: 'Team meeting' }, named, {
+      clock: '15:00',
+      referenceDate: thursday,
+    });
+    expect(late.answer['date']).toBe('TH');
+    expect(worked(late.answer, { clock: '15:00', referenceDate: thursday })).toMatchObject({
+      date: '2026-11-19',
+    });
+    // A teacher's day the code would not come to stays whole.
+    expect(
+      asSaid({ date: thursday, startTime: '10:30', title: 'Team meeting' }, named, {
+        clock: '15:00',
+        referenceDate: thursday,
+      }).answer['date'],
+    ).toBe(thursday);
+  });
+
+  it('counts the last day of a span from a first day written as its code', () => {
+    // "Conference Thursday 9am to Saturday", said on a Thursday: this Saturday before 9, next one after.
+    const toSaturday: Said = { ...named, last: { how: 'other' } };
+    const span = (clock: string, date: string, endDate: string) =>
+      asSaid({ date, endDate, startTime: '09:00', title: 'Conference' }, toSaturday, {
+        clock,
+        referenceDate: thursday,
+      });
+    const early = span('08:00', thursday, '2026-11-14');
+    const late = span('14:00', '2026-11-19', '2026-11-21');
+    // One label for one prompt, whatever the clock; the code works each out to the teacher's days.
+    expect(early).toEqual(late);
+    expect(early).toMatchObject({
+      answer: { date: 'TH', endDate: '+2d' },
+      forms: ['weekday', 'lastLength'],
+    });
+    expect(worked(early.answer, { clock: '08:00', referenceDate: thursday })).toMatchObject({
+      date: thursday,
+      endDate: '2026-11-14',
+    });
+    expect(worked(late.answer, { clock: '14:00', referenceDate: thursday })).toMatchObject({
+      date: '2026-11-19',
+      endDate: '2026-11-21',
+    });
+    // A last day said by its date stays where it is, whatever the clock moves: it stays whole.
+    const toThe30th: Said = {
+      ...named,
+      last: { dayOfMonth: 30, how: 'number', month: 11, year: 2026 },
+    };
+    expect(
+      asSaid(
+        { date: thursday, endDate: '2026-11-30', startTime: '09:00', title: 'Conference' },
+        toThe30th,
+        { clock: '08:00', referenceDate: thursday },
+      ).answer,
+    ).toMatchObject({ date: 'TH', endDate: '2026-11-30' });
+    // Nor is one said another way past the week (a holiday, a season) a count.
+    expect(span('08:00', thursday, '2026-11-30').answer['endDate']).toBe('2026-11-30');
+  });
+
+  it('leaves a weekday that is not today’s whole: the prompt lists its day', () => {
+    const { answer, forms } = asSaid(
+      { date: '2026-11-13', title: 'Gym' },
+      { day: { how: 'weekday', weekday: 'FR' }, except: [] },
+      { clock: '09:00', referenceDate: thursday },
+    );
+    expect(answer['date']).toBe('2026-11-13');
+    expect(forms).toEqual([]);
+  });
+
   it('writes a day of the month as said, whichever month the teacher took', () => {
     const answer = { date: '2026-11-14', kind: 'event', title: 'Dentist' };
     const { answer: written, forms } = asSaid(

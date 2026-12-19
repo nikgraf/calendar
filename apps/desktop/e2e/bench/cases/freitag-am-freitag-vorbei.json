@@ -1,0 +1,19 @@
+{
+  "lang": "de",
+  "saidOn": 5,
+  "clock": "12:00",
+  "tags": ["date", "day", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Laufen am Freitag um sieben in der Früh"
+      },
+      "expect": {
+        "title": "laufen",
+        "weekday": 5,
+        "dayOffset": 7,
+        "startTime": "07:00"
+      }
+    }
+  ]
+}

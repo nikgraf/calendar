@@ -36,6 +36,8 @@ export {
  */
 
 interface TunedTurn extends TunedContainers {
+  /** `HH:MM`, the time of day the words are said at, where it is known. */
+  readonly clock?: string | undefined;
   readonly draft: BenchDraft | undefined;
   readonly earlier: ReadonlyArray<string>;
   readonly referenceDate: string;
@@ -53,6 +55,12 @@ export const tunedPrompt = (turn: TunedTurn): string | undefined => {
 
 /** One line of training data: a turn's prompt and the answer to learn, as a chat. */
 export interface TunedExample {
+  /**
+   * The time of day the turn was said at, where its thread has one: the
+   * prompt never shows it, and held-back scoring needs it to work out a
+   * weekday code (`agreement.ts`). mlx-lm reads `messages` alone.
+   */
+  readonly clock?: string;
   readonly messages: readonly [
     { readonly content: string; readonly role: 'user' },
     { readonly content: string; readonly role: 'assistant' },
@@ -102,6 +110,7 @@ export const tunedExample = (turn: TunedTurn, teacherAnswer: unknown): TunedExam
   return prompt === undefined || answer === undefined
     ? undefined
     : {
+        ...(turn.clock === undefined ? {} : { clock: turn.clock }),
         messages: [
           { content: prompt, role: 'user' },
           { content: JSON.stringify(answer), role: 'assistant' },

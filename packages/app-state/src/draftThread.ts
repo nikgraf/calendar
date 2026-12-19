@@ -304,6 +304,19 @@ export interface DraftThreadState extends Snapshot {
   readonly version: number;
 }
 
+/**
+ * The day words are said on and the time of day (`HH:MM`), read at one
+ * moment so the two never straddle midnight: a weekday named on that
+ * weekday is today only until its start.
+ */
+const saidNow = (timeZone: string): { readonly clock: string; readonly referenceDate: string } => {
+  const now = Temporal.Now.plainDateTimeISO(timeZone);
+  return {
+    clock: now.toPlainTime().toString({ smallestUnit: 'minute' }),
+    referenceDate: now.toPlainDate().toString(),
+  };
+};
+
 export const EMPTY_THREAD: DraftThreadState = {
   ahead: [],
   drafts: [],
@@ -1992,7 +2005,7 @@ export const useDraftThread = ({
     if (asEvent.kind !== 'event') {
       return;
     }
-    const referenceDate = Temporal.Now.plainDateISO(timeZone).toString();
+    const { clock, referenceDate } = saidNow(timeZone);
     const readings = await otherReadings({
       heard,
       stillAsked: () => mine === request.current,
@@ -2006,6 +2019,7 @@ export const useDraftThread = ({
         }
         const result = await reader.change({
           ...names(),
+          clock,
           draft: turnDraftOf(draft, asEvent.prefill, defaultRemindersOf?.(draft)),
           referenceDate,
           said: turnsOf(base, draft.id),
@@ -2075,7 +2089,7 @@ export const useDraftThread = ({
     }
     setBusy(true);
     try {
-      const referenceDate = Temporal.Now.plainDateISO(timeZone).toString();
+      const { clock, referenceDate } = saidNow(timeZone);
       const results = await Promise.all(
         targets.map(async (draft) => {
           // A to-do is refined as the event it would be, and read back as a to-do.
@@ -2086,6 +2100,7 @@ export const useDraftThread = ({
               ? reading.done(
                   await reader.change({
                     ...names(),
+                    clock,
                     draft: turnDraftOf(draft, asEvent.prefill, defaultRemindersOf?.(draft)),
                     onExchange: reading.onExchange,
                     referenceDate,
@@ -2395,10 +2410,10 @@ export const useDraftThread = ({
     const result = reading.done(
       await reader.first({
         ...names(),
+        ...saidNow(timeZone),
         fallbackDate,
         onExchange: reading.onExchange,
         phrase: text,
-        referenceDate: Temporal.Now.plainDateISO(timeZone).toString(),
         timeZone,
       }),
     );

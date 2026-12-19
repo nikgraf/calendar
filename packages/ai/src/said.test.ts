@@ -64,12 +64,21 @@ describe('saidDate', () => {
     }
   });
 
+  it('reads a weekday’s code as the next such day, today included', () => {
+    // 2026-11-12 is a Thursday.
+    expect(saidDate('TH', { from: TODAY })).toBe('2026-11-12');
+    expect(saidDate('th', { from: TODAY })).toBe('2026-11-12');
+    expect(saidDate('FR', { from: TODAY })).toBe('2026-11-13');
+    expect(saidDate('WE', { from: TODAY })).toBe('2026-11-18');
+  });
+
   it('is nothing for anything else', () => {
     for (const value of [
       'next friday',
       '',
       ' ',
-      'FR',
+      'FRI',
+      'F',
       '+2',
       '2w',
       '2026-11',
@@ -133,7 +142,57 @@ describe('withoutRuledOut', () => {
   });
 });
 
+/** The day `worked` gives "TH" said on TODAY (a Thursday) at `clock`, with or without a start. */
+const thursdayAt = (clock: string | undefined, startTime?: string) =>
+  (
+    worked(
+      { date: 'TH', title: 'Team meeting', ...(startTime === undefined ? {} : { startTime }) },
+      { clock, referenceDate: TODAY },
+    ) as { date?: string }
+  ).date;
+
+/** The day `worked` gives "TH" on TODAY at `clock`, as a later turn to a draft on Saturday at 09:00. */
+const later = (answer: Record<string, unknown>, clock: string) =>
+  (
+    worked(answer, {
+      clock,
+      draftDate: '2026-11-14',
+      draftStart: '09:00',
+      referenceDate: TODAY,
+    }) as { date?: string }
+  ).date;
+
 describe('worked', () => {
+  // TODAY, 2026-11-12, is a Thursday.
+  it('keeps a weekday said on that weekday today while its start is to come, else next week', () => {
+    expect(thursdayAt('09:00', '10:30')).toBe('2026-11-12');
+    expect(thursdayAt('10:30', '10:30')).toBe('2026-11-19');
+    expect(thursdayAt('14:00', '10:30')).toBe('2026-11-19');
+    // No time said: all day, today. No clock known: today.
+    expect(thursdayAt('14:00')).toBe('2026-11-12');
+    expect(thursdayAt(undefined, '10:30')).toBe('2026-11-12');
+  });
+
+  it('holds a later turn’s weekday to the start the entry ends up with', () => {
+    // The start kept as the draft's, written out: passed at 15:00, still to come at 08:00.
+    expect(later({ date: 'TH', startTime: '09:00', title: 'Dentist' }, '15:00')).toBe('2026-11-19');
+    expect(later({ date: 'TH', startTime: '09:00', title: 'Dentist' }, '08:00')).toBe('2026-11-12');
+    // A start written as a shift is the draft's moved: 10:00, passed at 15:00, to come at 09:30.
+    expect(later({ date: 'TH', startTime: '+1h', title: 'Dentist' }, '15:00')).toBe('2026-11-19');
+    expect(later({ date: 'TH', startTime: '+1h', title: 'Dentist' }, '09:30')).toBe('2026-11-12');
+    // No start written: the entry is all day now, which has not passed, whatever the draft's start.
+    expect(later({ date: 'TH', title: 'Dentist' }, '15:00')).toBe('2026-11-12');
+  });
+
+  it('moves no day the words gave whole, whatever the clock', () => {
+    expect(
+      worked(
+        { date: TODAY, startTime: '10:00', title: 'Call' },
+        { clock: '18:00', referenceDate: TODAY },
+      ),
+    ).toEqual({ date: TODAY, startTime: '10:00', title: 'Call' });
+  });
+
   it('works out the day, the ruled-out days and a repeat’s end', () => {
     expect(
       worked(

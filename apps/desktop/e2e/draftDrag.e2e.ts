@@ -167,10 +167,19 @@ describe('Dragging a new event', () => {
       moved: (await cdp.evaluate(top, DRAFT)) - before,
       text: await cdp.evaluate(($, draft: string) => $.text(draft), DRAFT),
     };
-    // On to another day, sampled per frame from here on: it must not jump
-    // back to where it was between the release and the form's new times.
+    // On to another day, sampled per frame from while it is held there: it
+    // must not move on the release, nor jump back to where it was before
+    // the form has its new times.
     const target = { x: at.x + (to.x - from.x), y: at.y + HOUR_HEIGHT / 2 };
     await move({ x: at.x, y: target.y }, target);
+    await cdp.waitUntil(
+      ($, draft: string, x: number) => {
+        const block = $.el(draft)?.getBoundingClientRect();
+        return block !== undefined && block.left < x && x < block.right;
+      },
+      DRAFT,
+      to.x,
+    );
     await cdp.evaluate(($, draft: string) => {
       const lefts: Array<number> = [];
       Object.assign(window, { draftLefts: lefts });
@@ -183,7 +192,7 @@ describe('Dragging a new event', () => {
           requestAnimationFrame(sample);
         }
       };
-      requestAnimationFrame(sample);
+      sample();
     }, DRAFT);
     await cdp.mouse('mouseReleased', target.x, target.y);
     // Over a selected event and the held heads, as a dragged event is.

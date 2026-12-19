@@ -152,6 +152,22 @@ describe('check', () => {
     ).toEqual([]);
   });
 
+  it('reads a month said without a day as its first day still to come, today once it has begun', () => {
+    // TODAY is the 22nd of August.
+    const on = (date: string) => drafted(event({ date }));
+    expect(
+      check({ month: 9, monthStart: true }, on('2026-09-01'), undefined, TODAY).failed,
+    ).toEqual([]);
+    expect(check({ month: 9, monthStart: true }, on('2026-09-15'), undefined, TODAY).notes).toEqual(
+      ["day=2026-09-15 (not the month's first day to come)"],
+    );
+    // August has begun: today, not the 1st that has passed nor next year's.
+    expect(check({ month: 8, monthStart: true }, on(TODAY), undefined, TODAY).failed).toEqual([]);
+    expect(
+      check({ month: 8, monthStart: true }, on('2027-08-01'), undefined, TODAY).failed,
+    ).toEqual(['date']);
+  });
+
   it('takes the next such day only, not the same day a year on', () => {
     // With its month, the one next such day.
     expect(check({ dayOfMonth: 5, month: 12 }, on('2026-12-05'), undefined, TODAY).failed).toEqual(
