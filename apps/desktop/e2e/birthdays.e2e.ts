@@ -151,14 +151,7 @@ describe('contact birthdays', () => {
       cdp.evaluate(($, aria: string) => {
         $.el(`input[aria-label=${JSON.stringify(aria)}]`)?.click();
       }, label);
-    // Just today's fields: the row also keeps the old ones for older apps.
-    const stored = async () => {
-      const row = (await readDeviceSetting(app.userDataDir, 'birthdayReminders')) as {
-        enabled: boolean;
-        reminders: unknown;
-      } | null;
-      return row && { enabled: row.enabled, reminders: row.reminders };
-    };
+    const stored = () => readDeviceSetting(app.userDataDir, 'birthdayReminders');
     await clickInput('Remind me about birthdays');
     await expect.poll(stored, { timeout: 10_000 }).toEqual({ enabled: true, reminders: [at(0)] });
     await cdp.waitUntil(
@@ -204,26 +197,7 @@ describe('contact birthdays', () => {
 
   it('gives one person their own reminders from the detail, and resets them', async () => {
     const { cdp } = app;
-    // Just today's fields: the rows also keep the old ones for older apps.
-    const stored = async () => {
-      const rows = (await readDeviceSetting(
-        app.userDataDir,
-        'birthdayReminderOverrides',
-      )) as Array<{
-        day: number;
-        displayName: string;
-        month: number;
-        reminders: unknown;
-      }> | null;
-      return (
-        rows?.map(({ day, displayName, month, reminders }) => ({
-          day,
-          displayName,
-          month,
-          reminders,
-        })) ?? null
-      );
-    };
+    const stored = () => readDeviceSetting(app.userDataDir, 'birthdayReminderOverrides');
     const checked = (label: string) =>
       cdp.evaluate(
         ($, aria: string) =>
