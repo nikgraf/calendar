@@ -60,6 +60,15 @@ interface StoredSettings extends ModelProviderSettings {
   readonly apiKeyOrigin?: string | undefined;
 }
 
+/**
+ * The mark of a choice made for all four jobs. Before, the file held find
+ * a time's model alone (Apple's, the default, or a server until the
+ * Assistant's own model was here): a server chosen then never agreed to
+ * hear what is said, captured or asked, so a file without the mark reads
+ * as the own model until a server is chosen again.
+ */
+const ALL_JOBS = 'all';
+
 let storePath: string | null = null;
 let stored: StoredSettings = PROVIDER_DEFAULTS.own;
 
@@ -70,7 +79,7 @@ export const initModelProvider = (userData: string): void => {
   storePath = join(userData, 'model-provider.json');
   try {
     const parsed: unknown = JSON.parse(readFileSync(storePath, 'utf8'));
-    if (!isRecord(parsed)) {
+    if (!isRecord(parsed) || parsed['jobs'] !== ALL_JOBS) {
       return;
     }
     if (isKind(parsed['kind'])) {
@@ -100,7 +109,7 @@ const persist = () => {
   // leave a truncated file that reads as the own model with the endpoint lost.
   mkdirSync(dirname(storePath), { recursive: true });
   const temp = `${storePath}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(stored, null, 2)}\n`, {
+  writeFileSync(temp, `${JSON.stringify({ ...stored, jobs: ALL_JOBS }, null, 2)}\n`, {
     mode: 0o600,
   });
   renameSync(temp, storePath);
