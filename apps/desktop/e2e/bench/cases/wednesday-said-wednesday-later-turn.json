@@ -1,0 +1,29 @@
+{
+  "lang": "en",
+  "saidOn": 3,
+  "clock": "16:00",
+  "tags": ["date", "day", "follow-up"],
+  "turns": [
+    {
+      "input": {
+        "text": "Dentist tomorrow at 10"
+      },
+      "expect": {
+        "title": "dentist",
+        "dayOffset": 1,
+        "startTime": "10:00"
+      }
+    },
+    {
+      "input": {
+        "text": "make it Wednesday instead"
+      },
+      "expect": {
+        "title": "dentist",
+        "weekday": 3,
+        "dayOffset": 7,
+        "startTime": "10:00"
+      }
+    }
+  ]
+}

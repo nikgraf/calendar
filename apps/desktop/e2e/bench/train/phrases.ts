@@ -1064,3 +1064,16 @@ const DAYS_COVERED = 730;
 /** The "today" of a thread: spread over two years, so no weekday or month is learned by heart. */
 export const referenceDateOf = (index: number): string =>
   FIRST_DAY.add({ days: (index * 37 + 11) % DAYS_COVERED }).toString();
+
+const WAKING_MINUTES = 16 * 60;
+const FIRST_MINUTE = 7 * 60;
+
+/**
+ * The time of day a thread's words are said at (`HH:MM`, 07:00 to 22:55,
+ * every five minutes): what decides whether a weekday said on that
+ * weekday is today or a week later (`said.ts`). Spread like its today.
+ */
+export const clockOf = (index: number): string => {
+  const minutes = FIRST_MINUTE + (((index * 53 + 29) * 5) % WAKING_MINUTES);
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+};

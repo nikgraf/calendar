@@ -378,7 +378,7 @@ const ABOUT: ReadonlyArray<{
   { field: 'title', keys: ['title', 'titleIncludes'], view: 'title' },
   {
     field: 'date',
-    keys: ['weekday', 'dayOffset', 'dayOfMonth', 'month', 'afterEntry'],
+    keys: ['weekday', 'dayOffset', 'dayOfMonth', 'month', 'monthStart', 'afterEntry'],
     view: 'date',
   },
   {
@@ -525,6 +525,17 @@ const checkDate = (
     afterEntryDay(expectation.afterEntry, previous) !== item.prefill.date
   ) {
     fail('date', `day=${item.prefill.date} (${expectation.afterEntry} after the entry)`);
+  }
+  if (expectation.monthStart === true && expectation.month !== undefined) {
+    const from = Temporal.PlainDate.from(today);
+    const want =
+      from.month === expectation.month
+        ? today
+        : nextSuchDays({ dayOfMonth: 1, month: expectation.month }, today, undefined)[0];
+    if (item.prefill.date !== want) {
+      fail('date', `day=${item.prefill.date} (not the month's first day to come)`);
+    }
+    return;
   }
   if (expectation.dayOfMonth === undefined && expectation.month === undefined) {
     return;

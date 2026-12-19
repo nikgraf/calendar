@@ -1,0 +1,18 @@
+{
+  "lang": "de",
+  "saidOn": 5,
+  "tags": ["date", "allday", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Klausurtagung nächste Woche"
+      },
+      "expect": {
+        "title": "klausurtagung",
+        "weekday": 1,
+        "dayOffset": 3,
+        "isAllDay": true
+      }
+    }
+  ]
+}

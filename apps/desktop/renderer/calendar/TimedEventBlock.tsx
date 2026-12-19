@@ -13,6 +13,7 @@ import { useAwaitingReply } from '@calendar/app-state';
 import { type RefObject, useCallback, useState, useSyncExternalStore } from 'react';
 import { EnvelopeIcon, RepeatIcon, VideoIcon } from '../ui/icons.tsx';
 import {
+  blockLeft,
   clearPixels,
   headHold,
   headIsHeld,
@@ -478,7 +479,7 @@ export function TimedEventBlock({
         backgroundImage: look.tentative ? stripes(tint.edge) : undefined,
         color: tint.text,
         height: `max(${(heightMinutes / dayMinutes) * 100}%, 14px)`,
-        left: `calc(${(box.left + deltaDays) * 100}% + 1px)`,
+        left: blockLeft(box.left, deltaDays),
         top: `${(topMinutes / dayMinutes) * 100}%`,
         // A rail keeps a narrower gap to its neighbour than a block does.
         width: `calc(${box.width * 100}% - ${rail ? 2 : 3}px)`,

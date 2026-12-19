@@ -23,6 +23,8 @@ import { dateOf, type TurnDraft } from './tunedResult.ts';
  * order (`TunedContainers`).
  */
 export interface FirstPhrase extends TunedContainers {
+  /** `HH:MM`, the time of day the words are said at (`TunedTurn`). */
+  readonly clock?: string | undefined;
   /** The day the item lands on when the words give none: the one on show. */
   readonly fallbackDate?: string | undefined;
   /** Told what the model was asked and what it wrote, for the session log. */
@@ -33,6 +35,8 @@ export interface FirstPhrase extends TunedContainers {
 }
 
 export interface ChangePhrase extends TunedContainers {
+  /** `HH:MM`, the time of day the words are said at (`TunedTurn`). */
+  readonly clock?: string | undefined;
   readonly draft: TurnDraft;
   /** Told what the model was asked and what it wrote, for the session log. */
   readonly onExchange?: ((exchange: TunedExchange) => void) | undefined;
@@ -179,6 +183,7 @@ export const worksOutDay = (
 export const tunedReader = (model: LanguageModel): PhraseReader => ({
   change: async ({
     calendars,
+    clock,
     draft,
     lists,
     onExchange,
@@ -195,6 +200,7 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
       model,
       {
         calendars,
+        clock,
         draft: shown,
         earlier: said.slice(-SAID_BEFORE),
         lists,
@@ -233,6 +239,7 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
   },
   first: async ({
     calendars,
+    clock,
     fallbackDate,
     lists,
     onExchange,
@@ -253,7 +260,7 @@ export const tunedReader = (model: LanguageModel): PhraseReader => ({
     };
     const result = await tunedTurn(
       model,
-      { calendars, draft: undefined, earlier: [], lists, referenceDate, text: phrase },
+      { calendars, clock, draft: undefined, earlier: [], lists, referenceDate, text: phrase },
       { adjust: onShow, onExchange },
     );
     if (result.kind === 'rejected') {
@@ -293,6 +300,7 @@ const held = <Result extends QuickAddResult>(
 export const generalReader = (model: LanguageModel): PhraseReader => ({
   change: async ({
     calendars,
+    clock,
     draft,
     lists,
     onExchange,
@@ -307,6 +315,7 @@ export const generalReader = (model: LanguageModel): PhraseReader => ({
       model,
       {
         calendars,
+        clock,
         draft: { ...draft, notes: shownNotes(draft.notes) },
         earlier: said.slice(-SAID_BEFORE),
         lists,
@@ -340,6 +349,7 @@ export const generalReader = (model: LanguageModel): PhraseReader => ({
   },
   first: async ({
     calendars,
+    clock,
     fallbackDate,
     lists,
     onExchange,
@@ -352,6 +362,7 @@ export const generalReader = (model: LanguageModel): PhraseReader => ({
       model,
       {
         calendars,
+        clock,
         draft: undefined,
         earlier: [],
         fallbackDate,

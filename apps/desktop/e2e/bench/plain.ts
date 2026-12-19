@@ -82,6 +82,7 @@ export const plainTurn = async (
   model: LanguageModel,
   {
     calendars,
+    clock,
     draft,
     earlier,
     lists,
@@ -89,6 +90,8 @@ export const plainTurn = async (
     text,
     timeZone,
   }: TunedContainers & {
+    /** `HH:MM`, the time of day the words are said at, where it is known. */
+    readonly clock?: string | undefined;
     readonly draft: BenchDraft | undefined;
     readonly earlier: ReadonlyArray<string>;
     readonly referenceDate: string;
@@ -102,6 +105,7 @@ export const plainTurn = async (
   }
   return generalTurn(model, {
     calendars,
+    clock,
     draft: turn,
     earlier,
     lists,

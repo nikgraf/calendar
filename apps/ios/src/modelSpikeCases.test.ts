@@ -14,14 +14,18 @@ describe('SPIKE_CASES', () => {
         benchCase: JSON.parse(readFileSync(join(CASES_DIR, file), 'utf8')) as {
           blind?: boolean;
           calendars?: ReadonlyArray<string>;
+          clock?: string;
           lang: string;
           lists?: ReadonlyArray<string>;
+          saidOn?: number;
           turns: ReadonlyArray<{ input: { text?: string; transcript?: string } }>;
         },
         file,
       }))
       // The page shows every phrase with its answer: a blind case never reaches it.
       .filter(({ benchCase }) => benchCase.blind !== true)
+      // The phone reads a phrase on its own day and clock: a case said on others is the Mac's alone.
+      .filter(({ benchCase }) => benchCase.saidOn === undefined && benchCase.clock === undefined)
       .map(({ benchCase, file }) => {
         const input = benchCase.turns[0]?.input;
         return {

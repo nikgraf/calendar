@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "tags": ["task", "date"],
+  "turns": [
+    {
+      "input": {
+        "text": "The quarterly report is due Friday"
+      },
+      "expect": {
+        "kind": "task",
+        "titleIncludes": "quarterly report",
+        "weekday": 5
+      }
+    }
+  ]
+}

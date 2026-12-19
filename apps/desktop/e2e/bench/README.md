@@ -364,6 +364,21 @@ took one more (2026-12-05):
   to-do. A name that is not one of the user's ("my fitness calendar")
   names none, and the words that say it are not the title's.
 
+Model v8 settles four readings the teacher's three answers split on
+(2026-12-17):
+
+- **"Next Tuesday" is the coming Tuesday**: said on a Monday, tomorrow.
+- **A deadline is a to-do** on the day it is due: "the report is due
+  Friday", "Abgabe der Seminararbeit am Montag".
+- **A weekday said on that same weekday is today while its time is still
+  to come**, or where no time is said, and a week later once it has
+  passed. "Next Thursday" said on a Thursday is a week later. The model
+  writes such a day as its weekday's code (`TH`) and the code picks
+  (`said.ts`), from the time of day the words are said at; a case gives
+  that as `saidOn` and `clock`.
+- **A week, a month or a year said without a day is its first day still
+  to come**, with no time: "next week" is its Monday, "in July" July 1.
+
 The plain arm's prompt states them (`generalPhrase.ts`), since it is the prompt
 the training data's teacher answers. A convention that changes later
 changes there, in the cases that hold the other reading and in this
@@ -895,6 +910,44 @@ questions, 6 blind; 93 capture texts, 30 blind), read as of Wednesday
   rows 26 and 61 of 62 found. The texts v7 broke are four bookings, three
   chats, a long mail and a poster, each on a title, a place or the
   times of an event it found.
+
+The bench with the four readings of v8 (570 cases and 849 turns, 113
+blind; the others as above), read as of Wednesday 2026-11-25, a case
+said on a weekday and at a time of its own where it gives one:
+
+| Model        | At         | Cases   | Turns   | Open    | Blind   |
+| ------------ | ---------- | ------- | ------- | ------- | ------- |
+| Assistant v7 | `e12b40ef` | 519/570 | 797/849 | 425/457 | 94/113  |
+| Assistant v8 | `e12b40ef` | 538/570 | 816/849 | 435/457 | 103/113 |
+
+- v7 read 502 of the 546 before on `4b92cfce` and 519 of the 570 here:
+  the 24 new cases (it passes 11 of the 16 open ones) and the code's
+  later changes.
+- v7 to v8: 31 cases fixed, 12 broke, more than chance (p = 0.005). It
+  reads all 16 open cases of the four readings, long phrases' guests
+  and notes more often (failures by part: guests 6 and 2, notes 4 and 1,
+  reminders 5 and 4). Broke among the open ones: "Work lunch" and
+  "family dinner" filed under the calendar their title names, a span of
+  weekdays started on the day it was said ("Conference from Wednesday
+  to Friday" on a Wednesday written `WE`, its last day a week on: its
+  training labels kept that last day whole, which the clock decides), a
+  place-then-alert follow-up, a household list's item, two long
+  phrases, a German repeat "every day but Sunday", a gibberish refusal,
+  a recorded place.
+- Find a time, v7 then v8: 141 and 134 of 149 without the word rules,
+  142 and 136 with (2 fixed and 9 broke, p = 0.065; 2 and 8). The
+  broken ones are days with some taken out, which v7's data trained
+  again with another seed breaks the same way.
+- Ask your calendar, v7 then v8: 104 and 107 of 111 (5 fixed, 2 broke).
+
+| Model        | Cases | Open  | Blind | Found   | Times   | Place   | Made up |
+| ------------ | ----- | ----- | ----- | ------- | ------- | ------- | ------- |
+| Assistant v7 | 52/93 | 40/63 | 12/30 | 302/310 | 288/310 | 269/310 | 13      |
+| Assistant v8 | 61/93 | 45/63 | 16/30 | 297/310 | 280/310 | 266/310 | 10      |
+
+- v7 to v8: 15 texts fixed, 6 broke (p = 0.078). Titles 276 and 284 of
+  310; days 293 and 283, most of the loss on schedule pages (184 and
+  171 of their 190 events on their day, 186 and 180 found).
 
 A later version stands beside these when it reads on the same day. Run
 the published file again, then the new one against its report:

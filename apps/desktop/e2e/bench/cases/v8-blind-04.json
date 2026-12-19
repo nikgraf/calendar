@@ -1,0 +1,12 @@
+{
+  "blind": true,
+  "lang": "de",
+  "locale": "de-AT",
+  "tags": ["task", "date", "de"],
+  "turns": [
+    {
+      "input": { "text": "Projektbericht abgeben bis 15. Jänner" },
+      "expect": { "kind": "task", "titleIncludes": "projektbericht", "dayOfMonth": 15, "month": 1 }
+    }
+  ]
+}

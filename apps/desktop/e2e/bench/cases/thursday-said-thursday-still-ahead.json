@@ -1,0 +1,19 @@
+{
+  "lang": "en",
+  "saidOn": 4,
+  "clock": "10:00",
+  "tags": ["date", "day"],
+  "turns": [
+    {
+      "input": {
+        "text": "Team call Thursday at 3pm"
+      },
+      "expect": {
+        "title": "team call",
+        "weekday": 4,
+        "dayOffset": 0,
+        "startTime": "15:00"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "lang": "de",
+  "saidOn": 4,
+  "clock": "17:00",
+  "tags": ["date", "day", "allday", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Tag der offenen Tür am Donnerstag"
+      },
+      "expect": {
+        "title": "tag der offenen tür",
+        "weekday": 4,
+        "dayOffset": 0,
+        "isAllDay": true
+      }
+    }
+  ]
+}

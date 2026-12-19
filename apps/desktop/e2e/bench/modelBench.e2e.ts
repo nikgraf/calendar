@@ -19,6 +19,7 @@ import {
 import { describe, expect, it } from 'vite-plus/test';
 import {
   type BenchCase,
+  caseToday,
   containersOf,
   filterCases,
   loadCases,
@@ -270,10 +271,13 @@ type Pipeline = (typeof PIPELINES)[number];
 /** One turn through the pipeline the thread would use: the first phrase, or a change to the draft. */
 const runTurn = async (
   {
+    clock,
     containers,
     model,
     pipeline,
   }: {
+    /** `HH:MM`, the time of day the case is said at, where it names one. */
+    readonly clock: string | undefined;
     /** The calendars and lists the case's user has: every turn's prompt lists them. */
     readonly containers: TunedContainers;
     readonly model: LanguageModel;
@@ -287,6 +291,7 @@ const runTurn = async (
   if (pipeline === 'plain') {
     return plainTurn(model, {
       ...containers,
+      clock,
       draft,
       earlier: said,
       referenceDate: today,
@@ -294,7 +299,14 @@ const runTurn = async (
       timeZone: TIME_ZONE,
     });
   }
-  return tunedTurn(model, { ...containers, draft, earlier: said, referenceDate: today, text });
+  return tunedTurn(model, {
+    ...containers,
+    clock,
+    draft,
+    earlier: said,
+    referenceDate: today,
+    text,
+  });
 };
 
 /** `MODEL_BENCH_CONTAINERS=default`: a case that lists no calendars or lists is shown the default ones. */
@@ -310,7 +322,7 @@ const runCase = async (
     placeNames,
     places,
     speech,
-    today,
+    today: runToday,
   }: {
     readonly book: ReadonlyArray<Contact>;
     readonly device: Device;
@@ -322,6 +334,7 @@ const runCase = async (
     readonly today: string;
   },
 ): Promise<CaseReport> => {
+  const today = caseToday(benchCase, runToday);
   const languages = languagesFor(device, localeOf(benchCase));
   // The names Parakeet listens for: the address book's people, as the app hands them on (no
   // events here), and the places the run lists (MODEL_BENCH_PLACE_NAMES).
@@ -359,7 +372,7 @@ const runCase = async (
     const applied = await applyResult(
       draft,
       await runTurn(
-        { containers, model: model.model, pipeline },
+        { clock: benchCase.clock, containers, model: model.model, pipeline },
         draft,
         heard.text,
         today,
@@ -391,7 +404,7 @@ const runCase = async (
         await applyResult(
           draft,
           await runTurn(
-            { containers, model: model.model, pipeline },
+            { clock: benchCase.clock, containers, model: model.model, pipeline },
             draft,
             turn.input.transcript,
             today,

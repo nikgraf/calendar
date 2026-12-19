@@ -88,8 +88,7 @@ was written; re-verify before starting one.
       a name of the other kind (a list said to an event, a calendar to
       a to-do) is dropped without a word.
       Also open: a model for 6 GB iPhones (Q4_K_M, 1.2 GB loaded,
-      or a smaller base); "next Friday" and deadlines ("before Friday")
-      are read as the teacher read them, which wavers; notes over 200
+      or a smaller base); notes over 200
       characters or on several lines are not shown to the model, so the
       Assistant only adds to them; a new version removes the last one's
       file at launch, so someone who had it has no Assistant until they

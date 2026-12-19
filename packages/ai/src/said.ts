@@ -5,7 +5,8 @@ import { isRecord, Temporal } from '@calendar/core';
  * them out. A model trained for the tuned arm writes a date it cannot
  * look up in the days it is shown the way it was said ("14" for "on the
  * 14th", "03-14" for "March 14", "+2w" for "in two weeks", "draft+2w"
- * for "two weeks after that") and a repeat
+ * for "two weeks after that", "TH" for a weekday named on that same
+ * weekday) and a repeat
  * with the weekdays the words ruled out beside it, and a time as an
  * amount where the words gave one ("+30m" for "half an hour later",
  * "45m" for "for 45 minutes"); which year a date falls in, which weekdays
@@ -91,11 +92,28 @@ const UNITS: Readonly<Record<string, 'days' | 'months' | 'weeks' | 'years'>> = {
 
 const unitOf = (code: string | undefined) => (code === undefined ? undefined : UNITS[code]);
 
+/** A weekday written by its code ("TH"): the model writes one only for today's weekday. */
+const CODES: ReadonlyArray<string> = WEEKDAY_CODES;
+
+const weekdayOf = (written: string): number | undefined => {
+  const index = CODES.indexOf(written.toUpperCase());
+  return index < 0 ? undefined : index + 1;
+};
+
+/** The next such weekday on or after `from`, `from` itself included. */
+const nextWeekday = (weekday: number, from: Temporal.PlainDate): string =>
+  from.add({ days: (weekday - from.dayOfWeek + 7) % 7 }).toString();
+
+/** Whether a model wrote the day as a weekday's code. */
+export const writesWeekday = (value: unknown): boolean =>
+  typeof value === 'string' && weekdayOf(value.trim()) !== undefined;
+
 /**
  * The date a model wrote, as a real day: a whole date as it is, a month
  * and day ("03-14") or a day alone ("14") as the next one on or after
  * `from`, an amount ("+2w", "+6m") counted from `from`, a stretch said of
- * the entry ("draft+2w", "draft-3d") counted from `entry`. Undefined for
+ * the entry ("draft+2w", "draft-3d") counted from `entry`, a weekday's
+ * code ("TH") as the next such day on or after `from`. Undefined for
  * anything else, for a day no calendar has, and for a stretch said of the
  * entry where there is none (a first phrase).
  */
@@ -131,6 +149,10 @@ export const saidDate = (
       start,
       near === undefined ? undefined : Temporal.PlainDate.from(near),
     );
+  }
+  const weekday = weekdayOf(written);
+  if (weekday !== undefined) {
+    return nextWeekday(weekday, start);
   }
   const offset = OFFSET.exec(written);
   const offsetUnit = unitOf(offset?.[2]);
@@ -186,16 +208,24 @@ export const withoutRuledOut = (
  * counts from where that is another (a copy waiting on today counts from
  * the entry it copies). A date that cannot be read is left as written:
  * the reader then keeps the draft's day, or today for a first phrase
- * (`answerResult`).
+ * (`answerResult`). A weekday named on that same weekday ("TH" said on a
+ * Thursday) is today while its start is still to come at `clock`, and a
+ * week later once it has passed (Nik, 2026-12-18).
  */
 export const worked = (
   answer: unknown,
   {
+    clock,
     draftDate,
+    draftStart,
     entryDate,
     referenceDate,
   }: {
+    /** `HH:MM`, the time of day the words are said at. */
+    readonly clock?: string | undefined;
     readonly draftDate?: string | undefined;
+    /** The timed draft's start (`HH:MM`), which a start written as a shift moves. */
+    readonly draftStart?: string | undefined;
     readonly entryDate?: string | undefined;
     readonly referenceDate: string;
   },
@@ -204,7 +234,13 @@ export const worked = (
     return answer;
   }
   const entry = entryDate ?? draftDate;
-  const date = saidDate(answer['date'], { entry, from: referenceDate, near: draftDate });
+  const day = saidDate(answer['date'], { entry, from: referenceDate, near: draftDate });
+  const date =
+    day === referenceDate &&
+    writesWeekday(answer['date']) &&
+    startPassed(answer['startTime'], { clock, draftStart })
+      ? Temporal.PlainDate.from(day).add({ days: 7 }).toString()
+      : day;
   const starts = date ?? draftDate ?? referenceDate;
   // The last day of several is on or after the first: "until the 5th" is the next 5th from there.
   const endDate = saidDate(answer['endDate'], { entry, from: starts, near: starts });
@@ -258,6 +294,32 @@ const clockMinutes = (value: unknown): number | undefined => {
   }
   const [hour, minute] = [Number(match[1]), Number(match[2])];
   return hour < 24 && minute < 60 ? hour * 60 + minute : undefined;
+};
+
+/**
+ * Whether the start of an entry put on today has passed by `clock`: the
+ * clock time the answer writes, or the draft's start moved by a shift it
+ * writes ("+1h"). An answer that writes no start is all day (a to-do: no
+ * time), which has not passed: the answer is the whole entry after the
+ * turn, so a start it leaves out is one the entry no longer has.
+ */
+const startPassed = (
+  written: unknown,
+  {
+    clock,
+    draftStart,
+  }: { readonly clock?: string | undefined; readonly draftStart?: string | undefined },
+): boolean => {
+  const now = clockMinutes(clock);
+  const amount = amountOf(written);
+  const from = clockMinutes(draftStart);
+  const start =
+    amount === undefined
+      ? clockMinutes(written)
+      : amount.shift && from !== undefined
+        ? from + amount.minutes
+        : undefined;
+  return now !== undefined && start !== undefined && start <= now;
 };
 
 const two = (value: number): string => String(value).padStart(2, '0');

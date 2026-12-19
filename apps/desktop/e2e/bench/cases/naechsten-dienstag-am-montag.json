@@ -1,0 +1,18 @@
+{
+  "lang": "de",
+  "saidOn": 1,
+  "tags": ["date", "day", "de"],
+  "turns": [
+    {
+      "input": {
+        "text": "Friseur nächsten Dienstag um vier"
+      },
+      "expect": {
+        "title": "friseur",
+        "weekday": 2,
+        "dayOffset": 1,
+        "startTime": "16:00"
+      }
+    }
+  ]
+}

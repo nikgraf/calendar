@@ -1,0 +1,19 @@
+{
+  "lang": "en",
+  "saidOn": 4,
+  "clock": "09:00",
+  "tags": ["date", "day"],
+  "turns": [
+    {
+      "input": {
+        "text": "Book club next Thursday at 7pm"
+      },
+      "expect": {
+        "title": "book club",
+        "weekday": 4,
+        "dayOffset": 7,
+        "startTime": "19:00"
+      }
+    }
+  ]
+}

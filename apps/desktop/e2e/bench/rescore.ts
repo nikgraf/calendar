@@ -1,4 +1,4 @@
-import type { BenchCase, Expectation, TurnInput } from './cases.ts';
+import { type BenchCase, caseToday, type Expectation, type TurnInput } from './cases.ts';
 import { type BenchDraft, check, checkWithoutDraft, type Outcome } from './check.ts';
 import { type BenchReport, type CaseReport, scoreOf, type TurnReport } from './report.ts';
 
@@ -67,6 +67,8 @@ export const rescore = (
       return benchCase === undefined ? caseReport : { ...caseReport, blind: benchCase.blind };
     }
     let draft: BenchDraft | undefined;
+    // A `saidOn` case is said on its own weekday, as the run that answered it had it.
+    const today = caseToday(benchCase, report.today);
     const turns = caseReport.turns.map((turn, index): TurnReport => {
       const { expect: expectation } = benchCase.turns[index]!;
       // A report holds the outcome as JSON; no outcome means the first
@@ -74,9 +76,9 @@ export const rescore = (
       const stored = turn.outcome as Outcome | null | undefined;
       const ran = stored !== undefined && stored !== null;
       const result = ran
-        ? check(expectation, stored, draft, report.today)
-        : checkWithoutDraft(expectation, report.today);
-      const said = saidAgain(turn, expectation, draft, report.today);
+        ? check(expectation, stored, draft, today)
+        : checkWithoutDraft(expectation, today);
+      const said = saidAgain(turn, expectation, draft, today);
       if (ran && stored.kind === 'draft') {
         ({ draft } = stored);
       }
