@@ -90,7 +90,7 @@ export const applyEventNotificationSettings = (
 ): Effect.Effect<NotificationSettingsResult, SqlError, NotificationSettingsServices> =>
   Effect.gen(function* () {
     const previous = yield* readEventNotificationSettings;
-    // A field the caller leaves out (an older file or client) keeps its value.
+    // A field the caller leaves out (a Mac, a file without it) keeps its value.
     const merged = mergeEventNotificationSettings(previous, settings);
     yield* writeEventNotificationSettings(merged);
     // Each kind on its own: one switched on is a reason to ask (an
@@ -106,7 +106,7 @@ export const applyTaskNotificationSettings = (
 ): Effect.Effect<NotificationSettingsResult, SqlError, NotificationSettingsServices> =>
   Effect.gen(function* () {
     const previous = yield* readTaskNotificationSettings;
-    // A switch the caller leaves out (an older file or client) keeps its value.
+    // A switch the caller leaves out (a file without it) keeps its value.
     yield* writeTaskNotificationSettings(mergeTaskNotificationSettings(previous, settings));
     return yield* applyWithPermission(settings.enabled, previous.enabled);
   });

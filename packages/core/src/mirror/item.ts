@@ -57,8 +57,7 @@ export const googleEventMirrorItem = (
       : `g|${event.calendarId}|${event.id}`,
   link: meetingUrl(event),
   location: event.location,
-  // Rows synced before visibility was modelled have none: private until
-  // the re-list says otherwise, never the other way round.
+  // A row without visibility is private, never the other way round.
   private: event.visibility !== 'default' && event.visibility !== 'public',
   startDate: event.startDate,
   startUtc: event.startUtc,

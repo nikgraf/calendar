@@ -152,23 +152,20 @@ describe('create_calendar', () => {
     }).pipe(Effect.provide(world.layer));
   });
 
-  it.effect(
-    'a Google account signed in before the app could create calendars fails unasked',
-    () => {
-      const world = makeWorld({
-        googleTokens: googleTokens(['https://www.googleapis.com/auth/calendar.events']),
-      });
-      return Effect.gen(function* () {
-        const agent = yield* storedAgent({ calendarDefault: 'write' });
-        const asked = yield* watchApprovals;
-        const failure = yield* failureOf(callTool(agent, 'create_calendar', effectDays));
-        expect(failure).toMatchObject({ _tag: 'Failed', tag: 'NeedsSignIn' });
-        expect(failure.message).toContain('Sign in again');
-        expect(asked).toEqual([]);
-        expect(world.googleCalendars).toEqual([]);
-      }).pipe(Effect.provide(world.layer));
-    },
-  );
+  it.effect('a Google account that did not allow creating calendars fails unasked', () => {
+    const world = makeWorld({
+      googleTokens: googleTokens(['https://www.googleapis.com/auth/calendar.events']),
+    });
+    return Effect.gen(function* () {
+      const agent = yield* storedAgent({ calendarDefault: 'write' });
+      const asked = yield* watchApprovals;
+      const failure = yield* failureOf(callTool(agent, 'create_calendar', effectDays));
+      expect(failure).toMatchObject({ _tag: 'Failed', tag: 'NeedsSignIn' });
+      expect(failure.message).toContain('Sign in again');
+      expect(asked).toEqual([]);
+      expect(world.googleCalendars).toEqual([]);
+    }).pipe(Effect.provide(world.layer));
+  });
 
   it.effect('denying makes nothing and grants nothing', () => {
     const world = makeWorld({ googleTokens: googleTokens() });

@@ -131,7 +131,7 @@ const plural = (count: number, noun: string): string => `${count} ${noun}${count
 /** The notification sections a file changes here, each merged over what is stored. */
 const changedNotificationSettings = (document: SettingsDocument) =>
   Effect.gen(function* () {
-    // A file from before a field existed leaves that field as it is here,
+    // A file that leaves a field out leaves that field as it is here,
     // and an "on" spelled out is no change from one left out: compared by
     // what they do, so an import never asks for permission over nothing.
     const currentEventNotifications = yield* readEventNotificationSettings;

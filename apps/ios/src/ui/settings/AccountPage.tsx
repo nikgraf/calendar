@@ -208,10 +208,10 @@ export function AccountPage() {
           </Section>
         ) : null
       ) : (
-        // Tokens from before the tasks scope: signing in again re-consents
-        // and upgrades the account in place.
+        // Tasks left out at sign-in: signing in again re-consents and
+        // upgrades the account in place.
         <Section
-          footer="This account signed in before Solunivo used Google Tasks. Sign in once more to allow it."
+          footer="This account has not allowed Google Tasks. Sign in once more to allow it."
           header="Task Lists"
         >
           <ActionRow

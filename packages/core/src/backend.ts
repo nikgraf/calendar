@@ -365,8 +365,8 @@ export class AppBackendRpcs extends RpcGroup.make(
   }),
   /**
    * A new calendar for a mirror to copy into: in a Google account (needs
-   * the calendar-creation scope — an account signed in before the app asked
-   * for it fails with tag 'needsSignIn') or in the device's default Apple
+   * the calendar-creation scope — an account that did not allow it fails
+   * with tag 'needsSignIn') or in the device's default Apple
    * account. Resolves to the ref a definition names it by.
    */
   Rpc.make('createMirrorCalendar', {

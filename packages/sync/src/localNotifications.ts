@@ -225,9 +225,8 @@ const make = (options: {
         // ends). A plan whose moment was already past when its subject came
         // to be — a task created in the afternoon, a notify time moved
         // earlier, a setting switched on — stays silent, as on iOS, which
-        // schedules nothing past. The first pass of this record counts as
-        // the last one: a profile from before it has nothing to catch up on
-        // that the old build did not show. A key fires again at a later
+        // schedules nothing past. The first pass counts as the last one: a
+        // new profile has nothing to catch up on. A key fires again at a later
         // moment (a reminder postponed), as iOS re-delivers it.
         const lastPass = yield* settingsRepo.get(LAST_PASS_KEY);
         const since = typeof lastPass === 'number' ? lastPass : now;

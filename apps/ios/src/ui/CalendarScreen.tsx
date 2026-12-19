@@ -144,8 +144,7 @@ export function CalendarScreen() {
  * accounts and the onboarding state: nothing connected and the setup
  * never ran puts the setup modal up over the calendar. Decided then and
  * only then — a Skip is not met again on the next read, and removing the
- * last account later (in Settings, on an install from before the setup
- * existed) does not bring it up mid-session. Off under
+ * last account later (in Settings) does not bring it up mid-session. Off under
  * EXPO_PUBLIC_CALENDAR_ONBOARDING=off.
  */
 const useFirstRun = () => {

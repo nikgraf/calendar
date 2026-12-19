@@ -8,8 +8,8 @@ import { readTaskNotificationSettings, TASK_NOTIFICATIONS_KEY } from './deviceSe
 const HORIZON_DAYS = 7;
 /**
  * When this device first planned task notifications: stands in for the
- * settings row's stamp while nothing has been saved, so a Mac updated to
- * this build in the afternoon does not show every task already due today.
+ * settings row's stamp while nothing has been saved, so a first launch in
+ * the afternoon does not show every task already due today.
  */
 const TASKS_SINCE_KEY = 'localNotifications.tasksSince';
 

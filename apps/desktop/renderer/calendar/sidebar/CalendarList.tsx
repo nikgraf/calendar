@@ -182,8 +182,8 @@ export function CalendarList({
             </p>
           ) : null}
           {account.tasksEnabled || account.provider !== 'google' ? null : (
-            // Tokens from before the tasks scope: re-running sign-in
-            // re-consents and upgrades the account in place.
+            // Tasks left out at sign-in: re-running sign-in re-consents and
+            // upgrades the account in place.
             <button
               className={connectButton}
               onClick={() => void addAccount({ loginHint: account.email })}
