@@ -24,12 +24,9 @@ export const startupFailureText = (error: unknown, userDataDir: string): Startup
   if (isDatabaseMismatchError(error)) {
     return {
       detail:
-        error.madeBy === 'earlier'
-          ? 'It was saved by an earlier build of Solunivo, before the way it is ' +
-            `stored changed.\n\n${startFresh(userDataDir)}`
-          : 'It was saved by a different build of Solunivo. If a later build ran ' +
-            'on this Mac, install the latest build and open that one instead.\n\n' +
-            startFresh(userDataDir),
+        'It was saved by a different build of Solunivo. If a later build ran ' +
+        'on this Mac, install the latest build and open that one instead.\n\n' +
+        startFresh(userDataDir),
       message: "Solunivo can't open the data on this Mac",
     };
   }
