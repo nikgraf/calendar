@@ -7,6 +7,7 @@ import {
 } from '@calendar/app-state';
 import {
   describeMirrorStatus,
+  failureText,
   MIRROR_COPY,
   MIRROR_PRESET_COPY,
   mirrorPresetOf,
@@ -52,14 +53,14 @@ export function MirrorPage() {
   const run = (task: Promise<unknown>) =>
     void task.then(
       () => setFailure(null),
-      (error: unknown) => setFailure(String(error)),
+      (error: unknown) => setFailure(failureText(error)),
     );
   const edit = () => setEditing(draftOf(definition));
   // Back to the list once it is gone; a failure keeps the page up and says so.
   const remove = (removeCopies: boolean) =>
     void mutations.deleteMirror({ id: definition.id, removeCopies }).then(
       () => router.back(),
-      (error: unknown) => setFailure(String(error)),
+      (error: unknown) => setFailure(failureText(error)),
     );
   const confirmDelete = () =>
     Alert.alert(

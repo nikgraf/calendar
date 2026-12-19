@@ -1,4 +1,5 @@
 import {
+  failureText,
   convertSourceOf,
   defaultTodoList,
   type EventToTaskPreview,
@@ -199,7 +200,7 @@ export const switchEditorMode = async ({
   } catch (error) {
     // The stored event refused (it is gone, or an occurrence nothing can
     // address by its slot): the event form stays, and says why.
-    eventModel.showError(String(error));
+    eventModel.showError(failureText(error));
     return false;
   }
   eventModel.showError(null);

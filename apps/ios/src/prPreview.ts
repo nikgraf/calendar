@@ -7,6 +7,8 @@
  * Back to Main clears it, so Load keeps a channel only once it runs.
  */
 
+import { failureText } from '@calendar/core';
+
 /**
  * The channel a TestFlight build is made for (eas.json's `testflight`
  * profile): without an override the build asks for it.
@@ -111,7 +113,7 @@ export interface Status {
   readonly text: string;
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) => (error instanceof Error ? error.message : failureText(error));
 
 /**
  * Load (or Back to Main, with `target` main). Answers the channel the build

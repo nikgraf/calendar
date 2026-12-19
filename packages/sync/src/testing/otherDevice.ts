@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import { type ReauthRequiredError, TokenManager, type TokenRefreshError } from '@calendar/google';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientRequest, HttpMethod } from 'effect/http';
@@ -185,7 +186,7 @@ const makeOtherDevice = (
           catch: (cause) =>
             OtherDeviceError.make({
               cause,
-              message: cause instanceof Error ? cause.message : String(cause),
+              message: cause instanceof Error ? cause.message : failureText(cause),
             }),
           try: () => run({ fetch, token }),
         });

@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import { type LanguageModel, strictSchema, tunedAnswerShape, withoutNulls } from '@calendar/ai';
 
 /**
@@ -227,7 +228,7 @@ export const openLanguageModel = (
     } catch (error) {
       onCall?.({
         ...callOf(answered),
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof Error ? error.message : failureText(error),
       });
       throw error;
     }

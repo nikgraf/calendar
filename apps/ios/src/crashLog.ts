@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import { File, Paths } from 'expo-file-system';
 
 /**
@@ -53,8 +54,13 @@ const renderError = lastError('last-render-error.txt');
 /** The last uncaught render error. Desktop writes its ErrorBoundary catches to the log file. */
 export const recordRenderError = (error: unknown): void => {
   const stack =
-    typeof error === 'object' && error !== null && 'stack' in error ? String(error.stack) : '';
-  renderError.record(`${String(error)}\n${stack}`);
+    typeof error === 'object' &&
+    error !== null &&
+    'stack' in error &&
+    typeof error.stack === 'string'
+      ? error.stack
+      : '';
+  renderError.record(`${failureText(error)}\n${stack}`);
 };
 
 export const readLastRenderError = renderError.read;
@@ -69,7 +75,7 @@ const dictationError = lastError('last-dictation-error.txt');
  * has no speech assets) needs its words.
  */
 export const recordDictationError = (step: string, error: unknown): void => {
-  dictationError.record(`${step}: ${String(error)}`);
+  dictationError.record(`${step}: ${failureText(error)}`);
 };
 
 export const readLastDictationError = dictationError.read;

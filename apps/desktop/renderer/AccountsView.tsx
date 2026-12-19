@@ -9,6 +9,7 @@ import {
 } from '@calendar/app-state';
 import {
   type Account,
+  failureText,
   historyStatusLabel,
   isAppleCalendarAccount,
   isSignInCancelled,
@@ -80,7 +81,7 @@ export function AccountsView() {
     } catch (error) {
       // Cancelled in the browser or here: nothing went wrong.
       if (!isSignInCancelled(error)) {
-        setError(String(error));
+        setError(failureText(error));
       }
     } finally {
       setBusy(false);

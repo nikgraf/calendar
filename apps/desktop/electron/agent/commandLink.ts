@@ -1,3 +1,4 @@
+import { failureText } from '@calendar/core';
 import type { CommandLink } from '@calendar/agent/view';
 import { execFile } from 'node:child_process';
 import { lstat, mkdir, readlink, realpath, symlink, unlink } from 'node:fs/promises';
@@ -83,7 +84,7 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
     return {
       kind: 'unreadable',
       path,
-      reason: error instanceof Error ? error.message : String(error),
+      reason: error instanceof Error ? error.message : failureText(error),
     };
   }
   if (!isLink) {
@@ -96,7 +97,7 @@ export const readCommandLink = async (place: CommandPlace): Promise<CommandLink>
     return {
       kind: 'unreadable',
       path,
-      reason: error instanceof Error ? error.message : String(error),
+      reason: error instanceof Error ? error.message : failureText(error),
     };
   }
   if (target === place.wrapper || (await sameFile(path, place.wrapper))) {

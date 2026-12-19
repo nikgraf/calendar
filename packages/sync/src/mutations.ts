@@ -1200,7 +1200,7 @@ const make: Effect.Effect<
     )
     .pipe(
       Effect.catchCause((cause) =>
-        Effect.logError('pending-op drain failed', { cause: String(Cause.squash(cause)) }),
+        Effect.logError('pending-op drain failed', { cause: failureText(Cause.squash(cause)) }),
       ),
     );
 
@@ -3129,7 +3129,7 @@ const make: Effect.Effect<
             Effect.asVoid,
             Effect.catchCause((cause) =>
               Effect.logWarning('a source made again was not completed like it', {
-                cause: String(Cause.squash(cause)),
+                cause: failureText(Cause.squash(cause)),
               }),
             ),
           ),

@@ -11,7 +11,13 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { inspect } from 'node:util';
 import { LiveScratchError, type RestAccess } from './liveScratchRest.ts';
+
+// A failure as one line, as core's `failureText` writes it; core itself is
+// a workspace import this file does without.
+const failureLine = (error: unknown): string =>
+  error instanceof Error ? String(error) : typeof error === 'string' ? error : inspect(error);
 
 export interface ScratchIds {
   readonly calendars: ReadonlyArray<string>;
@@ -111,7 +117,7 @@ export const releaseScratch = async (
       } catch (error) {
         if (!gone(error)) {
           left.push(id);
-          failures.push(`${what} ${id}: ${String(error)}`);
+          failures.push(`${what} ${id}: ${failureLine(error)}`);
         }
       }
     }
