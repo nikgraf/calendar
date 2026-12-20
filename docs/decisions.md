@@ -125,10 +125,16 @@ These choices still shape Solunivo. For how they work, see the
 - **Failed sign-ins in plain words** (2026-12-20, #498). Both apps and the
   token exchange fail with one `SignInFailedError`: a sentence for the user
   that names what went wrong, and the detail for the log. Google's short code
-  stays in the sentence, as all there is to look up. `addGoogleAccount`
-  passes the sentence on without the error's name. Rejected: taking names off
-  every backend error here, which changes every toast. Open: about 20 other
-  places still show an error's name in front of its message.
+  stays in the sentence, as all there is to look up.
+- **Failures without the error's name** (2026-12-20, #499). People read
+  `errorMessage` (the message alone), logs get `failureText` (name and
+  message), and `BackendError.tag` carries the name for code. An error class
+  people can meet has a sentence of its own; one without reads "Something went
+  wrong.". Lint keeps `failureText` out of the screens. Rejected: a table from
+  name to sentence in the screens, which each new error would have to find,
+  and taking the name off in the screens alone, which leaves classes without a
+  message as a bare name. Open: a request Google refuses still shows Google's
+  own JSON.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.
