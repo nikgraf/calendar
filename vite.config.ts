@@ -431,7 +431,8 @@ export default defineConfig({
         // (`results[0]!`, an e2e page function's `$.el(…)!`). A test's
         // error text is read only in its own failure, and a page function
         // runs in the page, where no import reaches: `String()` of an
-        // `unknown` stays allowed there, an object of known type does not.
+        // `unknown` stays allowed there, an object of known type does not;
+        // and JavaScript cannot write `: unknown` on a callback's error.
         files: [
           '**/*.js',
           '**/*.cjs',
@@ -450,6 +451,7 @@ export default defineConfig({
           'typescript/no-unsafe-member-access': 'off',
           'typescript/no-unsafe-return': 'off',
           'typescript/no-unsafe-type-assertion': 'off',
+          'typescript/use-unknown-in-catch-callback-variable': 'off',
         },
       },
       {
@@ -524,6 +526,10 @@ export default defineConfig({
       // allows rethrowing it.
       'typescript/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
       'typescript/restrict-template-expressions': 'error',
+      // TypeScript types what a Promise's `.catch` callback, or `.then`'s
+      // second, is given as `any`, and `String()` of an `any` is no finding
+      // of `no-base-to-string` above. Written `: unknown`, it is one.
+      'typescript/use-unknown-in-catch-callback-variable': 'error',
     },
   },
   staged: {
