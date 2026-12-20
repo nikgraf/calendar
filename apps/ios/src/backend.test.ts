@@ -32,7 +32,7 @@ vi.mock('./appleCalendarClient.ts', async () => {
     requestAccess: Effect.tryPromise({
       catch: (error) =>
         AppleCalendarRequestError.make({
-          message: String(error),
+          answer: String(error),
           method: 'calendar.requestAccess',
         }),
       try: () => native.calendar(),
@@ -67,7 +67,7 @@ vi.mock('./remindersClient.ts', async () => {
     ...makeFakeRemindersClient().client,
     requestAccess: Effect.tryPromise({
       catch: (error) =>
-        RemindersRequestError.make({ message: String(error), method: 'reminders.requestAccess' }),
+        RemindersRequestError.make({ answer: String(error), method: 'reminders.requestAccess' }),
       try: () => native.reminders(),
     }),
   };
@@ -93,7 +93,7 @@ describe.each([
     expect(requestAccess).toHaveBeenCalledOnce();
     expect(result).toMatchObject({
       _tag: 'Failure',
-      failure: { message: 'Error: Database is ahead of this build' },
+      failure: { message: 'Database is ahead of this build', tag: 'UnknownError' },
     });
   });
 

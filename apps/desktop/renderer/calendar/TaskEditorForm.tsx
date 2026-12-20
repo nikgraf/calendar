@@ -28,7 +28,10 @@ export function TaskEditorForm({
   return (
     <div className="flex flex-col gap-4">
       {taskModel.error ? (
-        <p className="select-text rounded-control bg-fill p-2 text-sm text-danger">
+        <p
+          className="select-text rounded-control bg-fill p-2 text-sm text-danger"
+          data-testid="form-error"
+        >
           {taskModel.error}
         </p>
       ) : null}

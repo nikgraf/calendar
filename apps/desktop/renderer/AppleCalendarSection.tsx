@@ -1,10 +1,11 @@
 import {
   appleCalendarStatusCopy,
+  errorMessage,
   useAccounts,
   useBackendMutations,
   useCalendars,
 } from '@calendar/app-state';
-import { failureText, isAppleCalendarAccount } from '@calendar/core';
+import { isAppleCalendarAccount } from '@calendar/core';
 import { useEffect, useState } from 'react';
 import { Button } from './ui/Button.tsx';
 
@@ -50,7 +51,7 @@ export function AppleCalendarSection() {
         );
       }
     } catch (error) {
-      setNote(failureText(error));
+      setNote(errorMessage(error));
     } finally {
       setBusy(false);
     }

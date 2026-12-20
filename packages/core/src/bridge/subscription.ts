@@ -1,4 +1,4 @@
-import { failureText } from '../failureText.ts';
+import { errorMessage } from '../failureText.ts';
 import { Effect, Queue, Schema, Stream } from 'effect';
 
 /**
@@ -42,6 +42,18 @@ export const bridgeMessage = (raw: string): string => {
 };
 
 /**
+ * A bridge's answer as the user reads it: without the code in front
+ * (`saveFailed: …`), which tells the TypeScript side what it was. After it
+ * comes Apple's own sentence, or the bridge's. An `accessDenied` still an
+ * answer here, not an access error, is the moment after the permission was
+ * given, when the system does not know of it yet.
+ */
+export const bridgeAnswerText = (answer: string): string =>
+  answer.startsWith('accessDenied: ')
+    ? "Apple hasn't recorded the access you just gave. Try again in a moment."
+    : answer.replace(/^(?:badRequest|fetchFailed|saveFailed): /, '');
+
+/**
  * What a platform supplies to stand up a bridge client: one request
  * function and one event subscription. The desktop helper and the iOS
  * Expo modules both fit this shape.
@@ -58,8 +70,7 @@ export const invokeAndDecode = <A, I, Failure>(
   badResponse: (message: string) => Failure,
 ): Effect.Effect<A, Failure> =>
   Effect.tryPromise({
-    catch: (error) =>
-      onFailure(bridgeMessage(error instanceof Error ? error.message : failureText(error))),
+    catch: (error) => onFailure(bridgeMessage(errorMessage(error))),
     try: invoke,
   }).pipe(
     Effect.flatMap((raw) =>

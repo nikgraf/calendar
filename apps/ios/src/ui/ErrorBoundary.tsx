@@ -1,3 +1,4 @@
+import { errorMessage } from '@calendar/app-state';
 import { Component, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { recordRenderError } from '../crashLog.ts';
@@ -43,7 +44,7 @@ function ErrorView({ error, onRetry }: { error: Error; onRetry: () => void }) {
     <View style={styles.container}>
       <Text style={styles.heading}>Something went wrong.</Text>
       <Text numberOfLines={3} selectable style={styles.detail}>
-        {String(error)}
+        {errorMessage(error)}
       </Text>
       <Pressable onPress={onRetry} style={styles.button}>
         <Text style={styles.buttonLabel}>Try again</Text>

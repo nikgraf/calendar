@@ -1,6 +1,7 @@
 import { AppleCalendarClient, type AppleCalendarClientShape } from '@calendar/apple-calendar';
 import {
   buildMirrorCopies,
+  errorMessage,
   MIRROR_MAX_MONTHS,
   type MirrorCalendarRef,
   type MirrorDefinition,
@@ -662,7 +663,7 @@ const make: Effect.Effect<MirrorsShape, never, MakeServices> = Effect.gen(functi
         Effect.catchIf(
           (error): error is Exclude<typeof error, MirrorSaveError> =>
             !Schema.is(MirrorSaveError)(error),
-          (error) => Effect.fail(MirrorSaveError.make({ message: String(error) })),
+          (error) => Effect.fail(MirrorSaveError.make({ message: errorMessage(error) })),
         ),
       ),
 

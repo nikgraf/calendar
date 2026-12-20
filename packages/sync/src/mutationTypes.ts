@@ -38,7 +38,9 @@ import type { SqlError } from 'effect/sql/SqlError';
 export class EventNotFoundError extends Schema.TaggedError<
   EventNotFoundError,
   { readonly brand: unique symbol }
->()('EventNotFoundError', { eventId: Schema.String }) {}
+>()('EventNotFoundError', { eventId: Schema.String }) {
+  override readonly message = 'This event can no longer be found.';
+}
 
 /**
  * Raised when a plain edit targets a recurring master/override (those go
@@ -48,7 +50,10 @@ export class EventNotFoundError extends Schema.TaggedError<
 export class RecurringEditUnsupportedError extends Schema.TaggedError<
   RecurringEditUnsupportedError,
   { readonly brand: unique symbol }
->()('RecurringEditUnsupportedError', { eventId: Schema.String }) {}
+>()('RecurringEditUnsupportedError', { eventId: Schema.String }) {
+  override readonly message =
+    "This change doesn't fit how the event repeats. Open the event again, then try once more.";
+}
 
 /** An extra date cannot reanchor the rule without risking a changed schedule. */
 export class RecurringSplitUnsupportedError extends Schema.TaggedError<
@@ -99,22 +104,30 @@ export class RecurringAllDayMoveError extends Schema.TaggedError<
 export class NotAttendeeError extends Schema.TaggedError<
   NotAttendeeError,
   { readonly brand: unique symbol }
->()('NotAttendeeError', { eventId: Schema.String }) {}
+>()('NotAttendeeError', { eventId: Schema.String }) {
+  override readonly message = "You aren't on this event's guest list.";
+}
 
 export class InvalidColorError extends Schema.TaggedError<
   InvalidColorError,
   { readonly brand: unique symbol }
->()('InvalidColorError', { colorHex: Schema.String }) {}
+>()('InvalidColorError', { colorHex: Schema.String }) {
+  override readonly message = "This color can't be used.";
+}
 
 export class TaskNotFoundError extends Schema.TaggedError<
   TaskNotFoundError,
   { readonly brand: unique symbol }
->()('TaskNotFoundError', { taskId: Schema.String }) {}
+>()('TaskNotFoundError', { taskId: Schema.String }) {
+  override readonly message = 'This to-do can no longer be found.';
+}
 
 export class TaskListNotFoundError extends Schema.TaggedError<
   TaskListNotFoundError,
   { readonly brand: unique symbol }
->()('TaskListNotFoundError', { taskListId: Schema.String }) {}
+>()('TaskListNotFoundError', { taskListId: Schema.String }) {
+  override readonly message = 'This list can no longer be found.';
+}
 
 /**
  * A copy toward Google will not land (refused, discarded, its account
@@ -195,6 +208,20 @@ export class TaskHierarchyError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()('TaskHierarchyError', { message: Schema.String, taskId: Schema.String }) {}
 
+/** What an unsupported field is called in front of the user. */
+const FIELD_WORDS: Readonly<Record<string, string>> = {
+  alarms: 'alerts',
+  attendees: 'guests',
+  dueTime: 'a time',
+  moveToListId: 'a move to another list',
+  position: 'an order of its own',
+  priority: 'a priority',
+  'reminders.email': 'email notifications',
+  'reminders.useDefault': "a calendar's default notifications",
+  rsvp: 'an answer to an invitation',
+  url: 'a link',
+};
+
 /**
  * A field the target provider cannot store: a Reminders-only task field
  * sent to a Google list, or on an Apple calendar event guests, an RSVP or
@@ -203,7 +230,15 @@ export class TaskHierarchyError extends Schema.TaggedError<
 export class UnsupportedForProviderError extends Schema.TaggedError<
   UnsupportedForProviderError,
   { readonly brand: unique symbol }
->()('UnsupportedForProviderError', { field: Schema.String, provider: TaskProvider }) {}
+>()('UnsupportedForProviderError', { field: Schema.String, provider: TaskProvider }) {
+  override get message(): string {
+    // A repeat rule names its unsupported parts too: `recurrence (BYSETPOS)`.
+    const what = this.field.startsWith('recurrence')
+      ? 'this repeat rule'
+      : (FIELD_WORDS[this.field] ?? 'this change');
+    return `${this.provider === 'apple' ? 'Apple' : 'Google'} can't store ${what}.`;
+  }
+}
 
 /**
  * updateTask changes: `undefined` leaves a field alone; `null` clears it
@@ -227,11 +262,13 @@ export type TaskProviderError = RemindersError | UnsupportedForProviderError;
 /** Failures only an Apple Calendar (EventKit) event write can produce. */
 export type EventProviderError = AppleCalendarError | UnsupportedForProviderError;
 
-/** Moving needs the organizer: an invitation cannot be re-homed by a guest. */
+/** Moving or converting needs the organizer: an invitation cannot be re-homed by a guest. */
 export class NotOrganizerError extends Schema.TaggedError<
   NotOrganizerError,
   { readonly brand: unique symbol }
->()('NotOrganizerError', { eventId: Schema.String }) {}
+>()('NotOrganizerError', { eventId: Schema.String }) {
+  override readonly message = 'Only the organizer can move or convert this event.';
+}
 
 /**
  * The calendar an event is to move to holds an event of the same id
@@ -252,7 +289,9 @@ export class EventAlreadyThereError extends Schema.TaggedError<
 export class CalendarNotWritableError extends Schema.TaggedError<
   CalendarNotWritableError,
   { readonly brand: unique symbol }
->()('CalendarNotWritableError', { calendarId: Schema.String }) {}
+>()('CalendarNotWritableError', { calendarId: Schema.String }) {
+  override readonly message = "You can't add or change events in this calendar.";
+}
 
 type MoveError =
   | CalendarNotWritableError

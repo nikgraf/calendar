@@ -45,7 +45,7 @@ const setup = () =>
   });
 
 const missing = (id: string) =>
-  Effect.fail(AppleCalendarRequestError.make({ message: `notFound: event ${id}`, method: 'x' }));
+  Effect.fail(AppleCalendarRequestError.make({ answer: `notFound: event ${id}`, method: 'x' }));
 
 const slot = first + 7 * DAY;
 const bySlot = { id: 'ek-series', originalStartUtc: slot };
@@ -123,7 +123,7 @@ describe('withSeriesIdentity', () => {
     expect(await run(client.occurrence(bySlot))).toBeUndefined();
     // Gone: the bridge's own answer.
     const gone = await run(Effect.flip(client.delete({ ref: bySlot, span: 'thisEvent' })));
-    expect(gone).toMatchObject({ message: `notFound: occurrence ek-series@${slot}` });
+    expect(gone).toMatchObject({ answer: `notFound: occurrence ek-series@${slot}` });
   });
 
   it('takes an occurrence ref that still carries the own identifier', async () => {
@@ -199,7 +199,7 @@ describe('withSeriesIdentity', () => {
         client.delete({ ref: { id: 'ek-series', originalStartUtc: moved }, span: 'thisEvent' }),
       ),
     );
-    expect(refused).toMatchObject({ message: `notFound: occurrence ek-series@${moved}` });
+    expect(refused).toMatchObject({ answer: `notFound: occurrence ek-series@${moved}` });
     expect(series.detached.get(other)?.title).toBe('Other');
     expect(series.detached.size).toBe(2);
   });

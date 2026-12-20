@@ -266,7 +266,7 @@ const refusingIn = (
       params.calendarId === calendarId
         ? Effect.fail(
             AppleCalendarRequestError.make({
-              message: 'saveFailed: The calendar is full.',
+              answer: 'saveFailed: The calendar is full.',
               method: 'create',
             }),
           )
@@ -1096,7 +1096,9 @@ describe('a copy toward Google that does not land', () => {
       expect(calls.map((call) => call.kind)).toEqual(['insert']);
       const [copy] = yield* queued;
       expect(copy?.copySource?.kind).toBe('appleEvent');
-      expect(copy?.lastError).toContain('Apple Calendar');
+      expect(copy?.lastError).toContain(
+        'Apple Calendar did not take “Dentist” back, so its copy stays queued. Solunivo has no access to Apple Calendar.',
+      );
       expect((yield* rowAt('acc-1', 'cal-2', copy!.eventId))?.title).toBe('Dentist');
       expect(dentists(apple)).toHaveLength(0);
       // Access back: refused again, the source is made again this time.

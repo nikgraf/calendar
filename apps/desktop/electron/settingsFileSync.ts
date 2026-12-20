@@ -3,6 +3,7 @@ import type { SettingsFileStatus } from '../hostRpcs.ts';
 import { createHash } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import {
+  errorMessage,
   failureText,
   formatSettingsDocument,
   mergeSettingsDocument,
@@ -205,9 +206,9 @@ export const makeSettingsFileSync = <Services>(
       }).pipe(
         Effect.catchCause((cause) =>
           Effect.sync(() => {
-            const error = failureText(Cause.squash(cause));
-            log('settings file import failed', { error });
-            update({ exists: true }, error);
+            const error = Cause.squash(cause);
+            log('settings file import failed', { error: failureText(error) });
+            update({ exists: true }, errorMessage(error));
           }),
         ),
       );

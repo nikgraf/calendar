@@ -99,7 +99,12 @@ export function EventEditorForm({ model }: { model: ReturnType<typeof useEventEd
         </p>
       ) : null}
       {error ? (
-        <p className="select-text rounded-control bg-fill p-2 text-sm text-danger">{error}</p>
+        <p
+          className="select-text rounded-control bg-fill p-2 text-sm text-danger"
+          data-testid="form-error"
+        >
+          {error}
+        </p>
       ) : null}
       {isRecurring ? (
         <SegmentedControl

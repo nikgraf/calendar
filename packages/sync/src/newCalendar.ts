@@ -1,5 +1,10 @@
 import { AppleCalendarClient } from '@calendar/apple-calendar';
-import { type Account, APPLE_CALENDAR_ACCOUNT_ID, APPLE_DEFAULT_SOURCE } from '@calendar/core';
+import {
+  type Account,
+  APPLE_CALENDAR_ACCOUNT_ID,
+  APPLE_DEFAULT_SOURCE,
+  errorMessage,
+} from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
 import { GoogleCalendarClient, grantsCalendarCreation, TokenStore } from '@calendar/google';
 import { Effect, Schema } from 'effect';
@@ -117,12 +122,6 @@ export const createCalendar = (
       (error): error is Exclude<typeof error, NewCalendarError> =>
         !Schema.is(NewCalendarError)(error),
       (error) =>
-        Effect.fail(
-          NewCalendarError.make({
-            message:
-              'message' in error && typeof error.message === 'string' ? error.message : error._tag,
-            reason: 'failed',
-          }),
-        ),
+        Effect.fail(NewCalendarError.make({ message: errorMessage(error), reason: 'failed' })),
     ),
   );

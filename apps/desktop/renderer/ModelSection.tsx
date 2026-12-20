@@ -1,4 +1,4 @@
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/app-state';
 import { useEffect, useRef, useState } from 'react';
 import type { EndpointProbe, ModelProviderKind, ModelProviderView } from './backend.ts';
 import { Button } from './ui/Button.tsx';
@@ -99,7 +99,7 @@ export function ModelSection() {
   const chooseKind = (kind: ModelProviderKind) => {
     setError(null);
     void window.calendarBridge.modelProviderSet({ kind }).catch((error: unknown) => {
-      setError(failureText(error));
+      setError(errorMessage(error));
     });
   };
 
@@ -120,7 +120,7 @@ export function ModelSection() {
         kind: asked.kind,
       });
     } catch (error) {
-      result = { error: failureText(error), models: [], reachable: false };
+      result = { error: errorMessage(error), models: [], reachable: false };
     }
     if (mine !== probeId.current) {
       return;
@@ -143,7 +143,7 @@ export function ModelSection() {
       });
       setSaved(true);
     } catch (error) {
-      setError(failureText(error));
+      setError(errorMessage(error));
     }
   };
 

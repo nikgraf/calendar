@@ -32,9 +32,7 @@ describe('makeContactsClient', () => {
     expect(result._tag).toBe('Failure');
     if (result._tag === 'Failure') {
       expect(result.failure._tag).toBe('ContactsRequestError');
-      expect(result.failure._tag === 'ContactsRequestError' && result.failure.message).toBe(
-        'fetchFailed: boom',
-      );
+      expect(result.failure._tag === 'ContactsRequestError' && result.failure.message).toBe('boom');
     }
   });
 

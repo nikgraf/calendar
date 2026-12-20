@@ -104,9 +104,7 @@ const setup = () => {
         state.appleDenied
           ? Effect.fail(AppleCalendarAccessError.make({ authorization: 'denied' }))
           : state.appleFailing
-            ? Effect.fail(
-                AppleCalendarRequestError.make({ message: 'timed out', method: 'events' }),
-              )
+            ? Effect.fail(AppleCalendarRequestError.make({ answer: 'timed out', method: 'events' }))
             : Effect.succeed([]),
     } as unknown as AppleCalendarEvents['Service']),
     Layer.succeed(ContactRepo, {

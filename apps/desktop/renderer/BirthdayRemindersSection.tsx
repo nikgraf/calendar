@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   useBackendMutations,
   useBirthdayReminderOverrides,
   useBirthdayReminderSettings,
@@ -6,7 +7,6 @@ import {
   useSettingsEditor,
 } from '@calendar/app-state';
 import {
-  failureText,
   birthdayRemindersSummary,
   type BirthdayReminderSettings,
   DEVICE_ONLY_SETTING_COPY,
@@ -46,7 +46,7 @@ export function BirthdayRemindersSection() {
             : 'Notifications are off — allow Solunivo in System Settings › Notifications.',
         );
       },
-      (error: unknown) => setNotice(error instanceof Error ? error.message : failureText(error)),
+      (error: unknown) => setNotice(errorMessage(error)),
     );
   return (
     <section className="rounded-popover bg-surface-subtle p-4">
@@ -90,8 +90,7 @@ export function BirthdayRemindersSection() {
                   aria-label={`Reset reminders for ${override.displayName}`}
                   onClick={() =>
                     void setBirthdayReminderOverride({ ...override, reminders: null }).catch(
-                      (error: unknown) =>
-                        setNotice(error instanceof Error ? error.message : failureText(error)),
+                      (error: unknown) => setNotice(errorMessage(error)),
                     )
                   }
                   size="xs"

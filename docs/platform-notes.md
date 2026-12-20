@@ -84,7 +84,7 @@ app can read the mode, not set it.
 ### Startup and credentials
 
 - Chain `app.whenReady()` rather than awaiting it at module level. Keep the Swift helper's main thread in `RunLoop.main.run()` for EventKit notifications. Read standard input off that thread.
-- For `TokenRefreshError: invalid_client`, or a sign-in Google "didn't accept (invalid_client)", check the [desktop OAuth client](../README.md#set-up-google-sign-in) before asking the user to reconnect.
+- For a sign-in Google "didn't renew" or "didn't accept (invalid_client)", check the [desktop OAuth client](../README.md#set-up-google-sign-in) before asking the user to reconnect.
 - If token access hangs, look for a Keychain prompt. Only the user should answer it. `safeStorage` needs a ready app and access to the key. A test's `--use-mock-keychain` key changes at each launch.
 - Handle wake and unlock via `powerMonitor`. A timer can run late after sleep. In tests, advancing system time alone does not advance `performance.now()`.
 
@@ -113,7 +113,7 @@ A signed macOS 27 probe confirmed these rules for [the updater](../apps/desktop/
 - For “Unknown plugin: effecttsgo” or an unknown Effect rule, check the root `prepare` script. `pnpm install` patches both Oxlint and tsrs. Upgrade Vite+ and `@effect/tsgo` together.
 - [effectLanguageService.test.ts](../scripts/effectLanguageService.test.ts) prints the matching plugin blocks for `tsconfig.base.json` and `apps/ios/tsconfig.json`. For a justified exception use `// @effect-diagnostics-next-line <rule>:off -- <reason>`. An Oxlint disable does not reach the editor.
 - Read mutable state inside `Effect.sync` or `Effect.suspend`, not when constructing a fake. Keep Node-specific code out of `packages/ai`.
-- `no-base-to-string` also flags `String()` and `${}` of an `unknown` outside tests. Type a `.catch` callback's error `: unknown` (`use-unknown-in-catch-callback-variable`), since an `any` slips past it. Give a caught failure to `failureText`. Keep `error.message` where a message shows it without the "Error: " prefix. Narrow any other value (a JSON field, a `_tag`) with `typeof`. `scripts/` narrows too: CI checks it out alone, without core.
+- `no-base-to-string` also flags `String()` and `${}` of an `unknown` outside tests. Type a `.catch` callback's error `: unknown` (`use-unknown-in-catch-callback-variable`), since an `any` slips past it. Give a caught failure to `failureText` for a log and to `errorMessage` for a person, which leaves out the error's name. Lint keeps `failureText` out of the screens and `app-state`. A tagged error a person can meet needs a `message` in plain words, or it reads "Something went wrong."; add it to `packages/sync/src/failureWords.test.ts`. Narrow any other value (a JSON field, a `_tag`) with `typeof`. `scripts/` narrows too: CI checks it out alone, without core.
 - React checks reject reading or writing refs during render. Use `useLatest` for callbacks, `useEffectEvent` for non-triggering reads and a store for clocks.
 - Knip may miss environment-specific test globs or dynamic member access; it reads `vp pack` entries from `vite.config.ts` itself, and a redundant entry fails `pnpm knip`. Confirm a real caller before adding a documented exception in `knip.config.ts`.
 

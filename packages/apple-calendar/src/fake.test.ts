@@ -220,7 +220,7 @@ describe('fake EventKit spans', () => {
     // The series id no longer names either slot …
     for (const slot of [near, far]) {
       expect(await run(Effect.flip(moveTo('ek-series', slot, 1)))).toMatchObject({
-        message: `notFound: occurrence ek-series@${slot}`,
+        answer: `notFound: occurrence ek-series@${slot}`,
       });
     }
     // … the occurrence's own id with its slot finds the one 30 days off, not the one 40 days off,
@@ -228,7 +228,7 @@ describe('fake EventKit spans', () => {
     const farRef = { id: own(far), originalStartUtc: far };
     const notFound = {
       _tag: 'AppleCalendarRequestError',
-      message: `notFound: occurrence ${own(far)}@${far}`,
+      answer: `notFound: occurrence ${own(far)}@${far}`,
     };
     for (const span of ['thisEvent', 'futureEvents'] as const) {
       expect(await run(Effect.flip(bridge.delete({ ref: farRef, span })))).toMatchObject(notFound);

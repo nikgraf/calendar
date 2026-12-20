@@ -1,4 +1,9 @@
-import { type BridgeTransport, invokeAndDecode, changesFromSubscription } from '@calendar/core';
+import {
+  bridgeAnswerText,
+  type BridgeTransport,
+  invokeAndDecode,
+  changesFromSubscription,
+} from '@calendar/core';
 import { Context, Effect, Schema, Stream } from 'effect';
 import {
   BirthdaysResult,
@@ -18,7 +23,10 @@ export class ContactsAccessError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()('ContactsAccessError', {
   authorization: ContactsAuthorization,
-}) {}
+}) {
+  override readonly message =
+    'Solunivo has no access to Contacts. Allow it under Privacy & Security in the system settings.';
+}
 
 /** No native Contacts bridge on this build/platform (helper missing, module absent). */
 export class ContactsUnavailableError extends Schema.TaggedError<
@@ -102,7 +110,7 @@ export const makeContactsClient = (
         if (message.includes('helper unavailable')) {
           return ContactsUnavailableError.make({ message });
         }
-        return ContactsRequestError.make({ message, method });
+        return ContactsRequestError.make({ message: bridgeAnswerText(message), method });
       },
       (message) => ContactsRequestError.make({ message, method }),
     );

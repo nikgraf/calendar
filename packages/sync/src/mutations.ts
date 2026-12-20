@@ -17,6 +17,7 @@ import {
   EventRecord,
   EventReminders,
   eventToTaskLoss,
+  errorMessage,
   failureText,
   googleInstanceId,
   isCalendarWritable,
@@ -2314,7 +2315,7 @@ const make: Effect.Effect<
               refused,
             }): Effect.Effect<void, ConfirmSourceLossError | SourceNotRestoredError> =>
               refused.length > 0
-                ? Effect.fail(SourceNotRestoredError.make({ message: refused.join('; ') }))
+                ? Effect.fail(SourceNotRestoredError.make({ message: refused.join(' ') }))
                 : gone.length > 0
                   ? Effect.fail(
                       ConfirmSourceLossError.make({
@@ -3081,8 +3082,8 @@ const make: Effect.Effect<
       if (
         source.kind === 'appleEvent'
           ? Schema.is(AppleCalendarRequestError)(error) &&
-            error.message.startsWith('notFound: calendar ')
-          : Schema.is(RemindersRequestError)(error) && error.message.startsWith('notFound: list ')
+            error.answer.startsWith('notFound: calendar ')
+          : Schema.is(RemindersRequestError)(error) && error.answer.startsWith('notFound: list ')
       ) {
         return SourceGoneError.make({
           container: source.kind === 'appleEvent' ? 'calendar' : 'list',
@@ -3090,7 +3091,7 @@ const make: Effect.Effect<
         });
       }
       return SourceNotRestoredError.make({
-        message: `${source.kind === 'appleEvent' ? 'Apple Calendar' : 'Reminders'} did not take “${title}” back (${failureText(Cause.squash(cause))}), so its copy stays queued`,
+        message: `${source.kind === 'appleEvent' ? 'Apple Calendar' : 'Reminders'} did not take “${title}” back, so its copy stays queued. ${errorMessage(Cause.squash(cause))}`,
       });
     };
     if (source.kind === 'appleEvent') {

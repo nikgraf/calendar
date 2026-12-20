@@ -208,6 +208,44 @@ describe('TokenManager', () => {
     }).pipe(Effect.provide(managerLayer([{ body: { error: 'invalid_grant' }, status: 400 }]))),
   );
 
+  describe('a refresh that fails says why in plain words, with the detail for the log', () => {
+    const refused = Effect.gen(function* () {
+      const store = yield* TokenStore;
+      const manager = yield* TokenManager;
+      yield* store.set('acc-1', storedTokens(-120_000));
+      const error = yield* manager.getAccessToken('acc-1').pipe(Effect.flip);
+      const detail = error._tag === 'TokenRefreshError' ? error.cause : undefined;
+      return { detail, message: error.message };
+    });
+
+    it.effect('no connection', () =>
+      Effect.gen(function* () {
+        expect(yield* refused).toEqual({
+          detail: 'token endpoint unreachable',
+          message: "Solunivo couldn't reach Google.",
+        });
+      }).pipe(Effect.provide(managerLayer([], [], Effect.die(new Error('offline'))))),
+    );
+
+    it.effect("Google's refusal, with its code", () =>
+      Effect.gen(function* () {
+        expect(yield* refused).toEqual({
+          detail: 'invalid_client',
+          message: "Google didn't renew the sign-in (invalid_client).",
+        });
+      }).pipe(Effect.provide(managerLayer([{ body: { error: 'invalid_client' }, status: 401 }]))),
+    );
+
+    it.effect('an answer without a token', () =>
+      Effect.gen(function* () {
+        expect(yield* refused).toEqual({
+          detail: 'unexpected token endpoint payload',
+          message: "Google's answer was incomplete.",
+        });
+      }).pipe(Effect.provide(managerLayer([{ body: {} }]))),
+    );
+  });
+
   it.effect('a refresh in flight when the tokens are removed does not restore them', () =>
     Effect.gen(function* () {
       const requested = yield* Deferred.make<void>();

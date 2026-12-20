@@ -191,7 +191,7 @@ export const makeAppleCalendarBridge = (
           // the account the user just connected.
           if (status === 'notDetermined' && answered === 'fullAccess') {
             return AppleCalendarRequestError.make({
-              message: `${message} (the system has not recorded the granted access yet)`,
+              answer: `${message} (the system has not recorded the granted access yet)`,
               method,
             });
           }
@@ -202,9 +202,9 @@ export const makeAppleCalendarBridge = (
         if (message.includes('helper unavailable')) {
           return AppleCalendarUnavailableError.make({ message });
         }
-        return AppleCalendarRequestError.make({ message, method });
+        return AppleCalendarRequestError.make({ answer: message, method });
       },
-      (message) => AppleCalendarRequestError.make({ message, method }),
+      (message) => AppleCalendarRequestError.make({ answer: message, method }),
     );
 
   return {

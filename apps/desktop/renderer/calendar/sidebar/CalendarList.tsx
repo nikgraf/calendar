@@ -1,9 +1,13 @@
-import { useBackendMutations, useGuardedMutations, useTaskLists } from '@calendar/app-state';
+import {
+  errorMessage,
+  useBackendMutations,
+  useGuardedMutations,
+  useTaskLists,
+} from '@calendar/app-state';
 import {
   type Account,
   type CalendarInfo,
   contrastingTextColor,
-  failureText,
   isAppleCalendarAccount,
   isAppleRemindersAccount,
   type TaskListInfo,
@@ -52,7 +56,7 @@ export function CalendarList({
         );
       }
     } catch (error) {
-      setConnectNote(failureText(error));
+      setConnectNote(errorMessage(error));
     }
   };
 

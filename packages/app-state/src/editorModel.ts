@@ -1,5 +1,4 @@
 import {
-  failureText,
   appendLink,
   byDayError,
   repeatUntilError,
@@ -56,6 +55,7 @@ import {
   type Temporal,
 } from '@calendar/core';
 import { useCallback, useRef, useState } from 'react';
+import { errorMessage } from './action.ts';
 import { deleteQuestion, deleteScope } from './deleteQuestion.ts';
 import { keptAsSaid, latestWord, locationToLookUp } from './editorLocation.ts';
 import {
@@ -1375,7 +1375,7 @@ export const useEventEditorModel = ({
       onSaved?.(created);
       await onClose();
     } catch (error) {
-      setError(failureText(error));
+      setError(errorMessage(error));
     }
   };
 
@@ -1395,7 +1395,7 @@ export const useEventEditorModel = ({
         response,
       });
     } catch (error) {
-      setError(failureText(error));
+      setError(errorMessage(error));
     }
   };
 
@@ -1431,7 +1431,7 @@ export const useEventEditorModel = ({
       }
       await onClose();
     } catch (error) {
-      setError(failureText(error));
+      setError(errorMessage(error));
     }
   };
 

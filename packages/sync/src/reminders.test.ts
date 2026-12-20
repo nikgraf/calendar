@@ -459,7 +459,7 @@ describe('reminder mutations', () => {
           title: 'Bad rule',
         }),
       );
-      expect(String(failure)).toContain('badRequest');
+      expect(failure.message).toBe('A weekly rule repeats on plain weekdays, without an ordinal.');
       expect([...fake.state.reminders.values()].some((r) => r.title === 'Bad rule')).toBe(false);
     }).pipe(Effect.provide(testLayer(fake)));
   });

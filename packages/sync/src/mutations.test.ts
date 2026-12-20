@@ -701,7 +701,7 @@ describe('EventMutations', () => {
         const { op } = yield* parkEdit;
         expect(op.conflictAt).toBeUndefined();
         expect(op.attempts).toBe(1);
-        expect(op.lastError).toContain('ApiUnavailableError');
+        expect(op.lastError).toBe("Solunivo couldn't reach Google.");
       }).pipe(Effect.provide(mutationsLayer(conflictingGoogle(server, sent))));
     });
 
@@ -1037,7 +1037,7 @@ describe('EventMutations', () => {
 
       const [op] = yield* (yield* PendingOpRepo).listAll;
       expect(op?.attempts).toBe(1);
-      expect(op?.lastError).toContain('connection reset');
+      expect(op?.lastError).toBe("Solunivo couldn't reach Google.");
     }).pipe(Effect.provide(mutationsLayer(client)));
   });
 
