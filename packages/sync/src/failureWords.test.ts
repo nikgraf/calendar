@@ -53,7 +53,7 @@ describe('what a refused change says', () => {
       'An all-day repeating event moves one occurrence at a time: choose “This event”.',
     ],
     [NotAttendeeError.make(ids), "You aren't on this event's guest list."],
-    [NotOrganizerError.make(ids), 'Only the organizer can move this event.'],
+    [NotOrganizerError.make(ids), 'Only the organizer can move or convert this event.'],
     [InvalidColorError.make({ colorHex: '#nope' }), "This color can't be used."],
     [TaskNotFoundError.make({ taskId: 'task-1' }), 'This to-do can no longer be found.'],
     [TaskListNotFoundError.make({ taskListId: 'list-1' }), 'This list can no longer be found.'],

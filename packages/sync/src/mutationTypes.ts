@@ -262,12 +262,12 @@ export type TaskProviderError = RemindersError | UnsupportedForProviderError;
 /** Failures only an Apple Calendar (EventKit) event write can produce. */
 export type EventProviderError = AppleCalendarError | UnsupportedForProviderError;
 
-/** Moving needs the organizer: an invitation cannot be re-homed by a guest. */
+/** Moving or converting needs the organizer: an invitation cannot be re-homed by a guest. */
 export class NotOrganizerError extends Schema.TaggedError<
   NotOrganizerError,
   { readonly brand: unique symbol }
 >()('NotOrganizerError', { eventId: Schema.String }) {
-  override readonly message = 'Only the organizer can move this event.';
+  override readonly message = 'Only the organizer can move or convert this event.';
 }
 
 /**

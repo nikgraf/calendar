@@ -499,12 +499,12 @@ export default defineConfig({
             {
               paths: [
                 ...migratorImports,
-                {
+                ...['@calendar/core', '@calendar/core/failureText'].map((name) => ({
                   importNames: ['failureText'],
                   message:
                     "Show a failure with errorMessage (@calendar/app-state): failureText puts the error's name in front.",
-                  name: '@calendar/core',
-                },
+                  name,
+                })),
               ],
             },
           ],

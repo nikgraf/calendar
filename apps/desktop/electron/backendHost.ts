@@ -1,7 +1,7 @@
 import { DesktopRpcs, HostRpcs, type HostHandlers } from '../hostRpcs.ts';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { type AddAccountParams, type BackendHandlers, Temporal } from '@calendar/core';
+import { type AddAccountParams, type BackendHandlers, failureText, Temporal } from '@calendar/core';
 import { forwardingReactivity, makeInvalidationBus, reposLayer, runMigrations } from '@calendar/db';
 import {
   GoogleCalendarClient,
@@ -193,7 +193,8 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
     }),
   );
   ready.catch((error: unknown) => {
-    console.error('[backend] bootstrap failed:', error);
+    // As text too: the log file writes an Error as `{}`, and the dialog shows only its message.
+    console.error('[backend] bootstrap failed:', failureText(error), error);
   });
 
   // The steady-state poll misses the moments staleness is most visible:
