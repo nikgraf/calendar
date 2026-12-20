@@ -244,6 +244,14 @@ These choices still shape Solunivo. For how they work, see the
 - **No likeness score over the user's own places** (2026-12-04, #412).
   Fuzzy matching past locations improved only one of 104 recordings with
   Parakeet. We set a minimum of five improvements before the experiment.
+- **Events are placed by the time since their day began** (2026-12-20, #500).
+  Asking the zone for every event's start and end was most of what a key in a
+  new event's title cost in a crowded week. A 24-hour day keeps one offset, so
+  subtracting gives the same minute. Only a day the clocks change asks the
+  zone. Rejected: caching the boxes in the week view, which leaves the costly
+  step in every other render, and a component per day column on Mac, which
+  hardly helped because the draft changes every column's input with each key.
+  Open: not measured on an iPhone.
 
 ## People, tasks and Apple accounts
 
