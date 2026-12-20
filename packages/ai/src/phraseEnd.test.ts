@@ -5,7 +5,6 @@ import {
   listenForPhrase,
   PHRASE_CHECK_MS,
   PHRASE_END_DEFAULTS,
-  type PhraseEvent,
   phraseLine,
   type WordsSource,
 } from './phraseEnd.ts';
@@ -17,12 +16,10 @@ const CHECK_MS = 50;
 /** Plays a recording into the ear; where it ended, and what it showed then. */
 const replay = (recording: Recording, hear: (source: WordsSource) => boolean = () => true) => {
   const ear = createPhraseEnd();
-  const events: Array<{ readonly at: number; readonly event: PhraseEvent }> = [];
   const said: Record<WordsSource, string> = { accurate: '', quick: '' };
   const first = recording.words[0]?.[0] ?? 0;
   const last = recording.words.at(-1)?.[0] ?? 0;
   let next = 0;
-  let shown = '';
   for (let at = first; at <= last + 5000; at += CHECK_MS) {
     while (next < recording.words.length && (recording.words[next]?.[0] ?? 0) <= at) {
       const [ms, source, text] = recording.words[next] ?? [0, 'quick', ''];
@@ -30,20 +27,14 @@ const replay = (recording: Recording, hear: (source: WordsSource) => boolean = (
       if (!hear(source)) {
         continue;
       }
-      const event = ear.words(source, text, ms);
+      ear.words(source, text, ms);
       said[source] = text;
-      if (event) {
-        events.push({ at: ms, event });
-      }
     }
-    const event = ear.check(at);
-    if (event) {
-      events.push({ at, event });
-      shown = phraseLine(said);
-      break;
+    if (ear.check(at)) {
+      return { end: at, shown: phraseLine(said) };
     }
   }
-  return { end: events.find((entry) => entry.event === 'end')?.at, events, shown };
+  return { end: undefined, shown: '' };
 };
 
 const named = (name: string): Recording => {
@@ -58,8 +49,7 @@ describe('createPhraseEnd on recorded phrases', () => {
   it.each(RECORDINGS.map((recording) => [recording.name, recording] as const))(
     'ends %s after its last word, never before',
     (_name, recording) => {
-      const { end, events } = replay(recording);
-      expect(events.map((entry) => entry.event)).toEqual(['start', 'end']);
+      const { end } = replay(recording);
       const [, spokenUntil] = recording.speech;
       expect(end).toBeGreaterThan(spokenUntil);
       expect(end).toBeLessThan(spokenUntil + 2600);
@@ -93,16 +83,10 @@ describe('createPhraseEnd on recorded phrases', () => {
 describe('createPhraseEnd', () => {
   const { accuratePauseMs, quickPauseMs } = PHRASE_END_DEFAULTS;
 
-  it('starts at the first word, once', () => {
-    const ear = createPhraseEnd();
-    expect(ear.words('quick', '', 0)).toBeUndefined();
-    expect(ear.words('quick', ' . ', 10)).toBeUndefined();
-    expect(ear.words('accurate', 'Lunch', 20)).toBe('start');
-    expect(ear.words('quick', 'Lunch with', 30)).toBeUndefined();
-  });
-
   it('never ends before a word was heard', () => {
     const ear = createPhraseEnd();
+    ear.words('quick', '', 0);
+    ear.words('quick', ' . ', 10);
     expect(ear.check(60_000)).toBeUndefined();
   });
 
@@ -120,7 +104,7 @@ describe('createPhraseEnd', () => {
     ear.words('quick', 'Lunch', 0);
     expect(ear.check(quickPauseMs)).toBe('end');
     expect(ear.check(quickPauseMs + 50)).toBeUndefined();
-    expect(ear.words('quick', 'Lunch with', quickPauseMs + 100)).toBeUndefined();
+    ear.words('quick', 'Lunch with', quickPauseMs + 100);
     expect(ear.check(10 * quickPauseMs)).toBeUndefined();
   });
 

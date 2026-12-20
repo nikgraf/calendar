@@ -1,6 +1,3 @@
-/** What the ear heard: the phrase began, or it ended. */
-export type PhraseEvent = 'end' | 'start';
-
 /**
  * The two recognisers that listen side by side. `quick` writes a word
  * a fraction of a second after it is said but mishears more in noise;
@@ -50,10 +47,9 @@ export interface PhraseEnd {
   readonly listensWith: (sources: ReadonlyArray<WordsSource>) => void;
   /**
    * A recogniser's words so far (everything it has written for this
-   * phrase, not just the newest part), at `atMs`. 'start' once, at the
-   * first word either recogniser writes.
+   * phrase, not just the newest part), at `atMs`.
    */
-  readonly words: (source: WordsSource, text: string, atMs: number) => 'start' | undefined;
+  readonly words: (source: WordsSource, text: string, atMs: number) => void;
 }
 
 /** A change of punctuation or case is not a new word. */
@@ -99,29 +95,19 @@ export const createPhraseEnd = (overrides: Partial<PhraseEndOptions> = {}): Phra
   const options = { ...PHRASE_END_DEFAULTS, ...overrides };
   const heardBy: Partial<Record<WordsSource, Heard>> = {};
   let quickListens = true;
-  let started = false;
   let ended = false;
 
   const words = (source: WordsSource, text: string, atMs: number) => {
     const list = wordsOf(text);
     const key = list.join(' ');
-    const before = heardBy[source];
-    if (ended || !key) {
-      return undefined;
-    }
-    // Same words, new punctuation: they did not move.
-    if (key !== before?.key) {
+    // The same words with new punctuation did not move.
+    if (!ended && key && key !== heardBy[source]?.key) {
       heardBy[source] = { at: atMs, count: list.length, key };
     }
-    if (started) {
-      return undefined;
-    }
-    started = true;
-    return 'start';
   };
 
   const check = (atMs: number) => {
-    if (ended || !started) {
+    if (ended) {
       return undefined;
     }
     const { accurate, quick } = heardBy;
