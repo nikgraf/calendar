@@ -116,7 +116,7 @@ export const startSettingsFile = (host: BackendHost) => {
   app.on('browser-window-focus', () => {
     void sync
       .checkNow()
-      .catch((error) => console.warn('[settings-file] check failed', failureText(error)));
+      .catch((error: unknown) => console.warn('[settings-file] check failed', failureText(error)));
   });
   app.on('will-quit', () => sync.stop());
   return handlers;

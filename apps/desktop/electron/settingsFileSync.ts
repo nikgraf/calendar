@@ -279,7 +279,9 @@ export const makeSettingsFileSync = <Services>(
     );
 
   const background = (task: Promise<void>) => {
-    void task.catch((error) => log('settings file sync failed', { error: failureText(error) }));
+    void task.catch((error: unknown) =>
+      log('settings file sync failed', { error: failureText(error) }),
+    );
   };
 
   const onWatchEvent = (expected: string) => (file: string | null) => {

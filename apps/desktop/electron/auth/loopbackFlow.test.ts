@@ -10,11 +10,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 // The system browser is the test: it reads the auth URL Google would get.
 const opened: Array<string> = [];
+/** What opening it fails with, when a test sets it. */
+let refusal: { readonly reason: unknown } | undefined;
 vi.mock('electron', () => ({
   shell: {
     openExternal: (url: string) => {
       opened.push(url);
-      return Promise.resolve();
+      return refusal === undefined ? Promise.resolve() : Promise.reject(refusal.reason);
     },
   },
 }));
@@ -59,6 +61,7 @@ const start = async (
 };
 
 afterEach(() => {
+  refusal = undefined;
   cancelGoogleSignIn();
 });
 
@@ -99,6 +102,18 @@ describe('runGoogleSignIn', () => {
     cancelGoogleSignIn();
     const exit = await flow.outcome;
     expect(Exit.isFailure(exit) && JSON.stringify(exit.cause)).toContain('SignInCancelledError');
+  });
+
+  it('ends with what went wrong when the browser does not open, an Error or not', async () => {
+    refusal = { reason: { code: 'no-browser' } };
+    const object = await (await start()).outcome;
+    expect(Exit.isFailure(object) && JSON.stringify(object.cause)).toContain('no-browser');
+
+    refusal = { reason: new Error('no application knows how to open it') };
+    const error = await (await start()).outcome;
+    expect(Exit.isFailure(error) && JSON.stringify(error.cause)).toContain(
+      'Error: no application knows how to open it',
+    );
   });
 
   it('Cancel still works while the code exchange is pending', async () => {

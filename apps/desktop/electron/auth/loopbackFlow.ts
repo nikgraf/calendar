@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { SignInCancelledError } from '@calendar/core';
+import { failureText, SignInCancelledError } from '@calendar/core';
 import {
   generatePkcePair,
   generateStateToken,
@@ -158,7 +158,9 @@ export const runGoogleSignIn = (
           }).toString();
           void shell
             .openExternal(authUrl.toString())
-            .catch((error) => finish(Effect.fail(AuthFlowError.make({ reason: String(error) }))));
+            .catch((error: unknown) =>
+              finish(Effect.fail(AuthFlowError.make({ reason: failureText(error) }))),
+            );
         });
         return { cancel, server };
       }),
