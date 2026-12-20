@@ -1,6 +1,11 @@
-import { Account, type TokenSet } from '@calendar/core';
+import { Account, BackendError, type TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
-import { grantsContacts, TASKS_SCOPE, TokenManager } from '@calendar/google';
+import {
+  grantsContacts,
+  type SignInFailedError,
+  TASKS_SCOPE,
+  TokenManager,
+} from '@calendar/google';
 import { Clock, Effect } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SyncEngine } from './engine.ts';
@@ -14,6 +19,16 @@ export interface SignInResult {
   };
   readonly tokens: TokenSet;
 }
+
+/**
+ * A failed sign-in, as both apps' `addAccount` passes it on: to the user
+ * in its own words (the RPC boundary would put the error's name in front
+ * of them), with what happened in the log.
+ */
+export const sayWhySignInFailed = (error: SignInFailedError): Effect.Effect<never, BackendError> =>
+  Effect.logWarning('google sign-in failed', { detail: error.detail }).pipe(
+    Effect.andThen(Effect.fail(BackendError.make({ message: error.message, tag: error._tag }))),
+  );
 
 /**
  * The platform-independent tail of "Add Google Account": find an existing

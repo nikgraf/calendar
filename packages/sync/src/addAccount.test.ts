@@ -1,12 +1,12 @@
-import { TokenSet } from '@calendar/core';
+import { BackendError, mapToBackendError, TokenSet } from '@calendar/core';
 import { AccountRepo, reposLayer, runMigrations } from '@calendar/db';
-import { TokenManager } from '@calendar/google';
+import { signInFailed, TokenManager } from '@calendar/google';
 import { SqliteClient } from '@effect/sql-sqlite-node';
 import { expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { layer as reactivityLayer } from 'effect/reactivity/Reactivity';
 import { describe } from 'vite-plus/test';
-import { finishAddAccount } from './addAccount.ts';
+import { finishAddAccount, sayWhySignInFailed } from './addAccount.ts';
 import { SyncEngine } from './engine.ts';
 
 const signIn = (email: string) => ({
@@ -52,5 +52,24 @@ describe('finishAddAccount', () => {
         expect(stored).toEqual([added.id, added.id]);
       }).pipe(Effect.provide(layer));
     },
+  );
+});
+
+describe('sayWhySignInFailed', () => {
+  it.effect('passes the words on without the name of the error', () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.fail(signInFailed('timeout', 'no answer within 5 min')).pipe(
+        Effect.catchTag('SignInFailedError', sayWhySignInFailed),
+        // What both apps' rpc boundary does to any failure.
+        mapToBackendError,
+        Effect.flip,
+      );
+      expect(error).toEqual(
+        BackendError.make({
+          message: 'The sign-in took too long. Try again.',
+          tag: 'SignInFailedError',
+        }),
+      );
+    }),
   );
 });

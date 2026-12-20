@@ -8,10 +8,10 @@ import {
   GuestNotifications,
   type TokenStore,
 } from '@calendar/google';
-import type { SignInResult } from '@calendar/sync';
 import {
-  fixtureSignIn,
+  type FixtureSignIn,
   googleFixtureLayer,
+  makeFixtureSignIn,
   seedFixtureAccounts,
 } from '@calendar/sync/testing/googleFixture';
 import {
@@ -38,7 +38,11 @@ const GoogleFixtureFile = Schema.Struct({
   events: Schema.optional(Schema.Record(Schema.String, Schema.Array(GcalEvent))),
   people: Schema.optional(Schema.Array(GcalPerson)),
   signIn: Schema.optional(
-    Schema.Struct({ displayName: Schema.optional(Schema.String), email: Schema.String }),
+    Schema.Struct({
+      displayName: Schema.optional(Schema.String),
+      email: Schema.String,
+      failsFirst: Schema.optional(Schema.Boolean),
+    }),
   ),
   taskLists: Schema.optional(Schema.Array(GcalTaskList)),
   tasks: Schema.optional(Schema.Record(Schema.String, Schema.Array(GcalTask))),
@@ -109,9 +113,6 @@ export const seedDesktopGoogleAccounts = googleFixture
  * instead of opening the browser (the setup e2e spec); undefined
  * otherwise, and the real loopback flow runs.
  */
-export const desktopFixtureSignIn:
-  | ((options: {
-      readonly loginHint?: string | undefined;
-      readonly tasks?: boolean | undefined;
-    }) => SignInResult)
-  | undefined = googleFixture ? (options) => fixtureSignIn(googleFixture, options) : undefined;
+export const desktopFixtureSignIn: FixtureSignIn | undefined = googleFixture
+  ? makeFixtureSignIn(googleFixture)
+  : undefined;

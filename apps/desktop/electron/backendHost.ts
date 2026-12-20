@@ -1,7 +1,7 @@
 import { DesktopRpcs, HostRpcs, type HostHandlers } from '../hostRpcs.ts';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { type BackendHandlers, Temporal } from '@calendar/core';
+import { type AddAccountParams, type BackendHandlers, Temporal } from '@calendar/core';
 import { forwardingReactivity, makeInvalidationBus, reposLayer, runMigrations } from '@calendar/db';
 import {
   GoogleCalendarClient,
@@ -23,6 +23,7 @@ import {
   makeSyncKicker,
   Mirrors,
   PlatformSettings,
+  sayWhySignInFailed,
   SearchIndex,
   SyncEngine,
   SyncInterval,
@@ -141,17 +142,24 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
         ),
   );
 
+  const signIn = (options: AddAccountParams) =>
+    Effect.gen(function* () {
+      // The fake API (e2e): the fixture's account, no browser.
+      if (desktopFixtureSignIn) {
+        return yield* desktopFixtureSignIn(options);
+      }
+      const config = yield* requireOAuth;
+      return yield* runGoogleSignIn(config.clientId, options);
+    });
+
   const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
     ...commonBackendHandlers,
 
-    addAccount: ({ loginHint, tasks }) =>
+    addAccount: (options) =>
       Effect.gen(function* () {
-        // The fake API (e2e): the fixture's account, no browser.
-        if (desktopFixtureSignIn) {
-          return yield* finishAddAccount(desktopFixtureSignIn({ loginHint, tasks }), randomUUID);
-        }
-        const config = yield* requireOAuth;
-        const result = yield* runGoogleSignIn(config.clientId, { loginHint, tasks });
+        const result = yield* signIn(options).pipe(
+          Effect.catchTag('SignInFailedError', sayWhySignInFailed),
+        );
         return yield* finishAddAccount(result, randomUUID);
       }),
   };

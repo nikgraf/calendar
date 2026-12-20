@@ -2,6 +2,7 @@ import {
   makeDirectBackendClient,
   mapToBackendError,
   Temporal,
+  type AddAccountParams,
   type BackendClient,
   type BackendHandlers,
 } from '@calendar/core';
@@ -28,6 +29,7 @@ import {
   makeSyncKicker,
   Mirrors,
   PlatformSettings,
+  sayWhySignInFailed,
   SearchIndex,
   SyncEngine,
   SyncInterval,
@@ -35,22 +37,27 @@ import {
 import { layer as sqliteLayer } from '@effect/sql-sqlite-react-native/SqliteClient';
 import Constants from 'expo-constants';
 import { AFTER_FIRST_UNLOCK, deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
-import { Duration, Effect, Layer, ManagedRuntime } from 'effect';
+import { Duration, Effect, Layer, ManagedRuntime, Schema } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import {
-  fixtureSignIn,
   googleFixtureLayer,
+  makeFixtureSignIn,
   seedFixtureAccounts,
 } from '@calendar/sync/testing/googleFixture';
 import { liveWireLayer, seedLiveAccount } from '@calendar/sync/testing/liveWire';
 import { googleFixture } from '../e2e/fixtures/google.ts';
-import { OAuthNotConfiguredError, signInWithGoogle } from './googleAuth.ts';
+import { signInWithGoogle } from './googleAuth.ts';
 import { makeKeychainTokenStore } from './tokenStore.ts';
 import { iosNotificationSink } from './notifications.ts';
 import { iosContactsClient, iosContactsLayer } from './contactsClient.ts';
 import { iosAppleCalendarClient, iosAppleCalendarLayer } from './appleCalendarClient.ts';
 import { iosGeoLayer } from './geoClient.ts';
 import { iosRemindersClient, iosRemindersLayer } from './remindersClient.ts';
+
+class OAuthNotConfiguredError extends Schema.TaggedError<
+  OAuthNotConfiguredError,
+  { readonly brand: unique symbol }
+>()('OAuthNotConfiguredError', { message: Schema.String }) {}
 
 export const iosClientId: string | undefined = (
   Constants.expoConfig?.extra as { googleIosClientId?: string } | undefined
@@ -149,28 +156,34 @@ const appLayer = Mirrors.layer.pipe(
 
 const runtime = ManagedRuntime.make(appLayer);
 
+const fixtureSignIn = makeFixtureSignIn(googleFixture);
+
+const signIn = (options: AddAccountParams) =>
+  Effect.gen(function* () {
+    // The fake API (e2e bundles): the fixture's account, no sign-in sheet.
+    if (useGoogleFixture) {
+      return yield* fixtureSignIn(options);
+    }
+    if (!iosClientId) {
+      return yield* OAuthNotConfiguredError.make({
+        message:
+          'Google OAuth is not configured. Set the iOS OAuth client id ' +
+          '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
+          "variant's in apps/ios/app.config.js) and rebuild.",
+      });
+    }
+    const grant = yield* signInWithGoogle(iosClientId, options);
+    return yield* (yield* TokenManager).exchangeCode(grant);
+  });
+
 const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
   ...commonBackendHandlers,
 
-  addAccount: ({ loginHint, tasks }) =>
+  addAccount: (options) =>
     Effect.gen(function* () {
-      // The fake API (e2e bundles): the fixture's account, no sign-in sheet.
-      if (useGoogleFixture) {
-        return yield* finishAddAccount(fixtureSignIn(googleFixture, { loginHint, tasks }), () =>
-          crypto.randomUUID(),
-        );
-      }
-      if (!iosClientId) {
-        return yield* OAuthNotConfiguredError.make({
-          message:
-            'Google OAuth is not configured. Set the iOS OAuth client id ' +
-            '(expo.extra.googleIosClientId in apps/ios/app.json, or the dev ' +
-            "variant's in apps/ios/app.config.js) and rebuild.",
-        });
-      }
-      const tokenManager = yield* TokenManager;
-      const grant = yield* signInWithGoogle(iosClientId, { loginHint, tasks });
-      const result = yield* tokenManager.exchangeCode(grant);
+      const result = yield* signIn(options).pipe(
+        Effect.catchTag('SignInFailedError', sayWhySignInFailed),
+      );
       return yield* finishAddAccount(result, () => crypto.randomUUID());
     }),
 };

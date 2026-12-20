@@ -1,5 +1,5 @@
-import { useBackendMutations } from '@calendar/app-state';
-import { failureText, isSignInCancelled } from '@calendar/core';
+import { errorMessage, useBackendMutations } from '@calendar/app-state';
+import { isSignInCancelled } from '@calendar/core';
 import { Effect } from 'effect';
 import {
   createContext,
@@ -139,9 +139,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         if (provider === 'contacts') {
           setContactsConnectionFailed(true);
         }
-        setError(
-          `Could not connect ${name}: ${error instanceof Error ? error.message : failureText(error)}`,
-        );
+        setError(`Could not connect ${name}: ${errorMessage(error)}`);
       } finally {
         let statuses = await refreshPermissions();
         // iOS records the answer shortly after the prompt closes: a read right
@@ -180,9 +178,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     try {
       await Linking.openSettings();
     } catch (error) {
-      setError(
-        `Could not open Settings: ${error instanceof Error ? error.message : failureText(error)}`,
-      );
+      setError(`Could not open Settings: ${errorMessage(error)}`);
     }
   }, []);
 
@@ -202,7 +198,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         // A dismissed sheet is the user changing their mind, not an error.
         if (!isSignInCancelled(error)) {
-          setError(failureText(error));
+          setError(errorMessage(error));
         }
       } finally {
         busyRef.current = false;

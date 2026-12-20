@@ -6,10 +6,10 @@ import {
   useGuardedMutations,
   usePendingOpsRead,
   useSyncStatus,
+  errorMessage,
 } from '@calendar/app-state';
 import {
   type Account,
-  failureText,
   historyStatusLabel,
   isAppleCalendarAccount,
   isSignInCancelled,
@@ -81,7 +81,7 @@ export function AccountsView() {
     } catch (error) {
       // Cancelled in the browser or here: nothing went wrong.
       if (!isSignInCancelled(error)) {
-        setError(failureText(error));
+        setError(errorMessage(error));
       }
     } finally {
       setBusy(false);
