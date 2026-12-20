@@ -1,11 +1,12 @@
 import { TokenSet } from '@calendar/core';
 import {
+  SignInFailedError,
+  signInRefused,
   TASKS_SCOPE,
   TokenManager,
-  TokenRefreshError,
   type TokenManagerShape,
 } from '@calendar/google';
-import { Effect, Exit, Layer } from 'effect';
+import { Cause, Effect, Exit, Layer, Option, Schema } from 'effect';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 // The system browser is the test: it reads the auth URL Google would get.
@@ -60,6 +61,17 @@ const start = async (
   return { auth, callback, outcome, state: auth.searchParams.get('state')! };
 };
 
+/** What a sign-in failed with: the words for the user, and the log's. */
+const failureOf = (exit: Exit.Exit<unknown, unknown>) => {
+  const error = Exit.isFailure(exit)
+    ? Option.getOrUndefined(Cause.findErrorOption(exit.cause))
+    : undefined;
+  if (!Schema.is(SignInFailedError)(error)) {
+    throw new Error(`not a failed sign-in: ${JSON.stringify(exit)}`);
+  }
+  return { detail: error.detail, message: error.message };
+};
+
 afterEach(() => {
   refusal = undefined;
   cancelGoogleSignIn();
@@ -72,13 +84,13 @@ describe('runGoogleSignIn', () => {
     expect(page).toContain('Signed in');
     expect(Exit.isSuccess(await flow.outcome)).toBe(true);
 
-    const failing = await start(() =>
-      Effect.fail(TokenRefreshError.make({ accountId: '', message: 'invalid_grant' })),
-    );
+    const failing = await start(() => Effect.fail(signInRefused('invalid_grant')));
     const failedPage = await failing.callback({ code: 'the-code', state: failing.state });
     expect(failedPage).not.toContain('Signed in');
     expect(failedPage).toContain('Sign-in failed');
-    expect(Exit.isFailure(await failing.outcome)).toBe(true);
+    expect(failureOf(await failing.outcome).message).toBe(
+      "Google didn't accept the sign-in (invalid_grant). Try again.",
+    );
   });
 
   it('reads a refused consent as cancelled, and a foreign state as a failure', async () => {
@@ -94,7 +106,35 @@ describe('runGoogleSignIn', () => {
     const forged = await start();
     const page = await forged.callback({ code: 'stolen', state: 'not-ours' });
     expect(page).toContain('Sign-in failed');
-    expect(JSON.stringify(await forged.outcome)).toContain('state mismatch');
+    expect(failureOf(await forged.outcome)).toEqual({
+      detail: 'state mismatch — possible CSRF',
+      message: "Google's answer belongs to another sign-in. Try again.",
+    });
+  });
+
+  it("says what Google's page answered when it is no code", async () => {
+    const refused = await start();
+    await refused.callback({ error: 'server_error', state: refused.state });
+    expect(failureOf(await refused.outcome).message).toBe(
+      "Google didn't accept the sign-in (server_error). Try again.",
+    );
+
+    const empty = await start();
+    await empty.callback({ state: empty.state });
+    expect(failureOf(await empty.outcome).message).toBe(
+      "Google's answer was incomplete. Try again.",
+    );
+  });
+
+  it('gives up after five minutes and says so', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const flow = await start();
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+      expect(failureOf(await flow.outcome).message).toBe('The sign-in took too long. Try again.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ends as cancelled on Cancel, without waiting for the browser', async () => {
@@ -104,14 +144,16 @@ describe('runGoogleSignIn', () => {
     expect(Exit.isFailure(exit) && JSON.stringify(exit.cause)).toContain('SignInCancelledError');
   });
 
-  it('ends with what went wrong when the browser does not open, an Error or not', async () => {
+  it('points at the default browser when none opens, and logs why, an Error or not', async () => {
     refusal = { reason: { code: 'no-browser' } };
-    const object = await (await start()).outcome;
-    expect(Exit.isFailure(object) && JSON.stringify(object.cause)).toContain('no-browser');
+    const object = failureOf(await (await start()).outcome);
+    expect(object.message).toBe(
+      "Solunivo couldn't open your browser. Check your default browser in System Settings, then try again.",
+    );
+    expect(object.detail).toContain('no-browser');
 
     refusal = { reason: new Error('no application knows how to open it') };
-    const error = await (await start()).outcome;
-    expect(Exit.isFailure(error) && JSON.stringify(error.cause)).toContain(
+    expect(failureOf(await (await start()).outcome).detail).toBe(
       'Error: no application knows how to open it',
     );
   });

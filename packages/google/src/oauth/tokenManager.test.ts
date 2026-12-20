@@ -380,12 +380,46 @@ describe('TokenManager', () => {
     }),
   );
 
+  describe('a code exchange that fails says what the user can do', () => {
+    const exchange = Effect.flip(
+      Effect.flatMap(TokenManager, (manager) =>
+        manager.exchangeCode({ code: 'c', codeVerifier: 'v', redirectUri: 'http://127.0.0.1:1' }),
+      ),
+    );
+
+    it.effect('no connection', () =>
+      Effect.gen(function* () {
+        const error = yield* exchange;
+        expect(error.message).toBe(
+          "Solunivo couldn't reach Google. Check your internet connection, then try again.",
+        );
+        expect(error.detail).toBe('token endpoint unreachable');
+      }).pipe(Effect.provide(managerLayer([], [], Effect.die(new Error('offline'))))),
+    );
+
+    it.effect("Google's refusal, with its code", () =>
+      Effect.gen(function* () {
+        expect((yield* exchange).message).toBe(
+          "Google didn't accept the sign-in (invalid_client). Try again.",
+        );
+      }).pipe(Effect.provide(managerLayer([{ body: { error: 'invalid_client' }, status: 401 }]))),
+    );
+
+    it.effect('an answer without a refresh token', () =>
+      Effect.gen(function* () {
+        const error = yield* exchange;
+        expect(error.message).toBe("Google's answer was incomplete. Try again.");
+        expect(error.detail).toBe('no refresh_token in code exchange response');
+      }).pipe(Effect.provide(managerLayer([{ body: { access_token: 'a', expires_in: 1 } }]))),
+    );
+  });
+
   it.effect('exchangeCode refuses an id_token whose payload is not base64url JSON', () =>
     Effect.gen(function* () {
       // Not base64url, and base64url of JSON that is not a claims object.
       for (const payload of ['%%%', base64UrlJson('not claims')]) {
         const error = yield* exchangeWithIdToken(`x.${payload}.y`).pipe(Effect.flip);
-        expect(error.message).toBe('missing or unparsable id_token');
+        expect(error.detail).toBe('missing or unparsable id_token');
       }
     }),
   );

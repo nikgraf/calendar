@@ -508,7 +508,10 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
         </div>
       </div>
       {error ? (
-        <p className="rounded-control bg-fill p-3 text-sm whitespace-pre-wrap text-danger select-text">
+        <p
+          className="rounded-control bg-fill p-3 text-sm whitespace-pre-wrap text-danger select-text"
+          data-testid="setup-google-error"
+        >
           {error}
         </p>
       ) : null}
