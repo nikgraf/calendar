@@ -291,6 +291,21 @@ describe('a crowded day', () => {
     await app.stop();
   });
 
+  it('reaches the last column up to its edge just after a scroll', async () => {
+    // Today is that column on Sundays, where the points the tests below
+    // look at lay under the scrollbar. The harness launches without one.
+    const day = await app.cdp.evaluate(($, hour: number) => {
+      const scroller = $.el('[data-testid="week-scroller"]')!;
+      const before = scroller.scrollTop;
+      scroller.scrollTo({ top: before + (before < hour ? hour : -hour) });
+      const rect = scroller.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.right - 8, rect.top + rect.height / 2);
+      scroller.scrollTo({ top: before });
+      return hit?.closest<HTMLElement>('[data-day]')?.dataset.day ?? '';
+    }, HOUR_HEIGHT);
+    expect(day).not.toBe('');
+  });
+
   it('gives the long event others start inside a rail in the week view', async () => {
     const { cdp } = app;
     await cdp.locate(head('evt-workshops'));
@@ -615,8 +630,8 @@ describe('a crowded day', () => {
     const { cdp } = app;
     await cdp.locate(block('evt-defaults'));
     // A later block lies over the end of `defaults`: its bottom edge is out of reach.
-    expect(await cdp.evaluate(blockAtFootOf, block('evt-defaults'))).not.toBe(
-      'timed-event-evt-defaults',
+    expect(await cdp.evaluate(blockAtFootOf, block('evt-defaults'))).toBe(
+      'timed-event-evt-invoice',
     );
     await cdp.openInspector(block('evt-defaults'));
     await cdp.waitUntil(

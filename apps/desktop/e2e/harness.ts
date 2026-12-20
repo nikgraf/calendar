@@ -1693,9 +1693,14 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
   // Electron binary never stops a run on macOS's keychain access dialog
   // (it did, after the Electron 45 bump: every safeStorage call blocked
   // until the dialog was answered).
+  // No scrollbars, whatever the Mac's setting. An overlay scrollbar (the
+  // default with a trackpad) takes the presses and hit tests on the 16 px
+  // it covers for up to a second after a scroll. In the week grid those lie
+  // over the last column, so specs about today failed on Sundays. A classic
+  // scrollbar covers nothing, but makes every column narrower.
   const child: ChildProcess = spawn(
     electronPath,
-    [appDir, '--remote-debugging-port=0', '--use-mock-keychain'],
+    [appDir, '--hide-scrollbars', '--remote-debugging-port=0', '--use-mock-keychain'],
     {
       env: {
         ...process.env,

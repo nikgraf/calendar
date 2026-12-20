@@ -168,6 +168,8 @@ The last command explores editor actions. For a single built-app spec run
 - Use the [harness](../apps/desktop/e2e/harness.ts). It isolates the profile, disables native services, updates, downloads and onboarding, and takes input over CDP. **Google and model fixtures are opt-in** via `google` and `model`. Do not assume `HOME` is isolated. Keep `CALENDAR_SETTINGS_FILE`, `CALENDAR_AGENT_SOCKET` and `CALENDAR_COMMAND_DIR` in the temporary profile.
 - Rebuild the Swift helper after bridge changes. Only use real EventKit tests on an isolated Mac or runner: they can read and change the signed-in user's data.
 - Seed with `localDayAt`, `localIsoDaysAgo` or `localIsoOf`. Locate by `data-testid`, not styling: `solunivo/no-class-selector` fails a class selector. Use `openInspector` and `openEditor`. Keep page functions typed in `e2e/page.ts`. CDP evaluation bypasses CSP.
+- The harness launches without scrollbars, so the last column reads the same on every Mac. To see what a person with a mouse sees, swap `--hide-scrollbars` for `-AppleShowScrollBars Always` in it, which leaves the Mac's own setting alone.
+- Run a spec that looks at today on a Saturday, a Sunday and a weekday. `TZ=Etc/GMT+12` and `TZ=Pacific/Kiritimati` reach the day before and the day after for part of each day.
 - Run one suite at a time. Scroll with `locate`, measure after layout settles and wait for the saved value, not just a closed sheet. CI can be narrower than your screen. Wait for Electron to exit before removing the profile.
 
 ## iOS e2e
