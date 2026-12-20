@@ -16,6 +16,7 @@ import {
   TokenManager,
 } from '@calendar/google';
 import {
+  addGoogleAccount,
   answerInvitations,
   AppleCalendarEvents,
   backgroundRefresh,
@@ -23,13 +24,11 @@ import {
   type CommonBackendServices,
   DeviceContacts,
   EventMutations,
-  finishAddAccount,
   type InvitationAnswer,
   LocalNotifications,
   makeSyncKicker,
   Mirrors,
   PlatformSettings,
-  sayWhySignInFailed,
   SearchIndex,
   SyncEngine,
   SyncInterval,
@@ -179,13 +178,7 @@ const signIn = (options: AddAccountParams) =>
 const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
   ...commonBackendHandlers,
 
-  addAccount: (options) =>
-    Effect.gen(function* () {
-      const result = yield* signIn(options).pipe(
-        Effect.catchTag('SignInFailedError', sayWhySignInFailed),
-      );
-      return yield* finishAddAccount(result, () => crypto.randomUUID());
-    }),
+  addAccount: (options) => addGoogleAccount(signIn(options), () => crypto.randomUUID()),
 };
 
 const directClient = makeDirectBackendClient(handlers, runtime.contextEffect);

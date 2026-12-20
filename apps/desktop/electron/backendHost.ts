@@ -11,19 +11,18 @@ import {
   TokenManager,
 } from '@calendar/google';
 import {
+  addGoogleAccount,
   answerInvitations,
   AppleCalendarEvents,
   commonBackendHandlers,
   type CommonBackendServices,
   DeviceContacts,
   EventMutations,
-  finishAddAccount,
   LocalNotifications,
   makeAppBackendLayer,
   makeSyncKicker,
   Mirrors,
   PlatformSettings,
-  sayWhySignInFailed,
   SearchIndex,
   SyncEngine,
   SyncInterval,
@@ -155,13 +154,7 @@ export const startBackendHost = (controls: Effect.Effect<HostHandlers>): Backend
   const handlers: BackendHandlers<CommonBackendServices | TokenManager> = {
     ...commonBackendHandlers,
 
-    addAccount: (options) =>
-      Effect.gen(function* () {
-        const result = yield* signIn(options).pipe(
-          Effect.catchTag('SignInFailedError', sayWhySignInFailed),
-        );
-        return yield* finishAddAccount(result, randomUUID);
-      }),
+    addAccount: (options) => addGoogleAccount(signIn(options), randomUUID),
   };
 
   const rpcLayer = RpcServer.layer(DesktopRpcs, {

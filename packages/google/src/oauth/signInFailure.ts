@@ -14,7 +14,7 @@ export class SignInFailedError extends Schema.TaggedError<
   message: Schema.String,
 }) {}
 
-/** Where a sign-in can fail, as far apart as the user can act on it. */
+/** What went wrong, one sentence each. */
 const MESSAGES = {
   /** The Mac has nothing to open Google's page with. */
   browser:
