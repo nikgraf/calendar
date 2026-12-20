@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   useBackendMutations,
   useDeviceZone,
   useLessonTried,
@@ -7,7 +8,6 @@ import {
 } from '@calendar/app-state';
 import {
   DEVICE_ONLY_SETTING_COPY,
-  failureText,
   isDeviceZone,
   MAX_TIME_ZONES,
   withPrimary,
@@ -68,7 +68,7 @@ export function TimeZonesSections() {
         tried();
         setNotice(null);
       },
-      (error: unknown) => setNotice(failureText(error)),
+      (error: unknown) => setNotice(errorMessage(error)),
     );
 
   return (

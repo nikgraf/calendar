@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/core';
 import { isDatabaseMismatchError } from '@calendar/db';
 
 /**
@@ -31,7 +31,7 @@ export const startupFailureText = (error: unknown, userDataDir: string): Startup
     };
   }
   return {
-    detail: `${failureText(error)}\n\nThe log is in ${join(userDataDir, 'logs', 'main.log')}.`,
+    detail: `${errorMessage(error)}\n\nThe log is in ${join(userDataDir, 'logs', 'main.log')}.`,
     message: "Solunivo couldn't start",
   };
 };

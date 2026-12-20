@@ -3,7 +3,7 @@ import {
   contrastingTextColor,
   type CopySource,
   EventRecord,
-  failureText,
+  errorMessage,
   isOneOf,
   normalizeHexColor,
   PendingOp,
@@ -145,17 +145,6 @@ export type ApplyOutcome =
   | { readonly conflict: EventRecord | null }
   | { readonly retry: string };
 const retry = (reason: string): ApplyOutcome => ({ retry: reason });
-
-/** Tag + message (or cause) — a tagged error's own string form is just the tag. */
-const describeFailure = (value: unknown): string => {
-  if (value && typeof value === 'object') {
-    const error = value as { _tag?: string; cause?: unknown; message?: string; name?: string };
-    const tag = error._tag ?? error.name ?? 'Error';
-    const detail = error.message || (error.cause === undefined ? '' : failureText(error.cause));
-    return detail ? `${tag}: ${detail}` : tag;
-  }
-  return failureText(value);
-};
 
 /** How far back a list is asked for a task's deletion (`deletedIn`): thirty days. */
 const DELETED_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
@@ -2401,7 +2390,7 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
       Effect.catchCause((cause) =>
         Effect.succeed(
           retry(
-            `fetching the event an earlier attempt created: ${describeFailure(Cause.squash(cause))}`,
+            `fetching the event an earlier attempt created: ${errorMessage(Cause.squash(cause))}`,
           ),
         ),
       ),
@@ -3469,18 +3458,18 @@ export const makeApplyOp = (deps: ApplyOpDeps): ApplyOp => {
         // showed.
         SyncTokenExpiredError: () => gone(op),
       }),
-      // Anything else (network, a defect): keep the op, record why.
-      Effect.catchCause((cause) => {
-        const reason = describeFailure(Cause.squash(cause));
-        return Effect.as(
+      // Anything else (network, a defect): keep the op, record why. The
+      // unsynced changes show the reason; the error itself is for the log.
+      Effect.catchCause((cause) =>
+        Effect.as(
           Effect.logWarning('pending op failed, will retry', {
+            cause: String(cause),
             eventId: op.eventId,
             kind: op.kind,
-            reason,
           }),
-          retry(reason),
-        );
-      }),
+          retry(errorMessage(Cause.squash(cause))),
+        ),
+      ),
     );
 
   /**

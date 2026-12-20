@@ -8,7 +8,6 @@ import {
   type SessionSink,
 } from '@calendar/ai';
 import {
-  failureText,
   type BackendClient,
   type CalendarInfo,
   type Contact,
@@ -21,6 +20,7 @@ import {
   Temporal,
 } from '@calendar/core';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { errorMessage } from './action.ts';
 import { draftCalendarKey, draftListKey, planAddAll } from './addAll.ts';
 import {
   type DraftFocusRequest,
@@ -1385,7 +1385,7 @@ export const useThreadEditor = ({
           thread.removeMany([planned.id]);
         }
       } catch (error) {
-        setBatchError(failureText(error));
+        setBatchError(errorMessage(error));
         return;
       }
       closingAll.current = true;

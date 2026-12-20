@@ -1,12 +1,12 @@
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/core';
 import { Effect, Queue, Stream } from 'effect';
 import type { HostHandlers } from '../hostRpcs.ts';
 
 export type Handlers = Partial<HostHandlers>;
 
-/** Convert native exceptions and rejected promises into the host RPC error channel. */
+/** Convert native exceptions and rejected promises into the host RPC error channel: what the renderer shows. */
 export const attempt = <A>(run: () => A | Promise<A>) =>
-  Effect.tryPromise({ catch: failureText, try: async () => run() });
+  Effect.tryPromise({ catch: errorMessage, try: async () => run() });
 
 /** Register and read the initial value synchronously so a change cannot overtake it. */
 export const changes = <A>(

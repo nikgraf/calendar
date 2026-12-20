@@ -1,7 +1,7 @@
 import { Effect, Exit } from 'effect';
 import { describe, expect, it } from 'vite-plus/test';
 import { makeAppleCalendarClient } from './client.ts';
-import { isNotFound } from './errors.ts';
+import { AppleCalendarRequestError, isNotFound } from './errors.ts';
 
 const failing = (message: string) =>
   makeAppleCalendarClient(() => Promise.reject(new Error(message)));
@@ -40,6 +40,17 @@ describe('makeAppleCalendarClient', () => {
     );
     expect(error._tag).toBe('AppleCalendarRequestError');
     expect(isNotFound(error)).toBe(true);
+  });
+
+  it.each([
+    ['notFound: event ek-1', 'This event can no longer be found.'],
+    ['notFound: occurrence ek-1@5', 'This event can no longer be found.'],
+    ['notFound: calendar ek-home', 'This calendar can no longer be found.'],
+    ['unsupported: calendar ek-home is read-only', 'This calendar is read-only.'],
+    ['saveFailed: The calendar is full.', 'The calendar is full.'],
+    ['timed out', 'timed out'],
+  ])('reads the answer %j as "%s"', (answer, words) => {
+    expect(AppleCalendarRequestError.make({ answer, method: 'update' }).message).toBe(words);
   });
 
   it('sends occurrence refs flat with the span', async () => {

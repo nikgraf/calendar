@@ -1,9 +1,8 @@
-import { useBirthdayOverrideEditor } from '@calendar/app-state';
+import { errorMessage, useBirthdayOverrideEditor } from '@calendar/app-state';
 import {
   type BirthdayOccurrence,
   type BirthdayRecord,
   describeBirthday,
-  failureText,
   Temporal,
 } from '@calendar/core';
 import { useState } from 'react';
@@ -44,7 +43,7 @@ function BirthdayReminders({ record }: { record: BirthdayRecord }) {
   const run = (save: Promise<void>): Promise<void> =>
     save.then(
       () => setError(null),
-      (error: unknown) => setError(error instanceof Error ? error.message : failureText(error)),
+      (error: unknown) => setError(errorMessage(error)),
     );
   return (
     <div

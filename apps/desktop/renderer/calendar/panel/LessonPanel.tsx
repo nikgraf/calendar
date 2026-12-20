@@ -1,11 +1,10 @@
-import { LessonTriedContext, useBackendMutations, useMarkLesson } from '@calendar/app-state';
 import {
-  failureText,
-  LESSON_COUNT,
-  type LessonId,
-  lessonCopy,
-  lessonPosition,
-} from '@calendar/core';
+  errorMessage,
+  LessonTriedContext,
+  useBackendMutations,
+  useMarkLesson,
+} from '@calendar/app-state';
+import { LESSON_COUNT, type LessonId, lessonCopy, lessonPosition } from '@calendar/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { BirthdayRemindersSection } from '../../BirthdayRemindersSection.tsx';
 import { ContactsSection } from '../../ContactsSection.tsx';
@@ -109,7 +108,7 @@ function ExportCard({ onTried }: { onTried: () => void }) {
         onTried();
       }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : failureText(error));
+      setNotice(errorMessage(error));
     } finally {
       setBusy(false);
     }

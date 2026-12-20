@@ -1,4 +1,9 @@
-import { type BridgeTransport, invokeAndDecode, changesFromSubscription } from '@calendar/core';
+import {
+  bridgeAnswerText,
+  type BridgeTransport,
+  invokeAndDecode,
+  changesFromSubscription,
+} from '@calendar/core';
 import { Context, Effect, Schema, Stream } from 'effect';
 import {
   ListListsResult,
@@ -19,7 +24,10 @@ export class RemindersAccessError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()('RemindersAccessError', {
   authorization: RemindersAuthorization,
-}) {}
+}) {
+  override readonly message =
+    'Solunivo has no access to Reminders. Allow it under Privacy & Security in the system settings.';
+}
 
 /** No native Reminders bridge on this build/platform (helper missing, module absent). */
 export class RemindersUnavailableError extends Schema.TaggedError<
@@ -34,9 +42,18 @@ export class RemindersRequestError extends Schema.TaggedError<
   RemindersRequestError,
   { readonly brand: unique symbol }
 >()('RemindersRequestError', {
-  message: Schema.String,
+  /** As the bridge gave it, its code in front: `notFound: rem-1`. */
+  answer: Schema.String,
   method: Schema.String,
-}) {}
+}) {
+  override get message(): string {
+    return this.answer.startsWith('notFound: list ')
+      ? 'This list can no longer be found.'
+      : this.answer.startsWith('notFound:')
+        ? 'This reminder can no longer be found.'
+        : bridgeAnswerText(this.answer);
+  }
+}
 
 export type RemindersError =
   | RemindersAccessError
@@ -135,7 +152,7 @@ export const makeRemindersClient = (
           // the account the user just connected.
           if (status === 'notDetermined' && answered === 'fullAccess') {
             return RemindersRequestError.make({
-              message: `${message} (the system has not recorded the granted access yet)`,
+              answer: `${message} (the system has not recorded the granted access yet)`,
               method,
             });
           }
@@ -146,9 +163,9 @@ export const makeRemindersClient = (
         if (message.includes('helper unavailable')) {
           return RemindersUnavailableError.make({ message });
         }
-        return RemindersRequestError.make({ message, method });
+        return RemindersRequestError.make({ answer: message, method });
       },
-      (message) => RemindersRequestError.make({ message, method }),
+      (message) => RemindersRequestError.make({ answer: message, method }),
     );
 
   return {

@@ -481,6 +481,35 @@ export default defineConfig({
           'no-restricted-properties': ['error', ...hermesLacks],
         },
       },
+      {
+        // The screens, and the state behind them, show a failure with
+        // `errorMessage`. `failureText` is the log's: it puts the error's
+        // name in front ("core/BackendError: …"), which 16 of these files
+        // once showed people. An override's options replace the rule's
+        // own, so `migratorImports` is named again.
+        files: [
+          'apps/desktop/renderer/**',
+          'apps/ios/app/**',
+          'apps/ios/src/ui/**',
+          'packages/app-state/src/**',
+        ],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              paths: [
+                ...migratorImports,
+                {
+                  importNames: ['failureText'],
+                  message:
+                    "Show a failure with errorMessage (@calendar/app-state): failureText puts the error's name in front.",
+                  name: '@calendar/core',
+                },
+              ],
+            },
+          ],
+        },
+      },
     ],
     rules: {
       // A function's cyclomatic complexity stops at 40, with no exceptions:
@@ -511,10 +540,11 @@ export default defineConfig({
         },
       ],
       'typescript/await-thenable': 'error',
-      // Errors read through `failureText` (core's `failureText.ts`), never
-      // `String()`: a caught value is `unknown`, and a plain object in it
-      // reads `[object Object]`. `checkUnknown` flags `String()` and `${}`
-      // on an `unknown` too, where the rule otherwise looks away.
+      // Errors read through `failureText` or, shown to a person,
+      // `errorMessage` (core's `failureText.ts`), never `String()`: a
+      // caught value is `unknown`, and a plain object in it reads
+      // `[object Object]`. `checkUnknown` flags `String()` and `${}` on an
+      // `unknown` too, where the rule otherwise looks away.
       'typescript/no-base-to-string': ['error', { checkUnknown: true }],
       // A write left running: Expo SDK 58's File.write turned async and three
       // callers kept using it as if it were writeSync.

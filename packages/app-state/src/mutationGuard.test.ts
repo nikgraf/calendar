@@ -28,14 +28,12 @@ describe('guardMutation', () => {
     const seen: Array<MutationNotice> = [];
     const unsubscribe = subscribeMutationNotices((notice) => seen.push(notice));
     const guarded = guardMutation('reschedule the event', () =>
-      Promise.reject(new Error('SqlError: database is locked')),
+      Promise.reject(BackendError.make({ message: 'database is locked', tag: 'SqlError' })),
     );
     // Must not throw — the whole point.
     await guarded();
     unsubscribe();
-    expect(seen).toEqual([
-      { action: 'reschedule the event', detail: 'SqlError: database is locked' },
-    ]);
+    expect(seen).toEqual([{ action: 'reschedule the event', detail: 'database is locked' }]);
   });
 
   it('truncates long failure details and stringifies non-Error rejections', async () => {

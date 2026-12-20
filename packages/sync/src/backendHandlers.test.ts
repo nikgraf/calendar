@@ -132,7 +132,7 @@ describe('connectReminders', () => {
   it.effect('a native request failure remains an error and creates no account', () => {
     const { client } = makeFakeRemindersClient({ authorization: 'notDetermined' });
     const error = RemindersRequestError.make({
-      message: 'EventKit could not request permission',
+      answer: 'EventKit could not request permission',
       method: 'reminders.requestAccess',
     });
     const { layer, syncAll } = remindersSetup({

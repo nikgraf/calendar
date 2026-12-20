@@ -1,5 +1,4 @@
 import {
-  failureText,
   convertSourceOf,
   defaultTodoList,
   type EventToTaskPreview,
@@ -20,6 +19,7 @@ import {
   todoKindOf,
   todoProviderOf,
 } from '@calendar/core';
+import { errorMessage } from './action.ts';
 import type { EditorConfirm, useEventEditorModel } from './editorModel.ts';
 import { getLastUsedTaskListKey, type useTaskEditorModel } from './taskEditorModel.ts';
 
@@ -200,7 +200,7 @@ export const switchEditorMode = async ({
   } catch (error) {
     // The stored event refused (it is gone, or an occurrence nothing can
     // address by its slot): the event form stays, and says why.
-    eventModel.showError(failureText(error));
+    eventModel.showError(errorMessage(error));
     return false;
   }
   eventModel.showError(null);

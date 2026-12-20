@@ -1077,7 +1077,7 @@ describe('convertTaskToEvent', () => {
     const failingDelete: RemindersClientShape = {
       ...reminders.client,
       delete: () =>
-        Effect.fail(RemindersRequestError.make({ message: 'EventKit refused', method: 'delete' })),
+        Effect.fail(RemindersRequestError.make({ answer: 'EventKit refused', method: 'delete' })),
     };
     return Effect.gen(function* () {
       yield* seed;

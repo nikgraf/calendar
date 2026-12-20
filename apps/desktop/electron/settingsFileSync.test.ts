@@ -174,7 +174,7 @@ describe('makeSettingsFileSync', () => {
       importDocument: () => Effect.die(new Error('disk I/O error')),
     });
     await sync.applyFromDisk();
-    expect(sync.status().error).toBe('Error: disk I/O error');
+    expect(sync.status().error).toBe('disk I/O error');
   });
 
   it('applies an existing file on start when it is not what was last applied', async () => {

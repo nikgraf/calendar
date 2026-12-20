@@ -74,7 +74,7 @@ Shared packages export TypeScript source. No separate build is needed.
 - Use Effect services and layers for I/O, orchestration and validation. Do not throw in shared code. Use plain TypeScript for calculations and React components.
 - Sort object keys and interface members. Handle every union case. No `any`, narrowing casts or non-null assertions in source. Decode, narrow with guards or fix the producer.
 - Keep complexity at 40 or less. Split by responsibility. Never disable complexity or `exhaustive-deps`. Explain any other necessary exception.
-- Await promises. Use `void` only when the callee handles failures. Use `failureText` for errors.
+- Await promises. Use `void` only when the callee handles failures. Log an error with `failureText`, show it with `errorMessage`.
 - Use Effect values for no-argument services and `X.make(...)` for Schema classes. Follow the [Effect guide](docs/effect-v4-notes.md) for scopes, transactions and Metro-safe imports.
 - Add rules in `vite.config.ts`, not CLI flags. Keep both language service configs in sync. See [lint and type checks](docs/platform-notes.md#lint-and-type-checks).
 

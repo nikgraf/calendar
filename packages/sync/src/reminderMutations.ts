@@ -55,7 +55,7 @@ const refuseBadByDay = (
   const invalid = recurrence ? byDayError(recurrence) : undefined;
   return invalid === undefined
     ? Effect.void
-    : Effect.fail(RemindersRequestError.make({ message: `badRequest: ${invalid}`, method }));
+    : Effect.fail(RemindersRequestError.make({ answer: `badRequest: ${invalid}`, method }));
 };
 
 /**
@@ -70,7 +70,7 @@ const refuseUndatedRepeat = (
   after.repeats && !after.dated
     ? Effect.fail(
         RemindersRequestError.make({
-          message: 'badRequest: a repeating reminder needs a due date',
+          answer: 'badRequest: a repeating reminder needs a due date',
           method,
         }),
       )
@@ -131,7 +131,7 @@ export const makeReminderMutations = (deps: ReminderMutationDeps): TaskMutations
           .delete({ id: taskId })
           .pipe(
             Effect.catchTag('RemindersRequestError', (error) =>
-              error.message.startsWith('notFound') ? Effect.void : Effect.fail(error),
+              error.answer.startsWith('notFound') ? Effect.void : Effect.fail(error),
             ),
           );
         yield* mirror('deleteTask', taskRepo.removeTask(accountId, taskListId, taskId));

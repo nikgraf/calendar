@@ -300,6 +300,26 @@ export const readEvents = async (userDataDir: string): Promise<ReadonlyArray<Eve
   );
 };
 
+/** Takes a seeded event or to-do out of the running app's database, which is not told. */
+export const removeStored = async (
+  userDataDir: string,
+  gone: { readonly eventId: string } | { readonly taskId: string },
+): Promise<void> => {
+  const dbLayer = reposLayer.pipe(
+    Layer.provideMerge(SqliteClient.layer({ filename: join(userDataDir, 'calendar.db') })),
+    Layer.provideMerge(reactivityLayer),
+  );
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      if ('eventId' in gone) {
+        yield* (yield* EventRepo).deleteEvent('acc-e2e', 'cal-e2e', gone.eventId);
+      } else {
+        yield* (yield* TaskRepo).removeTask('acc-e2e', 'list-e2e', gone.taskId);
+      }
+    }).pipe(Effect.provide(dbLayer)),
+  );
+};
+
 /**
  * The stored rows a range is drawn from, as the views read them: masters,
  * their exceptions (cancelled ones included, in any range) and singles.

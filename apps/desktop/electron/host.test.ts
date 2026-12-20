@@ -89,7 +89,7 @@ describe('desktop host RPC', () => {
       },
       () => Promise.reject(new Error('unavailable')),
     ]) {
-      expect(await Effect.runPromise(Effect.flip(attempt(run)))).toBe('Error: unavailable');
+      expect(await Effect.runPromise(Effect.flip(attempt(run)))).toBe('unavailable');
     }
   });
 });

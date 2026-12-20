@@ -1,4 +1,4 @@
-import { failureText } from '@calendar/core';
+import { errorMessage } from '@calendar/app-state';
 
 /** What the pane asks before an agent action that cannot be undone. */
 export type AgentAction = 'remove' | 'rotate';
@@ -42,6 +42,6 @@ export const agentActionQuestion = (
  * error in "Error invoking remote method 'agents:state': Error: …".
  */
 export const agentsErrorMessage = (error: unknown): string => {
-  const raw = error instanceof Error ? error.message : failureText(error);
+  const raw = errorMessage(error);
   return raw.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/u, '');
 };

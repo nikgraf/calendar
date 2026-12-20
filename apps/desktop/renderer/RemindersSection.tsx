@@ -1,10 +1,11 @@
 import {
+  errorMessage,
   remindersStatusCopy,
   useAccounts,
   useBackendMutations,
   useTaskLists,
 } from '@calendar/app-state';
-import { failureText, isAppleRemindersAccount } from '@calendar/core';
+import { isAppleRemindersAccount } from '@calendar/core';
 import { useEffect, useState } from 'react';
 import { Button } from './ui/Button.tsx';
 
@@ -51,7 +52,7 @@ export function RemindersSection() {
         );
       }
     } catch (error) {
-      setNote(failureText(error));
+      setNote(errorMessage(error));
     } finally {
       setBusy(false);
     }

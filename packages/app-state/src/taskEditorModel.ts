@@ -1,5 +1,4 @@
 import {
-  failureText,
   appendLink,
   byDayError,
   convertSourceOf,
@@ -21,6 +20,7 @@ import {
   type TodoKind,
 } from '@calendar/core';
 import { useState } from 'react';
+import { errorMessage } from './action.ts';
 import { deleteTaskQuestion } from './deleteQuestion.ts';
 import type { CreatedItem } from './createdItem.ts';
 import { reminderAlarmLabel } from './draftExtras.ts';
@@ -536,7 +536,7 @@ export const useTaskEditorModel = ({
       onSaved?.(created);
       await onClose();
     } catch (error) {
-      setError(failureText(error));
+      setError(errorMessage(error));
     }
   };
 
@@ -553,7 +553,7 @@ export const useTaskEditorModel = ({
       });
       await onClose();
     } catch (error) {
-      setError(failureText(error));
+      setError(errorMessage(error));
     }
   };
 
@@ -581,7 +581,7 @@ export const useTaskEditorModel = ({
       await mutations.deleteTask(address);
       await onClose();
     } catch (error) {
-      setError(failureText(error));
+      setError(errorMessage(error));
     }
   };
 

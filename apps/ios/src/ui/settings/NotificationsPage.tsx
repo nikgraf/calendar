@@ -1,4 +1,5 @@
 import {
+  errorMessage,
   useBackendMutations,
   useBirthdayReminderOverrides,
   useInLesson,
@@ -9,7 +10,6 @@ import {
   DEVICE_ONLY_SETTING_COPY,
   dismissesWhenDone,
   dismissesWhenOver,
-  failureText,
   notifiesInvitations,
 } from '@calendar/core';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -305,7 +305,7 @@ export function NotificationsSections() {
               action={() =>
                 void setBirthdayReminderOverride({ ...override, reminders: null }).then(
                   () => setOverrideFailure(null),
-                  (error: unknown) => setOverrideFailure(failureText(error)),
+                  (error: unknown) => setOverrideFailure(errorMessage(error)),
                 )
               }
               actionLabel="Reset"

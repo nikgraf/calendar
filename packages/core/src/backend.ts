@@ -10,7 +10,7 @@ import { EventToTaskPreview, TaskToEventLoss } from './editor/convertLoss.ts';
 import { MoveLoss } from './editor/moveLoss.ts';
 import { SeriesEditLoss } from './editor/seriesEditLoss.ts';
 import { TaskMoveLoss } from './editor/taskMoveLoss.ts';
-import { failureText } from './failureText.ts';
+import { errorMessage } from './failureText.ts';
 import { Invitation } from './invitations.ts';
 import { PlaceCandidate } from './geo/candidates.ts';
 import { PlaceSuggestion } from './geo/location.ts';
@@ -1073,7 +1073,10 @@ export type BackendHandlers<R = never, E = unknown> = {
   ) => Effect.Effect<BackendSuccess<M>, E, R>;
 };
 
-/** Collapses any failure cause into the wire-format BackendError. */
+/**
+ * Collapses any failure cause into the wire-format BackendError: `message`
+ * is what the user reads, the error's name is only in `tag`.
+ */
 export const mapToBackendError = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, BackendError, R> =>
@@ -1090,7 +1093,7 @@ export const mapToBackendError = <A, E, R>(
       typeof error._tag === 'string'
         ? error._tag
         : 'UnknownError';
-    const message = failureText(error ?? Cause.squash(cause));
+    const message = errorMessage(error ?? Cause.squash(cause));
     return Effect.fail(BackendError.make({ message, tag }));
   });
 
