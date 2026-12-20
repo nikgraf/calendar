@@ -23,6 +23,16 @@ FP=$(APP_VARIANT=development node e2e/ci/fingerprint.ts)
 SCRATCH=<your scratch directory>   # logs, set-aside databases, probe files
 ```
 
+- Any `simctl` call, `list` too, runs `xcodebuild -runFirstLaunch` when
+  Xcode is newer than the Mac's simulator components. That asks to install
+  them and looks like a hang. Compare first, and ask Nik before the first
+  call when the installed version is the older one:
+
+  ```sh
+  grep '^EXPECTED_VERSION' "$(xcode-select -p)/usr/bin/simctl"
+  /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/Info.plist
+  ```
+
 - Nothing booted: `bash e2e/ci/prepare-simulator.sh boot` starts the
   one CI uses (an iPhone 18 Pro on the selected Xcode's iOS runtime; not
   the iPhone Duo, whose runtime of its own sorts last), then
