@@ -56,13 +56,18 @@ export function ContactsSection() {
           re-run “Add Google Account” to grant the contacts scopes.
         </p>
       ) : null}
-      {ask.error === null ? null : <p className="mt-2 text-sm text-danger">{ask.error}</p>}
+      {ask.error === null ? null : (
+        <p className="mt-2 text-sm text-danger" data-testid="contacts-error" role="alert">
+          {ask.error}
+        </p>
+      )}
       {error === null ? null : (
         <LoadFailed error={error} onRetry={reload} testId="contacts-status-failed" />
       )}
       {status === 'notDetermined' || status === 'denied' ? (
         <Button
           className="mt-3"
+          data-testid="contacts-allow"
           disabled={ask.busy}
           onClick={() => void connect()}
           variant="primary"

@@ -23,35 +23,43 @@ const REASON = 'The helper stopped.';
 
 /**
  * Runs before the page's own scripts: from then on the bridge's `reads`
- * reject for as long as the root element says so (`data-reads="fail"`).
+ * answer as the root element's `data-reads` says. "fail" rejects them,
+ * another value is what they give, and without one they are the app's own.
  */
-const failReads = (_: PageKit, reads: ReadonlyArray<string>, reason: string) => {
+const answerReads = (_: PageKit, reads: ReadonlyArray<string>, answer: string, reason: string) => {
   const define = Object.defineProperty;
   Object.defineProperty = <T>(target: T, key: PropertyKey, descriptor: PropertyDescriptor): T => {
     if (key !== 'calendarBridge') {
       return define(target, key, descriptor);
     }
     Object.defineProperty = define;
-    document.documentElement.dataset['reads'] = 'fail';
+    document.documentElement.dataset['reads'] = answer;
     const bridge = { ...(descriptor.value as Record<string, () => Promise<unknown>>) };
     for (const name of reads) {
       const read = bridge[name]!;
-      bridge[name] = () =>
-        document.documentElement.dataset['reads'] === 'fail'
-          ? Promise.reject(new Error(reason))
-          : read();
+      bridge[name] = () => {
+        const now = document.documentElement.dataset['reads'];
+        return now === undefined
+          ? read()
+          : now === 'fail'
+            ? Promise.reject(new Error(reason))
+            : Promise.resolve(now);
+      };
     }
     return define(target, key, { ...descriptor, value: Object.freeze(bridge) });
   };
 };
 
-/** Loads the window again with its reads failing. */
-const reloadFailing = async (cdp: App['cdp']) => {
+/** Loads the window again with `reads` answering `answer`. */
+const reloadAnswering = async (cdp: App['cdp'], reads: ReadonlyArray<string>, answer: string) => {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: pageExpression(failReads, [READS, REASON]),
+    source: pageExpression(answerReads, [reads, answer, REASON]),
   });
   await cdp.send('Page.reload', {});
-  await cdp.waitUntil(() => document.documentElement.dataset['reads'] === 'fail');
+  await cdp.waitUntil(
+    (_, given: string) => document.documentElement.dataset['reads'] === given,
+    answer,
+  );
 };
 
 const letReadsWork = (cdp: App['cdp']) =>
@@ -101,7 +109,7 @@ describe('a read that fails as a window opens', () => {
 
   it('says why in each Settings section, and shows the section once trying again works', async () => {
     const settings = await app.openSettings('accounts');
-    await reloadFailing(settings);
+    await reloadAnswering(settings, READS, 'fail');
     const sections = [
       { pane: 'accounts', shows: 'Access granted.', testId: 'apple-calendar-status-failed' },
       { pane: 'accounts', shows: 'Access granted.', testId: 'reminders-status-failed' },
@@ -137,7 +145,7 @@ describe('a read that fails as a window opens', () => {
 
   it('leaves the setup able to ask for Apple Calendar', async () => {
     const { cdp } = app;
-    await reloadFailing(cdp);
+    await reloadAnswering(cdp, READS, 'fail');
     const step = (name: string) =>
       cdp.waitUntil(
         ($, shown: string) => $.el('[data-testid="setup-dialog"]')?.dataset.step === shown,
@@ -156,5 +164,29 @@ describe('a read that fails as a window opens', () => {
     );
     await cdp.clickTestId('setup-allow-calendar');
     await cdp.waitUntil(($) => !$.has('[data-testid="setup-dialog"]'));
+  });
+});
+
+describe('a request for Contacts access that fails', () => {
+  let app: App;
+
+  beforeAll(async () => {
+    // No Contacts bridge, so the request fails; the window is told it can ask.
+    app = await launchApp();
+  }, 60_000);
+  afterAll(async () => {
+    await app?.stop();
+  });
+
+  it('says why beside the button, which can be pressed again', async () => {
+    const settings = await app.openSettings('accounts');
+    await reloadAnswering(settings, ['contactsStatus'], 'notDetermined');
+    await settings.waitUntil(($) => $.has('[data-testid="contacts-allow"]'));
+    expect(await settings.evaluate(($) => $.has('[data-testid="contacts-error"]'))).toBe(false);
+    await settings.clickTestId('contacts-allow');
+    await settings.waitUntil(($) => $.text('[data-testid="contacts-error"]') !== '');
+    await settings.waitUntil(
+      ($) => $.el<HTMLButtonElement>('[data-testid="contacts-allow"]')?.disabled === false,
+    );
   });
 });

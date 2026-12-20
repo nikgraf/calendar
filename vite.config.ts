@@ -315,7 +315,8 @@ const migratorImports = [
 // cases; a step taken through a callback or `useEffectEvent` passes them.
 const effectImports = [
   {
-    importNames: ['useEffect', 'useInsertionEffect', 'useLayoutEffect'],
+    // `default`: the whole of React, its effects included (`React.useEffect`).
+    importNames: ['default', 'useEffect', 'useInsertionEffect', 'useLayoutEffect'],
     message:
       'Load with useLoaded, keep a value current with useLatest (@calendar/app-state), and take the next step in the handler or reducer that changed the state. A new hook for something outside React joins scripts/lint/effectFiles.ts.',
     name: 'react',
