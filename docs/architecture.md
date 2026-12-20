@@ -240,7 +240,7 @@ model runs.
 - **Drafts:** `phraseReader.ts` reads the phrase in context. `said.ts` calculates relative values. `tunedResult.ts` validates the result. Resolve contacts and places against real data. Ask when a choice is unclear. The Form and Assistant edit the same draft.
 - **Find a time:** the model extracts constraints. `findFreeSlots` computes gaps from local busy events, not guests' remote calendars. Without the app's model or a chosen server, the finder offers the download.
 - **Capture:** read images with Vision, split long schedules into sections and parse events with the Assistant. Review drafts before saving. Source text becomes notes that Google guests can see.
-- **Dictation:** Apple speech recognition produces live text. Optional Parakeet rereads completed phrases locally. Session logging is opt-in and excludes audio. See [privacy](../PRIVACY.md) and the [model bench](../apps/desktop/e2e/bench/README.md).
+- **Dictation:** Apple speech recognition produces live text. Optional Parakeet rereads completed phrases locally. What the microphone is doing and what comes next is one pure reducer, [dictation.ts](../packages/app-state/src/dictation.ts), whose header lists the states. `dictationRunner.ts` carries out what it asks for: the speech adapter, the timers and the ear that hears a phrase end. Session logging is opt-in and excludes audio. See [privacy](../PRIVACY.md) and the [model bench](../apps/desktop/e2e/bench/README.md).
 
 ## Calendar views
 

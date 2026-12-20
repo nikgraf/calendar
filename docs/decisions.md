@@ -142,7 +142,14 @@ These choices still shape Solunivo. For how they work, see the
   hooks are refused outside `scripts/lint/effectFiles.ts`, where 96 files
   keep theirs until someone works in them. Rejected: rewriting them all now
   (most listen to something outside React, and need an effect), and a data
-  library for a handful of reads. Open: dictation's steps still run in effects.
+  library for a handful of reads.
+- **Dictation's steps in one reducer** (2026-12-20, #503). What the microphone
+  is doing is one value, and what comes next is returned with it and carried
+  out by a runner, where effects used to watch flags change. Answers name the
+  phrase or listening they are for, and timers follow from the state. On the
+  way: holding the iPhone's microphone right after a thumb slipped off it no
+  longer turns it off. Rejected: `useReducer`, which needs an effect again to
+  carry out each step, and shows a second press in one frame the old state.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.
