@@ -369,7 +369,7 @@ export function DayTimeline({
   );
   // One pass over the window's events, not one filter per column.
   const byDay = useMemo(() => groupEventsByDay(events, strip, timeZone), [events, strip, timeZone]);
-  // Where each column's day starts and ends: one look at the zone for the whole strip.
+  // Each column's day, found for the whole strip at once: a zone conversion is the costly step.
   const starts = useMemo(
     () => dayStarts(strip[0] ?? days[0], strip.length, timeZone),
     [days, strip, timeZone],
