@@ -2,6 +2,7 @@ import { recommended } from '@effect/tsgo/oxlint-presets';
 import nkzw from '@nkzw/oxlint-config';
 import { defineConfig } from 'vite-plus';
 import type { OxlintConfig } from 'vite-plus/lint';
+import { effectFiles } from './scripts/lint/effectFiles.ts';
 
 // Effect's recommended rules (@effect/tsgo, which `prepare` patches into the
 // Oxlint and the type-aware linter, tsrs, that vite-plus bundles), every one
@@ -307,6 +308,31 @@ const migratorImports = [
   ]),
 ];
 
+// An effect is for what lives outside React, and the hooks that wrap it
+// exist once (`effectFiles`). In a screen it is mostly a load, a ref kept
+// current or the next step after a state change, and each has a better
+// home. `react/set-state-in-effect` and its neighbours catch the plain
+// cases; a step taken through a callback or `useEffectEvent` passes them.
+const effectImports = [
+  {
+    // `default`: the whole of React, its effects included (`React.useEffect`).
+    importNames: ['default', 'useEffect', 'useInsertionEffect', 'useLayoutEffect'],
+    message:
+      'Load with useLoaded, keep a value current with useLatest (@calendar/app-state), and take the next step in the handler or reducer that changed the state. A new hook for something outside React joins scripts/lint/effectFiles.ts.',
+    name: 'react',
+  },
+];
+
+// `failureText` is the log's: it puts the error's name in front
+// ("core/BackendError: …"), which 16 of the screens' files once showed
+// people.
+const failureTextImports = ['@calendar/core', '@calendar/core/failureText'].map((name) => ({
+  importNames: ['failureText'],
+  message:
+    "Show a failure with errorMessage (@calendar/app-state): failureText puts the error's name in front.",
+  name,
+}));
+
 export default defineConfig({
   fmt: {
     ignorePatterns: [
@@ -483,10 +509,8 @@ export default defineConfig({
       },
       {
         // The screens, and the state behind them, show a failure with
-        // `errorMessage`. `failureText` is the log's: it puts the error's
-        // name in front ("core/BackendError: …"), which 16 of these files
-        // once showed people. An override's options replace the rule's
-        // own, so `migratorImports` is named again.
+        // `errorMessage` (`failureTextImports`). An override's options
+        // replace the rule's own, so the others are named again.
         files: [
           'apps/desktop/renderer/**',
           'apps/ios/app/**',
@@ -496,17 +520,19 @@ export default defineConfig({
         rules: {
           'no-restricted-imports': [
             'error',
-            {
-              paths: [
-                ...migratorImports,
-                ...['@calendar/core', '@calendar/core/failureText'].map((name) => ({
-                  importNames: ['failureText'],
-                  message:
-                    "Show a failure with errorMessage (@calendar/app-state): failureText puts the error's name in front.",
-                  name,
-                })),
-              ],
-            },
+            { paths: [...migratorImports, ...failureTextImports, ...effectImports] },
+          ],
+        },
+      },
+      {
+        // The files that still have an effect: what the screens may not
+        // import, less `effectImports`. After the screens' override, so
+        // that it wins.
+        files: [...effectFiles],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            { paths: [...migratorImports, ...failureTextImports] },
           ],
         },
       },
@@ -525,8 +551,8 @@ export default defineConfig({
         'error',
         { controlComponents: ['ReminderTimeInput'], depth: 3 },
       ],
-      // `migratorImports`, above.
-      'no-restricted-imports': ['error', { paths: migratorImports }],
+      // `migratorImports` and `effectImports`, above.
+      'no-restricted-imports': ['error', { paths: [...migratorImports, ...effectImports] }],
       // @nkzw's options, with unused arguments checked too: a parameter
       // nobody reads (a prop the caller passes for nothing) is flagged
       // unless a later one is used or its name starts with `_`.

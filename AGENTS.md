@@ -81,6 +81,7 @@ Shared packages export TypeScript source. No separate build is needed.
 ### UI
 
 - Use `useState` for one independent value, a `kind` union for modes and `useAction` for single async actions. Do not pair busy and error flags. For three or more event types, or logic worth testing, use a pure reducer beside the hook. Test the reducer, not the hook.
+- Keep effects for what lives outside React. Load a screen's own state with `useLoaded` and show its `error` with a way to try again. Take the next step after a change in the handler or reducer that made it. Lint refuses `useEffect` outside [effectFiles.ts](scripts/lint/effectFiles.ts), a list that only gets shorter.
 - Use `useLatest` for current values across callbacks or awaits. Never write refs during render. Use `useEffectEvent` to read values that should not trigger an effect.
 - Follow Apple's interface guidelines. Keep rare settings out of permanent controls. Avoid borders on calendar items except for focus or selection. Use large Cancel and Save targets (44 pt capsules on iOS). Do not restyle shipped screens just to match a canvas.
 - Track gestures 1:1, then animate settling. Edit [brand sources](brand/README.md), not generated files. In the renderer use `tokens/tailwind.css`. Give every action a button face, `ui/Button.tsx` or its `CONTROL_CLASS`: no text-only or ghost buttons ([brand rules](brand/README.md#interface)). Pair `selection` with weight, `primary` fill or a `focus` ring. Keyboard focus on the Mac is one rule in `App.css`: never give a control its own ring.

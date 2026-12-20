@@ -7,7 +7,6 @@ import { DesktopRpcs } from '../hostRpcs.ts';
 import { makeHostBridge } from './hostBridge.ts';
 export type {
   PrivacyState,
-  SettingsFileStatus,
   SessionsState,
   ModelProviderKind,
   ModelProviderView,

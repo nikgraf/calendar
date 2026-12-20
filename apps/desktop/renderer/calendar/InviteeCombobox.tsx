@@ -18,7 +18,9 @@ const STATUS_DOT: Record<Attendee['responseStatus'], string> = {
   tentative: 'bg-warning',
 };
 
-const contactsStatus = (): Promise<string> => window.calendarBridge.contactsStatus();
+/** A permission that could not be read offers nothing to ask for here, as on iOS; Settings says why. */
+const contactsStatus = (): Promise<string> =>
+  window.calendarBridge.contactsStatus().catch(() => 'unavailable');
 
 /** The address book a suggestion is saved in; none for Google's "other contacts" and guests met. */
 const sourceLabel = (contact: Contact): string =>

@@ -135,6 +135,14 @@ These choices still shape Solunivo. For how they work, see the
   and taking the name off in the screens alone, which leaves classes without a
   message as a bare name. Open: a request Google refuses still shows Google's
   own JSON.
+- **One way for a screen to load its own state** (2026-12-20, #502).
+  `useLoaded` numbers its reads, so the newest answer wins, and gives the
+  screen the failure to show beside "Try again". The Mac no longer reports a
+  helper that did not answer as "Unavailable in this build." React's effect
+  hooks are refused outside `scripts/lint/effectFiles.ts`, where 96 files
+  keep theirs until someone works in them. Rejected: rewriting them all now
+  (most listen to something outside React, and need an effect), and a data
+  library for a handful of reads. Open: dictation's steps still run in effects.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.
