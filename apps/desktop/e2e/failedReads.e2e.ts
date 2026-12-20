@@ -1,3 +1,4 @@
+import { encodeSettingsCode } from '@calendar/core/settingsCode';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { type App, launchApp } from './harness.ts';
 import { pageExpression, type PageKit } from './page.ts';
@@ -62,10 +63,35 @@ const reloadAnswering = async (cdp: App['cdp'], reads: ReadonlyArray<string>, an
   );
 };
 
-const letReadsWork = (cdp: App['cdp']) =>
-  cdp.evaluate(() => {
-    delete document.documentElement.dataset['reads'];
-  });
+/** From here on the window's reads give `answer`; without one, what the app's own do. */
+const answerFromNow = (cdp: App['cdp'], answer: string | null) =>
+  cdp.evaluate((_, given: string | null) => {
+    if (given === null) {
+      delete document.documentElement.dataset['reads'];
+    } else {
+      document.documentElement.dataset['reads'] = given;
+    }
+  }, answer);
+
+const setupStep = (cdp: App['cdp'], name: string) =>
+  cdp.waitUntil(
+    ($, shown: string) => $.el('[data-testid="setup-dialog"]')?.dataset.step === shown,
+    name,
+  );
+
+/** Through the setup's first steps to Apple Calendar, with Google left out. */
+const openAppleCalendarStep = async (cdp: App['cdp']) => {
+  await setupStep(cdp, 'welcome');
+  await cdp.clickTestId('setup-start');
+  await setupStep(cdp, 'sources');
+  await cdp.clickTestId('setup-source-googleCalendar');
+  await cdp.clickTestId('setup-source-googleTasks');
+  await cdp.clickTestId('setup-continue');
+  await setupStep(cdp, 'appleCalendar');
+};
+
+const setupNote = (cdp: App['cdp'], text: string) =>
+  cdp.waitUntil(($, shown: string) => $.text('[data-testid="setup-apple-note"]') === shown, text);
 
 /** The failure under `testId` once it is there, button included. */
 const failure = async (cdp: App['cdp'], testId: string) => {
@@ -134,7 +160,7 @@ describe('a read that fails as a window opens', () => {
     expect(before.accounts).not.toContain('Access granted');
     expect(before.accounts).not.toContain('Unavailable in this build.');
 
-    await letReadsWork(settings);
+    await answerFromNow(settings, null);
     for (const { pane, shows, testId } of sections) {
       await app.openSettings(pane);
       await tryAgain(settings, testId);
@@ -146,39 +172,39 @@ describe('a read that fails as a window opens', () => {
   it('leaves the setup able to ask for Apple Calendar', async () => {
     const { cdp } = app;
     await reloadAnswering(cdp, READS, 'fail');
-    const step = (name: string) =>
-      cdp.waitUntil(
-        ($, shown: string) => $.el('[data-testid="setup-dialog"]')?.dataset.step === shown,
-        name,
-      );
-    await step('welcome');
-    await cdp.clickTestId('setup-start');
-    await step('sources');
-    await cdp.clickTestId('setup-source-googleCalendar');
-    await cdp.clickTestId('setup-source-googleTasks');
-    await cdp.clickTestId('setup-continue');
-    await step('appleCalendar');
-    await cdp.waitUntil(
-      ($, reason: string) => $.text('[data-testid="setup-apple-note"]') === reason,
-      REASON,
-    );
+    await openAppleCalendarStep(cdp);
+    await setupNote(cdp, REASON);
     await cdp.clickTestId('setup-allow-calendar');
     await cdp.waitUntil(($) => !$.has('[data-testid="setup-dialog"]'));
   });
 });
 
-describe('a request for Contacts access that fails', () => {
+/** Another device's settings, with both Apple accounts still to allow here. */
+const APPLE_CODE = encodeSettingsCode({
+  accounts: [
+    { calendars: [], kind: 'apple-calendar' },
+    { kind: 'apple-reminders', taskLists: [] },
+  ],
+  version: 1,
+});
+
+describe('a request for access that fails', () => {
   let app: App;
 
   beforeAll(async () => {
-    // No Contacts bridge, so the request fails; the window is told it can ask.
-    app = await launchApp();
+    // No Apple bridges, so every request fails; the windows' reads say it can be made.
+    app = await launchApp(undefined, { onboarding: 'on' });
   }, 60_000);
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') {
+      await app.dump(context.task.name);
+    }
+  });
   afterAll(async () => {
     await app?.stop();
   });
 
-  it('says why beside the button, which can be pressed again', async () => {
+  it('for Contacts in Settings says why beside the button, which can be pressed again', async () => {
     const settings = await app.openSettings('accounts');
     await reloadAnswering(settings, ['contactsStatus'], 'notDetermined');
     await settings.waitUntil(($) => $.has('[data-testid="contacts-allow"]'));
@@ -188,5 +214,50 @@ describe('a request for Contacts access that fails', () => {
     await settings.waitUntil(
       ($) => $.el<HTMLButtonElement>('[data-testid="contacts-allow"]')?.disabled === false,
     );
+  });
+
+  it('in the setup shows the permission as it is then, not the read that failed before', async () => {
+    const { cdp } = app;
+    await reloadAnswering(cdp, READS, 'fail');
+    await openAppleCalendarStep(cdp);
+    await setupNote(cdp, REASON);
+    await answerFromNow(cdp, 'denied');
+    await cdp.clickTestId('setup-allow-calendar');
+    await setupNote(
+      cdp,
+      'Calendar: Access denied — allow Solunivo under System Settings › Privacy & Security › Calendars.',
+    );
+    expect(await cdp.evaluate(($) => $.has('[data-testid="setup-continue"]'))).toBe(true);
+  });
+
+  it('after copied settings leaves each permission that could not be read, and says so', async () => {
+    const { cdp } = app;
+    await reloadAnswering(cdp, READS, 'fail');
+    await setupStep(cdp, 'welcome');
+    await cdp.clickTestId('setup-copy');
+    await cdp.waitUntil(($) => $.has('[data-testid="code-paste"]'));
+    await cdp.evaluate(($, code: string) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', code);
+      $.el('[data-testid="code-paste"]')!.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }),
+      );
+    }, APPLE_CODE);
+    await cdp.waitUntil(($) => $.has('[data-testid="setup-import-preview"]'));
+    await cdp.clickTestId('setup-import-confirm');
+    await setupStep(cdp, 'copied');
+    const rows = () =>
+      cdp.evaluate(($) =>
+        $.all('[data-testid^="setup-copied-allow-"]').map(
+          (button) => button.parentElement?.textContent,
+        ),
+      );
+    await expect
+      .poll(rows)
+      .toEqual([`Calendar${REASON}Allow`, `Reminders${REASON}Allow`, `Contacts${REASON}Allow`]);
+    await answerFromNow(cdp, 'denied');
+    await cdp.clickTestId('setup-copied-allow-contacts');
+    // Contacts is refused now: nothing is left to allow there.
+    await expect.poll(rows).toEqual([`Calendar${REASON}Allow`, `Reminders${REASON}Allow`]);
   });
 });

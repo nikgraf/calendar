@@ -534,10 +534,13 @@ function AppleStep({
   provider: 'calendar' | 'reminders';
   step: { readonly index: number; readonly total: number };
 }) {
-  // Read once per step; a change in System Settings reaches the app on its own.
-  const { error, value: status } = useLoaded(
-    provider === 'calendar' ? readCalendarStatus : readRemindersStatus,
-  );
+  // Read as the step opens, and after an ask that brought no access; a
+  // change in System Settings reaches the app on its own.
+  const {
+    error,
+    reload,
+    value: status,
+  } = useLoaded(provider === 'calendar' ? readCalendarStatus : readRemindersStatus);
   const { connectAppleCalendar, connectReminders } = useBackendMutations();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState(false);
@@ -545,20 +548,18 @@ function AppleStep({
   const blocked = refused || (status !== null && BLOCKED.includes(status));
   const connect = async () => {
     setBusy(true);
-    try {
-      const result = await (provider === 'calendar' ? connectAppleCalendar : connectReminders)(
-        undefined,
-      );
-      if (result.granted) {
-        onNext();
-      } else {
-        setRefused(true);
-      }
-    } catch {
+    const { granted } = await (provider === 'calendar' ? connectAppleCalendar : connectReminders)(
+      undefined,
+    ).catch(() => ({ granted: false }));
+    if (granted) {
+      onNext();
+    } else {
+      // The note says what the permission is now: turned down, not "Not
+      // asked yet." or why an earlier read failed.
+      await reload();
       setRefused(true);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const preview =
     provider === 'calendar'
@@ -794,8 +795,8 @@ function CopiedStep({
   const mutations = useBackendMutations();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // A status that could not be read leaves Calendar and Reminders as not
-  // asked yet: Allow asks, and says what went wrong.
+  // A status that could not be read keeps its row, which says so: Allow
+  // asks, then reads it again.
   const calendarLoad = useLoaded(readCalendarStatus);
   const remindersLoad = useLoaded(readRemindersStatus);
   const contactsLoad = useLoaded(readContactsStatus);
@@ -818,6 +819,14 @@ function CopiedStep({
       setBusy(null);
     }
   };
+  const allow = (what: string, connect: () => Promise<unknown>, reload: () => Promise<void>) =>
+    void run(what, async () => {
+      try {
+        await connect();
+      } finally {
+        await reload();
+      }
+    });
   const allowRows: Array<ReactNode> = [];
   if (pendingApple('apple-calendar') && !accounts.some(isAppleCalendarAccount)) {
     allowRows.push(
@@ -825,15 +834,13 @@ function CopiedStep({
         busy={busy === 'calendar'}
         key="calendar"
         onAllow={() =>
-          void run('calendar', async () => {
-            await mutations.connectAppleCalendar(undefined);
-            await calendarLoad.reload();
-          })
+          allow('calendar', () => mutations.connectAppleCalendar(undefined), calendarLoad.reload)
         }
         subtitle={
-          calendarStatus === 'notDetermined' || calendarStatus === null
+          calendarLoad.error ??
+          (calendarStatus === 'notDetermined' || calendarStatus === null
             ? 'Your iPhone shows Apple calendars; matched by name here'
-            : appleCalendarStatusCopy(calendarStatus, SETTINGS_PATH)
+            : appleCalendarStatusCopy(calendarStatus, SETTINGS_PATH))
         }
         testId="setup-copied-allow-calendar"
         title="Calendar"
@@ -846,33 +853,33 @@ function CopiedStep({
         busy={busy === 'reminders'}
         key="reminders"
         onAllow={() =>
-          void run('reminders', async () => {
-            await mutations.connectReminders(undefined);
-            await remindersLoad.reload();
-          })
+          allow('reminders', () => mutations.connectReminders(undefined), remindersLoad.reload)
         }
         subtitle={
-          remindersStatus === 'notDetermined' || remindersStatus === null
+          remindersLoad.error ??
+          (remindersStatus === 'notDetermined' || remindersStatus === null
             ? 'Your lists as task lists, as on the iPhone'
-            : remindersStatusCopy(remindersStatus, SETTINGS_PATH)
+            : remindersStatusCopy(remindersStatus, SETTINGS_PATH))
         }
         testId="setup-copied-allow-reminders"
         title="Reminders"
       />,
     );
   }
-  if (contactsStatus === 'notDetermined') {
+  // Nothing in the copied settings asks for Contacts: offered while macOS
+  // would still ask, or while nobody knows.
+  const contactsLine =
+    contactsLoad.error ??
+    (contactsStatus === 'notDetermined' ? contactsStatusCopy(contactsStatus, SETTINGS_PATH) : null);
+  if (contactsLine !== null) {
     allowRows.push(
       <AllowRow
         busy={busy === 'contacts'}
         key="contacts"
         onAllow={() =>
-          void run('contacts', async () => {
-            await mutations.connectContacts(undefined);
-            await contactsLoad.reload();
-          })
+          allow('contacts', () => mutations.connectContacts(undefined), contactsLoad.reload)
         }
-        subtitle={contactsStatusCopy(contactsStatus, SETTINGS_PATH)}
+        subtitle={contactsLine}
         testId="setup-copied-allow-contacts"
         title="Contacts"
       />,
