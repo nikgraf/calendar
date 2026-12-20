@@ -1,4 +1,4 @@
-import { Account, BackendError, type TokenSet } from '@calendar/core';
+import { Account, type TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
 import { grantsContacts, SignInFailedError, TASKS_SCOPE, TokenManager } from '@calendar/google';
 import { Clock, Effect, Schema } from 'effect';
@@ -60,20 +60,18 @@ const finishAddAccount = (
 
 /**
  * "Add Google Account" once the platform knows how to sign in: `signIn`
- * (the browser on the Mac, the sheet on the iPhone), then the account. A
- * sign-in that failed reaches the user in its own words (the RPC boundary
- * would put the error's name in front of them), with what happened in the
- * log.
+ * (the browser on the Mac, the sheet on the iPhone), then the account.
+ * The user reads what went wrong, the log gets what happened.
  */
 export const addGoogleAccount = <E, R>(
   signIn: Effect.Effect<SignInResult, E | SignInFailedError, R>,
   generateId: () => string,
 ) =>
   signIn.pipe(
-    Effect.catchIf(Schema.is(SignInFailedError), (error) =>
-      Effect.logWarning('google sign-in failed', { detail: error.detail }).pipe(
-        Effect.andThen(Effect.fail(BackendError.make({ message: error.message, tag: error._tag }))),
-      ),
+    Effect.tapError((error) =>
+      Schema.is(SignInFailedError)(error)
+        ? Effect.logWarning('google sign-in failed', { detail: error.detail })
+        : Effect.void,
     ),
     Effect.flatMap((result) => finishAddAccount(result, generateId)),
   );

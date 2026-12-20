@@ -60,6 +60,14 @@ interface TokenFailure {
   readonly message: string;
 }
 
+/** What a refresh that failed says to the user, whose change or calendar waits for it. */
+const NO_ANSWER = {
+  incomplete: "Google's answer was incomplete.",
+  unreachable: "Solunivo couldn't reach Google.",
+} as const;
+/** With Google's own code, as for a refused sign-in (`signInRefused`). */
+const notRenewed = (code: string): string => `Google didn't renew the sign-in (${code}).`;
+
 export interface TokenManagerShape {
   /**
    * Exchanges an authorization code (PKCE) for tokens and the account's
@@ -197,12 +205,14 @@ const make: Effect.Effect<
           grant_type: 'refresh_token',
           refresh_token: tokens.refreshToken,
         }),
-        ({ message }) => TokenRefreshError.make({ accountId, message }),
-      ).pipe(
-        Effect.catchIf(
-          (error): error is TokenRefreshError => error.message === 'invalid_grant',
-          () => Effect.fail(ReauthRequiredError.make({ accountId })),
-        ),
+        ({ kind, message }) =>
+          message === 'invalid_grant'
+            ? ReauthRequiredError.make({ accountId })
+            : TokenRefreshError.make({
+                accountId,
+                cause: message,
+                message: kind === 'refused' ? notRenewed(message) : NO_ANSWER[kind],
+              }),
       );
       const now = yield* Clock.currentTimeMillis;
       const updated = TokenSet.make({

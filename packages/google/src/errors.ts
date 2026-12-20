@@ -11,7 +11,12 @@ export class ReauthRequiredError extends Schema.TaggedError<
 export class TokenRefreshError extends Schema.TaggedError<
   TokenRefreshError,
   { readonly brand: unique symbol }
->()('TokenRefreshError', { accountId: Schema.String, message: Schema.String }) {}
+>()('TokenRefreshError', {
+  accountId: Schema.String,
+  /** What happened, for the log: Google's own code when it refused. */
+  cause: Schema.String,
+  message: Schema.String,
+}) {}
 
 /** 403 rateLimitExceeded / 429. Retryable with backoff. */
 export class RateLimitedError extends Schema.TaggedError<
