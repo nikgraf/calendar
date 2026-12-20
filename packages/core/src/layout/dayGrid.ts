@@ -1,3 +1,4 @@
+import type { UtcRange } from '../time/ranges.ts';
 import { Temporal } from '../time/temporal.ts';
 
 /**
@@ -31,6 +32,7 @@ import { Temporal } from '../time/temporal.ts';
  */
 
 const DAY_MINUTES = 24 * 60;
+const MINUTE_MS = 60_000;
 
 /** A side-by-side column narrower than this, in points, no longer shows a title. */
 const MIN_COLUMN = 68;
@@ -125,33 +127,42 @@ export interface PositionedBox {
   readonly width: number;
 }
 
-/** Wall-clock minutes of `epochMs` on `date`'s grid, clamped to that day. */
-const minuteOnDay = (epochMs: number, date: Temporal.PlainDate, timeZone: string): number => {
-  const zoned = Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(timeZone);
-  const order = Temporal.PlainDate.compare(zoned.toPlainDate(), date);
-  if (order !== 0) {
-    return order < 0 ? 0 : DAY_MINUTES;
-  }
-  return zoned.hour * 60 + zoned.minute + zoned.second / 60;
-};
-
 /** Minutes since local midnight at `epochMs` — where the "now" line sits. */
 export const wallClockMinutes = (epochMs: number, timeZone: string): number => {
   const zoned = Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(timeZone);
   return zoned.hour * 60 + zoned.minute + zoned.second / 60;
 };
 
-/** A timed event's box on `date`'s column, clipped to that day. */
+/**
+ * Wall-clock minutes of `epochMs` in the column of the day that `range`
+ * spans, clamped to it. A grid asks this for every event on every render,
+ * and a zone conversion is the costly step. A day of 24 hours keeps one
+ * offset, so the wall clock there is the time since midnight; only a day
+ * the clocks change asks the zone.
+ */
+const minuteOnDay = (epochMs: number, range: UtcRange, timeZone: string): number => {
+  if (epochMs < range.startUtc) {
+    return 0;
+  }
+  if (epochMs >= range.endUtc) {
+    return DAY_MINUTES;
+  }
+  return range.endUtc - range.startUtc === DAY_MINUTES * MINUTE_MS
+    ? (epochMs - range.startUtc) / MINUTE_MS
+    : wallClockMinutes(epochMs, timeZone);
+};
+
+/** A timed event's box in the column of the day `range` spans (its `dayRange`), clipped to it. */
 export const timedEventBox = (
   event: { readonly endUtc: number; readonly startUtc: number },
   id: string,
-  date: Temporal.PlainDate,
+  range: UtcRange,
   timeZone: string,
 ): TimedBox => {
-  const startMinute = minuteOnDay(event.startUtc, date, timeZone);
+  const startMinute = minuteOnDay(event.startUtc, range, timeZone);
   // Inside a fall-back's repeated hour a short event can end at an earlier
   // wall-clock minute than it starts; draw it at its start, minimum height.
-  const endMinute = Math.max(minuteOnDay(event.endUtc, date, timeZone), startMinute);
+  const endMinute = Math.max(minuteOnDay(event.endUtc, range, timeZone), startMinute);
   return { endMinute, id, startMinute };
 };
 

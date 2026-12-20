@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { timedTaskSlot } from '../taskTiming.ts';
+import { dayRange } from '../time/ranges.ts';
 import { Temporal } from '../time/temporal.ts';
 import { heldHeadPin, layoutDayColumn, timedEventBox, wallClockMinutes } from './dayGrid.ts';
 
@@ -553,7 +554,7 @@ describe('layoutDayColumn', () => {
           timedEventBox(
             { endUtc: epoch('10:00'), startUtc: epoch('09:00') },
             'event',
-            Temporal.PlainDate.from(dueDate),
+            dayRange(Temporal.PlainDate.from(dueDate), timeZone),
             timeZone,
           ),
         ],
@@ -582,7 +583,8 @@ describe('layoutDayColumn', () => {
 
 describe('timedEventBox', () => {
   const timeZone = 'Europe/Vienna';
-  const day = Temporal.PlainDate.from('2026-03-28');
+  const range = (date: string) => dayRange(Temporal.PlainDate.from(date), timeZone);
+  const day = range('2026-03-28');
   const epoch = (iso: string) =>
     Temporal.PlainDateTime.from(iso).toZonedDateTime(timeZone).epochMilliseconds;
 
@@ -610,7 +612,7 @@ describe('timedEventBox', () => {
 
   it('draws the hours across spring-forward at their labels', () => {
     // 01:30–03:30 is one elapsed hour, but spans two rows of the 24-hour grid.
-    const springDay = Temporal.PlainDate.from('2026-03-29');
+    const springDay = range('2026-03-29');
     expect(
       timedEventBox(
         { endUtc: epoch('2026-03-29T03:30'), startUtc: epoch('2026-03-29T01:30') },
@@ -623,7 +625,7 @@ describe('timedEventBox', () => {
 
   it('never ends before it starts inside the fall-back repeated hour', () => {
     // 02:45 (summer time) to 02:15 (winter time) is 30 elapsed minutes.
-    const fallDay = Temporal.PlainDate.from('2026-10-25');
+    const fallDay = range('2026-10-25');
     const startUtc = Temporal.ZonedDateTime.from(
       '2026-10-25T02:45:00+02:00[Europe/Vienna]',
     ).epochMilliseconds;
@@ -634,6 +636,32 @@ describe('timedEventBox', () => {
       timeZone,
     );
     expect(box).toEqual({ endMinute: 2 * 60 + 45, id: 'a', startMinute: 2 * 60 + 45 });
+  });
+
+  // The clocks change at 2 and 3 in Vienna, at midnight in Cairo (a day that
+  // starts at 01:00, and one with 23:00 twice), by half an hour on Lord Howe.
+  it.each([
+    ['Europe/Vienna', '2026-03-29', 23],
+    ['Europe/Vienna', '2026-10-25', 25],
+    ['Africa/Cairo', '2026-04-24', 23],
+    ['Africa/Cairo', '2026-10-29', 25],
+    ['Australia/Lord_Howe', '2026-04-05', 24.5],
+    ['Australia/Lord_Howe', '2026-10-04', 23.5],
+    ['Asia/Kolkata', '2026-10-25', 24],
+  ])('reads the clock in %s from the day before to the day after %s', (zone, date, hours) => {
+    const changeDay = Temporal.PlainDate.from(date);
+    const changeRange = dayRange(changeDay, zone);
+    expect(changeRange.endUtc - changeRange.startUtc).toBe(hours * 3_600_000);
+
+    for (const days of [-1, 0, 1]) {
+      const { endUtc, startUtc } = dayRange(changeDay.add({ days }), zone);
+      for (let at = startUtc; at < endUtc; at += 5 * 60_000) {
+        const clock = Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(zone);
+        expect(
+          timedEventBox({ endUtc: at, startUtc: at }, 'a', { endUtc, startUtc }, zone).startMinute,
+        ).toBe(clock.hour * 60 + clock.minute);
+      }
+    }
   });
 });
 

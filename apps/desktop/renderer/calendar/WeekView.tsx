@@ -626,7 +626,7 @@ export function WeekView({
                     .filter(
                       (event) => event.startUtc < range.endUtc && event.endUtc > range.startUtc,
                     )
-                    .map((event) => timedEventBox(event, eventIdentity(event), day, timeZone))
+                    .map((event) => timedEventBox(event, eventIdentity(event), range, timeZone))
                     .concat(
                       timedTaskLayout.byDay.get(iso) ?? [],
                       timedDrafts.flatMap((draft) => {

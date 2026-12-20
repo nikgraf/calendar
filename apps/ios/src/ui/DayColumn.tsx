@@ -15,6 +15,7 @@ import {
   Temporal,
   timedEventBox,
   timedTaskSlot,
+  type UtcRange,
 } from '@calendar/core';
 import { useState } from 'react';
 import { StyleSheet, Text, View, type DimensionValue } from 'react-native';
@@ -85,6 +86,7 @@ export function DayColumn({
   onEventPress,
   onTaskPress,
   onToggleTask,
+  range,
   secondaryZones,
   shaded,
   taskDrag,
@@ -122,6 +124,8 @@ export function DayColumn({
   onEventPress: (event: EventRecord) => void;
   onTaskPress: (task: TaskRecord) => void;
   onToggleTask: (task: TaskRecord) => void;
+  /** The day's start and end. */
+  range: UtcRange;
   /** The non-primary zones; a tall block adds their start–end as a third line. */
   secondaryZones: ReadonlyArray<string>;
   /** A weekend column: drawn on the weekend's ground, not the canvas. */
@@ -137,7 +141,7 @@ export function DayColumn({
   const ground = shaded ? colors.weekend : colors.canvas;
   const boxes = layoutDayColumn(
     events
-      .map((event) => timedEventBox(event, eventIdentity(event), date, timeZone))
+      .map((event) => timedEventBox(event, eventIdentity(event), range, timeZone))
       .concat(
         timedTasks.flatMap((task) => {
           const slot = timedTaskSlot(task);

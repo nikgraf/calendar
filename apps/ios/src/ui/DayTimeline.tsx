@@ -9,6 +9,7 @@ import {
   bufferedDays,
   calendarTaskKey,
   clampSwipeOffset,
+  dayStarts,
   type EventRecord,
   expandedAllDayRows,
   foldTaskBacklog,
@@ -368,6 +369,11 @@ export function DayTimeline({
   );
   // One pass over the window's events, not one filter per column.
   const byDay = useMemo(() => groupEventsByDay(events, strip, timeZone), [events, strip, timeZone]);
+  // Where each column's day starts and ends: one look at the zone for the whole strip.
+  const starts = useMemo(
+    () => dayStarts(strip[0] ?? days[0], strip.length, timeZone),
+    [days, strip, timeZone],
+  );
   const calendarTasks = useMemo(
     () => partitionCalendarTasks([...tasks, ...overdue], todayIso, timeZone),
     [tasks, overdue, todayIso, timeZone],
@@ -895,6 +901,10 @@ export function DayTimeline({
                       onEventPress={onEventPress}
                       onTaskPress={onTaskPress}
                       onToggleTask={onToggleTask}
+                      range={{
+                        endUtc: starts[columnIndex + 1] ?? 0,
+                        startUtc: starts[columnIndex] ?? 0,
+                      }}
                       secondaryZones={secondaryZones}
                       shaded={isShadedDay(shaded, day)}
                       taskDrag={taskDrag}
