@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { layoutDayColumn, timedEventBox } from './layout/dayGrid.ts';
+import { dayRange } from './time/ranges.ts';
 import { Temporal } from './time/temporal.ts';
 import { TaskRecord } from './types.ts';
 import {
@@ -224,7 +225,7 @@ describe('timedTaskSlot', () => {
           timedEventBox(
             { endUtc: epoch('10:15'), startUtc: epoch('09:15') },
             'event',
-            Temporal.PlainDate.from(dueDate),
+            dayRange(Temporal.PlainDate.from(dueDate), timeZone),
             timeZone,
           ),
           { ...timedTaskSlot(timed)!, id: calendarTaskKey(timed) },

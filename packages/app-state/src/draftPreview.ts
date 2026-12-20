@@ -344,7 +344,7 @@ export const draftBox = (
   }
   const range = dayRange(day, timeZone);
   return occurrence.startUtc < range.endUtc && occurrence.endUtc > range.startUtc
-    ? timedEventBox(occurrence, id, day, timeZone)
+    ? timedEventBox(occurrence, id, range, timeZone)
     : undefined;
 };
 
