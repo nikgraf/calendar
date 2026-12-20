@@ -44,7 +44,6 @@ const KNOWN: ReadonlyArray<string> = [
   'apps/ios/src/ui/settings/SettingsContext.tsx › SettingsProvider',
   'apps/ios/src/ui/settings/useSettingsTransfer.ts › useSettingsTransfer',
   'packages/app-state/src/findTimeModel.ts › useFindTimeModel',
-  'packages/app-state/src/quickAddModel.ts › useQuickAddModel',
 ];
 
 const sources = (): ReadonlyArray<string> =>
