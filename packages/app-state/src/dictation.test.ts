@@ -310,7 +310,7 @@ describe('a held microphone', () => {
     play.dispatch({ kind: 'down' }, { kind: 'lifted' });
     expect(play.timers()).toEqual(['click-missed']);
     play.moment.now += 150;
-    // The slip's click is not waited for under the next press: running out, it closed the microphone.
+    // The wait for the slip's click ends with the next press: running out under it, it closed the microphone.
     play.dispatch({ kind: 'down' });
     expect(play.timers()).toEqual(['held']);
     play.dispatch({ kind: 'held' }, started(play), quick(play, 'Lunch'));
@@ -497,6 +497,17 @@ describe('a press that means "that’s all"', () => {
     expect(play.view()).toMatchObject({ busy: true, voice: 'transcribing' });
     play.dispatch({ error: null, kind: 'answered', turn: { kind: 'reading' } });
     expect(play.view()).toMatchObject({ busy: false, phrase: '', voice: 'idle' });
+  });
+
+  it('reads it under the phrase as read: the words heard are on show no longer', () => {
+    const play = listening();
+    play.dispatch(quick(play, 'Lunch tomorrow'), ...TAP, {
+      heard: heardAs('Lunch tomorrow.'),
+      kind: 'finished',
+    });
+    // A demo's next phrase comes into the field meanwhile: nothing of the person's is left to lose.
+    play.dispatch({ kind: 'given', text: 'Make it two' });
+    expect(play.view()).toMatchObject({ held: false, pending: 'Lunch tomorrow.' });
   });
 
   it('lets a phrase on its way land when nothing was said after it', () => {

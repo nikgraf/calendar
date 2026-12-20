@@ -46,7 +46,7 @@ import {
 export interface DictationState {
   /** Dictation is offered at all. */
   readonly available: boolean;
-  /** A release that waits for its click (`micUp` → `wait`). */
+  /** A release that waits for its click (`micUp` → `wait`), until the next press. */
   readonly click: AwaitedClick | null;
   /** The form's count of edits by hand, as last told: hands-free ends when it moves. */
   readonly editKey: number | undefined;
@@ -142,6 +142,11 @@ type Press =
       readonly kind: 'down';
       /** Putting it down started the listening (`micDown`). */
       readonly listened: boolean;
+      /**
+       * A press just before it started the listening, and its click had not
+       * come: whether that was a tap is this press's to say.
+       */
+      readonly slipped: boolean;
     }
   /** Hold to talk: no pause ends the phrase; lifting it sends. */
   | { readonly kind: 'held' }
@@ -417,7 +422,7 @@ const open = (state: DictationState): DictationStep => {
  * unheard; a start still preparing or waiting for the microphone is given
  * up. A phrase on its way still lands, since it was said before the user
  * took over, and the microphone waits for it. A press under way is over
- * with it: letting go, and its click, then do nothing more.
+ * with it: letting go, and the click that follows, then do nothing more.
  */
 const endHandsFree = (state: DictationState): DictationStep => {
   const { mic } = state;
@@ -525,8 +530,13 @@ const onDown = (state: DictationState, moment: Moment): DictationStep => {
     return step(state);
   }
   const listened = micDown(standing(state)) === 'listen';
+  const slipped = state.click?.listened === true;
   return andThen(listened ? listen(state, moment) : step(state), (next) =>
-    step({ ...next, press: { at: moment.now, clicked: false, kind: 'down', listened } }),
+    step({
+      ...next,
+      click: null,
+      press: { at: moment.now, clicked: false, kind: 'down', listened, slipped },
+    }),
   );
 };
 
@@ -548,12 +558,13 @@ const onHeld = (state: DictationState): DictationStep => {
 const onLifted = (state: DictationState, moment: Moment): DictationStep => {
   const { press } = state;
   // Also a press that ended under the finger (sent, or dictation ended): its click is not another.
-  const up: DictationState = { ...state, click: null, liftedAt: moment.now, press: UP };
+  const up: DictationState = { ...state, liftedAt: moment.now, press: UP };
   if (press.kind === 'up') {
     return step(up);
   }
   const held = press.kind === 'held';
   const listened = press.kind === 'down' && press.listened;
+  const slipped = press.kind === 'down' && press.slipped;
   const release = (clicked: boolean) => micUp({ ...standing(up), clicked, held, listened });
   const action = release(press.kind === 'down' && press.clicked);
   return action === 'wait'
@@ -561,8 +572,7 @@ const onLifted = (state: DictationState, moment: Moment): DictationStep => {
         ...up,
         click: {
           at: moment.now,
-          // An earlier press's click may still be owed: the listening it started goes with this one's.
-          listened: listened || state.click?.listened === true,
+          listened: listened || slipped,
           tap: release(true),
         },
       })
@@ -802,6 +812,8 @@ const onFinished = (state: DictationState, heard: Heard | undefined): DictationS
         {
           ...state,
           error: null,
+          // The words heard give way to the phrase as read.
+          mic: { ...mic, live: '' },
           phrase: heard.text,
           sending: heard.text,
         },
@@ -988,10 +1000,9 @@ export interface DictationClock {
 /**
  * The timers that run in this state, each from when the state began to ask
  * for it until it stops asking: whether a press is a hold, whether a
- * release's click still comes (another press is asked instead: it would
- * end a listening that is being held), the cap on a phrase, and the wait
- * for somebody to speak. That one stands still while a phrase is read or
- * the microphone is held.
+ * release's click still comes, the cap on a phrase, and the wait for
+ * somebody to speak. That one stands still while a phrase is read or the
+ * microphone is held.
  */
 export const dictationClocks = ({
   click,
@@ -1003,7 +1014,7 @@ export const dictationClocks = ({
   if (press.kind === 'down') {
     clocks.push({ event: 'held', key: press.at, ms: HOLD_MS });
   }
-  if (click !== null && press.kind === 'up') {
+  if (click !== null) {
     clocks.push({ event: 'click-missed', key: click.at, ms: CLICK_AFTER_UP_MS });
   }
   if (mic.kind === 'open') {
