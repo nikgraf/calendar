@@ -1,5 +1,5 @@
 import type { AgentsState } from '@calendar/agent/view';
-import { useEffect, useState } from 'react';
+import { useLoaded } from '@calendar/app-state';
 import { agentsErrorMessage } from './agentActions.ts';
 
 export interface AgentsLoad {
@@ -15,63 +15,15 @@ export interface AgentsLoad {
 }
 
 /**
- * Numbers the reads and keeps only the newest answer: two quick saves
- * start two reads, which can answer out of order, and an older state must
- * not replace a newer one on screen (the grant editor takes it in).
- */
-export const newestAnswers = () => {
-  let issued = 0;
-  let applied = 0;
-  return {
-    /** A number for a read about to start. */
-    issue: (): number => {
-      issued += 1;
-      return issued;
-    },
-    /** Whether read `ticket` answered later than any applied; if so, it is applied now. */
-    take: (ticket: number): boolean => {
-      if (ticket <= applied) {
-        return false;
-      }
-      applied = ticket;
-      return true;
-    },
-  };
-};
-
-/**
- * The first stream item loads the initial snapshot. Later items request a refresh.
+ * Read as the view opens, and again at every change the main process
+ * tells of (its first one comes at once).
  */
 export const useAgentsLoad = (): AgentsLoad => {
-  const [state, setState] = useState<AgentsState | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let mounted = true;
-    const order = newestAnswers();
-    const load = () => {
-      const ticket = order.issue();
-      void window.calendarBridge.agentsState().then(
-        (next) => {
-          if (mounted && order.take(ticket)) {
-            setState(next);
-            setError(null);
-          }
-        },
-        (error: unknown) => {
-          if (mounted && order.take(ticket)) {
-            setError(agentsErrorMessage(error));
-          }
-        },
-      );
-    };
-    const unsubscribe = window.calendarBridge.onAgentsChanged(load);
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, [attempt]);
-  return { error, retry: () => setAttempt((count) => count + 1), state };
+  const { error, reload, value } = useLoaded(() => window.calendarBridge.agentsState(), {
+    describe: agentsErrorMessage,
+    subscribe: (source) => window.calendarBridge.onAgentsChanged(() => void source.reload()),
+  });
+  return { error, retry: () => void reload(), state: value };
 };
 
 /** The state alone, for views that show nothing without it (the approval dialog). */

@@ -1,7 +1,6 @@
-import { Effect } from 'effect';
 import { desktopContactsClient } from './contactsClient.ts';
+import { permissionStatus } from './permissionStatus.ts';
 
 export const registerContactsIpc = () => ({
-  contactsStatus: () =>
-    desktopContactsClient.status.pipe(Effect.orElseSucceed(() => 'unavailable')),
+  contactsStatus: () => permissionStatus('Contacts', desktopContactsClient.status),
 });

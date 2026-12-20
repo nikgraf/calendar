@@ -1,7 +1,6 @@
-import { type ActionState, useAction, useBackendMutations } from '@calendar/app-state';
+import { type ActionState, useAction, useBackendMutations, useLoaded } from '@calendar/app-state';
 import { describeImportSummary } from '@calendar/core';
-import { useEffect, useState } from 'react';
-import type { SettingsFileStatus } from './backend.ts';
+import { useState } from 'react';
 import { Dialog } from './Dialog.tsx';
 import { ImportPreview } from './settingsCode/ImportPreview.tsx';
 import {
@@ -12,6 +11,7 @@ import {
 } from './settingsTransfer.ts';
 import { CALLOUT_CLASS } from './ui/calloutStyles.ts';
 import { Button } from './ui/Button.tsx';
+import { LoadFailed } from './ui/LoadFailed.tsx';
 
 const timeLabel = (epochMs: number): string =>
   new Date(epochMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -114,27 +114,20 @@ export function SettingsTransferSection() {
  * for (or once the user put one there).
  */
 export function SettingsFileSection() {
-  const [status, setStatus] = useState<SettingsFileStatus | null>(null);
+  const {
+    error,
+    reload,
+    take,
+    value: status,
+  } = useLoaded(() => window.calendarBridge.settingsFileStatus(), {
+    subscribe: (source) => window.calendarBridge.onSettingsFileChanged(source.take),
+  });
   const { busy, run, state } = useAction<string | null>();
   const notice = noticeOf(state);
 
-  useEffect(() => {
-    let mounted = true;
-    void window.calendarBridge.settingsFileStatus().then((current) => {
-      if (mounted) {
-        setStatus(current);
-      }
-    });
-    const unsubscribe = window.calendarBridge.onSettingsFileChanged(setStatus);
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, []);
-
   const createFile = () =>
     run(async () => {
-      setStatus(await window.calendarBridge.settingsFileCreate());
+      take(await window.calendarBridge.settingsFileCreate());
       return null;
     });
 
@@ -189,6 +182,9 @@ export function SettingsFileSection() {
       >
         {statusLine()}
       </p>
+      {error === null ? null : (
+        <LoadFailed error={error} onRetry={reload} testId="settings-file-failed" />
+      )}
       {status && !status.exists ? (
         <Button
           className="mt-2"

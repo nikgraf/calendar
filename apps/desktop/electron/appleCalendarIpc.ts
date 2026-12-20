@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
-import { Effect } from 'effect';
 import { attempt, type Handlers } from './host.ts';
 import { desktopAppleCalendarClient } from './appleCalendarClient.ts';
 import { calendarOpenArgs, occurrenceId } from './calendarLink.ts';
+import { permissionStatus } from './permissionStatus.ts';
 
 /**
  * Calendar permission *status* over desktop RPC, like Reminders: a
@@ -38,6 +38,5 @@ export const registerAppleCalendarIpc = () =>
           execFile('/usr/bin/open', args, (error) => resolve(error === null));
         });
       }),
-    appleCalendarStatus: () =>
-      desktopAppleCalendarClient.status.pipe(Effect.orElseSucceed(() => 'unavailable')),
+    appleCalendarStatus: () => permissionStatus('Calendar', desktopAppleCalendarClient.status),
   }) satisfies Handlers;

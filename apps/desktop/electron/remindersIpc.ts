@@ -1,7 +1,6 @@
-import { Effect } from 'effect';
+import { permissionStatus } from './permissionStatus.ts';
 import { desktopRemindersClient } from './remindersClient.ts';
 
 export const registerRemindersIpc = () => ({
-  remindersStatus: () =>
-    desktopRemindersClient.status.pipe(Effect.orElseSucceed(() => 'unavailable')),
+  remindersStatus: () => permissionStatus('Reminders', desktopRemindersClient.status),
 });

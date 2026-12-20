@@ -1,8 +1,9 @@
-import { errorMessage } from '@calendar/app-state';
-import { useEffect, useRef, useState } from 'react';
+import { errorMessage, useLatest, useLoaded } from '@calendar/app-state';
+import { useRef, useState } from 'react';
 import type { EndpointProbe, ModelProviderKind, ModelProviderView } from './backend.ts';
 import { Button } from './ui/Button.tsx';
 import { FIELD_CLASS as field, LABEL_CLASS } from './ui/fieldStyles.ts';
+import { LoadFailed } from './ui/LoadFailed.tsx';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
 
 const KIND_OPTIONS: ReadonlyArray<{ readonly label: string; readonly value: ModelProviderKind }> = [
@@ -54,7 +55,13 @@ const sameInputs = (left: ProbeInputs, right: ProbeInputs): boolean =>
  * to the Assistant leaves the device then.
  */
 export function ModelSection() {
-  const [view, setView] = useState<ModelProviderView | null>(null);
+  const {
+    error: readError,
+    reload,
+    value: view,
+  } = useLoaded(() => window.calendarBridge.modelProviderGet(), {
+    subscribe: ({ take }) => window.calendarBridge.onModelProviderChanged(take),
+  });
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -63,37 +70,27 @@ export function ModelSection() {
   const probeId = useRef(0);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Each new view (the first, one saved here or in another window) fills
+  // the fields again, while rendering: none is ever drawn beside the last
+  // one's fields.
+  const [filledFrom, setFilledFrom] = useState<ModelProviderView | null>(null);
+  if (view !== null && view !== filledFrom) {
+    setFilledFrom(view);
+    setBaseUrl(view.baseUrl);
+    setModel(view.model);
+    setApiKey('');
+    setProbe({ kind: 'idle' });
+  }
   // What the fields say now, and the latest render's copy of it for a
   // probe landing after an edit.
   const kind = view?.kind ?? 'own';
   const now: ProbeInputs = { apiKey, baseUrl, kind };
-  const fields = useRef(now);
-  useEffect(() => {
-    fields.current = { apiKey, baseUrl, kind };
-  }, [apiKey, baseUrl, kind]);
+  const fields = useLatest(now);
 
-  useEffect(() => {
-    let mounted = true;
-    const take = (next: ModelProviderView) => {
-      if (!mounted) {
-        return;
-      }
-      setView(next);
-      setBaseUrl(next.baseUrl);
-      setModel(next.model);
-      setApiKey('');
-      setProbe({ kind: 'idle' });
-    };
-    void window.calendarBridge.modelProviderGet().then(take);
-    const unsubscribe = window.calendarBridge.onModelProviderChanged(take);
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, []);
-
-  if (!view) {
-    return null;
+  if (view === null) {
+    return readError === null ? null : (
+      <LoadFailed error={readError} onRetry={reload} testId="model-failed" />
+    );
   }
 
   const chooseKind = (kind: ModelProviderKind) => {

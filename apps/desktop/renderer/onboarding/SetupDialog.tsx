@@ -4,6 +4,7 @@ import {
   remindersStatusCopy,
   useAccounts,
   useBackendMutations,
+  useLoaded,
   useSetupNeeded,
   useUpdateOnboarding,
   errorMessage,
@@ -53,23 +54,6 @@ const stepsFor = (sources: Sources): ReadonlyArray<Step> => [
 
 /** Statuses macOS will not ask about again: the step says where to allow, and moves on. */
 const BLOCKED = ['denied', 'restricted', 'unavailable', 'writeOnly'];
-
-/** Asked once per permission; a change in System Settings reaches the app on its own. */
-const useAppleStatus = (read: () => Promise<string>): string | null => {
-  const [status, setStatus] = useState<string | null>(null);
-  useEffect(() => {
-    let mounted = true;
-    void read().then((next) => {
-      if (mounted) {
-        setStatus(next);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [read]);
-  return status;
-};
 
 const readCalendarStatus = () => window.calendarBridge.appleCalendarStatus();
 const readRemindersStatus = () => window.calendarBridge.remindersStatus();
@@ -550,12 +534,15 @@ function AppleStep({
   provider: 'calendar' | 'reminders';
   step: { readonly index: number; readonly total: number };
 }) {
-  const status = useAppleStatus(provider === 'calendar' ? readCalendarStatus : readRemindersStatus);
+  // Read once per step; a change in System Settings reaches the app on its own.
+  const { error, value: status } = useLoaded(
+    provider === 'calendar' ? readCalendarStatus : readRemindersStatus,
+  );
   const { connectAppleCalendar, connectReminders } = useBackendMutations();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState(false);
   const name = provider === 'calendar' ? 'Calendar' : 'Reminders';
-  const blocked = status !== null && (BLOCKED.includes(status) || refused);
+  const blocked = refused || (status !== null && BLOCKED.includes(status));
   const connect = async () => {
     setBusy(true);
     try {
@@ -599,7 +586,7 @@ function AppleStep({
             </Button>
             <Button
               data-testid={`setup-allow-${provider}`}
-              disabled={busy || status === null}
+              disabled={busy || (status === null && error === null)}
               onClick={() => void connect()}
               variant="primary"
             >
@@ -646,7 +633,7 @@ function AppleStep({
       </ul>
       <p className="text-xs text-ink-secondary" data-testid="setup-apple-note">
         {status === null
-          ? ''
+          ? (error ?? '')
           : blocked
             ? `${name}: ${
                 provider === 'calendar'
@@ -807,24 +794,14 @@ function CopiedStep({
   const mutations = useBackendMutations();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [calendarStatus, setCalendarStatus] = useState<string | null>(null);
-  const [remindersStatus, setRemindersStatus] = useState<string | null>(null);
-  const [contactsStatus, setContactsStatus] = useState<string | null>(null);
-  useEffect(() => {
-    let mounted = true;
-    void Promise.all([readCalendarStatus(), readRemindersStatus(), readContactsStatus()]).then(
-      ([calendar, reminders, contacts]) => {
-        if (mounted) {
-          setCalendarStatus(calendar);
-          setRemindersStatus(reminders);
-          setContactsStatus(contacts);
-        }
-      },
-    );
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  // A status that could not be read leaves Calendar and Reminders as not
+  // asked yet: Allow asks, and says what went wrong.
+  const calendarLoad = useLoaded(readCalendarStatus);
+  const remindersLoad = useLoaded(readRemindersStatus);
+  const contactsLoad = useLoaded(readContactsStatus);
+  const calendarStatus = calendarLoad.value;
+  const remindersStatus = remindersLoad.value;
+  const contactsStatus = contactsLoad.value;
   const google = accounts.filter((account) => account.provider === 'google');
   const pendingApple = (kind: 'apple-calendar' | 'apple-reminders') =>
     imported?.summary.appleAccountsPending.some((entry) => entry.kind === kind) === true;
@@ -850,7 +827,7 @@ function CopiedStep({
         onAllow={() =>
           void run('calendar', async () => {
             await mutations.connectAppleCalendar(undefined);
-            setCalendarStatus(await readCalendarStatus());
+            await calendarLoad.reload();
           })
         }
         subtitle={
@@ -871,7 +848,7 @@ function CopiedStep({
         onAllow={() =>
           void run('reminders', async () => {
             await mutations.connectReminders(undefined);
-            setRemindersStatus(await readRemindersStatus());
+            await remindersLoad.reload();
           })
         }
         subtitle={
@@ -892,7 +869,7 @@ function CopiedStep({
         onAllow={() =>
           void run('contacts', async () => {
             await mutations.connectContacts(undefined);
-            setContactsStatus(await readContactsStatus());
+            await contactsLoad.reload();
           })
         }
         subtitle={contactsStatusCopy(contactsStatus, SETTINGS_PATH)}
