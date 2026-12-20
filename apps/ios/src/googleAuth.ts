@@ -1,18 +1,17 @@
-import { Effect, Schema } from 'effect';
+import { Effect } from 'effect';
 import { failureText, SignInCancelledError } from '@calendar/core';
+import {
+  googleScopes,
+  signInFailed,
+  type SignInFailedError,
+  signInRefused,
+} from '@calendar/google';
 import { AuthRequest, type AuthRequestConfig } from 'expo-auth-session';
-
-export class OAuthNotConfiguredError extends Schema.TaggedError<
-  OAuthNotConfiguredError,
-  { readonly brand: unique symbol }
->()('OAuthNotConfiguredError', { message: Schema.String }) {}
 
 const DISCOVERY = {
   authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
   tokenEndpoint: 'https://oauth2.googleapis.com/token',
 };
-
-import { googleScopes } from '@calendar/google';
 
 /** iOS OAuth clients redirect to the reversed client id scheme. */
 const redirectUriFor = (clientId: string): string => {
@@ -40,7 +39,7 @@ export const signInWithGoogle = (
     loginHint,
     tasks = true,
   }: { readonly loginHint?: string | undefined; readonly tasks?: boolean | undefined } = {},
-): Effect.Effect<AuthGrant, SignInCancelledError | OAuthNotConfiguredError> =>
+): Effect.Effect<AuthGrant, SignInCancelledError | SignInFailedError> =>
   Effect.gen(function* () {
     const redirectUri = redirectUriFor(clientId);
     const config: AuthRequestConfig = {
@@ -55,7 +54,7 @@ export const signInWithGoogle = (
       usePKCE: true,
     };
     const { request, result } = yield* Effect.tryPromise({
-      catch: (error) => OAuthNotConfiguredError.make({ message: failureText(error) }),
+      catch: (error) => signInFailed('sheet', failureText(error)),
       try: async () => {
         const request = new AuthRequest(config);
         return { request, result: await request.promptAsync(DISCOVERY) };
@@ -69,14 +68,19 @@ export const signInWithGoogle = (
     ) {
       return yield* SignInCancelledError.make({ message: `sign-in ${result.type}` });
     }
+    if (result.type === 'error') {
+      // The library's own code for an answer with another request's state.
+      const code = result.error?.code ?? 'no code given';
+      return yield* code === 'state_mismatch'
+        ? signInFailed('foreignAnswer', code)
+        : signInRefused(code);
+    }
     if (result.type !== 'success') {
-      return yield* OAuthNotConfiguredError.make({ message: `sign-in ${result.type}` });
+      return yield* signInFailed('sheet', `sign-in ${result.type}`);
     }
     const code = result.params['code'];
     if (!code || !request.codeVerifier) {
-      return yield* OAuthNotConfiguredError.make({
-        message: 'missing authorization code or PKCE verifier',
-      });
+      return yield* signInFailed('incomplete', 'missing authorization code or PKCE verifier');
     }
     return { code, codeVerifier: request.codeVerifier, redirectUri };
   });

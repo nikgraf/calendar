@@ -4,6 +4,7 @@ import { Clock, Context, Effect, Layer, Option, Result, Schema, Semaphore } from
 import { decodeString as decodeBase64Url } from 'effect/encoding/Base64Url';
 import { HttpClient, HttpClientRequest } from 'effect/http';
 import { ReauthRequiredError, TokenRefreshError } from '../errors.ts';
+import { signInFailed, type SignInFailedError, signInRefused } from './signInFailure.ts';
 import { TokenStore } from './tokenStore.ts';
 
 export const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -53,6 +54,12 @@ export interface CodeExchangeResult {
   readonly tokens: TokenSet;
 }
 
+/** Why the token endpoint gave no tokens: `refused` carries its own code or status. */
+interface TokenFailure {
+  readonly kind: 'incomplete' | 'refused' | 'unreachable';
+  readonly message: string;
+}
+
 export interface TokenManagerShape {
   /**
    * Exchanges an authorization code (PKCE) for tokens and the account's
@@ -62,7 +69,7 @@ export interface TokenManagerShape {
     readonly code: string;
     readonly codeVerifier: string;
     readonly redirectUri: string;
-  }) => Effect.Effect<CodeExchangeResult, TokenRefreshError>;
+  }) => Effect.Effect<CodeExchangeResult, SignInFailedError>;
   /**
    * Returns a valid access token, refreshing (single-flight per account)
    * when it expires within the skew window.
@@ -135,10 +142,10 @@ const make: Effect.Effect<
     return lock;
   };
 
-  const postToken = (
+  const postToken = <E>(
     form: Record<string, string>,
-    onError: (message: string) => TokenRefreshError,
-  ): Effect.Effect<TokenResponse, TokenRefreshError> =>
+    onError: (failure: TokenFailure) => E,
+  ): Effect.Effect<TokenResponse, E> =>
     Effect.gen(function* () {
       const request = HttpClientRequest.post(config.tokenEndpoint).pipe(
         HttpClientRequest.bodyText(
@@ -148,19 +155,31 @@ const make: Effect.Effect<
       );
       const response = yield* client
         .execute(request)
-        .pipe(Effect.catchCause(() => Effect.fail(onError('token endpoint unreachable'))));
+        .pipe(
+          Effect.catchCause(() =>
+            Effect.fail(onError({ kind: 'unreachable', message: 'token endpoint unreachable' })),
+          ),
+        );
       const body = yield* response.json.pipe(
-        Effect.catchCause(() => Effect.fail(onError('token endpoint returned a non-JSON body'))),
+        Effect.catchCause(() =>
+          Effect.fail(
+            onError({ kind: 'incomplete', message: 'token endpoint returned a non-JSON body' }),
+          ),
+        ),
       );
       if (response.status >= 400) {
         const errorCode =
           typeof body === 'object' && body !== null && 'error' in body
             ? failureText(body.error)
             : `http ${response.status}`;
-        return yield* onError(errorCode);
+        return yield* Effect.fail(onError({ kind: 'refused', message: errorCode }));
       }
       return yield* Schema.decodeUnknownEffect(TokenResponse)(body).pipe(
-        Effect.catchCause(() => Effect.fail(onError('unexpected token endpoint payload'))),
+        Effect.catchCause(() =>
+          Effect.fail(
+            onError({ kind: 'incomplete', message: 'unexpected token endpoint payload' }),
+          ),
+        ),
       );
     });
 
@@ -178,7 +197,7 @@ const make: Effect.Effect<
           grant_type: 'refresh_token',
           refresh_token: tokens.refreshToken,
         }),
-        (message) => TokenRefreshError.make({ accountId, message }),
+        ({ message }) => TokenRefreshError.make({ accountId, message }),
       ).pipe(
         Effect.catchIf(
           (error): error is TokenRefreshError => error.message === 'invalid_grant',
@@ -207,20 +226,15 @@ const make: Effect.Effect<
             grant_type: 'authorization_code',
             redirect_uri: redirectUri,
           }),
-          (message) => TokenRefreshError.make({ accountId: 'new-account', message }),
+          ({ kind, message }) =>
+            kind === 'refused' ? signInRefused(message) : signInFailed(kind, message),
         );
         if (!response.refresh_token) {
-          return yield* TokenRefreshError.make({
-            accountId: 'new-account',
-            message: 'no refresh_token in code exchange response',
-          });
+          return yield* signInFailed('incomplete', 'no refresh_token in code exchange response');
         }
         const profile = response.id_token ? parseIdToken(response.id_token) : null;
         if (!profile) {
-          return yield* TokenRefreshError.make({
-            accountId: 'new-account',
-            message: 'missing or unparsable id_token',
-          });
+          return yield* signInFailed('incomplete', 'missing or unparsable id_token');
         }
         const now = yield* Clock.currentTimeMillis;
         return {

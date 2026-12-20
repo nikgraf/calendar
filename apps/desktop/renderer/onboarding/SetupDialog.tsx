@@ -6,10 +6,10 @@ import {
   useBackendMutations,
   useSetupNeeded,
   useUpdateOnboarding,
+  errorMessage,
 } from '@calendar/app-state';
 import {
   describeImportSummary,
-  failureText,
   isAppleCalendarAccount,
   isAppleRemindersAccount,
   isSignInCancelled,
@@ -454,7 +454,7 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
     } catch (error) {
       // Cancelled in the browser or here: nothing went wrong.
       if (!isSignInCancelled(error)) {
-        setError(failureText(error));
+        setError(errorMessage(error));
       }
     } finally {
       setBusy(false);
@@ -508,7 +508,10 @@ function GoogleStep({ tasks }: { tasks: boolean }) {
         </div>
       </div>
       {error ? (
-        <p className="rounded-control bg-fill p-3 text-sm whitespace-pre-wrap text-danger select-text">
+        <p
+          className="rounded-control bg-fill p-3 text-sm whitespace-pre-wrap text-danger select-text"
+          data-testid="setup-google-error"
+        >
           {error}
         </p>
       ) : null}
@@ -688,7 +691,7 @@ function CopyStep({
       setPendingCode(null);
       setPending(picked);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : failureText(error));
+      setNotice(errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -703,7 +706,7 @@ function CopyStep({
       const summary = await mutations.importSettings({ document: current.document });
       onImported({ ...current, summary });
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : failureText(error));
+      setNotice(errorMessage(error));
       setPending(null);
     } finally {
       setBusy(false);
@@ -832,7 +835,7 @@ function CopiedStep({
       await action();
     } catch (error) {
       if (!isSignInCancelled(error)) {
-        setError(failureText(error));
+        setError(errorMessage(error));
       }
     } finally {
       setBusy(null);

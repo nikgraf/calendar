@@ -122,6 +122,13 @@ These choices still shape Solunivo. For how they work, see the
   removed tokens back, or older ones over a new sign-in. Rejected:
   re-reading the store before the refresh writes, which leaves a gap on the
   iPhone's async Keychain. Open: a removal waits for a stalled refresh.
+- **Failed sign-ins in plain words** (2026-12-20, #498). Both apps and the
+  token exchange fail with one `SignInFailedError`: a sentence for the user
+  that names what went wrong, and the detail for the log. Google's short code
+  stays in the sentence, as all there is to look up. `addGoogleAccount`
+  passes the sentence on without the error's name. Rejected: taking names off
+  every backend error here, which changes every toast. Open: about 20 other
+  places still show an error's name in front of its message.
 - **Full event history** (2026-09-14). Download Google events in pages, with
   no start date. A single initial sync takes longer, but older events work
   offline and we don't need a second backfill process.

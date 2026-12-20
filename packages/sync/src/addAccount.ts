@@ -1,7 +1,7 @@
-import { Account, type TokenSet } from '@calendar/core';
+import { Account, BackendError, type TokenSet } from '@calendar/core';
 import { AccountRepo } from '@calendar/db';
-import { grantsContacts, TASKS_SCOPE, TokenManager } from '@calendar/google';
-import { Clock, Effect } from 'effect';
+import { grantsContacts, SignInFailedError, TASKS_SCOPE, TokenManager } from '@calendar/google';
+import { Clock, Effect, Schema } from 'effect';
 import type { SqlError } from 'effect/sql/SqlError';
 import { SyncEngine } from './engine.ts';
 
@@ -23,7 +23,7 @@ export interface SignInResult {
  * row, and start the first sync in the background. Both apps used to
  * carry this block line for line.
  */
-export const finishAddAccount = (
+const finishAddAccount = (
   result: SignInResult,
   generateId: () => string,
 ): Effect.Effect<Account, SqlError, AccountRepo | SyncEngine | TokenManager> =>
@@ -57,3 +57,23 @@ export const finishAddAccount = (
     yield* existing ? engine.requestSyncNow : engine.requestSync;
     return account;
   });
+
+/**
+ * "Add Google Account" once the platform knows how to sign in: `signIn`
+ * (the browser on the Mac, the sheet on the iPhone), then the account. A
+ * sign-in that failed reaches the user in its own words (the RPC boundary
+ * would put the error's name in front of them), with what happened in the
+ * log.
+ */
+export const addGoogleAccount = <E, R>(
+  signIn: Effect.Effect<SignInResult, E | SignInFailedError, R>,
+  generateId: () => string,
+) =>
+  signIn.pipe(
+    Effect.catchIf(Schema.is(SignInFailedError), (error) =>
+      Effect.logWarning('google sign-in failed', { detail: error.detail }).pipe(
+        Effect.andThen(Effect.fail(BackendError.make({ message: error.message, tag: error._tag }))),
+      ),
+    ),
+    Effect.flatMap((result) => finishAddAccount(result, generateId)),
+  );
