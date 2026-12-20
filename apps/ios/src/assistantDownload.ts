@@ -221,8 +221,8 @@ export const createAssistantDownload = (deps: AssistantDownloadDeps): AssistantD
   /**
    * A transfer an earlier launch left is kept only where it fetches this
    * file: `start` keeps one of the same address and destination and
-   * replaces any other (a file name from before the version was in it,
-   * whose finish would never be taken), then the network the answer allows.
+   * replaces any other (another model version's file, whose finish would
+   * never be taken), then the network the answer allows.
    * A transfer that finished after `current` saw it and before `start` looked
    * left its file in place: the one `start` began is not needed, and the
    * file is checked (once, whether its finish is heard first or later).

@@ -131,7 +131,6 @@ describe('runMigrations', () => {
       );
       expect(String(defect)).toContain('Database does not match this build');
       expect(String(defect)).toContain('99 "from-the-future"');
-      expect(defect).toMatchObject({ madeBy: 'other' });
       expect(String(defect)).toContain('pnpm reset:local');
     }).pipe(Effect.provide(sqlLayer())),
   );
@@ -146,27 +145,12 @@ describe('runMigrations', () => {
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
       expect(String(defect)).toContain(`${String(nextId)} "theirs", which this build names "mine"`);
-      expect(defect).toMatchObject({ madeBy: 'other' });
     }).pipe(Effect.provide(sqlLayer())),
   );
 
-  // A later collapse renames migration 1 again: its first row is not one
-  // this build replaced, so nothing says the data is older.
-  it.effect('calls a first row it never replaced another build, not an earlier one', () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient;
-      yield* runMigrations;
-      yield* sql`UPDATE effect_sql_migrations SET name = 'baseline-2027-02-01' WHERE migration_id = 1`;
-      const defect: unknown = yield* runMigrations.pipe(
-        Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
-      );
-      expect(defect).toMatchObject({ madeBy: 'other' });
-    }).pipe(Effect.provide(sqlLayer())),
-  );
-
-  // What a database from before the 2026-11-22 baseline looks like to this
-  // build: four rows, the first under the old baseline's name.
-  it.effect('dies on a database from before the schema baseline', () =>
+  // A database from another migration history (a re-collapsed baseline):
+  // refused before any table is made.
+  it.effect('dies on a database with another history, before it makes a table', () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient;
       yield* sql`CREATE TABLE effect_sql_migrations (
@@ -174,22 +158,16 @@ describe('runMigrations', () => {
         created_at datetime NOT NULL DEFAULT current_timestamp,
         name VARCHAR(255) NOT NULL
       )`;
-      const before = [
-        'baseline-2026-10-15',
-        'pending-ops-drops-from',
-        'pending-ops-split-of',
-        'pending-ops-copy-source',
-      ];
+      const before = ['baseline-2027-02-01', 'pending-ops-drops-from'];
       for (const [index, name] of before.entries()) {
         yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${index + 1}, ${name})`;
       }
       const defect: unknown = yield* runMigrations.pipe(
         Effect.catchDefect((d) => Effect.succeed<unknown>(d)),
       );
-      expect(String(defect)).toContain('1 "baseline-2026-10-15", which this build names');
-      expect(String(defect)).toContain('on an iPhone by deleting the app');
+      expect(String(defect)).toContain('1 "baseline-2027-02-01", which this build names');
+      expect(String(defect)).toContain('on an iPhone delete the app');
       expect(defect).toBeInstanceOf(DatabaseMismatchError);
-      expect(defect).toMatchObject({ madeBy: 'earlier' });
       expect(String(defect)).toContain('pnpm reset:local');
       expect(yield* namesOf('table')).toEqual([]);
     }).pipe(Effect.provide(sqlLayer())),

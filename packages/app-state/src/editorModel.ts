@@ -760,7 +760,7 @@ export const useEventEditorModel = ({
       .map((attendee) => ({ displayName: attendee.displayName, email: attendee.email })),
   );
   // Reminders as the editor shows them. A Google event without the field
-  // (synced before reminders were modelled) defers to its calendar; an
+  // (Google sent none) defers to its calendar; an
   // Apple one never can. Like the guest list, they go out only when they
   // are not what the form opened with.
   const [reminders, setReminders] = useState<EventReminders>(

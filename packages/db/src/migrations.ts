@@ -2,14 +2,11 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { SqlError } from 'effect/sql/SqlError';
 
-// The whole schema in one migration. The incremental migrations that
-// accreted while building were collapsed before the first release, three
-// times (2026-09-15, 2026-10-15, and 2026-11-22 when Google's copy of a
-// held item replaced the snapshots each queued change kept); a database
-// from before a collapse holds migration rows this build does not know, so
-// it refuses to open (see the runner's identity guard; the desktop says so
-// in its startup failure dialog) and is reset with `pnpm reset:local`.
-// From here on, schema changes are new migrations appended below.
+// The whole schema in one migration. A database from before a collapse
+// holds migration rows this build does not know, so it refuses to open (see
+// the runner's identity guard; the desktop says so in its startup failure
+// dialog) and is reset with `pnpm reset:local`. Schema changes are new
+// migrations appended below.
 const baseline = Effect.gen(function* () {
   const sql = yield* SqlClient;
 
@@ -342,15 +339,6 @@ const baseline = Effect.gen(function* () {
       PRIMARY KEY (account_id, calendar_id, id)
     )`;
 });
-
-// The names migration 1 had before each collapse: a database whose first
-// row names one of them was made by an earlier build (DatabaseMismatchError's
-// `earlier`). A collapse adds the name it replaces.
-export const formerFirstMigrations: ReadonlyArray<string> = [
-  'init',
-  'baseline',
-  'baseline-2026-10-15',
-];
 
 /**
  * A migration as the runner takes it: id, name and a *loader* whose result

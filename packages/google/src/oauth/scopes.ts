@@ -21,7 +21,7 @@ export const grantsContacts = (scopes: ReadonlyArray<string>): boolean =>
  * share calendars it did not create.
  */
 export const CALENDAR_CREATE_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
-/** Whether the account may create calendars — one signed in before the scope was asked for may not. */
+/** Whether the account may create calendars: the person can leave the scope out at sign-in. */
 export const grantsCalendarCreation = (scopes: ReadonlyArray<string>): boolean =>
   scopes.includes(CALENDAR_CREATE_SCOPE) ||
   scopes.includes('https://www.googleapis.com/auth/calendar');

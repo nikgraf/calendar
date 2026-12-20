@@ -57,7 +57,7 @@ export const sameEventNotificationSettings = (
 
 /**
  * `incoming` over `current`, in one key order so equal settings compare
- * equal: a field `incoming` leaves out (a Mac, an older file or client)
+ * equal: a field `incoming` leaves out (a Mac, a file without it)
  * keeps the current value, so a save or an import never switches it back
  * on unasked.
  */

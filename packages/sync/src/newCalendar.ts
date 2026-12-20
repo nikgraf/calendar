@@ -18,7 +18,7 @@ export class NewCalendarError extends Schema.Error<
   { readonly brand: unique symbol }
 >('sync/NewCalendarError')({
   message: Schema.String,
-  /** 'needsSignIn': the Google account was signed in before the app asked to create calendars. */
+  /** 'needsSignIn': the Google account is signed out or did not allow creating calendars. */
   reason: Schema.Literals(['failed', 'needsSignIn']),
 }) {}
 
@@ -43,15 +43,15 @@ export type NewCalendar =
       readonly title: string;
     };
 
-const signedInBefore = (email: string): NewCalendarError =>
+const notAllowedToCreate = (email: string): NewCalendarError =>
   NewCalendarError.make({
-    message: `${email} was signed in before Solunivo could create calendars. Sign in again to allow it.`,
+    message: `${email} has not allowed Solunivo to create calendars. Sign in again to allow it.`,
     reason: 'needsSignIn',
   });
 
 /**
- * The Google account a calendar can be made in: signed in, and since the
- * app asked to create calendars. Fails with what the user has to do
+ * The Google account a calendar can be made in: signed in, and allowed to
+ * create calendars. Fails with what the user has to do
  * first — before a request is put to them that could only fail.
  */
 export const googleAccountForNewCalendar = (
@@ -67,7 +67,7 @@ export const googleAccountForNewCalendar = (
     }
     const tokens = yield* (yield* TokenStore).get(account.id);
     if (tokens !== null && !grantsCalendarCreation(tokens.scopes)) {
-      return yield* signedInBefore(account.email);
+      return yield* notAllowedToCreate(account.email);
     }
     return account;
   }).pipe(
@@ -100,7 +100,9 @@ export const createCalendar = (
     const created = yield* (yield* GoogleCalendarClient)
       .insertCalendar({ accountId: account.id, summary: target.title })
       .pipe(
-        Effect.catchTag('InsufficientScopeError', () => Effect.fail(signedInBefore(account.email))),
+        Effect.catchTag('InsufficientScopeError', () =>
+          Effect.fail(notAllowedToCreate(account.email)),
+        ),
       );
     yield* engine.syncAll;
     return {

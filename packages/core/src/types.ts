@@ -51,9 +51,8 @@ export class Account extends Schema.Class<Account, { readonly brand: unique symb
   status: AccountStatus,
   /**
    * Whether this account's token was granted the Google Tasks scope.
-   * Derived from TokenSet.scopes at sign-in; false for accounts connected
-   * before the scope existed — re-running "Add Google Account" upgrades
-   * them in place.
+   * Derived from TokenSet.scopes at sign-in; false when Tasks was left out
+   * there — re-running "Add Google Account" upgrades the account in place.
    */
   tasksEnabled: Schema.Boolean,
 }) {}
@@ -191,7 +190,7 @@ export class ReminderOverride extends Schema.Class<
  * Google's `reminders` object, also the shape Apple alarms map onto
  * (`useDefault: false` + popup overrides). `useDefault: false` with no
  * overrides means "no reminders" and is distinct from the field being
- * absent (a row synced before reminders were modelled).
+ * absent (Google sent none: the calendar's defaults apply).
  */
 export class EventReminders extends Schema.Class<EventReminders, { readonly brand: unique symbol }>(
   'EventReminders',
@@ -359,7 +358,7 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
   recurrence: Schema.optional(Schema.Array(Schema.String)),
   /** Set only on override instances: id of the recurring master. */
   recurringEventId: Schema.optional(Schema.String),
-  /** Absent on Google rows synced before reminders were modelled (read as calendar default). */
+  /** Absent where Google sends none (read as calendar default). */
   reminders: Schema.optional(EventReminders),
   startDate: Schema.optional(Schema.String),
   /** IANA zone; drives recurrence expansion and cross-DST rendering. */
@@ -369,12 +368,11 @@ export class EventRecord extends Schema.Class<EventRecord, { readonly brand: uni
   syncedAt: Schema.Finite,
   syncStatus: SyncStatus,
   title: Schema.String,
-  /** Google only: 'transparent' = marked free. Absent on rows synced before it was modelled. */
+  /** Google only: 'transparent' = marked free. */
   transparency: Schema.optional(EventTransparency),
   updatedAt: Schema.Finite,
   /**
-   * Google only. Absent on rows synced before it was modelled — a mirror
-   * treats those as private until the re-list fills it in.
+   * Google only. A mirror treats a row without it as private.
    */
   visibility: Schema.optional(EventVisibility),
 }) {}
