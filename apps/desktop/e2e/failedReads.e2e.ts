@@ -51,16 +51,17 @@ const answerReads = (_: PageKit, reads: ReadonlyArray<string>, answer: string, r
   };
 };
 
-/** Loads the window again with `reads` answering `answer`. */
+/** Loads the window again with `reads` answering `answer`; a later load starts clean. */
 const reloadAnswering = async (cdp: App['cdp'], reads: ReadonlyArray<string>, answer: string) => {
-  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+  const script = (await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: pageExpression(answerReads, [reads, answer, REASON]),
-  });
+  })) as { identifier: string };
   await cdp.send('Page.reload', {});
   await cdp.waitUntil(
     (_, given: string) => document.documentElement.dataset['reads'] === given,
     answer,
   );
+  await cdp.send('Page.removeScriptToEvaluateOnNewDocument', script);
 };
 
 /** From here on the window's reads give `answer`; without one, what the app's own do. */
@@ -216,10 +217,17 @@ describe('a request for access that fails', () => {
     );
   });
 
-  it('in the setup shows the permission as it is then, not the read that failed before', async () => {
+  it('in the setup says why, and can be made again until the permission is settled', async () => {
     const { cdp } = app;
-    await reloadAnswering(cdp, READS, 'fail');
+    await reloadAnswering(cdp, READS, 'notDetermined');
     await openAppleCalendarStep(cdp);
+    const note = () => cdp.evaluate(($) => $.text('[data-testid="setup-apple-note"]'));
+    await expect.poll(note).toContain('macOS asks once.');
+    await cdp.clickTestId('setup-allow-calendar');
+    await expect.poll(note).toContain('CALENDAR_APPLE_CALENDAR=off');
+    // The read after the request fails as well: it is the last thing known.
+    await answerFromNow(cdp, 'fail');
+    await cdp.clickTestId('setup-allow-calendar');
     await setupNote(cdp, REASON);
     await answerFromNow(cdp, 'denied');
     await cdp.clickTestId('setup-allow-calendar');

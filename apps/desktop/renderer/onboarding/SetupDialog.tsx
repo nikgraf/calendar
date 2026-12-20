@@ -3,6 +3,7 @@ import {
   contactsStatusCopy,
   remindersStatusCopy,
   useAccounts,
+  useAction,
   useBackendMutations,
   useLoaded,
   useSetupNeeded,
@@ -521,7 +522,8 @@ function Point({ children }: { children: string }) {
  * The Apple Calendar and Reminders steps, one shape: a preview of what
  * arrives, three points, the note about the one-time prompt, the ask. A
  * grant moves on by itself; "Not now" moves on without one; a refusal, or
- * a Mac without the bridge, says so and leaves Continue.
+ * a Mac without the bridge, says so and leaves Continue; an ask that
+ * failed says why and can be made again.
  */
 function AppleStep({
   onNext,
@@ -542,25 +544,49 @@ function AppleStep({
     value: status,
   } = useLoaded(provider === 'calendar' ? readCalendarStatus : readRemindersStatus);
   const { connectAppleCalendar, connectReminders } = useBackendMutations();
-  const [busy, setBusy] = useState(false);
+  const ask = useAction();
   const [refused, setRefused] = useState(false);
   const name = provider === 'calendar' ? 'Calendar' : 'Reminders';
   const blocked = refused || (status !== null && BLOCKED.includes(status));
-  const connect = async () => {
-    setBusy(true);
-    const { granted } = await (provider === 'calendar' ? connectAppleCalendar : connectReminders)(
-      undefined,
-    ).catch(() => ({ granted: false }));
-    if (granted) {
-      onNext();
-    } else {
-      // The note says what the permission is now: turned down, not "Not
-      // asked yet." or why an earlier read failed.
-      await reload();
-      setRefused(true);
-    }
-    setBusy(false);
-  };
+  const connect = () =>
+    ask.run(async () => {
+      let granted = false;
+      try {
+        ({ granted } = await (provider === 'calendar' ? connectAppleCalendar : connectReminders)(
+          undefined,
+        ));
+      } finally {
+        // The note says what the permission is now, after a refusal and
+        // after an ask that failed.
+        if (!granted) {
+          await reload();
+        }
+      }
+      if (granted) {
+        onNext();
+      } else {
+        setRefused(true);
+      }
+    });
+  const permission =
+    status === null
+      ? ''
+      : provider === 'calendar'
+        ? appleCalendarStatusCopy(status, SETTINGS_PATH)
+        : remindersStatusCopy(status, SETTINGS_PATH);
+  // What failed last comes first: a read that failed keeps the status from
+  // before it, which may not be true any more. A failed ask can be made
+  // again, so it only speaks while nothing is settled.
+  const note =
+    error ??
+    (status === null
+      ? ''
+      : blocked
+        ? `${name}: ${permission}`
+        : (ask.error ??
+          `macOS asks once. Change your mind any time in ${SETTINGS_PATH} › ${
+            provider === 'calendar' ? 'Calendars' : 'Reminders'
+          } — the app reconnects on its own.`));
   const preview =
     provider === 'calendar'
       ? [
@@ -582,16 +608,16 @@ function AppleStep({
           </Button>
         ) : (
           <>
-            <Button data-testid="setup-not-now" disabled={busy} onClick={onNext}>
+            <Button data-testid="setup-not-now" disabled={ask.busy} onClick={onNext}>
               Not now
             </Button>
             <Button
               data-testid={`setup-allow-${provider}`}
-              disabled={busy || (status === null && error === null)}
+              disabled={ask.busy || (status === null && error === null)}
               onClick={() => void connect()}
               variant="primary"
             >
-              {busy ? 'Asking macOS…' : `Allow access to ${name}`}
+              {ask.busy ? 'Asking macOS…' : `Allow access to ${name}`}
             </Button>
           </>
         )
@@ -633,17 +659,7 @@ function AppleStep({
         )}
       </ul>
       <p className="text-xs text-ink-secondary" data-testid="setup-apple-note">
-        {status === null
-          ? (error ?? '')
-          : blocked
-            ? `${name}: ${
-                provider === 'calendar'
-                  ? appleCalendarStatusCopy(status, SETTINGS_PATH)
-                  : remindersStatusCopy(status, SETTINGS_PATH)
-              }`
-            : `macOS asks once. Change your mind any time in ${SETTINGS_PATH} › ${
-                provider === 'calendar' ? 'Calendars' : 'Reminders'
-              } — the app reconnects on its own.`}
+        {note}
       </p>
     </StepFrame>
   );
