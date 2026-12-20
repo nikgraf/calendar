@@ -145,8 +145,11 @@ const rejectUnsupportedReminders = (reminders: EventReminders | undefined) =>
  * `deleteFoundOccurrence`).
  */
 const goneIsDone = (effect: Effect.Effect<void, AppleCalendarError>) =>
-  Effect.catchIf(effect, isNotFound, (error) =>
-    Effect.logWarning('apple calendar delete: already gone', { message: error.message }),
+  Effect.catchTag(effect, 'AppleCalendarRequestError', (error) =>
+    isNotFound(error)
+      ? // The answer, not the message: only it says which one is gone.
+        Effect.logWarning('apple calendar delete: already gone', { answer: error.answer })
+      : Effect.fail(error),
   );
 
 const record = (json: Parameters<typeof mapAppleEvent>[0]) =>

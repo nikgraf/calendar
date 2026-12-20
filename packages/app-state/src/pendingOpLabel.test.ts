@@ -18,14 +18,14 @@ describe('pendingOpLabel', () => {
     const label = pendingOpLabel({
       ...op,
       attempts: 40,
-      lastError: 'ApiUnavailableError: http 503\n    at stack frame',
+      lastError: "Google isn't working right now (503).\n    at stack frame",
     });
     expect(label.retry).toBe('retrying (40×)');
-    expect(label.reason).toBe('ApiUnavailableError: http 503');
+    expect(label.reason).toBe("Google isn't working right now (503).");
     const long = pendingOpLabel({
       ...op,
       attempts: 1,
-      lastError: `GoogleApiError: ${'x'.repeat(400)}`,
+      lastError: `403: ${'x'.repeat(400)}`,
     });
     expect(long.reason).toHaveLength(160);
     expect(long.reason?.endsWith('…')).toBe(true);

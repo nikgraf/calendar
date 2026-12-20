@@ -7,10 +7,10 @@ import {
 import {
   Account,
   APPLE_REMINDERS_ACCOUNT_ID,
-  BackendError,
   type BirthdayReminderSettings,
   CalendarInfo,
   EventRecord,
+  mapToBackendError,
   PendingOp,
   type PendingOpDiffLine,
   TaskListInfo,
@@ -625,15 +625,17 @@ describe('removeAccount', () => {
       'The original calendar can no longer be found, so this event will be deleted for good.';
     return Effect.gen(function* () {
       yield* (yield* AccountRepo).upsert(googleAccount);
+      // As the RPC boundary hands them over.
       const errors = [
-        yield* Effect.flip(commonBackendHandlers.discardPendingOp({ opId: 'op-1' })),
-        yield* Effect.flip(commonBackendHandlers.removeAccount({ accountId: 'acc-1' })),
+        yield* commonBackendHandlers
+          .discardPendingOp({ opId: 'op-1' })
+          .pipe(mapToBackendError, Effect.flip),
+        yield* commonBackendHandlers
+          .removeAccount({ accountId: 'acc-1' })
+          .pipe(mapToBackendError, Effect.flip),
       ];
-      // The question itself, not the error's name in front of it.
-      expect(errors).toEqual([
-        BackendError.make({ message: question, tag: 'ConfirmSourceLossError' }),
-        BackendError.make({ message: question, tag: 'ConfirmSourceLossError' }),
-      ]);
+      const asked = { message: question, tag: 'ConfirmSourceLossError' };
+      expect(errors.map(({ message, tag }) => ({ message, tag }))).toEqual([asked, asked]);
     }).pipe(
       Effect.provide([
         queueLayer,

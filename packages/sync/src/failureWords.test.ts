@@ -36,6 +36,8 @@ const shown = async <E>(error: E) => {
 };
 
 const ids = { eventId: 'evt-1' };
+/** What both clients make of a first call right after the permission was given. */
+const LAGGING = 'accessDenied: notDetermined (the system has not recorded the granted access yet)';
 const unsupported = (field: string, provider: 'apple' | 'google') =>
   UnsupportedForProviderError.make({ field, provider });
 
@@ -76,8 +78,16 @@ describe('what a refused change says', () => {
       'This event can no longer be found.',
     ],
     [
+      AppleCalendarRequestError.make({ answer: LAGGING, method: 'eventsInRange' }),
+      "Apple hasn't recorded the access you just gave. Try again in a moment.",
+    ],
+    [
       RemindersRequestError.make({ answer: 'notFound: rem-1', method: 'update' }),
       'This reminder can no longer be found.',
+    ],
+    [
+      RemindersRequestError.make({ answer: LAGGING, method: 'update' }),
+      "Apple hasn't recorded the access you just gave. Try again in a moment.",
     ],
     [ApiUnavailableError.make({ cause: 'reset' }), "Solunivo couldn't reach Google."],
     [

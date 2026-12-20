@@ -44,10 +44,14 @@ export const bridgeMessage = (raw: string): string => {
 /**
  * A bridge's answer as the user reads it: without the code in front
  * (`saveFailed: …`), which tells the TypeScript side what it was. After it
- * comes Apple's own sentence, or the bridge's.
+ * comes Apple's own sentence, or the bridge's. An `accessDenied` still an
+ * answer here, not an access error, is the moment after the permission was
+ * given, when the system does not know of it yet.
  */
 export const bridgeAnswerText = (answer: string): string =>
-  answer.replace(/^(?:badRequest|fetchFailed|saveFailed): /, '');
+  answer.startsWith('accessDenied: ')
+    ? "Apple hasn't recorded the access you just gave. Try again in a moment."
+    : answer.replace(/^(?:badRequest|fetchFailed|saveFailed): /, '');
 
 /**
  * What a platform supplies to stand up a bridge client: one request
