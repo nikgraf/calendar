@@ -7,6 +7,7 @@ import type {
   GeoLocation,
   RecurringScope,
   RsvpResponse,
+  TaskLocationAlarm,
   TaskPriority,
   TaskRecord,
   TaskRecurrence,
@@ -213,6 +214,7 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   alarms: 'alerts',
   attendees: 'guests',
   dueTime: 'a time',
+  locationAlarms: 'alerts at a place',
   moveToListId: 'a move to another list',
   position: 'an order of its own',
   priority: 'a priority',
@@ -406,6 +408,11 @@ export interface EventMutationsShape {
     /** Absent = no due day. */
     readonly dueDate?: string | undefined;
     readonly dueTime?: string | undefined;
+    /**
+     * Reminders only, and only from a reminder's own copy (a source made
+     * again): no form or turn edits an alarm at a place.
+     */
+    readonly locationAlarms?: ReadonlyArray<TaskLocationAlarm> | undefined;
     readonly notes?: string | undefined;
     readonly priority?: TaskPriority | undefined;
     readonly recurrence?: TaskRecurrence | undefined;

@@ -267,6 +267,62 @@ describe.skipIf(!REAL)('Apple Reminders through the real helper', () => {
     }
   });
 
+  it('keeps an alert at a place through an alert change in the form', async () => {
+    const { cdp } = app;
+    const list = (await readTaskLists(app.userDataDir)).find((entry) => !entry.readOnly);
+    expect(list, 'a writable Reminders list').toBeDefined();
+    const title = `Solunivo ci place ${String(Date.now())}`;
+    const place = {
+      lat: expect.closeTo(48.2, 4),
+      lng: expect.closeTo(16.37, 4),
+      proximity: 'enter',
+      radius: 150,
+      title: 'Solunivo ci home',
+    };
+    // Made as Reminders.app would: an alert before the day and one on arriving.
+    const created = (await callHelper('reminders.create', {
+      listId: list!.id,
+      reminder: {
+        alarms: [-15],
+        dueDate: isoToday,
+        locationAlarms: [
+          { lat: 48.2, lng: 16.37, proximity: 'enter', radius: 150, title: 'Solunivo ci home' },
+        ],
+        title,
+      },
+    })) as { reminder: { id: string } };
+    const stored = async () => {
+      const snapshot = (await callHelper('reminders.snapshot', {})) as {
+        changed: ReadonlyArray<{ alarms: ReadonlyArray<number>; id: string }>;
+      };
+      return snapshot.changed.find((reminder) => reminder.id === created.reminder.id);
+    };
+    try {
+      // EventKit reads the place apart from the offsets: not an alert at the time.
+      expect(created.reminder).toMatchObject({ alarms: [-15], locationAlarms: [place] });
+      // Another process wrote it: the change push brings it in within seconds.
+      await cdp.waitUntil(
+        { timeoutMs: 15_000 },
+        ($, wanted: string) => $.has(`[title=${JSON.stringify(wanted)}]`),
+        title,
+      );
+      await openChip(title);
+      expect(
+        await cdp.waitForValue(
+          ($) => $.el('[data-testid="reminder-location-alarm"]')?.textContent ?? null,
+        ),
+      ).toBe('This reminder alerts when arriving at Solunivo ci home — change it in Reminders.');
+      await cdp.evaluate(($) => $.setValue('[data-testid="reminder-alarm"]', '-60'));
+      await cdp.clickButtonWithText('Save');
+      await expect
+        .poll(stored, { timeout: 15_000 })
+        .toMatchObject({ alarms: [-60], locationAlarms: [place] });
+    } finally {
+      await dismissEditor();
+      await callHelper('reminders.delete', { id: created.reminder.id });
+    }
+  });
+
   it('shows a reminder created outside the app without waiting for the schedule', async () => {
     const { cdp } = app;
     const list = (await readTaskLists(app.userDataDir)).find((entry) => !entry.readOnly);

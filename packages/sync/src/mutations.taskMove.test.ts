@@ -1228,6 +1228,59 @@ describe('a task copy toward Google that does not land', () => {
     }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
   });
 
+  it.effect('makes the reminder again with its alert at a place', () => {
+    const fake = fakeWith();
+    const calls: Array<string> = [];
+    const place = {
+      lat: 48.2,
+      lng: 16.37,
+      proximity: 'enter',
+      radius: 150,
+      title: 'Home',
+    } as const;
+    return Effect.gen(function* () {
+      yield* seed;
+      // As the bridge reads it: the place is not an offset.
+      const stored = fake.state.reminders.get('rem-timed')!;
+      fake.state.reminders.set('rem-timed', { ...stored, locationAlarms: [place] });
+      const repo = yield* TaskRepo;
+      const row = yield* rowAt(APPLE, 'list-a', 'rem-timed');
+      yield* repo.upsertTasks([TaskRecord.make({ ...row!, locationAlarms: [place] })], 100);
+      yield* move([APPLE, 'list-a', 'rem-timed'], ['acc-1', 'list-1'], {
+        dueDate: tomorrow,
+        title: 'Call mom',
+      });
+      yield* (yield* EventMutations).processPendingOps;
+      expect(calls).toEqual(['insert list-1/Call mom']);
+      const remade = [...fake.state.reminders.values()].filter(
+        (reminder) => reminder.title === 'Call mom',
+      );
+      expect(remade).toHaveLength(1);
+      expect(remade[0]).toMatchObject({ alarms: [-15], locationAlarms: [place] });
+    }).pipe(noYield, Effect.provide(testLayer(fake.client, listGone(calls))));
+  });
+
+  it.effect('a Google list refuses an alert at a place', () => {
+    const fake = fakeWith();
+    return Effect.gen(function* () {
+      yield* seed;
+      const refused = yield* Effect.flip(
+        (yield* EventMutations).createTask({
+          accountId: 'acc-1',
+          locationAlarms: [{ proximity: 'leave', title: 'Office' }],
+          taskListId: 'list-1',
+          title: 'Post the letter',
+        }),
+      );
+      expect(refused).toMatchObject({
+        _tag: 'UnsupportedForProviderError',
+        field: 'locationAlarms',
+        provider: 'google',
+      });
+      expect(yield* queued).toEqual([]);
+    }).pipe(noYield, Effect.provide(testLayer(fake.client, recordingTasks([]))));
+  });
+
   it.effect('keeps the copy queued while Reminders will not take the reminder back', () => {
     const fake = fakeWith();
     const calls: Array<string> = [];

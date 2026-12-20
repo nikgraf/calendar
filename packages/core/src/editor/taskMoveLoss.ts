@@ -5,7 +5,8 @@ import { joinList, type MoveRoute, plural } from './moveLoss.ts';
 /**
  * What moving a task to another list would drop. Google Tasks hold a
  * title, notes, a due day and completion; everything else on a reminder
- * (its time, alerts, priority, repeat rule and URL) has no home there.
+ * (its time, alerts, alerts at a place, priority, repeat rule and URL)
+ * has no home there.
  * A move between two Reminders lists keeps the reminder as it is, and a
  * Google task carries nothing Reminders cannot store (its web link points
  * at the task being deleted, so it is not a loss) — except its place in
@@ -18,6 +19,8 @@ export const TaskMoveLoss = Schema.Struct({
   dueTime: Schema.Boolean,
   /** A subtask: in the new list it is a task of its own (Google moves it that way too). */
   leavesParent: Schema.Boolean,
+  /** Alerts on arriving at or leaving a place that will not follow the task. */
+  locationAlarms: Schema.Finite,
   priority: Schema.Boolean,
   /** A repeat rule, expressible by the app or not. */
   recurrence: Schema.Boolean,
@@ -34,7 +37,14 @@ export type TaskMoveLoss = typeof TaskMoveLoss.Type;
 export const taskMoveLoss = (
   task: Pick<
     TaskRecord,
-    'alarms' | 'dueTime' | 'parentId' | 'priority' | 'recurrence' | 'recurrenceUnsupported' | 'url'
+    | 'alarms'
+    | 'dueTime'
+    | 'locationAlarms'
+    | 'parentId'
+    | 'priority'
+    | 'recurrence'
+    | 'recurrenceUnsupported'
+    | 'url'
   >,
   route: MoveRoute,
   subtasks = 0,
@@ -44,6 +54,7 @@ export const taskMoveLoss = (
     alarms: intoGoogle ? (task.alarms?.length ?? 0) : 0,
     dueTime: intoGoogle && task.dueTime !== undefined,
     leavesParent: route.source === 'google' && task.parentId !== undefined,
+    locationAlarms: intoGoogle ? (task.locationAlarms?.length ?? 0) : 0,
     priority: intoGoogle && task.priority !== undefined,
     recurrence:
       intoGoogle && (task.recurrence !== undefined || task.recurrenceUnsupported === true),
@@ -56,6 +67,7 @@ export const isTaskMoveLossy = (loss: TaskMoveLoss): boolean =>
   loss.alarms > 0 ||
   loss.dueTime ||
   loss.leavesParent ||
+  loss.locationAlarms > 0 ||
   loss.priority ||
   loss.recurrence ||
   loss.subtasksUnnested > 0 ||
@@ -76,6 +88,9 @@ export const taskMoveLossSummary = (
   }
   if (loss.alarms > 0) {
     items.push(plural(loss.alarms, 'alert', 'alerts'));
+  }
+  if (loss.locationAlarms > 0) {
+    items.push(plural(loss.locationAlarms, 'alert at a place', 'alerts at a place'));
   }
   if (loss.priority) {
     items.push('the priority');

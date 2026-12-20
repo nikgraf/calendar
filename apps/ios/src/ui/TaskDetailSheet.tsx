@@ -1,5 +1,6 @@
 import {
   reminderAlarmLabel,
+  reminderLocationAlarmLabel,
   taskDetailAction,
   useAction,
   useBackendMutations,
@@ -99,12 +100,17 @@ export function TaskDetailSheet({
             </Text>
           </View>
         ) : null}
-        {task.alarms?.length ? (
+        {task.alarms?.length || task.locationAlarms?.length ? (
           <View style={styles.section}>
             <Text style={styles.label}>ALERTS</Text>
-            {task.alarms.map((alarm, index) => (
+            {(task.alarms ?? []).map((alarm, index) => (
               <Text key={index} style={styles.primaryLine}>
                 {reminderAlarmLabel(alarm)}
+              </Text>
+            ))}
+            {(task.locationAlarms ?? []).map((alarm, index) => (
+              <Text key={`place-${String(index)}`} style={styles.primaryLine}>
+                {reminderLocationAlarmLabel(alarm)}
               </Text>
             ))}
           </View>

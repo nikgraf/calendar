@@ -34,7 +34,12 @@ const apply = (base: ReminderJson, changes: object, now: number): ReminderJson =
       if (key === 'alarms') {
         next['alarms'] = [];
       }
+    } else if (key === 'locationAlarms' && Array.isArray(value) && value.length === 0) {
+      // Like the bridge: no alarm at a place is no key at all.
+      delete next[key];
     } else if (value !== undefined) {
+      // Each kind of alarm is its own key, as on the bridge: a write of
+      // `alarms` (the offsets) leaves `locationAlarms` as they are.
       next[key] = value;
     }
   }

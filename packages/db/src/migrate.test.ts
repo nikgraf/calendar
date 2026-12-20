@@ -62,6 +62,33 @@ describe('runMigrations', () => {
     }).pipe(Effect.provide(sqlLayer())),
   );
 
+  it.effect('reads every reminder again once their alarms at a place get a column', () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      // A database the baseline built, synced: a Reminders watermark and a Google one.
+      yield* runMigrationsWith(migrations.slice(0, 1));
+      yield* sql`INSERT INTO sync_state (account_id, scope, last_full_sync_at, last_sync_at, status)
+        VALUES ('apple-reminders', 'reminders', 100, 200, 'idle'),
+               ('acc-1', 'tasks:list-1', 100, 200, 'idle')`;
+      yield* runMigrations;
+      const states = yield* sql`SELECT scope, last_full_sync_at, last_sync_at FROM sync_state
+        ORDER BY scope`.pipe(
+        rowsOf(
+          Schema.Struct({
+            last_full_sync_at: Schema.NullOr(Schema.Finite),
+            last_sync_at: Schema.NullOr(Schema.Finite),
+            scope: Schema.String,
+          }),
+        ),
+      );
+      expect(states).toEqual([
+        { last_full_sync_at: 100, last_sync_at: null, scope: 'reminders' },
+        { last_full_sync_at: 100, last_sync_at: 200, scope: 'tasks:list-1' },
+      ]);
+      yield* sql`SELECT location_alarms FROM tasks`;
+    }).pipe(Effect.provide(sqlLayer())),
+  );
+
   it.effect('rolls back a failing migration atomically and retries it next run', () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient;

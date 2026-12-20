@@ -1279,7 +1279,7 @@ describe('discarding a change of a series', () => {
         yield* mutations.discardPendingOp(op!.id);
         expect((yield* rowOf('master1'))?.title).toBe('Daily (Google)');
         expect((yield* rowOf(instanceId))?.title).toBe('Daily (moved)');
-      }).pipe(Effect.provide(testLayer)),
+      }).pipe(noYield, Effect.provide(testLayer)),
   );
 
   it.effect('a series delete after an offline series rename keeps the exceptions’ own text', () =>
@@ -1586,7 +1586,7 @@ describe('discarding a change of a series', () => {
       expect((yield* rowOf('master1'))?.syncStatus).toBe('synced');
       expect((yield* rowOf(instanceId))?.title).toBe('Daily (moved)');
       expect(yield* listOps).toEqual([]);
-    }).pipe(Effect.provide(testLayer)),
+    }).pipe(noYield, Effect.provide(testLayer)),
   );
 });
 

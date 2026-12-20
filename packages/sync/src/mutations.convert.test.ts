@@ -1034,6 +1034,7 @@ describe('convertTaskToEvent', () => {
       ).toEqual({
         alarmsAfterDue: 0,
         completed: false,
+        locationAlarms: 0,
         priority: false,
         recurrence: false,
         subtasks: 1,

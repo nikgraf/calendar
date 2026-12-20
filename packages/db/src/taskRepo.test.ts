@@ -570,6 +570,38 @@ describe('TaskRepo', () => {
       expect(delta.needsFull).toBe(true);
     }).pipe(Effect.provide(freshDbLayer())),
   );
+
+  it.effect('keeps a reminder’s alarms at a place in a column of their own', () =>
+    Effect.gen(function* () {
+      const repo = yield* TaskRepo;
+      const home = {
+        lat: 48.2,
+        lng: 16.37,
+        proximity: 'enter',
+        radius: 150,
+        title: 'Home',
+      } as const;
+      const reminder = task({
+        alarms: [-15],
+        id: 'r1',
+        listId: 'list-a',
+        locationAlarms: [home],
+        provider: 'apple',
+      });
+      yield* repo.replaceMirror(mirror([reminder], 10));
+      const stored = yield* repo.get('acc-1', 'list-a', 'r1');
+      expect(stored?.alarms).toEqual([-15]);
+      expect(stored?.locationAlarms).toEqual([home]);
+      // A write that changes only the place is a change.
+      const leaving = task({ ...reminder, locationAlarms: [{ ...home, proximity: 'leave' }] });
+      yield* repo.upsertTasks([leaving], 20);
+      expect((yield* repo.get('acc-1', 'list-a', 'r1'))?.locationAlarms).toEqual([
+        { ...home, proximity: 'leave' },
+      ]);
+      yield* repo.upsertTasks([task({ ...reminder, locationAlarms: undefined })], 30);
+      expect((yield* repo.get('acc-1', 'list-a', 'r1'))?.locationAlarms).toBeUndefined();
+    }).pipe(Effect.provide(freshDbLayer())),
+  );
 });
 
 describe('TaskRepo provider copies', () => {

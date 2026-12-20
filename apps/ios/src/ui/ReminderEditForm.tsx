@@ -2,6 +2,7 @@ import { use } from 'react';
 import {
   REMINDER_PRIORITY_OPTIONS,
   reminderAlarmOptions,
+  reminderLocationAlarmsNote,
   type useTaskEditorModel,
 } from '@calendar/app-state';
 import type { TaskRecord } from '@calendar/core';
@@ -39,6 +40,7 @@ export function ReminderEditForm({
   taskModel: ReturnType<typeof useTaskEditorModel>;
 }) {
   const styles = useSheetStyles();
+  const placeNote = reminderLocationAlarmsNote(task?.locationAlarms);
   // The title the form rises to from the Assistant's card (`useViewSwitch`).
   const anchors = use(SwitchAnchorContext);
   return (
@@ -154,6 +156,10 @@ export function ReminderEditForm({
             />
           ))}
         </ChipsRow>
+        {placeNote === null ? null : (
+          // Shown and kept through Save; Reminders sets it.
+          <Row subtitle={placeNote} testID="reminder-location-alarm" title="At a place" />
+        )}
         <FieldRow
           autoCapitalize="none"
           keyboardType="url"

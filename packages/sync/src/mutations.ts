@@ -1588,6 +1588,7 @@ const make: Effect.Effect<
   const REMINDER_ONLY_FIELDS = [
     'alarms',
     'dueTime',
+    'locationAlarms',
     'moveToListId',
     'priority',
     'recurrence',
@@ -3116,6 +3117,7 @@ const make: Effect.Effect<
         alarms: task.alarms,
         dueDate: task.dueDate,
         dueTime: task.dueTime,
+        locationAlarms: task.locationAlarms,
         notes: task.notes,
         priority: task.priority,
         recurrence: task.recurrenceUnsupported ? undefined : task.recurrence,

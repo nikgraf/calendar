@@ -341,6 +341,19 @@ const baseline = Effect.gen(function* () {
 });
 
 /**
+ * A reminder's alarms at a place get a column of their own (JSON
+ * TaskLocationAlarm[], NULL for none and for Google rows). Until now the
+ * Reminders bridge read such an alarm as an alert at the due time, and a
+ * delta pass reads again only what changed in Reminders since its
+ * watermark: the watermark goes, so the next pass reads every reminder.
+ */
+const taskLocationAlarms = Effect.gen(function* () {
+  const sql = yield* SqlClient;
+  yield* sql`ALTER TABLE tasks ADD COLUMN location_alarms TEXT`;
+  yield* sql`UPDATE sync_state SET last_sync_at = NULL WHERE scope = 'reminders'`;
+});
+
+/**
  * A migration as the runner takes it: id, name and a *loader* whose result
  * is the migration's effect. Effect's `ResolvedMigration` types the loader
  * `Effect<any, any, SqlClient>`; here a migration fails only with SqlError.
@@ -354,4 +367,5 @@ export type Migration = readonly [
 // A migration is never renamed: the runner matches applied rows by id and name.
 export const migrations: ReadonlyArray<Migration> = [
   [1, 'baseline-2026-11-22', Effect.succeed(baseline)],
+  [2, 'task-location-alarms', Effect.succeed(taskLocationAlarms)],
 ];
