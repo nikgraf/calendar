@@ -305,6 +305,20 @@ describe('a held microphone', () => {
     expect(play.dispatch({ kind: 'lifted' })).toEqual([{ kind: 'finish' }]);
   });
 
+  it('right after a press that slid off listens until it is let go of', () => {
+    const play = dictation();
+    play.dispatch({ kind: 'down' }, { kind: 'lifted' });
+    expect(play.timers()).toEqual(['click-missed']);
+    play.moment.now += 150;
+    // The slip's click is not waited for under the next press: running out, it closed the microphone.
+    play.dispatch({ kind: 'down' });
+    expect(play.timers()).toEqual(['held']);
+    play.dispatch({ kind: 'held' }, started(play), quick(play, 'Lunch'));
+    expect(play.timers()).toEqual(['capped']);
+    expect(play.dispatch({ kind: 'lifted' })).toEqual([{ kind: 'finish' }]);
+    expect(play.timers()).toEqual([]);
+  });
+
   it('is over with its listening: letting go starts nothing', () => {
     const play = dictation();
     play.dispatch({ kind: 'down' }, { kind: 'held' });

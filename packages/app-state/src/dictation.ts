@@ -548,7 +548,7 @@ const onHeld = (state: DictationState): DictationStep => {
 const onLifted = (state: DictationState, moment: Moment): DictationStep => {
   const { press } = state;
   // Also a press that ended under the finger (sent, or dictation ended): its click is not another.
-  const up: DictationState = { ...state, liftedAt: moment.now, press: UP };
+  const up: DictationState = { ...state, click: null, liftedAt: moment.now, press: UP };
   if (press.kind === 'up') {
     return step(up);
   }
@@ -988,9 +988,10 @@ export interface DictationClock {
 /**
  * The timers that run in this state, each from when the state began to ask
  * for it until it stops asking: whether a press is a hold, whether a
- * release's click still comes, the cap on a phrase, and the wait for
- * somebody to speak. That one stands still while a phrase is read or the
- * microphone is held.
+ * release's click still comes (another press is asked instead: it would
+ * end a listening that is being held), the cap on a phrase, and the wait
+ * for somebody to speak. That one stands still while a phrase is read or
+ * the microphone is held.
  */
 export const dictationClocks = ({
   click,
@@ -1002,7 +1003,7 @@ export const dictationClocks = ({
   if (press.kind === 'down') {
     clocks.push({ event: 'held', key: press.at, ms: HOLD_MS });
   }
-  if (click !== null) {
+  if (click !== null && press.kind === 'up') {
     clocks.push({ event: 'click-missed', key: click.at, ms: CLICK_AFTER_UP_MS });
   }
   if (mic.kind === 'open') {
