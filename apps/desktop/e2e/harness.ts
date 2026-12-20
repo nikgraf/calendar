@@ -1427,6 +1427,15 @@ export interface LaunchOptions {
    */
   readonly reminders?: 'off' | 'real' | { readonly fixture: RemindersFixture };
   /**
+   * 'hidden' (default): the page draws no scrollbar, whatever the Mac's
+   * setting. An overlay scrollbar (the default with a trackpad) takes the
+   * presses and hit tests on the 16 px it covers for up to a second after
+   * a scroll. In the week grid those lie over the last column, so specs
+   * about today failed on Sundays. 'classic': scrollbars that take their
+   * own width, as with a mouse, for a spec on the layout beside one.
+   */
+  readonly scrollbars?: 'classic' | 'hidden';
+  /**
    * Initial text of the watched settings file. The file always lives under
    * the run's temp profile (CALENDAR_SETTINGS_FILE), never at the
    * developer's ~/.solunivo — absent means the app starts without one.
@@ -1693,14 +1702,17 @@ export const launchApp = async (seed?: SeedData, options: LaunchOptions = {}): P
   // Electron binary never stops a run on macOS's keychain access dialog
   // (it did, after the Electron 45 bump: every safeStorage call blocked
   // until the dialog was answered).
-  // No scrollbars, whatever the Mac's setting. An overlay scrollbar (the
-  // default with a trackpad) takes the presses and hit tests on the 16 px
-  // it covers for up to a second after a scroll. In the week grid those lie
-  // over the last column, so specs about today failed on Sundays. A classic
-  // scrollbar covers nothing, but makes every column narrower.
   const child: ChildProcess = spawn(
     electronPath,
-    [appDir, '--hide-scrollbars', '--remote-debugging-port=0', '--use-mock-keychain'],
+    [
+      appDir,
+      '--remote-debugging-port=0',
+      '--use-mock-keychain',
+      // The second form overrides the Mac's setting for this process alone.
+      ...(options.scrollbars === 'classic'
+        ? ['-AppleShowScrollBars', 'Always']
+        : ['--hide-scrollbars']),
+    ],
     {
       env: {
         ...process.env,

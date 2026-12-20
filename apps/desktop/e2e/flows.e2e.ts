@@ -199,7 +199,8 @@ const seed = {
 let app: App;
 
 beforeAll(async () => {
-  app = await launchApp(seed, { captureWatch: 'fixture' });
+  // Classic scrollbars: the day headers must line up with a grid made narrower by one.
+  app = await launchApp(seed, { captureWatch: 'fixture', scrollbars: 'classic' });
 }, 60_000);
 
 // Capture diagnostics for whatever failed before the app is torn down.
@@ -525,7 +526,13 @@ describe('calendar desktop e2e', () => {
     expect(yBack).toBe(yBefore);
     expect(yToday).toBe(yBefore);
 
-    // Day-header columns sit exactly over the body's day columns.
+    // Day-header columns sit exactly over the body's day columns, though the
+    // body is narrower by its scrollbar.
+    const scrollbar = await cdp.evaluate(($) => {
+      const scroller = $.el('[data-testid="week-scroller"]')!;
+      return scroller.offsetWidth - scroller.clientWidth;
+    });
+    expect(scrollbar).toBeGreaterThan(0);
     const maxDrift = await cdp.evaluate(($) => {
       const header = $.el('[data-testid="week-header"]')!;
       const body = $.el('[data-testid="week-grid"]')!;
