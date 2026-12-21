@@ -191,7 +191,9 @@ const byDayOf = (value: unknown): ReadonlyArray<ByDay> => {
  * is validated as the app validates a model's (`recurrenceFromModel`):
  * a real frequency, "repeats once" being none, an end
  * on or after the day. Days the editor would refuse on Save are not kept
- * ("monthly on Wednesday" without saying which).
+ * ("monthly on Wednesday" without saying which). A new rule starts on the
+ * first day it falls on; the draft's own (`held`), written back as it
+ * was shown, is kept whole on the answer's day.
  */
 const repeatOf = (
   raw: unknown,
@@ -201,27 +203,31 @@ const repeatOf = (
   if (!isRecord(raw)) {
     return { date, recurrence: undefined };
   }
-  const rule = recurrenceFromModel(
-    {
-      count: typeof raw['count'] === 'number' ? raw['count'] : undefined,
-      freq: FREQS.find((known) => known === raw['freq']),
-      interval: typeof raw['interval'] === 'number' ? raw['interval'] : undefined,
-      untilDate: dateOf(raw['untilDate']),
-    },
-    date,
-  );
+  const written = {
+    count: typeof raw['count'] === 'number' ? raw['count'] : undefined,
+    freq: FREQS.find((known) => known === raw['freq']),
+    interval: typeof raw['interval'] === 'number' ? raw['interval'] : undefined,
+    untilDate: dateOf(raw['untilDate']),
+  };
+  const said = Array.isArray(raw['byDay']) ? raw['byDay'].flatMap(byDayOf) : [];
+  // The draft's own rule written back stays as it is, on the answer's
+  // day: a reminder due on a Tuesday that repeats on Mondays stays due
+  // Tuesday through a rename, and an end it echoes is not moved a year on
+  // for a day past it (Save then says the end comes first). Compared as
+  // written, before the checks below change it.
+  if (
+    held !== undefined &&
+    written.freq !== undefined &&
+    ruleKey({ ...written, byDay: said, freq: written.freq }) === ruleKey(held)
+  ) {
+    return { date, recurrence: held };
+  }
+  const rule = recurrenceFromModel(written, date);
   if (rule === undefined) {
     return { date, recurrence: undefined };
   }
-  const said = Array.isArray(raw['byDay']) ? raw['byDay'].flatMap(byDayOf) : [];
   const byDay = byDayError({ byDay: said, freq: rule.freq }) === undefined ? said : [];
   const asked = { ...rule, ...(byDay.length > 0 ? { byDay } : {}) };
-  // The draft's own rule written back moves no day: a reminder due on a
-  // Tuesday that repeats on Mondays stays due Tuesday through a rename.
-  // Only a rule the turn gives starts on the first day it falls on.
-  if (held !== undefined && ruleKey(asked) === ruleKey(held)) {
-    return { date, recurrence: held };
-  }
   const placed = startOnRule(date, asked);
   const kept = placed.recurrence;
   // One weekday of a weekly rule is the date's own: the editor lists none.

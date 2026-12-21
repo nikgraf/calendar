@@ -504,6 +504,35 @@ describe('answerResult', () => {
     });
   });
 
+  it('keeps the end of the draft’s own rule written back, though the day moves past it', () => {
+    // Codex: a reminder repeating daily until the 20th, moved to the 21st,
+    // came back repeating until the 20th of next year, and Save wrote that.
+    const until20th = { freq: 'daily' as const, untilDate: '2026-11-20' };
+    const vitamins: TurnDraft = {
+      guests: [],
+      kind: 'task',
+      prefill: {
+        date: '2026-11-19',
+        endTime: '00:00',
+        isAllDay: true,
+        recurrence: until20th,
+        startTime: '00:00',
+        title: 'Vitamins',
+      },
+    };
+    expect(
+      answerResult(
+        {
+          date: '2026-11-21',
+          kind: 'task',
+          repeat: { freq: 'daily', untilDate: '2026-11-20' },
+          title: 'Vitamins',
+        },
+        { draft: vitamins, referenceDate: TODAY },
+      ),
+    ).toMatchObject({ prefill: { date: '2026-11-21', recurrence: until20th } });
+  });
+
   it('gives up the calendar’s default for a first phrase’s empty list, and keeps it for none', () => {
     const lunch = { kind: 'event', startTime: '13:00', title: 'Lunch' };
     expect(
