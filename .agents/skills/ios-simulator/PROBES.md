@@ -179,8 +179,9 @@ fix, compile `packages/reminders/swift/RemindersBridge.swift` (or
 `RemindersDispatch.invoke(method:params:)`. Add `-swift-version 5`, or
 Swift 6 refuses the script's top-level globals. Parameters parsed with
 `JSONSerialization` arrive as `NSNumber`, which `JSONNode(any:)` reads
-as a Bool for 0 and 1: `alarms: [0]` is refused there, while the Mac
-helper, which passes Swift `Int`s, takes it.
+as a Bool for 0 and 1: `alarms: [0]` is refused there. The Mac helper
+and the iOS module pass Swift `Int`s and take it (an "At time" save from
+the iOS app landed on the iOS 27.2 simulator).
 
 ## Checking a local notification end to end
 
