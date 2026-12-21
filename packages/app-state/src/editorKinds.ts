@@ -140,6 +140,16 @@ export const useEditorKinds = ({
   }, [convertBlocked, convertOnOpen, initialKind, switchTo]);
 
   /**
+   * The kind a to-do the form takes now lands as (`apply`): the form's own
+   * in its to-do mode, else the kind a new to-do opens in, where the
+   * control offers it — else the kind the form shows, an event.
+   */
+  const todoLanding = (): ItemKind => {
+    const wanted = mode === 'todo' ? kind : defaultTodoKind(taskModel.offeredLists);
+    return available.includes(wanted) ? wanted : kind;
+  };
+
+  /**
    * A parsed phrase (or a picked slot) fills the form. A phrase read as
    * the other kind switches the editor first — a to-do lands on the kind
    * a new to-do would open in — with the switch's own question about a
@@ -150,13 +160,8 @@ export const useEditorKinds = ({
    * the kind changes.
    */
   const apply = (item: QuickAddItem): Promise<QuickAddItem> | QuickAddItem => {
-    const wanted: ItemKind =
-      item.kind === 'event'
-        ? 'event'
-        : mode === 'todo'
-          ? kind
-          : defaultTodoKind(taskModel.offeredLists);
-    const target = available.includes(wanted) ? wanted : kind;
+    const target =
+      item.kind === 'event' ? (available.includes('event') ? 'event' : kind) : todoLanding();
     const fill = (into: ItemKind): QuickAddItem => {
       const read = convertQuickAddItem(item, into === 'event' ? 'event' : 'task');
       if (read.kind === 'event') {
@@ -203,5 +208,6 @@ export const useEditorKinds = ({
     mode,
     show,
     switchTo,
+    todoLanding,
   };
 };

@@ -1,5 +1,10 @@
 import type { ReminderChange } from '@calendar/ai';
-import { isTaskMoveLossy, type RecurringScope, taskMoveLossSummary } from '@calendar/core';
+import {
+  isTaskMoveLossy,
+  type ItemKind,
+  type RecurringScope,
+  taskMoveLossSummary,
+} from '@calendar/core';
 import { applyAlarmChange } from './draftExtras.ts';
 import { type OpenedOccurrence, recurringTimesError, repeatScopeError } from './editorModel.ts';
 import type { QuickAddItem } from './quickAddItem.ts';
@@ -105,30 +110,34 @@ export const todoRepeatRefusal = (
 };
 
 /**
- * Why a turn cannot give a to-do what its list keeps none of — a time,
- * an alert, a repeat — or a rule the form cannot show, or undefined.
- * Nothing where the form offers no to-do kind (`offered` false: no list
- * at all, or none loaded yet): the item lands as an event there
- * (`useEditorKinds.apply`), which keeps them all.
+ * Why a turn cannot give a to-do what where it lands keeps none of — a
+ * time, an alert, a repeat — or a rule the form cannot show, or undefined.
+ * `lands` is the kind the to-do lands as: an event where the form offers
+ * no to-do kind for it (no list at all, or none loaded yet), which keeps
+ * them all; a Google task, which keeps no repeat; or a reminder. A time and
+ * alerts are asked of the list the draft holds (`timed`): a to-do the turn
+ * makes of an event is asked about them by the kind switch instead.
  */
 export const todoKeepsRefusal = (
   before: QuickAddItem,
   after: QuickAddItem,
   {
     alerts,
-    offered,
-    rule,
+    editable,
+    lands,
+    timed,
   }: {
     readonly alerts: boolean;
-    readonly offered: boolean;
-    readonly rule: { readonly editable: boolean; readonly kept: boolean };
+    readonly editable: boolean;
+    readonly lands: ItemKind;
+    readonly timed: boolean;
   },
 ): string | undefined =>
-  offered
-    ? (todoTimeRefusal(before, after, rule.kept) ??
-      todoAlertRefusal(after, alerts, rule.kept) ??
-      todoRepeatRefusal(before, after, rule))
-    : undefined;
+  lands === 'event'
+    ? undefined
+    : (todoTimeRefusal(before, after, timed) ??
+      todoAlertRefusal(after, alerts, timed) ??
+      todoRepeatRefusal(before, after, { editable, kept: lands === 'reminder' }));
 
 /** What a to-do draft holds that only a Reminders list keeps. */
 export interface ReminderOnly {

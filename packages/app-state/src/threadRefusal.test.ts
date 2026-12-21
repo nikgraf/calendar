@@ -351,20 +351,39 @@ describe('todoRepeatRefusal', () => {
 
 describe('todoKeepsRefusal', () => {
   const vitamins = plants({ freq: 'daily' });
-  const google = { editable: true, kept: false };
 
-  it('holds a to-do to what its list keeps where the form offers a to-do', () => {
+  it('holds a to-do to where it lands: a Google list keeps no repeat, a Reminders list does', () => {
+    const limits = { alerts: false, editable: true, timed: false };
+    expect(todoKeepsRefusal(plants(), vitamins, { ...limits, lands: 'task' })).toBe(
+      'This list keeps no repeat — a repeat can’t be saved here.',
+    );
+    expect(todoKeepsRefusal(plants(), vitamins, { ...limits, lands: 'reminder' })).toBeUndefined();
+  });
+
+  it('asks the repeat of where the to-do lands, not of the list the form holds', () => {
+    // Codex: on the event form a to-do phrase lands where a new to-do opens
+    // (a Google list), though the form still held a Reminders list.
     expect(
-      todoKeepsRefusal(plants(), vitamins, { alerts: false, offered: true, rule: google }),
+      todoKeepsRefusal(plants(), vitamins, {
+        alerts: false,
+        editable: true,
+        lands: 'task',
+        timed: true,
+      }),
     ).toBe('This list keeps no repeat — a repeat can’t be saved here.');
   });
 
-  it('refuses nothing where the form offers no to-do: the phrase lands as an event, which keeps it', () => {
+  it('refuses nothing where the to-do lands as an event, which keeps it all', () => {
     // Review: with no list at all (or none loaded yet), "vitamins every day at
     // 8" was refused for a list that does not exist.
     const timed: QuickAddItem = { kind: 'task', prefill: { ...vitamins.prefill, time: '08:00' } };
     expect(
-      todoKeepsRefusal(plants(), timed, { alerts: true, offered: false, rule: google }),
+      todoKeepsRefusal(plants(), timed, {
+        alerts: true,
+        editable: true,
+        lands: 'event',
+        timed: false,
+      }),
     ).toBeUndefined();
   });
 });

@@ -612,12 +612,14 @@ describe('The draft thread', () => {
       'This list keeps no repeat — a repeat can’t be saved here.';
     await cdp.evaluate(commandN);
     await cdp.waitUntil(headingIs, 'New event');
-    // The fixture's extras: the model answers the to-do with a weekly repeat.
-    await cdp.say('todo: Water the plants | +1 | | | repeat weekly');
+    // The fixture's extras: the model answers the to-do with a weekly repeat,
+    // on the Reminders list (named, so a retry after the Google save below
+    // lands it there too).
+    await cdp.say('todo: Water the plants | +1 | | | repeat weekly, list Groceries');
     await cdp.waitUntil(
       ($) => $.text('[data-testid="assistant-card-repeat"]') === 'Repeats weekly',
     );
-    // A to-do goes to the Reminders list (over the Google one): its repeat is in the form.
+    // On the Reminders list its repeat is in the form.
     await cdp.showEditorView('form');
     await cdp.waitUntil(headingIs, 'New reminder');
     expect(await cdp.evaluate(valueOf, REPEAT)).toBe('weekly');
@@ -650,6 +652,49 @@ describe('The draft thread', () => {
     await cdp.waitUntil(refused);
     expect(await cdp.evaluate(stepPosition)).toBe(steps);
     expect(await cdp.evaluate(card, 'repeat')).toBe('');
+
+    // Review (Codex): from the event form a to-do lands where a new one
+    // opens, the Google list it was last made on, though the form still
+    // holds the Reminders list picked a moment ago. The repeat is asked of
+    // where the to-do lands.
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(async () =>
+        (await readTasks(app.userDataDir)).some((task) => task.title === 'Water the ferns'),
+      )
+      .toBe(true);
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.showEditorView('form');
+    await cdp.clickTestId('mode-reminder');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.clickTestId('mode-event');
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.showEditorView('assistant');
+    await cdp.say('todo: Water the palms | +1 | | | repeat weekly');
+    await cdp.waitUntil(refused);
+    expect(await cdp.evaluate(said)).toBe(0);
+    // Named, a Reminders list keeps the repeat, though a new to-do opens on
+    // the Google list: the form follows the list to a reminder. Saved there,
+    // it is the list new to-dos open in again, as the specs after this find it.
+    await leaveEditor(cdp);
+    await cdp.evaluate(commandN);
+    await cdp.waitUntil(headingIs, 'New event');
+    await cdp.say('todo: Water the palms | +1 | | | repeat weekly, list Groceries');
+    await cdp.waitUntil(headingIs, 'New reminder');
+    await cdp.showEditorView('form');
+    expect(await cdp.evaluate(valueOf, REPEAT)).toBe('weekly');
+    await cdp.clickButtonWithText('Save');
+    await cdp.waitUntil(($) => !$.has('[data-testid="editor"]'));
+    await expect
+      .poll(async () => {
+        const palms = (await readTasks(app.userDataDir)).find(
+          (task) => task.title === 'Water the palms',
+        );
+        return [palms?.listId, palms?.recurrence?.freq];
+      })
+      .toEqual(['ek-groceries', 'weekly']);
   });
 
   it('puts a draft in the calendar or on the list a phrase names, and moves it with a later one', async () => {

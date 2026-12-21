@@ -1200,6 +1200,16 @@ export const useThreadEditor = ({
   ): string | undefined => {
     const alerts = (reminders?.add.length ?? 0) > 0;
     const timed = container?.kind === 'list' ? listKeepsTime(container.key) : keepsTime(draft);
+    // Where a to-do the turn leaves lands: on the list the turn names, or
+    // its own; the form's own draft (a first phrase's) and the focused one
+    // where the form puts a to-do (`todoLanding`, as `apply` does — from
+    // the event form the kind a new to-do opens in, whatever list it holds).
+    const lands: ItemKind =
+      container?.kind !== 'list' && (draft.id === FORM_DRAFT_ID || draft.id === focusedDraft?.id)
+        ? kinds.todoLanding()
+        : timed
+          ? 'reminder'
+          : 'task';
     const stored = eventModel.existing;
     const invites = turnInvites({
       named: container?.kind === 'calendar' ? calendarInvites(container.key) : undefined,
@@ -1213,12 +1223,10 @@ export const useThreadEditor = ({
     return (
       todoKeepsRefusal(draft.item, after, {
         alerts,
-        offered: kinds.available.some((kind) => kind !== 'event'),
-        rule: {
-          // A saved reminder's rule the form cannot show stays as stored.
-          editable: !(draft.id === focusedDraft?.id && taskModel.recurrenceUnsupported),
-          kept: timed,
-        },
+        // A saved reminder's rule the form cannot show stays as stored.
+        editable: !(draft.id === focusedDraft?.id && taskModel.recurrenceUnsupported),
+        lands,
+        timed,
       }) ??
       (container?.kind === 'list' && draft.item.kind === 'task'
         ? todoMoveRefusal(reminderOnly(draft, after, reminders), {
